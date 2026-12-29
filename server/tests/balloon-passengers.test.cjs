@@ -340,6 +340,36 @@ async function airborne(t, tick, { stored = false, logical = false } = {}) {
   return f;
 }
 
+function logoutSave(t, f) {
+  const saves = [];
+  t.mock.method(h.core.GameConstants.PLAYER_PERSISTENCE, "save", (player, reason) => {
+    if (player === f.player && reason === "logout") saves.push({ tile: at(f), logs: logs(f) });
+  });
+  f.player.setAttribute("bot-skip-persistence", false);
+  f.player.onLogout();
+  clear(f);
+  return saves;
+}
+
+for (const tick of [0, 1, 2, 3, 4]) test("Passenger logout saves arrival and fare at tick " + tick, async (t) => {
+  const f = await airborne(t, tick);
+  assert.deepEqual(logoutSave(t, f), [{ tile: TAVERLEY, logs: 1 }]);
+});
+
+for (const [name, interrupt] of Object.entries({
+  close(f) {
+    sender(f).sendInterfaceRemoval();
+    assert.notEqual(f.player.getInterfaceId(), MAP);
+  },
+  unmount: (f) => sender(f).closeSubInterfaceMount(sender(f).getSubInterfaceAt(MAIN)),
+  bank: (f) => replacements.bank(f, sender(f)),
+  teleport: exits.teleport,
+})) test("Passenger logout saves the refund after " + name, async (t) => {
+  const f = await airborne(t, 1);
+  await interrupt(f);
+  assert.deepEqual(logoutSave(t, f), [{ tile: ENTRANA.slice(0, 2), logs: 2 }]);
+});
+
 function clear(f) {
   assert.equal(Travel.flying(f.player), false);
   assert.equal(sender(f).getSubInterfaceAt(FADE), undefined);

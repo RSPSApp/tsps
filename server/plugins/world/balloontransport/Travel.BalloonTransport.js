@@ -49,11 +49,14 @@ function mapWindow(player) {
   const sender = player.getPacketSender(), mount = sender.getSubInterfaceAt?.(MAIN_MODAL);
   const opened = player.getInterfaceOpens?.(), here = checkpoint(player);
   const owns = () => player.getInterfaceId?.() === Common.ids.map && player.getInterfaceOpens?.() === opened;
-  const visible = () => (!player.getInterfaceId || owns()) && sender.getSubInterfaceAt?.(MAIN_MODAL) === mount
+  const mounted = () => sender.getSubInterfaceAt?.(MAIN_MODAL) === mount
     && sender.hasModalInterface?.(Common.ids.map) !== true;
+  const visible = () => (!player.getInterfaceId || owns()) && mounted();
+  let closedByLogout = false;
   return {
     visible,
-    current: (logout) => here(logout) && visible(),
+    onLogoutClose() { closedByLogout = mounted(); },
+    current: (logout) => here(logout) && (visible() || (logout && closedByLogout)),
     close() {
       const current = sender.getSubInterfaceAt?.(MAIN_MODAL);
       if (current?.groupId === Common.ids.map && current !== mount) return;
@@ -400,7 +403,7 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
   let overlay = Common.fade(player, timing.fadeStart);
   showJourney(player, originStation, to);
   const window = mapWindow(player);
-  const flight = { done: false };
+  const flight = { done: false, window };
   flights.set(player, flight);
   if (to.key === ENTRANA) Common.api.emitCustomEvent("entrana:bound", { player, stillGoing: () => !flight.done });
 
@@ -465,6 +468,12 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
   return true;
 }
 
+/** onLogout clears the logical map before unmounting it and notifying logout hooks. */
+function mapRemoved({ player, previousId, interfaceId }) {
+  if (previousId !== Common.ids.map || interfaceId !== -1 || !player.isLoggingOut?.()) return;
+  flights.get(player)?.window.onLogoutClose();
+}
+
 /** Logging out mid-flight lands the player (the save is at the destination). */
 function logout({ player }) {
   cancelMap({ player });
@@ -516,6 +525,7 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onInterfaceActionClick(chooseDestination);
   api.onCustomEvent("interface:closed", mapClosed);
+  api.onCustomEvent("interface:changed", mapRemoved);
   api.onPlayerLogin(login);
   api.onCustomEvent("quest:stage-changed", Common.questStageChanged);
   api.onPlayerLogout(logout);

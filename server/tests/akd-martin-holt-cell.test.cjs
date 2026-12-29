@@ -64,7 +64,7 @@ for (const helped of [0, 5]) {
 
 test("the earlier Legless Faun conversation is still available", async (t) => {
   const f = await sentToMartin(t, [1437, 9946, 0], 0, 76);
-  const martin = h.spawn(f, MARTIN, MARTIN_SPAWN);
+  const martin = h.spawn(f, 10890, [1438, 9946, 0]);
   await click(f, martin);
   assert.match(h.shown(f)?.text ?? "", /Now this is more like it!/);
   assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
@@ -112,6 +112,69 @@ test("after the talk Jorra is in the Graveyard of Heroes and takes the passphras
   h.tick(f);
   const said = await h.converse(f, () => click(f, jorra), ["Evil only triumphs when the good do nothing."]);
   assert.equal(f.player.getAttribute("quest.a_kingdom_divided.jorra-task"), 1, said.join("\n"));
+});
+
+for (const stage of [76, 100]) {
+  test(`the prison conversation is unavailable at stage ${stage}`, async (t) => {
+    const f = await sentToMartin(t, [1437, 9946, 0], 6, stage);
+    const martin = h.spawn(f, MARTIN, MARTIN_SPAWN);
+    assert.equal(martin.getContentId(f.player), MARTIN_JAILED);
+    await click(f, martin);
+    assert.equal(h.shown(f), null);
+    assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
+  });
+}
+
+test("a closed prison gate still blocks Talk-to from outside", async (t) => {
+  const f = await sentToMartin(t, [1439, 9954, 0]);
+  const martin = h.spawn(f, MARTIN, [1436, 9947, 0]);
+  assert.equal(h.core.RegionManager.canMove(1439, 9954, 1439, 9953, 0, 1, 1, null), false);
+  await click(f, martin);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
+});
+
+test("Talk-to near the gate starts at the bars, after walking down the corridor", async (t) => {
+  const f = await sentToMartin(t, [1438, 9951, 0]);
+  const martin = h.spawn(f, MARTIN, [1433, 9946, 0]);
+  await f.connection.dispatch([{ type: "npc_option", index: martin.getIndex(), clickType: 1 }]);
+  h.worldTick(f);
+  assert.equal(h.shown(f), null, "no dialogue by the gate");
+  for (let i = 0; i < 20 && !h.shown(f); i++) h.worldTick(f);
+  assert.equal(h.shown(f)?.text, "Martin!");
+  assert.ok(f.player.getLocation().equals(new h.core.Location(1437, 9946, 0)));
+});
+
+test("another movement click cancels the approach from the gate", async (t) => {
+  const f = await sentToMartin(t, [1438, 9951, 0]);
+  const martin = h.spawn(f, MARTIN, [1433, 9946, 0]);
+  await f.connection.dispatch([{ type: "npc_option", index: martin.getIndex(), clickType: 1 }]);
+  h.worldTick(f);
+  assert.equal(h.shown(f), null);
+  await f.connection.dispatch([{ type: "move", worldX: 1438, worldY: 9951, modifierFlags: 0 }]);
+  for (let i = 0; i < 20; i++) h.worldTick(f);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
+});
+
+test("Martin changing form while the player approaches cancels the talk", async (t) => {
+  const f = await sentToMartin(t, [1438, 9951, 0]);
+  const martin = h.spawn(f, MARTIN, [1433, 9946, 0]);
+  await f.connection.dispatch([{ type: "npc_option", index: martin.getIndex(), clickType: 1 }]);
+  h.worldTick(f);
+  assert.equal(h.shown(f), null);
+  h.quest().setStage(f.player, 200);
+  assert.notEqual(martin.getContentId(f.player), MARTIN_JAILED);
+  for (let i = 0; i < 20; i++) h.worldTick(f);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
+});
+
+test("Talk-to cannot reach the cell from another floor", async (t) => {
+  const f = await sentToMartin(t, [1437, 9946, 1]);
+  const martin = h.spawn(f, MARTIN, MARTIN_SPAWN);
+  await click(f, martin);
+  assert.equal(h.shown(f), null);
 });
 
 const route = (f, npc, clickType = 1) => {

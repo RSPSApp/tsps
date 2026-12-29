@@ -557,7 +557,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
     ["shayzien", VARBIT_SHAYZIEN_HELPED],
   ]);
   const HELPED_DONE = 14;
-  const MARTIN_CELL_CORRIDOR_X = 1437;
+  const MARTIN_CELL_BARS = new Location(1437, 9946, 0);
+  const MARTIN_CELL_REACH = 5; // His walking area extends five tiles west of the corridor.
   /** What live's own varbit of each House reads once it has been helped (rsprox.com 9405d6837b8244138374f753124a1f84 ticks 14113-14496). */
   const HELPED_NATIVE_DONE = { piscarilius: 12, arceuus: 12, lovakengj: 16, hosidius: 10, shayzien: 8 };
   const HELPED_TASK_STARTED = {
@@ -1271,14 +1272,19 @@ module.exports = function registerAKingdomDividedQuest(api) {
     );
   }
 
+  function canTalkToJailedMartin(player) {
+    const stage = stageOf(player);
+    return stage >= STAGE_MEETING && stage < STAGE_ACCORD &&
+      helpedValue(player, "lovakengj") >= HELPED_TASK_STARTED.lovakengj;
+  }
+
   // Martin Holt's prison cell has no way in: he is talked to through its bars from the corridor east of them
   // (rsprox revision 243, ticks 12584-12589: the player reaches 1437,9946 as Martin wanders to x 1433).
   function reachThroughCellBars(event) {
     if (event.clickType !== 1) return;
     if (event.npc?.getContentId?.(event.player) !== NpcIdentifiers.MARTIN_HOLT_3) return;
-    if (event.player.getLocation().getX() < MARTIN_CELL_CORRIDOR_X) return;
-    // His walking area extends five tiles west of the corridor.
-    event.range = 5;
+    if (!canTalkToJailedMartin(event.player) || event.player.getLocation().getX() < MARTIN_CELL_BARS.getX()) return;
+    event.range = MARTIN_CELL_REACH;
     event.ignoreProjectileClip = true;
   }
 
@@ -1295,10 +1301,30 @@ module.exports = function registerAKingdomDividedQuest(api) {
     const stage = stageOf(player);
 
     if (MARTIN_STORY_IDS.has(npcId)) {
-      if (npcId === NpcIdentifiers.MARTIN_HOLT_3 && stage >= STAGE_MEETING && stage < STAGE_ACCORD &&
-        helpedValue(player, "lovakengj") < HELPED_TASK_STARTED.lovakengj) {
+      if (npcId === NpcIdentifiers.MARTIN_HOLT_3) {
         event.handled = true;
-        return true;
+        const at = player.getLocation();
+        if (!canTalkToJailedMartin(player) || at.getX() < MARTIN_CELL_BARS.getX() ||
+          at.getZ() !== MARTIN_CELL_BARS.getZ()) return true;
+        if (at.getX() !== MARTIN_CELL_BARS.getX() || Math.abs(at.getY() - MARTIN_CELL_BARS.getY()) > 1) {
+          // A wider NPC route may stop near the gate. Finish the approach to the bars before talking.
+          const { npc } = event;
+          player.getMovementQueue().walkToTile(MARTIN_CELL_BARS, () => {
+            if (!player.getLocation().equals(MARTIN_CELL_BARS) || !canTalkToJailedMartin(player) ||
+              player.busy() || player.getHitpoints() <= 0 ||
+              !npc.isRegistered() || npc.getHitpoints() <= 0 || !npc.canBeObservedBy(player) ||
+              npc.isOptionEnabled(1) === false || npc.getContentId(player) !== npcId ||
+              !player.getLocation().isWithinDistance(npc.getLocation(), MARTIN_CELL_REACH)) return;
+            player.setMobileInteraction(npc);
+            player.setPositionToFace(npc.getLocation());
+            handleTalk(event);
+            if (player.getDialogueManager().isActive()) {
+              npc.setMobileInteraction(player);
+              npc.setPositionToFace(player.getLocation());
+            }
+          }, undefined, { failWhenUnreachable: true });
+          return true;
+        }
       }
       const variant = martinVariant(player);
       if (!variant) return false;
@@ -1600,10 +1626,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       }
       if (text.includes("Evil only triumphs when the good do nothing") && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
         event.before = () => {
-          const currentStage = stageOf(player);
-          if (currentStage < STAGE_MEETING || currentStage >= STAGE_ACCORD ||
-            helpedValue(player, "lovakengj") < HELPED_TASK_STARTED.lovakengj ||
-            countAttribute(player, MARTIN_PRISON_ATTRIBUTE)) return;
+          if (!canTalkToJailedMartin(player) || countAttribute(player, MARTIN_PRISON_ATTRIBUTE)) return;
           player.setAttribute(MARTIN_PRISON_ATTRIBUTE, 1);
           sendHelped(player, "lovakengj");
         };

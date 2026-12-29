@@ -1,10 +1,12 @@
 "use strict";
 
 /**
- * How live shows the lines of Forgettable Tale...'s page: the chat head of each recorded one (data/chatheads.json, by speaker and
- * the transcript's words), and its words where the transcript has them otherwise. From rsprox.com
- * 3038ef54154c46ea9989051591be23bb (A), f0da29f3acf84751a16bf9cf54d3e906 (B) and 327b24a21c014aa1ae5d4efdccc117b8 (C), alike
- * wherever two of them have a line. A line none of them has keeps the default head.
+ * How live shows the lines of Forgettable Tale...'s page: the chat head of each recorded one, and its words where the transcript has
+ * them otherwise. data/chatheads.json has the heads by the NPC talked to, the speaker and the words as said, from rsprox.com
+ * 3038ef54154c46ea9989051591be23bb (A), f0da29f3acf84751a16bf9cf54d3e906 (B), 327b24a21c014aa1ae5d4efdccc117b8 (C),
+ * 138051431dec44398b88a3d836df84a0 (D) and 462c4b27737d454a9931ec754ad71435 (F), alike wherever two of them have a line. Its 2408 is
+ * the drunken dwarf, whose spawn the recordings name (3198), and its 2227 whoever is not there: the Red Axe's own, or nobody. Any
+ * other line, or the same one with another NPC, keeps the default head.
  */
 const HEADS = require("./data/chatheads.json");
 
@@ -27,9 +29,9 @@ const WORDS = new Map([
 ]);
 
 /**
- * The director greets a member of his company in one of his four usual ways (The Giant Dwarf's transcript): the first in
- * C t429 (Blue Opal) and A t6167 (Yellow Fortune), the last in B t15048 (Yellow Fortune). The quest's page has another line,
- * which none of the three have.
+ * How the director greets a member of his company. Recorded: Blue Opal's with the first (C t429), Yellow Fortune's with the first (A
+ * t6167) and the last (B t15048). Ours by The Giant Dwarf's transcript, where any director has these four: the two in the middle, all
+ * four for each of the seven, and an even draw between them. The quest's page has another line, which no recording shows.
  */
 const GREETING = "Hello [player name]! Have you seen the statue? It looks beautiful! It's a pity it's been overshadowed by the departure of the Red Axe.";
 const GREETINGS = [
@@ -37,18 +39,12 @@ const GREETINGS = [
   "Welcome back, [player name], it's great to see you again!",
 ];
 
-const REQUEST = "[item]", COMPANY = "[company name]", DIRECTOR = `${COMPANY} Director`;
+const REQUEST = "[item]", COMPANY = "[company name]";
 /** The player's answer to the rowdy dwarf: the transcript's for most items, and live's for one that is easily had. */
 const HARD_TO_GET = "What?? Where am I going to get that!";
-const EASY_TO_GET = "Sure, let me just get that from the bank!", EASY_HEAD = 567;
+const EASY_TO_GET = "Sure, let me just get that from the bank!";
 
 module.exports = function createLines({ ItemDefinition, ItemIdentifiers: I, NpcIdentifiers: N }) {
-  /** The two directors recorded, each with his greetings' heads; the other five's lines keep the default head. */
-  const DIRECTORS = new Map([
-    [N.BLUE_OPAL_DIRECTOR_2, { [GREETINGS[0]]: 567 }], [N.YELLOW_FORTUNE_DIRECTOR_2, { [GREETINGS[0]]: 567, [GREETINGS[3]]: 568 }],
-  ]);
-  /** Of the speakers with several NPCs in the world, the one recorded; another of the name keeps the default head. */
-  const RECORDED = new Map([[DIRECTOR, [...DIRECTORS.keys()]], ["Cart conductor", [N.CART_CONDUCTOR_8]], ["Rowdy dwarf", [N.ROWDY_DWARF]], ["Gauss", [N.GAUSS]]]);
   /** Whose head the Red Axe's own have in their talk (A t6561-6651, C t808-898). */
   const RED_AXE = { "Red Axe Director": N.RED_AXE_DIRECTOR_3, "Red Axe Henchman": N.RED_AXE_HENCHMAN_2, "Ogre shaman": N.OGRE_SHAMAN_2 };
   /** The one item live asked for with that answer (A t1764-1768); a white apron got the transcript's (B t10689-10693). */
@@ -70,17 +66,16 @@ module.exports = function createLines({ ItemDefinition, ItemIdentifiers: I, NpcI
   function dress(event, { request, company }) {
     const raw = event.step.text ?? event.step.player ?? event.step.npc;
     const speaker = typeof event.step.player === "string" ? "player" : event.step.speaker;
-    if (RED_AXE[speaker] && HEADS[speaker]?.[raw]) event.speakerId = RED_AXE[speaker];
-    if (!RECORDED.has(speaker) || RECORDED.get(speaker).includes(event.npcId)) event.expression = HEADS[speaker]?.[raw] ?? event.expression;
-    if (raw === GREETING) {
-      const words = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
-      event.text = words.replace(COMPANY, () => company);
-      event.expression = DIRECTORS.get(event.npcId)?.[words] ?? event.expression;
-    }
-    else if (raw.includes(REQUEST)) event.text = raw.replace(REQUEST, () => requestPhrase(request()));
-    else if (raw === HARD_TO_GET && EASY.has(request())) Object.assign(event, { text: EASY_TO_GET, expression: EASY_HEAD });
-    else if (raw.includes(COMPANY)) event.text = raw.replace(COMPANY, () => company);
-    else if (WORDS.has(raw)) event.text = WORDS.get(raw);
+    let words = WORDS.get(raw) ?? raw;
+    if (raw === GREETING) words = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+    else if (raw.includes(REQUEST)) words = raw.replace(REQUEST, () => requestPhrase(request()));
+    else if (raw === HARD_TO_GET && EASY.has(request())) words = EASY_TO_GET;
+    words = words.replace(COMPANY, () => company);
+    if (words !== raw) event.text = words;
+    const head = HEADS[event.npcId]?.[speaker]?.[words.trim().replaceAll("  ", " ")];
+    if (head === undefined) return;
+    event.expression = head;
+    if (RED_AXE[speaker]) event.speakerId = RED_AXE[speaker];
   }
 
   return { dress, requestPhrase };

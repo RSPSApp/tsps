@@ -1,5 +1,8 @@
 [
   {"name": "Scythe of Vitur", "placeholderOf": 22325, "items": [22486]},
+  {"name": "Sanguinesti staff", "placeholderOf": 22323, "items": [22481]},
+  {"name": "Cowbell amulet", "placeholderOf": 33104, "items": [33103]},
+  {"name": "Onions(10)", "placeholderOf": 5458, "items": [5444]},
   {"name": "Toxic blowpipe", "placeholderOf": 12926, "items": [12924]},
   {"name": "Magma helm", "placeholderOf": 13199, "items": [13198]},
   {"name": "Venator bow", "placeholderOf": 27610, "items": [27612]},

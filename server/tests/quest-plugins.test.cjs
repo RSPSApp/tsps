@@ -13476,14 +13476,18 @@ test('Rescued Silif acknowledges the rescue before quest completion', () => {
 
 
 test('Silif’s unlocked cell visibly opens and leaves a walkable exit', () => {
- const {api,handlers,player}=movarioFixture(),changed=[];let progress=490;
- api.core={...api.core,ObjectManager:{deregister:(o)=>changed.push(['remove',o.getId()]),register:o=>changed.push(['add',o.getId(),o.getLocation().getX(),o.getLocation().getY(),o.getFace()])}};
+ const {api,handlers,player}=movarioFixture(),changed=[],tasks=[];let progress=490;
+ player.getLocation=()=>new api.core.Location(4131,4791,2);
+ let crossing=null;player.getForceMovement=()=>crossing;player.setForceMovement=move=>crossing=move;
+ player.getCombat=()=>({reset(){}});player.getMovementQueue=()=>({reset(){}});
+ api.core={...api.core,TaskManager:{submit:t=>tasks.push(t)},ObjectManager:{deregister:(o)=>changed.push(['remove',o.getId()]),register:o=>changed.push(['add',o.getId(),o.getLocation().getX(),o.getLocation().getY(),o.getFace()])}};
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress,advance:(p,n)=>progress=Math.max(progress,n)});
  const open=handlers.objects.find(h=>h.name==='Gate').options.Open;
  const object=new api.core.GameObject(53443,new api.core.Location(4132,4791,2),0,0,null);
  assert.equal(open({player,objectId:53443,object}),true);assert.equal(progress,520);
- assert.deepEqual(changed,[['remove',53443],['add',53444,4131,4791,1]]);
- assert.equal(player.position,null,'opening the gate leaves movement to the player');
+ assert.deepEqual(changed,[['remove',53443],['add',38848,4132,4791,0],['add',53444,4131,4791,1]]);
+ assert.equal(player.position,null,'the opener on the tile beside the gate is stepped across, not teleported');
+ assert.equal(crossing.getEnd().getX(),1,'one tile east, into the cell');assert.equal(tasks.length,2,'the step across and the close');
 });
 
 

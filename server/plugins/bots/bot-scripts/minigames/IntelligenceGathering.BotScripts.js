@@ -153,7 +153,17 @@ const intelligenceGathering = {
         if (!loc) throw new Error("The information board is not in sight");
         const since = read.tick();
         write.interactLoc(loc.x, loc.y, loc.id, board.option);
-        await actions.waitForCondition(() => report(ctx, since) !== null, BOARD_TICKS).catch(() => null);
+        const calledOver = () => read.getDialog() !== null;
+        await actions.waitForCondition(() => report(ctx, since) !== null || calledOver(), BOARD_TICKS).catch(() => null);
+        // She wants a word before anyone touches her board: said once, and the board is free from then on.
+        if (report(ctx, since) === null && calledOver()) {
+          const { pays } = state.facts;
+          await actions.dismissBlockingUI();
+          await go(ctx, tile(pays.at), 2, pays.npc);
+          await ask(sdk, pays);
+          await talk(sdk, [], () => !calledOver(), TALK_TICKS);
+          return undefined;
+        }
         await actions.waitForTicks(1);
         const meeting = report(ctx, since);
         if (!meeting) throw new Error("The board's report says nothing it knows");

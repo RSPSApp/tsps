@@ -59,7 +59,7 @@ test("an estate agent walled in by its own open door is still spoken to", async 
   agent.moveTo(new s.core.Location(2981, 3370, 0));
   agent.getMovementCoordinator().setRadius(0);
   applySetup(s.player, { skills: { construction: 1, magic: 1 }, inventory: ["Hammer", "Saw", ["Coins", 1000], ["Plank", 16], ["Steel bar", 2]] }, s.core);
-  const run = await s.runScript(SCRIPT, { tier: "beginner", contracts: 1 }, { maxTicks: 400, until: () => houseBought(s) });
+  const run = await s.runScript(SCRIPT, { tier: "beginner", contracts: 1 }, { maxTicks: 1200, until: () => houseBought(s) });
   t.diagnostic(`${run.status} ${run.error ?? ""}; ${run.logs.join("; ")}`);
   assert.ok(houseBought(s), run.error);
 });

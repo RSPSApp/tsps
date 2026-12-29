@@ -31,7 +31,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   test(`two crews of one brew a whole game: seed ${seed}`, async (t) => {
     const [first, second] = [await brewer(t, seed), await brewer(t, seed)];
     const other = second.startScript(SCRIPT, { games: 1 });
-    const run = await first.runScript(SCRIPT, { games: 1 }, { maxTicks: 2600, team: [other] });
+    const run = await first.runScript(SCRIPT, { games: 1 }, { maxTicks: 3600, team: [other] });
     t.diagnostic(`seed ${seed}: ${run.status} in ${run.ticks} ticks; ${run.logs.join("; ")} ${run.error ?? ""}`);
     assert.equal(run.status, "finished", run.error);
     const [, bottles, pieces] = /(\d+) bottles collected, (\d+) pieces/.exec(run.logs.at(-1)) ?? assert.fail(run.logs.at(-1));

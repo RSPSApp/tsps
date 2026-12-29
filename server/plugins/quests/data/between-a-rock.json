@@ -58,10 +58,14 @@
     "end": "Just as you feel your neck is about to snap, you take off your helmet."
   },
   "fireWalls": {
-    "_note": "Jump-through: the player leaps over the flames (human_longjump, fire_jump), held for 23 ticks, then takes 5 damage as the camera comes back. The two recorded jumps into the Being's ring also pan the camera. Ticks 3517-3540, 4123-4146, 5571-5594.",
+    "_note": "Jump-through: the player leaps over the flames (human_longjump, fire_jump), held for 23 ticks, then takes 5 damage as the camera comes back. The recorded approaches into the ring pan the camera. The diagonal approaches place the player on the far tile at takeoff (world 512 ticks 3955-3978 and world 307 ticks 4605-4628). Ticks 3517-3540, 4123-4146, 5571-5594.",
     "damage": 5,
     "landTicks": 23,
     "jumps": [
+      { "wall": [2389, 4952], "from": [2390, 4952], "to": [2388, 4953], "angle": 512, "placeAtTakeoff": true,
+        "pan": [[4, [2393, 4953, 500], [2373, 4953, 100], [2382, 4953, 500]], [11, null, [2368, 4960, 100], [2382, 4967, 500]]] },
+      { "wall": [2356, 4974], "from": [2356, 4975], "to": [2357, 4974], "angle": 1536, "placeAtTakeoff": true,
+        "pan": [[4, [2354, 4977, 500], [2364, 4967, 100], [2361, 4971, 500]], [11, null, [2367, 4960, 100], null]] },
       { "wall": [2388, 4967], "from": [2389, 4967], "to": [2387, 4967], "angle": 512,
         "pan": [[4, [2392, 4967, 500], [2373, 4967, 100], [2378, 4967, 500]], [11, null, [2368, 4959, 100], [2373, 4942, 500]]] },
       { "wall": [2352, 4945], "from": [2351, 4945], "to": [2353, 4946], "angle": 1536,

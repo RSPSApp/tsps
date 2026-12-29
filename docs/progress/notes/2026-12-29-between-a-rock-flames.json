@@ -1,0 +1,38 @@
+{
+  "item": "Quests/Between a Rock...",
+  "note": "2026-12-29, fix/between-a-rock-rsprox-parity: two diagonal Wall of flame approaches now place and face the player on the recorded tile at takeoff and pan the camera along the recorded path (rsprox.com 0aa6caa37b274465b89edc1f63b2a2e1 t3954-3978 and 899ba6a316784982b8fd5f07b66d29cf t4604-4628). Tested in server/tests/between-a-rock-flames.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:899ba6a316784982b8fd5f07b66d29cf",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": ["Wall 5978 at 2356,4974 from 2356,4975 to 2357,4974 facing east at t4605. The camera moves at t4609, changes only its look target at t4616 and resets with 5 damage at t4628."]
+          },
+          {
+            "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 512",
+            "qualifiesForTargetMode": true,
+            "covered": ["Wall 5978 at 2389,4952 from 2390,4952 to 2388,4953 facing west at t3955. The camera moves at t3959 and t3966 and resets with 5 damage at t3978."]
+          }
+        ],
+        "notes": "Each approach has its own destination, facing and camera path. Only the two recorded starting tiles use the new paths.",
+        "removeUncovered": ["Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."],
+        "uncovered": [
+          "Other wall approaches, interrupted jumps, timer expiry and recovery after logout need further verification.",
+          "Page recovery, forging, cannon and puzzle interruptions, mining taunts, Avatar spawn positions, other combat branches and repeat visits remain outside these two crossings."
+        ]
+      }
+    ]
+  }
+}

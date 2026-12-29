@@ -93,16 +93,25 @@ function takePlainRunes(player, runeId, amount) {
   });
 }
 
+// Choosing an element makes the staff feel a way with synth 2230, whether it changes or
+// already is that element (rsprox 2794, rev 229: air->light at t974 with the staff
+// unchanged, air->water damp at t2753, water->earth heavy at t2842, earth->fire hot at t2861).
+const STAFF_FEELS = { Air: "light", Water: "damp", Earth: "heavy", Fire: "hot" };
+const STAFF_FEEL_SOUND = 2230;
+
 /** `used` is the staff the player used on the ball; it changes when still held, else the first copy does. */
 function changeStaff(player, itemId, staff, element, used) {
   const into = staff.ids[element];
-  if (into === itemId || !player.getInventory().contains(itemId)) return;
+  if (!player.getInventory().contains(itemId)) return;
   // Only plain runes pay: a preset (untradeable, unbankable) rune never pays for a tradeable staff's change.
-  if (staff.cost && plainRunes(player, RUNES[element]) < staff.cost) {
+  if (into !== itemId && staff.cost && plainRunes(player, RUNES[element]) < staff.cost) {
     return say(player, player.getInventory().getAmount(RUNES[element]) >= staff.cost
       ? "Preset items cannot be used for this."
       : `You need ${staff.cost.toLocaleString("en-US")} ${element.toLowerCase()} runes to change that staff.`);
   }
+  player.sendMessage(`The staff feels very ${STAFF_FEELS[element]} for a moment.`);
+  player.getPacketSender().sendSound(STAFF_FEEL_SOUND, 1, 0);
+  if (into === itemId) return;
   if (staff.cost) takePlainRunes(player, RUNES[element], staff.cost);
   // In place (setId keeps the staff's meta: a preset staff stays preset in its new element).
   const items = player.getInventory().getItems?.();

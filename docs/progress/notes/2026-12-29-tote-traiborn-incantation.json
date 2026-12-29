@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Temple of the Eye",
+  "note": "2026-12-29, https://github.com/RSPSApp/tsps/pull/11339: Traiborn's incantation answer advances the quest even if the player leaves Sedridor after his incantation line at stage 65, before the conversation reaches stage 70. The merged PR verified both starting stages with a real player and dialogue. The verification did not include a client playthrough. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/temple-of-the-eye-traiborn-after-early-leave.test.cjs"
+  ]
+}

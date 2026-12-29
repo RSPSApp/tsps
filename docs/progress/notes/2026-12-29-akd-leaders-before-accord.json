@@ -1,0 +1,7 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-29, https://github.com/RSPSApp/tsps/pull/11340: Commander Fullore starts Rose's accord only after the player completes all five leaders' favours. The merged PR verified that talking before the favours are done keeps the meeting active. This is a server quest-stage check. The verification did not include a client playthrough. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/akd-leaders-helped.test.cjs"
+  ]
+}

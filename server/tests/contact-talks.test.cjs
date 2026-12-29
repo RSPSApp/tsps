@@ -93,9 +93,11 @@ async function beforeAgreement(f, agent) {
   await h.choose(f, agent === MAISA ? "Leela." : WEDGE);
   const last = agent === MAISA ? "Yes. No more secret messages" : "Menaphos wouldn't be happy";
   for (let i = 0; i < 6 && !h.shown(f)?.text.startsWith(last); i++) {
+    if (agent === MAISA) assert.equal(h.stage(f), agent.stage, h.shown(f)?.text);
     await h.continueLine(f);
   }
   assert.ok(h.shown(f)?.text.startsWith(last));
+  if (agent === MAISA) assert.equal(h.stage(f), agent.stage);
 }
 
 async function inventoryTab(f) {
@@ -176,8 +178,14 @@ for (const [name, agent] of Object.entries({ Maisa: MAISA, Osman: OSMAN })) {
       assert.deepEqual(answers, [packet.amount ?? packet.value]);
       assert.equal(h.stage(f), stage);
       assert.equal(h.shown(f), null);
-      await h.talk(f, f.agent);
-      assert.equal(h.shown(f)?.who, name);
+      if (agent === MAISA) {
+        await beforeAgreement(f, agent);
+        await h.continueLine(f);
+        assert.equal(h.stage(f), agent.stage + 10);
+      } else {
+        await h.talk(f, f.agent);
+        assert.equal(h.shown(f)?.who, name);
+      }
     });
   }
 
@@ -312,3 +320,60 @@ test("Osman can be asked again after the player gives up", async (t) => {
   await h.converse(f, () => h.choose(f, WEDGE));
   assert.equal(h.stage(f), 70);
 });
+
+// Read the stage and dialogue text from frames written to the player's channel.
+function listen(f) {
+  const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
+  const session = f.player.getSession();
+  session.flushPackets();
+  const wire = [];
+  session.channel.send = (data) => {
+    const buffer = Buffer.from(data);
+    for (let at = 0; at < buffer.length;) {
+      const opcode = buffer[at++];
+      let size = SERVER_PACKET_LENGTHS[opcode];
+      assert.notEqual(size, undefined);
+      if (size === -1) size = buffer[at++];
+      else if (size === -2) { size = buffer.readUInt16BE(at); at += 2; }
+      const p = buffer.subarray(at, at += size);
+      if ((opcode === 40 || opcode === 41) && p.readUInt16BE() === 964) {
+        wire.push((opcode === 40 ? p[2] : p.readInt32BE(2)) & 255);
+      }
+      if (opcode === 42 && p.readUInt16BE() === 3274) wire.push(p.readInt32BE(2));
+      if (opcode === 105 && [217, 231].includes(p.readUInt16BE()) && p.readUInt16BE(2) === 6) {
+        wire.push(p.subarray(4).toString("latin1").split("\0")[0].replace(/<br>/g, " ").replace(/\s+/g, " "));
+      }
+    }
+    return true;
+  };
+  return () => { session.flushPackets(); return wire.splice(0); };
+}
+
+function agreementTests(name, agent, words, tick) {
+  test(`${name} waits for the agreement line at t${tick}`, async (t) => {
+    const f = actor(t, agent);
+    await beforeAgreement(f, agent);
+    const read = listen(f);
+    await h.continueLine(f);
+    const packets = read();
+    assert.equal(h.stage(f), agent.stage + 10);
+    assert.ok(packets.includes(agent.stage + 10), JSON.stringify(packets));
+    assert.ok(packets.some((value) => typeof value === "string" && value.startsWith(words)), JSON.stringify(packets));
+  });
+
+  test(`${name} interrupted before t${tick} can resume without a relog`, async (t) => {
+    const f = actor(t, agent);
+    await beforeAgreement(f, agent);
+    const stale = reply(f);
+    f.player.moveTo(f.player.getLocation().clone());
+    await send(f, stale);
+    h.ticks(f, 2);
+    assert.equal(h.stage(f), agent.stage);
+    assert.equal(h.shown(f), null);
+    await beforeAgreement(f, agent);
+    await h.continueLine(f);
+    assert.equal(h.stage(f), agent.stage + 10);
+  });
+}
+
+agreementTests("Maisa", MAISA, "Alright. I'll go to Al Kharid", 1600);

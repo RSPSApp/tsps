@@ -255,7 +255,7 @@ const canonicalMaisaQuiz = [
   { type: 'condition', text: 'If one answer is right:', id: 'PeJYOi',
     steps: [{ npc: "You'll have to do better than that." }, { type: 'end' }] },
   { type: 'condition', text: 'If both answers are right:', id: 'qEP0VV',
-    steps: [{ npc: 'Fair enough.' }, { type: 'end' }] },
+    steps: [{ npc: 'Fair enough.' }, { player: "Alright. I'll go to Al Kharid and see what I can do." }, { type: 'end' }] },
 ];
 
 function playCanonicalQuiz(answers) {

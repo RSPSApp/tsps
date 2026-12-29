@@ -673,14 +673,6 @@ module.exports = function registerContactQuest(api) {
     }
   }
 
-  /** Fired once a condition branch has been chosen (the wiki guard passed). */
-  function handleConditionChosen(event) {
-    const { player, npcId, stepId } = event;
-    if (MAISA_NPC_IDS.has(npcId) && stepId === "qEP0VV") {
-      quest.setStage(player, STAGE_MAISA_CONVINCED);
-    }
-  }
-
   // ==========================================================================
   // Choices
   // ==========================================================================
@@ -752,6 +744,8 @@ module.exports = function registerContactQuest(api) {
     [new Set([JEX_NPC_ID]), "Oh, it's also very dark down there.", (player) => advance(player, STAGE_JEX_TOLD)],
     // 1574: met_maisa as "That's right... I'm Maisa." is continued.
     [MAISA_NPC_IDS, "That's right... I'm Maisa.", (player) => sendVarbit(player, VARBIT_MET_MAISA), "after"],
+    // 1600: after the quiz, the player agrees to fetch Osman.
+    [MAISA_NPC_IDS, "Alright. I'll go to Al Kharid and see what I can do.", (player) => advance(player, STAGE_MAISA_CONVINCED)],
     // 1743: osman_told on "So, you've convinced Maisa...".
     [new Set([OSMAN_NPC_ID]), "So, you've convinced Maisa", (player) => sendVarbit(player, VARBIT_OSMAN_TOLD)],
     // 2082: osman_met on "Give me two hours."
@@ -769,6 +763,7 @@ module.exports = function registerContactQuest(api) {
     const previous = {
       [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_STARTED, STAGE_CUTSCENE_1_DONE],
       [STAGE_JEX_TOLD]: [STAGE_ASKED_ABOUT_TUNNELS],
+      [STAGE_MAISA_CONVINCED]: [STAGE_JEX_TOLD, STAGE_BODY_SEARCHED],
     }[stage] ?? [];
     if (previous.includes(quest.getStage(player))) quest.setStage(player, stage);
   }
@@ -1397,7 +1392,6 @@ module.exports = function registerContactQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-drops:location", placeKeris);

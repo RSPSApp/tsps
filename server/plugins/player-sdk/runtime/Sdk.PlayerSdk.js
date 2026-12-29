@@ -277,11 +277,17 @@ class PlayerSDK {
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
     if (!needs.length) return yield* planned(unrestricted);
+    // Each search snapshots the scene separately. A gate can shut for the second search and reopen before it finishes.
+    const restrictedGround = travel.groundOf(p, { failed });
     const route = yield* search({ exact, failed });
     if (route) return yield* planned(route);
     // A way is known past requirements, so what this player lacks is known too, whether or not this second search reached its bound
     // (review #9192: Karamja, the Crafting Guild and Neitiznot answered "search-limit" and walkTo "cant_reach", not what to get).
-    return (yield* (viaTeleport({ exact, failed }) ?? none())) || remember(mine, { result: "needs-requirements", needs }, { ground });
+    const teleport = yield* (viaTeleport({ exact, failed }) ?? none());
+    if (teleport) return teleport;
+    const lacks = { result: "needs-requirements", needs };
+    if (restrictedGround !== ground || travel.groundOf(p, { failed }) !== ground) return lacks;
+    return remember(mine, lacks, { ground });
   }
 
   /**

@@ -70,7 +70,7 @@ const PLACES = {
   "Sorceress's Garden": [2911, 5470, 0],
   "a seasonal garden": [2890, 5470, 0],
   "Soul Wars waiting area": [2195, 2842, 0],
-  "Trouble Brewing waiting room": [3802, 3013, 0],
+  "Trouble Brewing waiting room": [3820, 3016, 0],
 };
 
 for (const [name, at] of Object.entries(PLACES)) {
@@ -97,6 +97,15 @@ test("Nomad's camp beside the waiting area shows the pet", async (t) => {
   const f = actor(t), n = await follower(f);
   go(f, n, [2206, 2858, 0]);
   assert.equal(n.isVisible(), true);
+  assert.equal(hiddenLines(f), 0);
+});
+
+test("the ground beside Trouble Brewing's waiting rooms shows the pet", async (t) => {
+  const f = actor(t), n = await follower(f);
+  for (const at of [[3802, 3013, 0], [3824, 3013, 0]]) {
+    go(f, n, at);
+    assert.equal(n.isVisible(), true, String(at));
+  }
   assert.equal(hiddenLines(f), 0);
 });
 

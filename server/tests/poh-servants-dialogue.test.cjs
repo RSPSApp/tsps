@@ -7,7 +7,7 @@
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { before, after, test } = require("node:test");
+const { before, after, test, mock } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -17,7 +17,14 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 let core, I, N, Servants, Instance, Core, Ids, PAY, TYPE, LAST;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  const config = require("../dist/game/definition/WorldDefinition");
+  const readConfig = config.readWorldConfig;
+  const noAdmin = mock.method(config, "readWorldConfig", (...args) => {
+    const actual = readConfig(...args);
+    return { ...actual, plugins: { ...actual.plugins, PvpMode: false, TutorialIsland: false, WorldAdmin: false } };
+  });
+  try { PM.loadFromDirectory(path.resolve(__dirname, "../plugins")); }
+  finally { noAdmin.mock.restore(); }
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   N = core.NpcIdentifiers;

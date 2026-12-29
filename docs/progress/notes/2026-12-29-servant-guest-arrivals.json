@@ -1,0 +1,49 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-29, branch fix/house-servant-drinks: a guest's manual servant conversation consumes that visit's pending greeting, including releasing a current approach, while other arriving guests still receive their greeting. Verified through the native NPC option listener, real MovementQueue, players and house instances in server/tests/poh-servant-load.test.cjs. Task statuses unchanged. Arrival scope and the shared direct-talk greeting follow rsprox 230/911210 t14-19, 911215 t19-26 and 911218 t34-35; the exact multi-guest sequence is not directly captured.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "rsprox": [
+          {
+            "id": "911210",
+            "visibility": "public",
+            "revision": 230,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "House entry at t14, Rick's arrival greeting and bow animation 858 at t19."
+            ],
+            "captureDate": "2025-04-29"
+          },
+          {
+            "id": "911215",
+            "visibility": "public",
+            "revision": 230,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "House entry at t19, Cook's arrival greeting and bow animation 858 at t26."
+            ],
+            "captureDate": "2025-05-04"
+          },
+          {
+            "id": "911218",
+            "visibility": "public",
+            "revision": 230,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An item used on the Demon butler at t34 opens the same guest greeting with bow animation 858 at t35."
+            ],
+            "captureDate": "2025-05-09"
+          }
+        ],
+        "uncovered": [
+          "The exact ordering of manual conversation and queued greetings when two guests arrive together has no direct capture in this change."
+        ]
+      }
+    ]
+  }
+}

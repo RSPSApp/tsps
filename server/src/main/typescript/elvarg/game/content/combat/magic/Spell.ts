@@ -234,6 +234,11 @@ export abstract class Spell {
             const equipment = this.equipmentRequired(player);
             if (Array.isArray(equipment) && equipment.length > 0 && !player.getEquipment().containsAllItem(equipment)) {
                 player.sendMessage(this.missingEquipmentMessage(player));
+                // rsprox_transcripts/235/03344.txt tick 5691: the refused autocast goes off with the line.
+                if (player.getCombat().getAutocastSpell() === (this as Spell)) {
+                    const { Autocasting } = require("./Autocasting");
+                    Autocasting.clearForRefusal(player);
+                }
                 player.getCombat().setCastSpell(null);
                 player.getCombat().reset();
                 return false;

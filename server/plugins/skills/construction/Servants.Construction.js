@@ -322,9 +322,11 @@ function bankCargo(player) {
 /** Also called by the instance leave hook: teleporting and disconnecting cannot strand cargo. */
 function leaveServantHouse(player, house) {
   // POH cups/drinks cannot be taken out of the house (including through a teleport).
-  for (const id of HOUSE_ITEMS) {
-    const amount = player.getInventory().getAmount(id);
-    if (amount) player.getInventory().delete(id, amount);
+  if (player.getPrivateArea() === house) {
+    for (const id of HOUSE_ITEMS) {
+      const amount = player.getInventory().getAmount(id);
+      if (amount) player.getInventory().delete(id, amount);
+    }
   }
   if (house.owner !== player) return;
   const runtime = runtimes.get(player);
@@ -977,6 +979,14 @@ function bow(npc, guest, delay = 0) {
  */
 function guestTalk(guest, runtime) {
   if (runtime.due !== undefined || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner))) { guest.sendMessage("The servant is busy."); return; }
+  if (runtime.arrivals) {
+    if (runtime.arrivals[0].guest === guest) {
+      runtime.npc.getMovementQueue().reset();
+      runtime.npc.setScriptedMovement(false);
+    }
+    runtime.arrivals = runtime.arrivals.filter(arrival => arrival.guest !== guest);
+    if (!runtime.arrivals.length) runtime.arrivals = undefined;
+  }
   const def = definition(runtime.house.save), head = runtime.npc.getId();
   const reply = (line, situation, action) => () => { if (withGuest(guest, runtime)) converse(guest, [playerSays(line), npcSays(def, situation, head)], action); };
   const out = ["Can you show me out?", reply("guestOut", "guestOut", () => showOut(guest, runtime))];

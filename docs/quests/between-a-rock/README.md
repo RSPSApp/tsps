@@ -92,15 +92,25 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   +33 with cam_shake (0, 10) and sound 1405; +39, +43; the helmet's warning with its continue at +48
   (3295-3343). Later landings show only the warning (3738).
 - **The helmet's time:** varbit 309 starts at 800 when the warning is continued and drops by 25
-  every 25 ticks; the messages come at 700, 550, 400, 300, 200 and 100 (3350-4479). Taking the helmet
+  every 25 ticks. The timer drops on landing in both recordings. The next drop coincides with the
+  end of the Being's dialogue on world 512 (3978 to 4003, +25) and world 307 (4628 to 4670, +42).
+  We infer a pause for all jumps, a new interval on landing and a hit queued before expiry.
+  Neither recording isolates an idle interval. The [transcript](https://oldschool.runescape.wiki/w/Transcript:Between_a_Rock...)
+  gives warnings at 50 and 25 remaining and removal at 0. Earlier messages come at
+  700, 550, 400, 300, 200 and 100 (3350-4479). Taking the helmet
   off: "The world turns black..." and the player at 2825,10171 (3679); gold carried is gone, with
   its box (5757).
 - **The Being:** while gold is mined it speaks (chat with continue, cam_shake and sound 1405), the
   camera reset as the line goes (3381-3454). Gold rocks and veins come back after 9 ticks; the veins
   (5989-5991) use the wall swing and go to `dwarf_gold_depleted` (3389).
-- **Walls of flame:** Jump-through leaps two tiles (`human_longjump` delay 20, sound 1407, "You close
-  your eyes and leap through the flames! Ouch!"), the player held 23 ticks, then 5 damage; the two
-  jumps into the ring pan the camera (3517-3540, 4123-4146, 5571-5594). The centre flames: "The flames
+- **Walls of flame:** Jump-through crosses the wall (`human_longjump` delay 20, sound 1407, "You close
+  your eyes and leap through the flames! Ouch!"), the player held 23 ticks, then 5 damage; the
+  recorded approaches pan the camera (3517-3540, 4123-4146, 5571-5594). Two additional diagonal
+  approaches place the player across the wall as the jump starts. From 2390,4952 the player faces
+  west at 2388,4953. From 2356,4975 the player faces east at 2357,4974 and only the look target
+  changes on the second pan. See revision 243 [world 512](https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=3954&to=3978#t3955)
+  and [world 307](https://rsprox.com/recordings/899ba6a316784982b8fd5f07b66d29cf/?from=4604&to=4628#t4605).
+  The centre flames: "The flames
   are too hot in the centre!"; Talk-to on them is the Being, the room shaking on its first line.
 - **The Avatar** appears at 2375,4951 facing the player with a hint arrow after the Being's last line
   (3574). Its death takes the player out the next tick: the helmet into the inventory or dropped ("You

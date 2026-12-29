@@ -238,6 +238,11 @@ for (const name of ["INFERNAL_PICKAXE", "CRYSTAL_PICKAXE", "_3RD_AGE_PICKAXE"]) 
         a.p.getSkillManager().setMaxLevels(skill, 99, false);
         a.p.getSkillManager().setCurrentLevels(skill, 99, false);
       }
+      // A crystal pickaxe is gated behind Song of the Elves (quest:can-equip): complete it for that case.
+      if (name === "CRYSTAL_PICKAXE") {
+        const sote = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "song_of_the_elves");
+        assert.ok(sote); sote.setStage(a.p, sote.completionValue);
+      }
       a.p.getInventory().setItem(0, new core.Item(id, 1));
     }, { type: "object_option", id: 26188, x: tile[0], y: tile[1], clickType: 1 });
     assert.equal(seen[0].handled, true);

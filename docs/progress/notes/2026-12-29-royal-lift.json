@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-29, branch fix/royal-lift: the lift lowers again after the player leaves the caves with it at the top. Verified by server/tests/royal-trouble-lift-left-up.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/royal-trouble-lift-left-up.test.cjs"
+  ]
+}

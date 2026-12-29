@@ -1457,7 +1457,7 @@ test('Fremennik Trials: Peer offers and performs his bank spell when talked to a
   });
   Object.assign(h.player, {
     getInventory: () => container(items), getEquipment: () => container([]),
-    getBank: () => ({ contains: () => false, getFreeSlots: () => 800, refreshItems() {} }),
+    getBank: () => ({ contains: () => false, getItems: () => [], getFreeSlots: () => 800, refreshItems() {} }),
     isSearchingBank: () => false, getCurrentBankTab: () => 0,
   });
   // The talk's own check follows the line, and the spell comes after it.

@@ -65,7 +65,8 @@ Ask two questions:
 | Several discrepancies come from one quest, activity or recorded run | Usually one PR, with a commit and a listed outcome for each. |
 | One of those changes is much larger, riskier or needs a maintainer's decision | Give it its own PR so the rest isn't held up. Link the two. |
 | Two changes share a file but have independent behaviour, risks and tests | Separate PRs are fine. Say how they overlap. |
-| Unrelated features or fixes | Separate PRs. |
+| Several small, low-risk fixes of the same kind, such as NPC talks, item requirements or weapon stats | One PR of about 5 to 10, even across different quests or items, with a listed outcome and source for each. |
+| Other unrelated features or fixes | Separate PRs. |
 | CI fails, or review finds another edge case | Same PR. |
 
 There is no file, line or per-quest limit. Split a PR when its parts can be judged independently and a reviewer would find that easier. Combine PRs when a reviewer would otherwise load the same context repeatedly.
@@ -73,6 +74,8 @@ There is no file, line or per-quest limit. Split a PR when its parts can be judg
 **Good:** one quest PR corrects the start message, start tick and cancelled-dialogue behaviour, with three commits, three test cases and one set of recordings. A pathfinding bug found on the same run gets its own PR and reproduction.
 
 **Poor:** five PRs opened together each change one line of dialogue in that quest file, cite the same recordings and don't mention each other. Equally poor: one PR combines the quest, a renderer change and a bank feature, so none can merge until all are right.
+
+Every PR gets its own review and test run, so ten one-line fixes in ten PRs take far longer to merge than the same ten in one. If one fix in a group turns out to need more work, move it to its own PR so the rest can merge.
 
 ### Dependent PRs
 
@@ -237,6 +240,7 @@ If my own PR covers it, continue on that PR.
 Work on one branch from current upstream/main. Preserve unrelated local changes.
 Submit the smallest complete, cohesive, independently verifiable change: keep
 related fixes, tests, docs and corrections together and explain any split.
+Put small, low-risk fixes of the same kind in one PR of about 5 to 10.
 Verify it alone on current main and follow server/docs/agents/self-review.md.
 Stage paths by name. Write the PR body from .github/pull_request_template.md.
 Report isolated and combined results separately, and list what you did not verify.

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Beneath Cursed Sands",
+  "note": "2026-12-29, branch fix/bcs-crate: the High Priest gives his hand-in talk even without the crate in the pack. Verified by server/tests/beneath-cursed-sands-crate-talk.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/beneath-cursed-sands-crate-talk.test.cjs"
+  ]
+}

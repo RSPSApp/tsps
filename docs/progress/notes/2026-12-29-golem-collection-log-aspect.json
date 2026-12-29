@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Golem crafting",
+  "note": "2026-12-29: the collection-log aspect is corrected to its implemented state — the activity emits collection-log:obtain for the gift reward on completion, so a Jeweller's chisel gift fills its collection log slot and a gem does not; the earlier 'emits no collection-log:obtain' line predates that wiring. No code change: verified by server/tests/golem-crafting.test.cjs (the gift's Jeweller's chisel test), passing on current main.",
+  "implementedIn": [
+    "server/tests/golem-crafting.test.cjs"
+  ]
+}

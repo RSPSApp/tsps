@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-29, branch fix/sote-siege-talk: talking to Elena during the siege no longer skips it, and the chapter-20 progress is shown without a relog. Verified by server/tests/sote-chapter20-varbit.test.cjs, server/tests/sote-siege-elena.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/sote-chapter20-varbit.test.cjs",
+    "server/tests/sote-siege-elena.test.cjs"
+  ]
+}

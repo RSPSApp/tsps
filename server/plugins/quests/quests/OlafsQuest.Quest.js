@@ -97,6 +97,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   const FIRE_ANIMATION_ID = 733;
   const FIRE_SOUND = 2596;
 
+  const POST_VARIANT = "standard-dialogue-after-the-graveyard"; // his own page, after the quest
   const TRIALS_INCOMPLETE_VARIANT = "starting-off-if-the-fremennik-trials-has-not-been-completed";
   const START_VARIANT = "starting-off-if-the-fremennik-trials-has-been-completed";
   const NO_LOGS_VARIANT = "starting-off-talking-to-olaf-again-without-the-windswept-logs";
@@ -302,6 +303,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   }
 
   function selectOlafVariant(player) {
+    if (quest.isComplete(player)) return POST_VARIANT;
     const stage = quest.getStage(player);
     if (stage <= 0) {
       return fremennikTrialsComplete(player) ? START_VARIANT : TRIALS_INCOMPLETE_VARIANT;

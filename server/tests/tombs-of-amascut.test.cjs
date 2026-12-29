@@ -6461,7 +6461,7 @@ test('the seal swing starts on click+1, swings fully on click+3 and is hit a tic
   Object.assign(player, {
     getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, getCurrentLevel: () => 99, addExperiences() {} }),
     getEquipment: () => ({ getItems: () => [] }),
-    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
+    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getItems: () => [{ getId: () => Items.RUNE_PICKAXE, getAmount: () => 1 }], getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
     getMovementQueue: () => ({ size: () => 0 }),
   });
   room.stage = State.STAGE.STARTED;
@@ -7280,7 +7280,7 @@ test('the seal’s mining damage reaches both of the raid’s damage counters', 
   Object.assign(player, {
     getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126, getCurrentLevel: () => 99, addExperiences() {} }),
     getEquipment: () => ({ getItems: () => [] }),
-    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
+    getInventory: () => ({ contains: (id) => id === Items.RUNE_PICKAXE, getItems: () => [{ getId: () => Items.RUNE_PICKAXE, getAmount: () => 1 }], getValidItems: () => [], getFreeSlots: () => 1, adds() {}, delete() {} }),
     getMovementQueue: () => ({ size: () => 0 }),
   });
   room.stage = State.STAGE.STARTED;

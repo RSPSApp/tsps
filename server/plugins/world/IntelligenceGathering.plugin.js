@@ -211,6 +211,36 @@ function held(player) {
   return player.getInventory().getAmount(INTELLIGENCE);
 }
 
+const MANUAL_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS"];
+const MANUAL_LABELS = ["Attack", "Strength", "Defence", "Hitpoints"];
+
+/** Wiki experience table: floor(5/4 * (level^2/4 + 7*level)) under 72, floor(5/4 * 25 * level) from 72. */
+function trainingXp(level) {
+  return level < 72
+    ? Math.floor(5 / 4 * (level * level / 4 + 7 * level))
+    : Math.floor(5 / 4 * 25 * level);
+}
+
+/** Reading the manual offers one combat skill; the chosen one gains the table XP for its base level and the manual is used up. Base, not current: drained or boosted stats (and Hitpoints health left) must not change the reward. */
+function readManual({ player }) {
+  const inventory = player.getInventory();
+  if (inventory.getAmount(TRAINING_MANUAL) <= 0) return;
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.OptionDialogue(0, {
+      executeOption(option) {
+        // Close the menu on any choice, so a repeated click cannot spend a second manual.
+        player.getPacketSender().sendInterfaceRemoval();
+        const skill = core.Skill[MANUAL_SKILLS[Number(option) - 1]];
+        if (!skill) return;
+        if (player.getInventory().getAmount(TRAINING_MANUAL) <= 0) return;
+        player.getInventory().deleteNumber(TRAINING_MANUAL, 1);
+        const level = player.getSkillManager().getMaxLevel(skill);
+        player.getSkillManager().addExperiences(skill, trainingXp(level));
+      },
+    }, ...MANUAL_LABELS),
+  ));
+}
+
 function deliveryText(count) {
   return `Captain Ginea exchanges your ${count} intelligence ${count === 1 ? "document" : "documents"}`
     + ` for ${count === 1 ? "a training manual" : "training manuals"}.`;
@@ -286,6 +316,7 @@ function attach(pluginApi) {
   bossType = Math.random() < 0.5 ? BOSS_FEMALE : BOSS_MALE;
   pluginApi.onObjectInteraction("Information", { Check: checkBoard });
   pluginApi.onItemAction("Gang meeting info", { Read: readNote });
+  pluginApi.onItemAction("Training manual", { Read: readManual });
   pluginApi.onPlayerDealtDamage(playerAttack);
   pluginApi.onNpcDialogueVariant(onDialogueVariant);
   pluginApi.onNpcDialogueCondition(answerCondition);
@@ -312,6 +343,7 @@ module.exports = {
     BOSS_FEMALE, BOSS_MALE, SLOT_MS, MEETING_MS, DELIVER_STEP, DELIVERING_VARIANT, MEETINGS,
     isGinea, status, statusLine, checkBoard, spawn, despawn, tick, playerAttack, TALKED_ATTRIBUTE, hasTalked,
     held, noteSlot, readNote, deliveryText, onDialogueVariant, onItemOnNpc, onDialogueAction, answerCondition, onDialogueLine,
+    trainingXp, readManual, MANUAL_SKILLS, MANUAL_LABELS,
     get current() { return current; },
     set bossType(value) { bossType = value; },
   },

@@ -122,7 +122,9 @@ function setStored(player, kind, value) {
 }
 
 function quantityMode(player) {
-  const mode = Number(player.getAttribute(QUANTITY_ATTRIBUTE) ?? 0);
+  const saved = player.getAttribute(QUANTITY_ATTRIBUTE);
+  if (typeof saved !== "number" && typeof saved !== "string") return 0;
+  const mode = Number(saved);
   return QUANTITY_AMOUNTS.has(mode) || mode === MODE_X ? mode : 0;
 }
 
@@ -154,6 +156,13 @@ function near(player, npc) {
   return here.getZ() === there.getZ() && here.isWithinDistance(there, RESUME_DISTANCE);
 }
 
+// Other storage panels share this varbit, so restore it again on Exchange.
+function syncQuantity({ player }) {
+  const sender = player.getPacketSender();
+  const mode = quantityMode(player);
+  if (sender.getVarbit(QUANTITY_VARBIT) !== mode) sender.sendVarbit(QUANTITY_VARBIT, mode);
+}
+
 /** Exchange. */
 function open(event) {
   if (!unlocked(event, open)) return;
@@ -161,8 +170,7 @@ function open(event) {
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(SCRIPT_MODAL_BACKGROUND, [-1, -1]);
   for (const kind of KINDS) sendStored(player, kind);
-  const mode = quantityMode(player);
-  if (sender.getVarbit(QUANTITY_VARBIT) !== mode) sender.sendVarbit(QUANTITY_VARBIT, mode);
+  syncQuantity(event);
   player.setInterfaceId(MAIN);
   sessions.set(player, {});
   sender.sendSubInterface(MAIN_MODAL, MAIN, 0);
@@ -394,6 +402,7 @@ function register(pluginApi) {
   init(pluginApi);
   for (const key of Object.values(STORAGE_ATTRIBUTE)) pluginApi.persistAttribute(key, 0);
   pluginApi.persistAttribute(QUANTITY_ATTRIBUTE, 0);
+  pluginApi.onPlayerLogin(syncQuantity);
   pluginApi.onNpcInteraction("Elnock Inquisitor", {
     Exchange: open,
     "Quick-withdraw": function quickWithdraw(event) {

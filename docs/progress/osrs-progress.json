@@ -81406,14 +81406,14 @@
               {
                 "id": "training-manual-reading",
                 "name": "Reading a training manual for combat XP",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No Read handler for item 13396: no skill menu and no XP. Wiki: floor(5/4 * (level^2/4 + 7*level)) below level 72, floor(5/4 * 25 * level) from 72, to Attack, Strength, Defence or Hitpoints."
+                  "The skill menu's option order is not stated on the Wiki page; implemented as Attack/Strength/Defence/Hitpoints on the chosen skill's base level (max level, so draining or boosting and Hitpoints health left do not change the reward), manual consumed and menu closed on the choice."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Read handler implemented 2026-12-29 with the Wiki formula (floor(5/4 * (level^2/4 + 7*level)) below 72, floor(5/4 * 25 * level) from 72) verified by server/tests/kourend-activities-native.test.cjs against the Wiki table values."
               },
               {
                 "id": "item-restrictions",

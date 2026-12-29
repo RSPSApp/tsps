@@ -1,5 +1,0 @@
-{
-  "item": "Armour & jewellery/Melee armour",
-  "note": "2026-12-30, branch fix/worn-gear-bonuses: Combat and prayer bonuses are recounted when the worn set changes without an equip click (a last thrown weapon, a charged item running out, content giving or taking gear). Verified by server/tests/worn-bonuses-follow-equipment.test.cjs; not run in a client. Task statuses unchanged.",
-  "implementedIn": ["server/tests/worn-bonuses-follow-equipment.test.cjs"]
-}

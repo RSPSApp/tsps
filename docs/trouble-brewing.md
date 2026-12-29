@@ -65,6 +65,13 @@ blue player's round:
   bottle would fit that too, but not the Wiki's and the guide's bitternuts.
 - Ours: a player without a share still sees the bottle, and Take does nothing. On live they don't see it (Wiki).
 
+## End of the round
+
+- 10 pieces of eight for each of the team's bottles, and one for each thing put in the hoppers, up to 100.
+- 100 Crafting, 250 Cooking and 150 Firemaking XP for a player who put in a whole share of something other than water: a
+  bitternut, sweetgrubs, a piece of bark or three bowls of coloured water (Wiki; recording 1849 tick 2425). Winning or taking
+  bottles makes no difference.
+
 ## Brewin' guides
 
 Eight guides lie around the minigame, six by the lobby and two in the arena. They are display copies (item 8990): the

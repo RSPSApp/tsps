@@ -83,7 +83,7 @@ class Game {
   }
 
   shareOf(player) {
-    if (!this.shares.has(player)) this.shares.set(player, { parts: {}, water: 0, other: 0 });
+    if (!this.shares.has(player)) this.shares.set(player, { parts: {}, water: 0, other: 0, brewed: false });
     return this.shares.get(player);
   }
 
@@ -91,8 +91,10 @@ class Game {
   addShare(player, kind, amount = 1) {
     const share = this.shareOf(player);
     const total = (share.parts[kind] ?? 0) + amount;
+    const gained = Math.floor(total / Common.BREW_REQUIRED[kind]);
     share.parts[kind] = total % Common.BREW_REQUIRED[kind];
-    share[kind === "water" ? "water" : "other"] += Math.floor(total / Common.BREW_REQUIRED[kind]);
+    share[kind === "water" ? "water" : "other"] += gained;
+    if (kind !== "water" && gained > 0) share.brewed = true; // taking bottles does not undo this
   }
 
   /** The player's shares; water's extra cost can make them fewer bottles. */
@@ -111,6 +113,14 @@ class Game {
     if (share.other > 0) share.other--;
     else share.water--;
     if (share.water > 0) share.water--;
+  }
+
+  /** The round's end pays a player who put in a whole share of something other than water, winner or not (Wiki; rsprox 1849 tick 2425). */
+  awardRoundExperience(player) {
+    if (!this.shareOf(player).brewed) return;
+    const { Skill } = Common.core;
+    const skills = player.getSkillManager();
+    for (const [skill, amount] of [[Skill.COOKING, 250], [Skill.FIREMAKING, 150], [Skill.CRAFTING, 100]]) skills.addExperiences(skill, amount);
   }
 
   /** One item into the team's matching hopper. */
@@ -362,6 +372,7 @@ class Game {
       const pieces = award.points;
       const total = (Number(player.getAttribute(Common.PIECES_ATTRIBUTE)) || 0) + pieces;
       player.setAttribute(Common.PIECES_ATTRIBUTE, total);
+      this.awardRoundExperience(player);
       Common.api.emitCustomEvent("trouble-brewing:completed", {
         player, team, winner, score: scores[team], otherScore: scores[Common.other(team)], pieces,
       });

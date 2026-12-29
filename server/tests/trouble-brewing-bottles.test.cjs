@@ -199,3 +199,21 @@ test('with water and other shares a bottle costs one of each, which gives the re
   assert.equal(await take(f), 1);
   assert.equal(f.game.bottlesOwed(f.p), 8, 'ours: no water left, so one');
 });
+
+test('the end of the round gives 100 Crafting, 250 Cooking and 150 Firemaking XP for a share that is not water', async t => {
+  const {COOKING, FIREMAKING, CRAFTING}=core.Skill;
+  const all=[[COOKING,250],[FIREMAKING,150],[CRAFTING,100]];
+  for (const [puts, expected] of [
+    [[], []], [[['water',25]], []], [[['colour',2]], []],
+    [[['colour',3]], all], [[['bark',1]], all], [[['sweetgrub',1]], all], [[['bitternut',1],['water',5]], all],
+  ]) {
+    const f=actor(t);
+    for (const [kind, amount] of puts) f.game.deposit(f.p, kind, amount);
+    f.game.finish(); f.game.finish();
+    assert.deepEqual(f.xp, expected, JSON.stringify(puts));
+  }
+  const f=actor(t);
+  f.game.deposit(f.p,'bark'); assert.equal(await take(f), 1); assert.equal(f.game.bottlesOwed(f.p), 0);
+  f.game.finish();
+  assert.deepEqual(f.xp, all, 'also when the share went on a bottle');
+});

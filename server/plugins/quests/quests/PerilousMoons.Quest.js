@@ -1211,6 +1211,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE_TALISMANS) return null;
     if (stage === STAGE_TALISMANS) return V_NAHTA;
+    if (stage === STAGE_ENCHANTED && lostEnchantedCount(player) > 0) return V_NAHTA_RECLAIM;
     if (stage < STAGE_COMPLETE) return V_NAHTA_ITEM_AGAIN;
     return null;
   }
@@ -1219,6 +1220,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE_ENCHANTED) return null;
     if (stage === STAGE_ENCHANTED) return V_BLACKSMITH;
+    if (stage >= STAGE_INFUSED && stage < STAGE_EYAT_FOUND && lostInfusedCount(player) > 0) return V_BLACKSMITH_RECLAIM;
     if (stage === STAGE_INFUSED) return V_BLACKSMITH_ITEM_AGAIN;
     return null;
   }

@@ -1,0 +1,38 @@
+{
+  "item": "Minigames/Pest Control",
+  "note": "2026-12-29, branch fix/pest-gate-sound: Moving a Pest Control gate (Open or Close on a leaf that can move) now plays synth 67 to the clicking player, as recorded (rsprox 4006 rev237: click t83, gate swap and synth 67 at t85; rsprox 4025 rev237: click and synth 67 at t760, and again on the closing toggle). The damaged-2 and destroyed refusals stay silent, as recorded. Verified by server/tests/pest-control-repair.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/PestControl.plugin.js",
+    "server/tests/pest-control-repair.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "gate-toggle-sound",
+        "name": "Gate Open/Close sound",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "237/4006",
+            "visibility": "local",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": ["Gate toggle click t83 swaps the leaves and plays synth 67 at t85."]
+          },
+          {
+            "id": "237/4025",
+            "visibility": "local",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": ["Gate toggle click and synth 67 at t760; the closing toggle likewise. Damaged-2/destroyed refusal clicks play no sound."]
+          }
+        ],
+        "notes": "The toggle branch now sends synth 67 (1 loop) to the clicker; refusals send nothing."
+      }
+    ]
+  }
+}

@@ -151,3 +151,33 @@ for (const mode of ["hide", "suppress", "replace"]) {
     }
   });
 }
+
+test("a personal gate replacement invalidates a queued click only on the replaced leaf", (t) => {
+  const { player, leaves: [leaf, other] } = gateRoute();
+  const at = leaf.getLocation();
+  const lookup = (who, id) => core.MapObjects.getPrivateArea(who, id, at.clone());
+  const standing = () => core.MapObjects.stillStands(player, leaf.getId(), at.clone(), leaf, true);
+  const add = (id, type) => {
+    const object = new core.GameObject(id, at.clone(), type, leaf.getFace(), null).setOwner(player);
+    core.MapObjects.add(object);
+    t.after(() => core.MapObjects.remove(object));
+    return object;
+  };
+
+  assert.ok(standing());
+  const decoration = add(other.getId(), 22);
+  assert.ok(standing(), "a different shape leaves the gate alone");
+  core.MapObjects.remove(decoration);
+  const copy = add(leaf.getId(), leaf.getType());
+  assert.ok(lookup(player, leaf.getId()) === copy);
+  assert.ok(standing(), "an identical copy still answers the click");
+  core.MapObjects.remove(copy);
+
+  const replacement = add(other.getId(), leaf.getType());
+  assert.ok(lookup(player, other.getId()) === replacement);
+  assert.equal(standing(), false, "the old click cannot fire on arrival");
+  assert.ok(lookup(player, leaf.getId()) === null);
+  assert.ok(lookup(playerAtLumbridge(), leaf.getId()) === leaf);
+  core.MapObjects.remove(replacement);
+  assert.ok(standing(), "removing the replacement exposes the shared leaf again");
+});

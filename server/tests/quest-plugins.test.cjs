@@ -15715,10 +15715,12 @@ test('Blood Moon prayer at either real Castle Drakan shrine unlocks its cache tr
   ['quest.the_blood_moon_rises.stage',30],
   ['quest.the_blood_moon_rises.slepe-story',{refineryComplete:true}],
   ['the-blood-moon-rises:refinery-progress',{started:true,phase:'escaped',killed:[0,1,2,3,4]}],
- ]),bits=new Map();const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v)}),sendMessage(){}};
+ ]),bits=new Map(),boxes=[],sounds=[];const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v),sendSound:(id,v,d)=>sounds.push([id,v,d])}),getDialogueManager:()=>bmrBoxes(text=>boxes.push(text)),sendMessage(){}};
  const pray=handlers.objects.find(handler=>{const event={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};return handler(event)===true;});
  assert.ok(pray,'the active stage claims the cache Shrine/Pray-to action');
  assert.equal(attrs.get('quest.the_blood_moon_rises.castle-shrine-prayed'),true);assert.equal(bits.get(15470),1);
+ assert.deepEqual(boxes,["You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here."],'the recorded mesbox text');
+ assert.deepEqual(sounds,[[2655,1,0]],'synth 2655 with the box (Blood_moon_rises_p1 t3303)');
  bits.clear();handlers.playerLogin.find(login=>login.name==='syncCastleShrine')({player});assert.equal(bits.get(15470),1,'the prayer unlock is restored after relog');
  const blocked={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};
  attrs.set('quest.the_blood_moon_rises.stage',20);assert.equal(handlers.objects.some(handler=>handler(blocked)===true),false,'the unrelated hideout chapter cannot claim a shrine click');

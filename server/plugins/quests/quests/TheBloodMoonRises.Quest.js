@@ -4134,6 +4134,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.setAttribute(CASTLE_SHRINE_ATTRIBUTE, true);
       player.getPacketSender().sendVarbit(CASTLE_SHRINE_VARBIT, 1);
       boxes.box(player, "You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here."); // Blood_moon_rises_p1 t3303
+      player.getPacketSender().sendSound(2655, 1, 0); // Blood_moon_rises_p1 t3303, with the box
     }
     return true;
   }

@@ -142,6 +142,7 @@ test("a player who never prayed at the shrine gets back through the portal on fo
       "You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here.",
       `stage ${stage}: the recorded mesbox, not a plain message`);
     assert.equal(f.player.getPacketSender().getVarbit(15470), 1, `stage ${stage}`);
+    assert.ok(f.calls.some((c) => c.name === "sendSoundEffect" && c.args[0] === 2655), `stage ${stage}: synth 2655 with the box`);
   }
 });
 

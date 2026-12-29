@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-29, branch fix/oziach-forge-variants: Oziach's post-Dragon Slayer I talks now follow what the player carries, as transcribed (Transcript:Oziach). With a draconic or skeletal visage he offers \"Look at this visage.\" and, for the quoted 1,250,000 coins, forges it with the anti-dragon shield into the made (uncharged) dragonfire shield or ward; with only the shield he floats his dragonfire-storage idea; with neither, the plain greeting. Before this, every post-quest talk played the plain greeting and the forge offer was unreachable. Verified by server/tests/oziach-forge-variants.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DragonSlayer.Quest.js",
+    "server/tests/oziach-forge-variants.test.cjs"
+  ]
+}

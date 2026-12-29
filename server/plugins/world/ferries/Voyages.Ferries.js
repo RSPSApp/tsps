@@ -145,8 +145,8 @@ function heldBox(player, box) {
   };
 }
 
-function seaSounds(player, jingle, lengthMs = 0) {
-  sender(player).sendSong(SEA_SONG).sendJingle(jingle, lengthMs);
+function seaSounds(player, jingle) {
+  sender(player).sendSong(SEA_SONG).sendJingle(jingle, 0);
 }
 
 function closeShipTabs(player) {
@@ -371,7 +371,7 @@ function deckTrip(player, trip) {
   hold(player, true);
   const generation = movement.getBlockMovementGeneration?.();
   Common.begin(player, pending);
-  seaSounds(player, SEA_JINGLE, trip.jingleLengthMs);
+  out.sendJingle(SEA_JINGLE, trip.jingleLengthMs, { silenceFirst: true });
   layers.darken(() => fade(player, true));
   TaskManager.submit(task);
 }

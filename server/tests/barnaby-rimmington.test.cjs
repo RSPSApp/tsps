@@ -72,7 +72,7 @@ test("walk up from two, three or five tiles, mid-walk or over a box, and pay onc
   }
 });
 
-const { encodePlayJingle, encodeVarbit, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
+const { encodePlaySong, SONG_NO_FADES, encodePlayJingle, encodeVarbit, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
 const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
 const BUSY = 12393;
 const fadeFrame = args => encodeWidgetOpenSub(FADE, 174, 1, { postScripts: [{ scriptId: 948, args }] });
@@ -99,6 +99,18 @@ test("from a paid dialogue, Inventory leaves the destination menu usable", async
   h.ticks(f, 9);
   assert.deepEqual(where(f), DECK);
   assert.equal(coins(f), 70);
+  free(f);
+});
+
+test("area music falls silent without a fade immediately before the departure cue", async (t) => {
+  const f = passenger(t), session = f.player.getSession();
+  session.setCurrentMusicTrack(180);
+  const sent = t.mock.method(session, "sendClientPacket");
+  await board(f);
+  const music = sent.mock.calls.map(call => call.arguments[0])
+    .filter(frame => frame[0] === encodePlaySong(0)[0] || frame[0] === encodePlayJingle(0)[0]);
+  assert.deepEqual(music.slice(-2), [encodePlaySong(147, SONG_NO_FADES), encodePlayJingle(171, 4500)]);
+  h.ticks(f, 8);
   free(f);
 });
 

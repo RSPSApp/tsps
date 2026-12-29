@@ -392,14 +392,14 @@ module.exports = function registerWitchsHouseQuest(api) {
   function warnBeforeStart(event) {
     if (String(event.prompt).includes("Start the Witch's House quest") &&
         (event.player.getSkillManager().getCombatLevel?.() ?? 10) < 10) {
-      event.warning = "Before starting this quest, be aware that your combat level is lower than the recommended level of 10.";
+      event.warning = "Before starting this quest, be aware that your combat level is lower than the recommended level of 35.";
     }
   }
 
-  function answerCondition({ player, text }) {
+  function answerCondition({ player, npcId, text }) {
     const value = String(text).toLowerCase();
     // The start menu shows this as a box (warnBeforeStart), so the transcript's line is skipped.
-    if (value.includes("below level 10 combat")) return false;
+    if (npcId === BOY_NPC_ID && value.includes("below level 10 combat")) return false;
     return null;
   }
 

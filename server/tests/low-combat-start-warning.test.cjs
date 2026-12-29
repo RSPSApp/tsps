@@ -17,7 +17,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const core = PluginManager.getCoreApi();
 const BOY = core.NpcIdentifiers.BOY;
 const PROMPT = "Start the Witch's House quest?";
-const WARNING = 'Before starting this quest, be aware that your combat level is lower than the recommended level of 10.';
+const WARNING = 'Before starting this quest, be aware that your combat level is lower than the recommended level of 35.';
 
 function harness() {
   const events = new Map();

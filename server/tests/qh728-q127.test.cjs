@@ -590,7 +590,7 @@ test('the level 10 start warning is a box before the start menu and follows the 
     return event;
   };
   assert.equal(h.condition('If the player is below level 10 combat:'), false, 'the start menu shows the warning box');
-  assert.equal(menu().warning, 'Before starting this quest, be aware that your combat level is lower than the recommended level of 10.');
+  assert.equal(menu().warning, 'Before starting this quest, be aware that your combat level is lower than the recommended level of 35.');
   h.setCombatLevel(10);
   assert.equal(menu().warning, null);
   assert.equal(h.condition('If the player is below level 10 combat:'), false);

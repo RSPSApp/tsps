@@ -391,10 +391,9 @@ module.exports = function registerFightArenaQuest(api) {
 
   function guardVariant(player, npcId) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player)) {
-      return npcId === OFF_DUTY_GUARD_NPC_ID
-        ? { page: "Khazard Guard (Off duty)", variant: "standard-dialogue-after-fight-arena" }
-        : null;
+    // Only the off-duty guard's talk changes at completion; the arena guards keep theirs.
+    if (npcId === OFF_DUTY_GUARD_NPC_ID && quest.isComplete(player)) {
+      return { page: "Khazard Guard (Off duty)", variant: "standard-dialogue-after-fight-arena" };
     }
     if (stage >= STAGE_FREED_SERVILS) {
       return "the-battles-upon-killing-bouncer-opening-the-door-to-the-arena-after-khazard-attacks";

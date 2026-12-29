@@ -16,6 +16,12 @@ before(async () => {
 });
 after(() => h.teardown());
 
+test("after Fight Arena an inside guard still delivers the attack lines", async (t) => {
+  const f = h.actor(t, { at: [2595, 3176, 0], stage: h.quest().completionValue, done: ["fight_arena"] });
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, 1211, [2594, 3176, 0])));
+  assert.ok(said.includes("Khazard Guard: You! You're the one who killed Bouncer."), said.join(" | "));
+});
+
 test("after Fight Arena the off-duty guard orders the killer out", async (t) => {
   const f = h.actor(t, { at: PLAYER_AT, stage: h.quest().completionValue, done: ["fight_arena"] });
   const said = await h.converse(f, () => h.talk(f, h.spawn(f, OFF_DUTY, NPC_AT)));

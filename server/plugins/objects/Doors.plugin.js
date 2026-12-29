@@ -4059,7 +4059,7 @@ function treegateStandRow(leafY) {
 function routeTreegate(event) {
   if (event.objectId !== TREEGATE_ID || event.clickType !== 1) return;
   const at = event.object?.getLocation?.();
-  if (!at || at.getZ() !== 0) return;
+  if (!at || at.getZ() !== 0 || !TREEGATE_LEAVES.some(([x, y]) => x === at.getX() && y === at.getY())) return;
   const here = event.player.getLocation();
   if (here.getZ() !== 0) return;
   event.destination = { x: here.getX() <= 2305 ? 2304 : 2306, y: treegateStandRow(at.getY()), z: 0 };
@@ -4067,7 +4067,11 @@ function routeTreegate(event) {
 
 function passTreegate({ player, object, objectId }) {
   if (objectId !== TREEGATE_ID || !player || !object || treegatesBusy.has(player)) return false;
-  const clickedY = object.getLocation().getY();
+  // Only the two Lletya placements: the same loc id also stands in Burning Lletya, whose quest
+  // exit owns that gate.
+  const clickedAt = object.getLocation();
+  if (clickedAt.getZ() !== 0 || !TREEGATE_LEAVES.some(([x, y]) => x === clickedAt.getX() && y === clickedAt.getY())) return false;
+  const clickedY = clickedAt.getY();
   const standRow = treegateStandRow(clickedY);
   const here = player.getLocation();
   if (here.getZ() !== 0 || here.getY() !== standRow || (here.getX() !== 2304 && here.getX() !== 2306)) return false;

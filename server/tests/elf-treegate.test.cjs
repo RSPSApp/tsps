@@ -39,6 +39,7 @@ before(async () => {
     core.ObjectDefinition.init();
     core.RegionManager.init();
     core.RegionManager.loadMapFiles(2305, 3194);
+    core.RegionManager.loadMapFiles(2881, 6199);
     PluginManager.emitServerStartup({});
   } finally { config.mock.restore(); }
 });
@@ -154,6 +155,20 @@ test("the west approach is routed to the stand tile before opening (rsprox 2972 
   await cross(t, {
     from: [2303, 3192], dest: [2306, 3194], mergeBounds: { minX: -1, maxX: 1 }, atOpen: [2304, 3194],
   });
+});
+
+test("the Burning Lletya treegate (same loc id, other tiles) is left to the quest exit", async (t) => {
+  settle();
+  const burning = core.MapObjects.get(GATE, new core.Location(2881, 6199, 0), null);
+  assert.ok(burning, "the burning-village treegate stands at 2881,6199");
+  const f = nativeActor(t, [2880, 6199]);
+  await f.connection.dispatch([{ type: "object_option", id: GATE, x: 2881, y: 6199, clickType: 1 }]);
+  for (let turns = 0; turns < 10; turns++) core.World.process();
+  assert.deepEqual(f.locAnims, [], "no treegate animation from Doors at the burning gate");
+  assert.deepEqual(f.sounds.filter(([, id]) => id === 93 || id === 92), [], "no treegate sounds from Doors");
+  assert.deepEqual(f.merges, [], "no loc_merge from Doors");
+  assert.ok(at(f.player).join() !== "2306,3194" && at(f.player).join() !== "2304,3194",
+    "Doors did not glide the player through the Lletya gate");
 });
 
 test("a teleport begun after opening cancels the glide (no merge, no landing)", async (t) => {

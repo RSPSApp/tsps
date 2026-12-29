@@ -22,7 +22,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { encodeSound } = require("../dist/net/protocol/ClientProtocol");
 const npcSpawns = require("../data/definitions/npc-spawns.json");
 
-const { choose, isNetwork, refusals, toEntry, requirementFor, linesForExisting } = require("../scripts/loc-teleport-matching.cjs");
+const { choose, isNetwork, refusals, toEntry, requirementFor, linesForExisting, skipDecision } = require("../scripts/loc-teleport-matching.cjs");
 const LocTeleports = require("../plugins/world/LocTeleports.plugin");
 const data = require("../plugins/world/data/loc-teleports.json");
 const decisions = require("../plugins/world/data/loc-teleport-sync.json");
@@ -1577,9 +1577,10 @@ test("Lletya's treegate is not a loc teleport: Doors plays its animated Pass its
   // stays here and the sync decisions skip both placements. Covered end to end by
   // elf-treegate.test.cjs.
   assert.deepEqual(data.locs.filter((entry) => entry.id === 8742), [], "no treegate transport entries");
-  const skipped = (name, y) => decisions.skip.locs.find((loc) => loc.name === name && loc.x === 2305 && loc.y === y);
-  assert.ok(skipped("lletya_tree_pass_west_north", 3191), "the south-leaf placement is skipped");
-  assert.ok(skipped("lletya_tree_pass_west_south", 3195), "the north-leaf placement is skipped");
+  for (const y of [3191, 3195]) {
+    const decision = skipDecision({ name: "elf_village_treegate", x: 2305, y, z: 0 }, decisions);
+    assert.ok(decision?.why, `the treegate placement at y=${y} is skipped by the real matcher`);
+  }
 });
 
 test("every Cam Torum squeeze door crosses straight to the opposite tile, from either side (#2449)", () => {

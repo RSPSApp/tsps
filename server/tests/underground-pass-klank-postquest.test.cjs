@@ -59,6 +59,7 @@ test("with a full pack the sale is refused and nothing is charged", async (t) =>
   const lines = await h.converse(f, () => h.talk(f, npc), ["Have you anymore gauntlets?", "Okay then, I'll take a pair."]);
   assert.ok(f.messages.some((m) => m.text.includes("don't have enough room for them")), JSON.stringify(f.messages));
   assert.ok(!lines.some((line) => line.includes("Klank sells you some gauntlets.")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("There you go")), JSON.stringify(lines));
   assert.ok(!f.messages.some((m) => m.text.includes("Klank sells you some gauntlets.")), JSON.stringify(f.messages));
   assert.equal(f.player.getInventory().getAmount(995), 5001);
   assert.ok(!f.player.getInventory().contains(1495));

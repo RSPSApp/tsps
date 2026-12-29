@@ -728,3 +728,64 @@ test('ordinary grape life-save chances match every published yield chart endpoin
         }
     }
 });
+
+
+test('blessed grape life-save chances match every published yield chart endpoint', () => {
+    const crop = Data.CROPS.get('GRAPE');
+    const rows = [
+        [false, false, false, -70, 151], [false, true, false, -64, 166],
+        [false, false, true, -73, 158], [false, true, true, -67, 174],
+        [true, false, false, -50, 181], [true, true, false, -44, 199],
+        [true, false, true, -52, 189], [true, true, true, -46, 208],
+    ];
+    for (const [sulphurous, secateurs, attas, low, high] of rows) {
+        for (const level of [36, 70, 99, 120]) {
+            const capped = Math.min(99, level);
+            const expected = (1 + Math.floor((low * (99 - capped) + high * (capped - 1)) / 98 + 0.5)) / 256;
+            assert.equal(Model.saveLifeChance(crop, level, secateurs, false, 0, attas, sulphurous, true), expected,
+                `${sulphurous}/${secateurs}/${attas}/${level}`);
+        }
+    }
+});
+
+test('blessed grape native harvest uses its chart on both sides of every level-99 threshold', t => {
+    const crop = Data.CROPS.get('GRAPE');
+    const highs = [[151, 166, 158, 174], [181, 199, 189, 208]];
+    for (const sulphurous of [false, true]) for (const secateurs of [false, true]) for (const attas of [false, true]) {
+        const numerator = highs[Number(sulphurous)][Number(secateurs) + 2 * Number(attas)] + 1;
+        for (const saved of [true, false]) {
+            const f = fixture(t, 'GRAPES', ["Bologa's blessing", ...(secateurs ? ['Magic secateurs'] : [])], true);
+            Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown', checked: true,
+                lives: 1, nextAt: Number.MAX_SAFE_INTEGER, sulphurous });
+            if (attas) {
+                const anima = Data.CACHE.patches.find(p => p.type === 'ANIMA');
+                Patches.farmFor(f.player).patches[Data.patchKey(anima)] = { crop: 'ATTAS', stage: 0,
+                    plantedAt: Date.now() - 1000, nextAt: Date.now() + 60_000, status: 'growing' };
+            }
+            t.mock.method(Math, 'random', () => (numerator - (saved ? 0.5 : 0)) / 256);
+            f.click('Pick'); ticks(1);
+            assert.equal(f.player.getInventory().getAmount(Data.itemId("Zamorak's grapes")), 1);
+            assert.equal(f.player.getInventory().getAmount(Data.itemId("Bologa's blessing")), 0);
+            assert.equal(f.state.lives, saved ? 1 : 0, `${sulphurous}/${secateurs}/${attas}/${saved}`);
+            assert.equal(f.state.status, saved ? 'grown' : 'dead');
+            f.player.moveTo(new core.Location(f.patch.x + 20, f.patch.y, f.patch.z)); ticks(1);
+            Math.random.mock.restore();
+        }
+    }
+});
+
+test('native grape harvest returns to ordinary yield after the last blessing', t => {
+    const f = fixture(t, 'GRAPES', ["Bologa's blessing"], true);
+    const crop = Data.CROPS.get('GRAPE');
+    Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown', checked: true,
+        lives: 2, nextAt: Number.MAX_SAFE_INTEGER });
+    t.mock.method(Math, 'random', () => 160 / 256);
+    f.click('Pick'); ticks(1);
+    assert.equal(f.state.lives, 1, 'the blessed pick consumes a life');
+    assert.equal(f.player.getInventory().getAmount(Data.itemId("Bologa's blessing")), 0);
+    ticks(3);
+    assert.equal(f.player.getInventory().getAmount(Data.itemId("Zamorak's grapes")), 1);
+    assert.equal(f.player.getInventory().getAmount(crop.produce), 1);
+    assert.equal(f.state.lives, 1, 'the ordinary pick saves its life at the same roll');
+    f.player.moveTo(new core.Location(f.patch.x + 20, f.patch.y, f.patch.z)); ticks(1);
+});

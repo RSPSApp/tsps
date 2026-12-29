@@ -1,5 +1,5 @@
 {
   "item": "Skills/Farming",
-  "note": "2026-12-28, branch fix/grape-vine-yields: ordinary grape vines use the Grape seed Wiki chart's upper life-save value of 170. Deterministic harvest coverage is in server/tests/farming-capture-lines.test.cjs. Farming task statuses unchanged.",
+  "note": "2026-12-28, branch fix/grape-vine-yields: ordinary grape vines use the Grape seed Wiki chart's upper life-save value of 170 and each published boost endpoint. Blessed picks use the separate Zamorak's grape chart, including fertilised vines, and return to ordinary yield when blessings run out. Deterministic harvest coverage is in server/tests/farming-capture-lines.test.cjs. Farming task statuses unchanged.",
   "implementedIn": ["server/tests/farming-capture-lines.test.cjs"]
 }

@@ -944,7 +944,7 @@ function harvest(player, patch, resultSound) {
         : pickLine.startsWith("You ") ? pickLine : `You pick ${pickLine}.`);
     award(player, harvestXp, patch);
     // Wiki: a worn Farming cape (or max cape) saves herb lives more often.
-    const chance = saveLifeChance(player, patch, crop, level, attas);
+    const chance = saveLifeChance(player, patch, crop, level, attas, blessing);
     if (!variableYield(crop) || Math.random() >= chance) {
         const life = { player, patch, saved: false };
         if (crop.type === "HERB") core.PluginManager.emitCustomEvent("farming:herb-harvest-life", life);
@@ -968,7 +968,7 @@ function variableYield(crop) {
     return Data.COMPOSTABLE_YIELD.has(crop.type) || ["BUSH", "CACTUS", "GRAPES", "CORAL"].includes(crop.type);
 }
 
-function saveLifeChance(player, patch, crop, level, attas) {
+function saveLifeChance(player, patch, crop, level, attas, blessing = false) {
     const capePerk = { player, skill: "FARMING", result: false };
     core.PluginManager.emitCustomEvent("skillcape:has-perk", capePerk);
     const cape = capePerk.result === true;
@@ -977,7 +977,7 @@ function saveLifeChance(player, patch, crop, level, attas) {
         ? vars.getVarbit(4478) ? 25 : vars.getVarbit(4477) ? 17 : vars.getVarbit(4476) ? 10 : 0
         : [1738, 1238].includes(patch.x) && vars.getVarbit(7927) ? 10 : 0;
     const sulphurous = crop.type === "GRAPES" && stateFor(player, patch).sulphurous === true;
-    return Model.saveLifeChance(crop, level, hasTool(player, "Magic secateurs"), cape, diary, attas, sulphurous);
+    return Model.saveLifeChance(crop, level, hasTool(player, "Magic secateurs"), cape, diary, attas, sulphurous, blessing);
 }
 function dig(player, patch) {
     const state = stateFor(player, patch);

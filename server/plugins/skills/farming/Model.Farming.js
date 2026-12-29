@@ -157,13 +157,18 @@ const GRAPE_CTS = [
     [[-50, 170], [-44, 186], [-52, 178], [-46, 195]],
     [[-50, 204], [-44, 223], [-52, 213], [-46, 234]],
 ];
-function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0, attas = false, sulphurous = false) {
+// Wiki: Grape seed, Zamorak's grape yield charts, in the same boost order.
+const ZAMORAK_GRAPE_CTS = [
+    [[-70, 151], [-64, 166], [-73, 158], [-67, 174]],
+    [[-50, 181], [-44, 199], [-52, 189], [-46, 208]],
+];
+function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0, attas = false, sulphurous = false, blessing = false) {
     let low, high;
     if (crop.type === "HERB") { low = HERB_LOW[crop.key]; high = 80; }
     else if (CORAL_CTS[crop.key]) { [low, high] = CORAL_CTS[crop.key]; }
     else if (crop.type === "SEAWEED") { low = 150; high = 210; }
     else if (crop.key === "CACTUS") { low = -76; high = 178; }
-    else if (crop.key === "GRAPE") { [low, high] = GRAPE_CTS[Number(sulphurous)][Number(secateurs) + 2 * Number(attas)]; }
+    else if (crop.key === "GRAPE") { [low, high] = (blessing ? ZAMORAK_GRAPE_CTS : GRAPE_CTS)[Number(sulphurous)][Number(secateurs) + 2 * Number(attas)]; }
     else if (crop.key === "SNAPE_GRASS") { low = 148; high = 195; }
     else if (crop.key === "WATERMELON") { low = 126; high = 180; }
     else if (crop.key === "YANILLIAN") { low = 116; high = 180; }

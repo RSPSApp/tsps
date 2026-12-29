@@ -642,6 +642,24 @@ test("requirements (Wiki): below 46 Hunter Apatura turns the player away and the
   assert.ok(!said.some((line) => line.startsWith("MENU")), "no start menu");
 });
 
+test("requirements (Wiki): 46 Hunter, 30 Herblore and 27 Construction are boostable, and a drained level is refused", async (t) => {
+  const boosted = actor(t);
+  const skills = boosted.player.getSkillManager();
+  for (const [skill, base, current] of [[h.core.Skill.HUNTER, 45, 46], [h.core.Skill.HERBLORE, 29, 30], [h.core.Skill.CONSTRUCTION, 26, 27]]) {
+    skills.setMaxLevels(skill, base);
+    skills.setCurrentLevel(skill, current, false);
+  }
+  const said = await play(boosted, () => h.talk(boosted, npcAt(boosted, NPC.APATURA, [1554, 3033, 0])), ["Can I help you with anything?", "Yes."]);
+  assert.equal(stage(boosted), 1, "boosted to the required levels, the quest starts");
+  assert.ok(said.includes("PLAYER: Great! Point me in her direction and I'll get cracking!"));
+
+  const drained = actor(t);
+  drained.player.getSkillManager().setCurrentLevel(h.core.Skill.HUNTER, 45, false);
+  const refused = await play(drained, () => h.talk(drained, npcAt(drained, NPC.APATURA, [1554, 3033, 0])), []);
+  assert.equal(refused[0], "Guildmaster Apatura: Sorry, but you need to be a better hunter before we can help you out.");
+  assert.equal(stage(drained), 0);
+});
+
 test("Verity: the quest's first talk is her rumours introduction; a player she already introduced gets 'Hi Verity...'", async (t) => {
   const fresh = actor(t, { tile: TILE.VERITY, stage: 1, attributes: { "at-first-light:stage-version": 1 } });
   const verity = npcAt(fresh, NPC.VERITY, [1559, 9464, 0]);

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/At First Light",
+  "note": "2026-12-29, branch fix/first-light-boost: a temporary boost counts towards the start requirements. Verified by server/tests/at-first-light-capture.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/at-first-light-capture.test.cjs"
+  ]
+}

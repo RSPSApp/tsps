@@ -219,9 +219,9 @@ module.exports = function registerAtFirstLightQuest(api) {
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     return (
-      skills.getMaxLevel(Skill.HUNTER) >= 46 &&
-      skills.getMaxLevel(Skill.HERBLORE) >= 30 &&
-      skills.getMaxLevel(Skill.CONSTRUCTION) >= 27 &&
+      skills.getCurrentLevel(Skill.HUNTER) >= 46 &&
+      skills.getCurrentLevel(Skill.HERBLORE) >= 30 &&
+      skills.getCurrentLevel(Skill.CONSTRUCTION) >= 27 &&
       isQuestComplete(player, "children_of_the_sun") &&
       isQuestComplete(player, "eagles_peak")
     );

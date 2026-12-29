@@ -4,12 +4,17 @@
 // plan gives an expert wins at least 8 of 10 seeded fights with the real boss, in and out alive.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { bossScenario, seededFights } = require("./helpers/seeded-fights.cjs");
+const { bossScenario, seededFights, teamFights } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { ANIMATION } = require("../plugins/quests/quests/IdesOfMilk.Quest");
+const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const { inLair } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
+const { shielded } = require("../plugins/bots/bot-scripts/boss-fighter/Moons.BotScripts");
 const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
+
+/** The serpent whole again: its fight outlives a player, and keeps count of its own parts. */
+const freshHueycoatl = () => require("../plugins/bosses/hueycoatl/Fight.Hueycoatl").reset([...require("../plugins/bosses/hueycoatl/Shared.Hueycoatl").sessions][0]);
 
 const { _test: crab } = require("../plugins/bosses/GemstoneCrab.plugin");
 /** Each fight has a crab just risen at one of its mines, not one the last fight left half way through its time. */
@@ -21,7 +26,33 @@ function freshCrab({ World }) {
 }
 
 // Where the fight starts, and the NPC id of a boss that npc-spawns.json places (a lair of its own spawns its own).
+const SHARK = 385;
+
+/** No boss up, none just beaten, and nothing counted towards the next. */
+function freshCaves() {
+  Object.assign(require("../plugins/npcs/revenants/Maledictus.Revenants").state, { total: 0, quietUntil: 0, boss: null });
+}
+
+/** Where the revenants of the caves stand. */
+const REVENANTS = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) => /^Revenant /.test(name) && x >= 3136 && x <= 3271 && y >= 10036 && y <= 10249).map(({ x, y }) => [x, y]);
+
 const FIGHTS = {
+  "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
+  hespori: { at: [1253, 3741] },
+  "maggot-king": { at: [2679, 7850], maxTicks: 2500 },
+  "mad-angel": { at: [2539, 2216] },
+  // One round: each of the three once, and the chest.
+  "moons-of-peril": { at: [1414, 9632], kills: 3, maxTicks: 1500 },
+  hueycoatl: { at: [1527, 3287], maxTicks: 2000, world: freshHueycoatl },
+  "kril-tsutsaroth": { at: [2925, 5333, 2], boss: 3129, team: 4 },
+  "commander-zilyana": { at: [2909, 5265, 0], boss: 2205, team: 4 },
+  "kree-arra": { at: [2839, 5294, 2], boss: 3162, team: 4 },
+  "general-graardor": { at: [2862, 5354, 2], boss: 2215, team: 4 },
+  // No one player brings it down: `team` players of the same kit.
+  "corporeal-beast": { at: [2970, 4254, 2], boss: 319, team: 5 },
+  "vet-ion": { at: [3222, 3785], boss: 6611 },
+  venenatis: { at: [3320, 3797], boss: 6610 },
+  callisto: { at: [3292, 3847], boss: 6609 },
   zulrah: { at: [2213, 3056] },
   "kalphite-queen": { at: [3508, 9493], boss: 963 },
   // Its chambers are filled when the server starts, and each fight's world is emptied after it.
@@ -76,18 +107,18 @@ test("every kit can wear all the gear it carries", async (t) => {
 });
 
 for (const [id, fight] of Object.entries(FIGHTS)) {
-  test(`${id}: the expert kit wins at least 8 of 10 seeded fights`, async (t) => {
+  test(`${id}: ${fight.team ? `a team of ${fight.team} with the expert kit` : "the expert kit"} wins at least 8 of 10 seeded fights`, async (t) => {
     const { kills = 1, ...setup } = fight;
-    const { won, lines } = await seededFights(t, { ...setup, params: { boss: id, kills } });
+    const { won, lines } = await (fight.team ? teamFights : seededFights)(t, { ...setup, params: { boss: id, kills, party: fight.team ?? 1 } });
     assert.ok(won >= 8, `won ${won} of 10\n${lines.join("\n")}`);
   });
 }
 
-/** Runs a boss's trips from its bank until the bot has gone in a second time; the food it had each time. */
+/** Runs a boss's trips from its bank until the bot has gone in a second time; the food it had packed for each. */
 async function twoTrips(t, id, options) {
   const { minFood, skill = "expert" } = options;
   // The way there, the bank and the way back are what is tested: no missed cue decides it (the fights above keep theirs).
-  const params = { boss: id, skill, minFood, mistakePercent: 0 };
+  const params = { boss: id, skill, minFood, mistakePercent: 0, party: FIGHTS[id].team ?? 1 };
   let trips = await setOut(t, id, params, options);
   // The best kit still loses a fight now and then, which says nothing about the way.
   if (trips.run.logs.some((line) => /^Died/.test(line))) trips = await setOut(t, id, params, options);
@@ -97,28 +128,67 @@ async function twoTrips(t, id, options) {
 }
 
 async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip = () => {}, onTick = () => {} }) {
+  const { team: players = 1 } = FIGHTS[id];
   const s = await bossScenario(t, { at, seed: 3, params, boss: FIGHTS[id].boss, lair: FIGHTS[id].lair, squad: FIGHTS[id].squad, world: FIGHTS[id].world, passes });
+  const team = [];
+  const scenes = [s];
+  for (let n = 1; n < players; n++) {
+    const mate = await bossScenario(t, { at, seed: 3, params });
+    scenes.push(mate);
+    team.push(mate.startScript("boss_fighter", params));
+  }
   const table = bossTable(s.sdk.data, id);
   const food = [];
   let inside = false;
+  // A step out of the lair and back is no new trip: each starts at a bank.
+  let banked = true;
+  // The most it carried on the way: it may eat before it goes in.
+  let packed = 0;
   const run = await s.runScript("boss_fighter", params, {
-    maxTicks,
+    maxTicks, team,
     until: (sdk) => {
       onTick(sdk);
       const now = inLair(sdk, table);
-      if (now && !inside) {
-        food.push(sdk.client.read.countInventoryItems(/^(shark|swordfish)$/i));
+      if (!now) packed = Math.max(packed, sdk.client.read.countInventoryItems(/^(shark|swordfish)$/i));
+      if (sdk.client.read.isBankOpen()) banked = true;
+      if (now && !inside && banked) {
+        banked = false;
+        food.push(packed);
+        packed = 0;
+        // A trip on which nobody has to eat needs no bank: this one has eaten something.
+        if (food.length === 1) s.player.getInventory().deleteNumber(SHARK, 1);
         onTrip(sdk);
       }
       inside = now;
       return food.length === 2;
     },
   });
+  // Setting out again in the same world would meet a second boss beside the first.
+  for (const scene of scenes.reverse()) scene.clear();
   return { run, food };
 }
 
 test("a whole trip: from Edgeville to the King Black Dragon, home poisoned, packed again and back", async (t) => {
   assert.equal((await twoTrips(t, "king-black-dragon", { at: [3094, 3492], minFood: 17 }))[1], 18, "it packed the trip it set out with again");
+});
+
+for (const [id, name, minFood] of [["callisto", "Callisto", 19], ["venenatis", "Venenatis", 19], ["vet-ion", "Vet'ion", 19]]) {
+  test(`a whole trip: from Ferox Enclave to ${name}'s lair, the fee paid, home through the Escape Caves and back`, async (t) => {
+    const food = await twoTrips(t, id, { at: [3130, 3631], minFood, maxTicks: 6000, passes: [[3130, 3631]] });
+    assert.equal(food[1], food[0], "it packed the trip it set out with again");
+  });
+}
+
+for (const [id, name] of [["general-graardor", "General Graardor"], ["kree-arra", "Kree'arra"], ["commander-zilyana", "Commander Zilyana"], ["kril-tsutsaroth", "K'ril Tsutsaroth"]]) {
+  test(`a whole trip: a team from Falador by Trollheim to ${name}, home by spell and back`, async (t) => {
+    const food = await twoTrips(t, id, { at: [2946, 3368], minFood: 16, maxTicks: 3000 });
+    assert.equal(food[1], food[0], "it packed the trip it set out with again");
+  });
+}
+
+test("a whole trip: a team from Ferox Enclave to the Corporeal Beast, out through the Wilderness and back", async (t) => {
+  const food = await twoTrips(t, "corporeal-beast", { at: [3130, 3631], minFood: 22, maxTicks: 6000, passes: [[3130, 3631]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 
 test("a whole trip: from Lletya to Zulrah's boat, home by teleport or its scroll, packed again and back", async (t) => {
@@ -202,6 +272,196 @@ test("Elvarg, a quest's boss: from Draynor Village by ship and through Crandor's
   const again = await s.runScript("boss_fighter", params, { maxTicks: 300 });
   assert.equal(again.status, "finished", again.why);
   assert.equal(again.logs.some((line) => /^Kill/.test(line)), false);
+});
+
+test("the Hueycoatl: from Quetzacalli Gorge up into the Darkfrost, over the chain, and back to the camp's bank for the next one", async (t) => {
+  const food = await twoTrips(t, "hueycoatl", { at: [1519, 3229], minFood: 19, maxTicks: 6000, passes: [[1519, 3229]] });
+  assert.equal(food.length, 2);
+  assert.ok(Math.min(...food) >= 21, `it went in with ${food} sharks`);
+});
+
+test("the Hespori: harvested, struggled free of its vines, its patch dug up, and the trip is over", async (t) => {
+  let held = 0;
+  let freed = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const params = { boss: "hespori", skill: "average" };
+    const s = await bossScenario(t, { ...FIGHTS.hespori, seed, params });
+    const lines = new Map();
+    const { status, logs } = await s.runScript("boss_fighter", params, { maxTicks: 900, until: (sdk) => {
+      for (const line of sdk.client.read.getChat({ limit: 12 })) lines.set(line.serial, line.text);
+      return false;
+    } });
+    const said = [...lines.values()];
+    held += said.filter((text) => text.includes("entangles you in some vines")).length;
+    freed += said.filter((text) => text.includes("break free of the vines")).length;
+    assert.ok(logs.some((line) => line.startsWith("Kill 1")), `seed ${seed}: ${logs.join(" | ")}`);
+    assert.equal(status, "finished", "one kill for each seed grown: it does not go back for another");
+    const { read } = s.sdk.client;
+    assert.ok(read.getInventory().some((item) => /seed/i.test(item.name)), "what the Hespori left is in the bag");
+    assert.ok(read.getPlayer().y < 4000, "out of the cave");
+  }
+  // Sent in again with nothing grown, it waits by the patch.
+  const bare = { boss: "hespori", skill: "average" };
+  const s = await bossScenario(t, { ...FIGHTS.hespori, seed: 1, params: bare });
+  Object.values(s.player.getAttribute("farming:state").patches)[0].status = "growing";
+  s.player.getPacketSender().sendVarbit(7908, 4);
+  const idle = await s.runScript("boss_fighter", bare, { maxTicks: 200 });
+  assert.deepEqual([idle.status, idle.logs], ["cancelled", []]);
+  assert.ok(s.sdk.client.read.getPlayer().y > 10000, "in the cave");
+  assert.ok(held > 0, "the vines were thrown in one of these fights");
+  assert.equal(freed, held, "every time it worked itself loose before they closed");
+});
+
+test("the Maggot King: from Darkmeyer through Castle Drakan's portal to his lair, his corpse opened, to the bank chest and back", async (t) => {
+  let bodyAt = null;
+  let opened = false;
+  let built = false;
+  // Few enough that it never turns back for food before he has been fought.
+  const food = await twoTrips(t, "maggot-king", { at: [3604, 3366], minFood: 17, maxTicks: 6000, passes: [[3604, 3366], [2577, 7832], [2679, 7850]],
+    onTick: (sdk) => {
+      const body = sdk.client.read.getNearbyNpcs({ radius: 20 }).some((npc) => npc.name === "Maggot King Corpse");
+      const held = sdk.client.read.getInventory().reduce((sum, item) => sum + item.count, 0);
+      if (body) bodyAt ??= held;
+      opened ||= bodyAt !== null && held > bodyAt;
+      if (!body) bodyAt = null;
+      const { x } = sdk.client.read.getPlayer();
+      built ||= sdk.client.read.isBankOpen() && x < 3000;
+    } });
+  assert.ok(built, "at the chest built in Sangvesti, not all the way back to Darkmeyer");
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+  assert.ok(opened, "it opened his corpse before it left");
+});
+
+test("the Maggot King's cues: no protection prayer while he screeches, the other style after it, and slams waited for", async (t) => {
+  const s = await bossScenario(t, { ...FIGHTS["maggot-king"], seed: 1, params: { boss: "maggot-king", skill: "average" } });
+  const { ranged, screech } = require("../plugins/bosses/maggotking/data/maggot-king.json").combat.animations;
+  const boss = { ...bossTable(s.sdk.data, "maggot-king"), size: 5 };
+  const skill = { reactionTicks: [1, 1], mistakePercent: 0 };
+  const memory = Cues.newMemory();
+  const me = { x: 2911, y: 8034, z: 0 };
+  const seen = (tick, animation, animationTick, graphics = []) => Cues.remember(memory, boss, {
+    tick, myIndex: 1, projectiles: [], graphics, me, bodies: [{ index: 1, x: 2909, y: 8039, size: 5, animation, animationTick }],
+  }, skill, () => 0.5);
+  seen(100, ranged, 100);
+  seen(101, ranged, 100);
+  assert.equal(Cues.incomingStyle(memory, boss, 101), "ranged");
+  seen(110, screech, 110);
+  assert.equal(Cues.incomingStyle(memory, boss, 110), "ranged", "not noticed yet");
+  for (let tick = 111; tick < 115; tick++) {
+    seen(tick, screech, 110);
+    assert.equal(Cues.incomingStyle(memory, boss, tick), null, String(tick));
+  }
+  seen(115, screech, 110);
+  assert.equal(Cues.incomingStyle(memory, boss, 115), "magic");
+  const slam = (tick) => ({ id: 3998, tick, x: me.x, y: me.y });
+  seen(120, -1, 0, [slam(120)]);
+  assert.equal(Cues.landsOnIn(memory, me, 120), null, "the first is a surprise");
+  seen(125, -1, 0, [slam(125)]);
+  assert.equal(Cues.landsOnIn(memory, me, 125), 2, "the next is not");
+  seen(150, -1, 0, [slam(150)]);
+  assert.equal(Cues.landsOnIn(memory, me, 150), null, "after a while it is one again");
+});
+
+test("the Mad Angel's cues: the half each swing covers, a mark to stay on, and Protect from Magic just as the lightning lands", async (t) => {
+  const s = await bossScenario(t, { ...FIGHTS["mad-angel"], seed: 1, params: { boss: "mad-angel", skill: "expert" } });
+  const { quarter, sweepTiles, directionTo } = require("../plugins/bosses/madangel/Fight.MadAngel");
+  const { sweep, arena, smite, blast } = require("../plugins/bosses/data/mad-angel.json");
+  const boss = { ...bossTable(s.sdk.data, "mad-angel"), size: 3 };
+  const corner = { x: 2532, y: 2215 };
+  const skill = { reactionTicks: [0, 0], mistakePercent: 0, flicks: true };
+  const seen = (memory, tick, me, animation, more = {}) => Cues.remember(memory, boss, {
+    tick, myIndex: 1, projectiles: [], graphics: [], me, bodies: [{ index: 1, ...corner, size: 3, animation, animationTick: 100 }], ...more,
+  }, skill, () => 0.5);
+  // Every way it can face, with either hand: the tiles the fight itself strikes.
+  for (const [x, y] of [[2536, 2217], [2530, 2214], [2533, 2220], [2533, 2212], [2535, 2218]]) for (const side of ["right", "left"]) {
+    const memory = Cues.newMemory();
+    seen(memory, 99, { x, y, z: 0 }, -1);
+    seen(memory, 100, { x, y, z: 0 }, sweep.anims.windup[side]);
+    const front = directionTo([corner.x + 1, corner.y + 1], { getX: () => x, getY: () => y });
+    const struck = new Set(sweepTiles(quarter(front, side), [corner.x + 1, corner.y + 1], arena.rows).map(([tx, ty]) => `${tx},${ty}`));
+    for (const [ty, minX, maxX] of arena.rows) for (let tx = minX; tx <= maxX; tx++) {
+      assert.equal(Cues.landsOnIn(memory, { x: tx, y: ty }, 100) !== null, struck.has(`${tx},${ty}`), `${front} ${side}: ${tx}, ${ty}`);
+    }
+  }
+  // Up a tick before each strike and down again in between.
+  const memory = Cues.newMemory();
+  const me = { x: 2536, y: 2217, z: 0 };
+  const magic = [];
+  for (let after = 0; after <= 13; after++) {
+    seen(memory, 100 + after, me, smite.enragedAnim);
+    if (Cues.incomingStyle(memory, boss, 100 + after) === "magic") magic.push(after + 1);
+  }
+  assert.deepEqual(magic, smite.enragedStrikeTicks.map((tick) => tick + 1));
+  // Two throws: on the mark of the last, for as long as the ball is in the air.
+  const balls = Cues.newMemory();
+  const mark = (tick, x) => ({ id: blast.shadow, tick, x, y: 2217 });
+  seen(balls, 100, me, -1, { graphics: [mark(100, 2536)] });
+  assert.equal(Cues.orbToTake(balls, 100, me).x, 2536, "it stays on the one it is on");
+  seen(balls, 106, me, -1, { graphics: [mark(100, 2536), mark(106, 2535)] });
+  assert.equal(Cues.orbToTake(balls, 106, me).x, 2535);
+});
+
+test("the Mad Angel: from Seers' Village by scroll to the cathedral, home by spell, packed again and back", async (t) => {
+  const food = await twoTrips(t, "mad-angel", { at: [2725, 3493], minFood: 19, maxTicks: 4000, passes: [[2725, 3493], [2543, 2216]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("the Moons of Peril: from Cam Torum's bank through the three arenas to the Lunar Chest, all of it to the bank, and round again", async (t) => {
+  const params = { boss: "moons-of-peril", skill: "expert", kills: 6, mistakePercent: 0 };
+  const s = await bossScenario(t, { at: [1453, 9567, 1], seed: 3, params });
+  const bank = () => s.player.getBank(0).getValidItems().reduce((sum, item) => sum + item.getAmount(), 0);
+  let inTheBank = null;
+  const run = await s.runScript("boss_fighter", params, {
+    maxTicks: 3500,
+    until: () => {
+      inTheBank ??= bank();
+      return false;
+    },
+  });
+  assert.equal(run.status, "finished", run.why);
+  const lines = run.logs.map(String).filter((line) => /^Kill|chest|^Died/.test(line)).map((line) => line.replace(/^Kill \d+: /, ""));
+  const round = ["the Blood Moon", "the Blue Moon", "the Eclipse Moon", "Opened the chest"];
+  assert.deepEqual(lines, [...round, ...round]);
+  assert.ok(bank() > inTheBank, "what was in the chest is in the bank");
+});
+
+test("the Moons' shield: a player is spared where the line from the Moon crosses it", () => {
+  const moon = { corner: { x: 0, y: 0 }, size: 5, shield: { size: 2 } };
+  const shield = { x: 5, y: -2 };
+  assert.equal(shielded(moon, shield, { x: 7, y: -3 }), true, "behind it");
+  assert.equal(shielded(moon, shield, { x: 7, y: 2 }), false, "beside it");
+  assert.equal(shielded(moon, shield, { x: -4, y: 7 }), false, "across the Moon from it");
+  assert.equal(shielded(moon, shield, { x: 2, y: -3 }), false, "straight below the Moon");
+});
+
+test("the Hueycoatl's tail: a player sees the whole wave and when it gets to each tile", async (t) => {
+  const s = await bossScenario(t, { ...FIGHTS.hueycoatl, at: [1512, 3286], seed: 1, params: { boss: "hueycoatl", skill: "expert" } });
+  const { sessions, SHOCKWAVES } = require("../plugins/bosses/hueycoatl/Shared.Hueycoatl");
+  // The mirror keeps what comes in from the first look on.
+  s.sdk.client.read.getGraphics();
+  require("../plugins/bosses/hueycoatl/Attacks.Hueycoatl").slam([...sessions][0], "west");
+  const { waves } = s.sdk.data.server.bossFight("The Hueycoatl");
+  const seen = s.sdk.client.read.getGraphics().filter((graphic) => waves.includes(graphic.id)).map(({ x, y, delay }) => [x, y, delay]);
+  assert.deepEqual(seen, SHOCKWAVES.west.map(([x, y, delay]) => [x, y, delay]));
+});
+
+test("the Hueycoatl's tail: over a wave as it comes, and not before", () => {
+  const boss = { projectiles: {}, fallingGraphics: {}, waves: [1] };
+  const skill = { reactionTicks: [0, 0], mistakePercent: 0 };
+  // One row of tiles east of the tail, each two reached a tick after the two before them.
+  const graphics = Array.from({ length: 12 }, (_, i) => ({ id: 1, x: 10 + i, y: 5, z: 0, tick: 100, delay: 30 + i * 15 }));
+  const memory = Cues.newMemory();
+  const me = { x: 14, y: 5, z: 0 };
+  const blocked = (tile) => tile.y !== 5 || tile.x < 10;
+  const at = (tick) => {
+    Cues.remember(memory, boss, { tick, myIndex: 1, projectiles: [], graphics, me }, skill, () => 0.5);
+    return Cues.overWave(memory, { tick, me, blocked });
+  };
+  assert.equal(at(100), null, "it is still some way off");
+  assert.equal(at(101), null);
+  // Reached at 103: by then it is past the tiles before this one.
+  assert.deepEqual([at(102)?.x, at(102)?.y], [13, 5]);
+  assert.equal(at(103), null, "it is over");
 });
 
 test("Amoxliatl: from Quetzacalli Gorge down the lift into her chamber and back; without the Slayer level it gives up at once", async (t) => {
@@ -470,4 +730,34 @@ test("the Abyssal Sire from a tired start, as after the walk there: no run energ
 test("a whole trip: from the Shantay Pass down two ropes of its own to the Kalphite Queen, home and back", async (t) => {
   const food = await twoTrips(t, "kalphite-queen", { at: [3308, 3120], minFood: 12, maxTicks: 5000, passes: [[3308, 3120], [3304, 3117]] });
   assert.deepEqual(food, [13, 13]);
+});
+
+test("the Revenant maledictus: orks until the caves say it has come, then straight to its chamber, and out by the stairs", async (t) => {
+  const { state, SPAWNS } = require("../plugins/npcs/revenants/Maledictus.Revenants");
+  const params = { boss: "revenant-maledictus", skill: "expert", kills: 1 };
+  const s = await bossScenario(t, { ...FIGHTS["revenant-maledictus"], seed: 2, params });
+  const orks = new Set();
+  let others = 0;
+  let orksOnceUp = 0;
+  let up = null;
+  const run = await s.runScript("boss_fighter", params, {
+    maxTicks: 4000,
+    until: (sdk) => {
+      const me = sdk.client.read.getPlayer();
+      const target = sdk.client.read.getNearbyNpcs({ radius: 25 }).find((npc) => npc.index === me.targetIndex);
+      const wasUp = up !== null;
+      if (state.boss) up ??= state.boss.getLocation().clone();
+      if (target?.name === "Revenant ork") {
+        orks.add(target.index);
+        if (wasUp && state.boss && sdk.client.read.tick() % 5 === 0 && me.y > 10110) orksOnceUp += 1;
+      } else if (target && target.name !== "Revenant maledictus") others += 1;
+      return false;
+    },
+  });
+  assert.equal(run.status, "finished", run.why);
+  assert.ok(orks.size > 0, "it fought orks first");
+  assert.ok(SPAWNS.some(({ x, y }) => x === up.getX() && y === up.getY()), "it came up in one of its chambers");
+  assert.deepEqual([others, orksOnceUp], [0, 0], "nothing else on the way");
+  assert.ok(run.logs.some((line) => /^Kill 1/.test(line)));
+  assert.ok(s.sdk.client.read.getPlayer().y < 10000, "out of the caves");
 });

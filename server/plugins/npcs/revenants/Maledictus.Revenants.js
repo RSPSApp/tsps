@@ -23,6 +23,8 @@ const NAME = "Revenant maledictus";
 const SPAWN_RATE = 10_000; // ours (Near-Reality's): the Wiki's "flat spawn rate" isn't published
 const COOLDOWN_TICKS = 4500;
 const LIFETIME_TICKS = 1000; // 10 minutes
+/** What everyone in the caves is told, with the part of them it is in after it. */
+const AWOKEN = "A superior revenant has been awoken in the";
 const RANGE = 15;
 const HINT_RANGE = 64;
 /** OSRS hint height byte (x2 world units) for the out-of-view tile arrow: about 0.7 of a tile. */
@@ -238,7 +240,7 @@ function createMaledictus(api, core, { inCaves, surge }) {
     state.total = 0;
     state.quietUntil = core.World.getProcessCycle() + COOLDOWN_TICKS;
     for (const player of players()) {
-      if (inCaves(player.getLocation())) player.sendMessage(`<col=ef1020>A superior revenant has been awoken in the ${at.hint} of the caves..`);
+      if (inCaves(player.getLocation())) player.sendMessage(`<col=ef1020>${AWOKEN} ${at.hint} of the caves..`);
     }
     hintArrows();
     later(LIFETIME_TICKS, () => {
@@ -385,4 +387,4 @@ module.exports = function attachMaledictus(api) {
   api.registerCommand("maledictus", spawnHere, api.core.PlayerRights.DEVELOPER, "Spawn the Revenant maledictus here");
 };
 
-Object.assign(module.exports, { createMaledictus, onRevenantKilled, ID, SPAWNS, SPAWN_RATE, state });
+Object.assign(module.exports, { createMaledictus, onRevenantKilled, ID, SPAWNS, SPAWN_RATE, LIFETIME_TICKS, STANDARD, SURGE, ICE, SPECIAL_LAND_TICKS, AWOKEN, state });

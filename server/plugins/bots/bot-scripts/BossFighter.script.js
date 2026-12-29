@@ -6,6 +6,7 @@
 // fights is the skill parameter. The gear, the food and what is in the bank are the account's own: a new bot's come from its plan.
 
 const Fight = require("./boss-fighter/Fight.BotScripts");
+const Moons = require("./boss-fighter/Moons.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
 const Belongings = require("./boss-fighter/Belongings.BotScripts");
 const { LEVEL_IDS, skillOf } = require("./boss-fighter/Skill.BotScripts");
@@ -43,6 +44,20 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/abyssal-sire.json"),
   require("./boss-fighter/data/kalphite-queen.json"),
   require("./boss-fighter/data/zulrah.json"),
+  require("./boss-fighter/data/callisto.json"),
+  require("./boss-fighter/data/venenatis.json"),
+  require("./boss-fighter/data/vet-ion.json"),
+  require("./boss-fighter/data/corporeal-beast.json"),
+  require("./boss-fighter/data/general-graardor.json"),
+  require("./boss-fighter/data/kree-arra.json"),
+  require("./boss-fighter/data/commander-zilyana.json"),
+  require("./boss-fighter/data/kril-tsutsaroth.json"),
+  require("./boss-fighter/data/hueycoatl.json"),
+  require("./boss-fighter/data/moons-of-peril.json"),
+  require("./boss-fighter/data/mad-angel.json"),
+  require("./boss-fighter/data/maggot-king.json"),
+  require("./boss-fighter/data/hespori.json"),
+  require("./boss-fighter/data/revenant-maledictus.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -50,6 +65,8 @@ const OUTER_REACH = 100;
 const OUTER_TICKS = 20;
 const ENTER_TRIES = 8;
 const PRIZE_TICKS = 3;
+/** From the click on a reward chest to its lid being up. */
+const CHEST_TICKS = 5;
 /** Nearer than this it walks; a teleport takes no longer than so many ticks. */
 const TELEPORT_FROM_TILES = 60;
 const TELEPORT_TICKS = 10;
@@ -57,6 +74,15 @@ const TELEPORT_TICKS = 10;
 const TRAVEL_TICKS = 2000;
 const WALK_TRIES = 3;
 const WALK_AGAIN_TICKS = 5;
+/** How long it may take to change into what the way there or the fight asks for, and to drink for it. */
+const DRESS_TICKS = 20;
+/** The least prayer it goes in with, while it has something to drink. */
+const READY_PRAYER_RATIO = 0.6;
+/** With less than this it eats before it goes in. */
+const READY_HITPOINTS_RATIO = 0.75;
+/** How long a team waits at the way in for the last of it, and how near they stand. */
+const GATHER_TICKS = 500;
+const GATHER_TILES = 8;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
 const REGEAR_TICKS = 60;
 /** A plan that gears its bot again after a death starts the script anew within this many ticks. */
@@ -93,7 +119,7 @@ function lookAfter(ctx) {
   else if (!Supplies.curePoison(sdk) && me.hitpoints <= me.maxHitpoints * skillOf(params).eatAtRatio) Supplies.eat(sdk);
 }
 
-/** At the bank, eats what is left of the last trip before it is put away (the bank's own food is Supplies.restock's). */
+/** Eats from the bag until it is well: at the bank what is left of the last trip, before it is put away (the bank's own food is Supplies.restock's). */
 async function mend({ sdk }) {
   for (let tick = 0; tick < MEND_TICKS; tick++) {
     const { hitpoints, maxHitpoints } = sdk.client.read.getPlayer();
@@ -105,13 +131,19 @@ async function mend({ sdk }) {
 
 /** Walks there, looking after itself on the way. A death ends the walk: the task after it is "after a death". */
 async function walkTo(ctx, tile, tolerance, what) {
-  const { actions } = ctx.sdk.client;
+  const { actions, queries, write } = ctx.sdk.client;
   let walked = null;
+  // walkTo leaves it to its caller to say yes to a warning on the way into the Wilderness (Ferox Enclave's barrier): it is where this one is going.
+  const stopOnQuestion = !!ctx.state.boss?.wilderness || queries.wildernessLevelAt(tile.x, tile.y) > 0;
   // Climbing out of a lair can hold the player a moment longer than the walk waits: it sets out again.
   for (let tries = 0; tries < WALK_TRIES && !walked?.success && ctx.state.diedAt === null; tries++) {
-    if (tries) await actions.waitForTicks(WALK_AGAIN_TICKS);
+    if (tries) {
+      // Some ways ask for hitpoints it may have lost on the road (the God Wars ice bridge: 70).
+      await mend(ctx);
+      await actions.waitForTicks(WALK_AGAIN_TICKS);
+    }
     walked = null;
-    const walk = actions.walkTo(tile.x, tile.y, tolerance, { z: tile.z, timeoutTicks: TRAVEL_TICKS }).then(
+    const walk = actions.walkTo(tile.x, tile.y, tolerance, { z: tile.z, timeoutTicks: TRAVEL_TICKS, stopOnQuestion, teleports: !!ctx.state.boss?.bySpell }).then(
       (result) => { walked = result; },
       (error) => { walked = { success: false, message: error.message }; },
     );
@@ -120,6 +152,8 @@ async function walkTo(ctx, tile, tolerance, what) {
       await actions.waitForTicks(1);
     }
     await walk;
+    const yes = walked.reason === "dialogue" ? walked.dialog?.options?.findIndex((option) => option.startsWith("Yes")) ?? -1 : -1;
+    if (yes >= 0) write.clickDialog(yes);
   }
   if (!walked.success && ctx.state.diedAt === null) throw new Error(`Could not reach ${what}: ${walked.message}`);
 }
@@ -158,6 +192,10 @@ async function enter(ctx, boss) {
     return undefined;
   }
   const option = entrance.options[Fight.lairOf(boss, params)];
+  await makeReady(ctx);
+  await gather(ctx);
+  await makeReady(ctx);
+  await Supplies.readySpell(sdk, Object.values(boss.forms ?? {}).flatMap((form) => form.frozenBy ?? []));
   if (entrance.item) await walkTo(ctx, entrance.tile, 0, `the way in to ${boss.name}`);
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
     // An entrance used with an item is used where the player stands: a spade on a mole hill.
@@ -185,13 +223,65 @@ async function enter(ctx, boss) {
   return "stop";
 }
 
+/** Puts on what the way there asks to be worn (`entrance.wears`: a crossbow and a grapple for a gap to swing over). */
+async function dressForWay({ sdk }, { entrance }) {
+  for (let tick = 0; entrance.wears && tick < DRESS_TICKS && Supplies.wearAgain(sdk, entrance.wears); tick++) await sdk.client.actions.waitForTicks(1);
+}
+
+/** At the way in, its own gear on again, its prayer back (some ways there drain it) and what it lost on the road eaten back. */
+async function makeReady({ sdk, state }) {
+  for (let tick = 0; tick < DRESS_TICKS; tick++) {
+    const { hitpoints, maxHitpoints } = sdk.client.read.getPlayer();
+    const ate = hitpoints < maxHitpoints * READY_HITPOINTS_RATIO && Supplies.eat(sdk);
+    if (!Supplies.wearAgain(sdk, state.worn) && !Supplies.restorePrayer(sdk, READY_PRAYER_RATIO) && !ate) return;
+    await sdk.client.actions.waitForTicks(1);
+  }
+}
+
+/** At the way in, waits until the whole team (`party`) is in sight, or for as long as it is worth waiting for the last of them. */
+async function gather(ctx) {
+  const { state, params, sdk } = ctx;
+  const { actions, read } = sdk.client;
+  for (let waited = 0; waited < GATHER_TICKS && state.diedAt === null; waited++) {
+    if (read.getNearbyPlayers({ radius: GATHER_TILES }).length >= params.party - 1) return;
+    await actions.waitForTicks(1);
+    lookAfter(ctx);
+  }
+}
+
+/** Where it restocks: at the bank chest near the lair if the player has built it (`builtBank`), else at the nearest bank. */
+const bankOf = (ctx) => {
+  const { bank, builtBank } = bossOf(ctx);
+  return builtBank && ctx.sdk.client.read.getVarbit(builtBank.varbit) ? builtBank.tile : bank;
+};
+
+/** Of rooms that each stay empty for this player once their boss is down (`beaten`), the first that is still to do; -1 with none. */
+const roomToDo = ({ sdk, state }) => state.boss.rooms.findIndex((room) => !sdk.client.read.getVarbit(room.beaten));
+const takesEachOnce = ({ state }) => !!state.boss.rooms?.[0].beaten;
+const allBeaten = (ctx) => takesEachOnce(ctx) && roomToDo(ctx) < 0;
+
+/** Walks to the chest the reward is in, opens it and sends all of it to the bank. */
+async function openChest(ctx, { prize, name }) {
+  const { read, write, actions } = ctx.sdk.client;
+  await walkTo(ctx, prize.tile, 1, `the chest of ${name}`);
+  if (ctx.state.diedAt !== null) return;
+  const chest = read.findNearbyLoc(prize.object, { option: prize.option });
+  if (!chest) throw new Error(`No ${prize.object} at ${prize.tile.x}, ${prize.tile.y}`);
+  write.interactLoc(chest.x, chest.y, chest.id, prize.option);
+  await actions.waitForTicks(CHEST_TICKS);
+  write.clickComponent(prize.takeAll);
+  await actions.waitForTicks(PRIZE_TICKS);
+  await actions.closeInterface();
+  ctx.log("Opened the chest");
+}
+
 /** Opens what a beaten boss's reward is in (`prize`): the item that let the player in, once it is out again. */
 async function takePrize({ sdk }, { prize }) {
   const held = prize && sdk.client.read.getInventory().find((item) => item.name === prize.item);
   if (!held) return;
   sdk.client.write.useItem(held.slot, prize.option);
   await sdk.client.actions.waitForTicks(PRIZE_TICKS);
-  await sdk.client.actions.closeInterface?.();
+  await sdk.client.actions.closeInterface();
 }
 
 /**
@@ -230,6 +320,7 @@ const bossFighter = {
     mistakePercent: { type: "number", label: "Chance (percent) it misses a cue; empty for the skill's", min: 0, max: 100 },
     kills: { type: "number", label: "Kills to get (0 = forever)", default: 0, min: 0 },
     minFood: { type: "number", label: "Leave between kills with less food than this", default: 4, min: 1, max: 28 },
+    party: { type: "number", label: "Go in together with so many players (1 = alone)", default: 1, min: 1, max: 40 },
     lootValue: { type: "number", label: "Least value (coins) of loot to pick up", default: 1000, min: 0 },
     restock: { type: "boolean", label: "Restock at a bank and go back; off ends after one trip", default: true },
   },
@@ -238,6 +329,7 @@ const bossFighter = {
     state.boss = bossTable(sdk.data, ctx.params.boss);
     // Started inside one of several rooms, that is the one.
     state.room = Math.max(0, state.boss.rooms?.findIndex((room) => Fight.inLair(sdk, { ...state.boss, ...room, exit: null })) ?? 0) || (state.room ?? 0);
+    if (takesEachOnce(ctx) && !Fight.inLair(sdk, bossOf(ctx))) state.room = Math.max(0, roomToDo(ctx));
     // The trip's list is what the player carries as it starts. Once it has been in the lair that is used up in part, so until a
     // restock is done a new start keeps the list, unless the player brought other food, or more.
     const food = Supplies.foodCount(sdk);
@@ -280,7 +372,9 @@ const bossFighter = {
         ctx.state.visit ??= Fight.newVisit();
         if (ctx.sdk.client.read.getPlayer().hitpoints <= 0) noteDeath(ctx);
         ctx.state.partUsed = true;
-        Fight.turn(ctx, bossOf(ctx), skillOf(ctx.params));
+        const boss = bossOf(ctx);
+        if (boss.moon) Moons.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else Fight.turn(ctx, boss, skillOf(ctx.params));
         await ctx.sdk.client.actions.waitForTicks(1);
       },
     },
@@ -296,11 +390,13 @@ const bossFighter = {
         if (!leaving || ctx.state.diedAt !== null) return undefined;
         if (killedAt > -Infinity) await takePrize(ctx, bossOf(ctx));
         if (leaving === Fight.TAKEN) ctx.state.room += 1;
-        if (leaving === "kills done" || [Fight.CANNOT_HURT, Fight.NO_HARM, Fight.NOT_ITS_TASK].includes(leaving) || !ctx.params.restock) return "stop";
+        if (leaving === Fight.KILLED && takesEachOnce(ctx)) ctx.state.room = Math.max(0, roomToDo(ctx));
+        if (leaving === Fight.DONE && allBeaten(ctx)) await openChest(ctx, bossOf(ctx));
+        if (leaving === Fight.DONE || [Fight.CANNOT_HURT, Fight.NO_HARM, Fight.NOT_ITS_TASK].includes(leaving) || !ctx.params.restock) return "stop";
         // Its one kill made, it goes straight back in while it has the food and the thing that lets it in.
         const { sdk, params } = ctx;
-        const { item } = bossOf(ctx).entrance;
-        const ready = Supplies.foodCount(sdk) >= params.minFood && (!item || sdk.client.read.getInventory().some((held) => held.name === item));
+        const { item, key = item } = bossOf(ctx).entrance;
+        const ready = Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
         ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready;
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
@@ -367,11 +463,19 @@ const bossFighter = {
       },
     },
     {
+      name: "open the chest",
+      when: allBeaten,
+      async run(ctx) {
+        await openChest(ctx, bossOf(ctx));
+        ctx.state.room = 0;
+      },
+    },
+    {
       name: "restock",
       when: ({ state }) => state.needsRestock,
       async run(ctx) {
         const { sdk, state, log } = ctx;
-        await walkTo(ctx, bossOf(ctx).bank, 1, "the bank");
+        await walkTo(ctx, bankOf(ctx), 1, "the bank");
         if (state.diedAt !== null) return undefined;
         await mend(ctx);
         const short = await Supplies.restock(sdk, state.packed, state.ammo);
@@ -389,6 +493,7 @@ const bossFighter = {
       name: "travel",
       when: (ctx) => !near(ctx.sdk.client.read.getPlayer(), bossOf(ctx).entrance.tile, 4),
       async run(ctx) {
+        await dressForWay(ctx, bossOf(ctx));
         await teleportThere(ctx, bossOf(ctx));
         await travel(ctx, bossOf(ctx));
       },

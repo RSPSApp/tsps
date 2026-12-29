@@ -10,6 +10,7 @@
 //   {
 //     skills:    { woodcutting: 30, attack: { xp: 1_000_000 } },   level, or exact experience
 //     inventory: ["Bronze axe", ["Logs", 5], { item: 995, amount: 1000, slot: 27 }, { item: "Lobster", amount: 50, noted: true }],
+//                (in inventory and equipment, `meta: { charges: 16000 }` sets what the item itself remembers)
 //     equipment: ["Rune scimitar", "Amulet of glory(4)"],          the slot comes from the item
 //     bank:      [["Coins", 100000], "Lobster"],
 //     quests:    { "Cook's Assistant": "complete", "Dragon Slayer I": 3, all: "complete" },
@@ -74,9 +75,9 @@ function itemByName(core, name) {
 }
 
 function resolveItem(core, entry, where) {
-  let id; let amount = 1; let slot; let noted = false;
+  let id; let amount = 1; let slot; let noted = false; let meta;
   if (Array.isArray(entry)) [id, amount = 1] = entry;
-  else if (entry && typeof entry === "object") ({ amount = 1, slot, noted = false } = entry), id = entry.item ?? entry.id;
+  else if (entry && typeof entry === "object") ({ amount = 1, slot, noted = false, meta } = entry), id = entry.item ?? entry.id;
   else id = entry;
   if (typeof id === "string") id = /^\d+$/.test(id) ? Number(id) : itemByName(core, id);
   if (!Number.isInteger(id) || id <= 0 || !core.CacheDefinitions.getItem(id)) throw new Error(`${where}: unknown item ${JSON.stringify(entry)}`);
@@ -87,7 +88,11 @@ function resolveItem(core, entry, where) {
     id = note;
   }
   if (!Number.isInteger(amount) || amount < 1 || amount > 2147483647) throw new Error(`${where}: bad amount for item ${id}`);
-  return { id, amount, slot };
+  if (meta !== undefined) {
+    if (where !== "inventory" && where !== "equipment") throw new Error(`${where}: only carried or worn items can have meta`);
+    if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error(`${where}: bad meta for item ${id}`);
+  }
+  return { id, amount, slot, ...(meta && { meta }) };
 }
 
 function tileOf(value, key) {
@@ -341,7 +346,7 @@ function applySetup(player, setup, core) {
   }
   if (plan.boat && !Actions.giveBoat(player, plan.boat)) throw new Error(`boat: no ${plan.boat} for this account`);
   for (const kind of plan.tools ?? []) if (!Actions.ensureBestTool(player, kind)) throw new Error(`tools: no ${kind} for this account here`);
-  for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot);
+  for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot, item.meta);
   if (plan.bank) Actions.bank(player, plan.bank);
   if (plan.appearance) Actions.setAppearance(player, plan.appearance);
   if (plan.onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, plan.onboarded);
@@ -359,7 +364,8 @@ function applySetup(player, setup, core) {
   if (plan.running !== undefined) Actions.setRunning(player, plan.running);
   if (plan.autoRetaliate !== undefined) Actions.setAutoRetaliate(player, plan.autoRetaliate);
   if (plan.skull !== undefined) Actions.setSkull(player, plan.skull);
-  for (const [key, value] of plan.attributes ?? []) Actions.setAttribute(player, key, value);
+  // Each player gets a copy of their own: a saved plan is frozen and shared, and the game changes what it finds here.
+  for (const [key, value] of plan.attributes ?? []) Actions.setAttribute(player, key, structuredClone(value));
   if (plan.poisonImmunity !== undefined) Actions.poisonImmunity(player, plan.poisonImmunity);
   if (plan.venom === false || plan.poison === false) Actions.poison(player, 0);
   if (plan.poison) Actions.poison(player, plan.poison * POISON_SEVERITY_PER_DAMAGE);

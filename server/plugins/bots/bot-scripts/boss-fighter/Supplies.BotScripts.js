@@ -68,9 +68,9 @@ function drinkFor(sdk, wanted, order) {
   return doses.length && use(sdk, doses[0].slot) ? doses[0].effect : null;
 }
 
-function restorePrayer(sdk) {
+function restorePrayer(sdk, ratio = RESTORE_AT_RATIO) {
   const { prayerPoints, maxPrayerPoints } = sdk.client.read.getPlayer();
-  return prayerPoints <= Math.floor(maxPrayerPoints * RESTORE_AT_RATIO) && drink(sdk, RESTORES);
+  return prayerPoints <= Math.floor(maxPrayerPoints * ratio) && drink(sdk, RESTORES);
 }
 
 /** Has its run on while there is energy for it, and drinks for more when that is nearly gone; true when it drank. */
@@ -180,6 +180,20 @@ function ammoLow(sdk, ammo) {
   return ammo.some(({ name, amount }) => (left.get(name) ?? 0) < amount * AMMO_LEFT_RATIO);
 }
 
+/** Autocasts the strongest of these spells the player can cast from the staff it wields. */
+async function readySpell(sdk, spells) {
+  const { queries, read, actions } = sdk.client;
+  if (!queries.staffEquipped(self(sdk))) return;
+  const spell = spells.find((name) => queries.canCast(self(sdk), name));
+  if (spell && read.autocastSpell(self(sdk)) !== spell) await actions.setAutocast(spell);
+}
+
+/** Whether the runes for the spell it autocasts have run out. */
+function runesOut(sdk) {
+  const spell = sdk.client.read.autocastSpell(self(sdk));
+  return !!spell && !sdk.client.queries.canCast(self(sdk), spell);
+}
+
 /** Takes what was fired of its ammunition out of the open bank and puts it on, while the bag is empty; the bank is open again after. Returns the names that ran short. */
 async function refillAmmo(sdk, ammo) {
   const { actions, read } = sdk.client;
@@ -230,6 +244,18 @@ async function mealFirst(sdk, list) {
   await openEmpty(sdk);
 }
 
+/** Takes `amount` of an item out. What came into the bag meanwhile (Ava's device draws arrows to it) goes back for the last of it. */
+async function takeOut(sdk, list, name, amount) {
+  const { read, actions } = sdk.client;
+  const taken = await actions.withdrawItem(name, amount);
+  const left = amount - (taken.success ? taken.withdrawn ?? amount : 0);
+  if (left <= 0) return true;
+  const stray = read.getInventory().find((item) => item.name !== name && !list.some((packed) => bankName(sdk, packed.name) === item.name || packed.name === item.name));
+  if (!stray || !(await actions.depositItem(stray.name, "all")).success) return false;
+  const rest = await actions.withdrawItem(name, left);
+  return rest.success && (rest.withdrawn ?? left) >= left;
+}
+
 /** At a bank: puts everything away and takes the trip's list out again. With `ammo`, what it fired of that is worn again. Returns the names that ran short. */
 async function restock(sdk, list, ammo = []) {
   const actions = sdk.client.actions;
@@ -238,11 +264,11 @@ async function restock(sdk, list, ammo = []) {
   const short = await refillAmmo(sdk, ammo);
   for (const { name, amount } of list) {
     const from = bankName(sdk, name);
-    const taken = from ? await actions.withdrawItem(from, amount) : null;
-    if (!taken?.success || (taken.withdrawn ?? amount) < amount) short.push(name);
+    if (from && (await takeOut(sdk, list, from, amount))) continue;
+    short.push(name);
   }
   await actions.closeBank();
   return short;
 }
 
-module.exports = { keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName };
+module.exports = { readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName };

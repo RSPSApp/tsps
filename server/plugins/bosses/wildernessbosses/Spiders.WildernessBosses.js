@@ -495,4 +495,10 @@ function attach(pluginApi) {
   for (const spider of Object.values(SPIDERS)) Common.FIGHTS.set(spider.key, { spawned, reset, playerTick });
 }
 
-module.exports = { attach, _test: { SPIDERS, webPattern, SHOT_SHAPE, shotHitTicks } };
+/** What a player learns of the fight (Facts.WildernessBosses.js). */
+const FACTS = Object.freeze({
+  spiderling: SPIDERS[6610].spiderling, spit: SHOT.ranged.projectile, shot: SHOT.magic.projectile, web: WEB_SHOT.projectile,
+  webReach: SPIDERS[6610].webReach, webLandsAfter: WEB_LANDS_TICKS, webs: Object.freeze([WEB_LOC.centre, WEB_LOC.corner]),
+});
+
+module.exports = { FACTS, attach, _test: { SPIDERS, webPattern, SHOT_SHAPE, shotHitTicks } };

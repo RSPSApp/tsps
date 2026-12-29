@@ -1,0 +1,16 @@
+{
+  "id": "callisto",
+  "name": "Callisto",
+  "npc": "Callisto",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Claws of callisto",
+    "Callisto cub",
+    "Voidwaker hilt",
+    "Dragon pickaxe",
+    "Dragon 2h sword",
+    "Ring of the gods",
+    "Treasonous ring",
+    "Tyrannical ring"
+  ]
+}

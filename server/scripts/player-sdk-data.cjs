@@ -14,6 +14,15 @@ const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
 /** The boss plugins that describe their fight (`bossFight`, one or a list): sdk.data.server.bossFight. */
 const BOSS_FIGHTS = [
+  "npcs/revenants/Facts.Maledictus",
+  "skills/farming/Facts.Hespori",
+  "bosses/maggotking/Facts.MaggotKing",
+  "bosses/madangel/Facts.MadAngel",
+  "bosses/moonsofperil/Facts.MoonsOfPeril",
+  "bosses/hueycoatl/Facts.Hueycoatl",
+  "bosses/godwars/Facts.GodWars",
+  "bosses/corporealbeast/Facts.CorporealBeast",
+  "bosses/wildernessbosses/Facts.WildernessBosses",
   "bosses/Zulrah.plugin.js",
   "bosses/KalphiteQueen.plugin.js",
   "bosses/AbyssalSire.plugin.js",
@@ -113,6 +122,7 @@ async function build() {
   const bossFights = Object.fromEntries(BOSS_FIGHTS.map((file) => req(file).bossFight).flatMap((facts) => (typeof facts === "function" ? facts(core) : facts)).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
     minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,
     ...(fight.minions && { minions: [...new Set(fight.minions.map(npcName))] }),
+    ...(fight.minionStyles && { minionStyles: Object.fromEntries(Object.entries(fight.minionStyles).map(([id, style]) => [npcName(Number(id)), style])) }),
     ...(fight.healers && { healers: fight.healers.map(npcName) }),
     ...(entrance && { entrance: way(entrance) }),
     exit: way(fight.exit),
@@ -120,6 +130,7 @@ async function build() {
     finish: finishOf(new Map(slayerNeeds).get(npcName(npc))),
     names: fight.names?.map(npcName),
     ...(fight.burster && { burster: { ...fight.burster, npc: npcName(fight.burster.npc) } }),
+    ...(fight.prize && { prize: way(fight.prize) }),
     calledBy: way(fight.calledBy),
     follow: way(fight.follow),
     retrieval: way(fight.retrieval),
@@ -128,6 +139,7 @@ async function build() {
     haunts: fight.haunts?.map(tile),
     centre: fight.centre && tile(fight.centre),
     bank: tile(fight.bank),
+    ...(fight.builtBank && { builtBank: { ...fight.builtBank, tile: tile(fight.builtBank.tile) } }),
     ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
 

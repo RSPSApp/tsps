@@ -1,0 +1,17 @@
+{
+  "id": "vet-ion",
+  "name": "Vet'ion",
+  "npc": "Vet'ion",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Skull of vet'ion",
+    "Vet'ion jr.",
+    "Skeleton champion scroll",
+    "Voidwaker blade",
+    "Dragon pickaxe",
+    "Dragon 2h sword",
+    "Ring of the gods",
+    "Treasonous ring",
+    "Tyrannical ring"
+  ]
+}

@@ -106,4 +106,36 @@ async function seededFights(t, { params, maxTicks = 1500, seeds = SEEDS, ...setu
   return { won, lines };
 }
 
-module.exports = { bossScenario, seededFights, loadNpcDefinitions };
+/**
+ * The same with a team: so many players, each set up as the default plan does and each playing its own script. Won when the
+ * boss is dead and none of them died; one may have gone for supplies by then.
+ */
+async function teamFights(t, { team, params, maxTicks = 1500, seeds = SEEDS, ...setup }) {
+  const lines = [];
+  let won = 0;
+  const asked = { skill: "expert", kills: 1, ...params };
+  for (let seed = 1; seed <= seeds; seed++) {
+    const first = await bossScenario(t, { ...setup, seed, params: asked, respawns: false });
+    const others = [];
+    for (let n = 1; n < team; n++) others.push(await bossScenario(t, { ...setup, boss: undefined, seed, params: asked }));
+    const runs = others.map((s) => s.startScript("boss_fighter", asked));
+    let died = 0;
+    const down = new Set();
+    const run = await first.runScript("boss_fighter", asked, {
+      maxTicks, team: runs,
+      until: () => {
+        for (const s of [first, ...others]) if (s.player.getHitpoints() <= 0 && !down.has(s)) { down.add(s); died += 1; }
+        return false;
+      },
+    });
+    const logs = [run.logs, ...(await Promise.all(runs.map((other) => other.done))).map((summary) => summary.logs)];
+    first.clear();
+    const kills = logs.filter((log) => log.some((line) => line.startsWith("Kill 1:"))).length;
+    const win = kills > 0 && died === 0;
+    if (win) won += 1;
+    lines.push(`seed ${seed}: ${win ? "won" : "lost"} in ${run.ticks} ticks, ${kills} of ${team} saw the kill, ${died} died${win ? "" : `: ${logs.map((log) => log.slice(-2).join("; ")).join(" | ")}`}`);
+  }
+  return { won, lines };
+}
+
+module.exports = { bossScenario, seededFights, teamFights, loadNpcDefinitions };

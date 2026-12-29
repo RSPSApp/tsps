@@ -129,7 +129,7 @@ async function scenario(t, setup = {}) {
    * `maxTicks` pass. Returns the run's summary with `reached` (until held, or the run finished
    * when there is no until), `ticks` and, when not reached, `why`.
    */
-  async function drive(execution, { until, maxTicks = DEFAULT_MAX_TICKS } = {}) {
+  async function drive(execution, { until, maxTicks = DEFAULT_MAX_TICKS, team = [] } = {}) {
     const random = Math.random;
     if (seed !== undefined) Math.random = seeded(seed);
     PlayerSDK.nextTick = nextTick;
@@ -151,11 +151,12 @@ async function scenario(t, setup = {}) {
       }
     } finally {
       if (execution.status === "running") execution.stop("cancelled", held ? "The scenario's condition held" : "The scenario ran out of ticks");
+      for (const other of team) if (other.status === "running") other.stop("cancelled", "The scenario ended");
     }
     // A stopped run ends at its next checkpoint. The world keeps ticking meanwhile, as a live
     // server does, and this helper gives those ticks (nothing else wakes the waits it parks).
     let ended = false;
-    execution.done.then(() => { ended = true; }, () => { ended = true; });
+    Promise.allSettled([execution, ...team].map((run) => run.done)).then(() => { ended = true; });
     for (let round = 0; !ended && round < 200; round++) {
       const parked = waiting;
       waiting = [];
@@ -188,11 +189,15 @@ async function scenario(t, setup = {}) {
     },
     /** Run a registered bot script with parameters. */
     runScript(id, params = {}, options = {}) {
+      return drive(this.startScript(id, params), options);
+    },
+    /** Start a registered bot script without stepping the world: for the others of a team, handed to one player's run as `team` (they run while it does and stop with it). */
+    startScript(id, params = {}) {
       PlayerSDK.nextTick = nextTick;
       const event = { username, id, params };
       PM.emitCustomEvent("sdk:run-script", event);
       if (event.error) throw new Error(event.error);
-      return drive(event.execution, options);
+      return event.execution;
     },
     /** Step the world without a run. */
     async ticks(n = 1) {

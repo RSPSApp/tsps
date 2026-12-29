@@ -101,7 +101,19 @@
       "covers": [
         "Bosses/Callisto"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "2026-12-25, worktree server, expert from Ferox Enclave: fee paid, 2 kills in one stay; stopped by hand before it needed the bank, so the way home was seen only in the headless trip test"
+      },
+      "notes": "Headless expert 20/20 rested and, before the exit fix, 10/10 tired; average 9/10; learner 0/10 rested, 1/10 tired. Ice Barrage from the ancient spellbook, and a run out of his reach on the ticks he swings. Kit carries a boss Slayer task in place of the medium Wilderness diary."
     },
     {
       "id": "cerberus",
@@ -165,7 +177,18 @@
       "covers": [
         "Bosses/Corporeal Beast"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/corporeal-beast-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "corporeal-beast-team (5 bots, expert) from Ferox Enclave: 3 kills over 3 trips, gathering at the passage each time, restocking and going back; one bot died and one ran out of food on the first trip, both rejoined"
+      },
+      "notes": "Team boss: 2,000 hp and healing make it no solo fight (0 of 10 alone). Team of 5: expert 10/10 with no deaths, average 2/5. Bots go in together (party), stand 3 tiles apart, kill the dark core only when beside it. Found on the way: health bars wider than 30 were misread (fixed in the SDK)."
     },
     {
       "id": "count-draynor",
@@ -300,7 +323,18 @@
       "covers": [
         "Bosses/God Wars Dungeon generals"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/god-wars-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "god-wars-team, 4 expert bots per general, all four at once from Falador: General Graardor 4 kills, Kree'arra 4, Commander Zilyana 4, K'ril Tsutsaroth 3 in 16 minutes, each a trip of its own with a bank stop; one bot restarted once"
+      },
+      "notes": "All four generals. Teams of 4: expert 10/10 each; average 6/6 against three of them and 5/6 against K'ril. Alone the expert kit wins 0 of 6, so there is no solo bot. Each visit takes an ecumenical key (the 40 essence is the other way in and is not farmed). Default taken: the shared chamber, not the 150,000 coin private one."
     },
     {
       "id": "grotesque-guardians",
@@ -326,14 +360,38 @@
       "covers": [
         "Bosses/Hespori"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "Started at the Farming Guild's bank: into the cave, the patch harvested, Hespori killed with its flowers first, the patch dug up for the seeds, out, and back in to wait for the next seed; 3 kills by 3 bots, no deaths"
+      },
+      "notes": "Headless: expert 10/10 (about 200 ticks), average 10/10, learner 8/10. The plan hands the bot a grown patch (attribute and varbit), since a seed takes most of a day; the bot waits by a bare one. New shared facts: binds (struggles free of the vines), remains with an object, planted. Fixed on the way: a setup gave every player the plan's own frozen attribute object, which the game could not change."
     },
     {
       "id": "the-hueycoatl",
       "covers": [
         "Bosses/The Hueycoatl"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "On a local server a plan bot walked from Edgeville to the Darkfrost, climbed the chain and killed the Hueycoatl alone three times, going back to the camp's bank for supplies twice in between, without dying."
+      },
+      "notes": "Solo is enough: expert 10 of 10 seeds (about 950 ticks a kill), average 5 of 5, learner 4 of 5; four average players together 5 of 5. Its setup has Taala's introduction already heard. It does not light the braziers, whose 30% takes all three protection prayers at once (three players), and it uses the public arena, not the paid private one."
     },
     {
       "id": "kalphite-queen",
@@ -416,7 +474,19 @@
       "covers": [
         "Bosses/Moons of Peril"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "Worktree server: a bot from Edgeville travelled to Cam Torum on its own, beat the Blood, Blue and Eclipse Moons, opened the Lunar Chest and was on its second round (4 kills, no deaths)."
+      },
+      "notes": "Its own turn (Moons.BotScripts.js) beside the shared fight. Expert 10 of 10 full rounds of three Moons and the chest, average 5 of 5; 24 kills and 8 chests in 6,000 ticks headless. A learner in rune survives its trips but does not kill the Blood Moon, which heals from its hits (0 of 5)."
     },
     {
       "id": "nex",
@@ -616,14 +686,38 @@
       "covers": [
         "Bosses/Venenatis"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "2026-12-25, worktree server, expert from Ferox Enclave: 2 kills, home through the Escape Caves, packed again and back in the lair"
+      },
+      "notes": "Headless expert 20/20 rested, 10/10 tired; average 10/10; learner 0/10. Fought hand to hand with a crush weapon: she only bites then. Same Slayer task as Callisto."
     },
     {
       "id": "vet-ion",
       "covers": [
         "Bosses/Vet'ion"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "2026-12-25, worktree server, expert from Ferox Enclave: 2 kills over 2 trips with a restock at Ferox between, and in for a third"
+      },
+      "notes": "Headless expert 20/20 rested, 10/10 tired; average and learner 0/10: they dodge his lightning too late for their kits. Same Slayer task as Callisto."
     },
     {
       "id": "vorkath",
@@ -708,7 +802,19 @@
       "covers": [
         "Bosses/Mad Angel"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-25",
+        "result": "Worktree server: from Edgeville by scroll to Ardeaglais, 16 kills, home by spell to restock in Seers' Village, back and a 17th kill; no deaths."
+      },
+      "notes": "Expert 10 of 10 (about 150 ticks), average 10 of 10. A learner with a scimitar lives through its trips but runs out of food first (0 of 10)."
     },
     {
       "id": "brutus",
@@ -734,14 +840,38 @@
       "covers": [
         "Bosses/Maggot King"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "Started in Darkmeyer: through Castle Drakan's gates and portal to his lair, 2 kills with the corpse opened, home through the portal and the front door to the bank, and back into the lair; no deaths. Again with the bank chest built in Sangvesti in the kit: 2 kills, out of food, restocked, back in and a third kill"
+      },
+      "notes": "Headless: expert 10/10 (about 800 ticks), average and learner 0/10 (out of food, about half his health gone). New shared cues: unprayed (no protection prayer while he screeches) and beat (what comes in a steady rhythm is waited for). Needed a content fix, kept on its own branch: fix/castle-drakan-ways-out (the gates, the front door and the portal back did nothing after the quest). It restocks at Sangvesti's bank chest when the player has built it (new shared fact builtBank), else in Darkmeyer, where vyrewatch can keep it from the booth."
     },
     {
       "id": "revenant-maledictus",
       "covers": [
         "Bosses/Revenant maledictus"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "Started at Ferox Enclave: paid the caves' fee, killed southern orks until the game said a superior revenant had been awoken, found it in the eastern pyrefiends' chamber and killed it; 1 kill, no deaths"
+      },
+      "notes": "Headless, woken the natural way each time: expert 10/10 (about 1,000 ticks), average 9/10 (about 1,400), learner 0/10 (without a Wilderness weapon the revenants heal nearly as fast as it hurts them, so the boss does not come in time). New shared fact: rousedBy (what is killed until the boss comes, what the game says then, how long it stays). A setup's items can now carry meta, such as charges. After a kill no revenant counts towards the next for 45 minutes, so the bot goes on killing orks meanwhile. Not tested headless: a second trip."
     },
     {
       "id": "barbarian-assault",

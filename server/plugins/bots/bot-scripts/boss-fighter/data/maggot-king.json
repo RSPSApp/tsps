@@ -1,0 +1,7 @@
+{
+  "id": "maggot-king",
+  "name": "the Maggot King",
+  "npc": "Maggot King",
+  "safeHitpoints": 50,
+  "alwaysLoot": []
+}

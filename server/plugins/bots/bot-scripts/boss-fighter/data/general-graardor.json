@@ -1,0 +1,12 @@
+{
+  "id": "general-graardor",
+  "name": "General Graardor",
+  "npc": "General Graardor",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Bandos chestplate",
+    "Bandos tassets",
+    "Bandos boots",
+    "Bandos hilt"
+  ]
+}

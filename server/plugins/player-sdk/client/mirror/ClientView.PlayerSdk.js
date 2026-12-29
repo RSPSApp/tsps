@@ -16,6 +16,8 @@ const MAX_EVENTS = 200;
 const MAX_VISUALS = 64;
 // A block animation played this soon after a hit is still that fight's block, even if its attacker has been cleared.
 const BLOCK_HIT_TICKS = 6;
+/** A wave over a whole arena is some two hundred tiles in one tick (the Hueycoatl's tail). */
+const MAX_GRAPHICS = 512;
 
 /**
  * Every PacketSender method, classified:
@@ -375,11 +377,11 @@ function track(player, World) {
       // PacketSender.sendGraphic reads `graphic.id`, so plain `{ id, delay, height }` objects are valid.
       const entry = { id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ() };
       push(state.client.graphics, entry, MAX_MESSAGES);
-      push(state.graphics, { ...entry, tick: tick() }, MAX_VISUALS);
+      push(state.graphics, { ...entry, delay: graphic?.getDelay?.() ?? graphic?.delay ?? 0, tick: tick() }, MAX_GRAPHICS);
     },
     sendGlobalGraphic: (graphic, at) => push(state.graphics, {
-      id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ(), tick: tick(),
-    }, MAX_VISUALS),
+      id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ(), delay: graphic?.getDelay?.() ?? graphic?.delay ?? 0, tick: tick(),
+    }, MAX_GRAPHICS),
     sendProjectile: (start, end, offset, speed, projectileId, startHeight, endHeight, lockon) => push(state.projectiles, {
       id: projectileId, from: describe(start), to: describe(end), speed, startHeight, endHeight,
       target: lockedOn(lockon), tick: tick(),

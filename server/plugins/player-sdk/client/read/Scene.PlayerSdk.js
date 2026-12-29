@@ -120,7 +120,7 @@ class SdkReadScene {
     return track(this.player(), this.core.World).projectiles.filter((entry) => entry.tick >= sinceTick);
   }
 
-  /** Spot graphics on tiles (a boss's ground attack), newest last. */
+  /** Spot graphics on tiles (a boss's ground attack), newest last; `delay` is how many client cycles (30 a tick) after `tick` each shows. */
   getGraphics({ sinceTick = this.tick() - 10 } = {}) {
     return track(this.player(), this.core.World).graphics.filter((entry) => entry.tick >= sinceTick);
   }

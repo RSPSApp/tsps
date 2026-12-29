@@ -14,20 +14,44 @@ const PRISON_TILE = [3662, 3347, 0], PLAYER_TILE = [3662, 3348, 0];
 before(() => h.setup([[3662, 3348]], { definitions: true }));
 after(() => h.teardown());
 
-async function talk(t, attributes = {}) {
-  const f = h.actor(t, { at: PLAYER_TILE, stage: h.quest().completionValue, attributes });
+const LEG = 24792;
+const BLOOD_MOON_DONE = { "quest.the_blood_moon_rises.stage": 110 };
+
+async function talk(t, { attributes = BLOOD_MOON_DONE, picks = [], items = [] } = {}) {
+  const f = h.actor(t, { at: PLAYER_TILE, stage: h.quest().completionValue, attributes, items });
   const npc = h.spawn(f, MORDAN, PRISON_TILE);
   assert.equal(npc.getContentId?.(f.player) ?? npc.getId?.(), MORDAN);
-  return h.converse(f, () => h.talk(f, npc));
+  const lines = await h.converse(f, () => h.talk(f, npc), picks);
+  return { f, lines };
 }
 
 test("after Blood Moon Rises Mordan offers a leg instead of the slave-pens line", async (t) => {
-  const lines = await talk(t, { "quest.the_blood_moon_rises.stage": 110 });
+  const { lines } = await talk(t);
   assert.ok(lines.some((line) => line.includes("Fancy a leg?")), JSON.stringify(lines));
   assert.ok(!lines.some((line) => line.includes("Get back to the slave pens")), JSON.stringify(lines));
 });
 
+test("'Go on then.' gives one severed leg", async (t) => {
+  const { f, lines } = await talk(t, { picks: ["Go on then."] });
+  assert.equal(f.player.getInventory().getAmount(LEG), 1, JSON.stringify(lines));
+});
+
+test("'Go on then.' with a full pack refuses without the hand-over", async (t) => {
+  const dagger = h.core.ItemIdentifiers.BRONZE_DAGGER;
+  const { f, lines } = await talk(t, { picks: ["Go on then."], items: Array(28).fill(dagger) });
+  assert.ok(f.messages.some((m) => m.text.includes("You don't have enough inventory space.")), JSON.stringify(f.messages));
+  assert.ok(!lines.some((line) => line.includes("hands you a severed leg")), JSON.stringify(lines));
+  assert.ok(!f.messages.some((m) => m.text.includes("hands you a severed leg")), JSON.stringify(f.messages));
+  assert.equal(f.player.getInventory().getAmount(LEG), 0);
+});
+
+test("'I think I'll pass.' gives nothing", async (t) => {
+  const { f, lines } = await talk(t, { picks: ["I think I'll pass."] });
+  assert.ok(lines.some((line) => line.includes("Suit yourself.")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(LEG), 0);
+});
+
 test("control: with only Sins complete Mordan still gives the slave-pens line", async (t) => {
-  const lines = await talk(t);
+  const { lines } = await talk(t, { attributes: {} });
   assert.ok(lines.some((line) => line.includes("Get back to the slave pens before I call the guards!")), JSON.stringify(lines));
 });

@@ -1303,6 +1303,15 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       case "UPl9kU": // recovering a lost tome from Ivan (none after a completion without experience)
         if (tomeLost(player)) give(player, TOME_ITEM_ID, 1);
         return;
+      case "4aL_8b": // Mordan hands you a severed leg (after Blood Moon Rises)
+        if (!MORDAN_IDS.has(event.npcId)) return;
+        if (freeSlots(player) < 1) {
+          player.sendMessage("You don't have enough inventory space.");
+          event.end = true;
+          return;
+        }
+        give(player, ItemIdentifiers.SEVERED_LEG_2, 1); // 24792
+        return;
       case "ZoWCuH": // Ivan's post-Sins Drakan's medallion reclaim interface
       case "R8U1L0":
         if (!IVAN_IDS.has(event.npcId) || !quest.isComplete(player)) return;

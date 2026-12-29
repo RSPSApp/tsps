@@ -68,6 +68,15 @@ let core;
 
 /** player -> pending catch; cancelled when the player leaves the garden before the teleport. */
 const sessions = new Map();
+/** player -> the pick under way; a new pick replaces it, and an interruption cancels it for good (see pickFruit). */
+const activePicks = new Map();
+
+function invalidatePick(player) {
+  const pick = activePicks.get(player);
+  if (!pick) return;
+  pick.cancelled = true;
+  activePicks.delete(player);
+}
 /** Whether `npc` is still on a catch, from seeing its player until their teleport. */
 const isCatching = (npc) => [...sessions.values()].some((pending) => pending.npc === npc);
 
@@ -157,6 +166,8 @@ function eject(player, season) {
 
 function catchPlayer(player, npc, season) {
   if (sessions.has(player)) return;
+  // Being caught abandons any pick under way, permanently.
+  invalidatePick(player);
   const pending = { npc, faded: false };
   sessions.set(player, pending);
   const movement = player.getMovementQueue();
@@ -274,12 +285,30 @@ function pickFruit(event) {
   // fruit as other skilling pets are (a winning pet takes the last backpack slot).
   api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: ROCKY_SQIRK_BASE, handled: false });
   const start = player.getLocation();
-  // A pick under way is dropped when the player is caught, logs out, dies or leaves the tile they picked from.
-  const stillPicking = () => !sessions.has(player) && player.isRegistered?.() !== false && !(player.getHitpoints?.() <= 0)
+  // The active pick is recorded and checked by identity at every stage, and cancelled for
+  // good the moment anything interrupts it (caught, logout, death, leaving the tile — the
+  // watcher below sees each within a tick, even if the player is back on the tile, alive or
+  // registered again by the time a stage fires). A new pick replaces the token, so an old
+  // pick's callbacks can never finish.
+  const pick = { cancelled: false };
+  activePicks.set(player, pick);
+  const stillPicking = () => activePicks.get(player) === pick && !pick.cancelled && !sessions.has(player) && player.isRegistered?.() !== false && !(player.getHitpoints?.() <= 0)
     && !!start && !!player.getLocation()
     && player.getLocation().getX() === start.getX() && player.getLocation().getY() === start.getY() && player.getLocation().getZ() === start.getZ();
+  const watch = (ticksLeft) => {
+    if (ticksLeft <= 0) return;
+    later(1, () => {
+      if (!stillPicking()) {
+        pick.cancelled = true;
+        if (activePicks.get(player) === pick) activePicks.delete(player);
+        return;
+      }
+      watch(ticksLeft - 1);
+    });
+  };
   player.performAnimation(new core.Animation(PICK_ANIMATION));
   playSound(player, PICK_SOUND);
+  watch(PICK_TICKS.teleport);
   later(PICK_TICKS.fruit, () => {
     if (!stillPicking()) return;
     const inventory = player.getInventory();
@@ -291,6 +320,7 @@ function pickFruit(event) {
     player.getSkillManager().addExperiences(core.Skill.FARMING, season.farmingXp);
     later(PICK_TICKS.teleport - PICK_TICKS.fruit, () => {
       if (!stillPicking()) return;
+      if (activePicks.get(player) === pick) activePicks.delete(player);
       player.sendMessage(PICK_MESSAGE);
       // `sorceress-garden:picked` { player, season }: a sq'irk picked, "winter" to "summer" (a league's "Pick a Winter Sq'irk").
       api.emitCustomEvent("sorceress-garden:picked", { player, season: season.name });
@@ -368,6 +398,8 @@ module.exports._test = {
   catchPlayer,
   createGarden,
   sessions,
+  activePicks,
+  invalidatePick,
   _setApi(value) {
     api = value;
   },

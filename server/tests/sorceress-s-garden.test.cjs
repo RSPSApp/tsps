@@ -202,6 +202,54 @@ test("a pick under way is cancelled when the player leaves, is caught, logs out 
   assert.equal(dead.moves.length, 0);
 });
 
+test("an interrupted pick never finishes, even when things look normal again by the time it fires", () => {
+  const { teleport: teleportTick } = plugin._test.PICK_TICKS;
+  const advance = (from, to) => { for (let i = from; i < to; i++) core.TaskManager.process(); };
+  const assertNothing = (p, label) => {
+    assert.equal(p.inventory.get(WINTER_FRUIT) ?? 0, 0, `${label}: no fruit`);
+    assert.equal(xpOf(p, core.Skill.FARMING), 0, `${label}: no Farming XP`);
+    assert.deepEqual(p.messages, [], `${label}: no line`);
+    assert.equal(p.moves.length, 0, `${label}: no teleport out`);
+  };
+
+  // Leaves the tile for a tick, then stands back on it before the fruit stage fires.
+  const left = player();
+  const home = left.tile;
+  plugin._test.pickFruit({ player: left, objectId: WINTER_TREE });
+  left.tile = new core.Location(2911, 5470, 0);
+  advance(0, 1);
+  left.tile = home;
+  advance(1, teleportTick);
+  assertNothing(left, "left and returned");
+
+  // Caught for a tick, then the catch is gone again before the fruit stage fires.
+  const caught = player();
+  plugin._test.pickFruit({ player: caught, objectId: WINTER_TREE });
+  plugin._test.sessions.set(caught, {});
+  advance(0, 1);
+  plugin._test.sessions.delete(caught);
+  advance(1, teleportTick);
+  assertNothing(caught, "caught and released");
+
+  // Logged out for a tick, then registered again.
+  const gone = player();
+  plugin._test.pickFruit({ player: gone, objectId: WINTER_TREE });
+  gone.isRegistered = () => false;
+  advance(0, 1);
+  gone.isRegistered = () => true;
+  advance(1, teleportTick);
+  assertNothing(gone, "logged out and back");
+
+  // A second pick supersedes the first: exactly one fruit, line and put-out.
+  const twice = player();
+  plugin._test.pickFruit({ player: twice, objectId: WINTER_TREE });
+  plugin._test.pickFruit({ player: twice, objectId: WINTER_TREE });
+  advance(0, teleportTick);
+  assert.equal(twice.inventory.get(WINTER_FRUIT), 1, "only the second pick lands");
+  assert.deepEqual(twice.messages, ["An elemental force emanating from the garden teleports you away."]);
+  assert.deepEqual(twice.moves.map((at) => [at.getX(), at.getY()]), [[2911, 5470]]);
+});
+
 test("brewing consumes the season's fruit and a beer glass, once", () => {
   const winter = player({ items: { [WINTER_FRUIT]: 5, [BEER_GLASS]: 1 } });
   assert.equal(plugin._test.brew({ player: winter, usedItemId: PESTLE, usedWithItemId: WINTER_FRUIT }), true);

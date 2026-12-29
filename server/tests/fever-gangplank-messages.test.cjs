@@ -114,7 +114,7 @@ test("stepping ashore at Mos Le'Harmless says \"You cross the plank onto the doc
 
 test("other gangplanks cross silently", () => {
   const plank = findObject(2683, 3266, 0, 2, (o) => o.getId() === 2085);
-  assert.ok(plank, "the Port Sarim gangplank is placed");
+  assert.ok(plank, "the Brimhaven ship's gangplank (brimhavenshipplank_on 2085) is placed");
   const state = cross(plank, new Location(2683, 3267, 0));
   assert.deepEqual(state.messages, []);
 });

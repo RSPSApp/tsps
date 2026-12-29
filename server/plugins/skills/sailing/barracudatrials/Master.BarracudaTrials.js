@@ -244,13 +244,13 @@ function onAction(event) {
   if (reward) {
     const item = common.ranksOf(trial).slice(1).map((rank) => rank.reward)
       .find((id) => core().CacheDefinitions.getItem(id)?.name === reward[1]);
-    if (item) player.getInventory().addItem(new (core().Item)(item, 1));
+    if (item) player.getInventory().forceAdd(player, new (core().Item)(item, 1));
     return;
   }
   if (/hands you two glasses of alcohol/.test(text)) {
     common.updateProgress(player, trial, (saved) => { saved.extra = { ...saved.extra, whirlpool: true }; });
     player.getPacketSender().sendVarbit(common.varbit("sailing_bt_tempor_tantrum_collected_whirlpool_surprise"), 1);
-    player.getInventory().addItem(new (core().Item)(WHIRLPOOL_SURPRISE, 2));
+    player.getInventory().forceAdd(player, new (core().Item)(WHIRLPOOL_SURPRISE, 2));
   }
 }
 

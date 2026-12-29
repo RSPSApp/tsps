@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-29, branch fix/sailing-full-bag: the crystal extractor shard and Barracuda Trial rewards are no longer lost with a full pack. Verified by server/tests/barracuda-trials.test.cjs, server/tests/sailing.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/barracuda-trials.test.cjs",
+    "server/tests/sailing.test.cjs"
+  ]
+}

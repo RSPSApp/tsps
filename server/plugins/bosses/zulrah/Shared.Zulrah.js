@@ -50,6 +50,8 @@ const ACCESS_VARBIT = 4391;
 
 /** Wiki ("Zul-andra teleport" destination). */
 const ZUL_ANDRA = { x: 2196, y: 3056, z: 0 };
+/** The teleport scroll to it, from Zulrah's loot. */
+const SCROLL = "Zul-andra teleport";
 /** Near-Reality: where a player who logs in at the shrine (with no fight left) is put, by the boat. */
 const PIER = { x: 2213, y: 3056, z: 0 };
 /** The shrine island is real map; a private area over it holds each fight (as the Inferno). */
@@ -216,6 +218,6 @@ function fade(player, out) {
 module.exports = {
   bind, core, api,
   NPC, FORM_IDS, OBJECT, ACCESS_VARBIT,
-  ZUL_ANDRA, PIER, SHRINE, PLAYER_START, POSITION, ATTR, SOUND,
+  ZUL_ANDRA, PIER, SCROLL, SHRINE, PLAYER_START, POSITION, ATTR, SOUND,
   loc, inShrine, isZulrah, later, repeat, sound, areaSound, randomInt, statement, npcSay, options, fade,
 };

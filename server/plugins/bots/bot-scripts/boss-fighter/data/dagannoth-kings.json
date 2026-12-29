@@ -1,0 +1,8 @@
+{
+  "id": "dagannoth-kings",
+  "name": "the Dagannoth Kings",
+  "npc": "Dagannoth Supreme",
+  "safeHitpoints": 55,
+  "keepFood": 8,
+  "alwaysLoot": []
+}

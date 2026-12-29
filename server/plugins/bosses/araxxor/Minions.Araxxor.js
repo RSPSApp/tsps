@@ -30,6 +30,8 @@ const EGG_DEATH_ANIMATION = 11508;
 const RUPTURA_BURST_ATTRIBUTE = "araxxor:ruptura-burst";
 /** Captured: a Ruptura bursts two ticks after it stops by its target. */
 const RUPTURA_PRIME_TICKS = 2;
+/** Tiles from its target at which a Ruptura stops. */
+const RUPTURA_REACH = 2;
 /** Captured: each araxyte's death with the boss, as [animation, ticks until it goes]. */
 const BOSS_DEATH = Object.freeze({
   [Shared.MINION_ID.mirrorback]: Object.freeze([11510, 2]),
@@ -447,7 +449,7 @@ function minionClass() {
       if (!npc || !target) return;
       const id = npc.getId();
       if (id === Shared.MINION_ID.ruptura) {
-        if (edgeDistance(npc, target) <= 2) {
+        if (edgeDistance(npc, target) <= RUPTURA_REACH) {
           this.attack = "burst";
           primeRuptura(npc);
         }
@@ -524,6 +526,8 @@ function attach(pluginApi) {
 }
 
 module.exports = {
+  RUPTURA_PRIME_TICKS,
+  RUPTURA_REACH,
   attach,
   spawnEggs,
   hatchNext,

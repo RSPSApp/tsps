@@ -1,0 +1,17 @@
+{
+  "id": "zulrah",
+  "name": "Zulrah",
+  "npc": "Zulrah",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Tanzanite fang",
+    "Magic fang",
+    "Serpentine visage",
+    "Uncut onyx",
+    "Tanzanite mutagen",
+    "Magma mutagen",
+    "Jar of swamp",
+    "Zulrah's scales",
+    "Zul-andra teleport"
+  ]
+}

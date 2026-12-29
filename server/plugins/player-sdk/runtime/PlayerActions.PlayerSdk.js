@@ -140,6 +140,11 @@ const HOP_TILES = 4;
 const HOP_IDLE_TICKS = 5;
 const HOP_TRIES = 3;
 // A web is cut by chance, one try a click: the walk up to it and the try, before the next click.
+/** Holes with no way down until a rope hangs in them, by the id the map gives them: the two of the Kalphite Lair. */
+const ROPED_HOLES = new Set([3827, 23609]);
+const ROPE_TICKS = 10;
+/** The rope that can be tied: a note of one is named the same. */
+const ROPE = 954;
 /** What a player takes away and then walks across: webs, and the plants of the Tar Swamp. */
 const CLEARED_WAY = /^(slash web|chop (thick vines?|tendrils)|clear vines)$/i;
 const WEB_CUT_TICKS = 6;
@@ -850,6 +855,20 @@ class PlayerActions {
     return fail(read.tick() >= deadline ? "timeout" : "blocked", `Did not get through ${clicked?.name ?? transport.menu}`, { clicked });
   }
 
+  /** Ties a rope from the bag in a hole that has none; true once it hangs there or the player is down. */
+  async _hangRope(transport, landed, ticks) {
+    const { read, write } = this.sdk.client;
+    const ropes = () => read.getInventory().filter((item) => item.id === ROPE);
+    const [rope] = ropes();
+    const hole = read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id);
+    if (!rope || !hole) return false;
+    const had = ropes().length, until = read.tick() + ticks;
+    write.useItemOnLoc(rope.slot, hole.x, hole.y, hole.id);
+    if (!await this._waitUntil(() => landed() || ropes().length < had, Math.min(ROPE_TICKS, ticks))) return false;
+    if (read.tick() < until) await this.sdk.client.actions.waitForTicks(1);
+    return true;
+  }
+
   /**
    * Once the player has stood idle on `tile` for HOP_IDLE_TICKS within `ticks`: "tried" when it was seen to move or act first, "still" when
    * the click did nothing at all. Null as soon as `over`, or when it never stood idle.
@@ -906,7 +925,14 @@ class PlayerActions {
     for (let click = 0; click < 2; click++) {
       if (click && !budget()) return outOfTime(last);
       let before = hitpoints();
-      const clicked = this.sdk.client.actions.clickTransport(transport);
+      let clicked = this.sdk.client.actions.clickTransport(transport);
+      if (clicked.error && ROPED_HOLES.has(transport.id) && await this._hangRope(transport, landed, budget())) {
+        // Tying it takes the player down with it, or leaves it hanging there to climb.
+        if (landed()) return ok(`Rope on ${transport.menu}`, { clicked: { id: transport.id, option: "Rope", name: transport.menu } });
+        // Out of time: it stays up here, the rope tied for the next walk.
+        if (!budget()) return outOfTime({ id: transport.id, option: "Rope", name: transport.menu });
+        clicked = this.sdk.client.actions.clickTransport(transport);
+      }
       if (clicked.error) return fail("blocked", clicked.error);
       last = clicked;
       // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,

@@ -363,6 +363,25 @@ module.exports = function registerDragonSlayerQuest(api) {
     tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX && Number(bank?.getAmount(itemId) ?? 0) > 0);
   /** A piece is owned on its own or inside the joined Crandor map, carried or banked. */
   const ownsMapPiece = (player, itemId) => owns(player, itemId) || owns(player, ITEM.crandorMap);
+  /** An anti-dragon shield carried or worn: Oziach's shield-idea talk covers both (Transcript:Oziach). */
+  const forgeShieldHeld = (player) => hasItem(player, ITEM.antiDragonShield)
+    || (player.getEquipment().getItems() ?? []).some((item) => item?.getId?.() === ITEM.antiDragonShield);
+  /** What Oziach charges to attach a visage: "I'll charge 1,250,000 coins to construct it." */
+  const FORGE_FEE = 1250000;
+  const VISAGE_FORGE = [
+    [ItemIdentifiers.DRACONIC_VISAGE, ItemIdentifiers.DRAGONFIRE_SHIELD_2],
+    [ItemIdentifiers.SKELETAL_VISAGE, ItemIdentifiers.DRAGONFIRE_WARD_2],
+  ];
+  /** The smithing-anvil exchange at Oziach's forge: fee taken, visage and shield traded for the made shield. */
+  function forgeVisageShield(player) {
+    const found = VISAGE_FORGE.find(([visage]) => hasItem(player, visage));
+    if (!found || !hasItem(player, ITEM.antiDragonShield) || !hasItem(player, ITEM.coins, FORGE_FEE)) return;
+    const [visage, result] = found;
+    player.getInventory().deleteNumber(ITEM.coins, FORGE_FEE);
+    player.getInventory().deleteNumber(visage, 1);
+    player.getInventory().deleteNumber(ITEM.antiDragonShield, 1);
+    player.getInventory().adds(result, 1);
+  }
   const questPoints = (player) => Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
   const oracleState = (player) => Number(player.getAttribute(ATTR_ORACLE)) || 0;
   const setOracleState = (player, value) => player.setAttribute(ATTR_ORACLE, value);
@@ -944,6 +963,14 @@ module.exports = function registerDragonSlayerQuest(api) {
         if (stage < STAGE_COMPLETE || player.getAttribute(ATTR_OZIACH_CONGRATS) !== true) {
           return { page: PAGE, variant: "the-dragon-of-crandor-talking-to-oziach-after-slaying-elvarg" };
         }
+        // Post-quest talks follow what the player carries: a visage to forge (Transcript:Oziach),
+        // else an anti-dragon shield (his idea for storing dragonfire), else the plain greeting.
+        if (hasItem(player, ItemIdentifiers.DRACONIC_VISAGE) || hasItem(player, ItemIdentifiers.SKELETAL_VISAGE)) {
+          return { page: OZIACH_PAGE, variant: "after-completing-dragon-slayer-i-if-the-player-has-a-draconic-visage-or-skeletal-visage-in-their-inventory" };
+        }
+        if (forgeShieldHeld(player)) {
+          return { page: OZIACH_PAGE, variant: "after-completing-dragon-slayer-i-if-the-player-has-an-anti-dragon-shield-equipped-or-in-their-inventory" };
+        }
         return { page: OZIACH_PAGE, variant: "after-completing-dragon-slayer-i" };
       }
       if (stage >= STAGE_OZIACH) {
@@ -1037,6 +1064,12 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (npcId === OZIACH_NPC_ID) {
       if (value.includes("murder mystery has been completed")) return completedQuest(player, "murder_mystery");
       if (value.includes("elvarg's head")) return hasItem(player, ITEM.elvargsHead);
+      if (value.includes("does not have an anti-dragon shield")) return !forgeShieldHeld(player);
+      if (value.includes("has an anti-dragon shield")) return forgeShieldHeld(player);
+      if (value.includes("does not have level 90 smithing")) return player.getSkillManager().getCurrentLevel(Skill.SMITHING) < 90;
+      if (value.includes("has level 90 smithing")) return player.getSkillManager().getCurrentLevel(Skill.SMITHING) >= 90;
+      if (value.includes("has a draconic visage")) return hasItem(player, ItemIdentifiers.DRACONIC_VISAGE);
+      if (value.includes("has a skeletal visage")) return hasItem(player, ItemIdentifiers.SKELETAL_VISAGE);
       return null;
     }
 
@@ -1130,6 +1163,13 @@ module.exports = function registerDragonSlayerQuest(api) {
 
   function handleDialogueAction(event) {
     const { player, npcId, stepId } = event;
+    // Oziach's forge (Transcript:Oziach): the skillfully-forges message is the exchange point —
+    // 1,250,000 coins, the visage and the anti-dragon shield for the made shield.
+    if (event.kind === "message" && npcId === OZIACH_NPC_ID && event.playing?.page === OZIACH_PAGE
+      && String(event.text).startsWith("Oziach skillfully forges")) {
+      forgeVisageShield(player);
+      return;
+    }
     const stage = quest.getStage(player);
     if (npcId === GUILDMASTER_NPC_ID && stepId === "fTWupR") {
       const combatLow = player.getSkillManager().getCombatLevel() < 45;

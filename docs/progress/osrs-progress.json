@@ -78294,10 +78294,9 @@
                   }
                 ],
                 "uncovered": [
-                  "Differs on main: the missing reagents box does not set varbit busy (4184 t268-269, 4187 t80-88).",
                   "No public recording on a normal world: both hopper refusals, a lever pulled with a potion in the vessel, and leaving with a mix set."
                 ],
-                "notes": "Now as recorded: the hopper takes the paste and opens its box a tick after the animation, with busy set while it is up (4186 t129-t132, 4187 t103-t105); a pull animates all three mixers and fills the vessel again (4186 t138-t141, 4187 t68-t70); the vessel's varbit clears a tick after the emptying (4186 t144-t146)."
+                "notes": "Now as recorded: the hopper takes the paste and opens its box a tick after the animation, with busy set while it is up (4186 t129-t132, 4187 t103-t105); a pull animates all three mixers and fills the vessel again (4186 t138-t141, 4187 t68-t70); the vessel's varbit clears a tick after the emptying (4186 t144-t146). The missing-reagents box now also holds varbit busy while it is up (4184 t268-269, 4187 t80-88), implemented 2026-12-29 and verified by server/tests/mixology-mixing.test.cjs."
               },
               {
                 "id": "objectives-and-rewards",

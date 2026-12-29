@@ -37,6 +37,10 @@ const SOUND_COLLECT = 2582;
 const LEVER_IDLE_FIELD = "leverIdleTick";
 /** Where a pull of the aga lever turns the player: south, past the mixers. */
 const AGA_LEVER_FACES = { x: 1394, y: 9322 };
+/** Live holds varbit busy while the missing-reagents box is up (4184 t268-269, 4187 t80-88). */
+const BUSY_VARBIT = 12393;
+/** Players with the missing-reagents box up: its close, by any route, clears busy. */
+const missingBox = new WeakSet();
 const MESSAGE = {
   EMPTY: "The mixing vessel is currently empty.",
   MISSING: "You don't currently have enough reagents to mix that potion. You<br>are missing the following:",
@@ -160,6 +164,8 @@ function takeFrom({ player }) {
   const missing = shortfall(player, entry);
   if (missing.length) {
     Shared.statement(player, [MESSAGE.MISSING, ...missing].join("<br>"));
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    missingBox.add(player);
     return;
   }
   if (player.getInventory().getFreeSlots() < 1) {
@@ -197,11 +203,17 @@ function vessel(event) {
   takeFrom(event);
 }
 
+function boxClosed({ player }) {
+  if (!player || !missingBox.delete(player)) return;
+  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+}
+
 module.exports = function attachMixer(api) {
   api.onObjectInteraction(Shared.OBJECT.MOX_LEVER, { Operate: pullMox });
   api.onObjectInteraction(Shared.OBJECT.AGA_LEVER, { Operate: pullAga });
   api.onObjectInteraction(Shared.OBJECT.LYE_LEVER, { Operate: pullLye });
   api.onObjectInteraction(vessel);
+  api.onCustomEvent("interface:closed", boxClosed);
 };
 
 Object.assign(module.exports, { showMixers, settleVessel, tick, slots, counts });

@@ -242,11 +242,13 @@ function puff({ player }) {
   return true;
 }
 /**
- * Catch: a pufferfish taken by hand underwater (rsprox 231/00715: click t4979, spam t4981,
- * the fish in the pack and the NPC gone; six catches, all the same line, no animation or
- * sound). The fish swims back in later (the same NPC index is caught again within ~180
- * ticks); the return delay is not pinned by the captures, so the impling catch's 100 ticks
- * is kept. A full pack keeps the fish and answers with the dive's full line (unrecorded).
+ * Catch: a pufferfish taken by hand underwater (rsprox 231/00715: eleven catch lines, all
+ * the same spam line with no animation or sound; click t4979, spam t4981, the fish in the
+ * pack and the NPC gone). The fish swims back in later, but the captures do not pin the
+ * delay — NPC indices repeat as client slots (one is caught again 59 ticks later), which
+ * does not prove spawn identity — so the impling catch's 100 ticks is a chosen delay, not
+ * a measured one. A full pack keeps the fish and answers with the dive's full line
+ * (unrecorded).
  */
 const CATCH_LINE = "You catch the pufferfish and stuff it in your pack.";
 const CATCH_RESPAWN_TICKS = 100;

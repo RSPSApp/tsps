@@ -49,6 +49,8 @@ function emitCustomEvent(name, request) {
 
 const api = {
   core: {
+    Bank: { MAIN_INTERFACE_ID: 12 },
+    MultiChatboxPrompt: { showPrompt: (_, player, title, options) => api.sendMultiChatboxPrompt(player, title, ...options) },
     CacheDefinitions,
     Location,
     ItemIdentifiers,
@@ -108,13 +110,30 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
   let blocked = false;
   let dying = false;
   const moves = [];
+  const mounts = new Map();
+  let writes = 0;
   const sender = {
+    hasModalInterface: () => false,
+    getBusyWrites: () => writes, isBusyModal: () => false,
+    getInterruptibleInterfaceOpens: () => 0, hasInputPrompt: () => false, getChatboxGroupId: () => -1,
+    withChatboxOwner: (_, show) => show(), closeChatboxFor() {},
+    mountSubInterface(uid, id, type, options) {
+      const mount = { targetUid: uid, groupId: id, type };
+      mounts.set(uid, mount);
+      this.sendSubInterface(uid, id, type, options);
+      return mount;
+    },
+    closeSubInterfaceMount(mount) {
+      if (mounts.get(mount.targetUid) !== mount) return;
+      mounts.delete(mount.targetUid);
+      this.closeSubInterface(mount.targetUid);
+    },
     getVarbit: (id) => varbitValues.get(id) ?? 0,
     getVarp: (id) => varpValues.get(id) ?? 0,
-    sendVarbit: (id, value) => { varbitValues.set(id, value); sent.varbits.push([id, value]); return sender; },
+    sendVarbit: (id, value) => { if (id === 12393) writes++; varbitValues.set(id, value); sent.varbits.push([id, value]); return sender; },
     sendClientScript: (id, ...args) => { sent.scripts.push([id, ...args]); return sender; },
-    getSubInterfaceAt: (uid) => uid === ((161 << 16) | 16) && interfaceId >= 0 ? { targetUid: uid, groupId: interfaceId, type: 0 } : undefined,
-    sendInterface: (id) => { interfaceId = id; sent.interfaces.push(id); return sender; },
+    getSubInterfaceAt: (uid) => mounts.get(uid),
+    sendInterface: (id) => { mounts.set((161 << 16) | 16, { targetUid: (161 << 16) | 16, groupId: id }); interfaceId = id; sent.interfaces.push(id); return sender; },
     sendSubInterface: (uid, id, type, options) => { sent.subs.push({ uid, id, type, options }); return sender; },
     closeSubInterface: (uid) => { sent.closed.push(uid); return sender; },
     sendInterfaceRemoval: () => { interfaceId = -1; sent.removals++; return sender; },
@@ -148,7 +167,9 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     moveTo(target) { for (const listener of hooks.teleports) listener(this, target); location = target; moves.push(target); },
     isPlayer: () => true,
     isDyingReturn: () => dying,
-    getInterfaceId: () => interfaceId,
+    getInterfaceId: () => interfaceId, setInterfaceId: id => { interfaceId = id; },
+    getTeleportSerial: () => 0, getTeleportStarts: () => 0, getInterfaceOpens: () => 0,
+    getForceMovement: () => null, getCreationMenu: () => null,
     isRegistered: () => true,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -300,8 +321,7 @@ test("a picked port asks first, then pays and lands on the deck on the captured 
   assert.deepEqual(fadeOut.options.postScripts[0], { scriptId: 948, args: [0, 255, 0, 0, 50] });
 
   // Tick by tick: minimap off on 1, land on 3, fade in on 4, overlay closed on 6.
-  assert.equal(tasks.length, 1);
-  const [task] = tasks;
+  const task = tasks.at(-1);
   const timeline = [];
   for (let tick = 1; tick <= 6; tick++) {
     const before = { moves: player.moves.length, subs: player.sent.subs.length };
@@ -464,8 +484,10 @@ test("a relocated passenger's voyage ends, and its leftover ticks never touch th
 
 test("closing the map closes its list", () => {
   const player = createPlayer({ at: SARIM_DOCK });
+  CharterShips._test.openMap(player);
+  player.setInterfaceId(-1);
   hooks.events.get("interface:closed")({ player, interfaceId: CacheDefinitions.getInterfaceId("sailing_menu") });
-  assert.deepEqual(player.sent.closed, [(161 << 16) | 74]);
+  assert.deepEqual(player.sent.closed, [(161 << 16) | 74, (161 << 16) | 16]);
 });
 
 test("the plugin persists the last destination and the warning, and hooks by name", () => {

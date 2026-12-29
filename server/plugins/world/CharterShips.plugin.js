@@ -34,6 +34,11 @@ const fs = require("fs");
 const path = require("path");
 const { maySetOff, talkMaySetOff, tileOf } = require("./LastClick");
 
+const { taken } = require("./Landing");
+const CHATBOX = (162 << 16) | 568;
+const choices = new Map();
+let shutdownCount = 0;
+
 const TABLE = "chartering_destinations";
 const ROW_PREFIX = "chartering_destination_";
 const MAP_INTERFACE = "sailing_menu";
@@ -303,8 +308,91 @@ function mapInterface() {
   return core.CacheDefinitions.getInterfaceId(MAP_INTERFACE);
 }
 
+// A reply can arrive before the next task tick, or after a covering window has closed.
+function rememberChoice(player, choice) {
+  const sender = player.getPacketSender();
+  Object.assign(choice, {
+    trader: traders.get(player), serial: player.getTeleportSerial(), casts: player.getTeleportStarts(),
+    main: sender.getSubInterfaceAt(MAIN_MODAL), chat: sender.getSubInterfaceAt(CHATBOX),
+    opens: sender.getInterruptibleInterfaceOpens(), mainOpens: player.getInterfaceOpens(),
+  });
+  choices.set(player, choice);
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      if (!currentChoice(player, choice)) return this.stop();
+      if (choice.side && !choice.checked) {
+        choice.checked = true;
+        claimBusy(player, choice);
+      }
+    }
+    stop() {
+      if (choices.get(player) === choice) retireChoice(player);
+      super.stop();
+    }
+  })());
+}
+
+function currentChoice(player, choice) {
+  if (!choice || choices.get(player) !== choice) return false;
+  const sender = player.getPacketSender();
+  return player.isRegistered() && !taken(player) && !player.getForceMovement()
+    && player.getTeleportSerial() === choice.serial && player.getTeleportStarts() === choice.casts
+    && traders.get(player) === choice.trader && choice.trader?.from.equals(player.getLocation())
+    && sender.getInterruptibleInterfaceOpens() === choice.opens && player.getInterfaceOpens() === choice.mainOpens
+    && !sender.hasInputPrompt() && !player.getCreationMenu()
+    && sender.getSubInterfaceAt(CHATBOX) === choice.chat && sender.getSubInterfaceAt(MAIN_MODAL) === choice.main
+    && (choice.side
+      ? player.getInterfaceId() === mapInterface() && (!choice.main || choice.main.groupId === mapInterface())
+        && sender.getSubInterfaceAt(SIDE_MODAL) === choice.side && sender.getChatboxGroupId() < 0 && !choice.chat
+      : player.getInterfaceId() < 0 && !choice.main && sender.getChatboxOwner() === choice);
+}
+
+function claimBusy(player, owner) {
+  const sender = player.getPacketSender();
+  if (varbit(player, BUSY_VARBIT) || sender.isBusyModal() || player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID) return;
+  setVarbit(player, BUSY_VARBIT, 1);
+  owner.write = sender.getBusyWrites();
+}
+
+function releaseBusy(player, owner) {
+  const sender = player.getPacketSender();
+  if (owner.write !== sender.getBusyWrites() || sender.isBusyModal() || player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID) return;
+  if (!player.isTeleportingReturn()) return setVarbit(player, BUSY_VARBIT, 0);
+  // Some teleport types never write busy. Settle our write even if the cast is cancelled.
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, owner, false); }
+    execute() {
+      if (player.isRegistered() && player.isTeleportingReturn() && sender.getBusyWrites() === owner.write) return;
+      this.stop();
+      if (player.isRegistered()) releaseBusy(player, owner);
+    }
+  })());
+}
+
+function retireChoice(player) {
+  const choice = choices.get(player);
+  if (!choice) return;
+  choices.delete(player);
+  const sender = player.getPacketSender();
+  if (!choice.side) return sender.closeChatboxFor(choice, choice.chat);
+  sender.closeSubInterfaceMount(choice.side);
+  const main = sender.getSubInterfaceAt(MAIN_MODAL);
+  if (main === choice.main && (!main || main.groupId === mapInterface()) && player.getInterfaceOpens() === choice.mainOpens) {
+    if (main) sender.closeSubInterfaceMount(main);
+    if (player.getInterfaceId() === mapInterface()) player.setInterfaceId(-1);
+  }
+  releaseBusy(player, choice);
+}
+
+function beforeReply({ player, packet }) {
+  if ((packet?.type === "dialogue_amount" || packet?.type === "dialogue_input")
+      && choices.has(player) && player.getPacketSender().hasInputPrompt()) retireChoice(player);
+}
+
 function openMap(player) {
   if (voyages.has(player)) return;
+  retireChoice(player);
   const sender = player.getPacketSender();
   // The server has Sailing, so the six Sailing ports are on the map.
   setVarbit(player, SAILING_CONTENT_VARBIT, 1);
@@ -313,24 +401,10 @@ function openMap(player) {
   const last = destinations().length * SLOTS_PER_ROW - 1;
   sender.sendClientScript(MODAL_BACKGROUND_SCRIPT, ...MODAL_BACKGROUND);
   sender.sendInterface(mapInterface());
-  sender.sendSubInterface(SIDE_MODAL, core.CacheDefinitions.getInterfaceId(SIDE_INTERFACE), SIDE_MODAL_TYPE);
+  const side = sender.mountSubInterface(SIDE_MODAL, core.CacheDefinitions.getInterfaceId(SIDE_INTERFACE), SIDE_MODAL_TYPE);
   sender.sendInterfaceFlagsRange(markers, 0, last, OP1_FLAGS);
   sender.sendInterfaceFlagsRange(list, 0, last, OP1_FLAGS);
-  core.TaskManager.submit(new (class extends core.Task {
-    constructor() {
-      super(1, player, false);
-    }
-
-    execute() {
-      this.stop();
-      if (player.getInterfaceId?.() === mapInterface()) setVarbit(player, BUSY_VARBIT, 1);
-    }
-  })());
-}
-
-function closeMap(player) {
-  player.getPacketSender().closeSubInterface(SIDE_MODAL);
-  player.getPacketSender().sendInterfaceRemoval();
+  rememberChoice(player, { side });
 }
 
 function setPreviousDestination(player, destination) {
@@ -356,6 +430,7 @@ function cancelVoyage(player) {
 
 /** Any teleport but the voyage's own landing ends it, wherever it sends the passenger. */
 function voyageInterrupted(mobile) {
+  retireChoice(mobile);
   const voyage = mobile.isPlayer?.() ? voyages.get(mobile) : undefined;
   if (voyage && !voyage.landing) cancelVoyage(mobile);
 }
@@ -372,6 +447,8 @@ function land(player, voyage) {
 
 /** A passenger who leaves on the way (a logout, a lost connection) lands at once: the fare is paid. */
 function landNow({ player }) {
+  retireChoice(player);
+  traders.delete(player);
   const voyage = voyages.get(player);
   if (!voyage) return;
   if (!voyage.landed && !dying(player)) land(player, voyage);
@@ -380,6 +457,8 @@ function landNow({ player }) {
 
 /** A server stop saves the passengers without a logout. They land first, free to play on if it is called off. */
 function landEveryone() {
+  shutdownCount++;
+  for (const player of [...choices.keys()]) landNow({ player });
   for (const player of [...voyages.keys()]) landNow({ player });
 }
 
@@ -390,7 +469,6 @@ function landEveryone() {
 function sail(player, destination, fare, dontAskAgain = false) {
   if (voyages.has(player)) return;
   if (!maySetOff(player, { from: traders.get(player)?.from })) {
-    setVarbit(player, BUSY_VARBIT, 0);
     return;
   }
   // The fare was worked out when the question was asked; a ring of charos taken off since makes it dearer, so
@@ -399,7 +477,6 @@ function sail(player, destination, fare, dontAskAgain = false) {
   // The map's own rule (script 9104) is asked again too: a quest stage, a visit or the port the player now
   // stands at can have changed since the destination was picked, and the question doesn't settle it.
   if (destination === port || !available(player, port, destination)) {
-    setVarbit(player, BUSY_VARBIT, 0);
     return;
   }
   const now = fareFor(player, port, destination);
@@ -507,10 +584,27 @@ const reaskedAt = new WeakMap();
  * ignores an answer arriving on the tick it opened, which can only be a second click aimed at the old question.
  */
 function offerFare(player, destination, fare, reask = false) {
-  const cancel = () => setVarbit(player, BUSY_VARBIT, 0);
+  retireChoice(player);
+  const cancel = () => {};
+  function ask(title, ...options) {
+    const choice = {};
+    const sender = player.getPacketSender();
+    function beforeSelect() {
+      if (!currentChoice(player, choice)) {
+        if (choices.get(player) === choice) retireChoice(player);
+        return false;
+      }
+      choices.delete(player);
+      return true;
+    }
+    if (sender.withChatboxOwner(choice, () =>
+      core.MultiChatboxPrompt.showPrompt(module.exports.name, player, title, options, beforeSelect))) {
+      rememberChoice(player, choice);
+    }
+  }
   const chooseAgain = () => openMap(player);
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) < fare) {
-    pluginApi.sendMultiChatboxPrompt(player, `Sailing to ${destination.name} costs ${formatCoins(fare)} coins.`,
+    ask(`Sailing to ${destination.name} costs ${formatCoins(fare)} coins.`,
       "Choose again", chooseAgain,
       "Cancel", cancel);
     return;
@@ -527,7 +621,7 @@ function offerFare(player, destination, fare, reask = false) {
     }
     sail(player, destination, fare, dontAskAgain);
   };
-  pluginApi.sendMultiChatboxPrompt(player, `Sail to ${destination.name} for ${formatCoins(fare)} coins?`,
+  ask(`Sail to ${destination.name} for ${formatCoins(fare)} coins?`,
     "Yes.", () => answer(false),
     "Choose again.", chooseAgain,
     "Yes, and don't ask again.", () => answer(true),
@@ -546,13 +640,12 @@ function choose(player, destination) {
   const port = portOf(player);
   if (destination === port || !available(player, port, destination)) return false;
   if (destination.slug === CRANDOR) {
-    closeMap(player);
+    retireChoice(player);
     playCondition(player, trader, (step) => /crandor/i.test(step.text ?? ""));
     return true;
   }
   const fare = fareFor(player, port, destination);
   if (fare == null) return false;
-  closeMap(player);
   offerFare(player, destination, fare);
   return true;
 }
@@ -595,16 +688,16 @@ function chooseOnMap(event) {
   if (component !== markers && component !== list) return;
   event.handled = true;
   const { player } = event;
-  if (player.getInterfaceId() !== mapInterface()) return;
+  const choice = choices.get(player);
+  if (!choice?.side) return;
+  if (!currentChoice(player, choice)) return retireChoice(player);
   const destination = destinations()[Math.floor(Number(event.slot ?? -1) / SLOTS_PER_ROW)];
   choose(player, destination);
 }
 
 /** Closing the map closes its list and frees the player. */
 function mapClosed({ player, interfaceId }) {
-  if (interfaceId !== mapInterface()) return;
-  player.getPacketSender().closeSubInterface(SIDE_MODAL);
-  if (!voyages.has(player)) setVarbit(player, BUSY_VARBIT, 0);
+  if (interfaceId === mapInterface() && choices.get(player)?.side) retireChoice(player);
 }
 
 /** Talk-to's "Charter ship" step (crew) or charter map step (Trader Stan) opens the map. */
@@ -615,7 +708,10 @@ function transcriptOpensMap(event) {
   event.handled = true;
   event.end = true;
   const { player } = event;
-  traders.set(player, traderOf(event));
+  const trader = traderOf(event);
+  traders.set(player, trader);
+  const serial = player.getTeleportSerial();
+  const stops = shutdownCount;
   // The conversation closes the chatbox as it ends, so the map opens the tick after.
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -625,7 +721,10 @@ function transcriptOpensMap(event) {
     execute() {
       this.stop();
       // A newer main modal owns this target; do not replace it with the old map.
-      if (player.isRegistered() && !player.getPacketSender().getSubInterfaceAt(MAIN_MODAL)) openMap(player);
+      const sender = player.getPacketSender();
+      if (stops === shutdownCount && player.isRegistered() && traders.get(player) === trader && !taken(player) && !player.getForceMovement()
+          && serial === player.getTeleportSerial() && trader.from.equals(player.getLocation())
+          && !sender.hasInputPrompt() && !sender.hasModalInterface() && player.getInterfaceId() < 0) openMap(player);
     }
   })());
 }
@@ -701,6 +800,7 @@ module.exports = {
     api.onCanShop(openPortShop);
     api.onNpcsInteraction(TRADERS, { Charter: charter, Trade: openTradingPost });
     api.onNpcInteraction(charterToLast);
+    api.onCustomEvent("player:input", beforeReply);
     api.onInterfaceActionClick(chooseOnMap);
     api.onCustomEvent("interface:closed", mapClosed);
     api.onCustomEvent("npc-dialogue:action", transcriptOpensMap);

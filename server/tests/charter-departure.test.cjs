@@ -54,3 +54,110 @@ for (const [port, at, crew, skip] of [
     assert.deepEqual([tile.getX(), tile.getY(), tile.getZ()], [2674, 3141, 1]);
   });
 }
+
+const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
+const CHAT = (162 << 16) | 568, MAIN = (161 << 16) | 16, FADE = (161 << 16) | 1;
+const YES = { type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 };
+const inventory = { ...KHAZARD, groupId: 161, childId: 62, widgetId: (161 << 16) | 62, slot: 0, itemId: COINS };
+
+async function open(f) {
+  const npc = f.npcs[0];
+  const clickType = npc.getCurrentDefinition(f.player).getActions().indexOf("Charter") + 1;
+  await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+  for (let i = 0; i < 10 && f.player.getInterfaceId() !== 72; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 72);
+}
+
+async function passenger(t, phase) {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  f.player.getInventory().adds(COINS, 1000);
+  h.spawn(f, 1331, [2955, 3154, 0]).getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 3);
+  await open(f);
+  if (phase !== "map") {
+    await f.connection.dispatch([KHAZARD]);
+    h.tick(f);
+    assert.match(h.MultiChatboxPrompt.getPending(f.player)?.title, /Khazard/);
+  }
+  if (phase === "paid") {
+    await h.choose(f, "Yes.");
+    assert.equal(f.player.getInventory().getAmount(COINS), 600);
+  }
+  return f;
+}
+
+function force(p) {
+  h.core.TaskManager.submit(new h.core.ForceMovementTask(p, 5,
+    new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819)));
+}
+
+for (const phase of ["map", "fare"]) {
+  const click = phase === "map" ? KHAZARD : YES;
+  for (const cover of ["same tile", "away", "force", "death", "logout", "teleport", "bank", "creation", "submodal", "replacement", "statement"]) {
+    test(phase + " ignores the old selection after " + cover, async (t) => {
+      const f = await passenger(t, phase), p = f.player, out = p.getPacketSender();
+      let target;
+      switch (cover) {
+        case "same tile": p.moveTo(p.getLocation().clone()); break;
+        case "away": p.moveTo(new h.core.Location(2954, 3155, 0)); break;
+        case "force": force(p); break;
+        case "death": p.setHitpoints(0); p.appendDeath(); break;
+        case "logout": h.PM.emitPlayerLogout({ player: p, username: p.getUsername() }); break;
+        case "teleport": h.core.TeleportHandler.teleport(p, new h.core.Location(3200, 3200, 0), h.core.TeleportType.ANCIENT, false); break;
+        case "bank": p.getBank().open(); target = MAIN; break;
+        case "creation": out.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} })); target = CHAT; break;
+        case "submodal": target = (161 << 16) | 75; out.sendSubInterface(target, 94, 3); break;
+        case "replacement":
+          target = phase === "map" ? MAIN : CHAT;
+          if (phase === "map") out.sendInterface(72);
+          else out.sendChatboxInterface(219);
+          break;
+        case "statement": h.core.StatementDialogue.send(p, "Another conversation."); target = CHAT; break;
+      }
+      const mount = out.getSubInterfaceAt(target);
+      if (target) assert.ok(mount);
+      await f.connection.dispatch([click]);
+      h.tick(f);
+      assert.equal(p.getInventory().getAmount(COINS), 1000);
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      if (target) assert.equal(out.getSubInterfaceAt(target), mount);
+      if (cover === "creation") assert.ok(p.getCreationMenu());
+    });
+  }
+
+  for (const held of [false, true]) for (const amount of [false, true]) {
+    test(phase + " yields to " + (held ? "held " : "same-turn ") + (amount ? "amount" : "text"), async (t) => {
+      const f = await passenger(t, phase), p = f.player, out = p.getPacketSender();
+      const replies = [], action = { execute(...args) { replies.push(args); } };
+      if (amount) {
+        p.setEnteredAmountAction(action);
+        out.sendEnterAmountPrompt("How many?");
+      } else {
+        p.setEnteredSyntaxAction(action);
+        out.sendEnterInputPrompt("Name?");
+      }
+      if (held) h.tick(f);
+      await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 4 } : { type: "dialogue_input", value: "oak" }, click]);
+      f.connection.processTurnPackets(); // Answer and stale click before another guard tick.
+      assert.equal(replies.length, 1);
+      assert.ok(replies[0].includes(amount ? 4 : "oak"));
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      assert.equal(p.getInventory().getAmount(COINS), 1000);
+      await open(f);
+      await f.connection.dispatch([KHAZARD]);
+      h.tick(f);
+      await h.choose(f, "Yes.");
+      assert.equal(p.getInventory().getAmount(COINS), 600);
+    });
+  }
+
+  test(phase + " survives Inventory with coins in slot zero", async (t) => {
+    const f = await passenger(t, phase);
+    await f.connection.dispatch([inventory]);
+    h.tick(f);
+    assert.equal(f.player.getInventory().get(0).getId(), COINS);
+    if (phase === "map") { await f.connection.dispatch([KHAZARD]); h.tick(f); }
+    await h.choose(f, "Yes.");
+    assert.equal(f.player.getInventory().getAmount(COINS), 600);
+  });
+}

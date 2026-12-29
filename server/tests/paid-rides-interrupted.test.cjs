@@ -104,8 +104,8 @@ function connect(name, save) {
 const clickLoc = ({ connection }, id, [x, y], clickType = 1) => connection.dispatch([{ type: "object_option", id, x, y, clickType }]);
 const answer = ({ connection }) => connection.dispatch([{ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }]);
 
-/** From Port Sarim to Catherby: Charter on the crew, the port on the map. The fare is asked when this returns. */
-async function askFare({ connection, player }) {
+/** From Port Sarim to Catherby: Charter on the crew, the port on the map. Open the map before selecting a destination. */
+async function openCharterMap({ connection, player }) {
   const charters = (npc) => npc.getLocation().getDistance(player.getLocation()) <= 8 && npc.getCurrentDefinition(player)?.getActions()?.includes("Charter");
   const crew = World.getNpcs().search(charters) ?? PM.spawnNpc({ id: CREW, x: 3042, y: 3192, z: 0, wanderRadius: 0 }, "PaidRides");
   const op = crew.getCurrentDefinition(player).getActions().indexOf("Charter") + 1;
@@ -113,10 +113,18 @@ async function askFare({ connection, player }) {
   const map = core.CacheDefinitions.getInterfaceId("sailing_menu");
   for (let i = 0; i < 8 && player.getInterfaceId() !== map; i++) await ticks(1);
   assert.equal(player.getInterfaceId(), map, "the map is open");
+}
+
+async function selectCatherby({ connection }) {
   const widgetId = core.CacheDefinitions.getComponentId("chartering_menu_side:list_content");
   connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, slot: catherby().index * 2, itemId: -1 }]);
   await ticks(1);
-  assert.match(MultiChatboxPrompt.getPending(player)?.title ?? "", /^Sail to Catherby for 1,000 coins\?$/);
+}
+
+async function askFare(client) {
+  await openCharterMap(client);
+  await selectCatherby(client);
+  assert.match(MultiChatboxPrompt.getPending(client.player)?.title ?? "", /^Sail to Catherby for 1,000 coins\?$/);
 }
 
 const catherby = () => Charter.destinations().find((row) => row.slug === "catherby");
@@ -216,6 +224,49 @@ async function stopCalledOff(t) {
   assert.equal(exit.mock.callCount(), 0);
   assert.equal(Server.isShuttingDown(), false);
 }
+
+for (const stage of ["map", "fare"]) {
+  test("called-off shutdown retires the unpaid charter " + stage, async (t) => {
+    const trip = TRIPS["a charter ship"];
+    const client = await passenger({ ...trip, ready: stage === "map" ? openCharterMap : askFare });
+    const { player } = client;
+    const origin = where(player);
+    await stopCalledOff(t);
+    if (stage === "map") await selectCatherby(client);
+    await answer(client);
+    await ticks(7);
+    assert.equal(count(player, COINS), PURSE);
+    assert.deepEqual(where(player), origin);
+    assert.equal(MultiChatboxPrompt.getPending(player), null);
+    await askFare(client);
+    await answer(client);
+    await ticks(7);
+    assert.deepEqual(purse(player, trip), paid(trip));
+    assert.deepEqual(where(player), trip.end);
+  });
+}
+
+test("called-off shutdown leaves another owner's chatbox in place", async (t) => {
+  const { player } = await passenger(TRIPS["a charter ship"]);
+  const sender = player.getPacketSender(), owner = {};
+  const chat = (162 << 16) | 568;
+  sender.withChatboxOwner(owner, () => sender.sendChatboxInterface(219));
+  const mount = sender.getSubInterfaceAt(chat);
+  assert.ok(mount);
+  await stopCalledOff(t);
+  assert.equal(sender.getChatboxOwner(), owner);
+  assert.equal(sender.getSubInterfaceAt(chat), mount);
+});
+
+test("called-off shutdown cancels a charter map queued by talk", async (t) => {
+  const { player } = await passenger({ ...TRIPS["a charter ship"], ready: null });
+  Charter.transcriptOpensMap({ player, startedOn: player.getLocation().clone(),
+    definition: { getName: () => "Trader Stan" }, action: "open_interface", target: "Charter ship" });
+  assert.ok(Charter.traders.has(player));
+  await stopCalledOff(t);
+  await ticks(2);
+  assert.notEqual(player.getInterfaceId(), core.CacheDefinitions.getInterfaceId("sailing_menu"));
+});
 
 /** Counts the arrivals the trip tells others of (the Karamja Diary, league tasks). */
 function countArrivals(t, trip, passengers) {

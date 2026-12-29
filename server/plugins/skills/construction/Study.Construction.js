@@ -23,7 +23,8 @@ const TELESCOPE_ACCURACY = { WOODEN_TELESCOPE: 24, TEAK_TELESCOPE: 9, MAHOGANY_T
 const THE_REGIONS = new Set(["Kharidian Desert", "Wilderness", "Feldip Hills and the Isle of Souls", "Fremennik Lands and Lunar Isle", "Kebos Lowlands"]);
 
 // Observing plays human_use_telescope (3649) on the player and poh_use_telescope (3650) on the
-// telescope, on the click tick in every branch (rsprox 2804 t2069, t2864 and t2943).
+// telescope when the interaction executes, in every branch (rsprox 2804: t2069 and t2864
+// coincide with the clicks; basement click t2943 -> animations t2944).
 const TELESCOPE_SEQ = Ids.seq("human_use_telescope");
 const TELESCOPE_LOC_SEQ = Ids.seq("poh_use_telescope");
 

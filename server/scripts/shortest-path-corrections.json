@@ -5297,6 +5297,228 @@
         "quests": "Secrets of the North",
         "ticks": 3
       }
+    },
+    {
+      "table": "transports",
+      "from": [3358, 10246, 0],
+      "to": [3283, 3773, 0],
+      "menu": "Exit Cave",
+      "id": 47147,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3337, 10286, 0],
+      "to": [3261, 3831, 0],
+      "menu": "Exit Cave",
+      "id": 47148,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3381, 10286, 0],
+      "to": [3321, 3829, 0],
+      "menu": "Exit Cave",
+      "id": 47148,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3206, 3681, 0],
+      "to": [2964, 4254, 2],
+      "menu": "Enter Cave",
+      "id": 678,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2964, 4254, 2],
+      "to": [3206, 3681, 0],
+      "menu": "Exit Cave exit",
+      "id": 679,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2872, 5279, 2],
+      "to": [2872, 5269, 2],
+      "menu": "Grapple Pillar",
+      "id": 26380,
+      "added": { "ticks": 9, "items": "WORN_CROSSBOW=1&WORN_MITH_GRAPPLE=1" }
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2872, 5269, 2],
+      "to": [2872, 5279, 2],
+      "menu": "Grapple Pillar",
+      "id": 26380,
+      "added": { "ticks": 9, "items": "WORN_CROSSBOW=1&WORN_MITH_GRAPPLE=1" }
+    },
+    {
+      "table": "transports",
+      "from": [2857, 3613, 0],
+      "to": [2857, 3611, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2856, 3613, 0],
+      "to": [2856, 3611, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2834, 3627, 0],
+      "to": [2834, 3629, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2834, 3629, 0],
+      "to": [2834, 3627, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2833, 3627, 0],
+      "to": [2833, 3629, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2833, 3629, 0],
+      "to": [2833, 3627, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2822, 3635, 0],
+      "to": [2820, 3635, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2909, 3686, 0],
+      "to": [2911, 3686, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2911, 3686, 0],
+      "to": [2909, 3686, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2909, 3687, 0],
+      "to": [2911, 3687, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2911, 3687, 0],
+      "to": [2909, 3687, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2820, 3635, 0],
+      "to": [2822, 3635, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": "CLIMBING_BOOTS=1",
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2857, 3611, 0],
+      "to": [2857, 3613, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": "CLIMBING_BOOTS=1",
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2856, 3611, 0],
+      "to": [2856, 3613, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": "CLIMBING_BOOTS=1",
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [1509, 9675, 0],
+      "to": [1461, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1510, 9675, 0],
+      "to": [1461, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1461, 9631, 0],
+      "to": [1510, 9675, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1461, 9632, 0],
+      "to": [1510, 9675, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1461, 9633, 0],
+      "to": [1510, 9675, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 4 }
     }
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "id": "venenatis",
+  "name": "Venenatis",
+  "npc": "Venenatis",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Fangs of venenatis",
+    "Venenatis spiderling",
+    "Voidwaker gem",
+    "Dragon pickaxe",
+    "Dragon 2h sword",
+    "Ring of the gods",
+    "Treasonous ring",
+    "Tyrannical ring"
+  ]
+}

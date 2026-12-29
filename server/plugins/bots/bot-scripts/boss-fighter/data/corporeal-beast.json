@@ -1,0 +1,15 @@
+{
+  "id": "corporeal-beast",
+  "name": "Corporeal Beast",
+  "npc": "Corporeal Beast",
+  "safeHitpoints": 70,
+  "alwaysLoot": [
+    "Holy elixir",
+    "Spirit shield",
+    "Spectral sigil",
+    "Arcane sigil",
+    "Elysian sigil",
+    "Pet dark core",
+    "Jar of spirits"
+  ]
+}

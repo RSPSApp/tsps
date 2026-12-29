@@ -230,7 +230,8 @@ export class MapObjects {
                 let exists = false;
                 const list = this.mapObjects.get(hash);
                 list.forEach((o: GameObject) => {
-                    if (o === object) {
+                    if (o === object || (o.getId() === object.getId() && o.getType() === object.getType()
+                        && o.getFace() === object.getFace() && o.getLocation().equals(object.getLocation()))) {
                         exists = true;
                         return;
                     }

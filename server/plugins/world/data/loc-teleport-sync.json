@@ -77,7 +77,9 @@
   },
   "skip": {
     "locs": [
-      {"name": "ladder", "x": 3284, "y": 3165, "z": 0, "why": "Only seen on a Leagues world, from Al Kharid to Varlamore; not the normal game's."}
+      {"name": "ladder", "x": 3284, "y": 3165, "z": 0, "why": "Only seen on a Leagues world, from Al Kharid to Varlamore; not the normal game's."},
+      {"name": "elf_village_treegate", "x": 2305, "y": 3191, "z": 0, "why": "Doors.plugin plays the treegate's animated Pass itself (elf-treegate.test.cjs); a straight transport crossing would skip the animation and glide."},
+      {"name": "elf_village_treegate", "x": 2305, "y": 3195, "z": 0, "why": "Doors.plugin plays the treegate's animated Pass itself (elf-treegate.test.cjs); a straight transport crossing would skip the animation and glide."}
     ],
     "names": {
       "ii_magic_wheat_m_zanaris": "Impetuous Impulses plays it: the player walks onto the circle and the portal takes them (Entry.ImpetuousImpulses.js).",

@@ -1,0 +1,58 @@
+{
+  "id": "god-wars-team",
+  "name": "God Wars team",
+  "description": "A team that sets out from Falador over Trollheim to one of the four generals of the God Wars Dungeon, goes in together with an ecumenical key each, and comes home by spell after each kill to pack again.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "variables": {
+    "boss": {
+      "type": "choice",
+      "label": "General",
+      "choices": [
+        "general-graardor",
+        "kree-arra",
+        "commander-zilyana",
+        "kril-tsutsaroth"
+      ],
+      "default": "general-graardor"
+    },
+    "bots": {
+      "type": "number",
+      "label": "Players in the team",
+      "default": 4,
+      "min": 3,
+      "max": 8
+    },
+    "skill": {
+      "type": "choice",
+      "label": "Skill",
+      "choices": [
+        "expert",
+        "average"
+      ],
+      "default": "expert"
+    }
+  },
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": "$bots",
+      "params": {
+        "boss": "$boss",
+        "skill": "$skill",
+        "minFood": 10,
+        "party": "$bots"
+      },
+      "location": {
+        "x": 2946,
+        "y": 3368,
+        "z": 0
+      },
+      "prefix": "GwdBot"
+    }
+  ]
+}

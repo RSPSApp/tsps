@@ -1005,6 +1005,8 @@ export class Combat {
         if (other.heldWith === character) other.heldWith = null; // the hold itself runs on
         if (other.lastPlayerToHit === character) other.lastPlayerToHit = null;
         other.hitQueue.forgetSource(character);
+        // Its accuracy rolls may have been built against this character, and name it.
+        AccuracyFormulasDpsCalc.clearRollCache(other.character);
         this.recordedIn?.delete(other);
         other.records?.delete(this);
     }

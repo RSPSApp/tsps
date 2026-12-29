@@ -1,0 +1,44 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch review/ruff-situation-part2-r3: The first puppy's scene uses recorded movement, turns, camera shots, animations and sounds. It ends with nothing left on a player who is taken away, and plays again from its dog (ours). rsprox.com:669f0e7b69064cc08e0d278cd38744bd First puppy scene t2521-2587. rsprox.com:888015630a794f03acbd58de3a13f651 First puppy scene t860-925. No status change.",
+  "implementedIn": [],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "First puppy scene t2521-2587."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=2267&to=3303"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "First puppy scene t860-925."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=558&to=1591"
+          }
+        ],
+        "uncovered": [
+          "Scene interruption, retry from the dog, login recovery tiles and full-pack recovery are server choices. Live uses map copies. Map completion is return +2 (A2587/3259, B924/1546). Light is +2 in A and +3 in B. Cause unknown. Fixed +2 here.",
+          "At A2523/B862 the server omits five zero-valued camera-shake channels, the player headbar removal and the player sequence reset. The headbar removal and sequence reset also differ on return at A2585/B922."
+        ],
+        "notes": "The private scenes use real map coordinates. The player faces west on first entry and return (A2523/2585, B862/922), turns to the dog, Picklenose and the pickup, and the puppy faces its mother at A2540/B879."
+      }
+    ]
+  }
+}

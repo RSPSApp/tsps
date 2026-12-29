@@ -586,6 +586,10 @@ module.exports = function registerFallenFromGraceQuest(api) {
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
+    // After the quest Angus and Baldwin talk instead of turning away (Transcript:Angus / Transcript:Baldwin,
+    // "after-completing-fallen-from-grace"); without this the generic fallback plays their pre-quest refusal.
+    if (stage >= STAGE_COMPLETE && npcId === NpcIdentifiers.ANGUS) return { page: "Angus", variant: "after-completing-fallen-from-grace" };
+    if (stage >= STAGE_COMPLETE && npcId === NpcIdentifiers.BALDWIN) return { page: "Baldwin", variant: "after-completing-fallen-from-grace" };
     if (npcId === CORMAC_NPC_ID) return cormacVariant(player, stage);
     if (npcId === MURIEL_NPC_ID) return murielVariant(player, stage);
     if (MORTIMER_NPC_IDS.has(npcId)) return mortimerVariant(player, stage);

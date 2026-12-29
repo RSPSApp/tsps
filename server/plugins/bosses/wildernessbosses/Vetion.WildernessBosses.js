@@ -525,4 +525,7 @@ function attach(pluginApi) {
   for (const boss of Object.values(BOSSES)) Common.FIGHTS.set(boss.key, { spawned, reset });
 }
 
-module.exports = { attach, _test: { BOSSES, bashTiles, struckTiles, ringTiles, restoreStats, tileGraphic, strike, bash, fights } };
+/** What a player learns of the fight (Facts.WildernessBosses.js). */
+const FACTS = Object.freeze({ hounds: BOSSES[6611].hounds, bolts: GRAPHIC.bolt, shadow: GRAPHIC.shadow, landsAfter: STRIKE_TICKS });
+
+module.exports = { FACTS, attach, _test: { BOSSES, bashTiles, struckTiles, ringTiles, restoreStats, tileGraphic, strike, bash, fights } };

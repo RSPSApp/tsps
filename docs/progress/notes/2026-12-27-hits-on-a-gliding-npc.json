@@ -1,8 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Accuracy & damage formulas",
-  "note": "2026-12-27, branch fix/gliding-npc-takes-hits: a hit due on the tick an NPC glides somewhere (exactMove) lands on it, as live: the burrowed Doom of Mokhaiotl is hit on 84 of the 156 ticks it runs in five recordings (rsprox 234/3285, 235/3340, 235/3342, 237/1164, 237/1168), which also restarts its beam's charge. An NPC placed elsewhere (moveTo, telejump) still leaves the hit behind. Verified by server/tests/hits-during-a-step.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
-    "server/tests/hits-during-a-step.test.cjs"
-  ]
-}

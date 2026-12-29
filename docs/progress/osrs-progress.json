@@ -81683,13 +81683,12 @@
               {
                 "id": "collection-log",
                 "name": "Collection log entry for the Jeweller's chisel",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "The activity emits no collection-log:obtain, and the log counts only NPC drop rolls and that kind of event."
-                ]
+                "uncovered": [],
+                "notes": "The activity emits collection-log:obtain for the gift reward on completion (Activity.GolemCrafting.js finish), so a Jeweller's chisel gift fills its collection log slot and a gem does not, as its test asserts. The earlier 'emits no collection-log:obtain' line predates that wiring. Verified 2026-12-29 by server/tests/golem-crafting.test.cjs."
               },
               {
                 "id": "completed-golem",
@@ -82177,14 +82176,12 @@
               {
                 "id": "bar-drinks",
                 "name": "Sam and Rachael sell drinks for 2 coins",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Both are spawned, but no plugin sells Asgarnian ale, Wizard's mind bomb or Dwarven stout there."
-                ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "uncovered": [],
+                "notes": "Already wired: shop 1350 (The Toad and Chicken) in shops.json stocks Asgarnian ale, Wizard's mind bomb and Dwarven stout, 12 each, bound to Tostig (4102), Sam (5613) and Rachael (5614) Trade options; the drinks price at 2 coins from their cache values. The earlier 'no plugin sells' line predates the shop binding. Verified 2026-12-29 by server/tests/games-room-drinks-shop.test.cjs (Trade opens shop 300 on all three; stock rows price at 2)."
               },
               {
                 "id": "drop-warning",

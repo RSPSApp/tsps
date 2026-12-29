@@ -363,7 +363,7 @@ function register(api, common) {
   }
   function townPriest(player) {
     const s = stage(player);
-    if (s === STAGE.CRATE && common.has(player, ITEM.CRATE)) return bcs(V.HIGH_PRIEST);
+    if (s === STAGE.CRATE) return bcs(V.HIGH_PRIEST);
     if (s === STAGE.CRATE_DELIVERED) return bcs(V.HIGH_PRIEST_CRATE);
     if (s >= STAGE.PRIEST_TALKED && s < STAGE.OSMAN_LEFT) return bcs(V.HIGH_PRIEST_AGAIN);
     if (s === STAGE.OSMAN_LEFT) return bcs(V.ENDING);

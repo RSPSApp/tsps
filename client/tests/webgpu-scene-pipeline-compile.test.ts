@@ -66,6 +66,21 @@ test("a scene pipeline compiles in the background and is used once ready", async
     assert.equal(withSampleCount(handle, WEBGPU_MSAA_SAMPLES), twin);
 });
 
+test("a warmed pipeline has its multisampled twin compiled in the background", async () => {
+    const { device, sync, pending } = fakeDevice();
+    const handle = createScenePipeline(device, descriptor("extended"), true);
+    await flush();
+    pending[0].resolve();
+    await scenePipelinesCompiled();
+    assert.equal(pending.length, 2, "the twin follows, without holding the world back");
+    assert.equal(pending[1].descriptor.multisample?.count, WEBGPU_MSAA_SAMPLES);
+    pending[1].resolve();
+    await flush();
+    const twin = withSampleCount(handle, WEBGPU_MSAA_SAMPLES) as unknown as { how: string };
+    assert.equal(twin.how, "async");
+    assert.equal(sync.length, 0, "switching to multisampling builds nothing on the GPU thread");
+});
+
 test("a pipeline drawn before its compile finishes is built at once and kept", async () => {
     const { device, sync, pending } = fakeDevice();
     const handle = createScenePipeline(device, descriptor("early"));

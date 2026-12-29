@@ -1,0 +1,29 @@
+{
+  "item": "Quests/Land of the Goblins",
+  "note": "2026-12-28, branch fix/lotg-bighead-pass-line-end: follow-up to the Bighead pass line — in rsprox 1694 there is no new Talk-to click between the test's last answer (t1219 victory line) and the pass line (t1220), so the line ends the test talk itself rather than opening the next one. It is now inserted after the victory line inside the test variant; the post-test talk goes straight to the questions. Verified by server/tests/land-of-the-goblins-recorded-lines.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LandOfTheGoblins.Quest.js",
+    "server/tests/land-of-the-goblins-recorded-lines.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1694",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Passing Bighead's test ends the same talk with 'You have passed test. Now I answer your questions.' straight after the victory line (t1219-t1220), with no intervening Talk-to click."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

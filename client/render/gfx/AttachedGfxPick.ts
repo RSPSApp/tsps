@@ -36,13 +36,15 @@ export function attachedGfxMeshes(
     for (const instance of manager.getActorInstances(kind, serverId)) {
         // A plugin's own visuals are decoration, not the actor's graphics.
         if (instance.visualToken || instance.startCycle > getClientCycle() || !types?.load(instance.spotId)?.clickable) continue;
-        const { frame } = manager.getActorFrame(instance);
+        const { frame, cycle: elapsed } = manager.getActorFrame(instance);
         if (frame < 0) continue;
+        // As the renderers pose it: they count a frame's cycles from one.
+        const cycle = cache.smoothingCycle(instance.spotId, frame, elapsed + 1);
         const kept = cache.pickPoints;
-        const key = `${instance.spotId}|${frame}`;
+        const key = `${instance.spotId}|${frame}|${cycle}`;
         let points = kept.get(key);
         if (!points) {
-            const model = cache.getModel(instance.spotId, frame);
+            const model = cache.getModel(instance.spotId, frame, cycle);
             if (!model) continue;
             points = modelPickPoints(model);
             if (kept.size >= MAX_MESHES) kept.clear();

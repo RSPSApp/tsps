@@ -101,3 +101,32 @@ test("a raised graphic on a flat NPC lies with it, not at the height it had", ()
     assert.equal(hits("npc", 0, raised, 0, { ray: down, flat: true }), 1, "under a ray that starts 20 units up");
     assert.equal(hits("npc", 0, raised, 0, { ray: at(177) }), 1, "standing again");
 });
+
+test("the clickable shape of a graphic is the pose it is drawn in", () => {
+    // Animation smoothing poses a graphic between its frames. The renderers count a frame's cycles
+    // from one, the manager from zero.
+    const posed: number[] = [];
+    let elapsed = 0, smooth = true;
+    const cache: any = {
+        pickPoints: new Map(),
+        smoothingCycle: (_spot: number, _frame: number, cycle: number) => (smooth ? cycle : 0),
+        getModel: (_spot: number, _frame: number, cycle = 0) => {
+            posed.push(cycle);
+            return { ...model, verticesX: model.verticesX.map((x: number) => x + cycle * 32) };
+        },
+    };
+    const manager: any = {
+        getActorInstances: () => [{ spotId: 1, startCycle: 0, anchor: "ground" }], getActorFrame: () => ({ frame: 0, cycle: elapsed }),
+    };
+    const shape = () => attachedGfxMeshes(manager, cache, { load: (id: number) => types.get(id) } as any, "npc", 42);
+    const late = { tileX: 11.5 }; // a tile east, where only cycle 4 brings it
+    assert.equal(hits("npc", 12.3, shape(), 0, late), 0);
+    elapsed = 3;
+    assert.equal(hits("npc", 12.3, shape(), 0, late), 1);
+    assert.deepEqual(posed, [1, 4]);
+    smooth = false;
+    shape();
+    elapsed = 1;
+    shape();
+    assert.deepEqual(posed, [1, 4, 0], "without smoothing a frame keeps one shape");
+});

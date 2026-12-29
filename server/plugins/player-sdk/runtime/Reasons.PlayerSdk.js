@@ -377,6 +377,7 @@ const REASONS = Object.freeze({
   "write.emote": "sends one `widget_action` client message: the emote's own button in the emote tab",
   "write.examineNpc": "sends one `examine_npc` client message",
   "write.examineObject": "sends one `examine_object` client message",
+  "write.examineWorldEntity": "sends one `examine_world_entity` client message",
   "write.face": "sends one `face` client message",
   "write.friendsChatAction": "sends one `friends_chat_action` client message",
   "write.geSearch": "sends one `dialogue_input` client message (the typed search text)",

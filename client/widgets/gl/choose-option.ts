@@ -9,7 +9,8 @@ import { MenuState } from "../../ui/menu/MenuState";
 import { drawTextGL as UI_drawTextGL } from "../../widgets/components/TextRenderer";
 import { GLRenderer } from "./renderer";
 import { openPluginMenu } from "../../ui/menu/menuEvents";
-import { menuOptionDisplayText } from "../../ui/menu/menuOptionDisplayText";
+import { resolveTextTemplates } from "../../rs/font/textTemplates";
+import { menuEntryDisplayText, menuOptionDisplayText } from "../../ui/menu/menuOptionDisplayText";
 
 /** The menu's "Choose Option" title, as shown. */
 const CHOOSE_OPTION_HEADER = (): string => menuOptionDisplayText("Choose Option");
@@ -310,10 +311,10 @@ function sp(logicalPx: number, scale: number): number {
     return Math.max(1, Math.round(logicalPx * scale));
 }
 
-function entryFullText(e: { option?: string; target?: string }): string {
+function entryFullText(e: { option?: string; optionText?: string; target?: string }): string {
     // Drawn and measured text only: dispatch keeps the option as the game sent it.
-    const option = menuOptionDisplayText(e.option || "");
-    const target = e.target || "";
+    const option = menuEntryDisplayText(e);
+    const target = resolveTextTemplates(e.target || "");
     if (!target.length) return option;
     return option.length ? `${option} ${target}` : target;
 }

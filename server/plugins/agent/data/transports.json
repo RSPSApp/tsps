@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "2c066885eb996c83ebbc3009edefc451f7cac49c482576341fb6432e6efd6bd2"
+      "sha256": "1f2ea6cf36cb30deb23de392a2fe0b1fdb48c6af42e2c42490ad38354e28314c"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -7996,7 +7996,19 @@
       [[1510,9675,0],[1461,9632,0],"Pass-through Entrance",51375,null,null,null,"9819>27",null,4],
       [[1461,9631,0],[1510,9675,0],"Pass-through Entrance",51377,null,null,null,"9819>27",null,4],
       [[1461,9632,0],[1510,9675,0],"Pass-through Entrance",51377,null,null,null,"9819>27",null,4],
-      [[1461,9633,0],[1510,9675,0],"Pass-through Entrance",51377,null,null,null,"9819>27",null,4]
+      [[1461,9633,0],[1510,9675,0],"Pass-through Entrance",51377,null,null,null,"9819>27",null,4],
+      [[1681,3771,0],[1688,3771,1],"Climb Stairs",27851,null,null,null,null,null,2],
+      [[1688,3771,1],[1681,3771,0],"Climb Stairs",27852,null,null,null,null,null,2],
+      [[1681,3772,0],[1688,3772,1],"Climb Stairs",27851,null,null,null,null,null,2],
+      [[1688,3772,1],[1681,3772,0],"Climb Stairs",27852,null,null,null,null,null,2],
+      [[1557,3786,0],[1557,3786,1],"Climb Metal ladder",28539,null,null,null,null,null,2],
+      [[1557,3786,1],[1557,3786,0],"Climb Metal ladder",28540,null,null,null,null,null,2],
+      [[1511,3770,0],[1511,3770,1],"Climb Metal ladder",28539,null,null,null,null,null,2],
+      [[1511,3770,1],[1511,3770,0],"Climb Metal ladder",28540,null,null,null,null,null,2],
+      [[1790,3722,0],[1790,3722,1],"Climb Ladder",27634,null,null,null,null,null,2],
+      [[1790,3722,1],[1790,3722,0],"Climb Ladder",27636,null,null,null,null,null,2],
+      [[1806,3738,0],[1806,3738,1],"Climb Ladder",27634,null,null,null,null,null,2],
+      [[1806,3738,1],[1806,3738,0],"Climb Ladder",27635,null,null,null,null,null,2]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

@@ -1,3 +1,5 @@
+import { ACTOR_FLOOR_CLEARANCE } from "../../game/scene/ActorHeight";
+import { flattenedGraphicHeight } from "../../game/scene/ActorFlatten";
 import { graphicAgeMs } from './GfxManager';
 import { vec2 } from "gl-matrix";
 import PicoGL, { DrawCall, Texture } from "picogl";
@@ -257,27 +259,30 @@ export class GfxRenderer {
         };
 
         try {
+            // Attached graphics share their actor's lift (packActorLift), which leaves the clearance to the draw.
             if (playerOffset !== undefined) {
                 const playerEntries = this.mgr.getAttachedPlayersForMap(map);
                 renderAttachments(playerEntries, playerOffset, ({ inst }) => {
                     if (inst.anchor === "offset") {
                         const tiles = inst.yOffsetTiles ?? 0;
                         const units = Math.round(tiles * 128);
-                        return units;
+                        return units + ACTOR_FLOOR_CLEARANCE;
                     }
-                    return 0;
+                    return ACTOR_FLOOR_CLEARANCE;
                 });
             }
 
             if (npcOffset !== undefined) {
                 const npcEntries = this.mgr.getAttachedNpcsForMap(map);
-                renderAttachments(npcEntries, npcOffset, ({ inst }) => {
+                const flattened = r.osrsClient?.worldViewManager?.flattenedNpcs;
+                renderAttachments(npcEntries, npcOffset, ({ inst, ecsId }) => {
                     if (inst.anchor === "offset") {
-                        const tiles = inst.yOffsetTiles ?? 0;
+                        const height = inst.yOffsetTiles ?? 0;
+                        const tiles = flattened?.has(ecsId) ? flattenedGraphicHeight(height) : height;
                         const units = Math.round(tiles * 128);
-                        return units;
+                        return units + ACTOR_FLOOR_CLEARANCE;
                     }
-                    return 0;
+                    return ACTOR_FLOOR_CLEARANCE;
                 });
             }
 

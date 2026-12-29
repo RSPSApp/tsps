@@ -17,6 +17,7 @@ import {
     MAP_TEXTURES_GROUP,
     MAP_UNIFORMS_GROUP,
     MAP_UNIFORM_STRIDE,
+    MAP_UNIFORM_USED_BYTES,
     SCENE_GROUP,
     WORLD_TEXTURES_GROUP,
 } from "../bindings";
@@ -28,7 +29,6 @@ import { getWorldResources } from "./rendererAccess";
 const MODEL_INFO_WIDTH = 16;
 const MODEL_INFO_COMPONENTS = 4;
 const MODEL_INFO_BYTES_PER_ROW = MODEL_INFO_WIDTH * MODEL_INFO_COMPONENTS * 2;
-const MAP_UNIFORM_USED_BYTES = 96;
 /** Where a map uniform entry's placement flag sits (see WebGPUMapSquare). */
 const MAP_UNIFORM_TRANSFORM_OFFSET = 92;
 const WORLD_ENTITY_ENABLED = new Uint32Array([1]);
@@ -262,7 +262,7 @@ export class GroundItemMeshes {
             )
             .map(
                 (stack) =>
-                    `${stack.tile.x},${stack.tile.y},${stack.tile.level},${stack.itemId},${stack.quantity},${stack.id}`,
+                    `${stack.tile.x},${stack.tile.y},${stack.tile.level},${stack.itemId},${stack.quantity},${stack.id},${stack.pileLayer ?? 0}`,
             )
             .join("|");
     }
@@ -276,7 +276,7 @@ export class GroundItemMeshes {
         let pipelineSet = false;
         for (const mesh of this.maps.values()) {
             // Opaque batch.
-            if (mesh.opaque.ranges.length > 0) {
+            if (mesh.opaque.ranges.length > 0 && !this.onFlattenedBoat(mesh.mapId)) {
                 if (!pipelineSet) {
                     pass.setPipeline(world.opaquePipeline);
                     pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
@@ -308,7 +308,7 @@ export class GroundItemMeshes {
         // draws the actors' alpha (loot beams, spot animations) after this.
         let alphaSet = false;
         for (const mesh of this.maps.values()) {
-            if (mesh.alpha.ranges.length === 0) continue;
+            if (mesh.alpha.ranges.length === 0 || this.onFlattenedBoat(mesh.mapId)) continue;
             if (!alphaSet) {
                 pass.setPipeline(world.alphaPipeline);
                 pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
@@ -336,6 +336,11 @@ export class GroundItemMeshes {
                 );
             }
         }
+    }
+
+    private onFlattenedBoat(mapId: number): boolean {
+        return this.renderer.mapManager.worldEntityMapIds.has(mapId) &&
+            this.renderer.osrsClient.worldViewManager.isFlattenedMap(mapId);
     }
 
     /** A boat's deck lies on its own scene square, so its items always draw. */
@@ -492,6 +497,7 @@ export class GroundItemMeshes {
     /**
      * Items on a boat's deck move with the boat: their map's entries take this frame's deck
      * placement matrix, as the deck's own square does (WebGPURenderer hands it to each deck map).
+     * A boat drawn flat has none lying on it.
      */
     private placeDeckItems(): void {
         const worldEntityMapIds = this.renderer.mapManager.worldEntityMapIds;

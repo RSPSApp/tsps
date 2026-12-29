@@ -13,7 +13,7 @@ export type ClickTarget = {
     // Optional hover label metadata (consumed by CS2 minimenu snapshot logic).
     hoverText?: string;
     // Optional primary action metadata for minimenu option/target resolution.
-    primaryOption?: { option: string; target?: string };
+    primaryOption?: { option: string; optionText?: string; target?: string };
     // Optional full minimenu size for this hover target (OSRS menuOptionsCount parity).
     // Includes "Cancel" when applicable.
     menuOptionsCount?: number;

@@ -51,6 +51,8 @@ const MAX_FRAME_GEOMETRIES = 1024;
 export class GfxCache {
     private baseBySpot = new Map<number, Model>();
     private frameGeom = new Map<string, GfxFrameGeometry>();
+    /** Meshes to click, by graphic and frame (AttachedGfxPick.ts). */
+    readonly pickPoints = new Map<string, Float32Array>();
     constructor(private renderer: WebGLOsrsRenderer) {}
 
     private get removeVertexSnapping(): boolean {
@@ -61,6 +63,7 @@ export class GfxCache {
     clear(): void {
         this.baseBySpot.clear();
         this.frameGeom.clear();
+        this.pickPoints.clear();
     }
 
     private getSpotType(spotId: number): any | undefined {

@@ -188,13 +188,35 @@ test("a throw uses one explosive, then a Mogre appears 5 ticks on and fights the
   assert.equal(added.length, 1);
   assert.equal(added[0].id, 2592);
   assert.equal(added[0].getOwner(), player);
-  // Captured: for this spot it surfaces one tile east, shouting.
-  assert.deepEqual([added[0].location.getX(), added[0].location.getY()], [2983, 3113]);
+  // This spot's captured tile is water here, so it falls back to the nearest free 2x2, closest
+  // to the thrower on a tie.
+  assert.deepEqual([added[0].location.getX(), added[0].location.getY()], [2984, 3111]);
   added[0].onAdd();
   assert.equal(state.attacked, player);
   assert.equal(added[0].said.length, 1);
   assert.ok(["Da boom-boom kill all da fishies!", "Human hit me on the head!", "Human scare all da fishies!",
     "I get you!", "I smack you good!", "Smash stupid human!", "Tasty human!"].includes(added[0].said[0]), added[0].said[0]);
+});
+
+test("a captured surface tile that is blocked is not used", () => {
+  register(true);
+  // Spot 3005,3117's captured tile 3004,3117 is a blocked 2x2 beside it; the rest is open land.
+  waterTiles = [[3004, 3117], [3005, 3117], [3004, 3118], [3005, 3118]];
+  const player = makePlayer();
+  handlers.itemOnObject.fn({ player, itemId: EXPLOSIVE, object: { getLocation: () => new Location(3005, 3117, 0) } });
+  runTasks(5);
+  assert.deepEqual([added[0].location.getX(), added[0].location.getY()], [3006, 3116]);
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    assert.equal(waterTiles.some(([wx, wy]) => wx === 3006 + x && wy === 3116 + y), false);
+  }
+});
+
+test("a captured surface tile on free land is kept", () => {
+  register(true);
+  const player = makePlayer();
+  handlers.itemOnObject.fn({ player, itemId: EXPLOSIVE, object: { getLocation: () => new Location(2996, 3106, 0) } });
+  runTasks(5);
+  assert.deepEqual([added[0].location.getX(), added[0].location.getY()], [2996, 3108]);
 });
 
 test("at a spot with no captured tile the Mogre stands on the nearest free 2x2 of land", () => {

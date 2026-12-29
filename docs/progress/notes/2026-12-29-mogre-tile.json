@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-29, branch fix/mogre-tile: the Mogre no longer appears standing on water at the two fishing spots whose tile is blocked. Verified by server/tests/mogre.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/mogre.test.cjs"
+  ]
+}

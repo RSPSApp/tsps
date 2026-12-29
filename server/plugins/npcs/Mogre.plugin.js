@@ -197,7 +197,10 @@ function throwVial(player, spot) {
 function surfaceTile(player, spot) {
   const { Location, RegionManager } = core;
   const captured = SURFACE_TILES.get(`${spot.getX()},${spot.getY()}`);
-  if (captured) return new Location(captured[0], captured[1], spot.getZ());
+  if (captured && [[0, 0], [1, 0], [0, 1], [1, 1]]
+    .every(([x, y]) => !RegionManager.blocked(new Location(captured[0] + x, captured[1] + y, spot.getZ()), player.getPrivateArea?.() ?? null))) {
+    return new Location(captured[0], captured[1], spot.getZ());
+  }
   const area = player.getPrivateArea?.() ?? null;
   let best = null;
   for (let dx = -SHORE_SEARCH; dx <= SHORE_SEARCH; dx++) {

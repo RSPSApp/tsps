@@ -22,7 +22,7 @@
             "covered": ["Spade used on Sherlock: one dialogue line with chatquiz1 chathead on the click tick (t1060)."]
           }
         ],
-        "notes": "Skills.TreasureTrails registers onItemOnNpc for Sherlock: items whose cache name lacks \"clue\" play the line; clue scrolls fall through to the usual talk-to handling."
+        "notes": "Skills.TreasureTrails registers onItemOnNpc for Sherlock: items outside the clue-scroll id set (every tier's catalogue step clue items) play the line; clue scrolls fall through to the usual talk-to handling."
       }
     ]
   }

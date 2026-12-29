@@ -239,7 +239,9 @@ function cleanup({player}){if(Scenes.get(player)?.name==='wgs-dark-squall-develo
   if(!active(e.player)||id(e)!==CELL)return false;const p=e.player;
   if(!held(p,CELL_KEY)&&stage(p)<520){p.sendMessage('The cell is locked. Find its key in the inner base.');return true;}
   const open=new api.core.GameObject(CELL+1,new Location(4131,4791,2),0,1,null);
-  api.core.TaskManager.submit(new api.core.TimedObjectReplacementTask(e.object,open,CELL_OPEN_TICKS,true));
+  api.core.ObjectManager.deregister(e.object,true);
+  api.core.ObjectManager.register(open,true);
+  api.core.TaskManager.submit(new api.core.CountdownTask({},CELL_OPEN_TICKS,()=>{api.core.ObjectManager.deregister(open,true);api.core.ObjectManager.register(e.object,true);}));
   advance(p,520);return true;
  }
  function silif({player,npcId,npc}){

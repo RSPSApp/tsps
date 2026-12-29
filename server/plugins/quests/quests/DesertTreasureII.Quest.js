@@ -3809,16 +3809,22 @@ module.exports = function registerDesertTreasureII(api) {
       scarLive.spam(p, "<col=06600c>You touch the right growth in the link and cause it to shrivel up.");
       showScarMemoryGrowth(p, area, index, true);
       scarLive.sound(p, 1183);
-      if (next === SCAR_MEMORY_GROWTHS.length) scarLive.finishMemoryRoom(p, {
-        area,
-        exit: area.tile(57, 26, 0),
-        passages: [[area.tile(41, 36, 0), 0], [area.tile(56, 27, 0), 1]].map(([at, face]) => new api.core.GameObject(49419, at, 10, face, area)),
-        done: () => {
-          p.setAttribute(SCAR_MEMORY_COMPLETE, true);
-          p.setAttribute(SCAR_MEMORY_UNDERWATER, false);
-          p.getPacketSender().sendVarbit(15258, 1);
-        },
-      });
+      if (next === SCAR_MEMORY_GROWTHS.length) {
+        // The room is solved: end the underwater air at once so it cannot run out during the exit fade and pull the player back.
+        p.setAttribute(SCAR_MEMORY_UNDERWATER, false);
+        p.setAttribute(SCAR_MAZE_THREE_AIR, 100);
+        p.getPacketSender().sendVarbit(15211, 100);
+        scarLive.finishMemoryRoom(p, {
+          area,
+          exit: area.tile(57, 26, 0),
+          passages: [[area.tile(41, 36, 0), 0], [area.tile(56, 27, 0), 1]].map(([at, face]) => new api.core.GameObject(49419, at, 10, face, area)),
+          done: () => {
+            p.setAttribute(SCAR_MEMORY_COMPLETE, true);
+            p.setAttribute(SCAR_MEMORY_UNDERWATER, false);
+            p.getPacketSender().sendVarbit(15258, 1);
+          },
+        });
+      }
       return true;
     }
     if (id === 49412 && tile.x === 1902 && tile.y === 6411) {

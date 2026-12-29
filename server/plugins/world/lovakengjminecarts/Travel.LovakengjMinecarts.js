@@ -2,7 +2,7 @@
  * Riding the Lovakengj Minecart Network (Wiki: Lovakengj_Minecart_Network, the conductors'
  * transcripts):
  * - Travel on a conductor or a station's minecart, or "Can I go for a ride?" in their talk, opens
- *   the destination list: the twelve stations in the Wiki's order (the cache's generic menu);
+ *   the destination list: the fare, twelve stations and Cancel (the cache's generic menu);
  * - a ride costs 20 coins from the pack (taken on arrival), free once The Forsaken Tower is complete,
  *   when the conductors' talk is their after-the-quest one; without them the conductor says
  *   "Minecart rides are 20 coins."; one ride at a time;
@@ -14,7 +14,9 @@ const Common = require("./Common.LovakengjMinecarts");
 const { maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
 
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
+const MAIN_MODAL_OPEN = 2524;
 const MENU_SCRIPT = 217;
+const MENU_LAST_INDEX = 512;
 const MENU_OPTIONS_CHILD = 3;
 const PAUSE_BUTTON_EVENTS = 1;
 const OPEN_ACTION = /Lovakengj Minecart Network interface opens/i;
@@ -49,12 +51,16 @@ function answerCondition({ player, npcId, npc, text }) {
 function openMenu(player, from) {
   if (riding.has(player)) return;
   const labels = Common.data.stations.map((station) => station.label);
+  // Both recorded menus have these rows. Cancel has no station, so a pick just closes the list.
+  labels.push("(Cancel)");
+  const price = Common.freeRides(player) ? "Free" : Common.data.fare + " coins";
   const sender = player.getPacketSender();
   const menu = Common.ids.menu;
   sender.sendInterfaceRemoval();
+  sender.sendClientScript(MAIN_MODAL_OPEN, -1, -1);
   sender.sendInterface(menu);
-  sender.sendClientScript(MENU_SCRIPT, 1, Common.data.menuTitle, labels.join("|"));
-  sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, labels.length - 1, PAUSE_BUTTON_EVENTS);
+  sender.sendClientScript(MENU_SCRIPT, "Minecart rides: " + price, labels.join("|"), 1);
+  sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, MENU_LAST_INDEX, PAUSE_BUTTON_EVENTS, 0);
   pendingMenus.set(player, { from, at: tileOf(player) });
 }
 

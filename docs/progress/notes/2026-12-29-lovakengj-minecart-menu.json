@@ -1,0 +1,48 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-29, branch fix/minecarts-rsprox-parity: the Lovakengj destination list shows 20 coins or Free after The Forsaken Tower, then twelve stops and Cancel. See rsprox.com fbaa54ea908c4aa683981e972b6369d3 t44, 9405d6837b8244138374f753124a1f84 t6378 and f50eb36166894230abe631b280b972ee t9997. Verified by server/tests/lovakengj-minecart-menu.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/lovakengj-minecart-menu.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 490",
+            "qualifiesForTargetMode": true,
+            "covered": ["Mount Quidamortem t44 opens menu 187 with the Free title, twelve numbered stops and (Cancel), pause buttons 0 through 512 on child 3."]
+          },
+          {
+            "id": "rsprox.com:9405d6837b8244138374f753124a1f84",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 322",
+            "qualifiesForTargetMode": true,
+            "covered": ["Northern Tundras t6378 shows the same Free list and pause range on 187:3."]
+          },
+          {
+            "id": "rsprox.com:f50eb36166894230abe631b280b972ee",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": ["Northern Tundras t9997 shows the 20 coins title and the same rows on interface 947."]
+          }
+        ],
+        "notes": "Lovakengj uses the recorded 187 layout. The paid title on 187 is inferred from the paid 947 list and the Wiki fare rule.",
+        "removeUncovered": ["Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."],
+        "uncovered": [
+          "Selection between layouts 187 and 947, busy timing, ride effects, fare timing and landing tiles remain open.",
+          "Conductor conversations, interruptions and Keldagrim ride presentation need separate verification."
+        ]
+      }
+    ]
+  }
+}

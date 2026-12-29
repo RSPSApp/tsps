@@ -417,3 +417,75 @@ test("the horsey request survives walking away from menu 219, both replies and a
   await h.continueLine(f);
   assert.deepEqual([amount(f, item), amount(f, I.KELDA_SEED), varbit(f, GIVEN.rowdy)], [0, 1, 1]);
 });
+
+const letterState = (f) => f.player.getAttribute(KEY + "letter");
+async function bankLetter(f, deposit) {
+  const bank = f.player.getBank(0), itemId = I.LETTER_3;
+  bank.open();
+  const [groupId, childId] = deposit ? [15, 3] : [12, 12];
+  const slot = (deposit ? f.player.getInventory() : bank).getSlotForItemId(itemId);
+  await h.dispatch(f, { type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, slot, itemId, buttonNum: 1, opId: 1 });
+  assert.deepEqual([amount(f, itemId), bank.getAmount(itemId)], deposit ? [0, 1] : [1, 0]);
+  await h.dispatch(f, { type: "interface_close" });
+}
+
+test("a banked letter withdrawn after refusal and a spare after payment cannot restart delivery, even after login", async (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  for (const paid of [false, true]) {
+    const f = await planted(t);
+    await rind(f, DELIVER);
+    if (paid) {
+      await h.converse(f, () => h.talk(f, h.spawn(f, N.ELSTAN, [2852, 10202, 0])));
+      await rind(f);
+      assert.equal(amount(f, I.MARRENTILL_SEED), 2);
+      f.player.getInventory().add(new h.core.Item(I.LETTER_3, 1), false); // spare fixture
+    } else {
+      await bankLetter(f, true);
+      await rind(f, "No, I've decided not to deliver it after all.");
+      assert.equal(letterState(f), 2);
+      await bankLetter(f, false);
+    }
+    const saved = PlayerSave.fromPlayer(f.player), g = actor(t, 0);
+    saved.applyToPlayer(g.player);
+    h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername(), isNewAccount: false });
+    h.PM.emitCustomEvent("player:bootstrap-complete", { player: g.player });
+    for (const who of [f, g]) {
+      who.player.moveTo(new h.core.Location(2852, 10203, 0));
+      h.ticks(who, 2);
+      who.rind ??= h.spawn(who, N.RIND_THE_GARDENER, [2851, 10203, 0]);
+      const elstan = h.spawn(who, N.ELSTAN, [2852, 10202, 0]);
+      const said = await rind(who);
+      assert.ok(says(said, /growing your seeds into hops/) && !says(said, ASKS), JSON.stringify(said));
+      assert.ok(!says(await h.converse(who, () => h.talk(who, elstan)), /Are you Elstan|Most enlightening/));
+      await h.dispatch(who, { type: "interface_close" });
+      await rind(who);
+      assert.deepEqual([letterState(who), amount(who, I.LETTER_3), amount(who, I.MARRENTILL_SEED)], [paid ? 3 : 2, 1, paid ? 2 : 0]);
+    }
+  }
+});
+
+test("Elstan needs acceptance before harvest, both on Talk-to and on the handover line", async (t) => {
+  const f = await planted(t);
+  await rind(f, DELIVER);
+  h.PM.emitCustomEvent("agent:advance-time", { player: f.player, ms: 25 * 60_000, handledBy: [] });
+  h.ticks(f, 2);
+  await h.dispatch(f, { type: "object_option", id: 8877, x: 2853, y: 10203, clickType: 1 });
+  h.ticks(f, 6);
+  assert.equal(h.stage(f), 7);
+  const missing = actor(t, 6, { items: [I.LETTER_3] });
+  for (const who of [missing, f]) {
+    who.player.moveTo(new h.core.Location(...AT));
+    h.ticks(who, 2);
+    assert.ok(!says(await h.converse(who, () => talkTo(who, N.ELSTAN)), /Are you Elstan|Most enlightening/));
+    assert.equal(amount(who, I.LETTER_3), 1);
+  }
+  for (const [stage, letter] of [[7, 0], [6, 2], [6, 3]]) {
+    const g = actor(t, 6, { attributes: { letter: 0 }, items: [I.LETTER_3] });
+    await talkTo(g, N.ELSTAN);
+    assert.ok(await until(g, "Of course."));
+    h.quest().setStage(g.player, stage);
+    g.player.setAttribute(KEY + "letter", letter);
+    await h.continueLine(g);
+    assert.deepEqual([letterState(g), amount(g, I.LETTER_3)], [letter, 1]);
+  }
+});

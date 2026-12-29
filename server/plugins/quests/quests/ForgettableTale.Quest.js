@@ -886,6 +886,11 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return "starting-out-talking-to-the-drunken-dwarf";
   }
 
+  function canDeliverLetter(player) {
+    const stage = stageOf(player);
+    return (stage === STAGE_RIND_ASKED || stage === STAGE_PLANTED) && letterState(player) === LETTER_OFFERED && held(player, LETTER);
+  }
+
   function rindVariant(player) {
     const stage = stageOf(player);
     if (stage < STAGE_SEEDS_GATHERED || quest.isComplete(player)) return null;
@@ -900,7 +905,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         ? "brewing-speaking-to-rind-after-losing-the-kelda-hops"
         : "brewing-speaking-to-rind-after-harvesting-the-kelda-hops";
     }
-    if (held(player, LETTER)) return LETTER_ASKED_VARIANT;
     switch (letterState(player)) {
       case LETTER_OFFERED: return LETTER_ASKED_VARIANT;
       case LETTER_DELIVERED: return "brewing-talking-to-rind-after-delivering-his-letter";
@@ -986,7 +990,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     }
     if (npcId === RIND) return rindVariant(player);
     if (npcId === ELSTAN) {
-      return held(player, LETTER) && letterState(player) === LETTER_OFFERED ? "brewing-talking-to-elstan" : null;
+      return canDeliverLetter(player) ? "brewing-talking-to-elstan" : null;
     }
     if (ROWDY_IDS.has(npcId)) return rowdyVariant(player);
     if (GAUSS_IDS.has(npcId)) return gaussVariant(player);
@@ -1325,7 +1329,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         return;
       case "rn9wc4":
         event.handled = true;
-        if (!held(player, LETTER)) return Talks.finish(event);
+        if (!canDeliverLetter(player)) return Talks.finish(event);
         player.getInventory().deleteNumber(LETTER, 1);
         setLetterState(player, LETTER_DELIVERED);
         return;

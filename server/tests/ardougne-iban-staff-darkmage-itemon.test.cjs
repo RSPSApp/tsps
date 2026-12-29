@@ -10,7 +10,7 @@ const h = require("./quest-capture-harness.cjs");
 h.key = "underground_pass";
 
 const DARK_MAGE = 4558;
-const BROKEN_STAFF = 1410, WHOLE_STAFF = 1409, COINS = 995;
+const BROKEN_STAFF = 1410, WHOLE_STAFF = 1409, UPGRADED_STAFF = 12658, COINS = 995;
 const NPC_TILE = [2457, 3309, 0], PLAYER_TILE = [2457, 3310, 0];
 before(() => h.setup([[2457, 3310]], { definitions: true }));
 after(() => h.teardown());
@@ -55,6 +55,18 @@ test("using a whole staff on the Dark Mage offers recharge and upgrade", async (
   const { said } = await useOnMage(t, { done: ["underground_pass"], itemId: WHOLE_STAFF });
   assert.ok(said.some((line) => line.includes("Recharge your Staff of Iban")), JSON.stringify(said));
   assert.ok(said.some((line) => line.includes("Upgrade your Staff of Iban")), JSON.stringify(said));
+});
+
+test("using an upgraded staff on the Dark Mage offers recharge and upgrade", async (t) => {
+  const { said } = await useOnMage(t, { done: ["underground_pass"], itemId: UPGRADED_STAFF });
+  assert.ok(said.some((line) => line.includes("Recharge your Staff of Iban")), JSON.stringify(said));
+  assert.ok(said.some((line) => line.includes("Upgrade your Staff of Iban")), JSON.stringify(said));
+});
+
+test("before Underground Pass a whole staff gets his refusal line", async (t) => {
+  const { said } = await useOnMage(t, { done: [], stage: 0, itemId: WHOLE_STAFF });
+  assert.ok(said.some((line) => line.includes("Your items interest me not, traveller.")), JSON.stringify(said));
+  assert.ok(!said.some((line) => line.includes("Recharge your Staff of Iban")), JSON.stringify(said));
 });
 
 test("control: before Underground Pass the broken staff does nothing on him", async (t) => {

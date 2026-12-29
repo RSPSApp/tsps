@@ -218,9 +218,11 @@ function equippedUpgradedStaff({ player } = {}, registry) {
 }
 
 /**
- * Using an Iban's staff (or the broken one) on him after Underground Pass: his page's item-on
- * variants. The broken staff's ends in a jump above that only the talk's services can continue,
- * so the Staves steps are spliced in where the jump was (as openStaves does for his option).
+ * Using an Iban's staff (or the broken one) on him: his page's item-on variants. Any staff his
+ * talk recharges counts, upgraded and ornamented included. The broken staff's ends in a jump
+ * above that only the talk's services can continue, so the Staves steps are spliced in where
+ * the jump was (as openStaves does for his option); it needs Underground Pass done, while a
+ * whole staff is shown before that too and the variant's own condition refuses him.
  */
 function useStaffOnMage(registry, event) {
   const { player, itemId } = event;
@@ -228,8 +230,9 @@ function useStaffOnMage(registry, event) {
   if (!isDarkMage(npcId, registry.core) || !isActivePlayer(player)) return;
   const ids = registry.core.ItemIdentifiers;
   const broken = itemId === ids.IBANS_STAFF_2;
-  if (!broken && itemId !== ids.IBANS_STAFF) return;
-  if (!hasCompletedUndergroundPass(player, registry)) return;
+  const rechargeable = [ids.IBANS_STAFF, ids.IBANS_STAFF_U_, ids.IBANS_STAFF_O_, ids.IBANS_STAFF_U_O_].includes(itemId);
+  if (!broken && !rechargeable) return;
+  if (broken && !hasCompletedUndergroundPass(player, registry)) return;
   const staves = broken ? loadTranscripts(registry)[DARK_MAGE_PAGE].variants[STAVES_VARIANT] : [];
   const request = {
     player, npc: event.npc ?? event.target, npcId,

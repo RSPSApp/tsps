@@ -6,7 +6,7 @@ const { ItemIdentifiers: Items } = require("../dist/util/ItemIdentifiers");
 const attachEquipment = require("../plugins/quests/Equipment.Quests");
 
 const WIELD = new Set([Items.DRAGON_SCIMITAR, Items.DRAGON_HALBERD]);
-const world = { pluginConfig: {}, pvpMode: false, complete: new Map(), canEquip: null };
+const world = { pluginConfig: {}, pvpMode: false, complete: new Map(), waived: new Set(), canEquip: null };
 
 attachEquipment({
   core: {
@@ -18,6 +18,7 @@ attachEquipment({
   getPluginConfig: (key, fallback) => world.pluginConfig[key] ?? fallback,
   emitCustomEvent(name, request) {
     if (name === "pvp-mode:is-enabled" && world.pvpMode) request.enabled = true;
+    if (name === "quest:equipment-waived" && world.waived.has(request.itemId)) request.waived = true;
     if (name === "quest:is-complete" && world.complete.has(request.name)) request.complete = world.complete.get(request.name);
   },
 });
@@ -30,7 +31,8 @@ function equip(itemId, { bot = false } = {}) {
   return { allow: event.allow, messages };
 }
 
-function reset({ equipmentRequirements, pvpMode = false, complete = {} } = {}) {
+function reset({ equipmentRequirements, pvpMode = false, complete = {}, waived = [] } = {}) {
+  world.waived = new Set(waived);
   world.pluginConfig = equipmentRequirements === undefined ? {} : { "quests:equipment-requirements": equipmentRequirements };
   world.pvpMode = pvpMode;
   world.complete = new Map(Object.entries(complete));
@@ -128,4 +130,10 @@ test("quest eligibility queries return refusal text without messaging or equippi
   world.checkEquipment(request);
   assert.equal(request.allow, true);
   assert.deepEqual(request.messages, []);
+});
+
+test("what a game hands out for its own fights needs no quest, and only that", () => {
+  reset({ complete: { "Lost City": false }, waived: [Items.DRAGON_DAGGER] });
+  assert.notEqual(equip(Items.DRAGON_DAGGER).allow, false);
+  assert.equal(equip(Items.DRAGON_LONGSWORD).allow, false);
 });

@@ -1,0 +1,10 @@
+{
+  "item": "Minigames/Last Man Standing",
+  "note": "2026-12-29: the gear handed out in a Last Man Standing game or a PvP Arena duel can be worn without the quests it needs elsewhere. An account without Lost City could not switch to the load-out's dragon weapons. The PvP Arena's page on the Wiki says duellists use a separate profile; for Last Man Standing it is inferred, since its gear and levels are the game's own too.",
+  "implementedIn": [
+    "server/plugins/quests/Equipment.Quests.js",
+    "server/plugins/minigames/duelarena/Battle.DuelArena.js",
+    "server/plugins/minigames/lms/Match.LastManStanding.js",
+    "server/tests/quest-equipment.test.cjs"
+  ]
+}

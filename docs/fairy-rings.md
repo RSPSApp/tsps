@@ -70,7 +70,8 @@ The Wiki (Fairy ring, citing Mod Ash, 24 February 2021) gives seven special ring
 of bringing a creature through with the player when teleporting away from them: AJS a penguin,
 AKQ a grey chinchompa, BIQ and DLQ a jackal, DIP an unattackable Abyssal Sire spawn, CLR an
 unattackable small ninja monkey, DLR a badger and DIQ a servant. The chance is rolled even for
-the same destination or an invalid code.
+the same destination or an invalid code, and for a locked code (or DIQ with no ring) refused
+back onto the ring the player stands at (the same teleport-back; ours, not recorded).
 
 - **Recorded (rsprox.com `d53c688b`, rev 242, normal world 547):** DLR to AJS lands at tick 3650
   and badger 2126 is added on the landing tile at 3651, facing south. It walks away on 3652-3654
@@ -83,7 +84,9 @@ the same destination or an invalid code.
   facing reset at 4266 and gone at 4269.
 - **Our implementation:** on landing the source ring is looked up from the ring the teleport left
   (or the player's own-house ring landing for DIQ), the 1/6 roll is made, and the creature spawns
-  on the next tick on the landing tile facing south. It walks three tiles away over the next three
+  on the next tick on the landing tile facing south, in the area the player landed in: the house
+  instance for a DIQ destination, and the world (no private area) when leaving an own-house ring
+  for a world ring. It walks three tiles away over the next three
   ticks (diagonal, then vertical, then horizontal, respecting collision), faces the player through
   tick 7, stops facing then, and is removed on tick 10; from tick 8 it may wander within 3 tiles as
   the recorded badger's east step shows. A cancelled trip or dead/logged-out player does not spawn.
@@ -92,7 +95,9 @@ the same destination or an invalid code.
   BIQ and DLQ (jackal; 11583 is its duplicate), 5917 (`abyssalsire_spawn_dying`, the unattackable Spawn without options),
   1462 (`mm_transmogrification_small_ninja_monkey`) and 221/223/225/227/229 (the five POH servants).
   The DIQ servant is the player's hired servant from Construction's `construction:fairy-ring`
-  reply, or Rick (221) when none is hired: ours, not recorded.
+  reply; with no servant hired, no stowaway appears (ours, not recorded: we do not invent a
+  default servant). A guest using another player's house ring is not recognised as DIQ's source
+  (ours, not recorded).
 
 ## Implementation
 
@@ -107,4 +112,4 @@ the same destination or an invalid code.
 - The warning's "Don't ask me this again" (578:20) toggles varbit 3865 between 1 and 2, and 2 skips it; the capture doesn't show the toggle. What counts as a light source is what counts in the dark areas (`Darkness.plugin.js`, from the Wiki's Light sources table).
 - The dial letters are 12 models (16237, 16243-16283) that script 398 rotates with `if_setmodelangle`; the selected letter sits at the bottom, behind a window in the wooden bar (component 18, model 16236). The window's faces are translucent (alpha 192). OSRS draws widget models straight into the frame, so the letter shows through. The client draws each widget model into its own texture, so `client/ui/model/Model2DRenderer.ts` now keeps each pixel's coverage, and a translucent face stays translucent instead of blending with black (`client/tests/widget-model-translucency.test.ts`).
 - The Confirm button's destination name ("Slayer cave" for AJR) is not OSRS: the cache's text is "Teleport to this location" and the capture sends nothing for it. It is RuneLite's Fairy Rings plugin, ported as a client plugin (`client/game/plugins/fairyring`) with RuneLite's names; it renames the button after each run of script 398, the dials' varbit listener (`client/tests/fairy-ring-plugin.test.ts`).
-- `server/tests/fairy-rings.test.cjs` checks the table, the dial order, the staff rule, Configure, the dials, the Confirm teleport tick by tick (from the ring's tile and from beside it), a Confirm after the dials closed or after the player was moved, AJQ's warning, Last-destination, the favourites and the special rings' creature ids. `server/tests/fairy-ring-stowaway-creatures.test.cjs` checks the stowaway spawn, walk, facing reset, despawn and miss through real ring clicks and world ticks.
+- `server/tests/fairy-rings.test.cjs` checks the table, the dial order, the staff rule, Configure, the dials, the Confirm teleport tick by tick (from the ring's tile and from beside it), a Confirm after the dials closed or after the player was moved, AJQ's warning, Last-destination, the favourites and the special rings' creature ids. `server/tests/fairy-ring-stowaway-creatures.test.cjs` checks the stowaway spawn, walk, facing reset, despawn and miss through real ring clicks and world ticks, plus own-house DIQ as a source to a world landing (world area), DIQ into the house (house area), no hired servant, and a locked-code refusal back onto DLR.

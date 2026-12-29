@@ -647,7 +647,8 @@ test("the special rings map to their Wiki stowaway creatures and cache ids", () 
   assert.equal(CacheDefinitions.getNpc(5917).actions.filter(Boolean).length, 0, "the Abyssal Sire spawn is unattackable");
   assert.equal(CacheDefinitions.getNpc(1462).actions.filter(Boolean).length, 0, "the small ninja monkey is unattackable");
   assert.equal(T.stowawayIdFor(null, { code: "DIQ", house: { servant: 225 } }), 225, "the player's hired servant");
-  assert.equal(T.stowawayIdFor(null, { code: "DIQ", house: { servant: null } }), T.DEFAULT_SERVANT_ID, "a default servant without one");
+  assert.equal(T.stowawayIdFor(null, { code: "DIQ", house: { servant: null } }), null, "no servant without one hired");
+  assert.equal(T.stowawayIdFor(null, { code: "DIQ", house: { servant: 999 } }), null, "not a POH servant id");
   for (const code of ["AIR", "AJR", "DKS"]) assert.equal(T.stowawayIdFor(null, { code }), null, `${code} has no stowaway`);
 });
 

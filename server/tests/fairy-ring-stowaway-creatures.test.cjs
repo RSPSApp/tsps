@@ -75,13 +75,17 @@ async function trip(s, code, ids = [2126, 2063]) {
     frames.push({
       tick,
       at: at(s.player),
+      playerArea: s.player.getPrivateArea?.() ?? null,
       npcs: [...s.core.World.getNpcs()].filter((npc) => ids.includes(npc?.getRealId?.() ?? npc?.getId?.()))
         .map((npc) => ({
           id: npc.getRealId?.() ?? npc.getId?.(),
           at: at(npc),
           facingPlayer: npc.getInteractingMobile?.() === s.player,
           face: npc.getFace?.()?.getDirection?.()?.getId?.(),
+          area: npc.getPrivateArea?.() ?? null,
         })),
+      seen: s.sdk.client.read.getNearbyNpcs({ radius: 12 })
+        .filter((npc) => ids.includes(npc.id)).map((npc) => ({ id: npc.id, x: npc.x, y: npc.y })),
     });
   }
   return frames;
@@ -185,4 +189,101 @@ test("the other special rings bring their Wiki creatures through with the same t
     assert.equal(frames[spawn].npcs[0].face, s.core.Direction.SOUTH.getId(), `${code}: faces south`);
     assert.equal(frames[spawn + 10].npcs.length, 0, `${code}: gone ten ticks after appearing`);
   }
+});
+
+
+/** Puts a fairy ring (and optionally a hired servant) in the player's own house save. */
+function ownHouseSave(t, s, servant = 225) {
+  const House = require("../plugins/skills/construction/House.Construction");
+  const Instance = require("../plugins/skills/construction/Instance.Construction");
+  const save = Instance.createDefaultHouseSave();
+  save.owned = true;
+  save.rooms[1][4][5] = { roomKey: "SUPERIOR_GARDEN", rotation: 0, furniture: { TELEPORT_SPACE: "FAIRY_RING" } };
+  if (servant != null) save.servant = { id: servant, pay: 100 };
+  s.player.setAttribute("construction:house", save);
+  t.after(() => House.releaseHouse(s.player, true));
+  s.sdk.client.read.getNearbyLocs(); // the SDK mirror starts tracking at its first read
+  return House;
+}
+
+/** Enters the player's own house and stands on the tile beside its fairy ring. */
+async function inOwnHouse(t, s, servant = 225) {
+  const House = ownHouseSave(t, s, servant);
+  assert.equal(House.enterHouse(s.player, false), true, "entered the player's own house");
+  await s.ticks(3);
+  const house = House.houseFor(s.player);
+  assert.ok(house?.owner === s.player);
+  const entry = house.furnitureEntries().find(({ furniture }) => furniture.buildableKey === "FAIRY_RING");
+  assert.ok(entry, "the house has a fairy ring");
+  const definition = s.core.CacheDefinitions.getObject(29228);
+  const width = (entry.face & 1) ? definition?.sizeY ?? 1 : definition?.sizeX ?? 1;
+  const ring = new s.core.Location(entry.location.getX(), entry.location.getY(), entry.location.getZ());
+  s.player.moveTo(new s.core.Location(ring.getX() + width, ring.getY() + 1, ring.getZ()));
+  await s.ticks(1);
+  return { House, house, ring: [ring.getX(), ring.getY(), ring.getZ()] };
+}
+
+async function openHouseDials(s, ring) {
+  const actions = s.core.CacheDefinitions.getObject(29228).actions;
+  send(s.player, { type: "object_option", id: 29228, x: ring[0], y: ring[1],
+    clickType: actions.indexOf("Configure") + 1 });
+  for (let i = 0; i < 6 && s.player.getInterfaceId() !== DIALS; i++) await s.ticks(1);
+  assert.equal(s.player.getInterfaceId(), DIALS, "the house ring's Configure dials opened");
+}
+
+test("DIQ from the player's own house ring brings the hired servant onto a world landing with the world's area", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  const { House, house, ring } = await inOwnHouse(t, s, 225);
+  const enteredHouse = [];
+  const enter = house.enter.bind(house);
+  house.enter = (npc) => { enteredHouse.push(npc?.getId?.() ?? npc?.getRealId?.()); return enter(npc); };
+  await openHouseDials(s, ring);
+  const frames = await trip(s, "AJS", [225]);
+  const landing = frames.findIndex((f) => f.at.join(",") === AJS.tile.join(","));
+  assert.ok(landing >= 0, "the trip leaves the house for AJS");
+  const spawn = frames.findIndex((f, i) => i >= landing && f.npcs.length > 0);
+  assert.equal(spawn, landing + 1, "the servant comes through on the tick after landing");
+  const servant = frames[spawn].npcs.find((n) => n.id === 225);
+  assert.deepEqual(servant.at, AJS.tile);
+  assert.equal(servant.area, null, "the world landing is not in the house instance");
+  assert.deepEqual(frames[spawn].seen, [{ id: 225, x: AJS.tile[0], y: AJS.tile[1] }],
+    "the player's client is sent the servant on the spawn tick");
+  assert.deepEqual(enteredHouse, [], "the world landing is not entered into the house instance the player left");
+  assert.equal(frames[spawn].playerArea, null, "the player stands in the world too");
+  assert.equal(House.houseFor(s.player), null, "and has left their house");
+  assert.equal(frames[spawn + 10].npcs.length, 0, "gone ten ticks after appearing");
+});
+
+test("DIQ into the house brings DLR's badger through beside the house ring, in the house's area", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  const House = ownHouseSave(t, s, 227);
+  await openDials(s, DLR.tile);
+  const frames = await trip(s, "DIQ", [2126]);
+  const spawn = frames.findIndex((f) => f.npcs.some((n) => n.id === 2126));
+  assert.ok(spawn >= 0, "the badger comes through after the house landing");
+  const badger = frames[spawn].npcs.find((n) => n.id === 2126);
+  assert.ok(badger.area && typeof badger.area === "object", "the badger is in the house instance");
+  assert.equal(badger.area, frames[spawn].playerArea, "with the player in their house");
+  assert.ok(frames[spawn].at.join(",") !== DLR.tile.join(","), "the player has left DLR for the house");
+  assert.equal(House.houseFor(s.player)?.owner, s.player);
+  assert.equal(frames[spawn + 10].npcs.length, 0, "gone ten ticks after appearing");
+});
+
+test("DIQ with no hired servant brings no invented default stowaway", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  const { ring } = await inOwnHouse(t, s, null);
+  await openHouseDials(s, ring);
+  const frames = await trip(s, "AJS", [221]);
+  assert.ok(frames.some((f) => f.at.join(",") === AJS.tile.join(",")), "the trip still lands at AJS");
+  assert.equal(frames.some((f) => f.npcs.length > 0), false, "no servant without one hired");
+});
+
+test("a locked code refused back onto DLR still rolls DLR's badger (our documented choice)", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  await openDials(s, DLR.tile);
+  const frames = await trip(s, "AJP");
+  assert.ok(frames.every((f) => f.at.join(",") === DLR.tile.join(",")), "the locked code leaves the player on DLR");
+  const spawn = frames.findIndex((f) => f.npcs.some((n) => n.id === 2126));
+  assert.ok(spawn >= 0, "the refusal back onto DLR still brings its badger");
+  assert.deepEqual(frames[spawn].npcs.find((n) => n.id === 2126).at, DLR.tile);
 });

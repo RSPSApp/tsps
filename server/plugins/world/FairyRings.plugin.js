@@ -100,9 +100,8 @@ const STOWAWAY_CREATURES = new Map([
   ["CLR", 1462], // unattackable small ninja monkey
   ["DLR", 2126], // badger
 ]);
-/** POH servants: the player's hired one, or Rick (221) when none is hired. No recording; ours. */
+/** POH servants: only the player's hired one comes through (no recording, and no default when none is hired). */
 const SERVANT_IDS = new Set([221, 223, 225, 227, 229]);
-const DEFAULT_SERVANT_ID = 221;
 
 const LAST_CODE_ATTRIBUTE = "fairy-rings:last";
 const USED_CODES_ATTRIBUTE = "fairy-rings:used";
@@ -560,7 +559,7 @@ function stowawayIdFor(player, source) {
   if (!source) return null;
   if (source.code === HOUSE_CODE) {
     const house = source.house ?? ownHouse(player);
-    return SERVANT_IDS.has(house.servant) ? house.servant : DEFAULT_SERVANT_ID;
+    return SERVANT_IDS.has(house.servant) ? house.servant : null;
   }
   return STOWAWAY_CREATURES.get(source.code) ?? null;
 }
@@ -637,7 +636,7 @@ function spawnStowaway(player, id, tile, privateArea) {
 }
 
 /** Roll the 1/6 chance at arrival and spawn on the following tick, while the player is still alive. */
-function scheduleStowaway(player, source, tile, privateArea) {
+function scheduleStowaway(player, source, tile) {
   const id = stowawayIdFor(player, source);
   if (id === null || !tile) return;
   if (!(Math.random() < STOWAWAY_CHANCE)) return;
@@ -649,7 +648,8 @@ function scheduleStowaway(player, source, tile, privateArea) {
     execute() {
       this.stop();
       if (!player.isRegistered?.() || (player.getHitpoints?.() ?? 1) <= 0) return;
-      spawnStowaway(player, id, tile, privateArea);
+      // The area the player actually landed in, after the landing tick's area update: null on the world.
+      spawnStowaway(player, id, tile, player.getPrivateArea?.() ?? null);
     }
   })());
 }
@@ -728,7 +728,7 @@ function fairyTeleport(player, ring, from, fromClick) {
         // The house's loading holds the player still and sets busy from here on.
         cancelPendingTeleport(player, pending);
         const arrived = enterOwnHouse(player, ring, { from: origin, privateArea });
-        if (arrived) scheduleStowaway(player, source, locationSnapshot(player), player.getPrivateArea?.() ?? null);
+        if (arrived) scheduleStowaway(player, source, locationSnapshot(player));
         this.stop();
         return;
       }
@@ -762,7 +762,7 @@ function fairyTeleport(player, ring, from, fromClick) {
           rememberUse(player, ring);
         }
         if (pending.landed) {
-          scheduleStowaway(player, source, locationSnapshot(player), privateArea);
+          scheduleStowaway(player, source, locationSnapshot(player));
         }
         if (!ring.refusal) {
           pluginApi.emitCustomEvent("fairy-rings:travelled", { player, code: ring.code, destination: player.getLocation() });
@@ -1147,7 +1147,6 @@ module.exports = {
     sourceRing,
     stowawayIdFor,
     STOWAWAY_CREATURES,
-    DEFAULT_SERVANT_ID,
   },
   register(api) {
     attach(api);

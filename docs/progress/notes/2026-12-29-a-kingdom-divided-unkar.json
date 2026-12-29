@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-29, branch fix/a-kingdom-divided-unkar-postquest: after completing A Kingdom Divided, the jailed Councillor Unkar (11036, and the 10960 cutscene id) now talks from his cell (Transcript:Councillor Unkar, 'after-completing-the-a-kingdom-divided-quest': 'Human.' / 'How's the cell?' ...) via the AKD selectVariant completion branch, instead of 'Nothing interesting happens.'. Before completion he does not play that talk (control test). Wiki transcript evidence only; the local capture database was grepped for his post-quest lines and contains none. The implement-dialogue-branches aspect stays rsprox-partial (this evidence is wiki-only, so no state change is claimed). Verified by server/tests/a-kingdom-divided-unkar-postquest.test.cjs (real dispatch talks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/AKingdomDivided.Quest.js",
+    "server/tests/a-kingdom-divided-unkar-postquest.test.cjs"
+  ]
+}

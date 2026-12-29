@@ -96,8 +96,8 @@ function takePlainRunes(player, runeId, amount) {
 // Choosing an element makes the staff feel a way with synth 2230, whether it changes or
 // already is that element (rsprox 2794, rev 229: air->light at t974 with the staff
 // unchanged, air->water damp at t2753, water->earth heavy at t2842, earth->fire hot at
-// t2861; the sphere at t3102 fire battlestaff->air feels light, and the crystal of power
-// at t3675 a mystic staff feels damp, both with synth 2230).
+// t2861; the sphere at t3102 (click t3003) fire battlestaff->air feels light, and the
+// crystal of power at t3679 (click t3675) a mystic staff feels damp, both with synth 2230).
 const STAFF_FEELS = { Air: "light", Water: "damp", Earth: "heavy", Fire: "hot" };
 const STAFF_FEEL_SOUND = 2230;
 

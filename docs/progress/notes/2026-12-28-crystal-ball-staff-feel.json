@@ -15,7 +15,7 @@
             "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Choosing an element at the crystal ball (13659) makes the staff feel a way with synth 2230: an air staff choosing Air feels light and stays air (t974); air->Water feels damp (t2753), Water->Earth heavy (t2842), Earth->Fire hot (t2861). The sphere (13660) does the same for a battlestaff (fire->air feels light, t3102) and the crystal of power (13661) for a mystic staff (feels damp, t3675), both with synth 2230."
+              "Choosing an element at the crystal ball (13659) makes the staff feel a way with synth 2230: an air staff choosing Air feels light and stays air (t974); air->Water feels damp (t2753), Water->Earth heavy (t2842), Earth->Fire hot (t2861). The sphere (13660) does the same for a battlestaff (click t3003, fire->air feels light at t3102) and the crystal of power (13661) for a mystic staff (click t3675, feels damp at t3679), both with synth 2230."
             ]
           }
         ],

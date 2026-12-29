@@ -236,3 +236,103 @@ test("Regulus cannot depart from a stale final line", async t => {
     assert.equal(f.calls.some(call => call.name === "sendSoundEffect" && call.args[0] === 8501), false, name);
   }
 });
+
+for (let step = 0; step <= 6; step++) {
+  test("flight interruption at +" + step + " never replays a timed step", async t => {
+    for (const [name, interrupt] of Object.entries(exits())) {
+      const f = await map(t);
+      await pick(f);
+      h.ticks(f, step);
+      assert.deepEqual(at(f), step < 4 ? [1697, 3140] : [1437, 3171]);
+      await interrupt(f);
+      const mount = f.s.mountSubInterface(FADE, 174, 1);
+      f.packets.length = 0;
+      h.tick(f);
+      assert.equal(f.s.getSubInterfaceAt(FADE), mount, name);
+      h.ticks(f, 15);
+      assert.deepEqual(ticksOf(f, blank), [], name);
+      assert.equal(f.s.getVarbit(6719), 0, name);
+      assert.equal(f.s.getVarbit(12393), 0, name);
+      if (step < 4) assert.notDeepEqual(at(f), [1437, 3171], name);
+      if (h.core.TeleportType[name]) assert.deepEqual(at(f), [3222, 3218], name);
+      if (name === "shutdown") {
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+        h.PM.emitCustomEvent("quetzal:open", { player: f.player });
+        assert.equal(f.player.getInterfaceId(), 874);
+      }
+    }
+  });
+}
+
+test("new busy writers keep their value and harmless windows do not cancel landing", async t => {
+  for (const owner of ["bank", "modal", "settings", "packed", "varbit"]) {
+    const f = await map(t), { s, player } = f;
+    await pick(f);
+    h.ticks(f, 2);
+    if (owner === "bank") player.getBank(0).open();
+    if (owner === "modal") s.sendSubInterface(MAIN, 84, 0).setBusyModal(true);
+    if (owner === "settings") h.PM.emitCustomEvent("settings:setting-clicked", { player, settingId: 389, handled: false });
+    if (owner === "packed") s.sendConfig(3077, s.getVarp(3077));
+    if (owner === "varbit") s.sendVarbit(12393, 1);
+    f.packets.length = 0;
+    h.ticks(f, 7);
+    assert.deepEqual(at(f), [1437, 3171], owner);
+    assert.equal(s.getVarbit(12393), 1, owner);
+    assert.deepEqual(ticksOf(f, encodeVarbit(12393, 0)), [], owner);
+    if (owner === "bank") assert.equal(player.getInterfaceId(), 12);
+    if (owner === "modal") assert.ok(s.isSubInterfaceOpen(84));
+    if (owner === "settings") {
+      await send(f, { type: "dialogue_amount", amount: 37 });
+      assert.equal(s.getVarbit(11031), 37);
+    }
+  }
+});
+
+const obstacle = require("../plugins/skills/agility/ObstacleRunner.Agility");
+test("movement-only and busy obstacles keep their hold until completion, including ANCIENT arrival", async t => {
+  for (const arrival of [false, true]) for (const busyVarbit of [false, true]) {
+    const f = await map(t), { player, s } = f;
+    await pick(f);
+    h.tick(f);
+    f.packets.length = 0;
+    const start = () => obstacle.run({ player }, [{ wait: 10 }], { busyVarbit });
+    if (arrival) h.core.TeleportHandler.teleport(player, away(), h.core.TeleportType.ANCIENT, false, start);
+    else start();
+    h.ticks(f, 8);
+    assert.ok(obstacle.isBusy(player));
+    assert.ok(player.getMovementQueue().isMovementBlocked());
+    assert.equal(s.getVarbit(12393), 1);
+    assert.deepEqual(ticksOf(f, encodeVarbit(12393, 0)), []);
+    h.ticks(f, 12);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(s.getVarbit(12393), 0);
+    assert.equal(ticksOf(f, encodeVarbit(12393, 0)).length, 1);
+  }
+});
+
+test("minimap restoration respects earlier and later states", async t => {
+  for (const previous of [true, false]) {
+    const f = await map(t);
+    if (previous) f.s.sendVarbit(6719, 5);
+    await pick(f);
+    h.tick(f);
+    assert.equal(f.s.getVarbit(6719), previous ? 5 : 2);
+    if (!previous) f.s.sendVarbit(6719, 3);
+    h.ticks(f, 7);
+    assert.equal(f.s.getVarbit(6719), previous ? 5 : 3);
+  }
+});
+
+test("direct Primio trip takes busy at +1, lands at +4 and releases at +5", async t => {
+  const f = await primio(t, 1);
+  for (let i = 0; i < 5 && !f.s.getSubInterfaceAt(FADE); i++) h.tick(f);
+  assert.equal(f.s.getSubInterfaceAt(FADE)?.groupId, 174);
+  const departure = at(f);
+  for (let step = 0; step <= 5; step++) {
+    const held = step > 0 && step < 5;
+    assert.equal(f.s.getVarbit(12393), Number(held), "busy at +" + step);
+    assert.equal(f.s.getVarbit(6719), held ? 2 : 0);
+    assert.deepEqual(at(f), step < 4 ? departure : [1700, 3141]);
+    h.tick(f);
+  }
+});

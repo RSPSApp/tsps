@@ -94,3 +94,46 @@ test("what arrives keeps the metadata of the stacks it came from", () => {
   assert.equal(inventory.getAmount(COINS), 150);
   assert.deepEqual(inventory.getItems()[0].getMeta(), { marked: true });
 });
+
+/** Coins in two inventory slots, and whatever the first bank tab starts with. */
+function depositor(first, second, held) {
+  const made = banker(held ?? new Item(-1, 0), new Item(-1, 0));
+  made.inventory.setItem(0, first);
+  made.inventory.setItem(1, second);
+  return made;
+}
+const total = ({ bank, inventory }, id) => bank.getAmount(id) + inventory.getAmount(id);
+
+test("a partial deposit of a stored stack loses nothing", () => {
+  const second = new Item(COINS, 100);
+  const made = depositor(new Item(COINS, 40), second, new Item(COINS, 2147483647 - 30));
+  const before = total(made, COINS);
+  made.inventory.switchItem(made.bank, second, false, 0, false);
+  assert.equal(total(made, COINS), before);
+  assert.equal(made.bank.getAmount(COINS), 2147483647);
+});
+
+test("a refused deposit leaves the stored stack as it was", () => {
+  const second = new Item(COINS, 100);
+  const made = depositor(new Item(COINS, 40), second, new Item(COINS, 2147483647));
+  made.inventory.switchItem(made.bank, second, false, 0, false);
+  assert.equal(second.getAmount(), 100);
+  assert.equal(made.inventory.getAmount(COINS), 140);
+});
+
+test("a deposit of a stored banknote leaves what stays behind as notes", () => {
+  const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
+  const NOTE = ItemDefinition.forId(1515).getNoteId(); // yew logs
+  const second = new Item(NOTE, 100);
+  const made = depositor(new Item(NOTE, 40), second, new Item(1515, 2147483647 - 30));
+  made.inventory.switchItem(made.bank, second, false, 0, false);
+  assert.equal(made.bank.getAmount(1515), 2147483647);
+  assert.equal(made.inventory.getAmount(NOTE), 110);
+});
+
+test("room for a deposit is measured with the selected stack's metadata", () => {
+  const made = depositor(new Item(COINS, 100, { marked: true }), new Item(-1, 0), new Item(COINS, 2147483647));
+  made.inventory.switchItem(made.bank, new Item(COINS, 100), false, 0, false);
+  assert.equal(made.bank.getAmount(COINS), 2147483647 + 100);
+  assert.equal(made.inventory.getAmount(COINS), 0);
+});

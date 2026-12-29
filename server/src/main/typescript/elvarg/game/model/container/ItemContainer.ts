@@ -310,6 +310,14 @@ export abstract class ItemContainer {
       return this;
     }
 
+    // What moves is the selected slot's item. A request that is a stored stack, here or at the destination, or
+    // that carries other metadata, is copied before anything reads or changes it.
+    const selected = this.items[slot];
+    if (this.items.includes(item) || to.getItems().includes(item) ||
+      JSON.stringify(item.getMeta() ?? null) !== JSON.stringify(selected.getMeta() ?? null)) {
+      item = item.clone().setMeta(selected.getMeta());
+    }
+
     if (!to.canTake(item)) {
       to.full();
       return this;
@@ -330,12 +338,8 @@ export abstract class ItemContainer {
     }
 
     // More than the slot holds: the rest comes from other stacks, so settle what arrives before anything is taken.
-    const selected = this.items[slot];
-    if (item !== selected && item.getAmount() > selected.getAmount() &&
+    if (item.getAmount() > selected.getAmount() &&
       (item.getDefinition().isStackable() || this.stackType() == StackType.STACKS)) {
-      // A request that is itself one of the stored stacks would change while they are taken from.
-      if (this.items.includes(item)) item = item.clone();
-      item.setMeta(selected.getMeta());
       const arriving = to instanceof Bank
         ? item.clone().setId(getItemDefinition().unnotedId(item.getId())).toPlainForm()
         : item;

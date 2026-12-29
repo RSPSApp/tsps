@@ -123,6 +123,11 @@ module.exports = function registerGrandTreeQuest(api) {
     NpcIdentifiers.GLOUGH_7,
   ]);
   const CHARLIE_IDS = new Set([NpcIdentifiers.CHARLIE]);
+  const BLEEMADGE_IDS = new Set([
+    NpcIdentifiers.CAPTAIN_BLEEMADGE, NpcIdentifiers.CAPTAIN_BLEEMADGE_2, NpcIdentifiers.CAPTAIN_BLEEMADGE_3,
+    NpcIdentifiers.CAPTAIN_BLEEMADGE_4, NpcIdentifiers.CAPTAIN_BLEEMADGE_5, NpcIdentifiers.CAPTAIN_BLEEMADGE_6,
+    NpcIdentifiers.CAPTAIN_BLEEMADGE_7, 6090,
+  ]);
   /** The King in the cell: his own talk, or Charlie's, which brings him in and runs on under Charlie's id. */
   const PRISON_KING_IDS = new Set([...NARNODE_IDS, ...CHARLIE_IDS]);
   /**
@@ -399,6 +404,15 @@ module.exports = function registerGrandTreeQuest(api) {
     if (CHARLIE_IDS.has(npcId)) {
       if (stage < STAGE_FOUND_PRISONER) return null;
       return page(charlieVariant(stage));
+    }
+    if (BLEEMADGE_IDS.has(npcId)) {
+      if (stage < STAGE_COMPLETE) return null;
+      // One Small Favour owns his talks at its tea/report stages (80, 84, 86-195).
+      const osf = { player, key: "one_small_favour", stage: 0 };
+      api.emitCustomEvent("quest:get-stage", osf);
+      const osfStage = osf.stage ?? 0;
+      if (osfStage === 80 || osfStage === 84 || (osfStage >= 86 && osfStage <= 195)) return null;
+      return { page: "Captain Bleemadge", variant: "standard-dialogue-after-completing-the-grand-tree" };
     }
     if (ANITA_IDS.has(npcId)) {
       if (stage < STAGE_CHARLIE_CLUE || stage >= STAGE_INVASION_PLANS) return null;

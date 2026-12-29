@@ -11,6 +11,7 @@ const { taken } = require("../../world/Landing");
 
 const PAGE = "Another Slice of H.A.M.";
 /** Where every chatbox is mounted, a make menu (group 270) included. */
+const MAKE_MENU = 270;
 const CHATBOX_TARGET = (162 << 16) | 568;
 /** A sub-interface of these types takes the player's clicks (a main interface); an overlay is another type. */
 const MODAL_TYPES = new Set([0, 3]);
@@ -46,6 +47,16 @@ module.exports = function createSliceTalks(api) {
   /** Whether the chatbox last opened is still there. A make menu takes its place without a word to it. */
   function mounted(sender) {
     return sender.getSubInterfaceAt(CHATBOX_TARGET)?.groupId === sender.getChatboxGroupId();
+  }
+
+  // A make menu replaces the widget but leaves our old chatbox owner in PacketSender.
+  // On a move, closeChatboxQuestion would then clear the choice but leave 270 on screen.
+  // Retire that displaced box only on the move, while the engine is ending the question.
+  function beforeMove(player) {
+    const sender = player.getPacketSender(), owner = sender.getChatboxOwner();
+    if (owners.has(owner) && sender.getSubInterfaceAt(CHATBOX_TARGET)?.groupId === MAKE_MENU) {
+      sender.closeChatboxFor(owner);
+    }
   }
 
   /** Whether the player has died, left or been moved since, or a chatbox that is not the talk's or a window is up. */
@@ -204,5 +215,5 @@ module.exports = function createSliceTalks(api) {
   api.onCustomEvent("npc-dialogue:hook", checkPick);
   api.onCustomEvent("npc-dialogue:choice", checkPick);
 
-  return { PAGE, waitingForMap, play, end, stop, isOn, landed };
+  return { PAGE, beforeMove, waitingForMap, play, end, stop, isOn, landed };
 };

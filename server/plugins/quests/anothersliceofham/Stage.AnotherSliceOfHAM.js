@@ -87,6 +87,7 @@ module.exports = function createSliceStage(api, talks) {
   // moveTo can run just before the task's last tick, before the area sees the departure.
   // The task itself calls moveTo only after checking the move and computing its landing.
   function beforeMove(player) {
+    if (player.getCreationMenu?.()) talks.beforeMove(player);
     const state = states.get(player);
     if (state) cancelCopyMove(player, state.scene);
   }

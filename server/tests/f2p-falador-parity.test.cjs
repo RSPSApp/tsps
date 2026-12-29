@@ -319,6 +319,9 @@ test('Black Knights listening and private sabotage commit only when the captured
   assert.equal(h.quest.getStage(h.player), 3); assert.equal(h.player.getPrivateArea(), null); assert.equal(h.player.untargetable, false);
   h.action(N.SIR_AMIK_VARZE_4, 'uMmzNj');
   assert.equal(h.inventory.get(I.COINS), 2500); assert.equal(h.quest.getStage(h.player), 4); assert.equal(h.quest.completionJingleId, 152);
+  // The reward mesbox (local capture 20261029T203602 t10233): Sir Amik hands the coins over (229:3).
+  assert.ok(h.packets.some(p => p.key === 'sendString' && p.args[0] === 'Sir Amik hands you 2500 coins.' && p.args[1] === ((229 << 16) | 3)),
+    'completion sends the reward mesbox');
   h.action(N.SIR_AMIK_VARZE_4, 'uMmzNj'); assert.equal(h.inventory.get(I.COINS), 2500);
 });
 

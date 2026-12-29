@@ -1,0 +1,33 @@
+{
+  "item": "Quests/Black Knights' Fortress",
+  "note": "2026-12-29, branch fix/bkf-reward-mesbox: completing the quest now sends the mesbox Sir Amik hands the 2,500 coins over in (local capture 20261029T203602 t10233, after his last line is continued at t10232); the coins were already paid silently. Verified by server/tests/f2p-falador-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/BlackKnightsFortress.Quest.js",
+    "server/tests/f2p-falador-parity.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "local 20261029T203602",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-29",
+            "worldActivity": "normal world 327",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "After Sir Amik's final dialogue line is continued (t10232), mesbox (229) at t10233: Sir Amik hands you 2500 coins."
+            ]
+          }
+        ],
+        "notes": "The completion reward mesbox is sent with the coins, so closing it without continuing still pays the reward.",
+        "uncovered": [
+          "Other reward variants (full inventory drop tile) need separate live comparisons."
+        ]
+      }
+    ]
+  }
+}

@@ -52,6 +52,9 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   const SHARED_AMIK_ACTIVE_QUESTS = ["dragon_slayer_ii", "recipe_for_disaster"];
 
   function reward(player) {
+    // The mesbox Sir Amik hands the coins over in (local capture 20261029T203602, t10233,
+    // after his last dialogue line is continued at t10232).
+    StatementDialogue.send(player, "Sir Amik hands you 2500 coins.");
     // forceAdd drops stackable coins at the reward tile when a full bag has no coin
     // stack, so completing the quest can never destroy the recorded reward.
     player.getInventory().forceAdd(player, new Item(COINS_ITEM_ID, REWARD_COINS));

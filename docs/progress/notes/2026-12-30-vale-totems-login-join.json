@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Vale Totems",
+  "note": "2026-12-30, branch fix/vale-totems-login-join (PR 11485): At login a character joins the ents' round only if they are in the valley or have a carved totem the ents still visit; one who was only shown the old totem no longer joins. The old totem's saved snapshot is still written. Verified by server/tests/vale-totems-quest.test.cjs; not run in a client. Task statuses unchanged.",
+  "implementedIn": ["server/tests/vale-totems-quest.test.cjs"]
+}

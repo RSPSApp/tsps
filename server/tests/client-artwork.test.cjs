@@ -17,7 +17,7 @@ test("the admin saves and resets both images served by the world", async t => {
   const resources = new Map();
   const sprites = require("../plugins/world/CustomSprites.plugin");
   let clientProfile;
-  sprites.register({ core: { WorldDefinition: { getWorldClientProfile: () => clientProfile } },
+  sprites.register({ onCustomEvent() {}, core: { WorldDefinition: { getWorldClientProfile: () => clientProfile } },
     registerContentEndpoint: (name, handler) => resources.set(name, handler), log() {} });
   const sprite = () => resources.get("sprites")(null, ["30000"]);
   assert.equal(resources.has("client-background"), false);

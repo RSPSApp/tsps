@@ -58,3 +58,4 @@ data/client-artwork/
 
 # Yarn manages server dependencies (yarn.lock); npm lockfiles go stale
 package-lock.json
+data/saves/plugin-cache-ids.json*

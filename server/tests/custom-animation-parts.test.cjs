@@ -90,6 +90,7 @@ test("a set of animations that each fit, but not together, is spread over packet
     }
     let login;
     CustomAnimations.register({
+      onCustomEvent() {},
       core, root: set, log: () => {}, onServerStartup: () => {}, registerContentEndpoint: () => {},
       onPlayerLogin: (fn) => { login = fn; },
     });
@@ -134,6 +135,7 @@ test("players get the parts in order, each packet within the limit, and the list
   const endpoints = {};
   let login;
   CustomAnimations.register({
+    onCustomEvent() {},
     core, root, log: () => {},
     onServerStartup: () => {},
     registerContentEndpoint: (name, fn) => { endpoints[name] = fn; },

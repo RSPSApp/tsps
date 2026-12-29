@@ -140,10 +140,10 @@ function audit(core, row) {
 }
 
 /** Validates the whole document, including the budget the client transport would impose. */
-function check(core, document) {
+function check(core, document, references = []) {
   const problems = [];
   const seen = new Set();
-  const known = new Set(document.rows.map(row => `${row?.kind}:${row?.id}`));
+  const known = new Set([...references, ...document.rows.map(row => `${row?.kind}:${row?.id}`)]);
   for (const row of document.rows) for (const problem of auditRow(core, row, seen, known)) problems.push(problem);
   if (!problems.length) {
     const bytes = deflateSync(Buffer.from(JSON.stringify({ gamemodeId: "server", datasets: [{ key: "customDefinitions", rows: document.rows }] })));

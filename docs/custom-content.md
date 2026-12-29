@@ -12,6 +12,80 @@ Other custom definitions:
 - Interfaces that don't exist in the cache:
   [server/docs/agents/interfaces.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/interfaces.md)
 
+## Bundling a plugin's cache assets
+
+Keep the files beside the plugin. This layout and the stable name allocator adapt
+[JP-oss23's cache work in #10236](https://github.com/RSPSApp/tsps/pull/10236).
+
+```text
+server/plugins/bosses/frost-king/
+  FrostKing.plugin.js
+  cache/
+    items.json
+    npcs.json
+    objects.json
+    models/key.dat
+    sprites/icon.png
+    animations/attack/seq.dat
+    animations/attack/frames/...
+    graphics/trail/spotanim.dat
+    graphics/trail/graphic.json
+```
+
+Include only the files you use. An enabled plugin opts in through the existing event hooks.
+
+```js
+let keyId;
+function collect({ bundles }) {
+  bundles.push({ namespace: "frost-king", directory: __dirname });
+}
+function ready({ idOf }) {
+  keyId = idOf("frost-king:key");
+}
+
+module.exports = {
+  name: "FrostKing",
+  dependsOn: ["PluginCache"],
+  register(api) {
+    api.onCustomEvent("cache:collect", collect);
+    api.onCustomEvent("cache:ready", ready);
+  },
+};
+```
+
+Use the ID in gameplay handlers after startup. Leave handlers inactive when their IDs are
+unavailable. The server logs a rejected bundle and continues with the others. The ready event
+exposes only successfully registered names and an unknown lookup throws.
+
+For example, `cache/items.json` can add an item with its own model.
+
+```json
+[
+  {
+    "add": "frost-king:key",
+    "copyFrom": 983,
+    "fields": { "name": "Frost key", "model": "frost-king:models/key" }
+  }
+]
+```
+
+- Use the same array format for NPCs and objects. Optional `copyFrom` is a base cache ID.
+  The [cache editor field table](../server/plugins/tools/cache-editor/Fields.CacheEditor.js)
+  lists supported fields. Only additions are allowed.
+- Use a unique lowercase namespace with letters, digits and hyphens. File names become
+  `namespace:folder/name` without the extension. Reference fields accept numbers or names
+  from the same bundle. Use `idOf("frost-king:sprites/icon")` for the icon.
+- Use cache-format models and PNGs up to 512 × 512. For animations use the
+  [editor export format](../server/docs/agents/cache-editor.md), including any custom
+  `framemap-<id>.dat`. Skeletal sequences use `keyframes.dat` in place of `frames/`.
+  A graphic can link its own model and animation through `graphic.json`, e.g.
+  `{"model":"frost-king:models/key","animation":"frost-king:animations/attack"}`.
+- Restart the server after changes. The browser receives definitions, models, animations and
+  graphics at login. It requests sprites when first displayed. No plugin code is sent.
+- **Back up `server/data/saves/plugin-cache-ids.json` with player saves.** The server reserves
+  numbers even after removal. Renaming a key creates a different identity. Worlds sharing saves
+  need the same registry. Restore the registry before starting a replacement server.
+
 ## Custom items
 
 Custom items are rows in `server/data/definitions/custom-items.json`, loaded at startup by

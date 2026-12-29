@@ -15,7 +15,7 @@ const RED_AXE = "I need to know about the Red Axe...";
 let I, N;
 before(async () => {
   h.key = "forgettable_tale";
-  await h.setup([AT]);
+  await h.setup([AT, [2853, 10203]]);
   I = h.core.ItemIdentifiers;
   N = h.core.NpcIdentifiers;
 });
@@ -80,4 +80,66 @@ test("one who has asked Khorvak and Gauss is told of it again after a login, and
   f.player.getInventory().add(new h.core.Item(I.DWARVEN_STOUT, 1), false);
   await h.converse(f, () => h.talk(f, h.spawn(f, N.KHORVAK_A_DWARVEN_ENGINEER, BESIDE)), ["What if I offer you a drink?"]);
   assert.equal(f.player.getAttribute(KEY + "seeds"), 9);
+});
+
+const { amountAnywhere } = require("../plugins/quests/OwnedItems.Quests");
+const SEEDS_LOST = "I'm having some problems with the seeds...";
+/** Everything of the player's that is a Kelda seed, wherever it is. */
+const seedsOf = (f) => amountAnywhere(h.PM.createApi("FTSeeds"), f.player, I.KELDA_SEED);
+const LOSSES = {
+  "destroyed": async (f) => {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === I.KELDA_SEED);
+    await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 7, slot, itemId: I.KELDA_SEED });
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), 584, "Drop asks whether to destroy them");
+    await h.dispatch(f, { type: "dialogue_continue", widgetId: 584 << 16, childIndex: 1 });
+    assert.equal(seedsOf(f), 0);
+  },
+  "one gone": async (f) => { f.player.getInventory().deleteNumber(I.KELDA_SEED, 1); },
+  "in the bank": async (f) => {
+    const amount = f.player.getInventory().getAmount(I.KELDA_SEED);
+    f.player.getInventory().deleteNumber(I.KELDA_SEED, amount);
+    f.player.getBank(0).add(new h.core.Item(I.KELDA_SEED, amount), false);
+  },
+  "a death": async (f) => { f.player.setHitpoints(0); f.player.appendDeath(); h.ticks(f, 12); f.player.moveTo(new h.core.Location(...AT)); h.ticks(f, 2); },
+};
+test("Kelda seeds lost at any stage before they are planted come back one a talk, to as many as were given and no more", async (t) => {
+  for (const [stage, mask, given] of [[3, 1 | 4, 2], [4, 15, 4], [5, 15, 4]]) for (const [how, lose] of Object.entries(LOSSES)) for (const relog of [false, true]) {
+    const what = `${how} at stage ${stage}${relog ? ", and a login" : ""}`;
+    let f = loaded(t, stage, { "beer-given": true, seeds: mask });
+    f.player.getInventory().add(new h.core.Item(I.KELDA_SEED, given), false);
+    await lose(f);
+    const left = seedsOf(f);
+    if (relog && how !== "a death") f = again(t, f); // a grave is the server's, by the player it was made for
+    const dwarf = h.spawn(f, N.DRUNKEN_DWARF_2, BESIDE);
+    let back = 0;
+    for (let i = 0; i < 7; i++) {
+      const said = await h.converse(f, () => h.talk(f, dwarf), [RED_AXE]);
+      if (said.includes(`PLAYER: ${SEEDS_LOST}`)) back++;
+      assert.equal(seedsOf(f), left + back, what);
+    }
+    assert.deepEqual([left + back, h.stage(f)], [given, stage], what);
+  }
+});
+
+test("a seed lost after Rind's leave: the talk broken off gives none, the next one, and the four are planted", async (t) => {
+  const f = loaded(t, 5, { "beer-given": true, seeds: 15 }, [I.RAKE, I.SEED_DIBBER]);
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.FARMING, 30).setCurrentLevel(h.core.Skill.FARMING, 30, false);
+  f.player.getInventory().add(new h.core.Item(I.KELDA_SEED, 3), false);
+  const dwarf = h.spawn(f, N.DRUNKEN_DWARF_2, BESIDE), held = () => f.player.getInventory().getAmount(I.KELDA_SEED);
+  await h.talk(f, dwarf);
+  await h.choose(f, RED_AXE);
+  for (let i = 0; i < 20 && h.shown(f)?.text !== SEEDS_LOST; i++) await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, SEEDS_LOST);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(held(), 3);
+  await h.converse(f, () => h.talk(f, dwarf), [RED_AXE]);
+  assert.equal(held(), 4);
+  f.player.moveTo(new h.core.Location(2852, 10203, 0));
+  h.ticks(f, 2);
+  for (let i = 0; i < 3; i++) await h.dispatch(f, { type: "object_option", id: 8877, x: 2853, y: 10203, clickType: 1 });
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === I.KELDA_SEED);
+  await h.dispatch(f, { type: "item_on_object", itemId: I.KELDA_SEED, slot, widgetId: 149 << 16, objectId: 8877, x: 2853, y: 10203 });
+  h.ticks(f, 3);
+  assert.deepEqual([held(), h.stage(f)], [0, 6]);
 });

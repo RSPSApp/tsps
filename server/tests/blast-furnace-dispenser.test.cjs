@@ -9,9 +9,9 @@ const dispenser = { type: "object_option", id: 9092, x: 1940, y: 4963, clickType
 before(() => h.setup([[1940, 4963], [3222, 3218]], { definitions: true }));
 after(h.teardown);
 
-function smith(t, iron, steel, at = [1939, 4963, 0]) {
+function smith(t, iron, steel, at = [1939, 4963, 0], conveyor = []) {
   const bars = { [IRON]: iron, [STEEL]: steel };
-  const f = h.actor(t, { at, attributes: { "blast-furnace": { coffer: 20000, bars } } });
+  const f = h.actor(t, { at, attributes: { "blast-furnace": { coffer: 20000, bars, conveyor } } });
   h.ticks(f, 2);
   const session = f.player.getSession(), send = session.sendClientPacket.bind(session);
   f.menus = [];
@@ -94,8 +94,6 @@ const exits = {
   submodal: (f) => sender(f).sendSubInterface((161 << 16) | 16, 392, 0),
   replacement: OTHER_BOXES["a statement"],
 };
-// The shared helper labels a prayer button as a side tab. Inventory is exercised below.
-delete exits["a side tab"];
 
 test("a direct remount of group 270 survives a stale Take reply", async (t) => {
   const f = smith(t, 1, 27);
@@ -216,4 +214,139 @@ test("the belt cues placement and landing once, and stays silent on refusal", as
   assert.deepEqual(cues(), [2739, 1054]);
   assert.equal(sender(f).getVarbit(943), 1);
   assert.equal(sender(f).getVarbit(942), 1);
+});
+
+async function early(t, count = 2, unwatched = false) {
+  const f = smith(t, 0, 0, undefined, [{ item: 440, count, tiles: 0 }]);
+  f.player.getEquipment().setItem(h.core.Equipment.HANDS_SLOT, new h.core.Item(h.core.ItemIdentifiers.ICE_GLOVES, 1));
+  f.player.getInventory().adds(952, 1);
+  if (unwatched) {
+    f.player.setPlayerBot(true);
+    assert.ok(f.player.isUnwatchedBot());
+  }
+  await h.dispatch(f, dispenser);
+  assert.equal(f.menus.length, 0);
+  assert.equal(h.shown(f), null);
+  return f;
+}
+
+const waitExits = {
+  ...exits,
+  logout: f => f.player.onLogout(),
+  shutdown: () => h.PM.emitServerShutdown({}),
+  creation: f => sender(f).sendCreationMenu(new h.core.CreationMenu("Other", [952], { execute() {} })),
+};
+const { each } = require("./helpers/tears-of-guthix-interrupts.cjs");
+
+test("an interrupted early Take never opens over a later action", async () => {
+  for (const [name, leave] of Object.entries(waitExits)) await each(async t => {
+    const f = await early(t);
+    if (name.includes("teleport")) readyToTeleport(f);
+    await leave(f);
+    const menus = f.menus.length;
+    const replacement = f.player.getCreationMenu();
+    h.ticks(f, 8);
+    assert.equal(f.menus.length, menus, name);
+    assert.deepEqual(counts(f), [0, 0]);
+    if (name === "creation") {
+      assert.ok(replacement);
+      assert.equal(f.player.getCreationMenu(), replacement);
+    }
+    if (name === "shutdown") await open(f);
+  });
+});
+
+test("an amount or text question cancels the wait even when answered immediately", async () => {
+  for (const held of [true, false]) for (const number of [true, false]) await each(async t => {
+    const f = await early(t);
+    let answered = false;
+    const action = { execute: () => { answered = true; } };
+    if (number) {
+      f.player.setEnteredAmountAction(action);
+      sender(f).sendEnterAmountPrompt("How many?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      sender(f).sendEnterInputPrompt("Who?");
+    }
+    if (held) h.tick(f);
+    await send(f, number ? { type: "dialogue_amount", amount: 4 } : { type: "dialogue_input", value: "test" });
+    assert.equal(answered, true);
+    h.ticks(f, 8);
+    assert.equal(f.menus.length, 0);
+    await open(f);
+  });
+});
+
+test("the occupied Inventory tab preserves an early Take through the pour", async t => {
+  const f = await early(t);
+  assert.equal(f.player.getInventory().getAmount(952), 1);
+  await send(f, widget(161, 62));
+  h.ticks(f, 8);
+  assert.equal(f.menus.length, 1);
+  await send(f, select);
+  assert.deepEqual(counts(f), [1, 0]);
+});
+
+const PRAYERS = 541, THICK_SKIN = 9, QUICK_PRAYER = 4;
+const actions = {
+  prayer: widget(PRAYERS, THICK_SKIN),
+  "quick prayer": widget(PRAYERS, QUICK_PRAYER),
+  "direct emote": { type: "emote", index: 0, loop: false },
+};
+
+function mainWindow(f, closed) {
+  sender(f).sendInterface(392);
+  sender(f).setBusyModal(true);
+  assert.equal(f.player.getInterfaceId(), 392);
+  assert.ok(sender(f).isBusyModal());
+  if (closed) {
+    f.player.setInterfaceId(-1);
+    sender(f).setBusyModal(false);
+  }
+}
+
+function checkWindow(f, closed) {
+  assert.equal(f.player.getInterfaceId(), closed ? -1 : 392);
+  assert.equal(sender(f).isBusyModal(), !closed);
+}
+
+for (const count of [2]) {
+  for (const closed of [false, true]) test("early Take " + count + " rejects an unrendered " + (closed ? "closed" : "open") + " window", async t => {
+    const f = await early(t, count, true);
+    mainWindow(f, closed);
+    h.ticks(f, 8);
+    assert.deepEqual(counts(f), [0, 0]);
+    assert.equal(f.menus.length, 0);
+    assert.equal(sender(f).getVarbit(942), count);
+    checkWindow(f, closed);
+  });
+
+  for (const [name, packet] of Object.entries(actions)) test("early Take " + count + " expires on " + name, async t => {
+    const f = await early(t, count);
+    await send(f, packet);
+    h.ticks(f, 8);
+    assert.deepEqual(counts(f), [0, 0]);
+    assert.equal(f.menus.length, 0);
+    assert.equal(sender(f).getVarbit(942), count);
+  });
+}
+
+for (const [name, packet] of Object.entries(actions)) test("open Take expires on " + name, async t => {
+  const f = smith(t, 2, 0);
+  await open(f);
+  await send(f, packet);
+  await send(f, select);
+  assert.deepEqual(counts(f), [0, 0]);
+  assert.equal(f.player.getCreationMenu(), null);
+});
+
+for (const closed of [false, true]) test("open Take rejects an unrendered " + (closed ? "closed" : "open") + " window", async t => {
+  const f = smith(t, 2, 0);
+  f.player.setPlayerBot(true);
+  assert.ok(f.player.isUnwatchedBot());
+  await open(f);
+  mainWindow(f, closed);
+  await send(f, select);
+  assert.deepEqual(counts(f), [0, 0]);
+  checkWindow(f, closed);
 });

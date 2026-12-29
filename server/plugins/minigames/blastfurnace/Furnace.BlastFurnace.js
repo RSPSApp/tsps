@@ -693,18 +693,27 @@ function cancelTake(player) {
   else player.setCreationMenu(null); // A replacement dialogue already owns the chatbox.
 }
 
+function checkWait({ player, packet }) {
+  const wait = waitingToTake.get(player);
+  if (!wait) return;
+  const sender = player.getPacketSender();
+  if (interrupted(player, wait, packet) || sender.hasInputPrompt() ||
+      sender.getInterruptibleInterfaceOpens() !== wait.opens ||
+      sender.getSubInterfaceAt(CHATBOX_TARGET) !== wait.mount) waitingToTake.delete(player);
+}
+
 function checkTake({ player, packet }) {
+  checkWait({ player, packet });
   const entry = takeMenus.get(player);
   if (!entry) return;
   const sender = player.getPacketSender();
-  if (!player.isRegistered() || taken(player) || player.getForceMovement() != null ||
-      player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT) ||
-      player.getTeleportSerial() !== entry.serial || !player.getLocation().equals(entry.tile) ||
-      sender.getInterruptibleInterfaceOpens() !== entry.opens || sender.hasInputPrompt() ||
-      (packet?.type === "varp_transmit" && packet.varpId === RUN_TOGGLE)) cancelTake(player);
+  if (interrupted(player, entry, packet) || sender.hasInputPrompt() ||
+      sender.getInterruptibleInterfaceOpens() !== entry.opens ||
+      sender.getSubInterfaceAt(CHATBOX_TARGET) !== entry.mount) cancelTake(player);
 }
 
 function stopTakes() {
+  waitingToTake.clear();
   for (const player of decisions.keys()) retire(player);
   for (const player of takeMenus.keys()) cancelTake(player);
 }
@@ -713,7 +722,7 @@ function takeBars({ player }) {
   const state = stateOf(player);
   const coming = !Object.values(state.bars).some((count) => count > 0) && barsComing(player);
   if (dispenserState(player) === DISPENSER_POURING || coming) {
-    waitingToTake.set(player, player.getLocation());
+    waitingToTake.set(player, snapshot(player));
     return;
   }
   waitingToTake.delete(player);
@@ -743,8 +752,7 @@ function takeBars({ player }) {
   const sender = player.getPacketSender();
   sender.sendCreationMenu(menu);
   if (player.getCreationMenu?.() === menu) {
-    takeMenus.set(player, { menu, serial: player.getTeleportSerial(), tile: player.getLocation().clone(),
-      opens: sender.getInterruptibleInterfaceOpens(), mount: sender.getSubInterfaceAt(CHATBOX_TARGET) });
+    takeMenus.set(player, { menu, ...snapshot(player) });
   }
 }
 
@@ -884,11 +892,8 @@ function tickDispensers() {
 function pourFinished(player) {
   setDispenser(player, DISPENSER_HOT);
   if (wearsColdGloves(player)) cool(player);
-  const from = waitingToTake.get(player);
-  if (!from) return;
-  waitingToTake.delete(player);
-  // Ours: walking off cancels the wait; without gloves the early Take gets the molten box.
-  if (!player.getLocation().equals(from) || player.getMovementQueue().size() > 0) return;
+  checkWait({ player });
+  if (!waitingToTake.delete(player)) return;
   // Ours: a dialogue or interface opened meanwhile is left alone.
   if (player.getDialogueManager().isActive?.() || (player.getInterfaceId?.() ?? -1) >= 0) return;
   takeBars({ player });
@@ -907,6 +912,7 @@ function tickCoffers() {
 /** Dispensers before the belt, so bars poured this tick start counting next tick. */
 function tick() {
   for (const player of decisions.keys()) checkDecision({ player });
+  for (const player of waitingToTake.keys()) checkWait({ player });
   for (const player of takeMenus.keys()) checkTake({ player });
   Machinery.tick();
   tickCoffers();

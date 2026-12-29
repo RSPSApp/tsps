@@ -1,0 +1,30 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/bamboo-door: Tai Bwo Wannai's bamboo door (tbwt_bamboo_door 779 at 2802,3058) is now a pass-through gate: clicking it swaps in inviswall on the doorway and tbwt_bamboo_door_inactive (780) a tile east with synth 40 as the player steps through, and the closed door is back two ticks later, silent — instead of doing nothing (its name was not registered with the door handler at all). Verified by server/tests/bamboo-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/bamboo-door.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "231/3030",
+            "visibility": "local",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "tbwt_bamboo_door (779) at 2802,3058: Open click t1225 from the east; the approach reaches x2803 at t1226 and the player enters the closed object's tile x2802 at t1227 as inviswall (38848) swaps onto 2802,3058 and tbwt_bamboo_door_inactive (780) onto 2803,3058 rotation 3, with synth 40 on t1227; closed door back on t1229, silent. Return west to east at t1419-1425 crosses the same x2802/x2803 boundary the other way, landing on 2803,3058."
+            ]
+          }
+        ],
+        "notes": "The bamboo door opens as the player steps through and shuts itself two ticks later."
+      }
+    ]
+  }
+}

@@ -396,10 +396,10 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
   }
 
-  function answerCondition({ player, npcId, text }) {
+  function answerCondition({ player, text }) {
     const value = String(text).toLowerCase();
     // The start menu shows this as a box (warnBeforeStart), so the transcript's line is skipped.
-    if (npcId === BOY_NPC_ID && value.includes("below level 10 combat")) return false;
+    if (value.includes("below level 10 combat")) return false;
     return null;
   }
 

@@ -303,4 +303,3 @@ test("a snowball hit does not stand someone up from a POH chair", (t) => {
   assert.equal(who.p.getSkillAnimation(), ready, "ready pose unchanged");
   assert.ok(who.p.getLocation().equals(chair.getLocation()), "still on the chair tile");
 });
-

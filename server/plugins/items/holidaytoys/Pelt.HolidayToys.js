@@ -233,6 +233,12 @@ function throwAt(player, target) {
   }
 }
 
+/** A new gameframe (login, or returning from Watch) needs Pelt sent again even if the weapon is unchanged. */
+function onBootstrap({ player }) {
+  shown.delete(player);
+  refresh(player);
+}
+
 function register(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -240,7 +246,7 @@ function register(pluginApi) {
     refresh(player);
     if (!wielding(player)) stopPelting(player);
   });
-  api.onCustomEvent("player:bootstrap-complete", ({ player }) => refresh(player));
+  api.onCustomEvent("player:bootstrap-complete", onBootstrap);
   api.onCustomEvent("player:option-route", route);
   api.onWalkRoute(onWalk);
   api.onCustomEvent("player:input", cancelOnInput);

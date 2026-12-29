@@ -321,6 +321,18 @@ test('slot 5 stays Recruit until a snowball is wielded, Recruit returns after th
  wear(-1,0);
  assert.equal(swapOpts.at(-1),'Recruit');
 });
+test('a second bootstrap with the same snowballs equipped sends Pelt again on slot 5',()=>{
+ const thrower=player('gublinch_snowball',true);
+ thrower.p.setRegistered(true);
+ thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,4));
+ const options=[];
+ thrower.p.getPacketSender().sendPlayerOption=(slot,option,priority)=>{options.push([slot,option,priority]);};
+ PM.emitCustomEvent('player:bootstrap-complete',{player:thrower.p});
+ assert.deepEqual(options.at(-1),[5,'Pelt',true],'the first gameframe gets Pelt');
+ options.length=0;
+ PM.emitCustomEvent('player:bootstrap-complete',{player:thrower.p});
+ assert.deepEqual(options,[[5,'Pelt',true]],'a second bootstrap resends Pelt while the same snowballs stay equipped');
+});
 test('every colour of toy horsey plays its sequence with the Wiki overhead (#783)',()=>{
  for(const colour of ['black','brown','grey','white']){
   const {p,container,slot,log}=player(`horsey_${colour}`);

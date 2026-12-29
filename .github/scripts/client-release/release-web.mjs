@@ -18,7 +18,7 @@ export function packageWebRelease(dist, out, version, baseUrl) {
     const outputRelative = relative(dist, out);
     if (!isAbsolute(outputRelative) && outputRelative !== ".." && !outputRelative.startsWith(`..${sep}`)) throw new Error("Release output must be outside the client build");
     if (!statSync(join(dist, "index.html")).isFile()) throw new Error("Client build is missing index.html");
-    const { protocolVersion } = JSON.parse(readFileSync(join(dist, "client-release.json"), "utf8"));
+    const { protocolVersion, cacheRevision } = JSON.parse(readFileSync(join(dist, "client-release.json"), "utf8"));
     if (!Number.isSafeInteger(protocolVersion) || protocolVersion < 1) throw new Error("Missing client protocol version");
     const cacheMetadata = "caches/caches.json";
     if (lstatSync(join(dist, "caches")).isSymbolicLink()) throw new Error("Client releases cannot contain links in cache metadata");
@@ -27,6 +27,7 @@ export function packageWebRelease(dist, out, version, baseUrl) {
         typeof cache?.name !== "string" || !/^[A-Za-z0-9_-]+$/.test(cache.name) || !Number.isInteger(cache.revision) || cache.revision <= 0)) {
         throw new Error("caches.json must pin the release's cache name and revision");
     }
+    if (Math.max(...cacheList.map(cache => cache.revision)) !== cacheRevision) throw new Error("caches.json does not match the client's cache revision");
     const entries = [...readdirSync(dist).filter(name => !excluded.has(name)), cacheMetadata];
     function checkFile(path) {
         const stat = lstatSync(path);
@@ -44,7 +45,7 @@ export function packageWebRelease(dist, out, version, baseUrl) {
     if (packed.status !== 0) throw new Error(`Could not package client: ${packed.stderr}`);
     const bytes = readFileSync(archive);
     const manifest = {
-        version, createdAt: new Date().toISOString(), minShellVersion: "0.1.2", protocolVersion,
+        version, createdAt: new Date().toISOString(), minShellVersion: "0.1.2", protocolVersion, cacheRevision,
         archive: { url: new URL(archiveName, base).href, sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length },
     };
     const manifestPath = join(out, "manifest.json");

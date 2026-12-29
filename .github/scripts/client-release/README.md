@@ -34,21 +34,23 @@ update-signing private key; `CLIENT_UPDATE_SIGNING_KEY_PASSWORD` is optional.
 The matching public verification key is in `client-update.pub`. Private keys must
 never be committed. Keep a protected backup: installed clients trust this key.
 
-Desktop launchers read `protocolVersion` from their world's `/api/world-info` (or the
-relay's `/worlds?worldId=<id>`) and fetch the newest client that speaks it:
+Desktop launchers read `protocolVersion` and `cacheRevision` from their world's `/api/world-info` (or the
+relay's `/worlds?worldId=<id>`) and fetch the newest client that matches both:
 
 ```
-https://github.com/RSPSApp/tsps/releases/download/client-protocol-<protocolVersion>/manifest.json
+https://github.com/RSPSApp/tsps/releases/download/client-protocol-<protocolVersion>-cache-<cacheRevision>/manifest.json
 ```
 
-`protocolVersion` is `WIRE_PROTOCOL_VERSION`, the number the client and server already
-compare at login. Raise it only for incompatible wire changes. Editing a server never
-changes it, so modified worlds keep working with the official client.
+Login refuses a client when either number differs. `cacheRevision` comes from
+`server/target.txt` and changes with every cache upgrade. `protocolVersion` is
+`WIRE_PROTOCOL_VERSION`; raise it by hand for incompatible wire changes. Editing a
+server changes neither, so modified worlds keep working with the official client.
 
-Each client is published once as `client-v<version>`. The `client-protocol-<n>` release
-is a moving pointer: it holds a copy of the newest signed manifest for protocol `n`,
-whose archive URL names the numbered release. Raising the protocol starts a new pointer
-and leaves the old one on the last compatible client, so older worlds stay playable.
+Each client is published once as `client-v<version>`. The
+`client-protocol-<n>-cache-<revision>` release is a moving pointer: it holds a copy of
+the newest signed manifest for that pair, whose archive URL names the numbered release.
+Raising either number starts a new pointer and leaves the old one on the last compatible
+client, so worlds that have not restarted since the change stay playable.
 Do not delete those pointers or the releases they name.
 Releases tagged `client-<64 hex digits>` predate this scheme and remain downloadable. Keep other release types from
 replacing this repository's latest-release pointer. Do not overwrite published

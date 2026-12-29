@@ -81,7 +81,7 @@ test("retrying a release refreshes its channel, and only newer code gets a new v
         mkdirSync(join(temporary, "client/build"), { recursive: true });
         const versionScript = ".github/scripts/client-release/release-version.mjs";
         cpSync(join(root, versionScript), join(temporary, versionScript));
-        writeFileSync(join(temporary, "client/build/client-release.json"), '{"protocolVersion":1}');
+        writeFileSync(join(temporary, "client/build/client-release.json"), '{"protocolVersion":1,"cacheRevision":243}');
         writeFileSync(join(temporary, "gh"), `#!/bin/sh
 case "$*" in
     *releases/latest*) echo '{"tag_name":"client-v0.2.0","target_commitish":"released"}' ;;
@@ -101,7 +101,10 @@ esac
                 },
             });
             assert.ifError(run.error);
-            return run.status === 0 ? readFileSync(output, "utf8").trim().split("\n").slice(1) : run.stderr;
+            if (run.status !== 0) return run.stderr;
+            const [channel, ...rest] = readFileSync(output, "utf8").trim().split("\n");
+            assert.equal(channel, "CLIENT_CHANNEL=client-protocol-1-cache-243");
+            return rest;
         };
         assert.deepEqual(choose("identical"), ["CLIENT_TAG=client-v0.2.0"], "automatic retry");
         assert.deepEqual(choose("identical", "0.2.0"), ["CLIENT_TAG=client-v0.2.0"], "manual retry");

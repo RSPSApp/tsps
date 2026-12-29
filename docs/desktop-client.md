@@ -34,15 +34,16 @@ and `/host` download controls are separate.
 
 ## Choosing the client
 
-Worlds advertise `protocolVersion`, the `WIRE_PROTOCOL_VERSION` that login already
-checks, in `/api/world-info`. Relayed worlds send it when they register, and the relay
-returns it from `/worlds?worldId=<id>`. A world that sends none predates the field and
-speaks protocol 1.
+Login refuses a client whose wire protocol or cache revision differs from the world's, so
+worlds advertise both, as `protocolVersion` and `cacheRevision`, in `/api/world-info`.
+Relayed worlds send them when they register, and the relay returns them from
+`/worlds?worldId=<id>`. A world that sends neither predates the fields and is taken to be
+protocol 1 on cache 243.
 
-The wrapper downloads the newest signed client for that protocol from the
-`client-protocol-<n>` release and keeps one installed client per protocol, so players
-can move between older and newer worlds. The bundle's `client-release.json` records the
-protocol it speaks. How the releases are published:
+The wrapper downloads the newest signed client for that pair from the
+`client-protocol-<n>-cache-<revision>` release and keeps one installed client per pair. A
+world that has not restarted since an upgrade keeps getting the client it can accept. The
+bundle's `client-release.json` records both numbers. How the releases are published:
 [client-release README](https://github.com/RSPSApp/tsps/blob/main/.github/scripts/client-release/README.md).
 
 TSPS registers `DesktopPlugin` only in a Tauri window with a launch profile. It

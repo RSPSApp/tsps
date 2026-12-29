@@ -172,14 +172,14 @@ jobs:
                   GH_REPO: ${{ github.repository }}
                   REQUESTED_VERSION: ${{ inputs.version }}
               run: |
-                  echo "CLIENT_PROTOCOL=$(node -p 'require("./client/build/client-release.json").protocolVersion')" >> "$GITHUB_ENV"
+                  echo "CLIENT_CHANNEL=$(node -p 'const { protocolVersion, cacheRevision } = require("./client/build/client-release.json"); `client-protocol-${protocolVersion}-cache-${cacheRevision}`')" >> "$GITHUB_ENV"
                   # Re-running an old workflow must not publish old code as the newest client.
                   latest=$(gh api "repos/$GH_REPO/releases/latest")
                   released=$(jq -r .target_commitish <<< "$latest")
                   status=$(gh api "repos/$GH_REPO/compare/$released...$GITHUB_SHA" --jq .status)
                   tag=$(jq -r .tag_name <<< "$latest")
                   if [ "$status" = identical ] && { [ -z "$REQUESTED_VERSION" ] || [ "client-v$REQUESTED_VERSION" = "$tag" ]; }; then
-                      # Already released: only refresh the protocol channel, in case that step failed.
+                      # Already released: only refresh the channel, in case that step failed.
                       echo "CLIENT_TAG=$tag" >> "$GITHUB_ENV"
                   elif [ "$status" = ahead ] || [ "$status" = identical ]; then
                       gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | .tag_name, .name' > "$RUNNER_TEMP/client-release-tags"
@@ -203,19 +203,18 @@ jobs:
               run: |
                   cd .github/scripts/client-release/releases/client
                   gh release create "$CLIENT_TAG" --latest --target "$GITHUB_SHA" --title "Web client $CLIENT_VERSION" \
-                      --notes "Signed web client bundle from $GITHUB_SHA, wire protocol $CLIENT_PROTOCOL. Shared web client assets; native installers are distributed separately." \
+                      --notes "Signed web client bundle from $GITHUB_SHA, channel $CLIENT_CHANNEL. Shared web client assets; native installers are distributed separately." \
                       "client-$CLIENT_VERSION.tar.gz" manifest.json manifest.json.minisig
-            - name: Point the protocol channel at this release
+            - name: Point the client channel at this release
               if: env.CLIENT_TAG != ''
               env:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}
               run: |
-                  # client-protocol-<n> always holds the newest manifest for protocol n, and stops moving when n is raised.
-                  channel="client-protocol-$CLIENT_PROTOCOL"
+                  # Holds the newest manifest for this protocol and cache, and stops moving when either is raised.
                   gh release download "$CLIENT_TAG" --pattern 'manifest.json*' --dir "$RUNNER_TEMP/channel"
-                  if ! gh release view "$channel" > /dev/null 2>&1; then
-                      gh release create "$channel" --prerelease --latest=false --target "$GITHUB_SHA" --title "Newest client for protocol $CLIENT_PROTOCOL" \
+                  if ! gh release view "$CLIENT_CHANNEL" > /dev/null 2>&1; then
+                      gh release create "$CLIENT_CHANNEL" --prerelease --latest=false --target "$GITHUB_SHA" --title "Newest ${CLIENT_CHANNEL#client-}" \
                           --notes "Moving pointer read by desktop launchers. The client itself is in the numbered release named by manifest.json."
                   fi
-                  gh release upload "$channel" --clobber "$RUNNER_TEMP/channel/manifest.json" "$RUNNER_TEMP/channel/manifest.json.minisig"
+                  gh release upload "$CLIENT_CHANNEL" --clobber "$RUNNER_TEMP/channel/manifest.json" "$RUNNER_TEMP/channel/manifest.json.minisig"

@@ -5,6 +5,7 @@ import { getWorldDefinition, hasGlobalWorldTag } from "../../game/definition/Wor
 import type { BinaryChannel } from "../BinaryChannel";
 import { DataChannelBinaryChannel } from "./DataChannelBinaryChannel";
 import { ContentApi } from "../http/ContentApi";
+import { GatewayTarget } from "../http/GatewayTarget";
 
 type SignalDescription = { type: "offer" | "answer"; sdp: string };
 type SignalCandidate = {
@@ -121,6 +122,7 @@ export class WebRtcGameConnector {
         worldId: this.worldId,
         name: this.worldName,
         protocolVersion: WIRE_PROTOCOL_VERSION,
+        cacheRevision: GatewayTarget.revision(),
         playerCount: this.playerCount(),
         ...(this.webSocketUrl ? { webSocketUrl: this.webSocketUrl } : {}),
         token: this.token,

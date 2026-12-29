@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/Trouble Brewing",
+  "note": "2026-12-29, branch fix/trouble-brewing-leave-queue: A waiting player who leaves the waiting room by a teleport gives up their place, so the next game no longer takes them from wherever they are with whatever they carry. Verified by server/tests/trouble-brewing-rewards.test.cjs. Task statuses unchanged."
+}

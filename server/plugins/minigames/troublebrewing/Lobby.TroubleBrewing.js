@@ -95,7 +95,17 @@ function start() {
   Game.startNew(players);
 }
 
+/** A place is kept by waiting in the room: whoever left it another way than by the door (a teleport) gives it up. */
+function dropAbsent() {
+  for (const team of Common.TEAMS) {
+    for (const player of queues[team]) {
+      if (!Common.inWaiting(player.getLocation(), team)) queues[team].delete(player);
+    }
+  }
+}
+
 function tick() {
+  dropAbsent();
   if (Game.current) return true;
   if (!ready()) {
     countdown = null;

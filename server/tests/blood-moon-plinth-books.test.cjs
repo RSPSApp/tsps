@@ -37,7 +37,7 @@ test("inspecting a plinth with a book on it names the book and offers it", async
   assert.equal(f.player.getInventory().getAmount(NOTEBOOK), 1);
   assert.deepEqual(story(f).bookPlacements, {});
   assert.equal(sent(f), 0, "the plinth is drawn empty");
-  assert.match(text(f), /You take Scruffy notebook from the plinth\./);
+  assert.match(text(f), /You take the scruffy notebook from the plinth\./);
 });
 
 test("doing nothing leaves the book, and a full inventory cannot take it", async (t) => {
@@ -53,13 +53,27 @@ test("doing nothing leaves the book, and a full inventory cannot take it", async
   assert.equal(f.player.getInventory().getAmount(NOTEBOOK), 0);
 });
 
-test("a book put on a plinth is said in the recorded words", async (t) => {
-  const f = upstairs(t, { items: [SARL] });
-  await h.dispatch(f, { type: "item_on_object", itemId: SARL, slot: 0, widgetId: h.core.Inventory.INTERFACE_ID,
+const put = async (f, itemId) => {
+  await h.dispatch(f, { type: "item_on_object", itemId, slot: 0, widgetId: h.core.Inventory.INTERFACE_ID,
     objectId: PLINTH.loc, x: PLINTH.tile[0], y: PLINTH.tile[1] });
   for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
-  assert.match(text(f), /You put Sarl's journal on the plinth\./);
-  assert.equal(sent(f), 2);
+};
+
+test("a book put on a plinth is said in the recorded words", async (t) => {
+  // rsprox 4288 ticks 2423 and 2436: "the scruffy notebook", and Pious proceedings in lower case.
+  const PIOUS = h.core.ItemIdentifiers.PIOUS_PROCEEDINGS;
+  for (const [book, words, drawn] of [[SARL, "Sarl's journal", 2], [NOTEBOOK, "the scruffy notebook", 3], [PIOUS, "Pious proceedings", 4]]) {
+    const f = upstairs(t, { items: [book] });
+    await put(f, book);
+    assert.ok(text(f).includes(`You put ${words} on the plinth.`), text(f));
+    assert.equal(sent(f), drawn);
+  }
+});
+
+test("a book swapped for the one on the plinth is named the same way", async (t) => {
+  const f = upstairs(t, { placed: onIt, items: [SARL] });
+  await put(f, SARL);
+  assert.ok(f.messages.some((m) => m.text === "You take the scruffy notebook from the plinth."), JSON.stringify(f.messages));
 });
 
 test("the shelf names Pious proceedings in lower case, as recorded", async (t) => {

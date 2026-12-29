@@ -142,9 +142,12 @@ function npcName(npc, player) {
 }
 
 function npcDeath({ killer, npc }) {
-  if (!killer?.isPlayer?.() || npc.getPrivateArea?.() !== null) return;
-  const at = npc.getLocation();
+  if (!killer?.isPlayer?.()) return;
   const name = npcName(npc, killer);
+  // No private area counts but the Ironmen's own Kalphite Queen rooms, for the Queen (Ironman.KalphiteQueen.js).
+  const area = npc.getPrivateArea?.();
+  if (area !== null && !(name === "Kalphite Queen" && area?.isIronmanQueenRoom === true)) return;
+  const at = npc.getLocation();
   if (name === "Vulture") emit(killer, TASKS.vulture);
   else if (name === "Desert lizard") emit(killer, TASKS.desertLizard);
   else if (name === "Kalphite Queen") emit(killer, TASKS.kalphiteQueen);

@@ -14,8 +14,13 @@ const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
 /** The boss plugins that describe their fight (`bossFight`, one or a list): sdk.data.server.bossFight. */
 const BOSS_FIGHTS = [
-  "bosses/ChaosElemental.plugin", "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/GiantLairs.plugin",
-  "bosses/KingBlackDragon.plugin", "bosses/Sarachnis.plugin", "bosses/Scurrius.plugin", "bosses/wildernessbosses/Scorpia.WildernessBosses",
+  "bosses/Vorkath.plugin",
+  "bosses/ShellbaneGryphon.plugin",
+  "bosses/Amoxliatl.plugin", "bosses/Skotizo.plugin",
+  "bosses/Brutus.plugin", "bosses/CountDraynor.plugin", "bosses/Elvarg.plugin",
+  "bosses/ChaosElemental.plugin", "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/DerangedArchaeologist.plugin", "bosses/GiantLairs.plugin", "bosses/GiantMole.plugin", "bosses/KingBlackDragon.plugin", "bosses/Kraken.plugin", "bosses/ThermonuclearSmokeDevil.plugin", "bosses/Sarachnis.plugin",
+  "bosses/Scurrius.plugin",
+  "bosses/wildernessbosses/Scorpia.WildernessBosses",
 ];
 
 async function build() {
@@ -88,6 +93,7 @@ async function build() {
     ...(at.object && { object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name }),
     ...(at.tile && { tile: tile(at.tile) }),
     ...(at.inside && { inside: tile(at.inside) }),
+    ...(at.outer && { outer: { ...way(at.outer), to: tile(at.outer.to) } }),
   };
   const bossFights = Object.fromEntries(BOSS_FIGHTS.flatMap((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
     minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,
@@ -96,13 +102,16 @@ async function build() {
     ...(entrance && { entrance: way(entrance) }),
     exit: way(fight.exit),
     calledBy: way(fight.calledBy),
-    ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
+    haunts: fight.haunts?.map(tile),
     centre: fight.centre && tile(fight.centre),
     bank: tile(fight.bank),
+    ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
 
   const server = {
     bossFights,
+    // What a dose does that a player plans by, by item id (Potions' own tables): sdk.data.db.item's `potion`.
+    potionEffects: Object.fromEntries(req("items/Potions.plugin").potionEffects().map(({ itemId, ...effect }) => [itemId, effect])),
     presetsLoadButton: req("modes/pvp/Presets.PvpMode").loadButtonUid(),
     wildernessHotspots: req("areas/wilderness/Hotspots.Wilderness").wildernessHotspots(),
     agilityCourses,

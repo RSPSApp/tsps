@@ -15,6 +15,8 @@
  * Not flagged members: Brutus is a free-to-play boss and the quest plugin that spawns him is unflagged too;
  * the Demonic form only exists through an abyssal potato, which needs Desert Treasure II.
  */
+const Banks = require("./Banks.Bosses");
+const IdesOfMilk = require("../quests/quests/IdesOfMilk.Quest");
 const DATA = require("./data/brutus.json");
 
 let core;
@@ -65,7 +67,23 @@ function setup(api) {
   DEMONIC_IDS = new Set([core.NpcIdentifiers.DEMONIC_BRUTUS, core.NpcIdentifiers.DEMONIC_BRUTUS_2]);
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Brutus",
+  restingStyle: "melee",
+  bank: Banks.LUMBRIDGE_CASTLE,
+  lair: IdesOfMilk.FIELD,
+  // He turns to the player, snorts and stomps the tiles before him, or growls and charges.
+  animations: {
+    [IdesOfMilk.ANIMATION.stomp]: { shape: "front", landsAfter: IdesOfMilk.WIND_UP.stomp },
+    [IdesOfMilk.ANIMATION.charge]: { shape: "dash", length: IdesOfMilk.CHARGE_TILES, landsAfter: IdesOfMilk.WIND_UP.chargeAfterQuest },
+  },
+  entrance: { object: "Gate", tile: IdesOfMilk.GATE_TILE, options: { public: "Release" }, confirm: "Yes." },
+  exit: { object: "Gate", option: "Quick-escape", tile: [3254, 3267, 0], shows: true },
+};
+
 module.exports = {
+  bossFight,
   name: "Brutus",
   description: "Brutus beyond the quest fight: Slayer experience, item messages, the Cow31337Killer message and Demonic Brutus's second phase.",
   register(api) {

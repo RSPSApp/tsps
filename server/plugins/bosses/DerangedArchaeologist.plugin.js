@@ -261,7 +261,25 @@ function derangedDeath({ npc }) {
   npc.forceChat(DEATH_LINE);
 }
 
+const Banks = require("./Banks.Bosses");
+
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Deranged archaeologist",
+  restingStyle: "melee",
+  bank: Banks.FOSSIL_ISLAND,
+  // Ours: it stands in the open, so these are the ground the fight stays on, where to wait for it and the way up to it.
+  lair: { minX: 3676, maxX: 3690, minY: 3701, maxY: 3713, z: 0 },
+  centre: [3683, 3706, 0],
+  entrance: { tile: [3682, 3715, 0], inside: [3682, 3711, 0] },
+  projectiles: {
+    [BOOK_PROJECTILE]: { style: "ranged" },
+    [SPECIAL_PROJECTILE]: { area: 1, landsAfter: SPECIAL_IMPACT_DELAY_TICKS },
+  },
+};
+
 module.exports = {
+  bossFight,
   name: "DerangedArchaeologist",
   description: "The Deranged archaeologist on Fossil Island: melee up close, ranged books at distance, and the 'Learn to Read!' exploding-book special.",
   members: true,

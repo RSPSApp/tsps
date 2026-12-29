@@ -16,7 +16,11 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const core = PluginManager.getCoreApi();
 
-let Common, Keypad, Settings, tasks, time, bankOpen, secretDir;
+let Common, Keypad, Settings, tasks, time, bankOpen, secretDir, closedHandlers = {};
+/** The synchronous "interface:closed" dispatch the real PacketSender makes on removal. */
+function dispatchClosed(player, interfaceId) {
+  for (const fn of closedHandlers["interface:closed"] ?? []) fn({ player, interfaceId });
+}
 const DAY = 24 * 60 * 60 * 1000;
 
 before(async () => {
@@ -30,8 +34,10 @@ before(async () => {
       TaskManager: { submit: (task) => { task.setRunning(true); tasks.push(task); } },
       Bank: { isOpen: (player) => bankOpen.has(player) },
     },
+    onCustomEvent: (name, fn) => { (closedHandlers[name] ??= []).push(fn); },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
+  Keypad.attach(api);
   Common.setClock(() => time);
   secretDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bank-pin-'));
   Common.setHostSecretFile(path.join(secretDir, 'bank-pin-host.key'));
@@ -65,12 +71,33 @@ function fakePlayer(name = 'pintest') {
     setEnteredAmountAction: (action) => { player.amount = action; },
     getCurrentBankTab: () => 0,
     getBank: () => ({ open: () => { player.banksOpened++; bankOpen.add(player); } }),
-    getPacketSender: () => ({
-      sendInterfaceRemoval: () => { player.interface = -1; },
-      sendInterface: (id) => { player.interface = id; },
-      sendString: (text, uid) => { player.strings[uid] = text; },
-      sendInterfaceDisplayState: (uid, hide) => { player.hidden[uid] = hide; },
-      sendSoundEffect: (id) => { player.sounds.push(id); },
+    getPacketSender: () => (player.sender ??= {
+      // As the real PacketSender: closing emits "interface:closed" synchronously (main, then chatbox).
+      sendInterfaceRemoval: () => {
+        const mainId = player.interface;
+        const chatboxId = player.chatbox;
+        player.interface = -1;
+        if (chatboxId != null && chatboxId >= 0) { player.chatbox = -1; player.chatboxOwner = undefined; }
+        if (mainId >= 0) dispatchClosed(player, mainId);
+        if (chatboxId != null && chatboxId >= 0) dispatchClosed(player, chatboxId);
+        return player.sender;
+      },
+      getChatboxGroupId: () => player.chatbox ?? -1,
+      getChatboxOwner: () => player.chatboxOwner,
+      withChatboxOwner: (owner, present) => {
+        const previous = player.presentingOwner;
+        player.presentingOwner = owner;
+        try { return present(); } finally { player.presentingOwner = previous; }
+      },
+      sendInterface: (id) => { player.interface = id; return player.sender; },
+      sendString: (text, uid) => { player.strings[uid] = text; return player.sender; },
+      sendInterfaceDisplayState: (uid, hide) => { player.hidden[uid] = hide; return player.sender; },
+      sendSoundEffect: (id) => { player.sounds.push(id); return player.sender; },
+      sendVarbit: (id, value) => { (player.varbits ??= {})[id] = value; return player.sender; },
+      sendTypedMessage: (type, text) => { (player.typedMessages ??= []).push([type, text]); return player.sender; },
+      sendChatboxInterface: (id) => { player.chatbox = id; player.chatboxOwner = player.presentingOwner; return player.sender; },
+      sendClientScript: () => player.sender,
+      sendInterfaceFlagsRange: () => player.sender,
     }),
   };
   return player;
@@ -307,6 +334,12 @@ test('wrong entries: a lockout after two, three and four, kept over logout; a ri
   wrong();
   assert.equal(Common.get(player, 'failures'), 1);
   assert.equal(Keypad.lockedSeconds(player), 0);
+  // As live (rsprox-2973 tick 22): anticracker set, red mesbox (229) with synth 2277, no plain game message.
+  assert.equal(player.varbits[1011], 1, 'bankpin_anticracker set');
+  assert.ok(player.sounds.includes(2277), 'synth 2277 plays');
+  assert.equal(player.strings[(229 << 16) | 3], '<col=7f0000>That number was incorrect.<br>Please try again.', 'the message box text');
+  assert.ok(player.typedMessages.some(([, text]) => text === '<col=7f0000>That number was incorrect. Please try again.'), 'the mesbox chat line');
+  assert.ok(!player.messages.includes(Common.data.messages.wrong), 'not a plain game message');
   wrong();
   assert.equal(Keypad.lockedSeconds(player), 10);
   Settings.canBank({ player, allow: null, source: 'open' });
@@ -323,6 +356,138 @@ test('wrong entries: a lockout after two, three and four, kept over logout; a ri
   Settings.canBank({ player, allow: null, source: 'open' });
   enter(player, '1234');
   assert.equal(Common.get(player, 'failures'), 0);
+});
+
+test('the anticracker count: 1, then 2 with the countdown box and no Continue, 0 on the right PIN and the keypad reopens (rsprox-2973)', () => {
+  const player = withPin('1234');
+  const open = () => Settings.canBank({ player, allow: null, source: 'open' });
+  open();
+  enter(player, '9999');
+  assert.equal(player.varbits[1011], 1, 'first wrong entry sends count 1 (tick 22)');
+  assert.equal(player.strings[(229 << 16) | 4], 'Click here to continue', 'the first box has a Continue');
+  open();
+  enter(player, '9999');
+  assert.equal(player.varbits[1011], 2, 'second wrong entry sends count 2 (tick 31)');
+  assert.match(player.strings[(229 << 16) | 3], /please wait before continuing\.\.\. 9<\/col>/, 'the countdown box at 9');
+  assert.equal(player.strings[(229 << 16) | 4], '', 'no Continue during the lockout');
+  assert.ok(!player.messages.some((m) => m.startsWith('You have entered your PIN incorrectly')), 'no plain lockout line');
+  time += 10_000;
+  tick(30);
+  assert.ok(player.amount, 'the keypad reopens by itself when the countdown ends (tick 51)');
+  enter(player, '1234');
+  assert.equal(player.varbits[1011], 0, 'a right PIN sends count 0 (tick 56)');
+  assert.equal(Common.get(player, 'failures'), 0);
+});
+
+test('the anticracker count resets on activatePin and the kept count is sent at login', () => {
+  const player = withPin('1234');
+  Common.set(player, 'failures', 2);
+  player.varbits = {};
+  Settings.activatePin(player, '5678');
+  assert.equal(player.varbits[1011], 0, 'activatePin sends count 0');
+  assert.equal(Common.get(player, 'failures'), 0);
+  Common.set(player, 'failures', 3);
+  player.varbits = {};
+  Settings.login({ player });
+  assert.equal(player.varbits[1011], 3, 'login sends the kept count (rsprox-782)');
+});
+
+test('a wrong settings PIN leaves the box up: the settings are not redrawn that tick', () => {
+  const player = withPin('1234');
+  Settings.show(player);
+  click(player, u().settings.changePin);
+  enter(player, '0001');
+  assert.equal(player.strings[(229 << 16) | 3], Common.data.messages.wrong, 'the wrong-entry box is shown');
+  assert.notEqual(player.interface, Common.ids.groups.settings, 'settings not redrawn over the box');
+});
+
+test('a completed PIN entry is not a cancel: setup runs through to done with no cancelled call', () => {
+  const player = fakePlayer();
+  Common.set(player, 'settings', 1);
+  let donePin = null;
+  let cancels = 0;
+  Settings.setup({ player, handled: false, done: (pin) => { donePin = pin; }, cancelled: () => { cancels++; } });
+  enter(player, '2468');
+  assert.equal(cancels, 0, 'the first entry does not report cancelled');
+  tick();
+  enter(player, '2468');
+  assert.equal(donePin, '2468', 'setup completes');
+  assert.equal(cancels, 0, 'never cancelled');
+  assert.equal(Common.get(player, 'failures'), 0);
+});
+
+test('walking away from the lockout countdown box stops it: no redraw, no reopen', () => {
+  const player = withPin('1234');
+  const open = () => Settings.canBank({ player, allow: null, source: 'open' });
+  open();
+  enter(player, '9999');
+  open();
+  enter(player, '9999');
+  assert.match(player.strings[(229 << 16) | 3], /continuing\.\.\. 9<\/col>/, 'countdown box up');
+  const atWalkAway = player.strings[(229 << 16) | 3];
+  // Walk away: the chatbox (and with it the box) closes, as a walk or teleport does.
+  player.getPacketSender().sendInterfaceRemoval();
+  tick(2);
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atWalkAway, 'the countdown never redraws over other interfaces');
+  assert.equal(player.amount, null, 'the keypad does not reopen after walking away');
+});
+
+/** A lockout countdown at 9, as the anticracker test leaves it. */
+function startLockout(player) {
+  const open = () => Settings.canBank({ player, allow: null, source: 'open' });
+  open();
+  enter(player, '9999');
+  open();
+  enter(player, '9999');
+  assert.match(player.strings[(229 << 16) | 3], /continuing\.\.\. 9<\/col>/, 'countdown box up');
+  return player.strings[(229 << 16) | 3];
+}
+
+test('walking away from the countdown on the redraw tick phase still stops it', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.getPacketSender().sendInterfaceRemoval();
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'no redraw on the tick after walking away');
+  assert.equal(player.amount, null, 'the keypad does not reopen at the new tile');
+});
+
+test('teleporting away from the countdown on the redraw tick phase still stops it', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.getPacketSender().sendInterfaceRemoval();
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'no redraw at the destination');
+  assert.equal(player.amount, null, 'the keypad does not reopen at the destination');
+});
+
+test('dying during the countdown stops it: no keypad after respawn', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.getPacketSender().sendInterfaceRemoval();
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'no redraw after death');
+  assert.equal(player.amount, null, 'the keypad does not reopen after respawn');
+});
+
+test('talking to an NPC during the countdown stops it without drawing over the dialogue', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.chatbox = 231;
+  player.chatboxOwner = { npcTalk: true };
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'the countdown never draws over the NPC dialogue');
+  assert.equal(player.amount, null, 'the keypad does not reopen');
 });
 
 test('change and delete need the current PIN and wait for the recovery delay; delete asks yes or no', () => {

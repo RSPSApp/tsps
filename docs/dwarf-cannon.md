@@ -111,6 +111,9 @@ Also works on a broken cannon or a part-built one. **Ours:** the no-space messag
 - **Repair (captured, [`84ffdbe8`](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=3029&to=3044) t3037–t3039):** sets varbit 12393 (`busy`) to `1` and plays animation 6845 (`PROFESSOR_FIXING_SCOPE_SCREW_DRIVER`) and synth sound 1770, then one tick later clears varbit 12393 to `0`, restores loc 6 (ornament 43027), updates varbit 2180 (`mcannon_setuptime`) to the current tick, clears varbit 13672 to `0`, resets the 2,490-tick break timer, and sends `"You repair your cannon, restoring it to working order."` (spam). If the cannon was firing when it broke, it resumes turning from north (`515` NE) on the next tick.
 - **Loss:** 1,000 more ticks unrepaired (`3,490` ticks total, cache struct 342) and it's gone. Its parts and loaded balls wait at Nulodion; reclaimed ammunition loads into the next cannon that player sets up.
 - **Logout:** the cannon stays up while the owner is logged out. If the server restarts, a cannon saved on a player but missing from the world counts as lost.
+- **Private areas:** a cannon belongs to the private area it was set up in: it is seen, heard and used only there, shoots only
+  what is in there, and only while its owner is. When the area closes (its owner left, died or logged out) the cannon is lost,
+  as after a decay (ours). Only the Ironmen's Kalphite Queen rooms take one ([kalphite-queen.md](kalphite-queen.md)).
 - **Lost:** "<col=ef1020>Your cannon has decayed. Speak to Nulodion to get a new one!", on the tick it goes or at the next login (rsprox 1511, 1512).
 - **Testing:** `::cannondecay` (developer) breaks your cannon, and on a broken one makes it disappear, each on the next tick.
 
@@ -136,7 +139,7 @@ Lost-cannon replacement likewise rechecks inventory space and refuses while anot
 - **Animations (not captured):** the cache's matching runs of eight, fire 9230–9237 and turn 9239–9246, taken in the same N-first order as the plain ones.
 
 ## Restricted areas
-`cannon-restrictions.json` tracks 72 Wiki entries, including the historical Realm of Memories. **60 now have explicit coordinate outlines.** Any private area is refused, covering Chambers of Xeric, Clan Hall, Nightmare Zone dreams, Theatre of Blood, Tombs of Amascut and player-owned houses during their actual instances. Sailing boats use `BoatManager.getBoatAboard(player)` instead of fixed coordinates. The Realm of Memories page is marked removed since the Cow Boss update; it remains a historical entry, not an exposed live location here.
+`cannon-restrictions.json` tracks 72 Wiki entries, including the historical Realm of Memories. **60 now have explicit coordinate outlines.** Any private area but the Ironmen's Kalphite Queen rooms is refused, covering Chambers of Xeric, Clan Hall, Nightmare Zone dreams, Theatre of Blood, Tombs of Amascut and player-owned houses during their actual instances. Sailing boats use `BoatManager.getBoatAboard(player)` instead of fixed coordinates. The Realm of Memories page is marked removed since the Cow Boss update; it remains a historical entry, not an exposed live location here.
 
 The 13 initially added outlines use canonical content bounds or the Wiki's own polygon: Ancient Guthixian Temple, Ancient Prison, Bryophyta's lair, Callisto's Den, Hair of the Dog, Kraken Cove, Scurrius' Lair, Silk Chasm, Sorceress's Garden, Ungael, Vet'ion's Rest, Water mill cellar and Zemouregal's Base. Sources are recorded on each entry. Hair of the Dog uses the Wiki's exact polygon; Sorceress's Garden uses the isolated map square enclosing its four cache-flood-filled mazes and central garden.
 

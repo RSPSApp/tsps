@@ -7,17 +7,26 @@ const Plan = require("../../plugins/player-sdk/plan/Plan.PlayerSdk");
 const SEEDS = 10;
 /** How far around the boss the world is filled as the spawn table fills it: what else is there is part of the fight. */
 const POPULATED_TILES = 25;
+const PEOPLE_TILES = 6;
+/** Some bosses are brought back by their own plugin (the Kraken 10 to 14 ticks after its death): long enough for that to land. */
+const SETTLE_TICKS = 20;
 
 let spawnTable = null;
-function spawnsAround(id) {
+function spawns() {
   if (!spawnTable) {
     const table = require("../../data/definitions/npc-spawns.json");
     spawnTable = Array.isArray(table) ? table : Object.values(table).flat();
   }
-  const boss = spawnTable.find((spawn) => spawn.id === id);
+  return spawnTable;
+}
+
+const spawnsNear = (at, tiles) => spawns().filter(({ x, y, level = 0 }) => level === (at.level ?? 0)
+  && Math.max(Math.abs(x - at.x), Math.abs(y - at.y)) <= tiles);
+
+function spawnsAround(id) {
+  const boss = spawns().find((spawn) => spawn.id === id);
   if (!boss) throw new Error(`NPC ${id} is not in npc-spawns.json`);
-  return spawnTable.filter(({ x, y, level = 0 }) => level === (boss.level ?? 0)
-    && Math.max(Math.abs(x - boss.x), Math.abs(y - boss.y)) <= POPULATED_TILES);
+  return spawnsNear(boss, POPULATED_TILES);
 }
 
 /**
@@ -34,19 +43,22 @@ function loadNpcDefinitions() {
 
 /**
  * A player set up as the default plan sets up a new bot with these parameters, and, for a boss of the spawn table
- * (`boss`, its NPC id), that boss and every NPC that stands around it.
+ * (`boss`, its NPC id), that boss and every NPC that stands around it. `passes` are places on the way whose people it
+ * needs (a banker, a ship's captain): those of the spawn table stand there.
  */
-async function bossScenario(t, { at, seed, params, boss, respawns = true }) {
+async function bossScenario(t, { at, seed, params, boss, respawns = true, passes = [] }) {
+  const clear = clearsAfter(await boot());
   const s = await scenario(t, { at, seed });
   loadNpcDefinitions();
   const PM = s.core.PluginManager;
   for (const part of Plan.expandSetup({ script: "boss_fighter", params })) applySetup(s.player, part, s.core);
-  const spawned = boss === undefined ? [] : spawnsAround(boss).map(({ id, x, y, level = 0, wanderRadius = 5 }) =>
+  const people = passes.flatMap(([x, y]) => spawnsNear({ x, y }, PEOPLE_TILES));
+  const spawned = [...(boss === undefined ? [] : spawnsAround(boss)), ...people].map(({ id, x, y, level = 0, wanderRadius = 5 }) =>
     PM.spawnNpc({ id, x, y, z: level, wanderRadius: id === boss ? 0 : wanderRadius }, "BossScenario"));
   // Without this a boss killed in one fight comes back in the next one's world.
   if (!respawns) for (const npc of spawned.filter((npc) => npc.getId() === boss)) npc.__skipDefaultRespawn = true;
-  t.after(() => { for (const npc of spawned) s.core.World.getNpcs().remove(npc); });
-  return { ...s, spawned };
+  t.after(clear);
+  return { ...s, spawned, clear };
 }
 
 function npcsOf({ World }) {
@@ -55,17 +67,32 @@ function npcsOf({ World }) {
   return all;
 }
 
+/**
+ * Puts the world back as it is now: everything a fight brings into it goes, a boss's minions, what its plugin brings back
+ * later and the loot on the floor too. What is left over would be in the next fight.
+ */
+function clearsAfter({ World, ...core }) {
+  const npcs = new Set(npcsOf({ World }));
+  const items = new Set(World.getItems());
+  let cleared = false;
+  return () => {
+    if (cleared) return;
+    cleared = true;
+    for (let tick = 0; tick < SETTLE_TICKS; tick++) World.process();
+    for (const npc of npcsOf({ World })) if (!npcs.has(npc)) World.getNpcs().remove(npc);
+    for (const item of [...World.getItems()]) if (!items.has(item)) core.ItemOnGroundManager.deregister(item);
+  };
+}
+
 /** `{ won, lines }`: how many of the fights were won, and a line on each. */
 async function seededFights(t, { params, maxTicks = 1500, seeds = SEEDS, ...setup }) {
   const lines = [];
   let won = 0;
   const asked = { skill: "expert", kills: 1, ...params };
   for (let seed = 1; seed <= seeds; seed++) {
-    const before = new Set(npcsOf(await boot()));
     const s = await bossScenario(t, { ...setup, seed, params: asked, respawns: false });
     const run = await s.runScript("boss_fighter", asked, { maxTicks });
-    // Everything the fight brought into the world goes, a boss's minions too: one left over would be in the next fight.
-    for (const npc of npcsOf(s.core)) if (!before.has(npc)) s.core.World.getNpcs().remove(npc);
+    s.clear();
     const killed = run.logs.some((line) => /Kill 1:/.test(line));
     const died = run.logs.some((line) => /^Died|Died \(/.test(line));
     const win = run.status === "finished" && killed && !died;

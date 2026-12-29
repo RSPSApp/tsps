@@ -10,6 +10,16 @@ const { clientEquipment, track } = require("../../runtime/Sdk.PlayerSdk").shared
 /** The ticks a bite or a dose keeps the next one from going down. */
 const CONSUME_TICKS = 3;
 
+/** Tiles a powered staff casts over, and what the Longrange style adds. */
+const POWERED_STAFF_REACH = 7;
+const LONGRANGE_EXTRA = 2;
+
+/** The style the client chose of its weapon's: varp 43 holds its button (0 to 3), and a weapon of three styles has no button 2. */
+function chosenStyle(weaponInterface, view) {
+  const chosen = view.widgets.vars.varps[43] ?? 0;
+  return Object.values(weaponInterface.getFightType?.() ?? {}).find((type) => type.getChildId() === chosen) ?? null;
+}
+
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesCombat {
   /**
@@ -80,7 +90,7 @@ class QueriesQueriesCombat {
     if (kind === "melee" && view) {
       const weaponId = this._wornWeapon(handle) ?? -1;
       const weaponInterface = (weaponId > 0 ? core.ItemDefinition.forId(weaponId) : null)?.getWeaponInterface?.() ?? core.WeaponInterfaces.UNARMED;
-      const style = Object.values(weaponInterface.getFightType?.() ?? {})[view.widgets.vars.varps[43] ?? 0]?.getStyle?.();
+      const style = chosenStyle(weaponInterface, view)?.getStyle?.();
       styleBonus = style === core.FightStyle.AGGRESSIVE ? 3 : style === core.FightStyle.CONTROLLED ? 1 : 0;
     }
     const level = this.level(handle, kind === "melee" ? "strength" : "ranged");
@@ -107,7 +117,7 @@ class QueriesQueriesCombat {
     const weaponInterface = weaponDefinition?.getWeaponInterface?.() ?? core.WeaponInterfaces.UNARMED;
     const view = this._clientState(handle);
     // The attack style the client chose (varp 43 picks one of the weapon's styles); a stranger's is not shown.
-    const fightType = view ? Object.values(weaponInterface.getFightType?.() ?? {})[view.widgets.vars.varps[43] ?? 0] ?? null : null;
+    const fightType = view ? chosenStyle(weaponInterface, view) : null;
     const slots = [];
     slots[core.Equipment.WEAPON_SLOT] = { getId: () => weaponId, getDefinition: () => weaponDefinition };
     const player = clientPlayer({
@@ -116,6 +126,10 @@ class QueriesQueriesCombat {
       getFightType: () => fightType,
     });
     if (this.casting(handle) || (view && this.autocastSpell(handle))) return { style: "magic", distance: 10 };
+    // A powered staff (a trident) casts its own spell, a tile or two farther on Longrange.
+    if (weaponInterface === core.WeaponInterfaces.POWERED_STAFF) {
+      return { style: "magic", distance: POWERED_STAFF_REACH + (fightType?.getStyle?.() === core.FightStyle.DEFENSIVE ? LONGRANGE_EXTRA : 0) };
+    }
     const profile = core.WeaponProfiles.get(player);
     if (profile?.projectiles) return { style: "ranged", distance: core.WeaponProfiles.attackDistance(player, 6) };
     return { style: "melee", distance: core.WeaponProfiles.meleeAttackDistance(player, 1) };
@@ -211,7 +225,7 @@ class SdkQueriesCombat {
     const view = track(p, this.core.World);
     const weapon = clientEquipment(p, this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
     const weaponInterface = (weapon > 0 ? this.core.ItemDefinition.forId(weapon) : null)?.getWeaponInterface?.() ?? this.core.WeaponInterfaces.UNARMED;
-    const fightType = Object.values(weaponInterface.getFightType?.() ?? {})[view.widgets.vars.varps[43] ?? 0] ?? null; // varp 43 is the chosen style
+    const fightType = chosenStyle(weaponInterface, view);
     const name = Object.entries(this.core.FightType ?? {}).find(([, value]) => value === fightType)?.[0] ?? null;
     return { slot: fightType?.getChildId?.() ?? null, name };
   }

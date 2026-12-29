@@ -46,6 +46,11 @@ export class Autocasting {
         ItemIdentifiers.BLUE_MOON_SPEAR, 29849,
         // Wiki (Shadowflame quadrant): it autocasts spells from all spellbooks.
         ItemIdentifiers.SHADOWFLAME_QUADRANT,
+        // Wiki (Autocast; each weapon's page): Thammaron's and the accursed sceptre's autocasting (a) versions, also
+        // without ether (au), and the Dragon hunter wand.
+        ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.THAMMARONS_SCEPTRE_AU_,
+        ItemIdentifiers.ACCURSED_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_,
+        ItemIdentifiers.DRAGON_HUNTER_WAND,
         // Wiki (Ancient sceptre; Blood/Ice/Smoke/Shadow ancient sceptre): the sceptre and its four quartz
         // upgrades autocast Ancient Magicks. Cache ancient_sceptre(_trouver), ancient_sceptre_<quartz>(_trouver).
         ...Autocasting.ancientSceptres(),

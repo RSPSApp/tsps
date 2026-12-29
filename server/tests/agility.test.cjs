@@ -2252,7 +2252,7 @@ test("shortcuts sharing an object id are told apart by their tile", () => {
   const dropTile = [3033, 3390, 1];
   const player = createPlayer(3033, 3389, 1);
   operate(player, ObjectIds.WALL_60, dropTile);
-  assert.deepEqual(tileOf(player), [3033, 3390, 0]);
+  assert.deepEqual(tileOf(player), [3033, 3391, 0]);
 });
 
 test("Shayzien: the shared start goes on into either course, and the beams need the grapple", () => {
@@ -3705,10 +3705,10 @@ test("the ornate railings squeeze with synth 2490 (rsprox 362 ticks 5340, 6219)"
   }
 });
 
-test("the castle-wall jump downs land with synth 2462 on the leap tick (rsprox 349, 358)", () => {
+test("the castle-wall jump downs land with synth 2462 on the leap tick (rsprox 349, 358, 4001)", () => {
   for (const [objectId, at, landing] of [
-    [17051, [3033, 3390, 1], [3033, 3390, 0]],
-    [17052, [3032, 3388, 1], [3032, 3388, 0]],
+    [17051, [3033, 3390, 1], [3033, 3391, 0]],
+    [17052, [3032, 3388, 1], [3032, 3387, 0]],
     [17048, [2556, 3074, 1], [2556, 3075, 0]],
     [17048, [2556, 3073, 1], [2556, 3072, 0]],
   ]) {

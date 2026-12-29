@@ -1,0 +1,7 @@
+{
+  "item": "Weapons & equipment/Powered staves",
+  "note": "2026-12-28, branch fix/autocast-ancients-sceptres-wand (#11335): Thammaron's sceptre (a) and the accursed sceptre (a), and both without ether (au), autocast Ancient Magicks as well as standard spells (Wiki: Autocast and each sceptre's page). Verified by server/tests/autocast-god-staves.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/autocast-god-staves.test.cjs"
+  ]
+}

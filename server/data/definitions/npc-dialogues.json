@@ -628229,7 +628229,113 @@
               ]
             },
             {
-              "text": "Other"
+              "text": "Other",
+              "steps": [
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has not been completed:",
+                  "steps": [
+                    {
+                      "npc": "You have my eternal gratitude for all you have done in saving my family's honour, adventurer. Perhaps some day my sons will overcome their differences."
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "9rqsHP"
+                    }
+                  ],
+                  "id": "TT3CZN"
+                },
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has been completed:",
+                  "steps": [
+                    {
+                      "npc": "Hello again, adventurer. I hope that Shield of Arrav business marks the start of something big for my family. Maybe it will help me finally get out of this hole!"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "Fkhn1t"
+                    }
+                  ],
+                  "id": "0rXBDc"
+                },
+                {
+                  "player": "Do you have any gauntlets for me?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player is missing their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "Yes, your [steel/goldsmithing/cooking/chaos] gauntlets returned to me through their magic power recently. Would you like them back?"
+                    },
+                    {
+                      "type": "choice",
+                      "options": [
+                        {
+                          "text": "Yes please.",
+                          "steps": [
+                            {
+                              "player": "Yes please."
+                            },
+                            {
+                              "npc": "Here you go."
+                            },
+                            {
+                              "type": "message",
+                              "text": "Dimintheis returns your gauntlets.",
+                              "id": "4s0yTB"
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "Not right now.",
+                          "steps": [
+                            {
+                              "player": "Not right now."
+                            },
+                            {
+                              "npc": "Well, come back if you change your mind any time. I owe you for your trouble."
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "4rydqg"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their goldsmith gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "You asked Avan to convert them into goldsmithing gauntlets, didn't you? I think you must still have them somewhere."
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "6oqHtM"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "No, I don't think so. You must have them yourself somewhere."
+                    }
+                  ],
+                  "id": "-_Uahy"
+                }
+              ]
             }
           ]
         }
@@ -628256,7 +628362,113 @@
               ]
             },
             {
-              "text": "Other"
+              "text": "Other",
+              "steps": [
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has not been completed:",
+                  "steps": [
+                    {
+                      "npc": "You have my eternal gratitude for all you have done in saving my family's honour, adventurer. Perhaps some day my sons will overcome their differences."
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "9rqsHP"
+                    }
+                  ],
+                  "id": "TT3CZN"
+                },
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has been completed:",
+                  "steps": [
+                    {
+                      "npc": "Hello again, adventurer. I hope that Shield of Arrav business marks the start of something big for my family. Maybe it will help me finally get out of this hole!"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "Fkhn1t"
+                    }
+                  ],
+                  "id": "0rXBDc"
+                },
+                {
+                  "player": "Do you have any gauntlets for me?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player is missing their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "Yes, your [steel/goldsmithing/cooking/chaos] gauntlets returned to me through their magic power recently. Would you like them back?"
+                    },
+                    {
+                      "type": "choice",
+                      "options": [
+                        {
+                          "text": "Yes please.",
+                          "steps": [
+                            {
+                              "player": "Yes please."
+                            },
+                            {
+                              "npc": "Here you go."
+                            },
+                            {
+                              "type": "message",
+                              "text": "Dimintheis returns your gauntlets.",
+                              "id": "4s0yTB"
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "Not right now.",
+                          "steps": [
+                            {
+                              "player": "Not right now."
+                            },
+                            {
+                              "npc": "Well, come back if you change your mind any time. I owe you for your trouble."
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "4rydqg"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their goldsmith gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "You asked Avan to convert them into goldsmithing gauntlets, didn't you? I think you must still have them somewhere."
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "6oqHtM"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "No, I don't think so. You must have them yourself somewhere."
+                    }
+                  ],
+                  "id": "-_Uahy"
+                }
+              ]
             }
           ]
         }
@@ -628841,7 +629053,113 @@
               ]
             },
             {
-              "text": "Other"
+              "text": "Other",
+              "steps": [
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has not been completed:",
+                  "steps": [
+                    {
+                      "npc": "You have my eternal gratitude for all you have done in saving my family's honour, adventurer. Perhaps some day my sons will overcome their differences."
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "9rqsHP"
+                    }
+                  ],
+                  "id": "TT3CZN"
+                },
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has been completed:",
+                  "steps": [
+                    {
+                      "npc": "Hello again, adventurer. I hope that Shield of Arrav business marks the start of something big for my family. Maybe it will help me finally get out of this hole!"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "Fkhn1t"
+                    }
+                  ],
+                  "id": "0rXBDc"
+                },
+                {
+                  "player": "Do you have any gauntlets for me?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player is missing their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "Yes, your [steel/goldsmithing/cooking/chaos] gauntlets returned to me through their magic power recently. Would you like them back?"
+                    },
+                    {
+                      "type": "choice",
+                      "options": [
+                        {
+                          "text": "Yes please.",
+                          "steps": [
+                            {
+                              "player": "Yes please."
+                            },
+                            {
+                              "npc": "Here you go."
+                            },
+                            {
+                              "type": "message",
+                              "text": "Dimintheis returns your gauntlets.",
+                              "id": "4s0yTB"
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "Not right now.",
+                          "steps": [
+                            {
+                              "player": "Not right now."
+                            },
+                            {
+                              "npc": "Well, come back if you change your mind any time. I owe you for your trouble."
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "4rydqg"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their goldsmith gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "You asked Avan to convert them into goldsmithing gauntlets, didn't you? I think you must still have them somewhere."
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "6oqHtM"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "No, I don't think so. You must have them yourself somewhere."
+                    }
+                  ],
+                  "id": "-_Uahy"
+                }
+              ]
             }
           ]
         }
@@ -628936,7 +629254,113 @@
               ]
             },
             {
-              "text": "Other"
+              "text": "Other",
+              "steps": [
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has not been completed:",
+                  "steps": [
+                    {
+                      "npc": "You have my eternal gratitude for all you have done in saving my family's honour, adventurer. Perhaps some day my sons will overcome their differences."
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "9rqsHP"
+                    }
+                  ],
+                  "id": "TT3CZN"
+                },
+                {
+                  "type": "condition",
+                  "text": "If Defender of Varrock has been completed:",
+                  "steps": [
+                    {
+                      "npc": "Hello again, adventurer. I hope that Shield of Arrav business marks the start of something big for my family. Maybe it will help me finally get out of this hole!"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continues",
+                      "id": "Fkhn1t"
+                    }
+                  ],
+                  "id": "0rXBDc"
+                },
+                {
+                  "player": "Do you have any gauntlets for me?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player is missing their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "Yes, your [steel/goldsmithing/cooking/chaos] gauntlets returned to me through their magic power recently. Would you like them back?"
+                    },
+                    {
+                      "type": "choice",
+                      "options": [
+                        {
+                          "text": "Yes please.",
+                          "steps": [
+                            {
+                              "player": "Yes please."
+                            },
+                            {
+                              "npc": "Here you go."
+                            },
+                            {
+                              "type": "message",
+                              "text": "Dimintheis returns your gauntlets.",
+                              "id": "4s0yTB"
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "Not right now.",
+                          "steps": [
+                            {
+                              "player": "Not right now."
+                            },
+                            {
+                              "npc": "Well, come back if you change your mind any time. I owe you for your trouble."
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "4rydqg"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their goldsmith gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "You asked Avan to convert them into goldsmithing gauntlets, didn't you? I think you must still have them somewhere."
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "6oqHtM"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has their gauntlets:",
+                  "steps": [
+                    {
+                      "npc": "No, I don't think so. You must have them yourself somewhere."
+                    }
+                  ],
+                  "id": "-_Uahy"
+                }
+              ]
             }
           ]
         }

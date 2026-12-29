@@ -131,6 +131,7 @@ function refusal(player, type, tier, slot, bankOpen) {
   if (!relic) return "noSuchRelic";
   if (Common.chosen(player)[tier] !== undefined) return "alreadyChosen";
   if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return "notEnoughPoints";
+  if (type === 1 && tier > 0 && !Common.chosen(player)[tier - 1]) return "previousTier";
   if (relic.requiresBank && grantedItems(relic).length > 0 && !mayReceiveItems(player, type, bankOpen)) return "needsBank";
   if (!canDeliver(player, relic)) return "noRoom";
   return null;
@@ -263,7 +264,7 @@ function unlock(player, tier, slot, { bankOpen = Common.core.Bank.isOpen(player)
   }
   const why = refusal(player, type, tier, slot, bankOpen);
   if (why) {
-    player.sendMessage(Common.message(why, {}, type));
+    player.sendMessage(why === "previousTier" ? "Choose a relic from the previous tier first." : Common.message(why, {}, type));
     return false;
   }
   const relic = Common.relic(type, tier, slot);

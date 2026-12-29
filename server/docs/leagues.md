@@ -76,8 +76,27 @@ The world's league is the one a new league character joins; the character keeps 
 `league:type`. A new character starts at the league's levels (Wiki: Trailblazer and Trailblazer
 Reloaded Herblore 3, Runecraft 5, Agility 10; Raging Echoes and Demonic Pacts Herblore 3 and
 Runecraft 5; Twisted Herblore 3; Shattered Relics none, its skills being unlocked with Renown). A
-main character never has a league, whatever its attributes say. Leagues I-III have their names,
-colours and screens here but no relic, area or task catalogs yet.
+main character never has a league, whatever its attributes say. Twisted has its own tasks and relics but no area picker.
+
+### Twisted League progression
+
+Twisted uses 495 task slots and 15 relics in five tiers. The task order determines the saved
+completion bits. Keep it stable. The five house favour tasks and Architectural Alliance
+remain visible as unavailable. Login gives no automatic credit for them. The server no
+longer has favour and does not implement that miniquest. The relic screen uses the
+Trailblazer Reloaded sprite sheet. This patch does not enforce the historical region boundary.
+
+Konar uses the [Twisted Slayer guide](https://oldschool.runescape.wiki/w/Twisted_League/Guide/Slayer)
+assignment ranges and the cache's named targets. Each eligible target has
+equal weight because original selection weights are unknown.
+Raid unique collection starts with drops recorded by this version.
+Spirit of Dinh triples Wintertodt reward points and Arcane Courier banks
+cart rewards using the current Wintertodt system instead of the old crates.
+
+The historical task names, scoring and relic order in `Twisted.LeagueMode.js`
+are adapted from the OSRS Wiki contributors’ [Twisted tasks](https://oldschool.runescape.wiki/w/Twisted_League/Tasks)
+and [Twisted relics](https://oldschool.runescape.wiki/w/Twisted_League/Relics).
+Those adapted tables are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
 
 ### Characters and profiles
 

@@ -378,9 +378,15 @@ function partnerBoss(partner, master) {
  * The rows this master may give the player: theirs (Tasks.eligible), and with a partner only those
  * the partner can do too. A boss row with a partner needs a boss both can fight.
  */
+function taskPool(player, master) {
+  const pool = { player, master, entries: master.tasks, tasks: Data.get().taskById };
+  api.emitCustomEvent("slayer:task-pool", pool);
+  return pool.entries;
+}
+
 function assignable(player, master, partner = null) {
   const blocked = blockedTaskIds(player, master);
-  return master.tasks.filter((entry) => {
+  return taskPool(player, master).filter((entry) => {
     if (!eligible(player, master, entry, blocked)) return false;
     if (!partner) return true;
     if (!partnerEligible(partner, master, entry, player)) return false;
@@ -713,7 +719,11 @@ function countsForTarget(task, { id, name, location, npc = null, player = null }
   const matches = task.taskId === Data.BOSS_TASK_ID
     ? Data.isBossNpc(task.bossId, name)
     : Data.npcCountsFor(task.taskId, id, name);
-  if (!matches) return false;
+  if (!matches) {
+    const request = { player, task, id, name, matches: false };
+    api.emitCustomEvent("slayer:task-variant", request);
+    if (!request.matches) return false;
+  }
   if (task.masterId === KRYSTILIA && !core.Wilderness.isInLocation(location)) return false;
   if (!matchesTaskArea(task, { id, location, npc, player })) return false;
   return true;
@@ -1005,7 +1015,7 @@ function complete(player, task) {
     return;
   }
   // "slayer:task-completed" { player, master }: a task done (a league's "Complete 1 Slayer task").
-  api.emitCustomEvent("slayer:task-completed", { player, master: task.masterId });
+  api.emitCustomEvent("slayer:task-completed", { player, master: task.masterId, task: taskName(task.task) });
   if (task.masterId === MORTIMER) {
     completeMortimer(player, task.modifier, share);
     return;
@@ -1185,6 +1195,7 @@ module.exports = {
   partnered,
   partnerEligible,
   partnerShortfall,
+  taskPool,
   assignable,
   setPartnerTask,
   partnerTask,

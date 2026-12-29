@@ -262,15 +262,25 @@ function collect({ player }) {
   const sack = sackOf(player);
   const won = ORES.filter((ore) => sack[ore.id] > 0);
   if (!won.length) return player.sendMessage("You have no ore in the sack.");
-  if (player.getInventory().getFreeSlots() < ORES.length) return player.sendMessage("You need five free inventory spaces to collect your ore.");
-  player.setAttribute(SACK_ATTRIBUTE, {});
+  const request = { player, bank: false };
+  api.emitCustomEvent("blast-mine:bank-ores", request);
+  if (!request.bank && player.getInventory().getFreeSlots() < ORES.length) return player.sendMessage("You need five free inventory spaces to collect your ore.");
+  const remaining = { ...sack };
   for (const ore of won) {
     const count = sack[ore.id];
-    player.getInventory().adds(ore.id, count);
+    const delivery = { player, itemId: ore.id, amount: count, banked: false };
+    api.emitCustomEvent("blast-mine:collect", delivery);
+    if (!delivery.banked) {
+      if (request.bank && player.getInventory().getAddableAmount(new core.Item(ore.id, delivery.amount)) < delivery.amount) continue;
+      player.getInventory().adds(ore.id, delivery.amount);
+    }
+    delete remaining[ore.id];
+    player.setAttribute(SACK_ATTRIBUTE, { ...remaining });
     player.getSkillManager().addExperiences(core.Skill.MINING, ore.xp * count);
     api.emitCustomEvent("blast-mine:ore-collected", { player, itemId: ore.id, amount: count });
   }
-  player.sendMessage("The operator washes your ore and hands it to you.");
+  if (won.some(ore => remaining[ore.id])) return player.sendMessage("Make space to collect the remaining ore in your sack.");
+  player.sendMessage(request.bank ? "The operator processes your ore." : "The operator washes your ore and hands it to you.");
 }
 
 module.exports = {

@@ -1962,3 +1962,112 @@ test("Trailblazer Reloaded's full prospector outfit takes golden and ordinary pi
     if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
   }
 });
+
+test("Twisted Konar offers historic assignments and counts the right monsters", () => {
+  const player = character("TwKonar");
+  player.setAttribute("league:type", 1);
+  const data = require("../plugins/skills/slayer/Data.Slayer");
+  const slayer = require("../plugins/skills/slayer/Tasks.Slayer");
+  data.init(api);
+  slayer.init(api);
+  const master = data.get().masters.get(8);
+  assert.ok(!slayer.taskPool(player, master).some(row => row.task.name === "sulphur lizards"));
+  setLevel(player, Skill.SLAYER, 99);
+  const pool = slayer.taskPool(player, master);
+  for (const name of ["sulphur lizard", "brutal black dragon", "undead druid", "temple spider"]) {
+    const task = pool.find(row => row.task.name === name + "s")?.task;
+    assert.ok(task, name);
+    const current = { masterId: master.id, taskId: task.id, task };
+    const target = { getId: () => 0, getLocation: () => player.getLocation() };
+    assert.equal(slayer.countsFor(current, target, player, { id: 0, name: "Guard" }), false);
+    assert.equal(slayer.countsFor(current, target, player, { id: 0, name }), true);
+  }
+  for (const row of pool) api.emitCustomEvent("slayer:task-completed", { player, task: row.task.name });
+  const required = require("../plugins/modes/league/Twisted.LeagueMode").tasks.tasks.filter(t => t.trigger?.event === "twisted:assignment");
+  assert.ok(required.length > 20);
+  assert.deepEqual(required.filter(t => !completed(player).includes(t.id)).map(t => t.id), []);
+  player.setAttribute("league:type", 2);
+  assert.equal(slayer.taskPool(player, master), master.tasks);
+});
+
+test("Twisted relic handlers use the selected slots only", () => {
+  const player = character("TwRelics");
+  player.setAttribute("league:type", 1);
+  const modifiers = {};
+  const relicApi = { ...api,
+    registerPrayerDrainRateModifier: fn => modifiers.drain = fn,
+    registerIncomingDamageModifier: fn => modifiers.incoming = fn,
+    registerMeleeAttackAccuracyModifier() {}, registerRangedAttackAccuracyModifier() {},
+    registerMagicAttackAccuracyModifier() {}, onCombatHitDamage: fn => modifiers.damage = fn,
+  };
+  require("../plugins/modes/leaguerelics/Common.LeagueRelics").init(relicApi);
+  require("../plugins/modes/leaguerelics/Twisted.LeagueRelics")(relicApi);
+  const emit = (name, fields = {}) => {
+    const e = { player, ...fields };
+    api.emitCustomEvent(name, e);
+    return e;
+  };
+  player.setAttribute("league:relics", { 0: 3, 1: 1, 3: 1, 4: 2 });
+  assert.equal(modifiers.drain(player, 8), 4);
+  assert.equal(emit("farming:pick", { herb: true, amount: 1 }).amount, 3);
+  assert.equal(emit("farming:player-growth-rate", { rate: 1 }).rate, 5);
+  assert.equal(emit("blast-mine:collect", { amount: 3 }).amount, 9);
+  assert.equal(emit("wintertodt:cold").protected, true);
+  assert.equal(emit("minigame:points", { minigame: "wintertodt", points: 2 }).points, 6);
+  const npc = { isNpc: () => true };
+  const hit = new core.HitDamage(20, core.HitMask.RED);
+  modifiers.incoming(player, hit, { attacker: npc });
+  assert.equal(hit.getDamage(), 10);
+  player.setAttribute("league:relics", { 1: 2, 3: 2 });
+  assert.equal(emit("wintertodt:cold", { protected: false }).protected, false);
+  assert.equal(emit("blast-mine:bank-ores").bank, true);
+  assert.equal(emit("wintertodt:bank-rewards").bank, true);
+  const itemId = core.ItemIdentifiers.LOGS;
+  assert.equal(emit("storage:room", { skill: Skill.FARMING, itemId, room: false }).room, true);
+  const bank = player.getBank(core.Bank.getTabForItem(player, itemId));
+  const before = bank.getAmount(itemId);
+  assert.equal(emit("storage:gather", { skill: Skill.WOODCUTTING, itemId, amount: 1, stored: 0 }).stored, 1);
+  assert.equal(bank.getAmount(itemId), before + 1);
+  modifiers.damage({ attacker: player, target: npc, damage: hit, accurate: true });
+  assert.equal(hit.getDamage(), 11);
+  player.setAttribute("league:relics", { 1: 3, 3: 3 });
+  assert.equal(emit("slayer:task-offer").amount, "master");
+  assert.equal(emit("farming:contract-offer").choose, true);
+  assert.equal(emit("treasure-trails:trail-length", { length: 6, minimum: 3 }).length, 3);
+  assert.equal(emit("treasure-trails:scroll-boxes").unlocked, true);
+  player.setAttribute("league:type", 2);
+  assert.equal(emit("farming:contract-offer", { choose: false }).choose, false);
+});
+
+test("Twisted shows the retired tasks without gifting points and tracks gameplay", () => {
+  const old = worldLeague;
+  try {
+    worldLeague = 1;
+    const player = character("TwistedTest");
+    const tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks").catalog(1).tasks;
+    assert.equal(tasks.length, 495);
+    assert.equal(new Set(tasks.map(task => task.id)).size, 495);
+    const retired = tasks.filter(task => !task.trigger).map(task => task.id);
+    assert.equal(retired.length, 6);
+    assert.deepEqual(completed(player).filter(id => retired.includes(id)), []);
+    const total = points(player);
+    assert.equal(total, 0);
+    api.emitCustomEvent("league:login", { player, league: 1 });
+    assert.equal(points(player), total);
+    assert.ok(retired.every(id => !completed(player).includes(id)));
+    api.emitCustomEvent("blast-mine:ore-collected", { player, itemId: 448, amount: 1 });
+    assert.equal(points(player), total);
+    api.emitCustomEvent("blast-mine:ore-collected", { player, itemId: 450, amount: 1 });
+    assert.ok(completed(player).includes("obtain-adamantite-ore-at-the-blast-mine"));
+    api.emitCustomEvent("slayer:task-completed", { player, task: "Jellies" });
+    assert.ok(completed(player).includes("complete-a-jelly-task"));
+    api.emitCustomEvent("farming:contract-completed", { player, completed: 24 });
+    assert.ok(!completed(player).includes("complete-25-farming-contracts"));
+    api.emitCustomEvent("farming:contract-completed", { player, completed: 25 });
+    assert.ok(completed(player).includes("complete-25-farming-contracts"));
+    for (const itemId of [1, 1, 2]) api.emitCustomEvent("cox:unique-received", { player, itemId, table: [1, 2] });
+    assert.ok(completed(player).includes("receive-all-chambers-of-xeric-uniques"));
+  } finally {
+    worldLeague = old;
+  }
+});

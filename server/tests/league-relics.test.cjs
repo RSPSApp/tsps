@@ -527,3 +527,32 @@ test("Reloaded (Demonic Pacts, rec 1135): the repick varbits and line on its unl
   hooks.onPlayerLogin({ player: unused, username: "reloadedunused", isNewAccount: false, profile: "league" });
   assert.deepEqual(REPICK.map((id) => unused.sent.varbits.get(id)), [1, 1, 1, 1, 1, 1, 0, 0], "an unused Reloaded marks its tiers again at login");
 });
+
+test("Twisted accepts all fifteen choices and keeps the first pick in each tier", () => {
+  const old = worldLeague;
+  try {
+    worldLeague = 1;
+    for (let slot = 1; slot <= 3; slot++) {
+      const player = character("TwPick" + slot);
+      const choose = index => {
+        hooks[`button:${uid(SIDE_PANEL, 44)}`]({ player });
+        hooks[`button:${uid(RELICS, 22)}`]({ player, slot: index });
+        hooks[`button:${uid(RELICS, 51)}`]({ player });
+      };
+      choose(3);
+      assert.match(player.sent.messages.at(-1), /League Points/);
+      givePoints(player, 5000);
+      choose(3);
+      assert.match(player.sent.messages.at(-1), /previous tier/);
+      assert.equal(player.sent.varbits.get(10050), 0);
+      for (let tier = 0; tier < 5; tier++) {
+        choose(3 * tier + slot - 1);
+        assert.equal(player.sent.varbits.get(10049 + tier), slot);
+        choose(3 * tier + slot % 3);
+        assert.equal(player.getAttribute("league:relics")[tier], slot);
+      }
+    }
+  } finally {
+    worldLeague = old;
+  }
+});

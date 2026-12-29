@@ -54,7 +54,9 @@ function takeOne(player) {
       return true;
     }
   }
-  if (!hasRoom(player, reward)) {
+  const delivery = { player, itemId: reward.id, amount: reward.amount, banked: false };
+  if (!reward.pet) Shared.api()?.emitCustomEvent?.("wintertodt:reward", delivery);
+  if (!delivery.banked && !hasRoom(player, reward)) {
     inventoryFull(player);
     return false;
   }
@@ -63,7 +65,7 @@ function takeOne(player) {
   Round.setRewardsOwed(player, Round.rewardsOwed(player) - 1);
   Round.claimReward(player);
   Shared.spam(player, `You found some loot: ${lootText(reward)}`);
-  player.getInventory().adds(reward.id, reward.amount);
+  if (!delivery.banked) player.getInventory().adds(reward.id, reward.amount);
   player.getInventory().refreshItems();
   Shared.api()?.emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });
   return true;
@@ -93,8 +95,12 @@ function startSearch(player, count) {
     return true;
   }
   if (player.getInventory().getFreeSlots() <= 0) {
-    inventoryFull(player);
-    return true;
+    const request = { player, bank: false };
+    Shared.api()?.emitCustomEvent?.("wintertodt:bank-rewards", request);
+    if (!request.bank) {
+      inventoryFull(player);
+      return true;
+    }
   }
   Shared.startAction(player, "cart", (ticks) => {
     if (ticks % SEARCH_TICKS !== 0) return true;

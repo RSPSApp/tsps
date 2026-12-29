@@ -35,6 +35,7 @@ function init(pluginApi) {
   data = read("league-task-list.json");
   leagues = read("leagues.json").leagues;
   const catalog = read("league-tasks.json");
+  catalog.leagues[1] ??= require("../league/Twisted.LeagueMode").tasks;
   const overlay = read("league-task-triggers.json");
   data.tiers = catalog.tiers;
   places = catalog.places ?? {};

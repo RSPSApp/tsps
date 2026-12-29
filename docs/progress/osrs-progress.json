@@ -94389,9 +94389,9 @@
           "name": "Leagues I - Twisted",
           "tasks": [
             "in-progress",
-            "todo",
-            "todo",
-            "todo"
+            "in-progress",
+            "in-progress",
+            "in-progress"
           ],
           "plugin": {
             "name": "LeagueMode",

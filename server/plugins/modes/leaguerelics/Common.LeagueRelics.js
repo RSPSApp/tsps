@@ -19,6 +19,7 @@ function init(pluginApi) {
   core = pluginApi.core;
   const dir = path.join(__dirname, "..", "data");
   data = JSON.parse(fs.readFileSync(path.join(dir, "league-relics.json"), "utf8"));
+  data.leagues[1] ??= require("../league/Twisted.LeagueMode").relics;
   leagues = JSON.parse(fs.readFileSync(path.join(dir, "leagues.json"), "utf8")).leagues;
 }
 

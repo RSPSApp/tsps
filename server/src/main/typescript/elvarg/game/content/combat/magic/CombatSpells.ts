@@ -367,7 +367,8 @@ export class CombatAncientSpellExtend extends CombatSpell {
 
 /**
  * The staves that cast each god spell (Wiki: Saradomin Strike, Claws of Guthix, Flames of Zamorak): the god staff and
- * the bladed staff of the same god, and for Flames the charged revenant sceptres too.
+ * the bladed staff of the same god, and for Flames the autocasting
+ * revenant sceptres too, with or without ether (the spell page names the (a); the (au) follows the sceptres' own pages).
  */
 const SARADOMIN_STRIKE_STAVES = new Set([ItemIdentifiers.SARADOMIN_STAFF, ItemIdentifiers.STAFF_OF_LIGHT]);
 /** Wiki (Claws of Guthix): a Guthix staff, the void knight mace or the staff of balance. */
@@ -380,6 +381,7 @@ const FLAMES_OF_ZAMORAK_STAVES = new Set([
     ItemIdentifiers.ZAMORAK_STAFF, ItemIdentifiers.STAFF_OF_THE_DEAD, 12902, ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD,
     ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3, ItemIdentifiers.TOXIC_STAFF_DEADMAN_,
     ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_,
+    ItemIdentifiers.THAMMARONS_SCEPTRE_AU_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_,
 ]);
 
 /**

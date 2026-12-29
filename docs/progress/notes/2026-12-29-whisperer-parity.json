@@ -1,0 +1,71 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-29, #11347: the Whisperer (post-quest, Awakened and Desert Treasure II's own fight) was brought closer to live in sanity, realm changes, volleys, tentacles, the bind and melee, the three specials, presentation and the Awakened numbers (docs/whisperer.md). The Odd Figure returns after 15 ticks, as recorded, and a rebuilt scene's locs now go out before the NPC sync for every area. Sources: ordinary-world recordings (revision 243, kept private) and rsprox 3281, 3285, 3299 (revision 234, Grid Master) and 1703 (revision 226). Parts of the latest changes were smoke tested in game; none were recorded again. Checked by server/tests/whisperer.test.cjs, whisperer-quest-boss.test.cjs, whisperer-loot.test.cjs and scene-rebuild-locs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/whisperer/Fight.Whisperer.js",
+    "server/plugins/bosses/whisperer/Specials.Whisperer.js",
+    "server/tests/scene-rebuild-locs.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "whisperer-ordinary-world-parity",
+        "name": "The Whisperer's fight against recordings",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3281",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-17",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Realm fades (t2638-t2642), lost souls' colours (t2919), screech columns and timing, the enrage (t2729-t2736)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3281"
+          },
+          {
+            "id": "3285",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-16",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Columns and their locs (t20976-t20991), seed stomps (t20938-t20943), chase melees, an Awakened partial chant (t23359)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3285"
+          },
+          {
+            "id": "3299",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-18",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "An Awakened kill: columns, tentacle patterns, chant and seed lengths, the prayer drain (t15437-t15987)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3299"
+          },
+          {
+            "id": "1703",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tentacle hit at spawn +3 (t15857), the HUD maximum kept through the enrage (t15846-t16259)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1703"
+          }
+        ],
+        "uncovered": [
+          "An ordinary-world full soul chant and failed leeches: no recording."
+        ]
+      }
+    ]
+  }
+}

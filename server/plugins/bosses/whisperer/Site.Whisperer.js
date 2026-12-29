@@ -1,7 +1,7 @@
 const { died } = require("../../world/Landing");
 const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 const Common = require('./Common.Whisperer');
-const { Fight } = require('./Fight.Whisperer');
+const { Fight, canFreeze } = require('./Fight.Whisperer');
 const Travel = require('./Travel.Whisperer');
 const Records = require('./Records.Whisperer');
 const sessions = Common.sessions;
@@ -13,6 +13,10 @@ function areaClass() {
     return AreaClass;
   const { PrivateArea, Boundary } = Common.core;
   AreaClass = class WhispererCathedral extends PrivateArea {
+    /** A freeze on her during a chase is the fight's to time (Fight.freezeBoss). */
+    canFreeze(character, source) {
+      return canFreeze(character, source);
+    }
     constructor(session) {
       const [minX, maxX, minY, maxY, plane] = Common.data.site.arena, offset = Common.data.site.realmOffset;
       super([new Boundary(minX, maxX, minY, maxY, plane), new Boundary(minX - offset, maxX - offset, minY, maxY, plane)]);
@@ -62,6 +66,11 @@ class Session {
     this.area = new (areaClass())(this);
     this.fight = null;
     this.figure = null;
+    /** The world cycle the player arrived in the cathedral: the sanity grid's anchor (ordinary-world run 38 -> 130,
+     *  452 -> 512; 4-tick cadence). */
+    this.startedAt = Common.core.World.getProcessCycle();
+    /** The client's 15065 (whisperer_shadow_realm_visited) state, across fights in this session. */
+    this.visited = false;
   }
   spawn(id, x, y) {
     const npc = Common.api.spawnNpc({ id, x, y, z: 0, owner: this.player, ownerOnly: true, wanderRadius: 0 });
@@ -105,24 +114,44 @@ class Session {
       return;
     this.player.getMovementQueue().reset();
     this.player.performAnimation(new Common.core.Animation(Common.data.animations.pickup));
-    this.start();
-    Common.sound(this.player, Common.data.sounds.disturb);
-    this.player.getPacketSender().sendSong(Common.data.song);
+    // She wakes a tick after the pickup, or its animation swallows the knock-back's (9/9).
+    this.starting = true;
+    Common.later(1, () => {
+      this.starting = false;
+      if (this.ended || this.fight?.alive())
+        return;
+      this.start();
+      Common.sound(this.player, Common.data.sounds.disturb);
+      this.player.getPacketSender().sendSong(Common.data.song);
+    });
   }
   respawn() {
     // An orb buys one awakened kill.
     this.awakened = false;
     respawn(this);
   }
+  /** The nine entrance/exit tentacles, registered per realm so a scene rebuild re-sends them (capture 3285 20981:
+   *  every reachable realm's tentacles appear on its teleport tick; 3281 2670 holds 47584 again after leaving). */
+  setEntrance(id, shadow = false, rotation = null) {
+    const key = shadow ? 'shadow' : 'normal';
+    const current = this.entranceSets?.get(key);
+    if (current?.id === id)
+      return;
+    // Registering over a tile's loc replaces it: live sends the new one alone, with no removal first.
+    this.entranceSets ??= new Map();
+    const offset = shadow ? Common.data.site.realmOffset : 0;
+    const objects = Common.data.objects.entrance.map(([x, y, stored]) =>
+      Common.registerObject(this.area, id, x - offset, y, rotation ?? stored));
+    this.entranceSets.set(key, { id, objects });
+  }
   entrance(id, rotation = null) {
-    const { GameObject, Location } = Common.core;
-    for (const [x, y, stored] of Common.data.objects.entrance)
-      this.player.getPacketSender().sendObject(new GameObject(id, new Location(x, y, 0), 10, rotation ?? stored, this.area));
+    this.setEntrance(id, false, rotation);
   }
   clearEntrance() {
-    const { GameObject, Location } = Common.core;
-    for (const [x, y, stored] of Common.data.objects.entrance)
-      this.player.getPacketSender().sendObjectRemoval(new GameObject(Common.data.objects.exit, new Location(x, y, 0), 10, stored, this.area));
+    for (const set of this.entranceSets?.values() ?? [])
+      for (const object of set.objects)
+        Common.deregisterObject(object);
+    this.entranceSets?.clear();
   }
   end() {
     if (this.ended)
@@ -130,11 +159,16 @@ class Session {
     this.ended = true;
     this.player.setForceMovement(null);
     sessions.delete(this.player);
+    const sanity = this.fight?.sanity;
     this.fight?.stop();
     this.fight = null;
     this.clearEntrance();
+    Common.clearLeftLocs(this);
     this.player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
-    this.player.getPacketSender().sendVarbit(Common.data.sanity.realmVarbit, 0);
+    // A death or an exit resets the sanity HUD before it closes (ordinary-world run 341: sanity 1 -> 100, then
+    // the interface closes).
+    if (sanity != null && sanity < 100)
+      this.player.getPacketSender().sendVarbit(Common.data.sanity.varbit, 100);
     closeSanity(this.player);
     Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
     if (!this.area.isDestroyed())
@@ -312,7 +346,7 @@ function fragmentAction(event) {
     event.player.sendMessage(Common.data.messages.unresponsive);
     return true;
   }
-  fight.setShadow(!fight.shadow);
+  fight.switchRealm(!fight.shadow);
   return true;
 }
 function ketlaVariant({ player, npcId }) {
@@ -344,6 +378,9 @@ function respawn(session) {
   const [x, y] = Common.data.site.boss;
   session.figure = session.spawn(Common.data.npcs.boss, x, y);
   session.figure?.setNpcTransformationId(Common.data.npcs.figure);
+  // The Odd Figure watches the player until disturbed (9/9).
+  session.figure?.setFlag('interaction:keep');
+  session.figure?.setMobileInteraction(session.player);
   session.figure?.performAnimation(new Common.core.Animation(Common.data.animations.figureIdle));
   Common.api.emitCustomEvent('boss-hud:hide', { player: session.player, fade: false, afterTicks: 0 });
 }
@@ -353,7 +390,6 @@ function recover({ player }) {
   if (player.getAttribute(Common.INSIDE_ATTRIBUTE) && !sessionOf(player)) {
     player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
     player.moveTo(Common.location(Common.data.site.outside));
-    player.getPacketSender().sendVarbit(Common.data.sanity.realmVarbit, 0);
     closeSanity(player);
   }
 }

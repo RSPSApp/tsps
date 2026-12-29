@@ -116,7 +116,7 @@ test("a bladed staff's autocast god spell can be cast with it (Wiki), and a plai
     assert.equal(choose(p, slot), spell, `${staff} slot ${slot}`);
     assert.equal(p.getCombat().getAutocastSpell().canCast(p, false), true, `${staff} casts its god spell`);
   }
-  for (const sceptre of [I.THAMMARONS_SCEPTRE_A_, I.ACCURSED_SCEPTRE_A_, I.ZAMORAK_STAFF]) {
+  for (const sceptre of [I.THAMMARONS_SCEPTRE_A_, I.ACCURSED_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_AU_, I.ACCURSED_SCEPTRE_AU_, I.ZAMORAK_STAFF]) {
     const { p } = wielding(t, sceptre);
     runes(p);
     assert.equal(S.FLAMES_OF_ZAMORAK.canCast(p, false), true, `${sceptre} casts Flames of Zamorak`);
@@ -159,7 +159,7 @@ test("the selector's recorded refusals, and no line when it opens", (t) => {
 });
 
 // The variants of the staves with their own lists: Iban's staff (o) and (u) (o) (Wiki: the (o) autocasts the standard
-// book "including Iban Blast"), the Void knight mace (l), Thammaron's/accursed sceptre (a) (cache autocast_spellpos
+// book "including Iban Blast"), the Void knight mace (l), Thammaron's/accursed sceptre (a) and (au) (cache autocast_spellpos
 // wild_cave_*_recol: the standard list and Flames; live sends 664 = 27679, rsprox_transcripts/232/03126.txt) and Last
 // Man Standing's br_sotd, a copy of the Staff of the Dead.
 test("staff variants open their own list and autocast and cast its special spell", (t) => {
@@ -174,6 +174,8 @@ test("staff variants open their own list and autocast and cast its special spell
     [I.VOID_KNIGHT_MACE_L_, I.VOID_KNIGHT_MACE, 19, S.CLAWS_OF_GUTHIX],
     [I.THAMMARONS_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_A_, 20, S.FLAMES_OF_ZAMORAK],
     [I.ACCURSED_SCEPTRE_A_, I.ACCURSED_SCEPTRE_A_, 20, S.FLAMES_OF_ZAMORAK],
+    [I.THAMMARONS_SCEPTRE_AU_, I.THAMMARONS_SCEPTRE_AU_, 20, S.FLAMES_OF_ZAMORAK],
+    [I.ACCURSED_SCEPTRE_AU_, I.ACCURSED_SCEPTRE_AU_, 20, S.FLAMES_OF_ZAMORAK],
     [core.CacheDefinitions.getObjId("br_sotd"), I.STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
   ]) {
     const f = wielding(t, staff);

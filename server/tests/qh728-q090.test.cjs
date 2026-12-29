@@ -158,7 +158,9 @@ function harness({ realObjects = false } = {}) {
   const objectKey = (id, location) => `${id}:${location.x ?? location.getX()},${location.y ?? location.getY()},${location.z ?? location.getZ()}`;
   const testCore = {
     ...core,
-    World:{getItems:()=>players.flatMap(p=>p.drops)},
+    World:{getItems:()=>players.flatMap(p=>p.drops),getProcessCycle:()=>clock},
+    // The lock always gives here; queen-of-thieves-chest.test.cjs has it hold.
+    Misc: Object.create(core.Misc, { getRandom: { value: (max) => max } }),
     TaskManager: { submit: task => pending.push(task) },
     CountdownTask: CountdownStub,
     MapObjects: {
@@ -623,6 +625,11 @@ test('closing the completion scroll beside Lady Shauna brings her last line once
   const p = makePlayer();
   const manager = new DialogueManager(p);
   p.getDialogueManager = () => manager;
+  // The window that is up: the scroll from its opening until the server closes it.
+  p.getInterfaceId = () => {
+    const last = p.log.findLast(([name]) => name === 'sendInterface' || name === 'sendInterfaceRemoval');
+    return last?.[0] === 'sendInterface' ? last[1] : -1;
+  };
   h.quest.setStage(p, 10);
   p.setLocation(1764, 10157, 0);
   h.api.emitCustomEvent('npc-dialogue:action', { player: p, npcId: 7909, stepId: '4FEXH_', handled: false });

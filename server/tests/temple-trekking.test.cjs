@@ -179,3 +179,40 @@ test('each follower is on the side its direction starts from, with a token per r
     assert.deepEqual(Object.keys(Common.data.directions[direction].tokens), ['1', '2', '3']);
   }
 });
+
+test('a revealed ghast keeps to the player: stuck or follower-targeted, it never switches to the follower', () => {
+  const Combat = require('../plugins/minigames/templetrekking/Combat.TempleTrekking');
+  Common.init({
+    core: {
+      CombatFactory: { getMethod: () => ({}) },
+      CombatRange: { canReach: () => false },
+      RegionManager: { canMove: () => false },
+    },
+    emitCustomEvent() {},
+  });
+  const hiddenId = Common.data.events.ghasts.npcs[0];
+  const visibleId = Common.data.events.ghasts.visible[0];
+  const player = { name: 'player' };
+  const follower = { name: 'follower', isRegistered: () => true, getHitpoints: () => 50 };
+  const ghast = (current, stuckTicks = 0) => {
+    const attacks = [];
+    let id = hiddenId;
+    const npc = {
+      __trekRevealed: false, __trekReadyAt: 0, __trekStuckTicks: stuckTicks, __trekLastX: 12, __trekLastY: 10,
+      getId: () => id, isRegistered: () => true, getHitpoints: () => 50,
+      setNpcTransformationId: (next) => { id = next; },
+      getLocation: () => ({ getX: () => 12, getY: () => 10, getZ: () => 0 }),
+      getSize: () => 1,
+      getCombat: () => ({ getTarget: () => current, attack: (t) => attacks.push(t) }),
+    };
+    // The pouch reveal, as pouchOnGhast does it: transform to the visible id, then flag it.
+    npc.setNpcTransformationId(visibleId);
+    npc.__trekRevealed = true;
+    assert.equal(npc.getId(), visibleId, 'the revealed ghast carries its visible id, as in game');
+    Combat.tickCombat({ tickCount: 100, player, npc: follower }, { monsters: new Set([npc]) });
+    return attacks;
+  };
+  assert.deepEqual(ghast(follower), [player], 'revealed ghast leaves the follower for the player');
+  assert.deepEqual(ghast(player, 999), [player], 'stuck revealed ghast stays on the player');
+  assert.equal(ghast(follower)[0], player);
+});

@@ -232,6 +232,7 @@ function enterRoom({ player }) {
 }
 
 function leaveRoom({ player }) {
+  retire(player);
   cancelTake(player);
   inRoom.delete(player);
   waitingToTake.delete(player);
@@ -240,6 +241,7 @@ function leaveRoom({ player }) {
 }
 
 function logout({ player }) {
+  retire(player);
   cancelTake(player);
   inRoom.delete(player);
   Machinery.leave(player);
@@ -277,6 +279,95 @@ function openAnvilGate({ player, objectId }) {
 
 // --- The coffer.
 
+// Money and ore decisions are valid only for the interaction that asked the question.
+// Check before packet routing: selecting a multi prompt otherwise closes a replacement bank.
+const decisions = new Map();
+
+const EMOTES = 216, PRAYER_BOOK = 541;
+
+function actionClick(player, packet) {
+  if (packet?.type === "emote") return true;
+  if (packet?.type !== "widget_action") return false;
+  const { groupId, childId, buttonNum } = packet;
+  return groupId === EMOTES ||
+    (groupId === PRAYER_BOOK && core.PrayerHandler.prayerIdForChild(childId, player) !== null) ||
+    player.getQuickPrayers().constructor.isToggleClick(groupId, childId, buttonNum);
+}
+
+function snapshot(player) {
+  const sender = player.getPacketSender();
+  return { tile: player.getLocation().clone(), serial: player.getTeleportSerial(), mainOpens: player.getInterfaceOpens(),
+    opens: sender.getInterruptibleInterfaceOpens(), mount: sender.getSubInterfaceAt(CHATBOX_TARGET) };
+}
+
+function interrupted(player, entry, packet) {
+  return !player.isRegistered() || taken(player) || player.getForceMovement() != null ||
+    player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT) ||
+    player.getTeleportSerial() !== entry.serial || !player.getLocation().equals(entry.tile) ||
+    player.getMovementQueue().size() > 0 || packet?.type === "move" || packet?.type === "interface_close" ||
+    (packet?.type === "varp_transmit" && packet.varpId === RUN_TOGGLE) ||
+    player.getInterfaceOpens() !== entry.mainOpens || actionClick(player, packet);
+}
+
+function retire(player) {
+  const entry = decisions.get(player);
+  if (!entry) return;
+  decisions.delete(player);
+  const sender = player.getPacketSender();
+  if (entry.action) {
+    if (player.getEnteredAmountAction() !== entry.action) return;
+    if (player.getEnteredSyntaxAction() || sender.getInterruptibleInterfaceOpens() !== entry.opens) {
+      player.setEnteredAmountAction(null);
+    } else sender.abortInputPrompt();
+    return;
+  }
+  if (sender.getChatboxOwner() === entry.owner) {
+    // An unrendered chatbox has no mount. Never close a later rendered replacement.
+    if (!entry.mount && sender.getSubInterfaceAt(CHATBOX_TARGET)) {
+      if (player.getDialogueManager().getOwner() === entry.owner) player.getDialogueManager().reset();
+      return;
+    }
+    sender.closeChatboxFor(entry.owner, entry.mount);
+  }
+  entry.cancel?.();
+}
+
+function checkDecision({ player, packet, targetUid }) {
+  const entry = decisions.get(player);
+  if (!entry) return;
+  const sender = player.getPacketSender();
+  const mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+  const opens = sender.getInterruptibleInterfaceOpens();
+  const sameBox = sender.getChatboxOwner() === entry.owner;
+  // A Continue can mount the foreman's next line or question under the same transcript
+  // owner. Direct subinterface replacements emit interface:opened and never qualify.
+  if (entry.cancel && entry.continued && sameBox && targetUid == null && opens === entry.opens + 1 &&
+      (!mount || mount.groupId === sender.getChatboxGroupId())) {
+    entry.mount = mount;
+    entry.opens = opens;
+    entry.continued = false;
+  }
+  if (interrupted(player, entry, packet) || opens !== entry.opens || mount !== entry.mount ||
+      (entry.action ? player.getEnteredAmountAction() !== entry.action || player.getEnteredSyntaxAction()
+        : !sameBox || sender.hasInputPrompt())) return retire(player);
+  if (entry.cancel && packet?.type === "dialogue_continue") entry.continued = true;
+}
+
+function question(player, title, ...pairs) {
+  retire(player);
+  const sender = player.getPacketSender(), owner = {};
+  function beforeSelect() {
+    checkDecision({ player });
+    if (decisions.get(player)?.owner !== owner) return false;
+    decisions.delete(player);
+    return true;
+  }
+  if (sender.withChatboxOwner(owner, () =>
+    core.MultiChatboxPrompt.showPrompt("BlastFurnace", player, title, pairs, beforeSelect))) {
+    decisions.set(player, { ...snapshot(player), owner });
+  }
+}
+
 function useCoffer({ player }) {
   // Other minigames' "Coffer" locs (Bounty Hunter) fall through to their own handlers.
   const location = player.getLocation();
@@ -290,18 +381,33 @@ function useCoffer({ player }) {
     coinsStatement(player, "There are no coins in the coffer or your inventory.");
     return;
   }
-  pluginApi.sendMultiChatboxPrompt(player, "Select an option",
-    "Deposit coins.", () => askAmount(player, "Deposit how many coins?", depositCoins),
-    "Withdraw coins.", () => askAmount(player, "Withdraw how many coins?", withdrawCoins),
-    "Cancel.", () => player.getPacketSender().sendInterfaceRemoval());
+  // Empty coffer, rev 241 aaf0f478 t66-73. The deposit title counts carried coins.
+  const options = ["Deposit coins.", () => askAmount(player, "Deposit", coins(player), depositCoins)];
+  if (stateOf(player).coffer > 0) {
+    // Withdrawal wording inferred from Deposit. Read the balance when selected, after any tick charges.
+    options.push("Withdraw coins.", () => askAmount(player, "Withdraw", stateOf(player).coffer, withdrawCoins));
+  }
+  question(player, "Select an option", ...options, "Cancel", () => {});
 }
 
-function askAmount(player, title, then) {
-  player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({ execute: (amount) => then(player, Math.floor(Number(amount))) });
+function askAmount(player, verb, available, then) {
+  const title = `${verb} how much? (${core.Misc.insertCommasToNumber(String(available))} coins)`;
+  const action = {
+    execute(amount) {
+      checkDecision({ player });
+      if (decisions.get(player)?.action !== action) return;
+      decisions.delete(player);
+      then(player, Math.floor(Number(amount)));
+    },
+  };
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(title);
+  decisions.set(player, { ...snapshot(player), action });
 }
 
+const FURNACE_HELPER_SCRIPT = 6665;
+const PUT_DOWN_SOUND = 2739;
+const ORE_IN_FURNACE_SOUND = 1054;
 const COFFER_SOUND = 2115;
 /** The deposit box's coin pile: coins_100, the obj live draws whatever the total. */
 const COINS_100 = 1001;
@@ -314,7 +420,7 @@ function depositCoins(player, amount) {
   syncCoffer(player);
   // A deposit sounds synth 2115 and shows the new total in an item box with coins_100 (1001):
   // rsprox.com a9829b21d13e470c8fb74998389a0c03 t792, aaf0f478a9954e2ea02b5c8ce10c21a0 (rev 241).
-  player.getPacketSender().sendSound(COFFER_SOUND);
+  player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1).sendSound(COFFER_SOUND);
   const { DialogueChainBuilder, ItemStatementDialogue } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
     COINS_100, `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`)));
@@ -365,10 +471,29 @@ function foremanPaid(request) {
   stateOf(player).permitUntil = Date.now() + FOREMAN_PERMIT_MS;
 }
 
-function payForeman({ player, npc }) {
-  pluginApi.emitCustomEvent("npc-dialogue:start", {
-    player, npc, npcId: core.NpcIdentifiers.BLAST_FURNACE_FOREMAN, variant: "right-click-pay-option", handled: false,
-  });
+function startForeman({ player, npc }, variant) {
+  retire(player);
+  let entry;
+  function beforeSelect() {
+    checkDecision({ player });
+    return !!entry && decisions.get(player) === entry;
+  }
+  const request = { player, npc, npcId: core.NpcIdentifiers.BLAST_FURNACE_FOREMAN, variant, beforeSelect, handled: false };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  const owner = player.getPacketSender().getChatboxOwner();
+  if (request.handled && owner) {
+    entry = { ...snapshot(player), owner, cancel: request.cancel };
+    decisions.set(player, entry);
+  }
+  return request.handled;
+}
+
+function payForeman(event) {
+  return startForeman(event, "right-click-pay-option");
+}
+
+function talkForeman(event) {
+  return startForeman(event, "standard-dialogue");
 }
 
 // --- The conveyor belt and the melting pot.
@@ -438,7 +563,11 @@ function putOre(player, onlyItemId = null) {
     // rsprox rev 241/242 (17 recordings, e.g. 1001645 tick 126); Leagues rev 227-234 said "All your ore ...".
     spam(player, "Your ore goes onto the conveyor belt.");
   }
-  if (moved) syncContents(player);
+  if (moved) {
+    // e5f91789 t164 and 24d1d2a7 t52: once for placing the load.
+    player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1).sendSound(PUT_DOWN_SOUND);
+    syncContents(player);
+  }
 }
 
 function putOreOnBelt({ player }) {
@@ -464,9 +593,9 @@ function useOreOnBelt({ player, itemId }) {
 function checkPot({ player }) {
   const { ores } = stateOf(player);
   // Prompt wording is ours; no live capture of this menu yet.
-  pluginApi.sendMultiChatboxPrompt(player, "Melting pot",
+  question(player, "Melting pot",
     "Check contents.", () => listPages(player, ORES.map((ore) => `${itemName(ore.item)}: ${ores[ore.item] ?? 0}`)),
-    "Empty the furnace.", () => pluginApi.sendMultiChatboxPrompt(player, "Destroy all ore in the furnace?",
+    "Empty the furnace.", () => question(player, "Destroy all ore in the furnace?",
       "Yes, destroy it.", () => emptyPot(player), "No.", () => {}),
     "Cancel.", () => player.getPacketSender().sendInterfaceRemoval());
 }
@@ -564,18 +693,28 @@ function cancelTake(player) {
   else player.setCreationMenu(null); // A replacement dialogue already owns the chatbox.
 }
 
+function checkWait({ player, packet }) {
+  const wait = waitingToTake.get(player);
+  if (!wait) return;
+  const sender = player.getPacketSender();
+  if (interrupted(player, wait, packet) || sender.hasInputPrompt() ||
+      sender.getInterruptibleInterfaceOpens() !== wait.opens ||
+      sender.getSubInterfaceAt(CHATBOX_TARGET) !== wait.mount) waitingToTake.delete(player);
+}
+
 function checkTake({ player, packet }) {
+  checkWait({ player, packet });
   const entry = takeMenus.get(player);
   if (!entry) return;
   const sender = player.getPacketSender();
-  if (!player.isRegistered() || taken(player) || player.getForceMovement() != null ||
-      player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT) ||
-      player.getTeleportSerial() !== entry.serial || !player.getLocation().equals(entry.tile) ||
-      sender.getInterruptibleInterfaceOpens() !== entry.opens || sender.hasInputPrompt() ||
-      (packet?.type === "varp_transmit" && packet.varpId === RUN_TOGGLE)) cancelTake(player);
+  if (interrupted(player, entry, packet) || sender.hasInputPrompt() ||
+      sender.getInterruptibleInterfaceOpens() !== entry.opens ||
+      sender.getSubInterfaceAt(CHATBOX_TARGET) !== entry.mount) cancelTake(player);
 }
 
 function stopTakes() {
+  waitingToTake.clear();
+  for (const player of decisions.keys()) retire(player);
   for (const player of takeMenus.keys()) cancelTake(player);
 }
 
@@ -583,7 +722,7 @@ function takeBars({ player }) {
   const state = stateOf(player);
   const coming = !Object.values(state.bars).some((count) => count > 0) && barsComing(player);
   if (dispenserState(player) === DISPENSER_POURING || coming) {
-    waitingToTake.set(player, player.getLocation());
+    waitingToTake.set(player, snapshot(player));
     return;
   }
   waitingToTake.delete(player);
@@ -604,6 +743,9 @@ function takeBars({ player }) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
+  // A lone bar goes straight to the receipt (4b72f2d7 t72, 779bb087 t2082).
+  // One free slot alone does not make the stored quantity one.
+  if (bars.length === 1 && state.bars[bars[0]] === 1) return take(player, bars[0], 1);
   const maxAmount = Math.min(player.getInventory().getFreeSlots(), Math.max(...bars.map((id) => state.bars[id])));
   // rsprox rev 241/242: "What would you like to take?" when several metals wait (1001645 tick 168).
   const title = bars.length > 1 ? "What would you like to take?" : "How many would you like to take?";
@@ -613,8 +755,7 @@ function takeBars({ player }) {
   const sender = player.getPacketSender();
   sender.sendCreationMenu(menu);
   if (player.getCreationMenu?.() === menu) {
-    takeMenus.set(player, { menu, serial: player.getTeleportSerial(), tile: player.getLocation().clone(),
-      opens: sender.getInterruptibleInterfaceOpens(), mount: sender.getSubInterfaceAt(CHATBOX_TARGET) });
+    takeMenus.set(player, { menu, ...snapshot(player) });
   }
 }
 
@@ -701,6 +842,8 @@ function readGauge({ player }) {
 // --- The furnace's clock: the coffer, the belt and the dispensers.
 
 function tickBelt() {
+  if (!belt.length) return;
+  const landed = new Set();
   for (const ore of [...belt]) {
     if (!Machinery.beltRunning() || Machinery.automated() && stateOf(ore.player).coffer === 0) {
       // Ours: drop a wait for the stalled load, but preserve a wait for bars already pouring.
@@ -724,6 +867,9 @@ function tickBelt() {
     const state = stateOf(ore.player);
     state.conveyor.splice(state.conveyor.indexOf(ore.load), 1);
     state.ores[ore.load.item] = (state.ores[ore.load.item] ?? 0) + ore.load.count;
+    // Several ore types from the same click ride separate NPCs.
+    if (!landed.has(ore.player)) ore.player.getPacketSender().sendSound(ORE_IN_FURNACE_SOUND);
+    landed.add(ore.player);
     syncContents(ore.player);
     if (belt.some((other) => other.player === ore.player)) continue;
     smelt(ore.player);
@@ -749,11 +895,8 @@ function tickDispensers() {
 function pourFinished(player) {
   setDispenser(player, DISPENSER_HOT);
   if (wearsColdGloves(player)) cool(player);
-  const from = waitingToTake.get(player);
-  if (!from) return;
-  waitingToTake.delete(player);
-  // Ours: walking off cancels the wait; without gloves the early Take gets the molten box.
-  if (!player.getLocation().equals(from) || player.getMovementQueue().size() > 0) return;
+  checkWait({ player });
+  if (!waitingToTake.delete(player)) return;
   // Ours: a dialogue or interface opened meanwhile is left alone.
   if (player.getDialogueManager().isActive?.() || (player.getInterfaceId?.() ?? -1) >= 0) return;
   takeBars({ player });
@@ -771,6 +914,8 @@ function tickCoffers() {
 
 /** Dispensers before the belt, so bars poured this tick start counting next tick. */
 function tick() {
+  for (const player of decisions.keys()) checkDecision({ player });
+  for (const player of waitingToTake.keys()) checkWait({ player });
   for (const player of takeMenus.keys()) checkTake({ player });
   Machinery.tick();
   tickCoffers();
@@ -806,6 +951,8 @@ function attachFurnace(api) {
   api.persistAttribute(STATE_ATTRIBUTE);
   api.onServerStartup(start);
   api.onServerShutdown(stopTakes);
+  api.onCustomEvent("player:input", checkDecision);
+  api.onCustomEvent("interface:opened", checkDecision);
   api.onCustomEvent("player:input", checkTake);
   api.onCustomEvent("interface:opened", checkTake);
   api.onPlayerLogout(logout);
@@ -830,7 +977,7 @@ function attachFurnace(api) {
   api.onItemOnObject("Lead ore", "Conveyor belt", useOreOnBelt);
   api.onItemOnObject("Nickel ore", "Conveyor belt", useOreOnBelt);
   api.onItemOnObject(coolWithWater);
-  api.onNpcInteraction("Blast Furnace Foreman", { Pay: payForeman });
+  api.onNpcInteraction("Blast Furnace Foreman", { Pay: payForeman, "Talk-to": talkForeman });
   api.onNpcDialogueCondition(foremanCondition);
   api.onCustomEvent("npc-dialogue:line", foremanPaid);
 }

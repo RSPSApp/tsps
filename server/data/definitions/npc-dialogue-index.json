@@ -112557,60 +112557,6 @@
       ]
     }
   ],
-  "12105": [
-    {
-      "page": "Transcript:Elias White",
-      "variants": [
-        "standard-dialogue",
-        "standard-dialogue-after-defender-of-varrock",
-        "historical-dialogue",
-        "historical-dialogue-subsequent-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Defender of Varrock",
-      "variants": [
-        "organised-zombies-talking-to-elias-white",
-        "organised-zombies-talking-to-elias-white-after-starting-the-quest",
-        "organised-zombies-talking-to-elias-white-after-starting-the-quest-talking-to-elias-again",
-        "organised-zombies-talking-to-elias-white-after-starting-the-quest-leaving-the-tracking-area",
-        "organised-zombies-talking-to-elias-white-while-he-is-following-the-player",
-        "organised-zombies-talking-to-elias-white-after-discovering-the-footprints",
-        "organised-zombies-inspecting-the-plant-north-of-the-jolly-boar-inn",
-        "organised-zombies-inspecting-the-plant-with-the-grubby-key",
-        "organised-zombies-destroying-the-grubby-key",
-        "organised-zombies-talking-to-elias-white-while-he-is-following-the-player-after-finding-the-key",
-        "organised-zombies-opening-the-trapdoor",
-        "organised-zombies-opening-the-trapdoor-talking-to-elias-after-opening-the-trapdoor",
-        "organised-zombies-talking-to-elias-white-in-the-jolly-boar-inn-after-opening-the-trapdoor",
-        "organised-zombies-entering-the-open-trapdoor-while-elias-is-following",
-        "the-infamous-necromancer-upon-entering-zemouregal-s-base",
-        "the-infamous-necromancer-talking-to-elias-after-entering-the-dungeon",
-        "the-infamous-necromancer-looking-over-the-first-balcony",
-        "the-sacred-forge-talking-to-elias-white",
-        "the-sacred-forge-talking-to-elias-white-or-captain-rovin-after-moving-upstairs-talking-to-elias-again",
-        "the-true-descendant-returning-to-elias-or-rovin",
-        "the-true-descendant-returning-to-elias-or-rovin-talking-to-elias-or-rovin-again",
-        "the-true-descendant-talking-to-elias-or-rovin-after-talking-to-reldo",
-        "the-true-descendant-talking-to-elias-or-rovin-after-finding-the-list",
-        "the-true-descendant-talking-to-elias-or-rovin",
-        "post-quest-dialogue-elias-white"
-      ]
-    },
-    {
-      "page": "Transcript:The Curse of Arrav",
-      "variants": [
-        "starting-the-quest",
-        "tomb-raiding-talking-to-elias-again",
-        "fort-invasion-talking-to-elias",
-        "fort-invasion-talking-to-elias-again",
-        "heart-heist-talking-to-elias",
-        "heart-heist-meeting-elias-at-the-base",
-        "heart-heist-talking-to-elias-again",
-        "heart-heist-escaping-and-finishing-up"
-      ]
-    }
-  ],
   "12109": [
     {
       "page": "Transcript:Tool Leprechaun",

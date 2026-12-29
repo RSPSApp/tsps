@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Curse of Arrav",
+  "note": "2026-12-29, branch fix/arrav-talk: Elias White's first talk plays one greeting, and Arrav at the fort no longer uses Elias's dialogue. Verified by server/tests/curse-of-arrav-arrav-index.test.cjs, server/tests/curse-of-arrav-first-talk.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/curse-of-arrav-arrav-index.test.cjs",
+    "server/tests/curse-of-arrav-first-talk.test.cjs"
+  ]
+}

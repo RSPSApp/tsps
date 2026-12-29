@@ -54,7 +54,7 @@ function konarPool(e) {
     if (!range || level < (range[2] ?? 1)) continue;
     if (skills.getCombatLevel() > 50 && ["cows", "sand crabs"].includes(task.name)) continue;
     const base = e.entries.find(row => row.task.id === task.id);
-    entries.push({ ...base, masterId: KONAR, task, min: range[0], max: range[1], weight: 1, areaRows: [] });
+    entries.push({ ...base, masterId: KONAR, task, min: range[0], max: range[1], weight: 1, areaRows: base?.areaRows ?? [] });
   }
   e.entries = entries;
 }

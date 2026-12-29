@@ -114,8 +114,8 @@ function smallBrazierAttack(index, ctx) {
     Effects.areaSound(Shared.SOUND.BRAZIER_OUT, c.corner.brazier, BRAZIER_SOUND_RADIUS);
     ctx.broadcast();
     for (const player of ctx.players()) {
-      if (Shared.actionOf(player) !== `feed:${index}` || protectedFromCold(player)) continue;
-      Shared.stopAction(player);
+      if (Shared.actionOf(player) !== `feed:${index}`) continue;
+      if (!protectedFromCold(player)) Shared.stopAction(player);
       player.sendMessage(GONE_OUT_MESSAGE);
     }
   });

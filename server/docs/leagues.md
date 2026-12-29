@@ -93,7 +93,18 @@ Raid unique collection starts with drops recorded by this version.
 Spirit of Dinh triples Wintertodt reward points and Arcane Courier banks
 cart rewards using the current Wintertodt system instead of the old crates.
 
-The historical task names, scoring and relic order in `Twisted.LeagueMode.js`
+Konar keeps each matched assignment's location list. Arcane Courier converts
+Blast Mine and Wintertodt notes to ordinary bank items. Spirit of Dinh protects
+feeders from interruption while still reporting an extinguished brazier.
+
+The task generator reads the ordered rows in `scripts/twisted-tasks.tsv`.
+To rebuild just Twisted from the server directory, copy the existing
+`plugins/modes/data/league-tasks.json` to a baseline file outside the checkout and run
+`yarn generate:league-tasks --twisted-only --preserve-offline-from <file> --baseline-sha256 <sha256>`.
+Repeat with `--check` to verify the output. Keep existing row order and IDs.
+Hand-authored triggers live in `league-task-triggers.json`, relics and effects in `league-relics.json`.
+
+The historical task names, scoring and relic order
 are adapted from the OSRS Wiki contributors’ [Twisted tasks](https://oldschool.runescape.wiki/w/Twisted_League/Tasks)
 and [Twisted relics](https://oldschool.runescape.wiki/w/Twisted_League/Relics).
 Those adapted tables are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).

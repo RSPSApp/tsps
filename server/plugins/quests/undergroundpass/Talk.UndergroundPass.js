@@ -578,10 +578,11 @@ function register(api, common) {
     // only inside his has-enough-coins branch.
     if (event.kind === "message" && event.stepId === STEP.KLANK_PAGE_SALE) {
       if (common.freeSlots(player) < 1) {
-        // Show the refusal box ourselves, then end: the runtime's end check runs before
-        // its own box presentation, and the sale lines after this step must not play.
-        api.core.StatementDialogue?.send?.(player, "Klank tries to give you some gauntlets but you don't have enough room for them.", false);
-        event.end = true;
+        // The refusal as its own box, staying open until Continue; handled stops the sale lines after this step.
+        player.getDialogueManager().startDialogues(
+          new api.core.DialogueChainBuilder().add(new api.core.StatementDialogue(0, "Klank tries to give you some gauntlets but you don't have enough room for them."))
+        );
+        event.handled = true;
         return;
       }
       if (coins(player) >= KLANK_PRICE) {

@@ -49,18 +49,39 @@ test("a buyer without 5,000 coins is refused and keeps their coins", async (t) =
   assert.ok(!f.player.getInventory().contains(1495));
 });
 
-test("with a full pack the sale is refused and nothing is charged", async (t) => {
+test("with a full pack the sale is refused, the box stays open until Continue, and nothing is charged", async (t) => {
   const f = h.actor(t, { at: PLAYER_TILE, stage: h.quest().completionValue });
   f.player.getInventory().add(new h.core.Item(995, 5001));
   const inv = f.player.getInventory();
   for (let i = 0; i < inv.capacity(); i++) if (!inv.getItems()[i] || inv.getItems()[i].getId() === -1) inv.setItem(i, new h.core.Item(386, 1));
   assert.equal(inv.getFreeSlots(), 0, "pack is full");
   const npc = h.spawn(f, KLANK, LAIR_TILE);
-  const lines = await h.converse(f, () => h.talk(f, npc), ["Have you anymore gauntlets?", "Okay then, I'll take a pair."]);
-  assert.ok(f.messages.some((m) => m.text.includes("don't have enough room for them")), JSON.stringify(f.messages));
-  assert.ok(!lines.some((line) => line.includes("Klank sells you some gauntlets.")), JSON.stringify(lines));
-  assert.ok(!lines.some((line) => line.includes("There you go")), JSON.stringify(lines));
-  assert.ok(!f.messages.some((m) => m.text.includes("Klank sells you some gauntlets.")), JSON.stringify(f.messages));
+  await h.talk(f, npc);
+  const manager = f.player.getDialogueManager();
+  const refusal = (cur) => cur?.getText?.()?.includes("don't have enough room for them");
+  // Drive the two menus without continuing lines, until the refusal box is current.
+  for (const pick of ["Have you anymore gauntlets?", "Okay then, I'll take a pair."]) {
+    for (let i = 0; i < 300 && !refusal(manager.getCurrent()); i++) {
+      const line = h.shown(f);
+      if (line?.who === "menu") { await h.choose(f, pick); break; }
+      if (!line) h.tick(f);
+      else await h.continueLine(f);
+    }
+  }
+  for (let i = 0; i < 60 && !refusal(manager.getCurrent()); i++) {
+    const line = h.shown(f);
+    if (line && line.who !== "menu") await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.ok(refusal(manager.getCurrent()), `refusal box open: ${manager.getCurrent()?.getText?.()}`);
+  for (let i = 0; i < 5; i++) h.tick(f);
+  assert.ok(refusal(manager.getCurrent()), "refusal box stays open until Continue");
+  assert.equal(f.player.getInventory().getAmount(995), 5001);
+  assert.ok(!f.player.getInventory().contains(1495));
+  await h.continueLine(f);
+  for (let i = 0; i < 20 && manager.getCurrent(); i++) h.tick(f);
+  assert.equal(manager.getCurrent(), undefined, "Continue closes the refusal box");
+  assert.ok(!f.said.some((s) => s.text.includes("Klank sells you some gauntlets.")), JSON.stringify(f.said));
   assert.equal(f.player.getInventory().getAmount(995), 5001);
   assert.ok(!f.player.getInventory().contains(1495));
 });

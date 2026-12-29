@@ -12,6 +12,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 const { dispatchClientMessages } = require("../dist/net/NetworkBuilder");
+const { _test: FairyRingsTest } = require("../plugins/world/FairyRings.plugin");
 
 const DIALS = 398;
 const CONFIRM = 26;
@@ -30,9 +31,6 @@ const widget = (group, child) => ({
   type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child,
   buttonNum: 1, opId: 1, slot: -1, itemId: -1,
 });
-const stowaways = (core, id) => [...core.World.getNpcs()]
-  .filter((npc) => npc?.getRealId?.() === id || npc?.getId?.() === id);
-
 async function ringPlayer(t, from, seed = 0, mocks = true) {
   const s = await scenario(t, {
     at: from,
@@ -133,6 +131,8 @@ test("AJS brings a penguin through to DLR as recorded", async (t) => {
   const penguin = (frame) => frame.npcs.find((n) => n.id === 2063);
   assert.deepEqual(penguin(frames[spawn]).at, DLR.tile);
   assert.equal(penguin(frames[spawn]).face, s.core.Direction.SOUTH.getId());
+  // The unobstructed recorded diagonal (the live world's static badger at 2210,3097 blocks the
+  // corner, making that third step 2211,3096; this test world has no static spawns).
   assert.deepEqual([
     penguin(frames[spawn + 1]).at,
     penguin(frames[spawn + 2]).at,
@@ -278,6 +278,34 @@ test("DIQ with no hired servant brings no invented default stowaway", async (t) 
   assert.equal(frames.some((f) => f.npcs.length > 0), false, "no servant without one hired");
 });
 
+test("a same-destination trip to DLR still rolls DLR's badger (Wiki: same destination)", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  await openDials(s, DLR.tile);
+  const frames = await trip(s, "DLR");
+  assert.ok(frames.every((f) => f.at.join(",") === DLR.tile.join(",")), "the player stays on DLR");
+  const spawn = frames.findIndex((f) => f.npcs.some((n) => n.id === 2126));
+  assert.ok(spawn >= 0, "the same-destination trip still brings DLR's badger");
+  const badger = frames[spawn].npcs.find((n) => n.id === 2126);
+  assert.deepEqual(badger.at, DLR.tile);
+  assert.equal(badger.face, s.core.Direction.SOUTH.getId());
+  assert.equal(frames[spawn + 10].npcs.length, 0, "gone ten ticks after appearing");
+});
+
+test("an invalid code from DLR rolls DLR's badger and stays on DLR (Wiki: invalid code)", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  const invalid = ["A", "B", "C", "D"]
+    .flatMap((a) => ["I", "J", "K", "L"].flatMap((b) => ["P", "Q", "R", "S"].map((c) => a + b + c)))
+    .find((code) => !FairyRingsTest.rings().get(code)?.destination);
+  assert.ok(invalid, "some combination has no ring");
+  await openDials(s, DLR.tile);
+  const frames = await trip(s, invalid);
+  assert.ok(frames.every((f) => f.at.join(",") === DLR.tile.join(",")), "the invalid code leaves the player on DLR");
+  const spawn = frames.findIndex((f) => f.npcs.some((n) => n.id === 2126));
+  assert.ok(spawn >= 0, "the invalid code still brings DLR's badger");
+  assert.deepEqual(frames[spawn].npcs.find((n) => n.id === 2126).at, DLR.tile);
+  assert.equal(frames[spawn + 10].npcs.length, 0, "gone ten ticks after appearing");
+});
+
 test("a locked code refused back onto DLR still rolls DLR's badger (our documented choice)", async (t) => {
   const s = await ringPlayer(t, DLR.north, 0);
   await openDials(s, DLR.tile);
@@ -286,4 +314,15 @@ test("a locked code refused back onto DLR still rolls DLR's badger (our document
   const spawn = frames.findIndex((f) => f.npcs.some((n) => n.id === 2126));
   assert.ok(spawn >= 0, "the refusal back onto DLR still brings its badger");
   assert.deepEqual(frames[spawn].npcs.find((n) => n.id === 2126).at, DLR.tile);
+});
+
+test("DIQ with no ring in the player's house is refused back onto DLR and still rolls its badger (our documented choice)", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  await openDials(s, DLR.tile);
+  const frames = await trip(s, "DIQ");
+  assert.ok(frames.every((f) => f.at.join(",") === DLR.tile.join(",")), "the no-ring refusal leaves the player on DLR");
+  const spawn = frames.findIndex((f) => f.npcs.some((n) => n.id === 2126));
+  assert.ok(spawn >= 0, "the no-ring refusal back onto DLR still brings its badger");
+  assert.deepEqual(frames[spawn].npcs.find((n) => n.id === 2126).at, DLR.tile);
+  assert.equal(frames[spawn + 10].npcs.length, 0, "gone ten ticks after appearing");
 });

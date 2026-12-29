@@ -392,7 +392,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (hasItem(player, ITEM.antiDragonShield)) player.getInventory().deleteNumber(ITEM.antiDragonShield, 1);
     else {
       equipment.setItem(api.core.Equipment.SHIELD_SLOT, new api.core.Item(-1, 0));
-      equipment.refreshItems({ equipped: true, itemId: ITEM.antiDragonShield, slot: api.core.Equipment.SHIELD_SLOT });
+      equipment.refreshItems();
       api.core.BonusManager.update(player);
       player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
     }

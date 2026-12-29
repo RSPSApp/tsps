@@ -144,8 +144,8 @@ test("a worn anti-dragon shield is taken in the exchange, with the equipment upd
   assert.equal(f.inv.getAmount(I().COINS), 750000);
   assert.equal(f.inv.getAmount(I().DRACONIC_VISAGE), 0);
   assert.equal(f.player.getEquipment().get(core.Equipment.SHIELD_SLOT)?.getId?.() ?? -1, -1, "worn shield consumed");
-  assert.ok(refreshes.some((change) => change?.equipped === true && change?.slot === core.Equipment.SHIELD_SLOT && change?.itemId === I().ANTI_DRAGON_SHIELD),
-    `equipment refresh sent: ${JSON.stringify(refreshes)}`);
+  assert.ok(refreshes.some((change) => change === undefined), `plain equipment refresh sent: ${JSON.stringify(refreshes)}`);
+  assert.ok(!refreshes.some((change) => change?.equipped === true), "no equip event announced for a removal");
   assert.equal(f.inv.getAmount(I().DRAGONFIRE_SHIELD_2), 1);
 });
 

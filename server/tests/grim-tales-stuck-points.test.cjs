@@ -366,6 +366,16 @@ test("leaving Sylas's final line before Continue keeps the quest unfinished", as
   assert.equal(f.player.getInventory().getAmount(11200), 0);
 });
 
+test("the drain pipe before the quest starts is only talked into sillily, and will not be climbed (rsprox 3243 t1119/t1167)", async (t) => {
+  const f = actor(t, 0, [2966, 3464, 0]);
+  await clickObject(f, { id: 24723, x: 2966, y: 3465 }, 1);
+  assert.ok(heard(f).includes("You talk into the drain pipe. You feel a bit silly."), heard(f).join(" / "));
+  assert.equal(h.shown(f), null, "no Rupert dialogue before the quest");
+  await clickObject(f, { id: 24723, x: 2966, y: 3465 }, 3);
+  assert.ok(heard(f).includes("The drain pipe is much too old and rusty to climb. You decide not to risk using it."), heard(f).join(" / "));
+  assert.deepEqual(where(f), [2966, 3464, 0]);
+});
+
 test("Sylas needs the helmet slot to remain free through Continue", async t => {
   const f = await finalLine(t);
   const inv = f.player.getInventory();

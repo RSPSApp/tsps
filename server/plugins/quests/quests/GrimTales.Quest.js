@@ -1476,6 +1476,17 @@ module.exports = function registerGrimTalesQuest(api) {
     if (objectId === DRAIN_PIPE_OBJECT_ID) {
       if (event.clickType === 3) {
         if (beardHangs(player)) climbBeard(event);
+        else if (!quest.isStarted(player)) {
+          // Before the quest: the rusty pipe takes no climb (rsprox 3243 t1167, the tick after the click).
+          event.handled = true;
+          api.core.StatementDialogue.send(player, "The drain pipe is much too old and rusty to climb. You decide not to risk using it.");
+        }
+        return;
+      }
+      if (!quest.isStarted(player)) {
+        // Before the quest there is nobody to talk to (rsprox 3243 t1119): the player feels silly.
+        event.handled = true;
+        player.sendMessage("You talk into the drain pipe. You feel a bit silly.");
         return;
       }
       talkIntoPipe(event);

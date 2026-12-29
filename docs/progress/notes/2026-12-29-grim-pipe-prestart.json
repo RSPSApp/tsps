@@ -1,0 +1,35 @@
+{
+  "item": "Quests/Grim Tales",
+  "note": "2026-12-29, branch fix/grim-pipe-prestart: before the quest is started, talking into the drain pipe (24723) sends the silly gamemessage (rsprox 3243 t1119) and climbing it sends the rusty-pipe mesbox (t1167), instead of Rupert's intro dialogue. Started-quest pipe behaviour is unchanged. Verified by server/tests/grim-tales-stuck-points.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GrimTales.Quest.js",
+    "server/tests/grim-tales-stuck-points.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3243",
+            "visibility": "public",
+            "revision": 233,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Clicking the pipe (24723) at t1117: t1119 gamemessage You talk into the drain pipe. You feel a bit silly. (Grim Tales not started.)",
+              "Climbing the pipe at t1166: t1167 mesbox The drain pipe is much too old and rusty to climb. You decide not to risk using it."
+            ],
+            "excerptRef": "https://rsprox.net/download/3243"
+          }
+        ],
+        "notes": "Only the not-started case is claimed; the started quest's pipe talks and beard climbs are unchanged.",
+        "uncovered": [
+          "Pipe talk and climb attempts after starting but before Rupert lets his beard down are not recorded."
+        ]
+      }
+    ]
+  }
+}

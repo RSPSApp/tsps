@@ -1,0 +1,43 @@
+{
+  "item": "Economy, trading & banking/Bank PIN",
+  "note": "2026-12-29, branch fix/bankpin-correct-sound: a correct Bank PIN now plays synth 2274 with \"You have correctly entered your PIN.\" on both the bank's own lock (Settings.canBank) and every guarded feature (Guard) — recording 3949 (rev 236, world 420) t359 for the bank and recording 689 (rev 229, world 367) for the Grand Exchange guard. Wrong entries keep synth 2277. Verified by server/tests/bank-pin.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/bankpin/Keypad.BankPin.js",
+    "server/plugins/interface/bankpin/Guard.BankPin.js",
+    "server/plugins/interface/bankpin/Settings.BankPin.js",
+    "server/tests/bank-pin.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "animations-and-sounds",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "236/3949",
+            "visibility": "local",
+            "revision": 236,
+            "captureDate": null,
+            "worldActivity": "normal world 420",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Correct PIN at the bank (t359): \"You have correctly entered your PIN.\" with synth 2274 on the same tick the bank opens."
+            ]
+          },
+          {
+            "id": "229/689",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Correct PIN for the Grand Exchange clerk's guard: \"You have correctly entered your PIN.\" with synth 2274 (t37)."
+            ]
+          }
+        ],
+        "notes": "Synth 2274 plays on a correct PIN for the bank and for guarded features; the wrong-entry sound (2277) was already recorded. Keypad open/close sounds beyond the confirm keypad's 1040 remain as they were."
+      }
+    ]
+  }
+}

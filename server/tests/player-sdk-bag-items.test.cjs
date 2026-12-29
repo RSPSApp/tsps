@@ -45,4 +45,5 @@ test("the inventory with the bank notes left out: a note has the item's name and
   const ids = (options) => bot.sdk.client.read.getInventory(options).map(({ id }) => id);
   assert.deepEqual(ids(), [SPADE, note]);
   assert.deepEqual(ids({ notes: false }), [SPADE]);
+  assert.deepEqual([SPADE, note].map(bot.sdk.data.cache.isBankNote), [false, true]);
 });

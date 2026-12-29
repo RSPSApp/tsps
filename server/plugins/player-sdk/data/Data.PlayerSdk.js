@@ -237,6 +237,8 @@ function build(core) {
         potion: require("./DataServer.PlayerSdk").potionEffect(itemId),
       } : null;
     },
+    /** Whether an item is a bank note, which a client draws on a slip of paper: it has the item's name and none of its uses. */
+    isBankNote: (itemId) => core.ItemDefinition.forId(itemId)?.isNoted?.() === true,
     /**
      * Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. With `questDone(name)`,
      * the quest it is worn after too (a rune platebody, a dragon scimitar); without it only the levels are judged.

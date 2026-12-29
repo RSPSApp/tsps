@@ -45,11 +45,6 @@ function itemName(core, id) {
   return core.ItemDefinition.forId(id)?.getName?.() ?? `item ${id}`;
 }
 
-/** Whether an item is a bank note, which a client draws on a slip of paper. */
-function isBankNote(core, id) {
-  return core.ItemDefinition.forId(id)?.isNoted?.() === true;
-}
-
 let itemIndex = null;
 /**
  * Item ids by lower-case name, first unnoted id for each name (cache order), built once on first use.
@@ -528,7 +523,7 @@ module.exports = {
   reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, examineWorldEntity, interactionStop, face, localTrigger,
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
-  itemName, isBankNote, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
+  itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
   inventorySubOption, useItemOn, dropItem, unequip, bankUnequip, inventoryActions, prayerId, togglePrayer, specialAttack, combatStyle,
   setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
   chooseDialogueOption, creationMenuPick, furnitureMenuPick, roomMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear, bankConsume,

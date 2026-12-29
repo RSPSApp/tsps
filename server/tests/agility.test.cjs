@@ -895,6 +895,17 @@ test("Mount Karuulm rocks face the mountain both ways; the climbs up are as capt
   }
 });
 
+test("Trollheim hard rocks play the climb sound 2454 (rsprox 3 tick 22), both ways", () => {
+  // rsprox 3 (rev 223): synth 2454 loops=4 on the climb tick, player crossing 2903->2900 at y3680.
+  // The sound step mirrors the Trollheim easy/medium entries (delay 10); rev 223 transcripts do not print delay.
+  for (const [from, landing] of [[[2903, 3680, 0], [2900, 3680, 0]], [[2900, 3680, 0], [2903, 3680, 0]]]) {
+    const player = createPlayer(...from, 99);
+    operate(player, 16524, [2902, 3680, 0]);
+    assert.deepEqual(tileOf(player), landing, `hard rocks land from ${from}`);
+    assert.deepEqual(player.state.soundDetails, [[2454, 4, 10]], `hard rocks from ${from}: climb sound as captured`);
+  }
+});
+
 test("native Lizardman Canyon handholds enter and leave both crossings at level 1", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");

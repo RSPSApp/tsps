@@ -112,22 +112,25 @@ test("a listed quest has one number for server and client, and one that can't be
 
 test("the journal button opens the quest of its own row, also when a plugin's quest has the same name", (t) => {
   t.mock.method(console, "error", () => {});
-  const { registerQuest, openQuestJournal } = require("../plugins/quests/QuestRuntime"), opened = [];
-  const nothing = new Proxy({}, { get: () => () => nothing }), api = new Proxy({ core: { CacheDefinitions } }, { get: (own, name) => own[name] ?? (() => {}) });
+  const { registerQuest, openQuestJournal, getRegisteredQuests } = require("../plugins/quests/QuestRuntime"), opened = [], login = [];
+  const nothing = new Proxy({}, { get: () => () => nothing }), api = new Proxy({ core: { CacheDefinitions }, onPlayerLogin: (run) => login.push(run) }, { get: (own, name) => own[name] ?? (() => {}) });
   const quest = (key, name, rowId, more) => registerQuest(api, { key, name, varpId: 4001, readStage: () => 1, writeStage() {}, buildJournal: () => { opened.push(key); return ["A line."]; }, ...(rowId && { list: { rowId } }), ...more });
   const idOf = (name) => [...metadata(CacheDefinitions).values()].find((row) => row.displayname[0] === name).id[0];
   quest("real", "Sheep Shearer");
   const refused = quest("refused", "Sheep Shearer", 70910);
-  quest("own", "Testing buttons", 70911);
+  const own = quest("own", "Testing buttons", 70911);
   // Another quest with that row and name is refused before it is registered, and so is the same one with its progress elsewhere.
   assert.throws(() => quest("thief", "Testing buttons", 70911, { varpId: 4002 }), /free number/);
   assert.throws(() => quest("thief", "testing BUTTONS", 70911), /free number/);
-  assert.throws(() => quest("own", "Testing buttons", 70911, { varpId: 4002 }), /free number/);
-  assert.throws(() => quest("own", "Testing buttons", 70911, { completionValue: 9 }), /free number/);
+  assert.throws(() => quest("own", "Testing buttons", 70911, { varpId: 4002 }), /this key already/);
+  assert.throws(() => quest("own", "Testing buttons", 70911, { completionValue: 9 }), /this key already/);
+  assert.throws(() => quest("real", "Testing keys", 70912), /this key already/);
   // One that doesn't ask for a place in the list has no part in it.
   const unlisted = quest("unlisted", "Testing buttons");
-  // The same quest once more is fine.
-  quest("own", "Testing buttons", 70911);
+  // The same quest once more is the one that is there: one quest, one completion, one row. So is one whose row was left out.
+  assert.equal(quest("own", "Testing buttons", 70911), own);
+  assert.equal(quest("refused", "Sheep Shearer", 70910), refused);
+  for (const key of ["own", "refused"]) assert.equal(getRegisteredQuests().filter((registered) => registered.key === key).length, 1);
   assert.deepEqual(listedQuests(CacheDefinitions).filter(({ rowId }) => rowId === 70911).map(({ key, varp }) => [key, varp]), [["own", 4001]]);
   const player = { getPacketSender: () => new Proxy({}, { get: (_own, name) => (name === "isChatboxHeld" ? () => false : () => nothing) }), getAttribute: () => 0 };
   openQuestJournal(player, idOf("Sheep Shearer"));
@@ -135,6 +138,10 @@ test("the journal button opens the quest of its own row, also when a plugin's qu
   assert.deepEqual(opened, ["real", "own"]);
   assert.equal(questMetadata(refused, CacheDefinitions), undefined);
   assert.equal(questMetadata(unlisted, CacheDefinitions), undefined);
+  // On this varp only "own" is at its end: Sheep Shearer goes on longer, "refused" and "unlisted" have no part in the list.
+  const sent = new Map(), packet = { getVarp: (id) => (id === 4001 ? 2 : 0), getVarbit: () => 0, sendConfig() {}, sendVarbit: (id, value) => sent.set(id, value) };
+  for (const run of login) run({ player: { getPacketSender: () => packet, getAttribute: () => 0 } });
+  assert.equal(sent.get(6347), 1, "Completed: 1/...");
 });
 
 test("the character picker counts plugins' skills, without a change to the save", () => {

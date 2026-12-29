@@ -38,12 +38,16 @@ function addRow(rows, quest) {
   rows.set(key, { ...blank, sortname: [quest.name], displayname: [quest.name], type: [0], members: [Number(quest.members)],
     difficulty: [quest.difficulty], length: [quest.length], questpoints_override: [quest.points], endstate: [quest.endState], id: [id], rowId: quest.rowId });
 }
+/** Whether two definitions with a `list` are one quest: the same row, name and place and end of its progress. */
+function sameListing(one, other) {
+  const of = def => [def.key, def.list?.rowId, normalize(def.name), def.varpId, def.completionValue ?? 2];
+  const own = of(other);
+  return of(one).every((value, index) => value === own[index]);
+}
 function listQuest(def) {
   const { rowId, members = true, difficulty = 0, length = 0 } = def.list;
   const same = quest => normalize(quest.name) === normalize(def.name);
   const quest = { key: def.key, rowId, name: def.name, varp: def.varpId, endState: def.completionValue ?? 2, points: def.questPoints || 0, members, difficulty, length };
-  // The same quest once more is fine; another one, or one that keeps its progress elsewhere, is not.
-  if (listed.some(own => same(own) && ['key', 'rowId', 'varp', 'endState'].every(field => own[field] === quest[field]))) return;
   if (!Number.isInteger(rowId) || rowId < 70000 || listed.some(quest => quest.rowId === rowId)) throw new Error(`${def.key}: list.rowId must be a free number from 70000`);
   if (listed.some(same)) throw new Error(`${def.key}: the quest list has a quest named ${def.name} already`);
   if (!normalize(def.name) || def.name.length > MAX_NAME) throw new Error(`${def.key}: a listed quest needs a name of at most ${MAX_NAME} characters`);
@@ -94,4 +98,4 @@ function questRowById(id, cache) {
   if (!Number.isInteger(id) || id < 0) return undefined;
   return [...metadata(cache).values()].find(row => row.id?.[0] === id);
 }
-module.exports = { listQuest, listedQuests, metadata, questMetadata, nativeQuestIndex, questRowById };
+module.exports = { listQuest, sameListing, listedQuests, metadata, questMetadata, nativeQuestIndex, questRowById };

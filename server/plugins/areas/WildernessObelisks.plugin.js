@@ -179,6 +179,10 @@ function clearPortal(activation) {
 /** The recorded sequence; `to` is the destination's index, `chosen` whether it was set. */
 function activate(player, index, to, chosen) {
   if (active.has(index) || !available(player) || player.getPrivateArea?.() != null) return false;
+  if (isTeleblocked(player)) {
+    player.sendMessage(core.TeleBlock.attemptMessage(player));
+    return false;
+  }
   const obelisk = data.obelisks[index];
   const { timeline } = data;
   const activation = { to, chosen };

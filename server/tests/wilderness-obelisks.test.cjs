@@ -290,3 +290,11 @@ test("the saved menu row and client stone number use different orders", () => {
     assert.equal(player.attributes["wilderness-obelisks:destination"], sub + 1);
   }
 });
+
+test("Tele Block refuses activation before the stones change", () => {
+  const blocked = fakePlayer([3156, 3620], { teleblocked: true });
+  handlers.Obelisk.Activate({ player: blocked, objectId: LEVEL_13 });
+  assert.equal(T.active.size, 0);
+  assert.deepEqual(locs, []);
+  assert.match(blocked.log[0], /teleport block.*1 minute, 40 seconds/);
+});

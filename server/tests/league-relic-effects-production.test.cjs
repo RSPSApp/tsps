@@ -675,3 +675,27 @@ test("Friendly Forager: herbs left in an old pouch's meta move to the player at 
   itemActions.get("Forager's pouch").Check({ player });
   assert.ok(messages.includes("7 x Grimy guam leaf"), "Check shows the migrated herbs");
 });
+
+test("Production Master carved bolts keep their ammunition batch limit through the recipe menu", () => {
+  const Fletching = require("../plugins/skills/fletching/Shared.Fletching");
+  Fletching.init({ core, emitCustomEvent: emit, getTaskManager: () => core.TaskManager });
+  Math.random = () => 0.99;
+  for (const [material, product] of [["KEBBIT_SPIKE", "KEBBIT_BOLTS"], ["LONG_KEBBIT_SPIKE", "LONG_KEBBIT_BOLTS"],
+    ["SUNLIGHT_ANTELOPE_ANTLER", "SUNLIGHT_ANTLER_BOLTS"], ["MOONLIGHT_ANTELOPE_ANTLER", "MOONLIGHT_ANTLER_BOLTS"]]) {
+    const p = character("carve", "league", MASTER, 5);
+    p.getSkillManager().setMaxLevels(Skill.FLETCHING, 99, false).setCurrentLevels(Skill.FLETCHING, 99, false);
+    p.getInventory().adds(I.CHISEL, 1).adds(I[material], 27);
+    let menu;
+    const sender = new Proxy({ sendCreationMenu(value) { menu = value; return sender; } }, { get: (target, key) => target[key] ?? (() => sender) });
+    p.getPacketSender = () => sender;
+    try {
+      assert.equal(Fletching.handlePair(p, I.CHISEL, I[material]), true);
+      assert.ok(menu?.getItems().includes(I[product]));
+      menu.execute(I[product], 27);
+      core.TaskManager.process(); core.TaskManager.process();
+      assert.equal(p.getInventory().getAmount(I[product]), 120, material);
+      assert.equal(p.getInventory().getAmount(I[material]), 17);
+      assert.ok(p.getMovementQueue());
+    } finally { Fletching.stopFletching(p); p.setRegistered(false); }
+  }
+});

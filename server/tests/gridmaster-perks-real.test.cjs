@@ -246,3 +246,36 @@ test("Rune Saviour: a charged elemental tome keeps its page's charge on a matchi
     assert.equal(TomeCommon.read(book).charges, left, perk ?? "no perk");
   }
 });
+
+test("Production Prodigy carved bolts use the claimed Grid Master reward and native recipe", t => {
+  const core = PluginManager.getCoreApi();
+  t.mock.method(Math, "random", () => 0.99);
+  for (const perk of [true, false]) for (const count of [27, 1]) {
+    const p = new Player(null);
+    p.setRegistered(true); p.setUsername("carvedgrid"); p.setProfile("gridmaster");
+    const claimed = {};
+    if (perk) {
+      const slot = grid.slots.findIndex(rewards => rewards.some(reward => reward.name === "Production Prodigy"));
+      assert.ok(slot >= 0);
+      claimed[slot] = 1 + grid.slots[slot].findIndex(reward => reward.name === "Production Prodigy");
+    }
+    p.setAttribute(Grid.STATE_ATTRIBUTE, { claimed, progress: {} });
+    const query = { player: p, skill: core.Skill.FLETCHING, kind: "carvedBolts", actions: 1 };
+    PluginManager.emitCustomEvent("skills:actions-per-cycle", query);
+    assert.equal(query.actions, perk ? 10 : 1, "claimed reward answers carved bolt action count");
+    p.getSkillManager().setMaxLevels(core.Skill.FLETCHING, 99, false).setCurrentLevels(core.Skill.FLETCHING, 99, false);
+    let menu;
+    const sender = new Proxy({ sendCreationMenu(value) { menu = value; return sender; } }, { get: (target, key) => target[key] ?? (() => sender) });
+    p.getPacketSender = () => sender; p.sendMessage = () => {};
+    p.getInventory().adds(I.CHISEL, 1).adds(I.KEBBIT_SPIKE, count);
+    try {
+      assert.equal(Fletching.handlePair(p, I.CHISEL, I.KEBBIT_SPIKE), true);
+      if (count > 1) assert.ok(menu?.getItems().includes(I.KEBBIT_BOLTS));
+      menu?.execute(I.KEBBIT_BOLTS, 27);
+      TaskManager.process(); TaskManager.process();
+      const made = Math.min(count, perk ? 10 : 1);
+      assert.equal(p.getInventory().getAmount(I.KEBBIT_BOLTS), made * 12);
+      assert.equal(p.getInventory().getAmount(I.KEBBIT_SPIKE), count - made);
+    } finally { Fletching.stopFletching(p); p.setRegistered(false); TaskManager.cancelTasks(p); }
+  }
+});

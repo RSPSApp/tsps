@@ -1,0 +1,12 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-29, branch fix/league-relic-limits: Kebbit, long kebbit, sunlight antler and moonlight antler bolt recipes have their own authored Fletching group. Raging Echoes Production Master and Grid Master Production Prodigy apply the ammunition limit of ten regular actions to this group. Other chisel products and the existing older-league, Shattered Relics and Woodsman activity settings are preserved. Sources: https://oldschool.runescape.wiki/w/Production_Master and https://oldschool.runescape.wiki/w/Production_Prodigy; Grid Master reward 1116. Verified through native recipe menus, Inventory and claimed Grid Master rewards by server/tests/league-relic-effects-production.test.cjs and server/tests/gridmaster-perks-real.test.cjs. Wiki/cache-led; no new recording parity credit. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-relics.json",
+    "server/plugins/skills/data/fletching.json",
+    "server/tests/league-relic-effects-production.test.cjs",
+    "server/tests/gridmaster-perks-real.test.cjs",
+    "server/plugins/modes/data/league-shattered.json",
+    "server/tests/league-fragments-production.test.cjs"
+  ]
+}

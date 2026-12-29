@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Blast Furnace",
-  "note": "2026-12-29, branch fix/blast-furnace-coffer-status: using the coffer now shows its standing message box before the Deposit/Withdraw menu — \"The coffer is empty.\" when nothing is stored, otherwise \"You have {stored rounded down to thousands} coins stored in the coffer.\" with \"You need at least 1,000 coins to make a deposit.\" appended when the player carries under 1,000 — and a successful deposit or withdrawal plays synth 2115 with no message (recording 428 rev 232: empty box t1716 then menu t1717-1718, deposit of 410,472 with synth 2115 at t1725, stored-410,000 box with the warning at t1924, stored-409,000 box at t26335). The empty-coffer-and-no-coins statement is unchanged (unrecorded case stays as on main). Verified by server/tests/blast-furnace.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/blast-furnace-coffer-status: a Blast Furnace coffer deposit now plays synth 2115 and shows \"The coffer now contains N coins.\" in an item box with coins (rsprox.com a9829b21d13e470c8fb74998389a0c03 t792 and aaf0f478a9954e2ea02b5c8ce10c21a0). Both were silent before. The menu, amounts and withdrawals are unchanged. Verified by server/tests/blast-furnace.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/minigames/blastfurnace/Furnace.BlastFurnace.js",
     "server/tests/blast-furnace.test.cjs"
@@ -12,22 +12,34 @@
         "state": "rsprox-partial",
         "rsprox": [
           {
-            "id": "232/428",
-            "visibility": "local",
-            "revision": 232,
-            "captureDate": null,
-            "worldActivity": "normal world 367",
+            "id": "rsprox.com:a9829b21d13e470c8fb74998389a0c03",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 352",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Empty coffer (t1716): mesbox \"The coffer is empty.\", Continue to the Deposit/Withdraw menu (t1717-1718); depositing 410,472 (t1724 count-dialog) removes the coins with synth 2115 and no message (t1725).",
-              "Stored 410,472 with under 1,000 carried (t1924): mesbox \"You have 410,000 coins stored in the coffer.<br>You need at least 1,000 coins to make a deposit.\" Stored 409,000 (t26335 click): the same box without the second sentence, then a withdraw sounding synth 2115."
-            ]
+              "Coffer 29330 at 1946,4957: depositing 41,000 sends synth 2115 and an item box (objectbox 193, item 1001) \"The coffer now contains 41,000 coins.\" (t792)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/a9829b21d13e470c8fb74998389a0c03/?from=785&to=793"
+          },
+          {
+            "id": "rsprox.com:aaf0f478a9954e2ea02b5c8ce10c21a0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same after depositing 20,000: synth 2115 and \"The coffer now contains 20,000 coins.\""
+            ],
+            "excerptRef": "https://rsprox.com/recordings/aaf0f478a9954e2ea02b5c8ce10c21a0/?from=71&to=78"
           }
         ],
-        "notes": "The standing box precedes the menu on every coffer use after the PIN guard; the stored figure rounds down to thousands. Deposit/withdraw success sounds synth 2115 with no message.",
+        "notes": "A deposit now has its recorded sound and item box.",
         "uncovered": [
-          "Empty coffer with no coins carried: the previous item statement (\"There are no coins in the coffer or your inventory.\") is kept; no recording covers it.",
-          "Depositing under 1,000 coins after the warning box: unrecorded, unchanged."
+          "Coffer withdrawal feedback: no Blast Furnace recording found; unchanged.",
+          "The live menu shows only Deposit coins / Cancel while the coffer is empty; the server's menu is unchanged."
         ]
       }
     ]

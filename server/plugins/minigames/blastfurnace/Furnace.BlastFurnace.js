@@ -190,14 +190,6 @@ function statement(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
 
-/** A message box, then `then` when the player continues past it (closing it without continuing opens nothing). */
-function statementThen(player, text, then) {
-  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(new StatementDialogue(0, text))
-    .add(new ActionDialogue(1, { execute: then })));
-}
-
 /** The chat's filterable spam channel, which the belt, sink and water lines use (rsprox captures). */
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
@@ -298,17 +290,6 @@ function useCoffer({ player }) {
     coinsStatement(player, "There are no coins in the coffer or your inventory.");
     return;
   }
-  // The coffer's standing box first (rsprox-428-rev232: empty at t1716, 410,000 stored with
-  // the under-1,000 warning at t1924, 409,000 stored at t26335), then the menu on Continue.
-  // The stored figure is rounded down to the nearest thousand, as live shows it.
-  const stored = stateOf(player).coffer;
-  const text = stored === 0
-    ? "The coffer is empty."
-    : `You have ${core.Misc.insertCommasToNumber(String(stored - (stored % 1000)))} coins stored in the coffer.${coins(player) < 1000 ? "<br>You need at least 1,000 coins to make a deposit." : ""}`;
-  statementThen(player, text, () => cofferPrompt(player));
-}
-
-function cofferPrompt(player) {
   pluginApi.sendMultiChatboxPrompt(player, "Select an option",
     "Deposit coins.", () => askAmount(player, "Deposit how many coins?", depositCoins),
     "Withdraw coins.", () => askAmount(player, "Withdraw how many coins?", withdrawCoins),
@@ -321,8 +302,9 @@ function askAmount(player, title, then) {
   player.getPacketSender().sendEnterAmountPrompt(title);
 }
 
-/** Deposit and withdraw both sound synth 2115 on success, with no message (rsprox-428-rev232 t1725 and the withdraw after t26335). */
 const COFFER_SOUND = 2115;
+/** The deposit box's coin pile: coins_100, the obj live draws whatever the total. */
+const COINS_100 = 1001;
 
 function depositCoins(player, amount) {
   const count = Math.min(amount, coins(player));
@@ -330,7 +312,12 @@ function depositCoins(player, amount) {
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, count);
   stateOf(player).coffer += count;
   syncCoffer(player);
+  // A deposit sounds synth 2115 and shows the new total in an item box with coins_100 (1001):
+  // rsprox.com a9829b21d13e470c8fb74998389a0c03 t792, aaf0f478a9954e2ea02b5c8ce10c21a0 (rev 241).
   player.getPacketSender().sendSound(COFFER_SOUND);
+  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
+    COINS_100, `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`)));
 }
 
 function withdrawCoins(player, amount) {
@@ -346,7 +333,6 @@ function withdrawCoins(player, amount) {
   state.coffer -= count;
   player.getInventory().addItem(new core.Item(core.ItemIdentifiers.COINS, count));
   syncCoffer(player);
-  player.getPacketSender().sendSound(COFFER_SOUND);
 }
 
 // --- The foreman's fee, through his transcript.
@@ -850,4 +836,4 @@ function attachFurnace(api) {
 }
 
 module.exports = attachFurnace;
-module.exports._test = { init, tick, stateOf, putOre, smelt, takeBars, take, fillBucket, foremanCondition, foremanPaid, enterRoom, leaveRoom, logout, coolWithWater, stairs, checkPot, useOreOnBelt, checkDispenser, useCoffer, depositCoins, withdrawCoins };
+module.exports._test = { init, tick, stateOf, putOre, smelt, takeBars, take, fillBucket, foremanCondition, foremanPaid, enterRoom, leaveRoom, logout, coolWithWater, stairs, checkPot, useOreOnBelt, checkDispenser, depositCoins };

@@ -64,3 +64,63 @@ test("cleared world map tiles free their textures", async () => {
         assert.deepEqual(cache.freed, ["worldmap:1"], label);
     }
 });
+
+/** The real texture cache over a stub GL, with images that load only when the test says so. */
+async function realCache() {
+    await load();
+    const { TextureCache } = await import("../widgets/gl/texture-cache");
+    const images: any[] = [];
+    const globals = globalThis as any;
+    const saved = { Image: globals.Image, document: globals.document };
+    globals.Image = class { width = 1; height = 1; constructor() { images.push(this); } };
+    globals.document = { createElement: () => ({ getContext: () => ({ drawImage: () => {} }) }) };
+    const textures = new Set<string>();
+    const cache: any = new TextureCache({
+        getTexture: (key: string) => (textures.has(key) ? {} : undefined),
+        createTextureFromCanvas: (key: string) => textures.add(key),
+        deleteTexture: (key: string) => textures.delete(key),
+    } as any, {} as any);
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    return { cache, images, textures, settle, restore: () => Object.assign(globals, saved) };
+}
+
+test("evicting url textures keeps nothing for them", async () => {
+    const { cache, images, textures, settle, restore } = await realCache();
+    try {
+        for (let i = 0; i < 100; i++) {
+            const url = `blob:${i}`;
+            cache.getTextureFromUrl(url);
+            images[i].onload();
+            await settle();
+            cache.evictUrl(url);
+        }
+        cache.evictUrl("blob:never-loaded");
+        assert.equal(textures.size, 0);
+        for (const [name, value] of Object.entries(cache)) {
+            if (value instanceof Map || value instanceof Set) assert.equal(value.size, 0, name);
+        }
+    } finally {
+        restore();
+    }
+});
+
+test("a load that finishes after its eviction leaves the newer load alone", async () => {
+    const { cache, images, textures, settle, restore } = await realCache();
+    try {
+        cache.getTextureFromUrl("blob:tile");
+        cache.evictUrl("blob:tile");
+        cache.getTextureFromUrl("blob:tile");
+        images[0].onload();
+        await settle();
+        assert.equal(textures.size, 0);
+        assert.equal(cache.getLoadedImage("blob:tile"), undefined);
+        cache.getTextureFromUrl("blob:tile");
+        assert.equal(images.length, 2, "the newer load is still pending");
+        images[1].onload();
+        await settle();
+        assert.equal(textures.size, 1);
+        assert.equal(cache.getLoadedImage("blob:tile"), images[1]);
+    } finally {
+        restore();
+    }
+});

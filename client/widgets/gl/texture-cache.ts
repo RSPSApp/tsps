@@ -579,10 +579,10 @@ export class TextureCache {
 
     /**
      * MINIMAP: Pending URL texture loads to avoid duplicate requests.
-     * Key: url, Value: Promise that resolves when loaded
+     * Key: url, Value: that load's own token. Eviction drops it, so a load that finishes late does nothing,
+     * and nothing is kept for a url once it is gone (every generated url is new).
      */
-    private pendingUrlLoads: Map<string, Promise<void>> = new Map();
-    private urlLoadVersions: Map<string, number> = new Map();
+    private pendingUrlLoads: Map<string, object> = new Map();
 
     /**
      * MINIMAP: Cache of loaded images by URL for canvas compositing.
@@ -605,10 +605,11 @@ export class TextureCache {
         if (this.pendingUrlLoads.has(url)) return undefined;
 
         // Start async load
-        const version = this.urlLoadVersions.get(url) ?? 0;
-        const loadPromise = this.loadTextureFromUrl(url, key, version);
-        this.pendingUrlLoads.set(url, loadPromise);
-        loadPromise.finally(() => this.pendingUrlLoads.delete(url));
+        const token = {};
+        this.pendingUrlLoads.set(url, token);
+        this.loadTextureFromUrl(url, key, token).finally(() => {
+            if (this.pendingUrlLoads.get(url) === token) this.pendingUrlLoads.delete(url);
+        });
 
         return undefined;
     }
@@ -635,7 +636,6 @@ export class TextureCache {
     evictUrl(url: string): void {
         this.loadedImages.delete(url);
         this.pendingUrlLoads.delete(url);
-        this.urlLoadVersions.set(url, (this.urlLoadVersions.get(url) ?? 0) + 1);
         this.glr.deleteTexture(`url:${url}`);
     }
 
@@ -652,7 +652,7 @@ export class TextureCache {
     /**
      * MINIMAP: Async helper to load texture from URL.
      */
-    private async loadTextureFromUrl(url: string, key: string, version: number): Promise<void> {
+    private async loadTextureFromUrl(url: string, key: string, token: object): Promise<void> {
         try {
             const img = new Image();
             img.crossOrigin = "anonymous";
@@ -663,7 +663,7 @@ export class TextureCache {
                 img.src = url;
             });
 
-            if ((this.urlLoadVersions.get(url) ?? 0) !== version) {
+            if (this.pendingUrlLoads.get(url) !== token) {
                 return;
             }
 

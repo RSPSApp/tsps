@@ -37,7 +37,7 @@ const DISCOVERED_ATTRIBUTE = "magic-mushtrees:discovered";
 const NAME_COMPONENTS = [5, 9, 13, 17];
 const BUTTONS = [4, 8, 12, 16];
 const MAIN_MODAL = (161 << 16) | 16;
-const CHATBOX_MODAL = (162 << 16) | 566;
+const CHATBOX_MODAL = (162 << 16) | 568;
 const SCRIPT_MAINMODAL_OPEN = 2524;
 /** chatdefault_restoreinput: the chatbox's input back after the menu, as the game sends it. */
 const SCRIPT_RESTORE_INPUT = 2158;

@@ -501,15 +501,31 @@ test("replacement windows (Bank, sub-interface modal, creation menu, input promp
   await useTree(fCreate, TREES[3]);
   h.tick(fCreate);
   const spyCreate = spyExtras(fCreate);
-  fCreate.player.getPacketSender().sendSubInterface((162 << 16) | 566, 270, 0);
-  const mountCreate = fCreate.player.getPacketSender().getSubInterfaceAt((162 << 16) | 566);
-  assert.ok(mountCreate);
+  const senderCreate = fCreate.player.getPacketSender();
+  const chatModal = (162 << 16) | 568;
+  const replies = [];
+  const menu = new h.core.CreationMenu("How many?", [952], {
+    execute: (id, amount) => replies.push([id, amount]),
+  });
+  assert.equal(senderCreate.getVarbit(BUSY_VARBIT), 1);
+  senderCreate.sendCreationMenu(menu);
+  // Check the open event before a tick or packet can retire 608 via the open counter.
+  assert.equal(fCreate.player.getInterfaceId(), -1, "creation menu immediately retires 608");
+  assert.equal(senderCreate.getSubInterfaceAt(MAIN_MODAL), undefined);
+  assert.equal(senderCreate.getVarbit(BUSY_VARBIT), 0);
+  const mountCreate = senderCreate.getSubInterfaceAt(chatModal);
+  assert.equal(mountCreate?.groupId, 270);
   await fCreate.connection.dispatch([buttonPacket(BUTTON_CHILDS[1])]);
+  fCreate.connection.processTurnPackets();
+  assert.equal(senderCreate.getSubInterfaceAt(chatModal), mountCreate);
+  assert.equal(fCreate.player.getCreationMenu(), menu);
+  await fCreate.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 }]);
+  fCreate.connection.processTurnPackets();
+  assert.deepEqual(replies, [[952, 1]]);
+  assert.equal(fCreate.player.getCreationMenu(), null);
+  assert.equal(senderCreate.getSubInterfaceAt(chatModal), undefined);
   h.ticks(fCreate, 6);
-  assert.equal(fCreate.player.getInterfaceId(), -1);
-  assert.equal(fCreate.player.getPacketSender().getSubInterfaceAt((162 << 16) | 566), mountCreate);
   assert.ok(!spyCreate.scripts.some(s => s.id === 2158));
-  assert.equal(fCreate.player.getPacketSender().getSubInterfaceAt(MAIN_MODAL), undefined);
   assert.deepEqual([fCreate.player.getLocation().getX(), fCreate.player.getLocation().getY()], TREES[3].stand.slice(0, 2));
 
   // 4. Input prompt opened over 608.

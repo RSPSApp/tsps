@@ -1,15 +1,20 @@
 // Celebrate (Wiki, Dragon candle dagger): performs an "attack" which leaves the area
 // "feeling more festive", consuming 25% of special attack energy and always dealing 0
-// damage. The festive animation/graphic/sound ids are not stated on the Wiki page, so
-// none are sent; the drain and the zero damage are the recorded mechanics.
+// damage; it cannot be used on free-to-play worlds. Animation 10036
+// (bday23_candle_special), spotanim 2364 (fx_dagger01_candle01_special).
 module.exports = function registerDragonCandleDaggerSpecialAttack(api) {
-  const { CombatSpecial, ItemIdentifiers, MeleeCombatMethod } = api.core;
+  const { Animation, CombatSpecial, Graphic, ItemIdentifiers, MeleeCombatMethod } = api.core;
 
   const DRAIN = 25;
+  const ANIMATION = new Animation(10036);
+  const GRAPHIC = new Graphic(2364);
 
   class CelebrateCombatMethod extends MeleeCombatMethod {
     start(character, target) {
+      if (!api.core.WorldDefinition.isMembersWorld()) return;
       CombatSpecial.drain(character, DRAIN);
+      character.performAnimation(ANIMATION);
+      character.performGraphic(GRAPHIC);
     }
   }
 

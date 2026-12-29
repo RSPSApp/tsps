@@ -101838,10 +101838,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires.",
-                  "Celebrate's festive animation, graphic and sound ids are not stated on the Wiki page, so none are sent; the special cannot be used on free-to-play worlds in live, which is likewise not gated here."
+                  "Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
                 ],
-                "notes": "Dragon, abyssal, abyssal (bh) and crystal specials match; dragon dagger (cr) was already registered with the dragon dagger's Puncture. Celebrate (dragon candle dagger, 27810) is now registered: 25% drain, always 0 damage (Wiki), implemented 2026-12-29 and verified by server/tests/dragon-candle-dagger-special.test.cjs."
+                "notes": "Dragon, abyssal, abyssal (bh) and crystal specials match; dragon dagger (cr) was already registered with the dragon dagger's Puncture. Celebrate (dragon candle dagger, 27810) is registered: 25% drain, always 0 damage, animation 10036 (bday23_candle_special) and spotanim 2364 (fx_dagger01_candle01_special), and no effect on free-to-play worlds, implemented 2026-12-29 and verified by server/tests/dragon-candle-dagger-special.test.cjs."
               },
               {
                 "id": "unique-effects",

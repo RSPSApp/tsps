@@ -296,6 +296,26 @@ test("the information board gives the source line and a note", (t) => {
   }
 });
 
+test("reading a training manual offers a skill and grants the Wiki table XP for its level", (t) => {
+  assert.equal(Ginea._test.trainingXp(11), 134, "Wiki table: level 11");
+  assert.equal(Ginea._test.trainingXp(36), 720, "Wiki table: level 36");
+  assert.equal(Ginea._test.trainingXp(72), 2250, "Wiki table: level 72 boundary");
+  assert.equal(Ginea._test.trainingXp(97), 3031, "Wiki table: level 97");
+  const player = fixture(t);
+  const skills = player.getSkillManager();
+  skills.setMaxLevels(core.Skill.ATTACK, 70, false);
+  skills.setCurrentLevels(core.Skill.ATTACK, 70, false);
+  skills.setExperiences(core.Skill.ATTACK, 0);
+  player.getInventory().add(new core.Item(Ginea._test.TRAINING_MANUAL, 1), false);
+  Ginea._test.readManual({ player });
+  const current = player.getDialogueManager().getCurrent();
+  assert.ok(current, "the skill choice dialogue opens");
+  assert.deepEqual(current.getOptions?.() ?? current.options, ["Attack", "Strength", "Defence", "Hitpoints"]);
+  current.execute(1);
+  assert.equal(player.getInventory().getAmount(Ginea._test.TRAINING_MANUAL), 0, "the manual is used up");
+  assert.equal(skills.getExperience(core.Skill.ATTACK), Ginea._test.trainingXp(70), "Attack XP for level 70");
+});
+
 test("the canonical gang boss drop is always Intelligence", () => {
   const drops = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../data/definitions/npc-drops.json"), "utf8"));
   const entry = drops.tables.gang_boss.entries.find((row) => row.item_id === Ginea._test.INTELLIGENCE);

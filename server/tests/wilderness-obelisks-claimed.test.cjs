@@ -128,7 +128,55 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
   for (const id of diary.tiers.hard.rewardItems) assert.equal(p.getInventory().getAmount(id), 1);
   click(p, "Set Destination"); assert.equal(p.getInterfaceId(), 187);
   const choice = { player: p, buttonId: (187 << 16) | 3, groupId: 187, childId: 3, action: 1, handled: false };
-  assert.equal(PM.emitInterfaceActionClick(choice), true);
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const connection = new ClientConnection(channel());
+  connection.player = p;
+  async function send(packet) {
+    await connection.dispatch([packet]);
+    connection.processTurnPackets();
+  }
+  const modal = (161 << 16) | 16;
+  const stale = () => {
+    PM.emitInterfaceActionClick({ ...choice, handled: false });
+    assert.equal(p.getAttribute("wilderness-obelisks:destination"), 1);
+  };
+  sender.sendSubInterface(modal, 187, 0);
+  const replacement = sender.getSubInterfaceAt(modal);
+  stale();
+  TaskManager.process();
+  assert.ok(replacement);
+  assert.equal(sender.getSubInterfaceAt(modal), replacement);
+  sender.closeSubInterface(modal);
+  p.setInterfaceId(-1);
+  for (const immediate of [true, false]) {
+    for (const amount of [true, false]) {
+      click(p, "Set Destination");
+      assert.equal(p.getInterfaceId(), 187);
+      const answers = [];
+      const action = { execute: (value) => answers.push(value) };
+      if (amount) {
+        p.setEnteredAmountAction(action);
+        sender.sendEnterAmountPrompt("How many?");
+      } else {
+        p.setEnteredSyntaxAction(action);
+        sender.sendEnterInputPrompt("What name?");
+      }
+      if (!immediate) TaskManager.process();
+      await send(amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "test" });
+      assert.deepEqual(answers, [amount ? 7 : "test"]);
+      stale();
+      assert.notEqual(p.getInterfaceId(), 187);
+    }
+  }
+  click(p, "Set Destination");
+  assert.equal(sender.getVarbit(12393), 0);
+  assert.ok(p.getInventory().getItems()[0].getId() > 0);
+  await send({ type: "widget_action", widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1, slot: 0 });
+  TaskManager.process();
+  assert.equal(p.getInterfaceId(), 187);
+  assert.equal(sender.getVarbit(12393), 1, "the list sets busy on its next tick");
+  await send({ type: "dialogue_continue", widgetId: choice.buttonId, childIndex: 1 });
+  assert.equal(sender.getVarbit(12393), 0, "the choice ends busy");
   assert.equal(p.getAttribute("wilderness-obelisks:destination"), 2);
   assert.notEqual(p.getInterfaceId(), 187);
   click(p, "Teleport to Destination"); assert.equal(obelisks._test.active.size, 1);

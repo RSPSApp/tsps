@@ -72,7 +72,7 @@ test("walk up from two, three or five tiles, mid-walk or over a box, and pay onc
   }
 });
 
-const { encodeVarbit, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
+const { encodePlayJingle, encodeVarbit, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
 const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
 const BUSY = 12393;
 const fadeFrame = args => encodeWidgetOpenSub(FADE, 174, 1, { postScripts: [{ scriptId: 948, args }] });
@@ -99,6 +99,14 @@ test("from a paid dialogue, Inventory leaves the destination menu usable", async
   h.ticks(f, 9);
   assert.deepEqual(where(f), DECK);
   assert.equal(coins(f), 70);
+  free(f);
+});
+
+test("the departure packet gives the short sailing cue its recorded length", async (t) => {
+  const f = passenger(t), sent = record(f);
+  await board(f);
+  assert.deepEqual(sent(encodePlayJingle(171, 4500)), [f.tick]);
+  h.ticks(f, 8);
   free(f);
 });
 

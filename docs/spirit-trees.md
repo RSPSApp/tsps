@@ -67,20 +67,26 @@ Before this, the plugin listened for "Spirit Tree", the farming patch's name. Th
 
 Fossil Island's Mycelium Transportation System: `server/plugins/world/MagicMushtrees.plugin.js`, with the four trees in `server/plugins/world/data/magic-mushtrees.json`.
 
-**Use** unlocks that tree for the player (persisted in `magic-mushtrees:discovered`) and opens `fossil_mushtrees` (608) in the main modal (`toplevel_mainmodal_open` 2524). Each discovered tree shows its name (`"<col=8f8f8f>2.</col> Verdant Valley"`, `"<col=8f8f8f>4.</col> Mushroom Meadow"`) and each undiscovered tree shows `"<col=8f8f8f>N.</col> Not yet found"` ([80a08834](https://rsprox.com/recordings/80a088344f3443b8a83f25b6a623ee8d/?from=9966&to=9977#t9967), [fbaa54ea](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1052&to=1063#t1053), [832babad](https://rsprox.com/recordings/832babad1e2b4c2d95c87d16d32050e7/?from=1346&to=1356#t1347), rev 243 normal worlds). Its buttons (608:4, 8, 12, 16) come back as pause buttons.
+**Use** unlocks that tree for the player (persisted in `magic-mushtrees:discovered`) and opens `fossil_mushtrees` (608) in the main modal (`toplevel_mainmodal_open` 2524). Each discovered tree shows its name (`"<col=8f8f8f>2.</col> Verdant Valley"`, `"<col=8f8f8f>4.</col> Mushroom Meadow"`) and each undiscovered tree shows `"<col=8f8f8f>N.</col> Not yet found"` ([80a08834](https://rsprox.com/recordings/80a088344f3443b8a83f25b6a623ee8d/?from=9966&to=9977#t9967), [fbaa54ea](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1052&to=1063#t1053), [832babad](https://rsprox.com/recordings/832babad1e2b4c2d95c87d16d32050e7/?from=1346&to=1356#t1347), rev 243 normal worlds). One tick after the menu opens, varbit `busy` (12393) becomes 1 and stays 1 across the crawl until fade-in (or clears when the menu closes without travelling, unless another busy holder owns it). Its buttons (608:4, 8, 12, 16) come back as pause buttons.
 
-**Choosing one**, from the click:
+**Server timing from crawl start**, with a free fade slot. A foreign overlay keeps its mount and message.
 
 | Tick | What happens |
 | ---: | --- |
-| 0 | The player crawls in (animation 844, sound 2266), the screen fades out, the interface closes. |
-| 3 | They come out of that mushtree. |
-| 4 | The screen fades back in. |
-| 6 | The fade overlay closes. |
+| 0 | The player faces the mushtree, crawls in (animation 844), restores chat input (script 2158), plays sound 2266, clears `fade_overlay:message` (174:4 `""`), opens `fade_overlay` (174) with script 948 `[0, 255, 0, 0, 50]`, and closes interface 608 (`busy` stays 1). |
+| 3 | They move to the destination mushtree's landing tile and reset animation (`-1`). |
+| 4 | Movement unlocks, varbit `busy` (12393) clears to 0 (if no other busy holder owns it), animation resets (`-1`), `174:4` clears `""`, and the screen fades back in (script 948 `[0, 0, 0, 255, 50]`). |
+| 6 | The plugin closes its own `fade_overlay` mount in `overlay_atmosphere` (161:1). |
+
+The server fixes fade-in and close at +4/+6, as in [80a08834](https://rsprox.com/recordings/80a088344f3443b8a83f25b6a623ee8d/?from=9966&to=9977#t9971). In [fbaa54ea](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1052&to=1063#t1057) the pause arrives at t1056, the crawl starts at t1057 and the move follows at t1060.
+
+Live also shows +5/+7 (7ee001a1 t11108/11113/11115, ce5ed824 t8930/8935/8937, bd8de610 t3393/3398/3400) and +6/+8 (06d830d6 t795/801/803, 39bcd91e t7460/7466/7468). Map completion occurs at +4, +4, +5, +6 and +5 respectively. The deciding condition is unknown.
+
+In 80a08834, t9967 includes sized facing. After each fade script at t9971 and t9975 the capture hides 303:5 and runs 2249 on 303:1. The plugin omits these HP HUD clears and the surrounding refreshes (facing reset, camera, minimap, PvP, combat, account and 5931 twice at t9974, 4517/4518 and ambient stop at t9975, 3954 at t9976). Region rebuild, music, inventory, energy and clock traffic in this window do not establish plugin output.
 
 Choosing the tree the player is at: `"You are already at that Magic Mushtree."` (confirmed in rsprox.net search hit 3034, rev 231). Choosing an undiscovered tree refuses without travelling; the refusal line (`"You haven't discovered that Magic Mushtree yet."`) is calibrated (no public recording clicks an undiscovered button).
 
-**Destinations** (captured):
+**Destinations** (server landings)
 
 | Tree | Loc (rev 243) | Lands at |
 | --- | --- | --- |

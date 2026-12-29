@@ -55,11 +55,20 @@ function traveller(at) {
   player.setLocation(new core.Location(...at));
   const ticks = [[]];
   const log = (entry) => ticks[ticks.length - 1].push(entry);
+  const mounts = new Map();
   const sender = new Proxy({}, {
     get: (target, key) => {
       if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${JSON.stringify(args)}`), sender);
-      if (key === "sendSubInterface") return (uid, id) => (log(`open ${id}`), sender);
-      if (key === "closeSubInterface") return (uid) => (log(`close ${uid >>> 16}:${uid & 0xffff}`), sender);
+      if (key === "sendSubInterface") return (uid, id) => (mounts.set(uid, { targetUid: uid, groupId: id }), log(`open ${id}`), sender);
+      if (key === "getSubInterfaceAt") return (uid) => mounts.get(uid);
+      if (key === "closeSubInterface") return (uid) => (mounts.delete(uid), log(`close ${uid >>> 16}:${uid & 0xffff}`), sender);
+      if (key === "closeSubInterfaceMount") return (m) => {
+        if (!m || mounts.get(m.targetUid) !== m) return false;
+        mounts.delete(m.targetUid);
+        log(`close ${m.targetUid >>> 16}:${m.targetUid & 0xffff}`);
+        return true;
+      };
+      if (key === "isBusyModal") return () => false;
       if (key === "sendChatboxInterface") return (id) => (log(`chatbox ${id}`), sender);
       if (key === "sendString") return (text, uid) => (log(`text ${uid >>> 16}:${uid & 0xffff} ${text}`), sender);
       if (key === "sendTypedMessage") return (type, text) => (log(`chat ${type} ${text}`), sender);
@@ -304,7 +313,15 @@ test("a Magic Mushtree opens its interface with discovered names and Not yet fou
   visit.nextTick();
   assert.equal(choose(visit, 608, 16, 0), true, "Mushroom Meadow");
   runTicks(visit, 6);
-  assert.deepEqual(visit.ticks, [["anim 844", "sound 2266", "open 174", "close 161:16", "restore chat input"], [], [], ["move 3676,3871,0"], ["open 174"], [], ["close 161:1"]]);
+  assert.deepEqual(visit.ticks, [
+    ["varbit 12393=1", "anim 844", "restore chat input", "sound 2266", "text 174:4 ", "open 174", "close 161:16"],
+    [],
+    [],
+    ["move 3676,3871,0", "anim 65535"],
+    ["varbit 12393=0", "anim 65535", "text 174:4 ", "open 174"],
+    [],
+    ["close 161:1"],
+  ]);
 });
 
 test("Talk-to: the tree greets the player, then the menu opens", () => {

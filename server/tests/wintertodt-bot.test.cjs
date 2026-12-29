@@ -3,6 +3,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -16,6 +17,8 @@ const CAMP = [1631, 3958];
 const SEEDS = 10;
 const TOOLS = ["Rune axe", "Knife", "Tinderbox", "Hammer"];
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   for (const { pyromancer } of Shared.CORNERS) PM.spawnNpc({ id: Shared.NPC.PYROMANCER, ...pyromancer, z: 0, wanderRadius: 0 }, "WintertodtBot");

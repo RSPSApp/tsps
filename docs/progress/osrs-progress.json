@@ -81300,12 +81300,11 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Board does not require talking to Captain Ginea first; Wiki transcript has \"Come over here and talk to me before you mess around with that.\"",
                   "No \"There are no gang meetings listed at the moment.\" state: the board always names the next meeting.",
                   "The note is added without the \"Take a note to remind you of the location?\" choice.",
                   "In-progress line reads \"We believe the meeting is in progress now.\"; Wiki: \"The meeting is expected to be in progress now.\""
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Board talk-first gate implemented 2026-12-29 (\"Come over here and talk to me before you mess around with that.\"); verified by server/tests/kourend-activities-native.test.cjs."
               },
               {
                 "id": "gang-meeting-note",

@@ -19,6 +19,8 @@ const MEETINGS = require("./data/gang-meetings.json");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../interface/npccontact/Contacts.NpcContact");
 
 const GINEA = 6895;
+/** Set once the player has talked to Captain Ginea; the board refuses before that (Wiki transcript). */
+const TALKED_ATTRIBUTE = "intelligence-gathering:talked-to-ginea";
 const INFORMATION = 27230;
 const GANG_MEETING_INFO = 13394;
 const INTELLIGENCE = 13395;
@@ -83,9 +85,18 @@ function removeNote(player) {
   if (held > 0) inventory.deleteNumber(GANG_MEETING_INFO, held);
 }
 
+function hasTalked(player) {
+  return player.getAttribute?.(TALKED_ATTRIBUTE) === true;
+}
+
 function checkBoard(event) {
   const { player } = event;
   if (event.objectId !== INFORMATION) return false;
+  if (!hasTalked(player)) {
+    player.sendMessage("Come over here and talk to me before you mess around with that.");
+    event.handled = true;
+    return true;
+  }
   const info = status();
   removeNote(player);
   player.sendMessage(info.location.message);
@@ -165,6 +176,7 @@ function deliveryText(count) {
 
 function onDialogueVariant(context) {
   if (!isGinea(context.npcId)) return null;
+  context.player.setAttribute?.(TALKED_ATTRIBUTE, true);
   return held(context.player) > 0 ? DELIVERING_VARIANT : null;
 }
 
@@ -228,6 +240,7 @@ function onDialogueLine(event) {
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  pluginApi.persistAttribute?.(TALKED_ATTRIBUTE, false);
   bossType = Math.random() < 0.5 ? BOSS_FEMALE : BOSS_MALE;
   pluginApi.onObjectInteraction("Information", { Check: checkBoard });
   pluginApi.onPlayerDealtDamage(playerAttack);
@@ -254,7 +267,7 @@ module.exports = {
   _test: {
     GINEA, INFORMATION, GANG_MEETING_INFO, INTELLIGENCE, TRAINING_MANUAL, GANGSTERS,
     BOSS_FEMALE, BOSS_MALE, SLOT_MS, MEETING_MS, DELIVER_STEP, DELIVERING_VARIANT, MEETINGS,
-    isGinea, status, statusLine, checkBoard, spawn, despawn, tick, playerAttack,
+    isGinea, status, statusLine, checkBoard, spawn, despawn, tick, playerAttack, TALKED_ATTRIBUTE, hasTalked,
     held, deliveryText, onDialogueVariant, onItemOnNpc, onDialogueAction, answerCondition, onDialogueLine,
     get current() { return current; },
     set bossType(value) { bossType = value; },

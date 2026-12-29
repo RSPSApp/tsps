@@ -3437,7 +3437,13 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   function talkCatalyticGuardian({ player: p, npcId }) {
-    if (!inChapter(p, "leviathan") || scarCampOf(p)) return false;
+    if (scarCampOf(p)) return false;
+    // After the quest he offers the ride back from his own page; outside the chapter the generic pick had nothing to say.
+    if (stage(p) >= S.COMPLETE) {
+      talk(p, npcId, "standard-dialogue-after-completion-of-desert-treasure-ii", null, "Catalytic Guardian");
+      return;
+    }
+    if (!inChapter(p, "leviathan")) return false;
     talk(p, npcId, p.getAttribute(SCAR_GUARDIAN_ACCEPTED)
       ? "praefectus-classis-perseriya-talking-to-the-catalytic-guardian-talking-to-the-catalytic-guardian-after-exiting-the-scar-for-the-first-time"
       : "praefectus-classis-perseriya-talking-to-the-catalytic-guardian");
@@ -5160,8 +5166,8 @@ module.exports = function registerDesertTreasureII(api) {
   const BLACKSTONE_FRAGMENTS = [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
   /** Ketla's fragment is replaced only when none is carried or banked. */
   const ownsBlackstoneFragment = (p) => BLACKSTONE_FRAGMENTS.some((id) => ownsAnywhere(api, p, id));
-  function talk(p, npcId, variant, next) {
-    startTranscript(api, p, npcId, PAGE, variant);
+  function talk(p, npcId, variant, next, page = PAGE) {
+    startTranscript(api, p, npcId, page, variant);
     if (next) setStage(p, next);
   }
   /** The quest's last talk, from its start or from the step that follows `after`. */

@@ -174,3 +174,56 @@ test('refusals use the live messages: the fee line without coins, the incomplete
   await click(f,3); assert.equal(inv.getAmount(12607),1); assert.equal(inv.getAmount(995),0);
   assert.deepEqual(said,['You already have an incomplete copy of that book.']);
 });
+
+const godBooks = require('../plugins/items/data/god-books.json').gods;
+const rewardGods = ['Saradomin', 'Guthix', 'Zamorak', 'Bandos', 'Armadyl', 'Zaros'];
+for (const [index, name] of rewardGods.entries()) {
+  const god = godBooks[name];
+  for (const [form, id] of [['plain', god.complete], ...god.ornamented.map(({id}) => ['ornamented', id])]) {
+    for (const location of ['inventory', 'equipment', 'bank']) {
+      test(`Rewards recognises ${name} ${form} book in ${location}`, async t => {
+        const f = fixture(t), inv = f.player.getInventory();
+        if (location === 'equipment') f.player.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(id));
+        else (location === 'bank' ? f.player.getBank(4) : inv).adds(id, 1);
+        const held = inv.getAmount(god.complete);
+        rewards(f);
+        assert.equal(f.player.getPacketSender().getVarp(261 + index), 3);
+        assert.equal(f.player.getAttribute('jossik:completed-books'), 1 << index);
+        assert.equal(f.player.getAttribute('jossik:unlocked-books'), 1 << index);
+        await click(f, index);
+        assert.equal(inv.getAmount(god.complete), held + 1);
+        assert.equal(inv.getAmount(god.damaged), 0);
+        assert.equal(inv.getAmount(core.ItemIdentifiers.COINS), 0);
+        for (const [other, otherGod] of rewardGods.entries()) {
+          if (other !== index) assert.equal(f.player.getPacketSender().getVarp(261 + other), 0, otherGod);
+        }
+      });
+    }
+  }
+}
+
+test('Rewards ornamented bank ownership respects a full pack and survives removal', async t => {
+  const f = fixture(t), god = godBooks.Armadyl, inv = f.player.getInventory(), bank = f.player.getBank(4);
+  bank.adds(god.ornamented[0].id, 1);
+  for (let i = 0; i < 28; i++) inv.adds(core.ItemIdentifiers.LOGS, 1);
+  rewards(f); await click(f, 4);
+  assert.equal(inv.getAmount(god.complete), 0);
+  assert.equal(inv.getFreeSlots(), 0);
+  bank.deleteNumber(god.ornamented[0].id, 1);
+  inv.deleteNumber(core.ItemIdentifiers.LOGS, 1);
+  await click(f, 4);
+  assert.equal(inv.getAmount(god.complete), 1);
+  assert.equal(inv.getAmount(god.damaged), 0);
+});
+
+test('Rewards leaves an unowned god book at the normal exact purchase cost', async t => {
+  const f = fixture(t), inv = f.player.getInventory();
+  inv.adds(core.ItemIdentifiers.COINS, 5000);
+  for (let i = 0; i < 27; i++) inv.adds(core.ItemIdentifiers.LOGS, 1);
+  rewards(f);
+  assert.equal(f.player.getPacketSender().getVarp(265), 0);
+  await click(f, 4);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.COINS), 0);
+  assert.equal(inv.getAmount(godBooks.Armadyl.damaged), 1);
+  assert.equal(inv.getAmount(godBooks.Armadyl.complete), 0);
+});

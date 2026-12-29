@@ -123,6 +123,7 @@ test("Royal Trouble enforces later skill requirements without trapping players",
     assert.deepEqual(lowMessages.splice(0), outwardLines, "outward passage does not send an Agility refusal");
   }
   const firstScene = actor("royalscene", 39, 39, 40, 40);
+  firstScene.setAttribute("royal-trouble:royal-misc", 100);
   firstScene.setAttribute("royal-trouble:kids-cutscene", false); at(firstScene, 2585, 10259, 0);
   const sceneBefore = snapshot(firstScene), sender = firstScene.getPacketSender(), originalMove = sender.sendCameraMoveTo, originalLook = sender.sendCameraLookAt; let cameras = 0;
   sender.sendCameraMoveTo = function (...args) { cameras++; return originalMove.apply(this, args); };
@@ -132,6 +133,7 @@ test("Royal Trouble enforces later skill requirements without trapping players",
   // Let in, the scene plays Meddling Kids, which unlocks it (243/975876 tick 3901).
   const meddling = 508;
   const watcher = actor("royalwatcher", 40, 40, 40, 40), songs = [];
+  watcher.setAttribute("royal-trouble:royal-misc", 100);
   watcher.setAttribute("royal-trouble:kids-cutscene", false); at(watcher, 2585, 10259, 0);
   t.mock.method(watcher.getPacketSender(), "sendSong", (id) => songs.push(id));
   click(watcher, 15194, 2585, 10259, 0);

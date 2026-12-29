@@ -1504,12 +1504,14 @@ module.exports = function registerRoyalTroubleQuest(api) {
 
   function squeezeFremennikCrack(player) {
     if (!questActive(player)) return;
-    if (chapters(player) < 5 || !diaryRead(player)) {
+    const watched = hasAttribute(player, CUTSCENE_ATTRIBUTE);
+    // Older completed reads can have only the first chapter flag. The milestone survives login.
+    if (chapters(player) < 5 || !diaryRead(player) || (!watched && royalMisc(player) < MISC_DIARY)) {
       playVariant(player, ARMOD_NPC_ID, V_CREVICE_LOCKED);
       return;
     }
     if (!canEnterDeeper(player)) return;
-    if (!hasAttribute(player, CUTSCENE_ATTRIBUTE)) {
+    if (!watched) {
       setAttributeFlag(player, CUTSCENE_ATTRIBUTE, true);
       const sender = player.getPacketSender();
       // Into the scene: the line, the move, seq 2594 and squeeze_in alone (91 t21570, 243/975876 t3895).
@@ -1841,7 +1843,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       event.handled = true;
       setAttributeFlag(player, DIARY_READ_ATTRIBUTE, true);
       readDiaryChapters(player, itemId);
-      if (chapters(player) >= 5) advanceMisc(player, MISC_DIARY);
+      if (itemId === ItemIdentifiers.BURNT_DIARY_5 && chapters(player) >= 5) advanceMisc(player, MISC_DIARY);
       openDiary(player);
       return;
     }

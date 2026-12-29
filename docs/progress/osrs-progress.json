@@ -103044,13 +103044,12 @@
               {
                 "id": "felling-attack-requirements",
                 "name": "Attack level to wield felling axes",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Steel, black, mithril, adamant and rune felling axes (Wiki 5, 10, 20, 30, 40 Attack) and the crystal felling axe (70 Attack, 50 Agility) have no requirements in item-gameplay.json, so they equip at level 1. Dragon (60) and 3rd age (65) have them."
-                ]
+                "uncovered": [],
+                "notes": "Steel, black, mithril, adamant, rune and crystal (incl. inactive) felling axes now carry their Wiki wield requirements (5/10/20/30/40 Attack; crystal 70 Attack and 50 Agility), implemented 2026-12-29 and verified by server/tests/felling-axe-requirements.test.cjs. Bronze and iron felling axes require Attack 1, which needs no entry."
               },
               {
                 "id": "other-attack-requirements",

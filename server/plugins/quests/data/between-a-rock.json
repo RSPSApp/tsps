@@ -42,7 +42,7 @@
     "avatarKilled": [2824, 10171]
   },
   "timer": {
-    "_note": "dwarfrock_inside_timeleft starts at 800 as the last intro box is continued and drops by 25 every 25 ticks; each message comes as it reaches its value (ticks 3350-4479, 5288-5748). The 75/50/25/0 texts are the Wiki's (Between a Rock... transcript); no capture reaches them.",
+    "_note": "dwarfrock_inside_timeleft starts at 800 as the last intro box is continued and normally drops by 25 every 25 ticks. World 512 (3931, 3978, 4003) and world 307 (4587, 4628, 4670) show landing drops followed by gaps of 25 and 42 ticks. Pausing all jumps, restarting at landing and queuing damage before expiry are inferred. BetweenARock.bin (3350-4479, 5288-5748) and these two public crossings do not show the Wiki transcript's warnings at 50 and 25 remaining or removal at 0.",
     "start": 800,
     "step": 25,
     "messages": [

@@ -3,7 +3,7 @@
  * (plugins/quests/data/between-a-rock.json; docs/quests/between-a-rock/README.md).
  *
  * - The helmet's time: dwarfrock_inside_timeleft starts at 800 when the warning box is continued
- *   and drops by 25 every 25 ticks, each warning message coming as it reaches its value. At 0 the
+ *   and normally drops by 25 every 25 ticks. A drop due mid-leap waits for landing. At 0 the
  *   helmet comes off.
  * - Taking the helmet off (or the time running out) ends the visit: "The world turns black...",
  *   the player is outside next to Dondakan, and any gold ore they carried is gone, with its box six
@@ -81,7 +81,10 @@ function tickTimer(player) {
   const timer = timers.get(player);
   if (!timer) return;
   timer.ticks++;
-  if (timer.ticks % DATA.timer.step !== 0) return;
+  // Both recordings decrement on landing. We infer a fresh interval and let a landing hit
+  // queue before expiry. The Being's dialogue overlaps the next drop in both recordings.
+  if (timer.ticks < DATA.timer.step || leaping.get(player)?.timer === timer) return;
+  timer.ticks = 0;
   const left = Math.max(0, timeLeft(player) - DATA.timer.step);
   player.setAttribute(TIMER_ATTRIBUTE, left);
   player.getPacketSender().sendVarbit(TIMER_VARBIT, left);

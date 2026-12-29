@@ -212,3 +212,43 @@ test("walk clicks during the hold leave the recorded crossing intact", async (t)
   assert.equal(f.player.getHitpoints(), 45);
   assert.equal(H.callsNamed(f, "sendCameraLookAt").length, 2);
 });
+
+// On 512 the next decrement is due one tick into the jump, on 307 seven ticks in.
+for (const [route, elapsed] of [[crossings[0], 24], [crossings[1], 18]]) {
+  test(`helmet countdown waits for the flame landing at ${route.to} and resumes from that tick`, async (t) => {
+    const f = visitor(t, route.from);
+    Mine.startTimer(f.player);
+    H.ticks(f, elapsed - 1);
+    await H.objectOption(f, 5978, route.wall);
+    const jump = H.callsNamed(f, "sendSound").find(({ args }) => args[0] === 1407);
+    assert.equal(jump.tick, elapsed);
+    H.ticks(f, 22);
+    assert.equal(Mine.timeLeft(f.player), 800);
+    H.tick(f);
+    assert.equal(Mine.timeLeft(f.player), 775);
+    H.ticks(f, 25);
+    assert.deepEqual(H.callsNamed(f, "sendVarbit", jump.tick)
+      .filter(({ args }) => args[0] === Mine.TIMER_VARBIT)
+      .map(({ tick, args }) => [tick - jump.tick, args[1]]), [[23, 775], [48, 750]]);
+  });
+}
+
+test("with a full inventory, expiry due in flight queues the landing hit before the helmet drops outside", async (t) => {
+  const f = visitor(t, crossings[1].from), p = f.player;
+  Mine.startTimer(p);
+  p.setAttribute("quest.between_a_rock.helmet-time", 25);
+  for (let i = 0; i < 28; i++) p.getInventory().add(new H.core.Item(1265, 1), false);
+  assert.ok(p.getInventory().isFull());
+  H.ticks(f, 17);
+  await H.objectOption(f, 5978, crossings[1].wall);
+  H.ticks(f, 22);
+  assert.equal(Mine.timeLeft(p), 25);
+  assert.equal(p.getHitpoints(), 50);
+  H.tick(f);
+  assert.equal(p.getHitpoints(), 45);
+  assert.equal(Mine.timeLeft(p), 0);
+  assert.deepEqual(H.xy(p.getLocation()), [2825, 10171, 0]);
+  assert.ok(f.messages.some(({ text }) => text.includes("drop your helmet")));
+  assert.equal(p.getPacketSender().getCameraState().mode, "follow");
+  assert.equal(p.getPacketSender().getVarbit(12393), 0);
+});

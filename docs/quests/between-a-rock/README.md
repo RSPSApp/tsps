@@ -92,7 +92,12 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   +33 with cam_shake (0, 10) and sound 1405; +39, +43; the helmet's warning with its continue at +48
   (3295-3343). Later landings show only the warning (3738).
 - **The helmet's time:** varbit 309 starts at 800 when the warning is continued and drops by 25
-  every 25 ticks; the messages come at 700, 550, 400, 300, 200 and 100 (3350-4479). Taking the helmet
+  every 25 ticks. The timer drops on landing in both recordings. The next drop coincides with the
+  end of the Being's dialogue on world 512 (3978 to 4003, +25) and world 307 (4628 to 4670, +42).
+  We infer a pause for all jumps, a new interval on landing and a hit queued before expiry.
+  Neither recording isolates an idle interval. The [transcript](https://oldschool.runescape.wiki/w/Transcript:Between_a_Rock...)
+  gives warnings at 50 and 25 remaining and removal at 0. Earlier messages come at
+  700, 550, 400, 300, 200 and 100 (3350-4479). Taking the helmet
   off: "The world turns black..." and the player at 2825,10171 (3679); gold carried is gone, with
   its box (5757).
 - **The Being:** while gold is mined it speaks (chat with continue, cam_shake and sound 1405), the

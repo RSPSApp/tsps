@@ -2362,6 +2362,27 @@ test('picking an event type or activity keeps the event form open', () => {
   assert.equal(owner.mounted.at(-1), 704, 'and after the activity picker');
 });
 
+test('a picker answer does not bring the form back once the organiser is demoted or gone', () => {
+  for (const lose of [(clan, own) => { own.rank = 0; }, (clan, own) => { clan.members.splice(clan.members.indexOf(own), 1); }]) {
+    const { owner, clan } = clanOfThree();
+    clickGroup(owner, 690, 19);
+    clickGroup(owner, 703, 5);
+    const packets = owner.getPacketSender;
+    owner.getPacketSender = () => {
+      const sender = packets();
+      sender.sendInterfaceRemoval = () => { owner.mounted = []; return sender; };
+      return sender;
+    };
+    clickGroup(owner, 704, 9);
+    const own = clan.members.reduce((top, one) => (one.rank > top.rank ? one : top));
+    lose(clan, own);
+    answer(owner, 2);
+    assert.equal(owner.mounted.includes(704), false);
+    fs.rmSync(process.env.TSPS_CLANS_FILE, { force: true });
+    StoreClans().reset();
+  }
+});
+
 test('hall settings take the client\'s edits, and lock and cap the hall', () => {
   const { owner, member, clan } = clanOfThree();
   clickGroup(member, 690, 22);

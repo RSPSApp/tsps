@@ -279,3 +279,14 @@ test("the portal animates each traveller at 11 and clears only its own effects a
   for (const p of [stepsOff, blocked, moved]) assert.equal(p.getLocation().getY(), 3620);
   assert.equal(busy(moved), 0);
 });
+
+test("the saved menu row and client stone number use different orders", () => {
+  const player = fakePlayer([3156, 3620]);
+  for (const [sub, stone] of [4, 5, 2, 3, 1, 6].entries()) {
+    T.setDestination({ player, objectId: LEVEL_13 });
+    player.log.length = 0;
+    T.chooseDestination({ player, groupId: 187, childId: 3, action: sub });
+    assert.ok(player.log.includes(`varbit ${choiceVarbit()}=${stone}`));
+    assert.equal(player.attributes["wilderness-obelisks:destination"], sub + 1);
+  }
+});

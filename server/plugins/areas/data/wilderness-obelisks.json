@@ -11,7 +11,7 @@
   "glowing": 14825,
   "choiceVarbit": "wilderness_portal_choice",
   "menu": {
-    "_recorded": "Menu 187 through script 217 with these args; the pause button's sub is the obelisk, and the varbit takes sub + 1.",
+    "_recorded": "Menu 187 through script 217 with these args; the pause button's sub is the obelisk, and the varbit uses stone order.",
     "interface": 187,
     "script": 217,
     "title": "Select Obelisk destination"

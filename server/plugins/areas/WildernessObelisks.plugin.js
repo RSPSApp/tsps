@@ -253,7 +253,7 @@ function hardDiary(player) {
 /** The saved choice, 1-6, or 0. */
 function savedChoice(player) {
   const choice = Number(player.getAttribute(DESTINATION_ATTRIBUTE)) || 0;
-  return choice >= 1 && choice <= data.obelisks.length ? choice : 0;
+  return Number.isInteger(choice) && choice >= 1 && choice <= data.obelisks.length ? choice : 0;
 }
 
 function activateOption(event) {
@@ -466,7 +466,7 @@ function chooseDestination(event) {
   event.handled = true;
   if (!hardDiary(player)) return retire(player);
   player.setAttribute(DESTINATION_ATTRIBUTE, sub + 1);
-  player.getPacketSender().sendVarbit(choiceVarbit, sub + 1);
+  sendChoice(player, sub + 1);
   retire(player, true);
 }
 
@@ -478,8 +478,15 @@ function menuClosed({ player, interfaceId }) {
   }
 }
 
+// Saves use menu order. Varbit 4966 instead numbers the stones from wilderness_portal_stone_0.
+// 3889 t75, 464 t51 and 3886 t2492 give 4, 5 and 6 for levels 13, 19 and 50.
+function sendChoice(player, choice) {
+  const value = choice ? data.obelisks[choice - 1].id - data.glowing : 0;
+  player.getPacketSender().sendVarbit(choiceVarbit, value);
+}
+
 function login({ player }) {
-  player.getPacketSender().sendVarbit(choiceVarbit, savedChoice(player));
+  sendChoice(player, savedChoice(player));
 }
 
 function describeTeleports({ list }) {

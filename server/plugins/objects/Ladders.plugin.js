@@ -279,11 +279,25 @@ function climbDownOption(event) {
   return claimedElsewhere(event) || climbDown(event);
 }
 
+/**
+ * The Adventurous's gangplanks answer on landing (rsprox 378, rev 231): boarding from the
+ * Mos Le'Harmless dock (11211) or the Braindeath dock (11209) says "You board the
+ * Adventurous."; stepping ashore at Mos Le'Harmless (11212) says "You cross the plank onto
+ * the dock." Her Braindeath exit plank (11210) is not recorded, and other gangplanks are
+ * silent, so only these three locs carry a line.
+ */
+const FEVER_GANGPLANK_MESSAGES = new Map([
+  [11209, "You board the Adventurous."],
+  [11211, "You board the Adventurous."],
+  [11212, "You cross the plank onto the dock."],
+]);
+
 /** Gangplank "Cross": between a dock and the ship's deck beside it, without a climb animation. */
 function crossOption(event) {
   if (claimedElsewhere(event)) return true;
   const destination = ClimbLinks.crossDestination(event.object, event.player.getPrivateArea?.() ?? null);
-  return destination ? climb({ player: event.player, destination }, null) : false;
+  const message = FEVER_GANGPLANK_MESSAGES.get(event.objectId ?? event.object?.getId?.()) ?? null;
+  return destination ? climb({ player: event.player, destination, message }, null) : false;
 }
 
 /** Top-floor / Bottom-floor (Lumbridge castle's staircases): straight to the last floor. */

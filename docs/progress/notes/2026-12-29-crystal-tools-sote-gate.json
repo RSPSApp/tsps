@@ -1,0 +1,11 @@
+{
+  "item": "Weapons & equipment/Pickaxes",
+  "note": "2026-12-29: the crystal pickaxe (23680, inactive 23682) and crystal axe (23673, inactive 23675) refuse to equip without Song of the Elves, with the standard two refusal lines, and the Mining and Woodcutting tool pickers skip a carried crystal tool that quest:can-equip refuses (as preset validation asks), so the tools cannot be mined or chopped with from the pack either; their Wiki pages state Song of the Elves is required to create and use them. The (cr) LMS copies stay out by the quest-equipment data convention. The crystal-quest aspect is now wiki-verified. Verified by server/tests/quest-equipment.test.cjs (refused without the quest, allowed with it) and server/tests/crystal-tools-carried.test.cjs (pickers fall back to dragon pickaxe / rune axe, or nothing, until the quest is complete); revert-checked. Wiki-verified (Crystal pickaxe, Crystal axe pages); no RSProx capture of the refusal for these tools.",
+  "implementedIn": [
+    "server/plugins/quests/data/quest-equipment.json",
+    "server/plugins/skills/Mining.plugin.js",
+    "server/plugins/skills/Woodcutting.plugin.js",
+    "server/tests/quest-equipment.test.cjs",
+    "server/tests/crystal-tools-carried.test.cjs"
+  ]
+}

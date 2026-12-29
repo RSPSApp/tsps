@@ -74674,13 +74674,12 @@
               {
                 "id": "signs",
                 "name": "Signs counting escorts",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "OSRS Wiki \"Mechanics\": sign at each end; no code"
-                ]
+                "uncovered": [],
+                "notes": "Both trail-end signs are readable: the Burgh de Rott gate sign (23275) lists souls rescued from Burgh (temple completions, Burgh de Rott to Paterdomus) and the Paterdomus sign (23276) lists soldiers escorted to Burgh (ramble completions, Paterdomus to Burgh de Rott), each a world total since the last server restart as the Wiki states. Other locs named Sign (the Hollows sign 26255) are left to their own hooks. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "death",
@@ -101500,13 +101499,12 @@
               {
                 "id": "crystal-quest",
                 "name": "Song of the Elves for the crystal pickaxe",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: requires Song of the Elves to use. The quest plugin exists, but neither equipping nor mining checks it."
-                ]
+                "uncovered": [],
+                "notes": "Crystal pickaxe (23680) and crystal axe (23673), active and inactive forms, refuse to equip without Song of the Elves, per their Wiki pages ('requires ... Song of the Elves to create and use'); the Mining and Woodcutting tool pickers also skip a carried crystal tool quest:can-equip refuses, so it cannot be used from the pack either. Implemented 2026-12-29 and verified by server/tests/quest-equipment.test.cjs and server/tests/crystal-tools-carried.test.cjs. The (cr) LMS copies are left out by data convention."
               }
             ]
           }
@@ -101833,8 +101831,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Dragon, abyssal, abyssal (bh) and crystal specials match. Dragon candle dagger's Celebrate (25%) and dragon dagger (cr)'s special are not registered. Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
-                ]
+                  "Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
+                ],
+                "notes": "Dragon, abyssal, abyssal (bh) and crystal specials match; dragon dagger (cr) was already registered with the dragon dagger's Puncture. Celebrate (dragon candle dagger, 27810) is registered: 25% drain, always 0 damage, animation 10036 (bday23_candle_special) and spotanim 2364 (fx_dagger01_candle01_special), and no effect on free-to-play worlds, implemented 2026-12-29 and verified by server/tests/dragon-candle-dagger-special.test.cjs."
               },
               {
                 "id": "unique-effects",

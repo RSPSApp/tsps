@@ -40,6 +40,11 @@ function harness(t, axe) {
   player.getSkillManager().setMaxLevel(core.Skill.WOODCUTTING, 99).setCurrentLevel(core.Skill.WOODCUTTING, 99);
   // The crystal axe needs 71 Woodcutting and 50 Agility (Wiki: Crystal axe).
   player.getSkillManager().setMaxLevel(core.Skill.AGILITY, 50).setCurrentLevel(core.Skill.AGILITY, 50);
+  // Crystal axes are gated behind Song of the Elves (quest:can-equip): complete it for those cases.
+  if (axe === core.ItemIdentifiers.CRYSTAL_AXE || axe === core.ItemIdentifiers.CRYSTAL_FELLING_AXE) {
+    const sote = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find((q) => q.key === 'song_of_the_elves');
+    assert.ok(sote); sote.setStage(player, sote.completionValue);
+  }
   if (axe) player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(axe, 1));
   const c = new ClientConnection(channel); c.player = player;
   const messages = [];

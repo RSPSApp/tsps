@@ -399,6 +399,13 @@ module.exports = function registerDeathPlateauQuest(api) {
       return "finding-the-combination-talking-to-harold";
     }
     if (npcId === SABA_NPC_ID) {
+      // Once Death Plateau is done Saba asks after the trolls; once Troll Stronghold has begun, he berates the player instead.
+      if (quest.isComplete(player)) {
+        const trollStronghold = getRegisteredQuests().find((entry) => entry.key === "troll_stronghold");
+        return trollStronghold?.isStarted(player)
+          ? { page: "Saba", variant: "standard-dialogue-after-starting-troll-stronghold" }
+          : { page: "Saba", variant: "standard-dialogue-after-death-plateau" };
+      }
       if (stage === STAGE_ROOM) quest.setStage(player, STAGE_SABA);
       if (stage >= STAGE_SABA) return "new-route-up-death-plateau-talking-to-saba-after-getting-the-map";
       if (stage >= STAGE_ROOM) return "new-route-up-death-plateau-talking-to-saba";

@@ -498,9 +498,12 @@ module.exports = function createSliceVillage(api, stage, hooks) {
   const KIDNAP_ACTIONS = {
     /** The flashbang (t1599-1601): the throw behind an empty box, the flash two ticks later. */
     "-vpSw7": (state, event) => {
+      state.actors.zanik?.setMobileInteraction(null);
+      state.actors.sigmund?.setMobileInteraction(null);
       stage.anim(state.actors.sigmund, FLASHBANG_ANIM, 16);
       event.steps = [{ type: "message", id: FLASH_BOX, text: "" }];
       stage.later(state, FLASH_BOX_TICKS, () => {
+        stage.anim(state.actors.zanik, ZANIK_BLOCK_ANIM);
         state.flash = stage.overlay(state, FLASH_OVERLAY);
         stage.sound(state, FLARE_SOUND);
       });
@@ -552,6 +555,11 @@ module.exports = function createSliceVillage(api, stage, hooks) {
 
   function duel(state) {
     const { zanik, sigmund } = state.actors;
+    // Face each other from the first swing until the throw (f46 t1583-1599).
+    if (state.tick === state.duelFrom + 1 && zanik && sigmund) {
+      zanik.setMobileInteraction(sigmund);
+      sigmund.setMobileInteraction(zanik);
+    }
     switch ((state.tick - state.duelFrom - 1) % DUEL_TICKS) {
       case 0:
         stage.anim(zanik, ZANIK_SWING_ANIM);

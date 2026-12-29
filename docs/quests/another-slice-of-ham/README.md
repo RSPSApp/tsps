@@ -98,7 +98,17 @@ Newest first.
   taken completed the quest; and some talks' ends closed every window, not their own box.
 - **fixed** (2026-12-26) `dorgesh_zanik_in_city` (3980) and `lotg_grubfoot_at_entrance` (13600) were never set, so the Zanik of
   2744,5353 was seen by nobody. The spawn list has no Grubfoot 2303 by the mine, so 13600 shows no NPC there.
-- The village sets camera varbits 4606/18141 and sound varps 5588/5589 (feb24 t5606–5816). Other scenes omit those overrides.
+- Fighting Zanik and Sigmund face one another from the first swing and clear both targets on the throw.
+  Two ticks later Zanik (5140) blocks with animation 6008 as overlay 173 and sound 3578 play
+  (70d t1554/1568/1570, f46 t1583/1599/1601, feb24 t5901/5917/5919).
+- The village sets camera varbits 4606/18141 and sound varps 5588/5589, then runs draw-distance script 6021 on entry
+  and restoration (70d t1270/1472/1553/1638, f46 t1256/1474/1582/1672, feb24 t5606/5816/5900/5998). Other scenes omit these overrides.
+  After the kidnapping the camera and controls return together. Map transfer to release took four, five and two ticks respectively
+  (t1634, t1667, t5996 to the releases above). We approximate this with five ticks. An uninterrupted return repeats the script two
+  ticks later (t1640/1674/6000). We omit the extra camera resets on that repeat.
+- A forced step starting in a quest copy is cancelled on relocation, including its last tick. Losing the conversation behind
+  the building resumes the ambush under cover, so the arrow reaction cannot take over another dialogue or bank. These are
+  local recovery choices (no public recording). Ordinary combat can still close a window.
 - **open** No `hidelocops` (70d t1270), busy 12393 (feb24 t4245/4275) or follower varp 448. Varp 447 clears before live's t1440.
   Script 4871 is absent at start and completion. Both jingles lack silence 147 (70d t2080/2104, f46 t2142/2170).
   Completion also omits scripts 917 and 5931 and varp 456 going from 0 to -50 and back.

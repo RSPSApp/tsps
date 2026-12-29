@@ -609,13 +609,19 @@ test("the kidnapping: Sigmund and Zanik trade blows, the flashbang goes off behi
   assert.ok(zanik.getHitpoints() > 0);
 
   await onTo(f, "Quick,");
+  assert.equal(zanik.getInteractingMobile()?.getId(), 5139);
+  assert.equal(bandit.getInteractingMobile()?.getId(), 5140);
   await goOn(f);
   go(f);
   const thrown = f.tick;
   assert.deepEqual(by(5139, 4069), [thrown - from]);
+  assert.equal(zanik.getInteractingMobile(), null);
+  assert.equal(bandit.getInteractingMobile(), null);
   assert.deepEqual([chatbox(f), sentAt(f, "mount", 173)], [229, []]);
   go(f, 2);
   assert.deepEqual([chatbox(f), sentAt(f, "mount", 173), sentAt(f, "sound", 3578)], [231, [f.tick], [f.tick]]);
+  assert.ok(zanik.isRegistered());
+  assert.deepEqual(by(5140, 6008).filter((tick) => tick >= thrown - from), [thrown - from + 2]);
   assert.equal(actorsOf(f, 5160).length, 0);
   go(f, 2);
   assert.equal(actorsOf(f, 5160).length, 1, "Zanik in front of him");

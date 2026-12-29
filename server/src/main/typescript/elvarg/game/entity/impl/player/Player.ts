@@ -930,6 +930,8 @@ export class Player extends Mobile {
     /** Worn items changed: the next Hitpoints regen asks gear again, keeping the countdown. */
     public onEquipmentChanged(): void {
         this.hitpointsRegen = null;
+        // Combat reads the cached totals, so they follow whoever changed the worn set, not only a click.
+        if (BonusManager.wornChanged(this)) BonusManager.update(this);
     }
 
     private restartHitpointsTimer(cycle: number): void {
@@ -1246,6 +1248,7 @@ export class Player extends Mobile {
         const refused = savedSpell != null && this.getEquipment().hasStaffEquipped() && !Autocasting.canAutocast(this, savedSpell);
         if (refused) this.getCombat().setAutocastSpell(null);
         WeaponInterfaceManager.assign(this);
+        BonusManager.update(this);
         CombatSpecial.ensureRestoreTask(this);
         const autocastSpell = this.getCombat().getAutocastSpell();
         if (autocastSpell != null && autocastSpell.getSpellbook?.() !== this.getSpellbook()) {

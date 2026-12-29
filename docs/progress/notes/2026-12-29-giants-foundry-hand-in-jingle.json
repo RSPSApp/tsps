@@ -1,0 +1,33 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-29, branch fix/giants-foundry-rsprox-parity: Kovac's finished-sword payment now sends jingle 293 with its recorded 5,000 ms length (rsprox.com a8ee79f581054a2ea9b9326e10e70dcf t3299). Tested through Hand-in and Continue in server/tests/giants-foundry-hand-in.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:a8ee79f581054a2ea9b9326e10e70dcf",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-14",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Hand-in at t3298, then Continue at t3299. The quality-62 payment raises reputation from 38 to 100 and reports 4380 Smithing XP and 8,760 coins. Song 147 with zero fades precedes jingle 293 with a length of 5000 ms."
+            ]
+          }
+        ],
+        "notes": "The finished-sword cue now carries the recorded duration. The current song still comes from the session. The conditions for playing the cue are unchanged.",
+        "uncovered": [
+          "The same recording at t1155 shows a quality-only report and no jingle on that payment tick. The condition for this difference remains unresolved.",
+          "Ruined swords, payment failures, other account modes, shop purchases, reward rates and interruption or logout during hand-in were not verified against normal-world recordings here."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

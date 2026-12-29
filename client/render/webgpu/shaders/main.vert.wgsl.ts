@@ -126,6 +126,8 @@ struct MapUniforms {
     u_roofPlaneLimit: f32,
     u_drawId: u32,
     u_isWorldEntity: u32,
+    // The colour of a boat drawn flat (WorldEntityOverlap); w is the amount, 0 for none.
+    u_hslOverride: vec4<f32>,
 };
 
 @group(2) @binding(0) var<uniform> mapU: MapUniforms;
@@ -445,7 +447,9 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let texturedLight = hsl & 0x7F;
     // A negative actor amount marks terrain, which the native client draws without any override.
     let sceneOverride = actorHslOverride.w >= 0.0 && scene.u_sceneHslOverride.w > 0.0 && scene.u_sceneHslOverride.w <= 127.0;
-    if (sceneOverride) {
+    if (actorHslOverride.w >= 0.0 && mapU.u_hslOverride.w > 0.0) {
+        hsl = applyHslOverride(hsl, mapU.u_hslOverride);
+    } else if (sceneOverride) {
         hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
     } else {
         hsl = applyHslOverride(hsl, actorHslOverride);

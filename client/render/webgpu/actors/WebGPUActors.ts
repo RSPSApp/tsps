@@ -532,12 +532,13 @@ export class WebGPUActors {
             }
             this.packMapNpcs(state, map);
             this.packMapPlayers(state, map);
-            if (deck) {
+            const flattened = !!deck && client.worldViewManager.isFlattened(deck.entityIndex);
+            if (deck && !flattened) {
                 // Before attached GFX: its lookups read this state's actor maps.
                 this.packDeckActors(state, map, deck.entityIndex, deck.overlay.deckHeight ?? 0);
             }
             this.packMapProjectiles(state, map);
-            this.packMapWorldGfx(state, map);
+            if (!flattened) this.packMapWorldGfx(state, map);
             this.packMapAttachedGfx(state, map);
             this.frameMaps.push(state);
             cosmeticMaps.set(getMapSquareId(map.mapX, map.mapY), map);

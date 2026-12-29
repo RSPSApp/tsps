@@ -412,6 +412,8 @@ export class SceneRaycaster {
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
             if (!map || map.farOnly || (options?.roofHover && this.mapManager.worldEntityMapIds.has(map.id))) continue;
+            // A boat drawn flat takes no clicks, nor does anything on it.
+            if (this.mapManager.worldEntityMapIds?.has(map.id) && this.osrsClient.worldViewManager.isFlattenedMap(map.id)) continue;
 
             // For world entity maps (ships), transform the ray to account for the
             // bobbing/rotation animation so loc hit-testing matches the rendered position.
@@ -1111,7 +1113,7 @@ export class SceneRaycaster {
         npcEcs.forEachActive?.((ecsIdRaw: number) => {
             const ecsId = ecsIdRaw | 0;
             const worldViewId = npcEcs.getWorldViewId(ecsId) | 0;
-            if (worldViewId < 0 || !npcEcs.isLinked(ecsId)) return;
+            if (worldViewId < 0 || !npcEcs.isLinked(ecsId) || this.osrsClient.worldViewManager.isFlattened(worldViewId)) return;
             const view = this.osrsClient.worldViewManager.getWorldView(worldViewId);
             if (!view) return;
             const npcPlane = npcEcs.getLevel(ecsId) | 0;
@@ -1174,6 +1176,7 @@ export class SceneRaycaster {
         for (let i = 0; i < n; i++) {
             if (pe.getIsHidden(i)) continue;
             const worldViewId = pe.getWorldViewId(i) | 0;
+            if (worldViewId >= 0 && this.osrsClient.worldViewManager.isFlattened(worldViewId)) continue;
             const mapId =
                 worldViewId >= 0
                     ? this.osrsClient.worldViewManager.getWorldView(worldViewId)?.overlayMapId

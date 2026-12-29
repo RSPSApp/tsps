@@ -2967,6 +2967,8 @@ export class PlayerRenderer {
         const overlayView = this.renderer.osrsClient.worldViewManager.getWorldViewByOverlayMapId(
             map.id,
         );
+        // Nobody shows aboard a boat drawn flat.
+        if (overlayView && this.renderer.osrsClient.worldViewManager.isFlattened(overlayView.id)) return out;
         const renderSelf = this.renderer.osrsClient.renderSelf !== false;
         // Instances are one 104-tile scene, not a single 64-tile world map square.
         const baseTileX = map.getRenderBaseTileX();

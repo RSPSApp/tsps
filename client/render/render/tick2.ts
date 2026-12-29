@@ -358,6 +358,7 @@ export function shouldRenderNpcOwnershipFromMap(host: WebGLOsrsRendererHost, map
 
 export function shouldRenderNpcFromMap(host: WebGLOsrsRendererHost, map: WebGLMapSquare, ecsId: number): boolean {
         if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return false;
+        if (host.osrsClient.worldViewManager.isFlattened(host.osrsClient.npcEcs.getWorldViewId(ecsId) | 0)) return false;
 
         if (!host.shouldRenderNpcOwnershipFromMap(map, ecsId)) {
             return false;

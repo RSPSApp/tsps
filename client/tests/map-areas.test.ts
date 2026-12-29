@@ -146,7 +146,8 @@ test("WebGPU draws only the player's own area's ground items", () => {
             opaquePipeline: "opaque", alphaPipeline: "alpha", sceneBindGroup: {}, mapWorldTextureBindGroup: {},
         };
         const meshes = new GroundItemMeshes({
-            world, resources: world, worldEntityOverlays: new Map(), osrsClient: {},
+            world, resources: world, worldEntityOverlays: new Map(),
+            osrsClient: { worldViewManager: { isFlattenedMap: () => false } },
             mapManager: { worldEntityMapIds: new Set(boats) },
         }, { queue: { writeBuffer() {} } });
         const id = (mapX << 8) | mapY;

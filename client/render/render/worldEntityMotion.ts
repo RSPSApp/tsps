@@ -58,6 +58,7 @@ export function updateWorldEntityMotion(host: WorldEntityMotionHost): void {
         mat4.rotateY(m, m, orientation * RS_ANGLE_TO_RADIANS);
         mat4.translate(m, m, vec3.set(scratchTranslation, -centreX, 0, -centreY));
         animator.setMovement(entityIndex, m, centreX, centreY);
+        animator.setFlattened(entityIndex, entity.flattened);
     }
 }
 
@@ -80,7 +81,7 @@ export function projectDeckToWorld(
 
 /**
  * Where an actor's head icons, health bar and hitsplats go, in world tiles: an actor aboard a boat
- * stands in deck coordinates, so theirs follow the drawn deck. Undefined when nothing is to be shown.
+ * stands in deck coordinates, so theirs follow the drawn deck. Undefined when nothing is to be shown, as on a flattened boat.
  */
 export function actorOverlayPosition(
     host: Pick<WorldEntityMotionHost, "worldEntityAnimator" | "osrsClient">,
@@ -89,6 +90,7 @@ export function actorOverlayPosition(
     tileY: number,
 ): { x: number; z: number } | undefined {
     if (worldViewId < 0) return { x: tileX, z: tileY };
+    if (host.osrsClient.worldViewManager.isFlattened(worldViewId)) return undefined;
     const at = projectDeckToWorld(host, worldViewId, tileX * FINE_UNITS_PER_TILE, tileY * FINE_UNITS_PER_TILE);
     return at && { x: at.x / FINE_UNITS_PER_TILE, z: at.y / FINE_UNITS_PER_TILE };
 }

@@ -16,8 +16,15 @@ const SEA = { x: 3075, y: 2987 };
 const placement = mat4.fromTranslation(mat4.create(), [SEA.x - DECK.x, 0, SEA.y - DECK.y]) as Float32Array;
 const animator = { getMovement: (id: number) => (id === BOAT ? placement : undefined) };
 
-assert.deepEqual(actorOverlayPosition({ worldEntityAnimator: animator } as any, -1, 3200.5, 3201.5), { x: 3200.5, z: 3201.5 });
-assert.equal(actorOverlayPosition({ worldEntityAnimator: animator } as any, 7, 1, 1), undefined, "a boat not placed yet");
+let flattened = -1;
+const worldViewManager = { isFlattened: (id: number) => id === flattened };
+const placed: any = { worldEntityAnimator: animator, osrsClient: { worldViewManager } };
+assert.deepEqual(actorOverlayPosition(placed, -1, 3200.5, 3201.5), { x: 3200.5, z: 3201.5 });
+assert.equal(actorOverlayPosition(placed, 7, 1, 1), undefined, "a boat not placed yet");
+assert.deepEqual(actorOverlayPosition(placed, BOAT, DECK.x, DECK.y), { x: SEA.x, z: SEA.y });
+flattened = BOAT;
+assert.equal(actorOverlayPosition(placed, BOAT, DECK.x, DECK.y), undefined, "nobody shows on a flattened boat");
+flattened = -1;
 
 // The WebGPU overlay host's frame: the local player and another, both aboard, each with a head icon,
 // a hitsplat and a health bar.
@@ -42,7 +49,7 @@ Object.assign(host, {
 Object.defineProperty(host, "osrsClient", { value: {
     controlledPlayerServerId: 1,
     clientPlugins: { playerHeadIcons: () => [], appendLocalPlayerOverheads() {} },
-    worldViewManager: { isFlattened: () => false },
+    worldViewManager,
     playerEcs: {
         size: () => 2, getIndexForServerId: (id: number) => id - 1, getServerIdForIndex: (i: number) => i + 1,
         getX: (i: number) => (DECK.x + i) * 128, getY: () => DECK.y * 128, getLevel: () => 1, getWorldViewId: () => BOAT,

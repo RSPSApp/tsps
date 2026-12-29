@@ -9,6 +9,8 @@ export class WorldViewManager {
     readonly viewUnloadedListeners = new Set<(view: WorldView) => void>();
 
     primaryWorldView: WorldView | null = null;
+    /** ECS ids of the NPCs drawn flat under a boat this frame (WorldEntityOverlap). */
+    readonly flattenedNpcs = new Set<number>();
     private readonly worldViews: Map<number, WorldView> = new Map();
     private readonly worldEntities: Map<number, WorldEntity> = new Map();
 
@@ -66,6 +68,19 @@ export class WorldViewManager {
 
     getWorldEntity(entityIndex: number): WorldEntity | undefined {
         return this.worldEntities.get(entityIndex);
+    }
+
+    /** Whether a world view is a boat drawn flat this frame, so nobody and nothing on it shows. */
+    isFlattened(worldViewId: number): boolean {
+        return worldViewId >= 0 && this.worldEntities.get(worldViewId)?.flattened === true;
+    }
+
+    /** `isFlattened`, for the map square a boat's deck is drawn as. */
+    isFlattenedMap(mapId: number): boolean {
+        for (const entity of this.worldEntities.values()) {
+            if (entity.flattened && this.worldViews.get(entity.worldViewId)?.overlayMapId === mapId) return true;
+        }
+        return false;
     }
 
     findWorldViewAt(tileX: number, tileY: number): WorldView | undefined {

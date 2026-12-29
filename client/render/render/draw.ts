@@ -523,7 +523,7 @@ export function addWorldGfxRenderData(host: WebGLOsrsRendererHost, map: WebGLMap
         // from where it's drawn, as its NPCs are.
         const overlayView = host.osrsClient.worldViewManager.getWorldViewByOverlayMapId(map.id);
         const instances = overlayView
-            ? host.gfxManager.listWorldInstancesInView(overlayView)
+            ? host.osrsClient.worldViewManager.isFlattened(overlayView.id) ? [] : host.gfxManager.listWorldInstancesInView(overlayView)
             : host.gfxManager.listWorldInstancesForDrawnMap(map);
         // Always use slot 0 for double-buffered actor data
         const sampleIdx = 0;

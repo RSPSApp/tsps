@@ -8,6 +8,9 @@
  * - His defeat [3904-3932]: he vanishes, the player unties Zanik and both jump clear as the train goes by.
  * - The opening [3935-3982] in a copy of the station, the completion scroll over it, then the real station.
  *
+ * rsprox.com 70d75f90624e4db28046ffbd5c264556 t1941-2113 and f46dc50168b44648b4c41aea7090c7d0 t2005-2181 play all of it twice more; a "t"
+ * tick is of the first of those two.
+ *
  * Ours: climbing back up the tracks' ladder leads out to the swamp caves, and a player who has heard the speech is not
  * made to hear it again on their next way down; neither is in the recording.
  */
@@ -37,10 +40,23 @@ const UNTIE_TILE = [2543, 5512];
 const CLEAR_TILE = [2543, 5511];
 
 const MUSIC_TRACKS = 281; // Slice of Silent Movie
+const MUSIC_DIG = 389; // Cave of the Goblins, until the opening's own jingle (t2074)
 const MUSIC_STATION = 275; // Slice of Station
 const OPENING_JINGLE = 78;
+const OPENING_JINGLE_MS = 22400;
 const SCROLL_GROUP = 153; // questscroll
 const SCROLL_WAIT = 5; // ticks before leaving anyway, should no scroll open
+/** From the scroll to the real station, for one who closes it at once (t2104-2107, f46dc501 t2170-2173). */
+const SCROLL_TICKS = 3;
+/** From the view's return to the station's own song (t2111-2113). */
+const STATION_SONG_TICKS = 2;
+/** Sigmund's first swing at a player with their controls back (t1977-1980), or done with his line (t1991-1994). */
+const SWING_WAIT = 3;
+/** From his defeat to his vanishing, and from that to his going (t2034-2038-2044). */
+const VANISH_TICKS = 4;
+const VANISHED_TICKS = 6;
+const VANISH_SOUND = 200;
+const VANISH_SOUND_RADIUS = 5;
 
 const DESCENT_VARIANT = "climbing-down-to-the-railway";
 const UNTIE_EARLY_VARIANT = "climbing-down-to-the-railway-attempting-to-untie-zanik-during-the-fight";
@@ -77,32 +93,35 @@ const CROWD_X = 2486;
 
 /**
  * `hooks`: stage(player), STAGE, setStage(player, value), isMaceSpecial(hit), prayerBroken(player), setPrayerBroken(player),
- * metSigmund(player), setMetSigmund(player), complete(player).
+ * metSigmund(player), setMetSigmund(player), complete(player), talks.
  */
 module.exports = function createSliceRailway(api, stage, hooks) {
-  const { CombatType } = api.core;
+  const { CombatType, Sound, Sounds } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
   const { STAGE } = hooks;
   const PAGE = "Another Slice of H.A.M.";
   const TRACK_HEADS = { Sigmund: SIGMUND_ID, Zanik: TIED_ZANIK_HEAD };
+  const PRAYERLESS_HEADS = { ...TRACK_HEADS, Sigmund: SIGMUND_NO_PRAYER_ID };
 
   /** Onto the tracks: the speech the first time, the fight after it, or Zanik alone once Sigmund is beaten. */
   function descend(player) {
     const beaten = hooks.stage(player) >= STAGE.RAILWAY;
     const fresh = !beaten && !hooks.metSigmund(player);
     const state = stage.open(player, {
-      kind: "railway", ...TRACKS, bounds: BOUNDS, at: fresh ? LADDER_TOP : LADDER_FOOT, exit: CAVE_TILE, music: MUSIC_TRACKS, canAttack, onEnd,
+      kind: "railway", ...TRACKS, bounds: BOUNDS, at: fresh ? LADDER_TOP : LADDER_FOOT, exit: CAVE_TILE, music: MUSIC_TRACKS, dark: true, canAttack, onTick, onEnd,
     });
     if (!beaten) stage.actor(state, "sigmund", SIGMUND_ID, SIGMUND_TILE, [2542, 5513]);
     if (!fresh) {
-      stage.Scenes.fade(player, false);
+      stage.fade(state, false);
       if (!beaten) startFight(state);
       return state;
     }
     stage.cutscene(state, true);
     stage.face(player, [2542, 5511]);
-    stage.later(state, 1, () => {
-      stage.Scenes.fade(player, false);
+    const ready = hooks.talks.waitingForMap(player);
+    stage.later(state, stage.MAP_TICKS, () => {
+      stage.fade(state, false);
+      if (!ready()) return introDone(state);
       stage.shake(state, SHAKE_AXIS, SHAKE.idle);
       stage.play(state, {
         npcId: SIGMUND_ID, variant: DESCENT_VARIANT, heads: TRACK_HEADS, cast: { Sigmund: "sigmund" }, lost: introDone,
@@ -139,7 +158,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     state.phase = "fight";
     if (hooks.prayerBroken(state.player)) sigmund.setNpcTransformationId(SIGMUND_NO_PRAYER_ID);
     stage.walk(sigmund, SIGMUND_FIGHT_TILE);
-    stage.later(state, 2, () => {
+    stage.later(state, SWING_WAIT, () => {
       if (state.phase !== "fight") return;
       sigmund.setScriptedMovement(false);
       sigmund.setFlag("movement:ignore-clipping", false);
@@ -166,12 +185,23 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     return type === CombatType.MAGIC ? "magic" : type === CombatType.RANGED ? "ranged" : "melee";
   }
 
-  /** Each swing at Sigmund: he prays against it, unless it is the mace's special landing. */
+  /**
+   * Each swing at Sigmund: he prays against it, unless it is the mace's special and will land. He turns on the swing's own tick
+   * (t1980, t1985).
+   */
+  function handleSwing({ player, target, hit }) {
+    const state = target?.isNpc?.() ? fightOf(target) : null;
+    if (state?.player === player) answer(state, target, hit);
+  }
+
+  /** And the hit itself, a tick or more later: what he prayed against does nothing. */
   function handleHit({ npc, hit }) {
     const state = fightOf(npc);
-    if (!state) return;
-    const { player } = state;
-    if (hooks.prayerBroken(player)) return;
+    if (state) answer(state, npc, hit);
+  }
+
+  function answer(state, npc, hit) {
+    if (hooks.prayerBroken(state.player)) return;
     if (hooks.isMaceSpecial(hit) && hit.isAccurate?.() !== false) return breakPrayer(state, npc);
     hit.setTotalDamage?.(0);
     const style = styleOf(hit);
@@ -195,8 +225,38 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     npc.setNpcTransformationId(SIGMUND_NO_PRAYER_ID);
     stage.sound(state, MACE_SOUND);
     stage.shake(state, SHAKE_AXIS, SHAKE.special);
-    // A tick later: the chat is not opened from inside the hit pipeline.
-    stage.later(state, 1, () => say(state, SPECIAL_VARIANT));
+    // The chat is not opened from inside the swing.
+    stage.later(state, 1, () => {
+      if (state.phase !== "fight") return;
+      state.listening = true;
+      hold(state);
+      say(state, SPECIAL_VARIANT, undefined, {
+        heads: PRAYERLESS_HEADS, cues: [{ text: "What's happening?", after: () => goOn(state, true) }],
+      });
+    });
+  }
+
+  /** Neither strikes while his line is up (t1985-1991, f46dc501 t2053-2061). */
+  function hold(state) {
+    state.actors.sigmund.getCombat().reset();
+    state.player.getCombat().reset();
+  }
+
+  /** The player's Continue goes on with the fight, and Sigmund follows; one who has closed the line has him back all the same. */
+  function goOn(state, attacking) {
+    const { player } = state;
+    if (!state.listening) return;
+    state.listening = false;
+    if (state.phase !== "fight") return;
+    if (attacking) player.getCombat().attack(state.actors.sigmund);
+    stage.later(state, SWING_WAIT, () => { if (state.phase === "fight") state.actors.sigmund.getCombat().attack(player); });
+  }
+
+  function onTick(state) {
+    if (!state.listening) return;
+    if (state.phase === "fight" && state.actors.sigmund?.isRegistered()
+      && state.talk?.variant === SPECIAL_VARIANT && hooks.talks.isOn(state.player)) hold(state);
+    else goOn(state, false);
   }
 
   function say(state, variant, select, extra = {}) {
@@ -215,6 +275,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     event.npc.setHitpoints(1);
     if (state.phase !== "fight") return;
     state.phase = "beaten";
+    state.listening = false;
     const { player } = state;
     const { sigmund } = state.actors;
     sigmund.getCombat().reset();
@@ -223,23 +284,22 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     stage.later(state, 1, () => {
       hooks.setStage(player, STAGE.RAILWAY);
       stage.shake(state, SHAKE_AXIS, SHAKE.defeat);
-      const done = (current) => {
-        vanish(current);
-        stage.endTalk(current);
-      };
+      stage.later(state, VANISH_TICKS, () => vanish(state));
       say(state, DEFEAT_VARIANT, (steps) => steps.slice(0, steps.findIndex((step) => step.id === UNTIE_ACTION)), {
-        cast: { Sigmund: "sigmund" }, lost: done,
-        cues: [{ text: "Bah! You win again", after: vanish }, { text: "Quick,", after: (current) => stage.endTalk(current) }],
+        heads: PRAYERLESS_HEADS, cast: { Sigmund: "sigmund" }, lost: stage.endTalk,
+        cues: [{ text: "Quick,", after: (current) => stage.endTalk(current) }],
       });
     });
   }
 
   function vanish(state) {
     const { sigmund } = state.actors;
-    if (!sigmund) return;
+    if (!sigmund || state.vanished) return;
+    state.vanished = true;
     stage.spotanim(sigmund, VANISH_SPOTANIM);
+    Sounds.playAreaSoundAt(sigmund, new Sound(VANISH_SOUND, 1, 0, 1), VANISH_SOUND_RADIUS);
     sigmund.setNpcTransformationId(INVISIBLE_ID);
-    stage.later(state, 3, () => stage.remove(state, "sigmund"));
+    stage.later(state, VANISHED_TICKS, () => stage.remove(state, "sigmund"));
   }
 
   // ---- untying Zanik ---------------------------------------------------------------------------------------
@@ -265,7 +325,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
   /** The escape [3915-3935], counted from the first tug at the ropes. */
   function cutRopes(state) {
     const { player } = state;
-    player.getPacketSender().sendInterfaceRemoval();
+    hooks.talks.end(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     stage.face(player, ZANIK_TILE);
     stage.anim(player, UNTIE_ANIM);
@@ -291,7 +351,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
       stage.sound(state, TRAIN_SOUND);
       stage.overlay(state, TRAIN_OVERLAY);
     });
-    stage.later(state, 17, () => stage.Scenes.fade(player, true));
+    stage.later(state, 17, () => stage.fade(state, true));
     stage.later(state, 20, () => opening(state));
   }
 
@@ -300,18 +360,22 @@ module.exports = function createSliceRailway(api, stage, hooks) {
   function opening(state) {
     const { player } = state;
     state.phase = "opening";
-    stage.swap(state, { kind: "opening", ...STATION, at: [2483, 5527, 0], exit: STATION_TILE, music: MUSIC_STATION });
+    stage.swap(state, { kind: "opening", ...STATION, at: [2483, 5527, 0], exit: STATION_TILE, music: MUSIC_DIG });
     stage.cutscene(state, true);
-    stage.actor(state, "zanik", ZANIK_ID, [2483, 5529, 0], [2484, 5529]);
-    stage.actor(state, "urTag", UR_TAG_ID, [2483, 5528, 0], [2484, 5528]);
-    for (const [id, y] of CROWD) stage.loc(state, id, CROWD_X, y, { rotation: 1 });
-    stage.face(player, [2484, 5527]);
-    stage.later(state, 2, () => {
-      stage.Scenes.fade(player, false);
+    const ready = hooks.talks.waitingForMap(player);
+    stage.later(state, stage.MAP_TICKS, () => {
+      stage.actor(state, "zanik", ZANIK_ID, [2483, 5529, 0], [2484, 5529]);
+      stage.actor(state, "urTag", UR_TAG_ID, [2483, 5528, 0], [2484, 5528]);
+      for (const [id, y] of CROWD) stage.loc(state, id, CROWD_X, y, { rotation: 1 });
+      stage.face(player, [2484, 5527]);
+    });
+    stage.later(state, stage.MAP_TICKS + 1, () => {
+      stage.fade(state, false);
+      if (!ready()) return stage.leave(state, STATION_TILE);
       stage.move(state, [2483, 5516, 500]);
       stage.look(state, [2473, 5537, 300]);
       stage.look(state, [2487, 5537, 300], stage.DRIFT);
-      player.getPacketSender().sendJingle?.(OPENING_JINGLE);
+      player.getPacketSender().sendJingle?.(OPENING_JINGLE, OPENING_JINGLE_MS);
       stage.play(state, {
         npcId: UR_TAG_ID, variant: DEFEAT_VARIANT, heads: { "Ur-tag": UR_TAG_ID }, cast: {},
         select: (steps) => steps.slice(steps.findIndex((step) => step.type === "message" && step.text.includes(OPENING_MESSAGE))),
@@ -322,12 +386,12 @@ module.exports = function createSliceRailway(api, stage, hooks) {
         actions: {
           [openingMessageId()]: (current, event) => { event.box = { statement: true }; },
           jiiizC: (current, event) => {
-            event.handled = true;
-            event.end = true;
-            finish(current);
+            stage.endTalk(current);
+            hooks.talks.stop(event, () => finish(current));
           },
         },
-        lost: finish,
+        // Something else has taken the chat: no reward, and Zanik can be untied again.
+        lost: (current) => stage.leave(current, STATION_TILE),
       });
     });
   }
@@ -336,32 +400,29 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     return loadTranscripts(api)[PAGE].variants[DEFEAT_VARIANT].find((step) => step.type === "message" && step.text.includes(OPENING_MESSAGE)).id;
   }
 
-  /** The scroll over a faded screen; the real station once it is closed [3979-3986]. */
+  /**
+   * The scroll over a faded screen; the real station three ticks later, or once it is closed (t2104-2113, f46dc501 t2170-2181,
+   * where it was closed by then), and the station's song after the view.
+   */
   function finish(state) {
     const { player } = state;
     stage.endTalk(state);
     state.phase = "complete";
-    stage.Scenes.fade(player, true);
+    stage.fade(state, true);
     hooks.complete(player);
     // The quest system opens the scroll a tick or more after the completion.
     let seen = false;
     let waited = 0;
     state.onTick = (current) => {
-      if (current.leaving) return;
+      waited++;
       if (player.getInterfaceId() === SCROLL_GROUP) {
         seen = true;
         return;
       }
-      if (!seen && ++waited < SCROLL_WAIT) return;
-      current.leaving = true;
-      stage.later(current, 1, () => {
-        stage.leave(current, STATION_TILE);
-        player.getMovementQueue().setBlockMovement(true);
+      if (waited < (seen ? SCROLL_TICKS : SCROLL_WAIT)) return;
+      stage.leaveFaded(current, STATION_TILE);
+      stage.Scenes.later(player, stage.MAP_TICKS + STATION_SONG_TICKS, () => {
         api.emitCustomEvent("music:unlock-track", { player, trackId: MUSIC_STATION });
-        stage.Scenes.later(player, 2, () => {
-          player.getMovementQueue().setBlockMovement(false);
-          stage.Scenes.fade(player, false);
-        });
       });
     };
   }
@@ -379,6 +440,7 @@ module.exports = function createSliceRailway(api, stage, hooks) {
     state.actors = {};
   }
 
+  api.onCustomEvent("combat:hit-queued", handleSwing);
   api.onNpcHitModify(handleHit);
   api.onNpcBeforeDeath(handleBeforeDeath);
   api.onCustomEvent("combat:damage-apply", handleDamage);

@@ -1,0 +1,66 @@
+{
+  "item": "Quests/Another Slice of H.A.M.",
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: the talks' heads: the ids live sends for Zanik at the dig, Alvijar, Oldak and the sergeants, the animations the shared table lacks, and heads that follow the rows a player's name gives a line (rsprox.com 70d75f90624e4db28046ffbd5c264556, f46dc50168b44648b4c41aea7090c7d0). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/anothersliceofham/Heads.AnotherSliceOfHAM.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:70d75f90624e4db28046ffbd5c264556",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 625",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Every talk of the run with its heads and their animations: the start (t483-505), Tegdak (t604-626, t869-998), the scribe (t1116-1166), Oldak (t1209-1257), the generals and the speech (t1275-1470), the kidnapping (t1553-1627), the sergeants, Mossfists first (t1724-1744), the tunnel (t1774-1780, t1785-1787), Sigmund (t1948-1973, t1985, t2034-2041), the opening (t2080-2101)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=483&to=2101"
+          },
+          {
+            "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same talks: the start (t400-427), Tegdak (t551-576, t801-942), the scribe (t1076-1132), Oldak (t1177-1230), the generals and the speech (t1261-1471), the kidnapping (t1582-1660), the sergeants, Slimetoes first (t1755-1777), the tunnel (t1815-1824), Sigmund (t2014-2041, t2053, t2099-2103), the opening (t2142-2167); a name that takes a line to a second row takes its head along (t405, t1076)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=400&to=2167"
+          },
+          {
+            "id": "rsprox.com:feb24aa0a0934000981703d1363a167c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same talks up to the tunnel, 153 of its 159 lines word for word and head for head those of the other two; and Zanik's lines after Oldak's trip, which the others walked away from (t5566-5586)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/feb24aa0a0934000981703d1363a167c/?from=4065&to=6786"
+          }
+        ],
+        "uncovered": [
+          "The branches neither run took (Zanik sent away and fetched, the other questions, lost tools and finds, the lost mace, the talks after the quest) follow the Wiki's transcript: no public recording.",
+          "Quest talks omit busy 12393 (feb24 t4245/4275).",
+          "Only he is recorded for the scribe (70d t1120, f46 t1080, feb24 t5411). She retains NPC 5147 and default animation 589."
+        ],
+        "notes": "The words are the transcript's, the heads the recordings' where they have the line and the private recording's (docs/quests/another-slice-of-ham/README.md) or the default elsewhere. OSRS Wiki Transcript:Another Slice of H.A.M. has the sergeants' talk with Slimetoes first; the one talked to speaks first (rsprox.com 70d75f90 t1724 Mossfists, f46dc501 t1755 Slimetoes), and the talk has one more line, \"We distract guards for you...\" (t1744, t1777).",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "audit": {
+          "ref": "docs/quests/another-slice-of-ham/README.md",
+          "date": "2026-12-26"
+        }
+      }
+    ]
+  }
+}

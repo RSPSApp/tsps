@@ -241,6 +241,24 @@ test("after the full moon key breaks, the secret-room door still unlocks plainly
   assert.equal(f.messages.at(-1).text, "You unlock the door.");
 });
 
+test("the castle stairs fade out with synth 11977 delay 15, then land (Blood_moon_rises_p1 t3994-4000)", async (t) => {
+  const f = inCastle(t, { room: rooms.LOBBY, floor: 1, tile: [2319, 7371, 0] });
+  const door = doorAt(2315, 7370);
+  assert.equal(door.id, 61599);
+  await click(f, door);
+  assert.equal(at(f), door.landing.join());
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 11977 && args[2] === 15), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+});
+
+test("a castle door fades out with synth 56 delay 20, then lands (Blood_moon_rises_p1 t3983-3989)", async (t) => {
+  const door = doorAt(2342, 7373);
+  assert.equal(door.id, 61573);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front });
+  await click(f, door);
+  assert.equal(at(f), door.landing.join());
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56 && args[2] === 20), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+});
+
 test("the prisoners' scene leaves the player where the gibbous key can be picked up", () => {
   const cells = reach([2570, 7395, 0]); // rsprox 4288 tick 6531; the key was picked up from 2573,7396
   assert.ok(cells.has("2573,7396,0"));

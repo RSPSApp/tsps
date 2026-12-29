@@ -4139,6 +4139,37 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return true;
   }
 
+  /**
+   * A castle way through (Blood_moon_rises_p1): two ticks after the player arrives at the door or stair,
+   * the screen fades out with its synth (56 delay 20 for doors, 11977 delay 15 for stairs); the player is
+   * through a tick later and the screen fades back in on the next. One moved away or dead meanwhile is
+   * not taken through, and the controls are given back.
+   */
+  function castleFadeTrip(player, destination, sound, soundDelay, afterMove) {
+    const start = player.getLocation().clone();
+    const movement = player.getMovementQueue();
+    let aborted = false;
+    const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
+    movement.reset().setBlockMovement(true);
+    const settle = () => movement.setBlockMovement(false);
+    Scenes.later(player, 2, () => {
+      if (gone()) { aborted = true; settle(); return; }
+      player.getPacketSender().sendSoundEffect(sound, 1, soundDelay);
+      Scenes.fade(player, true, 15);
+    });
+    Scenes.later(player, 3, () => {
+      if (aborted) return;
+      if (gone()) { aborted = true; settle(); Scenes.closeFade(player); return; }
+      player.moveTo(destination);
+      afterMove?.();
+    });
+    Scenes.later(player, 4, () => {
+      if (aborted) return;
+      settle();
+      Scenes.fade(player, false, 15);
+    });
+  }
+
   function handleCastleLobbyStairs(request) {
     const player = request?.player;
     const location = request?.object?.getLocation?.();
@@ -4179,11 +4210,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
     player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
     syncCastleRoom(player, transition.facing);
-    api.emitCustomEvent(transition.action === "Climb-up" ? "ladders:climbUp" : "ladders:climbDown", {
-      player,
-      destination: new Location(...transition.landing),
-    });
-    syncCastleActors(player);
+    castleFadeTrip(player, new Location(...transition.landing), 11977, 15, () => syncCastleActors(player));
     return true;
 
   }
@@ -7972,17 +7999,27 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
     player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
     syncCastleRoom(player, transition.facing);
-    player.moveTo(new Location(...transition.landing));
-    syncCastleActors(player);
-    if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
-    // First entry to the throne room sets castle_drakan_worldmap_notification and shows the hint box
-    // (rsprox 4288 tick 3178, p1 tick 3504, both on the dining-to-throne door).
-    if (transition.to === CASTLE_ROOM.THRONE && !castleStory(player).worldmapHintShown &&
-      (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) || 70) < 76) {
-      player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), worldmapHintShown: true });
-      player.getPacketSender().sendVarbit(15566, 1);
-      boxes.box(player, "While exploring Castle Drakan, you can use your world map to track where you've been and what you've done.");
+    const afterMove = () => {
+      syncCastleActors(player);
+      if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
+      // First entry to the throne room sets castle_drakan_worldmap_notification and shows the hint box
+      // (rsprox 4288 tick 3178, p1 tick 3504, both on the dining-to-throne door).
+      if (transition.to === CASTLE_ROOM.THRONE && !castleStory(player).worldmapHintShown &&
+        (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) || 70) < 76) {
+        player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), worldmapHintShown: true });
+        player.getPacketSender().sendVarbit(15566, 1);
+        boxes.box(player, "While exploring Castle Drakan, you can use your world map to track where you've been and what you've done.");
+      }
+    };
+    // Doors fade through with synth 56 (p1 ticks 3983-3988); the portals and the bookcase passage are
+    // recorded departing differently (the guest portal: synth 3952 and a teleport spotanim, p1 t5049-5052),
+    // so they keep the plain move until those are played.
+    if ([61615, 61619, 61771, 61772, 61773].includes(transition.id)) {
+      player.moveTo(new Location(...transition.landing));
+      afterMove();
+      return;
     }
+    castleFadeTrip(player, new Location(...transition.landing), 56, 20, afterMove);
   }
 
   /** A moon key tried in the solid door: it does not fit, and the door is solid (rsprox 4288 line 144478). */

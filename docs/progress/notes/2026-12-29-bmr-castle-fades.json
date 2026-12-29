@@ -1,0 +1,36 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-29, branch fix/bmr-castle-fade-transitions: the Castle Drakan doors and stairs now fade as recorded (Blood_moon_rises_p1): two ticks after the player arrives, the screen fades out (15 cycles) with synth 56 delay 20 for a door (t3986) or synth 11977 delay 15 for the stairs (t3998); the player is through the next tick (t3987, t3999) and the screen fades back in on the following tick. A player who has moved away or died meanwhile is not taken through (ours; no recording leaves mid-fade). The portals and the bookcase passage keep the plain move: the guest portal departs with synth 3952 and a teleport spotanim and no fade (t5049-5052), still to play. Verified by server/tests/blood-moon-castle-doors.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-castle-doors.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "unnumbered-local:blood-moon-rises-p1",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": null,
+            "worldActivity": "world 425, no named activity",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Stairs (61599 at 2315,7370): click t3994, player arrives at the stair tile t3996, fade out with synth 11977 delay 15 at t3998, teleport to the first floor at t3999, fade in at t4000.",
+              "Door (61573 at 2342,7373): click t3983, arrival t3984, fade out with synth 56 delay 20 at t3986, teleport at t3987, fade in at t3988.",
+              "Guest portal (61771 at 2450,7372): click at t5049, synth 3952 at t5051, teleport with spotanim 3808 at t5052, no fade overlay. Recorded here only; not yet played in TSPS."
+            ]
+          }
+        ],
+        "notes": "Castle doors and stairs fade over 15 cycles as recorded; a moved-away or dead player is not taken through mid-fade (ours). Portals (61771, 61772, 61773) and the bookcase passage (61615, 61619) still move plainly.",
+        "uncovered": [
+          "The castle portals' synth 3952, teleport spotanim 3808 and timings (guest portal p1 t5049-5052): recorded, not yet played.",
+          "Leaving or dying during the two-tick fade wait: no recording found (the trip is cancelled, ours)."
+        ]
+      }
+    ]
+  }
+}

@@ -249,6 +249,59 @@ test('RuneSquares west-room ladder/door enforce independent rank and eject east'
   assert.deepEqual(loc({getLocation:()=>Access.gameRoom('runesquares',0)}),[2188,4948,0]);
 });
 
+const DROP_ITEM = 882; // bronze arrow
+async function sendPacket(a, packet) {
+  await a.connection.dispatch([packet]);
+  a.connection.processTurnPackets();
+  for (let i = 0; i < 8; i++) {
+    core.TaskManager.processWalkTo(a.player.getIndex());
+    a.player.getMovementQueue().process();
+    core.TaskManager.process();
+  }
+}
+async function answerDrop(a, choice) {
+  const group = () => a.player.getPacketSender().getChatboxGroupId();
+  for (let i = 0; i < 20; i++) {
+    const current = a.player.getDialogueManager().getCurrent();
+    if (choice === 2 && typeof current?.getOptions === "function") break;
+    if (!a.player.getDialogueManager().isActive()) break;
+    await sendPacket(a, { type: 'dialogue_continue', widgetId: (group() << 16) | (group() === 229 ? 4 : 5), childIndex: -1 });
+    if (choice === 1 && typeof a.player.getDialogueManager().getCurrent()?.getOptions === "function") break;
+  }
+  const options = a.player.getDialogueManager().getCurrent()?.getOptions?.() ?? [];
+  const at = options.indexOf(choice === 1 ? "Put it down." : "Don't put it down.");
+  assert.ok(at >= 0, `drop option offered: ${JSON.stringify(options)}`);
+  await sendPacket(a, { type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: at + 1 });
+}
+function dropHeld(a) {
+  const slot = a.player.getInventory().getSlotForItemId(DROP_ITEM);
+  assert.ok(slot >= 0, "arrow held");
+  return a.connection.dispatch([{ type: 'inventory_action', widgetId: 3214, slot, itemId: DROP_ITEM, option: 'Drop' }])
+    .then(() => { a.connection.processTurnPackets(); });
+}
+
+test('dropping an item in the Games Room asks first, once, with the Wiki warning', async t => {
+  const a = actor(t, [2205, 4955, 0]);
+  a.player.getInventory().add(new core.Item(DROP_ITEM, 3), false);
+  await dropHeld(a);
+  const shown = a.player.getDialogueManager().getCurrent()?.getText?.() ?? '';
+  assert.ok(shown.replaceAll('<br>', ' ').includes("Are you sure you want to put that down?"), shown);
+  assert.ok(shown.replaceAll('<br>', ' ').includes("you may not get back to retrieve it"), shown);
+  assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 3, "nothing dropped before answering");
+  await answerDrop(a, 2);
+  assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 3, "declining keeps the item");
+
+  await dropHeld(a);
+  assert.ok((a.player.getDialogueManager().getCurrent()?.getText?.() ?? '').includes("put that down"), "declining re-asks next drop");
+  await answerDrop(a, 1);
+  assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 0, "confirming puts the stack down");
+
+  a.player.getInventory().add(new core.Item(DROP_ITEM, 1), false);
+  await dropHeld(a);
+  assert.equal(a.player.getDialogueManager().isActive(), false, "no second warning this login");
+  assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 0, "later drops go straight down");
+});
+
 test('RuneSquares experienced gate opens as close-only leaf on its own tile and restores the original',async t=>{
   const door=map('boardgames_runesquares_door_experienced',2191,4950,1);
   const a=actor(t,[2192,4950,1],1500);a.player.setAttribute('games-room:runesquares-rank',1500);

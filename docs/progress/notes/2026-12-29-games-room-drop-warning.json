@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Burthorpe Games Room",
+  "note": "2026-12-29: dropping an item in the Burthorpe Games Room now asks first with the Wiki's exact warning (\"Are you sure you want to put that down? If you start playing a boardgame, you may not get back to retrieve it.\") through the item:drop-warning hook, once per login until an item is put down; declining keeps the item and the next drop asks again. Option wording (\"Put it down.\" / \"Don't put it down.\") follows the house-guest drop warning precedent. The drop-warning aspect is now wiki-verified. Verified by server/tests/games-room-access.test.cjs through the real Drop packet (warns, declines keep the item and re-ask, confirming drops, later drops unwarned); revert-checked. Wiki-verified (Burthorpe Games Room warning text); no RSProx capture of the box.",
+  "implementedIn": [
+    "server/plugins/minigames/gamesroom/Access.GamesRoom.js",
+    "server/tests/games-room-access.test.cjs"
+  ]
+}

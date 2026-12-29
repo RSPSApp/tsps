@@ -20,6 +20,50 @@ function named(object, name) {
   return object?.getId() === core.CacheDefinitions.getLocId(name);
 }
 
+/** This warning's name in "item:drop-warning"'s `answered`. */
+const DROP_WARNING = "games-room-drop";
+const DROP_QUESTION = "Are you sure you want to put that down? If you start playing a boardgame, you may not get back to retrieve it.";
+const DROP_BOX_WIDTH = 470;
+/** Players who have put something down in the Games Room this login; their later drops ask nothing. */
+const putDown = new WeakSet();
+
+function inGamesRoom(player) {
+  const location = player.getLocation();
+  return !!location && [0, 1].includes(location.getZ())
+    && location.getX() >= 2176 && location.getX() <= 2239
+    && location.getY() >= 4928 && location.getY() <= 4991;
+}
+
+/**
+ * Dropping an item in the Games Room asks first (Wiki: "Are you sure you want to put that
+ * down? If you start playing a boardgame, you may not get back to retrieve it."), once per
+ * login until the player puts something down; declining keeps the item and the next drop asks again.
+ */
+function dropWarning(request) {
+  const { player } = request ?? {};
+  if (!player || request.warned || request.answered?.includes(DROP_WARNING)) return;
+  if (!inGamesRoom(player) || putDown.has(player)) return;
+  request.warned = true;
+  const { ChatTextLayout, DialogueChainBuilder, OptionDialogue, StatementDialogue } = core;
+  const text = ChatTextLayout.colouredLines(DROP_QUESTION, DROP_BOX_WIDTH, ChatTextLayout.FONT_ID).join("<br>");
+  const dialogue = {};
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new StatementDialogue(0, text),
+    new OptionDialogue(1, {
+      executeOption(option) {
+        player.getPacketSender().closeChatboxFor(dialogue);
+        if (Number(option) !== 1 || !inGamesRoom(player)) return;
+        putDown.add(player);
+        request.proceed(DROP_WARNING);
+      },
+    }, "Put it down.", "Don't put it down.").setTitle("Select an option"),
+  ), dialogue);
+}
+
+function forget({ player }) {
+  if (player) putDown.delete(player);
+}
+
 function refuse(event, game, action) {
   if (rank(event.player, game) >= EXPERIENCED_RANK) return false;
   event.handled = true;
@@ -113,6 +157,8 @@ function attach(pluginApi, services) {
   rank = services.rank;
   api.onCustomEvent('ladders:climb', climb);
   api.onCustomEvent('door:toggle', door);
+  api.onCustomEvent('item:drop-warning', dropWarning);
+  api.onPlayerLogin(forget);
 }
 
 module.exports = { attach, gameRoom, roomGame, enforce };

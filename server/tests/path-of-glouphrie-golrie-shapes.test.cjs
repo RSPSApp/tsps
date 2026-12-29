@@ -34,6 +34,29 @@ for (const stage of [2, 4]) {
   });
 }
 
+test("Escape after Golrie's greeting reply: the return talk uses the usual greeting and still offers the device", async (t) => {
+  const f = h.actor(t, { stage: 4, at: TILE, done: ["waterfall_quest"], attributes: PEBBLE });
+  const golrie = h.spawn(f, GOLRIE, [TILE[0] + 1, TILE[1], 0]);
+  await h.talk(f, golrie);
+  for (let idle = 0, i = 0; i < 300 && idle < 4; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.text?.includes("These hob-gobs aren't very smart")) {
+      await f.connection.dispatch([{ type: "interface_close" }]);
+      break;
+    }
+    if (line.who === "menu") break;
+    await h.continueLine(f);
+  }
+  assert.equal(f.player.getPacketSender().getVarbit(8463), 1, "roving_golrie_chat set when he replied (t2884)");
+  const said = await h.converse(f, () => h.talk(f, golrie), [DEVICE]);
+  assert.ok(said.some((line) => line.includes("Hello, Golrie. How's it going?")), said.join("\n"));
+  assert.ok(!said.some((line) => line.includes("hob-gobs")), "no repeated greeting on the return talk");
+  assert.ok(said.includes("Golrie: A device?"), said.join("\n"));
+  assert.equal(h.stage(f), 6);
+});
+
 test("asked again at stage 6, Golrie points back to the storeroom", async (t) => {
   const f = h.actor(t, { stage: 6, at: TILE, done: ["waterfall_quest"], attributes: PEBBLE });
   const golrie = h.spawn(f, GOLRIE, [TILE[0] + 1, TILE[1], 0]);

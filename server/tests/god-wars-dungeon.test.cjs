@@ -74,6 +74,28 @@ test("the Wiki's protection items count for their god, not for a god named insid
   assert.equal(Common.isGodItem(bandos, 34719, "Rondache"), false);
 });
 
+// Wiki: each damaged book's page says it counts for its god, Zaros's list names the four quartz sceptres, and the Echo
+// virtus pages say each piece protects in the Ancient Prison. The six damaged books share one name, so they go by id.
+test("a damaged book counts for its own god, and the quartz sceptres and Echo virtus for Zaros", () => {
+  const books = { saradomin: 3839, zamorak: 3841, bandos: 12607, armadyl: 12609, ancient: 12611 };
+  const guthix = 3843;
+  for (const god of Object.keys(books)) {
+    const faction = Common.factionByKey(god);
+    for (const id of [...Object.values(books), guthix]) {
+      assert.equal(Common.isGodItem(faction, id, "Damaged book"), id === books[god], `${id} for ${god}`);
+    }
+  }
+  const zaros = Common.factionByKey("ancient");
+  for (const [id, name] of [
+    [28260, "Blood ancient sceptre"], [28262, "Ice ancient sceptre"], [28264, "Smoke ancient sceptre"],
+    [28266, "Shadow ancient sceptre"], [28473, "Blood ancient sceptre (l)"],
+    [30437, "Echo virtus mask"], [30439, "Echo virtus robe top"], [30441, "Echo virtus robe bottom"],
+  ]) {
+    assert.equal(Common.isGodItem(zaros, id, name), true, name);
+    assert.equal(Common.isGodItem(Common.factionByKey("zamorak"), id, name), false, `${name} for Zamorak`);
+  }
+});
+
 test("the count is of worn protection items, and Staff of Light counts for Saradomin and Zamorak", () => {
   const names = { 1718: "Holy symbol", 22296: "Staff of Light", 3842: "Unholy book", 20220: "Holy blessing" };
   Common.init({ core: { ItemDefinition: { forId: (id) => ({ getName: () => names[id] }) } } });

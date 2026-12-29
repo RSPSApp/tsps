@@ -33,7 +33,7 @@ const SCRIPT_RESTORE_INPUT = 2158;
 const MENU_CHOICES = 3;
 const PAUSE_BUTTON = 1;
 const VIEW_DISTANCE = 15;
-const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+const IN_TRANSIT = -1;
 
 let api = null;
 let core = null;
@@ -242,7 +242,11 @@ function watch(player, group, travel = {}) {
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, false); }
     execute() {
-      if (pending.get(player) !== attempt || !current(player, group)) this.stop();
+      if (pending.get(player) !== attempt || !current(player, group)) return this.stop();
+      if (group === IN_TRANSIT && --attempt.remaining === 0) {
+        this.stop();
+        land(player, attempt);
+      }
     }
   })());
 }
@@ -256,6 +260,10 @@ function retire(player) {
   const attempt = pending.get(player);
   if (!attempt) return;
   pending.delete(player);
+  if (attempt.group === IN_TRANSIT) {
+    release(player, attempt);
+    return;
+  }
   if (!owns(player, attempt)) return;
   const sender = player.getPacketSender();
   sender.closeSubInterface(MAIN_MODAL);
@@ -266,6 +274,10 @@ function current(player, group) {
   const attempt = pending.get(player);
   if (!attempt || attempt.group !== group) return null;
   const sender = player.getPacketSender();
+  if (group === IN_TRANSIT && player.getMovementQueue().getBlockMovementGeneration() !== attempt.hold) {
+    retire(player);
+    return null;
+  }
   if (available(player) && owns(player, attempt) && !isTeleblocked(player)
       && attempt.tile.equals(player.getLocation()) && player.getPrivateArea?.() === attempt.area
       && player.getTeleportSerial?.() === attempt.serial && player.getTeleportStarts?.() === attempt.starts
@@ -332,23 +344,40 @@ function houseTeleport(player, to, chosen) {
 }
 
 /** "Enter Wilderness": the portal seq, then the landing outside the house 2 ticks later. */
-function enterWilderness(player, { to }) {
+function enterWilderness(player, { to, chosen }) {
   if (!teleportAllowed(player, to)) return;
-  const landing = randomTile(data.obelisks[to]);
-  ObstacleRunner.run({ player }, [
-    { anim: house.seq },
-    { wait: data.house.teleportAt },
-    { run: () => {
-      // Recorded: the chosen arrival line from the house, for Activate's random obelisk too.
-      player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, data.messages.chosen);
-      const from = player.getLocation?.()?.clone?.() ?? null;
-      const exit = { player, to: landing, handled: false };
-      api.emitCustomEvent("construction:exit-house", exit);
-      if (!exit.handled) player.moveTo(landing);
-      api.emitCustomEvent("teleport:landed", { player, from, fromInstance: exit.handled, to: landing });
-    } },
-    { anim: -1 },
-  ]);
+  const movement = player.getMovementQueue();
+  movement.reset();
+  movement.setBlockMovement(true);
+  player.performAnimation(new core.Animation(house.seq));
+  watch(player, IN_TRANSIT, {
+    to, chosen, remaining: data.house.teleportAt,
+    hold: movement.getBlockMovementGeneration(), animation: player.getAnimationGeneration(),
+  });
+}
+
+// Do not release a later movement lock, animation or forced move. The portal never owns BUSY.
+function release(player, attempt) {
+  const movement = player.getMovementQueue();
+  if (movement.getBlockMovementGeneration() === attempt.hold) movement.setBlockMovement(false);
+  if (player.getAnimationGeneration() === attempt.animation) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+}
+
+function land(player, attempt) {
+  pending.delete(player);
+  try {
+    if (attempt.chosen && !hardDiary(player)) return;
+    const landing = randomTile(data.obelisks[attempt.to]);
+    // Recorded: the chosen arrival line from the house, for Activate's random obelisk too.
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, data.messages.chosen);
+    const from = player.getLocation().clone();
+    const exit = { player, to: landing, handled: false };
+    api.emitCustomEvent("construction:exit-house", exit);
+    if (!exit.handled) player.moveTo(landing);
+    api.emitCustomEvent("teleport:landed", { player, from, fromInstance: exit.handled, to: landing });
+  } finally {
+    release(player, attempt);
+  }
 }
 
 function answerWarning(event) {
@@ -397,7 +426,6 @@ function initialize(pluginApi) {
   api = pluginApi;
   core = api.core;
   data = load();
-  ObstacleRunner.init(api);
   choiceVarbit = core.CacheDefinitions.getVarbitId(data.choiceVarbit);
   if (choiceVarbit === null || choiceVarbit === undefined) throw new Error(`[WildernessObelisks] unknown varbit ${data.choiceVarbit}`);
   const cache = core.CacheDefinitions;

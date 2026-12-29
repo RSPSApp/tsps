@@ -251,3 +251,58 @@ test("a house warning cannot answer for a replacement or a displaced player", ()
   tick(2);
   assert.equal(exits.length, 0);
 });
+
+test("house passage rechecks the traveller on both ticks without releasing another action", () => {
+  const interrupts = {
+    block: (p) => p.getCombat().getTeleblockTimer().start(100),
+    death: (p) => p.setHitpoints(0),
+    logout: (p) => World.getPlayers().removes(p),
+    step: (p) => p.setLocation(new core.Location(1965, 5701, 2)),
+    teleport: (p) => p.moveTo(p.getLocation().clone()),
+    force: (p) => p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, 2), 0, 60, 0, 819)),
+    window: (p) => p.getPacketSender().sendSubInterface(MAIN_MODAL, WARNING, 0),
+    hold: (p) => p.getMovementQueue().setBlockMovement(true),
+    shutdown: () => T.resetActive(),
+  };
+  for (const [kind, interrupt] of Object.entries(interrupts)) {
+    for (const elapsed of [0, 1]) {
+      const { player, log } = housePlayer("hold" + players.length);
+      handlers.Obelisk.Activate({ player, objectId: HOUSE_OBELISK });
+      assert.ok(answer(player, 1).handled);
+      tick(elapsed);
+      const sender = player.getPacketSender();
+      const { baseVar, startBit } = core.CacheDefinitions.getVarbit(12393);
+      if (elapsed) sender.sendConfig(baseVar, sender.getVarp(baseVar) | (1 << startBit));
+      else sender.sendVarbit(12393, 1);
+      interrupt(player);
+      tick(2);
+      assert.equal(exits.length, 0, kind);
+      assert.equal(landed.length, 0, kind);
+      assert.ok(!log.some((line) => line.startsWith("spam ")), kind);
+      assert.equal(sender.getVarbit(12393), 1, kind);
+      assert.equal(player.getMovementQueue().isMovementBlocked(), kind === "hold" || kind === "death", kind);
+      if (kind === "force") assert.ok(player.getForceMovement());
+      if (kind === "window") assert.equal(sender.getSubInterfaceAt(MAIN_MODAL).groupId, WARNING);
+      if (kind === "shutdown") {
+        sender.sendVarbit(12393, 0);
+        handlers.Obelisk.Activate({ player, objectId: HOUSE_OBELISK });
+        assert.ok(answer(player, 0).handled);
+      }
+    }
+  }
+});
+
+test("a teleport that does not set busy takes over the house passage", () => {
+  const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+  for (const name of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO"]) {
+    const { player } = housePlayer("cast" + players.length);
+    handlers.Obelisk.Activate({ player, objectId: HOUSE_OBELISK });
+    assert.ok(answer(player, 1).handled);
+    const destination = new core.Location(3200, 3200, 0);
+    core.TeleportHandler.teleport(player, destination, TeleportType[name], false);
+    tick(14);
+    assert.equal(exits.length, 0, name);
+    assert.ok(destination.equals(player.getLocation()), name);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false, name);
+  }
+});

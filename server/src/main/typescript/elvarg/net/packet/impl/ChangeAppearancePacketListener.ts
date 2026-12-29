@@ -28,6 +28,12 @@ export class ChangeAppearancePacketListener {
       Appearance.FEET_COLOUR, Appearance.SKIN_COLOUR]
       .forEach((index, i) => look[index] = appliedColors[i]);
     player.getAppearance().setLookArray(look);
+    // A makeover session's confirm answers with the applied line (rsprox 1552, rev 224,
+    // Mage Apply t51); an account-creation confirm is silent (Grid Master rsprox 3275 t36).
+    // The purpose is recorded by MakeOverMage when the designer opens.
+    if (player.getAttribute?.("makeover-mage:design-purpose") === "makeover") {
+        player.sendMessage("Your changes have been applied!");
+    }
     player.getPacketSender().sendInterfaceRemoval();
     player.getAppearance().setCanChangeAppearance(false);
     const { PluginManager } = require("../../../plugins/PluginManager") as typeof import("../../../plugins/PluginManager");

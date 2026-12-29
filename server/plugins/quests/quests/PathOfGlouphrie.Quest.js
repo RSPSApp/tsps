@@ -652,9 +652,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (stage >= STAGE_DIARY_READ) {
       return "yewnock-s-legacy-talking-to-golrie-after-telling-him-you-found-the-device";
     }
-    if (stage >= STAGE_GOLRIE_TOLD) {
+    if (stage >= STAGE_STOREROOM) {
       return "the-king-s-little-dumpling-talking-to-golrie-talking-to-golrie-again";
     }
+    // Wiki The Path of Glouphrie: King Bolren sends the player straight to Golrie.
+    if (stage >= STAGE_STARTED) return "the-king-s-little-dumpling-talking-to-golrie";
     return null;
   }
 
@@ -757,7 +759,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   function handleChoice({ player, npcId, option }) {
     const choice = String(option ?? "").toLowerCase();
     if (isGolrie(npcId) && choice.includes(GOLRIE_DEVICE_CHOICE)) {
-      if (quest.getStage(player) === STAGE_GOLRIE_TOLD) quest.setStage(player, STAGE_STOREROOM);
+      const stage = quest.getStage(player);
+      if (stage === STAGE_STARTED || stage === STAGE_GOLRIE_TOLD) quest.setStage(player, STAGE_STOREROOM);
       ensureMonoliths(player);
       return;
     }
@@ -1090,6 +1093,20 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         }
         player.getInventory().adds(CRYSTAL_CHIME_SEED_ITEM_ID, 1);
         showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_SEED_ITEM_ID, "You search the chest and find a crystal seed.")); // ours: no recording has it
+        return true;
+      }
+      // Shape discs lost before the machine has run are in their chest again: the machine cannot do without them.
+      const lostDiscs = hasBit(player, BIT_MACHINE) ? []
+        : CHEST_LOOT.get(key).filter((itemId) => discs.value(itemId) > 0 && !ownsAnywhere(player, itemId));
+      if (lostDiscs.length > 0) {
+        if (player.getInventory().getFreeSlots() < lostDiscs.length) {
+          player.sendMessage("You need more inventory space.");
+          return true;
+        }
+        for (const itemId of lostDiscs) player.getInventory().adds(itemId, 1);
+        showBox(player, lostDiscs.length > 1
+          ? new DoubleItemStatementDialogue(0, lostDiscs[0], lostDiscs[1], DISCS_FOUND_TEXT)
+          : new ItemStatementDialogue(0, lostDiscs[0], DISCS_FOUND_TEXT)); // ours: no recording has it
         return true;
       }
       player.sendMessage("The chest is empty.");

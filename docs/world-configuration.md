@@ -1143,6 +1143,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Hydras` | Hydras | npcs | yes | Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds. The superior colossal hydra throws lightning after every five attacks instead, which chases the player and paralyses them. (members only) |
 | `Imps` | Imps | npcs | yes | Imps teleport away in a puff of smoke, when hit and every 30-120 seconds. |
 | `IorwerthMossGiants` | IorwerthMossGiants | npcs | yes | The Iorwerth Dungeon moss giants use melee or magic in melee reach, and only walk in from further away. (members only) |
+| `JonnyTheBeard` | JonnyTheBeard | npcs | yes | Jonny the Beard refuses Talk-to with a game message while Shield of Arrav varp 145 is 3. |
 | `JossikPrayerbooks` | JossikPrayerbooks | npcs | yes | Jossik's prayerbook unlocks and reclaims after Horror from the Deep. (members only) |
 | `Kamil` | Kamil | npcs | yes | Kamil (Desert Treasure I and Nightmare Zone) fights with a sword and an ice spell that freezes the player as he casts it and hits 5, stopping them moving, attacking, eating and teleporting; he teleports beside a player he can't hit. (members only) |
 | `Karim` | Karim | npcs | yes | Karim sells a kebab for one coin through his Talk-to dialogue. |

@@ -1,0 +1,12 @@
+{
+  "id": "kree-arra",
+  "name": "Kree'arra",
+  "npc": "Kree'arra",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Armadyl helmet",
+    "Armadyl chestplate",
+    "Armadyl chainskirt",
+    "Armadyl hilt"
+  ]
+}

@@ -72,15 +72,22 @@ function boost(player, skill, by, cap) {
 
 // --- Items -------------------------------------------------------------------------------
 
+/** An item with what it remembers of itself (its charges). */
+function itemOf({ id, amount, meta }) {
+  const item = new (core().Item)(id, amount);
+  for (const [key, value] of Object.entries(meta ?? {})) item.setMetaValue(key, structuredClone(value));
+  return item;
+}
+
 /** Puts items in the inventory: `{ id, amount, slot? }`, slotted ones first. Throws when there's no room. */
 function placeInventory(player, items) {
   const { Item } = core();
   const inventory = player.getInventory();
-  for (const item of items.filter((entry) => entry.slot !== undefined)) inventory.setItem(item.slot, new Item(item.id, item.amount));
+  for (const item of items.filter((entry) => entry.slot !== undefined)) inventory.setItem(item.slot, itemOf(item));
   for (const item of items.filter((entry) => entry.slot === undefined)) {
     const stackable = new Item(item.id).getDefinition().isStackable();
     if (inventory.getFreeSlots() < (stackable ? 1 : item.amount)) throw new Error("inventory: not enough room");
-    inventory.add(new Item(item.id, item.amount), false);
+    inventory.add(itemOf(item), false);
   }
   inventory.refreshItems?.();
 }
@@ -159,11 +166,11 @@ function takeSlot(player, slot, amount = 1) {
 }
 
 /** Wears an item in its slot (or `slot`), replacing what was there. */
-function wear(player, id, amount = 1, slot = core().ItemDefinition.forId(id).getEquipmentType().getSlot()) {
+function wear(player, id, amount = 1, slot = core().ItemDefinition.forId(id).getEquipmentType().getSlot(), meta = null) {
   if (slot < 0) throw new Error(`item ${id} cannot be worn`);
   const equipment = player.getEquipment();
-  if (equipment.getItems()[slot]?.getId?.() === id && equipment.getItems()[slot].getAmount() >= amount) return;
-  equipment.setItem(slot, new (core().Item)(id, amount));
+  if (!meta && equipment.getItems()[slot]?.getId?.() === id && equipment.getItems()[slot].getAmount() >= amount) return;
+  equipment.setItem(slot, itemOf({ id, amount, meta }));
   equipment.refreshItems?.();
   refreshLook(player);
 }

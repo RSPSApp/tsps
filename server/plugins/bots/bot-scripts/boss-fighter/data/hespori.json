@@ -1,0 +1,7 @@
+{
+  "id": "hespori",
+  "name": "the Hespori",
+  "npc": "Hespori",
+  "safeHitpoints": 45,
+  "alwaysLoot": []
+}

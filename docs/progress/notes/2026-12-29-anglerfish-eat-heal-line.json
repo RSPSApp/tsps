@@ -1,0 +1,29 @@
+{
+  "item": "Consumables/Food",
+  "note": "2026-12-29, branch fix/anglerfish-eat-heal-line: an anglerfish (and blighted anglerfish, same special) now sends its heal line on the eat line itself, one spam packet \"You eat the anglerfish.<br>It heals some health.\", as recorded (Blood_moon_rises_p1 rev241: ticks 967, 39841, 101448, 101849, each one message_game type=spam with the <br>). Every other food keeps its separate heal line. Found by a click-replay differ replaying the recorded inventory Eat click through ItemActionPacketListener.handleAction. Verified by server/tests/food-effects.test.cjs (new anglerfish test; fails on the old code). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/Food.plugin.js",
+    "server/tests/food-effects.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "anglerfish-eat-heal-line",
+        "name": "Anglerfish eat and heal lines in one spam packet",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "unnumbered-local:blood-moon-rises-p1-rev241",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": null,
+            "worldActivity": "normal world 425",
+            "qualifiesForTargetMode": true,
+            "covered": ["Anglerfish Eat click: one spam \"You eat the anglerfish.<br>It heals some health.\" with human_eat (829) and synth 2393 on the same tick (t967, t39841, t101448)."]
+          }
+        ],
+        "notes": "In eat(), when the food's special is anglerfish and the first after-line is the heal line, the two are sent as one typed spam with <br> between them; all other foods keep separate lines."
+      }
+    ]
+  }
+}

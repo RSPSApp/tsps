@@ -38,6 +38,22 @@ test("post-quest Bleemadge offers the glider menu and the flight works", async (
   assert.deepEqual([at.getX(), at.getY()], TA_QUIR_PRIW);
 });
 
+test("a walk in the same turn as the final Continue cancels the delayed map", async (t) => {
+  const { f, npc } = actor(t, STAGE_COMPLETE);
+  await h.talk(f, npc, TALK_TO);
+  await h.choose(f, "Can you take me on the glider?");
+  // Continue past the player's line and Bleemadge's "Of course!" to the map action,
+  // dispatching a walk in the same turn as that final Continue.
+  await h.continueLine(f);
+  assert.ok(h.shown(f)?.text?.includes("Of course!"), JSON.stringify(h.shown(f)));
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  await f.connection.dispatch([
+    { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 },
+    { type: "move", worldX: PILOT_TILE[0] + 3, worldY: PILOT_TILE[1], modifierFlags: 0 },
+  ]);
+  assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, "the delayed map must not open after walking away");
+});
+
 test("control: before the quest Bleemadge still welcomes the player to Gnome Air", async (t) => {
   const { f, npc } = actor(t, 0);
   const lines = await h.converse(f, () => h.talk(f, npc, TALK_TO));

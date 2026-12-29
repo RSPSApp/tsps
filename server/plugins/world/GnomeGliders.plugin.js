@@ -275,9 +275,22 @@ function openMapFromDialogue(event) {
   const { player, npc, definition } = event;
   if (!npc || !definition) return;
   // The conversation closes its window as it ends; the map opens on the next tick, as the
-  // direct Glider option's map is not under a dialogue.
+  // direct Glider option's map is not under a dialogue. A walk (or teleport) in the same
+  // turn as that final Continue cancels it: the player has left the pilot.
   event.handled = true;
-  api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => openMap({ player, npc, definition })));
+  const tile = tileOf(player), serial = player.getTeleportSerial?.();
+  const queue = player.getMovementQueue?.();
+  const destination = queue?.getDestination?.() ?? null, lastMove = queue?.getLastMoveCycle?.();
+  api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+    if (!tile?.equals?.(tileOf(player))) return;
+    if (serial !== undefined && player.getTeleportSerial?.() !== serial) return;
+    const now = player.getMovementQueue?.();
+    if (lastMove !== undefined && now?.getLastMoveCycle?.() !== lastMove) return;
+    const dest = now?.getDestination?.() ?? null;
+    if (dest && !dest.equals?.(tile)) return;
+    if (!dest && destination && !destination.equals?.(tile)) return;
+    openMap({ player, npc, definition });
+  }));
 }
 
 function quickGlide(event) {

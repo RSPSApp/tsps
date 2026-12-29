@@ -9,10 +9,10 @@
     "aspects": [
       {
         "id": "implement-dialogue-branches",
-        "state": "wiki-verified",
-        "notes": "Wiki transcript evidence: Cave goblin guard after-completion-of-death-to-the-dorgeshuun-standard-dialogue variant selected at the completion stage; no recording of these talks was found, so no rsprox entry is claimed.",
+        "state": "unverified",
+        "notes": "Guard-specific evidence only (see note text): the cave goblin guards' after-completion variant is selected at the completion stage (Wiki transcript). One NPC's talk does not verify this quest-wide aspect, so its state is unchanged.",
         "uncovered": [
-          "A recording of the cave goblin guards' after-completion talks: none found in the local capture database (Wiki transcript only)."
+          "A recording of the cave goblin guards' after-completion talks: none found in the local capture database (Wiki transcript only). The quest-wide aspect remains unverified."
         ]
       }
     ]

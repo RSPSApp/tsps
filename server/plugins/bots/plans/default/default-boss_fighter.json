@@ -10211,7 +10211,8 @@
               "skills": {
                 "attack": 99,
                 "strength": 99,
-                "magic": 80
+                "magic": 80,
+                "ranged": 80
               },
               "equipment": [
                 {
@@ -10518,7 +10519,8 @@
                 "strength": 99,
                 "magic": 80,
                 "herblore": 90,
-                "mining": 85
+                "mining": 85,
+                "ranged": 80
               },
               "equipment": [
                 {
@@ -12262,7 +12264,8 @@
                 "hitpoints": 99,
                 "prayer": 99,
                 "magic": 99,
-                "agility": 80
+                "agility": 80,
+                "ranged": 80
               },
               "equipment": [
                 "Inquisitor's mace",

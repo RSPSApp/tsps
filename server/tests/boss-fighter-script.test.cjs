@@ -453,7 +453,7 @@ test("fighting from: the nearest tile in reach of the target that no pool lies o
   assert.deepEqual([spot.x, Math.abs(spot.y - 10)], [7, 1]);
 });
 
-test("the attack style: the one the boss defends worst against, and of two alike the strength one", () => {
+test("the attack style: the one the boss defends worst against, and of two alike the strength one; rapid for what shoots", () => {
   const style = (slot, attack, stance) => ({ slot, attack, stance });
   const halberd = [style(0, "stab", "controlled"), style(1, "slash", "aggressive"), style(3, "stab", "defensive")];
   const picked = (slot, styles, defence, bonuses) => {
@@ -467,7 +467,7 @@ test("the attack style: the one the boss defends worst against, and of two alike
   assert.deepEqual(picked(0, halberd, { stab: 80, slash: 20, crush: 0 }, [80, 80, 0]), [1]);
   assert.equal(picked(1, halberd, { stab: 80, slash: 20, crush: 0 }, [80, 80, 0]), false, "chosen already");
   assert.deepEqual(picked(0, [style(0, "crush", "accurate"), style(1, "crush", "aggressive")], { stab: 0, slash: 0, crush: 15 }, [0, 0, 90]), [1]);
-  assert.equal(picked(0, [style(0, "ranged", "accurate"), style(1, "ranged", "aggressive")], { stab: 0, slash: 0, crush: 0 }, [0, 0, 0]), false, "not a melee weapon");
+  assert.deepEqual(picked(0, [style(0, "ranged", "accurate"), style(1, "ranged", "aggressive")], { stab: 0, slash: 0, crush: 0 }, [0, 0, 0]), [1], "what shoots goes to rapid");
 });
 
 test("cues: a volley after its wind-up: never standing still, never into a pool, and noticed late at worst", () => {

@@ -362,9 +362,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   const HOP_GROWTH_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
   const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
 
-  // Wiki (Forgettable Tale..., revid 15413443): "wait a few minutes and talk to him again for a different request".
-  const REQUEST_TIME_MS = 5 * 60 * 1000; // ours: the Wiki gives no number
-
   const PATCH_TILES = [];
   for (let x = 2853; x <= 2856; x++) {
     for (let y = 10203; y <= 10206; y++) PATCH_TILES.push([x, y]);
@@ -644,31 +641,12 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return value > 0 ? value : null;
   }
 
-  function drawRequestedItem(player) {
-    const current = requestedItemId(player);
-    const items = REQUEST_ITEMS.filter((itemId) => itemId !== current);
-    player.setAttribute(REQUEST_ATTRIBUTE, items[Math.floor(Math.random() * items.length)]);
-    player.setAttribute(REQUEST_TIME_ATTRIBUTE, Date.now());
-  }
-
+  // D t1671-32670 keeps the same request across repeated visits, even hours later.
   function ensureRequestedItem(player) {
-    if (requestedItemId(player) === null) drawRequestedItem(player);
-    return requestedItemId(player);
-  }
-
-  /** Whether the player carries the item, as a banknote too. */
-  function carries(player, itemId) {
-    const noteId = ItemDefinition.forId(itemId).getNoteId();
-    return held(player, itemId) || (noteId > 0 && held(player, noteId));
-  }
-
-  /**
-   * Draws another item once the request is old enough. Ours: a player who carries the item keeps the request, or he would
-   * refuse what he asked for. One in the bank does not count. A request saved without its time counts as old.
-   */
-  function renewRequestedItem(player) {
-    const itemId = ensureRequestedItem(player);
-    if (!carries(player, itemId) && Date.now() - timeAttribute(player, REQUEST_TIME_ATTRIBUTE) >= REQUEST_TIME_MS) drawRequestedItem(player);
+    if (requestedItemId(player) === null) {
+      player.setAttribute(REQUEST_ATTRIBUTE, REQUEST_ITEMS[Math.floor(Math.random() * REQUEST_ITEMS.length)]);
+      player.setAttribute(REQUEST_TIME_ATTRIBUTE, Date.now());
+    }
     return requestedItemId(player);
   }
 
@@ -1041,8 +1019,21 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       .map((step) => (step === asks ? { ...step, options: [...step.options, ...answers] } : step));
   }
 
-  /** Variants whose steps are put right as they are played. */
-  const SELECT = { [GAUSS_AGAIN_VARIANT]: gaussAsksAgain, [LETTER_ASKED_VARIANT]: withLostLetter };
+  function rowdyReminder(steps) {
+    // D t2371 and F t2862. Only the first reply has a transcript follow-up.
+    return steps.map((step) => step.id !== "R0247e" ? step : {
+      ...step, steps: [{ type: "choice", options: [
+        { text: step.steps[0].player, steps: step.steps },
+        { text: "I really don't know where to look.", steps: [{ player: "I really don't know where to look." }] },
+      ] }],
+    });
+  }
+
+  const SELECT = {
+    [GAUSS_AGAIN_VARIANT]: gaussAsksAgain,
+    [LETTER_ASKED_VARIANT]: withLostLetter,
+    "getting-the-seeds-talking-to-the-rowdy-dwarf-again": rowdyReminder,
+  };
 
   /**
    * The quest plays its own people's talks, so that each ends with its player. Named Talk-to hooks count as handled unless
@@ -1183,8 +1174,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const during = found(WITH_LINE), after = found(AFTER_LINE);
     if (during) event.before = () => during(player);
     if (after) event.after = () => after(player);
-    // The line that asks comes once per talk and before his question for the item, so the request only changes here.
-    Lines.dress(event, { request: () => (raw.includes("[item]") ? renewRequestedItem(player) : requestedItemId(player)), company: companyName(player) });
+    Lines.dress(event, { request: () => (raw.includes("[item]") ? ensureRequestedItem(player) : requestedItemId(player)), company: companyName(player) });
     // The page has one director for all seven: the one spoken to says it.
     if (DIRECTOR_IDS.has(npcId) && step.speaker) Object.assign(event, { speakerId: npcId, speakerName: definition?.getName?.() });
   }

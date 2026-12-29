@@ -1118,9 +1118,7 @@ test("a Forgettable Tale request saved for the Digsite's broken glass takes the 
   assert.equal(f.player.getAttribute("quest.forgettable_tale.seeds") & 2, 2, "and gives his seed");
 });
 
-// Wiki (Forgettable Tale..., revid 15413443): "wait a few minutes and talk to him again for a different request". The five
-// minutes, and that a player who carries the item keeps the request, are ours.
-test("the rowdy dwarf asks for another item after five minutes, unless the player carries the one he asked for", async (t) => {
+test("the rowdy dwarf keeps his request across time and a save, and takes only the unnoted item", async (t) => {
   const REQUEST = "quest.forgettable_tale.item-request", SEEDS = "quest.forgettable_tale.seeds";
   const I = core.ItemIdentifiers;
   const quest = Runtime.getRegisteredQuests().find((each) => each.key === "forgettable_tale");
@@ -1134,31 +1132,26 @@ test("the rowdy dwarf asks for another item after five minutes, unless the playe
   await talk(f, rowdy);
   assert.equal(asks(f), "Lemme think... oh yesh. Get me... a potion.");
 
-  now += 5 * MINUTE - 1;
-  await talk(f, rowdy);
-  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... a potion.", "a moment short of five minutes");
-  now += 1;
-  await talk(f, rowdy);
-  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... an amulet mould.", "the first roll skips the current item");
-  assert.ok(f.lines.includes("I'm still looking for that."));
+  now += 417_600;
+  const answers = ["I'm still looking for that.", "I really don't know where to look."];
+  await talk(f, rowdy, [answers[0]]);
+  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... a potion.");
+  assert.deepEqual(f.menus, [answers]);
 
-  // The time is saved with the request and counts while the player is away.
   const loaded = character(t);
   PlayerSave.fromPlayer(f.player).applyToPlayer(loaded.player);
-  now += 5 * MINUTE - 1;
-  await talk(loaded, rowdy);
-  assert.match(asks(loaded), /amulet mould\.$/);
-  PM.emitCustomEvent("agent:advance-time", { player: loaded.player, ms: 1, handledBy: [] });
-  await talk(loaded, rowdy);
+  now += 18_599_400;
+  await talk(loaded, rowdy, [answers[1]]);
   assert.match(asks(loaded), /potion\.$/);
+  assert.deepEqual(loaded.menus, [answers]);
 
   // A banknote keeps the request too, but he only takes the item itself.
   now += 60 * MINUTE;
   const note = core.ItemDefinition.forId(I.POTION).getNoteId();
   loaded.player.getInventory().add(new core.Item(note, 1));
-  await talk(loaded, rowdy);
+  await talk(loaded, rowdy, [answers[0]]);
   assert.match(asks(loaded), /potion\.$/, "he still wants what the player carries as a note");
-  assert.ok(loaded.lines.includes("I'm still looking for that."));
+  assert.deepEqual(loaded.menus, [answers]);
   assert.equal(loaded.player.getInventory().getAmount(note), 1);
   loaded.player.getInventory().deleteNumber(note, 1);
   loaded.player.getInventory().add(new core.Item(I.POTION, 1));
@@ -1171,5 +1164,5 @@ test("the rowdy dwarf asks for another item after five minutes, unless the playe
   quest.setStage(old.player, 3);
   old.player.setAttribute(REQUEST, I.BANANA);
   await talk(old, rowdy);
-  assert.match(asks(old), /potion\.$/, "a request saved without its time is renewed");
+  assert.match(asks(old), /banana\.$/, "a request saved without its time survives");
 });

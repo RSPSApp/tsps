@@ -383,3 +383,37 @@ test("the quest starts at level 1 Cooking and Farming, and the seeds ask for lev
     assert.equal(g.messages.some(({ text }) => text === "You need level 17 Farming to plant that."), !grows);
   }
 });
+
+test("the horsey request survives walking away from menu 219, both replies and a return with the item (D, F)", async (t) => {
+  const item = I.BROWN_TOY_HORSEY, f = actor(t, 3, { attributes: { seeds: 1, "item-request": item, "item-request-at": Date.now() - 18_599_400 } });
+  const npc = h.spawn(f, N.ROWDY_DWARF, BESIDE);
+  const choices = ["I'm still looking for that.", "I really don't know where to look."];
+  for (const choice of [null, ...choices]) {
+    await h.talk(f, npc);
+    await h.continueLine(f);
+    assert.match(h.shown(f).text, /a brown toy horsey[.]$/);
+    await h.continueLine(f);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), 219);
+    assert.equal(h.shown(f).text, choices.join("|"));
+    if (!choice) {
+      await h.dispatch(f, { type: "move", worldX: 2912, worldY: 10221, modifierFlags: 0, run: false });
+      h.ticks(f, 3);
+      assert.equal(f.player.getLocation().getX(), 2912);
+    } else {
+      await h.choose(f, choice);
+      assert.equal(h.shown(f).text, choice);
+      await h.continueLine(f);
+      if (choice === choices[0]) {
+        assert.equal(h.shown(f).text, "Look a little harder!");
+        await h.continueLine(f);
+      }
+    }
+    assert.ok(!h.shown(f));
+    assert.deepEqual([f.player.getAttribute(KEY + "item-request"), varbit(f, GIVEN.rowdy)], [item, 0]);
+  }
+  f.player.getInventory().add(new h.core.Item(item, 1), false);
+  await h.talk(f, npc);
+  assert.ok(await until(f, "Shplendid!"));
+  await h.continueLine(f);
+  assert.deepEqual([amount(f, item), amount(f, I.KELDA_SEED), varbit(f, GIVEN.rowdy)], [0, 1, 1]);
+});

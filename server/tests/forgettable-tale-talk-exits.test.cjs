@@ -61,6 +61,8 @@ const TALKS = {
   "his beer": ["DRUNKEN_DWARF_2", 2, { items: () => [I.BEER] }, [RED_AXE]],
   "a lost seed": ["DRUNKEN_DWARF_2", 4, { attributes: { seeds: SEEDS } }, [RED_AXE]],
   "the rowdy dwarf": ["ROWDY_DWARF", 3, { attributes: { seeds: 1 } }, []],
+  "still looking": ["ROWDY_DWARF", 3, { attributes: { seeds: 1, "item-request": () => I.BROWN_TOY_HORSEY } }, ["I'm still looking for that."]],
+  "where to look": ["ROWDY_DWARF", 3, { attributes: { seeds: 1, "item-request": () => I.BROWN_TOY_HORSEY } }, ["I really don't know where to look."]],
   "his item": ["ROWDY_DWARF", 3, { attributes: { seeds: 1, "item-request": () => I.CABBAGE, "item-request-at": () => Date.now() }, items: () => [I.CABBAGE] }, []],
   "Khorvak's drink": ["KHORVAK_A_DWARVEN_ENGINEER", 3, { attributes: { seeds: 1 }, items: () => [I.DWARVEN_STOUT] }, ["What if I offer you a drink?"]],
   "Khorvak's loan": ["KHORVAK_A_DWARVEN_ENGINEER", 3, { attributes: { seeds: 1 } }, ["No wait, I want to borrow it after all."]],
@@ -145,7 +147,9 @@ async function lengthOf(name, talk) {
       let count = 1;
       while (await goOn(f, left)) assert.ok(++count < 70);
       assert.deepEqual(left, [], `${name}: every pick made`);
-      if (!/again|offer|tale heard$/.test(name)) assert.notEqual(JSON.stringify(state(f)), was, `${name}: played out, it changes something`);
+      if (name === "still looking" || name === "where to look") {
+        assert.equal(JSON.stringify(state(f)), was, "neither reply changes the request or gives the seed");
+      } else if (!/again|offer|tale heard$/.test(name)) assert.notEqual(JSON.stringify(state(f)), was, `${name}: played out, it changes something`);
       return count;
     }));
   }

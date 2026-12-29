@@ -26,6 +26,7 @@ const DATA = require("../data/guardians-of-the-rift-rewards.json");
 const DIARY = require("../data/atlax-diary");
 const { openIndexedBook } = require("../../quests/QuestRuntime");
 const awardClue = require("../../treasuretrails/Award.ClueCapacity");
+const { missingPouch } = require("../../skills/runecrafting/Pouches.Runecrafting");
 
 const BIG_SEARCH = 5;
 const SEARCH_TICKS = 3;
@@ -45,10 +46,6 @@ const ONCE_VARBITS = {
 
 function itemName(id) {
   return Shared.core().ItemDefinition.forId(id)?.getName?.() ?? "item";
-}
-
-function owns(player, itemId) {
-  return Shared.core().Bank.owns(player, itemId);
 }
 
 function questDone(player, key) {
@@ -74,11 +71,6 @@ function pickWeighted(entries, total, random = Math.random) {
     if (roll < 0) return entry;
   }
   return entries[entries.length - 1];
-}
-
-/** The pouch the player is next missing, small to giant (Wiki: else the table rolls again). */
-function missingPouch(player) {
-  return DATA.search.pouches.find((pouch) => !owns(player, Shared.obj(pouch))) ?? null;
 }
 
 function runeAmount(player, entry) {

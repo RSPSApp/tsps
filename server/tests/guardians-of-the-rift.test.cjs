@@ -86,6 +86,7 @@ function fakeApi() {
     onNpcInteraction: (name, actions) => { hooks.npcs[name] = actions; },
     onNpcDialogueCondition: (handler) => hooks.conditions.push(handler),
     onCustomEvent: (name, handler) => (hooks.custom[name] ??= []).push(handler),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     emitCustomEvent: (name, payload) => {
       if (name === 'quest:is-complete') payload.complete = payload.player.questDone && (payload.key === 'temple_of_the_eye' || QUESTS_DONE.has(payload.key));
       if (name === 'omnishop:open') hooks.shops = [...(hooks.shops ?? []), payload.shop];
@@ -1652,7 +1653,7 @@ test('the reward tables: a missing pouch first, the weights add up, once-only it
   assert.equal(RewardsGuardian.missingPouch(player), 'rcu_pouch_small');
   player.inventory.add(Shared.obj('rcu_pouch_small'), 1);
   assert.equal(RewardsGuardian.missingPouch(player), 'rcu_pouch_medium');
-  for (const name of [...data.search.pouches, 'abyssal_pearl']) Shared.obj(name);
+  Shared.obj('abyssal_pearl');
   for (let i = 0; i < 200; i++) for (const reward of RewardsGuardian.rollSearch(player)) assert.ok(Shared.obj(reward.item) > 0);
   Records.setSetting(player, 'gotr_book_obtained', 1);
   const random = Math.random;

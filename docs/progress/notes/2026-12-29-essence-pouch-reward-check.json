@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Runecraft",
+  "note": "2026-12-29, fix/essence-pouch-reward-check: the Rewards Guardian and the abyssal leech, guardian and walker give the smallest essence pouch the player does not have. A decayed pouch counts as had, as does one in the bank, in a grave or on the ground, and with a colossal pouch none is missing (Wiki, Essence pouch and Rewards Guardian). Verified by tests on each creature's table. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/runecrafting/Pouches.Runecrafting.js",
+    "server/plugins/npcs/NpcDrops.plugin.js",
+    "server/plugins/minigames/guardiansoftherift/RewardsGuardian.GuardiansOfTheRift.js",
+    "server/tests/lost-items-placeholders.test.cjs"
+  ]
+}

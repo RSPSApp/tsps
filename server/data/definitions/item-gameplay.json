@@ -26435,7 +26435,7 @@
   {"id":27195,"name":"Inquisitor's great helm","requirements":[0,30,70,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {"id":27196,"name":"Inquisitor's hauberk","requirements":[0,30,70,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {"id":27197,"name":"Inquisitor's plateskirt","requirements":[0,30,70,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
-  {"id":27198,"name":"Inquisitor's mace","equipmentType":"WEAPON","weaponInterface":"MACE","blockAnim":424,"standAnim":808,"walkAnim":819,"runAnim":824,"standTurnAnim":823,"turn180Anim":820,"turn90CWAnim":821,"turn90CCWAnim":821,"requirements":[75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
+  {"id":27198,"name":"Inquisitor's mace","equipmentType":"WEAPON","weaponInterface":"MACE","blockAnim":424,"standAnim":808,"walkAnim":819,"runAnim":824,"standTurnAnim":823,"turn180Anim":820,"turn90CWAnim":821,"turn90CCWAnim":821,"requirements":[80,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {"id":27199,"name":"3rd Age range top","requirements":[0,45,0,0,65,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {"id":27200,"name":"3rd Age range legs","requirements":[0,45,0,0,65,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {"id":27201,"name":"3rd Age range coif","requirements":[0,45,0,0,65,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},

@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Maces",
+  "note": "2026-12-29: Inquisitor's mace requires 80 Attack to wield. The main entry (24417) carries that, but the duplicate entry (27198) carried 75 Attack in item-gameplay.json, so it could be wielded five levels early. Verified by server/tests/inquisitors-mace-requirements.test.cjs through the real equip path (refused at 79 Attack, equips at 80). Wiki-verified (Inquisitor's mace page, version id 24417); no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/inquisitors-mace-requirements.test.cjs"
+  ]
+}

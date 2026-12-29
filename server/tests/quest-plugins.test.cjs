@@ -778,7 +778,7 @@ test('Blood Moon rubble dialogue distinguishes a real pickaxe and the refinery w
     getPacketSender: () => ({ sendVarbit: (id, value) => vars.push([id, value]) }),
     getSkillManager: () => ({ getCurrentLevel: () => 1 }),
     getEquipment: () => ({ getItems: () => [] }),
-    getInventory: () => ({ contains: id => id === 1265 }),
+    getInventory: () => ({ contains: id => id === 1265, getItems: () => [{ getId: () => 1265 }] }),
     sendMessage: () => {},
   };
   const refinery = require('../plugins/quests/bmr/Refinery.TheBloodMoonRises')(api);
@@ -14508,7 +14508,8 @@ test('Song of the Elves starts the post-library council and switches Baxtorian a
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => sentVarbits.push([id, value]) }, {
       get: (target, prop) => prop in target ? target[prop] : () => {},
     }),
-    getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 28, deleteNumber: () => {}, adds: () => {}, contains: (id) => hasAxe && id === api.core.ItemIdentifiers.BRONZE_AXE }),
+    getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 28, deleteNumber: () => {}, adds: () => {}, contains: (id) => hasAxe && id === api.core.ItemIdentifiers.BRONZE_AXE,
+      getItems: () => (hasAxe ? [{ getId: () => api.core.ItemIdentifiers.BRONZE_AXE }] : []) }),
     getEquipment: () => ({ getItems: () => [] }),
     getSkillManager: () => ({ getCurrentLevel: () => 99 }),
     sendMessage() {},

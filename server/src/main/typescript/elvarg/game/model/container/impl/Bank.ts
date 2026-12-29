@@ -396,78 +396,31 @@ export class Bank extends ItemContainer {
 
             // The client names the exact tab and slot; a search result can come
             // from any tab.
-            const itemTab = player.isSearchingBank() ? Bank.getTabForItem(player, item) : fromBankTab;
-
-            // Make sure we're only withdrawing what we have.
-            let maxAmount = player.getBank(itemTab).getAmount(item);
-            if (amount === -1 || amount > maxAmount) {
-                amount = maxAmount;
+            const searching = player.isSearchingBank();
+            let itemTab = fromBankTab;
+            if (searching) {
+                if (fromBankTab !== Bank.BANK_SEARCH_TAB_INDEX) return;
+                const result = player.getBank(fromBankTab).getItems()[slot];
+                if (!result || result.getId() !== item || result.getAmount() <= 0) return;
+                const source = Bank.findStack(player, result);
+                if (!source) return;
+                itemTab = source.tab;
+                slot = source.slot;
+                amount = amount === -1 ? result.getAmount() : Math.min(amount, result.getAmount());
             }
 
-            if (player.isSearchingBank()) {
-                if (!player.getBank(itemTab).contains(item) || !player.getBank(Bank.BANK_SEARCH_TAB_INDEX).contains(item)
-                        || amount <= 0) {
-                    return;
-                }
-                if (fromBankTab !== Bank.BANK_SEARCH_TAB_INDEX) {
-                    return;
-                }
-
-                slot = player.getBank(itemTab).getSlotForItemId(item);
-                // The aggregate count can include other charge/metadata states.
-                // Only clone the amount held by this exact source stack.
-                amount = Math.min(amount, player.getBank(itemTab).getItems()[slot].getAmount());
-
-                player.getBank(itemTab).switchsItem(
-                    player.getInventory(),
-                    player.getBank(itemTab).getItems()[slot].clone().setAmount(amount),
-                    slot,
-                    false,
-                    false
-                );
-
-                if (slot === 0) {
-                    Bank.reconfigureTabs(player);
-                }
-
-                player.getBank(Bank.BANK_SEARCH_TAB_INDEX).refreshItems();
-
-            } else {
-
-                // Make sure the item is in the slot we've found.
-                const stack = player.getBank(itemTab).getItems()[slot];
-                if (!stack || stack.getId() !== item) {
-                    return;
-                }
-
-                // Another stack of the same item (different metadata) may share
-                // the tab, so take no more than this one holds.
-                amount = Math.min(amount, stack.getAmount());
-
-                // Release a placeholder; a stack that still holds items stays.
-                if (amount <= 0) {
-                    Bank.releasePlaceholder(player, itemTab, slot);
-                    return;
-                }
-
-                // Perform the switch.
-                player.getBank(itemTab).switchsItem(
-                    player.getInventory(),
-                    player.getBank(itemTab).getItems()[slot].clone().setAmount(amount),
-                    slot,
-                    false,
-                    false
-                );
-
-                // Update all tabs if we removed an item from the first item slot.
-                if (slot === 0) {
-                    Bank.reconfigureTabs(player);
-                }
-
-                // Refresh items in our current tab.
-                player.getBank(player.getCurrentBankTab()).refreshItems();
-
+            const bank = player.getBank(itemTab);
+            const stack = bank.getItems()[slot];
+            if (!stack || stack.getId() !== item) return;
+            // Other stacks of the same item can have different charges.
+            amount = amount === -1 ? stack.getAmount() : Math.min(amount, stack.getAmount());
+            if (amount <= 0) {
+                if (!searching) Bank.releasePlaceholder(player, itemTab, slot);
+                return;
             }
+            bank.switchsItem(player.getInventory(), stack.clone().setAmount(amount), slot, false, false);
+            if (slot === 0) Bank.reconfigureTabs(player);
+            player.getBank(searching ? Bank.BANK_SEARCH_TAB_INDEX : player.getCurrentBankTab()).refreshItems();
 
             Sounds.sendSound(player, Sound.PICK_UP_ITEM);
 
@@ -1239,7 +1192,9 @@ export class Bank extends ItemContainer {
             item.setId(item.getDefinition().unNote());
         }
 
-        player.getBank(this.BANK_SEARCH_TAB_INDEX).deleteBoolean(item, refresh);
+        const search = player.getBank(this.BANK_SEARCH_TAB_INDEX);
+        const slot = Bank.matchingSlot(search, item);
+        if (slot >= 0) search.deletedItem(item, slot, refresh);
     }
 
     /**

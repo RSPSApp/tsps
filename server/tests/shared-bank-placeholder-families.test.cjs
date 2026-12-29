@@ -152,3 +152,26 @@ for (const family of FAMILIES.filter(({ name }) => name !== "Onions")) {
     assert.equal(Bank.freeSlots(p), 0);
   });
 }
+
+for (const family of FAMILIES) {
+  test(`${family.name}: server search takes the displayed stack past a family placeholder`, async (t) => {
+    const p = banker(t);
+    p.getBank(0).add(new core.Item(family.form, 1), false);
+    await withdraw(p, family.form);
+    const charged = family.name !== "Onions";
+    const other = { [Object.keys(family.meta)[0]]: 1 };
+    if (charged) p.getBank(1).add(new core.Item(family.base, 1, other), false);
+    p.getBank(1).add(new core.Item(family.base, 2, family.meta), false);
+    Bank.search(p, family.name.toLowerCase());
+    const search = p.getBank(Bank.BANK_SEARCH_TAB_INDEX);
+    const slot = charged ? 1 : 0;
+    assert.deepEqual(search.getItems()[slot].getMeta(), family.meta);
+    Bank.withdraw(p, family.base, slot, -1, Bank.BANK_SEARCH_TAB_INDEX);
+    const copies = container => container.getValidItems().filter(item => item.getId() === family.base)
+      .map(item => [item.getAmount(), item.getMeta()]);
+    assert.deepEqual(copies(p.getInventory()), [[1, family.meta], [1, family.meta]]);
+    assert.deepEqual(copies(p.getBank(1)), charged ? [[1, other]] : []);
+    assert.deepEqual(copies(search), charged ? [[1, other]] : []);
+    assert.equal(Bank.displayItemId(p.getBank(0).getItems()[0]), family.display);
+  });
+}

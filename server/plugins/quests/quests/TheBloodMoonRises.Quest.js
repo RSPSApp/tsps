@@ -9258,6 +9258,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       inventory.deleteNumber(event.itemId, 1);
       player.setAttribute(REFINER_ATTRIBUTE, { ...state, slot: event.itemId });
       player.getPacketSender().sendVarbit(REFINER_SLOT_VARBIT, ingredient.slot);
+      player.getPacketSender().sendSoundEffect(9499, 1, 0); // p1 tick 6085: on the place tick, with the box
       boxes.box(player, `You place ${ingredient.name} into the refiner.`, [event.itemId]);
       return;
     }
@@ -9274,6 +9275,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     inventory.adds(ItemIdentifiers.CHEMICAL_VIAL, 1);
     player.setAttribute(REFINER_ATTRIBUTE, { ...state, slot: 0, mixtures: [...(state.mixtures ?? []), value] });
     player.getPacketSender().sendVarbit(REFINER_SLOT_VARBIT, 0);
+    player.getPacketSender().sendSoundEffect(9499, 1, 0); // p1 tick 6092
+    player.getPacketSender().sendSoundEffect(2195, 1, 20); // p1 tick 6092, delay 20
     boxes.box(player, `You place ${ingredient.name} into the refiner. After a moment, a slot opens with a chemical vial in it. You take it.`,
       [event.itemId, ItemIdentifiers.CHEMICAL_VIAL]);
   }

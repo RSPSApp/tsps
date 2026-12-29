@@ -83,7 +83,7 @@ function keepUp(ctx) {
     const dose = sdk.client.read.getInventory({ notes: false }).find(({ name }) => name.startsWith("Absorption"));
     if (dose) return sdk.client.write.useItem(dose.slot, "Drink"), true;
   }
-  return Supplies.antifire(sdk, state.potions, sdk.client.read.tick()) || Supplies.restorePrayer(sdk) || Supplies.boost(sdk, "melee") || Supplies.dropVial(sdk);
+  return Supplies.curePoison(sdk) || Supplies.antifire(sdk, state.potions, sdk.client.read.tick()) || Supplies.restorePrayer(sdk) || Supplies.boost(sdk, "melee") || Supplies.dropVial(sdk);
 }
 
 /** Awake again by the dream's vial, with what it has gathered. */
@@ -186,9 +186,14 @@ const nightmareZone = {
     {
       name: "order a dream",
       async run(ctx) {
-        const { sdk, state, params } = ctx;
+        const { sdk, state, params, log } = ctx;
         const { read, write, actions } = sdk.client;
         const { lobby, prices, prepared, vial } = state.facts;
+        // Back from a death, which begins the script again: there is no fighting on without food.
+        if (Supplies.foodCount(sdk) === 0) {
+          log("Nothing to eat for a dream");
+          return "stop";
+        }
         const [x, y, z] = lobby.stand;
         const walked = await actions.walkTo(x, y, 2, { z, teleports: true, charters: true, timeoutTicks: TRAVEL_TICKS });
         if (!walked.success) throw new Error(`Could not reach the Nightmare Zone: ${walked.message}`);
@@ -204,6 +209,7 @@ const nightmareZone = {
         write.interactLoc(loc.x, loc.y, loc.id, vial.option);
         await talk(sdk, [vial.begin], () => dreaming(ctx), VIAL_TICKS);
         await actions.waitForCondition(() => dreaming(ctx), VIAL_TICKS).catch(() => null);
+        return undefined;
       },
     },
   ],

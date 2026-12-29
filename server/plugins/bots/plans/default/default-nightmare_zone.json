@@ -50,7 +50,7 @@
           "Prayer potion(4)",
           "Prayer potion(4)",
           "Prayer potion(4)",
-          "Anglerfish",
+          "Superantipoison(4)",
           "Anglerfish",
           "Anglerfish",
           "Anglerfish",
@@ -83,6 +83,10 @@
           [
             "Prayer potion(4)",
             200
+          ],
+          [
+            "Superantipoison(4)",
+            20
           ],
           [
             "Anglerfish",

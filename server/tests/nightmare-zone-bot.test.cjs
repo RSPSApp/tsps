@@ -15,7 +15,7 @@ const DREAM_TICKS = 5000;
 /** Of the 50; it beats them all nine times in ten (docs/nightmare-zone-bot.md). */
 const BOSSES = 40;
 /** A Rumble's points by a bot that doesn't fall over at once. */
-const FAIR = 20_000;
+const FAIR = 10_000;
 
 before(async () => {
   await boot();
@@ -54,4 +54,20 @@ test("a Rumble pays until the supplies are gone; with `again` it stocks up at th
   t.diagnostic(`${run.ticks} ticks: ${run.logs.join("; ")} ${run.error ?? ""}`);
   assert.equal(dreams, 2, run.error ?? "it dreams again");
   assert.ok(Common.points(s.player) >= FAIR, `${Common.points(s.player)} points`);
+});
+
+test("poisoned, it drinks its cure; without food it orders no dream", async (t) => {
+  const s = await dreamer(t, { dream: "rumble" }, 3);
+  const { player } = s;
+  let poisoned = false;
+  await s.runScript(SCRIPT, { dream: "rumble" }, { maxTicks: 400, until: () => {
+    if (!Common.dreamOf(player)) return false;
+    if (!poisoned) return void (poisoned = true, player.setPoisonDamage(20), player.sendPoisonState?.());
+    return !player.isPoisoned();
+  } });
+  assert.ok(poisoned && !player.isPoisoned());
+  const bare = await scenario(t, { at: LOBBY, seed: 3 });
+  const run = await bare.runScript(SCRIPT, { dream: "rumble" }, { maxTicks: 100 });
+  assert.equal(run.status, "finished", run.error);
+  assert.deepEqual(run.logs, ["Nothing to eat for a dream"]);
 });

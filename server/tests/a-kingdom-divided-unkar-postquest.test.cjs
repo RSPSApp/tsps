@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/a-kingdom-divided-unkar-postquest.test.cjs
 // A Kingdom Divided: after the quest, the jailed Councillor Unkar talks from his cell
 // (Transcript:Councillor Unkar, "after-completing-the-a-kingdom-divided-quest") instead of
-// nothing happening. The real prisoner is the jail spawn 11131 at (1434, 9940, 0), which
+// the Forsaken Tower post-quest conversation the generic fallback played on main. The
+// real prisoner is the jail spawn 11131 at (1434, 9940, 0), which
 // resolves to Kubec Unkar (10959) at the completion stage; the test spawns that id at that
 // tile and checks the resolved Talk-to form. Before completion (arrest stage 146) he does
 // not play the cell talk (control). Real packets, plugins, cache and map; no client ran.

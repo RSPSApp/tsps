@@ -878,7 +878,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function selectVariant({ npcId, player }) {
     if (!player || typeof player.getAttribute !== "function") return null;
     // Jailed after the quest, Unkar talks from his cell (Transcript:Councillor Unkar,
-    // "after-completing-the-a-kingdom-divided-quest") instead of nothing happening. The
+    // "after-completing-the-a-kingdom-divided-quest") instead of his Forsaken Tower
+    // post-quest conversation, which the generic fallback played on main. The
     // jail spawn (11131) resolves to Kubec Unkar (10959) at the completion stage.
     if (stageOf(player) >= STAGE_COMPLETE && npcId === NpcIdentifiers.KUBEC_UNKAR) {
       return { page: "Councillor Unkar", variant: "after-completing-the-a-kingdom-divided-quest" };

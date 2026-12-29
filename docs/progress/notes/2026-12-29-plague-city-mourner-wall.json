@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-29, branch fix/plague-city-mourner-wall-postquest: at the Ardougne wall gate (2557,3299), the Mourner (8970) now talks from the wall variants (Transcript:Mourner (Plague City)): before/during the quest he guards the border ('Can I help you?'), after completion the after-completion wall talk plays ('What are you up to?'), via a location branch in the Plague City selectVariant. Away from the wall the generic page talk stands (control test). On main the generic fallback played the East Ardougne before-quest talk at the wall at completion (probed). Wiki transcript evidence only; the local capture database was grepped (distinctive fragments, case-insensitive, all capture directories) and contains none of his wall lines. The implement-dialogue-branches aspect stays rsprox-partial (one NPC's talk does not verify the quest-wide aspect; no state change claimed). Verified by server/tests/plague-city-mourner-wall-postquest.test.cjs (real dispatch talks at the real gate tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PlagueCity.Quest.js",
+    "server/tests/plague-city-mourner-wall-postquest.test.cjs"
+  ]
+}

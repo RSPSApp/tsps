@@ -511,6 +511,17 @@ module.exports = function registerPlagueCityQuest(api) {
     if (PLAGUE_HOUSE_MOURNER_IDS.has(npcId) && stage === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID) && !inPlagueHouse(player)) {
       return WARRANT_MOURNER_VARIANT;
     }
+    if (npcId === NpcIdentifiers.MOURNER_5) {
+      // The wall mourners talk by the gate (2557,3299): before/during the quest they guard
+      // it, after it the after-completion wall variant. Elsewhere the generic page stands.
+      const at = player.getLocation();
+      if (at.getZ() === 0 && Math.abs(at.getX() - 2557) <= 8 && Math.abs(at.getY() - 3299) <= 8) {
+        return { page: "Mourner (Plague City)", variant: stage >= STAGE_COMPLETE
+          ? "standard-dialogue-at-the-ardougne-wall-after-completion-of-plague-city"
+          : "standard-dialogue-at-the-ardougne-wall-before-and-during-plague-city" };
+      }
+      return null;
+    }
     if (ELENA_NPC_IDS.has(npcId)) {
       // Talk-to only reaches her in the open cell: live answers "I can't reach that!" through the door (tick 775).
       if (stage === STAGE_HAVE_WARRANT && npcId === NpcIdentifiers.ELENA_2) return "freeing-elena-talking-to-elena-after-unlocking-the-basement-door";

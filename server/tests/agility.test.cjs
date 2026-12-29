@@ -906,6 +906,13 @@ test("Trollheim hard rocks play the climb sound 2454 (rsprox 3 tick 22), both wa
   }
 });
 
+test("the dense essence mine rocks from below refuse with the slope line (rsprox 1668 t2847)", () => {
+  const player = createPlayer(1753, 3854, 0, 99);
+  operate(player, 27985, [1751, 3854, 0]);
+  assert.deepEqual(player.state.messages, ["There is absolutely no way that you could climb up a slope like that."]);
+  assert.deepEqual(tileOf(player), [1753, 3854, 0], "the player does not move");
+});
+
 test("native Lizardman Canyon handholds enter and leave both crossings at level 1", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");

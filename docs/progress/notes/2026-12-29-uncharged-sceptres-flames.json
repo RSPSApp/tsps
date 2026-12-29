@@ -1,0 +1,4 @@
+{
+  "item": "Weapons & equipment/Powered staves",
+  "note": "2026-12-29, branch fix/uncharged-sceptres-flames: Thammaron's sceptre (au) and the accursed sceptre (au), the autocasting versions without ether, cast and autocast Flames of Zamorak as the (a) versions do (Wiki: Accursed sceptre (a), Thammaron's sceptre (a)). Verified by server/tests/autocast-god-staves.test.cjs. Task statuses unchanged."
+}

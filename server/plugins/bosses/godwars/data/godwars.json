@@ -38,6 +38,7 @@
         "Bandos platelegs", "Bandos chaps", "Bandos plateskirt", "Bandos robe legs", "Bandos bracers",
         "Bandos d'hide boots", "Bandos boots", "Guardian boots", "Echo boots", "War blessing", "Bandos stole"
       ],
+      "protectionItemIds": [12607],
       "essenceVarbit": 3975,
       "killsVarp": 1504,
       "door": { "id": 26503, "tile": [2863, 5354, 2], "outside": [2862, 5354, 2], "landing": [2861, 5354, 2], "inside": [2864, 5354, 2], "open": [26506, 10, 0], "openWall": [26507, 0, 1] },
@@ -59,6 +60,7 @@
         "Armadyl plateskirt", "Armadyl robe legs", "Armadyl bracers", "Armadyl d'hide boots", "Honourable blessing",
         "Armadyl pendant", "Armadyl stole"
       ],
+      "protectionItemIds": [12609],
       "essenceVarbit": 3973,
       "killsVarp": 1503,
       "door": { "id": 26502, "tile": [2839, 5295, 2], "outside": [2839, 5294, 2], "landing": [2839, 5293, 2], "inside": [2839, 5296, 2], "open": [26506, 10, 3], "openWall": [26507, 0, 0] },
@@ -72,7 +74,7 @@
       "bodyguards": [2206, 2207, 2208],
       "followers": [[2205, 2214]],
       "protectionItems": [
-        "Saradomin godsword", "The dogsword", "Saradomin sword", "Staff of Light", "Saradomin's blessed sword", "Saradomin staff",
+        "Saradomin godsword", "The dogsword", "Saradomin sword", "Staff of Light", "Saradomin's blessed sword", "Sara's blessed sword (full)", "Saradomin staff",
         "Saradomin crozier", "Saradomin mjolnir", "Hallowed hammer", "Holy Scythe of Vitur", "Holy ghrazi rapier",
         "Holy sanguinesti staff", "Sunspear", "Holy book", "Saradomin kiteshield", "Saradomin d'hide shield",
         "Hallowed focus", "Rondache", "Saradomin coif", "Saradomin mitre", "Saradomin full helm", "Saradomin halo",
@@ -84,7 +86,7 @@
         "Holy moleys", "Devout boots", "Holy blessing", "Hallowed grapple", "Holy symbol", "Saradomin stole",
         "Hallowed symbol", "Hallowed ring", "Ring of endurance"
       ],
-      "protectionItemIds": [23332, 8488, 8738],
+      "protectionItemIds": [23332, 8488, 8738, 3839],
       "essenceVarbit": 3972,
       "killsVarp": 1505,
       "door": { "id": 26504, "tile": [2908, 5265, 0], "outside": [2909, 5265, 0], "landing": [2910, 5265, 0], "inside": [2907, 5265, 0], "open": [26506, 10, 2], "openWall": [26507, 0, 3] },
@@ -99,7 +101,7 @@
       "followers": [[3129, 3141], [3159, 3161]],
       "protectionItems": [
         "Zamorak godsword", "The dogsword", "Zamorakian spear", "Zamorakian hasta", "Zamorak staff", "Zamorak crozier",
-        "Zamorak mjolnir", "Staff of the Dead", "Staff of Light", "Staff of Balance", "Toxic Staff of the Dead",
+        "Zamorak mjolnir", "Staff of the Dead", "Staff of Light", "Staff of Balance", "Toxic Staff of the Dead", "Toxic staff (uncharged)",
         "Dragon hunter lance", "Thammaron's sceptre (a)", "Thammaron's sceptre", "Accursed sceptre (a)",
         "Accursed sceptre", "Viggora's chainmace", "Ursine chainmace", "Inquisitor's mace", "Unholy book",
         "Zamorak kiteshield", "Zamorak d'hide shield", "Zamorak coif", "Zamorak mitre", "Elder chaos hood",
@@ -113,7 +115,7 @@
         "Dark squall robe bottom", "Zamorak bracers", "Zamorak d'hide boots", "Unholy blessing", "Unholy symbol",
         "Zamorak stole"
       ],
-      "protectionItemIds": [23334, 8494, 8744],
+      "protectionItemIds": [23334, 8494, 8744, 3841],
       "essenceVarbit": 3976,
       "killsVarp": 1506,
       "door": { "id": 26505, "tile": [2925, 5332, 2], "outside": [2925, 5333, 2], "landing": [2925, 5334, 2], "inside": [2925, 5331, 2], "open": [26506, 10, 1], "openWall": [26507, 0, 2] },
@@ -128,17 +130,19 @@
     "essenceVarbit": 13080,
     "followers": [[11290, 11293]],
     "protectionItems": [
-      "Ancient godsword", "The dogsword", "Ancient staff", "Ancient sceptre", "Ancient crozier", "Venator bow", "Zaryte crossbow",
+      "Ancient godsword", "The dogsword", "Ancient staff", "Ancient sceptre", "Smoke ancient sceptre",
+      "Shadow ancient sceptre", "Blood ancient sceptre", "Ice ancient sceptre", "Ancient crozier", "Venator bow", "Zaryte crossbow",
       "Book of Darkness", "Ancient kiteshield", "Ancient d'hide shield", "Ancient coif", "Ancient full helm",
       "Ancient mitre", "Ancient halo", "Ancient ceremonial mask", "Imbued ancient max hood", "Torva full helm",
-      "Virtus mask", "Hood of darkness", "Ancient cloak", "Imbued ancient cape", "Imbued ancient max cape",
+      "Virtus mask", "Echo virtus mask", "Echo virtus robe top", "Echo virtus robe bottom", "Hood of darkness", "Ancient cloak", "Imbued ancient cape", "Imbued ancient max cape",
       "Ancient platebody", "Ancient d'hide body", "Ancient robe top", "Torva platebody", "Virtus robe top",
       "Ancient ceremonial top", "Robe top of darkness", "Ancient platelegs", "Ancient chaps", "Ancient plateskirt",
       "Ancient robe legs", "Torva platelegs", "Virtus robe bottom", "Ancient ceremonial legs",
       "Robe bottom of darkness", "Ancient bracers", "Zaryte vambraces", "Ancient ceremonial gloves",
       "Gloves of darkness", "Ancient d'hide boots", "Ancient ceremonial boots", "Boots of darkness",
       "Ancient blessing", "Ancient stole"
-    ]
+    ],
+    "protectionItemIds": [12611]
   },
   "crossings": {
     "bandosDoor": { "id": 26461, "tile": [2851, 5333, 2], "east": [2851, 5333, 2], "west": [2850, 5333, 2], "strength": 70, "sound": 71,

@@ -3319,13 +3319,11 @@ module.exports = function registerDragonSlayerII(api) {
   function digForMorytaniaPiece(event) {
     const { player: p } = event;
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || !has(p, I.LOCATOR_ORB) || !has(p, I.SPADE) || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 5) return false;
-    event.handled = true;
     const { x, y } = p.getLocation();
     const target = orbTarget(p);
-    if (!target || Math.max(Math.abs(x - target[0]), Math.abs(y - target[1])) > 1) {
-      p.sendMessage("You dig around, but the ground here does not seem right.");
-      return true;
-    }
+    // Anywhere else the dig is left to the other dig handlers.
+    if (!target || Math.max(Math.abs(x - target[0]), Math.abs(y - target[1])) > 1) return false;
+    event.handled = true;
     const parts = Number(p.getAttribute(ATTR_PARTS)) || 0;
     if (has(p, KEY_PARTS[1])) return p.sendMessage("You have already recovered this dragon key piece.");
     if (!give(p, KEY_PARTS[1])) return true;

@@ -38,6 +38,177 @@ test("the tightrope takes a raider to its far end, with the experience", async (
   assert.equal(walker.player.__coxBalancing, false);
 });
 
+/** A walk click towards a tile, as the client sends it. */
+const walkClick = ({ connection }, [x, y], run = false) => connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run }]);
+
+test("a walk click on any tick of the tightrope takes nothing from the crossing", async (t) => {
+  for (const back of [false, true]) {
+    for (let clicked = 0; clicked <= 12; clicked++) {
+      const { raid, rope, end, walker } = await atTheRope(t);
+      const { player } = walker;
+      const before = xp(walker);
+      const at = rope.getLocation();
+      const [dx, dy] = [Math.sign(end.getX() - at.getX()), Math.sign(end.getY() - at.getY())];
+      const along = () => (player.getLocation().getX() - at.getX()) * dx + (player.getLocation().getY() - at.getY()) * dy;
+      const beyond = [end.getX() + dx * 3, end.getY() + dy * 3];
+      await cox.clickObject(walker, rope, "Cross");
+      cox.until(() => player.__coxCrossing);
+      let landed = 0;
+      player.__coxCrossing.push(() => { landed++; });
+      const why = `clicked ${back ? "back" : "on"} at tick ${clicked}`;
+      const start = along();
+      let last = start;
+      let balanced = false;
+      for (let i = 0; i < 30 && player.__coxCrossing; i++) {
+        if (i === clicked) await walkClick(walker, back ? [at.getX() - dx, at.getY() - dy] : beyond, !back);
+        cox.ticks(1);
+        const balancing = player.getSkillAnimation() === 762;
+        if (!balancing && !balanced) assert.equal(along(), start, `${why}: held from the click on the rope`);
+        if (balancing) {
+          balanced = true;
+          assert.ok(along() - last === 0 || along() - last === 1, `${why}: a tile a tick, not ${last} to ${along()}`);
+          assert.ok(along() <= 9, `${why}: no balancing past the rope`);
+        }
+        last = along();
+      }
+      assert.ok(balanced, why);
+      assert.equal(landed, 1, `${why}: the hits kept for the far side land`);
+      assert.ok(xp(walker) > before, `${why}: the experience`);
+      assert.equal(player.getSkillAnimation(), -1, why);
+      assert.equal(player.getMovementQueue().isMovementBlocked(), false, `${why}: free to walk`);
+      await walkClick(walker, beyond, true);
+      cox.ticks(4);
+      assert.deepEqual(cox.at(walker).slice(0, 2), beyond, `${why}: walks on`);
+      raid.destroy("empty");
+      cox.ticks(6);
+    }
+  }
+});
+
+test("the far rope clicked as a crossing ends does not wipe the hits kept from it", async (t) => {
+  for (const clicked of [10, 11, 12, 13]) {
+    const { raid, room, rope, end, walker } = await atTheRope(t);
+    const { player } = walker;
+    const far = room.templateObjects(TIGHTROPE).find((object) => object.getLocation().equals(end));
+    const landed = [];
+    const nearEnd = cox.at(walker);
+    const sender = player.getPacketSender();
+    const sendSound = sender.sendSound.bind(sender);
+    let steps = 0;
+    sender.sendSound = (id, ...rest) => {
+      if (id === 2495) steps++;
+      return sendSound(id, ...rest);
+    };
+    await cox.clickObject(walker, rope, "Cross");
+    cox.until(() => player.__coxCrossing);
+    const over = player.__coxCrossing;
+    let back = null;
+    over.push(() => landed.push(["over", player.getLocation().getDistance(end) <= 1]));
+    for (let i = 0; i < 40; i++) {
+      if (i === clicked) await cox.clickObject(walker, far, "Cross");
+      steps = 0;
+      cox.ticks(1);
+      assert.ok(steps <= 1, `clicked at tick ${clicked}: ${steps} step sounds in a tick`);
+      if (!back && player.__coxCrossing && player.__coxCrossing !== over) {
+        back = player.__coxCrossing;
+        back.push(() => landed.push(["back", cox.at(walker).join() === nearEnd.join()]));
+      }
+      // The guards keep their hits in it for as long as the way back lasts.
+      if (back && !landed.some(([way]) => way === "back")) assert.equal(player.__coxCrossing, back, `clicked at tick ${clicked}: the way back keeps its own`);
+    }
+    assert.deepEqual(landed, back ? [["over", true], ["back", true]] : [["over", true]], `clicked at tick ${clicked}: each at its own end`);
+    if (clicked >= 12) assert.ok(back, `clicked at tick ${clicked}: went back too`);
+    assert.equal(player.__coxCrossing, null);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+});
+
+test("a raider who dies as the crossing begins stays held by the death until the respawn", async (t) => {
+  const { raid, rope, walker } = await atTheRope(t);
+  const { player } = walker;
+  await cox.clickObject(walker, rope, "Cross");
+  cox.until(() => player.__coxCrossing);
+  player.setHitpoints(0);
+  let dying = 0;
+  for (let i = 0; i < 40 && !player.getLocation().equals(raid.respawn); i++) {
+    cox.ticks(1);
+    if (!player.isDyingReturn() || player.getLocation().equals(raid.respawn)) continue;
+    dying++;
+    assert.equal(player.getMovementQueue().isMovementBlocked(), true, `held, ${dying} ticks dying`);
+    assert.notEqual(player.getSkillAnimation(), 762, "no balancing");
+  }
+  assert.ok(dying > 2);
+  cox.ticks(5);
+  assert.ok(player.getLocation().equals(raid.respawn));
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(player.__coxCrossing, null);
+});
+
+test("a crossing that begins for a dying raider leaves the death's hold alone", async (t) => {
+  const { raid, end, walker } = await atTheRope(t);
+  const { player } = walker;
+  player.setHitpoints(0);
+  cox.until(() => player.isDyingReturn() && player.getMovementQueue().isMovementBlocked());
+  const results = [];
+  cox.Shared.balanceWalk(player, end, -1, (crossed) => results.push(crossed));
+  assert.deepEqual(results, [false]);
+  cox.ticks(1);
+  assert.equal(player.getLocation().equals(raid.respawn), false, "still dying");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true, "still held");
+  cox.until(() => player.getLocation().equals(raid.respawn), 40);
+  cox.ticks(5);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a crossing goes on when something else cancels the raider's tasks", async (t) => {
+  for (const after of [0, 1, 2, 6, 10, 11, 12]) {
+    const { raid, end, rope, walker } = await atTheRope(t);
+    const { player } = walker;
+    const before = xp(walker);
+    await cox.clickObject(walker, rope, "Cross");
+    cox.until(() => player.__coxCrossing);
+    cox.ticks(after);
+    cox.core.TaskManager.cancelTasks(player);
+    cox.ticks(20);
+    assert.ok(player.getLocation().getDistance(end) <= 1, `cancelled after ${after}`);
+    assert.equal(player.getSkillAnimation(), -1);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(player.__coxBalancing, false);
+    assert.equal(player.__coxCrossing, null);
+    assert.ok(xp(walker) > before);
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+});
+
+test("a walk click while crossing Tekton's fire does not leave the raider in it, or held", async (t) => {
+  for (const clicked of [0, 1, 2, 3]) {
+    const { raid, clients: [, walker] } = await cox.party(t, 2, { challenge: true });
+    const { player } = walker;
+    const room = cox.room(raid, "TEKTON");
+    room.wake();
+    cox.until(() => room.fire, 60);
+    const { fire } = room;
+    cox.place(walker, cox.beside(raid, fire));
+    const at = fire.getLocation();
+    const side = () => [Math.sign(player.getLocation().getX() - at.getX() - 0.5), Math.sign(player.getLocation().getY() - at.getY() - 0.5)];
+    const start = cox.at(walker);
+    const from = side();
+    await cox.clickObject(walker, fire, cox.core.ObjectDefinition.forPlayer(fire.getId(), player).getInteractions().find(Boolean));
+    cox.until(() => player.__coxBalancing);
+    cox.ticks(clicked);
+    const crossing = player.__coxBalancing;
+    await walkClick(walker, start);
+    cox.until(() => !player.__coxBalancing);
+    if (crossing) assert.notDeepEqual(side(), from, `clicked after ${clicked}: on the other side`);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+});
+
 test("a raider who is out of the raid stands still outside, wherever they were in it", async (t) => {
   for (const after of [1, 5]) {
     const { raid, rope, walker } = await atTheRope(t);
@@ -56,6 +227,7 @@ test("a raider who is out of the raid stands still outside, wherever they were i
     assert.equal(xp(walker), before, "no experience for a crossing that wasn't made");
     assert.equal(walker.player.__coxBalancing, false, "free to walk");
     assert.equal(walker.player.getSkillAnimation(), -1);
+    assert.equal(walker.player.getMovementQueue().isMovementBlocked(), false);
     raid.destroy("empty");
     cox.ticks(6);
   }
@@ -178,6 +350,7 @@ test("a raider who dies on the tightrope gets up at the respawn, off the rope", 
   cox.ticks(10);
   assert.ok(walker.player.getLocation().equals(raid.respawn));
   assert.equal(walker.player.__coxBalancing, false);
+  assert.equal(walker.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(xp(walker), before);
 });
 

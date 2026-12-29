@@ -35,7 +35,8 @@
  *   prayers letting a third through (ranged hits to 17 through prayer at the base scale, under
  *   the 23 that gives at 70; mages' can't be told apart); the player's block anim 424 at each
  *   attack loosed on the rope isn't sent. The first step of a crossing moves 2 tiles at once in
- *   the recordings; here it is 1, so a crossing ends a tick late.
+ *   the recordings; here it is 1, so a crossing ends a tick late. Walk clicks during a crossing do nothing: ours,
+ *   the transcripts list no walk clicks. In them the raider stands at the far end until the pose is off (843 ticks 844-846).
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
@@ -153,34 +154,40 @@ class TightropeRoom extends Raid.Room {
       Shared.later(this.raid, 1 + index, () => npc.isRegistered() && npc.forceChat(Shared.randomOf(SHOUTS)));
     });
     player.__coxBalancing = true;
-    player.__coxCrossing = [];
-    player.getMovementQueue().reset();
+    // This crossing's own hits: the rope clicked again before they land starts another crossing, with its own.
+    const kept = player.__coxCrossing = [];
+    const forget = () => {
+      if (player.__coxCrossing === kept) player.__coxCrossing = null;
+    };
+    const release = Shared.holdStill(player);
     player.setPositionToFace(destination);
-    Shared.later(player, CROSS.START, () => {
+    // Not keyed on the player: a TaskManager.cancelTasks(player) elsewhere would leave them held, their hits kept back.
+    const crossing = {};
+    Shared.later(crossing, CROSS.START, () => {
       player.__coxBalancing = false;
-      if (Raid.raidOf(player) !== this.raid) {
-        player.__coxCrossing = null;
+      release();
+      // A death holds the player itself: no crossing begins for them.
+      if (!player.isRegistered() || Raid.raidOf(player) !== this.raid || died(player)) {
+        forget();
         return;
       }
-      Shared.repeat(player, 1, () => {
-        if (!player.__coxBalancing) return false;
+      Shared.repeat(crossing, 1, () => {
+        // Also when the way back has begun, which has its own.
+        if (!player.__coxBalancing || player.__coxCrossing !== kept) return false;
         player.getPacketSender().sendSound(CROSS.SOUND, 2, 0);
         return true;
       });
       Shared.balanceWalk(player, destination, CROSS.WALK, (crossed) => {
         if (!crossed) {
-          player.__coxCrossing = null;
+          forget();
           return;
         }
-        Shared.later(player, 1, () => {
+        Shared.later(crossing, 1, () => {
+          forget();
           // Whoever left the raid or died since the last step has left the crossing behind too.
-          if (Raid.raidOf(player) !== this.raid || died(player)) {
-            player.__coxCrossing = null;
-            return;
-          }
+          if (!player.isRegistered() || Raid.raidOf(player) !== this.raid || died(player)) return;
           Shared.addXp(player, "AGILITY", this.requirement / 10);
-          for (const land of player.__coxCrossing ?? []) land();
-          player.__coxCrossing = null;
+          for (const land of kept) land();
         });
       });
     });

@@ -946,7 +946,8 @@ test('the falling crystals shake the Olm chamber every volley, and the rise stil
 });
 
 // rsprox 234/03276 (the Molch shamans): a jump landing on the player shakes their camera the tick
-// after (cam_shake slot 0, random 10, sine 5); one landing beside them does not.
+// after (cam_shake slot 0, random 10, sine 5); one landing beside them does not. It ends 2 ticks later
+// (227/910535 t1239-1241, 227/910565 t925-927, 227/910613 t891-893, 231/911269 t14944-14946).
 test('a shaman jump shakes the camera of the raiders it lands on, a tick later', () => {
   const { ShamansRoom } = require('../plugins/minigames/cox/Shamans.ChambersOfXeric');
   const blocked = RegionManager.blocked;
@@ -975,8 +976,14 @@ test('a shaman jump shakes the camera of the raiders it lands on, a tick later',
     ticks(1);
     assert.deepEqual(target.camera, [[0, 10, 5, 0]]);
     assert.equal(beside.camera, undefined, 'two tiles off the landing');
-    assert.equal(off.camera, undefined, 'the row off');
-    ticks(2);
+    ticks(1);
+    assert.deepEqual(target.camera, [[0, 10, 5, 0]], 'still shaking a tick later');
+    ticks(1);
+    assert.deepEqual(target.camera, [[0, 10, 5, 0], 'reset']);
+    ticks(5);
+    assert.equal(target.camera.length, 2, 'one reset');
+    assert.equal(beside.camera, undefined);
+    assert.equal(off.camera, undefined, 'the row off: no shake, so no reset');
   } finally {
     RegionManager.blocked = blocked;
   }

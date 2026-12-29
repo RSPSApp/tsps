@@ -47,6 +47,14 @@ const ANIM = { RANGED: 7193, MELEE: 7158, JUMP: 7152, LAND: 6946, SPAWN_EXPLODE:
 const JUMP_TICKS = 6;
 /** The camera shake of a raider the jump lands on (slot, random, sine amplitude, frequency), a tick after it lands. */
 const JUMP_SHAKE = [0, 10, 5, 0];
+/**
+ * The shake goes on until a camera reset, 2 ticks after it began in all four landings the maintainers' review of #11349
+ * read: rsprox 227/910535 t1239-1241, 227/910565 t925-927 and 227/910613 t891-893 (the Chambers, Leagues V worlds) and
+ * 231/911269 t14944-14946 (Molch). The shamans' other, weaker shake lasts 3 (3276 t6753-6756, t6779-6782).
+ */
+const JUMP_SHAKE_TICKS = 2;
+/** Raider -> their latest jump's shake: an earlier one that ends leaves it going. */
+const latestShake = new WeakMap();
 /** Shayzien armour (5): gloves, boots, helm, greaves, body. */
 const SHAYZIEN = [13377, 13378, 13379, 13380, 13381];
 
@@ -270,9 +278,16 @@ class ShamansRoom extends Raid.Room {
       for (const raider of crushed) this.hurtBy(raider, Shared.random(20, 25));
       Shared.later(this.raid, 1, () => {
         const inRoom = this.raiders();
-        for (const raider of crushed) {
-          if (raider.isRegistered() && inRoom.includes(raider)) CameraShake.send(raider.getPacketSender(), "shamans", ...JUMP_SHAKE);
+        const shaken = crushed.filter((raider) => raider.isRegistered() && inRoom.includes(raider) && CameraShake.allowed(raider.getPacketSender(), "shamans"));
+        const shake = {};
+        for (const raider of shaken) {
+          CameraShake.send(raider.getPacketSender(), "shamans", ...JUMP_SHAKE);
+          latestShake.set(raider, shake);
         }
+        // Wherever they are by then: the shake follows them out of the room.
+        Shared.later(this.raid, JUMP_SHAKE_TICKS, () => {
+          for (const raider of shaken) if (raider.isRegistered() && latestShake.get(raider) === shake) raider.getPacketSender().sendCameraReset();
+        });
       });
     });
     Shared.later(this.raid, JUMP_TICKS + 2, () => {

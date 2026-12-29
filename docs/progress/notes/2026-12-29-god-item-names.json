@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2026-12-29, branch fix/god-item-odd-names: More worn versions count as their god's item in the God Wars Dungeon, as on the Wiki: the five damaged god books, the four quartz ancient sceptres, Echo virtus, and (inferred from a shared Wiki page) the full Saradomin's blessed sword and the uncharged toxic staff. Verified by server/tests/god-wars-dungeon.test.cjs. Task statuses unchanged."
+}

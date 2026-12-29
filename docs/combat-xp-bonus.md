@@ -33,8 +33,8 @@ averageDefence  = floor((stab defence + slash defence + crush defence) / 3)
   (revision 14413029): "XP Modifiers for NPCs stops scaling with HP after 2,000 HP".
 - Ours: hitpoints that a plugin changes as a phase of the fight, not as the monster's own pool, do not
   move the bonus, because the formula is given for the monster's listed stats and no source shows a
-  phase changing the bonus. The Whisperer's enrage gives her 140 hitpoints, so her plugin first sets
-  the bonus of her full 900 as her own value: 82.5%, where 140 would give 45%. A form the Wiki lists
+  phase changing the bonus. The Whisperer's enrage restores 140 of her 900 hitpoints and leaves the
+  maximum alone, so her bonus stays 82.5%, where a maximum of 140 would give 45%. A form the Wiki lists
   with its own hitpoints is its own pool, as Kephri's shielded form, the Wardens' Active form and the
   Archive Guardian in flight are; only the Whisperer's enrage is a phase. For the same reason a fight
   mechanic that changes a boss's levels during the fight keeps the bonus of its listed stats:

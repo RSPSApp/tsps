@@ -28,7 +28,9 @@ function init(pluginApi) {
   core = api.core;
 }
 
+/** A name of the cache as its number; the rows of other plugins (`register`) can have the number itself. */
 function gameval(kind, name) {
+  if (Number.isInteger(name)) return name;
   const { CacheDefinitions } = core;
   const id = kind === "obj" ? CacheDefinitions.getObjId(name) : CacheDefinitions.getSeqId(name);
   if (!Number.isInteger(id)) throw new Error(`[Herblore] unknown ${kind} gameval ${name}`);

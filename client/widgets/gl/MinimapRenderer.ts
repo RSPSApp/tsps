@@ -726,6 +726,13 @@ export class MinimapRenderer {
         this.drawQuad(left, top, left + 3 * mask.scale, top + 3 * mask.scale);
     }
 
+    /** A rectangle of one colour round a point of the screen. */
+    drawRect(x: number, y: number, width: number, height: number, colour: [number, number, number, number]) {
+        this.useMinimapProgram(this.progSolid);
+        this.gl.uniform4fv(this.uColor_solid, colour);
+        this.drawQuad(x - width / 2, y - height / 2, x + width / 2, y + height / 2);
+    }
+
     /**
      * Transform a relative position to screen position (applying rotation and zoom)
      * Used for positioning overlay elements like the flag

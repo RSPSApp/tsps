@@ -229,9 +229,10 @@ export interface WidgetOverlay {
     /**
      * Makes it a RuneLite movable overlay: Alt-drag moves it, Alt + right-click resets it. The
      * name keys its saved position (RuneLite's overlay class name); position is its default
-     * snap corner. It draws where `context.place` says.
+     * snap corner. It draws where `context.place` says. `place` gives a spot of its own (device
+     * pixels) until the player moves it.
      */
-    movable?: { name: string; position: OverlayPosition };
+    movable?: { name: string; position: OverlayPosition; place?(): { x: number; y: number; scaleX: number; scaleY: number } | undefined };
 }
 
 export type CameraInputContext = {

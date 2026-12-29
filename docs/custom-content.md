@@ -2,8 +2,9 @@
 
 The server can add items, models, NPCs and interfaces that aren't in the OSRS cache. The client
 receives them at login in the `GAMEMODE_DATA` packet and resolves them alongside cache data, so
-no client changes are needed. [Architecture](ARCHITECTURE.md#custom-content) explains the
-pipeline; this page covers custom items and plugin pets.
+a plugin never brings code to the browser. [Architecture](ARCHITECTURE.md#custom-content) explains
+the pipeline; this page covers custom items and pets, and [what a plugin can add beyond the
+cache](#skills-quests-and-other-content): skills, quests, crops, orbs, mounts and views.
 
 Other custom definitions:
 
@@ -76,6 +77,9 @@ For example, `cache/items/sword.json` copies a base item and gives it a new name
   `framemap-<id>.dat`. Skeletal sequences use `keyframes.dat` in place of `frames/`.
   A graphic can link its own model and animation through `graphic.json`, e.g.
   `{"model":"models:sword","animation":"animations:attack"}`.
+
+An item file can also have `stats`: the server's own numbers for the item (value, weight, bonuses,
+equipment slot), in the shape of the server's item definitions. `fields` is what the client is sent.
 
 An enabled plugin contributes its directory through the existing hooks.
 
@@ -240,6 +244,92 @@ document doesn't replace. The cache editor rejects saves that claim an id owned 
 If a saved row conflicts at startup, the editor logs the conflict, skips that row, and keeps it on disk.
 The client receives editor definitions first, then one packet per plugin source. Registration refuses
 a source whose compressed definitions exceed the packet limit, leaving the previously registered rows intact.
+
+## Skills, quests and other content
+
+An installed plugin can't `require` server files. These are the ways in, each for any plugin.
+
+| To add | Use |
+| --- | --- |
+| Map objects and terrain | `api.replaceMapRegionData(region, terrain, objects)`, with object ids from `idOf` |
+| What an object does | `api.onObjectInteraction`, `api.onItemOnObject`; `api.onBeforeObjectInteraction` runs before the server's own ladders and doors |
+| NPCs, and what they do | `api.spawnNpc`, `api.onNpcInteraction`, `api.onItemOnNpc` |
+| A shop | `api.registerDefinitionSource`, then `core.ShopManager.open(player, shopId)` |
+| An interface | `api.registerCustomInterface`, [interfaces.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/interfaces.md) |
+| A skill | `core.Skill.register(definition)` in `register` |
+| A quest in the quest list | `registerQuest({ ..., list: { rowId, members, difficulty, length } })` of the service `quests`; `rowId` from 70000, and it never changes |
+| Herbs and potions, crops, box trap creatures, pets | [Services](#services) |
+| Something in the client | [Client content](#client-content) |
+
+`Skill.register({ key, name, clientId, ... })` returns the skill, which is `Skill[key]` from then on.
+`clientId` is from 24 to 63 and must stay the same. A save keeps the skill by its key, also while
+the plugin is away. With an `icon` it's in the skills tab, the total level and the Character Summary.
+The other fields are optional: `regenerates`, `combat`, `music`, `unlocks`, `cape` and `guide`
+([Skill.ts](https://github.com/RSPSApp/tsps/blob/main/server/src/main/typescript/elvarg/game/model/Skill.ts)).
+
+### Services
+
+`content:services` lends the parts of the world's own plugins that others build on. Ask from
+`cache:ready` or later:
+
+```js
+const request = { services: null };
+api.emitCustomEvent("content:services", request);
+request.services.crops.registerCrop({ key: "SPIRIT_WEED", seed, produce, level: 36, plantXp: 32, harvestXp: 36,
+  looksLike: "GUAM", grows: { name: "Spirit weed", type: "HERB", minutes: 20, stages: 4 } });
+```
+
+| Service | For |
+| --- | --- |
+| `herblore.register`, `crops.registerCrop`, `hunter.registerCreature`, `pets.addLatePets` | More herbs and potions, crops, creatures for box traps, and pets whose ids come from the plugin cache |
+| `quests`, `scenes`, `DialogueExpression` | Quests with their dialogues, and scenes in which players can't click |
+| `rollBoost(player, skill)` | The hidden levels for a roll, in a plugin's own skill |
+| `consumables`, `food`, `patches`, `patchModel`, `pickables`, `woodcutting`, `mining`, `firemaking`, `widgets` | What the game's own content knows and does |
+
+[ContentServices.plugin.js](https://github.com/RSPSApp/tsps/blob/main/server/plugins/world/ContentServices.plugin.js) lists them all.
+
+### Events that change a rule
+
+A listener sets the answer on the event.
+
+| Event | Answer |
+| --- | --- |
+| `world:ground-location` `{ mobile, location }` | The tile below a mobile that isn't on the ground. The Wilderness and multicombat areas use it |
+| `combat:attack-owned` `{ player, npc, allow, message }` | Whether others may attack an NPC that has an owner, or why they may not |
+| `combat:clear-line` `{ attacker, target, clear }` | Nothing stands between these two |
+| `skills:roll-boost` `{ player, skill, boost }` | Add hidden levels to a success roll, never to a requirement |
+| `player:input` `{ player, packet, handled }` | A click that has been dealt with, such as one on the ground while flying |
+
+Two more calls change how somebody looks: `core.setSeatedPose(player, animation)` for a rider, and
+`npc.setTypeCustomisation({ size, like })` for an NPC at another size or with another one's models.
+
+### Client content
+
+The client has the code for a few kinds of additions and shows a plugin's rows of them:
+
+```js
+api.onCustomEvent("client-content:collect", ({ rows }) => {
+  rows.push({ kind: "itemMark", pattern: "pouch \\((\\d+)\\)$" });
+});
+```
+
+| `kind` | What it shows |
+| --- | --- |
+| `skill`, `quest` | Sent for you by `Skill.register` and `registerQuest` |
+| `orb` | How much is left of a skill, as an orb at the minimap with a click and options |
+| `sideTab` | A side tab for these interfaces while one of them is open |
+| `itemMark` | A number on the picture of items, taken from their name |
+| `flyer` | A creature that carries a player through the air: where the rider sits, its poses and its shots |
+| `commandView` | NPCs that take orders, from an interface or from above |
+
+[PluginContent.ts](https://github.com/RSPSApp/tsps/blob/main/client/content/PluginContent.ts) has the fields.
+A row that misses one is left out and named in the console. Text that a row sends is an ordinary command.
+
+### Views
+
+`core.RemoteView` lets a player see a place without being there. `addLookouts(where)` keeps the world
+awake around the tiles that `where()` returns. `look(player, at, eyes)` sends the player what is near
+`eyes`, with the camera at `at`, until `stopLooking(player)`.
 
 ## Ranks and custom crown sprites
 

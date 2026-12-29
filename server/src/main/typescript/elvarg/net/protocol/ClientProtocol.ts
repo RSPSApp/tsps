@@ -2553,7 +2553,7 @@ export function encodeWidgetSetFlagsRangeV2(uid: number, fromSlot: number, toSlo
 export function encodeWidgetSetAnimation(uid: number, animationId: number): Buffer {
   const payload = Buffer.alloc(6);
   payload.writeInt32BE(uid | 0);
-  payload.writeInt16BE(animationId, 4);
+  payload.writeUInt16BE(animationId & 0xffff, 4);
   return encodeServerPacket(ServerPacketId.WIDGET_SET_ANIMATION, payload);
 }
 

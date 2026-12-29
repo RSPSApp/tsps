@@ -384,7 +384,9 @@ import { ContinuousMovement, type ContinuousMovementRefusal } from "./movement/C
 import { PlayerMovementSync } from "./movement/PlayerMovementSync";
 import { NpcInstanceFlushController } from "./npc/NpcInstanceFlushController";
 import { ClientPluginManager } from "./plugins/ClientPluginManager";
-import { createHelmSteeringDeps, handleTileClick, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
+import { flyerOf } from "../content/Air";
+import { rowsOf } from "../content/PluginContent";
+import { createHelmSteeringDeps, handleTileClick, headingIndexToward, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
 import { headingIndicator } from "./sailing/HeadingIndicator";
 import { retryOnMissingGroup } from "../rs/cache/js5/retryOnMissingGroup";
 import type { GraphicsDefaults } from "../rs/config/defaults/GraphicsDefaults";
@@ -1516,7 +1518,14 @@ export class OsrsClient {
             sendSetHeading(heading);
             headingIndicator.onHeadingSet(heading, performance.now());
         });
-        setHelmSteeringHandler((worldX, worldY) => handleTileClick(helmSteering, worldX, worldY));
+        setHelmSteeringHandler((worldX, worldY) => {
+            // From what flies the click is that of a walk, and it leaves the yellow arrow of a heading too.
+            const entity = helmSteering.getLocalWorldViewId();
+            const flyer = flyerOf(entity)?.row.arrow ? helmSteering.getWorldEntity(entity)?.position : undefined;
+            const heading = flyer && headingIndexToward(flyer.x, flyer.z, worldX * 128 + 64, worldY * 128 + 64);
+            if (heading !== undefined) headingIndicator.onHeadingSet(heading, performance.now());
+            return handleTileClick(helmSteering, worldX, worldY);
+        });
         this.isHeadingTile = (tileX, tileY) => isHeadingTile(helmSteering, tileX, tileY);
         this.steerToHeading = (heading) => steerToHeading(helmSteering, heading);
         const globalState = globalThis as typeof globalThis & {
@@ -3897,12 +3906,8 @@ export class OsrsClient {
                 const range = 0.325 * Math.floor(ranged * 1.5);
                 const mage = 0.325 * Math.floor(magic * 1.5);
                 const combatLevel = Math.floor(base + Math.max(melee, range, mage));
-                const clampedCombat = clamp(combatLevel, 3, 126);
-                ClientState.localPlayerCombatLevel = clampedCombat;
-                // Set varcint for CS2 scripts (account_summary_update_combatlevel uses this)
-                this.varManager?.setVarcInt(VARC_COMBAT_LEVEL, clampedCombat);
-                // Set varbit for combat styles tab (combat_interface_setup uses this)
-                this.varManager?.setVarbit(VARBIT_COMBATLEVEL_TRANSMIT, clampedCombat);
+                // A plugin's skill can count too: then the level is the one in the player's own appearance.
+                if (!rowsOf("skill").length) this.setOwnCombatLevel(clamp(combatLevel, 3, 126));
             });
         } catch {}
         // Subscribe to run energy updates to sync varp 173 (option_run) and run energy percent
@@ -5392,6 +5397,13 @@ export class OsrsClient {
         return !widget.hidden;
     }
 
+    private setOwnCombatLevel(level: number): void {
+        ClientState.localPlayerCombatLevel = level;
+        // The summary's script (account_summary_update_combatlevel) reads the varcint, the combat tab's (combat_interface_setup) the varbit.
+        this.varManager?.setVarcInt(VARC_COMBAT_LEVEL, level);
+        this.varManager?.setVarbit(VARBIT_COMBATLEVEL_TRANSMIT, level);
+    }
+
     clearSelectedSpell(): void {
         this.spellSelectionController.clearSelectedSpell();
     }
@@ -5577,7 +5589,8 @@ export class OsrsClient {
             const combatLevel = data.combatLevel | 0;
             this.playerEcs.setCombatLevel(ecsIndex, combatLevel);
             if ((serverId | 0) === (this.controlledPlayerServerId | 0)) {
-                ClientState.localPlayerCombatLevel = this.playerEcs.getCombatLevel(ecsIndex) | 0;
+                if (rowsOf("skill").length) this.setOwnCombatLevel(combatLevel);
+                else ClientState.localPlayerCombatLevel = this.playerEcs.getCombatLevel(ecsIndex) | 0;
             }
         }
 

@@ -188,6 +188,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS } from "../constants";
 import { mapAreaAt, mapSquareInArea } from "../../MapAreas";
+import { ownRide } from "../../../content/Air";
 
 export function sampleHeightAtExactPlane(host: WebGLOsrsRendererHost, worldX: number, worldZ: number, plane: number): number {
 
@@ -429,7 +430,9 @@ export function pickSceneTerrain(
         // 70 tiles away; the pulled tile reports the height plane at the
         // player's plane instead of the picked triangle's plane.
         if (!uncut && !bestFromOverride) {
-            const playerTile = host.getPlayerTileXY();
+            // Of somebody in the air that is the place under them, not the tile of their deck.
+            const air = ownRide(host.osrsClient)?.at;
+            const playerTile = air ? { x: Math.floor(air.x), y: Math.floor(air.z) } : host.getPlayerTileXY();
             const overDistance =
                 Math.floor(Math.hypot(playerTile.x - bestTileX, playerTile.y - bestTileY)) - 70;
             if (overDistance > 0) {

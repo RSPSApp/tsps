@@ -35,6 +35,8 @@ const services = {
   /** Which log and ore a tree and a rock give. */
   get woodcutting() { return require("../skills/Woodcutting.plugin.js"); },
   get mining() { return require("../skills/Mining.plugin.js"); },
+  /** Which logs burn, and a fire of them. */
+  get firemaking() { return require("../skills/firemaking/Logs.Firemaking.js"); },
 };
 
 function answer(request) { request.services = services; }

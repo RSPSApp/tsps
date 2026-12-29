@@ -2,6 +2,7 @@ import type { SeqType } from "../rs/config/seqtype/SeqType";
 import type { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
 import type { SeqFrameLoader } from "../rs/model/seq/SeqFrameLoader";
 import { PlayerEcs } from "./ecs/PlayerEcs";
+import { holdingFrame, sits } from "../content/Seats";
 
 type PlayerSeqState = {
     seqId: number;
@@ -229,8 +230,16 @@ export class PlayerAnimController {
     getSequenceState(serverId: number): SequenceStateView | undefined {
         if (!(serverId >= 0)) return undefined;
         const s = this.states.get(serverId);
-        if (!s || (s.seqId | 0) < 0) return undefined;
+        if (!s || (s.seqId | 0) < 0) return this.seatedState(serverId);
         return s;
+    }
+
+    /** Somebody in a seat who does nothing holds their weapon (content/Seats.ts). */
+    private seatedState(serverId: number): SequenceStateView | undefined {
+        const index = this.playerEcs.getIndexForServerId(serverId);
+        if (index === undefined || !sits(this.playerEcs.getAnimMovementSeqId(index))) return undefined;
+        const seqId = this.playerEcs.getAnimSeqId(index);
+        return seqId < 0 ? undefined : { seqId, frame: holdingFrame(seqId), frameCycle: 0, delay: 0, loopCounter: 0 };
     }
 
     getMovementSequenceState(serverId: number): MovementSequenceStateView | undefined {

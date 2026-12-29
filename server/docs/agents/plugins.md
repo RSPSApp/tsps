@@ -280,6 +280,13 @@ api.onCustomEvent("slayer:assignment", (request) => {
   `player:can-answer` `{ player, canAnswer: true }` and refuses when `canAnswer` comes back false. The bots
   plugin answers for bots, so no other plugin checks for one there.
 
+## What installed plugins build on
+
+A plugin from a ZIP can't `require` files of the server. What it may use of the world's own plugins is in
+`content:services`, and what it adds to the client are rows in `client-content:collect`. The table is in
+[custom-content.md](../../../docs/custom-content.md#skills-quests-and-other-content). Look there first: extend a kind or a
+service that exists before you add an event for one plugin.
+
 ## Turning plugins on and off
 
 Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.json

@@ -36,6 +36,7 @@ import { runLegacyConfigMigrations } from "../impl/LegacyConfigMigration";
 import { initPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { migrateTileMarkersConfig } from "../../game/plugins/tilemarkers/migrateTileMarkers";
 import { migrateTimersConfig } from "../../game/plugins/statustimer/migrateTimers";
+import { contentPlugins } from "../../content/Plugins";
 
 /**
  * Boots the RuneLite-shaped plugin runtime around an OsrsClient: singletons,
@@ -172,6 +173,7 @@ export class RuneLite {
             this.client.clientPlugins.replace([
                 // Graphics plugins must also unwind shader changes after they stop.
                 ...this.pluginManager.getPlugins().filter(plugin => plugin.isStarted() || plugin.sceneProgramsReady),
+                ...contentPlugins,
                 ...desktop,
                 this.overlayRenderer,
             ]);

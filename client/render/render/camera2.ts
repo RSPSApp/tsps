@@ -194,8 +194,15 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
 import { projectDeckToWorld } from "./worldEntityMotion";
+import { follow } from "../../content/Air";
+import { followLooked } from "../../content/Game";
 
+/** The camera, with what content does to it (content/Air.ts): it goes along with a flight, and looks at another place. */
 export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
+    follow(host, host.getControlledPlayerEcsIndex(), host.getControlledPlayerWorldViewId(), () => followLooked(host, () => followPlayer(host, deltaTime, timeSec)));
+}
+
+function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
 
         const pe = host.osrsClient.playerEcs;
         host.osrsClient.camera.nearClip = DEFAULT_NEAR_CLIP;

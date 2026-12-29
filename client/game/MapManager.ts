@@ -3,6 +3,7 @@ import { MapFileIndex, getMapSquareId } from "../rs/map/MapFileIndex";
 import { Scene } from "../rs/scene/Scene";
 import { Camera } from "./Camera";
 import { ClientState } from "./ClientState";
+import { viewCorner } from "../content/Views";
 
 // Returns squared distance (no sqrt needed for sorting)
 function getMapDistanceSq(x: number, z: number, mapX: number, mapY: number): number {
@@ -751,6 +752,12 @@ export class MapManager<T extends MapSquare> {
             return;
         }
 
+        // Who looks from afar gets the map there.
+        const looked = viewCorner();
+        if (looked) {
+            sceneBaseX = looked.x;
+            sceneBaseY = looked.y;
+        }
         const baseX = Number(sceneBaseX) | 0;
         const baseY = Number(sceneBaseY) | 0;
         const baseFiniteAndPositive =

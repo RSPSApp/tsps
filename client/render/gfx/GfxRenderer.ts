@@ -11,6 +11,8 @@ import { resolveGfxFaceProfile, type GfxAttachment } from "./GfxFaceScope";
 import { SpotAnimGpuCache } from "./SpotAnimGpuCache";
 import { dispatchGfxFrameSounds } from "./GfxFrameSounds";
 import { getPainterIndices, hasMixedPriorities } from "../npc/NpcPriorityPass";
+import { isFlyer } from "../../content/Air";
+import { rideMove, riderAboard } from "../../content/Ride";
 
 type Pass = "opaque" | "alpha";
 
@@ -112,6 +114,10 @@ export class GfxRenderer {
                   }
                 : undefined;
 
+        // On what flies (content/Air.ts), who is aboard has the deck's move, and the rider that of their seat.
+        const flying = deck && deckEntity !== undefined && isFlyer(r.worldEntityOverlays?.get(deckEntity)?.configId ?? 0);
+        const riderMove = flying ? rideMove(r, riderAboard(r, deckEntity), "feet") ?? deck.transform : undefined;
+
         // Opaque faces blend too, for their parts under water (main.frag.glsl, ACTOR_FADE); elsewhere
         // they write alpha 1. The opaque pass has blending off, so turn it on once, at its first graphic.
         let blending = false;
@@ -120,6 +126,7 @@ export class GfxRenderer {
             baseOffset: number | undefined,
             resolveYOffset: (entry: T) => number,
             onDeck = false,
+            move: ArrayLike<number> = onDeck && deck ? deck.transform : WebGLMapSquare.IDENTITY_MAT4,
         ) => {
             if (baseOffset === undefined) return;
             if (entries.length === 0) return;
@@ -195,7 +202,7 @@ export class GfxRenderer {
                     .uniform("u_npcDataOffset", baseOffset | 0)
                     .uniform(
                         "u_worldEntityTransform",
-                        onDeck && deck ? deck.transform : WebGLMapSquare.IDENTITY_MAT4,
+                        move,
                     )
                     .texture("u_npcDataTexture", actorDataTexture)
                     .texture("u_heightMap", map.heightMapTexture)
@@ -266,7 +273,7 @@ export class GfxRenderer {
                         return units;
                     }
                     return 0;
-                });
+                }, false, riderMove);
             }
 
             if (npcOffset !== undefined) {
@@ -278,7 +285,7 @@ export class GfxRenderer {
                         return units;
                     }
                     return 0;
-                });
+                }, false, flying ? deck.transform : undefined);
             }
 
             if (worldOffset !== undefined) {

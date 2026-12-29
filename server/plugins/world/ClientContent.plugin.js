@@ -12,11 +12,11 @@ const DATASET = "pluginContent";
 const KINDS = {
   skill: ["clientId", "name", "icon"],
   quest: ["rowId", "name", "endState", "varp"],
-  windows: ["groups"],
-  orb: ["button", "name", "images", "npcs", "tab"],
+  orb: ["name", "skill", "ball", "empty", "icon", "press", "target", "options"],
+  sideTab: ["groups", "icon"],
   itemMark: ["pattern"],
-  flyer: ["config", "mounts"],
-  commandView: ["windows", "images"],
+  flyer: ["config", "mounts", "poses"],
+  commandView: ["group", "state", "buttons", "icons", "images", "hints", "list", "says", "item"],
 };
 let rows = [];
 
@@ -29,8 +29,11 @@ function check(row) {
 
 /** The skills and quests of plugins, from where they are registered: nobody has to say them twice. */
 function ownRows({ Skill }) {
-  const skills = [...Skill.registered()].filter(([, { icon }]) => icon).map(([skill, { name, icon, guide, regenerates }]) =>
-    ({ kind: "skill", clientId: skill.getClientId(), name, icon: icon(), guide, runsOut: regenerates === false }));
+  const skills = [...Skill.registered()].filter(([, { icon }]) => icon).flatMap(([skill, { name, icon, guide }]) => {
+    // A plugin whose cache files were refused has no numbers; the others go on.
+    try { return [{ kind: "skill", clientId: skill.getClientId(), name, icon: icon(), guide }]; }
+    catch (error) { console.error(`[client-content] skill ${name} left out: ${error.message}`); return []; }
+  });
   return [...skills, ...listedQuests().map((quest) => ({ kind: "quest", ...quest }))];
 }
 

@@ -1,0 +1,30 @@
+{
+  "item": "Minigames/Sorceress's Garden",
+  "note": "2026-12-29, branch fix/sorceress-elemental-line: picking a sq'irk now plays synth 3407 and says \"An elemental force emanating from the garden teleports you away.\" instead of \"You pick a ... sq'irk.\", inferred from Leagues recordings only (recording 1863 rev 227 t3134-3143, also the mahogany leagues contract-runs recording of 2024-12-10) — no main-game recording of a garden pick was found locally, and the pick/teleport is the main-game minigame's own action. Fruit, XP, pet roll and the central-garden teleport are unchanged. Verified by server/tests/sorceress-s-garden.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/sorceressgarden/Maze.SorceresssGarden.js",
+    "server/tests/sorceress-s-garden.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "patrol-and-pick-state-machine",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "227/1863",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world 556",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Picking the winter sq'irk tree (click t3134 at 2891,5475): synth 3407 at t3138, then \"An elemental force emanating from the garden teleports you away.\" at t3143 as the player is teleported to 2911,5470. No \"You pick a winter sq'irk.\" line in any recorded pick."
+            ]
+          }
+        ],
+        "notes": "Evidence is Leagues-only (two recordings); the elemental-force line replaces the previously invented pick line. Main-game pick wording is inferred to match, not recorded."
+      }
+    ]
+  }
+}

@@ -868,6 +868,10 @@ module.exports = function registerWaterfallQuest(api) {
   }
 
   function golrieVariant(stage, player) {
+    // After the quest Golrie lets the player look through his junk again (and retake the pebble).
+    if (stage >= STAGE_COMPLETE) {
+      return { page: "Golrie", variant: "standard-dialogue-after-waterfall-quest" };
+    }
     if (stage < STAGE_READ_BOOK) return null;
     if (flag(player, GOT_PEBBLE_ATTRIBUTE) && hasPebble(player)) {
       return { page: "Golrie", variant: "standard-dialogue-talking-to-golrie-with-the-pebble" };
@@ -1020,6 +1024,7 @@ module.exports = function registerWaterfallQuest(api) {
         event.box = { statement: true };
         break;
       case "2-d8NO": // Golrie's junk pile: first pebble
+      case "DNQCLo": // After Waterfall: "find Glarial's pebble" retake
       case "rXLNXI": { // Golrie again: reclaim
         if (hasPebble(player)) {
           event.handled = true; // The first talk was cut short after the find: there is no second one to find.

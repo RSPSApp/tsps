@@ -9866,7 +9866,9 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
         setNpcTransformationId(value) { this.transformedTo = value; }, setMaxHitpoints(value) { this.maxHp = value; },
         setHitpoints(value) { this.hp = value; }, getHitpoints() { return this.hp; }, getMaxHitpoints() { return this.maxHp; },
         getOwner() { return this.owner; }, getArea() { return this.area; }, getLocation() { return this.location; },
-        setScriptedMovement(value) { this.scriptedMovement = value; }, getCombat() { return {
+        setScriptedMovement(value) { this.scriptedMovement = value; },
+        getMovementQueue() { return this.movementQueue ??= { blocked: false, setBlockMovement(value) { this.blocked = value === true; } }; },
+        getCombat() { return {
           attack: target => { this.combatTarget = target; },
           getTarget: () => this.combatTarget ?? null,
           setAttackDelay: ticks => { this.attackDelay = ticks; (this.attackDelayCalls ??= []).push(ticks); },
@@ -10061,6 +10063,8 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
     assert.equal(ketlaCombat.hits(current, p).length, 1, 'Ketla keeps her second normal ranged auto');
     const clones = queue.filter(npc => npc.id === 12330 && npc.owner === p);
     assert.ok(clones.length === 4 || clones.length === 5, 'Ketla summons four or five one-hit shadow clones');
+    assert.ok(clones.every(clone => clone.getMovementQueue().blocked === true),
+      'Ketla clones hold their cover tiles instead of chasing the player off the line');
     assert.equal(current.__dt2KetlaBatch.postCloneAutos, 0);
     assert.equal(current.__dt2KetlaCharge, undefined, 'the charge does not begin immediately when clones spawn');
     const cloneProvider = combatProviders.find(provider => provider.ids === 12330)?.method;

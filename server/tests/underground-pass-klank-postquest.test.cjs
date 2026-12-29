@@ -49,6 +49,21 @@ test("a buyer without 5,000 coins is refused and keeps their coins", async (t) =
   assert.ok(!f.player.getInventory().contains(1495));
 });
 
+test("with a full pack the sale is refused and nothing is charged", async (t) => {
+  const f = h.actor(t, { at: PLAYER_TILE, stage: h.quest().completionValue });
+  f.player.getInventory().add(new h.core.Item(995, 5001));
+  const inv = f.player.getInventory();
+  for (let i = 0; i < inv.capacity(); i++) if (!inv.getItems()[i] || inv.getItems()[i].getId() === -1) inv.setItem(i, new h.core.Item(386, 1));
+  assert.equal(inv.getFreeSlots(), 0, "pack is full");
+  const npc = h.spawn(f, KLANK, LAIR_TILE);
+  const lines = await h.converse(f, () => h.talk(f, npc), ["Have you anymore gauntlets?", "Okay then, I'll take a pair."]);
+  assert.ok(f.messages.some((m) => m.text.includes("don't have enough room for them")), JSON.stringify(f.messages));
+  assert.ok(!lines.some((line) => line.includes("Klank sells you some gauntlets.")), JSON.stringify(lines));
+  assert.ok(!f.messages.some((m) => m.text.includes("Klank sells you some gauntlets.")), JSON.stringify(f.messages));
+  assert.equal(f.player.getInventory().getAmount(995), 5001);
+  assert.ok(!f.player.getInventory().contains(1495));
+});
+
 test("with Song of the Elves started Klank yields to the generic talk", async (t) => {
   const f = h.actor(t, { at: PLAYER_TILE, stage: h.quest().completionValue, attributes: { "quest.song_of_the_elves.stage": 1 } });
   const npc = h.spawn(f, KLANK, LAIR_TILE);

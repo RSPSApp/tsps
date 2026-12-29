@@ -577,7 +577,12 @@ function register(api, common) {
     // Klank's own-page sale message: the guarded exchange (5000 coins, a free slot), reached
     // only inside his has-enough-coins branch.
     if (event.kind === "message" && event.stepId === STEP.KLANK_PAGE_SALE) {
-      if (coins(player) >= KLANK_PRICE && common.freeSlots(player) >= 1) {
+      if (common.freeSlots(player) < 1) {
+        event.text = "Klank tries to give you some gauntlets but you don't have enough room for them.";
+        event.box = { statement: true };
+        return;
+      }
+      if (coins(player) >= KLANK_PRICE) {
         take(player, ITEM.COINS, KLANK_PRICE);
         give(player, ITEM.GAUNTLETS);
       }

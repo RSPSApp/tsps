@@ -64,6 +64,22 @@ Facts from rsprox captures of teleport scrolls (Spider cave, 20 attempts in 14 r
 
 Jewellery charge messages are all `7f007f` and spell the count out ("Your ring of dueling has seven uses left.", "has one use left."); the Slayer ring uses digits ("Your Slayer ring has 7 charges left.") and ends with "Your Slayer ring has worn out.". Last charges: "crumbles to dust." for the games necklace, ring of dueling and Digsite Pendant, "crumbles away." for the necklace of passage and burning amulet. The necklace of passage's fourth Rub destination is Wyrmscraig (cache), landing at 2592, 2220 (captured).
 
+### Ring of wealth
+
+On arrival the ring reports the charges left in purple (`7f007f`), on the same tick as the item
+changes. The count is written in words, down to "one charge left". The last use says
+"Your Ring of Wealth has run out of charges." The same wording for imbued rings is inferred.
+
+- [World 303, revision 241, tick 360](https://rsprox.com/recordings/c759baeb903c4c51ba4ee018e126ddef/?from=357&to=361#t360)
+  shows four charges left on the worn ring.
+- World 488, revision 241, shows [three](https://rsprox.com/recordings/a79a51ca2e3140cba24fc316d0111fa0/?from=885&to=889#t888),
+  [two](https://rsprox.com/recordings/a79a51ca2e3140cba24fc316d0111fa0/?from=3142&to=3147#t3146),
+  [one](https://rsprox.com/recordings/a79a51ca2e3140cba24fc316d0111fa0/?from=9006&to=9011#t9010)
+  and [the spent ring](https://rsprox.com/recordings/a79a51ca2e3140cba24fc316d0111fa0/?from=12807&to=12811#t12810).
+- [World 317, revision 243](https://rsprox.com/recordings/ea0b4c2543c549a9821d030c85f9e416/?from=14746&to=14750#t14749)
+  confirms all five messages on the worn ring at ticks 9606, 10587, 12702, 14749 and 17373
+  (three, two, one, exhausted, four).
+
 ## Not yet done
 
 - Volcanic mine and Guthixian temple teleports: no capture or RuneLite tile for their landing.

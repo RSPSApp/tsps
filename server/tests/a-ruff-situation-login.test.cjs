@@ -124,9 +124,51 @@ test("a save with a dismissed dog, half the den seen, one outlaw beaten or the u
   assert.deepEqual([15890, 15891, 15893].map((id) => varbit(den, id)), [1, 1, 0]);
   const camp = load(90, { [KEYS.killed]: 1 }, X.CAMP);
   tick(camp, 1);
+  assert.equal(h.stage(camp), 90);
   assert.deepEqual([16527, 16528].map((id) => Boolean(own(camp, id))), [false, true]);
   const hunt = load(75, { [KEYS.hunt]: true });
   assert.equal(X.relog(t, hunt).player.getAttribute(KEYS.hunt), true);
+});
+
+for (const [when, at, delayed] of [
+  ["before the rescue actors appear", X.RESCUE, false],
+  ["on logout while another dialogue delays rescue", X.RESCUE, true],
+  ["away from the rescue tile", X.CAMP, false],
+]) test(`both outlaws beaten: a save ${when} recovers at 95`, async (t) => {
+  const f = actor(t, { stage: 90, at, items: X.PUPPIES().slice(0, 2) });
+  for (const id of [16527, 16528]) {
+    if (delayed && id === 16528) X.CHATS["another dialogue"][0](f);
+    const npc = own(f, id);
+    npc.getCombat().addDamage(f.player, npc.getHitpoints());
+    X.beat(f, id);
+  }
+  if (delayed) {
+    tick(f, 5);
+    assert.equal(text(f), X.OTHER);
+    logout(f);
+  }
+  const loaded = X.relog(t, f);
+  const saved = loaded.written.attributes;
+  assert.deepEqual([saved[KEYS.stage], saved[KEYS.killed]], [90, 3]);
+  assert.equal(h.stage(loaded), 95);
+  assert.ok(!own(loaded, 16527) && !own(loaded, 16528));
+  if (delayed) loaded.player.getBank(0).open();
+  await play(loaded);
+  await settle(loaded);
+  if (delayed || at === X.CAMP) {
+    tick(loaded, 10);
+    assert.ok(!loaded.log.some(([, kind]) => kind === "fade"));
+    if (delayed) {
+      assert.ok(X.WINDOWS.bank[1](loaded));
+      loaded.player.getPacketSender().sendInterfaceRemoval();
+    } else {
+      assert.deepEqual(X.at(loaded), X.CAMP.slice(0, 2));
+      await click(loaded, 16504);
+    }
+  }
+  await until(loaded, says(RESUMED[95]));
+  await until(loaded, (it) => h.stage(it) === 105);
+  assert.deepEqual(X.PUPPIES().map((id) => pack(loaded, id)), [1, 1, 1]);
 });
 
 test("a scene that a login takes up waits for another chat or a window to go", async () => {

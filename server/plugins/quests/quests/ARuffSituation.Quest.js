@@ -585,6 +585,10 @@ module.exports = function registerARuffSituationQuest(api) {
     if (quest.getStage(player) === STAGE_TRADE && !hasItem(player, STUFFED_DOG_ITEM_ID)) {
       player.setAttribute(GOBLINS_LEFT_ATTRIBUTE, true); quest.setStage(player, STAGE_GOBLINS_GONE);
     }
+    // Both deaths can be saved before the rescue actors appear, including while another dialogue is open.
+    if (quest.getStage(player) === STAGE_OUTLAWS && outlawsKilledMask(player) === ALL_OUTLAWS_KILLED) {
+      quest.setStage(player, STAGE_RESCUE);
+    }
     if (quest.getStage(player) === STAGE_FINAL_SCENE) {
       PUPPIES.forEach(id => { if (!hasItem(player, id) && freeSlots(player) > 0) player.getInventory().adds(id, 1); });
       quest.setStage(player, STAGE_THIRD_PUPPY);

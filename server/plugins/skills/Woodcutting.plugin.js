@@ -1,3 +1,4 @@
+const { rollBoost } = require("./RollBoost");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
@@ -901,7 +902,8 @@ function answerGroupBonus(request) {
 }
 
 function rollLog(player, tree, axe, state = null) {
-  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state);
+  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state)
+    + rollBoost(player, Skill.WOODCUTTING);
   return Math.random() < calculateCutChance(level, tree, axe);
 }
 
@@ -1951,6 +1953,8 @@ module.exports = {
   SWING_MESSAGE,
   TREES,
   TREE_LOG_IDS,
+  TREES_BY_NAME,
+  TREES_BY_OBJECT_ID,
   findBestUsableAxe,
   findBestUsableAxeByLevel,
   isWoodcuttingActive,

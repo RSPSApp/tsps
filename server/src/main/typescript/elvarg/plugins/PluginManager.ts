@@ -2769,6 +2769,8 @@ export class PluginManager {
       Player: require("../game/entity/impl/player/Player").Player,
       PlayerSession: require("../net/PlayerSession").PlayerSession,
       CrossFloor: require("../game/CrossFloor").CrossFloor,
+      RemoteView: require("../game/RemoteView").RemoteView,
+      setSeatedPose: require("../game/model/SeatedPose").setSeatedPose,
       WorldConfigCatalog: require("./WorldConfigCatalog").WorldConfigCatalog,
       WorldConfigStore: require("../game/definition/WorldConfigStore").WorldConfigStore,
       MeleeCombatMethod: require(`${combat}/method/impl/MeleeCombatMethod`).MeleeCombatMethod,

@@ -216,6 +216,10 @@ export type NpcTypeCustomisationView = {
   combatLevel?: number;
   /** Shows no options at all (live's enabled ops 0): not Attack, not Talk-to; Examine stays. */
   noOps?: boolean;
+  /** How big it is drawn, 1 as its type. */
+  size?: number;
+  /** The NPC type whose models, colours and lighting it has; animations, options and name stay its own. */
+  like?: number;
 };
 
 export type NpcView = Tile & ActorUpdateView & {
@@ -3283,7 +3287,7 @@ const NPC_MASK = {
 } as const;
 
 /** TYPE_CUSTOMISATION's leading flags: which fields follow. None resets the customisation. */
-const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8, NO_OPS: 0x10 } as const;
+const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8, NO_OPS: 0x10, SIZE: 0x20, LIKE: 0x40 } as const;
 
 /** Overhead prayer icons (sprite group headicons_prayer); an NPC's head icon is an index in it. */
 const HEADICONS_PRAYER_ARCHIVE = 440;
@@ -3421,11 +3425,12 @@ function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon =
     (view.faceAngle ? NPC_MASK.FACE_ANGLE : 0);
 }
 
-/** A flags byte, then the flagged fields: model ids, recolour pairs, a name, a combat level. */
+/** A flags byte, then the flagged fields: model ids, recolour pairs, a name, a combat level, a size in thousandths, a type to look like. */
 function writeTypeCustomisation(bytes: number[], view: NpcTypeCustomisationView): void {
-  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL, NO_OPS } = NPC_TYPE_CUSTOMISATION;
+  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL, NO_OPS, SIZE, LIKE } = NPC_TYPE_CUSTOMISATION;
   const flags = (view.models ? MODELS : 0) | (view.recolours ? RECOLOURS : 0) |
-    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0) | (view.noOps ? NO_OPS : 0);
+    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0) | (view.noOps ? NO_OPS : 0) |
+    (view.size !== undefined ? SIZE : 0) | (view.like !== undefined ? LIKE : 0);
   bytes.push(flags);
   if (view.models) {
     bytes.push(view.models.length & 0xff);
@@ -3440,6 +3445,8 @@ function writeTypeCustomisation(bytes: number[], view: NpcTypeCustomisationView)
   }
   if (view.name !== undefined) writeText(bytes, view.name);
   if (view.combatLevel !== undefined) shortBE(bytes, view.combatLevel & 0xffff);
+  if (view.size !== undefined) shortBE(bytes, Math.round(view.size * 1000) & 0xffff);
+  if (view.like !== undefined) shortBE(bytes, view.like & 0xffff);
 }
 
 /** The forced-movement fields, as players' forced movement writes them. */

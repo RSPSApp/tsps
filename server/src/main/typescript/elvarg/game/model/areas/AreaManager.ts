@@ -2,6 +2,7 @@ import { Location } from "../Location";
 import { Mobile } from "../../entity/impl/Mobile";
 import type { NPC } from "../../entity/impl/npc/NPC";
 import { Area } from "./Area";
+import { groundLocation } from "../../GroundLocation";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { PluginManager } from "../../../plugins/PluginManager";
 import { WORLD_ZONE_BOUNDARIES } from "../../definition/WorldDefinition";
@@ -135,6 +136,10 @@ export class AreaManager {
     }
 
     public static inMulti(c: Mobile): boolean {
+        const ground = groundLocation(c);
+        if (ground) {
+            return AreaManager.get(ground)?.isMulti() === true || Wilderness.isMulti(ground.getX(), ground.getY(), ground.getZ());
+        }
         if (c.getArea()?.isMulti()) {
             return true;
         }

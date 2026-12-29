@@ -1,3 +1,29 @@
+/** A skill that a plugin adds: see {@link Skill.register}. */
+export interface PluginSkillDefinition {
+    /** As the game's own are named, "SUMMONING": `Skill.SUMMONING` is the skill from then on, and saves know it by this key. */
+    key: string;
+    /** What players see. */
+    name: string;
+    /** The stat's number in the client, from 24 (the game's own end at 23). It must stay the same. */
+    clientId: number;
+    /** false: a lowered level doesn't come back by itself. */
+    regenerates?: boolean;
+    /**
+     * This part of the level counts for the combat level next to the half of Prayer. `counts(player)` false: not for
+     * that player now.
+     */
+    combat?: { share: number; counts?: (player: any) => boolean };
+    /** The skill of the game whose level-up music it has. */
+    music?: string;
+    /** What the level-up window says, by level: `{ 10: [{ text, items }] }`. Asked at the first level-up, as cache ids come late. */
+    unlocks?: () => Record<number, { text: string; items?: number[] }[]>;
+    /** The emote of its skillcape. */
+    cape?: () => { items: number[]; sequence: number; graphic: number; stallTicks: number };
+    /** For the skills tab of the client: the sprite of its icon, and the command that a click sends (its guide). */
+    icon?: () => number;
+    guide?: string;
+}
+
 export class Skill {
     // Must be initialized before any static Skill instances are constructed.
     // If declared after ATTACK/DEFENCE/etc, indices become NaN and all skill
@@ -56,7 +82,9 @@ export class Skill {
         Skill.HUNTER,
         Skill.SAILING,
     ];
-    private static readonly NAMES: readonly string[] = [
+    /** The skills of plugins, which follow the game's own in VALUES. */
+    private static readonly REGISTERED = new Map<Skill, PluginSkillDefinition>();
+    private static readonly NAMES: string[] = [
         "Attack",
         "Defence",
         "Strength",
@@ -140,6 +168,37 @@ export class Skill {
 
     public static values(): Skill[] {
         return Skill.VALUES;
+    }
+
+    /**
+     * Adds a plugin's skill. Call it from the plugin's `register`, before anyone logs in. A save keeps the skill under
+     * its key, so it stays when the plugin is off for a while, and no other skill gets its experience.
+     */
+    public static register(definition: PluginSkillDefinition): Skill {
+        const { key, name, clientId } = definition;
+        if (!/^[A-Z][A-Z0-9_]*$/.test(key ?? "") || !name || !Number.isInteger(clientId) || clientId < 24 || clientId > 63) {
+            throw new Error(`Skill.register needs a KEY, a name and a clientId from 24 to 63: ${JSON.stringify(definition)}`);
+        }
+        const own = Skill as unknown as Record<string, unknown>;
+        for (const [skill, other] of Skill.REGISTERED) {
+            if (other.key === key && other.clientId === clientId) {
+                Skill.REGISTERED.set(skill, definition);
+                return skill;
+            }
+        }
+        const taken = Skill.VALUES.find((skill) => skill.getName() === name || skill.getClientId() === clientId);
+        if (own[key] !== undefined || taken) throw new Error(`Skill.register: ${key} (${name}, ${clientId}) is taken`);
+        const skill = new Skill(-1, -1, clientId);
+        Skill.VALUES.push(skill);
+        Skill.NAMES.push(name);
+        Skill.REGISTERED.set(skill, definition);
+        own[key] = skill;
+        return skill;
+    }
+
+    /** The plugins' skills with their definitions. */
+    public static registered(): ReadonlyMap<Skill, PluginSkillDefinition> {
+        return Skill.REGISTERED;
     }
 
     public canSetLevel() {

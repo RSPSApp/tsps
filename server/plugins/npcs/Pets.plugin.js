@@ -935,7 +935,13 @@ function addExtensionPets(api) {
   }
   const request = { pets: [], services: { getOwnedPetItems, holdsPetItem, getPetForItemId, getPetByNpcId } };
   api.emitCustomEvent?.("pets:extensions", request);
-  for (const row of Array.isArray(request.pets) ? request.pets : []) {
+  addPets(request.pets);
+}
+
+/** The rows of "pets:extensions" that are pets now; the others are said in the console. */
+function addPets(rows) {
+  const added = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || !Number.isInteger(row.petId) || !Number.isInteger(row.itemId)) {
       console.error("[pets] an extension pet needs whole-number petId and itemId; skipped", row);
       continue;
@@ -949,7 +955,15 @@ function addExtensionPets(api) {
     PET_BY_ID.set(pet.petId, pet);
     PET_BY_NAME.set(pet.enumName, pet);
     PET_BY_ITEM_ID.set(pet.itemId, pet);
+    added.push(pet);
   }
+  return added;
+}
+
+/** The same rows from a plugin that knows its ids later (content:services, `pets`): plugin-cache pets, in its cache:ready handler. */
+function addLatePets(api, rows) {
+  const added = addPets(rows).map((pet) => pet.petId);
+  if (added.length) for (let clickType = 1; clickType <= 5; clickType++) api.onNpcClick(added, clickType, handlePetClick);
 }
 
 function getPetByNpcId(id) {
@@ -2754,6 +2768,9 @@ module.exports = {
       skillingPets: SKILLING_PETS.length,
     });
   },
+
+  addLatePets,
+  replaceFollowerNpc,
 
   // Exposed for tests/pets.test.cjs; nothing else reads them.
   __internals: {

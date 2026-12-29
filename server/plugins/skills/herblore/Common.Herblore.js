@@ -66,6 +66,23 @@ function index() {
   }
 }
 
+/**
+ * Another plugin's herbs and recipes (content:services, `herblore`), as herblore.json has them; an item is its cache name or
+ * its number. `herbs`: { grimy, clean, level, xp }. `recipes`: { product, level, xp, ticks, ingredients, message }.
+ */
+function register({ herbs = [], recipes = [] }) {
+  const made = (row) => JSON.stringify(row.ingredients.map(([item]) => gameval("obj", item)).sort((a, b) => a - b));
+  for (const herb of herbs) {
+    if (DATA.herbs.some((other) => gameval("obj", other.grimy) === gameval("obj", herb.grimy))) throw new Error(`herblore:register: ${herb.grimy} is a herb already`);
+  }
+  for (const recipe of recipes) {
+    if (DATA.recipes.some((other) => made(other) === made(recipe))) throw new Error(`herblore:register: something is made of ${made(recipe)} already`);
+  }
+  DATA.herbs.push(...herbs);
+  DATA.recipes.push(...recipes);
+  herbsByGrimy = null;
+}
+
 /** The grimy herb's row ({ grimyId, cleanId, level, xp }), or null. */
 function herbFor(grimyId) {
   index();
@@ -252,7 +269,7 @@ function takePlain(inventory, id, count) {
 
 module.exports = {
   MIX_ANIMATION, MIX_SOUND, PRESET_REFUSAL, restricted, plainAmount, takePlain,
-  init, gameval, herbFor, grindFor, recipesWith, repeatMessage, answerClean, answerUnfinished, answerHerbs, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
+  init, gameval, register, herbFor, grindFor, recipesWith, repeatMessage, answerClean, answerUnfinished, answerHerbs, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
   wearsHerbloreCape, spam, mesbox, animate, sound, addXp, run,
   get api() { return api; },
   get core() { return core; },

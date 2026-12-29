@@ -12,9 +12,33 @@ function metadata(cache) {
     for (const name of columns) data[name] = row.column(cache.getDbColumn(QUEST_TABLE, name));
     result.set(normalize(data.displayname?.[0]), data);
   }
+  for (const quest of listed) addRow(result, quest);
   metadataCache = result;
   return result;
 }
+
+/**
+ * Quests that the cache's table doesn't have, from registerQuest's `list`: { rowId, members?, difficulty?, length? }. `rowId` is a
+ * free row number that stays the same, from 70000. The client gets the same rows (world/ClientContent).
+ */
+const listed = [];
+function addRow(rows, quest) {
+  const key = normalize(quest.name);
+  if (rows.has(key) || !rows.size) return;
+  const blank = Object.fromEntries(Object.keys(rows.values().next().value).map(name => [name, []]));
+  const id = Math.max(...[...rows.values()].map(row => Number(row.id?.[0]) || 0)) + 1;
+  rows.set(key, { ...blank, sortname: [quest.name], displayname: [quest.name], type: [0], members: [Number(quest.members)],
+    difficulty: [quest.difficulty], length: [quest.length], questpoints_override: [quest.points], endstate: [quest.endState], id: [id], rowId: quest.rowId });
+}
+function listQuest(def) {
+  const { rowId, members = true, difficulty = 0, length = 0 } = def.list;
+  if (!Number.isInteger(rowId) || listed.some(quest => quest.rowId === rowId && quest.name !== def.name)) throw new Error(`${def.key}: list.rowId must be a free number`);
+  if (listed.some(quest => quest.rowId === rowId)) return;
+  const quest = { rowId, name: def.name, varp: def.varpId, endState: def.completionValue ?? 2, points: def.questPoints || 0, members, difficulty, length };
+  listed.push(quest);
+  if (metadataCache) addRow(metadataCache, quest);
+}
+const listedQuests = () => listed;
 /** A registered quest's row in the cache quest table (matched by display name), or undefined. */
 function questMetadata(quest, cache) {
   return metadata(cache).get(normalize(quest.name));
@@ -47,4 +71,4 @@ function questRowById(id, cache) {
   if (!Number.isInteger(id) || id < 0) return undefined;
   return [...metadata(cache).values()].find(row => row.id?.[0] === id);
 }
-module.exports = { metadata, questMetadata, nativeQuestIndex, questRowById };
+module.exports = { listQuest, listedQuests, metadata, questMetadata, nativeQuestIndex, questRowById };

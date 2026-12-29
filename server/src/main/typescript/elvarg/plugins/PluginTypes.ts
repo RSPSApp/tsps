@@ -1937,6 +1937,10 @@ export interface PluginCoreApi {
   CacheDefinitions: any;
   encodeContentData: typeof import("../net/protocol/ClientProtocol").encodeContentData;
   CacheMaps: any;
+  /** Players who look at another place, and places that stay awake without a player. */
+  RemoteView: typeof import("../game/RemoteView").RemoteView;
+  /** The pose of a player who sits on something, with their weapon as they hold it; null when they get off. */
+  setSeatedPose: typeof import("../game/model/SeatedPose").setSeatedPose;
   MapRegionReplacementManager: any;
   readTemplateRegion: typeof import("../game/collision/TemplateRegionData").readTemplateRegion;
   Wilderness: any;

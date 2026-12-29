@@ -68,8 +68,10 @@ function readBundle({ namespace, directory }, ownerOf, next) {
         assets.push({ kind, name, id, files: new Map([["", bytes]]) });
       } else {
         const row = JSON.parse(bytes);
-        if (!isMap(row) || Object.keys(row).some(key => !["copyFrom", "fields"].includes(key))) throw new Error(`cache/${file}: expected copyFrom and fields only`);
-        rows.push({ kind, name, id, baseId: row.copyFrom ?? null, fields: row.fields ?? {} });
+        const known = kind === "item" ? ["copyFrom", "fields", "stats"] : ["copyFrom", "fields"];
+        if (!isMap(row) || Object.keys(row).some(key => !known.includes(key))) throw new Error(`cache/${file}: expected ${known.join(", ")} only`);
+        if (row.stats !== undefined && !isMap(row.stats)) throw new Error(`cache/${file}: stats must be an object`);
+        rows.push({ kind, name, id, baseId: row.copyFrom ?? null, fields: row.fields ?? {}, stats: row.stats });
       }
     }
   }
@@ -114,6 +116,8 @@ function load(api, source, { prepareAnimations, sprites }, previous) {
 
   const models = [], images = [], animated = [];
   const references = [...ids].map(([key, id]) => `${key.split(":")[0]}:${id}`);
+  // What only the server knows of an item (ItemDefinition.registerCustom): its value, slot, bonuses, requirements.
+  const stats = new Map(source.rows.filter(row => row.stats).map(row => [row.id, row.stats]));
   const rows = source.rows.map(({ kind, name, id, baseId, fields }) => {
     if (typeof fields !== "object" || Array.isArray(fields)) throw new Error(`${name}: fields must be an object`);
     for (const [key, value] of Object.entries(fields)) fields[key] = resolve(value, Fields.fieldOf(kind, key)?.ref);
@@ -146,7 +150,7 @@ function load(api, source, { prepareAnimations, sprites }, previous) {
   const applyAnimations = entries.length ? prepareAnimations([...previous, ...entries]) : undefined;
   cache.registerCustomDefinitions(rows, owner);
   try {
-    for (const row of items) ItemDefinition.registerCustom(row.id, row.baseId ?? -1);
+    for (const row of items) ItemDefinition.registerCustom(row.id, row.baseId ?? -1, stats.get(row.id));
     cache.setCustomModels([...oldModels, ...models]);
     for (const { id, png } of images) sprites.set(id, png);
     applyAnimations?.();

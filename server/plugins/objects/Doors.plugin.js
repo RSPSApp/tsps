@@ -913,15 +913,17 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 81,
     }),
     // Tai Bwo Wannai bamboo door (tbwt_bamboo_door 779 at 2802,3058, face 2): rsprox 3030 ticks
-    // 1225-1229: inviswall on the doorway and tbwt_bamboo_door_inactive (780) a tile east, synth 40
-    // as the player steps through westward, and the closed door back two ticks later, silent.
+    // 1225-1229 (east to west) and 1419-1425 (west to east): inviswall on the doorway and
+    // tbwt_bamboo_door_inactive (780) a tile east, synth 40 as the player steps through, and the
+    // closed door back two ticks after the swap, silent. The crossing boundary is between x2802
+    // and x2803 in both directions.
     Object.freeze({
       closed: [[core.CacheDefinitions.getLocId("tbwt_bamboo_door"), 2802, 3058, 0, 2]],
       opened: [
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2802, 3058, 0, 2],
         [core.CacheDefinitions.getLocId("tbwt_bamboo_door_inactive"), 2803, 3058, 0, 3],
       ],
-      crossX: 2802,
+      crossX: 2803,
       walkOver: true,
       operateBeforeMovement: true,
       closeTicks: 2,

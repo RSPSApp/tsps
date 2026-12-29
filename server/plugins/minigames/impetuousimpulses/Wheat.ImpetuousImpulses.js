@@ -26,6 +26,7 @@ const CYCLES_PER_TICK = 30;
 
 /** Persisted: whether Elnock's toggle has Strength XP turned on. Off by default since March 2023. */
 const WHEAT_XP_ATTRIBUTE = "impetuous-impulses:wheat-xp";
+const WHEAT_XP_OFF = 11766;
 
 let core;
 /** player -> the task that ends their push */
@@ -115,8 +116,16 @@ function holdForSlide(player, to, slide, ticks) {
 /** Whether Elnock's toggle has Strength XP turned on for this player. */
 const xpEnabled = (player) => player.getAttribute(WHEAT_XP_ATTRIBUTE) === true;
 
+// The client stores the inverse of the preference, including on the initial login snapshot.
+function syncWheatXp({ player }) {
+  const sender = player.getPacketSender();
+  const off = Number(!xpEnabled(player));
+  if (sender.getVarbit(WHEAT_XP_OFF) !== off) sender.sendVarbit(WHEAT_XP_OFF, off);
+}
+
 function setXpEnabled(player, enabled) {
   player.setAttribute(WHEAT_XP_ATTRIBUTE, enabled === true);
+  syncWheatXp({ player });
 }
 
 /** Leaving Puro-Puro or logging out mid-push. */
@@ -127,6 +136,7 @@ function cancel(player) {
 function registerWheat(api) {
   init(api);
   api.persistAttribute(WHEAT_XP_ATTRIBUTE, false);
+  api.onPlayerLogin(syncWheatXp);
   api.onObjectInteraction("Magical wheat", { "Push-through": pushThrough });
 }
 

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-29, branch fix/sote-elena-siege: Elena's talk follows the siege wherever she is met, and the talk that follows Essyllt's death is only chosen once he is dead. Verified by server/tests/song-of-the-elves-siege-talk-order.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SongOfTheElves.Quest.js",
+    "server/tests/song-of-the-elves-siege-talk-order.test.cjs"
+  ]
+}

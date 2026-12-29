@@ -381,7 +381,7 @@ export class WebGPUActors {
                         depthWriteEnabled: priorityPass !== "color",
                         depthCompare: "less-equal",
                     },
-                }));
+                }, mode === "extended"));
             }
             return out;
         };

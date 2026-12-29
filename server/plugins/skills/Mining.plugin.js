@@ -653,6 +653,19 @@ function findBestPickaxe(player) {
   return request.pickaxe;
 }
 
+/** Whether quest equipment rules let this player use the tool (carried crystal tools still skip without their quest). */
+function questUsable(player, item) {
+  const request = { player, item, allow: true, messages: [] };
+  pluginApi?.emitCustomEvent("quest:can-equip", request);
+  return request.allow !== false;
+}
+
+function heldItem(player, itemId) {
+  const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
+  if (weapon?.getId?.() === itemId) return weapon;
+  return player.getInventory().getItems().find((item) => item?.getId?.() === itemId) ?? null;
+}
+
 function bestOwnedPickaxe(player) {
   const miningLevel = getMiningLevel(player);
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
@@ -668,6 +681,7 @@ function bestOwnedPickaxe(player) {
     }
     if (weaponId === pickaxe.id || player.getInventory().contains(pickaxe.id)) {
       if (!WorldDefinition.isMembersWorld() && CacheDefinitions.getItem(pickaxe.id)?.isMembers === true) continue;
+      if (!questUsable(player, heldItem(player, pickaxe.id))) continue;
       return pickaxe;
     }
   }

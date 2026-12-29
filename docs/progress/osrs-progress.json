@@ -74674,13 +74674,12 @@
               {
                 "id": "signs",
                 "name": "Signs counting escorts",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "OSRS Wiki \"Mechanics\": sign at each end; no code"
-                ]
+                "uncovered": [],
+                "notes": "Both trail-end signs are readable: the Burgh de Rott gate sign (23275) lists souls rescued from Burgh (temple completions, Burgh de Rott to Paterdomus) and the Paterdomus sign (23276) lists soldiers escorted to Burgh (ramble completions, Paterdomus to Burgh de Rott), each a world total since the last server restart as the Wiki states. Other locs named Sign (the Hollows sign 26255) are left to their own hooks. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "death",
@@ -81683,13 +81682,12 @@
               {
                 "id": "collection-log",
                 "name": "Collection log entry for the Jeweller's chisel",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "The activity emits no collection-log:obtain, and the log counts only NPC drop rolls and that kind of event."
-                ]
+                "uncovered": [],
+                "notes": "The activity emits collection-log:obtain for the gift reward on completion (Activity.GolemCrafting.js finish), so a Jeweller's chisel gift fills its collection log slot and a gem does not, as its test asserts. The earlier 'emits no collection-log:obtain' line predates that wiring. Verified 2026-12-29 by server/tests/golem-crafting.test.cjs."
               },
               {
                 "id": "completed-golem",
@@ -82177,14 +82175,12 @@
               {
                 "id": "bar-drinks",
                 "name": "Sam and Rachael sell drinks for 2 coins",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Both are spawned, but no plugin sells Asgarnian ale, Wizard's mind bomb or Dwarven stout there."
-                ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "uncovered": [],
+                "notes": "Already wired: shop 1350 (The Toad and Chicken) in shops.json stocks Asgarnian ale, Wizard's mind bomb and Dwarven stout, 12 each, bound to Tostig (4102), Sam (5613) and Rachael (5614) Trade options; the drinks price at 2 coins from their cache values. The earlier 'no plugin sells' line predates the shop binding. Verified 2026-12-29 by server/tests/games-room-drinks-shop.test.cjs (Trade opens shop 300 on all three; stock rows price at 2)."
               },
               {
                 "id": "drop-warning",
@@ -101503,13 +101499,12 @@
               {
                 "id": "crystal-quest",
                 "name": "Song of the Elves for the crystal pickaxe",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: requires Song of the Elves to use. The quest plugin exists, but neither equipping nor mining checks it."
-                ]
+                "uncovered": [],
+                "notes": "Crystal pickaxe (23680) and crystal axe (23673), active and inactive forms, refuse to equip without Song of the Elves, per their Wiki pages ('requires ... Song of the Elves to create and use'); the Mining and Woodcutting tool pickers also skip a carried crystal tool quest:can-equip refuses, so it cannot be used from the pack either. Implemented 2026-12-29 and verified by server/tests/quest-equipment.test.cjs and server/tests/crystal-tools-carried.test.cjs. The (cr) LMS copies are left out by data convention."
               }
             ]
           }
@@ -101836,8 +101831,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Dragon, abyssal, abyssal (bh) and crystal specials match. Dragon candle dagger's Celebrate (25%) and dragon dagger (cr)'s special are not registered. Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
-                ]
+                  "Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
+                ],
+                "notes": "Dragon, abyssal, abyssal (bh) and crystal specials match; dragon dagger (cr) was already registered with the dragon dagger's Puncture. Celebrate (dragon candle dagger, 27810) is registered: 25% drain, always 0 damage, animation 10036 (bday23_candle_special) and spotanim 2364 (fx_dagger01_candle01_special), and no effect on free-to-play worlds, implemented 2026-12-29 and verified by server/tests/dragon-candle-dagger-special.test.cjs."
               },
               {
                 "id": "unique-effects",

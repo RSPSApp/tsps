@@ -34,6 +34,7 @@ module.exports = {
     require("./specials/Dragon2hSword.SpecialAttack")(api);
     require("./specials/DragonAxe.SpecialAttack")(api);
     require("./specials/DragonBattleaxe.SpecialAttack")(api);
+    require("./specials/DragonCandleDagger.SpecialAttack")(api);
     require("./specials/DragonClaw.SpecialAttack")(api);
     require("./specials/DragonCrossbow.SpecialAttack")(api);
     require("./specials/DragonDagger.SpecialAttack")(api);

@@ -566,7 +566,7 @@ export class WorldResources {
                     depthWriteEnabled: true,
                     depthCompare: punch ? "always" : "less-equal",
                 },
-            });
+            }, mode === "extended");
         };
 
         const compactPipelines: CompactWorldPipelines = {

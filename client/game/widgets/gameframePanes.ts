@@ -1,4 +1,6 @@
 import type { EnumTypeLoader } from "../../rs/config/enumtype/EnumTypeLoader";
+import type { VarManager } from "../../rs/config/vartype/VarManager";
+import type { WidgetManager } from "../../widgets/WidgetManager";
 
 /**
  * Server gameframe mounts address their target by the OSRS-stretch (161) child.
@@ -83,4 +85,26 @@ export function isCloseOnOutsideClickModalTarget(standardTargetUid: number, type
     if (((standardTargetUid >>> 16) & 0xffff) !== STANDARD_GAMEFRAME_ROOT) return false;
     const child = standardTargetUid & 0xffff;
     return child === MAIN_MODAL_CHILD || child === SIDE_MODAL_CHILD;
+}
+
+/** toplevel_mainmodal_bg_colour and _trans: the main window's backdrop, and its size when that is -2 or -3. */
+const MAIN_MODAL_SIZE_VARCS = [172, 173] as const;
+
+/**
+ * Shows another root. A new gameframe's toplevel_init resets the main window's backdrop and size,
+ * so a window that moves over to it (its standard mount is in `transferredTargets`) gets them back.
+ */
+export function setRootKeepingModalSize(
+    widgets: Pick<WidgetManager, "setRootInterface" | "triggerOnSubChange">,
+    vars: Pick<VarManager, "getVarcInt" | "setVarcInt"> | undefined,
+    root: number,
+    transfers: ReadonlyMap<number, number> | undefined,
+    transferredTargets: ReadonlySet<number>,
+): void {
+    const moves = transferredTargets.has((STANDARD_GAMEFRAME_ROOT << 16) | MAIN_MODAL_CHILD);
+    const kept = moves && vars ? MAIN_MODAL_SIZE_VARCS.map((id) => [id, vars.getVarcInt(id) ?? -1] as const) : [];
+    widgets.setRootInterface(root, transfers);
+    if (kept.every(([, value]) => value === -1)) return;
+    for (const [id, value] of kept) vars!.setVarcInt(id, value);
+    widgets.triggerOnSubChange();
 }

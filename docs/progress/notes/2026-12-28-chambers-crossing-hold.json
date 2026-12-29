@@ -1,0 +1,55 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-28, branch fix/chambers-tightrope-walk-off (#11332): A raider is held while they cross the tightrope, tendrils, rubble, a fire or the Olm's barrier. A walk click in the last two ticks of the tightrope used to take them off it in the balancing pose, without the Agility experience and without the hits kept for the far side; the far rope clicked as the crossing ended wiped those hits too. Each crossing now keeps and lands its own. Ignoring the walk click is ours: the public transcripts list no walk clicks. The recordings (rsprox 843, 3282, 3389) are all Grid Master worlds. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "rooms-bosses-and-olm",
+        "rsprox": [
+          {
+            "id": "843",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-25",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A tightrope crossing ends on the far tile, where the raider stands until the pose is reset and the Agility experience comes (t844-845, t860-861, t1247-1248, t1265-1266)."
+            ],
+            "excerptRef": "https://rsprox.net/download/843"
+          },
+          {
+            "id": "3282",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-17",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A tightrope crossing ends on the far tile, where the raider stands until the pose is reset and the Agility experience comes (t6315-6317, t6335-6336)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3282"
+          },
+          {
+            "id": "3389",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-02",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A tightrope crossing ends on the far tile, where the raider stands until the pose is reset and the Agility experience comes (t4430-4432, t4447-4448)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3389"
+          }
+        ],
+        "uncovered": [
+          "What a walk click does during a tightrope crossing: the public transcripts list no walk clicks."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/cox-rooms-and-party-page.test.cjs"
+  ]
+}

@@ -74,6 +74,31 @@ test("the Blue Moon spear autocasts Ancient Magicks", (t) => {
   }
 });
 
+// Wiki (Autocast, Accursed sceptre (a), Thammaron's sceptre (a), Dragon hunter wand): the (a) sceptres "can remove the
+// ether and still autocast", so their (au) versions too.
+test("the autocasting sceptres and the Dragon hunter wand autocast Ancient Magicks and the standard book", (t) => {
+  const I = core.ItemIdentifiers, S = core.CombatSpells, B = core.MagicSpellbook;
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  for (const weapon of [I.THAMMARONS_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_AU_, I.ACCURSED_SCEPTRE_A_, I.ACCURSED_SCEPTRE_AU_, I.DRAGON_HUNTER_WAND]) {
+    const f = wielding(t, weapon, B.ANCIENT), lines = [];
+    t.mock.method(f.p, "sendMessage", (line) => lines.push(line));
+    assert.equal(choose(f.p, 46), S.ICE_BARRAGE, `${weapon}`);
+    assert.equal(f.list(), I.ANCIENT_STAFF, `${weapon} opens the Ancient list`);
+    assert.deepEqual(lines, []);
+    assert.equal(Autocasting.isActive(f.p), true);
+    assert.equal(CombatFactory.getMethod(f.p), CombatFactory.MAGIC_COMBAT, `${weapon} attacks with it`);
+    assert.equal(choose(wielding(t, weapon).p, 16), S.FIRE_WAVE, `${weapon} on the standard book`);
+  }
+  // The versions that cast their own spell open no list, and a pick sent anyway is not autocast.
+  for (const weapon of [I.THAMMARONS_SCEPTRE, I.ACCURSED_SCEPTRE]) {
+    const f = wielding(t, weapon, B.ANCIENT);
+    t.mock.method(f.p, "sendMessage", () => {});
+    choose(f.p, 46);
+    assert.equal(f.list(), undefined, `${weapon} opens no list`);
+    assert.equal(Autocasting.isActive(f.p), false, `${weapon}`);
+  }
+});
+
 test("a bladed staff's autocast god spell can be cast with it (Wiki), and a plain god staff can't autocast one", (t) => {
   const I = core.ItemIdentifiers, S = core.CombatSpells;
   const runes = (p) => { for (const id of [554, 556, 565]) p.getInventory().add(new core.Item(id, 100), false); };
@@ -91,7 +116,7 @@ test("a bladed staff's autocast god spell can be cast with it (Wiki), and a plai
     assert.equal(choose(p, slot), spell, `${staff} slot ${slot}`);
     assert.equal(p.getCombat().getAutocastSpell().canCast(p, false), true, `${staff} casts its god spell`);
   }
-  for (const sceptre of [I.THAMMARONS_SCEPTRE_A_, I.ACCURSED_SCEPTRE_A_, I.ZAMORAK_STAFF]) {
+  for (const sceptre of [I.THAMMARONS_SCEPTRE_A_, I.ACCURSED_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_AU_, I.ACCURSED_SCEPTRE_AU_, I.ZAMORAK_STAFF]) {
     const { p } = wielding(t, sceptre);
     runes(p);
     assert.equal(S.FLAMES_OF_ZAMORAK.canCast(p, false), true, `${sceptre} casts Flames of Zamorak`);
@@ -134,7 +159,7 @@ test("the selector's recorded refusals, and no line when it opens", (t) => {
 });
 
 // The variants of the staves with their own lists: Iban's staff (o) and (u) (o) (Wiki: the (o) autocasts the standard
-// book "including Iban Blast"), the Void knight mace (l), Thammaron's/accursed sceptre (a) (cache autocast_spellpos
+// book "including Iban Blast"), the Void knight mace (l), Thammaron's/accursed sceptre (a) and (au) (cache autocast_spellpos
 // wild_cave_*_recol: the standard list and Flames; live sends 664 = 27679, rsprox_transcripts/232/03126.txt) and Last
 // Man Standing's br_sotd, a copy of the Staff of the Dead.
 test("staff variants open their own list and autocast and cast its special spell", (t) => {
@@ -149,6 +174,8 @@ test("staff variants open their own list and autocast and cast its special spell
     [I.VOID_KNIGHT_MACE_L_, I.VOID_KNIGHT_MACE, 19, S.CLAWS_OF_GUTHIX],
     [I.THAMMARONS_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_A_, 20, S.FLAMES_OF_ZAMORAK],
     [I.ACCURSED_SCEPTRE_A_, I.ACCURSED_SCEPTRE_A_, 20, S.FLAMES_OF_ZAMORAK],
+    [I.THAMMARONS_SCEPTRE_AU_, I.THAMMARONS_SCEPTRE_AU_, 20, S.FLAMES_OF_ZAMORAK],
+    [I.ACCURSED_SCEPTRE_AU_, I.ACCURSED_SCEPTRE_AU_, 20, S.FLAMES_OF_ZAMORAK],
     [core.CacheDefinitions.getObjId("br_sotd"), I.STAFF_OF_THE_DEAD, 20, S.FLAMES_OF_ZAMORAK],
   ]) {
     const f = wielding(t, staff);

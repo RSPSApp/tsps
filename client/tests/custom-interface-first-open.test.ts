@@ -5,7 +5,7 @@ import ts from "typescript";
 
 import { loadFromPayload, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import { WidgetTransmitProcessor } from "../game/widgets/WidgetTransmitProcessor";
-import { STANDARD_GAMEFRAME_ROOT, loadGameframePaneRedirect } from "../game/widgets/gameframePanes";
+import { STANDARD_GAMEFRAME_ROOT, loadGameframePaneRedirect, setRootKeepingModalSize } from "../game/widgets/gameframePanes";
 import { decodeServerPacket } from "../network/packet/ServerBinaryDecoder";
 import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
@@ -127,8 +127,8 @@ const invalidateWidgetContent = (manager: any, w: any, source?: string) => {
     else manager?.invalidateWidgetRender(w, source);
 };
 const handle = new Function("fetchInterfaceDefinition", "setCustomInterface", "markWidgetsLoaded", "markWidgetInteractionDirty",
-    "invalidateWidgetContent", "VARBIT_POPOUT_OPEN", "VARBIT_POPOUT_PANEL_DESKTOP_DISABLED", compile(`return ${handlerSource}`)).call(client,
-    fetchInterfaceDefinition, setCustomInterface, () => {}, markWidgetInteractionDirty, invalidateWidgetContent, 13090, 13982);
+    "invalidateWidgetContent", "setRootKeepingModalSize", "VARBIT_POPOUT_OPEN", "VARBIT_POPOUT_PANEL_DESKTOP_DISABLED", compile(`return ${handlerSource}`)).call(client,
+    fetchInterfaceDefinition, setCustomInterface, () => {}, markWidgetInteractionDirty, invalidateWidgetContent, setRootKeepingModalSize, 13090, 13982);
 client.handleWidgetPayload = handle;
 // As OsrsClient wires them up.
 wm.onInterfaceClose = (groupId: number) => client.customInterfaces.onInterfaceClosed(groupId);

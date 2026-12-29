@@ -118,6 +118,11 @@ import { lazyRequire } from "../../util/LazyRequire";
 const CHATBOX_MODAL_TARGET_UID = (162 << 16) | 568;
 const CHATMODAL_UNCLAMP_VARBIT = 10670;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
+/**
+ * toplevel_mainmodal_background and toplevel_mainmodal_open: backdrop colour, then its transparency
+ * or the window's size (-2 full height, -3 the whole view). The client keeps both until the next one.
+ */
+const MAIN_MODAL_SIZE_SCRIPTS: ReadonlySet<number> = new Set([917, 2524]);
 /** The gameframe's side button click: selects the tab and runs its setup. */
 const TAB_SWITCH_SCRIPT = 915; // toplevel_sidebutton_switch
 /** PluginManager, loaded on first use (it imports this module, so not at load time). */
@@ -222,6 +227,10 @@ export class PacketSender {
   private subInterfaceTargets = new Map<number, SubInterfaceMount>();
   private readonly closedSubInterfaceTargets = new Set<number>();
   private interruptibleInterfaceOpens = 0;
+  /** Whether the client's main window size is the ordinary one (-1, -1), as a new gameframe sets it. */
+  private mainModalSizeIsOrdinary = true;
+  /** A size script was sent since the last main window opened, so it is the next one's own. */
+  private mainModalSizeSent = false;
   /** Last interface owning each transmitted client container; never authoritative contents. */
   private inventoryOwners = new Map<number, number>();
   private chatboxGroupId = -1;
@@ -1676,10 +1685,15 @@ export class PacketSender {
     type = 1,
     options: Parameters<typeof encodeWidgetOpenSub>[3] = {}
   ): SubInterfaceMount {
+    if (targetUid === MAIN_MODAL_TARGET_UID) this.resetMainModalSize(groupId);
     const mount = this.rememberSubInterface(targetUid, groupId, type);
     // A (re)mounted group starts with its cache text, so resend everything written to it.
     this.player.getFrameUpdater().clearGroup(groupId);
     this.player.getSession().sendClientPacket(encodeWidgetOpenSub(targetUid, groupId, type, options));
+    if (targetUid === MAIN_MODAL_TARGET_UID) {
+      for (const { scriptId, args } of options.postScripts ?? []) this.noteMainModalSize(scriptId, args);
+      this.mainModalSizeSent = false;
+    }
     if (groupId === MAIN_INVENTORY_GROUP_ID) {
       this.player.getSession().sendClientPacket(
         encodeWidgetSetFlagsRange(MAIN_INVENTORY_WIDGET_UID, 0, 27, MAIN_INVENTORY_SLOT_FLAGS)
@@ -1687,6 +1701,23 @@ export class PacketSender {
     }
     this.emitInterfaceOpened(targetUid, groupId, type);
     return mount;
+  }
+
+  private noteMainModalSize(scriptId: number, args: readonly unknown[] = []): void {
+    if (!MAIN_MODAL_SIZE_SCRIPTS.has(scriptId)) return;
+    this.mainModalSizeIsOrdinary = args[0] === -1 && args[1] === -1;
+    this.mainModalSizeSent = true;
+  }
+
+  /**
+   * Live sends a size script before every main window it opens, and none when one closes. A window
+   * here that sends none gets the ordinary size back if the one before it changed it. Script 917
+   * because 2524 also closes a phone's side panel.
+   */
+  private resetMainModalSize(groupId: number): void {
+    if (this.mainModalSizeSent || this.mainModalSizeIsOrdinary) return;
+    if (this.getSubInterfaceAt(MAIN_MODAL_TARGET_UID)?.groupId === groupId) return; // Redrawn in place.
+    this.sendInterfaceScript(917, [-1, -1]);
   }
 
   /**
@@ -1875,6 +1906,7 @@ export class PacketSender {
     varbits?: Record<number, number>,
     inventories?: Record<number, ScriptInventorySnapshot>
   ): this {
+    this.noteMainModalSize(scriptId, args);
     this.player
       .getSession()
       .sendClientPacket(
@@ -1918,6 +1950,7 @@ export class PacketSender {
 
   /** RUNCLIENTSCRIPT. A number[] or string[] argument is one of the cache's array arguments. */
   sendClientScript(scriptId: number, ...args: ScriptArg[]): this {
+    this.noteMainModalSize(scriptId, args);
     this.player.getSession().sendClientPacket(encodeRunClientScript(scriptId, args));
     return this;
   }

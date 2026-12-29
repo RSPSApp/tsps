@@ -330,6 +330,7 @@ function killWithOneWaiting(fight, twice) {
       if (killed || !boss.isRegistered()) return void this.stop();
       it.setHitpoints(99);
       if (!twice || fight.enraged) {
+        fight.hitWearer?.();
         if (!waits.some((hit) => hit.getSource() === boss && hit.getDamage() > 0)) return;
         killed = true;
         dice = null;
@@ -339,6 +340,7 @@ function killWithOneWaiting(fight, twice) {
     }
   })(1, it, false));
   assert.ok(World.until(() => killed, 150), 'one of its hits waits');
+  World.until(() => landed.length > 0, 2); // a stalled one arrives once the stall is over
   return { fight, landed };
 }
 
@@ -357,7 +359,13 @@ for (const [name, at, meet] of [
     it.moveTo(new core.Location(from.getX() + 1, from.getY() - 5));
     World.tick(2);
     session.start();
-    session.fight.startedSpecials = 3; // on to her last phase, where her tentacles come every other attack
+    session.fight.startedSpecials = 3; // on to her last phase
+    // Her own hits land on the tick they are dealt, so the wearer stalls (holdIncomingFor) for one to be waiting.
+    const Common = plugin('bosses/whisperer/Common.Whisperer');
+    session.fight.hitWearer = () => {
+      it.getCombat().getHitQueue().holdIncomingFor(2);
+      Common.damage(session.fight, 20);
+    };
     return session.fight;
   }],
   ['Duke Sucellus', PRISON, () => {

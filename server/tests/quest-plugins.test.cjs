@@ -16860,7 +16860,8 @@ test('Dragon Slayer II locator orb points on eight compass directions', () => {
 
   const digAction = { player, handled: false };
   actions.get('Spade').Dig(digAction);
-  assert.equal(digAction.handled, true, 'wrong dig spots are handled by the quest');
+  assert.equal(digAction.handled, false, 'a dig away from the target is left to other handlers');
+  assert.equal(messages.length, 1, 'the quest says nothing about it');
 });
 
 test('Dragon Slayer II locator orb still hurts after the key search', () => {

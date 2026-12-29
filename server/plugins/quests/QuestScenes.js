@@ -71,6 +71,8 @@ const ALL_SIDE_TABS = [COMBAT_TAB[0], MAGIC_TAB, ...TABS.map(([tab]) => tab)];
 
 /** `api.core`, kept by `init` and every factory so the module-level tab helpers (also used outside quests) can reach it. */
 let core = null;
+/** `api.emitCustomEvent`, kept by the factory: the reopened emote tab is announced as a tab mount. */
+let emit = null;
 
 function init(coreApi) {
   if (coreApi) core = coreApi; // a mock api without core must not clear it
@@ -115,7 +117,11 @@ function restoreSideTabs(player, slots = ALL_SIDE_TABS) {
     const spellbook = player.getSpellbook().getInterfaceId();
     sender.sendTabInterface(6, spellbook).sendGameframeTabSetup(spellbook);
   }
-  for (const [slot, group] of TABS) if (slots.includes(slot)) sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
+  for (const [slot, group] of TABS) {
+    if (!slots.includes(slot)) continue;
+    sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
+    if (slot === SIDE_TABS.emotes) emit?.("gameframe:tab-mounted", { player, group }); // Emotes sends its options again
+  }
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
 }
@@ -267,6 +273,7 @@ const floorProps = new WeakSet();
 
 function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cutsceneVarbits = null } = {}) {
   init(api.core);
+  if (api.emitCustomEvent) emit = api.emitCustomEvent;
   const {
     ActionDialogue, Boundary, CountdownTask, DialogueChainBuilder, GameObject, Location, MultiChatboxPrompt,
     PrivateArea, StatementDialogue, TaskManager, TemplatedInstanceArea,

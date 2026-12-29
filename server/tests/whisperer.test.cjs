@@ -8,7 +8,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const Common = require('../plugins/bosses/whisperer/Common.Whisperer');
-const { Fight, beforeDeath, modifyHit, dropContext, bindingCounter } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+const { Fight, canFreeze, beforeDeath, modifyHit, dropContext, bindingCounter } = require('../plugins/bosses/whisperer/Fight.Whisperer');
 const Specials = require('../plugins/bosses/whisperer/Specials.Whisperer');
 const Site = require('../plugins/bosses/whisperer/Site.Whisperer');
 const { withRolls } = require('./helpers/roll-hit.cjs');
@@ -42,9 +42,20 @@ function fixture(spellbook) {
     player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false);
     player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 99);
     const area = new (class extends core.PrivateArea {
+        canFreeze(character, source) { return canFreeze(character, source); }
     })();
     const session = {
         player, area, ended: false,
+        entranceSets: new Map(),
+        setEntrance(id, shadow = false, rotation = null) {
+            const key = shadow ? 'shadow' : 'normal';
+            const current = this.entranceSets.get(key);
+            if (current?.id === id) return;
+            if (current) for (const object of current.objects) Common.deregisterObject(object);
+            const offset = shadow ? Common.data.site.realmOffset : 0;
+            const objects = Common.data.objects.entrance.map(([x, y, stored]) => Common.registerObject(this.area, id, x - offset, y, rotation ?? stored));
+            this.entranceSets.set(key, { id, objects });
+        },
         spawn(id, x, y) {
             const npc = core.NPC.create(id, new core.Location(x, y, 0));
             npc.isRegistered = () => true;
@@ -66,6 +77,13 @@ function fixture(spellbook) {
     let cycle = Math.max(100, core.World.getProcessCycle());
     const apply = () => player.getCombat().getHitQueue().process(++cycle);
     return { player, session, boss, fight, apply };
+}
+/** Disturbs and runs the tick she waits for the pickup before waking. */
+function disturb(event) {
+    const later = Common.later, queued = [];
+    Common.later = (ticks, action) => queued.push(action);
+    try { return Site.disturb(event); }
+    finally { Common.later = later; for (const action of queued) action(); }
 }
 function startSpecial(fight,kind) {
     Specials.start(fight,kind);
@@ -156,19 +174,25 @@ test('preparing pursuit a movement pass earlier does not advance already-adjacen
     assert.deepEqual(melee,[5]);
 });
 
-test('a real counter between pursuit route preparation and the NPC pass prevents the first step',t=>{
+test('a counter cast four ticks after the bind lets her walk on until it takes hold',t=>{
     const f=fixture(),step=pursuitWorldPasses(t,f);
     const origin=f.boss.getLocation().clone();
     f.fight.bind();
     for(let n=0;n<4;n++)step();
     assert.ok(f.boss.getMovementQueue().hasPendingWork(),'next NPC pass has a prepared pursuit route');
-    core.CombatFactory.freezeTicks(f.boss,20);
+    counterCast(f);
     step();
+    assert.ok(!f.boss.getLocation().equals(origin),'she takes her first step with the spell on its way');
+    for(let n=0;n<4;n++)step();
+    const held=f.boss.getLocation().clone();
     step();
-    assert.ok(f.boss.getLocation().equals(origin),'the counter cancels prepared movement');
+    assert.ok(f.boss.getLocation().equals(held),'the counter stops her');
     assert.equal(f.fight.boundUntil,0);
-    assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),false,'the counter also suppresses the in-flight player bind');
 });
+
+/** A freeze from the fight's own player, as an ice spell's cast makes it. */
+const counterCast = f => core.CombatFactory.freezeTicks(f.boss, 32, null, f.player, 'ice');
+const passTicks = (f, n) => { for (let i = 0; i < n; i++) f.fight.process(); };
 
 test('generic pre-rolled hits retain ordinary prayer blocking unless explicit mitigation bypass is requested', () => {
     for(const bypassProtectionPrayer of [false,true]) {
@@ -356,22 +380,43 @@ test('actual applied damage spoils perfect context; immune and zero hits do not'
     dropContext({ player: f.player, npc: f.boss, context });
     assert.equal(context.perfectKill, false);
 });
-test('sanity and prayer change every four ticks, and zero sanity starts escalating damage', () => {
-    const f = fixture();
+test('sanity drains and recovers on the session grid, and zero sanity ramps every two ticks', t => {
+    const f = fixture(), varbits = [], messages = [], dam = [];
+    let cycle = 1000;
+    t.mock.method(core.World, 'getProcessCycle', () => cycle);
+    t.mock.method(Common, 'damage', (fight, amount) => dam.push([cycle, amount]));
+    t.mock.method(Common, 'landNow', () => {});
+    f.player.getPacketSender = () => new Proxy({}, { get: (_, key) => (...args) => {
+        if (key === 'sendVarbit') varbits.push(args);
+        return undefined;
+    } });
+    f.player.sendMessage = text => messages.push([cycle, text]);
+    f.session.startedAt = 1000;
     f.fight.shadow = true;
     f.fight.sanity = 50;
-    for (let i = 0; i < 4; i++)
+    for (cycle of [1000, 1001, 1002, 1003])
         f.fight.sanityTick();
     assert.equal(f.fight.sanity, 47);
     assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 96);
+    assert.deepEqual(varbits.filter(([id]) => id === 15069), [[15069, 1000]], '15069 marks the loss');
     f.fight.shadow = false;
-    for (let i = 0; i < 4; i++)
+    for (cycle of [1004, 1008])
         f.fight.sanityTick();
-    assert.equal(f.fight.sanity, 48);
-    f.fight.sanity = 0;
+    assert.equal(f.fight.sanity, 47, '8 ticks since the loss: no recovery yet');
+    cycle = 1012;
     f.fight.sanityTick();
-    f.apply();
-    assert.ok(f.player.getHitpoints() < 99);
+    assert.equal(f.fight.sanity, 48);
+    assert.deepEqual(varbits.filter(([id]) => id === 15069), [[15069, 1000]], 'a gain leaves 15069 alone');
+    f.fight.nextAttack = Infinity;
+    cycle = 1020;
+    f.fight.changeSanity(-f.fight.sanity);
+    assert.deepEqual(messages, [[1020, Common.data.messages.insanity]], 'the darkness line lands with sanity zero');
+    assert.deepEqual(varbits.filter(([id]) => id === 15069).at(-1), [15069, 1020]);
+    for (let i = 1; i <= 6; i++) {
+        cycle = 1020 + i;
+        f.fight.process();
+    }
+    assert.deepEqual(dam, [[1023, 10], [1025, 20]], 'first hit at +3, then every 2 ticks, 10% of max HP per step');
 });
 test('normal lethal blow enters 140 HP enrage and only final lethal damage ends fight', () => {
     const f = fixture();
@@ -387,12 +432,12 @@ test('normal lethal blow enters 140 HP enrage and only final lethal damage ends 
     assert.equal(f.fight.over, true);
     assert.equal(f.fight.sanity, 100);
 });
-test('the enrage keeps the combat XP bonus of her full hitpoints', () => {
+test('the enrage keeps her 900 maximum and the combat XP bonus that goes with it', () => {
     const f = fixture();
     assert.equal(f.boss.getCombatXpMultiplier(), 1.825, 'the formula on her 900 hitpoints');
     beforeDeath({ npc: f.boss, preventDeath: false });
-    assert.equal(f.boss.getMaxHitpoints(), 140);
-    // The formula on the enrage's 140 would give 1.45.
+    assert.equal(f.boss.getMaxHitpoints(), 900, 'the HUD reads 140/900');
+    assert.equal(f.boss.getHitpoints(), 140);
     assert.equal(f.boss.getCombatXpMultiplier(), 1.825);
 });
 test('special incoming damage reduction uses current realm and soul vulnerability', () => {
@@ -666,7 +711,7 @@ test('soul rewards count a lethal hit before its delayed death event', () => {
     for (let tick = 0; tick < 3; tick++) f.fight.process();
     assert.equal(f.player.getHitpoints(), 69, '20 percent of the base hitpoints level');
 });
-test('postquest entry needs a fragment, owns both realms and cleans actors and UI on leave', () => {
+test('postquest entry needs a fragment, owns both realms and cleans actors and UI on leave', t => {
     const f = fixture();
     const removed = [];
     let questComplete = false;
@@ -679,9 +724,9 @@ test('postquest entry needs a fragment, owns both realms and cleans actors and U
         spawnNpc({ id, x, y, z }) { return f.session.spawn(id, x, y); },
     });
     const figure = f.session.spawn(Common.data.npcs.figure, 2655, 6369);
-    assert.equal(Site.disturb({ player: f.player, npc: figure }), false);
+    assert.equal(disturb({ player: f.player, npc: figure }), false);
     questComplete = true;
-    assert.equal(Site.disturb({ player: f.player, npc: figure }), true);
+    assert.equal(disturb({ player: f.player, npc: figure }), true);
     assert.equal(Site.sessionOf(f.player), undefined, 'missing fragment does not allocate an area');
     f.player.getInventory().adds(core.ItemIdentifiers.BLACKSTONE_FRAGMENT, 1);
     // Walking out with the awakening prompt open: Yes must not start the fight or spend the orb.
@@ -691,27 +736,32 @@ test('postquest entry needs a fragment, owns both realms and cleans actors and U
     f.player.getInventory().adds(orb, 1);
     const stood = f.player.getLocation().clone();
     f.player.moveTo(new core.Location(2655, 6370, 0));
-    Site.disturb({ player: f.player, npc: figure });
+    disturb({ player: f.player, npc: figure });
     f.player.moveTo(new core.Location(3213, 3428, 0));
     yes();
     assert.equal(Site.sessionOf(f.player), undefined, 'no fight from afar');
     assert.equal(f.player.getInventory().getAmount(orb), 1, 'orb kept');
     f.player.getInventory().delete(orb, 1);
     f.player.moveTo(stood);
-    Site.disturb({ player: f.player, npc: figure });
+    disturb({ player: f.player, npc: figure });
     const session = Site.sessionOf(f.player);
     assert.ok(session);
     const fight = session.fight;
     assert.equal(f.player.getInventory().contains(28357), true, 'entry normalizes a stale glowing fragment from the earlier implementation');
     assert.equal(f.player.getInventory().contains(28356), false);
     assert.equal(session.area.canAttack(f.player, fight.boss), false, 'waking Odd Figure is not attackable');
-    for(let i=0;i<4;i++)fight.process();
+    for(let i=0;i<5;i++)fight.process();
     assert.equal(session.area.canAttack(f.player, fight.boss), true);
     assert.equal(session.area.canAttack(new Player(null), fight.boss), false);
     startSpecial(fight, 'seeds');
     const event = { player: f.player, itemId: core.ItemIdentifiers.BLACKSTONE_FRAGMENT_2, option: 'Activate' };
+    const queued = [];
+    t.mock.method(Common, 'later', (ticks, action) => queued.push([ticks, action]));
     assert.equal(Site.fragmentAction(event), true);
     assert.equal(event.handled, true);
+    assert.equal(f.player.getLocation().getX(), 2656, 'the click fades out; the jump waits a tick (3281 2638 -> 2639)');
+    assert.deepEqual(queued.map(([ticks]) => ticks), [1]);
+    queued.shift()[1]();
     assert.equal(f.player.getLocation().getX(), 2400);
     startSpecial(fight,'screech');
     assert.equal(fight.shadow,true);
@@ -752,11 +802,11 @@ test('Desert Treasure II disturbs into the ordinary fight without the orb, and i
     const figure = f.session.spawn(Common.data.npcs.figure, 2655, 6369);
     f.player.getInventory().adds(core.ItemIdentifiers.BLACKSTONE_FRAGMENT_2, 1);
     f.player.getInventory().adds(Common.data.items.awakenerOrb, 1);
-    assert.equal(Site.disturb({ player: f.player, npc: figure }), false, 'outside the chapter the quest player is not let in');
+    assert.equal(disturb({ player: f.player, npc: figure }), false, 'outside the chapter the quest player is not let in');
     eligible = true;
     let prompted = false;
     Common.api.sendMultiChatboxPrompt = () => { prompted = true; };
-    assert.equal(Site.disturb({ player: f.player, npc: figure }), true);
+    assert.equal(disturb({ player: f.player, npc: figure }), true);
     const session = Site.sessionOf(f.player);
     assert.ok(session?.quest, 'the quest kill is a session of the boss plugin');
     assert.equal(prompted, false, 'no awakener orb offer in the quest fight');
@@ -829,12 +879,11 @@ test('crossing the next special threshold replaces the post-special bind', () =>
         const sender = f.player.getPacketSender();
         f.player.getPacketSender = () => new Proxy(sender, { get: (target, key) => key === 'sendProjectile' ? (...args) => { if (args[4] === Common.data.projectiles.bind) projectiles.push(args); } : target[key] });
         while (f.fight.special) f.fight.process();
-        // The souls hold her 8 ticks in the normal realm; the last of them is taken below.
-        if (kind === 'souls') for (let tick = 1; tick < (skipsBind ? 8 : 9); tick++) f.fight.process();
+        // The special's hold, then the resume tick's bind or next special.
+        for (const hold of [Common.data.shadowExitTicks[kind]]) for (let tick = 1; tick <= hold + 1; tick++) f.fight.process();
         assert.equal(projectiles.length, skipsBind ? 0 : 1, `HP ${hp}`);
         if (skipsBind) {
             assert.equal(f.fight.boundUntil, 0);
-            f.fight.process();
             assert.equal(f.fight.special.kind, next);
             assert.equal(f.fight.startedSpecials, started + 1);
         }
@@ -906,8 +955,11 @@ test('ice and standard binding spells are guaranteed during pursuit and boss fre
     bindingCounter(event);
     assert.equal(event.forceAccurate, true);
     f.player.getTimers().registers(core.TimerKey.FREEZE, 12);
-    f.boss.getTimers().registers(core.TimerKey.FREEZE, 20);
-    f.fight.pursueBound();
+    f.fight.holdUntil = 12;
+    f.fight.boundAt = -3;
+    counterCast(f);
+    f.fight.nextAttack = Infinity;
+    passTicks(f, 5);
     assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), false);
     assert.equal(f.fight.boundUntil, 0);
 });
@@ -919,6 +971,9 @@ test('existing marked Undead Grasp bind releases the player during Whisperer pur
         f.fight.boundUntil = 14;
         if (lowHealth) { f.fight.completed = 3; f.boss.setHitpoints(99); }
         f.player.getTimers().registers(core.TimerKey.FREEZE, 12);
+        f.fight.holdUntil = 12;
+        f.fight.boundAt = -3;
+        f.fight.nextAttack = Infinity;
         if (marked) core.ArceuusSpells.placeMark(f.player);
         assert.equal(core.ArceuusSpells.hasMark(f.player), marked);
         const spell = core.CombatSpells.UNDEAD_GRASP;
@@ -927,8 +982,9 @@ test('existing marked Undead Grasp bind releases the player during Whisperer pur
         const hit = { isAccurate: () => true, getAttacker: () => f.player, getTarget: () => f.boss, getTotalDamage: () => 0, getSpellContext: () => context, spellEffectApplied: () => effectApplied, setSpellEffectApplied: value => { effectApplied = value; } };
         spell.onHitCalc(hit);
         spell.finishCast(f.player, f.boss, true, 0, context);
+        assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE), false, 'it takes hold later');
+        passTicks(f, 5);
         assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE), marked);
-        f.fight.pursueBound();
         assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), !marked);
         assert.equal(f.fight.boundUntil, marked ? 0 : 14);
     }
@@ -946,8 +1002,8 @@ test('low-health pursuit cancellation preserves the launched bind and a later fr
     assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), false);
     f.fight.process();
     assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), true);
-    f.boss.getTimers().registers(core.TimerKey.FREEZE, 4);
-    f.fight.process();
+    counterCast(f);
+    passTicks(f, 5);
     assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), false);
 });
 test('running across a seed consumes the intermediate tile as well as the destination', () => {
@@ -1177,13 +1233,16 @@ test('normal lethal damage delays enrage appearance, realm transfer and first sh
     beforeDeath({npc:f.boss,preventDeath:false});
     assert.equal(f.fight.shadow,false);
     for(let i=0;i<4;i++)f.fight.process();
-    assert.deepEqual(animations,[[1,10237],[5,10248]]);
+    assert.deepEqual(animations,[[1,10237]]);
     assert.deepEqual(impacts,[[4,'ranged']]);
     assert.equal(f.fight.shadow,false);
     f.fight.process();
-    assert.equal(f.fight.shadow,true);
+    assert.equal(f.fight.shadow,false,'the appearance and fade are at heal +4');
+    assert.deepEqual(animations,[[1,10237],[6,10248]]);
+    f.fight.process();
+    assert.equal(f.fight.shadow,true,'the realm changes at heal +5');
     f.fight.process();f.fight.process();
-    assert.deepEqual(animations,[[1,10237],[5,10248],[8,10237]]);
+    assert.deepEqual(animations,[[1,10237],[6,10248],[9,10237]],'the first shot is at heal +7');
 });
 
 test('enrage entered in the Shadow Realm retains the realm without an appearance animation', t => {
@@ -1191,27 +1250,30 @@ test('enrage entered in the Shadow Realm retains the realm without an appearance
     f.player.moveTo(new core.Location(2656,6378,0));f.fight.setShadow(true);
     t.mock.method(f.boss,'performAnimation',a=>animations.push([f.fight.tick,a.getId()]));
     beforeDeath({npc:f.boss,preventDeath:false});
-    for(let i=0;i<7;i++)f.fight.process();
+    for(let i=0;i<8;i++)f.fight.process();
     assert.equal(f.fight.shadow,true);
-    assert.deepEqual(animations,[[7,10237]]);
+    assert.deepEqual(animations,[[8,10237]]);
 });
 
 
-test('wake holds the Odd Figure for four ticks and launches the first shot at wake plus eight', t => {
+test('wake holds the Odd Figure, unattackable, until four ticks after the wake tick and launches the first shot at wake plus eight', t => {
     const f=fixture(), animations=[], forms=[];
     f.player.moveTo(new core.Location(2656,6378,0));
     t.mock.method(f.boss,'performAnimation',a=>animations.push([f.fight.tick,a.getId()]));
     t.mock.method(f.boss,'setNpcTransformationId',id=>forms.push([f.fight.tick,id]));
+    const ops=[];
+    t.mock.method(f.boss,'setEnabledOps',mask=>ops.push([f.fight.tick,mask]));
     f.fight.wake();
     assert.equal(f.fight.waking,true);
-    for(let i=0;i<3;i++)f.fight.process();
+    for(let i=0;i<4;i++)f.fight.process();
     assert.equal(f.fight.waking,true);
     assert.deepEqual(forms,[[0,12203]]);
     f.fight.process();
     assert.equal(f.fight.waking,false);
-    assert.deepEqual(forms,[[0,12203],[4,12204]]);
+    assert.deepEqual(forms,[[0,12203],[5,12204]]);
+    assert.deepEqual(ops,[[0,0],[5,2]]);
     for(let i=0;i<4;i++)f.fight.process();
-    assert.deepEqual(animations.map(([tick,id])=>[tick,id]),[[0,10227],[4,65535],[8,10237]]);
+    assert.deepEqual(animations.map(([tick,id])=>[tick,id]),[[0,10227],[5,65535],[9,10237]]);
 });
 
 
@@ -1241,12 +1303,12 @@ test('binding retains captured packet constants and prepares its route before th
     assert.equal(f.fight.boundUntil,14,'existing provisional phase duration is retained');
 });
 
-test('an uncountered bind provisionally releases after eight ticks rather than outlasting pursuit', () => {
+test('an uncountered bind releases after seven ticks', () => {
     const f = fixture();
     f.fight.bind();
     for (let tick = 0; tick < 6; tick++) f.fight.process();
     const timers = f.player.getTimers();
-    for (let tick = 0; tick < 7; tick++) timers.process();
+    for (let tick = 0; tick < 6; tick++) timers.process();
     assert.equal(timers.has(core.TimerKey.FREEZE), true);
     timers.process();
     assert.equal(timers.has(core.TimerKey.FREEZE), false);
@@ -1260,8 +1322,10 @@ test('binding visibly casts in the melee form and returns to the normal form aft
         assert.equal(f.boss.getNpcTransformationId(), 12205);
         assert.deepEqual(animations, [10254]);
         if (countered) {
-            f.boss.getTimers().registers(core.TimerKey.FREEZE, 20);
-            f.fight.process();
+            f.fight.nextAttack = 100;
+            passTicks(f, 3);
+            counterCast(f);
+            passTicks(f, 5);
         } else {
             f.fight.nextAttack = 100;
             while (f.fight.tick < 14) f.fight.process();
@@ -1280,7 +1344,7 @@ test('special and enrage transitions leave the binding melee form', () => {
     }
 });
 
-test('binding impact shows its target graphic once at the scheduled impact and a counter suppresses it', t => {
+test('binding impact shows its target graphic once at the scheduled impact, countered or not', t => {
     for (const countered of [false, true]) {
         const f = fixture(), graphics = [];
         t.mock.method(f.player, 'performGraphic', graphic => graphics.push([f.fight.tick, graphic.getId()]));
@@ -1288,12 +1352,11 @@ test('binding impact shows its target graphic once at the scheduled impact and a
         for (let tick = 0; tick < 5; tick++) f.fight.process();
         assert.deepEqual(graphics, []);
         if (countered) {
-            f.boss.getTimers().registers(core.TimerKey.FREEZE, 20);
-            f.fight.pursueBound();
+            counterCast(f);
         }
         f.fight.process();
         f.fight.process();
-        assert.deepEqual(graphics, countered ? [] : [[6, 2466]]);
+        assert.deepEqual(graphics, [[6, 2466]]);
     }
 });
 
@@ -1335,7 +1398,7 @@ test('ordinary Disturb preserves each adjacent approach tile when entering the p
         });
         const beforeClip = core.RegionManager.getClipping(x,y,0,null);
         const figure = core.NPC.create(Common.data.npcs.figure, new core.Location(2655,6368,0));
-        Site.disturb({player:f.player,npc:figure});
+        disturb({player:f.player,npc:figure});
         const session = Site.sessionOf(f.player);
         assert.ok(session);
         assert.equal(f.player.getPrivateArea(),session.area);
@@ -1483,7 +1546,7 @@ test('Whisperer records only active fight deaths once and completed kills once',
     assert.equal(Number(h.player.getAttribute(Common.DEATHS_ATTRIBUTE))||0,0,'staging is excluded');
     h.player.moveTo(new core.Location(2656,6371,0));
     h.player.getInventory().adds(core.ItemIdentifiers.BLACKSTONE_FRAGMENT_2,1);
-    Site.disturb({player:h.player,npc:core.NPC.create(12203,new core.Location(2655,6368,0))});
+    disturb({player:h.player,npc:core.NPC.create(12203,new core.Location(2655,6368,0))});
     const session=Site.sessionOf(h.player), fight=session.fight;
     death();death();
     assert.equal(h.player.getAttribute(Common.DEATHS_ATTRIBUTE),1);
@@ -1500,7 +1563,7 @@ test('Whisperer records only active fight deaths once and completed kills once',
     const completed=recordBoard();
     completed.player.moveTo(new core.Location(2656,6371,0));
     completed.player.getInventory().adds(core.ItemIdentifiers.BLACKSTONE_FRAGMENT_2,1);
-    Site.disturb({player:completed.player,npc:core.NPC.create(12203,new core.Location(2655,6368,0))});
+    disturb({player:completed.player,npc:core.NPC.create(12203,new core.Location(2655,6368,0))});
     Site.sessionOf(completed.player).fight.finish();
     completed.hooks.death[0]({player:completed.player});
     assert.equal(Number(completed.player.getAttribute(Common.DEATHS_ATTRIBUTE))||0,0,'completed fights are excluded');
@@ -1573,7 +1636,7 @@ test('screech snapshots cover at the wave and applies column damage two ticks la
     Specials.process(f.fight);f.apply();
     assert.equal(f.player.getHitpoints(),99,'moving after the wave retains the launch cover');
     assert.equal(column.active,false,'a covered column falls regardless of its original health');
-    assert.ok(special.columns.every(c=>c.npc.getTickHits().length===1 && c.npc.getTickHits()[0].getDamage()===20),'each column displays the actual screech hit');
+    assert.ok(special.columns.every(c=>c.npc.getTickHits().length===1 && c.npc.getTickHits()[0].getDamage()===(c===column?60:20)),'the covering column loses all it had left, the others 20');
     assert.ok(special.columns.some(c=>c.hp!==initial[special.columns.indexOf(c)]));
 });
 
@@ -1656,18 +1719,22 @@ test('normal binding selects its observed flight from Chebyshev distance and lan
     }
 });
 
-test('a counter before the seventh-tick short-distance bind impact still cancels that impact', t => {
+test('a counter during the bind flight leaves the impact and releases the player four ticks after its cast', t => {
     const f=fixture(),graphics=[];
     f.boss.moveTo(new core.Location(2655,6368,0));
     f.player.moveTo(new core.Location(2659,6372,0));
     t.mock.method(f.player,'performGraphic',graphic=>graphics.push(graphic.getId()));
     f.fight.bind();
-    for(let tick=1;tick<=5;tick++)f.fight.process();
-    core.CombatFactory.freezeTicks(f.boss,20);
-    f.fight.process();f.fight.process();
+    f.fight.nextAttack=Infinity;
+    passTicks(f,4);
+    counterCast(f);
+    passTicks(f,4);
+    assert.deepEqual(graphics,[2466]);
+    assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),true);
+    f.fight.process();
     assert.equal(f.fight.boundUntil,0);
     assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),false);
-    assert.deepEqual(graphics,[]);
+    assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE),true);
 });
 
 test('below one hundred after the third special resumes autos two ticks after cancellation while its bind still lands', t => {
@@ -1689,8 +1756,8 @@ test('below one hundred after the third special resumes autos two ticks after ca
     f.fight.process();assert.deepEqual(shots,[cancelledAt+2]);
     while(f.fight.tick<7)f.fight.process();
     assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),true);
-    core.CombatFactory.freezeTicks(f.boss,20);
-    f.fight.process();
+    counterCast(f);
+    passTicks(f,5);
     assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),false,'a real later counter still releases the player');
 });
 
@@ -1771,7 +1838,7 @@ test('capture messages accompany special activation, depletion and bind impact',
     // Recorded: the depletion is spam (58); the failed-seeds line is a game message.
     assert.ok(messages.includes(`spam:${Common.data.messages.deplete}`));
     assert.ok(messages.includes(Common.data.messages.seedsFailed));
-    for(let tick=0;tick<7;tick++)f.fight.process();
+    for(let tick=0;tick<10;tick++)f.fight.process();
     assert.ok(messages.includes(Common.data.messages.bind));
     assert.deepEqual(graphics,[2466]);
 });
@@ -1965,17 +2032,15 @@ function recordingFixture() {
     return Object.assign(f,{messages,typed,sounds,graphics,objects,projectiles});
 }
 test('capture 3285: the seeds are sent as centrepiece locs (shape 10) in both realms, the only shape their types draw', () => {
-    const f=fixture(), shapes=[];
-    const sender=new Proxy({}, {get:(_,name)=>(...args)=>{
-        if(name==='sendObject')shapes.push([args[0].getId(),args[0].getType(),args[0].getFace()]);
-        return sender;}});
-    f.player.getPacketSender=()=>sender;
+    const f=fixture();
     startSpecial(f.fight,'seeds');
-    f.fight.setShadow(true);
     const ids=Common.data.objects;
-    const seeds=shapes.filter(([id])=>[ids.seedReal,ids.seedLight,ids.seedDark].includes(id));
-    assert.ok(seeds.some(([id])=>id===ids.seedReal)&&seeds.some(([id])=>id!==ids.seedReal));
-    assert.deepEqual([...new Set(seeds.map(([,type,face])=>`${type}/${face}`))],['10/0']);
+    const seeds=()=>core.World.getObjects().filter(o=>o.getPrivateArea()===f.session.area&&[ids.seedReal,ids.seedLight,ids.seedDark].includes(o.getId()));
+    assert.ok(seeds().length>0,'the normal realm seeds are registered');
+    assert.ok(seeds().some(o=>o.getId()===ids.seedReal));
+    f.fight.setShadow(true);
+    assert.ok(seeds().some(o=>o.getId()===ids.seedLight||o.getId()===ids.seedDark),'the shadow realm seeds are registered too');
+    assert.deepEqual([...new Set(seeds().map(o=>`${o.getType()}/${o.getFace()}`))],['10/0']);
 });
 test('capture 3281: special announcements go with the appearance and the pulse follows at the recorded tick', () => {
     for (const [kind, pulse] of [['seeds',6],['screech',5],['souls',3]]) {
@@ -2053,7 +2118,7 @@ test('rsprox 226/01703: the chant timeout plays 7297/7415/7312 and the result ti
     const centre=core.Projectile.centreOf(f.boss);
     assert.deepEqual(area,[[7310,centre.getX(),centre.getY(),0,1,0,15]]);
 });
-test('rsprox 229/911000 tick 184: a failed chant puts soul impact 2469 on the player (slot 2) and on the Whisperer', () => {
+test('ordinary-world run 4030: a failed chant puts its soul impact on the player (slot 2) alone', () => {
     const f=recordingFixture(), slotted=[], boss=[];
     f.player.performGraphicInSlot=(slot,graphic)=>slotted.push([slot,graphic.getId()]);
     f.boss.performGraphic=(graphic)=>boss.push(graphic.getId());
@@ -2065,7 +2130,7 @@ test('rsprox 229/911000 tick 184: a failed chant puts soul impact 2469 on the pl
     for(let tick=0;tick<3;tick++)f.fight.process();
     assert.ok(f.messages.includes(Common.data.messages.soulsFailed));
     assert.deepEqual(slotted,[[2,2469]]);
-    assert.deepEqual(boss,[2469]);
+    assert.deepEqual(boss,[]);
 });
 test('rsprox 226/01703: a partial result puts no soul impact on the Whisperer', () => {
     const f=recordingFixture(), boss=[];
@@ -2119,7 +2184,7 @@ test('capture 3299: a full disturb waits for the chant to end, then its rewards,
     assert.ok(f.fight.boundUntil>f.fight.tick);
 });
 test('captures 3281/3285: outside the Shadow Realm a partial or failed chant shows soul impact 2468', () => {
-    for(const [result,boss] of [['soulsPartial',[]],['soulsFailed',[[0,2468]]]]){
+    for(const [result,boss] of [['soulsPartial',[]],['soulsFailed',[]]]){
         const f=recordingFixture(), seen=chantEffects(f);
         Specials.start(f.fight,'souls');
         for(let age=1;age<=4;age++)Specials.process(f.fight);
@@ -2144,21 +2209,20 @@ test('capture 3281: shadow columns carry their HP model and normal columns a rec
 test('capture 3281: realm changes swap the boss model and the entrance tentacles', () => {
     const f=recordingFixture();
     f.fight.wake();
-    assert.deepEqual(f.objects.map(([id])=>id),Array(9).fill(47584));
-    f.objects.length=0;
+    assert.deepEqual(f.session.entranceSets.get('normal').objects.map(o=>o.getId()),Array(9).fill(47584));
     f.fight.setShadow(true);
     assert.deepEqual(f.boss.getModelCustomisationForUpdate(),[{slot:0,modelId:49220}]);
-    assert.deepEqual(f.objects.map(([id,x])=>[id,x+256]),Common.data.objects.entrance.map(([x])=>[47585,x]));
+    assert.deepEqual(f.session.entranceSets.get('shadow').objects.map(o=>[o.getId(),o.getLocation().getX()+256]),Common.data.objects.entrance.map(([x])=>[47585,x]));
     f.fight.setShadow(false);
     assert.deepEqual(f.boss.getModelCustomisationForUpdate(),[]);
+    assert.equal(f.session.entranceSets.get('normal').id,47584);
 });
 test('capture 3281: a real kill sends all nine exit tentacles with rotation 0', t => {
-    const f=achievementFixture(t), sent=[];
-    f.player.getPacketSender=()=>new Proxy({}, {get:(_,name)=>(...args)=>{
-        if(name==='sendObject')sent.push([args[0].getId(),args[0].getFace()]);
-    }});
+    const f=achievementFixture(t);
     f.kill();
-    assert.deepEqual(sent.filter(([id])=>id===47586),Array(9).fill([47586,0]));
+    const set=f.session.entranceSets.get('normal');
+    assert.equal(set.id,47586);
+    assert.deepEqual(set.objects.map(o=>[o.getId(),o.getFace()]),Array(9).fill([47586,0]));
 });
 test('capture 3281: volley impacts, melee and binding send their recorded sounds', () => {
     const f=recordingFixture();
@@ -2208,8 +2272,8 @@ test('captures 3281/3285/3299: souls flying into the boss use 2457 in the normal
     assert.equal(f.projectiles.filter(id=>id===2457).length,souls);
     assert.equal(f.projectiles.filter(id=>id===2458).length,0);
 });
-test('capture 3281: the player stays in the Shadow Realm 2 ticks after seeds and 7 after a souls timeout', () => {
-    for (const [kind, hold] of [['seeds',2],['souls',7]]) {
+test('the player stays in the Shadow Realm until the exit: 3 ticks after seeds and 7 after a souls timeout', () => {
+    for (const [kind, hold] of [['seeds',Common.data.shadowExitTicks.seeds],['souls',Common.data.shadowExitTicks.souls]]) {
         const f=recordingFixture();
         f.player.moveTo(new core.Location(2640,6385,0));
         startSpecial(f.fight,kind);
@@ -2226,8 +2290,8 @@ test('capture 3281: the player stays in the Shadow Realm 2 ticks after seeds and
         assert.equal(f.player.getLocation().getX(),2640);
     }
 });
-test('the Odd Figure respawn keeps the Wiki 30 ticks', () => {
-    assert.equal(Common.data.respawnTicks,30);
+test('the Odd Figure returns 15 ticks after the kill count, as every recorded kill shows', () => {
+    assert.equal(Common.data.respawnTicks,15);
 });
 test('awakened: five shots, eight special thresholds, 16 souls, five screeches and its own kill count', () => {
     const f = fixture();
@@ -2244,15 +2308,15 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     fight.completed = 7;
     assert.deepEqual(fight.pattern('ranged'), ['ranged', 'magic', 'ranged', 'magic', 'ranged']);
     fight.sanity = 50;
-    fight.sanityClock = 3;
+    fight.shadow = false;
     fight.sanityTick();
-    assert.equal(fight.sanity, 50, 'no recovery outside the Shadow Realm');
+    assert.equal(fight.sanity, 50, 'no recovery in the awakened fight outside the Shadow Realm');
     startSpecial(fight, 'souls');
     assert.equal(fight.special.souls.length, 16);
     startSpecial(fight, 'screech');
     assert.equal(fight.special.blasts, 5);
     startSpecial(fight, 'seeds');
-    assert.equal(fight.special.left, 26);
+    assert.ok([23, 27].includes(fight.special.left));
     Specials.clear(fight);
     f.boss.showHitsplat = () => {};
     fight.enraged = true;
@@ -2299,10 +2363,633 @@ test('the awakened enrage keeps her own bonuses under the awakened levels', () =
     const event = { npc: f.boss, preventDeath: false };
     beforeDeath(event);
     assert.equal(event.preventDeath, true);
-    assert.equal(f.boss.getMaxHitpoints(), Common.data.awakened.enrageHitpoints);
+    assert.equal(f.boss.getHitpoints(), Common.data.awakened.enrageHitpoints);
+    assert.equal(f.boss.getMaxHitpoints(), Common.data.awakened.hitpoints);
     assert.equal(f.boss.getMaxLevel(core.Skill.ATTACK), Common.data.awakened.stats[0]);
     assert.equal(f.boss.getDefenceBonus(1), 300, 'her slash defence, not the 0 of a levels-only override');
     // The enrage keeps the bonus of her full 2,700 hitpoints; the formula on its 250 would give
     // 1.625, and without her bonuses it gives 1.
     assert.equal(f.boss.getCombatXpMultiplier(), 2.5);
+});
+test('captures 3281/3285: realm changes fade out, jump a tick later, and fade in with script 1834 three ticks later', t => {
+    const f=fixture(), scripts=[], sounds=[], varbits=[];
+    f.player.getPacketSender=()=>new Proxy({}, {get:(_,name)=>(...args)=>{
+        if(name==='sendClientScript')scripts.push(args);
+        if(name==='sendSoundEffect')sounds.push(args[0]);
+        if(name==='sendVarbit')varbits.push(args);
+        return undefined;
+    }});
+    const queued=[]; t.mock.method(Common,'later',(ticks,action)=>queued.push([ticks,action]));
+    assert.equal(f.fight.switchRealm(true),true);
+    assert.equal(f.fight.shadow,false,'still in the normal realm on the click tick');
+    assert.deepEqual(scripts,[[1833,0,255,0,0,20]]);
+    assert.ok(sounds.includes(3963));
+    assert.ok(varbits.some(([id,value])=>id===Common.data.sanity.visitedVarbit&&value===1));
+    assert.deepEqual(queued.map(([ticks])=>ticks),[1]);
+    queued.shift()[1]();
+    assert.equal(f.fight.shadow,true);
+    assert.deepEqual(scripts.at(-1),[1833,0,0,0,255,20]);
+    assert.deepEqual(queued.map(([ticks])=>ticks),[3]);
+    queued.shift()[1]();
+    assert.deepEqual(scripts.at(-1),[1834]);
+});
+test('captures 3285 20989/20990: screech sanity drains at blast +1 with its 71 splat and hitpoints land at +2 with the columns', t => {
+    const f=fixture(), splats=[], lands=[];
+    f.player.showHitsplat=(...args)=>splats.push(args);
+    t.mock.method(Common,'landNow',fight=>lands.push(fight));
+    startSpecial(f.fight,'screech');
+    f.player.moveTo(new core.Location(2656,6379,0));
+    const special=f.fight.special;
+    for(let age=0;!special.pendingBlast&&age<40;age++)Specials.process(f.fight);
+    assert.ok(special.pendingBlast,'a blast was cast');
+    Specials.process(f.fight);
+    assert.equal(f.fight.sanity,55);
+    assert.deepEqual(splats,[[45,{mine:71,others:71},false]]);
+    assert.equal(f.player.getHitpoints(),99,'hitpoints wait for the blast +2');
+    Specials.process(f.fight);
+    assert.equal(lands.length,1,'the player hit is landed on +2, with the column hits');
+    assert.ok(f.fight.special.columns.every(c=>c.npc.getTickHits().length===1));
+    f.apply();
+    assert.equal(f.player.getHitpoints(),54);
+});
+test('captures 3285 20938-20943: seed stomps use the realm light/dark ids and a dark seed lands on the stomp tick', t => {
+    for(const [shadow,light,dark] of [[false,2460,2461],[true,2463,2464]]){
+        const f=recordingFixture(), lands=[];
+        t.mock.method(Common,'landNow',fight=>lands.push(fight));
+        startSpecial(f.fight,'seeds');
+        if(shadow)f.fight.setShadow(true);
+        const seeds=f.fight.special.seeds, lightSeed=seeds.find(s=>s.light);
+        assert.ok(seeds.filter(s=>s.light).length>1,'another light seed remains, so this is a stomp');
+        f.player.moveTo(new core.Location(lightSeed.x,lightSeed.y,0));
+        Specials.process(f.fight);
+        assert.equal(f.graphics.filter(([id])=>id===light).length,1);
+        const darkSeed=seeds.find(s=>!s.light);
+        f.player.moveTo(new core.Location(darkSeed.x,darkSeed.y,0));
+        Specials.process(f.fight);
+        assert.equal(f.graphics.filter(([id])=>id===dark).length,1);
+        assert.equal(lands.length,1,'the dark seed damage lands now');
+        Specials.clear(f.fight);
+    }
+});
+test('capture 3281 2668: a perfect seed ending gains sanity with its 72 splat', () => {
+    const f=fixture(), splats=[];
+    f.player.showHitsplat=(...args)=>splats.push(args);
+    startSpecial(f.fight,'seeds');
+    f.fight.sanity=70;
+    const seeds=f.fight.special.seeds, last=seeds.find(s=>s.light);
+    for(const seed of seeds)if(seed.light&&seed!==last)seed.active=false;
+    f.player.moveTo(new core.Location(last.x,last.y,0));
+    Specials.process(f.fight);
+    assert.equal(f.fight.sanity,85);
+    assert.deepEqual(splats,[[15,{mine:72,others:72},false]]);
+});
+test('captures 3285 20966/1703 15857: a sanity loss shows its 71 splat before the hitpoints splat', () => {
+    const f=fixture();
+    Common.damage(f.fight,20,20);
+    f.apply();
+    const hits=f.player.getTickHits().map(hit=>[hit.getSplatType(true)??16,hit.getDamage(),hit.getHealthLost()]);
+    assert.deepEqual(hits,[[71,20,0],[16,20,20]]);
+    assert.equal(f.fight.sanity,80);
+    assert.equal(f.player.getHitpoints(),79);
+});
+test('capture 3285 20976/20981: columns hide the default hitpoints bar and register the blocking 47577 safespot in both realms', () => {
+    const f=recordingFixture();
+    startSpecial(f.fight,'screech');
+    const offset=Common.data.site.realmOffset;
+    const safes=()=>core.World.getObjects().filter(o=>o.getPrivateArea()===f.session.area&&o.getId()===Common.data.objects.screechSafe);
+    assert.equal(safes().length,16);
+    for(const column of f.fight.special.columns){
+        assert.equal(column.npc.isHealthBarVisible(),false);
+        assert.equal(core.RegionManager.blocked(new core.Location(column.materialX,column.y,0),f.session.area),true);
+        assert.equal(core.RegionManager.blocked(new core.Location(column.materialX-offset,column.y,0),f.session.area),true);
+    }
+    Specials.clear(f.fight);
+    assert.equal(safes().length,0);
+});
+test('captures 3281/3285: the screech rolls one 60, one to four 40s and the rest 20 hitpoint columns', t => {
+    t.mock.method(Math,'random',()=>0.999);
+    const f=fixture();
+    startSpecial(f.fight,'screech');
+    const hp=f.fight.special.columns.map(c=>c.hp).sort((a,b)=>a-b);
+    assert.deepEqual(hp,[20,20,20,40,40,40,40,60]);
+});
+test('capture 3281 2919: shadow souls take their chant set colours and lose them back in the normal realm', () => {
+    const f=recordingFixture();
+    startSpecial(f.fight,'souls');
+    const souls=f.fight.special.souls, table=Common.data.soulRecolours;
+    assert.ok(souls.every(s=>!s.npc.getTypeCustomisationForUpdate()?.recolours));
+    f.fight.setShadow(true);
+    for(const soul of souls){
+        const custom=soul.npc.getTypeCustomisationForUpdate();
+        if(soul.group===0)assert.equal(custom?.recolours,undefined,'Vita keeps the cache colours');
+        else assert.deepEqual(custom.recolours,table.sources.map((from,index)=>({from,to:table.groups[soul.group][index]})));
+    }
+    f.fight.setShadow(false);
+    for(const soul of souls.filter(s=>s.group!==0))
+        assert.equal(soul.npc.getTypeCustomisationForUpdate()?.recolours,undefined);
+});
+test('ordinary-world run: a screech ending holds 6 ticks: 10254 at +1, varbit and fade at +5, bind at +7', t => {
+    for (const inShadow of [true, false]) {
+        const f=fixture(), scripts=[], varbits=[], sounds=[], projectiles=[], animations=[];
+        t.mock.method(f.boss,'performAnimation',a=>animations.push([f.fight.tick,a.getId()]));
+        f.player.getPacketSender=()=>new Proxy({}, {get:(_,name)=>(...args)=>{
+            if(name==='sendClientScript')scripts.push([f.fight.tick,...args]);
+            if(name==='sendVarbit')varbits.push([f.fight.tick,...args]);
+            if(name==='sendSoundEffect')sounds.push([f.fight.tick,args[0]]);
+            if(name==='sendProjectile')projectiles.push([f.fight.tick,args[4]]);
+            return undefined;
+        }});
+        Specials.start(f.fight,'screech');
+        for(let i=0;i<5;i++)Specials.process(f.fight);
+        if(inShadow) f.fight.setShadow(true);
+        f.session.visited=true; // the player switched realms during the special (click sets 15065)
+        while(f.fight.special)Specials.process(f.fight);
+        const at={scripts:scripts.length,varbits:varbits.length,sounds:sounds.length,projectiles:projectiles.length,animations:animations.length};
+        for(let i=0;i<7;i++)f.fight.process();
+        assert.deepEqual(animations.slice(at.animations).filter(([,id])=>id===10254),[[1,10254],[7,10254]],'+1 ends the screech pose, +7 is the bind cast');
+        assert.ok(varbits.slice(at.varbits).some(([tick,id,value])=>tick===5&&id===15065&&value===0));
+        const fades=scripts.slice(at.scripts).filter(([,id])=>id===1833).map(([tick,,,alpha])=>[tick,alpha]);
+        assert.deepEqual(fades,inShadow?[[5,255],[6,0]]:[],'only a player still in the Shadow Realm fades');
+        assert.equal(sounds.slice(at.sounds).some(([tick,id])=>tick===5&&id===3963),inShadow);
+        assert.equal(f.player.getLocation().getX(),2656);
+        assert.deepEqual(projectiles.slice(at.projectiles),[[7,Common.data.projectiles.bind]]);
+    }
+});
+test('ordinary-world run: a manual switch back leaves 15065 until the special exit, which clears it', t => {
+    const f=fixture(), varbits=[], queued=[];
+    t.mock.method(Common,'later',(ticks,action)=>queued.push(action));
+    f.player.getPacketSender=()=>new Proxy({}, {get:(_,name)=>(...args)=>{
+        if(name==='sendVarbit')varbits.push(args);
+        return undefined;
+    }});
+    f.session.visited=true;
+    f.fight.shadow=true;
+    f.player.moveTo(new core.Location(2400,6380,0));
+    assert.equal(f.fight.switchRealm(false),true);
+    queued.shift()();
+    assert.equal(f.fight.shadow,false);
+    assert.equal(f.player.getLocation().getX(),2656);
+    assert.ok(!varbits.some(([id,value])=>id===15065&&value===0),'the manual switch leaves 15065 set');
+    Specials.start(f.fight,'seeds');
+    assert.ok(varbits.some(([id,value])=>id===15065&&value===0),'the next special start clears it');
+    assert.equal(f.session.visited,false);
+});
+test('ordinary-world run 830/1182: the death animation tick freezes the duration and resets sanity', t => {
+    const f=fixture(), varbits=[];
+    f.player.getPacketSender=()=>new Proxy({}, {get:(_,name)=>(...args)=>{
+        if(name==='sendVarbit')varbits.push(args);
+        return undefined;
+    }});
+    const { onDeathAnimation } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    let cycle=1370;
+    t.mock.method(core.World,'getProcessCycle',()=>cycle);
+    f.fight.startCycle=1000;
+    f.fight.sanity=61;
+    f.fight.enraged=true;
+    f.boss.setHitpoints(0);
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    assert.equal(f.fight.elapsedTicks,370,'the killing hit itself is not the duration');
+    assert.equal(f.fight.sanity,61,'sanity stays until the death animation');
+    cycle=1371;
+    onDeathAnimation({ npc: f.boss });
+    assert.equal(f.fight.elapsedTicks,371,'371 ticks * 0.6 s = 3:42');
+    assert.equal(f.fight.sanity,100);
+    assert.deepEqual(varbits.filter(([id])=>id===15064),[[15064,100]]);
+});
+test('ordinary-world run 341: the session end resets sanity to 100 before the overlay closes', () => {
+    const f=fixture(), events=[];
+    const sender=new Proxy({}, {get:(_,name)=>name==='getSubInterfaceAt'
+        ? () => ({ groupId: Common.data.sanity.interface })
+        : (...args)=>{
+            if(name==='sendVarbit')events.push(['varbit',...args]);
+            if(name==='closeSubInterface')events.push(['close',...args]);
+            return sender;
+        }});
+    f.player.getPacketSender=()=>sender;
+    const session=new Site.Session(f.player);
+    session.fight={sanity:1,stop(){}};
+    session.end();
+    const reset=events.findIndex(([kind,id,value])=>kind==='varbit'&&id===15064&&value===100);
+    const close=events.findIndex(([kind,id])=>kind==='close'&&id===Common.data.sanity.helper);
+    assert.ok(reset>=0&&close>reset,'sanity 100 lands before closeSubInterface');
+    assert.ok(!events.some(([kind,id])=>kind==='varbit'&&id===15162),'no dt2_lassar_in_shadow_realm varbit');
+});
+test('ordinary-world run 253: Mors partial reward is a 50 hit without the player as source (splat 17)', () => {
+    const f=fixture(), hits=[];
+    const queue=f.boss.getCombat().getHitQueue(), add=queue.addPendingDamage.bind(queue);
+    queue.addPendingDamage=list=>{for(const hit of list)hits.push([hit.getDamage(),hit.getSource()??null]);return add(list);};
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    for(const soul of f.fight.special.souls.filter(s=>s.group===3)){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+    while(f.fight.special)Specials.process(f.fight);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    assert.deepEqual(hits,[[50,null]]);
+});
+test('binding flight: 2 tiles is 220 cycles, and awakened casts 140 with pursuit at +3 and a +1 counter volley', t => {
+    for(const [dx,dy,cycles,impact] of [[2,2,220,8],[-2,-2,220,8]]) {
+        const f=fixture(),packets=[];
+        f.boss.moveTo(new core.Location(2655,6368,0));
+        f.player.moveTo(new core.Location(2656+dx,6369+dy,0));
+        const sender=f.player.getPacketSender();
+        f.player.getPacketSender=()=>new Proxy(sender,{get:(target,key)=>key==='sendProjectile'?(...args)=>packets.push(args):target[key]});
+        f.fight.bind();
+        assert.equal(packets[0][3],cycles,`initial offset ${dx},${dy}`);
+        for(let tick=1;tick<impact;tick++)f.fight.process();
+        assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),false);
+        f.fight.process();
+        assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),true);
+        f.fight.stop();
+    }
+    const f=fixture(),packets=[],steps=[];
+    f.session.awakened=true;
+    f.fight.awakened=Common.data.awakened;
+    f.boss.moveTo(new core.Location(2655,6368,0));
+    f.player.moveTo(new core.Location(2659,6372,0));
+    const sender=f.player.getPacketSender();
+    f.player.getPacketSender=()=>new Proxy(sender,{get:(target,key)=>key==='sendProjectile'?(...args)=>packets.push(args):target[key]});
+    t.mock.method(f.boss.getMovementQueue(),'addStep',()=>steps.push(f.fight.tick));
+    f.fight.bind();
+    assert.equal(packets[0][3],140,'awakened binds fly 140 cycles');
+    for(let i=0;i<4;i++)f.fight.process();
+    assert.deepEqual(steps,[2,3,4],'the awakened pursuit first prepares at +2, walking at +3');
+    assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),false,'140 cycles lands at +5');
+    f.fight.process();
+    assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE),true);
+    counterCast(f);
+    passTicks(f,5);
+    assert.equal(f.boss.getNpcTransformationId(),Common.data.npcs.boss);
+    f.fight.process();
+    assert.equal(f.fight.attacks,1,'a countered bind shoots again two ticks after the revert');
+    f.fight.stop();
+});
+
+/** Runs a chant to its result with the given sets (0 Vita, 1 Oratio, 2 Sanitas, 3 Mors) finished. */
+function chantWith(groups) {
+    const f=recordingFixture(), seen=chantEffects(f);
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=4;age++)Specials.process(f.fight);
+    for(const soul of f.fight.special.souls.filter(s=>groups.includes(s.group))){soul.npc.setHitpoints(0);Specials.soulDied(f.fight,soul.npc);}
+    while(f.fight.special)Specials.process(f.fight);
+    for(let tick=0;tick<3;tick++)f.fight.process();
+    return [seen.player.length,seen.boss.filter(([,id])=>id!==177).length];
+}
+
+test('a partial chant shows its impact on whom it affects: the player for Vita, Oratio or Sanitas, her for Mors', () => {
+    assert.deepEqual(chantWith([3]),[0,1]);
+    assert.deepEqual(chantWith([2]),[1,0]);
+    assert.deepEqual(chantWith([0,3]),[1,1]);
+});
+
+test('volleys come every ten ticks, every eight once two specials are done', () => {
+    for(const [completed,cycle] of [[0,10],[1,10],[2,8],[3,8]]){
+        const f=fixture();
+        f.fight.completed=completed;
+        f.fight.volley();
+        assert.equal(f.fight.nextAttack-f.fight.tick,cycle);
+    }
+});
+
+test('a tentacle wave aims at the tile of the tick before', () => {
+    const f=fixture();
+    f.fight.stoodBefore=new core.Location(2656,6378,0);
+    f.player.moveTo(new core.Location(2658,6378,0));
+    f.fight.spawnTentacles();
+    assert.ok(f.fight.tentacles.length>0);
+    assert.ok(f.fight.tentacles.every(t=>Math.abs(t.x-2656)%4===0 && Math.abs(t.y-6378)%4===0));
+});
+
+test('she cannot be attacked from the enrage heal until the pull, then only by Attack', () => {
+    const f=fixture();
+    beforeDeath({npc:f.boss,preventDeath:false});
+    assert.equal(f.boss.isUntargetable(),true);
+    assert.equal(f.boss.getEnabledOps(),0);
+    for(let tick=0;tick<5;tick++)f.fight.process();
+    assert.equal(f.boss.isUntargetable(),false);
+    assert.equal(f.boss.getEnabledOps(),2);
+});
+
+test('the first volley after a melee is four ticks on, the next melee five', () => {
+    const f=fixture();
+    f.fight.tick=20;
+    f.fight.melee();
+    assert.deepEqual([f.fight.nextAttack,f.fight.meleeReadyAt],[24,25]);
+});
+
+test('the Perfect Whisperer failure names the screech or the tentacles at once, anything else a tick later', t => {
+    const told=[], waiting=[];
+    t.mock.method(Common,'later',(ticks,action)=>waiting.push([ticks,action]));
+    Common.init({core,emitCustomEvent(name,payload){if(name==='combat-achievements:failed')told.push(payload.reason);},removeNpc(){}});
+    t.after(()=>Common.init({core,emitCustomEvent(){},removeNpc(){}}));
+    const first=fixture();
+    Common.failPerfect(first.fight,'screech');
+    Common.failPerfect(first.fight,'tentacles');
+    assert.deepEqual(told,["You took damage from the Whisperer's screech."],'told once a fight');
+    const second=fixture();
+    Common.failPerfect(second.fight);
+    assert.equal(told.length,1);
+    assert.equal(waiting.length,1);
+    waiting[0][1]();
+    assert.equal(told[1],'You took avoidable damage from the Whisperer.');
+});
+
+test('the leeches send 15066 while the special can still be perfect', () => {
+    const f=recordingFixture(), sent=[];
+    const sender=f.player.getPacketSender();
+    f.player.getPacketSender=()=>new Proxy(sender,{get:(target,key)=>key==='sendVarbit'?(id,value)=>{if(id===15066)sent.push(value);return target;}:target[key]});
+    startSpecial(f.fight,'seeds');
+    assert.deepEqual(sent,[1]);
+    const dark=f.fight.special.seeds.find(s=>!s.light);
+    f.player.moveTo(new core.Location(dark.x,dark.y,0));
+    Specials.process(f.fight);
+    assert.deepEqual(sent,[1,0]);
+});
+
+test('a chant holds her stance, plays its two sounds and hides her health bar behind the timer', () => {
+    const f=recordingFixture(), stances=[];
+    f.boss.setBaseAnimations=value=>stances.push(value?.idle??null);
+    Specials.start(f.fight,'souls');
+    for(let age=1;age<=8;age++)Specials.process(f.fight);
+    assert.deepEqual(stances,[10257]);
+    assert.ok(f.sounds.some(([id])=>id===7412) && f.sounds.some(([id])=>id===7406));
+    assert.equal(f.boss.isHealthBarVisible(),false);
+    while(f.fight.special)Specials.process(f.fight);
+    for(let tick=0;tick<8;tick++)f.fight.process();
+    assert.equal(stances.at(-1),null);
+});
+
+
+test('a freeze cast in the first three ticks of a bind does nothing, and the next one still works', () => {
+    const f = fixture();
+    f.fight.bind();
+    f.fight.nextAttack = Infinity;
+    passTicks(f, 1);
+    counterCast(f);
+    passTicks(f, 2);
+    assert.equal(f.boss.getTimers().has(core.TimerKey.FREEZE), false);
+    counterCast(f);
+    passTicks(f, 4);
+    assert.ok(f.fight.boundUntil > f.fight.tick);
+    passTicks(f, 1);
+    assert.equal(f.fight.boundUntil, 0);
+});
+
+test('a chase melee releases the player; in the hold she changes back three ticks on, after it at once', () => {
+    for (const [ticks, revert, special] of [[9, 3, 3], [13, 0, 1]]) {
+        const f = fixture();
+        f.boss.moveTo(new core.Location(2655, 6368, 0));
+        f.player.moveTo(new core.Location(2656, 6375, 0));
+        f.fight.bind();
+        f.fight.nextAttack = Infinity;
+        passTicks(f, ticks);
+        f.player.moveTo(new core.Location(2656, 6371, 0));
+        f.fight.melee();
+        const at = f.fight.tick;
+        // Nothing runs the player's timers here: only a hold still running is there to cancel.
+        assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), !revert);
+        assert.equal(f.fight.specialAt, at + special);
+        assert.equal(f.boss.getNpcTransformationId(), revert ? 12205 : 12204);
+        passTicks(f, revert);
+        assert.equal(f.boss.getNpcTransformationId(), 12204);
+    }
+});
+
+test('an enraged melee is followed by a shot three ticks on', () => {
+    const f = fixture();
+    f.fight.enraged = true;
+    f.fight.melee();
+    assert.equal(f.fight.nextAttack, f.fight.tick + 2);
+});
+
+test('a volley fired in full still raises its tentacles after she reaches 0, and standing ones stay', t => {
+    const f = fixture();
+    const spawned = [];
+    t.mock.method(f.fight, 'spawnTentacles', single => spawned.push(single));
+    t.mock.method(f.fight, 'impact', () => {});
+    f.fight.volley();
+    passTicks(f, 3);
+    f.fight.tentacles.push({ npc: f.boss, x: 0, y: 0, targetX: 0, targetY: 0, spawned: f.fight.tick, wave: {} });
+    t.mock.method(f.fight, 'processTentacles', () => {});
+    beforeDeath({ npc: f.boss });
+    assert.equal(f.fight.tentacles.length, 1);
+    passTicks(f, 3);
+    assert.deepEqual(spawned, [false]);
+});
+
+test('the awakened "+" is two rows of three and the "X" seven directions', t => {
+    for (const [completed, random, expected] of [
+        [4, .99, [[-1, -4], [-1, 4], [0, -4], [0, 4], [1, -4], [1, 4]]],
+        [0, 0, [[0, -4], [4, -4], [4, 0], [4, 4], [0, 4], [-4, 4], [-4, 0]]],
+    ]) {
+        const f = fixture();
+        f.fight.awakened = f.fight.variant = Common.data.awakened;
+        f.fight.completed = completed;
+        t.mock.method(Math, 'random', () => random);
+        t.mock.method(f.fight, 'validTentacleTile', () => true);
+        const p = f.player.getLocation();
+        f.fight.spawnTentacles(false);
+        const offsets = f.fight.tentacles.map(x => [x.x - p.getX(), x.y - p.getY()]);
+        assert.deepEqual(offsets.map(String).sort(), expected.map(String).sort());
+        Math.random.mock.restore();
+    }
+});
+
+test('awakened volleys speed up after the fifth special and the shadow drain takes four prayer', t => {
+    const f = fixture();
+    f.fight.awakened = f.fight.variant = Common.data.awakened;
+    for (const [completed, cycle] of [[2, 10], [4, 10], [5, 8]]) {
+        f.fight.completed = completed;
+        f.fight.volley();
+        assert.equal(f.fight.nextAttack - f.fight.tick, cycle);
+    }
+    const skills = f.player.getSkillManager(), { Skill } = core;
+    skills.setCurrentLevel(Skill.PRAYER, 50, true);
+    f.fight.shadow = true;
+    f.fight.session.startedAt = core.World.getProcessCycle();
+    f.fight.sanityTick();
+    assert.equal(skills.getCurrentLevel(Skill.PRAYER), 46);
+});
+
+test('awakened columns keep 80 and 100 on their spots and roll the other six', () => {
+    for (let roll = 0; roll < 40; roll++) {
+        const f = fixture();
+        f.fight.awakened = f.fight.variant = Common.data.awakened;
+        startSpecial(f.fight, 'screech');
+        const health = f.fight.special.columns.map(c => c.npc.getHitpoints());
+        const count = hp => health.filter(value => value === hp).length;
+        assert.deepEqual([health[4], health[6]], [80, 100]);
+        assert.deepEqual([count(80), count(100), count(60)], [1, 1, 1]);
+        assert.ok(count(40) >= 1 && count(40) <= 3 && count(20) === 5 - count(40), String(health));
+        Specials.clear(f.fight);
+    }
+});
+
+test('the screech comes a tick sooner for a player within seven tiles of her centre', t => {
+    for (const [dy, lead] of [[7, 1], [8, 0]]) {
+        const f = fixture();
+        startSpecial(f.fight, 'screech');
+        const centre = core.Projectile.centreOf(f.boss);
+        f.player.moveTo(new core.Location(centre.getX(), centre.getY() + dy, 0));
+        for (let i = 0; i < 40 && !f.fight.special.pendingBlast; i++) Specials.process(f.fight);
+        assert.equal(f.fight.special.pendingBlast.lead, lead);
+        assert.equal(f.fight.sanity, lead ? 55 : 100, 'from near, sanity goes on the blast tick itself');
+        Specials.process(f.fight);
+        assert.equal(f.fight.sanity, 55, 'from farther, a tick after it');
+        Specials.clear(f.fight);
+    }
+});
+
+test('awakened: each set left alive works for her', t => {
+    const f = fixture(), damage = [];
+    f.fight.awakened = f.fight.variant = Common.data.awakened;
+    f.fight.boss.showHitsplat = () => {};
+    f.boss.setMaxHitpoints(2700);
+    f.boss.setHitpoints(1000);
+    const skills = f.player.getSkillManager(), { Skill } = core;
+    skills.setMaxLevels(Skill.PRAYER, 99, false);
+    skills.setCurrentLevel(Skill.PRAYER, 73, true);
+    t.mock.method(Common, 'damage', (fight, amount, sanity = 0) => damage.push([amount, sanity]));
+    startSpecial(f.fight, 'souls');
+    for (let i = 0; i < 80 && f.fight.special; i++) Specials.process(f.fight);
+    passTicks(f, 3);
+    assert.deepEqual(damage, [[35, 35], [75, 0]]);
+    assert.equal(skills.getCurrentLevel(Skill.PRAYER), 33);
+    assert.equal(f.boss.getHitpoints(), 1100);
+});
+
+test('every enraged tentacle shot brings its tentacles, a blocked direction passing to the next, each facing its strike', t => {
+    const f=fixture(), faced=[];
+    f.fight.enraged=true;
+    f.fight.enragedFrom=0;
+    f.player.moveTo(new core.Location(2656,6378,0));
+    let calls=0;
+    t.mock.method(f.fight,'validTentacleTile',()=>calls++>=3);
+    const spawn=f.session.spawn.bind(f.session);
+    t.mock.method(f.session,'spawn',(...args)=>{const npc=spawn(...args);npc.faceTile=tile=>faced.push([tile.getX(),tile.getY()]);return npc;});
+    f.fight.spawnTentacles(true);
+    assert.ok(f.fight.tentacles.length>0);
+    assert.equal(f.fight.tentacles.length,faced.length);
+    assert.deepEqual(faced,f.fight.tentacles.map(tentacle=>[tentacle.targetX,tentacle.targetY]));
+});
+
+test('seeds and covers leave live\'s invisible locs, a fallen column its own until the special ends', t => {
+    const f=fixture(), added=[], removed=[];
+    t.mock.method(core.ObjectManager,'register',object=>added.push(object.getId()));
+    t.mock.method(core.ObjectManager,'deregister',object=>removed.push(object.getId()));
+    startSpecial(f.fight,'screech');
+    const columns=f.fight.special.columns;
+    added.length=0;
+    columns[0].active=false;
+    columns[0].removeAt=f.fight.special.age+1;
+    Specials.process(f.fight);
+    assert.deepEqual(added,[32545,32545]);
+    added.length=0;
+    Specials.clear(f.fight);
+    assert.deepEqual([...new Set(added)],[29733]);
+    assert.equal(added.length,columns.length*2);
+    assert.deepEqual(removed.filter(id=>id===47577),[]);
+});
+
+/** A fight at zero sanity, and the zero-sanity hits it deals over `ticks` more ticks as [tick, damage]. */
+function darkness(t) {
+    const f = fixture(), hits = [];
+    let cycle = 1000;
+    t.mock.method(core.World, 'getProcessCycle', () => cycle);
+    t.mock.method(Common, 'damage', (fight, amount) => hits.push([cycle - 1000, amount]));
+    t.mock.method(Common, 'landNow', () => {});
+    t.mock.method(Common, 'meleeDamage', () => {});
+    f.session.startedAt = 1000;
+    f.fight.nextAttack = Infinity;
+    const run = ticks => { for (let i = 0; i < ticks; i++) { cycle++; f.fight.process(); } };
+    return { ...f, hits, run, at: () => cycle - 1000 };
+}
+
+test('zero sanity keeps hitting through a melee', t => {
+    const f = darkness(t);
+    f.fight.changeSanity(-100);
+    f.run(4);
+    f.fight.melee();
+    f.run(4);
+    assert.deepEqual(f.hits, [[3, 10], [5, 20], [7, 30]]);
+});
+
+test('zero sanity keeps hitting through the enrage', t => {
+    const f = darkness(t);
+    f.fight.changeSanity(-100);
+    f.run(2);
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    f.run(4);
+    assert.deepEqual(f.hits, [[3, 10], [5, 20]]);
+});
+
+test('reaching zero sanity again starts one ramp over, not a second beside it', t => {
+    const f = darkness(t);
+    f.fight.changeSanity(-100);
+    f.run(1);
+    f.fight.changeSanity(15);
+    f.run(1);
+    f.fight.changeSanity(-15);
+    f.run(7);
+    assert.deepEqual(f.hits, [[5, 10], [7, 20], [9, 30]]);
+});
+
+/** The fight's client scripts, with what it schedules for later held back. */
+function fades(t) {
+    const f = fixture(), scripts = [], queued = [];
+    f.player.getPacketSender = () => new Proxy({}, { get: (_, key) => (...args) => {
+        if (key === 'sendClientScript') scripts.push(args);
+        return undefined;
+    } });
+    t.mock.method(Common, 'later', (ticks, action) => queued.push(action));
+    const fadesIn = () => scripts.filter(([id, , , , opacity]) => id === 1833 && opacity === 255).length;
+    const fadesOut = () => scripts.filter(([id, , opacity]) => id === 1833 && opacity === 255).length;
+    return { ...f, scripts, queued, fadesIn, fadesOut };
+}
+
+test('the enrage drops a switch out of the Shadow Realm still waiting, and fades back in', t => {
+    const f = fades(t);
+    f.fight.setShadow(true);
+    assert.equal(f.fight.switchRealm(false), true);
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    for (const action of f.queued.splice(0)) action();
+    assert.equal(f.fight.shadow, true, 'she is fought where she was beaten down');
+    assert.equal(f.player.getLocation().getX(), 2400);
+    assert.deepEqual([f.fadesOut(), f.fadesIn()], [1, 1]);
+});
+
+test('the enrage on the tick a special would move the player back gives the screen back', t => {
+    const f = fades(t);
+    f.fight.setShadow(true);
+    startSpecial(f.fight, 'seeds');
+    for (let i = 0; i < 40 && !f.fight.special.active; i++) Specials.process(f.fight);
+    f.fight.special.left = 0;
+    for (let i = 0; i < 10 && !f.fadesOut(); i++) f.fight.process();
+    assert.deepEqual([f.fadesOut(), f.fadesIn()], [1, 0], 'faded out, the move a tick away');
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    assert.deepEqual([f.fadesOut(), f.fadesIn()], [1, 1]);
+    for (let i = 0; i < 10; i++) f.fight.process();
+    assert.equal(f.fight.shadow, true);
+    assert.equal(f.fadesIn(), 1);
+});
+
+test('the sanity HUD leaves the slot alone after a kill once something else is in it', t => {
+    for (const [other, expected] of [[false, ['close', 'open']], [true, []]]) {
+        const f = achievementFixture(t), sent = [], later = [];
+        const { helper, interface: hud } = Common.data.sanity;
+        let mounted = hud;
+        t.mock.method(Common, 'later', (ticks, action) => later.push([ticks, action]));
+        const sender = new Proxy({}, { get: (_, key) => {
+            if (key === 'getSubInterfaceAt') return () => mounted === null ? undefined : { groupId: mounted };
+            return (uid, id) => {
+                if (uid === helper && key === 'closeSubInterface') { sent.push('close'); mounted = null; }
+                if (uid === helper && key === 'sendSubInterface') { sent.push('open'); mounted = id; }
+                return sender;
+            };
+        } });
+        f.player.getPacketSender = () => sender;
+        f.kill();
+        if (other) mounted = 174; // the exit tentacle's fade
+        for (const [ticks, action] of later.sort((a, b) => a[0] - b[0]))
+            if (ticks <= Common.data.sanity.afterKill.reopen) action();
+        assert.deepEqual(sent, expected);
+    }
 });

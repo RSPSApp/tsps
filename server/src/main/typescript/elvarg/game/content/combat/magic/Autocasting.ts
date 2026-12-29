@@ -46,6 +46,11 @@ export class Autocasting {
         ItemIdentifiers.BLUE_MOON_SPEAR, 29849,
         // Wiki (Shadowflame quadrant): it autocasts spells from all spellbooks.
         ItemIdentifiers.SHADOWFLAME_QUADRANT,
+        // Wiki (Autocast; each weapon's page): Thammaron's and the accursed sceptre's autocasting (a) versions, also
+        // without ether (au), and the Dragon hunter wand.
+        ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.THAMMARONS_SCEPTRE_AU_,
+        ItemIdentifiers.ACCURSED_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_,
+        ItemIdentifiers.DRAGON_HUNTER_WAND,
         // Wiki (Ancient sceptre; Blood/Ice/Smoke/Shadow ancient sceptre): the sceptre and its four quartz
         // upgrades autocast Ancient Magicks. Cache ancient_sceptre(_trouver), ancient_sceptre_<quartz>(_trouver).
         ...Autocasting.ancientSceptres(),
@@ -144,6 +149,9 @@ export class Autocasting {
         // sceptre's own id (rsprox_transcripts/232/03126.txt: 664 = 27679 with the accursed sceptre (a)).
         [ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.THAMMARONS_SCEPTRE_A_],
         [ItemIdentifiers.ACCURSED_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_],
+        // The same script names the two without ether as well (wild_cave_*_uncharged_recol; no recording read).
+        [ItemIdentifiers.THAMMARONS_SCEPTRE_AU_, ItemIdentifiers.THAMMARONS_SCEPTRE_AU_],
+        [ItemIdentifiers.ACCURSED_SCEPTRE_AU_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_],
     ]);
 
     /** The weapon's own selector list, or the list of the item it copies (Last Man Standing's br_sotd). */
@@ -166,8 +174,9 @@ export class Autocasting {
         [ItemIdentifiers.IBANS_STAFF, new Set([...Autocasting.STANDARD_SLOTS, 47])],
         ...[ItemIdentifiers.STAFF_OF_THE_DEAD, ItemIdentifiers.STAFF_OF_LIGHT, ItemIdentifiers.STAFF_OF_BALANCE]
             .map((list): [number, Set<number>] => [list, new Set([...Autocasting.STANDARD_SLOTS, 17, 18, 19, 20, 52])]),
-        // wild_cave_*_recol: Thammaron's and the accursed sceptre (a), keyed by their own id.
-        ...[ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_]
+        // wild_cave_*_recol: Thammaron's and the accursed sceptre (a) and (au), keyed by their own id.
+        ...[ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_,
+            ItemIdentifiers.THAMMARONS_SCEPTRE_AU_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_]
             .map((list): [number, Set<number>] => [list, new Set([...Autocasting.STANDARD_SLOTS, 20])]),
     ]);
 
@@ -391,7 +400,8 @@ export class Autocasting {
         if (weaponId === ItemIdentifiers.ZAMORAK_STAFF || weaponId === ItemIdentifiers.STAFF_OF_THE_DEAD
             || weaponId === 12902 || weaponId === ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD
             || weaponId === ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3 || weaponId === ItemIdentifiers.TOXIC_STAFF_DEADMAN_
-            || weaponId === ItemIdentifiers.THAMMARONS_SCEPTRE_A_ || weaponId === ItemIdentifiers.ACCURSED_SCEPTRE_A_) return CombatSpells.FLAMES_OF_ZAMORAK;
+            || weaponId === ItemIdentifiers.THAMMARONS_SCEPTRE_A_ || weaponId === ItemIdentifiers.ACCURSED_SCEPTRE_A_
+            || weaponId === ItemIdentifiers.THAMMARONS_SCEPTRE_AU_ || weaponId === ItemIdentifiers.ACCURSED_SCEPTRE_AU_) return CombatSpells.FLAMES_OF_ZAMORAK;
         return null;
     }
 }

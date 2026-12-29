@@ -978,8 +978,13 @@ export class PlayerSession {
       const tickFrame = encodeTick(tick, Date.now());
       if (!this.sendClientPacket(tickFrame)
         || !worldEntities.every((packet) => this.sendClientPacket(packet))
-        || !this.sendClientPacket(playerSync)
-        || !this.sendClientPacket(npcSync)) {
+        || !this.sendClientPacket(playerSync)) {
+        return false;
+      }
+      // A rebuilt scene's locs go out after the player sync (the gateway drops earlier ones) and before the NPC
+      // sync, which ends the tick there: after it they would show a tick late.
+      if (sceneChanged && !initialSync) ObjectManager.onRegionChange(player, this.sceneBaseX, this.sceneBaseY);
+      if (!this.isBinaryChannelOpen() || !this.sendClientPacket(npcSync)) {
         return false;
       }
       this.recordNetworkPerf(
@@ -1010,7 +1015,7 @@ export class PlayerSession {
     });
 
     // The gateway initializes its login scene from player sync; earlier loc overrides are out of scene and lost.
-    if (sceneChanged) {
+    if (sceneChanged && initialSync) {
       ObjectManager.onRegionChange(player, this.sceneBaseX, this.sceneBaseY);
       if (!this.isBinaryChannelOpen()) return;
     }

@@ -237,3 +237,32 @@ test("the posh doors open with nicedoor_open", (t) => {
     { kind: "synth", to: true, id: 81 },
   ]);
 });
+
+test("the desert curtain doors open with curtain_open and shut by themselves silently", (t) => {
+  // rsprox 3168: Open desertdoorclosed (1533) at 3490,3054 click t3945 -> desertdooropen (1534)
+  // on the same tile rotation 1 with synth 59 on t3950; the timed shut at t2654 (499 ticks after
+  // the t2155 swap) carries no synth. rsprox 3792: click t14970 at 3291,3030, swap and synth 59 t14973.
+  RegionManager.loadMapFiles(3490, 3054);
+  const player = addPlayer(t, "desertdoor", new Location(3490, 3055, 0));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[3490, 3054]]));
+  operate(player, "desertdoorclosed", 3490, 3054);
+  assert.deepEqual(leaves([[3490, 3054]]), [["desertdooropen", 3490, 3054, 1]]);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 59 },
+  ]);
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const before = sent.length;
+  let shut = false;
+  for (let i = 0; i < 505 && !shut; i++) {
+    TaskManager.process();
+    shut = leaves([[3490, 3054]]).length === 1 && leaves([[3490, 3054]])[0][0] === "desertdoorclosed";
+  }
+  assert.ok(shut, "the curtain shuts by itself");
+  // Other tests' doors shut on their own timers during these ticks; only this door's matter.
+  const atDoor = sent.slice(before).filter(({ to }) => {
+    const at = to?.getLocation?.();
+    return at && at.getX() === 3490 && at.getY() === 3054;
+  });
+  assert.deepEqual(atDoor, [], "the timed shut plays no sound at this door");
+});

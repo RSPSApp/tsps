@@ -1,0 +1,42 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/desert-curtain-door-sound: Pollnivneach's desert curtain doors (desertdoorclosed 1533 -> desertdooropen 1534, in place) open with curtain_open (59) on the swap tick instead of the generic door_open (62) — base game recordings rsprox 3168 (rev 232) click t3945 at 3490,3054, swap and synth t3950, and rsprox 3792 (rev 235) click t14970 at 3291,3030, swap and synth t14973. They shut by themselves about 500 ticks later with no sound (rsprox 3168 swap t2155, shut t2654, no synth that tick), so the entry is silentTimedClose; no player Close is recorded, so a Close click keeps the generic close (60). Verified by server/tests/double-door-sounds.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "docs/door-sounds.md",
+    "server/tests/double-door-sounds.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "232/3168",
+            "visibility": "local",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "desertdoorclosed (1533) at 3490,3054: Open click t3945, swap to desertdooropen (1534) rotation 1 on the same tile with synth 59 on t3950. Another opening swaps at t2155 and the curtain shuts by itself at t2654 with no synth."
+            ]
+          },
+          {
+            "id": "235/3792",
+            "visibility": "local",
+            "revision": 235,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "desertdoorclosed (1533) at 3291,3030: Open click t14970, swap to desertdooropen (1534) rotation 1 with synth 59 on t14973."
+            ]
+          }
+        ],
+        "notes": "The desert curtains open with curtain_open (59) and shut silently by themselves."
+      }
+    ]
+  }
+}

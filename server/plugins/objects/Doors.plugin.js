@@ -212,6 +212,12 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Rellekka's cloth doors part with curtain_open 59 (local 1002313 ticks 86, 92, 2355, 3510) and
     // close with the same synth (local 1001646 tick 1425).
     [core.CacheDefinitions.getLocId("viking_fur_door"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0) }],
+    // Pollnivneach's desert curtain doors (desertdoorclosed 1533 -> desertdooropen 1534, in place):
+    // Open plays curtain_open (59) on the swap tick (rsprox 3168 rev 232 click t3945 at 3490,3054, swap
+    // and synth t3950; rsprox 3792 rev 235 click t14970 at 3291,3030, swap and synth t14973). The
+    // timed close (t2654 in 3168, 499 ticks after the swap) is silent. No recorded player Close, so
+    // the close keeps the generic door sound (docs/door-sounds.md).
+    [core.CacheDefinitions.getLocId("desertdoorclosed"), { open: new Sound(59, 1, 0, 0), silentTimedClose: true }],
   ]);
   // Double doors whose leaves open by role rather than as their own id + 1: the clicked leaf as
   // `clicked`, its partner as `partner`. Neitiznot's palisade gate: whichever leaf is clicked opens

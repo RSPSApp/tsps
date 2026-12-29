@@ -119,3 +119,14 @@ Closing the opened door (`fai_varrock_castle_door_open`, 11772) plays `big_woode
 once in that recording (tick 2236) and once elsewhere in rsprox. Both are the opener's private synth.
 `server/tests/double-door-sounds.test.cjs` checks the pair through the door plugin.
 [rsprox capture database](https://rsprox.net/database).
+
+## Desert curtain doors
+
+Pollnivneach's desert curtains (`desertdoorclosed` 1533 -> `desertdooropen` 1534, in place on the
+same tile) open with `curtain_open` (59) as the opener's private synth, on the swap tick:
+recording 3168 (rev 232) click t3945 at 3490,3054, swap and synth t3950, and recording 3792
+(rev 235) click t14970 at 3291,3030, swap and synth t14973. They shut by themselves about 500 ticks
+later with no sound (recording 3168: swap t2155, back to 1533 at t2654, no synth that tick), so
+the entry is `silentTimedClose`. No player Close of the open curtain is recorded in either
+capture, so a Close click keeps the generic door close (60).
+`server/tests/double-door-sounds.test.cjs` checks it through the door plugin.

@@ -303,6 +303,8 @@ test('the bank: locked asks for the PIN, then opens; unlocked until logout; no P
   assert.equal(player.interface, 213);
   enter(player, '1234');
   assert.equal(player.messages.at(-1), 'You have correctly entered your PIN.');
+  // As live (rsprox-3949-rev236 tick 359): synth 2274 plays with the correct-entry line.
+  assert.ok(player.sounds.includes(2274), 'synth 2274 plays on the correct PIN');
   tick();
   assert.equal(player.banksOpened, 1);
   bankOpen.clear();
@@ -797,6 +799,8 @@ test('the guard: no PIN or an entered one passes; a locked PIN asks under the fe
   assert.equal(player.strings[u().keypad.title], 'Old School Bonds', 'recorded (rsprox 1375)');
   enter(player, '2468');
   assert.equal(player.messages.at(-1), 'You have correctly entered your PIN.');
+  // As live (rsprox-689-rev229): the guarded feature's correct PIN plays synth 2274 too.
+  assert.ok(player.sounds.includes(2274), 'synth 2274 plays on a guarded correct PIN');
   assert.equal(resumed, 0, 'a tick later');
   tick();
   assert.equal(resumed, 1);

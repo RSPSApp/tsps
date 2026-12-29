@@ -46,6 +46,13 @@ test("shared releases contain game files and omit installed profile, launcher an
             assert.throws(() => packageWebRelease(dist, out, "0.1.2", "https://example.com/"), /cache revision/);
         }
         writeFileSync(join(dist, "client-release.json"), JSON.stringify({ protocolVersion: 3, cacheRevision: 242 }));
+        // The client prefers a live cache over a newer beta one, in whichever order they are listed.
+        const mixed = [{ name: "beta", environment: "beta", revision: 242 }, { name: "live", environment: "live", revision: 241 }];
+        for (const caches of [mixed, [...mixed].reverse()]) {
+            writeFileSync(join(dist, "caches/caches.json"), JSON.stringify(caches));
+            assert.throws(() => packageWebRelease(dist, out, "0.1.2", "https://example.com/"), /cache revision/);
+        }
+        writeFileSync(join(dist, "caches/caches.json"), JSON.stringify([{ name: "osrs-test", revision: 242 }]));
         symlinkSync(join(root, "secret"), join(dist, "static/link"));
         assert.throws(() => packageWebRelease(dist, out, "0.1.2", "https://example.com/"), /links or special files/);
     } finally { rmSync(root, { recursive: true, force: true }); }

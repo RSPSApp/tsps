@@ -27,7 +27,8 @@ export function packageWebRelease(dist, out, version, baseUrl) {
         typeof cache?.name !== "string" || !/^[A-Za-z0-9_-]+$/.test(cache.name) || !Number.isInteger(cache.revision) || cache.revision <= 0)) {
         throw new Error("caches.json must pin the release's cache name and revision");
     }
-    if (Math.max(...cacheList.map(cache => cache.revision)) !== cacheRevision) throw new Error("caches.json does not match the client's cache revision");
+    // The client may pick any listed cache (it prefers live ones), so none may differ from the advertised revision.
+    if (cacheList.some(cache => cache.revision !== cacheRevision)) throw new Error(`caches.json must list only the client's cache revision (${cacheRevision})`);
     const entries = [...readdirSync(dist).filter(name => !excluded.has(name)), cacheMetadata];
     function checkFile(path) {
         const stat = lstatSync(path);

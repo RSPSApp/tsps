@@ -48,7 +48,7 @@ function inGame(player) {
 }
 
 /**
- * The hoppers, from rsprox recording 1849 (Leagues V) ticks 836-1666. An ingredient goes in the tick after the click
+ * The hoppers, from rsprox recording 1849 (Leagues V) ticks 836-1666. An ingredient normally goes in the tick after the click
  * (standing there), the first one in the pack whichever was used, with the spam line and brew_use_barley. Only water goes
  * on by itself, a bucket every two ticks until none are left. The XP is the Wiki's; water gives none.
  */

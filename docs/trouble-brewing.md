@@ -35,7 +35,7 @@ water source this way; Trouble Brewing claims the pump only to refuse a bowl or 
 The five hoppers on the top floor of a base take the ingredients. From rsprox recording 1849 (Leagues V, ticks 542-1666), a
 blue player's round:
 
-- An ingredient goes in the tick after the click when standing at the hopper (ticks 854-855), with `brew_use_barley` (4238) and the spam message "You store
+- An ingredient normally goes in the tick after the click when standing at the hopper (ticks 854-855; once two, 856-858), with `brew_use_barley` (4238) and the spam message "You store
   the scrapey tree bark in the hopper." (also "sweetgrubs", "bitternut", "water", "blue water"). The first one in the pack goes,
   whichever was used, and an emptied bucket or bowl takes the first free slot (tick 918: water from slot 15, the bucket in slot 1).
 - Water goes on by itself: every bucket from one click, one each two ticks (ticks 1091-1096). The others go in one a click.

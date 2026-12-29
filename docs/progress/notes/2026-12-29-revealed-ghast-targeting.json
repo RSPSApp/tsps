@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Temple Trekking",
+  "note": "2026-12-29: a revealed ghast (made visible by a filled druid pouch) no longer switches to the follower when stuck, and turns straight back to the player if it somehow has the follower targeted; only hidden ghasts attack the follower, as the Wiki states. Ordinary monsters keep the stuck-switch behaviour. The ghasts aspect is now wiki-verified. Verified by server/tests/temple-trekking.test.cjs through the real combat tick (revealed ghast on the follower retargets the player; stuck revealed ghast retries the player); revert-checked. Wiki-verified (Ghast attack behaviour); no RSProx capture of the switch.",
+  "implementedIn": [
+    "server/plugins/minigames/templetrekking/Combat.TempleTrekking.js",
+    "server/tests/temple-trekking.test.cjs"
+  ]
+}

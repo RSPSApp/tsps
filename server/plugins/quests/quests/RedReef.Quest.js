@@ -789,6 +789,7 @@ module.exports = function registerRedReefQuest(api) {
   function selectVariant({ npcId, player }) {
     if (npcId === ELDER_RALEY_NPC_ID) return raleyVariant(player);
     if (npcId === ELDER_KATT_NPC_ID) {
+      if (quest.isComplete(player)) return { page: "Elder Katt", variant: "standard-dialogue-after-the-red-reef" };
       // The recording reached her at 4, without asking around, and she let the player in.
       const stage = quest.getStage(player);
       return stage >= STAGE_STARTED && stage < STAGE_GROVE_ACCESS ? "the-search-for-floopa-talking-to-elder-katt" : null;

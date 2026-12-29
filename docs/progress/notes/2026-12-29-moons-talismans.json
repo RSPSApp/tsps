@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Perilous Moons",
+  "note": "2026-12-29, branch fix/moons-talismans: lost enchanted and infused talismans can be reclaimed from their givers. Verified by server/tests/perilous-moons-lost-talismans.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/perilous-moons-lost-talismans.test.cjs"
+  ]
+}

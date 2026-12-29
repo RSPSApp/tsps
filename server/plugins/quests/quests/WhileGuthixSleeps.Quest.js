@@ -118,6 +118,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
     play(player,npcId,v);return true;
   }
   function launderer({player,npcId}) {
+    if(stage(player)>=900){const after={page:'Khazard Launderer',variant:'standard-dialogue-after-while-guthix-sleeps'};startTranscript(api,player,npcId,after.page,after.variant);return true;}
     if(stage(player)<40||stage(player)>=200)return false;
     if(val(player,SHIRT_ATTRIBUTE)&&!held(player,DIRTY_SHIRT))give(player,DIRTY_SHIRT);
     play(player,npcId,val(player,SHIRT_ATTRIBUTE)?'monitoring-movario-talking-to-the-khazard-launderer-talking-to-the-khazard-launderer-again':'monitoring-movario-talking-to-the-khazard-launderer');return true;

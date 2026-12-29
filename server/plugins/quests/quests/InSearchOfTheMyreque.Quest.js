@@ -515,6 +515,9 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return { page: "Radigad Ponfit", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
     }
     if (npcId === NpcIdentifiers.POLMAFI_FERDYGRIS && stage >= STAGE_COMPLETE) {
+      if (questComplete(player, "taste_of_hope") && !questStarted(player, "sins_of_the_father")) {
+        return { page: "Polmafi Ferdygris", variant: "dialogue-after-finishing-a-taste-of-hope-but-haven-t-started-sins-of-the-father" };
+      }
       if (questComplete(player, "darkness_of_hallowvale")) {
         return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-darkness-of-hallowvale" };
       }
@@ -618,6 +621,12 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
+  }
+
+  function questStarted(player, key) {
+    const request = { player, key, started: undefined };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
   }
 
   function natureSpiritComplete(player) {

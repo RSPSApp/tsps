@@ -115,6 +115,14 @@ function hiddenGhast(trek, npc) {
   return Common.data.events.ghasts.npcs.includes(npc.getId()) && !npc.__trekRevealed;
 }
 
+/**
+ * A ghast made visible by a filled druid pouch turns on the player only (Wiki: hidden ghasts alone go for the follower).
+ * The flag alone decides: the reveal transforms the npc to its visible id, so the hidden ids never match afterwards.
+ */
+function revealedGhast(npc) {
+  return npc.__trekRevealed === true;
+}
+
 function foodSlots(player) {
   const slots = [];
   const items = player.getInventory().getItems();
@@ -188,9 +196,16 @@ function tickCombat(trek, room) {
     }
     const combat = npc.getCombat();
     const current = combat.getTarget?.();
+    const revealed = revealedGhast(npc);
+    if (revealed && current === trek.npc) {
+      npc.__trekTarget = trek.player;
+      npc.__trekStuckTicks = 0;
+      combat.attack(trek.player);
+      continue;
+    }
     if (current && !stuck(npc, current)) continue;
     if (current && npc.__trekStuckTicks < STUCK_TICKS + NUDGE_TICKS && nudge(npc, current)) continue;
-    const target = current ? otherTarget(trek, current) : pickTarget(trek);
+    const target = revealed ? trek.player : current ? otherTarget(trek, current) : pickTarget(trek);
     npc.__trekTarget = target;
     npc.__trekStuckTicks = 0;
     combat.attack(target);

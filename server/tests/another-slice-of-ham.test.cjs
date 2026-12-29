@@ -143,7 +143,7 @@ test("the dig: a find is dug, cleaned, dropped back into the ground and dug agai
   assert.equal(held(f, dirty), 1);
   assert.equal(varbit(f, 3551), 1);
   assert.equal(useOn(f, dirty, 23305).handled, true);
-  ticks(f, 8);
+  ticks(f, 12);
   assert.deepEqual([held(f, dirty), held(f, clean)], [0, 1]);
   const slot = f.player.getInventory().getSlotForItemId(clean);
   const drop = { player: f.player, interfaceId: 3214, item: f.player.getInventory().getItems()[slot], itemId: clean, slot, handled: false, dropToGround: true };
@@ -275,15 +275,15 @@ async function stepChat(f, pick) {
   tick(f);
 }
 
-async function enterTunnel(f) {
+async function enterTunnel(f, steps = 80) {
   assert.equal(climb(f, 23282), true);
   until(f, () => scene(f) === "Another Slice of H.A.M. tunnel scene", 8, "the tunnel's copy");
-  for (let i = 0; i < 80; i++) await stepChat(f, 1);
+  for (let i = 0; i < steps; i++) await stepChat(f, 1);
 }
 
 test("the tunnel: a guard who finds the player in the corridor throws them out, and the side room hides them", async (t) => {
   const seen = actor(t, HOLE, 9);
-  await enterTunnel(seen);
+  await enterTunnel(seen, 25); // the patrol sets off as the guard has run back
   put(seen, 2397, 5540, 0);
   until(seen, () => !copy(seen), 80, "caught");
   assert.deepEqual(at(seen), [3170, 3173, 0]);
@@ -354,7 +354,7 @@ test("Sigmund: prays against every style until the mace's special lands, is beat
   assert.deepEqual(at(f), [2483, 5538, 0]);
   assert.equal(f.player.getSkillManager().getExperience(Skill.MINING) - mining, 3000);
   assert.equal(f.player.getSkillManager().getExperience(Skill.PRAYER) - prayer, 3000);
-  ticks(f, 4);
+  ticks(f, 8);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 

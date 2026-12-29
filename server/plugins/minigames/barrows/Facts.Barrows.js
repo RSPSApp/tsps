@@ -26,7 +26,7 @@ const tile = (location) => [location.getX(), location.getY(), location.getZ()];
 
 const floorOf = (at) => ({ minX: at.getX() - FLOOR.west, maxX: at.getX() + FLOOR.east, minY: at.getY() - FLOOR.south, maxY: at.getY() + FLOOR.north, z: at.getZ() });
 
-function factsOf({ brothers, links, map, roomLocation, roomBounds, puzzle, prompt, confirm, decline, rewards }) {
+function factsOf({ brothers, links, map, roomLocation, roomBounds, puzzle, prompt, confirm, decline, rewards, spade }) {
   // Each tunnel has a doorway of two leaves at either end; `room` is the one that end opens into.
   const doorsOf = ([varbit, ...rooms]) => map.doors.filter((door) => door.varbit === varbit).map(({ x, y }) => {
     const off = (room) => Math.max(Math.abs(x - roomLocation(room).getX()), Math.abs(y - roomLocation(room).getY()));
@@ -41,7 +41,8 @@ function factsOf({ brothers, links, map, roomLocation, roomBounds, puzzle, promp
     names: brothers.map(({ npcId }) => npcId),
     forms: Object.fromEntries(brothers.map(({ npcId }, index) => [npcId, STYLES[index]])),
     crypts: {
-      item: "Spade", option: "Dig",
+      // The spade by its id: a bank note has its name, and digs nothing.
+      item: "Spade", spade, option: "Dig",
       // The tile to dig at, where that leads, and the varbit that shows him beaten.
       brothers: brothers.map(({ npcId, surface, crypt, killedVarbit }) => ({ npc: npcId, mound: tile(surface), crypt: tile(crypt), beaten: killedVarbit })),
       coffin: { object: "Sarcophagus", option: "Search", empty: "The sarcophagus appears to be empty." },

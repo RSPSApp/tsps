@@ -15,6 +15,7 @@ const Bot = require("../plugins/bots/bot-scripts/minigames/Wintertodt.BotScripts
 const SCRIPT = "wintertodt";
 const CAMP = [1631, 3958];
 const SEEDS = 10;
+const NOTED_KNIFE = 947;
 const TOOLS = ["Rune axe", "Knife", "Tinderbox", "Hammer"];
 
 // The NPCs fight as they do on a server.
@@ -122,6 +123,17 @@ test("a fletching knife cuts no roots and a warhammer mends nothing: it takes a 
   assert.ok(names.includes("Knife") && names.includes("Hammer"), names.join(", "));
   assert.ok(kindling >= 10, `${kindling} kindling at a time`);
   assert.ok(mine.points >= Shared.REWARD_POINTS, run.why ?? `${mine.points} points`);
+});
+
+test("a noted knife cuts no roots: it takes a real one from the crate", async (t) => {
+  let kindling = 0;
+  const { all: [s], run } = await rounds(t, {
+    seed: 1, maxTicks: 1500,
+    arrange: (player) => swap(player, Shared.ITEM.KNIFE, NOTED_KNIFE),
+    onTick: (sdk) => { kindling = Math.max(kindling, sdk.client.read.getInventory().filter(({ name }) => name === "Bruma kindling").length); },
+  });
+  assert.ok(s.player.getInventory().contains(Shared.ITEM.KNIFE), run.error);
+  assert.ok(kindling >= 10, `${kindling} kindling at a time`);
 });
 
 test("with an axe it cannot use it says so and stays out: the crate would give it no other", async (t) => {

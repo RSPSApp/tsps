@@ -82,13 +82,13 @@ function wayOut(sdk, me, falling) {
 /** What it has of the prison's things, and which tools it is without. */
 function bagOf(sdk, { items, tools }) {
   const held = sdk.client.read.getInventory();
-  const names = [...held, ...sdk.client.read.getEquipment()].map(({ name }) => name);
-  const count = (name) => held.filter((item) => item.name === name).length;
+  const ids = [...held, ...sdk.client.read.getEquipment()].map(({ id }) => id);
+  const count = (id) => held.filter((item) => item.id === id).length;
   return {
     roots: count(items.root), kindling: count(items.kindling), herbs: count(items.herb), unfinished: count(items.unfinished),
-    potion: [...items.potions].reverse().find((name) => count(name) > 0) ?? null,
+    potion: [...items.potions].reverse().find((id) => count(id) > 0) ?? null,
     free: 28 - held.length,
-    missing: Object.values(tools).filter((tool) => !names.some((name) => tool.names.includes(name))).map(({ option }) => option),
+    missing: Object.values(tools).filter((tool) => !ids.some((id) => tool.ids.includes(id))).map(({ option }) => option),
   };
 }
 
@@ -147,7 +147,7 @@ function start(ctx, facts, corner, job, me) {
   const { sdk } = ctx;
   const { read, write } = sdk.client;
   const { cold } = facts;
-  const slot = (name) => read.getInventory().find((item) => item.name === name)?.slot ?? -1;
+  const slot = (id) => read.getInventory().find((item) => item.id === id)?.slot ?? -1;
   const locs = read.getNearbyLocs({ radius: SCENE });
   const click = (loc, option) => { if (loc) write.interactLoc(loc.x, loc.y, loc.id, option); };
   const offering = (option, name) => locs.filter((loc) => loc.options.includes(option) && (!name || loc.name === name));
@@ -159,7 +159,7 @@ function start(ctx, facts, corner, job, me) {
     // By the doors, where nothing reaches whoever is picking.
     case "pick": return click(nearest(me, offering("Pick", cold.herbs).filter((loc) => apart(loc, facts.entrance.inside) <= NEAR_TILES)), "Pick");
     case "chop": return click(nearest(corner.brazier, offering("Chop", cold.roots)), "Chop");
-    case "fletch": return write.useItemOnItem(slot(cold.tools.knife.names[0]), slot(cold.items.root));
+    case "fletch": return write.useItemOnItem(slot(cold.tools.knife.ids[0]), slot(cold.items.root));
     case "light": return fire("Light");
     case "fix": return fire("Fix");
     case "feed": return fire("Feed");
@@ -311,7 +311,7 @@ const wintertodt = {
     {
       name: "empty the cart",
       when: (ctx) => owedOf(ctx.sdk, ctx.state.facts) > 0 && wantsOut(ctx, ctx.state.facts),
-      run: (ctx) => emptyReward(ctx, ctx.state.facts, (name) => Object.values(ctx.state.facts.cold.tools).some(({ names }) => names.includes(name))),
+      run: (ctx) => emptyReward(ctx, ctx.state.facts, ({ id }) => Object.values(ctx.state.facts.cold.tools).some(({ ids }) => ids.includes(id))),
     },
     {
       name: "done",
@@ -327,8 +327,8 @@ const wintertodt = {
           return "stop";
         }
         const { read } = ctx.sdk.client;
-        const names = [...read.getInventory(), ...read.getEquipment()].map(({ name }) => name);
-        const axes = cold.axes.filter(({ name }) => names.includes(name));
+        const ids = [...read.getInventory(), ...read.getEquipment()].map(({ id }) => id);
+        const axes = cold.axes.filter(({ id }) => ids.includes(id));
         if (axes.length && !axes.some((axe) => canUse(ctx.sdk, axe))) {
           ctx.log(`It cannot use its ${axes[0].name}, and the crate in there gives no other while it has one`);
           return "stop";

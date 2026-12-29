@@ -66,6 +66,15 @@ for (const seed of [1, 2, 3]) test(`chest after chest: it restocks what it set o
   assert.ok(s.sdk.client.read.getEquipment().some(({ name }) => name.startsWith("Trident")));
 });
 
+test("a noted spade digs nothing: it says it has none and stops", async (t) => {
+  const { run } = await runBarrows(t, { seed: 1, maxTicks: 200, arrange: ({ player, core }) => {
+    player.getInventory().deleteNumber(core.ItemIdentifiers.SPADE, 1);
+    player.getInventory().add(new core.Item(core.ItemDefinition.forId(core.ItemIdentifiers.SPADE).getNoteId(), 1), false);
+  } });
+  assert.equal(run.status, "finished", run.error);
+  assert.ok(run.logs.some((line) => line === "It has no spade left to dig with"), run.logs.join("; "));
+});
+
 test("without a tablet it finds the ladder again after the chest, though the doors have moved", async (t) => {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const { run, chests, died } = await runBarrows(t, { seed, arrange: ({ player, core }) => {

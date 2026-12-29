@@ -318,11 +318,11 @@ const barrows = {
       async run(ctx) {
         const { sdk, state } = ctx;
         const { read, write, actions } = sdk.client;
-        const { brothers, item, option } = state.facts.crypts;
+        const { brothers, item, spade: tool, option } = state.facts.crypts;
         lookAfter(ctx);
         const { mound: [x, y, z] } = brothers[nextGrave(state, beatenOf(sdk, state.facts))];
         await walkTo(ctx, { x, y, z }, 1, "the mound");
-        const spade = read.getInventory().find(({ name }) => name === item);
+        const spade = read.getInventory().find(({ id }) => id === tool);
         if (!spade) {
           ctx.log(`It has no ${item.toLowerCase()} left to dig with`);
           return "stop";

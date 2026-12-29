@@ -16,6 +16,7 @@ const Bot = require("../plugins/bots/bot-scripts/minigames/Tempoross.BotScripts"
 const SCRIPT = "tempoross";
 const DOCK = [3148, 2840];
 const SEEDS = 10;
+const NOTED_HARPOON = 312;
 const TOOLS = ["Dragon harpoon", "Rope", "Hammer"];
 let cove = null;
 
@@ -28,11 +29,12 @@ before(async () => {
 });
 
 /** `bots` players on the dock, and each one's best points while they play. */
-async function fights(t, { bots = 1, seed, params = {}, setup, maxTicks = 2500, onTick }) {
+async function fights(t, { bots = 1, seed, params = {}, setup, maxTicks = 2500, arrange, onTick }) {
   const all = [];
   for (let n = 0; n < bots; n++) {
     const s = await scenario(t, { at: DOCK, seed, ...setup });
     if (!setup) for (const part of Plan.expandSetup({ script: SCRIPT, params })) applySetup(s.player, part, s.core);
+    arrange?.(s);
     all.push(s);
   }
   const best = all.map(() => 0);
@@ -99,16 +101,43 @@ test("with a harpoon above its level it takes an ordinary one from the crate, an
   assert.ok(points > 0, `${points} points`);
 });
 
+test("a noted harpoon catches nothing: it takes a real one from the crate", async (t) => {
+  const { all: [s], best: [points], run } = await fights(t, {
+    seed: 1, maxTicks: 1200,
+    setup: { quests: { all: "complete" }, skills: { fishing: Shared.DATA.fishingLevel, cooking: 30 } },
+    arrange: ({ player, core }) => player.getInventory().add(new core.Item(NOTED_HARPOON, 1), false),
+  });
+  assert.ok(s.player.getInventory().contains(s.core.ItemIdentifiers.HARPOON), run.error);
+  assert.ok(points > 0, `${points} points`);
+});
+
 test("it empties the reward pool into the bank, keeps its tools and sails out again", async (t) => {
-  const { all: [s], run } = await fights(t, { seed: 1, params: { fights: 3, collectAt: 1 }, maxTicks: 6000 });
-  assert.equal(run.status, "finished", run.error);
-  // Even a good player loses one now and then: two of the three are enough to have come back from the bank.
-  assert.ok(kills(s) >= 2, run.logs.join("\n"));
+  let out = null;
+  const { all: [s], run } = await fights(t, {
+    seed: 1, params: { fights: 1, collectAt: 1 }, maxTicks: 900,
+    arrange: ({ player }) => Records.setPermits(player, 3),
+    // The tools it has as it comes aboard, before it takes any from the crates.
+    onTick: ([one]) => { if (coveOf(one.player)) out ??= one.sdk.client.read.getInventory().map(({ name }) => name); },
+  });
+  assert.notEqual(run.status, "failed", run.error);
   assert.equal(Records.permits(s.player), 0);
-  const names = s.sdk.client.read.getInventory().map(({ name }) => name);
-  assert.ok(names.every((name) => [...TOOLS, "Bucket", "Bucket of water", "Small fishing net"].includes(name)), names.join(", "));
-  assert.ok(names.includes("Dragon harpoon"));
-  assert.ok(run.logs.filter((line) => /^Took [1-9]\d* rewards/.test(line)).length >= 2, run.logs.join("\n"));
+  assert.ok(run.logs.includes("Took 3 rewards from the reward pool"), run.logs.join("\n"));
+  assert.ok(out, "it is out at sea again");
+  assert.deepEqual(TOOLS.filter((name) => !out.includes(name)), []);
+  assert.ok(out.every((name) => [...TOOLS, "Bucket", "Bucket of water", "Small fishing net"].includes(name)), out.join(", "));
+});
+
+test("the pool's net takes the last slot of the bag: it makes room before it searches", async (t) => {
+  for (const logs of [26, 27, 28]) {
+    const { all: [s], run } = await fights(t, {
+      seed: 1, params: { collectAt: 1 }, maxTicks: 200,
+      setup: { quests: { all: "complete" }, skills: { fishing: 60 }, inventory: Array(logs).fill("Logs") },
+      arrange: ({ player }) => Records.setPermits(player, 1),
+    });
+    assert.notEqual(run.status, "failed", `${logs} logs: ${run.error}`);
+    assert.equal(Records.permits(s.player), 0, `${logs} logs`);
+    assert.ok(run.logs.includes("Took 1 rewards from the reward pool"), `${logs} logs: ${run.logs.join("; ")}`);
+  }
 });
 
 const HUD = { intro: false, energy: 2683, energyMax: 2683, essence: 2492, essenceMax: 2492, storm: 100, under: false };

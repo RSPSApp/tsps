@@ -66,16 +66,19 @@ const at = (berthed, [x, y]) => ({ x: x + berthed.x, y: y + berthed.y, z: 0 });
 /** What it carries for the fight. */
 function bagOf(sdk, { items, harpoons }) {
   const held = sdk.client.read.getInventory();
-  const count = (name) => held.filter((item) => item.name === name).length;
-  const names = [...held, ...sdk.client.read.getEquipment()].map(({ name }) => name);
+  const count = (id) => held.filter((item) => item.id === id).length;
+  const ids = [...held, ...sdk.client.read.getEquipment()].map(({ id }) => id);
   const bag = { raw: count(items.raw), cooked: count(items.cooked) + count(items.crystallised), buckets: count(items.bucket), water: count(items.water), free: 28 - held.length };
   bag.fish = bag.raw + bag.cooked;
   bag.missing = [
-    harpoons.some((harpoon) => names.includes(harpoon.name) && canUse(sdk, harpoon)) ? null : "harpoon",
+    harpoons.some((harpoon) => ids.includes(harpoon.id) && canUse(sdk, harpoon)) ? null : "harpoon",
     count(items.rope) ? null : "rope", count(items.hammer) ? null : "hammer", bag.buckets + bag.water ? null : "bucket",
   ].filter(Boolean);
   return bag;
 }
+
+/** Which items it plays with: they stay in the bag at the bank. */
+const isOurs = ({ items, harpoons }) => ({ id }) => [items.rope, items.hammer, items.bucket, items.water].includes(id) || harpoons.some((harpoon) => harpoon.id === id);
 
 /** How many fish it means to have before it goes to the cannons: its share of what his energy takes, cooked, and of the next time too when it stocks up. */
 function catchFor(hud, bag, crew, { damage }, stocking = false) {
@@ -348,7 +351,7 @@ const tempoross = {
     {
       name: "empty the reward pool",
       when: (ctx) => wantsReward(ctx, ctx.state.facts),
-      run: (ctx) => emptyReward(ctx, ctx.state.facts, (name) => /harpoon|rope|hammer|bucket|fishing net/i.test(name)),
+      run: (ctx) => emptyReward(ctx, ctx.state.facts, isOurs(ctx.state.facts.cove)),
     },
     {
       name: "done",

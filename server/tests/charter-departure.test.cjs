@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
-const { encodePlaySong, encodePlayJingle, SONG_NO_FADES } = require("../dist/net/protocol/ClientProtocol");
+const { encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodePlaySong, encodePlayJingle, SONG_NO_FADES } = require("../dist/net/protocol/ClientProtocol");
 
 before(async () => {
   h.key = "lost_city";
@@ -28,7 +28,12 @@ for (const [port, at, crew, skip] of [
     npc.getMovementQueue().setBlockMovement(true);
     h.ticks(f, 3);
     const session = player.getSession();
-    const sent = t.mock.method(session, "sendClientPacket");
+    const frames = [];
+    const send = session.sendClientPacket.bind(session);
+    const sent = t.mock.method(session, "sendClientPacket", (packet, ...args) => {
+      frames.push([f.tick, packet]);
+      return send(packet, ...args);
+    });
     const music = () => sent.mock.calls.map(({ arguments: [packet] }) => packet)
       .filter((packet) => packet[0] === encodePlaySong(0)[0] || packet[0] === encodePlayJingle(0)[0]);
     const clickType = npc.getCurrentDefinition(player).getActions().indexOf("Charter") + 1;
@@ -48,7 +53,16 @@ for (const [port, at, crew, skip] of [
     assert.ok(index > 0, "song before the jingle");
     assert.deepEqual(packets[index - 1], encodePlaySong(147, SONG_NO_FADES));
     assert.deepEqual(packets[index], encodePlayJingle(171, 4500));
+    const payment = f.tick;
     h.ticks(f, 6);
+    // dcbee996 t699/703 and 5ed5d2d9 t11528/11532, on both owned fades.
+    for (const expected of [
+      encodeWidgetSetText((174 << 16) | 4, ""),
+      encodeWidgetSetHidden((303 << 16) | 5, true),
+      encodeWidgetRunScript(2249, [(303 << 16) | 1]),
+    ]) {
+      assert.deepEqual(frames.filter(([, packet]) => packet.equals(expected)).map(([at]) => at - payment), [0, 4]);
+    }
     assert.equal(music().filter((packet) => packet[0] === encodePlayJingle(0)[0]).length, 1);
     const tile = player.getLocation();
     assert.deepEqual([tile.getX(), tile.getY(), tile.getZ()], [2674, 3141, 1]);

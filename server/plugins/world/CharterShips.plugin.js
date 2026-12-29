@@ -56,6 +56,7 @@ const MODAL_BACKGROUND = [-1, -1];
 const OP1_FLAGS = 1 << 1;
 const SLOTS_PER_ROW = 2;
 const FADE_OVERLAY = 174;
+const FADE_MESSAGE = (FADE_OVERLAY << 16) | 4;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 const SAIL_JINGLE = 171;
@@ -300,9 +301,13 @@ function refuseCargo(player, trader) {
   return playCondition(player, trader, (step) => refusalCarried(player, step.text) === true);
 }
 
-function sendFade(player, out) {
+function sendFade(player, out, scope) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
-  return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  const sender = player.getPacketSender();
+  sender.sendString("", FADE_MESSAGE);
+  const mount = sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  pluginApi.emitCustomEvent("boss-hud:reset", { player, scope });
+  return mount;
 }
 
 function mapInterface() {
@@ -514,7 +519,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
   }
   const voyage = {
     landing: false, landed: false, from: port, to: destination,
-    origin: tileOf(player), casts: player.getTeleportStarts(), layers: sceneLayers(player),
+    origin: tileOf(player), casts: player.getTeleportStarts(), layers: sceneLayers(player), hud: {},
   };
   voyages.set(player, voyage);
   setPreviousDestination(player, destination);
@@ -524,7 +529,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
   const sender = player.getPacketSender();
   sender.sendTypedMessage(core.ChatType.SPAM, `You pay ${formatCoins(fare)} coins and sail to ${destination.inlineName}.`);
   sender.sendJingle(SAIL_JINGLE, SAIL_JINGLE_LENGTH_MS, { silenceFirst: true });
-  voyage.layers.darken(() => sendFade(player, true));
+  voyage.layers.darken(() => sendFade(player, true, voyage.hud));
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
   voyage.hold = movement.getBlockMovementGeneration();
@@ -553,7 +558,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
       }
       if (tick === FADE_IN_TICKS) {
         releaseVoyage(player, voyage);
-        voyage.layers.lift(() => sendFade(player, false), false);
+        voyage.layers.lift(() => sendFade(player, false, voyage.hud), false);
       }
       if (tick >= CLOSE_OVERLAY_TICKS) this.stop();
     }

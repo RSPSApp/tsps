@@ -138,6 +138,7 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     closeSubInterface: (uid) => { sent.closed.push(uid); return sender; },
     sendInterfaceRemoval: () => { interfaceId = -1; sent.removals++; return sender; },
     sendInterfaceFlagsRange: (uid, from, to, flags) => { sent.flags.push({ uid, from, to, flags }); return sender; },
+    sendString() {},
     sendTypedMessage: (type, text) => { sent.typed.push({ type, text }); return sender; },
     sendJingle: (id, delay) => { sent.jingles.push([id, delay]); return sender; },
   };

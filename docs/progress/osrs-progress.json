@@ -74593,13 +74593,12 @@
               {
                 "id": "boat-poison",
                 "name": "Poison spreading across parts",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "OSRS Wiki \"Events\": poison/venom on one part afflicts all; no code"
-                ]
+                "uncovered": [],
+                "notes": "When a hit poisons or venoms one part of the boat creature (head or a tentacle), every other living part takes the same dose (venom spreads as venom), per the Wiki's Events text. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs through the real hit-resolved hook."
               },
               {
                 "id": "bridge",

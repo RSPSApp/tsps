@@ -143,6 +143,57 @@ test('each undead lumberjack has a 25% outfit-piece chance, capped at one per en
   assert.equal(capped.drops.some((d) => outfitIds.includes(d.itemId)), false, 'no second piece in one encounter');
 });
 
+test('poison or venom on one boat part afflicts every other living part', () => {
+  const Boat = require('../plugins/minigames/templetrekking/Boat.TempleTrekking');
+  const applied = [];
+  Common.init({
+    core: { CombatFactory: { poisonEntity: (target, severity, orb) => applied.push([target, severity, orb]) } },
+    emitCustomEvent() {},
+  });
+  const part = (name, { poisoned = false, venomed = false, severity = 0, alive = true } = {}) => ({
+    name, isRegistered: () => alive, getHitpoints: () => (alive ? 50 : 0),
+    isPoisoned: () => poisoned, isVenomed: () => venomed, getPoisonDamage: () => severity,
+  });
+  // The spread check is deferred a tick (CombatFactory raises the hit event before applying
+  // weapon poison); the fake trek collects the scheduled checks instead of ticking.
+  const setup = (head, tentacles) => {
+    const scheduled = [];
+    const trek = {
+      room: { key: 'boat', state: { head, tentacles: new Set(tentacles) } },
+      schedule: (ticks, action) => scheduled.push({ ticks, action }),
+    };
+    for (const p of [head, ...tentacles]) p.__templeTrek = trek;
+    return { trek, scheduled, flush: () => scheduled.splice(0).forEach(({ action }) => action()) };
+  };
+  // Poisoned tentacle: spreads its severity to the head and the other tentacle, skipping the already-poisoned and the dead.
+  const head = part('head');
+  const sick = part('sick', { poisoned: true, severity: 30 });
+  const well = part('well');
+  const already = part('already', { poisoned: true, severity: 10 });
+  const dead = part('dead', { alive: false });
+  const first = setup(head, [sick, well, already, dead]);
+  Boat._test.spreadPoison({ target: sick });
+  assert.deepEqual(applied, [], 'nothing spreads on the hit tick itself');
+  assert.deepEqual(first.scheduled.map(({ ticks }) => ticks), [1], 'the check is deferred one tick');
+  first.flush();
+  assert.deepEqual(applied, [[head, 30, 1], [well, 30, 1]], 'ordinary poison spreads at the same severity');
+  // Venomed head: spreads as venom (orb type 2) at its damage value.
+  applied.length = 0;
+  const hotHead = part('hotHead', { poisoned: true, venomed: true, severity: 12 });
+  const t1 = part('t1'), t2 = part('t2');
+  const second = setup(hotHead, [t1, t2]);
+  Boat._test.spreadPoison({ target: hotHead });
+  second.flush();
+  assert.deepEqual(applied, [[t1, 12, 2], [t2, 12, 2]], 'venom spreads as venom');
+  // An unpoisoned hit spreads nothing.
+  applied.length = 0;
+  const clean = part('clean');
+  const third = setup(clean, [part('other')]);
+  Boat._test.spreadPoison({ target: clean });
+  third.flush();
+  assert.deepEqual(applied, [], 'no poison, no spread');
+});
+
 test("the trail-end signs list this world's completed treks in each direction", () => {
   const Signs = require('../plugins/minigames/templetrekking/Signs.TempleTrekking');
   // Click through the registered hook, with PluginManager's named-action rule: the click is

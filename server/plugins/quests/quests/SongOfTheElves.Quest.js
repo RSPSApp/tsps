@@ -1667,6 +1667,11 @@ module.exports = function registerSongOfTheElves(api) {
     }
     if (currentChapter(player) === 14 && npcName === "lord piquan crwys" &&
       player.getAttribute(CRWYS_CLUE_HEARD) === true) {
+      // The chop has already revealed him: a talk closed half-way starts again from him.
+      if (player.getPacketSender().getVarbit(CRWYS_TREE_TRANSFORM_VARBIT) === 2 &&
+        !(Number(player.getAttribute(RECRUITED_ELDERS)) & 1)) {
+        return startTranscript(api, player, event.npcId, PAGE, "reporting-back-after-the-revelations-finding-lord-crwys");
+      }
       player.sendMessage("Chop the tree at the end of the old trail to reveal Lord Crwys.");
       return true;
     }

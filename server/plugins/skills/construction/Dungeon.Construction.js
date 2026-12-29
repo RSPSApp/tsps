@@ -551,6 +551,18 @@ function plain(location) {
   return { x: location.getX(), y: location.getY(), z: location.getZ() };
 }
 
+/** Whether `player` stands on the cage hotspot's footprint: the recorded refusals come from
+ * outside it (rsprox 2873: the player answers from the tile south of the cage door). */
+function insideCage(house, furniture, at, player) {
+  const position = house.getRoomPositionAt(at);
+  const room = position && house.getRoom(position);
+  if (!room) return false;
+  const loc = player.getLocation();
+  return house.hotspotTiles(position).some(tile => Data.hotspotIn(room.roomKey, tile.id)?.key === furniture.hotspotKey
+    && loc.getX() >= tile.x && loc.getX() < tile.x + tile.width
+    && loc.getY() >= tile.y && loc.getY() < tile.y + tile.length);
+}
+
 /** The drawn leaves of a door's hotspot in the room at `at`, with their furniture. */
 function leavesOf(house, furniture, at) {
   const room = house.getRoomPositionAt(at);
@@ -613,9 +625,10 @@ function breakIn(event, skill) {
   if (!found) return false;
   const player = event.player;
   if (!locked(found.house, player)) {
-    // Cage doors refuse both ways outright (rsprox 2873 t2715/t2718); a plain dungeon door
-    // answers "The door is not locked." and swings open (rsprox 2881 t4220).
-    if (found.cage) {
+    // From outside, a cage door refuses both ways outright (rsprox 2873 t2715/t2718); from
+    // inside it answers like a plain dungeon door, "The door is not locked.", and swings
+    // open (rsprox 2881 t4220 for the plain door).
+    if (found.cage && !insideCage(found.house, found.furniture, event.location, player)) {
       player.sendMessage("Why do you want to go in there?");
       return true;
     }

@@ -11,6 +11,8 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { scene } = require("../plugins/agent/mcp/WorldLists.AgentMcp");
+const { createContext } = require("../plugins/agent/mcp/Context.AgentMcp");
+const registerWorldTools = require("../plugins/agent/mcp/World.AgentMcp");
 
 let core;
 let next = 2450;
@@ -77,4 +79,27 @@ test("an owner's object on the same tile stays when the map loc is hidden", () =
   } finally {
     core.MapObjects.remove(owned);
   }
+});
+
+test("plan_route has no door where one is hidden from the player", () => {
+  const player = playerAtLumbridge();
+  player.setLocation(new core.Location(3009, 3849, 0)); // inside the pen round the King Black Dragon's ladder
+  const ctx = createContext(core, { registerTool() {} });
+  let route;
+  ctx.find = () => player;
+  ctx.tool = (name, _description, _schema, handler) => { if (name === "plan_route") route = handler; };
+  registerWorldTools(ctx);
+  const plan = () => route({ player: player.getUsername(), x: 3004, y: 3849, exact: true });
+  const doors = (planned) => planned.waypoints.filter((point) => point.door).length;
+
+  const shut = plan();
+  assert.equal(shut.result, "planned");
+  assert.ok(doors(shut) > 0, "the way out is the gate");
+  for (const y of [3849, 3850]) {
+    const leaf = core.MapObjects.mapObjects.get(core.MapObjects.getHash(3008, y, 0)).find((object) => object.getType() === 0);
+    assert.ok(core.ObjectManager.hideMapObjectFor(player, leaf.getId(), leaf.getLocation()));
+  }
+  const open = plan();
+  assert.equal(open.result, "planned");
+  assert.equal(doors(open), 0, "no gate for them");
 });

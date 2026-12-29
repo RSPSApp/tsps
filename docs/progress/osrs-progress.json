@@ -82196,7 +82196,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Dropping an item in the Games Room now asks with the Wiki's exact warning text, once per login until an item is put down (declining re-asks next drop), implemented 2026-12-29 and verified by server/tests/games-room-access.test.cjs through the real drop packet. Option wording follows the house-guest drop warning's; not separately recorded for this box."
+                "notes": "Dropping an item in the Games Room now asks with the Wiki's exact warning text until an item is put down (declining re-asks next drop); the yes is forgotten on teleporting out of the Games Room or going south of Burthorpe Castle's walls, while the castle stairs keep it. Implemented 2026-12-29 and verified by server/tests/games-room-access.test.cjs through the real drop packet. Option wording follows the house-guest drop warning's; not separately recorded for this box."
               }
             ]
           }

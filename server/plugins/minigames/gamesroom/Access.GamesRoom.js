@@ -24,20 +24,45 @@ function named(object, name) {
 const DROP_WARNING = "games-room-drop";
 const DROP_QUESTION = "Are you sure you want to put that down? If you start playing a boardgame, you may not get back to retrieve it.";
 const DROP_BOX_WIDTH = 470;
-/** Players who have put something down in the Games Room this login; their later drops ask nothing. */
+/**
+ * Players who have put something down in the Games Room; their later drops ask nothing until
+ * they teleport out of the Games Room or go south of Burthorpe Castle's walls (Wiki, Burthorpe
+ * Games Room). Climbing the stairs to the castle ground floor keeps the exemption.
+ */
 const putDown = new WeakSet();
+/** South of this row on the ground floor is outside Burthorpe Castle's south wall. */
+const CASTLE_SOUTH_WALL_Y = 3555;
 
-function inGamesRoom(player) {
-  const location = player.getLocation();
+function atGamesRoom(location) {
   return !!location && [0, 1].includes(location.getZ())
     && location.getX() >= 2176 && location.getX() <= 2239
     && location.getY() >= 4928 && location.getY() <= 4991;
 }
 
+function inGamesRoom(player) {
+  return atGamesRoom(player.getLocation());
+}
+
+function southOfCastle(location) {
+  return !!location && location.getZ() === 0
+    && location.getX() >= 2880 && location.getX() <= 2920
+    && location.getY() < CASTLE_SOUTH_WALL_Y;
+}
+
+/** Teleporting out of the Games Room forgets the yes; landing inside it keeps it. */
+function teleported({ player, to }) {
+  if (player && putDown.has(player) && !atGamesRoom(to)) putDown.delete(player);
+}
+
+/** Walking south of the castle walls forgets the yes. */
+function locationChanged({ player, location }) {
+  if (player && putDown.has(player) && southOfCastle(location)) putDown.delete(player);
+}
+
 /**
  * Dropping an item in the Games Room asks first (Wiki: "Are you sure you want to put that
- * down? If you start playing a boardgame, you may not get back to retrieve it."), once per
- * login until the player puts something down; declining keeps the item and the next drop asks again.
+ * down? If you start playing a boardgame, you may not get back to retrieve it."), until the
+ * player puts something down; declining keeps the item and the next drop asks again.
  */
 function dropWarning(request) {
   const { player } = request ?? {};
@@ -158,6 +183,8 @@ function attach(pluginApi, services) {
   api.onCustomEvent('ladders:climb', climb);
   api.onCustomEvent('door:toggle', door);
   api.onCustomEvent('item:drop-warning', dropWarning);
+  api.onCustomEvent('teleport:landed', teleported);
+  api.onPlayerLocationChange(locationChanged);
   api.onPlayerLogin(forget);
 }
 

@@ -298,8 +298,64 @@ test('dropping an item in the Games Room asks first, once, with the Wiki warning
 
   a.player.getInventory().add(new core.Item(DROP_ITEM, 1), false);
   await dropHeld(a);
-  assert.equal(a.player.getDialogueManager().isActive(), false, "no second warning this login");
+  assert.equal(a.player.getDialogueManager().isActive(), false, "no second warning until the yes is forgotten");
   assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 0, "later drops go straight down");
+
+  const walkUntil = async (done) => {
+    for (let i = 0; i < 80 && !done(); i++) {
+      core.TaskManager.processWalkTo(a.player.getIndex());
+      a.player.getMovementQueue().process();
+      core.TaskManager.process();
+    }
+  };
+  const exitStairs = map('board_game_stairs_grey_base2', 2205, 4935, 1);
+  const homeStairs = map('board_game_stairs_grey_all', 2899, 3566, 0);
+
+  // Climbing the stairs to the castle and back keeps the exemption (Wiki: only teleporting
+  // out or going south of the castle walls forgets the yes).
+  a.player.setLocation(new core.Location(2205, 4934, 1)); a.player.setNeedsPlacement(false);
+  await click(a, exitStairs);
+  assert.deepEqual(loc(a.player), [2899, 3564, 0], "upstairs in the castle");
+  a.player.setLocation(new core.Location(2899, 3565, 0)); a.player.setNeedsPlacement(false);
+  await click(a, homeStairs);
+  assert.deepEqual(loc(a.player), [2205, 4933, 1], "back in the Games Room");
+  a.player.getInventory().add(new core.Item(DROP_ITEM, 1), false);
+  await dropHeld(a);
+  assert.equal(a.player.getDialogueManager().isActive(), false, "the stairs keep the exemption");
+  assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 0);
+
+  // Walking south of the castle walls forgets the yes: the next Games Room drop asks again.
+  a.player.setLocation(new core.Location(2205, 4934, 1)); a.player.setNeedsPlacement(false);
+  await click(a, exitStairs);
+  a.player.moveTo(new core.Location(2899, 3545, 0));
+  await walkUntil(() => loc(a.player)[0] === 2899 && loc(a.player)[1] === 3545);
+  assert.ok(loc(a.player)[1] < 3555, "south of the castle walls");
+  a.player.moveTo(new core.Location(2899, 3565, 0));
+  await walkUntil(() => loc(a.player)[0] === 2899 && loc(a.player)[1] === 3565);
+  a.player.getMovementQueue().reset();
+  a.player.setLocation(new core.Location(2899, 3565, 0)); a.player.setNeedsPlacement(false);
+  for (let i = 0; i < 4 && loc(a.player)[0] === 2899; i++) await click(a, homeStairs);
+  assert.deepEqual(loc(a.player), [2205, 4933, 1], "back in the Games Room");
+  a.player.getInventory().add(new core.Item(DROP_ITEM, 1), false);
+  await dropHeld(a);
+  assert.ok(a.player.getDialogueManager().isActive(), "going south of the walls re-arms the warning");
+  await answerDrop(a, 2);
+  assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 1, "declining keeps the item again");
+
+  // Teleporting out forgets the yes too.
+  await dropHeld(a);
+  await answerDrop(a, 1);
+  assert.equal(a.player.getInventory().getAmount(DROP_ITEM), 0, "confirming drops it");
+  core.TeleportHandler.teleport(a.player, new core.Location(2899, 3545, 0), core.TeleportType.NORMAL, false);
+  for (let i = 0; i < 12; i++) core.TaskManager.process();
+  assert.deepEqual(loc(a.player), [2899, 3545, 0], "teleported out");
+  core.TeleportHandler.teleport(a.player, new core.Location(2205, 4955, 0), core.TeleportType.NORMAL, false);
+  for (let i = 0; i < 12; i++) core.TaskManager.process();
+  assert.deepEqual(loc(a.player), [2205, 4955, 0], "teleported back in");
+  a.player.getInventory().add(new core.Item(DROP_ITEM, 1), false);
+  await dropHeld(a);
+  assert.ok(a.player.getDialogueManager().isActive(), "teleporting out re-arms the warning");
+  await answerDrop(a, 2);
 });
 
 test('RuneSquares experienced gate opens as close-only leaf on its own tile and restores the original',async t=>{

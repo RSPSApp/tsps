@@ -1240,6 +1240,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return { page: amik.page, variant: "finding-the-lair-talking-to-the-wise-old-man" };
     }
     if (COOK_IDS.has(npcId) && page) {
+      // After the feast the Lumbridge Cook gives his standard after-RfD talk; without this the
+      // pick falls through to his pre-quest greetings.
+      if (quest.isComplete(player) && pages.some((entry) => entry.page === "Cook (Lumbridge)")) {
+        return { page: "Cook (Lumbridge)", variant: "standard-dialogue-after-recipe-for-disaster" };
+      }
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
       if (stage(player) === 0 && hasCookAssistant(player)) return { page: PAGE, variant: "starting-out" };
       if (stage(player) === STAGE_STARTED) {

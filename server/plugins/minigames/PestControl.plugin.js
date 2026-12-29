@@ -100,6 +100,8 @@ const REPAIR_ANIMATION = 3931;
 // pest_repair_imcando_hammer: rsprox.com 09750be93252494da2f9a660229b5d61 tick 209, another player's repair.
 const IMCANDO_REPAIR_ANIMATION = 8918;
 const REPAIR_SOUND = 1728;
+/** Boarding a lander over its gangplank (rsprox-4006-rev237 tick 20: synth 3120, 5 loops, on the boarding tick). */
+const BOARD_SOUND = 3120;
 const REPAIR_ACTIVITY = 8;
 const NO_HAMMER_MESSAGE = "You'll need a hammer to make any repairs!";
 const NO_LOGS_MESSAGE = "You'll need some logs to make any repairs!";
@@ -1234,6 +1236,7 @@ function createPestControl(api) {
       return;
     }
     if (Entering.refused(player)) return;
+    player.getPacketSender().sendSoundEffect(BOARD_SOUND, 5, 0);
     const state = stateByBoat.get(boat.key);
     moveBetweenAreas(player, state.area, boat.waitingLocation.clone());
   }

@@ -41,12 +41,13 @@ function addRow(rows, quest) {
 function listQuest(def) {
   const { rowId, members = true, difficulty = 0, length = 0 } = def.list;
   const same = quest => normalize(quest.name) === normalize(def.name);
-  if (listed.some(quest => quest.rowId === rowId && same(quest))) return;
+  const quest = { key: def.key, rowId, name: def.name, varp: def.varpId, endState: def.completionValue ?? 2, points: def.questPoints || 0, members, difficulty, length };
+  // The same quest once more is fine; another one, or one that keeps its progress elsewhere, is not.
+  if (listed.some(own => same(own) && ['key', 'rowId', 'varp', 'endState'].every(field => own[field] === quest[field]))) return;
   if (!Number.isInteger(rowId) || rowId < 70000 || listed.some(quest => quest.rowId === rowId)) throw new Error(`${def.key}: list.rowId must be a free number from 70000`);
   if (listed.some(same)) throw new Error(`${def.key}: the quest list has a quest named ${def.name} already`);
   if (!normalize(def.name) || def.name.length > MAX_NAME) throw new Error(`${def.key}: a listed quest needs a name of at most ${MAX_NAME} characters`);
   if (!Number.isInteger(def.varpId) || def.varpId < 0) throw new Error(`${def.key}: a listed quest keeps its progress in a varp of its own (varpId)`);
-  const quest = { rowId, name: def.name, varp: def.varpId, endState: def.completionValue ?? 2, points: def.questPoints || 0, members, difficulty, length };
   listed.push(quest);
   if (metadataCache) addRow(metadataCache, quest);
 }
@@ -56,12 +57,14 @@ function listedQuests(cache) {
   return listed.filter(quest => quest.id !== undefined);
 }
 /**
- * A registered quest's row in the cache quest table (matched by display name), or undefined. One with a `list` only has the row that it
- * brought: when that was left out, the row under its name is another quest's, and so are its journal and progress.
+ * A registered quest's row in the cache quest table (matched by display name), or undefined. A row from a `list` is only for the quest
+ * that brought it, and that quest has no other: when its row was left out, the one under its name is another quest's, and so are its
+ * journal and progress.
  */
 function questMetadata(quest, cache) {
   const row = metadata(cache).get(normalize(quest.name));
-  return quest.list && row?.rowId !== quest.list.rowId ? undefined : row;
+  const owner = listed.find(({ rowId }) => rowId === row?.rowId)?.key;
+  return owner === (quest.list ? quest.key : undefined) ? row : undefined;
 }
 /** Native 399:7 children use the cache id column, independent of visual order or filters. */
 function nativeQuestIndex(quests, cache) {

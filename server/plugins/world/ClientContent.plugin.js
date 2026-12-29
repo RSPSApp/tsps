@@ -37,7 +37,7 @@ function ownRows({ Skill, CacheDefinitions }) {
   });
   // With one of these the client takes its own combat level from the server, also when the skill has no icon.
   const combat = [...Skill.registered()].filter(([, definition]) => definition.combat).map(([skill]) => ({ kind: "combatSkill", clientId: skill.getClientId() }));
-  return [...skills, ...combat, ...listedQuests(CacheDefinitions).map((quest) => ({ kind: "quest", ...quest }))];
+  return [...skills, ...combat, ...listedQuests(CacheDefinitions).map(({ key, ...quest }) => ({ kind: "quest", ...quest }))];
 }
 
 function collect(api) {

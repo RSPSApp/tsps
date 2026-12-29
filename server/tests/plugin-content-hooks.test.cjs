@@ -114,16 +114,27 @@ test("the journal button opens the quest of its own row, also when a plugin's qu
   t.mock.method(console, "error", () => {});
   const { registerQuest, openQuestJournal } = require("../plugins/quests/QuestRuntime"), opened = [];
   const nothing = new Proxy({}, { get: () => () => nothing }), api = new Proxy({ core: { CacheDefinitions } }, { get: (own, name) => own[name] ?? (() => {}) });
-  const quest = (key, name, rowId) => registerQuest(api, { key, name, varpId: 4001, readStage: () => 1, writeStage() {}, buildJournal: () => { opened.push(key); return ["A line."]; }, ...(rowId && { list: { rowId } }) });
+  const quest = (key, name, rowId, more) => registerQuest(api, { key, name, varpId: 4001, readStage: () => 1, writeStage() {}, buildJournal: () => { opened.push(key); return ["A line."]; }, ...(rowId && { list: { rowId } }), ...more });
   const idOf = (name) => [...metadata(CacheDefinitions).values()].find((row) => row.displayname[0] === name).id[0];
   quest("real", "Sheep Shearer");
   const refused = quest("refused", "Sheep Shearer", 70910);
   quest("own", "Testing buttons", 70911);
+  // Another quest with that row and name is refused before it is registered, and so is the same one with its progress elsewhere.
+  assert.throws(() => quest("thief", "Testing buttons", 70911, { varpId: 4002 }), /free number/);
+  assert.throws(() => quest("thief", "testing BUTTONS", 70911), /free number/);
+  assert.throws(() => quest("own", "Testing buttons", 70911, { varpId: 4002 }), /free number/);
+  assert.throws(() => quest("own", "Testing buttons", 70911, { completionValue: 9 }), /free number/);
+  // One that doesn't ask for a place in the list has no part in it.
+  const unlisted = quest("unlisted", "Testing buttons");
+  // The same quest once more is fine.
+  quest("own", "Testing buttons", 70911);
+  assert.deepEqual(listedQuests(CacheDefinitions).filter(({ rowId }) => rowId === 70911).map(({ key, varp }) => [key, varp]), [["own", 4001]]);
   const player = { getPacketSender: () => new Proxy({}, { get: (_own, name) => (name === "isChatboxHeld" ? () => false : () => nothing) }), getAttribute: () => 0 };
   openQuestJournal(player, idOf("Sheep Shearer"));
   openQuestJournal(player, idOf("Testing buttons"));
   assert.deepEqual(opened, ["real", "own"]);
   assert.equal(questMetadata(refused, CacheDefinitions), undefined);
+  assert.equal(questMetadata(unlisted, CacheDefinitions), undefined);
 });
 
 test("the character picker counts plugins' skills, without a change to the save", () => {

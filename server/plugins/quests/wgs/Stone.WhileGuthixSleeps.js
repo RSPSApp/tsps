@@ -8,6 +8,8 @@ module.exports=function registerStone({api,quest,stage,advance,play,replace,stri
  const COMBAT_SKILLS=[Skill.ATTACK,Skill.STRENGTH,Skill.DEFENCE,Skill.RANGED,Skill.MAGIC,Skill.HITPOINTS,Skill.PRAYER];
  const sessions=new WeakMap(),demonStates=new WeakMap(),loc=(x,y)=>new Location(x,y,0),random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const VISION_ATTRIBUTE='while-guthix-sleeps:stone-vision';if(ATTRIBUTES)ATTRIBUTES.push(VISION_ATTRIBUTE);else api.persistAttribute?.(VISION_ATTRIBUTE,null);
+// Set with the demon fight's boost, so only a save that carries that boost has its levels brought back down.
+const BOOST_ATTRIBUTE='while-guthix-sleeps:stone-boost';if(ATTRIBUTES)ATTRIBUTES.push(BOOST_ATTRIBUTE);else api.persistAttribute?.(BOOST_ATTRIBUTE,null);
 const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
 const Scenes=createQuestScenes(api);
 const heldScenes=new WeakSet(),epilogues=new WeakSet();
@@ -60,10 +62,11 @@ const {attackWeaponName}=require('../../combat/effects/AttackWeapon');
    this.pending.push({tick:this.ticks+(hp>375?2:1),style:this.style,special,changeAfter:this.attacks%4===3});
    this.attacks++;this.nextAttack=this.ticks+(hp<200?2:hp<550?5:6);
   }
-  postLeave(m,logout){if(m===this.player){release(m);for(const n of this.cast)api.removeNpc(n);sessions.delete(m);m.getMovementQueue().setBlockMovement(false);if(!logout)try{m.setAttribute(VISION_ATTRIBUTE,null)}catch{}if(stage(m)>=850)for(const s of COMBAT_SKILLS)m.getSkillManager().setCurrentLevel(s,Math.min(m.getSkillManager().getCurrentLevel(s),m.getSkillManager().getMaxLevel(s)),true);if(logout)m.moveTo(new Location(3229,9527,2));}super.postLeave(m,logout);}
+  postLeave(m,logout){if(m===this.player){release(m);for(const n of this.cast)api.removeNpc(n);sessions.delete(m);m.getMovementQueue().setBlockMovement(false);if(!logout)try{m.setAttribute(VISION_ATTRIBUTE,null)}catch{}if(stage(m)>=850){for(const s of COMBAT_SKILLS)m.getSkillManager().setCurrentLevel(s,Math.min(m.getSkillManager().getCurrentLevel(s),m.getSkillManager().getMaxLevel(s)),true);m.setAttribute(BOOST_ATTRIBUTE,null);}if(logout)m.moveTo(new Location(3229,9527,2));}super.postLeave(m,logout);}
  }
  function enter({player:p}){
   if(stage(p)<800||stage(p)>=900||sessions.has(p))return;const a=new StoneArea(p);sessions.set(p,a);a.enter(p);p.moveTo(loc(4134,4380));replace(p,STONE,[4139,4383,0]);
+  if(stage(p)>=880){spawn(a,IDRIA,4133,4381);return;}
   if(stage(p)>=850){startDemons(a);return;}
   if(stage(p)>=820){afterBalance(a);return;}
   a.boss=spawn(a,INTRO,4132,4382,750);balanceIntro(a);
@@ -115,7 +118,7 @@ function visionEnd(a){
  function startDemons(a){
   const p=a.player;advance(p,850);a.started=false;p.getMovementQueue().setBlockMovement(false);
   for(const n of [...a.cast])remove(a,n);replace(p,PLINTH,[4139,4383,0]);
-  for(const s of COMBAT_SKILLS)p.getSkillManager().setCurrentLevel(s,255,true);
+  for(const s of COMBAT_SKILLS)p.getSkillManager().setCurrentLevel(s,255,true);p.setAttribute(BOOST_ATTRIBUTE,true);
   a.demons=DEMONS.map((id,i)=>{const n=spawn(a,id,4130+i*15,4386,600);demonStates.set(n,{style:i,prayer:0,damage:0,nextAttack:a.ticks+6,switchAt:a.ticks+27});n.setHeadIcon(0);n.performGraphic(new Graphic(2847));return n;});
   a.idria=spawn(a,IDRIA,4133,4381);spawn(a,GUARDIAN,4131,4381);spawn(a,GUARDIAN,4135,4381);p.sendMessage('The Stone of Jas fills you with extraordinary strength. The Guardians of Armadyl join the battle.');
  }
@@ -198,6 +201,7 @@ function epilogueLine(e){
  function idria({player:p,npcId}){if(npcId!==IDRIA||stage(p)!==880||!sessions.has(p))return false;play(p,npcId,'into-the-chasm-talking-to-idria-after-killing-the-tormented-demons');return true;}
 function login({player:p}){
  release(p);epilogues.delete(p);const stale=epilogueByPlayer.get(p);if(stale)stale.cancelled=true;
+ if(p.getAttribute?.(BOOST_ATTRIBUTE)){for(const s of COMBAT_SKILLS)p.getSkillManager().setCurrentLevel(s,Math.min(p.getSkillManager().getCurrentLevel(s),p.getSkillManager().getMaxLevel(s)),true);p.setAttribute(BOOST_ATTRIBUTE,null);}
  const l=p.getLocation(),z=l.getZ(),inBox=([minX,maxX,minY,maxY])=>l.getX()>=minX&&l.getX()<=maxX&&l.getY()>=minY&&l.getY()<=maxY;
  if(stage(p)===880&&z===0&&inBox([1540,1585,5055,5110]))p.moveTo(loc(2989,3343));
  const marker=p.getAttribute?.(VISION_ATTRIBUTE);if(marker)try{p.setAttribute(VISION_ATTRIBUTE,null)}catch{}

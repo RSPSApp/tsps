@@ -5777,6 +5777,31 @@ test("a harvested crystal mote charges a wind catcher that's on, and Song of the
   }
 });
 
+test("a harvested crystal shard with a full inventory drops to the ground instead of vanishing", (t) => {
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const dropped = [];
+  t.mock.method(ItemOnGroundManager, "registers", (_player, item) => { dropped.push(item); });
+  const extractor = registerPlugin("CrystalExtractor.Sailing");
+  const h = facilityAtSea("sloop", "Crystal extractor", (owned) => {
+    owned.crystalExtractorOn = true;
+    owned.crystalMote = true;
+  });
+  try {
+    const emit = extractor.emitted.push.bind(extractor.emitted);
+    extractor.emitted.push = (entry) => {
+      if (entry[0] === "quest:is-complete" && entry[1].key === "song_of_the_elves") entry[1].complete = true;
+      return emit(entry);
+    };
+    for (let slot = 0; slot < 28; slot++) h.player.getInventory().add(new Item(1351, 1), false);
+    assert.equal(h.player.getInventory().getFreeSlots(), 0, "a full bag, with no shard stack");
+    withRandom(0.1, () => { h.click(extractor); h.tick(4); });
+    assert.equal(h.player.getInventory().getAmount(23962), 0, "not in the inventory");
+    assert.deepEqual(dropped.map((item) => [item.getId(), item.getAmount()]), [[23962, 1]], "the shard dropped");
+  } finally {
+    h.done();
+  }
+});
+
 test("a cargo hold's capacity is its tier's for the boat's size (cache, as live shows it)", () => {
   // Live: the raft's basic hold 20; the skiff's basic, oak and teak 30, 45, 60; the sloop's
   // mahogany, camphor, ironwood and rosewood 120, 160, 210, 240.

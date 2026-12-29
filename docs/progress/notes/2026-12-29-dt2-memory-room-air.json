@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-29, branch fix/dt2-memory-room-air: the memory room no longer runs out of air after it is solved. Verified by server/tests/dt2-memory-room-air.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/dt2-memory-room-air.test.cjs"
+  ]
+}

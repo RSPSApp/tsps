@@ -347,6 +347,21 @@ test("once the quest is complete the caved-in cave mouth refuses entry (rsprox 3
   assert.ok(messages.includes("The caves appear to have caved in after your great troll battle. You cannot get in!"), messages.join(" / "));
 });
 
+test("once the quest is complete the western trapdoor leads into the caves (rsprox 3026 t1682-t1690)", (t) => {
+  core.RegionManager.loadMapFiles(2316, 3894);
+  const f = actor(t, { stage: COMPLETE, kills: 10, at: [2316, 3894, 0] });
+  const sender = f.player.getPacketSender();
+  const messages = [], sounds = [];
+  t.mock.method(sender, "sendMessage", (message) => { messages.push(message); return sender; });
+  t.mock.method(sender, "sendSoundEffect", (...args) => { sounds.push(args); return sender; });
+  click(f, [21585, 2316, 3894]);
+  tick(4);
+  assert.deepEqual(f.at(), [2420, 10279, 1]);
+  assert.equal(f.inScene(), false);
+  assert.ok(messages.includes("You climb down some crudely-hewn steps."), messages.join(" / "));
+  assert.deepEqual(sounds.filter((args) => args[0] === 860), [[860, 1, 0, 0]]);
+});
+
 test("no travel route goes through the caved-in mouth, and the western entrance stays", () => {
   const rows = Object.values(require("../plugins/agent/data/transports.json").transports).flat();
   assert.deepEqual(rows.filter((row) => row[3] === 21584), [], "a completed player is refused at 21584, so nothing may path through it");

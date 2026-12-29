@@ -54,7 +54,9 @@ function introduce({ player }) {
 /** Renu is fed: her appearance, the sites that come with the system, and the Fortis Renu travels. */
 function unlock({ player }) {
   const values = { [Common.BASE_APPEARANCE]: 1 };
-  for (const site of Common.landingSites()) {
+  // Live enables the remote sites in reverse map order (world 504, tick 15789).
+  // The shared rows must stay in icon order for both maps.
+  for (const site of Common.landingSites().toReversed()) {
     const name = Common.SITE_VARBITS[site.id];
     if (!name || site.id === FORTIS_SITE) continue;
     if ((site.autoUnlocked || Common.siteBuilt(player, site)) && Common.varbit(player, name) === 0) values[name] = 1;

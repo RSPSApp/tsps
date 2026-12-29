@@ -196,6 +196,11 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Draul Leptoc's house in Varrock opens with big_wooden_door_open 44 (rsprox: 129 of 132 attempts, 42 recordings) and
     // closes with big_wooden_door_close 43 (Romeo & Juliet capture tick 2236).
     [core.CacheDefinitions.getLocId("fai_varrock_castle_door"), { open: new Sound(44, 1, 0, 0), close: new Sound(43, 1, 0, 0) }],
+    // Dorgesh-Kaan's inner door (22914) opens with synth 71 and closes with synth 70, each on
+    // its swap tick: opens in rsprox 1694 (click t412 at 2709,5362, swap and synth t415) and
+    // rsprox 3188 (click t892 at 2741,5363, swap and synth t893); the close in rsprox 3188
+    // (click t889, swap and synth t890). Every placement is this one loc id.
+    [core.CacheDefinitions.getLocId("dorgesh_inner_door_closed"), { open: new Sound(71, 1, 0, 0), close: new Sound(70, 1, 0, 0) }],
     // The posh doors swing with nicedoor_open (81) when opened: poshdoor (1540) at 2524,3495
     // (20261018 scrubbed capture, clicks t198, swap and synth t200) and poshdoor_reverse (46863)
     // at 2570,3271 (rsprox 1694, click t6703, swap and synth t6704). A successful Close of

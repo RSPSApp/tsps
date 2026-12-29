@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Barbarian Assault",
+  "note": "2026-12-29, branch fix/ba-penance-eggs: Each Penance Fighter, Ranger, Healer and Runner drops two red, two green and two blue eggs (Wiki drop tables). Verified by server/tests/barbarian-assault.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/barbarian-assault.test.cjs"]
+}

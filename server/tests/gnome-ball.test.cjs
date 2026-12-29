@@ -43,6 +43,7 @@ const api = {
 function recordingSender(calls) {
   const sender = new Proxy({}, {
     get: (_target, name) => (...args) => {
+      if (name === "getInterruptibleInterfaceOpens") return 0;
       calls.push([name, ...args]);
       return sender;
     },
@@ -252,7 +253,7 @@ test("shots stay at the clicked tile and winger passes can reach across the pitc
   assert.equal(pass.range, 1, 'players outside the pitch cannot pass remotely');
 });
 
-test("a distant shot uses the return throw's arc and resolves after the ball arrives", () => {
+test("a distant shot uses the recorded goal arc and resolves after the ball arrives", () => {
   const p = fakePlayer({ ranged: 99 });
   Pitch.beginGame(p);
   const tasks = [];
@@ -264,10 +265,10 @@ test("a distant shot uses the return throw's arc and resolves after the ball arr
     assert.equal(tasks[0].getDelay(), 1);
     tasks.shift().execute();
     const projectile = p.packets.find(([name]) => name === 'sendProjectile');
-    assert.equal(projectile[6], 40);
-    assert.equal(projectile[7], 40);
+    assert.equal(projectile[6] * 4, 163);
+    assert.equal(projectile[7] * 4, 163);
     assert.equal(projectile[10], 15);
-    assert.equal(projectile[9], 49, 'the projectile waits until the 48-cycle drawback finishes');
+    assert.equal(projectile[9], 41, 'the goal shot releases on cycle 41');
     assert.equal(projectile[4] - projectile[9], 70, 'the flight still takes five cycles per tile');
     assert.equal(tasks[0].getDelay(), Math.ceil(projectile[4] / 30));
     assert.equal(p.xp.RANGED, 0, 'the score waits for the long flight');
@@ -278,7 +279,7 @@ test("a distant shot uses the return throw's arc and resolves after the ball arr
   }
 });
 
-test("tackle chance lerps 31/256 to 201/256, or 221/256 against a ball carrier", () => {
+test("tackle chance lerps 31/256 to 201/256, or 221/256 with the carrier bonus", () => {
   const { tackleChance } = Pitch._test;
   assert.equal(tackleChance(1), 31 / 256);
   assert.equal(tackleChance(99), 201 / 256);
@@ -378,7 +379,10 @@ test("a miss consumes the ball and pays nothing; shooting without a ball does no
   assert.equal(p.xp.AGILITY, 0);
   assert.equal(Pitch._test.sessions.get(p).goals, 0);
   assert.equal(p.getEquipment().getSlot(WEAPON_SLOT), -1);
-  assert.deepEqual(p.messages, ["You throw the ball at the goal...", "... and miss."]);
+  assert.deepEqual(p.packets.filter(([name]) => name === "sendTypedMessage"), [
+    ["sendTypedMessage", core.ChatType.SPAM, "You throw the ball at the goal..."],
+    ["sendTypedMessage", core.ChatType.SPAM, "... and miss."],
+  ]);
   assert.deepEqual(p.animations, [783], "the captured throw");
   assert.ok(p.packets.some(([name, , , , , projectile]) => name === "sendProjectile" && projectile === 55));
   Pitch._test.shootGoal(shootEvent(p));
@@ -557,7 +561,7 @@ test("winger passing throws both ways and equips the ball only after the return 
     assert.equal(outbound[6], 40, "outgoing passes use the working return throw's launch height");
     assert.equal(outbound[7], 40);
     assert.equal(outbound[8], npc);
-    assert.equal(outbound[9], 49, 'passes use the same player drawback timing as shots');
+    assert.equal(outbound[9], 49, 'winger passes keep their own drawback timing');
     assert.equal(tasks[0].getDelay(), Math.ceil(outbound[4] / 30));
     tasks.shift().execute();
     assert.equal(npc.animations.at(-1).getId(), 200);
@@ -741,8 +745,14 @@ test("each opposing team holds a stolen ball and a successful tackle recovers it
     Pitch._test.tackleBaller({ player: p, npc });
     assert.equal(Pitch.isCarrying(p), false, "a missed tackle leaves the ball with the gnome");
     assert.equal(npc.getId(), holding);
-    // Between the empty-handed (201/256) and ball-holder (221/256) chances at level 99.
-    Pitch._test.setRandom(() => 210 / 256);
+    // Only yellow and orange carriers get the higher limit (Wiki: Gnome baller).
+    if (empty === N.GNOME_BALLER_9) {
+      Pitch._test.setRandom(() => 201 / 256);
+      Pitch._test.tackleBaller({ player: p, npc });
+      assert.equal(Pitch.isCarrying(p), false, "a red carrier keeps the ball on roll 201");
+      assert.equal(npc.getId(), holding);
+    }
+    Pitch._test.setRandom(() => (empty === N.GNOME_BALLER_9 ? 200 : 220) / 256);
     Pitch._test.tackleBaller({ player: p, npc });
     assert.equal(Pitch.isCarrying(p), true);
     assert.equal(npc.getId(), empty);

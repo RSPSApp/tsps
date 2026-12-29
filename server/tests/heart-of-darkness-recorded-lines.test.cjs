@@ -30,16 +30,16 @@ before(async () => {
 
 /** The two units over one fake player: every later() lands after its tick count, the packets are kept. */
 function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = [], holding = {}, freeSlots = 28 } = {}) {
-  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], xp: [], boxes: [], held: [], plays: [], damage: [], locs: [] };
+  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], xp: [], boxes: [], held: [], plays: [], damage: [], locs: [], scenes: [] };
   let pickaxe = { id: 1265 };
   const attrs = new Map(), items = new Map(), tasks = [];
   if (order) attrs.set("the-heart-of-darkness:ruins", { order, intact: 0, repaired: 15, levers: 15, touches });
   for (const [id, amount] of Object.entries(holding)) items.set(Number(id), amount);
-  let current = stage, now = 0;
+  let current = stage, now = 0, at = new core.Location(1606, 9631, 0);
   const player = {
     attrs, items,
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getLocation: () => new core.Location(1606, 9631, 0), isRegistered: () => true,
+    getLocation: () => at, moveTo: (location) => { at = location; }, isRegistered: () => true,
     getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => freeSlots, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); }, adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); } }),
     sendMessage: (text) => sent.messages.push({ tick: now, text }),
     performAnimation: (animation) => sent.animations.push({ tick: now, id: animation.getId() }),
@@ -62,7 +62,8 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
   const Scenes = {
     get: () => scene,
     later: (_key, ticks, run) => tasks.push({ at: now + ticks, run }),
-    actor: () => null, hold: () => {}, controls: () => {}, fade: () => {}, open: () => ({}),
+    actor: () => null, hold: () => {}, controls: () => {}, fade: () => {}, camera: () => {},
+    open: (_player, name) => { sent.scenes.push(name); return {}; },
   };
   const objects = {}, npcs = {};
   const api = new Proxy({
@@ -311,4 +312,16 @@ test("the pickaxe barrel: full pack refuses with the recorded mesbox; room grant
   ], "the refusal goes through the box helper (statement mesbox), not plain chat");
   assert.equal(full.player.items.get(1265) ?? 0, 0, "a full pack takes nothing");
   assert.deepEqual(full.sent.messages, [], "no plain free-space message");
+});
+
+test("climbing down at stage 60 resumes the Nagua scene instead of reopening the ruins empty", () => {
+  const f = units({ stage: 60 });
+  f.ruins.enter(f.player);
+  assert.deepEqual(f.sent.scenes, [], "the open ruins scene is not shown");
+  f.tick(2);
+  assert.deepEqual(f.sent.scenes, ["nagua"]);
+  assert.equal(f.player.getLocation().getX(), 1686);
+  assert.equal(f.player.getLocation().getY(), 9634);
+  f.tick(4);
+  assert.ok(f.sent.plays.some(({ variant }) => variant === "initiation-after-clearing-the-rocks"));
 });

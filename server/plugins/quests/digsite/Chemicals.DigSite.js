@@ -3,6 +3,7 @@
  * and what happens to anyone who drops one.
  */
 const S = require("./State.DigSite");
+const LocRevert = require("../../objects/LocRevert");
 
 const { STAGE, PAGE } = S;
 
@@ -12,6 +13,11 @@ const CHEST_OPEN_ID = 2360; // digchestopen
 const BARREL_IDS = new Set([2359, 17296, 17297]);
 const TERRY_NPC_ID = 3639;
 const CHEST_LOCKED_SOUND = 2402; // RSProx 232/03231, tick 2416
+/** The broken sample chest in the Digsite house: shut gives the hint, opening gives the rock sample (rsprox 3231 t4949-4986). */
+const SAMPLE_CHEST_SHUT_ID = 2380; // brokensamplechestclosed
+const SAMPLE_CHEST_OPEN_ID = 378; // chestopen, the generic open loc it swaps to
+const SAMPLE_OPEN_ANIMATION = 536; // human_openchest
+const SAMPLE_OPEN_SOUND = 58; // rsprox 3231 t4985
 const CHEST_OPEN_ANIMATION = 536; // human_openchest
 const CHEST_OPEN_SOUND = 52; // chest_open
 /** Wiki (Chest, Chemical powder): the chest stays open for three minutes. */
@@ -67,6 +73,49 @@ function openChest({ player, object, objectId }) {
 function closeChest({ object, objectId }) {
   if (objectId !== CHEST_OPEN_ID) return false;
   replaceChest(CHEST_OPEN_ID, CHEST_SHUT_ID, object.getLocation().clone());
+  return true;
+}
+
+/**
+ * The broken sample chest: Search on the shut chest only hints (t4951, two ticks after the click
+ * as the player walks up); Open plays the swing and sound, then a tick later swaps to chestopen
+ * with the sample's item box (t4983-4986). The swap is the generic open loc, whose Search and
+ * Shut the household-chest plugin already answers.
+ */
+function searchSampleChest({ player, objectId }) {
+  if (objectId !== SAMPLE_CHEST_SHUT_ID) return false;
+  player.sendMessage("Perhaps I'd better open it!");
+  return true;
+}
+
+function openSampleChest({ player, object, objectId }) {
+  if (objectId !== SAMPLE_CHEST_SHUT_ID) return false;
+  if (!S.mayStart(player)) return true;
+  const I = items();
+  if (!S.owned(player, I.CRACKED_SAMPLE) && player.getInventory().getFreeSlots() === 0) {
+    player.getInventory().full();
+    return true;
+  }
+  S.onArrival(player, () => {
+    if (!S.shared.core.MapObjects.get(object.getId(), object.getLocation())) return;
+    player.performAnimation(new S.shared.core.Animation(SAMPLE_OPEN_ANIMATION));
+    player.getPacketSender().sendSound(SAMPLE_OPEN_SOUND, 1, 0);
+    S.work(player, 1, () => {
+      const at = object.getLocation().clone();
+      const current = S.shared.core.MapObjects.get(SAMPLE_CHEST_SHUT_ID, at);
+      if (!current) return;
+      // Registered with LocRevert like the household chests: unshut, the spot goes back to the
+      // broken chest after 299 ticks (rsprox 3231: shut as 375 at t5249, 2380 again at t5548).
+      const next = new S.shared.core.GameObject(SAMPLE_CHEST_OPEN_ID, at.clone(), current.getType(), current.getFace(), current.getPrivateArea() ?? null);
+      S.shared.core.ObjectManager.deregister(current, true);
+      S.shared.core.ObjectManager.register(next, true);
+      LocRevert.swapped(S.shared.core, current, next);
+      if (!S.owned(player, I.CRACKED_SAMPLE)) {
+        player.getInventory().adds(I.CRACKED_SAMPLE, 1);
+        S.dialogue(player, S.itemBox(I.CRACKED_SAMPLE, "You find a rock sample."));
+      }
+    });
+  });
   return true;
 }
 
@@ -305,7 +354,11 @@ function emptyLiquid({ player, itemId, slot }) {
 
 function attach(api) {
   api.persistAttribute(S.BARREL_OPEN_ATTRIBUTE, false);
-  api.onObjectInteraction("Chest", { Open: openChest, Close: closeChest, Search: searchChest });
+  api.onObjectInteraction("Chest", {
+    Open: (event) => openSampleChest(event) || openChest(event),
+    Close: closeChest,
+    Search: (event) => searchSampleChest(event) || searchChest(event),
+  });
   api.onObjectInteraction("Barrel", { Open: openBarrel, Search: searchBarrel });
   api.onItemOnObject(handleItemOnObject);
   api.onCustomEvent("npc-dialogue:line", handleOwnLine);

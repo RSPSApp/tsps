@@ -1677,7 +1677,7 @@ module.exports = function registerSongOfTheElves(api) {
     }
     if (currentChapter(player) === 14 && ["elf hermit", "lady carys hefin"].includes(npcName) &&
       player.getAttribute(HEFIN_CLUE_HEARD) === true &&
-      Math.abs((event.location?.x ?? 0) - 2276) <= 3 && Math.abs((event.location?.y ?? 0) - 3094) <= 3) {
+      Math.abs((event.location?.x ?? 0) - 2276) <= 5 && Math.abs((event.location?.y ?? 0) - 3093) <= 5) {
       return startTranscript(api, player, event.npcId, PAGE,
         "reporting-back-after-the-revelations-finding-lady-hefin");
     }
@@ -4289,9 +4289,9 @@ module.exports = function registerSongOfTheElves(api) {
     if (loc.x >= 2628 && loc.x <= 2637 && loc.y >= 3384 && loc.y <= 3388) return lightEastFarmSacks(event);
     const variant = loc.x >= 2524 && loc.x <= 2526 && loc.y >= 3285 && loc.y <= 3288
       ? "causing-an-insurrection-west-ardougne-setting-the-grain-sacks-inside-the-church-on-fire"
-      : loc.x >= 2468 && loc.x <= 2470 && loc.y >= 3286 && loc.y <= 3288
+      : loc.x >= 2467 && loc.x <= 2469 && loc.y >= 3287 && loc.y <= 3289
         ? "causing-an-insurrection-west-ardougne-setting-the-grain-sacks-outside-the-general-store-on-fire"
-        : loc.x >= 2516 && loc.x <= 2518 && loc.y >= 3314 && loc.y <= 3316
+        : loc.x >= 2517 && loc.x <= 2521 && loc.y >= 3312 && loc.y <= 3316
           ? "causing-an-insurrection-west-ardougne-setting-the-grain-sacks-in-the-central-civic-office-on-fire"
           : null;
     if (!variant) return false;

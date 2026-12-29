@@ -45,6 +45,10 @@ function loginScreenResource(_query, segments) {
   return { ...readLoginScreenSettings(), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
 }
 
+function provideSprites(event) {
+  event.sprites = sprites;
+}
+
 module.exports = {
   name: "CustomSprites",
   description: "Serves the world's own sprites (data/sprites) to the browser client over the content API.",
@@ -52,6 +56,7 @@ module.exports = {
   register(api) {
     getWorldClientProfile = api.core.WorldDefinition.getWorldClientProfile;
     sprites = loadSprites();
+    api.onCustomEvent("cache:providers", provideSprites);
     api.registerContentEndpoint("sprites", spritesResource);
     api.registerContentEndpoint("login-screen", loginScreenResource);
     api.log("registered", { sprites: [...sprites.keys()] });

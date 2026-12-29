@@ -1,3 +1,4 @@
+import { pluginAliases } from "../cache/PluginAliases";
 import { lazyRequire } from "../../util/LazyRequire";
 import { MAX_STACK_AMOUNT } from "./container/StackType";
 
@@ -5,6 +6,7 @@ import { MAX_STACK_AMOUNT } from "./container/StackType";
 const getItemDefinition = lazyRequire(() => require('../definition/ItemDefinition').ItemDefinition as typeof import('../definition/ItemDefinition').ItemDefinition);
 
 export class Item {
+    static readonly pluginAliases = pluginAliases;
 
     public static readonly UNTRADEABLE_META = "untradeable";
     public static readonly UNBANKABLE_META = "unbankable";
@@ -22,8 +24,8 @@ export class Item {
  * 
  */
 
-    constructor(id: number, amount?: number, meta?: Record<string, unknown> | null) {
-        this.id = id;
+    constructor(id: number | string, amount?: number, meta?: Record<string, unknown> | null) {
+        this.id = typeof id === "string" ? pluginAliases.resolve("item", id) : id;
         this.amount = amount != null ? amount : 1;
         this.meta = Item.cloneMeta(meta);
     }

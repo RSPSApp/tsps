@@ -40,7 +40,9 @@ function validateSerializedSave(serialized, username, skillCount) {
           `Refusing to save ${username}: ${pathLabel}[${i}] must be an object`
         );
       }
-      assertFiniteNumber(entry.id, `${pathLabel}[${i}].id`);
+      if (typeof entry.id !== "string" || !/^[a-z][a-z0-9-]*:[a-z0-9][a-z0-9_-]*$/.test(entry.id)) {
+        assertFiniteNumber(entry.id, `${pathLabel}[${i}].id`);
+      }
       assertFiniteNumber(entry.amount, `${pathLabel}[${i}].amount`);
     }
   };

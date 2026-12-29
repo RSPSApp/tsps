@@ -1018,6 +1018,11 @@ export class CacheDefinitions {
      * so a broken definition fails at startup; ids must be free in the cache and fit a packet (u16).
      */
     static registerCustomAnimations(sequences: readonly CustomDefinitionBytes[], spotanims: readonly CustomDefinitionBytes[]): void {
+        this.prepareCustomAnimations(sequences, spotanims)();
+    }
+
+    /** Decode the complete set before a plugin publishes any of its assets. */
+    static prepareCustomAnimations(sequences: readonly CustomDefinitionBytes[], spotanims: readonly CustomDefinitionBytes[]): () => void {
         const info = this.getState().info;
         const decode = <T extends Type>(
             kind: string,
@@ -1042,12 +1047,15 @@ export class CacheDefinitions {
             return this.isCacheSeq(id);
         }, GamevalKind.SEQ);
         const spotanimMap = decode("graphic", spotanims, SpotAnimType, (id) => this.isCacheSpotanim(id), GamevalKind.SPOTANIM);
-        this.customSequences = sequenceMap;
-        this.customSpotanims = spotanimMap;
-        this.customSequenceData = new Map(sequences.map((row) => {
+        const data = new Map(sequences.map((row) => {
             const bytes = Buffer.from(row.data, "base64");
-            return [row.id, new Int8Array(bytes.buffer, bytes.byteOffset, bytes.length)];
+            return [row.id, new Int8Array(bytes.buffer, bytes.byteOffset, bytes.length)] as const;
         }));
+        return () => {
+            this.customSequences = sequenceMap;
+            this.customSpotanims = spotanimMap;
+            this.customSequenceData = data;
+        };
     }
 
     /**

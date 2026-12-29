@@ -34,12 +34,38 @@ function emptySlots(length = CAPACITY) {
   return Array.from({ length }, () => null);
 }
 
+let aliases;
+
+function init(api) {
+  aliases = api.core.Item.pluginAliases;
+}
+
+const savedId = id => aliases?.savedItem(id) ?? id;
+const liveId = id => typeof id === "string" ? aliases?.itemId(id) ?? id : id;
+
+function mapJournal(journal, convert) {
+  return journal.map(entry => ({ ...entry, items: entry.items.map(([id, amount]) => [convert(id), amount]) }));
+}
+
+function unavailable(groupId) {
+  const storage = load().get(Number(groupId));
+  return !!storage?.damaged || storage?.slots.some(item => typeof item?.id === "string") ||
+    storage?.journal.some(entry => entry.items.some(([id]) => typeof id === "string"));
+}
+
 function revive(record) {
   const slots = emptySlots(MAX_CAPACITY);
-  for (const [slot, id, amount] of record.items ?? []) {
-    if (Number.isInteger(slot) && slot >= 0 && slot < MAX_CAPACITY && id > 0 && amount > 0) slots[slot] = { id, amount };
+  const journal = record.journal ?? [];
+  if (!Array.isArray(journal) || journal.some(entry => !Array.isArray(entry?.items) ||
+      entry.items.some(pair => !Array.isArray(pair) || pair.length !== 2 ||
+        !(Number.isInteger(pair[0]) || typeof pair[0] === "string") || !Number.isInteger(pair[1])))) {
+    console.error(`[group-storage] Preserving group ${record.groupId} with an invalid journal`);
+    return { slots, ended: record.ended ?? 0, journal: [], damaged: record };
   }
-  return { slots, ended: Number(record.ended) || 0, journal: Array.isArray(record.journal) ? record.journal : [] };
+  for (const [slot, id, amount] of record.items ?? []) {
+    if (Number.isInteger(slot) && slot >= 0 && slot < MAX_CAPACITY && (id > 0 || typeof id === "string") && amount > 0) slots[slot] = { id: liveId(id), amount };
+  }
+  return { slots, ended: Number(record.ended) || 0, journal: mapJournal(journal, liveId) };
 }
 
 function load() {
@@ -59,13 +85,14 @@ function load() {
   return storages;
 }
 
-function serialise(groupId, { slots, ended, journal }) {
+function serialise(groupId, { slots, ended, journal, damaged }) {
+  if (damaged) return damaged;
   const items = [];
-  slots.forEach((item, slot) => item && items.push([slot, item.id, item.amount]));
-  return { groupId, items, ...(ended ? { ended } : {}), ...(journal.length ? { journal } : {}) };
+  slots.forEach((item, slot) => item && items.push([slot, savedId(item.id), item.amount]));
+  return { groupId, items, ...(ended ? { ended } : {}), ...(journal.length ? { journal: mapJournal(journal, savedId) } : {}) };
 }
 
-const isKept = ({ slots, journal }) => slots.some(Boolean) || journal.length > 0;
+const isKept = ({ slots, journal, damaged }) => !!damaged || slots.some(Boolean) || journal.length > 0;
 
 function save() {
   const target = file();
@@ -88,12 +115,14 @@ function slotsOf(groupId, size = CAPACITY) {
 }
 
 function isEmpty(groupId) {
-  return !load().get(Number(groupId))?.slots.some(Boolean);
+  const storage = load().get(Number(groupId));
+  return !storage?.damaged && !storage?.slots.some(Boolean);
 }
 
 /** Sets these storages ([groupId, storage]) in one write; when it fails they stay as they were, and it throws. */
 function write(changes) {
   const before = load();
+  if (changes.some(([id]) => before.get(id)?.damaged)) throw new Error("Cannot replace damaged group storage");
   storages = new Map([...before, ...changes]);
   try {
     save();
@@ -155,4 +184,4 @@ function reset() {
   storages = null;
 }
 
-module.exports = { FILE_ENV, CAPACITY, MAX_CAPACITY, slotsOf, isEmpty, commit, replace, all, journalOf, forget, end, endedAt, reset };
+module.exports = { init, unavailable, FILE_ENV, CAPACITY, MAX_CAPACITY, slotsOf, isEmpty, commit, replace, all, journalOf, forget, end, endedAt, reset };

@@ -1,3 +1,4 @@
+import { pluginAliases } from "../../cache/PluginAliases";
 import { Item } from "../Item";
 import type { Player } from "../../entity/impl/player/Player";
 
@@ -271,7 +272,8 @@ export abstract class ItemContainer {
     return -1;
   }
 
-  public getAmount(id: number): number {
+  public getAmount(id: number | string): number {
+    if (typeof id === "string") id = pluginAliases.resolve("item", id);
     let totalAmount = 0;
     for (let item of this.items) {
       if (item.getId() == id) {
@@ -460,8 +462,8 @@ export abstract class ItemContainer {
    * @param item The item to add.
    * @return The ItemContainer instance.
    */
-  public addItem(item: Item): ItemContainer {
-    return this.add(item, true);
+  public addItem(item: Item | number | string, amount = 1): ItemContainer {
+    return this.add(typeof item === "object" ? item : new Item(item, amount), true);
   }
 
   /**
@@ -601,17 +603,10 @@ export abstract class ItemContainer {
     return this.deleteNumber(item.getId(), item.getAmount());
   }
 
-  /**
-   * Deletes an item from the item container.
-   *
-   * @param item The item to delete.
-   * @param slot The slot of the item (used to delete the item from said slot, not
-   *             the first one found).
-   * @return The ItemContainer instance.
-   */
-
-  public deleteItem(item: Item, slot: number): ItemContainer {
-    return this.deletedItem(item, slot, true);
+  /** An Item targets an exact slot. An ID or alias removes the requested amount across slots. */
+  public deleteItem(item: Item | number | string, slotOrAmount: number): ItemContainer {
+    if (typeof item === "object") return this.deletedItem(item, slotOrAmount, true);
+    return this.deleteNumber(typeof item === "string" ? pluginAliases.resolve("item", item) : item, slotOrAmount);
   }
 
   /**
@@ -775,7 +770,8 @@ export abstract class ItemContainer {
     return null;
   }
 
-  public contains(id: number): boolean {
+  public contains(id: number | string): boolean {
+    if (typeof id === "string") id = pluginAliases.resolve("item", id);
     for (const item of this.items) {
       if (item.getId() === id) {
         return true;

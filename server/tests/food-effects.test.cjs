@@ -273,6 +273,15 @@ test("eating a shark: animation, the messages, the food-eaten varp, 3 ticks on b
   assert.equal(fullEaten.restores, 20, "full HP still reports potential restoration to league tasks");
 });
 
+test("an anglerfish's heal line rides on the eat line (Blood_moon_rises_p1 ticks 967, 39841)", () => {
+  const player = createPlayer();
+  player.give(0, id("ANGLERFISH"));
+  player.eat(0);
+  assert.equal(player.slots[0], null, "the anglerfish is eaten");
+  assert.ok(player.hp > 50, "the anglerfish heals");
+  assert.deepEqual(player.messages, ["spam: You eat the anglerfish.<br>It heals some health."]);
+});
+
 test("a karambwan follows food in the same tick; a fast pie's 1-tick delay ends sooner", () => {
   const player = createPlayer({ hp: 10 });
   player.give(0, id("SHARK"));

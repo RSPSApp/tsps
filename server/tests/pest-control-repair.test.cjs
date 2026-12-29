@@ -178,7 +178,7 @@ test("Open or Close on a destroyed gate says it has been totally destroyed", () 
   }
 });
 
-test("moving a gate plays synth 67, both ways (rsprox-4006 t85, rsprox-4025 t760)", () => {
+test("opening a gate plays synth 67 and closing it plays 66 (rsprox-4025 t752/t758/t760/t764)", () => {
   const { player, sent, match } = startMatch();
   try {
     const gate = structure(match, "gate");
@@ -192,7 +192,7 @@ test("moving a gate plays synth 67, both ways (rsprox-4006 t85, rsprox-4025 t760
     sent.length = 0;
     assert.equal(match.handleObject(player, gate.object, 1), true);
     assert.equal(gate.open, false, "the gate closes");
-    assert.deepEqual(sounds(sent), [67]);
+    assert.deepEqual(sounds(sent), [66]);
   } finally {
     if (!match.ended) match.finish(false, "test over");
   }

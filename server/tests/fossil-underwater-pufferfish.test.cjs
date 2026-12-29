@@ -7,11 +7,11 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const path = require("node:path");
-if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("fossil-underwater-pufferfish");
 
 process.env.DISABLE_PLAYER_BOTS = "1";
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("fossil-underwater-pufferfish");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -41,6 +41,7 @@ function setUp(t) {
   player.setIndex(nextIndex++);
   player.setUsername("puffer" + player.getIndex());
   player.setRegistered(true);
+  player.setAttribute("bot-skip-persistence", true);
   player.setLocation(new native.Location(AT[0], AT[1], AT[2]));
   player.needsPlacement = false;
   const connection = new ClientConnection(channel);

@@ -1289,15 +1289,19 @@ test("without room a trial reward and Ralph's two glasses stay with the master",
     const player = captain();
     for (let i = 0; i < 28 - free; i++) player.inventory.add(new Item(obj("bronze_dagger"), 1));
     common.updateProgress(player, TEMPOR(), (saved) => { saved.firsts = [true, true, false]; });
-    PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: 15096, kind: "message", text });
+    const event = { player, npcId: 15096, kind: "message", text };
+    PluginManager.emitCustomEvent("npc-dialogue:action", event);
+    player.refused = event.handled === true;
     return player;
   };
   const trophy = `Rum-dashed Ralph hands you a trial reward: ${rewardName}.`;
   assert.equal(ask(0, trophy).inventory.getAmount(reward), 0);
   assert.equal(ask(1, trophy).inventory.getAmount(reward), 1);
+  assert.deepEqual([ask(0, trophy).refused, ask(1, trophy).refused], [true, false], "the line is only sent for a handoff");
   for (const free of [0, 1, 2]) {
     const player = ask(free, "Rum-dashed Ralph hands you two glasses of alcohol.");
     assert.equal(player.inventory.getAmount(WHIRLPOOL), free === 2 ? 2 : 0, `${free} free`);
     assert.equal(!!player.varbits.get(COLLECTED), free === 2, `${free} free: still to be collected unless handed over`);
+    assert.equal(player.refused, free !== 2, `${free} free: no "hands you" line when refused`);
   }
 });

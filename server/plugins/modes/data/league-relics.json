@@ -46,6 +46,7 @@
     "notLeague": { "text": "Only a league character can unlock relics.", "source": "ours" },
     "noSuchRelic": { "text": "There is no such relic.", "source": "ours" },
     "selectFirst": { "text": "Select a relic to unlock first.", "source": "ours" },
+    "earlierTiers": { "text": "Choose a relic from each of the earlier tiers first.", "source": "ours" },
     "notEnoughPoints": { "text": "You don't have enough League Points to unlock that tier yet.", "source": "ours" },
     "alreadyChosen": { "text": "You have already chosen a relic for that tier.", "source": "ours" },
     "needsBank": { "text": "You need to be in a bank to unlock this relic, as it gives you an item.", "source": "ours" },

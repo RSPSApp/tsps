@@ -905,6 +905,9 @@ tooltip is 655:53.
   Relic Available!" / "You've gained enough points to unlock a tier N Relic!" with jingle 281, in
   the orange the capture shows on a Raging Echoes world (the task popup, by contrast, uses the
   league's colour). Slot and confirm clicks count only after View Relics opened the interface.
+- **Trailblazer (2020) tier order.** The relic screen and the server require one choice in each
+  earlier tier, even if a player has enough points for several tiers. Existing picks remain
+  permanent. A returning player who skipped a tier can fill the earliest gap.
 - **The checks.** A league character, a real slot, no pick in that tier, the tier's points, a
   bank open when the Wiki says the relic must be unlocked in one (`requiresBank`: every
   Trailblazer Reloaded item relic; Raging Echoes' Clue Compass, Bank Heist and Fairy's Flight,

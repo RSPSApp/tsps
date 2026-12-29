@@ -86,6 +86,26 @@ export function retireNpcHighlight(
     client.entityOverlayManager?.deleteNpc(serverId | 0, widgets);
 }
 
+/** Keep a continuing Tag, and rewrite its overlay text for the actor's current name. */
+export function syncNpcHighlightName(client: HighlightClient, serverId: number): void {
+    const overlays = client.entityOverlayManager;
+    if (!overlays) return;
+    const overlayId = overlays.getNpc(serverId | 0);
+    if (overlayId < 0) return;
+    const ne = client.npcEcs;
+    if (!ne) return;
+    let typeId = -1;
+    ne.forEachActive((ecsId: number) => {
+        if ((ne.getServerId(ecsId) | 0) === (serverId | 0)) typeId = ne.getNpcTypeId(ecsId) | 0;
+    });
+    if (typeId < 0) return;
+    let type = client.npcTypeLoader?.load(typeId);
+    if (type?.transforms) type = type.transform?.(client.varManager, client.npcTypeLoader) ?? type;
+    const name = String(type?.name ?? "");
+    if (!name) return;
+    overlays.setNpcName?.(serverId | 0, name);
+}
+
 function npcFootprint(client: HighlightClient, ecsId: number, typeId: number): number {
     const size = (client.npcEcs?.getSize?.(ecsId) ?? 0) | 0;
     if (size > 0) return size;
@@ -187,11 +207,16 @@ export function collectTaggedNpcHighlightNames(
         const groupKey = npcHighlightGroupKey(type as any, client.varManager);
         const tagged = highlightOn && npcIsTagged(client, serverId, groupKey);
         const overlay = overlayByUid.get(serverId);
+        const currentName = String(type?.name ?? "");
         if (overlay?.text && ((tagged && taggedName > 0) || allNames > 0)) {
+            // Overlay text is written at Tag time. A later type change keeps the
+            // Tag, so the drawn label follows the actor's current display name.
+            const text = currentName || overlay.text;
+            if (!text) return;
             out.push({
                 ecsId,
                 serverId,
-                text: overlay.text,
+                text,
                 color: overlay.color,
                 fontId: overlay.fontId > 0 ? overlay.fontId : FONT_PLAIN_12,
             });

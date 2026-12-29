@@ -383,6 +383,40 @@ try {
     );
 
     client.npcEcs = hansEcs;
+    const juvenile = vm.context.npcTypeLoader.load(4436);
+    const feralForm = vm.context.npcTypeLoader.load(4431);
+    const juvenileName = String(juvenile?.name ?? "Vampyre Juvenile");
+    const feralName = String(feralForm?.name ?? "Feral Vampyre");
+    assert.notEqual(juvenileName, feralName, "the juvenile and feral cache names differ");
+    overlays.deleteNpc(42, manager);
+    highlights.npc.set(6, 42, 0, false);
+    clientOwnedOps.npcTarget = { uid: 42, creationCycle: 0, typeId: juvenile?.id ?? 4436, name: juvenileName };
+    vars.setVarbit(14168, 1);
+    vars.setVarbit(14169, 1);
+    run(6688);
+    client.npcEcs = {
+        ...hansEcs,
+        getNpcTypeId: () => juvenile?.id ?? 4436,
+    };
+    assert.ok(
+        collectTaggedNpcHighlightNames(client).some((entry) => entry.text === juvenileName),
+        "Tag writes the juvenile name onto the overlay",
+    );
+    client.npcEcs = {
+        ...hansEcs,
+        getNpcTypeId: () => feralForm?.id ?? 4431,
+    };
+    overlays.setNpcName?.(42, juvenileName);
+    assert.equal(highlights.npc.has(6, 42, 0), true, "a same-update type change keeps the individual Tag");
+    assert.ok(
+        collectTaggedNpcHighlightNames(client).some((entry) => entry.text === feralName),
+        "a type change rebuilds the tagged label for the new form",
+    );
+    assert.equal(
+        collectTaggedNpcHighlightNames(client).some((entry) => entry.text === juvenileName),
+        false,
+        "a type change does not keep the previous form's name",
+    );
     highlights.group.set(6, "hans-group", 0, true);
     const overlayUid = overlays.get(overlays.getNpc(42))?.widget?.uid;
     retireNpcHighlight(client, 42, manager);

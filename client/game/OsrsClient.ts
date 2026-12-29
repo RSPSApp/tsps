@@ -367,7 +367,7 @@ import { ClientGroundItemStack, GroundItemStore } from "./data/ground/GroundItem
 import { PlayerEcs } from "./ecs/PlayerEcs";
 import { ModelHighlightManager } from "./highlights/ModelHighlightManager";
 import { EntityOverlayManager } from "./highlights/EntityOverlayManager";
-import { retireNpcHighlight } from "./highlights/npcHighlightDraw";
+import { retireNpcHighlight, syncNpcHighlightName } from "./highlights/npcHighlightDraw";
 import { clientOwnedOps } from "./menu/ClientOwnedOps";
 import { TileHighlightManager } from "./highlights/TileHighlightManager";
 import { PlayerInteractionSystem } from "./interactions/PlayerInteractionSystem";
@@ -8703,6 +8703,7 @@ export class OsrsClient {
 
         for (const spawn of decoded.spawns) {
             this.spawnNpcBinary(spawn, payload.loopCycle | 0);
+            if (continuing.has(spawn.npcId | 0)) syncNpcHighlightName(this, spawn.npcId | 0);
         }
 
         for (const move of decoded.movements) {

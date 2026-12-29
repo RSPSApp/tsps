@@ -125,6 +125,14 @@ export class EntityOverlayManager {
         return child;
     }
 
+    setNpcName(npcUid: number, text: string): void {
+        const overlay = this.get(this.getNpc(npcUid));
+        if (!overlay) return;
+        for (const child of overlay.children.values()) {
+            if (child) child.text = String(text ?? "");
+        }
+    }
+
     npcNameLabels(): Array<{ npcUid: number; text: string; color: number; fontId: number }> {
         const out: Array<{ npcUid: number; text: string; color: number; fontId: number }> = [];
         for (const overlay of this.overlays.values()) {

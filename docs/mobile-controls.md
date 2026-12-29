@@ -99,7 +99,8 @@ The name sits just above the NPC, with the same black shadow as other overhead t
 A tagged NPC on a boat deck keeps that name; the renderer projects it with the actor.
 The tile highlight starts on the NPC's southwest tile, then covers its size.
 When that NPC despawns, its Tag and name overlay leave with it, so a later NPC at the
-same index does not inherit them. Tag-All groups stay.
+same index does not inherit them. Tag-All groups stay. A type change of the same
+index keeps the Tag and redraws the name for the new form.
 Tile flag bit 3 fills the tile; bit 1 alone is outline only. The cache default highlight
 colour is struct 318 param 1230. Display all NPC names (varbit 14178) uses the same
 fonts and struct 324's default colour. No rsprox capture of 892, 601 or 891 was found,

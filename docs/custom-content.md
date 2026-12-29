@@ -257,7 +257,7 @@ An installed plugin can't `require` server files. These are the ways in, each fo
 | A shop | `api.registerDefinitionSource`, then `core.ShopManager.open(player, shopId)` |
 | An interface | `api.registerCustomInterface`, [interfaces.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/interfaces.md) |
 | A skill | `core.Skill.register(definition)` in `register` |
-| A quest in the quest list | `registerQuest({ ..., list: { rowId, members, difficulty, length } })` of the service `quests`; `rowId` from 70000, and it never changes. The name is new too, and `varpId` has the progress |
+| A quest in the quest list | `registerQuest({ ..., list: { rowId, members, difficulty, length } })` of the service `quests`; `rowId` from 70000, and it never changes. The name is new too, and `varpId` has the progress. Free for plugins are 7956 to 7989: the game's own end far below, and TSPS uses 7900 to 7955 and 7990 to 7999 |
 | Herbs and potions, crops, box trap creatures, pets | [Services](#services) |
 | Something in the client | [Client content](#client-content) |
 

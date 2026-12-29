@@ -21,7 +21,7 @@ const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { setSeatedPose } = require("../dist/game/model/SeatedPose");
 const { characterListFor } = require("../plugins/accounts/characters/Picker.Characters");
-const { listQuest, listedQuests, metadata } = require("../plugins/quests/QuestList.QuestRuntime");
+const { listQuest, listedQuests, metadata, questMetadata } = require("../plugins/quests/QuestList.QuestRuntime");
 
 /** Answers an event for as long as `during` runs. */
 function answering(t, name, answer, during) {
@@ -110,6 +110,22 @@ test("a listed quest has one number for server and client, and one that can't be
   for (const { rowId, id } of listedQuests(CacheDefinitions)) assert.equal([...metadata(CacheDefinitions).values()].find((row) => row.id[0] === id).rowId, rowId);
 });
 
+test("the journal button opens the quest of its own row, also when a plugin's quest has the same name", (t) => {
+  t.mock.method(console, "error", () => {});
+  const { registerQuest, openQuestJournal } = require("../plugins/quests/QuestRuntime"), opened = [];
+  const nothing = new Proxy({}, { get: () => () => nothing }), api = new Proxy({ core: { CacheDefinitions } }, { get: (own, name) => own[name] ?? (() => {}) });
+  const quest = (key, name, rowId) => registerQuest(api, { key, name, varpId: 4001, readStage: () => 1, writeStage() {}, buildJournal: () => { opened.push(key); return ["A line."]; }, ...(rowId && { list: { rowId } }) });
+  const idOf = (name) => [...metadata(CacheDefinitions).values()].find((row) => row.displayname[0] === name).id[0];
+  quest("real", "Sheep Shearer");
+  const refused = quest("refused", "Sheep Shearer", 70910);
+  quest("own", "Testing buttons", 70911);
+  const player = { getPacketSender: () => new Proxy({}, { get: (_own, name) => (name === "isChatboxHeld" ? () => false : () => nothing) }), getAttribute: () => 0 };
+  openQuestJournal(player, idOf("Sheep Shearer"));
+  openQuestJournal(player, idOf("Testing buttons"));
+  assert.deepEqual(opened, ["real", "own"]);
+  assert.equal(questMetadata(refused, CacheDefinitions), undefined);
+});
+
 test("the character picker counts plugins' skills, without a change to the save", () => {
   const skill = Skill.register({ key: "PICKED", name: "Picked", clientId: 59, combat: { share: 0.5 } });
   const { Skills } = require("../dist/game/content/skill/SkillManager");
@@ -128,12 +144,13 @@ test("the character picker counts plugins' skills, without a change to the save"
 });
 
 test("a combat skill without an icon still has the client take its level from the server", () => {
+  Skill.register({ key: "ICONLESS", name: "Iconless", clientId: 58, combat: { share: 0.5 } });
   let start, login; const sent = [];
   ClientContent.register({ core: { Skill, CacheDefinitions, encodeContentData }, emitCustomEvent() {}, onServerStartup: (run) => { start = run; }, onPlayerLogin: (run) => { login = run; } });
   start();
   login({ player: { getPacketSender: () => ({ sendContentData: (_, [{ rows }]) => sent.push(...rows) }) } });
-  assert.ok(sent.some((row) => row.kind === "combatSkill" && row.clientId === 59));
-  assert.ok(!sent.some((row) => row.kind === "skill" && row.clientId === 59));
+  assert.ok(sent.some((row) => row.kind === "combatSkill" && row.clientId === 58));
+  assert.ok(!sent.some((row) => row.kind === "skill" && row.clientId === 58));
 });
 
 test("getting off a seat gives back the pose from before, and leaves a newer one alone", () => {

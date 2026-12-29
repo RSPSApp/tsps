@@ -55,9 +55,13 @@ function listedQuests(cache) {
   metadata(cache);
   return listed.filter(quest => quest.id !== undefined);
 }
-/** A registered quest's row in the cache quest table (matched by display name), or undefined. */
+/**
+ * A registered quest's row in the cache quest table (matched by display name), or undefined. One with a `list` only has the row that it
+ * brought: when that was left out, the row under its name is another quest's, and so are its journal and progress.
+ */
 function questMetadata(quest, cache) {
-  return metadata(cache).get(normalize(quest.name));
+  const row = metadata(cache).get(normalize(quest.name));
+  return quest.list && row?.rowId !== quest.list.rowId ? undefined : row;
 }
 /** Native 399:7 children use the cache id column, independent of visual order or filters. */
 function nativeQuestIndex(quests, cache) {

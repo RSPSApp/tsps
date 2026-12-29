@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { seats } from "../content/Air";
+import { setCombatLevel, varbitForScript } from "../content/CombatLevel";
 import { loadPluginContent } from "../content/PluginContent";
 import { addQuestRows } from "../content/Quests";
 import { seatedAction } from "../content/Seats";
 import { skillsTab } from "../content/SkillsTab";
+import { VARBIT_COMBATLEVEL_TRANSMIT, VARC_COMBAT_LEVEL } from "../common/vars";
+import { VarManager } from "../rs/config/vartype/VarManager";
 
 // What the client makes of plugins' rows (client/content/).
 
@@ -54,6 +57,30 @@ const client: any = ((globalThis as any).__osrsClient = {});
     client.skillsMap.set(0, { currentLevel: 3, baseLevel: 3, xp: 0 });
     assert.equal(shows("Total level: 49"), "Total level: 50");
     assert.equal(shows("Total level: 50"), "Total level: 50");
+}
+
+// The game's scripts get the whole combat level, also when the varbit is too small for it, and hear of each new one.
+{
+    const PACKED = 2, OTHER = 2000, vars = new VarManager({ load: (id: number) => (id === VARBIT_COMBATLEVEL_TRANSMIT ? { baseVar: 1, startBit: PACKED, endBit: PACKED + 6 } : undefined) } as any);
+    let heard = 0;
+    vars.setVarp(1, OTHER << 16 | 1);
+    vars.onVarpChange = (id) => { heard += Number(id === 1); };
+    loadPluginContent([{ kind: "reset" }, { kind: "combatSkill", clientId: 60 }]);
+    for (const [level, packed] of [[126, 126], [127, 127], [128, 127], [137, 127], [138, 127], [126, 126]]) {
+        const before = heard;
+        setCombatLevel(vars, level);
+        assert.equal(varbitForScript(vars, VARBIT_COMBATLEVEL_TRANSMIT), level);
+        assert.equal(vars.getVarcInt(VARC_COMBAT_LEVEL), level);
+        assert.equal(vars.getVarbit(VARBIT_COMBATLEVEL_TRANSMIT), packed);
+        assert.equal(vars.getVarp(1) & ~(127 << PACKED), OTHER << 16 | 1, "its neighbours are left alone");
+        assert.equal(heard, before + 1, `level ${level} is heard once`);
+        setCombatLevel(vars, level);
+        assert.equal(heard, before + 1, "the same level again is no news");
+    }
+    // Without such a skill the varbit is all there is.
+    loadPluginContent([{ kind: "reset" }]);
+    vars.setVarcInt(VARC_COMBAT_LEVEL, 50);
+    assert.equal(varbitForScript(vars, VARBIT_COMBATLEVEL_TRANSMIT), 126);
 }
 
 console.log("plugin content: ok");

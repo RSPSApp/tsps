@@ -73,7 +73,6 @@ import {
 } from "../runelite/api/gameval/ObjectID";
 import {
     TRANSMIT_VARPS,
-    VARBIT_COMBATLEVEL_TRANSMIT,
     VARBIT_LEAGUE_MAGIC_MASTERY,
     VARBIT_LEAGUE_MELEE_MASTERY,
     VARBIT_LEAGUE_RANGED_MASTERY,
@@ -95,7 +94,6 @@ import {
     VARBIT_MOUSECAM_DISABLED,
     VARBIT_WORLDSWITCHER_DISABLE_CONFIRMATION,
     VARBIT_STAMINA_ACTIVE,
-    VARC_COMBAT_LEVEL,
     VARC_ACTIVE_TAB,
     VARP_AREA_SOUNDS_VOLUME,
     VARP_ATTACK_STYLE,
@@ -385,6 +383,7 @@ import { PlayerMovementSync } from "./movement/PlayerMovementSync";
 import { NpcInstanceFlushController } from "./npc/NpcInstanceFlushController";
 import { ClientPluginManager } from "./plugins/ClientPluginManager";
 import { flyerOf } from "../content/Air";
+import { setCombatLevel } from "../content/CombatLevel";
 import { rowsOf } from "../content/PluginContent";
 import { createHelmSteeringDeps, handleTileClick, headingIndexToward, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
 import { headingIndicator } from "./sailing/HeadingIndicator";
@@ -5399,9 +5398,7 @@ export class OsrsClient {
 
     private setOwnCombatLevel(level: number): void {
         ClientState.localPlayerCombatLevel = level;
-        // The summary's script (account_summary_update_combatlevel) reads the varcint, the combat tab's (combat_interface_setup) the varbit.
-        this.varManager?.setVarcInt(VARC_COMBAT_LEVEL, level);
-        this.varManager?.setVarbit(VARBIT_COMBATLEVEL_TRANSMIT, level);
+        if (this.varManager) setCombatLevel(this.varManager, level);
     }
 
     clearSelectedSpell(): void {

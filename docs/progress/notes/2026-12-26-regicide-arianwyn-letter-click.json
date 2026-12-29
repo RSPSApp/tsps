@@ -1,0 +1,28 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-26, branch fix/regicide-rsprox-parity: Talk-to on Arianwyn with Lord Iorwerth's message open closes it and goes on with 'I had no idea!', as rsprox.com 8085242c3b824818850ad2ace1237307 shows (t6124-t6125); it used to begin her talk again. The same once the letter has been read and her chat closed (ours). See also bc569379 t8438–8439 for Talk-to and f62310d8 t2929–2948 for the letter and continuation.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "uncovered": [
+          "The road and item rechecks while a window is open and re-reading after closing the letter are local recovery choices."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:f62310d81d9a4cc683d168777d967000",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 500",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Arianwyn’s letter followed by the player line at t2929–2948."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f62310d81d9a4cc683d168777d967000/?from=2411&to=3103"
+          }
+        ]
+      }
+    ]
+  }
+}

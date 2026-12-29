@@ -1,0 +1,63 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-27, branch fix/regicide-rsprox-parity: the cave box waits for Continue (8085242c t2140-2143) and a crossing finished at shutdown clears its fade. An arrival box yields to another menu and delayed overlay removal targets the original mount. Interruption behaviour is inferred. Continue also closes the box at bc569379 t4018 and f62310d8 t2191.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/regicide/README.md",
+          "date": "2026-12-27"
+        },
+        "notes": "The cave exit message waits for Continue before Idris speaks. The road encounter and catapult use the existing quest stages. The pass itself belongs to Underground Pass. Quest-owned chatboxes yield to other windows.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Return trips, the 33-tick approach, walk-on sticks and five-failure caps are not implemented here. The two recorded Idris starts differ. Following a moving player is not established.",
+          "Overlay 174 closes with message 229 on Continue after 3, 5 and 3 ticks (8085242c t2140–2143, bc569379 t4013–4018, f62310d8 t2188–2191). Busy 12393 drops on Continue in the first and third runs. Here busy is already clear when the arrival message appears. The overlay closes two ticks later even if the message is still waiting.",
+          "Preserving covers on arrival and finishing the crossing at shutdown are local choices."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Cave exit box t2140, Continue t2143."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=2138&to=6152"
+          },
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Cave exit box t4013, Continue t4018."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/bc569379cf424414a50ea90176dae961/?from=3978&to=8135"
+          },
+          {
+            "id": "rsprox.com:f62310d81d9a4cc683d168777d967000",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 500",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Cave exit box t2188, Continue t2191."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f62310d81d9a4cc683d168777d967000/?from=2150&to=2474"
+          }
+        ]
+      }
+    ]
+  }
+}

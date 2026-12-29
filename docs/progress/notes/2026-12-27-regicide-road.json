@@ -1,0 +1,29 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-27, branch fix/regicide-rsprox-parity: Arianwyn waits for a window to clear and rechecks the road and the message before speaking. Removing her or the King's Messenger retires the interrupted conversation and allows a retry. No public recording of interruption. At 8085242c t6082–6087 the player clicks during a different approach.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "uncovered": [
+          "Retiring removed road and delivery actors and retrying the conversation are local choices.",
+          "At 8085242c t6082 Arianwyn appears at (2592,3297) facing the player at (2588,3296). She walks west three tiles, receives Talk-to at t6085, faces the player again at t6086 and speaks at t6087. Here she spawns at (x+3,y), walks southwest then west to (x+1,y-1) and checks automatically after four ticks whether she can speak. The recording does not establish that delay or what happens without a click."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Arianwyn approaches from (2592,3297) in three westward steps, with Talk-to at t6085 and speech at t6087 (t6082–6087)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=2138&to=6152"
+          }
+        ]
+      }
+    ]
+  }
+}

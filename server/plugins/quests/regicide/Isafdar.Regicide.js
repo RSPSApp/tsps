@@ -108,7 +108,19 @@ function register(api, common, talk) {
   const stage = (player) => common.stage(player);
   const agility = (player) => player.getSkillManager().getCurrentLevel(Skill.AGILITY);
   const xy = (location) => [location.x ?? location.getX(), location.y ?? location.getY(), location.z ?? location.getZ?.() ?? 0];
-  const statement = (player, text, canContinue) => StatementDialogue.send(player, text, canContinue);
+  function journey(player, text) {
+    const owner = {}, sender = player.getPacketSender();
+    return {
+      show: () => {
+        if (common.guard.clear(player)) sender.withChatboxOwner(owner, () => StatementDialogue.send(player, text, false));
+      },
+      close: () => common.guard.close(player, owner),
+      settle: () => {
+        if (common.guard.room(player, owner)) common.mesbox(player, text);
+        else common.guard.close(player, owner);
+      },
+    };
+  }
   const areaSound = (id, [x, y, z], radius = 5) => api.core.Sounds?.playAreaSound?.({ soundId: id, x, y, level: z, radius });
 
   // ---- the well and the cave exit ------------------------------------------------------------
@@ -116,12 +128,14 @@ function register(api, common, talk) {
   const EXIT_TEXT = "You exit the cave...";
 
   function travelWell(player) {
+    const box = journey(player, WELL_TEXT);
+    let portal;
     const sender = player.getPacketSender();
     common.later(player, 1, () => {
       if (stage(player) >= STAGE.STARTED) common.setFlag(player, "DOWN_WELL");
       common.minimap(player, true);
-      statement(player, WELL_TEXT, false);
-      sender.mountSubInterface(ATMOSPHERE_UID, PORTAL.OVERLAY, 1, { postScripts: [{
+      box.show();
+      portal = sender.mountSubInterface(ATMOSPHERE_UID, PORTAL.OVERLAY, 1, { postScripts: [{
         scriptId: PORTAL.OPEN_SCRIPT,
         args: [(PORTAL.OVERLAY << 16) | 1, (PORTAL.OVERLAY << 16) | 2, PORTAL.MODEL, PORTAL.COLOUR, -1, -1],
       }] });
@@ -136,28 +150,32 @@ function register(api, common, talk) {
       sender.sendClientScript(PORTAL.REMOVE_SCRIPT, (PORTAL.OVERLAY << 16) | 1, (PORTAL.OVERLAY << 16) | 2, -1, -1);
     });
     common.later(player, 4, () => {
-      sender.closeSubInterface(ATMOSPHERE_UID);
+      if (portal) sender.closeSubInterfaceMount(portal);
       common.busy(player, false);
-      common.mesbox(player, WELL_TEXT);
+      box.settle();
     });
   }
 
   function leaveCave(player) {
-    statement(player, EXIT_TEXT, false);
+    const box = journey(player, EXIT_TEXT);
+    box.show();
+    let fade;
     common.run(player, [
       { anim: SEQ.LONGCRAWL },
-      { run: () => common.fade(player, FADE.TO_BLACK) },
+      { run: () => { fade = common.fade(player, FADE.TO_BLACK); } },
       { sound: SOUND.climbing_loop, loops: 4, delay: 4 },
       { wait: 2 },
       { tele: TILE.EXIT_LANDING },
       { face: TILE.EXIT_FACE },
       { wait: 2 },
-      { run: () => {
-        common.fade(player, FADE.FROM_BLACK, { close: 2 });
-        common.mesbox(player, EXIT_TEXT);
-        common.later(player, IDRIS_DELAY, () => meetIdris(player));
-      } },
-    ], { busyVarbit: true });
+    ], { busyVarbit: true, onFinish: (completed) => {
+      // A called-off stop lands the player but skips the remaining run steps.
+      const sender = player.getPacketSender();
+      if (fade && sender.getSubInterfaceAt(ATMOSPHERE_UID) === fade) common.fade(player, FADE.FROM_BLACK, { close: 2 });
+      if (!completed) return box.close();
+      box.settle();
+      common.later(player, IDRIS_DELAY, () => meetIdris(player));
+    } });
   }
 
   // ---- Idris, Morvran and Essyllt ------------------------------------------------------------
@@ -172,8 +190,9 @@ function register(api, common, talk) {
   function removeElves(player) {
     const out = elves.get(player);
     if (!out) return;
-    for (const npc of Object.values(out)) if (npc) api.removeNpc(npc);
     elves.delete(player);
+    common.guard.retire(player, Object.values(out));
+    for (const npc of Object.values(out)) if (npc?.isRegistered()) api.removeNpc(npc);
   }
 
   /** t1087: two tiles north-east of the player, walking up to the tile north of them; he speaks two ticks on. */
@@ -183,14 +202,29 @@ function register(api, common, talk) {
     if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
     if (!idris) return;
-    elves.set(player, { idris });
+    const scene = { idris }, serial = player.getTeleportSerial();
+    elves.set(player, scene);
+    const watch = () => {
+      if (elves.get(player) !== scene || stage(player) !== STAGE.STARTED) return;
+      if (player.getTeleportSerial() !== serial) {
+        removeElves(player);
+        if (inExitArea(player.getLocation())) login({ player });
+        return;
+      }
+      if (!Object.values(scene).every((npc) => !npc || common.present(player, npc))) return removeElves(player);
+      common.later(player, 1, watch);
+    };
+    common.later(player, 1, watch);
     common.walkNpc(idris, [at.getX(), at.getY() + 1]);
     common.later(player, 2, () => {
-      if (elves.get(player)?.idris !== idris || stage(player) !== STAGE.STARTED) return;
-      // Died or teleported in the wait: the scene is dropped, and coming back to the exit starts it again.
-      if (!common.present(player, idris)) return removeElves(player);
-      idris.setPositionToFace?.(player.getLocation());
-      talk.play(player, NPC.IDRIS, talk.V.ELVES, idris);
+      common.whenClear(player, idris, {
+        on: () => elves.get(player) === scene && !scene.essyllt && stage(player) === STAGE.STARTED,
+        gone: () => removeElves(player),
+        speak: () => {
+          idris.setPositionToFace?.(player.getLocation());
+          talk.play(player, NPC.IDRIS, talk.V.ELVES, idris);
+        },
+      });
     });
   }
 
@@ -210,7 +244,8 @@ function register(api, common, talk) {
    */
   function elvesTalk({ player, npc }) {
     const out = elves.get(player);
-    if (out?.idris) {
+    if (!out || !Object.values(out).includes(npc) || (out.idris && out.essyllt)) return;
+    if (out.idris) {
       talk.play(player, NPC.IDRIS, talk.V.ELVES, out.idris);
       return;
     }
@@ -221,42 +256,42 @@ function register(api, common, talk) {
       });
       return;
     }
-    removeElves(player);
-    meetIdris(player, true);
-    if (!elves.has(player)) talk.play(player, NPC.IDRIS, talk.V.ELVES, npc);
   }
 
   /** t1095-t1100, raised by Talk when Idris's second line is continued. */
-  function idrisAttacked({ player }) {
+  function idrisAttacked({ player, npc }) {
     const out = elves.get(player);
     const idris = out?.idris;
-    if (!idris) return;
+    if (!idris || idris !== npc || out.essyllt || !common.present(player, idris)) return;
     const at = player.getLocation();
     const [px, py] = [at.getX(), at.getY()];
     const essyllt = spawn(player, NPC.ESSYLLT, [px - 4, py - 3, 0]);
     const morvran = spawn(player, NPC.MORVRAN, [px + 1, py + 5, 0]);
     Object.assign(out, { essyllt, morvran });
-    common.closeChat(player);
-    if (essyllt) shoot(essyllt, idris, 66);
-    if (morvran) shoot(morvran, idris, 71);
+    if (!essyllt || !morvran) return removeElves(player);
+    shoot(essyllt, idris, 66);
+    shoot(morvran, idris, 71);
     common.later(player, 1, () => {
+      if (elves.get(player) !== out) return;
       idris.addTickHit(new HitDamage(28, HitMask.RED));
       idris.addTickHit(new HitDamage(23, HitMask.RED));
       common.walkNpc(essyllt, [px - 1, py + 1]);
       common.walkNpc(morvran, [px - 1, py + 2]);
     });
-    common.later(player, 2, () => idris.performAnimation(new Animation(SEQ.DEATH)));
+    common.later(player, 2, () => elves.get(player) === out && idris.performAnimation(new Animation(SEQ.DEATH)));
     common.later(player, 4, () => {
+      if (elves.get(player) !== out) return;
       api.removeNpc(idris);
       out.idris = null;
     });
     common.later(player, 5, () => {
-      if (stage(player) !== STAGE.STARTED || elves.get(player) !== out) return;
-      if (!common.present(player, morvran ?? essyllt)) return removeElves(player);
-      for (const npc of [essyllt, morvran]) npc?.setPositionToFace?.(player.getLocation());
-      talk.play(player, NPC.MORVRAN, talk.V.ELVES, morvran, (list) => {
-        const index = list.findIndex((step) => step.id === talk.STEP.IDRIS_KILLED);
-        return index >= 0 ? list.slice(index + 1) : list;
+      common.whenClear(player, morvran, {
+        on: () => elves.get(player) === out && stage(player) === STAGE.STARTED,
+        gone: () => removeElves(player),
+        speak: () => {
+          for (const npc of [essyllt, morvran]) npc.setPositionToFace?.(player.getLocation());
+          elvesTalk({ player, npc: morvran });
+        },
       });
     });
   }
@@ -273,7 +308,7 @@ function register(api, common, talk) {
     };
     from(out.essyllt, [-1, -2], [-3, -4], [-6, -4]);
     from(out.morvran, [-2, -2], [-2, -3], [-3, -3], [-5, -4]);
-    common.later(player, ELVES_LEAVE_TICKS, () => removeElves(player));
+    common.later(player, ELVES_LEAVE_TICKS, () => elves.get(player) === out && removeElves(player));
   }
 
   // ---- the footprints -------------------------------------------------------------------------

@@ -1,0 +1,14 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-26, branch fix/regicide-rsprox-parity: Lord Iorwerth hands out another crystal pendant, Big Book of Bangs or message only when the player has none left: one on the ground, in a grave, at Death's Office or with an item retrieval service now counts beside one carried, worn or banked. With the pendant still theirs he sends the player back to the tracker (ours); he used to give a second one for a banked one. Read from code and tested; no public recording asks him for a lost one.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "uncovered": [
+          "Iorwerth replaces an item only when none is left in the pack, worn, banked, on the ground, in a grave or at Death's Office; with the pendant still theirs he sends the player back to the tracker (ours)."
+        ]
+      }
+    ]
+  }
+}

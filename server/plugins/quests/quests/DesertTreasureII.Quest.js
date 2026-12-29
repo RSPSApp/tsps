@@ -7264,6 +7264,11 @@ module.exports = function registerDesertTreasureII(api) {
     if (inChapter(p, "leviathan") && [N.WIZARD_PERSTEN_5, N.WIZARD_PERSTEN_6, N.WIZARD_PERSTEN_7].includes(npcId)) {
       return handleBossTalk({ player: p, npcId, chapter: "leviathan" });
     }
+    // After the quest she tells the player to stop bothering them (Transcript:Captain Malleta,
+    // "standard-dialogue-after-completing-desert-treasure-ii") instead of the pre-completion talk.
+    if (quest.isComplete(p) && npcId === N.CAPTAIN_MALLETA) {
+      return startTranscript(api, p, npcId, "Captain Malleta", "standard-dialogue-after-completing-desert-treasure-ii");
+    }
     if (inChapter(p, "sucellus") && npcId === N.CAPTAIN_MALLETA) return talk(p, npcId, "duke-sucellus-of-the-sixth-legion-talking-to-captain-malleta");
     if (inChapter(p, "whisperer") && [N.KETLA, N.KETLA_2].includes(npcId)) {
       const state = p.getAttribute(LASSAR) ?? {};

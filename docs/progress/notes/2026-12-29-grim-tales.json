@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Grim Tales",
+  "note": "2026-12-29, branch fix/grim-tales: Miazrqa only accepts a pendant the player is carrying, and talking to the figure in the drain pipe works. Verified by server/tests/grim-tales-drain-pipe.test.cjs, server/tests/grim-tales-lost-pendant.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/grim-tales-drain-pipe.test.cjs",
+    "server/tests/grim-tales-lost-pendant.test.cjs"
+  ]
+}

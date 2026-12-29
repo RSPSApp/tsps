@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Staves",
+  "note": "2026-12-29: the ancient sceptres require 50 Attack, 60 Strength and 75 Magic to wield. The main entries (28260-28266) carry that, but the duplicate entries (25489 blood, 25490 ice, 25491 smoke, 25492 shadow) had no requirements in item-gameplay.json, so anyone could wield those forms. Verified by server/tests/ancient-sceptre-requirements.test.cjs through the real equip path (refused below each level, equips at 50/60/75, for every entry). Wiki-verified per sceptre page; no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/ancient-sceptre-requirements.test.cjs"
+  ]
+}

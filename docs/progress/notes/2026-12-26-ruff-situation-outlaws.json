@@ -1,5 +1,58 @@
 {
   "item": "Quests/A Ruff Situation",
-  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The outlaws' scene and the third puppy's have the recorded ticks, tiles, camera, animations and sounds, down to the step north after the rescue. The dog tells her talk again when clicked after it. No status change.",
-  "implementedIn": []
+  "note": "2026-12-26, branch review/ruff-situation-part2-r3: The outlaws' scene and the third puppy's use recorded movement, turns, camera shots, animations and sounds, down to the step north after the rescue. The dog tells her talk again when clicked after it. rsprox.com:669f0e7b69064cc08e0d278cd38744bd Outlaws t3104-3165 and rescue t3238-3259. rsprox.com:888015630a794f03acbd58de3a13f651 Outlaws t1423-1484 and rescue t1525-1547. No status change.",
+  "implementedIn": [],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Outlaws t3104-3165 and rescue t3238-3259."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=2267&to=3303"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Outlaws t1423-1484 and rescue t1525-1547."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=558&to=1591"
+          }
+        ],
+        "uncovered": [
+          "Advancing a save at exactly stage 100 to 105 from the dog is a server choice. Neither recording shows a save at that stage.",
+          "At A3107/3240 and B1426/1527 the server omits five zero-valued camera-shake channels, player headbar removals and sequence resets. The headbar removal and sequence reset also differ on return at A3257/B1544.",
+          "Part 3 starts at the combat handoff (A3164–3165/B1483–1484). Live brings back dog 16530 and puppy 16533. The dog steps north, growls, plays sequence 4776 and synth 12127 and engages outlaw 16528. Here the private cast disappears, dog 16504 returns to camp and only the two fighters spawn at the encounter. Combat, the final hand-in and the shelter remain separate."
+        ],
+        "notes": "The player faces west at outlaw entry (A3106/B1425), follows the speakers, faces north at combat (A3164/B1483) and west on rescue return (A3257/B1544). The outlaws turn from the puppy to the player. Player and dog face the puppy at A3240/B1527. Login resumes these scenes only on staging or scripted route tiles.",
+        "removeUncovered": [
+          "Recorded walks, private scene timing, player facings, replacement fade protection outside the goblins and location-aware scene login are not built."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "removeUncovered": [
+          "Recorded shelter choreography and delayed scroll not built. If the talk after the rescue is left at stage 105, clicking the dog only gives her two reminder lines and Talia starts the walk to the shelter again; the route does not stall."
+        ],
+        "notes": "If the talk after the rescue is left at stage 105, the dog tells it again when clicked and Talia starts the shelter scene.",
+        "uncovered": [
+          "Recorded shelter choreography and delayed scroll are still missing."
+        ]
+      }
+    ]
+  }
 }

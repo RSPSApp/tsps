@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2026-12-29, branch fix/god-item-odd-names: The full Saradomin's blessed sword counts as a Saradomin item in the God Wars Dungeon and the uncharged toxic staff as a Zamorak one, like the other version of each. Verified by server/tests/god-wars-dungeon.test.cjs. Task statuses unchanged."
+}

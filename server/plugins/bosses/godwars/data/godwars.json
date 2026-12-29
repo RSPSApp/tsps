@@ -72,7 +72,7 @@
       "bodyguards": [2206, 2207, 2208],
       "followers": [[2205, 2214]],
       "protectionItems": [
-        "Saradomin godsword", "The dogsword", "Saradomin sword", "Staff of Light", "Saradomin's blessed sword", "Saradomin staff",
+        "Saradomin godsword", "The dogsword", "Saradomin sword", "Staff of Light", "Saradomin's blessed sword", "Sara's blessed sword (full)", "Saradomin staff",
         "Saradomin crozier", "Saradomin mjolnir", "Hallowed hammer", "Holy Scythe of Vitur", "Holy ghrazi rapier",
         "Holy sanguinesti staff", "Sunspear", "Holy book", "Saradomin kiteshield", "Saradomin d'hide shield",
         "Hallowed focus", "Rondache", "Saradomin coif", "Saradomin mitre", "Saradomin full helm", "Saradomin halo",
@@ -99,7 +99,7 @@
       "followers": [[3129, 3141], [3159, 3161]],
       "protectionItems": [
         "Zamorak godsword", "The dogsword", "Zamorakian spear", "Zamorakian hasta", "Zamorak staff", "Zamorak crozier",
-        "Zamorak mjolnir", "Staff of the Dead", "Staff of Light", "Staff of Balance", "Toxic Staff of the Dead",
+        "Zamorak mjolnir", "Staff of the Dead", "Staff of Light", "Staff of Balance", "Toxic Staff of the Dead", "Toxic staff (uncharged)",
         "Dragon hunter lance", "Thammaron's sceptre (a)", "Thammaron's sceptre", "Accursed sceptre (a)",
         "Accursed sceptre", "Viggora's chainmace", "Ursine chainmace", "Inquisitor's mace", "Unholy book",
         "Zamorak kiteshield", "Zamorak d'hide shield", "Zamorak coif", "Zamorak mitre", "Elder chaos hood",

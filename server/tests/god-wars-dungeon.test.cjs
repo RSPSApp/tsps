@@ -59,6 +59,11 @@ test("the Wiki's protection items count for their god, not for a god named insid
   assert.equal(Common.isGodItem(saradomin, 1718, "Holy symbol"), true);
   assert.equal(Common.isGodItem(bandos, 20232, "War blessing"), true);
   assert.equal(Common.isGodItem(armadyl, 22550, "Craw's bow (u)"), true);
+  // The other version of a listed item, under a name of its own (Wiki: the same page).
+  assert.equal(Common.isGodItem(saradomin, 12809, "Saradomin's blessed sword"), true);
+  assert.equal(Common.isGodItem(saradomin, 12808, "Sara's blessed sword (full)"), true);
+  assert.equal(Common.isGodItem(zamorak, 12904, "Toxic Staff of the Dead"), true);
+  assert.equal(Common.isGodItem(zamorak, 12902, "Toxic staff (uncharged)"), true);
   assert.equal(Common.isGodItem(zamorak, 3842, "Unholy book"), true);
   assert.equal(Common.isGodItem(saradomin, 3842, "Unholy book"), false);
   assert.equal(Common.isGodItem(armadyl, 28537, "Corrupted armadyl godsword"), false);

@@ -13,7 +13,9 @@
  * Multisampling. A pipeline's sample count must match the pass it draws in, and MSAA is a
  * runtime setting (the GPU plugin), so every pipeline that draws in the world pass is created
  * through `createScenePipeline` and swapped for its twin with `withSampleCount` at draw time.
- * Twins are built on first use and kept; their shaders are compiled by then.
+ * Twins are built on first use and kept; their shaders are compiled by then. A handle made with
+ * `warmTwin` (117 HD's, which is drawn multisampled by default) also gets its twin compiled in the
+ * background, so switching the setting on in play does not build them all in one frame.
  */
 
 /** WebGPU core only has 1 and 4 samples. */
@@ -53,8 +55,31 @@ function afterSameShader(descriptor: GPURenderPipelineDescriptor, compile: () =>
     return queued;
 }
 
+function twinDescriptor(descriptor: GPURenderPipelineDescriptor): GPURenderPipelineDescriptor {
+    return {
+        ...descriptor,
+        label: `${descriptor.label ?? "scene pipeline"} msaa`,
+        multisample: { count: WEBGPU_MSAA_SAMPLES },
+    };
+}
+
+/** Not waited for by `scenePipelinesCompiled`: the world does not need the twin to be drawn. */
+function compileTwin(entry: Entry): void {
+    void entry.device.createRenderPipelineAsync(twinDescriptor(entry.descriptor)).then(
+        (pipeline) => {
+            entry.twin ??= pipeline;
+        },
+        // `withSampleCount` still builds it on draw.
+        () => undefined,
+    );
+}
+
 /** A single-sampled world-pass pipeline that can later be drawn multisampled. */
-export function createScenePipeline(device: GPUDevice, descriptor: GPURenderPipelineDescriptor): ScenePipeline {
+export function createScenePipeline(
+    device: GPUDevice,
+    descriptor: GPURenderPipelineDescriptor,
+    warmTwin = false,
+): ScenePipeline {
     const handle = { label: descriptor.label ?? "scene pipeline" } as ScenePipeline;
     const entry: Entry = { device, descriptor };
     entries.set(handle, entry);
@@ -66,6 +91,7 @@ export function createScenePipeline(device: GPUDevice, descriptor: GPURenderPipe
                 (pipeline) => {
                     // A draw may have built it synchronously meanwhile; that one is in use.
                     entry.single ??= pipeline;
+                    if (warmTwin && !entry.twin) compileTwin(entry);
                 },
                 (error) => {
                     // The synchronous path still builds it on draw. One line per device: a lost
@@ -99,9 +125,5 @@ export function withSampleCount(pipeline: ScenePipeline | GPURenderPipeline, sam
             multisample: { count: 1 },
         }));
     }
-    return (entry.twin ??= entry.device.createRenderPipeline({
-        ...entry.descriptor,
-        label: `${entry.descriptor.label ?? "scene pipeline"} msaa`,
-        multisample: { count: WEBGPU_MSAA_SAMPLES },
-    }));
+    return (entry.twin ??= entry.device.createRenderPipeline(twinDescriptor(entry.descriptor)));
 }

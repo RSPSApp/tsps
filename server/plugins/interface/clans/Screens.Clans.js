@@ -341,9 +341,10 @@ function openForm(player, clan, editing = null) {
   const form = editing
     ? { ...editing }
     : { world: Core.worldNumber(), type: 0, activity: 0, subtype: 0, date: Core.runeDay(), duration: 1, time: 720, rank: -1 };
-  eventForms.set(player, { form, editing });
+  const slot = editing ? clan.events.indexOf(editing) + 1 : 0;
+  eventForms.set(player, { form, editing, slot });
   const sender = player.getPacketSender();
-  sender.sendVarbit(EDIT_SLOT_VARBIT, editing ? clan.events.indexOf(editing) + 1 : 0);
+  sender.sendVarbit(EDIT_SLOT_VARBIT, slot);
   sendForm(player, form);
   sender.sendSubInterface(MODAL_UID, CREATE_GROUP, 0);
 }
@@ -381,6 +382,12 @@ function parseTime(text) {
 
 function changeField(player, form) {
   sendForm(player, form);
+  const state = eventForms.get(player);
+  const sender = player.getPacketSender();
+  // The chatbox option picker closes every sub-interface when it answers, the form included.
+  if (!state || sender.isSubInterfaceOpen(CREATE_GROUP)) return;
+  sender.sendVarbit(EDIT_SLOT_VARBIT, state.slot);
+  sender.sendSubInterface(MODAL_UID, CREATE_GROUP, 0);
 }
 
 function clickForm(event) {

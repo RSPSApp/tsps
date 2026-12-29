@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-29, branch fix/horvik-claim: Talk-to Horvik with an air rune and a pestle and mortar in the pack (and room for the platebody) now plays his corrupted-platebody claim: he takes the air rune and the pestle and mortar and gives a corrupted platebody, instead of the shop talk. Without either ingredient Talk-to keeps the ordinary shop talk and nothing is taken. Verified by server/tests/horvik-claim.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/horvik-claim: Talk-to Horvik with an air rune and a pestle and mortar in the pack (and room for the platebody) now plays his corrupted-platebody claim: he takes the air rune and the pestle and mortar and gives a corrupted platebody, instead of the shop talk. Without either ingredient Talk-to keeps the ordinary shop talk and nothing is taken. During One Small Favour's Horvik favour (stages 55-250) the quest owns his Talk-to instead and the claim stands down. Verified by server/tests/horvik-claim.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/Horvik.plugin.js",
     "server/tests/horvik-claim.test.cjs"

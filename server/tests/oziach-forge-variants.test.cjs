@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
+require("./helpers/isolated-plugin-runtime.cjs")("oziach-forge-variants");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");

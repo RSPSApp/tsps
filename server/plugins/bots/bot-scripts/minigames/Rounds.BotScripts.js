@@ -101,8 +101,8 @@ async function emptyReward({ sdk, log }, { reward, bank }, mine) {
   }
 }
 
-/** Ticks for someone to come into view, and to begin to speak. */
-const SEEN_TICKS = 4;
+/** Ticks for someone to come into view (they may have wandered off, or be back from the dead in a minute), and to begin to speak. */
+const SEEN_TICKS = 100;
 const ANSWER_TICKS = 20;
 
 /** Clicks through whatever is said, giving these answers where it is asked, until `done()`; whether that came true. */

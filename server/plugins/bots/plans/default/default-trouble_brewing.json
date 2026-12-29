@@ -1,7 +1,7 @@
 {
   "id": "default-trouble_brewing",
   "name": "Trouble Brewing (default setup)",
-  "description": "A cook who has done the quests, with nothing on them but the axe in their hands: Honest Jimmy takes nobody who carries anything.",
+  "description": "A cook who has done the quests, with an axe in their hands and one dose against the jungle's poison, drunk before setting out: Honest Jimmy takes nobody who carries anything.",
   "category": "minigames",
   "requires": {
     "scripts": [
@@ -30,7 +30,12 @@
         "equipment": [
           "Dragon axe"
         ],
-        "inventory": [],
+        "inventory": [
+          [
+            "Superantipoison(1)",
+            1
+          ]
+        ],
         "bank": []
       }
     }

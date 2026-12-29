@@ -13,7 +13,7 @@ const MOST_SIDE = 64;
 const SIGHT = 14;
 const TALK_TICKS = 80;
 const ENTER_TICKS = 30;
-const SEEN_TICKS = 4;
+const SEEN_TICKS = 100;
 const TRAVEL_TICKS = 3000;
 /** So long without a floor's end or a new floor, and the run is given up. */
 const LOST_TICKS = 700;

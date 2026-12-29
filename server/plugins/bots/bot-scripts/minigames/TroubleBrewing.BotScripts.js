@@ -22,12 +22,16 @@ const SPARE_LOGS = 1;
 const JOB_TICKS = 15;
 /** So long it leaves a tree or a mound that gave nothing. */
 const AVOID_TICKS = 60;
+const DRINK_TICKS = 5;
 
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const bag = (sdk, which) => sdk.client.read.getInventory(which);
 const count = (sdk, id) => bag(sdk, { notes: false }).filter((item) => item.id === id).reduce((sum, item) => sum + item.amount, 0);
 const slotOf = (sdk, id) => bag(sdk, { notes: false }).find((item) => item.id === id)?.slot;
 const room = (sdk) => BAG - bag(sdk).length;
+/** What it carries against poison, and what is left of it. */
+const cureIn = (sdk) => bag(sdk, { notes: false }).find(({ id }) => sdk.data.db.item(id)?.potion?.curesPoison);
+const vialIn = (sdk) => bag(sdk, { notes: false }).find(({ name }) => name === "Vial");
 const place = ([x, y]) => ({ x, y });
 const playing = (sdk, { field }) => { const { x, y } = sdk.client.read.getPlayer(); return x >= field.minX && x <= field.maxX && y >= field.minY && y <= field.maxY; };
 const waitingIn = (sdk, { bases }) => { const { x, y } = sdk.client.read.getPlayer(); return Object.values(bases).some(({ waiting: box }) => x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY); };
@@ -336,6 +340,18 @@ const troubleBrewing = {
       name: "wait for the game",
       when: ({ sdk, state }) => waitingIn(sdk, state.facts),
       run: ({ sdk }) => sdk.client.actions.waitForTicks(1),
+    },
+    {
+      name: "drink the cure",
+      when: ({ sdk }) => cureIn(sdk) !== undefined || vialIn(sdk) !== undefined,
+      // The jungle on the way there poisons, and nobody may carry a cure into the game: it is drunk before setting out.
+      async run({ sdk }) {
+        const { write } = sdk.client;
+        const cure = cureIn(sdk);
+        if (cure) write.useItem(cure.slot, "Drink");
+        else write.dropItem(vialIn(sdk).slot);
+        await until(sdk, () => (cure ? cureIn(sdk)?.id !== cure.id : vialIn(sdk) === undefined), DRINK_TICKS);
+      },
     },
     {
       name: "join a crew",

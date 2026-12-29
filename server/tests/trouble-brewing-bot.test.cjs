@@ -41,3 +41,13 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     assert.equal(first.player.getInventory().getValidItems().length, 0);
   });
 }
+
+test("it drinks its dose before it sets out: the jungle's poison does not take, and Honest Jimmy finds nothing on it", async (t) => {
+  const bot = await brewer(t, 1);
+  const { player } = bot;
+  assert.equal(player.getInventory().getValidItems().length, 1);
+  const immune = () => player.getCombat().getPoisonImmunityTimer().secondsRemaining();
+  await bot.runScript(SCRIPT, { games: 1 }, { maxTicks: 60, until: () => player.getInventory().getValidItems().length === 0 && immune() > 0 });
+  assert.ok(immune() > 300, `${immune()} seconds immune`);
+  assert.equal(player.getInventory().getValidItems().length, 0, "the vial is gone too");
+});

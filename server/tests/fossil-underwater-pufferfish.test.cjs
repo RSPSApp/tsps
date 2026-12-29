@@ -9,9 +9,9 @@ const { test, before, after } = require("node:test");
 const path = require("node:path");
 
 process.env.DISABLE_PLAYER_BOTS = "1";
+process.env.TSPS_CLANS_FILE = path.join(require("./helpers/isolated-plugin-runtime.cjs")("fossil-underwater-pufferfish"), "clans.json");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
-require("./helpers/isolated-plugin-runtime.cjs")("fossil-underwater-pufferfish");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Player } = require("../dist/game/entity/impl/player/Player");

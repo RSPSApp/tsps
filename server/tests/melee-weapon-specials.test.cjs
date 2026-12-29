@@ -131,7 +131,7 @@ function hit(target, damage, accurate = true, attacker = null) {
 
 test("each special is registered for its weapons with the wiki energy cost and multipliers", () => {
   const expectations = [
-    ["dragon_battleaxe", [ItemIdentifiers.DRAGON_BATTLEAXE], 100],
+    ["dragon_battleaxe", [ItemIdentifiers.DRAGON_BATTLEAXE, ItemIdentifiers.DRAGON_BATTLEAXE_CR_], 100],
     ["dragon_2h_sword", [ItemIdentifiers.DRAGON_2H_SWORD], 60],
     ["dragon_mace", [ItemIdentifiers.DRAGON_MACE], 25],
     ["barrelchest_anchor", [ItemIdentifiers.BARRELCHEST_ANCHOR], 50],
@@ -190,6 +190,19 @@ test("activating Rampage drains energy once, updates the bar and applies the sta
   assert.equal(player.calls.animations[0].getId(), 1056);
   assert.equal(player.calls.graphics[0].getId(), 246);
   assert.deepEqual(player.calls.sounds, [[2538, 1, 0, 1]], "rsprox recording 1023: immediate activation sound");
+});
+
+test("Rampage works on the dragon battleaxe (cr) cosmetic variant", () => {
+  const player = fakePlayer({
+    weaponId: ItemIdentifiers.DRAGON_BATTLEAXE_CR_,
+    levels: {
+      ATTACK: 90, DEFENCE: 90, RANGED: 90, MAGIC: 90, STRENGTH: 90,
+    },
+  });
+  CombatSpecial.activate(player);
+  assert.equal(player.energy, 0, "all 100% spent exactly once");
+  assert.equal(player.skillManager.level("STRENGTH"), 109, "same stat swap as the plain dragon battleaxe");
+  assert.deepEqual(player.calls.chat, ["Raarrrrrgggggghhhhhhh!"]);
 });
 
 test("special attacks play their own recorded sound, not the normal weapon sound", () => {

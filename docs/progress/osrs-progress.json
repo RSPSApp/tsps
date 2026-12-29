@@ -104179,13 +104179,12 @@
               {
                 "id": "specials",
                 "name": "Special attacks",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Rampage (100%, 10% drain of four stats, Strength +10 + a quarter) agrees for the dragon battleaxe (1377). Dragon battleaxe (cr) (28037) has no special (DragonBattleaxe.SpecialAttack.js:55 lists 1377 only)."
-                ]
+                "uncovered": [],
+                "notes": "Rampage (100%, 10% drain of four stats, Strength +10 + a quarter) agrees for the dragon battleaxe (1377) and now also covers the dragon battleaxe (cr) cosmetic variant (28037), implemented 2026-12-29 and verified by server/tests/melee-weapon-specials.test.cjs."
               },
               {
                 "id": "effects",

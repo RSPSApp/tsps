@@ -24,6 +24,7 @@ const BEER_GLASS = 1919;
 
 let questComplete = true;
 const petRolls = [];
+const picked = [];
 /** Whether the follower the fake Pets plugin answers with is a one-off pet; null for no follower. */
 let oneOff = null;
 plugin._test.setApi({
@@ -31,6 +32,7 @@ plugin._test.setApi({
     if (name === "quest:is-complete") request.complete = questComplete;
     if (name === "pets:current" && oneOff !== null) Object.assign(request, { pet: {}, oneOff });
     if (name === "pets:skilling-roll") petRolls.push(request);
+    if (name === "sorceress-garden:picked") picked.push(request);
   },
   // The Apprentice's cast is delayed; here it lands at once.
   getTaskManager: () => ({ submit: (task) => task.execute() }),
@@ -38,6 +40,7 @@ plugin._test.setApi({
 
 beforeEach(() => {
   questComplete = true;
+  picked.length = 0;
 });
 
 function player({ level = 99, items = {}, name = "tester" } = {}) {
@@ -259,6 +262,49 @@ test("an interrupted pick never finishes, even when things look normal again by 
   assert.equal(twice.inventory.get(WINTER_FRUIT), 1, "only the second pick lands");
   assert.deepEqual(twice.messages, ["An elemental force emanating from the garden teleports you away."]);
   assert.deepEqual(twice.moves.map((at) => [at.getX(), at.getY()]), [[2911, 5470]]);
+});
+
+test("an interruption after the commit keeps the fruit, the credit and the normal finish", () => {
+  const { fruit: fruitTick, teleport: teleportTick } = plugin._test.PICK_TICKS;
+  const advance = (from, to) => { for (let i = from; i < to; i++) core.TaskManager.process(); };
+  const committed = (breakAfter) => {
+    const p = player();
+    plugin._test.pickFruit({ player: p, objectId: WINTER_TREE });
+    advance(0, fruitTick);
+    assert.equal(p.inventory.get(WINTER_FRUIT), 1, "committed: the fruit has landed");
+    breakAfter(p);
+    advance(fruitTick, teleportTick);
+    return p;
+  };
+
+  // Leaves the tile after committing: line, credit and the put-out still happen.
+  const left = committed((p) => { p.tile = new core.Location(2911, 5470, 0); });
+  assert.deepEqual(left.messages, ["An elemental force emanating from the garden teleports you away."], "left after commit: line kept");
+  assert.deepEqual(left.moves.map((at) => [at.getX(), at.getY()]), [[2911, 5470]], "left after commit: still put out");
+  assert.deepEqual(picked.filter((r) => r.player === left).map((r) => r.season), ["winter"], "left after commit: credit kept");
+
+  // Logs out after committing: fruit and credit stand; nothing moves an offline player.
+  const gone = committed((p) => { p.isRegistered = () => false; plugin._test.logout({ player: p }); });
+  assert.equal(gone.inventory.get(WINTER_FRUIT), 1);
+  assert.deepEqual(picked.filter((r) => r.player === gone).map((r) => r.season), ["winter"], "logged out after commit: credit kept");
+  assert.equal(gone.moves.length, 0, "logged out after commit: not moved");
+  assert.deepEqual(gone.messages, [], "logged out after commit: no line to send");
+
+  // Dies after committing: same as logout for the finish stage.
+  const died = committed((p) => { plugin._test.playerDying({ player: p }); });
+  assert.equal(died.inventory.get(WINTER_FRUIT), 1);
+  assert.deepEqual(picked.filter((r) => r.player === died).map((r) => r.season), ["winter"], "died after commit: credit kept");
+  assert.deepEqual(died.messages, ["An elemental force emanating from the garden teleports you away."]);
+  assert.deepEqual(died.moves.map((at) => [at.getX(), at.getY()]), [[2911, 5470]], "died after commit: still put out");
+
+  // Caught after committing: fruit and credit stand, but the catch handles the exit —
+  // no pick line and no second teleport to the central garden.
+  const caught = committed((p) => { plugin._test.sessions.set(p, {}); });
+  plugin._test.sessions.delete(caught);
+  assert.equal(caught.inventory.get(WINTER_FRUIT), 1);
+  assert.deepEqual(picked.filter((r) => r.player === caught).map((r) => r.season), ["winter"], "caught after commit: credit kept");
+  assert.deepEqual(caught.messages, [], "caught after commit: the catch owns the exit, no pick line");
+  assert.equal(caught.moves.length, 0, "caught after commit: no pick put-out");
 });
 
 test("brewing consumes the season's fruit and a beer glass, once", () => {

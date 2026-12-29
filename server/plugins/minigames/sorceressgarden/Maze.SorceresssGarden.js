@@ -74,7 +74,8 @@ const activePicks = new Map();
 function invalidatePick(player) {
   const pick = activePicks.get(player);
   if (!pick) return;
-  pick.cancelled = true;
+  // Only a pending pick can be cancelled; a committed one finishes (see pickFruit).
+  if (pick.state === "pending") pick.state = "cancelled";
   activePicks.delete(player);
 }
 /** Whether `npc` is still on a catch, from seeing its player until their teleport. */
@@ -285,22 +286,30 @@ function pickFruit(event) {
   // fruit as other skilling pets are (a winning pet takes the last backpack slot).
   api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: ROCKY_SQIRK_BASE, handled: false });
   const start = player.getLocation();
-  // The active pick is recorded and checked by identity at every stage, and cancelled for
-  // good the moment anything interrupts it: caught (below), logout and death (the hooks in
-  // registerMaze), or leaving the tile (the watcher below sees it within a tick) — even if
-  // the player is back on the tile, alive or registered again by the time a stage fires. A
-  // new pick replaces the token, so an old pick's callbacks can never finish.
-  const pick = { cancelled: false };
+  // The active pick is one action with explicit states. While pending it is checked by
+  // identity at every stage and cancelled for good the moment anything interrupts it:
+  // caught (below), logout and death (the hooks in registerMaze), or leaving the tile (the
+  // watcher below sees it within a tick) — even if the player is back on the tile, alive or
+  // registered again by the time a stage fires; a new pick replaces the token, so a pending
+  // pick's callbacks can never finish. The fruit stage is the commit: effects land once,
+  // there. Once committed, interruptions no longer cancel the rest — the line, the task
+  // credit and the return happen at the finish stage (a catch already under way handles
+  // the exit instead of the pick's own put-out; a logged-out player simply is not moved).
+  const pick = { state: "pending" };
   activePicks.set(player, pick);
-  const stillPicking = () => activePicks.get(player) === pick && !pick.cancelled && !sessions.has(player) && player.isRegistered?.() !== false && !(player.getHitpoints?.() <= 0)
+  const stillPending = () => pick.state === "pending" && activePicks.get(player) === pick && !sessions.has(player) && player.isRegistered?.() !== false && !(player.getHitpoints?.() <= 0)
     && !!start && !!player.getLocation()
     && player.getLocation().getX() === start.getX() && player.getLocation().getY() === start.getY() && player.getLocation().getZ() === start.getZ();
+  const cancel = () => {
+    pick.state = "cancelled";
+    if (activePicks.get(player) === pick) activePicks.delete(player);
+  };
   const watch = (ticksLeft) => {
-    if (ticksLeft <= 0) return;
+    if (ticksLeft <= 0 || pick.state !== "pending") return;
     later(1, () => {
-      if (!stillPicking()) {
-        pick.cancelled = true;
-        if (activePicks.get(player) === pick) activePicks.delete(player);
+      if (pick.state !== "pending") return;
+      if (!stillPending()) {
+        cancel();
         return;
       }
       watch(ticksLeft - 1);
@@ -310,7 +319,12 @@ function pickFruit(event) {
   playSound(player, PICK_SOUND);
   watch(PICK_TICKS.teleport);
   later(PICK_TICKS.fruit, () => {
-    if (!stillPicking()) return;
+    // The commit: a still-valid pending pick applies its effects exactly once, here.
+    if (!stillPending()) {
+      cancel();
+      return;
+    }
+    pick.state = "committed";
     const inventory = player.getInventory();
     const fruit = new core.Item(season.fruitId, 1);
     // A pet that took the last slot leaves the fruit no room: it goes to the owner's floor, as Mining's ore does.
@@ -319,11 +333,13 @@ function pickFruit(event) {
     inventory.refreshItems();
     player.getSkillManager().addExperiences(core.Skill.FARMING, season.farmingXp);
     later(PICK_TICKS.teleport - PICK_TICKS.fruit, () => {
-      if (!stillPicking()) return;
+      if (pick.state !== "committed") return;
+      pick.state = "finished";
       if (activePicks.get(player) === pick) activePicks.delete(player);
-      player.sendMessage(PICK_MESSAGE);
       // `sorceress-garden:picked` { player, season }: a sq'irk picked, "winter" to "summer" (a league's "Pick a Winter Sq'irk").
       api.emitCustomEvent("sorceress-garden:picked", { player, season: season.name });
+      if (player.isRegistered?.() === false || sessions.has(player)) return;
+      player.sendMessage(PICK_MESSAGE);
       player.moveTo(centralGarden());
     });
   });

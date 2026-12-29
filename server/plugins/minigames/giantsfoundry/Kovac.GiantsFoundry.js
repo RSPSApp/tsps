@@ -235,7 +235,9 @@ function show(player, line, next) {
 }
 
 function say(player, text, next, expression) {
-  show(player, new (Shared.core().NpcDialogue)(0, Shared.NPC.KOVAC, text, undefined, expression), next);
+  // t1153, 1161 and 3298 use the map NPC, with its transformed name.
+  const npc = talks.get(player).opened != null ? Shared.NPC.KOVAC_MULTI : Shared.NPC.KOVAC;
+  show(player, new (Shared.core().NpcDialogue)(0, npc, text, Shared.NPC.KOVAC_NAME, expression), next);
 }
 
 function nameCommission(player) {

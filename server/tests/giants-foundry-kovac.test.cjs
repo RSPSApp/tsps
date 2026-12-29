@@ -343,3 +343,17 @@ test("a later packed, modal, bank or obstacle busy write survives stale Continue
     assert.equal(busy(f), Number(name !== "movement"), name);
   });
 });
+
+test("finished hand-in and the accepted commission use map NPC 11560 on 231:2", async t => {
+  const f = smith(t), session = f.player.getSession(), heads = [];
+  const sendPacket = session.sendClientPacket.bind(session);
+  t.mock.method(session, "sendClientPacket", frame => {
+    if (frame[0] === 108 && frame.readInt32BE(1) === ((231 << 16) | 2)) heads.push(frame.readUInt16BE(5));
+    return sendPacket(frame);
+  });
+  await open(f, "offer");
+  await h.choose(f, "Yes.");
+  assert.deepEqual(heads, [11560, 11560]);
+  assert.equal(f.heads[(231 << 16) | 2], 588);
+  assert.equal(h.shown(f).who, "Kovac");
+});

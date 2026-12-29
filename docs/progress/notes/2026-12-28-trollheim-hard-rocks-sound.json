@@ -1,0 +1,33 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-28, branch fix/trollheim-hard-rocks-sound: the Trollheim hard rocks shortcut (objects 16521/16522/16524, both entries) now plays climb sound 2454 with 4 loops on the climb, as recorded (rsprox 3, rev 223, tick 22; the rev 223 transcript does not print the sound delay, so the step mirrors the Trollheim easy/medium entries' delay). The failure damage remains uncaptured. Verified: see PR. Task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "223/3",
+            "visibility": "public",
+            "revision": 223,
+            "captureDate": "2024-07-11",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Trollheim hard rocks climb plays synth 2454 with 4 loops on the climb tick (tick 22, crossing 2903->2900 at y3680)."
+            ]
+          }
+        ],
+        "notes": "Trollheim hard rocks carry the recorded climb sound 2454 loops 4 (rsprox 3); delay mirrors the easy/medium entries as rev 223 does not print it.",
+        "uncovered": [
+          "The hard rocks' failure damage is not captured."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/agility.test.cjs"
+  ]
+}

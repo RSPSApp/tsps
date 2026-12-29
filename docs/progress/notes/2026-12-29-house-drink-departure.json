@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-29, branch fix/house-servant-drinks: closing an empty owned house preserves house drinks held in a different house. Leaving the visited house still removes its house drink and preserves ordinary beer (OSRS Wiki, Beer glass). Verified with real house instances and inventories in server/tests/poh-servant-load.test.cjs. Task statuses unchanged; the cross-house sequence has no direct live capture."
+}

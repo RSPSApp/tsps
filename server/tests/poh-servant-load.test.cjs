@@ -514,3 +514,23 @@ test("a servant with no order to greet waits to be spoken to; an item used on it
   assert.ok(House.houseFor(f.guest) === f.house);
   assert.deepEqual(f.fades, []);
 });
+
+
+test("closing an owner's empty house preserves drinks in the house they are visiting", (t) => {
+  const f = visit(t, 0);
+  const host = servantHouse(t);
+  host.house.save.doorMode = 1;
+  House.visitHouse(f.owner, host.owner.getUsername(), 1);
+  assert.ok(House.houseFor(f.owner) === host.house);
+  assert.equal(f.house.isDestroyed(), false, "the guest keeps the first house open");
+  const inventory = f.owner.getInventory();
+  inventory.add(new core.Item(core.ItemIdentifiers.BEER_3, 1));
+  inventory.add(new core.Item(core.ItemIdentifiers.BEER, 1));
+  f.house.exitHouse(f.guest, new core.Location(2954, 3224, 0));
+  assert.equal(f.house.isDestroyed(), true, "the last guest closed the first house");
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER_3), 1, "the drink stays in the visited house");
+  assert.ok(House.houseFor(f.owner) === host.house);
+  host.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER_3), 0, "the actual departure removes the house drink");
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER), 1, "an ordinary beer stays");
+});

@@ -322,9 +322,11 @@ function bankCargo(player) {
 /** Also called by the instance leave hook: teleporting and disconnecting cannot strand cargo. */
 function leaveServantHouse(player, house) {
   // POH cups/drinks cannot be taken out of the house (including through a teleport).
-  for (const id of HOUSE_ITEMS) {
-    const amount = player.getInventory().getAmount(id);
-    if (amount) player.getInventory().delete(id, amount);
+  if (player.getPrivateArea() === house) {
+    for (const id of HOUSE_ITEMS) {
+      const amount = player.getInventory().getAmount(id);
+      if (amount) player.getInventory().delete(id, amount);
+    }
   }
   if (house.owner !== player) return;
   const runtime = runtimes.get(player);

@@ -101833,8 +101833,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Dragon, abyssal, abyssal (bh) and crystal specials match. Dragon candle dagger's Celebrate (25%) and dragon dagger (cr)'s special are not registered. Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
-                ]
+                  "Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
+                ],
+                "notes": "Dragon, abyssal, abyssal (bh) and crystal specials match; dragon dagger (cr) was already registered with the dragon dagger's Puncture. Celebrate (dragon candle dagger, 27810) is registered: 25% drain, always 0 damage, animation 10036 (bday23_candle_special) and spotanim 2364 (fx_dagger01_candle01_special), and no effect on free-to-play worlds, implemented 2026-12-29 and verified by server/tests/dragon-candle-dagger-special.test.cjs."
               },
               {
                 "id": "unique-effects",

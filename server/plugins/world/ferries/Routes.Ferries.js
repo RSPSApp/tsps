@@ -19,6 +19,9 @@ const ENTRANA_ROUTE = "entrana";
 const sailedToEntrana = new WeakSet();
 /** The destination each conversation last picked from Veos's menu, for his closing line. */
 const picked = new WeakMap();
+/** Antonia offers a free crossing at either dock. Keep the choice through the final walk to her. */
+const charmed = new WeakSet();
+const CHAROS_CONDITION = "If the Ring of Charos(a) is equipped:";
 
 function definitionName(event) {
   return event.definition?.getName?.() ?? "";
@@ -244,6 +247,7 @@ function transcriptStep(event) {
   event.handled = true;
   event.end = true;
   besideFerryman(event, () => {
+    if (charmed.has(event.startedOn) && !answerCondition({ ...event, text: CHAROS_CONDITION })) return;
     if (sailAsAsked(event, route, fare) && unlocks) unlockQuickTravel(player, unlocks);
   });
 }
@@ -309,6 +313,9 @@ function lineEntries(event) {
 
 /** Veos's menu picks the port his closing line sails to. */
 function rememberChoice(event) {
+  if (definitionName(event) === "Antonia" && event.startedOn && event.option.startsWith("[Charm]")) {
+    charmed.add(event.startedOn);
+  }
   for (const entry of lineEntries(event)) {
     const route = entry.choices?.[event.option];
     if (route && event.startedOn) picked.set(event.startedOn, route);

@@ -110,7 +110,7 @@ test("the Talk-to transcript checks the fare and sails on its boarding message",
 
 // Wiki (Captain Barnaby): "Going through his dialogue with a Ring of Charos(a) equipped will make the trip there and
 // back free." The transcript's "If wearing the Ring of Charos(a):" guards "[Charm] Or I could pay you nothing at all...".
-test("with a Ring of charos(a) worn, the charm option sails free; its boarding steps charge without the ring", () => {
+test("with a Ring of charos(a) worn, the charm option sails free; losing the ring cancels without charging", () => {
   voyages.length = 0;
   const CHAROS_A = 6465;
   const condition = (player) => BarnabyFerry._test.answerFareCondition({
@@ -128,7 +128,8 @@ test("with a Ring of charos(a) worn, the charm option sails free; its boarding s
 
   const plain = createPlayer();
   BarnabyFerry._test.boardFromDialogue({ player: plain, definition: brimhavenCaptain, stepId: "fep9oV", text: "You board the ship and sail to Ardougne." });
-  assert.equal(plain.balance, 70, "without the ring the fare is taken");
+  assert.equal(plain.balance, 100);
+  assert.deepEqual(voyages, ["barnaby-ardougne"]);
 });
 
 test("refused requirements or an unavailable voyage never charge the fare", () => {

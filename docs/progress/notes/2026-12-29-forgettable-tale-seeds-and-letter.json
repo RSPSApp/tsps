@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-29, branch fix/forgettable-tale: the drunken dwarf gives the first Kelda seed on a later talk if the talk was left after the beer, and replaces a seed lost after Rind has been asked and before planting. Kelda seeds are refused at the patch once hops have been harvested, and Elstan reads Rind's letter only while the delivery is outstanding. The refusal message is not from a recording. Verified by server/tests/forgettable-tale-seeds-and-letter.test.cjs. Task statuses unchanged."
+}

@@ -135,6 +135,8 @@ function ambush(p){
   constructor(){super([new Boundary(2650,2661,3497,3505,0)]);}
   process(m){if(m.isPlayer?.()&&stage(m)===200)ambush(m);}
  }
+ // A lost teleorb or enriched seed is given again, by whom the item's destroy text names (OSRS Wiki: Akrisae, Betty).
+ function replaceLost(player,id){if(!api.core.Bank.owns(player,id))give(player,id);}
  function talk({player,npcId}){
   const s=stage(player);
   if(npcId===WOOD_IDRIA&&s===210){play(player,npcId,PREFIX+'talking-to-idria');return true;}
@@ -172,6 +174,7 @@ function ambush(p){
   }
   if(![IDRIA,THAERISK,AKRISAE].includes(npcId)||!atCastle(player)||s<220||s>=400)return false;
   const who=npcId===IDRIA?'idria':npcId===AKRISAE?'akrisae':'thaerisk';let v;
+  if(s===230&&npcId===AKRISAE)replaceLost(player,TELEORB);
   if(s===220)v='capturing-a-spy-talking-to-thaerisk-idria-or-akrisae';
   else if(s===240)v='capturing-a-spy-talking-to-the-group-after-planting-a-teleorb';
   else if(s===230)v='capturing-a-spy-talking-to-'+who+'-after-receiving-the-teleorb';
@@ -200,6 +203,7 @@ function ambush(p){
  }
  function betty({player,npcId}){
   if(stage(player)<250||stage(player)>=280)return false;
+  if(stage(player)===270)replaceLost(player,ENRICHED_SEED);
   const c=val(player,SEED_ATTRIBUTE);play(player,npcId,PREFIX+'making-a-replacement-serum-talking-to-betty'+(c===2?'-after-creating-the-enriched-seed':c===3?'-after-taking-the-enriched-seed':c?'-talking-to-betty-again':''));return true;
  }
  function recruitName(p,name){

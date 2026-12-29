@@ -75,3 +75,35 @@ for (const [name, given, done = []] of ROWS) {
     assert.equal(ask(() => {}), true, "nowhere");
   });
 }
+
+// Wiki, Essence pouch: the pouches come in order of size, a decayed one is still the player's, one on the ground is not given twice
+// ("cannot be obtained with the drop trick"), and the owner of a colossal pouch gets none.
+for (const [has, next, keep] of [
+  ["none", "rcu_pouch_small", () => {}],
+  ["a small one carried", "rcu_pouch_medium", (put) => put.pack("rcu_pouch_small")],
+  ["a decayed medium one in the bank", "rcu_pouch_large", (put) => { put.pack("rcu_pouch_small"); put.bank("rcu_pouch_medium_degrade"); }],
+  ["a decayed large one on the ground", "rcu_pouch_giant", (put) => { put.pack("rcu_pouch_small", "rcu_pouch_medium"); put.ground("rcu_pouch_large_degrade"); }],
+  ["all four, three decayed", null, (put) => put.pack("rcu_pouch_small", "rcu_pouch_medium_degrade", "rcu_pouch_large_degrade", "rcu_pouch_giant_degrade")],
+  ["a colossal one", null, (put) => put.bank("rcu_pouch_colossal")],
+  ["a decayed colossal one", null, (put) => put.pack("rcu_pouch_colossal_degrade")],
+]) test(`essence pouches, with ${has}: the Rewards Guardian and the abyssal creatures give ${next ?? "no other"}`, (t) => {
+  const { core, PM } = h, { Item } = core;
+  const id = (name) => core.CacheDefinitions.getObjId(name);
+  const f = h.actor(t, { at: [3208, 3214, 0] }), { player } = f;
+  keep({
+    pack: (...names) => names.forEach((name) => player.getInventory().add(new Item(id(name), 1), false)),
+    bank: (name) => player.getBank(0).setItem(0, new Item(id(name), 1)),
+    ground: (name) => {
+      const pile = core.ItemOnGroundManager.registerLocation(player, new Item(id(name), 1), player.getLocation().clone());
+      t.after(() => core.ItemOnGroundManager.deregister(pile));
+    },
+  });
+  assert.equal(plugin("minigames/guardiansoftherift/RewardsGuardian.GuardiansOfTheRift").missingPouch(player), next);
+  const pouches = ["small", "medium", "large", "giant"].map((size) => id(`rcu_pouch_${size}`));
+  t.mock.method(Math, "random", () => 0); // every pouch row left in the table comes up
+  for (const npcId of [core.NpcIdentifiers.ABYSSAL_LEECH, core.NpcIdentifiers.ABYSSAL_GUARDIAN, core.NpcIdentifiers.ABYSSAL_WALKER]) {
+    const npc = h.spawn(f, npcId, [3209, 3214, 0]), request = { player, npc, npcId, rolls: 1, drops: [] };
+    PM.emitCustomEvent("npc-drops:extra-rolls", request);
+    assert.deepEqual(request.drops.map((drop) => drop.itemId).filter((itemId) => pouches.includes(itemId)), next ? [id(next)] : [], `npc ${npcId}`);
+  }
+});

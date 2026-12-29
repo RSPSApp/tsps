@@ -199,16 +199,36 @@ module.exports = function registerWorldTools(ctx) {
       if (Math.max(Math.abs(x - from.x), Math.abs(y - from.y)) > 319) {
         throw new Error("Choose an intermediate destination within 319 tiles.");
       }
+      // The map as this player's client has it: without what is hidden from them, and with what only they are shown.
+      const { ObjectManager, Location } = core;
+      const hidden = ObjectManager?.hiddenMapObjectsFor(p) ?? [];
+      const owned = ObjectManager?.ownedObjectsShownTo(p) ?? [];
+      const isHidden = (object) => hidden.some((gone) => gone.getId() === object.getId() && gone.getType() === object.getType()
+        && gone.getLocation().equals(object.getLocation()));
+      const layer = hidden.length || owned.length ? RegionManager.playerObjectLayer(p, null) : null;
+      const getFlag = (x, y, z) => {
+        const at = layer && new Location(x, y, z);
+        return at && layer.hasClip(at) ? layer.getClip(at) : RegionManager.getClipping(x, y, z, null);
+      };
       const doors = new Map();
       const doorsAt = (x, y, z) => {
         const key = `${x},${y},${z}`;
         if (!doors.has(key)) {
           // Load collision before reading map objects in this region.
           RegionManager.getClipping(x, y, z, null);
-          const candidates = [];
+          // Match scene: hide shared locs first, then let personal locs replace the same tile and shape.
+          const visible = new Map();
           for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
             const at = tile(object.getLocation());
-            if (at.x !== x || at.y !== y || at.z !== z) continue;
+            if (at.x === x && at.y === y && at.z === z && !isHidden(object)) visible.set(object.getType(), object);
+          }
+          for (const object of owned) {
+            const at = tile(object.getLocation());
+            if (at.x === x && at.y === y && at.z === z) visible.set(object.getType(), object);
+          }
+          const candidates = [];
+          for (const object of visible.values()) {
+            const at = tile(object.getLocation());
             const definition = ObjectDefinition.forPlayer(object.getId(), p);
             const name = definition?.getName?.() ?? "";
             const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
@@ -221,7 +241,7 @@ module.exports = function registerWorldTools(ctx) {
       const plan = planRoute({
         from, to: { x, y },
         ...(exact ? { goalReach: 0, exactOnly: true } : {}),
-        getFlag: (x, y, z) => RegionManager.getClipping(x, y, z, null),
+        getFlag,
         isDoor: (x, y, z) => doorsAt(x, y, z).length > 0,
       });
       if (!plan) return { result: "no-route", from, destination: { x, y, z: from.z }, waypoints: [] };

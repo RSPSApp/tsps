@@ -384,6 +384,11 @@ the overhead prayers. For others use `sdk.client.read.healthRatio(h)` (the healt
 `sdk.client.read.casting(h)`, `sdk.client.read.target(h)`. The PvP engine plays from those, as a player does. The Living World director and the agent
 MCP are not scripts and are not held to it.
 
+`inCombat` of the script's own player (`sdk.client.read.getPlayer()`) is what a client sees: its health bar is up, it faces
+another character, or something is attacking it. The agent MCP's tools that wait until the player is idle mean something narrower by
+"combat": the player has a target of its own. So after a hit from an attacker the player does not fight back, `inCombat` can
+still be true when such a tool has already returned.
+
 ### No hidden reads: what a script's client shows
 
 **There are no hidden reads and no debt.** A script has `sdk` and nothing else: no `withHidden`, no server access, no event bus

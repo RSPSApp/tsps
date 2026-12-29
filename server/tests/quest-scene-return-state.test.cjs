@@ -17,7 +17,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
-const { before, after, test } = require("node:test");
+const { before, after, mock, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -40,14 +40,17 @@ const SCENES = {
 };
 
 const noticeboardSave = path.resolve(__dirname, "../data/saves/shooting-stars.json");
-const noticeboardBytes = () => fs.existsSync(noticeboardSave) ? fs.readFileSync(noticeboardSave) : null;
-let noticeboardBefore;
+const noticeboardWrites = []; // this process's own: another test file may write the save meanwhile
 let core;
 let I;
 let next = 1700; // the player list gives each test player its index; this only seeds the name
 
 before(async () => {
-  noticeboardBefore = noticeboardBytes();
+  const writeFileSync = fs.writeFileSync;
+  mock.method(fs, "writeFileSync", (file, ...rest) => {
+    if (path.resolve(String(file)) === noticeboardSave) noticeboardWrites.push(String(rest[0]));
+    return writeFileSync(file, ...rest);
+  });
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   // This suite advances global tasks far enough for the star scheduler to land.
   // Reuse the noticeboard's existing in-memory test lifecycle before scheduling;
@@ -69,7 +72,7 @@ before(async () => {
 });
 after(() => {
   PM.emitServerShutdown({});
-  assert.deepEqual(noticeboardBytes(), noticeboardBefore, "native scene ticks never create or change the world noticeboard save");
+  assert.deepEqual(noticeboardWrites, [], "native scene ticks never create or change the world noticeboard save");
 });
 
 function actor(t, scene) {

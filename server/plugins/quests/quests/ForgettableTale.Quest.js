@@ -465,6 +465,8 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   function lostSeeds(player) {
+    // The first seed is owed once the beer is taken, even if the talk was left before he handed it over.
+    if (!hasSeed(player, SEED_BASE) && stageOf(player) >= STAGE_BEER_GIVEN) return true;
     const { expected, held } = seedCount(player);
     return expected > 0 && held < expected;
   }
@@ -845,7 +847,8 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (stage >= STAGE_PLANTED && stage < STAGE_STOUT_COLLECTED) {
       return "brewing-talking-to-the-drunken-dwarf-after-harvesting-the-kelda-hops";
     }
-    if (stage === STAGE_SEEDS_GATHERED) {
+    // A seed lost before planting is replaced, after Rind has been asked too.
+    if (stage === STAGE_SEEDS_GATHERED || (stage === STAGE_RIND_ASKED && lostSeeds(player))) {
       return "starting-out-talking-to-the-drunken-dwarf-again-after-giving-him-a-beer";
     }
     if (stage >= STAGE_RIND_ASKED) {
@@ -948,7 +951,9 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       return veldabanVariant(player);
     }
     if (npcId === RIND) return rindVariant(player);
-    if (npcId === ELSTAN) return held(player, LETTER) ? "brewing-talking-to-elstan" : null;
+    if (npcId === ELSTAN) {
+      return held(player, LETTER) && letterState(player) === LETTER_OFFERED ? "brewing-talking-to-elstan" : null;
+    }
     if (ROWDY_IDS.has(npcId)) return rowdyVariant(player);
     if (GAUSS_IDS.has(npcId)) return gaussVariant(player);
     if (npcId === KHORVAK) return khorvakVariant(player);
@@ -1182,7 +1187,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         return;
       case "5-Cvcz":
         event.handled = true;
-        giveReward(player, KELDA_SEED, 1);
+        if (!addSeed(player, SEED_BASE)) giveReward(player, KELDA_SEED, 1);
         return;
       case "CNN_hK": {
         event.handled = true;
@@ -1662,6 +1667,10 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   function plantSeeds(player) {
     if (stageOf(player) < STAGE_RIND_ASKED) {
       play(player, RIND, "brewing-attempting-to-plant-kelda-seeds-before-asking-for-permission");
+      return;
+    }
+    if (stageOf(player) >= STAGE_HOPS_HARVESTED) {
+      player.sendMessage("You don't need to grow any more kelda hops.");
       return;
     }
     if (farming(player) !== 3) {

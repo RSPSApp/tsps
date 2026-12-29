@@ -1,6 +1,8 @@
 package local.questbridge;
 
 import com.google.gson.*;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.sun.net.httpserver.*;
 import java.io.*;
 import java.net.*;
@@ -245,7 +247,7 @@ public final class BridgeServer {
         return;
       }
       JsonObject request =
-          JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+          parse(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
       if (path.equals("/evaluate")) {
         respond(exchange, 200, engine.evaluate(request, caller).toString());
         return;
@@ -259,6 +261,57 @@ public final class BridgeServer {
     } catch (Exception error) {
       respond(exchange, 400, "{\"protocol\":1,\"error\":\"Invalid request\"}");
     }
+  }
+
+  /**
+   * Reads a request as {@link JsonParser} does, but refuses an empty one and keeps each repeated name and value once. Gson makes
+   * new objects for every one, and a session holds its newest snapshot: thousands of scene objects with
+   * the same few names and numbers, which took most of a session's memory. Values are immutable.
+   */
+  static JsonElement parse(String json) {
+    Map<String, String> names = new HashMap<>();
+    JsonReader reader =
+        new JsonReader(new StringReader(json)) {
+          @Override
+          public String nextName() throws IOException {
+            String name = super.nextName(), first = names.putIfAbsent(name, name);
+            return first == null ? name : first;
+          }
+        };
+    JsonElement read = JsonParser.parseReader(reader);
+    try {
+      if (reader.peek() != JsonToken.END_DOCUMENT)
+        throw new JsonSyntaxException("Did not consume the entire document.");
+    } catch (IOException error) {
+      throw new JsonSyntaxException(error);
+    }
+    // Keyed by the text as written: 1, 1.0 and "1" stay apart.
+    Map<String, JsonElement> values = new HashMap<>();
+    Deque<JsonElement> open = new ArrayDeque<>(List.of(read));
+    while (!open.isEmpty()) {
+      JsonElement next = open.pop();
+      if (next instanceof JsonObject object) {
+        for (var field : object.entrySet()) {
+          JsonElement value = field.getValue();
+          if (value.isJsonPrimitive()) field.setValue(once(values, value));
+          else open.push(value);
+        }
+      } else if (next instanceof JsonArray array) {
+        for (int i = 0; i < array.size(); i++) {
+          JsonElement value = array.get(i);
+          if (value.isJsonPrimitive()) array.set(i, once(values, value));
+          else open.push(value);
+        }
+      }
+    }
+    return read;
+  }
+
+  private static JsonElement once(Map<String, JsonElement> values, JsonElement value) {
+    var primitive = value.getAsJsonPrimitive();
+    String kind = primitive.isString() ? "s" : primitive.isNumber() ? "n" : "b";
+    JsonElement first = values.putIfAbsent(kind + primitive.getAsString(), value);
+    return first == null ? value : first;
   }
 
   /**

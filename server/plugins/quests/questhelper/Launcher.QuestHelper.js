@@ -28,15 +28,19 @@ function freeLoopbackPort(){
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 // Settings for a bridge shared by many worlds. The server's own bridge is private to it.
 const SHARED_SETTINGS=['QUEST_HELPER_BIND','QUEST_HELPER_SHARED','QUEST_HELPER_ALLOWED_ORIGINS','QUEST_HELPER_RATE_PER_MIN',
-  'QUEST_HELPER_TRUST_PROXY','QUEST_HELPER_THREADS','QUEST_HELPER_MAX_SESSIONS','QUEST_HELPER_MAX_SESSIONS_PER_CALLER','QUEST_HELPER_SESSION_IDLE_MS'];
+  'QUEST_HELPER_TRUST_PROXY','QUEST_HELPER_THREADS','QUEST_HELPER_MAX_SESSIONS_PER_CALLER','QUEST_HELPER_SESSION_IDLE_MS'];
+const MAX_SESSIONS=100_000; // the most the bridge accepts (BridgeServer.java); it won't start on any other value
 /** The bridge child's environment: the server's, without shared-bridge settings, on loopback. */
 function bridgeEnv(env,javaHome,token,port){
   const child={...env};
   for(const key of SHARED_SETTINGS)delete child[key];
+  const sessions=Number(child.QUEST_HELPER_MAX_SESSIONS);
+  if(!Number.isInteger(sessions)||sessions<1||sessions>MAX_SESSIONS)delete child.QUEST_HELPER_MAX_SESSIONS;
+  else child.QUEST_HELPER_MAX_SESSIONS=String(sessions);
   return {...child,JAVA_HOME:javaHome,QUEST_HELPER_TOKEN:token,QUEST_HELPER_PORT:String(port),QUEST_HELPER_BIND:'127.0.0.1',QUEST_HELPER_EXIT_WITH_PARENT:'1'};
 }
 
-// Without a limit Java takes up to a quarter of the machine's memory. This is enough for hundreds of players asking.
+// Without a limit Java takes up to a quarter of the machine's memory. This is enough for the 128 sessions a bridge holds by default.
 const HEAP_MB=768;
 const JAVA_OPTION_VARIABLES=['JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS'];
 /** The bridge's heap limit as a Java argument; none when the admin's own Java options set one. */

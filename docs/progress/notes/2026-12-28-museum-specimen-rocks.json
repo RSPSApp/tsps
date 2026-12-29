@@ -1,0 +1,56 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-28, branch parity/quests-museum-specimen-rocks (#10928): one click on the Varrock Museum's specimen rocks takes a find at once and then one every 4 ticks until the pack is full, with the filtered line, animation 827 and sound 2581; a click with a full pack shows the find in an item box; the pile at the Digsite itself says \"Nothing interesting happens.\" Sources: rsprox 243/923136 t685-779, 243/921773 t18736-18831, 243/923498 t173-214, 227/910368 t32344 (Leagues V), 232/3230 t504; docs/varrock-museum.md. Verified by server/tests/museum-specimen-rocks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/Museum.plugin.js",
+    "server/tests/museum-specimen-rocks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "varrock-museum-specimen-rocks",
+        "name": "Varrock Museum specimen rocks",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "243/923136",
+            "visibility": "local",
+            "revision": 243,
+            "captureDate": null,
+            "worldActivity": "normal world 411",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "One click takes finds until the pack is full, one every 4 ticks (t685-t779)."
+            ]
+          },
+          {
+            "id": "243/921773",
+            "visibility": "local",
+            "revision": 243,
+            "captureDate": null,
+            "worldActivity": "normal world 477",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same (t18736-t18831)."
+            ]
+          },
+          {
+            "id": "227/910368",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A click with a full pack shows the find in an item box (t32344)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The item box for a full pack on a normal world: no recording found.",
+          "The line for a player who has not completed The Dig Site: no recording found."
+        ]
+      }
+    ]
+  }
+}

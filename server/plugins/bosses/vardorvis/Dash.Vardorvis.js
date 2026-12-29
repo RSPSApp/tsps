@@ -121,7 +121,7 @@ function dart(fight, side, index, cracked) {
   // Live plays 7154 on the player's tile only when he crosses to another side (silent in place and in the catch-up dash).
   if (offset && sideOf(start) !== sideOf(offset)) Common.areaSound(player, dash.sound, player.getLocation());
   let spots;
-  if (offset && sideOf(start) === sideOf(offset)) spots = index === 0 ? [[...STEP[landed.side], 0]] : [];
+  if (offset && sideOf(start) === sideOf(offset)) spots = inPlaceCracks(offset, index);
   else {
     spots = crackTrail(start, offset ?? start);
     if (index > 0) {
@@ -192,6 +192,11 @@ function crackTrail(start, land) {
   return TRAILS[`${sideOf(start)}>${sideOf(land)}`] ?? [];
 }
 
+/** The cracks of a dart in place, on the side he already stands on: one beside the player from the first dart, none from a later one. */
+function inPlaceCracks(land, index) {
+  return index === 0 ? [[...STEP["WENS".indexOf(sideOf(land))], 0]] : [];
+}
+
 /** Straight trails: the axis they run along (0 east-west, 1 north-south). */
 const STRAIGHT = { "N>S": 1, "S>N": 1, "W>E": 0, "E>W": 0 };
 /** Extra cracks of a later straight dart, one picked from the list: the second dart's, the third's. */
@@ -233,4 +238,4 @@ function erupt(fight, cracks) {
   Common.lifesteal(fight.boss, dealt);
 }
 
-module.exports = { start, catchUp, crackTrail, extraCracks };
+module.exports = { start, catchUp, sideOf, crackTrail, inPlaceCracks, extraCracks };

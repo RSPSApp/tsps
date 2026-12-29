@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Gertrude's Cat",
+  "note": "2026-12-29, branch fix/gertrudes-milk-bucket: Fluffs returns the empty bucket through the existing quest runtime safe-delivery helper, preserving the hand-over tick and quest stage. A full backpack receives the bucket on the floor under its owner. Native item-on-NPC packets with real players, inventories, movement and ground items cover full backpacks, first and last slots, repeated feeding and controlled concurrent item delivery in server/tests/gertrudes-cat-capture.test.cjs. Concurrent delivery is test setup, not verified player input. Task statuses retained; live OSRS overflow behaviour and browser rendering remain unverified.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GertrudesCat.Quest.js",
+    "server/tests/gertrudes-cat-capture.test.cjs",
+    "docs/quests/gertrudes-cat/README.md"
+  ]
+}

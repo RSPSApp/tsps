@@ -1,0 +1,31 @@
+{
+  "item": "Core engine/Player and NPC synchronisation",
+  "note": "2026-12-28, branch fix/appearance-applied-line: confirming the character designer now answers with the game message \"Your changes have been applied!\" on both confirm paths (the Makeover Mage designer click and the appearance packet), once per design (rsprox 1552, rev 224, tick 51). Verified: see PR. Task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-lifecycle-integration",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "224/1552",
+            "visibility": "public",
+            "revision": 224,
+            "captureDate": "2024-09-05",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Confirming the appearance designer (interface button 205:17) answers with the game message \"Your changes have been applied!\" (tick 51)."
+            ]
+          }
+        ],
+        "notes": "Designer confirmation answers with the applied line on both the designer-click and appearance-packet paths (rsprox 1552)."
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/net/packet/impl/ChangeAppearancePacketListener.ts",
+    "server/plugins/npcs/MakeOverMage.plugin.js",
+    "server/tests/makeover-design.test.cjs"
+  ]
+}

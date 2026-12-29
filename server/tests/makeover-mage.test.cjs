@@ -43,7 +43,9 @@ function player() {
   };
   return {
     sent,
+    messages: [],
     appearance,
+    sendMessage(message) { this.messages.push(message); },
     getInterfaceId: () => interfaceId,
     setInterfaceId(id) { interfaceId = id; },
     getAppearance: () => appearance,
@@ -71,6 +73,7 @@ test("Talk-to starts the transcript, the designer opens, and Confirm plays the r
   assert.ok(confirm, "Confirm is a designer button");
   const handled = confirm[1]({ player: mage, buttonId: (679 << 16) | 74 });
   assert.equal(handled, true);
+  assert.deepEqual(mage.messages, ["Your changes have been applied!"]);
   assert.equal(mage.getInterfaceId(), -1);
   assert.equal(resumed, 1, "Confirm continues into the transcript's remark");
 });

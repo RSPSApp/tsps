@@ -248,9 +248,12 @@ function setBodyType(player, gender) {
   });
 }
 
+// Confirming answers "Your changes have been applied!" (rsprox 1552, rev 224, t51; the
+// packet path in ChangeAppearancePacketListener sends the same line).
 function confirmDesign(player) {
   const resume = afterMakeover.get(player);
   afterMakeover.delete(player);
+  player.sendMessage("Your changes have been applied!");
   player.getPacketSender().sendInterfaceRemoval();
   player.getAppearance().setCanChangeAppearance(false);
   pluginApi.emitCustomEvent?.("appearance:confirmed", { player });

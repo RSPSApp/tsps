@@ -28,6 +28,7 @@ export class ChangeAppearancePacketListener {
       Appearance.FEET_COLOUR, Appearance.SKIN_COLOUR]
       .forEach((index, i) => look[index] = appliedColors[i]);
     player.getAppearance().setLookArray(look);
+    player.sendMessage("Your changes have been applied!");
     player.getPacketSender().sendInterfaceRemoval();
     player.getAppearance().setCanChangeAppearance(false);
     const { PluginManager } = require("../../../plugins/PluginManager") as typeof import("../../../plugins/PluginManager");

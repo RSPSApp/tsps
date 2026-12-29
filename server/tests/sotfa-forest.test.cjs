@@ -41,12 +41,13 @@ function flee(t) {
   p.setIndex(next++); p.setUsername("sotfa" + p.getIndex()); p.setRegistered(true);
   p.setLocation(new core.Location(2712, 7840, 0));
   const sender = p.getPacketSender();
-  const f = { p, spawned, varbits: new Map(), messages: [], boxes: [] };
+  const f = { p, spawned, varbits: new Map(), messages: [], boxes: [], sounds: [] };
   const dialogues = p.getDialogueManager();
   const start = dialogues.startDialogues.bind(dialogues);
   t.mock.method(dialogues, "startDialogues", (chain, ...rest) => { f.boxes.push(...chain.getDialogues().values()); return start(chain, ...rest); });
   t.mock.method(sender, "sendVarbit", (id, value) => { f.varbits.set(id, value); return sender; });
   t.mock.method(sender, "sendMessage", (m) => { f.messages.push(m); return sender; });
+  t.mock.method(sender, "sendSoundEffect", (id, loops, delay) => { f.sounds.push([id, loops, delay]); return sender; });
   t.after(() => {
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
@@ -182,6 +183,7 @@ test("a dense tree is cut from one side, then felled from another, then climbed 
   interact(f, tree);
   wait();
   assert.ok(f.messages.includes("You cut a deep wedge into the tree, but it doesn't fall. It will need cutting from a different angle."));
+  assert.ok(f.sounds.some(([id]) => id === 11987), `wedge sound 11987, got ${JSON.stringify(f.sounds)}`); // Blood_moon_rises_p2 t211
   const chopped = locAt(f, 2965, 7896, [61956]);
   assert.ok(chopped, "the loc is now the chopped one");
   interact(f, chopped);
@@ -191,11 +193,13 @@ test("a dense tree is cut from one side, then felled from another, then climbed 
   interact(f, chopped);
   wait();
   assert.ok(f.messages.includes("You manage to cut down the tree."));
+  assert.ok(f.sounds.some(([id]) => id === 11986), `fell sound 11986, got ${JSON.stringify(f.sounds)}`); // Blood_moon_rises_p2 t219
   const stump = locAt(f, 2965, 7896, [61957]);
   assert.ok(stump, "felled: a stump");
   f.p.moveTo(inCopy(f, 2964, 7896));
   interact(f, stump);
   assert.deepEqual(tile(f), [2967, 7896], "three tiles across, as in the recording");
+  assert.ok(f.sounds.some(([id, , delay]) => id === 2453 && delay === 10), `climb sound 2453 delay 10, got ${JSON.stringify(f.sounds)}`); // Blood_moon_rises_p2 t224
 });
 
 /** One game tick in the server's order: tasks, the player's hits, their step, then the area (Player.process). */

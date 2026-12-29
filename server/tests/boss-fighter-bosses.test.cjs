@@ -444,9 +444,10 @@ test("the Mad Angel's balls: each mark comes with the ball thrown at it, calm an
         if (mark.tick === read.tick()) assert.ok(ball, `a ball for the mark of tick ${mark.tick}`);
         if (ball) speeds.add(ball.speed);
       }
-      // It outlives the smite it starts with once enraged, to the blast after it.
+      // It stays calm until its calm blast is seen, and outlives the smite it starts with once enraged, to the blast after it.
+      const least = speeds.has(blast.flightCycles) ? specials.enrageAt / 2 : specials.enrageAt * 2;
       s.core.World.getNpcs().forEach((npc) => {
-        if (npc?.getId() === npcs.fighting && npc.getHitpoints() > 0 && npc.getHitpoints() < specials.enrageAt / 2) npc.setHitpoints(specials.enrageAt / 2);
+        if (npc?.getId() === npcs.fighting && npc.getHitpoints() > 0 && npc.getHitpoints() < least) npc.setHitpoints(least);
       });
       return speeds.size === 2;
     },

@@ -201,6 +201,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // rsprox 3188 (click t892 at 2741,5363, swap and synth t893); the close in rsprox 3188
     // (click t889, swap and synth t890). Every placement is this one loc id.
     [core.CacheDefinitions.getLocId("dorgesh_inner_door_closed"), { open: new Sound(71, 1, 0, 0), close: new Sound(70, 1, 0, 0) }],
+    // Dorgesh-Kaan's posh inner door (dorgesh_inner_door_posh_closed 22921) opens with synth 71 on
+    // its swap tick, as the plain inner door does: rsprox 3191 click t3219 at 2701,5354, swap to
+    // 22920 at 2701,5355 rotation 2 and synth t3220; rsprox 3197 click t4184 at 2733,5363, swap to
+    // 22920 at 2733,5362 rotation 0 and synth t4186. Its timed shuts are silent (3197 ticks
+    // 2356/4685/5205/6763 carry no synth), and no player Close is recorded anywhere, so the close
+    // keeps the generic door sound.
+    [core.CacheDefinitions.getLocId("dorgesh_inner_door_posh_closed"), { open: new Sound(71, 1, 0, 0), silentTimedClose: true }],
     // The posh doors swing with nicedoor_open (81) when opened: poshdoor (1540) at 2524,3495
     // (20261018 scrubbed capture, clicks t198, swap and synth t200) and poshdoor_reverse (46863)
     // at 2570,3271 (rsprox 1694, click t6703, swap and synth t6704). A successful Close of

@@ -233,7 +233,9 @@ function climbEither(event) {
   return true;
 }
 
-/** Throne room trapdoors: Open and Close swap the loc for everyone in the house. */
+const TRAPDOOR_SOUND = 91;
+
+/** Throne room trapdoors: Open and Close swap the loc for everyone in the house, with synth 91 on the click (rsprox 2864: Open t187, Close t979). */
 function setTrapdoor(event, open) {
   const house = House.houseFor(event.player);
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
@@ -242,6 +244,7 @@ function setTrapdoor(event, open) {
   if (open) furniture.displayObjectId = openLoc;
   else delete furniture.displayObjectId;
   house.redrawFurniture();
+  event.player.getPacketSender().sendSound(TRAPDOOR_SOUND, 1, 0);
   return true;
 }
 

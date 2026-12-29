@@ -90,6 +90,9 @@ const WINGER_THROW_ANIMATION = 201; // cache: gnome_throw
 const WINGER_RETURN_TICKS = 5;
 /** The Gnome Ball HUD, in the toplevel's overlay slot (as Corp's). */
 const HUD_INTERFACE = 139;
+const GATE_SOUND = 62;
+const gateSteps = new WeakSet();
+const hudMounts = new WeakMap();
 const SCORE_VARBIT = 8387; // HUD scripts 574/882 read this; 2533 watches its backing varp 143.
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const DIARY = Object.freeze({ diary: "western", task: "score-a-goal-in-a-gnomeball-match" });
@@ -183,21 +186,21 @@ function flagAppearance(player) {
 }
 
 /** Wiki: weapons are automatically unequipped; the capture moves the shield too. */
-function unequipWeapon(player) {
+function gearSlots(player) {
   const equipment = player.getEquipment();
-  for (const slot of [core.Equipment.WEAPON_SLOT, core.Equipment.SHIELD_SLOT]) {
-    const item = equipment.getItems()[slot];
-    if (!item || item.getId() <= 0 || item.getId() === GNOMEBALL) continue;
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.sendMessage("You need a free inventory slot to unequip your weapon.");
-      return false;
-    }
-    equipment.setItem(slot, new core.Item(-1, 0));
-    player.getInventory().addItem(item);
-  }
-  equipment.refreshItems();
-  flagAppearance(player);
-  return true;
+  return [core.Equipment.WEAPON_SLOT, core.Equipment.SHIELD_SLOT].filter((slot) => {
+    const id = equipment.getSlot(slot);
+    return id > 0 && id !== GNOMEBALL;
+  });
+}
+
+function unequipWeapon(player, checkOnly = false) {
+  const slots = gearSlots(player);
+  return !slots.length || core.EquipPacketListener.unequipSlots(player, slots, checkOnly);
+}
+
+function finishGateStep(player) {
+  if (gateSteps.delete(player)) player.getPacketSender().sendSoundEffect(GATE_SOUND, 1, 0);
 }
 
 function equipBall(player) {
@@ -539,15 +542,24 @@ function createPitch() {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       unequipWeapon(player);
-      player.getPacketSender()
-        .sendVarbit(SCORE_VARBIT, sessions.get(player)?.goals ?? 0)
-        .sendSubInterface(OVERLAY_HUD_UID, HUD_INTERFACE, 1);
+      const sender = player.getPacketSender();
+      if (!sender.getSubInterfaceAt(OVERLAY_HUD_UID)) {
+        sender.sendVarbit(SCORE_VARBIT, sessions.get(player)?.goals ?? 0);
+        hudMounts.set(player, sender.mountSubInterface(OVERLAY_HUD_UID, HUD_INTERFACE, 1));
+      }
+      finishGateStep(player);
     }
 
     postLeave(mobile, logout) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
-      if (!logout) player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
+      const mount = hudMounts.get(player);
+      hudMounts.delete(player);
+      if (!logout) {
+        player.getPacketSender().sendVarbit(SCORE_VARBIT, 0);
+        if (mount) player.getPacketSender().closeSubInterfaceMount(mount);
+        finishGateStep(player);
+      } else gateSteps.delete(player);
       if (!sessions.has(player)) return;
       // A win pays out only when the player walks off the pitch, not on logout.
       endSession(player, { reward: !logout });
@@ -622,6 +634,9 @@ function attach(pluginApi) {
 
 module.exports = {
   attach,
+  inPitch,
+  unequipWeapon,
+  gateSteps,
   scoreGoal,
   isCarrying,
   isPlaying,

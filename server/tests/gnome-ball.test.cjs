@@ -43,6 +43,7 @@ const api = {
 function recordingSender(calls) {
   const sender = new Proxy({}, {
     get: (_target, name) => (...args) => {
+      if (name === "getSubInterfaceAt") return undefined;
       if (name === "getInterruptibleInterfaceOpens") return 0;
       calls.push([name, ...args]);
       return sender;
@@ -53,6 +54,16 @@ function recordingSender(calls) {
 
 plugin.register(api);
 Pitch._test.setApi(api);
+// The packet suite exercises the real equipment listener with full player state.
+Pitch._test.setCore({ ...core, EquipPacketListener: {
+  unequipSlots(player, slots) {
+    for (const slot of slots) {
+      player.getInventory().addItem(player.getEquipment().getItems()[slot]);
+      player.getEquipment().setItem(slot, null);
+    }
+    return true;
+  },
+} });
 
 beforeEach(() => {
   Pitch._test.sessions.clear();
@@ -528,9 +539,9 @@ test("entering the pitch moves the weapon and shield to the pack and opens the H
   assert.equal(p.getInventory().getAmount(1171), 1);
   assert.deepEqual(p.packets.filter(([name]) => name === 'sendVarbit'), [['sendVarbit', 8387, 0]],
     'entry clears the score left by an earlier game');
-  assert.ok(p.packets.some(([name, , group]) => name === "sendSubInterface" && group === 139));
+  assert.ok(p.packets.some(([name, , group]) => name === "mountSubInterface" && group === 139));
   area.leave(mobile, false);
-  assert.ok(p.packets.some(([name]) => name === "closeSubInterface"));
+  assert.ok(p.packets.some(([name]) => name === "closeSubInterfaceMount"));
 });
 
 test("the gnome gate swings the closed panel onto its open tile and crosses to the far side", () => {

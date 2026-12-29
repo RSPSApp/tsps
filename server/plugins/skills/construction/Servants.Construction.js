@@ -931,12 +931,40 @@ function changeServantMoney(player, amount) {
   player.sendMessage(`Your servant's money bag contains ${house.save.servantMoney} coins.`);
   return true;
 }
+const BELL_RING_SOUND = 2192;
+
+/**
+ * Ringing the dining-room bell-pull (rsprox 274/2944: the spam "You ring the bell.", the
+ * outcome line, poh_bell_use_crude/posh on the player, bell_pull_crude/posh on the pull and
+ * synth 2192, all on the click tick, whether a servant is hired or not).
+ */
+function ringBell(event, furniture) {
+  const player = event.player;
+  const house = player.getPrivateArea();
+  const runtime = ownerContext(player);
+  let line;
+  if (!definition(house.save)) line = "You must hire a servant from the Servants' Guild in Ardougne first.";
+  else if (runtime?.due !== undefined || runtime?.meal) line = LINES.messages.notBack;
+  else if (!runtime) line = "You need a hired servant and two bedrooms with beds in your own house.";
+  else line = LINES.messages.onTheWay;
+  const crude = furniture.buildableKey === "ROPE_BELL_PULL";
+  const sender = player.getPacketSender();
+  sender.sendTypedMessage(api.core.ChatType.SPAM, "You ring the bell.");
+  player.sendMessage(line);
+  player.performAnimation(new api.core.Animation(Ids.seq(crude ? "poh_bell_use_crude" : "poh_bell_use_posh")));
+  for (const occupant of house.getPlayers()) {
+    occupant.getPacketSender().sendObjectAnimation(event.object, new api.core.Animation(Ids.seq(crude ? "bell_pull_crude" : "bell_pull_posh")));
+  }
+  sender.sendSound(BELL_RING_SOUND, 1, 0);
+  if (line === LINES.messages.onTheWay) callServant(player);
+}
+
 function useServantFurniture(event) {
   const house = event.player.getPrivateArea();
   if (!(house instanceof Instance.PlayerHouseInstance)) return false;
   const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   if (!furniture) return false;
-  if (furniture.hotspotKey === "BELL_PULL") { callServant(event.player); return true; }
+  if (furniture.hotspotKey === "BELL_PULL") { ringBell(event, furniture); return true; }
   if (furniture.buildableKey !== "SERVANTS_MONEYBAG") return false;
   if (house.owner !== event.player) { event.player.sendMessage("Only the house owner can use the money bag."); return true; }
   api.sendMultiChatboxPrompt(event.player, `Money bag: ${house.save.servantMoney ?? 0} coins`,

@@ -1,0 +1,30 @@
+{
+  "item": "Economy, trading & banking/Shops",
+  "note": "2026-12-29, branch fix/belona-mineral-prices: Belona's Mining Guild Mineral Exchange (shop 1454, prices in unidentified minerals) now names its currency the recorded way: price checks read \"Mining gloves: currently costs 40 unidentified minerals.\" and running short reads \"You don't have enough unidentified minerals.\" — instead of \"40 x Unidentified minerals.\" / \"You can't afford that.\". The shop, its stock (Mining gloves 40, Superior mining gloves 100, Soft clay pack 10, Bag full of gems 20) and the item-currency spending already worked; only the unit wording was missing. Verified by server/tests/shops.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Shopkeepers.plugin.js",
+    "server/tests/shops.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-transaction-flow",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "233/3239",
+            "visibility": "local",
+            "revision": 233,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Belona opens the Mining Guild Mineral Exchange; price checks at t3410-3420 read \"Mining gloves: currently costs 40 unidentified minerals.\", \"Superior mining gloves: currently costs 100 unidentified minerals.\", \"Soft clay pack: currently costs 10 unidentified minerals.\" and \"Bag full of gems: currently costs 20 unidentified minerals.\""
+            ]
+          }
+        ],
+        "notes": "Mineral prices are named in unidentified minerals, with the too-few line using the same unit."
+      }
+    ]
+  }
+}

@@ -560,12 +560,29 @@ function strike(npc, player, style, maxHit, delay, { prayable = true, prayerMult
   return hit;
 }
 
+/** Holds a player where they are: their own walk clicks do nothing until the returned release, which leaves a later hold alone. */
+function holdStill(player) {
+  const movement = player.getMovementQueue();
+  movement.reset();
+  const hold = movement.setBlockMovement(true).getBlockMovementGeneration();
+  return () => {
+    if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+  };
+}
+
 /**
  * Walks a player tile by tile (one a tick, through anything) to `destination` with a walk
  * animation, as the Agility plugin crosses tightropes; then `done(true)`. The walk belongs to the area it began in: it
- * ends where the player is, with `done(false)`, once they are out of that area or no longer on their way.
+ * ends where the player is, with `done(false)`, once they are out of that area or no longer on their way. They are held
+ * for it: a step of their own, off the far end too, would count as leaving the way. The task has its own key, so a
+ * TaskManager.cancelTasks(player) elsewhere can't leave them held in the walk's pose.
  */
 function balanceWalk(player, destination, walkAnimation, done) {
+  // A death holds the player itself: the walk's own hold would replace that one, and then let go.
+  if (player.getHitpoints() <= 0) {
+    done?.(false);
+    return;
+  }
   const { Flag, Direction, Location } = core();
   const setRender = (id) => {
     player.setSkillAnimation(id);
@@ -577,10 +594,10 @@ function balanceWalk(player, destination, walkAnimation, done) {
     return Math.max(Math.abs(destination.getX() - at.getX()), Math.abs(destination.getY() - at.getY()));
   };
   let left = tilesLeft();
-  player.getMovementQueue().reset();
+  const release = holdStill(player);
   setRender(walkAnimation);
   player.__coxBalancing = true;
-  repeat(player, 1, () => {
+  repeat({}, 1, () => {
     const at = player.getLocation();
     const dx = Math.sign(destination.getX() - at.getX());
     const dy = Math.sign(destination.getY() - at.getY());
@@ -589,6 +606,7 @@ function balanceWalk(player, destination, walkAnimation, done) {
     if ((dx === 0 && dy === 0) || !onTheWay) {
       setRender(-1);
       player.__coxBalancing = false;
+      release();
       done?.(onTheWay === true);
       return false;
     }
@@ -652,6 +670,6 @@ module.exports = {
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
   LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, fadeToBlack, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
-  balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
+  holdStill, balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,
 };

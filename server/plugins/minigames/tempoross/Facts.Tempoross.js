@@ -6,6 +6,7 @@
  */
 
 const { DATA, NPC, LOC, ITEM, VARBIT, SCRIPT } = require("./Shared.Tempoross");
+const { HARPOONS } = require("./Spots.Tempoross");
 
 const { lobby: LOBBY, cove: COVE, fight: F } = DATA;
 const box = ({ minX, minY, maxX, maxY }) => ({ minX, minY, maxX, maxY, z: 0 });
@@ -43,6 +44,8 @@ function bossFight(core) {
       pool: { damage: [DATA.damage.poolMin, DATA.damage.poolMax], ticks: DATA.ticks.pool, open: F.regenFullTicks },
       points: DATA.points.firstPermit,
       npcs: { spots: [NPC.SPOT_NORTH, NPC.SPOT_SOUTH], jumping: NPC.SPOT_SPECIAL, pool: NPC.POOL, fire: NPC.FIRE },
+      // What catches the fish, and the levels it takes to use it; a boost counts.
+      harpoons: HARPOONS.flatMap(({ ids, level, agility = 1 }) => ids.map((id) => ({ name: itemName(core.ItemIdentifiers[id]), levels: { fishing: level, agility } }))),
       items: {
         raw: itemName(ITEM.RAW), cooked: itemName(ITEM.COOKED), crystallised: itemName(ITEM.CRYSTALLISED),
         rope: itemName(ITEM.ROPE), hammer: itemName(ITEM.HAMMER), bucket: itemName(ITEM.BUCKET), water: itemName(ITEM.BUCKET_OF_WATER),

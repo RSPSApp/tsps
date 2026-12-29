@@ -168,6 +168,11 @@ function inTunnels(ctx) {
     Object.assign(state, { looted: true, chests: state.chests + 1 });
     log(`Chest ${state.chests}: looted`);
   }
+  // Looted before the script (re)started: there is nothing left to stay for, and nothing to count.
+  if (!state.looted && heardSince(sdk, state.enteredAt, chest.empty)) {
+    state.looted = true;
+    log("The chest was looted already");
+  }
   if (read.isInterfaceOpen(lock.interface)) {
     solveLock(ctx, lock);
     return;

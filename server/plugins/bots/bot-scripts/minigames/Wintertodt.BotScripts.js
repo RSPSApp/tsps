@@ -5,16 +5,9 @@
 // waits by the doors when it has nothing left to drink. Between rounds it empties the reward cart into the bank. Where things are and
 // what the HUD's numbers mean is `sdk.data`'s (bossFight("Wintertodt")).
 
-const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, due, takeWay, emptyReward } = require("./Rounds.BotScripts");
+const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Wintertodt";
-/** What it works with, each from its own crate in the prison when it has none; the way it is known among what it carries or wears. */
-const TOOLS = Object.freeze([
-  { option: "Take-axe", has: /(^| )axe( |$)/i },
-  { option: "Take-knife", has: /^(knife|fletching knife)$/i },
-  { option: "Take-tinderbox", has: /^(tinderbox|bruma torch( \(off-hand\))?)$/i },
-  { option: "Take-hammer", has: /hammer/i },
-]);
 /** Drinks below this share of its warmth, and with nothing to drink goes to stand by the doors below the other. */
 const COLD_RATIO = 0.45;
 const RETREAT_RATIO = 0.3;
@@ -87,7 +80,7 @@ function wayOut(sdk, me, falling) {
 }
 
 /** What it has of the prison's things, and which tools it is without. */
-function bagOf(sdk, { items }) {
+function bagOf(sdk, { items, tools }) {
   const held = sdk.client.read.getInventory();
   const names = [...held, ...sdk.client.read.getEquipment()].map(({ name }) => name);
   const count = (name) => held.filter((item) => item.name === name).length;
@@ -95,7 +88,7 @@ function bagOf(sdk, { items }) {
     roots: count(items.root), kindling: count(items.kindling), herbs: count(items.herb), unfinished: count(items.unfinished),
     potion: [...items.potions].reverse().find((name) => count(name) > 0) ?? null,
     free: 28 - held.length,
-    missing: TOOLS.filter(({ has }) => !names.some((name) => has.test(name))).map(({ option }) => option),
+    missing: Object.values(tools).filter((tool) => !names.some((name) => tool.names.includes(name))).map(({ option }) => option),
   };
 }
 
@@ -166,7 +159,7 @@ function start(ctx, facts, corner, job, me) {
     // By the doors, where nothing reaches whoever is picking.
     case "pick": return click(nearest(me, offering("Pick", cold.herbs).filter((loc) => apart(loc, facts.entrance.inside) <= NEAR_TILES)), "Pick");
     case "chop": return click(nearest(corner.brazier, offering("Chop", cold.roots)), "Chop");
-    case "fletch": return write.useItemOnItem(read.getInventory().find((item) => TOOLS[1].has.test(item.name))?.slot ?? -1, slot(cold.items.root));
+    case "fletch": return write.useItemOnItem(slot(cold.tools.knife.names[0]), slot(cold.items.root));
     case "light": return fire("Light");
     case "fix": return fire("Fix");
     case "feed": return fire("Feed");
@@ -318,7 +311,7 @@ const wintertodt = {
     {
       name: "empty the cart",
       when: (ctx) => owedOf(ctx.sdk, ctx.state.facts) > 0 && wantsOut(ctx, ctx.state.facts),
-      run: (ctx) => emptyReward(ctx, ctx.state.facts, (name) => TOOLS.some(({ has }) => has.test(name))),
+      run: (ctx) => emptyReward(ctx, ctx.state.facts, (name) => Object.values(ctx.state.facts.cold.tools).some(({ names }) => names.includes(name))),
     },
     {
       name: "done",
@@ -328,9 +321,16 @@ const wintertodt = {
     {
       name: "go in",
       async run(ctx) {
-        const { skill } = ctx.state.facts;
+        const { skill, cold } = ctx.state.facts;
         if (ctx.sdk.client.read.getSkill(skill.name).level < skill.level) {
           ctx.log(`The Wintertodt asks for ${skill.level} ${skill.name}`);
+          return "stop";
+        }
+        const { read } = ctx.sdk.client;
+        const names = [...read.getInventory(), ...read.getEquipment()].map(({ name }) => name);
+        const axes = cold.axes.filter(({ name }) => names.includes(name));
+        if (axes.length && !axes.some((axe) => canUse(ctx.sdk, axe))) {
+          ctx.log(`It cannot use its ${axes[0].name}, and the crate in there gives no other while it has one`);
           return "stop";
         }
         ctx.state.corner = null;

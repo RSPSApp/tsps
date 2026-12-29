@@ -5,11 +5,9 @@
 // away from a cannon about to be struck, and harpoons the spirit pool while he is under. Between fights it empties the reward pool into
 // the bank. Where things are and what the HUD's numbers mean is `sdk.data`'s (bossFight("Tempoross")).
 
-const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, due, takeWay, emptyReward } = require("./Rounds.BotScripts");
+const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Tempoross";
-const HARPOON = /harpoon$/i;
-const NOT_FISH = /harpoonfish/i;
 /** What it takes from the crates aboard when it is without: the crate, and how it is searched. */
 const CRATES = Object.freeze({ harpoon: ["Harpoons", "Take"], rope: ["Ropes", "Take"], hammer: ["Hammers", "Take"], bucket: ["Buckets", "Take-5"] });
 const PUMP_NAME = "Water pump";
@@ -66,14 +64,14 @@ function berth(sdk, { shrine, islands }) {
 const at = (berthed, [x, y]) => ({ x: x + berthed.x, y: y + berthed.y, z: 0 });
 
 /** What it carries for the fight. */
-function bagOf(sdk, { items }) {
+function bagOf(sdk, { items, harpoons }) {
   const held = sdk.client.read.getInventory();
   const count = (name) => held.filter((item) => item.name === name).length;
-  const worn = sdk.client.read.getEquipment();
+  const names = [...held, ...sdk.client.read.getEquipment()].map(({ name }) => name);
   const bag = { raw: count(items.raw), cooked: count(items.cooked) + count(items.crystallised), buckets: count(items.bucket), water: count(items.water), free: 28 - held.length };
   bag.fish = bag.raw + bag.cooked;
   bag.missing = [
-    [...held, ...worn].some(({ name }) => HARPOON.test(name) && !NOT_FISH.test(name)) ? null : "harpoon",
+    harpoons.some((harpoon) => names.includes(harpoon.name) && canUse(sdk, harpoon)) ? null : "harpoon",
     count(items.rope) ? null : "rope", count(items.hammer) ? null : "hammer", bag.buckets + bag.water ? null : "bucket",
   ].filter(Boolean);
   return bag;

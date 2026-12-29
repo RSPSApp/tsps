@@ -55,7 +55,7 @@ function factsOf({ brothers, links, map, roomLocation, roomBounds, puzzle, promp
       passages: links.map((link) => ({ rooms: link.slice(1), doors: doorsOf(link) })),
       door: { object: "Door", option: "Open" },
       ladder: { object: "Ladder", option: "Climb-up" },
-      chest: { object: "Chest", option: "Open", room: CHEST_ROOM, tile: [map.chest.x, map.chest.y, 0], says: "Your Barrows chest count is", interface: rewards },
+      chest: { object: "Chest", option: "Open", room: CHEST_ROOM, tile: [map.chest.x, map.chest.y, 0], says: "Your Barrows chest count is", empty: "The chest is empty.", interface: rewards },
       // The lock's picture: the model that goes with each row of three.
       lock: puzzle,
     },

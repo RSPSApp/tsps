@@ -26,12 +26,13 @@ before(async () => {
 after(() => { if (Round.isActive()) Round.endRound(); });
 
 /** `bots` players in the camp, and each one's best points and whether it ever died while they play. */
-async function rounds(t, { bots = 1, seed, params = {}, setup, maxTicks = 3500, onTick }) {
+async function rounds(t, { bots = 1, seed, params = {}, setup, maxTicks = 3500, arrange, onTick }) {
   if (Round.isActive()) Round.endRound();
   const all = [];
   for (let n = 0; n < bots; n++) {
     const s = await scenario(t, { at: CAMP, seed, ...setup });
     if (!setup) for (const part of Plan.expandSetup({ script: SCRIPT, params })) applySetup(s.player, part, s.core);
+    arrange?.(s);
     all.push(s);
   }
   const tally = all.map(() => ({ points: 0, died: false }));
@@ -100,6 +101,44 @@ test(`without tools or warm clothes at the least level it takes its tools from t
   }
   t.diagnostic(lines.join("\n"));
   assert.ok(won >= 8, `${won} of ${SEEDS}\n${lines.join("\n")}`);
+});
+
+const swap = (s, from, to) => {
+  s.player.getInventory().deleteNumber(from, 1);
+  s.player.getInventory().add(new s.core.Item(to, 1), false);
+};
+
+test("a fletching knife cuts no roots and a warhammer mends nothing: it takes a knife and a hammer from the crates beside them", async (t) => {
+  let kindling = 0;
+  const { all: [s], tally: [mine], run } = await rounds(t, {
+    seed: 1,
+    arrange: (player) => {
+      swap(player, Shared.ITEM.KNIFE, Shared.ITEM.FLETCHING_KNIFE);
+      swap(player, Shared.ITEM.HAMMER, player.core.ItemIdentifiers.DRAGON_WARHAMMER);
+    },
+    onTick: (sdk) => { kindling = Math.max(kindling, sdk.client.read.getInventory().filter(({ name }) => name === "Bruma kindling").length); },
+  });
+  const names = s.sdk.client.read.getInventory().map(({ name }) => name);
+  assert.ok(names.includes("Knife") && names.includes("Hammer"), names.join(", "));
+  assert.ok(kindling >= 10, `${kindling} kindling at a time`);
+  assert.ok(mine.points >= Shared.REWARD_POINTS, run.why ?? `${mine.points} points`);
+});
+
+test("with an axe it cannot use it says so and stays out: the crate would give it no other", async (t) => {
+  const { run } = await rounds(t, { seed: 1, maxTicks: 200, setup: { quests: { all: "complete" }, skills: { firemaking: Shared.FIREMAKING_REQUIRED, woodcutting: 1 }, inventory: ["Rune axe"] } });
+  assert.equal(run.status, "finished", run.why);
+  assert.ok(run.logs.some((line) => line.includes("cannot use its Rune axe")), run.logs.join("\n"));
+});
+
+test("with a full bag it makes room at the bank before it searches the cart", async (t) => {
+  const { all: [s], run } = await rounds(t, {
+    seed: 1, params: { rounds: 0, collectAt: 1 }, maxTicks: 200,
+    setup: { quests: { all: "complete" }, skills: { firemaking: 60 }, inventory: Array(28).fill("Logs") },
+    arrange: (player) => Round.setRewardsOwed(player.player, 1),
+  });
+  assert.notEqual(run.status, "failed", run.error);
+  assert.equal(Round.rewardsOwed(s.player), 0);
+  assert.ok(run.logs.includes("Took 1 rewards from the reward cart"), run.logs.join("\n"));
 });
 
 test("which snow hurts: a cross over a brazier, a square on a player, not a lone flurry", () => {

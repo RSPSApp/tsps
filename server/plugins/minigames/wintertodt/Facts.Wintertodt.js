@@ -8,6 +8,7 @@
 const Shared = require("./Shared.Wintertodt");
 const Warmth = require("./Warmth.Wintertodt");
 const Braziers = require("./Braziers.Wintertodt");
+const Woodcutting = require("../../skills/Woodcutting.plugin");
 
 const { PRISON_ZONE: PRISON, CAMP_ZONE: CAMP, OBJECT, NPC, SCRIPT, VARBIT, BRAZIER } = Shared;
 const box = ({ minX, minY, maxX, maxY }) => ({ minX, minY, maxX, maxY, z: 0 });
@@ -15,6 +16,9 @@ const box = ({ minX, minY, maxX, maxY }) => ({ minX, minY, maxX, maxY, z: 0 });
 /** The fight's facts; the names of items come from the cache. */
 function bossFight(core) {
   const itemName = (id) => core.ItemDefinition.forId(id).getName();
+  const { ITEM } = Shared;
+  const { IMCANDO_HAMMER, IMCANDO_HAMMER_OFF_HAND_ } = core.ItemIdentifiers;
+  const tool = (option, ...ids) => ({ option, names: ids.map(itemName) });
   return {
     npc: "Wintertodt",
     lair: box(PRISON),
@@ -38,6 +42,16 @@ function bossFight(core) {
       snow: OBJECT.SNOWFALL,
       pyromancers: [NPC.PYROMANCER, NPC.INCAPACITATED_PYROMANCER],
       fallen: NPC.INCAPACITATED_PYROMANCER,
+      // The crate each tool comes from, and what else does its work: only the ordinary knife cuts roots (Supplies), a fletching knife hastens it.
+      tools: {
+        axe: { option: "Take-axe", names: Woodcutting.AXES.map(({ id }) => itemName(id)) },
+        knife: tool("Take-knife", ITEM.KNIFE),
+        tinderbox: tool("Take-tinderbox", ITEM.TINDERBOX, ITEM.BRUMA_TORCH, ITEM.BRUMA_TORCH_OFFHAND),
+        hammer: tool("Take-hammer", ITEM.HAMMER, IMCANDO_HAMMER, IMCANDO_HAMMER_OFF_HAND_),
+      },
+      // What it takes to use each axe. The crate gives none to whoever has one, usable or not.
+      axes: Woodcutting.AXES.map(({ id, requiredLevel, requiredFiremaking = 1, requiredAgility = 1 }) => (
+        { name: itemName(id), levels: { woodcutting: requiredLevel, firemaking: requiredFiremaking, agility: requiredAgility } })),
       items: {
         root: itemName(Shared.ITEM.BRUMA_ROOT), kindling: itemName(Shared.ITEM.BRUMA_KINDLING), herb: itemName(Shared.ITEM.BRUMA_HERB),
         unfinished: itemName(Shared.ITEM.REJUVENATION_UNF), potions: Shared.POTIONS.map(itemName),

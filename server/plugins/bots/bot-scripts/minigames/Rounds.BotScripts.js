@@ -18,6 +18,9 @@ const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const inBox = (tile, box) => tile.z === box.z && tile.x >= box.minX && tile.x <= box.maxX && tile.y >= box.minY && tile.y <= box.maxY;
 const nearest = (from, list) => [...list].sort((a, b) => apart(from, a) - apart(from, b))[0] ?? null;
 
+/** Whether it has the levels a tool asks for (`{ name, levels }`), as they are now: a boost counts. */
+const canUse = (sdk, { levels }) => Object.entries(levels).every(([skill, level]) => sdk.client.read.getSkill(skill).level >= level);
+
 /** What `due` keeps in a script's state. */
 const NO_JOB = Object.freeze({ job: null, clickedAt: -Infinity, movedAt: -Infinity, gainedAt: -Infinity, motionBefore: -1, sign: "" });
 
@@ -62,28 +65,35 @@ async function emptyReward({ sdk, log }, { reward, bank }, mine) {
   const walked = await actions.walkTo(bank.x, bank.y, 5, { z: bank.z, timeoutTicks: TRAVEL_TICKS });
   if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
   const { tool } = reward;
+  // What it came with, not a second axe or torch it was given.
+  const kept = new Set(read.getInventory().map(({ name }) => name).filter(mine));
+  if (tool) kept.add(tool.name);
+  const full = () => read.getInventory().length >= BAG;
+  const bankRest = async () => {
+    const opened = await actions.openBank();
+    if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
+    for (const name of new Set(read.getInventory().map((item) => item.name))) if (!kept.has(name)) await actions.depositItem(name, -1);
+    await actions.closeBank();
+  };
+  // Nothing is handed out to a full bag.
+  if (full()) await bankRest();
   if (tool && !read.getInventory().some(({ name }) => name === tool.name)) {
     const giver = read.getNearbyNpcs({ radius: SCENE }).find((npc) => npc.id === tool.npc);
     if (!giver) throw new Error(`Nobody in sight has a ${tool.name}`);
     write.interactNpc(giver.index, tool.option);
     await actions.waitForCondition(() => read.getInventory().some(({ name }) => name === tool.name), WAY_TICKS * 2).catch(() => null);
   }
-  // What it came with, not a second axe or torch it was given.
-  const kept = new Set(read.getInventory().map(({ name }) => name).filter(mine));
   while (owed() > 0) {
     const before = owed();
     const source = read.findNearbyLoc(reward.object, { radius: SCENE, option: reward.option });
     if (!source) throw new Error(`No ${reward.object} in sight`);
     write.interactLoc(source.x, source.y, source.id, reward.option);
-    await actions.waitForCondition(() => owed() === 0 || read.getInventory().length >= BAG, REWARD_TICKS).catch(() => null);
+    await actions.waitForCondition(() => owed() === 0 || full(), REWARD_TICKS).catch(() => null);
     await actions.dismissBlockingUI();
     log(`Took ${before - owed()} rewards from the ${reward.object.toLowerCase()}`);
-    const opened = await actions.openBank();
-    if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
-    for (const name of new Set(read.getInventory().map((item) => item.name))) if (!kept.has(name)) await actions.depositItem(name, -1);
-    await actions.closeBank();
+    await bankRest();
     if (owed() === before) throw new Error(`The ${reward.object.toLowerCase()} gives nothing`);
   }
 }
 
-module.exports = { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, due, takeWay, emptyReward };
+module.exports = { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward };

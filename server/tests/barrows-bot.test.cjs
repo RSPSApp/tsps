@@ -79,6 +79,25 @@ test("without a tablet it finds the ladder again after the chest, though the doo
   }
 });
 
+for (const tablet of [true, false]) test(`started again beside a chest it has looted, it leaves ${tablet ? "by tablet" : "by the ladder"} for the bank and counts no chest`, async (t) => {
+  const s = await scenario(t, { at: HILL, seed: 1 });
+  for (const part of Plan.expandSetup({ script: SCRIPT, params: { skill: "expert" } })) applySetup(s.player, part, s.core);
+  if (!tablet) {
+    const id = s.core.ItemIdentifiers.BARROWS_TELEPORT;
+    s.player.getInventory().deleteNumber(id, s.player.getInventory().getAmount(id));
+  }
+  const first = await s.runScript(SCRIPT, { skill: "expert", chests: 1 }, { maxTicks: 3000, until: () => looted.has(s.player) });
+  assert.ok(first.reached, first.why);
+  const { bank } = facts;
+  const below = () => s.player.getLocation().getY() > 9000;
+  assert.ok(below(), "still in the tunnels");
+  const near = ([x, y]) => Math.max(Math.abs(s.player.getLocation().getX() - x), Math.abs(s.player.getLocation().getY() - y)) <= 5;
+  const second = await s.runScript(SCRIPT, { skill: "expert", chests: 1 }, { maxTicks: 600, until: () => near(bank) });
+  assert.ok(second.reached, second.why);
+  assert.ok(second.logs.includes("The chest was looted already"), second.logs.join("\n"));
+  assert.ok(!second.logs.some((line) => /^Chest \d+: looted/.test(line)), second.logs.join("\n"));
+});
+
 test("the way through the tunnels: the shortest one of the doors that open, out of a tunnel by its nearer end", () => {
   const { passages } = facts.tunnels;
   const joins = (a, b) => passages.findIndex(({ rooms }) => rooms.includes(a) && rooms.includes(b));

@@ -10,8 +10,8 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
-require("../dist/Server").Server.installProductionPathResolver();
 require("./helpers/isolated-plugin-runtime.cjs")("louie-legs-claim");
+require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -96,7 +96,8 @@ test("an acorn with bones in hand claims mysterious legwear (Transcript:Louie Le
   assert.ok(f.messages.some((line) => line.includes("Louie quickly takes an acorn and the bones")), f.messages.join(" | "));
   assert.equal(f.inv.getAmount(ACORN), 0, "the acorn is taken");
   assert.equal(f.inv.getAmount(BONES), 0, "the bones are taken");
-  assert.equal(f.inv.getAmount(LEGS) + f.inv.getAmount(SKIRT), 1, "one mysterious legwear received");
+  assert.equal(f.inv.getAmount(LEGS), 1, "corrupted platelegs received");
+  assert.equal(f.inv.getAmount(SKIRT), 1, "corrupted plateskirt received at the same time");
 });
 
 test("an acorn without bones does nothing", async (t) => {

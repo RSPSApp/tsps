@@ -15,24 +15,30 @@ const LEGWEAR = [20842, 20844]; // corrupted platelegs, corrupted plateskirt
 let core;
 let api;
 
+/** Slots the exchange frees: a stack of acorns/bones only frees its slot when its last one goes. */
+function fitsLegwear(player) {
+  const freed = (player.getInventory().getAmount(ACORN) === 1 ? 1 : 0) + (player.getInventory().getAmount(BONES) === 1 ? 1 : 0);
+  return player.getInventory().getFreeSlots() + freed >= LEGWEAR.length;
+}
+
 function useAcorn(event) {
   const { player, target, itemId } = event;
   if (target?.getId?.() !== LOUIE || itemId !== ACORN) return;
-  if (player.getInventory().getAmount(BONES) < 1) return;
+  if (player.getInventory().getAmount(BONES) < 1 || !fitsLegwear(player)) return;
   const start = { player, npc: target, npcId: LOUIE, variant: CLAIM_VARIANT, exact: true, handled: false };
   api.emitCustomEvent("npc-dialogue:start", start);
   event.handled = start.handled === true;
 }
 
-/** The claim variant's receive step: acorn and bones out, one mysterious legwear in. */
+/** The claim variant's receive step: acorn and bones out, both legwear pieces in ("will also be obtained at the same time", Wiki: Corrupted platelegs). */
 function receiveLegwear(event) {
   if (event.action !== "receive" || event.stepId !== RECEIVE_STEP || event.npcId !== LOUIE) return;
   const { player } = event;
-  if (player.getInventory().getAmount(ACORN) < 1 || player.getInventory().getAmount(BONES) < 1) return;
+  if (player.getInventory().getAmount(ACORN) < 1 || player.getInventory().getAmount(BONES) < 1 || !fitsLegwear(player)) return;
   event.handled = true;
   player.getInventory().deleteNumber(ACORN, 1);
   player.getInventory().deleteNumber(BONES, 1);
-  player.getInventory().adds(LEGWEAR[Math.floor(Math.random() * LEGWEAR.length)], 1);
+  for (const piece of LEGWEAR) player.getInventory().adds(piece, 1);
 }
 
 module.exports = {

@@ -1,8 +1,18 @@
 {
   "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-29, branch fix/louie-legs-claim: Louie Legs now answers an acorn used on him (with bones also carried) with his corrupted-legwear claim: he takes the acorn and the bones and gives corrupted platelegs or a corrupted plateskirt, instead of doing nothing. Without bones the acorn does nothing. Verified by server/tests/louie-legs-claim.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/louie-legs-claim: Louie Legs now answers an acorn used on him (with bones also carried and pack space for both pieces) with his corrupted-legwear claim: he takes the acorn and the bones and gives corrupted platelegs and a corrupted plateskirt together, instead of doing nothing. Without bones, or without room for both pieces, the acorn does nothing. The set was introduced during the 2016 Christmas corrupt cluefest and remains obtainable this way (Wiki: Corrupted platelegs). Verified by server/tests/louie-legs-claim.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/LouieLegs.plugin.js",
     "server/tests/louie-legs-claim.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "wiki-verified",
+        "rsprox": [],
+        "notes": "Wiki transcript (Transcript:Louie Legs, Claiming Corrupted Platelegs/Plateskirt) and Wiki: Corrupted platelegs (\"bring an acorn and bones to Louie Legs\"; \"The corrupted plateskirt will also be obtained at the same time\"). No local capture contains the exchange lines (all capture directories grepped for \"special secret\", \"acorn and the bones\" and \"mysterious legwear\")."
+      }
+    ]
+  }
 }

@@ -1365,3 +1365,49 @@ test("the fight through the real combat loop: Fire Blast from range, Telekinetic
   for (let i = 0; i < 12; i++) { fightTicks(1); moved ||= String(tile(demon)) !== String(home); }
   assert.ok(moved, "he steps off them");
 });
+
+test("Matthew leaves one immediately visible bone pile scoped to the throne room", async (t) => {
+  const { ItemOnGroundManager, World, Location } = h.core;
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  for (const finish of ["pickup", "expire"]) {
+    const f = secondActor(t, S.READY);
+    await play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), BOOK_ORDER, { idleTicks: 10 });
+    assert.equal(stage(f), S.SUMMONED);
+    const bones = World.getItems().find((item) => item.getItem().getId() === I.BONES
+      && item.getOwner() === f.player.getUsername() && !item.isPendingRemoval());
+    assert.ok(bones, "one pile remains after Matthew falls");
+    assert.equal(bones.getItem().getAmount(), 1);
+    assert.ok(bones.getPrivateArea() === f.player.getPrivateArea(), "the pile belongs to this room");
+    assert.equal(ItemOnGroundManager.canSee(f.player, bones), true);
+    const viewer = new Player(null);
+    viewer.setUsername("bonesobserver");
+    viewer.setLocation(bones.getPosition().clone());
+    viewer.setArea(bones.getPrivateArea());
+    assert.equal(ItemOnGroundManager.canSee(viewer, bones), true, "visible without an owner-only interval");
+    viewer.setArea(null);
+    assert.equal(ItemOnGroundManager.canSee(viewer, bones), false, "another room cannot see the pile");
+    assert.equal(bones.getDespawnDelay(), 300);
+    assert.equal(bones.getTiming().privateUntilTick, 0);
+    if (finish === "pickup") {
+      f.player.moveTo(new Location(bones.getPosition().getX(), bones.getPosition().getY() - 1, 2));
+      h.ticks(f, 2);
+      const packet = { type: "ground_item_action", itemId: I.BONES, x: bones.getPosition().getX(),
+        y: bones.getPosition().getY(), stackId: bones.getId(), option: "Take" };
+      await h.dispatch(f, packet);
+      h.ticks(f, 4);
+      assert.equal(count(f, I.BONES), 1, "native pickup gives exactly the pile's one bone");
+      assert.equal(bones.isPendingRemoval(), true);
+      await h.dispatch(f, packet);
+      h.ticks(f, 4);
+      assert.equal(count(f, I.BONES), 1, "a repeated click cannot credit it twice");
+    } else {
+      for (let i = 0; i < 299; i++) { World.processCycle++; bones.process(); }
+      assert.equal(bones.isPendingRemoval(), false, "still present before its lifetime ends");
+      World.processCycle++;
+      bones.process();
+      assert.equal(bones.isPendingRemoval(), true, "removed at its normal floor lifetime");
+      assert.equal(ItemOnGroundManager.canSee(f.player, bones), false);
+      assert.equal(count(f, I.BONES), 0, "expiration gives no inventory item");
+    }
+  }
+});

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Shadow of the Storm",
+  "note": "2026-12-29, branch fix/agrith-shadow-quick: Matthew leaves one immediately visible bone pile in the throne room, with the normal 300-tick floor lifetime. The native summoning and pickup regression checks room visibility, expiration and item conservation. Full quest and visual parity remain unverified; task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ShadowOfTheStorm.Quest.js",
+    "server/tests/shadow-of-the-storm-capture.test.cjs"
+  ]
+}

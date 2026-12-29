@@ -2467,7 +2467,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     const at = matthew.getLocation();
     Scenes.later(Scenes.get(player) ?? player, 3, () => {
       removeWizard(player, "matthew");
-      dropFor(player, ItemIdentifiers.BONES, [at.getX(), at.getY(), at.getZ()]);
+      dropFor(player, ItemIdentifiers.BONES, [at.getX(), at.getY(), at.getZ()], { public: true });
     });
   }
 

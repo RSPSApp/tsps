@@ -11,7 +11,8 @@ const Palette = require("./Palette.Construction");
 
 // The house dungeon, oubliette and treasure room. Guard, guardian and trap levels, the treasure
 // chest limits and the door odds are the OSRS Wiki's; the trap and hazard damage and the
-// locked-door messages are not on the Wiki or in captures and are this server's. Teleport-trap
+// challenge-locked door messages are not on the Wiki or in captures and are this server's (the
+// unlocked answers are recorded: rsprox 2881 ticks 4220-4273, 2873 ticks 2709-2718). Teleport-trap
 // dodge, experience, destination and fail timing follow rsprox.net 2885 and the Wiki Teleport trap
 // page (see docs/construction.md).
 
@@ -543,11 +544,23 @@ function doorAt(event) {
   const house = House.houseFor(event.player);
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   const door = furniture && (DOORS[furniture.buildableKey] ?? CAGES[furniture.buildableKey]);
-  return door ? { house, furniture, door: DOORS[door.door] ?? door, opens: door.open } : null;
+  return door ? { house, furniture, cage: CAGES[furniture.buildableKey] !== undefined, door: DOORS[door.door] ?? door, opens: door.open } : null;
 }
 
 function plain(location) {
   return { x: location.getX(), y: location.getY(), z: location.getZ() };
+}
+
+/** Whether `player` stands on the cage hotspot's footprint: the recorded refusals come from
+ * outside it (rsprox 2873: the player answers from the tile south of the cage door). */
+function insideCage(house, furniture, at, player) {
+  const position = house.getRoomPositionAt(at);
+  const room = position && house.getRoom(position);
+  if (!room) return false;
+  const loc = player.getLocation();
+  return house.hotspotTiles(position).some(tile => Data.hotspotIn(room.roomKey, tile.id)?.key === furniture.hotspotKey
+    && loc.getX() >= tile.x && loc.getX() < tile.x + tile.width
+    && loc.getY() >= tile.y && loc.getY() < tile.y + tile.length);
 }
 
 /** The drawn leaves of a door's hotspot in the room at `at`, with their furniture. */
@@ -612,6 +625,13 @@ function breakIn(event, skill) {
   if (!found) return false;
   const player = event.player;
   if (!locked(found.house, player)) {
+    // From outside, a cage door refuses both ways outright (rsprox 2873 t2715/t2718); from
+    // inside it answers like a plain dungeon door, "The door is not locked.", and swings
+    // open (rsprox 2881 t4220 for the plain door).
+    if (found.cage && !insideCage(found.house, found.furniture, event.location, player)) {
+      player.sendMessage("Why do you want to go in there?");
+      return true;
+    }
     player.sendMessage("The door is not locked.");
     openDoor(found.house, found.furniture, found.opens, event.location);
     return true;

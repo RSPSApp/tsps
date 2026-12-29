@@ -119,3 +119,26 @@ Closing the opened door (`fai_varrock_castle_door_open`, 11772) plays `big_woode
 once in that recording (tick 2236) and once elsewhere in rsprox. Both are the opener's private synth.
 `server/tests/double-door-sounds.test.cjs` checks the pair through the door plugin.
 [rsprox capture database](https://rsprox.net/database).
+
+## Desert curtain doors
+
+Pollnivneach's desert curtains (`desertdoorclosed` 1533 -> `desertdooropen` 1534, in place on the
+same tile) open and close with `curtain_open` (59) as the opener's private synth, on the swap
+tick. Opens are base game: recording 3168 (rev 232) click t3945 at 3490,3054, swap and synth
+t3950, and recording 3792 (rev 235) click t14970 at 3291,3030, swap and synth t14973. Manual
+Closes are recorded only on Leagues V: recording 1757 (rev 227) Close click t21527 at 3364,2999,
+swap back and synth 59 t21529, and recording 1788 (rev 227) Close clicks t8901 at 3358,2999 and
+t9204 at 3350,2957, swaps and synth 59 on t8903 and t9206. They shut by themselves about 500 ticks
+later with no sound (recording 3168: swap t2155, back to 1533 at t2654, no synth that tick), so
+the entry is `silentTimedClose`.
+
+## Dorgesh-Kaan posh inner door
+
+`dorgesh_inner_door_posh_closed` (22921) opens with synth 71 as the opener's private synth on
+the tick the leaf swaps, as the plain inner door does: rsprox 3191 (rev 232) click t3219 at
+2701,5354, swap to `dorgesh_inner_door_posh_open` (22920) at 2701,5355 rotation 2 and synth
+t3220; rsprox 3197 (rev 232) click t4184 at 2733,5363, swap to 22920 at 2733,5362 rotation 0
+and synth t4186. Its timed shuts carry no synth (3197 ticks 2356, 4685, 5205 and 6763), so the
+entry is `silentTimedClose`. No player Close of the open leaf is recorded in any capture
+searched, so a Close click keeps the generic door close (60).
+`server/tests/double-door-sounds.test.cjs` checks it through the door plugin.

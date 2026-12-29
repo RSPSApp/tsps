@@ -1,0 +1,30 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-29, branch fix/poh-trapdoor-sound: Opening or closing a POH trapdoor (oak, teak, mahogany) now plays synth 91, as recorded (rsprox 2864 rev230: Open click t187 plays 91 on the click tick, the second click at t308 is another Open on the closed loc, and the Close click at t979 on the open loc swaps back with synth 91 on the same tick, confirmed again at t982). Verified by server/tests/construction-trapdoor-sound.test.cjs (Open and Close through real object dispatch). Only the clicking player is sent the sound; whether guests in the house hear it in live is not recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Stairs.Construction.js",
+    "server/tests/construction-trapdoor-sound.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "poh-trapdoor-open-close-sound",
+        "name": "POH trapdoor Open/Close sound",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "230/2864",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": ["Open click on poh_trapdoor_oak_7 (13675) at t187 plays synth 91 the same tick and swaps to the open loc (the t308 click is a second Open on the closed loc).", "Close click on the open loc (13678) at t979 swaps back to the closed loc and plays synth 91 on the same tick, confirmed again at t982."]
+          }
+        ],
+        "notes": "setTrapdoor now sends synth 91 to the clicking player on both Open and Close.",
+        "uncovered": ["Whether other occupants of the house hear the sound: the recording has one player in the house."]
+      }
+    ]
+  }
+}

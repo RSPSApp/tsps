@@ -4139,6 +4139,37 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return true;
   }
 
+  /**
+   * A castle way through (Blood_moon_rises_p1): two ticks after the player arrives at the door or stair,
+   * the screen fades out with its synth (56 delay 20 for doors, 11977 delay 15 for stairs); the player is
+   * through a tick later and the screen fades back in on the next. One moved away or dead meanwhile is
+   * not taken through, and the controls are given back.
+   */
+  function castleFadeTrip(player, destination, sound, soundDelay, afterMove) {
+    const start = player.getLocation().clone();
+    const movement = player.getMovementQueue();
+    let aborted = false;
+    const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
+    movement.reset().setBlockMovement(true);
+    const settle = () => movement.setBlockMovement(false);
+    Scenes.later(player, 2, () => {
+      if (gone()) { aborted = true; settle(); return; }
+      player.getPacketSender().sendSoundEffect(sound, 1, soundDelay);
+      Scenes.fade(player, true, 15);
+    });
+    Scenes.later(player, 3, () => {
+      if (aborted) return;
+      if (gone()) { aborted = true; settle(); Scenes.closeFade(player); return; }
+      player.moveTo(destination);
+      afterMove?.();
+    });
+    Scenes.later(player, 4, () => {
+      if (aborted) return;
+      settle();
+      Scenes.fade(player, false, 15);
+    });
+  }
+
   function handleCastleLobbyStairs(request) {
     const player = request?.player;
     const location = request?.object?.getLocation?.();
@@ -4172,18 +4203,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getLocation?.()?.getZ?.() === 0 && currentFloor === 2;
     if (currentFloor !== transition.fromFloor && !recoveredGroundFloor) return false;
     request.handled = true;
-    if (recoveredGroundFloor) {
-      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, CASTLE_GROUND_FLOOR);
-      syncCastleRoom(player);
-    }
-    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
-    syncCastleRoom(player, transition.facing);
-    api.emitCustomEvent(transition.action === "Climb-up" ? "ladders:climbUp" : "ladders:climbDown", {
-      player,
-      destination: new Location(...transition.landing),
+    // The destination room and floor commit only when the fade trip actually lands: a trip cancelled
+    // by moving away or dying leaves the source room and floor untouched (rsprox 4288: the room
+    // varbit changes on the transition tick, after the fade out).
+    castleFadeTrip(player, new Location(...transition.landing), 11977, 15, () => {
+      if (recoveredGroundFloor) {
+        player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, CASTLE_GROUND_FLOOR);
+        syncCastleRoom(player);
+      }
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
+      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
+      syncCastleRoom(player, transition.facing);
+      syncCastleActors(player);
     });
-    syncCastleActors(player);
     return true;
 
   }
@@ -7970,6 +8002,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
     }
     const afterMove = () => {
+      // The destination room and floor commit only now, when the move succeeds: a fade trip
+      // cancelled by moving away or dying leaves the source room and floor untouched (rsprox 4288:
+      // the room varbit changes on the transition tick, after the fade out).
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
       player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
       syncCastleRoom(player, transition.facing);
@@ -8006,8 +8041,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       });
       return;
     }
-    player.moveTo(new Location(...transition.landing));
-    afterMove();
+    // The bookcase passage keeps the plain move until its departure is recorded (p1 t5545-5567 shows
+    // only its reveal; no pinned timing for the crossing itself).
+    if ([61615, 61619].includes(transition.id)) {
+      player.moveTo(new Location(...transition.landing));
+      afterMove();
+      return;
+    }
+    // Doors fade through with synth 56 (p1 ticks 3983-3988).
+    castleFadeTrip(player, new Location(...transition.landing), 56, 20, afterMove);
   }
 
   /** A moon key tried in the solid door: it does not fit, and the door is solid (rsprox 4288 line 144478). */
@@ -9283,6 +9325,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       inventory.deleteNumber(event.itemId, 1);
       player.setAttribute(REFINER_ATTRIBUTE, { ...state, slot: event.itemId });
       player.getPacketSender().sendVarbit(REFINER_SLOT_VARBIT, ingredient.slot);
+      player.getPacketSender().sendSoundEffect(9499, 1, 0); // p1 tick 6085: on the place tick, with the box
       boxes.box(player, `You place ${ingredient.name} into the refiner.`, [event.itemId]);
       return;
     }
@@ -9299,6 +9342,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     inventory.adds(ItemIdentifiers.CHEMICAL_VIAL, 1);
     player.setAttribute(REFINER_ATTRIBUTE, { ...state, slot: 0, mixtures: [...(state.mixtures ?? []), value] });
     player.getPacketSender().sendVarbit(REFINER_SLOT_VARBIT, 0);
+    player.getPacketSender().sendSoundEffect(9499, 1, 0); // p1 tick 6092
+    player.getPacketSender().sendSoundEffect(2195, 1, 20); // p1 tick 6092, delay 20
     boxes.box(player, `You place ${ingredient.name} into the refiner. After a moment, a slot opens with a chemical vial in it. You take it.`,
       [event.itemId, ItemIdentifiers.CHEMICAL_VIAL]);
   }

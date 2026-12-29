@@ -22,6 +22,23 @@ module.exports = function isolatedPluginRuntime(name) {
   process.env.PLAYER_SAVE_IMPORT_LEGACY_JSON = '0';
   process.env.TSPS_WORLD_ADMIN_SOCKET = path.join(directory, 'admin.sock');
   process.env.WORLD_ADMIN_TOKEN = crypto.randomBytes(32).toString('hex');
+  // Every other env-configured persistent store startup may open or migrate, pointed at this
+  // fixture's disposable directory unless the caller already set the env (its own temp path).
+  // Stores with no env override still default under data/saves and are untouched here.
+  const stores = {
+    TSPS_CLANS_FILE: 'clans.json',
+    TSPS_GROUPS_FILE: 'groups.json',
+    TSPS_GROUP_STORAGE_FILE: 'group-storage.json',
+    TSPS_GROUP_IRONMAN_FILE: 'group-ironman.json',
+    TSPS_ABUSE_REPORTS_FILE: 'abuse-reports.jsonl',
+    TSPS_SLAYER_PARTNERS_FILE: 'slayer-partners.json',
+    TSPS_ACCOUNTS_FILE: 'accounts.json',
+    TSPS_DISPLAY_NAMES_FILE: 'display-names.json',
+  };
+  for (const [env, file] of Object.entries(stores)) {
+    if (!process.env[env]) process.env[env] = path.join(directory, file);
+  }
+  if (!process.env.TSPS_PARTY_ROOM_DIR) process.env.TSPS_PARTY_ROOM_DIR = directory;
   const ownPersistence = () => {
     const constants = require.cache[path.resolve(__dirname, '../../dist/game/GameConstants.js')]?.exports.GameConstants;
     const persistence = constants?.PLAYER_PERSISTENCE;

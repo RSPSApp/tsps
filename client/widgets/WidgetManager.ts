@@ -619,8 +619,6 @@ export class WidgetManager {
         // PERF: Reset frame-local layout validation state
         this.frameLayoutsValidated = false;
         this.dirtyLayoutWidgets.clear();
-        this.preciseDirtyWidgets.clear();
-        this.preciseDirtyRects = [];
 
         // NOTE: Viewport (3D scene) is rendered separately by WebGL renderer, not by widget overlay.
         // We do NOT mark it dirty here - only actual 2D UI changes should trigger widget redraws.
@@ -865,6 +863,15 @@ export class WidgetManager {
     getPreciseDirtyWidgets(): WidgetNode[] {
         if (this.preciseDirtyWidgets.size === 0) return [];
         return Array.from(this.preciseDirtyWidgets);
+    }
+
+    /**
+     * Empties the precise widgets and rects once the draw has read them. Not in beginFrame: input
+     * runs after the draw, and what a menu pick changes there must wait for the next one.
+     */
+    consumePreciseDirty(): void {
+        this.preciseDirtyWidgets.clear();
+        this.preciseDirtyRects = [];
     }
 
     /**

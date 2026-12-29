@@ -38,6 +38,7 @@ function widget(type: number, extra: object = {}): any {
 function reset(): void {
     manager.consumeAllRootDirty();
     manager.beginFrame();
+    manager.consumePreciseDirty?.();
     manager.consumeAllRootDirty();
 }
 
@@ -98,6 +99,16 @@ for (const opcode of [Opcodes.CC_SET2DANGLE, Opcodes.IF_SET2DANGLE]) {
     assert.equal(manager.isAnyRootDirty(), true, `${opcode} angle reset redraws the root`);
     assert.deepEqual(manager.getPreciseDirtyRects(), [], `${opcode} angle reset adds no partial rect`);
 }
+
+// The draw reads the lists, then input runs: what a menu pick's script changes there is not on
+// screen yet, so ending the frame keeps it for the next draw.
+reset();
+const picked = widget(3);
+manager.invalidateWidgetContent(picked, "menu-pick");
+manager.invalidateWidgetRect(picked);
+manager.beginFrame();
+assert.deepEqual(manager.getPreciseDirtyRects(), [{ x: 98, y: 198, w: 24, h: 24 }], "the rect is still to be drawn");
+assert.deepEqual(manager.getPreciseDirtyWidgets(), [picked], "and so is the widget");
 
 // Layout invalidation still uses the root path.
 reset();

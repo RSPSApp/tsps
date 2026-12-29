@@ -67,7 +67,7 @@ Before this, the plugin listened for "Spirit Tree", the farming patch's name. Th
 
 Fossil Island's Mycelium Transportation System: `server/plugins/world/MagicMushtrees.plugin.js`, with the four trees in `server/plugins/world/data/magic-mushtrees.json`.
 
-**Use** opens `fossil_mushtrees` (608) in the main modal, with the four names written in: "<col=8f8f8f>1.</col> House on the Hill", "2. Verdant Valley", "3. Sticky Swamp", "4. Mushroom Meadow". Its buttons (608:4, 8, 12, 16) come back as pause buttons.
+**Use** unlocks that tree for the player (persisted in `magic-mushtrees:discovered`) and opens `fossil_mushtrees` (608) in the main modal (`toplevel_mainmodal_open` 2524). Each discovered tree shows its name (`"<col=8f8f8f>2.</col> Verdant Valley"`, `"<col=8f8f8f>4.</col> Mushroom Meadow"`) and each undiscovered tree shows `"<col=8f8f8f>N.</col> Not yet found"` ([80a08834](https://rsprox.com/recordings/80a088344f3443b8a83f25b6a623ee8d/?from=9966&to=9977#t9967), [fbaa54ea](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1052&to=1063#t1053), [832babad](https://rsprox.com/recordings/832babad1e2b4c2d95c87d16d32050e7/?from=1346&to=1356#t1347), rev 243 normal worlds). Its buttons (608:4, 8, 12, 16) come back as pause buttons.
 
 **Choosing one**, from the click:
 
@@ -78,15 +78,15 @@ Fossil Island's Mycelium Transportation System: `server/plugins/world/MagicMusht
 | 4 | The screen fades back in. |
 | 6 | The fade overlay closes. |
 
-Choosing the tree the player is at: "You are already at that Magic Mushtree."
+Choosing the tree the player is at: `"You are already at that Magic Mushtree."` (confirmed in rsprox.net search hit 3034, rev 231). Choosing an undiscovered tree refuses without travelling; the refusal line (`"You haven't discovered that Magic Mushtree yet."`) is calibrated (no public recording clicks an undiscovered button).
 
 **Destinations** (captured):
 
-| Tree | Lands at |
-| --- | --- |
-| House on the Hill | (3764, 3879, 1) |
-| Verdant Valley | (3760, 3758) |
-| Sticky Swamp | (3676, 3755) |
-| Mushroom Meadow | (3676, 3871) |
+| Tree | Loc (rev 243) | Lands at |
+| --- | --- | --- |
+| House on the Hill | 30920 at (3764, 3880, 1) | (3764, 3879, 1) |
+| Verdant Valley | 30924 at (3758, 3756, 0) | (3760, 3758, 0) |
+| Sticky Swamp | 30924 at (3677, 3755, 0) | (3676, 3755, 0) |
+| Mushroom Meadow | 30924 at (3674, 3871, 0) | (3676, 3871, 0) |
 
-**Not done:** discovering the trees by walking to them first (Wiki). The captures only have players who had all four, so what an undiscovered tree shows isn't known.
+**Not publicly recorded:** rev 242–243 `rsprox.com` normal-world recordings cover Mushroom Meadow to Verdant Valley; House on the Hill, Sticky Swamp, and Mushroom Meadow landings rest on the earlier rsprox.net captures, and clicking an undiscovered tree, first-time discovery chat messages, and mid-crawl interruptions have no public recording.

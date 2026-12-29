@@ -1,11 +1,13 @@
 /**
  * Fossil Island's Magic Mushtrees (the Mycelium Transportation System;
  * https://oldschool.runescape.wiki/w/Mycelium_Transportation_System; docs/spirit-trees.md), as
- * live OSRS plays them (rsprox capture database):
+ * live OSRS plays them (rsprox.com rev 242-243 normal worlds, e.g. 80a08834 t9966-9977,
+ * fbaa54ea t1052-1063, 832babad t1346-1356):
  *
- * - Use opens fossil_mushtrees (608) in the main modal, with the four trees' names written in
- *   ("<col=8f8f8f>1.</col> House on the Hill" ...). Its buttons (608:4, 8, 12, 16) come back
- *   as pause buttons.
+ * - Use opens fossil_mushtrees (608) in the main modal, with each discovered tree's name written
+ *   in ("<col=8f8f8f>2.</col> Verdant Valley", "<col=8f8f8f>4.</col> Mushroom Meadow") and each
+ *   undiscovered tree written as "<col=8f8f8f>N.</col> Not yet found". Its buttons (608:4, 8,
+ *   12, 16) come back as pause buttons.
  * - Choosing one: the player crawls in (sound 2266), the screen fades out and the interface
  *   closes, three ticks later they come out of that mushtree, and the screen fades back in a
  *   tick after that (the overlay closed two ticks later).
@@ -13,8 +15,8 @@
  *
  * Discovery (Wiki: "they must be discovered by walking to their locations. After attempting to
  * use them, the location will be unlocked."): using a mushtree unlocks it, saved per player; one
- * not yet used can't be travelled to. The captures only have players who had all four, so the
- * menu still lists all four names, and the refusal's wording is calibrated.
+ * not yet used shows "Not yet found" and can't be travelled to (the refusal's wording is
+ * calibrated: no public recording clicks an undiscovered button).
  */
 const fs = require("fs");
 const path = require("path");
@@ -42,9 +44,9 @@ const MOVE_TICKS = 3;
 const FADE_IN_TICKS = 4;
 const CLOSE_OVERLAY_TICKS = 6;
 const ALREADY_THERE = "You are already at that Magic Mushtree.";
-/** Calibrated: no source gives the line. */
+const UNDISCOVERED_LABEL = "Not yet found";
+/** Calibrated: no public recording clicks an undiscovered button. */
 const UNDISCOVERED = "You haven't discovered that Magic Mushtree yet.";
-const TREE_REACH = 3;
 
 /** The tile each player opened the menu on. */
 const openedOn = new WeakMap();
@@ -61,7 +63,7 @@ function loadMushtrees() {
 /** The index of the mushtree at a location, or -1. */
 function mushtreeAt(location) {
   return mushtrees.findIndex(({ tree }) => tree[2] === location.getZ()
-    && Math.abs(tree[0] - location.getX()) <= TREE_REACH && Math.abs(tree[1] - location.getY()) <= TREE_REACH);
+    && tree[0] === location.getX() && tree[1] === location.getY());
 }
 
 function fade(player, out) {
@@ -85,13 +87,17 @@ function useMushtree(event) {
   const { player, object } = event;
   const sender = player.getPacketSender();
   const here = mushtreeAt(object.getLocation());
+  if (here < 0) return;
   discover(player, here);
   player.setAttribute(MENU_ATTRIBUTE, here);
   openedOn.set(player, tileOf(player));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(INTERFACE);
   sender.sendSubInterface(MAIN_MODAL, INTERFACE, 0);
-  mushtrees.forEach(({ name }, index) => sender.sendString(`<col=8f8f8f>${index + 1}.</col> ${name}`, (INTERFACE << 16) | NAME_COMPONENTS[index]));
+  mushtrees.forEach(({ name }, index) => {
+    const label = discovered(player, index) ? name : UNDISCOVERED_LABEL;
+    sender.sendString(`<col=8f8f8f>${index + 1}.</col> ${label}`, (INTERFACE << 16) | NAME_COMPONENTS[index]);
+  });
 }
 
 /** The captured crawl: out, three ticks later the move, a tick later back in. */

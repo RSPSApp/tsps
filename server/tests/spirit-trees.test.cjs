@@ -280,12 +280,12 @@ test("every landing tile can be stood on", () => {
   }
 });
 
-test("a Magic Mushtree opens its interface with the four names, and crawls to the chosen one", () => {
+test("a Magic Mushtree opens its interface with discovered names and Not yet found, and crawls to the chosen one", () => {
   const visit = traveller([3760, 3758, 0]);
   MagicMushtrees._test.useMushtree({ player: visit.player, object: tree(3758, 3756) });
   assert.deepEqual(visit.ticks[0].filter((line) => line.startsWith("text")), [
-    "text 608:5 <col=8f8f8f>1.</col> House on the Hill", "text 608:9 <col=8f8f8f>2.</col> Verdant Valley",
-    "text 608:13 <col=8f8f8f>3.</col> Sticky Swamp", "text 608:17 <col=8f8f8f>4.</col> Mushroom Meadow",
+    "text 608:5 <col=8f8f8f>1.</col> Not yet found", "text 608:9 <col=8f8f8f>2.</col> Verdant Valley",
+    "text 608:13 <col=8f8f8f>3.</col> Not yet found", "text 608:17 <col=8f8f8f>4.</col> Not yet found",
   ]);
   choose(visit, 608, 8, 0);
   assert.deepEqual(visit.ticks[0].slice(-1), ["message You are already at that Magic Mushtree."], "Verdant Valley is this one");
@@ -295,6 +295,10 @@ test("a Magic Mushtree opens its interface with the four names, and crawls to th
   MagicMushtrees._test.useMushtree({ player: visit.player, object: tree(3674, 3871) });
   assert.equal(MagicMushtrees._test.discovered(visit.player, 3), true);
   assert.equal(visit.player.getAttribute(MagicMushtrees._test.DISCOVERED_ATTRIBUTE), 0b1010, "Verdant Valley and Mushroom Meadow");
+  assert.deepEqual(visit.ticks[0].filter((line) => line.startsWith("text")).slice(-4), [
+    "text 608:5 <col=8f8f8f>1.</col> Not yet found", "text 608:9 <col=8f8f8f>2.</col> Verdant Valley",
+    "text 608:13 <col=8f8f8f>3.</col> Not yet found", "text 608:17 <col=8f8f8f>4.</col> Mushroom Meadow",
+  ]);
   MagicMushtrees._test.useMushtree({ player: visit.player, object: tree(3758, 3756) });
   visit.ticks.length = 0;
   visit.nextTick();

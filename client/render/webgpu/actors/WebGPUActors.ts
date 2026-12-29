@@ -67,6 +67,7 @@ import type { GfxCache } from "../../gfx/GfxCache";
 import { resolveGfxFaceProfile, type GfxAttachment } from "../../gfx/GfxFaceScope";
 import { resolveLiveNpcFaceProfile, resolveNpcFaceProfile } from "../../npc/NpcFaceScope";
 import { actorMove } from "../../../content/ActorMove";
+import type { ActorPoint, ActorRef } from "../../../content/Hooks";
 
 /** Actor model clearance, same constant the WebGL renderer uses (npc offset is its negation). */
 const NPC_MODEL_Y_OFFSET = ACTOR_FLOOR_CLEARANCE;
@@ -1232,10 +1233,10 @@ export class WebGPUActors {
         }
     }
 
-    /** Packs something with this player's own move instead of that of the deck. */
-    private withOwnMove(state: MapActorState, pid: number, which: "body" | "feet", pack: () => void): void {
+    /** Packs something with this actor's own move instead of that of the deck. */
+    private withOwnMove(state: MapActorState, actor: ActorRef, which: ActorPoint, pack: () => void): void {
         const deck = state.uniforms.getWorldEntityTransform();
-        state.uniforms.setWorldEntityTransform(actorMove(this.renderer, { kind: "player", index: pid }, which) ?? deck);
+        state.uniforms.setWorldEntityTransform(actorMove(this.renderer, actor, which) ?? deck);
         pack();
         state.uniforms.setWorldEntityTransform(deck);
     }
@@ -1274,13 +1275,13 @@ export class WebGPUActors {
         // Some have a move of their own (content/ActorMove.ts); anybody else that of the deck.
         const moved = pids.filter((pid) => actorMove(this.renderer, { kind: "player", index: pid }, "body"));
         this.packPlayers(state, map, pids.filter((pid) => !moved.includes(pid)), PLAYER_MODEL_Y_OFFSET + deckHeight);
-        moved.forEach((pid, i) => this.withOwnMove(state, pid, "body", () => this.packPlayers(state, map, [pid], PLAYER_MODEL_Y_OFFSET + deckHeight, pids.length - moved.length + i)));
+        moved.forEach((pid, i) => this.withOwnMove(state, { kind: "player", index: pid }, "body", () => this.packPlayers(state, map, [pid], PLAYER_MODEL_Y_OFFSET + deckHeight, pids.length - moved.length + i)));
 
         const npcEcs = client.npcEcs;
         npcEcs.forEachActive((ecsId) => {
             if ((npcEcs.getWorldViewId(ecsId) | 0) !== entityIndex) return;
             if (client.clientPlugins?.hideActor?.("npc", ecsId)) return;
-            this.packNpc(state, map, ecsId | 0, NPC_MODEL_Y_OFFSET - deckHeight);
+            this.withOwnMove(state, { kind: "npc", index: ecsId | 0 }, "body", () => this.packNpc(state, map, ecsId | 0, NPC_MODEL_Y_OFFSET - deckHeight));
         });
     }
 
@@ -1387,7 +1388,7 @@ export class WebGPUActors {
             for (const entry of entries) {
                 const dataIndex = state.npcByEcsId.get(entry.ecsId);
                 if (dataIndex === undefined) continue;
-                this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry);
+                this.withOwnMove(state, { kind: "npc", index: entry.ecsId }, "feet", () => this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry));
             }
         }
         const playerEntries = runtime.manager.getAttachedPlayersForMap(
@@ -1402,7 +1403,7 @@ export class WebGPUActors {
         const players = this.renderer.osrsClient.playerEcs, now = getClientCycle() | 0;
         for (const [pid, dataIndex] of state.playerByPid) {
             if (!actorMove(this.renderer, { kind: "player", index: pid }, "feet")) continue;
-            this.withOwnMove(state, pid, "feet", () => {
+            this.withOwnMove(state, { kind: "player", index: pid }, "feet", () => {
                 for (const inst of runtime.manager.getActorInstances("player", players.getServerIdForIndex(pid) ?? -1)) {
                     if ((inst.startCycle | 0) <= now) this.pushInstanceGeometry(state, map, inst, dataIndex, 0, { pid });
                 }

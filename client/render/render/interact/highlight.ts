@@ -1,3 +1,4 @@
+import { npcMove } from "../../../content/ActorMove";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -305,7 +306,7 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 alpha: outline.alpha,
                 // The shader's default radius (1.9 texels) draws about a 2 pixel outline.
                 outlineRadius: Math.max(0.5, outline.width * 0.95),
-                worldEntityTransform: wvId >= 0 ? host.worldEntityAnimator?.getTransform(wvId) : undefined,
+                worldEntityTransform: wvId >= 0 ? npcMove(host, outline.ecsId) : undefined,
             });
         }
 
@@ -318,7 +319,7 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
         const getWeTransform = (target: InteractHighlightTarget): Float32Array | undefined => {
             if (target.kind === "npc") {
                 const wvId = host.osrsClient.npcEcs.getWorldViewId?.(target.ecsId) ?? -1;
-                if (wvId >= 0) return host.worldEntityAnimator?.getTransform(wvId);
+                if (wvId >= 0) return npcMove(host, target.ecsId);
             }
             if (target.kind === "loc" && !target.overworldProxy) {
                 const map = host.getPreferredMapForWorldTile(target.tileX, target.tileY);

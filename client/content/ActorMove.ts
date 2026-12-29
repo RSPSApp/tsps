@@ -24,3 +24,19 @@ export function actorMove(host: any, actor: ActorRef, point: ActorPoint): Float3
     const out = mat4.multiply(before, before, seat);
     return mat4.multiply(out, mat4.multiply(out, out, after), move) as Float32Array;
 }
+
+const STILL = mat4.create() as Float32Array;
+/** What the model of an NPC aboard a deck is drawn with: its own move, or that of the deck. */
+export const npcMove = (host: any, npc: number): Float32Array =>
+    actorMove(host, { kind: "npc", index: npc }, "body") ?? host.worldEntityAnimator?.getTransform(deckOf(host.osrsClient, { kind: "npc", index: npc })) ?? STILL;
+
+/** The rows of NPCs aboard, together for each move, as one draw call has one move. `npcOf` gives the NPC of a row. */
+export function byNpcMove(host: any, rows: number[], npcOf: (row: number) => number): Map<Float32Array, number[]> {
+    const moves = new Map<Float32Array, number[]>();
+    for (const row of rows) {
+        const move = npcMove(host, npcOf(row)), same = moves.get(move);
+        if (same) same.push(row);
+        else moves.set(move, [row]);
+    }
+    return moves;
+}

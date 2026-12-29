@@ -113,3 +113,45 @@ for (const [name, talk] of Object.entries(TALKS)) {
     }
   });
 }
+
+for (const scene of [false, true]) {
+  for (const reply of [{ type: "dialogue_amount", amount: 5 }, { type: "dialogue_input", value: "abc" }]) {
+    for (const ticks of [0, 1]) {
+      test(`${scene ? "Station opening" : "Tegdak's tools"}: instant ${reply.type} then Continue after ${ticks} ticks`, async (t) => {
+        const f = scene ? await A.opening(t) : await toBox(t, TALKS["Tegdak's tools"], 5);
+        if (scene) assert.equal(chat(f), 229);
+        else assert.equal(h.shown(f).text, "Okay.");
+        const click = next(f), sender = f.player.getPacketSender(), answers = [];
+        const action = { execute: (value) => answers.push(value) };
+        if (reply.type === "dialogue_amount") {
+          f.player.setEnteredAmountAction(action);
+          sender.sendEnterAmountPrompt("How many?");
+        } else {
+          f.player.setEnteredSyntaxAction(action);
+          sender.sendEnterInputPrompt("Your name?");
+        }
+        await send(f, reply);
+        assert.equal(sender.hasInputPrompt(), false);
+        go(f, ticks);
+        await send(f, click);
+        go(f, 3);
+        assert.deepEqual(answers, [reply.amount ?? reply.value]);
+        if (!scene) assert.deepEqual([h.stage(f), X.held(f, I.TROWEL), X.held(f, I.BRUSH)], [1, 0, 0]);
+        assert.equal(chat(f), -1);
+      });
+    }
+  }
+}
+
+test("Inventory with slot zero occupied leaves the kidnapping line usable", async (t) => {
+  const f = await A.kidnap(t), sender = f.player.getPacketSender();
+  const mount = () => sender.getSubInterfaceAt((162 << 16) | 568);
+  const line = mount();
+  assert.ok(f.player.getInventory().getItems()[0]);
+  assert.equal(h.shown(f).text, "Sigmund!");
+  await send(f, X.widget(161, 62, { slot: 0 }));
+  go(f);
+  assert.equal(mount(), line);
+  await onward(f);
+  assert.notEqual(mount(), line);
+});

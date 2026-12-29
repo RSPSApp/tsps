@@ -19,8 +19,8 @@ const MODAL_TYPES = new Set([0, 3]);
 module.exports = function createSliceTalks(api) {
   const { ActionDialogue, DialogueChainBuilder, MultiChatboxPrompt, Task, TaskManager } = api.core;
   /**
-   * Player -> { owner, serial, here, cancel, startedOn, opens }: whose chatboxes are the talk's own, the teleports so far as it
-   * began, and the interfaces opened so far as its last menu came up.
+   * Player -> { owner, serial, here, cancel, startedOn, mount, opens }: whose chatboxes are the talk's own, the teleports so far as it
+   * began, and the last owned chatbox mount with its expected interface-open count.
    */
   const talks = new WeakMap();
   /** Every owner a talk has had. */
@@ -62,7 +62,15 @@ module.exports = function createSliceTalks(api) {
   /** Whether the player has died, left or been moved since, or a chatbox that is not the talk's or a window is up. */
   function over(player, talk) {
     const sender = player.getPacketSender();
-    return player.isRegistered() === false || taken(player) || player.getForceMovement() != null
+    // Each new owned box counts once, even when the next line uses the same group.
+    // A prompt answered between ticks leaves an extra open but no active action.
+    const mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    if (mount && mount !== talk.mount && sender.getChatboxOwner() === talk.owner && mounted(sender)) {
+      talk.mount = mount;
+      talk.opens++;
+    }
+    return sender.getInterruptibleInterfaceOpens() > talk.opens
+      || player.isRegistered() === false || taken(player) || player.getForceMovement() != null
       || (talk.here ? !talk.here() : player.getTeleportSerial() !== talk.serial)
       || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner)
       || covered(player);
@@ -100,6 +108,9 @@ module.exports = function createSliceTalks(api) {
 
   /** A look at the talk on every tick until it is gone. */
   function watch(player, talk) {
+    const sender = player.getPacketSender();
+    talk.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    talk.opens = sender.getInterruptibleInterfaceOpens();
     owners.add(talk.owner);
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, talk, false); }
@@ -175,7 +186,7 @@ module.exports = function createSliceTalks(api) {
     if (own) event.handled = true;
   }
 
-  /** A talk's first line comes as it starts: its `startedOn` names the talk in the events of its menus. */
+  /** A talk's first line or menu comes as it starts: its `startedOn` names the talk in the events of its menus. */
   function noteStart(event) {
     const talk = talks.get(event.player);
     if (talk && !talk.owner) talk.startedOn = event.startedOn;
@@ -187,15 +198,6 @@ module.exports = function createSliceTalks(api) {
     if (talk?.owner && over(player, talk)) end(player, talk);
   }
 
-  /** The menu about to come up is one more interface opened. */
-  function noteMenu(event) {
-    const talk = talks.get(event.player);
-    if (!talk) return;
-    // A talk that starts with its menu has no line before it.
-    if (!talk.owner) talk.startedOn = event.startedOn;
-    if (talk.startedOn === event.startedOn) talk.opens = event.player.getPacketSender().getInterruptibleInterfaceOpens() + 1;
-  }
-
   /**
    * A menu's option is picked without a Continue. Before the quest's own handlers, which leave an event with `end` alone.
    * Main's menu closes every interface first, so a prompt opened over it since shows in the count alone.
@@ -203,7 +205,7 @@ module.exports = function createSliceTalks(api) {
   function checkPick(event) {
     const { player } = event, talk = talks.get(player);
     if (!talk?.startedOn || talk.startedOn !== event.startedOn) return;
-    if (!over(player, talk) && !(player.getPacketSender().getInterruptibleInterfaceOpens() > talk.opens)) return;
+    if (!over(player, talk)) return;
     event.end = true;
     end(player, talk);
   }
@@ -211,7 +213,7 @@ module.exports = function createSliceTalks(api) {
   api.onInterfaceActionClick(checkContinue);
   api.onCustomEvent("interface:opened", windowOpened);
   api.onCustomEvent("npc-dialogue:line", noteStart);
-  api.onCustomEvent("npc-dialogue:menu", noteMenu);
+  api.onCustomEvent("npc-dialogue:menu", noteStart);
   api.onCustomEvent("npc-dialogue:hook", checkPick);
   api.onCustomEvent("npc-dialogue:choice", checkPick);
 

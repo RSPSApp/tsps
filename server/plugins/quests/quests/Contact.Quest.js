@@ -496,6 +496,20 @@ module.exports = function registerContactQuest(api) {
   // Variant selection
   // ==========================================================================
 
+  const talks = require("../contact/Talk.Contact")(api);
+
+  function talkToAgent(event) {
+    const { player, npcId, npc } = event;
+    const stage = quest.getStage(player);
+    if (MAISA_NPC_IDS.has(npcId) && (stage === STAGE_JEX_TOLD || stage === STAGE_BODY_SEARCHED)) {
+      return talks.play(event, selectMaisaVariant(player, npc));
+    }
+    if (npcId === OSMAN_NPC_ID && stage === STAGE_MAISA_CONVINCED && near(npc, AL_KHARID_OSMAN.x, AL_KHARID_OSMAN.y)) {
+      return talks.play(event, selectOsmanVariant(player, npc));
+    }
+    return false;
+  }
+
   function selectVariant(context) {
     const { npcId, player, npc } = context;
     if (HIGH_PRIEST_NPC_IDS.has(npcId)) return selectHighPriestVariant(player);
@@ -1377,6 +1391,9 @@ module.exports = function registerContactQuest(api) {
   });
 
 
+  talks.register();
+  api.onNpcInteraction("Maisa", { "Talk-to": talkToAgent });
+  api.onNpcInteraction("Osman", { "Talk-to": talkToAgent });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);

@@ -1,0 +1,29 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-29, branch fix/contact-rsprox-parity: Maisa’s quiz and Osman’s persuasion in Al Kharid stop when the player is moved or another window takes over. This interruption rule is ours. The recording shows uninterrupted talks (rsprox.com 7539c31931d0430dbba4779a72d1d18c t1580–1586, t1639 and t1749). Verified by server/tests/contact-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/contact/Talk.Contact.js",
+    "server/tests/contact-talks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7539c31931d0430dbba4779a72d1d18c",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-09",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The uninterrupted route uses Maisa’s two quiz menus and Osman’s topic and persuasion menus (t1580, t1586, t1639, t1749)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

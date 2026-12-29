@@ -221,6 +221,12 @@ function answerCondition({ player, npcId, text }) {
   return null;
 }
 
+function hasRoom(player, slots) {
+  if (player.getInventory().getFreeSlots() >= slots) return true;
+  player.sendMessage(slots === 1 ? "You need a free inventory slot to take that." : `You need ${slots} free inventory slots to take those.`);
+  return false;
+}
+
 /** The transcripts' interfaces and hand-outs. */
 function onAction(event) {
   const trial = trialOf(event.npcId);
@@ -244,13 +250,15 @@ function onAction(event) {
   if (reward) {
     const item = common.ranksOf(trial).slice(1).map((rank) => rank.reward)
       .find((id) => core().CacheDefinitions.getItem(id)?.name === reward[1]);
-    if (item) player.getInventory().forceAdd(player, new (core().Item)(item, 1));
+    // Not handed over without room: unowned, the master still offers it.
+    if (item && hasRoom(player, 1)) player.getInventory().addItem(new (core().Item)(item, 1));
     return;
   }
   if (/hands you two glasses of alcohol/.test(text)) {
+    if (!hasRoom(player, 2)) return;
     common.updateProgress(player, trial, (saved) => { saved.extra = { ...saved.extra, whirlpool: true }; });
     player.getPacketSender().sendVarbit(common.varbit("sailing_bt_tempor_tantrum_collected_whirlpool_surprise"), 1);
-    player.getInventory().forceAdd(player, new (core().Item)(WHIRLPOOL_SURPRISE, 2));
+    player.getInventory().addItem(new (core().Item)(WHIRLPOOL_SURPRISE, 2));
   }
 }
 

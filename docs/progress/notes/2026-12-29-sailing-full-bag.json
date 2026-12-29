@@ -1,6 +1,6 @@
 {
   "item": "Skills/Sailing",
-  "note": "2026-12-29, branch fix/sailing-full-bag: the crystal extractor shard and Barracuda Trial rewards are no longer lost with a full pack. Verified by server/tests/barracuda-trials.test.cjs, server/tests/sailing.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/sailing-full-bag: a crystal extractor shard drops instead of vanishing with a full pack; a Barracuda Trial reward and the two glasses are not handed over without room and stay with the master. The handoff action is tested directly; the dialogue path to the glasses has an existing limitation and was not changed. Verified by server/tests/barracuda-trials.test.cjs, server/tests/sailing.test.cjs; no rendered client was checked. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/barracuda-trials.test.cjs",
     "server/tests/sailing.test.cjs"

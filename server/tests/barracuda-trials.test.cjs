@@ -1280,37 +1280,24 @@ test("Ralph hands back a lost Stormy key only before it opened its chest", () =>
   assert.equal(ask("If the player lost the stormy key before opening its chest:"), false);
 });
 
-test("a full inventory keeps a lost trial reward and Ralph's two glasses on the floor", (t) => {
-  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
-  const dropped = [];
-  t.mock.method(ItemOnGroundManager, "registers", (player, item) => {
-    dropped.push([item.getId(), item.getAmount()]);
-    return null;
-  });
-  const floor = (id) => dropped.filter(([itemId]) => itemId === id).reduce((sum, [, amount]) => sum + amount, 0);
-
+test("without room a trial reward and Ralph's two glasses stay with the master", () => {
   const reward = common.ranksOf(TEMPOR())[1].reward;
   const rewardName = CacheDefinitions.getItem(reward).name;
-  for (const free of [0, 1]) {
-    dropped.length = 0;
-    const player = captain();
-    for (let i = 0; i < 28 - free; i++) player.inventory.add(new Item(obj("bronze_dagger"), 1));
-    PluginManager.emitCustomEvent("npc-dialogue:action", {
-      player, npcId: 15096, kind: "message", text: `Rum-dashed Ralph hands you a trial reward: ${rewardName}.`,
-    });
-    assert.equal(player.inventory.getAmount(reward) + floor(reward), 1, `${free} free: the trial reward isn't lost`);
-  }
-
   const WHIRLPOOL = 31811;
-  for (const free of [0, 1]) {
-    dropped.length = 0;
+  const COLLECTED = varbit("sailing_bt_tempor_tantrum_collected_whirlpool_surprise");
+  const ask = (free, text) => {
     const player = captain();
     for (let i = 0; i < 28 - free; i++) player.inventory.add(new Item(obj("bronze_dagger"), 1));
     common.updateProgress(player, TEMPOR(), (saved) => { saved.firsts = [true, true, false]; });
-    PluginManager.emitCustomEvent("npc-dialogue:action", {
-      player, npcId: 15096, kind: "message", text: "Rum-dashed Ralph hands you two glasses of alcohol.",
-    });
-    assert.equal(player.inventory.getAmount(WHIRLPOOL) + floor(WHIRLPOOL), 2, `${free} free: both glasses aren't lost`);
-    assert.equal(player.varbits.get(varbit("sailing_bt_tempor_tantrum_collected_whirlpool_surprise")), 1);
+    PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: 15096, kind: "message", text });
+    return player;
+  };
+  const trophy = `Rum-dashed Ralph hands you a trial reward: ${rewardName}.`;
+  assert.equal(ask(0, trophy).inventory.getAmount(reward), 0);
+  assert.equal(ask(1, trophy).inventory.getAmount(reward), 1);
+  for (const free of [0, 1, 2]) {
+    const player = ask(free, "Rum-dashed Ralph hands you two glasses of alcohol.");
+    assert.equal(player.inventory.getAmount(WHIRLPOOL), free === 2 ? 2 : 0, `${free} free`);
+    assert.equal(!!player.varbits.get(COLLECTED), free === 2, `${free} free: still to be collected unless handed over`);
   }
 });

@@ -74664,13 +74664,12 @@
               {
                 "id": "lumberjack",
                 "name": "Lumberjack outfit and boost",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Bridge.TempleTrekking.js:23 rolls a 1/3 (33.3%) drop chance; OSRS Wiki Lumberjack outfit states 25%."
-                ]
+                "uncovered": [],
+                "notes": "Outfit-piece chance corrected to the Wiki's 25% per undead lumberjack killed (one piece per encounter, no duplicates), implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "signs",
@@ -81719,13 +81718,14 @@
               {
                 "id": "messages",
                 "name": "Messages",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "All ten lines on Transcript:Golem (sunstone) differ or are absent: none is used verbatim, and the side-finished line is not sent."
-                ]
+                  "Whether the count line singularises at one golem, and whether the gift line is sent when the reward goes to storage instead of the ground, are not on the transcript."
+                ],
+                "notes": "All ten Transcript:Golem (sunstone) lines are now sent verbatim (the two green lines in green, the gift line naming the reward), implemented 2026-12-29 and verified by server/tests/golem-crafting.test.cjs over the real object interaction path."
               },
               {
                 "id": "ids",
@@ -127843,9 +127843,10 @@
                   }
                 ],
                 "uncovered": [
-                  "Live plays jingle 193 as the reward interface opens; main does not send it. All tiers share this code.",
+                  "The beginner casket opens the same reward screen on its own path; whether live plays jingle 193 there is unverified.",
                   "Drop rates and the Mimic offer: three caskets are too few to judge."
-                ]
+                ],
+                "notes": "Jingle 193 now plays as the reward interface opens on the trails caskets' shared open path (rsprox-1035: reward interface 73 at t601; rsprox-3931 caskets), implemented 2026-12-29 and verified by server/tests/treasure-trails-reward-screen.test.cjs."
               },
               {
                 "id": "connect-journals-and-interfaces",

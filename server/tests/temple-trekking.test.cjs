@@ -119,6 +119,27 @@ test('Abidor Crank raises Hitpoints by 15 up to 15 above base, and Defence by th
   assert.equal(levels.def, 69, 'Defence boost is 3 + floor(60/10) = 9 over base 60');
 });
 
+test('each undead lumberjack has a 25% outfit-piece chance, capped at one per encounter', (t) => {
+  const Bridge = require('../plugins/minigames/templetrekking/Bridge.TempleTrekking');
+  Common.init({ core: { Bank: { owns: () => false } }, emitCustomEvent() {} });
+  const outfitIds = Common.data.items.lumberjack;
+  const kill = (roll, alreadyOutfit = false) => {
+    const state = { outfit: alreadyOutfit };
+    const npc = { __trekLumberjack: true, __templeTrek: { room: { key: 'bridge', state } } };
+    const drops = [];
+    t.mock.method(Math, 'random', () => roll);
+    Bridge._test.lumberjackDrops({ npc, drops, player: {} });
+    return { drops, state };
+  };
+  const dropped = kill(0.24);
+  assert.ok(dropped.drops.some((d) => outfitIds.includes(d.itemId)), 'a roll under 25% drops a missing piece');
+  assert.equal(dropped.state.outfit, true, 'the encounter cap is spent');
+  const missed = kill(0.26);
+  assert.equal(missed.drops.some((d) => outfitIds.includes(d.itemId)), false, 'a roll over 25% drops no piece');
+  const capped = kill(0, true);
+  assert.equal(capped.drops.some((d) => outfitIds.includes(d.itemId)), false, 'no second piece in one encounter');
+});
+
 test('each follower is on the side its direction starts from, with a token per route', () => {
   for (const direction of ['temple', 'ramble']) {
     const followers = Common.data.followers.filter((entry) => entry.direction === direction);

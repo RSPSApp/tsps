@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-29, branch fix/leela-after-prince-ali-rescue: after Prince Ali Rescue is complete (reward claimed), Leela (4274) now gives her after-completion talk (\"Al Kharid will forever owe you for your help in saving Prince Ali...\") instead of replaying the moment-of-rescue lines forever; between the rescue and the reward she still gives the rescued talk. Verified by server/tests/prince-ali-leela-after.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PrinceAliRescue.Quest.js",
+    "server/tests/prince-ali-leela-after.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Leela-specific evidence only (broad aspect state unchanged): Wiki transcript (Transcript:Leela, \"after-the-completion-of-prince-ali-rescue\"): opening line \"Al Kharid will forever owe you for your help in saving Prince Ali. It's good to know that we have you as a friend.\" No capture mentions that line (rsprox_find over the indexed corpus: 0 matches)."
+      }
+    ]
+  }
+}

@@ -357,6 +357,8 @@ const OVERHEARD_ATTRIBUTE = "quest.forgettable_tale.overheard";
 const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe";
 const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-room";
 
+  /** Wiki (Forgettable Tale..., revid 15413443): 17 Farming, boosts count, and not needed to start; the vat asks for its 22 Cooking. */
+  const PLANTING_LEVEL = 17;
   const HOP_GROWTH_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
   const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
 
@@ -1228,25 +1230,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (DIRECTOR_IDS.has(npcId) && event.playing?.page === PAGE) event.steps = directorsUsual(option);
   }
 
-  /** Wiki: 22 Cooking and 17 Farming. */
-  const REQUIRED_SKILLS = [
-    { skill: Skill.COOKING, level: 22, label: "Cooking" },
-    { skill: Skill.FARMING, level: 17, label: "Farming" },
-  ];
-
-  function missingSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
-  }
-
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
-
   /** As the pubs' own pages sell (DialogueHandouts): the price, then the drink; without either the talk ends. */
   function sellDrink(event, [itemId, price]) {
     const { player } = event;
@@ -1285,10 +1268,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         if (!talkMaySetOff(event)) return;
         event.handled = true;
         if (stageOf(player) === 0) {
-          if (missingSkillRequirements(player).length > 0) {
-            notifySkillRequirements(player);
-            return Talks.finish(event);
-          }
           if (!questComplete(player, "giant_dwarf")) {
             player.sendMessage("You must complete The Giant Dwarf to start this quest.");
             return Talks.finish(event);
@@ -1779,6 +1758,10 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     }
     if (!held(player, SEED_DIBBER)) {
       player.sendMessage("You need a seed dibber to do that.");
+      return;
+    }
+    if (player.getSkillManager().getCurrentLevel(Skill.FARMING) < PLANTING_LEVEL) {
+      player.sendMessage(`You need level ${PLANTING_LEVEL} Farming to plant that.`);
       return;
     }
     player.getInventory().deleteNumber(KELDA_SEED, 4);

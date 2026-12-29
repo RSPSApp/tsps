@@ -362,3 +362,24 @@ test("Rind's letter: a lost one is copied and a banked one is not, it is deliver
   assert.equal(amount(g, I.LETTER_3), 0);
   assert.ok(!says(await rind(g), OFFER), "not offered after that (Wiki)");
 });
+
+test("the quest starts at level 1 Cooking and Farming, and the seeds ask for level 17 as they are planted, a boost counting (Wiki)", async (t) => {
+  const { FARMING, COOKING } = h.core.Skill;
+  const level = (f, skill, base, now = base) => f.player.getSkillManager().setMaxLevels(skill, base).setCurrentLevel(skill, now, false);
+  const f = actor(t, 0);
+  level(f, COOKING, 1);
+  level(f, FARMING, 1);
+  await h.converse(f, () => talkTo(f, N.COMMANDER_VELDABAN_2), ["Very interested!", "No.", "Yes."]);
+  assert.equal(h.stage(f), 1);
+  for (const [base, now, grows] of [[16, 16, false], [16, 17, true], [17, 17, true], [17, 16, false]]) {
+    const g = actor(t, 5, { attributes: { seeds: ALL_SEEDS, farming: 3 }, items: [I.SEED_DIBBER], stack: [[I.KELDA_SEED, 4]] });
+    level(g, FARMING, base, now);
+    g.player.moveTo(new h.core.Location(2852, 10203, 0));
+    h.ticks(g, 2);
+    const slot = g.player.getInventory().getItems().findIndex((item) => item?.getId() === I.KELDA_SEED);
+    await h.dispatch(g, { type: "item_on_object", itemId: I.KELDA_SEED, slot, widgetId: 149 << 16, objectId: 8877, x: 2853, y: 10203 });
+    h.ticks(g, 3);
+    assert.deepEqual([h.stage(g), amount(g, I.KELDA_SEED)], grows ? [6, 0] : [5, 4], `${now} of ${base}`);
+    assert.equal(g.messages.some(({ text }) => text === "You need level 17 Farming to plant that."), !grows);
+  }
+});

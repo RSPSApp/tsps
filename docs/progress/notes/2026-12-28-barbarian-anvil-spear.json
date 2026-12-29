@@ -1,0 +1,33 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-28, branch fix/barbarian-anvil-spear: using a zamorakian spear on Otto's barbarian anvil is now refused with \"You can't forge that here.\" (rsprox 1529, rev 224: click tick 265, message tick 267), instead of falling through silently. Scoped to that item on that anvil; barbarian spear/hasta smithing is unchanged. Verified: see PR. Task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-inputs-outputs-and-rewards",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "224/1529",
+            "visibility": "public",
+            "revision": 224,
+            "captureDate": "2024-09-03",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A zamorakian spear (11824) used on the Barbarian anvil (25349) at 2502,3485 is refused with the game message \"You can't forge that here.\" (click tick 265, message tick 267)."
+            ]
+          }
+        ],
+        "notes": "Barbarian anvil refuses a zamorakian spear with the recorded game message (rsprox 1529).",
+        "uncovered": [
+          "Other non-bar items used on the Barbarian anvil are not recorded in 1529 and keep falling through."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/skills/smithing/Spears.Smithing.js",
+    "server/tests/barbarian-smithing-native.test.cjs"
+  ]
+}

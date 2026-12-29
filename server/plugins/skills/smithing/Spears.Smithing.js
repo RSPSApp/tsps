@@ -6,7 +6,8 @@
  *
  * Captured (rsprox recs 1530, 1533): Smith says "You should select a suitable metal bar from
  * your inventory and use it on the anvil."; without a hammer, "You need a hammer in order to
- * smith here."
+ * smith here." A zamorakian spear used on the anvil is refused instead (rsprox 1529,
+ * tick 265 click, tick 267): "You can't forge that here."
  */
 const { holdsImcandoHammer } = require("../../items/Hammers");
 const Core = require("./Core.Smithing");
@@ -20,6 +21,7 @@ const FIRST_OUTPUT_DELAY_TICKS = 3;
 const SELECT_BAR_MESSAGE = "You should select a suitable metal bar from your inventory and use it on the anvil.";
 const NO_HAMMER_MESSAGE = "You need a hammer in order to smith here.";
 const UNFAMILIAR_MESSAGE = "This anvil is unfamiliar and barbaric, you can't seem to use it.";
+const ZAMORAKIAN_SPEAR_MESSAGE = "You can't forge that here.";
 
 function allowed(player, recipe = null, itemId = null) {
   const request = { player, unlock: recipe && itemId === recipe.hastaId ? "barbarian_hasta" : "barbarian_spear", allowed: null };
@@ -119,7 +121,14 @@ function smith({ player }) {
 function useBar(event) {
   if (event.object?.getDefinition?.().getName() !== BARBARIAN_ANVIL) return;
   const recipe = Data.spears().find((candidate) => candidate.barId === event.itemId);
-  if (!recipe) return;
+  if (!recipe) {
+    // A zamorakian spear used here is refused (rsprox 1529); only the recorded item is scoped.
+    if (event.itemId === Core.ItemIdentifiers.ZAMORAKIAN_SPEAR) {
+      event.handled = true;
+      event.player.sendMessage(ZAMORAKIAN_SPEAR_MESSAGE);
+    }
+    return;
+  }
   event.handled = true;
   const { player } = event;
   if (!allowed(player)) return messageBox(player, UNFAMILIAR_MESSAGE);

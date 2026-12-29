@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Great Brain Robbery",
+  "note": "2026-12-29, branch of PR #11372: logging out inside the monastery copy (Mi-Gor step or Barrelchest fight) now saves the player outside its west door, the tile the quest already uses to recover a save made in the copy. Verified by server/tests/great-brain-robbery-logout.test.cjs. No recording of a live logout destination was found. Task statuses unchanged.",
+  "implementedIn": ["server/tests/great-brain-robbery-logout.test.cjs"]
+}

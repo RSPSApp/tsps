@@ -198,15 +198,19 @@ test("the whole floor by clicks, the lever, and the copy without tiles", async (
 });
 
 test("another colour's tile hurts, a raised one can't be stepped on, and nor can one further off", async (t) => {
-  // The first pair of neighbours along the edge, walkable one after the other, of two pairs of colours. About one pattern in
-  // 22 has none, so another copy is tried then.
-  let f, found = -1;
-  for (let visit = 0; visit < 20 && found < 0; visit++) {
+  const random = Math.random;
+  let draw = 0;
+  let f;
+  try {
+    // Generate a red-to-blue pair at the edge using the real floor generator.
+    Math.random = () => draw++ % 5 ? 0.375 : 0.125;
     f = await descend(t);
-    const colours = grid(f).map(([colour]) => colour);
-    found = Array.from({ length: 12 }, (_, y) => [colours[y * 12 + 11], colours[y * 12 + 10]])
-      .findIndex(([from, to]) => !PAIRS.find((pair) => pair.includes(from)).includes(to) && RAISES[from] !== to);
+  } finally {
+    Math.random = random;
   }
+  const colours = grid(f).map(([colour]) => colour);
+  const found = Array.from({ length: 12 }, (_, y) => [colours[y * 12 + 11], colours[y * 12 + 10]])
+    .findIndex(([from, to]) => !PAIRS.find((pair) => pair.includes(from)).includes(to) && RAISES[from] !== to);
   assert.ok(found >= 0, "a pattern with such neighbours on its edge");
   // The tile can hurt for all of a new player's 10.
   f.player.getSkillManager().setMaxLevel(h.core.Skill.HITPOINTS, 99).setCurrentLevel(h.core.Skill.HITPOINTS, 99);

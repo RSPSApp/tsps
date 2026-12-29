@@ -68,4 +68,28 @@ const aboard = [[SEA.x, SEA.y], [SEA.x + 1, SEA.y]];
 assert.deepEqual(at(host.overheadPrayerOutput), aboard, "head icons");
 assert.deepEqual(at(host.hitsplatOutput), aboard, "hitsplats");
 assert.deepEqual(bars, aboard, "health bars");
+
+// OSRS queues an actor's chat before it asks whether the boat is flattened (Client.drawActorOverlays),
+// so what is said aboard still shows over the flat boat; the rest does not.
+const chat = { text: "Ahoy", color: 0, effect: 0, duration: 150, remaining: 150 };
+const { playerEcs, npcEcs } = host.osrsClient;
+playerEcs.getOverheadChat = (i: number) => (i === 1 ? chat : undefined);
+Object.assign(npcEcs, {
+    forEachActive: (visit: (id: number) => void) => visit(9),
+    getOverheadText: () => chat, getX: () => 5 * 128, getY: () => 0, getMapId: () => (150 << 8) | 150, getWorldViewId: () => BOAT,
+    getLevel: () => 1, getNpcTypeId: () => 1, getServerId: () => 9, getSize: () => 1,
+});
+Object.assign(host, {
+    resolveNpcOverlayAnchor: () => ({ heightOffset: 1, height: 1 }), resolveNpcLogicalHeightTiles: () => 1,
+});
+const frame = () => {
+    for (const list of [host.overheadPrayerOutput, host.hitsplatOutput, host.overheadTextOutput, bars]) list.length = 0;
+    try { host.populateFrame(0, 20); } catch {}
+    return [host.overheadTextOutput, host.overheadPrayerOutput, host.hitsplatOutput, bars].map((list: any[]) => list.length);
+};
+assert.deepEqual(frame(), [2, 2, 2, 2], "chat of a passenger and a crewmate, icons, hits and bars");
+flattened = BOAT;
+assert.deepEqual(frame(), [2, 0, 0, 0], "only the chat over a flat boat");
+flattened = -1;
+assert.deepEqual(frame(), [2, 2, 2, 2]);
 console.log("deck actor overlays test passed");

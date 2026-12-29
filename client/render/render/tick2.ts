@@ -297,7 +297,7 @@ export function shouldShowPlayerOverheads(host: WebGLOsrsRendererHost, pid: numb
             return false;
         }
         return true;
-    
+
 }
 
 export function shouldRenderPlayerIndex(host: WebGLOsrsRendererHost, pid: number): boolean {

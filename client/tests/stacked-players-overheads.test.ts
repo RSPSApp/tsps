@@ -42,3 +42,19 @@ test("a hidden player shows none", () => {
     assert.equal(shouldShowPlayerOverheads(host, 2), false);
     assert.equal(chatShown(2), false);
 });
+
+test("a passenger's chat still shows while their boat is flattened", () => {
+    // OSRS queues the text before it asks whether the boat is (Client.drawActorOverlays).
+    const BOAT = 3000;
+    const identity = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const aboard: any = {
+        ...host, worldEntityAnimator: { getMovement: () => identity, getTransform: () => identity },
+        osrsClient: {
+            ...host.osrsClient, playerEcs: { ...host.osrsClient.playerEcs, getWorldViewId: () => BOAT },
+            worldViewManager: { isFlattened: (id: number) => id === BOAT },
+        },
+    };
+    const out: any[] = [];
+    appendPlayerOverheadText(aboard, 0, out, 10, 1);
+    assert.deepEqual(out.map(({ text }) => text), ["hello"]);
+});

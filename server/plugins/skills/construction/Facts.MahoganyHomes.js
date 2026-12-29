@@ -43,7 +43,7 @@ function bossFight(core) {
     // A contractor works only with those who own a house.
     agents: { name: "Estate agent", price: 1000, at: spawns.filter(({ name }) => name === "Estate agent").map(({ x, y, level }) => ({ x, y, z: level })) },
     tiers: TIERS.map(({ name, level, plank }) => ({ name, level, plank: core.CacheDefinitions.getItem(plank).name })),
-    tools: ["Hammer", "Saw"], bar: "Steel bar", 
+    tools: ["Hammer", "Saw"], bar: "Steel bar",
     // What a piece shows while it still wants work, and the option it wants then.
     work: { 1: "Repair", 3: "Remove", 4: "Build" }, homes,
   };

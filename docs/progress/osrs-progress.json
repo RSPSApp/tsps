@@ -104509,7 +104509,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "23 of 24 agree. Spatula (7439) strength +22 matches the cache dump (item-gameplay.json bonuses index 10 is 22); the Wiki's +26 is the outlier, so ours follows the cache. Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112, Wiki 106/64/106; the cache dump carries no bonuses row for it, so this diff stands until the cache definition is read directly."
+                  "24 of 24 agree with the cache. Bonuses come from the cache's item params (ItemDefinition.hydrateFromCache; item-gameplay.json is our overlay and does not replace them): Spatula (7439) strength 22 and Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112 with prayer 7 both match ours; the Wiki's +26 (spatula) and 106/64/106 (corrupted AGS) are the outliers."
                 ]
               },
               {
@@ -104520,7 +104520,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Spatula has no requirement in the cache dump (item-gameplay.json:7439 carries no requirements), so ours has none; the Wiki's 10 Attack and three Recipe for Disaster subquests are not in the cache. Shadow sword and Giant bronze dagger pages state no level; ours has none."
+                  "Spatula has no requirement in the cache (its cache entry carries none), so ours has none; the Wiki's 10 Attack and three Recipe for Disaster subquests are not in the cache. Shadow sword and Giant bronze dagger pages state no level; ours has none."
                 ]
               },
               {

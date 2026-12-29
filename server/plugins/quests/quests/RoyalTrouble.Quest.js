@@ -1555,11 +1555,18 @@ module.exports = function registerRoyalTroubleQuest(api) {
       playMessages(player, V_FIRE_NONE);
       return;
     }
-    bits |= bit;
-    player.setAttribute(FIRE_BITS_ATTRIBUTE, bits);
     const found = chapters(player);
     if (found >= 5) {
       playMessages(player, V_FIRE_NONE);
+      return;
+    }
+    const inventory = player.getInventory();
+    const plan = new api.core.Inventory(player).setItems(inventory.getCopiedItems());
+    if (found > 0) {
+      for (const id of BURNT_DIARY_ITEM_IDS) plan.deleted(id, plan.getAmount(id), false);
+    }
+    if (plan.getAddableAmount(new api.core.Item(BURNT_DIARY_ITEM_IDS[found], 1)) !== 1) {
+      inventory.full();
       return;
     }
     if (found === 0) {
@@ -1572,6 +1579,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       giveItem(player, BURNT_DIARY_ITEM_IDS[found]);
       playMessages(player, V_FIRE_MORE);
     }
+    player.setAttribute(FIRE_BITS_ATTRIBUTE, bits | bit);
     player.setAttribute(CHAPTERS_ATTRIBUTE, found + 1);
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_CHAPTERS, found + 1);

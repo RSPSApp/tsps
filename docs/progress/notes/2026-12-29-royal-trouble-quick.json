@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-29, branch fix/royal-trouble-quick: fire-remains searches check whether the resulting diary fits before changing carried pages or search progress. A carried diary can be replaced with a full pack. Verified with real-player inventory and native object-click regressions in server/tests/royal-trouble-dungeon-parity.test.cjs. The capacity refusal is a project safeguard; no live full-pack search was recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/royal-trouble-dungeon-parity.test.cjs"
+  ]
+}

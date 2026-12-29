@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Soul Wars",
+  "note": "2026-12-29, branch fix/soul-wars-barrier-tile: Pass on a base barrier from the barrier's own tile takes the player into their base. Verified by server/tests/soul-wars.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/soul-wars.test.cjs"]
+}

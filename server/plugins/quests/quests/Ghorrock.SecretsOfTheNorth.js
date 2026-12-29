@@ -129,14 +129,61 @@ const BRAZIERS = [
 const LIGHT_ANIM = 733;
 const OPEN_CHEST_ANIM = 536;
 
+/**
+ * What each note says when read: simplified passcode hints, not the published puzzle's clue text. The dungeon's locks are solved from these lines: the letter
+ * and map give the direction gate, the Duke note, cipher and list give the word gate, and the
+ * numbers and settlements notes give the braziers and the north chest.
+ */
 const NOTES = {
-  [ITEM.TULLIA_LETTER]: "The purple letters read S, P, C, D, L. The letter names the settlements Senntisten, Paddewwa, Carrallanger, Dareeyak and Lassar.",
-  [ITEM.ANCIENT_MAP]: "The map marks the old Zarosian settlements: Senntisten, Paddewwa, Carrallanger, Dareeyak, Lassar, Kharyrll and Kharid-et.",
-  [ITEM.DUKE_NOTE]: "Names of old Zarosian figures, some letters missing. The strange list would fill in the blanks.",
-  [ITEM.STRANGE_CIPHER]: "A cipher matching symbols to letters.",
-  [ITEM.STRANGE_LIST]: "A list of names. With the cipher and the Duke note it spells out a hidden message.",
-  [ITEM.NUMBERS_NOTE]: "The note shows the number 3241, with 4: NE written in the top left.",
-  [ITEM.SETTLEMENTS_NOTE]: "Lines connect the old settlements. Together with the ancient map they give a four-digit passcode.",
+  [ITEM.TULLIA_LETTER]: [
+    "To Tullia,",
+    "The purple letters read S, P, C, D, L: Senntisten, Paddewwa, Carrallanger, Dareeyak and Lassar.",
+    "Follow them in that order on the ancient map, one settlement to the next.",
+    "Each step gives a direction for the northern gate.",
+  ],
+  [ITEM.ANCIENT_MAP]: [
+    "The map marks the old Zarosian settlements (north is up):",
+    "                            Kharid-et                   Kharyrll",
+    "Dareeyak      Carrallanger",
+    "Lassar        Paddewwa      Senntisten",
+    "2: SE",
+  ],
+  [ITEM.DUKE_NOTE]: [
+    "Names of old Zarosian figures, some letters missing:",
+    "_ I L R A C H",
+    "S _ I S K E",
+    "_ R C U S",
+    "Z A M _ R A K",
+    "V A R _ O R V I S",
+    "The strange list fills in the blanks; the missing letters give the word for the central gate.",
+  ],
+  [ITEM.STRANGE_CIPHER]: [
+    "A cipher matching symbols to letters:",
+    "# = B    > = L    ^ = O    + = D",
+    "1: SW",
+  ],
+  [ITEM.STRANGE_LIST]: [
+    "A list of names, each with a symbol:",
+    "BILRACH    #",
+    "SLISKE     >",
+    "ORCUS      ^",
+    "ZAMORAK    ^",
+    "VARDORVIS  +",
+    "3: NW",
+  ],
+  [ITEM.NUMBERS_NOTE]: [
+    "The note shows the number 3241, with 4: NE written in the top left.",
+    "Each number marks a text: 1: SW is the cipher, 2: SE the map, 3: NW the list and 4: NE this note.",
+    "Light the braziers in the order the numbers give.",
+  ],
+  [ITEM.SETTLEMENTS_NOTE]: [
+    "Lines connect the old settlements. Join each line on the ancient map; each shape is a digit:",
+    "Kharid-et - Kharyrll - Senntisten",
+    "Dareeyak - Carrallanger - Kharyrll - Paddewwa",
+    "Lassar - Paddewwa - Carrallanger - Dareeyak - Lassar",
+    "Kharid-et - Kharyrll - Paddewwa - Senntisten",
+    "The lines give the numbers 7, 4, 0 and 2 in order.",
+  ],
 };
 
 module.exports = function createGhorrock(ctx) {
@@ -698,8 +745,11 @@ module.exports = function createGhorrock(ctx) {
     object,
     itemOnObject,
     itemOnItem,
-    itemActions: Object.fromEntries(Object.entries(NOTES).map(([itemId, text]) =>
-      [itemId, ({ player }) => player.sendMessage(text)])),
+    itemActions: Object.fromEntries(Object.entries(NOTES).map(([itemId, lines]) =>
+      [itemId, ({ player }) => {
+        player.sendMessage("(A simplified passcode hint, not the original note.)");
+        for (const line of lines) player.sendMessage(line);
+      }])),
     attach() {
       api.onCustomEvent("door:toggle", claimGate);
     },

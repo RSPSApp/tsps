@@ -69,6 +69,9 @@ arrives with the push, not at its end. The `..._affinity` seqs (637, 8891, 8892:
 cycles) are the faster pushes after a temporary crop circle (Farmer's Affinity), which is not
 implemented.
 
+Login sends the wheat Strength XP opt-out in varbit 11766 (1 for off). Elnock's Yes answer
+updates that flag too. The login value is recorded, while the update timing is inferred.
+
 ## Elnock's conversation and free equipment
 
 `Elnock.ImpetuousImpulses.js`: Talk-to plays his Wiki transcript (`Transcript:Elnock Inquisitor`,

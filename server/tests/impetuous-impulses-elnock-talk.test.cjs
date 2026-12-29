@@ -165,9 +165,37 @@ test("the scroll option gives one when none is carried, claimed or not, and refu
   assert.ok(again?.options.includes(REMIND), "then his menu again");
 });
 
+function recordVarbit(t, player, id) {
+  const values = [];
+  const session = player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  t.mock.method(session, "sendClientPacket", (frame) => {
+    if (frame[0] === 42 && frame.readUInt16BE(1) === id) values.push(frame.readInt32BE(3));
+    return send(frame);
+  });
+  return values;
+}
+
+test("login sends the wheat XP opt-out independently for each player", (t) => {
+  const first = fixture(t).player;
+  const second = fixture(t).player;
+  second.setAttribute(WHEAT_XP, true);
+  const off = recordVarbit(t, first, 11766);
+  const on = recordVarbit(t, second, 11766);
+  for (const player of [first, second]) {
+    PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+  }
+  assert.deepEqual(off, [1]);
+  assert.deepEqual(on, []);
+  assert.equal(first.getPacketSender().getVarp(1018) & (1 << 22), 1 << 22);
+  assert.equal(second.getPacketSender().getVarbit(11766), 0);
+});
+
 test("Yes to his wheat question turns the Strength XP on, and the next time off", async (t) => {
   const f = fixture(t);
   f.player.setAttribute(TAUGHT, true);
+  const flags = recordVarbit(t, f.player, 11766);
+  f.player.getPacketSender().sendVarbit(11766, 1);
   assert.notEqual(f.player.getAttribute(WHEAT_XP), true, "off by default since 1 March 2023");
 
   talk(f);
@@ -196,6 +224,7 @@ test("Yes to his wheat question turns the Strength XP on, and the next time off"
   await choose(f, "Yes");
   await play(f);
   assert.equal(f.player.getAttribute(WHEAT_XP), false);
+  assert.deepEqual(flags, [1, 0, 1], "only Yes changes the client flag");
 });
 
 test("claiming the kit plays only the hand-over; a later conversation says it was already given", async (t) => {

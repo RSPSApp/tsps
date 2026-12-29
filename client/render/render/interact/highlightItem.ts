@@ -1,8 +1,9 @@
 // Interact Highlight on ground items (RuneLite's "Items" section): hover, Use/Cast targets and
 // the item clicked. The outline is the stack's ground model, placed as GroundItemMeshBuilder
-// draws it: the tile's centre, at the ground height there.
+// draws it: the tile's centre, at the ground height there, leaning with a slope or up on a table.
 import { ClientState } from "../../../game/ClientState";
 import { sampleBridgeHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
+import { restGroundItemModel } from "../../ground/GroundItemTilt";
 import { BridgePlaneStrategy, resolveGroundItemStackPlane } from "../../../game/scene/PlaneResolver";
 import { MenuTargetType } from "../../../rs/MenuEntry";
 import type { SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
@@ -66,18 +67,22 @@ export function buildItemModelHighlightTriangles(
     host: WebGLOsrsRendererHost,
     target: ItemHighlightTarget,
 ): ReadonlyArray<readonly [number, number, number]> | undefined {
-    const model = host.osrsClient.objModelLoader?.getModel(target.itemId | 0, target.quantity | 0);
-    if (!model || !model.verticesX || !model.verticesY || !model.verticesZ) return undefined;
+    const flatModel = host.osrsClient.objModelLoader?.getModel(target.itemId | 0, target.quantity | 0);
+    if (!flatModel || !flatModel.verticesX || !flatModel.verticesY || !flatModel.verticesZ) return undefined;
 
     const centerX = (target.tileX << 7) + 64;
     const centerZ = (target.tileY << 7) + 64;
-    const baseY = sampleBridgeHeightForWorldTile(
+    const ground = sampleBridgeHeightForWorldTile(
         host.mapManager,
         centerX / 128.0,
         centerZ / 128.0,
         target.plane | 0,
         BridgePlaneStrategy.RENDER,
-    ).height;
+    );
+    const map = host.mapManager.getMapForWorldTile(centerX / 128, centerZ / 128);
+    const { model, surfaceHeight } = restGroundItemModel(map, flatModel, ground.plane,
+        target.tileX - (map?.getRenderBaseTileX() ?? 0), target.tileY - (map?.getRenderBaseTileY() ?? 0));
+    const baseY = ground.height - surfaceHeight / 128;
     return host.buildModelTrianglePoints(model, (i) => ({
         x: (centerX + model.verticesX[i]) / 128.0,
         y: baseY + model.verticesY[i] / 128.0,

@@ -1461,7 +1461,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             hoverText: primaryOptionText,
                             primaryOption:
                                 primaryOptionText || primaryTarget
-                                    ? { option: primaryOptionText, target: primaryTarget }
+                                    ? { option: primaryOptionText, optionText: primary?.optionText, target: primaryTarget }
                                     : undefined,
                             menuOptionsCount: entries.length | 0,
                             persist: true, // OSRS-style: persist for perf, visibility checked at query time
@@ -1487,10 +1487,12 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             if (!target.primaryOption) {
                                 target.primaryOption = {
                                     option: primaryOptionText,
+                                    optionText: primary?.optionText,
                                     target: primaryTarget,
                                 };
                             } else {
                                 target.primaryOption.option = primaryOptionText;
+                                target.primaryOption.optionText = primary?.optionText;
                                 target.primaryOption.target = primaryTarget;
                             }
                         } else {

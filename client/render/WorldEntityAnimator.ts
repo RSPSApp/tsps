@@ -15,6 +15,10 @@ interface WorldEntityAnimState {
     rootTransform: Float32Array;
 }
 
+/** OSRS draws a flattened boat's scene moved 1200 units up and then this much lower. */
+const FLATTENED_LIFT = -1200 / 128;
+const FLATTENED_HEIGHT_SCALE = 0.01;
+
 export class WorldEntityAnimator {
     private entities: Map<number, WorldEntityAnimState> = new Map();
     /** World-space placement of each moving entity's deck scene (tile units). */
@@ -23,6 +27,8 @@ export class WorldEntityAnimator {
     private readonly centres = new Map<number, Float32Array>();
     /** Bobbing and movement combined for the view-space shader uniform. */
     private readonly composed = new Map<number, Float32Array>();
+    /** Boats drawn as a flat shape this frame. */
+    private readonly flattened = new Set<number>();
     private readonly viewInverse = mat4.create();
     private readonly animated = mat4.create();
     private readonly scratchCentre = new Float32Array(3);
@@ -121,6 +127,7 @@ export class WorldEntityAnimator {
         this.movement.delete(entityIndex);
         this.centres.delete(entityIndex);
         this.composed.delete(entityIndex);
+        this.flattened.delete(entityIndex);
     }
 
     clear(): void {
@@ -128,6 +135,7 @@ export class WorldEntityAnimator {
         this.movement.clear();
         this.centres.clear();
         this.composed.clear();
+        this.flattened.clear();
     }
 
     /**
@@ -161,6 +169,12 @@ export class WorldEntityAnimator {
         }
     }
 
+    /** Whether the deck is squashed flat this frame (WorldEntity.flattened). */
+    setFlattened(entityIndex: number, flattened: boolean): void {
+        if (flattened) this.flattened.add(entityIndex);
+        else this.flattened.delete(entityIndex);
+    }
+
     getMovement(entityIndex: number): Float32Array | undefined {
         return this.movement.get(entityIndex);
     }
@@ -188,12 +202,17 @@ export class WorldEntityAnimator {
             const bob = this.entities.get(entityIndex)?.rootTransform;
             const centre = this.centres.get(entityIndex);
             let placement = worldTransform;
-            if (bob && centre) {
+            const flat = this.flattened.has(entityIndex);
+            if (centre && (bob || flat)) {
                 // worldTransform is T(position) * R(heading) * T(-centre): put the animation
                 // between the heading and the move to the centre.
                 const animated = this.animated;
                 mat4.translate(animated, worldTransform, centre);
-                mat4.multiply(animated, animated, bob);
+                if (bob) mat4.multiply(animated, animated, bob);
+                if (flat) {
+                    mat4.scale(animated, animated, [1, FLATTENED_HEIGHT_SCALE, 1]);
+                    mat4.translate(animated, animated, [0, FLATTENED_LIFT, 0]);
+                }
                 const back = this.scratchCentre;
                 back[0] = -centre[0];
                 back[2] = -centre[2];

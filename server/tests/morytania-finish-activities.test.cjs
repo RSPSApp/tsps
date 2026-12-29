@@ -232,7 +232,8 @@ test("Trouble Brewing: ingredients and three lit boilers brew a bottle that scor
   assert.ok(state.bottle, "a bottle rolls onto the conveyor");
   assert.equal(state.hoppers.bitternut, 0, "the batch used its ingredients");
 
-  game.addContribution(red, 1);
+  assert.equal(game.collect(red), false, "nothing put in, no bottle");
+  game.deposit(red, "bark");
   assert.equal(game.collect(red), true);
   assert.equal(state.score, 1);
   assert.equal(state.bottle, null);

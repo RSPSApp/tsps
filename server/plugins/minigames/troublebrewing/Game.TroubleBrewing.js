@@ -36,6 +36,7 @@ class Game {
     for (const team of Common.TEAMS) for (const player of this.members[team]) this.teams.set(player, team);
     this.states = { red: newState(), blue: newState() };
     this.contribution = new Map();
+    this.shares = new Map();
     this.elapsed = 0;
     this.over = false;
     this.starting = { red: this.members.red.size, blue: this.members.blue.size };
@@ -81,6 +82,37 @@ class Game {
     this.contribution.set(player, this.contributed(player) + amount);
   }
 
+  shareOf(player) {
+    if (!this.shares.has(player)) this.shares.set(player, { parts: {}, water: 0, other: 0 });
+    return this.shares.get(player);
+  }
+
+  /** What one bottle needs of an ingredient lets the player take one bottle (rsprox 1849 ticks 849-1666, varbit 2301). */
+  addShare(player, kind, amount = 1) {
+    const share = this.shareOf(player);
+    const total = (share.parts[kind] ?? 0) + amount;
+    share.parts[kind] = total % Common.BREW_REQUIRED[kind];
+    share[kind === "water" ? "water" : "other"] += Math.floor(total / Common.BREW_REQUIRED[kind]);
+  }
+
+  /** How many bottles the player may still take, before water's extra cost. */
+  bottlesOwed(player) {
+    const { water, other } = this.shareOf(player);
+    return water + other;
+  }
+
+  /**
+   * A bottle taken costs one share, and one more of water when there is any. The Wiki: "up to 10 buckets of water may be
+   * deducted", 25 buckets being three bottles. In rsprox 1849 a player with one share of water and ten others goes from 11
+   * to 9 for a bottle (ticks 2082 and 2085).
+   */
+  spendShare(player) {
+    const share = this.shareOf(player);
+    if (share.other > 0) share.other--;
+    else share.water--;
+    if (share.water > 0) share.water--;
+  }
+
   /** One item into the team's matching hopper. */
   deposit(player, kind, amount = 1) {
     const team = this.teamOf(player);
@@ -88,6 +120,7 @@ class Game {
     const state = this.stateOf(team);
     state.hoppers[kind] += amount;
     this.addContribution(player, amount);
+    this.addShare(player, kind, amount);
     this.startBrew(team);
     return true;
   }
@@ -210,9 +243,10 @@ class Game {
     if (!team) return false;
     const state = this.stateOf(team);
     if (!state.bottle) return false;
-    if (this.contributed(player) <= 0) {
+    if (this.bottlesOwed(player) <= 0) {
       return false;
     }
+    this.spendShare(player);
     this.breakBottle(state);
     state.score++;
     return true;
@@ -355,6 +389,7 @@ class Game {
     this.teams.delete(player);
     this.members[team].delete(player);
     this.contribution.delete(player);
+    this.shares.delete(player);
     player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
     clearItems(player);
   }
@@ -440,7 +475,7 @@ function advanceTime({ ms, handledBy }) {
   handledBy?.push("TroubleBrewing");
 }
 
-/** A bottle picked up: only its own team, and only a player who contributed, may pack it. */
+/** A bottle picked up: only its own team, and only a player with a share left, may pack it. */
 function pickupRum(event) {
   if (!current) return false;
   for (const team of Common.TEAMS) {

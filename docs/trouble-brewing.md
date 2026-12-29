@@ -55,6 +55,11 @@ blue player's round:
 - After a bottle, the next one starts by itself about 34 seconds later (58 ticks). An ingredient or a log starts it at once
   (Wiki), also while the last bottle is still on the belt. Lighting a boiler does not, as the Wiki names only those two.
 - A bottle nobody takes breaks when the next one arrives, or after about 34 seconds when none is brewing (Wiki).
+- Taking a bottle needs a share in the brewing. What one bottle needs of an ingredient is a share: a bitternut, sweetgrubs, a
+  piece of bark, three bowls of coloured water or five buckets of water (varbit 2301 in recording 1849, ticks 849-1666).
+- A bottle costs one share, and one more of water when there is any. The Wiki: 25 buckets are three bottles, the first two
+  costing ten each. The recording: 11 shares, one of them water, are 9 after a bottle (ticks 2082 and 2085).
+- Ours: a player without a share still sees the bottle, and Take does nothing. On live they don't see it (Wiki).
 
 ## Brewin' guides
 

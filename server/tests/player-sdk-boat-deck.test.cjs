@@ -193,7 +193,7 @@ test("the way to Dognose Island keeps out of the tiger sharks' reach", async (t)
 
 test("whoever is on another ship's deck is seen only when asked for, by the sea tile they are over", async (t) => {
   const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, boat: "skiff" });
-  const seen = {};
+  const seen = { radii: [], strays: [] };
   const run = await s.run(async (sdk) => {
     const { read, actions } = sdk.client;
     await actions.waitForTicks(4);
@@ -206,11 +206,19 @@ test("whoever is on another ship's deck is seen only when asked for, by the sea 
     const ralph = (options) => read.getNearbyNpcs(options).find(({ name }) => name === "Rum-dashed Ralph") ?? null;
     seen.plain = ralph({ radius: 20 });
     seen.ships = ralph({ radius: 20, ships: true });
-    seen.near = ralph({ radius: 2, ships: true });
+    // Every radius up to a whole ship beyond him, and what else is on that deck.
+    for (let radius = 0; radius <= 20; radius++) {
+      seen.radii.push({ radius, ralph: ralph({ radius, ships: true }) });
+      const strays = [...read.getNearbyNpcs({ radius, ships: true }), ...read.getNearbyLocs({ radius, ships: true })].filter(({ sea, distance }) => sea && distance > radius);
+      seen.strays.push(...strays.map(({ name, distance }) => ({ name, distance, radius })));
+    }
   }, { maxTicks: 600 });
   assert.equal(run.error ?? null, null);
   assert.equal(seen.plain, null);
   assert.deepEqual(seen.ships.options, ["Talk-to"]);
   assert.ok(Math.max(Math.abs(seen.ships.sea.x - 3035), Math.abs(seen.ships.sea.y - 2926)) <= 4, JSON.stringify(seen.ships.sea));
-  assert.equal(seen.near, null, "a ship further off than the radius");
+  assert.deepEqual(seen.strays, [], "nothing further off than the radius");
+  const { distance } = seen.ships;
+  assert.ok(distance > 0, `${distance}`);
+  for (const { radius, ralph } of seen.radii) assert.equal(ralph !== null, radius >= distance, `radius ${radius}, he is ${distance} off`);
 });

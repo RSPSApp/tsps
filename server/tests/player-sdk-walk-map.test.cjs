@@ -8,7 +8,7 @@ const has = (steps, x, y) => steps.some((step) => step.x === x && step.y === y);
 test("a tile's steps stop at walls, blocked tiles are left out, and the box is the limit", async (t) => {
   // The summer garden's gate (2910,5480): a wall stands between it and the tile behind it.
   const s = await scenario(t, { at: [2910, 5478, 0] });
-  await s.run(async () => {
+  const run = await s.run(async () => {
     await s.sdk.client.actions.waitForTicks(1);
     const { walkMap } = s.sdk.client.queries;
     const map = s.sdk.client.queries.walkMap({ minX: 2905, maxX: 2915, minY: 5476, maxY: 5486 });
@@ -19,6 +19,7 @@ test("a tile's steps stop at walls, blocked tiles are left out, and the box is t
     assert.ok(Object.keys(map).length < 11 * 11, "hedges cannot be stood on");
     assert.throws(() => s.sdk.client.queries.walkMap({ minX: 0, maxX: 64, minY: 0, maxY: 1 }), RangeError);
   });
+  assert.equal(run.error ?? null, null);
 });
 
 test("seaMap draws the open water in a box", async (t) => {

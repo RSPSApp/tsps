@@ -65,17 +65,23 @@ function deckLocsAround(core, decoded, here, radius, boat) {
   return [...found.values()];
 }
 
-/** The other ships within `radius` tiles of the player (of its boat, aboard one), with the sea tile each lies on. */
+/** Where the player is out at sea or on land: its boat's tile, aboard one. */
+const seaTileOf = (here) => (here.aboard && here.boat ? here.boat : here);
+const within = (a, b, radius) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= radius;
+
+/** The other ships any part of which can lie within `radius` tiles of the player (of its boat, aboard one). What stands on them is measured by the sea tile it is over. */
 function shipsAround(decoded, here, radius) {
   const own = boatAt(decoded, here.x, here.y);
-  const from = here.aboard && here.boat ? here.boat : here;
-  return [...decoded.boats.values()].filter((boat) => boat.scene && boat !== own)
-    .map((boat) => ({ boat, sea: { x: Math.floor(boat.fineX / 128), y: Math.floor(boat.fineY / 128) } }))
-    .filter(({ sea }) => Math.max(Math.abs(sea.x - from.x), Math.abs(sea.y - from.y)) <= radius);
+  return [...decoded.boats.values()].filter((boat) => {
+    if (!boat.scene || boat === own) return false;
+    const { sizeX = 8, sizeZ = 8 } = deckOf(boat.configId) ?? {};
+    // However it is turned, no part of the deck is farther from the boat's tile than its two sides together.
+    return within({ x: Math.floor(boat.fineX / 128), y: Math.floor(boat.fineY / 128) }, seaTileOf(here), radius + sizeX + sizeZ);
+  });
 }
 
 /** The locs of another ship's deck, on the level its crew stands on, each with the sea tile it is over. */
-function shipLocs(core, decoded, { boat }) {
+function shipLocs(core, decoded, boat) {
   const { sizeX = 8, sizeZ = 8, deckLevel = 1 } = deckOf(boat.configId) ?? {};
   const [x, y] = [boat.scene.regionX * 8, boat.scene.regionY * 8];
   const locs = new Map();
@@ -108,7 +114,7 @@ function sceneObjects(core, p, radius, at = null, ships = false) {
     // A boat deck has two scenes: the sea around the boat's tile, and the deck around the player.
     ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...deckLocsAround(core, decoded, here, radius, boat)]
     : [...locsAround(core, decoded, here, radius, world).values()];
-  if (ships) for (const ship of shipsAround(decoded, here, radius)) locs.push(...shipLocs(core, decoded, ship));
+  if (ships) for (const ship of shipsAround(decoded, here, radius)) locs.push(...shipLocs(core, decoded, ship).filter(({ sea }) => within(sea, seaTileOf(here), radius)));
   const objects = named(core, p, locs);
   return at ? objects.filter((loc) => loc.x === at.x && loc.y === at.y) : objects;
 }
@@ -166,8 +172,9 @@ function clientWorld(core, p, radius, { ships = false } = {}) {
   const decoded = ClientView.track(p, core.World).scene;
   const others = ships ? shipsAround(decoded, here, radius) : [];
   const seaUnder = (entry) => {
-    const ship = others.find(({ boat }) => boatAt(decoded, entry.x, entry.y) === boat);
-    return ship ? { sea: deckTileToWorld(ship.boat, entry.x, entry.y) } : null;
+    const ship = others.length ? boatAt(decoded, entry.x, entry.y) : null;
+    const sea = ship && others.includes(ship) ? deckTileToWorld(ship, entry.x, entry.y) : null;
+    return sea && within(sea, seaTileOf(here), radius) ? { sea } : null;
   };
   const npcs = scene.npcs.filter((entry) => near(entry) || seaUnder(entry)).map((entry) => {
     const definition = npcDefinitionFor(core, entry.typeId, vars);

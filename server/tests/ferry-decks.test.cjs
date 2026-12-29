@@ -141,3 +141,12 @@ for (const [route, at, deck] of routes) {
     }
   });
 }
+
+test("each recorded departure sends cue 171 for 4,500 ms", t => {
+  for (const [route, at] of routes) {
+    const f = traveller(t, at), sent = record(f);
+    assert.ok(Voyages.travel(f.player, route));
+    assert.deepEqual(sent(encodePlayJingle(171, 4500)), [f.tick], route);
+    h.ticks(f, 8);
+  }
+});

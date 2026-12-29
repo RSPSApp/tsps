@@ -371,7 +371,7 @@ function deckTrip(player, trip) {
   hold(player, true);
   const generation = movement.getBlockMovementGeneration?.();
   Common.begin(player, pending);
-  if (trip.sea) seaSounds(player, SEA_JINGLE);
+  if (trip.sea) out.sendSong(SEA_SONG).sendJingle(SEA_JINGLE, trip.jingleLengthMs);
   else out.sendJingle(SEA_JINGLE, trip.jingleLengthMs, { silenceFirst: true });
   layers.darken(() => fade(player, true));
   TaskManager.submit(task);

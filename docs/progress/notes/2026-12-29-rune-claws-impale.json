@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Claws",
+  "note": "2026-12-29: Rune claws' Impale now matches the Wiki: it deals 10% increased damage (damage multiplier 1.1, no Attack/Strength level boost — the registration previously multiplied attack and strength levels by 1.1 with flat damage) and delays the next attack by one tick over the usual 4 (attackSpeedTicks 5, method speed likewise +1; was 6). Drain stays 25. The specials aspect is now wiki-verified. Verified by server/tests/rune-claws-special.test.cjs through the real special resolution (traits and method speed read off the registered special); revert-checked. Wiki-verified (Rune claws page, Impale section); no RSProx capture of the amounts.",
+  "implementedIn": [
+    "server/plugins/combat/specials/RuneClaws.SpecialAttack.js",
+    "server/tests/rune-claws-special.test.cjs"
+  ]
+}

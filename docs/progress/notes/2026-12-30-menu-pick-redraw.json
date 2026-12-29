@@ -1,0 +1,5 @@
+{
+  "item": "Client & interfaces/Widget runtime",
+  "note": "2026-12-30, branch fix/menu-pick-redraw: a small interface change made while input is handled after the draw, such as by picking a right-click option, is drawn on the next frame instead of being dropped. Verified by client/tests/widget-content-dirty-rects.test.ts and client/tests/widget-overlay-precise-rects.test.ts; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": ["client/tests/widget-content-dirty-rects.test.ts"]
+}

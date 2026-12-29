@@ -74625,13 +74625,12 @@
               {
                 "id": "abidor",
                 "name": "Abidor Crank",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Samaritan.TempleTrekking.js:29 caps Hitpoints heal at base max level; OSRS Wiki Abidor Crank boosts Hitpoints by 15 up to 15 above base level (Defence formula 3 + floor(Defence / 10) matches the Wiki)."
-                ]
+                "uncovered": [],
+                "notes": "Hitpoints blessing now overheals to 15 above base as the Wiki states (was capped at base); the Defence formula 3 + floor(Defence / 10) already matched. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "points",
@@ -81298,12 +81297,11 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Board does not require talking to Captain Ginea first; Wiki transcript has \"Come over here and talk to me before you mess around with that.\"",
                   "No \"There are no gang meetings listed at the moment.\" state: the board always names the next meeting.",
                   "The note is added without the \"Take a note to remind you of the location?\" choice.",
                   "In-progress line reads \"We believe the meeting is in progress now.\"; Wiki: \"The meeting is expected to be in progress now.\""
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Board talk-first gate implemented 2026-12-29 (\"Come over here and talk to me before you mess around with that.\"); verified by server/tests/kourend-activities-native.test.cjs."
               },
               {
                 "id": "gang-meeting-note",
@@ -81685,13 +81683,12 @@
               {
                 "id": "collection-log",
                 "name": "Collection log entry for the Jeweller's chisel",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "The activity emits no collection-log:obtain, and the log counts only NPC drop rolls and that kind of event."
-                ]
+                "uncovered": [],
+                "notes": "The activity emits collection-log:obtain for the gift reward on completion (Activity.GolemCrafting.js finish), so a Jeweller's chisel gift fills its collection log slot and a gem does not, as its test asserts. The earlier 'emits no collection-log:obtain' line predates that wiring. Verified 2026-12-29 by server/tests/golem-crafting.test.cjs."
               },
               {
                 "id": "completed-golem",
@@ -82179,14 +82176,12 @@
               {
                 "id": "bar-drinks",
                 "name": "Sam and Rachael sell drinks for 2 coins",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Both are spawned, but no plugin sells Asgarnian ale, Wizard's mind bomb or Dwarven stout there."
-                ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "uncovered": [],
+                "notes": "Already wired: shop 1350 (The Toad and Chicken) in shops.json stocks Asgarnian ale, Wizard's mind bomb and Dwarven stout, 12 each, bound to Tostig (4102), Sam (5613) and Rachael (5614) Trade options; the drinks price at 2 coins from their cache values. The earlier 'no plugin sells' line predates the shop binding. Verified 2026-12-29 by server/tests/games-room-drinks-shop.test.cjs (Trade opens shop 300 on all three; stock rows price at 2)."
               },
               {
                 "id": "drop-warning",
@@ -103277,13 +103272,12 @@
               {
                 "id": "specials",
                 "name": "Special attacks",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Dragon claws (50%, four-hit split) and burning claws (35%, three hits, burn 15/30/45%) agree. Rune claws' Impale differs: next attack after 6 ticks (server/plugins/combat/specials/RuneClaws.SpecialAttack.js:8 and :42), Wiki one tick slower than usual (5); ours also raises the Attack level by 10% (:40), Wiki gives only 10% damage."
-                ]
+                "uncovered": [],
+                "notes": "Dragon claws (50%, four-hit split) and burning claws (35%, three hits, burn 15/30/45%) agree. Rune claws' Impale corrected to the Wiki: 10% increased damage (no Attack/Strength level boost) and the next attack one tick later than usual (5 ticks), implemented 2026-12-29 and verified by server/tests/rune-claws-special.test.cjs."
               },
               {
                 "id": "effects",
@@ -104179,13 +104173,12 @@
               {
                 "id": "specials",
                 "name": "Special attacks",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Rampage (100%, 10% drain of four stats, Strength +10 + a quarter) agrees for the dragon battleaxe (1377). Dragon battleaxe (cr) (28037) has no special (DragonBattleaxe.SpecialAttack.js:55 lists 1377 only)."
-                ]
+                "uncovered": [],
+                "notes": "Rampage (100%, 10% drain of four stats, Strength +10 + a quarter) agrees for the dragon battleaxe (1377) and now also covers the dragon battleaxe (cr) cosmetic variant (28037), implemented 2026-12-29 and verified by server/tests/melee-weapon-specials.test.cjs."
               },
               {
                 "id": "effects",
@@ -104488,13 +104481,12 @@
               {
                 "id": "speed",
                 "name": "Attack speed",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "23 of 24 agree. Shadow sword (10858) attacks every 7 ticks (cache param 14); the Wiki says 6."
-                ]
+                "uncovered": [],
+                "notes": "Shadow sword (10858) swings every 7 ticks from its cache param (14), which is correct: the Wiki combat-styles table says 7 and the infobox's 6 is a stale leftover from a 24 July 2025 edit. No override is registered for it; asserted at 7 by server/tests/weapon-speed-corrections.test.cjs through WeaponProfiles.itemAttackSpeed."
               },
               {
                 "id": "styles",
@@ -104853,13 +104845,12 @@
               {
                 "id": "speed",
                 "name": "Attack speed",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "All 34 BANNER ids resolve to 5 ticks (no cache speed; item-combat-styles.json:214). The 15 compared item pages all say 4."
-                ]
+                "uncovered": [],
+                "notes": "Banners now resolve to 4 ticks through a BANNER interface speed profile (no banner carries a cache speed, so they fell back to the interface's 5); every banner page checked states 4 (4037/4039, 8966-8971, 11891/11892, 13328, 24413, 25056, 25721-25729, 25822, 26424), and the western banner 2 keeps its per-item 5. Implemented 2026-12-29 and verified by server/tests/weapon-speed-corrections.test.cjs. The 8650-8680 'Banner' entries (examine 'Unknown', no Wiki page found) take the same interface default."
               },
               {
                 "id": "styles",
@@ -105411,9 +105402,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Styles match 17 of 17 (Polestaff; dramen Blunt, lunar Staff, as the Wiki). Western banner 2 swings at 6 ticks, Wiki 5. Royal sceptre has no cache speed and no profile, so it would swing at the interface's 6, Wiki 4.",
-                  "The three mjolnirs (6760, 6762, 6764) swing every 5 ticks here, every 6 on the Wiki."
-                ]
+                  "Mjolnirs probed at the Wiki's 6 ticks through WeaponProfiles.itemAttackSpeed (2026-12-29), contradicting the earlier 5-tick audit line; in-combat confirmation outstanding."
+                ],
+                "notes": "Western banner 2 (5 ticks) and royal sceptre (4 ticks) now carry per-item speed profiles matching their Wiki infoboxes, implemented 2026-12-29 and verified by server/tests/weapon-speed-corrections.test.cjs. Styles match 17 of 17 (Polestaff; dramen Blunt, lunar Staff, as the Wiki)."
               },
               {
                 "id": "requirements",

@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Intelligence Gathering",
+  "note": "2026-12-29: the information board now requires having talked to Captain Ginea first; checking it before any Talk-to is refused with her transcript line \"Come over here and talk to me before you mess around with that.\" and hands over no note. The tracked-ever-talked state is persisted with the player. The remaining board gaps (no-meetings state, the note choice, the in-progress wording) stay on the aspect. Verified by server/tests/kourend-activities-native.test.cjs (refused before, note after talking); revert-checked. Wiki-verified (Transcript:Captain Ginea, board-before-talking section); no RSProx capture of the refusal.",
+  "implementedIn": [
+    "server/plugins/world/IntelligenceGathering.plugin.js",
+    "server/tests/kourend-activities-native.test.cjs"
+  ]
+}

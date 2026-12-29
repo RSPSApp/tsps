@@ -89,6 +89,7 @@ function flush(): { rootDirty: boolean; rects: Rect[] } {
     manager.flushChildRebuilds();
     const result = { rootDirty: manager.isAnyRootDirty(), rects: [...manager.getPreciseDirtyRects()] };
     manager.consumeAllRootDirty();
+    manager.consumePreciseDirty?.();
     if (result.rootDirty) draw("full");
     else if (result.rects.length > 0) draw(result.rects);
     manager.beginFrame();

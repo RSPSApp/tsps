@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Two-handed swords",
+  "note": "2026-12-29: three obtainable weapons now swing at their Wiki infobox speeds via per-item weapon profiles: the western banner 2 (13142) every 5 ticks (its cache param resolved 6) and the royal sceptre (12439) every 4 (no cache speed, so it fell back to its interface's 6). Banners likewise carried no cache speed and fell back to their interface's 5 against their pages' 4, so the BANNER interface profile now carries 4 (the western banner 2's per-item 5 still wins). The shadow sword keeps its cache-param 7 ticks: the Wiki combat-styles table says 7 and the infobox's 6 is a stale leftover from a 24 July 2025 edit. The two-handed-swords and banners speed aspects are now wiki-verified; the polestaves aspect keeps only the mjolnir probe caveat (probed at the Wiki's 6 through WeaponProfiles.itemAttackSpeed, contradicting the earlier 5-tick audit line). Verified by server/tests/weapon-speed-corrections.test.cjs through the same resolution combat uses; revert-checked (6/fallback/5 on the old code; shadow sword asserted at its correct 7). Wiki-verified speeds by item id; no RSProx capture of the swing intervals.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/WeaponProfile.ts",
+    "server/tests/weapon-speed-corrections.test.cjs"
+  ]
+}

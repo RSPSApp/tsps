@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-29, branch fix/royal-trouble-etceterians-postquest: after Royal Trouble is complete, the six Etceteria item-owners (Haming 768, Moldof 769, Helga 770, Matilda 771, Ashild 772, Arnor 767) now play their own pages' after-variants thanking the player for finding their stolen belongings ('Thank you for finding my plates/shield/... for me. Did you find everyone's belongings?'), via a completion branch in selectEtcVillager (Haming joins ETC_VILLAGER_NPC_IDS; mid-quest he still returns null so his before-variant investigation menu plays unchanged). Before, the selector only fired at the investigation stage, so all six fell back to their before-quest talk after completion (probed; Helga and Ashild even spoke as Moldof). Before Royal Trouble Haming still opens the investigation menu (control test). Wiki transcript evidence only; the local capture database was grepped for the thanks lines and contains none. One NPC cluster only; the implement-dialogue-branches aspect stays unverified.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RoyalTrouble.Quest.js",
+    "server/tests/royal-trouble-etceterians-postquest.test.cjs"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Battleaxes",
+  "note": "2026-12-29: the dragon battleaxe (cr) (28037) now has the Rampage special attack registered with the plain dragon battleaxe (1377) — 100% drain, 10% drain of Attack/Defence/Ranged/Magic, Strength boosted by 10 plus a quarter of the drained levels; the (cr) is a cosmetic variant of the same weapon and previously had no special. The specials aspect is now wiki-verified. Verified by server/tests/melee-weapon-specials.test.cjs (registration covers 28037; activating Rampage on it drains 100 energy and applies the same stat swap); revert-checked. Wiki-verified (Dragon battleaxe (cr) page: cosmetic variant of the dragon battleaxe); no RSProx capture of the variant's special.",
+  "implementedIn": [
+    "server/plugins/combat/specials/DragonBattleaxe.SpecialAttack.js",
+    "server/tests/melee-weapon-specials.test.cjs"
+  ]
+}

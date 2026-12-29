@@ -1668,6 +1668,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     }
     if (objectId === PUZZLE_EXIT) return;
     if (objectId === STORY_EXIT_PREV) {
+      enterRoom(player, tunnelRoom(player) === ROOM_LIBRARY ? ROOM_CHASM_3 : ROOM_CHASM_1);
       player.moveTo(ROOM1_TILE);
       return;
     }

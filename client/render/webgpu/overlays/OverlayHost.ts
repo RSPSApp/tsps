@@ -63,7 +63,6 @@ import {
     getNpcFootprintRadius,
     getNpcWorldTile as getNpcWorldTileViaHost,
     getOccupancyPlaneForTile,
-    getSequenceVerticalOffsetTiles,
     getTileRenderFlagAt,
     hasNoVisibleFaces as hasNoVisibleFacesViaHost,
     healthBarGet,
@@ -611,10 +610,6 @@ export class OverlayHost {
 
     mapOverheadColor(rawColor: number | undefined): number {
         return mapOverheadColor(this.typedHost, rawColor);
-    }
-
-    getSequenceVerticalOffsetTiles(seqId: number | undefined): number {
-        return getSequenceVerticalOffsetTiles(this.typedHost, seqId);
     }
 
     resolvePlayerAnimationHeightOffsetTiles(index: number): number {

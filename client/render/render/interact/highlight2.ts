@@ -1,4 +1,5 @@
 import { flattenedHeight } from "../../../game/scene/ActorFlatten";
+import { npcHeightOffset } from "../../../game/scene/ActorHeight";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -189,7 +190,7 @@ import {
 } from "../../shaders/Shaders";
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
-import { RENDER_CONSTANTS, LocHighlightTarget, NpcHighlightTarget } from "../constants";
+import { LocHighlightTarget, NpcHighlightTarget } from "../constants";
 
 type LocModelPoints = ReadonlyArray<readonly [number, number, number]>;
 type LocModelHighlightParts = ReadonlyArray<LocModelPoints>;
@@ -440,7 +441,7 @@ function poseNpcModel(host: WebGLOsrsRendererHost,
         const centerSceneZ = (mapY << 13) + (npcEcs.getY(ecsId) | 0);
         const plane = npcEcs.getLevel(ecsId) | 0;
         target.plane = plane;
-        // Match NPC rendering height: bridge-aware sampling, ground clearance,
+        // Match NPC rendering height: bridge-aware sampling, its animation's height,
         // and deck height for world entities.
         let baseY = sampleActorStandingHeightForWorldTile(
             host.mapManager,
@@ -449,7 +450,7 @@ function poseNpcModel(host: WebGLOsrsRendererHost,
             plane | 0,
             npcFootprint(npcEcs, host.osrsClient.npcTypeLoader, ecsId),
         ).height;
-        baseY += RENDER_CONSTANTS.ACTOR_GROUND_CLEARANCE_MODEL_UNITS / 128.0;
+        baseY -= npcHeightOffset(npcEcs, host.osrsClient.seqTypeLoader, ecsId, () => ({ movementSeqId, idleSeqId })) / 128.0;
         const wvId = npcEcs.getWorldViewId?.(ecsId) ?? -1;
         if (wvId >= 0) {
             const deckH = host.getWorldEntityDeckHeight(0, 0);

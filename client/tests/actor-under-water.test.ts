@@ -168,7 +168,7 @@ function uploadedSlots(typeId: number): { webgl: number; webgpu: number } {
     const osrsClient = { worldViewManager: { getWorldViewByOverlayMapId: () => undefined }, npcEcs: ecs, npcTypeLoader: factory.getNpcTypeLoader() };
     const host = {
         osrsClient, unifiedActorData: true, loadNpcs: true, actorRenderCount: 0, actorRenderData: new Uint16Array(8),
-        shouldRenderNpcFromMap: () => true, isNpcSmoothed: () => false, getEffectiveNpcType: () => ({}),
+        shouldRenderNpcFromMap: () => true, isNpcSmoothed: () => false, getEffectiveNpcType: () => ({}), resolveNpcMovementSequenceIds: () => ({ movementSeqId: -1, idleSeqId: -1 }),
     };
     addNpcRenderData(host as any, map as any);
     const writer = { data: new Uint16Array(8), alloc: () => 0 };

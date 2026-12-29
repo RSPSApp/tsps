@@ -1,3 +1,4 @@
+import { ACTOR_FLOOR_CLEARANCE, packActorLift, playerHeightOffset } from "../../game/scene/ActorHeight";
 import { getModelGearTextures, updateGearVisuals } from "../../custom/items/GearVisualRuntime";
 import { packFadeAndFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
 import { isGearTextureId } from "../../custom/items/GearVisualRegistry";
@@ -1247,7 +1248,7 @@ export class PlayerRenderer {
                     .texture("u_npcDataTexture", actorDataTexture as Texture)
                     .texture("u_heightMap", map.heightMapTexture)
                     .uniform("u_sceneBorderSize", map.borderSize)
-                    .uniform("u_modelYOffset", -(group.yOff | 0));
+                    .uniform("u_modelYOffset", ACTOR_FLOOR_CLEARANCE - (group.yOff | 0));
 
                 for (let i = 0; i < group.slots.length; i++) {
                     dc.uniform("u_drawIdOverride", group.slots[i] | 0);
@@ -2238,7 +2239,7 @@ export class PlayerRenderer {
                     r.actorRenderData[offset + 5] = 0;
                 }
                 r.actorRenderData[offset + 6] = packFadeAndFootprint(0, playerFootprint(playerEcs, i));
-                r.actorRenderData[offset + 7] = 0;
+                r.actorRenderData[offset + 7] = packActorLift(playerHeightOffset(playerEcs, r.osrsClient.seqTypeLoader, i));
                 r.actorRenderCount++;
             }
             indexInMap++;

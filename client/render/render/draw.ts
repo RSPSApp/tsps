@@ -1,3 +1,4 @@
+import { npcHeightOffset, packActorLift, sequenceHeightOffset } from "../../game/scene/ActorHeight";
 import Denque from "denque";
 import { npcFootprint, packFadeAndFootprint } from "../../game/scene/ActorFootprint";
 import { packFlattenedNpc } from "../../game/scene/ActorFlatten";
@@ -296,7 +297,8 @@ export function addNpcRenderData(host: WebGLOsrsRendererHost, map: WebGLMapSquar
                 // Its fade (OSRS npc transparency): 0 opaque to 255 invisible.
                 host.actorRenderData[offset + 6] = packFadeAndFootprint(
                     ecs.getTransparency?.(id, clientCycle) ?? 0, npcFootprint(ecs, host.osrsClient.npcTypeLoader, id));
-                host.actorRenderData[offset + 7] = 0;
+                host.actorRenderData[offset + 7] = packActorLift(npcHeightOffset(ecs, host.osrsClient.seqTypeLoader, id,
+                    () => host.resolveNpcMovementSequenceIds(ecs, id)));
             }
 
             host.actorRenderCount = required;
@@ -389,7 +391,8 @@ export function addUnbatchedNpcRenderData(host: WebGLOsrsRendererHost): void {
             packFlattenedNpc(host.osrsClient, ecsId, host.actorRenderData, offset);
             host.actorRenderData[offset + 6] = packFadeAndFootprint(
                 ecs.getTransparency?.(ecsId, clientCycle) ?? 0, npcFootprint(ecs, host.osrsClient.npcTypeLoader, ecsId));
-            host.actorRenderData[offset + 7] = 0;
+            host.actorRenderData[offset + 7] = packActorLift(npcHeightOffset(ecs, host.osrsClient.seqTypeLoader, ecsId,
+                () => host.resolveNpcMovementSequenceIds(ecs, ecsId)));
 
             host.actorRenderCount = required;
             entries.push({ map, ecsId, dataOffset });
@@ -410,6 +413,7 @@ export function addUnbatchedNpcRenderData(host: WebGLOsrsRendererHost): void {
             host.actorRenderData[o + 1] = Math.round((npc.y - map.getRenderBaseTileY()) * 128);
             const plane = resolveHeightSamplePlaneForLocal(map, npc.plane, Math.floor(npc.x) & 63, Math.floor(npc.y) & 63);
             host.actorRenderData[o + 2] = plane | (npc.rotation << 2);
+            host.actorRenderData[o + 7] = packActorLift(sequenceHeightOffset(host.osrsClient.seqTypeLoader, npc.seqId));
             entries.push({ map, ecsId: -1, dataOffset, cosmetic: npc });
         }
 

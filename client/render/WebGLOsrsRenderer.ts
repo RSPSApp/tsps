@@ -1278,10 +1278,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.mapOverheadColor(this, rawColor);
     }
 
-    public getSequenceVerticalOffsetTiles(seqId: number | undefined): number {
-        return render.getSequenceVerticalOffsetTiles(this, seqId);
-    }
-
     public resolvePlayerAnimationHeightOffsetTiles(index: number): number {
         return render.resolvePlayerAnimationHeightOffsetTiles(this, index);
     }

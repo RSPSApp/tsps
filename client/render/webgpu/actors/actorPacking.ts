@@ -1,3 +1,4 @@
+import { npcHeightOffset, packActorLift, playerHeightOffset } from "../../../game/scene/ActorHeight";
 import { npcInterpolation } from "../../npc/NpcInterpolation";
 import { npcFootprint, packFadeAndFootprint, playerFootprint } from "../../../game/scene/ActorFootprint";
 import { packFlattenedNpc } from "../../../game/scene/ActorFlatten";
@@ -365,7 +366,8 @@ export function packNpcActorData(
     // Its fade (OSRS npc transparency): 0 opaque to 255 invisible.
     writer.data[index * 8 + 6] = packFadeAndFootprint(
         ecs.getTransparency?.(ecsId, getClientCycle() | 0) ?? 0, npcFootprint(ecs, client.npcTypeLoader, ecsId));
-    writer.data[offset + 7] = 0;
+    writer.data[offset + 7] = packActorLift(npcHeightOffset(ecs, client.seqTypeLoader, ecsId,
+        () => resolveNpcMovementSequenceIds(client, ecs, ecsId)));
     return index;
 }
 
@@ -408,6 +410,7 @@ export function packPlayerActorData(
     writer.data[offset + 3] = PLAYER_INTERACT_BASE + (indexInMap & 0x7fff);
     packActorColorOverride(writer, index, pe.getColorOverride(pid));
     writer.data[offset + 6] = packFadeAndFootprint(0, playerFootprint(pe, pid));
+    writer.data[offset + 7] = packActorLift(playerHeightOffset(pe, client.seqTypeLoader, pid));
     return index;
 }
 

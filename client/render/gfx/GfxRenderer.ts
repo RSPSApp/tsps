@@ -1,3 +1,4 @@
+import { ACTOR_FLOOR_CLEARANCE } from "../../game/scene/ActorHeight";
 import { graphicAgeMs } from './GfxManager';
 import { vec2 } from "gl-matrix";
 import PicoGL, { DrawCall, Texture } from "picogl";
@@ -257,15 +258,16 @@ export class GfxRenderer {
         };
 
         try {
+            // Attached graphics share their actor's lift (packActorLift), which leaves the clearance to the draw.
             if (playerOffset !== undefined) {
                 const playerEntries = this.mgr.getAttachedPlayersForMap(map);
                 renderAttachments(playerEntries, playerOffset, ({ inst }) => {
                     if (inst.anchor === "offset") {
                         const tiles = inst.yOffsetTiles ?? 0;
                         const units = Math.round(tiles * 128);
-                        return units;
+                        return units + ACTOR_FLOOR_CLEARANCE;
                     }
-                    return 0;
+                    return ACTOR_FLOOR_CLEARANCE;
                 });
             }
 
@@ -275,9 +277,9 @@ export class GfxRenderer {
                     if (inst.anchor === "offset") {
                         const tiles = inst.yOffsetTiles ?? 0;
                         const units = Math.round(tiles * 128);
-                        return units;
+                        return units + ACTOR_FLOOR_CLEARANCE;
                     }
-                    return 0;
+                    return ACTOR_FLOOR_CLEARANCE;
                 });
             }
 

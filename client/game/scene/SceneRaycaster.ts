@@ -1,3 +1,4 @@
+import { playerHeightOffset } from "./ActorHeight";
 import { WorldEntityPicking } from "../../rs/config/worldentitytype/WorldEntityType";
 import { worldEntityPicking } from "../worldview/WorldEntityPermissions";
 import { tileSurfaceKind } from "./TileSurface";
@@ -1246,7 +1247,8 @@ export class SceneRaycaster {
                 if (!rayCrossesFootprint(ray, minX, minZ, maxX, maxZ)) continue;
 
                 // The deck scene gives the height; the box goes where the deck is drawn.
-                const groundY = this.sampleStandingHeightAt(px / 128.0, py / 128.0, playerPlane | 0, playerFootprint(pe, pid));
+                const groundY = this.sampleStandingHeightAt(px / 128.0, py / 128.0, playerPlane | 0, playerFootprint(pe, pid)) -
+                    playerHeightOffset(pe, this.osrsClient.seqTypeLoader, pid) / 128.0;
                 const topY = groundY - Math.max(0.5, pe.getDefaultHeightTiles(pid) ?? 1.8);
                 const minY = Math.min(groundY, topY);
                 const maxY = Math.max(groundY, topY);

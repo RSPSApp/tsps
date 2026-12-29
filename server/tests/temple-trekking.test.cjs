@@ -143,6 +143,85 @@ test('each undead lumberjack has a 25% outfit-piece chance, capped at one per en
   assert.equal(capped.drops.some((d) => outfitIds.includes(d.itemId)), false, 'no second piece in one encounter');
 });
 
+test('poison or venom on one boat part afflicts every other living part', () => {
+  const Boat = require('../plugins/minigames/templetrekking/Boat.TempleTrekking');
+  const applied = [];
+  Common.init({
+    core: { CombatFactory: { poisonEntity: (target, severity, orb) => applied.push([target, severity, orb]) } },
+    emitCustomEvent() {},
+  });
+  const part = (name, { poisoned = false, venomed = false, severity = 0, alive = true } = {}) => ({
+    name, isRegistered: () => alive, getHitpoints: () => (alive ? 50 : 0),
+    isPoisoned: () => poisoned, isVenomed: () => venomed, getPoisonDamage: () => severity,
+  });
+  // The spread check is deferred a tick (CombatFactory raises the hit event before applying
+  // weapon poison); the fake trek collects the scheduled checks instead of ticking.
+  const setup = (head, tentacles) => {
+    const scheduled = [];
+    const trek = {
+      room: { key: 'boat', state: { head, tentacles: new Set(tentacles) } },
+      schedule: (ticks, action) => scheduled.push({ ticks, action }),
+    };
+    for (const p of [head, ...tentacles]) p.__templeTrek = trek;
+    return { trek, scheduled, flush: () => scheduled.splice(0).forEach(({ action }) => action()) };
+  };
+  // Poisoned tentacle: spreads its severity to the head and the other tentacle, skipping the already-poisoned and the dead.
+  const head = part('head');
+  const sick = part('sick', { poisoned: true, severity: 30 });
+  const well = part('well');
+  const already = part('already', { poisoned: true, severity: 10 });
+  const dead = part('dead', { alive: false });
+  const first = setup(head, [sick, well, already, dead]);
+  Boat._test.spreadPoison({ target: sick });
+  assert.deepEqual(applied, [], 'nothing spreads on the hit tick itself');
+  assert.deepEqual(first.scheduled.map(({ ticks }) => ticks), [1], 'the check is deferred one tick');
+  first.flush();
+  assert.deepEqual(applied, [[head, 30, 1], [well, 30, 1]], 'ordinary poison spreads at the same severity');
+  // Venomed head: spreads as venom (orb type 2) at its damage value.
+  applied.length = 0;
+  const hotHead = part('hotHead', { poisoned: true, venomed: true, severity: 12 });
+  const t1 = part('t1'), t2 = part('t2');
+  const second = setup(hotHead, [t1, t2]);
+  Boat._test.spreadPoison({ target: hotHead });
+  second.flush();
+  assert.deepEqual(applied, [[t1, 12, 2], [t2, 12, 2]], 'venom spreads as venom');
+  // An unpoisoned hit spreads nothing.
+  applied.length = 0;
+  const clean = part('clean');
+  const third = setup(clean, [part('other')]);
+  Boat._test.spreadPoison({ target: clean });
+  third.flush();
+  assert.deepEqual(applied, [], 'no poison, no spread');
+});
+
+test("the trail-end signs list this world's completed treks in each direction", () => {
+  const Signs = require('../plugins/minigames/templetrekking/Signs.TempleTrekking');
+  // Click through the registered hook, with PluginManager's named-action rule: the click is
+  // handled unless the action returns false.
+  let registered = null;
+  Signs.attachSigns({ onObjectInteraction: (name, actions) => { registered = { name, actions }; } });
+  assert.equal(registered.name, "Sign");
+  const read = (id) => {
+    const sent = [];
+    const event = { object: { getId: () => id }, player: { sendMessage: (m) => sent.push(m) }, handled: false };
+    if (registered.actions.Read(event) !== false) event.handled = true;
+    return { sent, handled: event.handled };
+  };
+  // temple is Burgh to Paterdomus, ramble is Paterdomus to Burgh (temple-trekking.json).
+  Signs.noteCompletion('ramble');
+  Signs.noteCompletion('ramble');
+  Signs.noteCompletion('temple');
+  Signs.noteCompletion('nowhere');
+  assert.deepEqual(read(Signs.RESCUED_SIGN), {
+    sent: ["A total of 1 souls have been rescued from Burgh de Rott."], handled: true,
+  }, "the Burgh sign counts temple (Burgh to Paterdomus) completions");
+  assert.deepEqual(read(Signs.SOLDIERS_SIGN), {
+    sent: ["A total of 2 soldiers of fortune have been escorted to Burgh de Rott to fight against the Vampyric hordes."], handled: true,
+  }, "the Paterdomus sign counts ramble (to Burgh) completions");
+  assert.deepEqual(read(26255), { sent: [], handled: false }, "the Hollows sign is left to its own hook");
+  assert.deepEqual(read(99999), { sent: [], handled: false }, "other signs are not ours");
+});
+
 test('each follower is on the side its direction starts from, with a token per route', () => {
   for (const direction of ['temple', 'ramble']) {
     const followers = Common.data.followers.filter((entry) => entry.direction === direction);
@@ -150,4 +229,41 @@ test('each follower is on the side its direction starts from, with a token per r
     assert.deepEqual(new Set(followers.map((entry) => entry.difficulty)), new Set(['easy', 'medium', 'hard']));
     assert.deepEqual(Object.keys(Common.data.directions[direction].tokens), ['1', '2', '3']);
   }
+});
+
+test('a revealed ghast keeps to the player: stuck or follower-targeted, it never switches to the follower', () => {
+  const Combat = require('../plugins/minigames/templetrekking/Combat.TempleTrekking');
+  Common.init({
+    core: {
+      CombatFactory: { getMethod: () => ({}) },
+      CombatRange: { canReach: () => false },
+      RegionManager: { canMove: () => false },
+    },
+    emitCustomEvent() {},
+  });
+  const hiddenId = Common.data.events.ghasts.npcs[0];
+  const visibleId = Common.data.events.ghasts.visible[0];
+  const player = { name: 'player' };
+  const follower = { name: 'follower', isRegistered: () => true, getHitpoints: () => 50 };
+  const ghast = (current, stuckTicks = 0) => {
+    const attacks = [];
+    let id = hiddenId;
+    const npc = {
+      __trekRevealed: false, __trekReadyAt: 0, __trekStuckTicks: stuckTicks, __trekLastX: 12, __trekLastY: 10,
+      getId: () => id, isRegistered: () => true, getHitpoints: () => 50,
+      setNpcTransformationId: (next) => { id = next; },
+      getLocation: () => ({ getX: () => 12, getY: () => 10, getZ: () => 0 }),
+      getSize: () => 1,
+      getCombat: () => ({ getTarget: () => current, attack: (t) => attacks.push(t) }),
+    };
+    // The pouch reveal, as pouchOnGhast does it: transform to the visible id, then flag it.
+    npc.setNpcTransformationId(visibleId);
+    npc.__trekRevealed = true;
+    assert.equal(npc.getId(), visibleId, 'the revealed ghast carries its visible id, as in game');
+    Combat.tickCombat({ tickCount: 100, player, npc: follower }, { monsters: new Set([npc]) });
+    return attacks;
+  };
+  assert.deepEqual(ghast(follower), [player], 'revealed ghast leaves the follower for the player');
+  assert.deepEqual(ghast(player, 999), [player], 'stuck revealed ghast stays on the player');
+  assert.equal(ghast(follower)[0], player);
 });

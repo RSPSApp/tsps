@@ -1,0 +1,125 @@
+{
+  "item": "Minigames/Blast Furnace",
+  "note": "2026-12-29, branch fix/blast-furnace-part2-rsprox-parity: the coffer shows available balances and hides Withdraw at zero. Interrupted coffer, foreman, pot and early dispenser decisions expire. Belt placement and landing give feedback and the last bar skips quantity selection. Verified by server/tests/blast-furnace-prompts.test.cjs, blast-furnace-dispenser.test.cjs and blast-furnace.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-coffer-and-dedicated-worlds",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:aaf0f478a9954e2ea02b5c8ce10c21a0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Foreman Pay asks Yes/No for 2,500 and gives the ten-minute line (t60-62). Empty coffer 29330 offers Deposit coins. and Cancel (t66/72). Script 108 quotes 676,598 carried coins (t73). The deposit sends 6665(1) and shows 1001 at 400 on 193:1 (t77). Bank click closes 193 (t80)."
+            ]
+          }
+        ],
+        "notes": "The empty menu and deposit balance follow the recording. Interrupted fee, coffer and destruction replies are rejected as a local safety rule.",
+        "uncovered": [
+          "Stair travel, manual worlds, PIN resumption and discounted fees need comparison. The withdrawal title is inferred from Deposit."
+        ],
+        "removeUncovered": [
+          "The live menu shows only Deposit coins / Cancel while the coffer is empty; the server's menu is unchanged.",
+          "The stairs to the furnace, the foreman, the coffer and the furnace's own worlds were not compared with a recording here."
+        ]
+      },
+      {
+        "id": "core-smelting-loop-and-mechanics",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:aaf0f478a9954e2ea02b5c8ce10c21a0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Confirmation and remember choice at t123, placement sound 2739 at t126 and landing 1054 at t130. Repeat placement sends 6665(1) and 2739 at t162, landing 1054 at t167."
+            ]
+          },
+          {
+            "id": "rsprox.com:e5f91789ff874b0d9e54d05941f559c6",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 495",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Belt spam, helper 6665 and sound 2739 at t164. Early dispenser click t166, landing sound 1054 t169, Take menu t170."
+            ]
+          },
+          {
+            "id": "rsprox.com:24d1d2a71421499a9fae9dee512572e7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-28",
+            "worldActivity": "normal world 424",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Script 6665(1) and sound 2739 at placement t52, landing sound 1054 at t57."
+            ]
+          }
+        ],
+        "notes": "The belt now cues successful placement and landing. Cancelling an interrupted wait and grouping simultaneous ore sounds are local choices.",
+        "uncovered": [
+          "First-load confirmation and remembering the choice remain absent. Travel and smelting timing, mixed load sounds, manual machinery, failures and recovery need further comparison."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "bars-xp-and-points",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:4b72f2d7a9a941dfa076718969478247",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 386",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "After taking 26 iron, a click at t71 gives one steel at t72 without a second quantity menu."
+            ]
+          },
+          {
+            "id": "rsprox.com:5945a72c34dc45bfabd57e19aabd124a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 466",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Click t3218, steel count 1 to 0 and one steel receipt at t3220 without a quantity menu."
+            ]
+          },
+          {
+            "id": "rsprox.com:779bb0871f9d4f009bdf3ef55b998d92",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Early click t2078, iron count rises to one t2081 and falls to zero with the direct receipt at t2082."
+            ]
+          }
+        ],
+        "notes": "One remaining bar goes straight to the receipt, including on an uninterrupted early Take.",
+        "uncovered": [
+          "Live can retain the cooled dispenser until the receipt closes. The server clears the empty dispenser immediately. Other metals and full-pack limits on direct collection are unverified."
+        ],
+        "removeUncovered": [
+          "Live can take a lone bar directly and can retain the cooled dispenser until the receipt closes. The server still offers a quantity and clears the empty dispenser immediately."
+        ]
+      }
+    ]
+  }
+}

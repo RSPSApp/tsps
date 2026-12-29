@@ -43,6 +43,20 @@ test("after Darkness Polmafi gives the Darkness after-finishing talk", async (t)
   assert.ok(lines.some((line) => line.includes("It's brilliant that you've been made into a full member of the Myreque!")), JSON.stringify(lines));
 });
 
+test("after A Taste of Hope (Sins not started) Polmafi asks after Veliaf", async (t) => {
+  const attrs = { "quest.in_aid_of_the_myreque.stage": 999, "quest.darkness_of_hallowvale.stage": 999, "quest.taste_of_hope.stage": 999 };
+  const { lines } = await talk(t, POLMAFI_SPAWN, POLMAFI_TILE, POLMAFI_PLAYER, attrs);
+  assert.ok(lines.some((line) => line.includes("Speaking of Veliaf, where is he?")), JSON.stringify(lines));
+  assert.ok(lines.some((line) => line.includes("He's out on business.")), JSON.stringify(lines));
+});
+
+test("once Sins of the Father has started Polmafi is back to the Darkness talk", async (t) => {
+  const attrs = { "quest.in_aid_of_the_myreque.stage": 999, "quest.darkness_of_hallowvale.stage": 999, "quest.taste_of_hope.stage": 999, "quest.sins_of_the_father.stage": 2 };
+  const { lines } = await talk(t, POLMAFI_SPAWN, POLMAFI_TILE, POLMAFI_PLAYER, attrs);
+  assert.ok(lines.some((line) => line.includes("It's brilliant that you've been made into a full member of the Myreque!")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("out on business")), JSON.stringify(lines));
+});
+
 test("controls: with only In Search complete both give the In Search talks", async (t) => {
   const radigad = await talk(t, RADIGAD_SPAWN, RADIGAD_TILE, RADIGAD_PLAYER);
   assert.ok(radigad.lines.some((line) => line.includes("doing some important work for Veliaf")), JSON.stringify(radigad.lines));

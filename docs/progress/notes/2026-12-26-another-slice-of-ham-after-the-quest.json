@@ -1,0 +1,53 @@
+{
+  "item": "Quests/Another Slice of H.A.M.",
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: completion sets the visibility flags for Zanik and Grubfoot (varbits 3980 and 13600; rsprox.com 70d75f90624e4db28046ffbd5c264556 t2104, f46dc50168b44648b4c41aea7090c7d0 t2170); the mine has no NPC 2303 spawn yet. Both flags are cleared while Land of the Goblins is under way (ours). Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:70d75f90624e4db28046ffbd5c264556",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 625",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll with the ancient mace at zoom 400 and position 78, 128, its five reward lines, jingle 153 of 9,955 ms, the faded view behind it, and varbits 3980 and 13600 (t2104); the music unlock at the station (t2113)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=2104&to=2113"
+          },
+          {
+            "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same scroll, jingle and varbits (t2170), the station (t2173) and its song (t2181)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=2170&to=2181"
+          }
+        ],
+        "uncovered": [
+          "The journal's words are not recorded.",
+          "How the scroll behaves when it is left open is not recorded: ours keeps the opening's copy behind it until it is closed.",
+          "Completion omits silence 147 before jingle 153, scripts 4871, 917 and 5931 and varp 456 going 0 to -50 and back (70d t2104, f46 t2170).",
+          "Varbit 13600 is sent but Grubfoot 2303 has no mine entrance spawn.",
+          "Clearing the two visibility flags during Land of the Goblins is our choice."
+        ],
+        "notes": "1 quest point, 3,000 Mining and Prayer XP, the mace and the train.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "audit": {
+          "ref": "docs/quests/another-slice-of-ham/README.md",
+          "date": "2026-12-26"
+        }
+      }
+    ]
+  }
+}

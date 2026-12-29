@@ -94,11 +94,13 @@ export function processWidgetClickInput(
         widgetInteraction.lastDragHitY = -1;
         // PERF: Invalidate hover cache - click may change widget visibility
         state.cachedHoverHits = null;
+        input.pressWidgetHits = undefined;
 
         if (!widgetInteraction.clickedWidget) {
             widgetInteraction.dragPassThroughWidget = null;
             // Find widget with click handlers
             const clickHits = collectFromAllRoots(input.leftClickX, input.leftClickY);
+            input.pressWidgetHits = clickHits;
             if (widgetInteraction.handleTradeRequestChatClick(clickHits)) {
                 return;
             }

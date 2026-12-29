@@ -185,6 +185,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const VERMUNDI_NPC_ID = NpcIdentifiers.VERMUNDI; // 2367
   const LIBRARIAN_NPC_ID = NpcIdentifiers.LIBRARIAN; // 2370
   const DROMUND_NPC_ID = NpcIdentifiers.DROMUND; // 2374
+  const DROMUND_CAT_NPC_ID = 2346; // Dromund's cat, by his boots
   const RELDO_NPC_IDS = new Set([NpcIdentifiers.RELDO, NpcIdentifiers.RELDO_2, 22428]); // 4242/4243 + current Varrock Reldo
   const THURGO_NPC_ID = NpcIdentifiers.THURGO; // 4733
   const RED_AXE_SECRETARY_NPC_ID = NpcIdentifiers.RED_AXE_SECRETARY; // 5997
@@ -809,8 +810,17 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return VERMUNDI_FIRST_VARIANT;
     }
     if (npcId === LIBRARIAN_NPC_ID) return selectLibrarianVariant(player);
+    if (npcId === DROMUND_CAT_NPC_ID) {
+      // Once his boots are on Riki's model the cat knows what the player did.
+      return hasModelBit(player, MODEL_BOOTS)
+        ? { page: "Dromund's cat", variant: "standard-dialogue-after-the-player-has-given-the-exquisite-boots-to-riki" }
+        : null;
+    }
     if (npcId === DROMUND_NPC_ID) {
-      if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
+      if (stage >= STAGE_COMPLETE) {
+        return { page: "Dromund", variant: "standard-dialogue-after-the-player-has-stolen-the-right-boot-and-left-boot-in-the-giant-dwarf-quest" };
+      }
+      if (stage < STAGE_ITEMS) return null;
       if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) return null;
       return bootsState(player) >= BOOTS_DROMUND ? DROMUND_AGAIN_VARIANT : DROMUND_FIRST_VARIANT;
     }

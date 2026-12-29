@@ -309,7 +309,12 @@ function attach(api) {
   api.onObjectInteraction('Stepping Stone', { Cross: cross });
   api.onObjectInteraction('Scoreboard', { Read: readScoreboard });
   api.onBeforeObjectInteraction(readScoreboardParent);
-  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian, Travel: guardian });
+  // Travel only: post-quest it shortcuts to the site, while Talk-to is the Guardian's own
+  // conversation (DesertTreasureII's handler), quest page before completion, his standard
+  // after-completion ride offer after it.
+  api.onNpcInteraction('Catalytic Guardian', { Travel: guardian });
+  // The quest talk's accepted ride after Desert Treasure II lands here, as Travel does.
+  api.onCustomEvent('leviathan:guardian-arrival', ({ player }) => guardian({ player }));
   api.onPlayerLogin(recover);
   api.onPlayerLogout(ashore);
   api.onPlayerDeath(death);

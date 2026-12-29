@@ -1,0 +1,65 @@
+{
+  "item": "Minigames/Impetuous Impulses",
+  "note": "2026-12-29, branch fix/impetuous-impulses-rsprox-parity: send Elnock's selected quantity (11795) at login from the existing saved preference. Verified by server/tests/impetuous-impulses-storage.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8dbd5a8bfbe646e083f05b05ca4b319d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 575",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Login t0 shows ii_player2 (2894) = 2048, including ii_elnock_storage_selectedquantity (11795) = 2 (All)."
+            ]
+          },
+          {
+            "id": "rsprox.com:c33ecd48ea904dc097bf833ea89f3e0f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 503",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Login t0 shows ii_player2 (2894) = 2048, including ii_elnock_storage_selectedquantity (11795) = 2 (All)."
+            ]
+          },
+          {
+            "id": "rsprox.com:2accb152c3ca4aa790b0de6fe549beb4",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-17",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Login t0 shows ii_player2 (2894) = 2048, including ii_elnock_storage_selectedquantity (11795) = 2 (All)."
+            ]
+          },
+          {
+            "id": "rsprox.com:9ed89577f7c941c18e51487fe7d73a0b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-14",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Login t0 shows ii_player2 (2894) = 2048, including ii_elnock_storage_selectedquantity (11795) = 2 (All)."
+            ]
+          }
+        ],
+        "notes": "Login now sends the saved quantity. Exchange still restores its selection if another panel has changed this shared varbit. The captures establish the login value only.",
+        "uncovered": [
+          "The source of the shared quantity, other modes and the new-account default cannot be inferred from these logins. In-game exchanges, storage operations, jar generation and rewards still need normal-world verification."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

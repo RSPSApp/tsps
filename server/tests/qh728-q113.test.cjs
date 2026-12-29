@@ -57,6 +57,7 @@ function inventoryFixture(initial = new Map(), free = 28) {
     items,
     getAmount: (id) => items.get(id) ?? 0,
     contains: (id) => (items.get(id) ?? 0) > 0,
+    getItems: () => [...items].filter(([, amount]) => amount > 0).map(([id, amount]) => ({ getId: () => id, getAmount: () => amount })),
     isFull: () => freeSlots <= 0,
     getFreeSlots: () => freeSlots,
     adds(id, amount = 1) {

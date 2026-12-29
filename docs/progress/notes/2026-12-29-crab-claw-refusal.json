@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Claws",
+  "note": "2026-12-29: claw weapons now refuse to equip while a crab claw (7537) is worn on the hands, stating the Wiki's line \"You need to remove your claw first.\" (Claws page: \"Players cannot wear claws whilst having a crab claw equipped\"), and the reverse also refuses: putting the crab claw on while claw weapons are wielded states \"You need to remove your claws first.\" No code refused either direction before. The effects aspect is now wiki-verified. Verified by server/tests/crab-claw-refusal.test.cjs through the real equip path (both directions refused with their lines, claws equip with bare hands); revert-checked by removing the plugin. Wiki-verified (Claws page); no RSProx capture of the refusals.",
+  "implementedIn": [
+    "server/plugins/items/CrabClaw.plugin.js",
+    "server/tests/crab-claw-refusal.test.cjs"
+  ]
+}

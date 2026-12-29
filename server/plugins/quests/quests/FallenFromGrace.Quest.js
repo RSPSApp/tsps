@@ -1003,6 +1003,15 @@ module.exports = function registerFallenFromGraceQuest(api) {
     return true;
   }
 
+  /** From the cavern the crevice lies behind rock: it is used from the golem's front. */
+  function routeToCrevice(event) {
+    const { player, objectId } = event;
+    if (objectId !== CREVICE_OBJECT_ID || !player) return;
+    if (!questActive(player) || quest.getStage(player) < STAGE_GOLEM_POWERED) return;
+    if (player.getLocation().getY() >= CREVICE_WALL_Y) return;
+    event.destination = { x: GOLEM_CAVERN_TILE.getX(), y: GOLEM_CAVERN_TILE.getY(), z: GOLEM_CAVERN_TILE.getZ() };
+  }
+
   function handleCrevice(event) {
     const { player, objectId } = event;
     if (objectId !== CREVICE_OBJECT_ID) return false;
@@ -1867,6 +1876,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("player:bootstrap-complete", sendFlagVarps);
   api.onObjectInteraction(handleObjectInteraction);
+  api.onObjectRoute(routeToCrevice);
   api.onCustomEvent("madangel:cathedral-door", handleCathedralDoor);
   api.onCustomEvent("madangel:instance-variant", answerMadAngelVariant);
   api.onCustomEvent("madangel:pew-climb", answerPewClimb);

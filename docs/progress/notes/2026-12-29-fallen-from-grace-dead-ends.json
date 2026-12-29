@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Fallen From Grace",
+  "note": "2026-12-29, branch fix/fallen-from-grace-dead-ends: searching the unlocked basement chest again with two or more free slots and neither item now gives the golem primer and ancient sunstone core, and with a full bag and something left to take it says there is no space instead of opening the warning note's menu. The crevice now leads between the basement and the golem's cavern side, both ways, instead of into a closed pocket of rock. Verified by server/tests/fallen-from-grace-dead-ends.test.cjs. Limits: no recording of a repeat chest search or of the crevice (its landing tiles are the recorded golem passage's), and not played in a graphical client. Task statuses unchanged.",
+  "implementedIn": ["server/tests/fallen-from-grace-dead-ends.test.cjs"]
+}

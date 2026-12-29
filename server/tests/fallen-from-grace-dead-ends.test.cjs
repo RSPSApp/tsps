@@ -50,7 +50,7 @@ test("the other searches keep their own lines", async (t) => {
   }
 });
 
-test("the crevice takes the player past the golem, not into the rock", async (t) => {
+test("the crevice takes the player past the golem, not into the rock, and back again", async (t) => {
   const f = h.actor(t, { stage: GOLEM_POWERED, at: [2573, 8656, 0] });
   t.after(() => { for (const stack of core.ItemOnGroundManager.ownedBy(f.player.getUsername())) core.ItemOnGroundManager.deregister(stack); });
   await h.clickObject(f, O.CREVICE_57, CREVICE);
@@ -58,4 +58,9 @@ test("the crevice takes the player past the golem, not into the rock", async (t)
   assert.deepEqual([at.getX(), at.getY()], [2573, 8649], "the golem's cavern side");
   const north = new core.Location(2573, 8648, 0);
   assert.equal(core.RegionManager.canMovestart(at, north, 1, 1, null), true, "and can walk on from there");
+
+  await h.clickObject(f, O.CREVICE_57, CREVICE);
+  const back = f.player.getLocation();
+  assert.deepEqual([back.getX(), back.getY()], [2573, 8655], "back on the basement side");
+  assert.doesNotMatch(f.messages.map((m) => m.text).join("\n"), /can't reach/);
 });

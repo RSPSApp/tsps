@@ -290,18 +290,22 @@ function useCoffer({ player }) {
     coinsStatement(player, "There are no coins in the coffer or your inventory.");
     return;
   }
-  pluginApi.sendMultiChatboxPrompt(player, "Select an option",
-    "Deposit coins.", () => askAmount(player, "Deposit how many coins?", depositCoins),
-    "Withdraw coins.", () => askAmount(player, "Withdraw how many coins?", withdrawCoins),
-    "Cancel.", () => player.getPacketSender().sendInterfaceRemoval());
+  // Empty coffer, rev 241 aaf0f478 t66-73. The deposit title counts carried coins.
+  const options = ["Deposit coins.", () => askAmount(player, "Deposit", coins(player), depositCoins)];
+  if (stateOf(player).coffer > 0) {
+    // Withdrawal wording inferred from Deposit. Read the balance when selected, after any tick charges.
+    options.push("Withdraw coins.", () => askAmount(player, "Withdraw", stateOf(player).coffer, withdrawCoins));
+  }
+  pluginApi.sendMultiChatboxPrompt(player, "Select an option", ...options, "Cancel", () => {});
 }
 
-function askAmount(player, title, then) {
-  player.getPacketSender().sendInterfaceRemoval();
+function askAmount(player, verb, available, then) {
+  const title = `${verb} how much? (${core.Misc.insertCommasToNumber(String(available))} coins)`;
   player.setEnteredAmountAction({ execute: (amount) => then(player, Math.floor(Number(amount))) });
   player.getPacketSender().sendEnterAmountPrompt(title);
 }
 
+const DEPOSIT_SCRIPT = 6665;
 const COFFER_SOUND = 2115;
 /** The deposit box's coin pile: coins_100, the obj live draws whatever the total. */
 const COINS_100 = 1001;
@@ -314,7 +318,7 @@ function depositCoins(player, amount) {
   syncCoffer(player);
   // A deposit sounds synth 2115 and shows the new total in an item box with coins_100 (1001):
   // rsprox.com a9829b21d13e470c8fb74998389a0c03 t792, aaf0f478a9954e2ea02b5c8ce10c21a0 (rev 241).
-  player.getPacketSender().sendSound(COFFER_SOUND);
+  player.getPacketSender().sendClientScript(DEPOSIT_SCRIPT, 1).sendSound(COFFER_SOUND);
   const { DialogueChainBuilder, ItemStatementDialogue } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
     COINS_100, `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`)));

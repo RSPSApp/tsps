@@ -384,9 +384,10 @@ function register(api, common) {
       // Ours: at the camp after a logout or the fire's Leave at 100, Osman there has the talk the copy's Osman had.
       case "OSMAN": case "OSMAN_CAMP": return stage(player) === STAGE.AKH_DEAD ? bcs(V.OSMAN) : null;
       // After the quest he is relieved the spots are gone (Transcript:Carpenter,
-      // "standard-dialogue-after-finishing-beneath-cursed-sands"; capture 331 ticks 6943-6944).
+      // "standard-dialogue-after-finishing-beneath-cursed-sands"; capture 331 ticks 6943-6944,
+      // with the spot-free 11597 portrait speaking while the world NPC stays the target).
       case "CARPENTER": return stage(player) >= STAGE.COMPLETE
-        ? { page: "Carpenter", variant: "standard-dialogue-after-finishing-beneath-cursed-sands" } : null;
+        ? { page: "Carpenter", variant: "standard-dialogue-after-finishing-beneath-cursed-sands", speaker: NPC.CARPENTER_2 } : null;
       default: return null;
     }
   }
@@ -863,7 +864,7 @@ function register(api, common) {
       const chosen = conversationFor(player, npc, shown);
       if (chosen) {
         event.handled = true;
-        play(player, chosen.variant, { npc, npcId: shown, page: chosen.page });
+        play(player, chosen.variant, { npc, npcId: shown, page: chosen.page, speaker: chosen.speaker });
       }
     }
   }
@@ -876,9 +877,9 @@ function register(api, common) {
   }
 
   /** Plays one of the quest's variants for a loc or an NPC, with the context its conditions read. */
-  function play(player, variant, { npcId = NPC.MAISA_CAMP, npc = null, select, page = PAGE, ...ctx } = {}) {
+  function play(player, variant, { npcId = NPC.MAISA_CAMP, npc = null, select, page = PAGE, speaker = null, ...ctx } = {}) {
     context.set(player, ctx);
-    return startTranscript(api, player, npc?.getContentId?.(player) ?? npcId, page, variant, select, npc) !== false;
+    return startTranscript(api, player, speaker ?? npc?.getContentId?.(player) ?? npcId, page, variant, select, npc) !== false;
   }
 
   api.onNpcDialogueVariant(selectVariant);

@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-29, branch fix/ardougne-doors: the four East Ardougne house doors are locked from the street and open from inside. Verified by server/tests/east-ardougne-door-sides.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/east-ardougne-door-sides.test.cjs"
+  ]
+}

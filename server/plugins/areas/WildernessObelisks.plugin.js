@@ -6,11 +6,11 @@
  *   destination is "completely random, and players may even be teleported to the same location";
  *   Teleport to Destination's is the one the player set.
  * - The recorded sequence, by ticks after the click: the four stones glow with synth 204 four
- *   times; at 7 a smokepuff and area sound 1930; at 10 the stones are back; at 11 the portal on
+ *   times; at 10 the stones are back; at 11 the portal on
  *   the pad's nine tiles; at 13 the teleport, each player to a tile of the destination's pad.
  *   Tele Blocked players stay behind.
  * - Set Destination (after the hard Wilderness Diary) opens the menu (187) listing the six by
- *   level; the choice is varbit wilderness_portal_choice (1-6), saved with the player.
+ *   level. Save the menu row and send the stone number in wilderness_portal_choice.
  * - Whoever has logged out or left the pad by the teleport stays. A shutdown puts glowing stones
  *   back and ends every activation, so none is left going.
  * - The superior garden's obelisk (data `house`, rsprox recording 2884) takes only its user, to a
@@ -19,13 +19,13 @@
  *   on the Wilderness warning screen (475); "Enter Wilderness" plays the portal seq and 2 ticks
  *   later lands the player outside the house.
  */
+const { taken } = require("../world/Landing");
 const fs = require("fs");
 const path = require("path");
 
 const DESTINATION_ATTRIBUTE = "wilderness-obelisks:destination";
-const MENU_ATTRIBUTE = "wilderness-obelisks:menu";
-/** The house obelisk's teleport waiting on the warning screen: { to, chosen }. */
-const WARNING_ATTRIBUTE = "wilderness-obelisks:house-warning";
+const pending = new Map();
+const CHATBOX_MODAL = (162 << 16) | 568;
 const MAIN_MODAL = (161 << 16) | 16;
 const SCRIPT_MAINMODAL_OPEN = 2524;
 const SCRIPT_RESTORE_INPUT = 2158;
@@ -33,7 +33,21 @@ const SCRIPT_RESTORE_INPUT = 2158;
 const MENU_CHOICES = 3;
 const PAUSE_BUTTON = 1;
 const VIEW_DISTANCE = 15;
-const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+const IN_TRANSIT = -1;
+const BUSY = 12393;
+
+// A second action may set the same bit again, including through a packed varp.
+function holdBusy(player, attempt) {
+  const sender = player.getPacketSender();
+  if (sender.getVarbit(BUSY)) return;
+  sender.sendVarbit(BUSY, 1);
+  attempt.writes = sender.getBusyWrites();
+}
+
+function releaseBusy(player, attempt) {
+  const sender = player.getPacketSender();
+  if (attempt.writes !== undefined && sender.getBusyWrites() === attempt.writes) sender.sendVarbit(BUSY, 0);
+}
 
 let api = null;
 let core = null;
@@ -84,7 +98,7 @@ function nearby(obelisk) {
   const players = [];
   for (const player of core.World.getPlayers()) {
     const at = player?.getLocation?.();
-    if (at && at.getZ() === 0 && Math.abs(at.getX() - (x + 2)) <= VIEW_DISTANCE && Math.abs(at.getY() - (y + 2)) <= VIEW_DISTANCE) players.push(player);
+    if (at && player.getPrivateArea?.() == null && at.getZ() === 0 && Math.abs(at.getX() - (x + 2)) <= VIEW_DISTANCE && Math.abs(at.getY() - (y + 2)) <= VIEW_DISTANCE) players.push(player);
   }
   return players;
 }
@@ -112,6 +126,10 @@ function isTeleblocked(player) {
   return player?.getCombat?.()?.getTeleblockTimer?.()?.finished?.() === false;
 }
 
+function available(player) {
+  return player?.isRegistered?.() && !player.isLoggingOut?.() && !taken(player) && player.getForceMovement?.() == null;
+}
+
 /** Runs `action` `ticks` ticks from now (a world task: an obelisk outlives its activator). */
 function later(ticks, action) {
   const { Task, TaskManager } = core;
@@ -132,9 +150,39 @@ function randomTile(obelisk) {
   return new core.Location(x, y, 0);
 }
 
+// 3930 t319-321 and 3931 t607-609: the travellers animate with the nine portal graphics.
+// Membership at landing still comes from the pad, so a step off never carries the player.
+function showPortal(player) {
+  const effect = snapshot(player);
+  holdBusy(player, effect);
+  effect.animation = playPortal(player);
+  return effect;
+}
+
+function playPortal(player) {
+  const before = player.getAnimationGeneration();
+  player.performAnimation(new core.Animation(house.seq));
+  const after = player.getAnimationGeneration();
+  return after !== before ? after : null;
+}
+
+function endPortal(player, effect) {
+  releaseBusy(player, effect);
+  if (player.getAnimationGeneration() === effect.animation) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+}
+
+function clearPortal(activation) {
+  for (const [player, effect] of activation.effects ?? []) endPortal(player, effect);
+  activation.effects?.clear();
+}
+
 /** The recorded sequence; `to` is the destination's index, `chosen` whether it was set. */
 function activate(player, index, to, chosen) {
-  if (active.has(index)) return false;
+  if (active.has(index) || !available(player) || player.getPrivateArea?.() != null) return false;
+  if (isTeleblocked(player)) {
+    player.sendMessage(core.TeleBlock.attemptMessage(player));
+    return false;
+  }
   const obelisk = data.obelisks[index];
   const { timeline } = data;
   const activation = { to, chosen };
@@ -142,47 +190,60 @@ function activate(player, index, to, chosen) {
   const going = () => active.get(index) === activation;
   setStones(obelisk, data.glowing);
   for (let i = 0; i < timeline.glowSounds; i++) player.getPacketSender().sendSound(timeline.glowSound, 1, timeline.glowSoundDelay);
-  // Recorded: the smoke and sound on the pad's middle column, its south row (3156,3619 at level 13).
-  const centre = [obelisk.corner[0] + 2, obelisk.corner[1] + 1];
-  later(timeline.smokeAt, () => {
+  later(timeline.revertAt, () => {
     if (!going()) return;
-    graphicAt(nearby(obelisk), timeline.smokeGraphic, timeline.smokeHeight, centre);
-    for (const viewer of nearby(obelisk)) viewer.getPacketSender().sendAreaSound(timeline.areaSound, centre[0], centre[1], 0, 1, 0, timeline.areaSoundRadius);
+    setStones(obelisk, obelisk.id);
+    activation.restored = true;
   });
-  later(timeline.revertAt, () => going() && setStones(obelisk, obelisk.id));
   later(timeline.portalAt, () => {
     if (!going()) return;
     const viewers = nearby(obelisk);
+    activation.effects = new Map();
+    for (const viewer of viewers) {
+      if (available(viewer) && onPad(viewer, obelisk) && !isTeleblocked(viewer)) {
+        activation.effects.set(viewer, showPortal(viewer));
+      }
+    }
     for (const tile of padTiles(obelisk)) graphicAt(viewers, timeline.portalGraphic, timeline.portalHeight, tile);
   });
   later(timeline.teleportAt, () => {
     if (!going()) return;
     active.delete(index);
-    const destination = data.obelisks[to];
-    for (const traveller of core.World.getPlayers()) {
-      if (!traveller?.isRegistered?.() || !onPad(traveller, obelisk)) continue;
-      if (traveller.getHitpoints?.() <= 0 || traveller.isDyingReturn?.() === true) continue;
-      if (isTeleblocked(traveller)) {
-        // Since 2 March 2017 a refused teleport names the time left (Wiki, Tele Block); TeleBlock has the captured line.
-        traveller.sendMessage(core.TeleBlock.attemptMessage(traveller));
-        continue;
+    try {
+      for (const traveller of core.World.getPlayers()) {
+        carry(traveller, obelisk, data.obelisks[to], chosen);
       }
-      // Spam, as all 9 recorded arrivals are (e.g. 236/03931.txt:45746); the random line, unrecorded, alike.
-      traveller.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chosen ? data.messages.chosen : data.messages.random);
-      const from = traveller.getLocation?.()?.clone?.() ?? null;
-      const landing = randomTile(destination);
-      traveller.moveTo(landing);
-      // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
-      api?.emitCustomEvent?.("teleport:landed", { player: traveller, from, fromInstance: false, to: landing });
+    } finally {
+      clearPortal(activation);
     }
   });
   return true;
 }
 
+function carry(traveller, obelisk, destination, chosen) {
+  if (!available(traveller) || traveller.getPrivateArea?.() != null || !onPad(traveller, obelisk)) return;
+  if (isTeleblocked(traveller)) {
+    // Since 2 March 2017 a refused teleport names the time left (Wiki, Tele Block); TeleBlock has the captured line.
+    traveller.sendMessage(core.TeleBlock.attemptMessage(traveller));
+    return;
+  }
+  // Spam, as all 9 recorded arrivals are (e.g. 236/03931.txt:45746); the random line, unrecorded, alike.
+  traveller.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chosen ? data.messages.chosen : data.messages.random);
+  const from = traveller.getLocation?.()?.clone?.() ?? null;
+  const landing = randomTile(destination);
+  traveller.moveTo(landing);
+  // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
+  api?.emitCustomEvent?.("teleport:landed", { player: traveller, from, fromInstance: false, to: landing });
+}
+
 /** Server shutdown: glowing stones go back and no activation is left going. */
 function resetActive() {
-  for (const index of active.keys()) setStones(data.obelisks[index], data.obelisks[index].id);
+  for (const [index, activation] of active) {
+    clearPortal(activation);
+    if (!activation.restored) setStones(data.obelisks[index], data.obelisks[index].id);
+  }
   active.clear();
+  for (const player of pending.keys()) retire(player);
 }
 
 function hardDiary(player) {
@@ -194,7 +255,7 @@ function hardDiary(player) {
 /** The saved choice, 1-6, or 0. */
 function savedChoice(player) {
   const choice = Number(player.getAttribute(DESTINATION_ATTRIBUTE)) || 0;
-  return choice >= 1 && choice <= data.obelisks.length ? choice : 0;
+  return Number.isInteger(choice) && choice >= 1 && choice <= data.obelisks.length ? choice : 0;
 }
 
 function activateOption(event) {
@@ -218,16 +279,114 @@ function teleportToDestination(event) {
   return true;
 }
 
+/** Both obelisk menus belong to the player, tile and exact window that opened them. */
+function watch(player, group, travel = {}) {
+  const attempt = {
+    ...travel, group, firstTick: true, tile: player.getLocation().clone(), area: player.getPrivateArea?.(),
+    ...snapshot(player),
+  };
+  pending.set(player, attempt);
+  const { Task, TaskManager } = core;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, false); }
+    execute() {
+      if (pending.get(player) !== attempt || !current(player, group)) return this.stop();
+      // 3930 t304-306 and 3886 t2489-2492: busy starts the tick after the list opens.
+      if (group === data.menu.interface && attempt.firstTick) {
+        attempt.firstTick = false;
+        holdBusy(player, attempt);
+      }
+      if (group === IN_TRANSIT && --attempt.remaining === 0) {
+        this.stop();
+        land(player, attempt);
+      }
+    }
+  })());
+}
+
+function owns(player, attempt) {
+  return player.getInterfaceId() === attempt.group
+    && player.getPacketSender().getSubInterfaceAt?.(MAIN_MODAL) === attempt.mount;
+}
+
+function retire(player, restoreInput = false) {
+  const attempt = pending.get(player);
+  if (!attempt) return;
+  pending.delete(player);
+  releaseBusy(player, attempt);
+  if (attempt.group === IN_TRANSIT) {
+    release(player, attempt);
+    return;
+  }
+  if (!owns(player, attempt)) return;
+  const sender = player.getPacketSender();
+  if (restoreInput) sender.sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+  sender.closeSubInterface(MAIN_MODAL);
+  player.setInterfaceId(-1);
+}
+
+function snapshot(player) {
+  const sender = player.getPacketSender();
+  return {
+    serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
+    windows: player.getInterfaceOpens?.(), opens: sender.getInterruptibleInterfaceOpens?.(),
+    mount: sender.getSubInterfaceAt?.(MAIN_MODAL), chat: sender.getSubInterfaceAt?.(CHATBOX_MODAL),
+  };
+}
+
+function stillHere(player, attempt) {
+  const sender = player.getPacketSender();
+  return player.getTeleportSerial?.() === attempt.serial && player.getTeleportStarts?.() === attempt.starts
+    && sender.getSubInterfaceAt?.(MAIN_MODAL) === attempt.mount && sender.getSubInterfaceAt?.(CHATBOX_MODAL) === attempt.chat
+    && sender.getInterruptibleInterfaceOpens?.() === attempt.opens && player.getInterfaceOpens?.() === attempt.windows
+    && !player.getEnteredAmountAction?.() && !player.getEnteredSyntaxAction?.();
+}
+
+function current(player, group) {
+  const attempt = pending.get(player);
+  if (!attempt || attempt.group !== group) return null;
+  if (group === IN_TRANSIT && player.getMovementQueue().getBlockMovementGeneration() !== attempt.hold) {
+    retire(player);
+    return null;
+  }
+  if (available(player) && owns(player, attempt)
+      && (group === data.menu.interface || !isTeleblocked(player))
+      && attempt.tile.equals(player.getLocation()) && player.getPrivateArea?.() === attempt.area
+      && stillHere(player, attempt)) return attempt;
+  retire(player);
+  return null;
+}
+
+// The prompt can open and be answered between two ticks. Its reply belongs to the prompt.
+function promptReply({ player, packet }) {
+  if (!pending.has(player)) return;
+  if ((packet?.type === "dialogue_amount" && player.getEnteredAmountAction?.())
+      || (packet?.type === "dialogue_input" && player.getEnteredSyntaxAction?.())) retire(player);
+}
+
+function logout({ player }) {
+  for (const activation of active.values()) {
+    const effect = activation.effects?.get(player);
+    if (effect) {
+      activation.effects.delete(player);
+      endPortal(player, effect);
+    }
+  }
+  retire(player);
+}
+
 function setDestination(event) {
   const { player } = event;
   if (!isHouseObelisk(event) && obeliskOf(event) < 0) return false;
   if (!hardDiary(player)) return player.sendMessage(data.messages.needsDiary);
   const { menu } = data;
   const sender = player.getPacketSender();
-  player.setAttribute(MENU_ATTRIBUTE, true);
+  if (!available(player)) return true;
+  retire(player);
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(menu.interface);
   sender.sendSubInterface(MAIN_MODAL, menu.interface, 0);
+  watch(player, menu.interface);
   sender.sendClientScript(menu.script, menu.title, data.obelisks.map((obelisk) => obelisk.level).join("|"), 1);
   sender.sendInterfaceFlagsRange((menu.interface << 16) | MENU_CHOICES, 0, 512, PAUSE_BUTTON);
   return true;
@@ -244,7 +403,8 @@ function teleportAllowed(player, to) {
 
 /** The house obelisk's option: the recorded warning screen, its answer taking the player to obelisk `to`. */
 function houseTeleport(player, to, chosen) {
-  if (!teleportAllowed(player, to)) return true;
+  if (!available(player) || !teleportAllowed(player, to)) return true;
+  retire(player);
   const { warning } = data.house;
   const sender = player.getPacketSender();
   sender.sendVarbit(house.warningVarbit, warning.value);
@@ -255,28 +415,44 @@ function houseTeleport(player, to, chosen) {
   sender.sendString(warning.text, (house.warning << 16) | warning.message);
   sender.sendInterfaceFlagsRange((house.warning << 16) | warning.buttons, 0, 1, PAUSE_BUTTON);
   sender.sendInterfaceFlagsRange((house.warning << 16) | warning.toggle, 0, 0, PAUSE_BUTTON);
-  player.setAttribute(WARNING_ATTRIBUTE, { to, chosen });
+  watch(player, house.warning, { to, chosen });
   return true;
 }
 
 /** "Enter Wilderness": the portal seq, then the landing outside the house 2 ticks later. */
-function enterWilderness(player, { to }) {
+function enterWilderness(player, { to, chosen }) {
   if (!teleportAllowed(player, to)) return;
-  const landing = randomTile(data.obelisks[to]);
-  ObstacleRunner.run({ player }, [
-    { anim: house.seq },
-    { wait: data.house.teleportAt },
-    { run: () => {
-      // Recorded: the chosen arrival line from the house, for Activate's random obelisk too.
-      player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, data.messages.chosen);
-      const from = player.getLocation?.()?.clone?.() ?? null;
-      const exit = { player, to: landing, handled: false };
-      api.emitCustomEvent("construction:exit-house", exit);
-      if (!exit.handled) player.moveTo(landing);
-      api.emitCustomEvent("teleport:landed", { player, from, fromInstance: exit.handled, to: landing });
-    } },
-    { anim: -1 },
-  ]);
+  const movement = player.getMovementQueue();
+  movement.reset();
+  movement.setBlockMovement(true);
+  watch(player, IN_TRANSIT, {
+    to, chosen, remaining: data.house.teleportAt,
+    hold: movement.getBlockMovementGeneration(), animation: playPortal(player),
+  });
+}
+
+// Do not release a later movement lock, animation or forced move. The portal never owns BUSY.
+function release(player, attempt) {
+  const movement = player.getMovementQueue();
+  if (movement.getBlockMovementGeneration() === attempt.hold) movement.setBlockMovement(false);
+  if (player.getAnimationGeneration() === attempt.animation) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+}
+
+function land(player, attempt) {
+  pending.delete(player);
+  try {
+    if (attempt.chosen && !hardDiary(player)) return;
+    const landing = randomTile(data.obelisks[attempt.to]);
+    // Recorded: the chosen arrival line from the house, for Activate's random obelisk too.
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, data.messages.chosen);
+    const from = player.getLocation().clone();
+    const exit = { player, to: landing, handled: false };
+    api.emitCustomEvent("construction:exit-house", exit);
+    if (!exit.handled) player.moveTo(landing);
+    api.emitCustomEvent("teleport:landed", { player, from, fromInstance: exit.handled, to: landing });
+  } finally {
+    release(player, attempt);
+  }
 }
 
 function answerWarning(event) {
@@ -284,21 +460,12 @@ function answerWarning(event) {
   if (house === null || (event.groupId ?? (buttonId >>> 16)) !== house.warning) return false;
   if ((event.childId ?? (buttonId & 0xffff)) !== data.house.warning.buttons) return false;
   const { player } = event;
-  const pending = player.getAttribute(WARNING_ATTRIBUTE);
-  if (!pending || player.getInterfaceId?.() !== house.warning) return false;
+  const attempt = current(player, house.warning);
+  if (!attempt) return false;
   event.handled = true;
-  player.setAttribute(WARNING_ATTRIBUTE, null);
-  player.getPacketSender().closeSubInterface(MAIN_MODAL);
-  player.setInterfaceId(-1);
-  if (Number(event.action) === data.house.warning.enter) enterWilderness(player, pending);
+  retire(player);
+  if (Number(event.action) === data.house.warning.enter && (!attempt.chosen || hardDiary(player))) enterWilderness(player, attempt);
   return true;
-}
-
-function closeMenu(player) {
-  player.setAttribute(MENU_ATTRIBUTE, null);
-  player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
-  player.getPacketSender().closeSubInterface(MAIN_MODAL);
-  player.setInterfaceId(-1);
 }
 
 function chooseDestination(event) {
@@ -306,31 +473,56 @@ function chooseDestination(event) {
   const buttonId = Number(event.buttonId ?? 0);
   if ((event.groupId ?? (buttonId >>> 16)) !== data.menu.interface || (event.childId ?? (buttonId & 0xffff)) !== MENU_CHOICES) return;
   const { player } = event;
-  if (player.getAttribute(MENU_ATTRIBUTE) !== true) return;
-  if (player.getInterfaceId?.() !== data.menu.interface) {
-    player.setAttribute(MENU_ATTRIBUTE, null);
-    return;
-  }
+  if (!current(player, data.menu.interface)) return;
   const sub = Number(event.action);
   if (!Number.isInteger(sub) || sub < 0 || sub >= data.obelisks.length) return;
   event.handled = true;
+  if (!hardDiary(player)) return retire(player);
   player.setAttribute(DESTINATION_ATTRIBUTE, sub + 1);
-  player.getPacketSender().sendVarbit(choiceVarbit, sub + 1);
-  closeMenu(player);
+  sendChoice(player, sub + 1);
+  retire(player, true);
 }
 
 function menuClosed({ player, interfaceId }) {
-  if (house !== null && interfaceId === house.warning) player.setAttribute(WARNING_ATTRIBUTE, null);
-  if (interfaceId === data.menu.interface && player.getAttribute(MENU_ATTRIBUTE) === true) player.setAttribute(MENU_ATTRIBUTE, null);
+  const attempt = pending.get(player);
+  if (attempt && attempt.group === interfaceId) {
+    pending.delete(player);
+    releaseBusy(player, attempt);
+  }
+}
+
+// Saves use menu order. Varbit 4966 instead numbers the stones from wilderness_portal_stone_0.
+// 3889 t75, 464 t51 and 3886 t2492 give 4, 5 and 6 for levels 13, 19 and 50.
+function sendChoice(player, choice) {
+  const value = choice ? data.obelisks[choice - 1].id - data.glowing : 0;
+  player.getPacketSender().sendVarbit(choiceVarbit, value);
 }
 
 function login({ player }) {
-  player.getPacketSender().sendVarbit(choiceVarbit, savedChoice(player));
+  sendChoice(player, savedChoice(player));
 }
 
 function describeTeleports({ list }) {
   for (const obelisk of data.obelisks) list.push({ path: ["Wilderness obelisks"], key: String(obelisk.id),
     name: `${obelisk.level} (pad centre)`, tile: [obelisk.corner[0] + 2, obelisk.corner[1] + 2, 0] });
+}
+
+function initialize(pluginApi) {
+  api = pluginApi;
+  core = api.core;
+  data = load();
+  choiceVarbit = core.CacheDefinitions.getVarbitId(data.choiceVarbit);
+  if (choiceVarbit === null || choiceVarbit === undefined) throw new Error(`[WildernessObelisks] unknown varbit ${data.choiceVarbit}`);
+  const cache = core.CacheDefinitions;
+  house = {
+    loc: cache.getLocId(data.house.loc),
+    warning: cache.getInterfaceId(data.house.warning.interface),
+    warningVarbit: cache.getVarbitId(data.house.warning.varbit),
+    seq: cache.getSeqId(data.house.seq),
+  };
+  for (const [key, id] of Object.entries(house)) {
+    if (!Number.isInteger(id) || id < 0) throw new Error(`[WildernessObelisks] unknown house ${key}`);
+  }
 }
 
 module.exports = {
@@ -339,23 +531,10 @@ module.exports = {
   members: true,
   _test: { activate, activateOption, teleportToDestination, setDestination, chooseDestination, answerWarning, resetActive, padTiles, stones, active, get data() { return data; } },
   register(pluginApi) {
-    api = pluginApi;
-    core = api.core;
-    data = load();
+    initialize(pluginApi);
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
-    ObstacleRunner.init(api);
-    choiceVarbit = core.CacheDefinitions.getVarbitId(data.choiceVarbit);
-    if (choiceVarbit === null || choiceVarbit === undefined) throw new Error(`[WildernessObelisks] unknown varbit ${data.choiceVarbit}`);
-    const cache = core.CacheDefinitions;
-    house = {
-      loc: cache.getLocId(data.house.loc),
-      warning: cache.getInterfaceId(data.house.warning.interface),
-      warningVarbit: cache.getVarbitId(data.house.warning.varbit),
-      seq: cache.getSeqId(data.house.seq),
-    };
-    for (const [key, id] of Object.entries(house)) {
-      if (!Number.isInteger(id) || id < 0) throw new Error(`[WildernessObelisks] unknown house ${key}`);
-    }
+    api.onCustomEvent("player:input", promptReply);
+    api.onPlayerLogout(logout);
     api.persistAttribute(DESTINATION_ATTRIBUTE, 0);
     api.onObjectInteraction("Obelisk", {
       Activate: activateOption,

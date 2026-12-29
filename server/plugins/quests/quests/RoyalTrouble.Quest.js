@@ -148,6 +148,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     NpcIdentifiers.ASHILD, // 772
     NpcIdentifiers.MOLDOF, // 769
     NpcIdentifiers.ARNOR, // 767
+    NpcIdentifiers.HAMING, // 768
   ]);
   const SAILOR_NPC_IDS = new Set([
     NpcIdentifiers.SAILOR, // 3680
@@ -986,6 +987,15 @@ module.exports = function registerRoyalTroubleQuest(api) {
   }
 
   function selectEtcVillager(player, npcId) {
+    if (quest.isComplete(player)) {
+      if (npcId === NpcIdentifiers.MATILDA) return variant("Matilda", "standard-dialogue-after-completing-royal-trouble");
+      if (npcId === NpcIdentifiers.HELGA) return variant("Helga", "standard-dialogue-after-royal-trouble");
+      if (npcId === NpcIdentifiers.ASHILD) return variant("Ashild", "standard-dialogue-after-royal-trouble");
+      if (npcId === NpcIdentifiers.MOLDOF) return variant("Moldof", "standard-dialogue-after-royal-trouble");
+      if (npcId === NpcIdentifiers.HAMING) return variant("Haming", "standard-dialogue-after-royal-trouble");
+      return variant("Arnor", "after-royal-trouble");
+    }
+    if (npcId === NpcIdentifiers.HAMING) return null; // his own before-variant carries the investigation menu
     if (royalEtc(player) !== ETC_SIGRID) return null;
     if (!hasAttribute(player, ETC_VILLAGERS_ATTRIBUTE)) {
       setAttributeFlag(player, ETC_VILLAGERS_ATTRIBUTE, true);
@@ -1305,6 +1315,10 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleHoleGuardTalk(event) {
     const { player, npcId } = event;
     if (npcId !== HOLE_GUARD_NPC_ID) return false;
+    if (quest.isComplete(player)) {
+      startTranscript(api, player, HOLE_GUARD_NPC_ID, "Guard (Etceteria)", "standard-dialogue-after-royal-trouble");
+      return true;
+    }
     if (!questActive(player) || royalMisc(player) < MISC_BOSS) return false;
     // npc 1100's index has no Royal Trouble page (only 1099's does), so the
     // index cannot pick the variant; play it straight from the page instead.

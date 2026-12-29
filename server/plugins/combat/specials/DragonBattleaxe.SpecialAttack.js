@@ -52,7 +52,7 @@ module.exports = function registerDragonBattleaxeSpecialAttack(api) {
 
   api.registerCombatSpecial({
     id: "dragon_battleaxe",
-    itemIds: [ItemIdentifiers.DRAGON_BATTLEAXE],
+    itemIds: [ItemIdentifiers.DRAGON_BATTLEAXE, ItemIdentifiers.DRAGON_BATTLEAXE_CR_],
     drainAmount: DRAIN,
     strengthMultiplier: 1,
     accuracyMultiplier: 1,

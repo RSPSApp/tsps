@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-29, branch fix/underground-pass-klank-postquest: after completing Underground Pass, Klank (4552 at (2323, 9804, 0)) now greets the player from his own page's after-completing talk (Transcript:Klank, 'standard-dialogue-after-completing-underground-pass') via a completion branch in Talk.UndergroundPass conversationFor, instead of the quest-page gauntlets-sale talk the fallback returned on main at completion (probed: 'Hello my good man.' sale greeting). Mid-quest he still gives the sale greeting (control test at the lair stage). Wiki transcript evidence only; the local capture database was grepped for his post-quest greeting and contains none for him. The implement-dialogue-branches aspect stays unverified (one NPC's talk does not verify the quest-wide aspect; no state change claimed). Verified by server/tests/underground-pass-klank-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/undergroundpass/Talk.UndergroundPass.js",
+    "server/tests/underground-pass-klank-postquest.test.cjs"
+  ]
+}

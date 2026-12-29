@@ -284,11 +284,19 @@ test("the meeting schedule spawns a boss and gangsters and removes them after fi
   assert.equal(Ginea._test.current, null);
 });
 
-test("the information board gives the source line and a note", (t) => {
+test("the information board refuses before talking to Captain Ginea, then gives the source line and a note", (t) => {
   const player = fixture(t);
+  const sent = [];
+  t.mock.method(player.getPacketSender(), "sendMessage", (message) => { sent.push(message); return player.getPacketSender(); });
   const saved = Date.now;
   Date.now = () => Math.ceil(saved() / Ginea._test.SLOT_MS) * Ginea._test.SLOT_MS + 1000;
   try {
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    assert.equal(player.getDialogueManager().getCurrent()?.getText?.(), "Come over here and talk to me before you mess around with that.",
+      "Ginea calls you over first, in her dialogue box (transcript)");
+    assert.deepEqual(sent, [], "no game message is sent for her refusal");
+    assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 0, "no note before talking to her");
+    Ginea._test.onDialogueVariant({ player, npcId: Ginea._test.GINEA });
     assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
     assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 1);
   } finally {
@@ -304,6 +312,7 @@ test("a gang meeting note records the meeting it was taken for and reads back af
   try {
     Date.now = () => slotStart + 1000;
     const firstSlot = Ginea._test.status(slotStart + 1000).slot;
+    Ginea._test.onDialogueVariant({ player, npcId: Ginea._test.GINEA });
     assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
     const note = player.getInventory().getItems().find((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
     assert.ok(note, "a note was handed over");

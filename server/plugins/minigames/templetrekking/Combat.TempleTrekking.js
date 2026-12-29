@@ -402,7 +402,9 @@ function sanfewDose(trek, player, target, itemId) {
   if (target.getHitpoints() <= 0 || target.isDyingFunction?.() || remaining <= 0) return false;
   const { Equipment, EquipPacketListener, HitDamage, HitMask, Skill } = Common.core;
   const wielded = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
-  if (wielded && wielded.getId() > 0 && !EquipPacketListener.unequip(player, Equipment.WEAPON_SLOT)) return false;
+  // The shared unequip already told the player why it failed (no space, gear lock): report the
+  // refusal distinctly so the caller marks the click handled instead of adding a second message.
+  if (wielded && wielded.getId() > 0 && !EquipPacketListener.unequip(player, Equipment.WEAPON_SLOT)) return "weapon-refused";
   const damage = Math.min(Common.randomInt(20, 40), remaining);
   hitQueue.addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack().setSource(player)]);
   player.getSkillManager().addExperiences(Skill.ATTACK, damage);
@@ -417,6 +419,8 @@ function sanfewDose(trek, player, target, itemId) {
 function sanfewOnNailBeast(event) {
   if (event.handled) return;
   const trek = Trek.trekOf(event.player);
+  // True (dose spent) and "weapon-refused" (the unequip already explained itself) both consume
+  // the click; a plain refusal on a dead or dying beast leaves it to the default response.
   if (sanfewDose(trek, event.player, event.target, event.itemId)) event.handled = true;
 }
 
@@ -436,4 +440,4 @@ function attachCombat(api) {
   api.onNpcInteraction("Swamp snake", { Skin: skinSnake });
 }
 
-module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat, sanfewDose };
+module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat, sanfewDose, sanfewOnNailBeast };

@@ -207,12 +207,24 @@ test('sanfew serum on a nail beast deals 20-40 damage and Attack XP per dose, we
   assert.equal(Combat.sanfewDose(armed.trek, armed.player, armed.target, ItemIdentifiers.SANFEW_SERUM_1_), true);
   assert.deepEqual(unequipCalls, [[armed.player, 3]], 'EquipPacketListener.unequip on the weapon slot');
   assert.ok(armed.gained.some(([id]) => id === ItemIdentifiers.VIAL), 'last dose leaves a vial');
-  // Unequip refused (full pack, gear lock): no dose is spent.
+  // Unequip refused (full pack, gear lock): no dose is spent, reported distinctly so the
+  // click is marked handled and only the unequip's own message shows.
   unequipCalls.length = 0; unequipOk = false;
   const refused = rig({ wielded: ItemIdentifiers.RUNE_AXE });
-  assert.equal(Combat.sanfewDose(refused.trek, refused.player, refused.target, ItemIdentifiers.SANFEW_SERUM_4_), false);
+  assert.equal(Combat.sanfewDose(refused.trek, refused.player, refused.target, ItemIdentifiers.SANFEW_SERUM_4_), "weapon-refused");
   assert.deepEqual(refused.hits, [], 'no dose spent when the unequip fails');
   assert.deepEqual(refused.spent, []);
+  const Trek = require('../plugins/minigames/templetrekking/Trek.TempleTrekking');
+  const originalTrekOf = Trek.trekOf;
+  Trek.trekOf = () => refused.trek;
+  try {
+    const event = { player: refused.player, target: refused.target, itemId: ItemIdentifiers.SANFEW_SERUM_4_, handled: false };
+    Combat.sanfewOnNailBeast(event);
+    assert.equal(event.handled, true, 'a weapon-refused dose on a living beast marks the click handled');
+    assert.deepEqual(refused.spent, [], 'still no dose spent');
+  } finally {
+    Trek.trekOf = originalTrekOf;
+  }
   // Dead or dying beasts refuse the dose before anything is unequipped or spent.
   unequipCalls.length = 0; unequipOk = true;
   for (const dead of [rig({ hp: 0, wielded: ItemIdentifiers.RUNE_AXE }), rig({ dying: true, wielded: ItemIdentifiers.RUNE_AXE })]) {

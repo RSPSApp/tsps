@@ -50,7 +50,7 @@ function emitCustomEvent(name, request) {
 const api = {
   core: {
     Bank: { MAIN_INTERFACE_ID: 12 },
-    MultiChatboxPrompt: { showPrompt: (_, player, title, options) => api.sendMultiChatboxPrompt(player, title, ...options) },
+    MultiChatboxPrompt: { getPending: () => null, showPrompt: (_, player, title, options) => api.sendMultiChatboxPrompt(player, title, ...options) },
     CacheDefinitions,
     Location,
     ItemIdentifiers,
@@ -142,6 +142,8 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     sendJingle: (id, delay) => { sent.jingles.push([id, delay]); return sender; },
   };
   const movement = {
+    isMovementBlocked: () => blocked,
+    getBlockMovementGeneration: () => 0,
     setBlockMovement: (value) => { blocked = value; return movement; },
     reset: () => movement,
   };
@@ -169,6 +171,7 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     isDyingReturn: () => dying,
     getInterfaceId: () => interfaceId, setInterfaceId: id => { interfaceId = id; },
     getTeleportSerial: () => 0, getTeleportStarts: () => 0, getInterfaceOpens: () => 0,
+    getDialogueManager: () => ({ isAwaitingAnswer: () => false }),
     getForceMovement: () => null, getCreationMenu: () => null,
     isRegistered: () => true,
     getAttribute: (key) => attributes.get(key),

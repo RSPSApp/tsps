@@ -17,7 +17,7 @@
  *   171 and fades out; the minimap goes a tick later, the player lands on the ship's deck (the
  *   row's port_coord) on the third tick, the screen fades back in on the fourth and the overlay
  *   closes on the sixth. The gangplank (Ladders) takes them ashore.
- * - A voyage is cut short by any teleport but its own landing and by death; a dying passenger
+ * - Death, forced movement, another teleport or a new unanswered menu can interrupt a paid trip. A dying passenger
  *   stays where they fell and keeps the death's movement lock. Ours, as on the ferries: whoever
  *   leaves on the way (a logout, a lost connection, a server stop) has paid, and is on the deck
  *   when they come back.
@@ -32,7 +32,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { maySetOff, talkMaySetOff, tileOf } = require("./LastClick");
+const { isThere, maySetOff, talkMaySetOff, tileOf } = require("./LastClick");
 
 const { taken } = require("./Landing");
 const CHATBOX = (162 << 16) | 568;
@@ -355,17 +355,21 @@ function claimBusy(player, owner) {
   owner.write = sender.getBusyWrites();
 }
 
-function releaseBusy(player, owner) {
+function finishBusy(player, owner) {
   const sender = player.getPacketSender();
-  if (owner.write !== sender.getBusyWrites() || sender.isBusyModal() || player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID) return;
-  if (!player.isTeleportingReturn()) return setVarbit(player, BUSY_VARBIT, 0);
-  // Some teleport types never write busy. Settle our write even if the cast is cancelled.
+  if (owner.write !== sender.getBusyWrites() || sender.isBusyModal() || player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID) return true;
+  if (player.isTeleportingReturn() || (!player.isDyingReturn() && player.getMovementQueue().isMovementBlocked())) return false;
+  setVarbit(player, BUSY_VARBIT, 0);
+  return true;
+}
+
+function releaseBusy(player, owner) {
+  if (finishBusy(player, owner)) return;
+  // A teleport can hand movement straight to an obstacle without either writing busy.
   core.TaskManager.submit(new (class extends core.Task {
     constructor() { super(1, owner, false); }
     execute() {
-      if (player.isRegistered() && player.isTeleportingReturn() && sender.getBusyWrites() === owner.write) return;
-      this.stop();
-      if (player.isRegistered()) releaseBusy(player, owner);
+      if (!player.isRegistered() || finishBusy(player, owner)) this.stop();
     }
   })());
 }
@@ -412,20 +416,29 @@ function setPreviousDestination(player, destination) {
   setVarbit(player, PREVIOUS_DESTINATION_VARBIT, destination.id);
 }
 
-function dying(player) {
-  return player.isDyingReturn?.() === true;
+// moveTo closes unanswered questions, including make-X. A new question owns the
+// player just as a forced move does. Never take it along or recreate its mount.
+function aboard(player, voyage) {
+  return !taken(player) && !player.getForceMovement() && isThere(player, { from: voyage.origin })
+    && voyage.casts === player.getTeleportStarts() && !player.getCreationMenu()
+    && !player.getDialogueManager().isAwaitingAnswer() && !core.MultiChatboxPrompt.getPending(player);
 }
 
-/**
- * Ends a voyage that did not arrive: the minimap and screen come back, and the voyage's lock is
- * freed - unless the passenger is dying, whose lock belongs to their death.
- */
+function releaseVoyage(player, voyage) {
+  if (voyage.released) return;
+  voyage.released = true;
+  if (voyage.hidden && varbit(player, MINIMAP_STATE_VARBIT) === MINIMAP_OFF) setVarbit(player, MINIMAP_STATE_VARBIT, 0);
+  const movement = player.getMovementQueue();
+  if (!player.isDyingReturn() && movement.getBlockMovementGeneration() === voyage.hold) movement.setBlockMovement(false);
+  releaseBusy(player, voyage);
+}
+
 function cancelVoyage(player) {
-  if (!voyages.delete(player)) return;
-  setVarbit(player, MINIMAP_STATE_VARBIT, 0);
-  setVarbit(player, BUSY_VARBIT, 0);
+  const voyage = voyages.get(player);
+  if (!voyage) return;
+  voyages.delete(player);
+  releaseVoyage(player, voyage);
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-  if (!dying(player)) player.getMovementQueue().setBlockMovement(false);
 }
 
 /** Any teleport but the voyage's own landing ends it, wherever it sends the passenger. */
@@ -451,7 +464,7 @@ function landNow({ player }) {
   traders.delete(player);
   const voyage = voyages.get(player);
   if (!voyage) return;
-  if (!voyage.landed && !dying(player)) land(player, voyage);
+  if (!voyage.landed && aboard(player, voyage)) land(player, voyage);
   cancelVoyage(player);
 }
 
@@ -498,7 +511,10 @@ function sail(player, destination, fare, dontAskAgain = false) {
   if (!core.TeleportHandler.destinationAllowed(player, new core.Location(destination.deck.x, destination.deck.y, destination.deck.z))) {
     return;
   }
-  const voyage = { landing: false, landed: false, from: port, to: destination };
+  const voyage = {
+    landing: false, landed: false, from: port, to: destination,
+    origin: tileOf(player), casts: player.getTeleportStarts(),
+  };
   voyages.set(player, voyage);
   setPreviousDestination(player, destination);
   if (dontAskAgain) setSkipConfirmation(player, true);
@@ -510,6 +526,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
   sendFade(player, true);
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
+  voyage.hold = movement.getBlockMovementGeneration();
   let tick = 0;
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -521,35 +538,23 @@ function sail(player, destination, fare, dontAskAgain = false) {
         this.stop();
         return;
       }
-      if (!player.isRegistered()) {
-        voyages.delete(player);
-        this.stop();
-        return;
-      }
-      if (dying(player)) {
-        cancelVoyage(player);
-        this.stop();
-        return;
-      }
+      if (!player.isRegistered() || taken(player) || (!voyage.landed && !aboard(player, voyage))) return this.stop();
       tick++;
       if (tick === MINIMAP_TICKS) {
-        setVarbit(player, MINIMAP_STATE_VARBIT, MINIMAP_OFF);
-        setVarbit(player, BUSY_VARBIT, 1);
+        if (!varbit(player, MINIMAP_STATE_VARBIT)) {
+          setVarbit(player, MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+          voyage.hidden = true;
+        }
+        claimBusy(player, voyage);
       }
       if (tick === LAND_TICKS) {
         land(player, voyage);
       }
       if (tick === FADE_IN_TICKS) {
-        setVarbit(player, MINIMAP_STATE_VARBIT, 0);
-        setVarbit(player, BUSY_VARBIT, 0);
-        movement.setBlockMovement(false);
+        releaseVoyage(player, voyage);
         sendFade(player, false);
       }
-      if (tick >= CLOSE_OVERLAY_TICKS) {
-        sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-        voyages.delete(player);
-        this.stop();
-      }
+      if (tick >= CLOSE_OVERLAY_TICKS) this.stop();
     }
 
     /** Stopped from outside while still under way, the voyage is cancelled, not landed. */

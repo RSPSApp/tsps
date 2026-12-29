@@ -161,3 +161,84 @@ for (const phase of ["map", "fare"]) {
     assert.equal(f.player.getInventory().getAmount(COINS), 600);
   });
 }
+
+const deck = () => new h.core.Location(2674, 3141, 1);
+for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", "creation", "window", "logout"]) {
+  test("paid charter respects " + cover, async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    h.tick(f);
+    assert.equal(out.getVarbit(12393), 1);
+    let target;
+    switch (cover) {
+      case "force": force(p); break;
+      case "displaced": p.setLocation(new h.core.Location(2954, 3155, 0)); break;
+      case "bank": p.getBank(0).open(); target = MAIN; break;
+      case "modal": out.setBusyModal(true); break;
+      case "busy": out.sendVarbit(12393, 1); break;
+      case "movement": p.getMovementQueue().setBlockMovement(true); break;
+      case "creation": out.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} })); target = CHAT; break;
+      case "window": out.sendInterface(94); target = MAIN; break;
+      case "logout": p.onLogout(); assert.ok(p.getLocation().equals(deck())); return;
+    }
+    const mount = out.getSubInterfaceAt(target), writes = out.getBusyWrites();
+    if (target) assert.ok(mount);
+    h.ticks(f, 8);
+    if (target) assert.equal(out.getSubInterfaceAt(target), mount);
+    if (cover === "creation") assert.ok(p.getCreationMenu());
+    if (["bank", "modal", "busy"].includes(cover)) {
+      assert.equal(out.getBusyWrites(), writes);
+      assert.equal(out.getVarbit(12393), 1);
+    }
+    if (cover === "movement") assert.ok(p.getMovementQueue().isMovementBlocked());
+    if (cover === "force" || cover === "displaced" || cover === "creation") {
+      assert.equal(p.getLocation().getZ(), 0);
+      assert.equal(out.getVarbit(12393), 0);
+      assert.equal(out.getSubInterfaceAt(FADE), undefined);
+    } else assert.ok(p.getLocation().equals(deck()));
+    assert.equal(p.getInventory().getAmount(COINS), 600);
+  });
+}
+
+for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO"]) {
+  test("paid charter yields to " + type + " and settles busy", async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    h.tick(f);
+    const to = new h.core.Location(3200, 3200, 0);
+    assert.equal(out.getVarbit(12393), 1);
+    h.core.TeleportHandler.teleport(p, to, h.core.TeleportType[type], false);
+    for (let i = 0; i < 15 && p.isTeleportingReturn(); i++) {
+      assert.equal(out.getVarbit(12393), 1);
+      assert.ok(p.getMovementQueue().isMovementBlocked());
+      h.tick(f);
+      assert.ok(!p.getLocation().equals(deck()));
+    }
+    h.ticks(f, 3);
+    assert.ok(p.getLocation().equals(to));
+    assert.equal(out.getVarbit(12393), 0);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+for (const arrival of [false, true]) for (const foreign of [false, true]) {
+  const timing = arrival ? "on Ancient arrival" : "at +3";
+  test("charter busy waits for a movement-only obstacle " + timing + (foreign ? " with a later writer" : ""), async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    h.ticks(f, arrival ? 1 : 3);
+    const start = () => runner.run({ player: p }, [{ wait: 10 }], { busyVarbit: false });
+    if (arrival) h.core.TeleportHandler.teleport(p, new h.core.Location(3200, 3200, 0), h.core.TeleportType.ANCIENT, false, start);
+    else start();
+    const writes = out.getBusyWrites();
+    h.ticks(f, 8);
+    assert.ok(runner.isBusy(p));
+    assert.ok(p.getMovementQueue().isMovementBlocked());
+    assert.equal(out.getVarbit(12393), 1);
+    assert.equal(out.getBusyWrites(), writes);
+    if (foreign) out.sendVarbit(12393, 1);
+    h.ticks(f, 12);
+    assert.ok(!runner.isBusy(p));
+    assert.ok(!p.getMovementQueue().isMovementBlocked());
+    assert.equal(out.getVarbit(12393), foreign ? 1 : 0);
+    assert.equal(out.getBusyWrites(), writes + 1);
+  });
+}

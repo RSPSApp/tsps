@@ -117,6 +117,7 @@ class GliderTrip extends Task {
     super(1);
     this.player = player;
     this.elapsed = 0;
+    this.landed = false;
     this.rememberPosition();
     const sender = player.getPacketSender();
     sender.sendInterface(GLIDER_MAP);
@@ -162,6 +163,7 @@ class GliderTrip extends Task {
       if (!questComplete(player, DATA.requires) || !questComplete(player, to.requires, to.minimumStage)
           || !mayLand(player, to)) return this.close();
       player.moveTo(to.location.clone());
+      this.landed = true;
       this.rememberPosition();
       api.emitCustomEvent("gnome-gliders:arrived", { player, destination: to });
     } else if (this.elapsed === 3) {
@@ -169,7 +171,7 @@ class GliderTrip extends Task {
       player.setAttribute(PREVIOUS_ATTRIBUTE, to.index);
       this.overlay = fade(player, false, this.hud);
     } else if (this.elapsed === 4) {
-      this.close(true);
+      this.close();
     }
   }
 
@@ -184,7 +186,7 @@ class GliderTrip extends Task {
     }
   }
 
-  close(landed = false, deferBusy = false) {
+  close(deferBusy = false) {
     const { player, to } = this;
     if (trips.get(player) !== this) return;
     trips.delete(player);
@@ -199,7 +201,7 @@ class GliderTrip extends Task {
     if (!this.busy || replacement) this.stop();
     else if (deferBusy) pendingReleases.add(this);
     else this.releaseBusy();
-    if (landed && to.multinpcVar) {
+    if (this.landed && to.multinpcVar) {
       sender.sendVarbit(MULTINPC_VISIBLE_VARBIT, 1);
       sender.sendVarbit(MULTINPC_DEST_VARBIT, to.index);
       player.setAttribute(MULTINPC_ATTRIBUTE, to.index);
@@ -299,7 +301,7 @@ function chooseDestination(event) {
 function mapClosed({ player, interfaceId }) {
   // Teleports close interfaces before asserting busy. Retire the trip now,
   // but let its next tick see the incoming owner before releasing busy.
-  if (interfaceId === GLIDER_MAP && player.getInterfaceId() !== GLIDER_MAP) trips.get(player)?.close(false, true);
+  if (interfaceId === GLIDER_MAP && player.getInterfaceId() !== GLIDER_MAP) trips.get(player)?.close(true);
 }
 
 function restoreVarbits({ player }) {

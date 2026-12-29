@@ -62,6 +62,63 @@ for (const quick of [false, true]) {
   });
 }
 
+function checkFeldipPilot(player, landed) {
+  const sender = player.getPacketSender();
+  assert.equal(sender.getVarbit(9576), landed ? 1 : 0);
+  assert.equal(sender.getVarbit(9575), landed ? 5 : 0);
+  assert.equal(player.getAttribute("gnome-gliders:multinpc-dest") ?? null, landed ? 5 : null);
+}
+
+for (const quick of [false, true]) {
+  const route = quick ? "Quick" : "Map";
+  test(route + " leaves the Feldip pilot unchanged on cancellation before landing", async t => {
+    const f = await dalbur(t, { stage: 200, quick, destination: 5 });
+    if (!quick) await choose(f, 21);
+    h.PM.emitServerShutdown({});
+    h.ticks(f, 4);
+    assert.deepEqual(tile(f), [3284, 3211, 0]);
+    checkFeldipPilot(f.player, false);
+  });
+
+  test(route + " switches the Feldip pilot only at +4 on a completed flight", async t => {
+    const f = await dalbur(t, { stage: 200, quick, destination: 5 });
+    if (!quick) await choose(f, 21);
+    for (let tick = 0; tick < 4; tick++) {
+      checkFeldipPilot(f.player, false);
+      h.tick(f);
+    }
+    checkFeldipPilot(f.player, true);
+  });
+
+  for (const stage of [200, 285]) for (const step of [1, 3]) for (const interruption of ["dialogue", "shutdown"]) {
+    test(`${route} first Feldip arrival at stage ${stage} allows return after ${interruption} at +${step}`, async t => {
+      const f = await dalbur(t, { stage, quick, destination: 5 });
+      if (!quick) await choose(f, 21);
+      h.ticks(f, step);
+      assert.deepEqual(tile(f), [2549, 2972, 0]);
+      const pilot = h.spawn(f, 1359, [2549, 2973, 0]);
+      pilot.getMovementQueue().setBlockMovement(true);
+      assert.equal(pilot.getContentId(f.player), 7516);
+      if (interruption === "dialogue") {
+        const visible = windows.dialogue(f, f.player.getPacketSender());
+        h.tick(f);
+        assert.ok(visible());
+        await h.continueLine(f);
+        assert.ok(!visible());
+      } else {
+        h.PM.emitServerShutdown({});
+      }
+      assert.equal(f.player.getInterfaceId(), -1);
+      assert.equal(pilot.getContentId(f.player), 7517);
+      checkFeldipPilot(f.player, true);
+      await f.connection.dispatch([{ type: "npc_option", index: pilot.getIndex(), clickType: 1 }]);
+      for (let i = 0; i < 10 && f.player.getInterfaceId() !== 138; i++) h.tick(f);
+      assert.equal(f.player.getInterfaceId(), 138);
+      assert.equal(f.player.getAttribute("gnome-gliders:origin"), 5);
+    });
+  }
+}
+
 const { encodeVarp, encodeVarbit, encodeWidgetSetHidden, encodeWidgetRunScript, encodeWidgetSetText, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
 for (const quick of [false, true]) {
   test(`${quick ? "Quick" : "Map"} flight clears the health overlay and fade message on both fades`, async (t) => {

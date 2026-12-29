@@ -50,7 +50,13 @@ module.exports = function createTalks(api, page) {
     };
   }
 
-  const replaced = (sender) => sender.getSubInterfaceAt(CHAT_MODAL)?.groupId === CREATION_MENU;
+  // sendChatboxInterface updates the logical owner. A raw mount on the same child does not,
+  // even when it has the same group. Remember its lifetime until the sender replaces it.
+  const foreign = new WeakMap();
+  function replaced(sender) {
+    const mount = sender.getSubInterfaceAt(CHAT_MODAL);
+    return !!mount && (mount === foreign.get(sender) || mount.groupId === CREATION_MENU);
+  }
 
   /** A make menu closes without an event, so this is asked wherever a free chatbox is. */
   function flush(player) {
@@ -64,7 +70,7 @@ module.exports = function createTalks(api, page) {
   function covered(player) {
     flush(player);
     const sender = player.getPacketSender();
-    return player.getInterfaceId() > 0 || sender.hasInputPrompt() || player.getCreationMenu() != null
+    return replaced(sender) || player.getInterfaceId() > 0 || sender.hasInputPrompt() || player.getCreationMenu() != null
       || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== sender.getChatboxGroupId() && MODAL_TYPES.has(type));
   }
 
@@ -142,10 +148,21 @@ module.exports = function createTalks(api, page) {
 
   /** One box of its own (an ItemStatementDialogue, say, at index 0). */
   function showBox(player, dialogue) {
-    const talk = begin(player), finish = new ActionDialogue(1, { execute: () => end(player, talk) });
+    showBoxes(player, [dialogue]);
+  }
+
+  /** Keep the same owner through consecutive boxes and release only those boxes on the last Continue. */
+  function showBoxes(player, boxes, then) {
+    const talk = begin(player), chain = new DialogueChainBuilder();
+    for (const box of boxes) chain.add(box);
+    chain.add(new ActionDialogue(boxes.length, { execute() {
+      const accepted = !over(player, talk) && player.getDialogueManager().getOwner() === talk.owner;
+      end(player, talk);
+      if (accepted) then?.(talk.here);
+    } }));
     talk.owner = Object.freeze({});
     talk.cancel = closeOf(player, talk.owner);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(dialogue).add(finish), talk.owner);
+    player.getDialogueManager().startDialogues(chain, talk.owner);
     watch(player, talk);
   }
 
@@ -180,7 +197,11 @@ module.exports = function createTalks(api, page) {
     })());
   }
 
-  function windowOpened({ player }) {
+  function windowOpened({ player, targetUid }) {
+    if (targetUid === CHAT_MODAL) {
+      const sender = player.getPacketSender();
+      foreign.set(sender, sender.getSubInterfaceAt(CHAT_MODAL));
+    }
     const talk = active.get(player);
     if (talk?.owner && over(player, talk)) end(player, talk);
   }
@@ -245,5 +266,5 @@ module.exports = function createTalks(api, page) {
     api.onCustomEvent("player:input", answered);
   }
 
-  return { play, ask, showBox, close, stop, still, free, settled, covered, register };
+  return { play, ask, showBox, showBoxes, close, stop, still, free, settled, covered, register };
 };

@@ -33,6 +33,13 @@ const reads = async (f, words) => { await until(f, says(words)); };
 const first = async (t, options) => { const f = actor(t, { stage: 40, at: X.COOKS, items: [995], ...options }); await click(f, 16504, 1, 0); await untilHeld(f); return f; };
 const outlaws = async (t, options) => { const f = actor(t, { stage: 85, at: X.CAMP, items: [995], ...options }); await click(f, 16504, 1, 0); await untilHeld(f); return f; };
 const rescue = async (t, options) => { const f = actor(t, { stage: 95, at: X.RESCUE, items: [995], ...options }); await click(f, 16504, 1, 0); await untilHeld(f); return f; };
+const shelter = async (t, options) => {
+  const f = actor(t, { stage: 105, at: X.RESCUE, items: [995, ...X.PUPPIES()], ...options });
+  await click(f, 16504);
+  await reads(f, "You seem enthusiastic enough.");
+  await goOn(f);
+  return f;
+};
 async function untilHeld(f) {
   for (let i = 0; i < 12 && varbit(f, X.BUSY) !== 1; i++) tick(f);
   assert.equal(varbit(f, X.BUSY), 1, "held");
@@ -205,6 +212,48 @@ test("the third puppy, tick by tick (669f0e7b t3238-3259, 88801563 t1525-1547)",
   assert.equal(text(f), "Is that all of them?", "which the step does not close");
 });
 
+test("the shelter, tick by tick (669f0e7b t3303-3479, 88801563 t1591-1764)", async (t) => {
+  const f = await shelter(t), zero = start(f);
+  assert.equal(h.stage(f), 110);
+  tick(f, 2);
+  assert.equal(h.stage(f), 115);
+  facing(f, 512, [3040, 3458]);
+  const walked = [at(f).join()];
+  for (let i = 0; i < 5; i++) { tick(f); walked.push(at(f).join()); }
+  assert.deepEqual(walked, ["3041,3458", "3041,3458", "3040,3458", "3039,3458", "3038,3458", "3038,3458"]);
+  assert.equal(text(f), "Talia, Chase! I have returned.");
+  assert.deepEqual(seen(f, zero), ["0 fade out 50", "3 eye 3044 3461 500", "3 look 3038 3458 350", "5 fade in 50"]);
+  await reads(f, "But we managed to save them all!");
+  await goOn(f);
+  let from = f.tick;
+  tick(f, 7);
+  assert.equal(text(f), "Oh my goodness!");
+  assert.deepEqual(at(f), [3038, 3459]);
+  assert.deepEqual(X.PUPPIES().map((id) => pack(f, id)), [0, 0, 0]);
+  assert.deepEqual([16531, 16532, 16533].map((id) => spot(own(f, id))), [[3039, 3460], [3038, 3460], [3037, 3460]]);
+  assert.deepEqual(seen(f, from).filter((row) => !row.includes("say 16533")), ["0 eye 3044 3455 480", "0 look 3038 3459 330", "1 me 827", "3 me 827", "3 say 16531 Yip!", "3 synth 12131", "5 me 827", "5 say 16532 Yop!", "5 synth 12135", "6 synth 12126"]);
+  await reads(f, "What's the matter, girl?");
+  await goOn(f);
+  tick(f, 4);
+  assert.equal(text(f), "Woof!");
+  assert.deepEqual(spot(own(f, 16530)), [3041, 3457]);
+  await reads(f, "What kind of shelter would we be");
+  await goOn(f);
+  tick(f, 3);
+  assert.equal(text(f), "I might be able to help with that.");
+  assert.deepEqual(spot(own(f, 16539)), [3042, 3457]);
+  await reads(f, "Business is business.");
+  await goOn(f);
+  from = f.tick;
+  assert.equal(varbit(f, X.STAGE), 120);
+  tick(f, 2);
+  facing(f, 512, [3038, 3458]);
+  tick(f, 4);
+  assert.deepEqual(seen(f, from), ["0 fade out 50", "2 camera reset", "4 fade in 50"]);
+  assert.deepEqual([h.stage(f), f.player.getInterfaceId(), at(f)], [120, 153, [3039, 3458]]);
+  free(f, "the scroll");
+});
+
 /** Scene -> [how it opens, the stage at its end, every camera packet of it with its rates, height mode, cycles and easing]. */
 const quick = { heightRelative: false, rate: 232, rate2: 100 }, slow = { heightRelative: false, rate: 3, rate2: 30 };
 const pan = (cycles, easing) => ({ heightRelative: false, cycles, easing, ignoreTerrain: true });
@@ -215,6 +264,8 @@ const CAMERAS = {
     ["eye", 3129, 3476, 450, pan(60, "ease_out_cubic")], ["eye", 3131, 3476, 500, pan(90, "ease_out_cubic")], ["eye", 3130, 3481, 700, pan(90, "ease_out_cubic")],
     ["look", 3136, 3469, 300, { heightRelative: false, cycles: 150, easing: "ease_out_cubic", trackTarget: false }]]],
   rescue: [rescue, 105, [["eye", 3131, 3476, 500, quick], ["look", 3137, 3476, 600, quick]]],
+  shelter: [shelter, 120, [["eye", 3044, 3461, 500, quick], ["look", 3038, 3458, 350, quick], ["eye", 3044, 3455, 480, quick], ["look", 3038, 3459, 330, quick],
+    ["eye", 3034, 3450, 400, quick], ["look", 3039, 3458, 350, quick]]],
 };
 for (const [name, [open, end, cameras]] of Object.entries(CAMERAS)) {
   test(`${name}: every camera, with its rates, cycles and easing`, async (t) => {
@@ -226,7 +277,7 @@ for (const [name, [open, end, cameras]] of Object.entries(CAMERAS)) {
 
 test("each scene sets the player's view as recorded, and puts it back", async () => {
   // 88801563 t862 and t922, t1426 and t1483, t1527 and t1544, t1593.
-  const views = [[first, 2, 2], [outlaws, 3, 1], [rescue, 2, 2]];
+  const views = [[first, 2, 2], [outlaws, 3, 1], [rescue, 2, 2], [shelter, 2, 2]];
   for (const [open, placed, roofs] of views) await each(async (t) => {
     const f = await open(t), view = () => [6719, 542, 12139, 4606, 18141, 17775].map((id) => varbit(f, id));
     tick(f, placed - 1);
@@ -244,6 +295,7 @@ const HELD = {
   first: [first, 40, 6],
   outlaws: [outlaws, 85, 6],
   rescue: [rescue, 95, 3],
+  shelter: [shelter, 105, 7],
 };
 const LATER = {
   "first: the goblin's chase": [async (t) => { const f = await first(t); await reads(f, "Hey, is that one"); await goOn(f); return f; }, 40, 13],
@@ -251,6 +303,8 @@ const LATER = {
   "outlaws: the run in": [async (t) => { const f = await outlaws(t); await reads(f, "Oi, leave that"); await goOn(f); return f; }, 85, 6],
   "outlaws: to the fight": [async (t) => { const f = await outlaws(t); await reads(f, "You'll 'av"); await goOn(f); return f; }, 85, 1],
   "rescue: the pick-up and home": [async (t) => { const f = await rescue(t); await reads(f, "Looks like you're all"); await goOn(f); return f; }, [95, 105], 7],
+  "shelter: the puppies": [async (t) => { const f = await shelter(t); await reads(f, "But we managed"); await goOn(f); return f; }, 105, 6],
+  "shelter: the last word": [async (t) => { const f = await shelter(t); await reads(f, "Business is business."); await goOn(f); return f; }, 120, 5],
   goblins: [async (t) => {
     const f = actor(t, { stage: 65, at: X.GOBLINS, items: [995, I.STUFFED_DOG] });
     await click(f, 16523);
@@ -268,8 +322,10 @@ const puppiesSafe = (f, what) => {
 };
 
 for (const [name, [open, stages, ticks]] of Object.entries(ALL)) {
+  // The shelter's scene goes back to Talia, or on to the end after its last word; any other leaves the stage as it was.
+  const stays = (f, stage, what) => (name.startsWith("shelter") ? allowed(f, stages) : assert.equal(h.stage(f), stage, what));
   test(`${name}: a replacement fade survives both cancellation and the next planned cue`, async () => {
-    for (const wait of new Set([0, Math.min(3, ticks), Math.min(9, ticks), Math.max(0, ticks - 1)])) {
+    for (const wait of new Set([0, Math.min(3, ticks), HELD[name] ? 9 : ticks, Math.max(0, ticks - 1)])) {
       for (const move of [false, true]) await each(async (t) => {
         const f = await open(t);
         tick(f, wait);
@@ -292,7 +348,7 @@ for (const [name, [open, stages, ticks]] of Object.entries(ALL)) {
       const from = at(f), stage = h.stage(f);
       await leave(f);
       tick(f, 14);
-      assert.equal(h.stage(f), stage, what);
+      stays(f, stage, what);
       free(f, what);
       puppiesSafe(f, what);
       const [x, y] = STAYS.has(way) ? from : LUMBRIDGE, reach = STAYS.has(way) ? 1 : 15;
@@ -350,7 +406,7 @@ for (const [name, [open, stages, ticks]] of Object.entries(ALL)) {
       assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, what);
       assert.equal(f.boxes.length, boxes, `${what}: a box over it`);
       free(f, what);
-      assert.equal(h.stage(f), stage, what);
+      stays(f, stage, what);
       puppiesSafe(f, what);
     });
     for (const [kind, [show, up]] of Object.entries(WINDOWS)) for (let wait = 0; wait <= ticks; wait++) await each(async (t) => {
@@ -361,7 +417,7 @@ for (const [name, [open, stages, ticks]] of Object.entries(ALL)) {
       tick(f, 12);
       assert.ok(up(f), what);
       free(f, what);
-      assert.equal(h.stage(f), stage, what);
+      stays(f, stage, what);
     });
   });
 }
@@ -452,6 +508,37 @@ test("a full pack leaves the puppy where it is, and the scene plays again from i
   });
 });
 
+test("the last word is kept: whatever takes the player then, the quest is complete once and rewarded once", async () => {
+  for (const [way, leave] of Object.entries({ ...AWAY, "a logout": logout })) await each(async (t) => {
+    const f = await LATER["shelter: the last word"][0](t);
+    const xp = f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING);
+    tick(f, 1);
+    await leave(f);
+    tick(f, 12);
+    assert.equal(h.stage(f), 120, way);
+    assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING) - xp, 1000, way);
+    assert.equal(f.player.getAttribute("quest.points"), 1, way);
+  });
+});
+
+test("a last scene cut short by a bank: one reward at once, and the scroll when the bank has gone", async () => {
+  const finish = LATER["shelter: the last word"][0];
+  for (let wait = 0; wait <= 5; wait++) await each(async (t) => {
+    const f = await finish(t), crafting = () => f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING), xp = crafting();
+    tick(f, wait);
+    f.player.getBank(0).open();
+    const from = f.log.length;
+    tick(f, 9);
+    const sent = f.log.slice(from).filter(([, kind, id]) => (kind === "interface" && id === 153) || kind === "jingle" || (kind === "varbit" && id === X.BUSY));
+    assert.deepEqual(sent, [], `at ${wait}: nothing over the bank`);
+    assert.deepEqual([h.stage(f), crafting() - xp, f.player.getInterfaceId(), varbit(f, X.BUSY)], [120, 1000, 12, 1], `at ${wait}`);
+    await X.send(f, { type: "interface_close" });
+    tick(f, 3);
+    assert.deepEqual([f.player.getInterfaceId(), varbit(f, X.BUSY), crafting() - xp], [153, 0, 1000], `at ${wait}: the scroll`);
+    assert.equal(f.log.filter(([, kind]) => kind === "jingle").length, 1);
+  });
+});
+
 test("a scene cut short by a bank leaves busy to the bank", async (t) => {
   const f = await first(t);
   tick(f, 4);
@@ -478,4 +565,85 @@ test("after the gift, Escape or a new talk allows the trade to resume without a 
     await until(f, () => h.stage(f) === 75);
     assert.equal(pack(f, I.STRAY_PUPPY_2), 1);
   });
+});
+
+test("shelter shutdown releases each placement and return tick without losing the hand-in", async () => {
+  const stop = h.PM.serverShutdownHooks.find(({ handler }) => handler.name === "settleRuffScenes");
+  assert.ok(stop);
+  for (const [name, [open, stage, ticks]] of Object.entries(ALL)) {
+    if (!name.startsWith("shelter")) continue;
+    for (let wait = 0; wait <= ticks; wait++) await each(async (t) => {
+      const f = await open(t);
+      tick(f, wait);
+      stop.handler({});
+      tick(f, 8);
+      free(f, name);
+      assert.equal(h.stage(f), stage);
+      assert.equal(varbit(f, X.BUSY), 0);
+      assert.deepEqual(X.PUPPIES().map((id) => pack(f, id)), stage === 105 ? [1, 1, 1] : [0, 0, 0]);
+      if (stage === 105) {
+        X.go(f, X.SHELTER);
+        await click(f, 16486);
+        await reads(f, "Talia, Chase! I have returned.");
+      } else assert.equal(f.log.filter(([, kind]) => kind === "jingle").length, 1);
+    });
+  }
+});
+
+test("shelter busy ends on landing even for a teleport without its own busy flag", async () => {
+  for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO", "NORMAL", "TELE_TAB"]) await each(async (t) => {
+    const f = await shelter(t);
+    tick(f, 4);
+    h.core.TeleportHandler.teleport(f.player, new h.core.Location(...LUMBRIDGE), h.core.TeleportType[type], false);
+    tick(f, 14);
+    assert.deepEqual(at(f), LUMBRIDGE.slice(0, 2), type);
+    assert.equal(varbit(f, X.BUSY), 0, type);
+    free(f, type);
+  });
+});
+
+test("a busy modal keeps its hold when it displaces the shelter", async (t) => {
+  const f = await shelter(t), sender = f.player.getPacketSender();
+  tick(f, 3);
+  sender.setBusyModal(true);
+  const from = f.log.length;
+  sender.mountSubInterface((161 << 16) | 16, 182, 0);
+  tick(f, 4);
+  free(f, "modal");
+  assert.ok(sender.isBusyModal());
+  assert.equal(f.log.slice(from).some(([, kind, id, value]) => kind === "varbit" && id === X.BUSY && value === 0), false);
+});
+
+test("a later busy write wins even if the shelter already set the bit", async () => {
+  for (const teleport of [false, true]) await each(async (t) => {
+    const f = await shelter(t), sender = f.player.getPacketSender();
+    tick(f, 3);
+    if (teleport) {
+      h.core.TeleportHandler.teleport(f.player, new h.core.Location(...LUMBRIDGE), h.core.TeleportType.ANCIENT, false);
+      tick(f);
+    }
+    sender.sendVarbit(X.BUSY, 1);
+    const writes = sender.getBusyWrites();
+    if (!teleport) AWAY["a move by the server"](f);
+    tick(f, 14);
+    free(f, "foreign busy");
+    assert.equal(varbit(f, X.BUSY), 1);
+    assert.equal(sender.getBusyWrites(), writes);
+  });
+});
+
+test("a new mount of the same group on chatmodal survives shelter cleanup", async (t) => {
+  const f = await shelter(t), sender = f.player.getPacketSender();
+  await reads(f, "But we managed");
+  const target = (162 << 16) | 568, group = sender.getChatboxGroupId();
+  assert.ok(group > 0);
+  const other = sender.mountSubInterface(target, group, 0);
+  tick(f, 9);
+  free(f, "new chatmodal");
+  assert.equal(h.stage(f), 105);
+  assert.equal(sender.getSubInterfaceAt(target), other);
+  assert.ok(sender.closeSubInterfaceMount(other));
+  tick(f, 2);
+  await click(f, 16486);
+  await reads(f, "Talia, Chase! I have returned.");
 });

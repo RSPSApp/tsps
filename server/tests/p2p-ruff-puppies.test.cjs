@@ -32,7 +32,8 @@ function harness() {
     if (fn) { if (!hooks.has(key)) hooks.set(key, []); hooks.get(key).push(fn); }
   } });
   Pets.register(api);
-  const helper = require('../plugins/quests/ruff/Puppies.Quests')(api, { isComplete: player => player.complete });
+  const talks = require('../plugins/quests/ruff/Talk.ARuffSituation')(api, 'A Ruff Situation');
+  const helper = require('../plugins/quests/ruff/Puppies.Quests')(api, { isComplete: player => player.complete }, talks);
   return { api, helper, npcs, removeQueue, namedNpcs,
     emit: (name, value) => api.emitCustomEvent(name, value),
     hook: (name, value) => { for (const fn of hooks.get(name) ?? []) fn(value); },
@@ -61,6 +62,11 @@ function player(h, coins = 1000, full = false) {
   };
   let sender; sender = new Proxy({}, { get: (_, method) => {
     if (method === 'getVarp') return id => vars.get(id) ?? 0;
+    if (method === 'withChatboxOwner') return (_, send) => send();
+    if (method === 'hasInputPrompt') return () => false;
+    if (method === 'getOpenSubInterfaces') return () => [];
+    if (method === 'getChatboxOwner') return () => chat < 0 ? undefined : manager.getOwner();
+    if (method === 'closeChatboxFor') return owner => { if (manager.getOwner() === owner) chat = -1; };
     if (method === 'getChatboxGroupId') return () => chat;
     if (method === 'isChatboxInterface') return id => chat === id;
     return (...args) => {
@@ -74,6 +80,7 @@ function player(h, coins = 1000, full = false) {
     };
   } });
   const p = {
+    getCreationMenu: () => null,
     complete: true, attrs, items, vars, packets, messages, animations, inventory,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getUsername: () => 'PuppyTester', getDisplayName: () => 'PuppyTester', getIndex: () => index, isPlayerBot: () => false,
@@ -91,7 +98,7 @@ function player(h, coins = 1000, full = false) {
 }
 
 function open(h, p) {
-  assert.equal(h.helper.talkChase({ player: p }), true);
+  assert.equal(h.helper.talkChase({ player: p, npc: { isRegistered: () => true, getLocation: p.getLocation } }), true);
   p.getDialogueManager().advance(); p.getDialogueManager().advance(); h.tick(1);
   assert.equal(p.getInterfaceId(), ADOPTION);
   assert.equal(p.getPacketSender().isChatboxInterface(231), false);
@@ -121,7 +128,7 @@ function choose(p, option) {
 
 test('native adoption previews breeds and colours, rejects locked/forged choices and charges only once after Yes', () => {
   const h = harness(), p = player(h);
-  p.complete = false; assert.equal(h.helper.talkChase({ player: p }), false); p.complete = true;
+  p.complete = false; assert.equal(h.helper.talkChase({ player: p, npc: { isRegistered: () => true, getLocation: p.getLocation } }), false); p.complete = true;
   open(h, p);
   assert.equal(p.vars.get(5732), 5);
   assert.deepEqual(p.packets.filter(p => p[0] === 'sendInterfaceFlagsRange').slice(-3), [
@@ -165,6 +172,7 @@ test('selection follows cache colour models and requires the rescued breed unloc
   open(h, p); h.click(p, uid(7), 30); h.click(p, uid(21), 2); h.click(p, uid(24), 9);
   p.getDialogueManager().advance(); h.answer(p, 1);
   assert.equal(p.items.get(34543), 1); // Black Pug: cache preview model 62015.
+  p.getDialogueManager().reset(); p.getPacketSender().sendInterfaceRemoval();
   open(h, p); h.click(p, uid(7), 50);
   assert.equal(h.click(p, uid(24), 9).handled, false);
   p.vars.set(5734, 1 << 6); h.click(p, uid(21), 2); h.click(p, uid(24), 9);
@@ -229,7 +237,7 @@ test('release requires Yes and the full captured conversation, then cannot remov
 
 test('logout cancels delayed adoption and a stale release cannot remove a replacement follower', () => {
   const h = harness(), p = player(h);
-  h.helper.talkChase({ player: p }); p.getDialogueManager().advance(); p.getDialogueManager().advance();
+  h.helper.talkChase({ player: p, npc: { isRegistered: () => true, getLocation: p.getLocation } }); p.getDialogueManager().advance(); p.getDialogueManager().advance();
   h.hook('onPlayerLogout', { player: p }); h.tick(1); assert.equal(p.getInterfaceId(), -1);
   const npc = follower(h, p);
   menu(p, npc); choose(p, 3); h.answer(p, 1);
@@ -263,7 +271,7 @@ test('native postquest Chase Adopt action opens the same working selector as Tal
   p.attrs.set('quest.a_ruff_situation.stage', 120);
   const actions = h.namedNpcs.get('Chase');
   assert.equal(actions.Adopt, actions['Talk-to']);
-  assert.equal(actions.Adopt({ player: p, npcId: 16489 }), true);
+  assert.equal(actions.Adopt({ player: p, npcId: 16489, npc: { isRegistered: () => true, getLocation: p.getLocation } }), true);
   p.getDialogueManager().advance(); p.getDialogueManager().advance(); h.tick(1);
   assert.equal(p.getInterfaceId(), ADOPTION);
   assert.equal(p.getPacketSender().isChatboxInterface(231), false);

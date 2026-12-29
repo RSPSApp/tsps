@@ -255,6 +255,10 @@ function register(api, common) {
       if (s >= STAGE.COMPLETE) return null; // the dump's post-quest line is historical
       return { variant: common.hasBit(player, BIT.PALADIN_FOOD) ? V.PALADIN_AGAIN : V.PALADIN };
     }
+    // After the quest Klank talks from his own page (the gauntlet sale included), as Koftik outside does.
+    if (spawn === NPC.KLANK && s >= STAGE.COMPLETE) {
+      return { page: "Klank", variant: "standard-dialogue-after-completing-underground-pass" };
+    }
     if (spawn === NPC.NILOOF || spawn === NPC.KLANK || spawn === NPC.KAMEN) {
       const variant = dwarfVariant(player, spawn);
       return variant && { variant };

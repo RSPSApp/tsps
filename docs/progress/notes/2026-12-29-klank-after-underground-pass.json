@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-29, branch fix/klank-after-underground-pass: after Underground Pass, Klank (4552) now gives his standard after-quest talk (\"Hello again adventurer, so you're still around?\") with the gauntlet offer, instead of replaying the quest-page lines forever. Before completion his talks are unchanged. Verified by server/tests/klank-after-underground-pass.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/undergroundpass/Talk.UndergroundPass.js",
+    "server/tests/klank-after-underground-pass.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Klank-specific evidence only (broad aspect state unchanged): Wiki transcript (Transcript:Klank, \"after-completing-underground-pass\"): \"Hello Klank.\" / \"Hello again adventurer, so you're still around?\" with the gauntlets choice following. No capture mentions the greeting (rsprox_find: 0 matches)."
+      }
+    ]
+  }
+}

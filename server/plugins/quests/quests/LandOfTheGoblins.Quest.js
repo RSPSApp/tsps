@@ -2317,6 +2317,29 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     ...ENTRANCE_GUARD_NPC_IDS,
   ]);
 
+  // rsprox 1694 t1219-t1220: passing the test ends the same talk with this line, straight after
+  // the victory line and with no new Talk-to click; neither dump variant carries it.
+  const BIGHEAD_PASS_LINE = {
+    type: "line", speaker: "High Priest Bighead",
+    text: "You have passed test. Now I answer your questions.", speaker_ids: [11267],
+  };
+  const BIGHEAD_TEST_VARIANT = "the-temple-of-tribes-talking-to-high-priest-bighead-2";
+
+  /** The test variant with the pass line after the completion action, deep in its correct-answer branch. */
+  function withBigheadPassLine(steps) {
+    const walk = (list) => {
+      const out = [];
+      for (let step of list ?? []) {
+        if (Array.isArray(step.steps)) step = { ...step, steps: walk(step.steps) };
+        if (Array.isArray(step.options)) step = { ...step, options: step.options.map((option) => ({ ...option, steps: walk(option.steps) })) };
+        out.push(step);
+        if (step.id === "jarIa4") out.push(BIGHEAD_PASS_LINE);
+      }
+      return out;
+    };
+    return walk(steps);
+  }
+
   /** Wiki action/unavailable markers precede the real post-test Bighead questions. */
   function withoutWikiMarkers(steps) {
     let start = 0;
@@ -2341,6 +2364,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       if (!variant) return;
       event.handled = true;
       startTranscript(api, player, npcId, PAGE, variant, withoutWikiMarkers);
+      return;
+    }
+    if (option === "Talk-to" && npcId === HIGH_PRIEST_BIGHEAD_NPC_ID &&
+        questActive(player) && quest.getStage(player) === STAGE_BIGHEAD &&
+        !hasBit(player, BIT_ASK_ABOUT_ZANIK)) {
+      const variant = selectVariant({ npcId, player });
+      if (variant !== BIGHEAD_TEST_VARIANT) return;
+      event.handled = true;
+      startTranscript(api, player, npcId, PAGE, variant, withBigheadPassLine);
       return;
     }
     if (option === "Buy-sphere" && npcId === OLDAK_LAB_NPC_ID) {

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Sins of the Father",
-  "note": "2026-12-27, branch parity/quests-lab-bookshelves: the Meiyerditch laboratory's decoy bookshelves (38018, 38019) answer a search with 'You search the bookshelf but find nothing of interest.', and so does the shelf of Haemalchemy volume 2 (38017) when it has no book to give; before, those searches got no answer. Source: rsprox 395 (revision 231, normal world, after the quest) ticks 23498, 23687 and 23727. Verified by server/tests/sins-graveyard-lab.test.cjs. Ours: the same answer at the other quest stages and with the book carried."
-}

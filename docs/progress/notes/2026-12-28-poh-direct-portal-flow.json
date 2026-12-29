@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-28, branch fix/poh-direct-portal-flow: Direct-portal on the portal chamber's teleport focus follows rsprox 230/2852 (world 367), 230/2853 and 236/3952. It opens the message box about runes for 100 castings, then \"Redirect which portal?\" with a row for each of the three portal hotspots, numbered as the hotspot is: its destination, Nowhere, or a struck \"No portal frame\", whose pick answers \"You should build a portal frame first.\" in a box. Then the destination menu (187) in live's order of rev 236, with Trollheim, Paddewwa, Lassar, Dareeyak, Ourania, Barbarian Outpost, Port Khazard, Ice Plateau and Respawn after Civitas illa Fortis. Picking the current destination answers \"That portal already leads there.\" in a box, too few runes is the recorded \"You do not have enough runes.\" box, and any other pick directs the portal at once: the runes, the Magic XP and human_use_scrying_pool. An empty frame takes its portal on the pick with synth 968; a directed one shrinks with synth 967 and stands redirected two ticks later with 968, a redraw a walk click does not cancel. The rev 236 destinations' teak, mahogany and marble portals are taken by name (their first id is the Raging Echoes look). Before, it asked \"Which portal?\", paged the destinations in chat menus without the current one, listed the runes and asked Yes/No. Not covered: Troll Stronghold (stony basalt), Weiss and Boat, which no teleport here directs a portal to. Verification: see PR. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/construction/Portals.Construction.js",
-    "server/tests/ape-poh-configuration.test.cjs"
-  ]
-}

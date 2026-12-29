@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Death on the Isle",
-  "note": "2026-12-27, branch fix/isle-head-butler-leave: The Head Butler inside the villa lets a player out by the staff entrance also when their own things are back already; \"Yes.\" did nothing then (Wiki transcript). Verified by server/tests/death-on-the-isle-fades.test.cjs. Limits: no recording shows the talk in that state; not tried in a client. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js",
-    "server/tests/death-on-the-isle-fades.test.cjs"
-  ]
-}

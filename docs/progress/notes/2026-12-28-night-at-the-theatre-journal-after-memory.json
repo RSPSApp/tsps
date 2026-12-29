@@ -1,7 +1,0 @@
-{
-  "item": "Quests/A Night at the Theatre",
-  "note": "2026-12-28, fix/night-at-the-theatre-journal-after-memory: once the final memory has been seen, the journal sends the player to the Mysterious Stranger to talk about it instead of to view it again. The quest's step comes from the recorded 82 and 84 of tobquest (rsprox 226/1695 ticks 11048-11106); no recording opens the journal there, so the words are ours, as the rest of this journal's.",
-  "implementedIn": [
-    "server/tests/night-at-the-theatre-final-memory.test.cjs"
-  ]
-}

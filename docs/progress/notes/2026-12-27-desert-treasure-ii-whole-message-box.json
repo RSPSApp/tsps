@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Desert Treasure II - The Fallen Empire",
-  "note": "2026-12-27, branch fix/dialogue-whole-boxes: Kasonde says his whole recorded line, \"If you need to fight one, try to do it away from the rest! I've got some stink bombs in that chest over there which do a pretty good job of attracting them.\" (public revision 226 recording 1703, tick 2542); the Wiki transcript stops after the first sentence. The dialogue export now carries the line whole (RSPSApp/osrsreboxed-db#268). Verified by server/tests/dialogue-whole-message-boxes.test.cjs. Task statuses unchanged."
-}

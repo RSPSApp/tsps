@@ -280,3 +280,10 @@ test("inside an instance a shut door is a way through, as it is on the main map"
   assert.ok(route.legs.some((leg) => leg.transport?.menu === "Open Mind Door"), JSON.stringify(route.legs).slice(0, 300));
   area.leave(s.player, false);
 });
+
+test("from Rellekka to Neitiznot by its own boat, not by way of Jatizso", async (t) => {
+  const s = await scenario(t, { at: [2655, 3704], quests: { all: "complete" } });
+  const route = s.sdk.client.queries.planTravel(2337, 3807, 0);
+  assert.equal(route.result, "planned");
+  assert.deepEqual(route.legs.flatMap((leg) => leg.transport?.menu ?? leg.menu ?? []).filter((menu) => /Gunnars/.test(menu)), ["Neitiznot Maria Gunnars"]);
+});

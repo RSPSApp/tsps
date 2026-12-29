@@ -1004,3 +1004,50 @@ test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt a
   assert.equal(pick.key, "infernal-gathering");
   assert.deepEqual(pick.grants, Object.values(TRAILBLAZER));
 });
+
+// Exercise the actual Wintertodt action, native inventory and movement queue.
+test("Lumberjack bruma chopping uses the failed-roll chance and keeps inventory refusals", () => {
+  const Shared = require("../plugins/minigames/wintertodt/Shared.Wintertodt");
+  const Round = require("../plugins/minigames/wintertodt/Round.Wintertodt");
+  const Supplies = require("../plugins/minigames/wintertodt/Supplies.Wintertodt");
+  Shared.bind({ core, emitCustomEvent: emit });
+  const run = (profile, picks, tool, rolls, expected, occupied = 0, mode = "off", fillsDuringChop = false) => {
+    const p = character("bruma", profile, picks, 5);
+    p.getSkillManager().setMaxLevels(Skill.WOODCUTTING, 1, false).setCurrentLevels(Skill.WOODCUTTING, 1, false);
+    p.getInventory().adds(tool, 1);
+    p.setAttribute("league:lumberjack-mode", mode);
+    while (occupied && p.getInventory().getFreeSlots() > 28 - occupied) p.getInventory().adds(I.RAKE, 1);
+    let calls = 0;
+    Math.random = () => { assert.ok(calls < rolls.length, "no unexpected roll"); return rolls[calls++]; };
+    Round._round.active = true;
+    try {
+      Supplies.chop({ player: p });
+      const task = p.__wintertodtAction?.task;
+      const xp = p.getSkillManager().getExperience(Skill.WOODCUTTING);
+      for (let tick = 0; tick < 3 && task?.isRunning(); tick++) {
+        task.tick();
+        if (fillsDuringChop && tick === 0) p.getInventory().adds(I.RAKE, 1);
+      }
+      if (fillsDuringChop) {
+        assert.equal(p.getInventory().getFreeSlots(), 0);
+        assert.equal(p.getSkillManager().getExperience(Skill.WOODCUTTING), xp);
+        assert.equal(task.isRunning(), false);
+        assert.deepEqual(p.messages, ["Your inventory is too full to hold any more roots."]);
+      }
+      assert.equal(p.getInventory().getAmount(mode === "fletch" ? Shared.ITEM.BRUMA_KINDLING : Shared.ITEM.BRUMA_ROOT), expected);
+      assert.equal(calls, fillsDuringChop ? 0 : rolls.length);
+      assert.ok(p.getMovementQueue());
+    } finally { Shared.stopAction(p); p.setRegistered(false); Round._round.active = false; }
+  };
+  run("league", LUMBERJACK, I.ECHO_AXE, [0.99, 0.49], 1);
+  run("league", LUMBERJACK, I.ECHO_AXE, [0.99, 0.5], 0);
+  run("league", LUMBERJACK, I.ECHO_AXE, [0], 1);
+  run("league", {}, I.ECHO_AXE, [0.99], 0);
+  run("main", {}, I.BRONZE_AXE, [0.99], 0);
+  run("league", LUMBERJACK, I.BRONZE_AXE, [0.99], 0);
+  run("league", LUMBERJACK, I.ECHO_AXE, [], 0, 28);
+  run("league", LUMBERJACK, I.ECHO_AXE, [0.99, 0.49], 1, 27);
+  run("league", LUMBERJACK, I.ECHO_AXE, [0.99, 0.49], 1, 27, "fletch");
+  run("league", LUMBERJACK, I.ECHO_AXE, [0], 0, 27, "off", true);
+  run("league", LUMBERJACK, I.ECHO_AXE, [0.99, 0.49], 0, 27, "off", true);
+});

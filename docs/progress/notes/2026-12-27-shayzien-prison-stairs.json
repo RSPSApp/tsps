@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Kingdom Divided",
-  "note": "2026-12-27, branch fix/akd-prison-stairs: the staircase of the Shayzien Prison (cache locs 41922 and 41923) leads down to the cells and back up, landing on the tiles and after the ticks of rsprox.com 9405d6837b8244138374f753124a1f84 (ticks 12561-12565 and 12727-12730, revision 243). Before, neither staircase did anything, so the quest's prisoner could not be reached. The recording climbs them during the quest; that they are open outside it is inferred. Verified by server/tests/loc-teleports.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/data/loc-teleports.json",
-    "server/tests/loc-teleports.test.cjs"
-  ]
-}

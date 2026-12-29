@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-26, branch fix/quest-reward-scrolls: the completion scroll reads The Arkan Blade, Access to Mokhaiotl, 55,000 Combat XP Lamp, then 55,000 Thieving, 25,000 Fletching and 25,000 Runecrafting XP, as live (rsprox 232/3128 tick 4531, normal world; the leagues-vi recording 237/1162 tick 10655 matches); before it showed XP first, a combined blade/lamp line and two access lines live doesn't have. Verified by server/tests/quest-scroll-reward-order.test.cjs. Not tested in game.",
-  "implementedIn": [
-    "server/tests/quest-scroll-reward-order.test.cjs"
-  ]
-}

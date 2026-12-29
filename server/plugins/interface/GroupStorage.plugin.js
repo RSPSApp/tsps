@@ -24,6 +24,7 @@ module.exports = {
   name: "GroupStorage",
   description: "Group Ironman's shared group storage at the Group storage chests: 80 spaces (up to 200 with unlocks), one member at a time, Save to keep changes, deposit-only for leavers, members' items fixed on free-to-play worlds.",
   register(api) {
+    Store.init(api);
     Access.init(api);
     Buttons.init(api);
     Items.init(api);

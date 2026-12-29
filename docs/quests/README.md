@@ -73,7 +73,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Family Pest](family-pest/README.md) | 🔄 in progress | 2026-11-26 | agent | claude-opus-5-5 |  |
 | [Fight Arena](fight-arena/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 1 |
 | [Fishing Contest](fishing-contest/README.md) | ✅ passed |  | agent |  |  |
-| Forgettable Tale... | untested |  |  |  |  |
+| [Forgettable Tale...](forgettable-tale/README.md) | untested |  |  |  |  |
 | [Garden of Tranquillity](garden-of-tranquillity/README.md) | 🔁 needs recheck | 2026-12-03 | agent | claude-opus-5-5 |  |
 | [Gertrude's Cat](gertrudes-cat/README.md) | ⚠️ passed with issues | 2026-11-24 | agent | claude-opus-5-5 | 1 |
 | [Getting Ahead](getting-ahead/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |

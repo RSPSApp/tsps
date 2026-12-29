@@ -6,6 +6,7 @@
 const toys = require("./data/holiday-toys.json");
 // Options whose words are Wiki transcripts (Zombie head Question, Eek Talk-to...).
 const Snow = require("./holidaytoys/Snow.HolidayToys");
+const Pelt = require("./holidaytoys/Pelt.HolidayToys");
 const Dialogue = require("./holidaytoys/Dialogue.HolidayToys");
 // PluginManager's worn option convention: worn ops are obj params 451.. from click 2.
 const WORN_OPTION_PARAM = 451, FIRST_WORN_OPTION_CLICK = 2;
@@ -207,6 +208,7 @@ module.exports = {
     core = api.core;
     Dialogue.init(api, swap);
     Snow.register(api);
+    Pelt.register(api);
     api.persistAttribute(SANTAS_LIST_ATTRIBUTE, null);
     api.persistAttribute(Dialogue.BOTTLE_TALKS_ATTRIBUTE, 0);
     api.persistAttribute(Dialogue.SANTA_COLOURS_ATTRIBUTE, 0);

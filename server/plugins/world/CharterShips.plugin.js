@@ -53,6 +53,7 @@ const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 const SAIL_JINGLE = 171;
+const SAIL_JINGLE_LENGTH_MS = 4500;
 const MINIMAP_OFF = 2;
 const MINIMAP_TICKS = 1;
 const LAND_TICKS = 3;
@@ -428,7 +429,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
   inventory.refreshItems?.();
   const sender = player.getPacketSender();
   sender.sendTypedMessage(core.ChatType.SPAM, `You pay ${formatCoins(fare)} coins and sail to ${destination.inlineName}.`);
-  sender.sendJingle(SAIL_JINGLE, 0);
+  sender.sendJingle(SAIL_JINGLE, SAIL_JINGLE_LENGTH_MS, { silenceFirst: true });
   sendFade(player, true);
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();

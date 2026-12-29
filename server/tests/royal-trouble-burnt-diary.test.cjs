@@ -13,7 +13,8 @@ const BURNT_DIARY_5 = 7965;
 const BOOK = 392;
 
 h.key = "royal_trouble";
-before(() => h.setup([[2575, 10247]], { definitions: true }));
+const fires = [[2555, 10295], [2534, 10281], [2555, 10279], [2548, 10261], [2573, 10246]];
+before(() => h.setup([[2575, 10247], ...fires, [2585, 10259]], { definitions: true }));
 after(() => h.teardown());
 
 const COVER = ["Property of Armod", "Brundtson", "", "<col=800000>Read at your peril!<col=000000>", "",
@@ -100,4 +101,61 @@ test("married to Brand, day 93 reads the son of the king but still the king's da
     "Why does this always happen", "to us? If we'd just been a", "little earlier, I could have", "married the king's daughter.",
     "", "Year 5 of trials, day 95", "", "Beigarth says that just", "because they're at peace now",
     "doesn't mean they always will", "be. He says he has a plan.", ""]);
+});
+
+
+test("one Read marks all collected diary chapters together and repeated Read keeps them read", async (t) => {
+  const f = h.actor(t, { stage: 20, at: [2575, 10247, 0], items: [BURNT_DIARY_5],
+    attributes: { "royal-trouble:chapters": 5 } });
+  const slot = f.player.getInventory().getSlotForItemId(BURNT_DIARY_5);
+  const from = f.calls.length;
+  await h.dispatch(f, { type: "inventory_action", itemId: BURNT_DIARY_5, slot, widgetId: 149 << 16, option: "Read" });
+  assert.equal(f.player.getAttribute("royal-trouble:diary-chapters"), 31);
+  const flags = f.calls.slice(from).filter(c => c.name === "sendVarbit" && c.args[0] >= 2149 && c.args[0] <= 2153);
+  assert.deepEqual(flags.map(c => c.args), [2149, 2150, 2151, 2152, 2153].map(id => [id, 1]));
+  assert.equal(new Set(flags.map(c => c.tick)).size, 1, "all five flags on the same Read");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  await h.dispatch(f, { type: "inventory_action", itemId: BURNT_DIARY_5, slot, widgetId: 149 << 16, option: "Read" });
+  assert.equal(f.player.getAttribute("royal-trouble:diary-chapters"), 31);
+});
+
+const MISC = "royal-trouble:royal-misc";
+async function read(f, itemId) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  assert.ok(slot >= 0);
+  await h.dispatch(f, { type: "inventory_action", itemId, slot, widgetId: 149 << 16, option: "Read" });
+  await h.dispatch(f, { type: "interface_close" });
+}
+
+test("the crevice scene follows a Read of the completed diary", async (t) => {
+  const f = h.actor(t, { stage: 20, at: [2554, 10295, 0], attributes: { [MISC]: 90 } });
+  const { player } = f;
+  player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 99).setCurrentLevels(h.core.Skill.AGILITY, 99);
+  for (const [i, [x, y]] of fires.entries()) {
+    player.setLocation(new h.core.Location(x - 1, y, 0));
+    await h.clickObject(f, 15206 + i, [x, y]);
+    assert.equal(player.getAttribute("royal-trouble:chapters"), i + 1);
+    await h.dispatch(f, { type: "interface_close" });
+    if (i === 0) await read(f, 7961);
+  }
+  assert.equal(player.getAttribute("royal-trouble:diary-chapters"), 1);
+  assert.equal(player.getAttribute(MISC), 90);
+  player.setLocation(new h.core.Location(2585, 10259, 0));
+  await h.clickObject(f, 15194, [2585, 10260]);
+  assert.equal(Boolean(player.getAttribute("royal-trouble:kids-cutscene")), false);
+  await read(f, BURNT_DIARY_5);
+  assert.equal(player.getAttribute(MISC), 100);
+  assert.equal(player.getAttribute("royal-trouble:diary-chapters"), 31);
+  await h.clickObject(f, 15194, [2585, 10260]);
+  assert.equal(player.getAttribute("royal-trouble:kids-cutscene"), 1);
+});
+
+test("the edition and collected chapters must both be complete for diary progress", async (t) => {
+  for (const [itemId, chapters] of [[7961, 5], [BURNT_DIARY_5, 4]]) {
+    const f = h.actor(t, { stage: 20, at: [2575, 10247, 0], items: [itemId],
+      attributes: { [MISC]: 90, "royal-trouble:chapters": chapters } });
+    await read(f, itemId);
+    assert.equal(f.player.getAttribute(MISC), 90);
+  }
 });

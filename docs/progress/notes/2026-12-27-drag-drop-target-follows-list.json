@@ -1,9 +1,0 @@
-{
-  "item": "Client & interfaces/Widget runtime",
-  "note": "2026-12-27, branch fix/drag-drop-target-follows-list: the client looked for the widget under a dragged one only as the pointer moved, and not again as the button was let go. In the bank, an item held still at the list's edge scrolled the list but was dropped on the row that had been there before (seen five rows off), and a fast flick let go at once was dropped where it came from. The target is now looked up each client cycle and once more on release. A pointer lost with the game's focus keeps the last target. Verified by client/tests/widget-drop-target-follows.test.ts and in the bank of a running browser client with a mouse. Task statuses unchanged.",
-  "implementedIn": [
-    "client/game/widgets/input/widgetDragInput.ts",
-    "client/game/widgets/input/widgetReleaseInput.ts",
-    "client/tests/widget-drop-target-follows.test.ts"
-  ]
-}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Enlightened Journey",
-  "note": "2026-12-28, branch fix/enlightened-journey-sand-pile: An empty sack or bucket is now filled from a sand pile too (Wiki: Sand (pile), Sandbag); each fill shrinks the pile, which is whole again 30 seconds after the last one, and Corsair Cove's never shrink. Not on a free world. The line, animation and sound are the sand pit's, as no recording shows a fill. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/SandPiles.plugin.js",
-    "server/tests/sand-piles.test.cjs"
-  ]
-}

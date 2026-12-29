@@ -372,6 +372,15 @@ export class PlayerSave {
         this.spellBook = spellBook;
     }
 
+    /** The player may have equipped other gear while a plugin was unavailable. */
+    static canRestoreEquipment(equipment: { id: number }[], slot: number, id: number): boolean {
+        const definition = new Item(id).getDefinition();
+        if (definition.getEquipmentType().getSlot() !== slot) return false;
+        if (slot === Equipment.WEAPON_SLOT && definition.isDoubleHanded()) return !(equipment[Equipment.SHIELD_SLOT]?.id > 0);
+        const weapon = equipment[Equipment.WEAPON_SLOT]?.id;
+        return slot !== Equipment.SHIELD_SLOT || !(weapon > 0) || !new Item(weapon).getDefinition().isDoubleHanded();
+    }
+
     /** Legacy saves contain style fields shared by several weapon families. Resolve in the saved weapon's family. */
     public static resolveSavedFightType(value: unknown, equipment: Item[]): FightType {
         const item = equipment[Equipment.WEAPON_SLOT];

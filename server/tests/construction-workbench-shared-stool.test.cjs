@@ -100,3 +100,34 @@ test("a visitor who comes in while the owner sits cannot sit on the owner's stoo
   assert.equal(visitor.getLocation().equals(stool), true, "free again: the visitor sits");
   assert.equal(house.standIns.size, 1);
 });
+
+test("a snowball hit does not stand the owner up from the workbench stool", (t) => {
+  const Pelt = require("../plugins/items/holidaytoys/Pelt.HolidayToys.js");
+  const owner = newPlayer(t, "stoolsnow");
+  const save = Instance.createDefaultHouseSave();
+  Object.assign(save, { owned: true, location: 1, style: 0, locked: false });
+  save.rooms[1][4][6] = { roomKey: "WORKSHOP", rotation: 0, furniture: { WORKBENCH: BENCH } };
+  owner.setAttribute("construction:house", save);
+  owner.moveTo(new core.Location(2954, 3224, 0));
+  owner.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(owner, false), true);
+  const house = House.houseFor(owner);
+  makeFlatpack(house, owner);
+  assert.equal(Workbench.isSeated(owner), true, "the owner sits on the stool");
+  const guest = newPlayer(t, "stoolguest");
+  guest.moveTo(owner.getLocation().transform(-3, 0));
+  guest.setNeedsPlacement(false);
+  House.visitHouse(guest, owner.getUsername(), 1);
+  guest.setRegistered(true);
+  owner.setRegistered(true);
+  guest.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.CacheDefinitions.getObjId("gublinch_snowball"), 3));
+  t.mock.method(Math, "random", () => 0);
+  const flinch = [];
+  const animate = owner.performAnimation.bind(owner);
+  t.mock.method(owner, "performAnimation", (animation) => { flinch.push(animation.getId()); return animate(animation); });
+  Pelt._test.throwAt(guest, owner);
+  assert.deepEqual(flinch, [], "no block flinch while seated on the stool");
+  Workbench.processSeat(owner, house);
+  assert.equal(Workbench.isSeated(owner), true, "still seated after processSeat");
+  assert.equal(owner.getLocation().equals(stoolOf(house).getLocation()), true, "still on the stool tile");
+});

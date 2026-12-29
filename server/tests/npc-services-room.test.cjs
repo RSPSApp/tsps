@@ -1072,8 +1072,8 @@ test('deferred Loinur menu preserves a completed newer native price checker', as
     assert.equal(executed,1); assert.equal(returned,1); assert.equal(task.isStopped(),true);
     if (mode === 'stationary destination menu') {
       assert.equal(p.getInterfaceId(),MENU); assert.equal(sender.getSubInterfaceAt(MAIN_TARGET)?.groupId,MENU);
-      assert.ok(scripts.some(args => args[0] === 217 && args[1] === 1 && args[2] === data.menuTitle
-        && args[3] === data.stations.map(station => station.label).join('|')));
+      assert.ok(scripts.some(args => args[0] === 217 && args[3] === 1 && args[1] === 'Minecart rides: 20 coins'
+        && args[2] === data.stations.map(station => station.label).concat('(Cancel)').join('|')));
       assert.deepEqual(resources(),initial); controlsPassed++; return;
     }
     // First lifetime target; subsequent state/resource/XP checks remain UNREACHED on an earlier failure.

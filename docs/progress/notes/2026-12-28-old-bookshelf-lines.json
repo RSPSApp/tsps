@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-28, branch fix/old-bookshelf-lines: searching the Old Bookshelves in the Wise Old Man's house in Draynor (17 kinds of Old Bookshelf, 22 shelves: 12 downstairs and 10 upstairs) opens live's message box of its own (\"The bookshelf contains lots of antiquarian books.\", with a little toy horsie, a few tinderboxes, or, on the sphinx shelf, \"The bookcase contains lots of antiquarian books, and a curious feline statue.\"); rsprox 3202 and 3209 (rev 232, world 367) search 21 of the 22, and 1768 (rev 227, Leagues V) the tinderboxes too. The dwarves' bookcase (dwarf_keldagrim_bookcase) says \"You have no business looking through other people's bookcases!\" (rsprox 3188, rev 232, in a Dorgesh-Kaan house at 2735,5357), except in the Keldagrim Library (x 2857-2865, y 10221-10228, both floors), the city's public library (Wiki, Keldagrim Library), whose bookcases keep the generic search. Before, they all gave the generic \"You search the books...\" and a random line. Verification: see PR.",
-  "implementedIn": [
-    "server/plugins/objects/ScenerySearch.plugin.js",
-    "server/tests/scenery-search-books.test.cjs"
-  ]
-}

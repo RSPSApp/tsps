@@ -1,0 +1,187 @@
+// Run after yarn build. Real map, plugins, object clicks, skillmulti packets and replies.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+require("./helpers/clean-hook-log.cjs");
+
+const IRON = 2351, STEEL = 2353;
+const dispenser = { type: "object_option", id: 9092, x: 1940, y: 4963, clickType: 1 };
+before(() => h.setup([[1940, 4963], [3222, 3218]], { definitions: true }));
+after(h.teardown);
+
+function smith(t, iron, steel, at = [1939, 4963, 0]) {
+  const bars = { [IRON]: iron, [STEEL]: steel };
+  const f = h.actor(t, { at, attributes: { "blast-furnace": { coffer: 20000, bars } } });
+  h.ticks(f, 2);
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session);
+  f.menus = [];
+  session.sendClientPacket = (packet, ...rest) => {
+    // WIDGET_RUN_SCRIPT: opcode, two-byte length, script id and typed arguments.
+    if (packet[0] === 110 && packet.readInt32BE(3) === 2046) {
+      const args = [];
+      for (let i = 0, offset = 8; i < packet[7]; i++) {
+        if (packet[offset++] === 1) {
+          args.push(packet.readInt32BE(offset));
+          offset += 4;
+        } else {
+          const end = packet.indexOf(0, offset);
+          args.push(packet.toString("latin1", offset, end));
+          offset = end + 1;
+        }
+      }
+      args[1] = args[1].replace(/\|+$/, "");
+      f.menus.push(args);
+    }
+    return send(packet, ...rest);
+  };
+  return f;
+}
+
+async function open(f) {
+  await h.dispatch(f, dispenser);
+  for (let i = 0; i < 12 && !f.menus.length; i++) h.tick(f);
+  assert.equal(f.menus.length, 1);
+}
+
+const choose = (f, slot, amount) => h.dispatch(f, {
+  type: "dialogue_continue", widgetId: (270 << 16) | (15 + slot), childIndex: amount,
+});
+const counts = (f) => [IRON, STEEL].map((id) => f.player.getInventory().getAmount(id));
+
+// Rev 241 aaf0f478 t168-170 and rev 242 e5f91789 t170-172, t1291-1293.
+test("iron precedes steel even when the first quantity is larger than the iron stack", async (t) => {
+  const f = smith(t, 1, 27);
+  await open(f);
+  assert.deepEqual(f.menus[0], [17, "What would you like to take?|Iron bar|Steel bar", 27,
+    IRON, STEEL, ...Array(16).fill(-1), 27]);
+  await choose(f, 0, 27);
+  assert.deepEqual(counts(f), [1, 0]);
+  assert.equal(f.player.getPacketSender().getVarbit(943), 27);
+  assert.equal(h.shown(f)?.text, "You take one iron bar from the dispenser.");
+  await h.continueLine(f);
+  f.menus.length = 0;
+  await open(f);
+  assert.deepEqual(f.menus[0].slice(0, 4), [17, "How many would you like to take?|Steel bar", 27, STEEL]);
+  await choose(f, 0, 27);
+  assert.deepEqual(counts(f), [1, 27]);
+});
+
+test("the second button takes steel and leaves the other smith's bars alone", async (t) => {
+  const f = smith(t, 23, 5, [1937, 4963, 0]), other = smith(t, 1, 27);
+  await open(f);
+  await open(other);
+  await choose(f, 1, 23);
+  assert.deepEqual(counts(f), [0, 5]);
+  assert.equal(f.player.getPacketSender().getVarbit(942), 23);
+  assert.deepEqual(counts(other), [0, 0]);
+  await choose(other, 0, 27);
+  assert.deepEqual(counts(other), [1, 0]);
+});
+
+const { AWAY, CLICKS, OTHER_BOXES, send, widget, readyToTeleport, logout } = require("./helpers/tears-of-guthix-interrupts.cjs");
+const select = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 };
+const sender = (f) => f.player.getPacketSender();
+const force = (f) => f.player.setForceMovement(new h.core.ForceMovement(
+  f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
+
+const exits = {
+  ...AWAY, ...CLICKS,
+  logout: (f) => { logout(f); f.player.setRegistered(false); },
+  "forced move": force,
+  "finished force": (f) => { force(f); f.player.setForceMovement(null); },
+  "raw move": (f) => send(f, { type: "move", worldX: 1945, worldY: 4959, modifierFlags: 0 }),
+  bank: (f) => f.player.getBank(0).open(),
+  submodal: (f) => sender(f).sendSubInterface((161 << 16) | 16, 392, 0),
+  replacement: OTHER_BOXES["a statement"],
+};
+// The shared helper labels a prayer button as a side tab. Inventory is exercised below.
+delete exits["a side tab"];
+
+test("a direct remount of group 270 survives a stale Take reply", async (t) => {
+  const f = smith(t, 1, 27);
+  await open(f);
+  const target = (162 << 16) | 568;
+  const original = sender(f).getSubInterfaceAt(target);
+  sender(f).sendSubInterface(target, 270, 0);
+  const replacement = sender(f).getSubInterfaceAt(target);
+  assert.equal(replacement?.groupId, 270);
+  assert.notEqual(replacement, original);
+  await send(f, select);
+  assert.equal(sender(f).getSubInterfaceAt(target), replacement);
+  assert.equal(f.player.getCreationMenu(), null);
+  assert.deepEqual(counts(f), [0, 0]);
+});
+
+test("held and instant prompts keep their replies and allow a fresh Take", async (t) => {
+  for (const iron of [0, 1]) for (const held of [true, false]) for (const amount of [true, false]) {
+    const f = smith(t, iron, 27);
+    await open(f);
+    let answered = false;
+    const action = { execute: () => { answered = true; } };
+    const reply = amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "test" };
+    if (amount) {
+      f.player.setEnteredAmountAction(action);
+      sender(f).sendEnterAmountPrompt("How many?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      sender(f).sendEnterInputPrompt("Who?");
+    }
+    if (held) h.tick(f);
+    else await send(f, reply);
+    await send(f, select);
+    assert.deepEqual(counts(f), [0, 0]);
+    assert.equal(f.player.getCreationMenu(), null);
+    if (held) {
+      assert.equal(sender(f).hasInputPrompt(), true);
+      assert.equal(answered, false);
+      await send(f, reply);
+    }
+    assert.equal(answered, true);
+    f.menus.length = 0;
+    await open(f);
+    await send(f, select);
+    assert.deepEqual(counts(f), iron ? [1, 0] : [0, 1]);
+  }
+});
+
+test("a stale dispenser button cannot collect after an interruption or close its replacement", async (t) => {
+  const failures = [];
+  for (const iron of [0, 1]) for (const [name, leave] of Object.entries(exits)) {
+    const f = smith(t, iron, 27);
+    if (name.includes("teleport")) readyToTeleport(f);
+    await open(f);
+    await leave(f);
+    await send(f, select);
+    if (counts(f).some(Boolean) || f.player.getCreationMenu()) failures.push([iron, name]);
+    if (name === "replacement" && h.shown(f)?.text !== "An unrelated line.") failures.push("lost replacement");
+    if (name === "bank" && f.player.getInterfaceId() !== 12) failures.push("lost bank");
+    if (name === "submodal" && sender(f).getSubInterfaceAt((161 << 16) | 16)?.groupId !== 392) failures.push("lost modal");
+  }
+  assert.deepEqual(failures, []);
+});
+
+test("Inventory keeps Take usable, a new creation menu receives its own reply, and shutdown can be called off", async (t) => {
+  const f = smith(t, 1, 27);
+  await open(f);
+  let made;
+  sender(f).sendCreationMenu(new h.core.CreationMenu("Other", [952], { execute: (id) => { made = id; } }));
+  await send(f, select);
+  assert.equal(made, 952);
+  assert.deepEqual(counts(f), [0, 0]);
+  f.menus.length = 0;
+  await open(f);
+  h.PM.emitServerShutdown({});
+  await send(f, select);
+  assert.deepEqual(counts(f), [0, 0]);
+  f.menus.length = 0;
+  await open(f);
+  const menu = f.player.getCreationMenu();
+  assert.ok(menu);
+  f.player.getInventory().adds(952, 1);
+  assert.equal(f.player.getInventory().getAmount(952), 1);
+  await send(f, widget(161, 62));
+  h.tick(f);
+  assert.equal(f.player.getCreationMenu(), menu);
+  await send(f, select);
+  assert.deepEqual(counts(f), [1, 0]);
+});

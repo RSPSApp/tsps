@@ -606,7 +606,8 @@ export class Player extends Mobile {
      * the tick the player stepped is held a tick. A further step drops it, as the
      * client would.
      */
-    override performAnimation(animation: Animation) {
+    override performAnimation(animation: Animation | string | number) {
+        if (typeof animation === "string" || typeof animation === "number") animation = new Animation(animation);
         if (animation != null && this.getMovementQueue().steppedThisWorldCycle() &&
             getSequencePriority(animation.getId()) === 1) {
             this.arrivalAnimation = animation;

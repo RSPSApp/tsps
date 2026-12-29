@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Spirits of the Elid",
-  "note": "2026-12-27, branch fix/elid-target-magic: The target across the water channel can now be brought down with a combat spell, not only with a ranged weapon. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SpiritsOfTheElid.Quest.js",
-    "server/tests/spirits-elid-capture.test.cjs"
-  ]
-}

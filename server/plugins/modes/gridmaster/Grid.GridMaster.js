@@ -425,7 +425,7 @@ function initialDesign(request) {
 
 function resumeTutorial(player) {
   const stage = tutorial(player).stage;
-  if (stage === 1) Common.api.emitCustomEvent("makeover-mage:open", { player });
+  if (stage === 1) Common.api.emitCustomEvent("makeover-mage:open", { player, purpose: "creation" });
   else if (stage < 3) welcome(player);
 }
 

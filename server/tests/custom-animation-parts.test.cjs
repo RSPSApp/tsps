@@ -20,7 +20,7 @@ const CacheDefinitions = {
   // Frame map 0: 255 slots (only its first byte, the slot count, is read).
   getFrameMapData: (id) => (id === 0 ? Uint8Array.from([SLOTS]) : undefined),
   hasDefinition: () => false,
-  registerCustomAnimations: (seqs, spotanims) => registered.push({ seqs, spotanims }),
+  prepareCustomAnimations: (seqs, spotanims) => () => registered.push({ seqs, spotanims }),
 };
 const core = { CacheDefinitions, encodeContentData };
 
@@ -90,6 +90,7 @@ test("a set of animations that each fit, but not together, is spread over packet
     }
     let login;
     CustomAnimations.register({
+      onCustomEvent() {},
       core, root: set, log: () => {}, onServerStartup: () => {}, registerContentEndpoint: () => {},
       onPlayerLogin: (fn) => { login = fn; },
     });
@@ -134,6 +135,7 @@ test("players get the parts in order, each packet within the limit, and the list
   const endpoints = {};
   let login;
   CustomAnimations.register({
+    onCustomEvent() {},
     core, root, log: () => {},
     onServerStartup: () => {},
     registerContentEndpoint: (name, fn) => { endpoints[name] = fn; },

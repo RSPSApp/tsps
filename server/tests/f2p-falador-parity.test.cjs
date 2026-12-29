@@ -317,9 +317,34 @@ test('Black Knights listening and private sabotage commit only when the captured
   h.action(N.WITCH_5, 'Ug7RZ1'); h.runAt(7); assert.equal(h.varbits.get(2494), 1); assert.equal(h.quest.getStage(h.player), 2);
   h.line(N.WITCH_5, 'Meow!').after(); h.runAt(5); assert.equal(h.quest.getStage(h.player), 2); h.runAt(8);
   assert.equal(h.quest.getStage(h.player), 3); assert.equal(h.player.getPrivateArea(), null); assert.equal(h.player.untargetable, false);
+  const jinglesBefore = h.packets.filter(p => p.key === 'sendJingle').length;
+  const jingles152Before = h.packets.filter(p => p.key === 'sendJingle' && p.args[0] === 152).length;
   h.action(N.SIR_AMIK_VARZE_4, 'uMmzNj');
   assert.equal(h.inventory.get(I.COINS), 2500); assert.equal(h.quest.getStage(h.player), 4); assert.equal(h.quest.completionJingleId, 152);
+  // The reward mesbox (local capture 20261029T203602): the coins are paid at once, the box opens
+  // a tick after the last line (10233) as the current dialogue, and the jingle/scroll wait behind it.
+  assert.equal(h.packets.filter(p => p.key === 'sendJingle').length, jinglesBefore, 'no new completion jingle before the mesbox');
+  h.runAt(1);
+  assert.ok(h.current(), 'the reward mesbox is the current dialogue a tick after the last line');
+  assert.match(h.current().getDialogues().get(0).getText(), /Sir Amik hands you 2500 coins\./);
+  h.current().getDialogues().get(1).send(h.player); // the one Continue on the mesbox
+  assert.ok(h.packets.filter(p => p.key === 'sendJingle' && p.args[0] === 152).length > jingles152Before, 'the completion jingle follows the mesbox Continue');
+  assert.equal(h.current(), null, 'the reward dialogue has ended, so no second Continue is needed');
+  assert.ok(h.packets.some(p => p.key === 'sendInterface' && p.args[0] === 153), 'scroll 153 opens on that same Continue');
   h.action(N.SIR_AMIK_VARZE_4, 'uMmzNj'); assert.equal(h.inventory.get(I.COINS), 2500);
+});
+
+test('Black Knights reward mesbox closed without Continue keeps the coins and still announces', () => {
+  const h = setup('BlackKnightsFortress'); h.quest.setStage(h.player, 3);
+  h.action(N.SIR_AMIK_VARZE_4, 'uMmzNj');
+  assert.equal(h.inventory.get(I.COINS), 2500, 'the award lands with the completion, before the box');
+  h.runAt(1);
+  assert.ok(h.current()); assert.match(h.current().getDialogues().get(0).getText(), /Sir Amik hands you 2500 coins\./);
+  h.player.getDialogueManager().reset(); // Escape closes the box without Continue
+  h.emit('interface:closed', {});
+  h.runAt(1);
+  assert.equal(h.inventory.get(I.COINS), 2500);
+  assert.ok(h.packets.some(p => p.key === 'sendJingle' && p.args[0] === 152), 'the announcement still follows a close without Continue');
 });
 
 test('Goblin crates are individually exhausted even before the quest, and legacy stages map to OSRS varbits', () => {

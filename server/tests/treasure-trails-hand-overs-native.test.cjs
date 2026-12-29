@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 let Tiers, Runtime, Dialogue;
 before(async () => {
   h.key = "tai_bwo_wannai_trio"; // the harness's actor sets a quest stage
-  await h.setup([[3209, 3392], [2613, 3269], [3462, 3557], [3243, 3208], [2802, 2765], [2544, 3170]]);
+  await h.setup([[3209, 3392], [2613, 3269], [3462, 3557], [3243, 3208], [2802, 2765], [2544, 3170], [3416, 3565]]);
   Tiers = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").byName;
   Runtime = require("../plugins/treasuretrails/trails/Runtime.TreasureTrails");
   Dialogue = require("../plugins/treasuretrails/trails/Dialogue.TreasureTrails");
@@ -258,4 +258,105 @@ test("each hard puzzle box always has its own picture", t => {
   const recorded = { 1: [2795, 2798, 2800, 12579, 12588, 19891, 19911, 23171, 24494], 2: [3565, 3567, 3578, 12582, 19887, 23173, 28917],
     3: [3569, 3571, 3576, 12585, 19895, 19897, 19903] };
   for (const [image, boxes] of Object.entries(recorded)) for (const box of boxes) assert.equal(images.get(box), Number(image), `box ${box}`);
+});
+
+// Wiki Sherlock/Master: equip the whip in the Slayer Tower; the plain tentacle also works.
+// This is an equip task, not a kill task. The Shattered Relics ornament kit does not qualify.
+async function wieldForSherlock(f, itemId) {
+  const { player } = f;
+  player.getInventory().setItem(5, new h.core.Item(itemId));
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0,
+    slot: 5, itemId, buttonNum: 3 });
+  assert.equal(player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT].getId(), itemId, "native Wield equips the weapon");
+}
+function whipTask(t, { assigned = true, key = "cluehelper_skillchallenge_master_0", at = [3416, 3565, 2] } = {}) {
+  const tier = Tiers.get("master"), step = Runtime.data(tier).steps.find(entry => entry.key === key);
+  const f = h.actor(t, { at, done: ["priest_in_peril"] });
+  for (const skill of [h.core.Skill.ATTACK, h.core.Skill.STRENGTH, h.core.Skill.DEFENCE])
+    f.player.getSkillManager().setMaxLevel(skill, 99).setCurrentLevel(skill, 99, false);
+  f.player.getInventory().resetItems();
+  f.player.getInventory().setItem(0, new h.core.Item(step.itemId).setMetaValue(Runtime.metaKey(tier),
+    { version: 1, token: "sherlock-whip", revision: 0, completed: 1, length: 7, row: step.row, assigned }));
+  f.state = () => items(f)[0]?.getMetaValue(Runtime.metaKey(tier));
+  return f;
+}
+
+test("Sherlock's master whip task accepts a native tentacle Wield", async t => {
+  const f = whipTask(t, { assigned: false });
+  f.npc = h.spawn(f, h.core.CacheDefinitions.getNpcId("sherlock"), [3416, 3566, 2]);
+  assert.match((await talk(f))[0], /I have a challenge for you/);
+  assert.equal(f.state().assigned, true);
+  assert.deepEqual(await talk(f), ["Come back to me when you've completed your challenge."]);
+  assert.equal(f.player.getInventory().constructor.name, "Inventory");
+  assert.equal(f.player.getMovementQueue().constructor.name, "MovementQueue");
+  await wieldForSherlock(f, h.core.ItemIdentifiers.ABYSSAL_TENTACLE);
+  assert.equal(f.state().taskDone, true, "the plain tentacle completes the assigned whip task");
+  assert.equal(f.messages.filter(({ text }) => /completed your master level challenge/.test(text)).length, 1);
+  await wieldForSherlock(f, h.core.ItemIdentifiers.ABYSSAL_WHIP);
+  assert.equal(f.messages.filter(({ text }) => /completed your master level challenge/.test(text)).length, 1, "completion is sent once");
+  assert.equal((await talk(f))[0], "Fantastic! Here, have this.");
+  assert.equal(f.state().completed, 2, "native Sherlock talk advances the completed task");
+});
+
+test("Sherlock's master whip task keeps the whip variants and rejects other weapons and ornament kits", async t => {
+  const I = h.core.ItemIdentifiers;
+  for (const [name, accepted] of [["ABYSSAL_WHIP", true], ["VOLCANIC_ABYSSAL_WHIP", true], ["FROZEN_ABYSSAL_WHIP", true],
+    ["RUNE_SCIMITAR", false], ["ABYSSAL_WHIP_OR_", false], ["ABYSSAL_TENTACLE_OR_", false]]) {
+    const f = whipTask(t);
+    await wieldForSherlock(f, I[name]);
+    assert.equal(f.state().taskDone === true, accepted, name);
+  }
+});
+
+test("Sherlock's tentacle Wield needs the assigned clue and the tower's correct floor and area", async t => {
+  const I = h.core.ItemIdentifiers;
+  for (const at of [[3404, 3565, 2], [3431, 3565, 2], [3416, 3554, 2], [3416, 3581, 2], [3416, 3565, 1]]) {
+    const f = whipTask(t, { at });
+    await wieldForSherlock(f, I.ABYSSAL_TENTACLE);
+    assert.notEqual(f.state().taskDone, true, at.join(","));
+  }
+  for (const at of [[3405, 3555, 2], [3430, 3580, 2]]) {
+    const f = whipTask(t, { at });
+    await wieldForSherlock(f, I.ABYSSAL_TENTACLE);
+    assert.equal(f.state().taskDone, true, "included edge " + at.join(","));
+  }
+  const unassigned = whipTask(t, { assigned: false });
+  await wieldForSherlock(unassigned, I.ABYSSAL_TENTACLE);
+  assert.notEqual(unassigned.state().taskDone, true, "Sherlock has not assigned it");
+  const missing = whipTask(t);
+  missing.player.getInventory().setItem(0, new h.core.Item(-1, 0));
+  await wieldForSherlock(missing, I.ABYSSAL_TENTACLE);
+  assert.ok(!missing.messages.some(({ text }) => /completed your master level challenge/.test(text)), "no clue held");
+  const other = whipTask(t, { key: "cluehelper_skillchallenge_master_1" });
+  await wieldForSherlock(other, I.ABYSSAL_TENTACLE);
+  assert.notEqual(other.state().taskDone, true, "smithing task stays undone");
+});
+
+
+test("Sherlock's tentacle task does not complete when native Wield refuses its Attack requirement", async t => {
+  const f = whipTask(t), I = h.core.ItemIdentifiers;
+  f.player.getSkillManager().setMaxLevel(h.core.Skill.ATTACK, 74).setCurrentLevel(h.core.Skill.ATTACK, 74, false);
+  f.player.getInventory().setItem(5, new h.core.Item(I.ABYSSAL_TENTACLE));
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0,
+    slot: 5, itemId: I.ABYSSAL_TENTACLE, buttonNum: 3 });
+  assert.equal(f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT].getId(), -1);
+  assert.equal(f.player.getInventory().getItems()[5].getId(), I.ABYSSAL_TENTACLE);
+  assert.notEqual(f.state().taskDone, true);
+  assert.ok(f.messages.some(({ text }) => /75.*Attack|Attack.*75/.test(text)), "normal wield requirement is reported");
+});
+
+
+test("Sherlock requires equipping the qualifying weapon inside the task area", async t => {
+  const f = whipTask(t, { at: [3404, 3565, 2] }), I = h.core.ItemIdentifiers;
+  await wieldForSherlock(f, I.ABYSSAL_TENTACLE);
+  assert.notEqual(f.state().taskDone, true);
+  f.player.moveTo(new h.core.Location(3416, 3565, 2));
+  f.player.getInventory().setItem(5, new h.core.Item(I.IRON_FULL_HELM));
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0,
+    slot: 5, itemId: I.IRON_FULL_HELM, buttonNum: 3 });
+  assert.equal(f.player.getEquipment().getItems()[h.core.Equipment.HEAD_SLOT].getId(), I.IRON_FULL_HELM);
+  assert.equal(f.player.getEquipment().getWeapon().getId(), I.ABYSSAL_TENTACLE);
+  assert.notEqual(f.state().taskDone, true, "equipping another slot cannot complete the task");
+  await wieldForSherlock(f, I.ABYSSAL_WHIP);
+  assert.equal(f.state().taskDone, true);
 });

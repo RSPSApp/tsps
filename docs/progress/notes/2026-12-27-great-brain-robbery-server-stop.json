@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Great Brain Robbery",
-  "note": "2026-12-27, branch fix/quest-scenes-server-stop: a server stop during either of the quest's scenes saves the player at the scene's exit with what it had promised: the plan outside Rufus' shop, or the stage of the shipping order once Rufus has given it; the stage was lost. Verified by server/tests/shutdown-quest-steps.test.cjs. Limits: TSPS's own rule, as for a logout; not tried in a client. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Scenes.GreatBrainRobbery.js",
-    "server/tests/shutdown-quest-steps.test.cjs"
-  ]
-}

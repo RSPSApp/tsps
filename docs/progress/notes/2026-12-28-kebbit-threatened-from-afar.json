@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Eagles' Peak",
-  "note": "2026-12-28, fix/kebbit-threatened-from-afar: Threaten on the silver feather's kebbit is answered from up to five tiles away, without walking up to it. Recorded: rsprox 243/921668 ticks 17744-17747, from five tiles away. Verified by the `eagles-peak*` test files: 80 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/eaglespeak/Silver.EaglesPeak.js",
-    "server/tests/eagles-peak-capture.test.cjs"
-  ]
-}

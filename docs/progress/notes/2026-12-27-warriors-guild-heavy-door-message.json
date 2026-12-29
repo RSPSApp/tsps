@@ -1,4 +1,0 @@
-{
-  "item": "Minigames/Warriors' Guild",
-  "note": "2026-12-27, branches fix/warriors-guild-heavy-door-text (#10884) and fix/warriors-guild-heavy-door-push: pushing open a heavy door to the shot put room says \"The door creaks slowly open - you rush through before it closes behind you.\" with the Strength XP as the player goes through, a tick after the push, as the public revision 226 recording 1698 has it for door 15660 (ticks 3659-3660). Before, it said \"The doors creak slowly open - you rush through before they close behind you.\" on the push's tick. The push on door 15660 is now the recorded sequence 2572 (tick 3659), not 4188. Ours: the other heavy door (15658) says the same and keeps 4188; no recording shows it. Verified by server/tests/warriors-guild-live-parity.test.cjs. Task statuses unchanged."
-}

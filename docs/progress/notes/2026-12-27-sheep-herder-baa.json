@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Sheep Herder",
-  "note": "2026-12-27, branch fix/sheep-herder-baa: A prodded sheep now turns for home when it says \"Baa\", also while it still runs, as on live. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SheepHerder.Quest.js",
-    "server/plugins/npcs/NpcChatter.plugin.js",
-    "server/tests/sheep-herder-capture.test.cjs"
-  ]
-}

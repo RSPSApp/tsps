@@ -5,6 +5,7 @@ const { TeleportType } = require("../../src/main/typescript/elvarg/game/model/te
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { RING_OF_WEALTH_DESTINATIONS, LOCKED_DESTINATION_MESSAGE } = require("./Teleports.Jewellery");
+const { gone } = require("../world/ScopedTalks");
 
 const RING_OF_WEALTH_SCROLL = 12783;
 const IMBUE_COST = 50000;
@@ -87,6 +88,15 @@ function sourceMatches(player, event, item) {
   return container?.getItems?.()[event.slot] === item;
 }
 
+// Indexed by the number left after the teleport, including the spent ring.
+const CHARGE_MESSAGES = [
+  "run out of charges",
+  "one charge left",
+  "two charges left",
+  "three charges left",
+  "four charges left",
+];
+
 function consumeCharge(player, item) {
   const state = ringState(item.getId());
   if (!state) {
@@ -101,9 +111,7 @@ function consumeCharge(player, item) {
   }
   item.setId(state.nextId);
   refresh(player);
-  if (state.charges === 1) {
-    player.sendMessage("Your ring of wealth has run out of charges.");
-  }
+  player.sendMessage(`<col=7f007f>Your Ring of Wealth has ${CHARGE_MESSAGES[state.charges - 1]}.</col>`);
   return true;
 }
 
@@ -177,20 +185,109 @@ function imbue(player, ring) {
   return true;
 }
 
+const CHATBOX = (162 << 16) | 568;
+const MODAL_TYPES = new Set([0, 3]);
+const offers = new Map();
+const displaced = new WeakMap();
+
+function covered(sender, offer) {
+  const mount = sender.getSubInterfaceAt(CHATBOX);
+  return mount && mount !== offer.mount;
+}
+
+function stillHere({ player, event, tile, serial }) {
+  return !gone(player) && player.getTeleportSerial() === serial && tile.equals(player.getLocation())
+    && event.item.getId() === event.itemId && sourceMatches(player, event, event.item);
+}
+
+// A creation menu can take the mount without replacing the chatbox owner.
+// Forget our callback immediately, but never close the new occupant.
+function retire(offer) {
+  const { player } = offer, sender = player.getPacketSender();
+  if (offers.get(player) !== offer) return;
+  offers.delete(player);
+  if (sender.getChatboxOwner() !== offer) return;
+  pluginApi.core.MultiChatboxPrompt.forget(player);
+  if (covered(sender, offer)) displaced.set(player, offer);
+  else sender.closeChatboxFor(offer);
+}
+
+function checkOffer(offer) {
+  const { player } = offer, sender = player.getPacketSender();
+  if (sender.getChatboxOwner() !== offer || !pluginApi.core.MultiChatboxPrompt.getPending(player)
+      || !stillHere(offer) || sender.hasInputPrompt()
+      || player.getInterfaceId() > 0 || sender.getSubInterfaceAt(CHATBOX) !== offer.mount
+      || sender.getOpenSubInterfaces().some(({ groupId, type }) =>
+        groupId !== sender.getChatboxGroupId() && MODAL_TYPES.has(type))) retire(offer);
+}
+
+function beforeRingReply(input) {
+  const { player, packet } = input;
+  const offer = offers.get(player) ?? displaced.get(player);
+  if (!offer || player.getPacketSender().getChatboxOwner() !== offer) return;
+  // An amount or text answer clears the prompt before the next tick. Leave the answer to its handler.
+  checkOffer(offer);
+  if (packet?.type === "dialogue_continue" && packet.widgetId === pluginApi.core.MultiChatboxPrompt.OPTIONS_WIDGET_ID
+      && offers.get(player) !== offer) input.handled = true;
+}
+
+function ringWindow({ player, type }) {
+  const offer = offers.get(player);
+  if (offer && MODAL_TYPES.has(type)) checkOffer(offer);
+}
+
+function ringLogout({ player }) {
+  const offer = offers.get(player);
+  if (offer) retire(offer);
+}
+
+function closeRingMenus() {
+  for (const offer of offers.values()) retire(offer);
+}
+
+function watchOffer(offer) {
+  const { Task, TaskManager } = pluginApi.core;
+  const { player } = offer, sender = player.getPacketSender();
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, offer, false); }
+    execute() {
+      if (offers.get(player) === offer) checkOffer(offer);
+      if (offers.get(player) === offer) return;
+      const occupied = covered(sender, offer);
+      if (sender.getChatboxOwner() === offer && occupied && player.isRegistered()) return;
+      if (displaced.get(player) === offer) displaced.delete(player);
+      if (!occupied) sender.closeChatboxFor(offer);
+      this.stop();
+    }
+  })());
+}
+
 function openTeleportPrompt(api, event) {
   const { player, item } = event;
   if (!ringState(item.getId())) {
     player.sendMessage("Your ring of wealth has no charges left.");
     return;
   }
-  api.sendMultiChatboxPrompt(
+  const sender = player.getPacketSender();
+  const offer = { player, event, tile: player.getLocation().clone(), serial: player.getTeleportSerial() };
+  const shown = sender.withChatboxOwner(offer, () => api.sendMultiChatboxPrompt(
     player,
     "Where would you like to teleport to?",
     ...TELEPORTS.flatMap(({ label, destination }) => [
       label,
-      () => teleport(player, event, item, destination),
+      () => {
+        if (offers.get(player) !== offer) return;
+        offers.delete(player);
+        if (stillHere(offer)) teleport(player, event, item, destination);
+      },
     ])
-  );
+  ));
+  if (!shown) return;
+  // Unwatched bots may have no rendered mount. A later mount still invalidates the offer.
+  offer.mount = sender.getSubInterfaceAt(CHATBOX);
+  player.getMovementQueue().reset();
+  offers.set(player, offer);
+  watchOffer(offer);
 }
 
 function teleportForOption(option) {
@@ -285,6 +382,10 @@ module.exports = {
   ACTIONS,
   register(api) {
     pluginApi = api;
+    api.onCustomEvent("player:input", beforeRingReply);
+    api.onCustomEvent("interface:opened", ringWindow);
+    api.onPlayerLogout(ringLogout);
+    api.onServerShutdown(closeRingMenus);
     const itemOnGroundManager = api.getItemOnGroundManager();
     api.onItemAction((event) => {
       if (!isRingOfWealth(event.itemId)) {

@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Shadow of the Storm",
-  "note": "2026-12-26, branch fix/shadow-of-the-storm-rsprox-parity: the player's own clicks no longer reach the game during the escort, the first ritual's end and the summoning, and one taken out of a scene by a death or a move keeps no box, camera, hold or side-tab change. Denath gone and Matthew dead follow from the stage, also for one who left first. Each timed step of a scene first looks whether the player is still there with the scene's own chat up; another chat, menu or window, another feature's fade, or a shove, ends the scene with nothing opened over or under it and the player free to walk. A chant that is replaced has no outcome. Falling rocks, the storm at the stairs' top and the closing portal pass over a player who has gone, and Tanya's death waits for a chat or window to close. Ours: no public recording leaves one of these scenes."
-}

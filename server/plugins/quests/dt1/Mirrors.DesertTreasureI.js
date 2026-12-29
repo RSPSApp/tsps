@@ -18,7 +18,7 @@
  */
 const { died } = require("../../world/Landing");
 
-module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirrors }) {
+module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirrors, spent }) {
   const { Location, Animation, ObjectIdentifiers, Projectile, Sound } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
   const { later, fade, closeFade } = common;
@@ -55,6 +55,12 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
   function lookIntoMirror({ player, objectId, object }) {
     const view = viewFor(objectId);
     if (!view || quest.getStage(player) < stageMirrors) return false;
+    // Once every diamond is earned (the quest plugin's `spent`), the spells have faded
+    // (rsprox 3199 t8049, with all four warriors dead).
+    if (spent?.(player)) {
+      player.sendMessage("The spell seems to have faded from this mirror.");
+      return true;
+    }
     if (looking.has(player)) return true;
     // A teleport or a death holds the player already, and lets go of them during the view.
     if (player.isTeleportingReturn?.() || player.getHitpoints?.() <= 0) return true;

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Path of Glouphrie",
-  "note": "2026-12-26, branch fix/glouphrie-heavy-door: the heavy door past the three warped terrorbirds has no option while the player still has to kill them, as in rsprox 1694 (tick 4075) and 970523 (tick 6003), which put pog_hatch_open_door_noop (49601) at 1521,4319,1 for the fight. The map's door, with Peek, is back when the last one falls. Only that player sees the change, because the fight is in the shared chamber here. Verified by server/tests/path-of-glouphrie-heavy-door.test.cjs. Still open: live starts the final scene on its own in a copy of the chamber at 1393,4383,1, where the door has no option either; here the door is clicked to start it. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
-    "server/tests/path-of-glouphrie-heavy-door.test.cjs"
-  ]
-}

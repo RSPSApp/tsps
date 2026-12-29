@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Troll Romance",
-  "note": "2026-12-28, fix/arrg-follows-challenger: Arrg gave up about seven tiles from where he starts. He now follows his challenger all over the arena. Recorded: rsprox 243/923636 ticks 4336-4372 and 243/923733 ticks 2460-2496, with Arrg on 2901,3619, 13 tiles from his start. Verified by the `troll-romance*` test files: 48 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/trollromance/Arrg.TrollRomance.js",
-    "server/tests/troll-romance-arrg.test.cjs"
-  ]
-}

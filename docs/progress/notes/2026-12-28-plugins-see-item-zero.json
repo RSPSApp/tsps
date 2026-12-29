@@ -1,8 +1,0 @@
-{
-  "item": "Client & interfaces/Widget runtime",
-  "note": "2026-12-28, branch fix/plugins-see-item-zero: client plugins now get the menu of the item with id 0 (Dwarf remains, Wiki) in interfaces other than the inventory, as they do for every other item: its left-click and hover order in the bank, and its menu anywhere else. Before, id 0 was read as \"no item\", so a swapped left click did not apply to it. Menu Entry Swapper also needs RSPSApp/tsps-client-plugins#16, as it skipped id 0 itself.",
-  "implementedIn": [
-    "client/ui/menu/menuTransforms.ts",
-    "client/tests/widget-item-menu-order.test.ts"
-  ]
-}

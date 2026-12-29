@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Hallowed Sepulchre",
-  "note": "2026-12-28: the fire statues along floor 4's north corridor burn on a cycle of their own, 40 ticks long, in which neighbours take turns and each tile rests through one burn in three; they all fired every 8 ticks before, which left no place to rest. Recorded in rsprox 227/910631, on all three visits. Checked by server/tests/hallowed-sepulchre.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/hallowedsepulchre/Traps.HallowedSepulchre.js",
-    "server/plugins/minigames/data/hallowed-sepulchre.json",
-    "server/tests/hallowed-sepulchre.test.cjs"
-  ]
-}

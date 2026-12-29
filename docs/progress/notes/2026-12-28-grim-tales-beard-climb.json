@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Grim Tales",
-  "note": "2026-12-28, fix/grim-tales-beard-climb: Climbing up or down Rupert's beard moved the player at once with no animation. The player now reaches up, is busy a tick later, and arrives with the message two ticks after the reach, as recorded: rsprox 243/972856 ticks 10461 to 10463 and 10581 to 10583. Varbit 3710 also goes to 3 with Rupert's first line at the window (tick 10467), not when his story ends. That is kept in the quest's saved flags, so a talk closed halfway doesn't undo it. Verified by the `grim-tales*`, `shrink-me-quick` and `qh728-q053` test files, on 1a6da43b23 with this fix and unrelated ones that touch other files: 108 passed. Four of those needed their test set-up corrected after the first run, and passed when their two files ran again (46 passed, 0 failed). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/GrimTales.Quest.js",
-    "server/tests/grim-tales-stuck-points.test.cjs",
-    "server/tests/qh728-q053.test.cjs"
-  ]
-}

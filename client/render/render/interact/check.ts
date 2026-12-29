@@ -1209,6 +1209,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                                     targetLevel: -1,
                                     mapX: localX,
                                     mapY: localY,
+                                    tile: { tileX: worldTileX, tileY: worldTileY, plane },
                                     spellCast: {
                                         spellId: activeSpell.spellId,
                                         spellName: activeSpell.spellName,

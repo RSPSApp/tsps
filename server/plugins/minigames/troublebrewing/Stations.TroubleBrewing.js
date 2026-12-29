@@ -47,28 +47,62 @@ function inGame(player) {
   return Game.current !== null && Game.current.teamOf(player) !== null;
 }
 
-/** Item on a hopper: the matching ingredient, a bucket of water or the team's coloured water. */
+/**
+ * The hoppers, from rsprox recording 1849 (Leagues V) ticks 836-1666. An ingredient normally goes in the tick after the click
+ * (standing there), the first one in the pack whichever was used, with the spam line and brew_use_barley. Only water goes
+ * on by itself, a bucket every two ticks until none are left. The XP is the Wiki's; water gives none.
+ */
+const HOPPER_ANIMATION = 4238; // brew_use_barley
+const POUR_TICKS = 2;
+
+/** What an item is to the hoppers, or null when it is no ingredient. */
+function ingredient(itemId) {
+  const table = ids();
+  switch (itemId) {
+    case table.bitternut: return { kind: "bitternut", stored: "bitternut", hopper: "bitternut", xp: 200 };
+    case table.sweetgrubs: return { kind: "sweetgrub", stored: "sweetgrubs", hopper: "sweetgrub", xp: 100 };
+    case table.bark: return { kind: "bark", stored: "scrapey tree bark", hopper: "scrapey bark", xp: 100 };
+    case table.water: return { kind: "water", stored: "water", hopper: "water", xp: 0, empty: table.bucket };
+    case table.redWater: return { kind: "colour", team: "red", stored: "red water", hopper: "red water", xp: 100, empty: table.bowl };
+    case table.blueWater: return { kind: "colour", team: "blue", stored: "blue water", hopper: "blue water", xp: 100, empty: table.bowl };
+    default: return null;
+  }
+}
+
+function storeOne(player, itemId, item) {
+  const inventory = player.getInventory();
+  if (!inventory.contains(itemId)) return false;
+  inventory.deleteNumber(itemId, 1);
+  if (item.empty) inventory.addItem(new Common.core.Item(item.empty, 1));
+  player.performAnimation(new Common.core.Animation(HOPPER_ANIMATION));
+  player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, `You store the ${item.stored} in the hopper.`);
+  if (item.xp) player.getSkillManager().addExperiences(Common.core.Skill.COOKING, item.xp);
+  Game.current.deposit(player, item.kind);
+  return true;
+}
+
+/** Item on a hopper. Ours: the other team's hopper takes no ingredient and says nothing, as the other stations here. */
 function useOnHopper(event, station) {
   const { player, itemId } = event;
-  if (station.team !== teamOf(player)) {
+  const item = ingredient(itemId);
+  if (!item) return false; // "Nothing interesting happens.", at either team's hopper
+  event.handled = true;
+  if (station.team !== teamOf(player)) return true;
+  if (item.kind !== station.kind || (item.team && item.team !== station.team)) {
+    player.sendMessage(`This is not the ${item.hopper} hopper.`);
     return true;
   }
-  const inventory = player.getInventory();
-  const table = ids();
-  const deposited = {
-    bitternut: itemId === table.bitternut,
-    sweetgrub: itemId === table.sweetgrubs,
-    bark: itemId === table.bark,
-    water: itemId === table.water,
-    colour: itemId === (station.team === "red" ? table.redWater : table.blueWater),
-  }[station.kind];
-  if (!deposited) {
-    return true;
-  }
-  inventory.deleteNumber(itemId, 1);
-  if (station.kind === "water") inventory.addItem(new Common.core.Item(table.bucket, 1));
-  if (station.kind === "colour") inventory.addItem(new Common.core.Item(table.bowl, 1));
-  Game.current.deposit(player, station.kind);
+  const game = Game.current;
+  const at = player.getLocation().clone();
+  // Keyed to the player's index, so walking or another click ends the pouring.
+  Common.core.TaskManager.submit(new (class extends Common.core.Task {
+    constructor() { super(1, player.getIndex()); }
+    execute() {
+      const here = player.isRegistered() && player.getLocation().equals(at) && Game.current === game && game.teamOf(player) === station.team;
+      if (!here || !storeOne(player, itemId, item) || item.kind !== "water" || !player.getInventory().contains(itemId)) this.stop();
+      this.setDelay(POUR_TICKS);
+    }
+  })());
   return true;
 }
 
@@ -130,16 +164,18 @@ function useOnPump(event, team) {
   return false;
 }
 
-/** The watering hole still fills every bucket at once (no recording of it). */
-function fillBuckets(player) {
-  const inventory = player.getInventory();
-  const table = ids();
-  const empty = inventory.getAmount(table.bucket);
-  if (empty === 0) {
-    return;
-  }
-  inventory.deleteNumber(table.bucket, empty);
-  inventory.addItem(new Common.core.Item(table.water, empty));
+/**
+ * The watering hole fills only the bucket used on it (Wiki: "this is done manually as opposed to using the pump where it
+ * fills buckets automatically"). Ours: it looks and sounds as the pump does; no recording of it was found.
+ */
+const FILL_ANIMATION = 832; // human_pickuptable
+const FILL_SOUND = 2609;
+
+function fillBucket({ player, itemSlot }) {
+  player.getInventory().setItem(itemSlot, new Common.core.Item(ids().water, 1)).refreshItems();
+  player.performAnimation(new Common.core.Animation(FILL_ANIMATION));
+  player.getPacketSender().sendSoundEffect(FILL_SOUND, 1, 0);
+  player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "You fill the bucket.");
 }
 
 function useOnMound(event) {
@@ -188,7 +224,7 @@ function itemOnObject(event) {
   const table = data();
   const tile = at(event);
   const hopper = table.hopperByTile.get(tile);
-  if (hopper) { event.handled = true; return useOnHopper(event, hopper); }
+  if (hopper) return useOnHopper(event, hopper); // sets handled itself
   const boiler = table.boilerByTile.get(tile);
   if (boiler) { event.handled = true; return useOnBoiler(event, boiler); }
   const kettle = table.kettle.get(tile);
@@ -200,7 +236,7 @@ function itemOnObject(event) {
   if (Common.SWEETGRUB_MOUNDS.has(tile)) { event.handled = true; return useOnMound(event); }
   if (Common.BITTERNUT_TREES.has(tile)) { event.handled = true; return useOnBitternutTree(event); }
   if (Common.WATERING_HOLE.z === 0 && insideWateringHole(event.location) && event.itemId === ids().bucket) {
-    event.handled = true; fillBuckets(event.player); return true;
+    event.handled = true; fillBucket(event); return true;
   }
   return false;
 }

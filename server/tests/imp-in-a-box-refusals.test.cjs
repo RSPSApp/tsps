@@ -113,3 +113,74 @@ test("it refuses in The Blood Moon Rises' siege hall, on Vampyrium, and only whi
   }
   assert.equal((await useOnBox(t, core.ItemIdentifiers.ABYSSAL_WHIP, hall(50))).banked, true);
 });
+// The item pages quote these refusals: https://oldschool.runescape.wiki/w/Gnomeball
+// and https://oldschool.runescape.wiki/w/Karamjan_rum.
+const ITEM_REFUSALS = [
+  ['GNOMEBALL', "I'm not touching a gnomeball; that's a vicious game! I might die!"],
+  ['KARAMJAN_RUM', "Don't you know? You can get into trouble for giving alcohol to minors, and I'm pretty small, it has to be said."],
+];
+
+function refusalActor(t, itemId, box, full = false) {
+  const player = new Player(null), packets = [];
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send() {}, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  t.mock.method(player, 'getSession', () => session);
+  t.mock.method(session, 'sendClientPacket', (packet) => { packets.push(packet); return true; });
+  player.setIndex(next++); player.setUsername('impbox' + player.getIndex());
+  player.setRegistered(true); player.setLocation(new core.Location(3222, 3218, 0)); player.needsPlacement = false;
+  const connection = new ClientConnection(channel); connection.player = player;
+  const inventory = player.getInventory();
+  inventory.add(new core.Item(itemId, 1), true);
+  inventory.add(new core.Item(box, 1), true);
+  if (full) while (inventory.getFreeSlots() > 0) inventory.add(new core.Item(core.ItemIdentifiers.SPADE, 1), true);
+  const snapshot = () => inventory.getItems().map(item => item ? [item.getId(), item.getAmount()] : null);
+  const before = snapshot(), bankBefore = player.getBank(0).getAmount(itemId);
+  t.after(() => { core.TaskManager.cancelTasks(player); core.TaskManager.cancelTasks(player.getIndex()); player.setRegistered(false); });
+  async function click(packet) {
+    await connection.dispatch([packet]);
+    connection.processTurnPackets(); player.getMovementQueue().process(); core.TaskManager.process();
+  }
+  return { player, packets, click, unchanged() {
+    assert.deepEqual(snapshot(), before, 'inventory and box charges are unchanged');
+    assert.equal(player.getBank(0).getAmount(itemId), bankBefore, 'nothing reached the bank');
+  } };
+}
+
+function assertRefusalPacket(packets, line) {
+  const { encodeChatMessage } = require('../dist/net/protocol/ClientProtocol');
+  assert.ok(packets.some(packet => packet.equals(encodeChatMessage('game', line))), 'the exact refusal reaches the client');
+  assert.ok(!packets.some(packet => packet.equals(encodeChatMessage('game', 'The imp refuses to bank that.'))), 'no generic refusal');
+}
+
+for (const [key, line] of ITEM_REFUSALS) test(key + ' has its own refusal through native item use without spending a charge', async (t) => {
+  for (const box of [core.ItemIdentifiers.IMP_IN_A_BOX_2_, core.ItemIdentifiers.IMP_IN_A_BOX_1_]) {
+    for (const swapped of [false, true]) {
+      const itemId = core.ItemIdentifiers[key], f = refusalActor(t, itemId, box, swapped);
+      await f.click({ type: 'inventory_use_on', itemId: swapped ? box : itemId, slot: swapped ? 1 : 0,
+        target: { kind: 'inventory', slot: swapped ? 0 : 1, itemId: swapped ? itemId : box } });
+      assertRefusalPacket(f.packets, line); f.unchanged();
+    }
+  }
+});
+
+for (const [key, line] of ITEM_REFUSALS) test(key + ' keeps its refusal in the native Bank form with a full inventory', async (t) => {
+  for (const box of [core.ItemIdentifiers.IMP_IN_A_BOX_2_, core.ItemIdentifiers.IMP_IN_A_BOX_1_]) {
+    const itemId = core.ItemIdentifiers[key], f = refusalActor(t, itemId, box, true);
+    const optionIndex = core.CacheDefinitions.getItem(box).inventoryActions.indexOf('Bank') + 1;
+    assert.ok(optionIndex > 0);
+    await f.click({ type: 'inventory_action', widgetId: 149 << 16, itemId: box, slot: 1, option: 'Bank', optionIndex });
+    assert.equal(f.player.getInterfaceId(), 478);
+    await f.click({ type: 'widget_action', widgetId: (478 << 16) | 3, groupId: 478, childId: 3, buttonNum: 1, opId: 1, slot: 0, itemId });
+    assertRefusalPacket(f.packets, line); f.unchanged();
+  }
+});
+
+test('a stale native item-use slot does not produce an imp refusal or spend its charge', async (t) => {
+  for (const [key] of ITEM_REFUSALS) {
+    const itemId = core.ItemIdentifiers[key], box = core.ItemIdentifiers.IMP_IN_A_BOX_2_, f = refusalActor(t, itemId, box);
+    await f.click({ type: 'inventory_use_on', itemId, slot: 2, target: { kind: 'inventory', slot: 1, itemId: box } });
+    const { encodeChatMessage } = require('../dist/net/protocol/ClientProtocol');
+    for (const [, line] of ITEM_REFUSALS) assert.ok(!f.packets.some(packet => packet.equals(encodeChatMessage('game', line))));
+    f.unchanged();
+  }
+});

@@ -20,6 +20,7 @@ function api() {
     core,
     persistAttribute: noop,
     onInterfaceActionButton: noop,
+    onInterfaceActionClick: noop,
     onItemAction: noop,
     onCustomEvent: noop,
     onPlayerLogin: noop,

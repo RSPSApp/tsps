@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Legends' Quest",
-  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: talking to Radimus Erkle with the four training claims made ends the quest on that click, only with his last line still open (rsprox.com fa746e61 t8699-8700). Otherwise he repeats it. Verified by server/tests/legends-quest-exits.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/legendsquest/TalkGuild.LegendsQuest.js",
-    "server/tests/legends-quest-exits.test.cjs"
-  ]
-}

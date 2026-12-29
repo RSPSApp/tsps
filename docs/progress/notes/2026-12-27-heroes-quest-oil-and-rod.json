@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Heroes' Quest",
-  "note": "2026-12-27, branch fix/heroes-quest-rsprox-parity: The blamish oil, sample bottle, oily rod and vial take the slots of what they are made of, and mixing the oil is heard (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=601&to=607). Verified by server/tests/heroes-quest-parity.test.cjs. Task statuses unchanged."
-}

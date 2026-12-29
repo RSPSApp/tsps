@@ -1,9 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-27, branch parity/quests-janus-arrival: Forebearer Janus's return to the safe house plays as the recorded cutscene, in a copy of the house that opens after the talk with Vibia and not as it starts: his walk up, \"Good dog.\" and \"Woof!\", the front doors opening and closing, both camera views, the sack over his head, the blow, and the way back to the house at stage 23 (rsprox 232/3128 ticks 1111-1147, 237/1162 ticks 8714-8748). The makeshift blackjack goes as he falls. A trap that is left by a forced move, a death or a logout is not sprung, and Vibia starts it again. Verified by server/tests/final-dawn-janus-trap.test.cjs and in game. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/finaldawn/JanusTrap.TheFinalDawn.js",
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-janus-trap.test.cjs"
-  ]
-}

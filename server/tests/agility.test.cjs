@@ -344,6 +344,10 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
     groundItems.length = 0;
     const player = createPlayer(3200, 3200, 0, 99, { worn: LAP_GEAR[course.key]?.() ?? [], held: [...(LAP_ITEMS[course.key] ?? [])] });
     answerForm(LAP_FORMS[course.key]);
+    const previousQuestAnswer = hooks.answers["quest:is-complete"];
+    if (course.key === "ape-atoll") hooks.answers["quest:is-complete"] = (request) => {
+      request.complete = request.key === "monkey_madness_ii";
+    };
     const random = Math.random;
     if (LAP_ALWAYS_SUCCEEDS.has(course.key)) Math.random = () => 0;
     MithGrapple.breakChance = 1; // never on Shayzien's course (Wiki)
@@ -353,6 +357,8 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
       Math.random = random;
       MithGrapple.breakChance = 0;
       answerForm(null);
+      if (previousQuestAnswer) hooks.answers["quest:is-complete"] = previousQuestAnswer;
+      else delete hooks.answers["quest:is-complete"];
     }
 
     assert.equal(player.getAttribute("agility.laps")?.[course.key], 1);
@@ -893,6 +899,26 @@ test("Mount Karuulm rocks face the mountain both ways; the climbs up are as capt
       assert.equal(player.state.varbits.get(12393), 0, `${name}: busy clears`);
     }
   }
+});
+
+test("Trollheim hard rocks play the climb sound 2454 (rsprox 3 tick 22), both ways", () => {
+  // rsprox 3 (rev 223): synth 2454 loops=4 on the climb tick, player crossing 2903->2900 at y3680.
+  // The sound step mirrors the Trollheim easy/medium entries (delay 10); rev 223 transcripts do not print delay.
+  for (const [from, landing] of [[[2903, 3680, 0], [2900, 3680, 0]], [[2900, 3680, 0], [2903, 3680, 0]]]) {
+    const player = createPlayer(...from, 99);
+    operate(player, 16524, [2902, 3680, 0]);
+    assert.deepEqual(tileOf(player), landing, `hard rocks land from ${from}`);
+    assert.deepEqual(player.state.soundDetails, [[2454, 4, 10]], `hard rocks from ${from}: climb sound as captured`);
+  }
+});
+
+test("the dense essence mine rocks from below refuse with the slope line (rsprox 1668 t2847)", () => {
+  // Handler-level: the player starts on the recorded approach tile (1752,3854,0), one
+  // step west of the click tile (1753,3854,0) in 1668; the refusal itself moves nobody.
+  const player = createPlayer(1752, 3854, 0, 99);
+  operate(player, 27985, [1751, 3854, 0]);
+  assert.deepEqual(player.state.messages, ["There is absolutely no way that you could climb up a slope like that."]);
+  assert.deepEqual(tileOf(player), [1752, 3854, 0], "the refusal itself does not move the player (no crossing)");
 });
 
 test("native Lizardman Canyon handholds enter and leave both crossings at level 1", () => {
@@ -2114,6 +2140,74 @@ test("Werewolf deathslide failure pays XP without reporting obstacle completion"
   assert.equal(landed.state.xp, 200);
   assert.equal(landed.getRunEnergy(), 53);
   assert.deepEqual(completions.map(({ player, course }) => [player, course]), [[landed, "werewolf"]]);
+});
+
+test("Werewolf deathslide with a helmet: the Agility Trainer's chathead dialogue refuses (rsprox 1858 t15985-15990; Wiki)", () => {
+  const { NpcDialogue } = PluginManager.getCoreApi();
+  const course = COURSES.find(entry => entry.key === "werewolf");
+  const deathslides = course.obstacles.filter(obstacle => obstacle.index === 11);
+  assert.deepEqual(deathslides.map(obstacle => obstacle.object), [11644, 11645, 11646], "all three zip-line locs");
+  const start = [3529, 9910, 0];
+  const helmet = { getId: () => 1149 };
+  const ringOfCharos = { getId: () => 6465 };
+
+  /** Clicks the deathslide and plays the dialogue the server opens, returning the lines and packets. */
+  function refuse(objectId, objectTile, worn) {
+    const player = createPlayer(...start, 60, { worn });
+    const shown = [];
+    const packets = [];
+    const sender = player.getPacketSender;
+    player.getPacketSender = () => {
+      const chain = sender();
+      for (const method of ["sendChatboxInterface", "sendNpcHeadOnInterface", "sendInterfaceAnimation",
+        "sendString", "sendInterfaceFlagsRange", "sendClientScript", "sendTypedMessage"]) {
+        const send = chain[method] ?? (() => chain);
+        chain[method] = (...args) => {
+          const result = send(...args);
+          packets.push([method, ...args]);
+          return result ?? chain;
+        };
+      }
+      return chain;
+    };
+    player.getDialogueManager = () => ({
+      startDialogues: (chain) => {
+        for (const dialogue of chain.getDialogues().values()) {
+          shown.push(dialogue);
+          dialogue.send(player);
+        }
+      },
+    });
+    operate(player, objectId, objectTile);
+    return { player, shown, packets };
+  }
+
+  const text = "You need to take your headgear off before you try the Deathslide, otherwise you won't be able to get a good enough grip with your teeth.";
+  for (const slide of deathslides) {
+    const tile = slide.object === 11644 ? [3528, 9911, 0] : slide.object === 11645 ? [3527, 9910, 0] : [3529, 9910, 0];
+    const withRing = refuse(slide.object, tile, [helmet, ...Array(11), ringOfCharos]);
+    assert.equal(withRing.shown.length, 1, `${slide.object}: the helmet refusal is the trainer's dialogue, not a game message`);
+    assert.ok(withRing.shown[0] instanceof NpcDialogue);
+    assert.equal(withRing.shown[0].getNpcId(), 5926, "the Agility Trainer (werewolf_trainer_2)");
+    assert.equal(withRing.shown[0].getText(), text);
+    assert.deepEqual(withRing.player.state.messages, [`Agility Trainer|${text}`], `${slide.object}: the dialogue history line only, no game message`);
+    assert.ok(withRing.packets.some(([method, id]) => method === "sendChatboxInterface" && id === 231));
+    assert.ok(withRing.packets.some(([method, npc]) => method === "sendNpcHeadOnInterface" && npc === 5926));
+    assert.ok(withRing.packets.some(([method, uid, anim]) => method === "sendInterfaceAnimation" && uid === ((231 << 16) | 2) && anim === 6551),
+      "the captured wolf chathead animation");
+    assert.equal(withRing.player.state.xp, 0);
+    assert.deepEqual(tileOf(withRing.player), [3528, 9910, 0], `${slide.object}: the route brings them to the slide's tile; they do not slide`);
+    assert.deepEqual(withRing.player.state.animations, []);
+    assert.deepEqual(withRing.player.state.sounds, []);
+
+    const human = refuse(slide.object, tile, [helmet, ...Array(11)]);
+    assert.equal(human.shown.length, 1);
+    assert.ok(human.shown[0] instanceof NpcDialogue);
+    assert.equal(human.shown[0].getNpcId(), 5926);
+    assert.equal(human.shown[0].getText(), "That headgear won't help you here, human! Take it off!");
+    assert.equal(human.player.state.xp, 0);
+    assert.deepEqual(tileOf(human.player), [3528, 9910, 0]);
+  }
 });
 
 test("a failure that still crosses moves the player and hurts them (Wiki: Jutting wall)", () => {

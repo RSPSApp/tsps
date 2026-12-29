@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-27, branch fix/stew-messages: Safalaan's stew in the hideout kitchen is made with ordinary Cooking (rsprox 239/4288 ticks 21756-21854): the sink fills the bowl (\"You fill the bowl from the sink.\"), the range cooks the impaler meat with Cooking's sinew/meat menu and the stew with \"You cook some stew.\", and the potato and meat steps give Cooking's lines. The quest's own invented lines (\"You fill the bowl with water.\", \"You cook the ingredient for Safalaan's stew.\", \"You combine the ingredients.\") and its range click that cooked without a menu are gone. Wrong orders now say the recorded refusals: raw meat on the bowl or part-made stew \"You need to precook the meat.\", leaves on the incomplete stew \"You need to finish the stew first.\", leaves on the uncooked stew \"You need to cook the stew first.\". Verified by server/tests/blood-moon-stew.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/blood-moon-stew.test.cjs"
-  ]
-}

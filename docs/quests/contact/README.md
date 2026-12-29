@@ -22,6 +22,18 @@ The 2026-12-09 pass rebuilt the three cut-scenes and the Giant Scarab fight from
 recording **106029** (revision 242.1, a full main-game run) and played the quest from a fresh
 start to completion through the agent MCP.
 
+## Maisa and Osman, 2026-12-29
+
+On [normal world 307, revision 242](https://rsprox.com/recordings/7539c31931d0430dbba4779a72d1d18c/?from=1580&to=1763#t1600),
+the quiz answers lead to Maisa asking for a meeting. Contact stays at 50 until the player agrees
+to go to Al Kharid (tick 1600). Choosing the wedge argument at 1751 leaves it at 60 until Osman
+agrees to meet outside Sophanem (1762). The earlier playthrough below describes the old timing.
+
+These two talks stop if the player leaves or another window replaces them. That rule and using
+the same timing on a retry are local choices. No public recording of those interruptions was
+used. The test in <code>server/tests/contact-talks.test.cjs</code> checks the outgoing stage and
+line together. Head animations, busy timing and the extra exit option at 1639 remain open.
+
 ## Findings
 
 - **fixed (2026-12-09)** Cut-scene 1, the bridge (capture ticks 942-986), now plays in a private

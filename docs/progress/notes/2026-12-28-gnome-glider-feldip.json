@@ -1,0 +1,160 @@
+{
+  "item": "World, NPCs & transport/Gnome gliders",
+  "note": "2026-12-28, branch fix/gnome-gliders-rsprox-parity: both routes to Feldip Hills now accept One Small Favour stage 200, as cache script 1288 and the Gnome glider Wiki page support. rsprox.com cc85f8366cbe4ddb8112c87238eb0a09 t3361-3365 and t3841-3845 shows both journeys, not the threshold. Tested at 195 and 200 in server/tests/gnome-glider-flights.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/gnome-glider-flights.test.cjs",
+    "server/plugins/world/data/gnome-gliders.json"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "add-world-definitions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:934db137fcb04a1a8ab0ebbf05689bbc",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 442",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Al Kharid to Lemanto Andra, 138:10 t575, landing 3320,3430 t576 and previous destination 3 t578."
+            ]
+          },
+          {
+            "id": "rsprox.com:0871a3367bd54351a5d6c05691d4ba4a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 511",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Journey 32771 t314 lands at 3320,3431 t315."
+            ]
+          },
+          {
+            "id": "rsprox.com:f945ea9f5c7c4cdc9a303f3ade78e181",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 341",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Button 138:10 t2252 lands at 3320,3431 t2253."
+            ]
+          },
+          {
+            "id": "rsprox.com:0daff34962854f5ab429e89b6df20011",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Journey 32768 t1824 lands at 2465,3500 on plane 3 t1825."
+            ]
+          },
+          {
+            "id": "rsprox.com:1a3336b2102048e98c631b205c0d6f1e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 518",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Journey 1 lands at 2972,2969 t9078 and 2970,2969 t10358."
+            ]
+          },
+          {
+            "id": "rsprox.com:ac70a36141c8469eadc945349f92b911",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Tree to Karamja, button 138:16 t594, landing 2971,2968 t595, fade-in t598 and close t599."
+            ]
+          },
+          {
+            "id": "rsprox.com:3038ef54154c46ea9989051591be23bb",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Al Kharid to White Wolf Mountain via 138:7 t13877, landing 2851,3497 t13878 and close t13881."
+            ]
+          },
+          {
+            "id": "rsprox.com:2d599546cf384c9abd116c85896e6256",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 436",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "138:13 t2430, journey 16386 t2431, landing 3285,3212 t2432, previous destination 2 t2435 and close t2436."
+            ]
+          },
+          {
+            "id": "rsprox.com:4541e88de9f348c096650a308c9ef565",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 390",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Option 4 at t2773, journey 32772 at t2779, landing 2849,3498 at t2780 and close t2787."
+            ]
+          },
+          {
+            "id": "rsprox.com:d84ce3d49fd646b3863963e1fb568f2a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 610",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Button 138:21 t10498, landing 2548,2971 at t10499, previous destination 5 t10501 and close t10502."
+            ]
+          }
+        ],
+        "notes": "Seven stops and the one-way Digsite route agree with the Gnome glider Wiki. The server uses a fixed tile at each stop. The map draws the journey from varp 153.",
+        "uncovered": [
+          "The landing distribution varies in captures. Ape Atoll arrivals and all pilot variants still need comparison."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:cc85f8366cbe4ddb8112c87238eb0a09",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 346",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Al Kharid to Feldip Hills via 138:21 at t3361-3365 and journey 32773 without a map choice at t3841-3845. Landings vary at t3362 and t3842."
+            ]
+          }
+        ],
+        "notes": "Script 1288 shows Feldip Hills at varp 416 >= 200. Both routes use that stage.",
+        "uncovered": [
+          "The exact Feldip Hills unlock stage is cache-derived and needs live confirmation.",
+          "The Grand Tree refusal wording, outbound pilot availability, Ape Atoll and league restrictions need capture checks. Military flights and the Grand Tree escape belong to separate quest handlers."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

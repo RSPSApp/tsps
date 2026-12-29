@@ -144,6 +144,59 @@ test("Aggie bleaches the mail and the box shows it white", async (t) => {
   assert.equal(h.shown(f), null, "the talk is over");
 });
 
+test("passing Bighead's test ends the same talk with the pass line, straight after the victory line (1694 t1219-t1220)", async (t) => {
+  const f = actor(t, { stage: 28, at: [3744, 4327, 0] });
+  const bighead = [...core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === BIGHEAD);
+  assert.ok(bighead, "Bighead is spawned for the talk");
+  const said = await h.converse(f, () => h.talk(f, bighead), [
+    "I understand Big High War God.", "True.", "Big High War God commands it.", "False.",
+    "Goblins not mighty warriors before he chose us.", "False.", "That one of the commandments.",
+    "Lead goblins to victory over whole world.",
+  ]);
+  const victory = said.findIndex((line) => line.includes("war will end in victory and victory last forever!"));
+  assert.ok(victory >= 0, said.join("\n"));
+  assert.match(said[victory + 1] ?? "", /You have passed test\. Now I answer your questions\./,
+    "the pass line follows the victory line in the same talk, with no new click");
+  assert.equal(h.stage(f), 30, "passing the test advances to STAGE_TEST");
+  await h.talk(f, bighead);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.notEqual(h.shown(f)?.text, "You have passed test. Now I answer your questions.",
+    "the next talk goes straight to the questions");
+});
+
+test("the first Bighead talk at stage 28 still offers Where Zanik? (the quiz branch must not consume it)", async (t) => {
+  const f = actor(t, { stage: 28, at: [3744, 4327, 0] });
+  f.player.setAttribute("quest.land_of_the_goblins.bits", 1 << 16); // BIT_ASK_ABOUT_ZANIK
+  const bighead = [...core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === BIGHEAD);
+  assert.ok(bighead, "Bighead is spawned for the talk");
+  const said = await h.converse(f, () => h.talk(f, bighead), ["She Dorgeshuun goblin."]);
+  assert.ok(said.some((line) => line.includes("Where Zanik?")), said.join("\n"));
+  assert.ok(said.some((line) => line.includes("Zanik? Who is Zanik?")), said.join("\n"));
+  assert.equal(h.stage(f), 28, "the first talk does not start the quiz");
+});
+
+test("closing the dialogue on the pass line keeps the completed test (stage 30)", async (t) => {
+  const f = actor(t, { stage: 28, at: [3744, 4327, 0] });
+  const bighead = [...core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getId() === BIGHEAD);
+  assert.ok(bighead, "Bighead is spawned for the talk");
+  const picks = ["I understand Big High War God.", "True.", "Big High War God commands it.", "False.",
+    "Goblins not mighty warriors before he chose us.", "False.", "That one of the commandments.",
+    "Lead goblins to victory over whole world."];
+  await h.talk(f, bighead);
+  for (let idle = 0, i = 0; i < 300 && idle < 4; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.text?.includes("You have passed test. Now I answer your questions.")) {
+      await f.connection.dispatch([{ type: "interface_close" }]);
+      break;
+    }
+    if (line.who === "menu") { await h.choose(f, picks.shift()); continue; }
+    await h.continueLine(f);
+  }
+  assert.equal(h.stage(f), 30, "the completion action ran before the pass line, so Escape keeps it");
+});
+
 test("High Priest Bighead stands at 3744,4328", async (t) => {
   const f = actor(t, { stage: TEMPLE_STAGE, at: [3744, 4310, 0] });
   const [bighead] = [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && npc.getId() === BIGHEAD);

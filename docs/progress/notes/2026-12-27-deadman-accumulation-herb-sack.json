@@ -1,4 +1,0 @@
-{
-  "item": "Account types & game modes/Deadman Mode",
-  "note": "2026-12-27, branch fix/deadman-accumulation-herb-sack: Accumulation's extra harvest and resources go into an open herb sack, coal bag, fish barrel, log basket, gem bag or gem pouch with room, with their experience, instead of being cut to what the inventory holds (Wiki, Accumulation charm: resources \"are tripled\"; Herb sack: an open sack stores herbs harvested from patches). Stockpiling's notes stay out of them while the inventory has room for the note. Checked by server/tests/deadman-charms-drops.test.cjs. Task statuses unchanged."
-}

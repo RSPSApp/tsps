@@ -83,7 +83,7 @@ const YANILLE_HOUSE_PORTAL_LOCATION = { x: 2542, y: 3097, z: 0 };
 const YANILLE_HOUSE_PORTAL_FOOTPRINT = api.core.CacheDefinitions.getObject(YANILLE_HOUSE_PORTAL_ID);
 const ARDOUGNE_HARD_POH_TASK = "enter-your-poh-from-yanille";
 const HOUSE_PORTAL_IDS = [...Estate.HOUSE_LOCATIONS.map(location => location.portal), DIARY_PORTAL_ID];
-const EXIT_PORTAL_ID = Ids.loc("poh_exit_portal");
+const EXIT_PORTAL_IDS = [Ids.loc("poh_exit_portal"), Ids.loc("poh_exit_portal_wilderness")];
 const HOUSE_LOCKED_VARBIT = Ids.varbit("poh_house_locked");
 const GARDEN_CENTERPIECE_HOTSPOT_ID = Ids.loc("poh_crude_garden_1"); // the garden's centrepiece space
 const ROOM_DOOR_HOTSPOT_IDS = [...new Set([...Data.ROOM_DOOR_HOTSPOT_IDS, ...Estate.HOUSE_STYLES.flatMap(style => style.doorHotspots)])];
@@ -1194,6 +1194,12 @@ function isSeated(player) {
   return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.sitting ? seat.location : seat.front);
 }
 
+/** On a POH chair tile in the seated pose (not the Sit down emote). */
+function isSittingOnChair(player) {
+  const seat = seatedPlayers.get(player);
+  return !!seat?.sitting && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.location);
+}
+
 /** "avas-device:drop": an Ava's device can't leave its find in building mode or by a seat (Wiki: Ava's device). */
 function refuseDeviceDrop(request) {
   if (isBuildingMode(request.player) || isSeated(request.player)) request.refused = true;
@@ -2102,17 +2108,32 @@ function overlayLoc(id, location, type, face) {
   return new GameObject(id, location.clone(), type, face, null);
 }
 
+function clearSeatStandIn(seat) {
+  if (seat.overlay && seat.house.standIns) seat.house.standIns.delete(seat.overlay);
+}
+
+/**
+ * A taken seat swaps to its invisible loc for every occupant. The ready pose holds the
+ * seat model in the weapon hand, so the furniture loc has to leave every client
+ * (rsprox.net 257 tick 5675 and 262 tick 1001 for a watched parlour chair; 3951 ticks 38
+ * and 149 for a garden bench). The stand-in is what a later entrant, or a furniture
+ * redraw, is sent after the real loc.
+ */
 function swapSeatLoc(seat, id) {
   const drawn = drawnSeat(seat);
   if (!drawn) return;
+  clearSeatStandIn(seat);
   seat.overlay = overlayLoc(id, drawn.getLocation(), drawn.getType(), drawn.getFace());
+  if (seat.house.standIns) seat.house.standIns.add(seat.overlay);
   showHouseLoc(seat.house, seat.overlay);
 }
 
 function restoreSeatLoc(seat) {
+  clearSeatStandIn(seat);
   const drawn = drawnSeat(seat);
   if (drawn) showHouseLoc(seat.house, drawn);
   if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+  seat.overlay = null;
 }
 
 /** Live exactmove angle is the seat face times 512 (257 ticks 114 and 526, 275 tick 7086, 2860 tick 3712). */
@@ -2258,6 +2279,8 @@ function processChair(player) {
     if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
   } else if (seat.settled) {
     player.setForceMovement(null);
+    // A redraw sends the real seat, then the stand-in. Send the invisible loc again so
+    // every occupant, including the sitter, keeps the furniture hidden.
     if (seat.overlay) showHouseLoc(seat.house, seat.overlay);
     else if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
   }
@@ -2615,9 +2638,9 @@ function attach(api) {
   api.onObjectThirdClick(HOUSE_PORTAL_IDS, enterBuildingHouse);
   api.onObjectFourthClick(HOUSE_PORTAL_IDS, promptVisit);
   api.onObjectInteraction("House Advertisement", { View: showAdvertisements, "Add-House": offerAdvert, "Visit-Last": visitLastHouse });
-  api.onObjectFirstClick(EXIT_PORTAL_ID, leaveHouse);
-  api.onObjectSecondClick(EXIT_PORTAL_ID, toggleHouseLock);
-  api.onObjectThirdClick(EXIT_PORTAL_ID, removeAdvertisementAtPortal);
+  api.onObjectFirstClick(EXIT_PORTAL_IDS, leaveHouse);
+  api.onObjectSecondClick(EXIT_PORTAL_IDS, toggleHouseLock);
+  api.onObjectThirdClick(EXIT_PORTAL_IDS, removeAdvertisementAtPortal);
   api.registerCommand("house", houseCommand, PlayerRights.NONE, "Open your house options");
   api.registerCommand("hotspots", Commands.listHotspots, PlayerRights.DEVELOPER, "List the Construction hotspots in the room you stand in");
   api.registerCommand("housemats", Commands.houseMaterials, PlayerRights.DEVELOPER, "Spawn the materials to build a piece of furniture or a room");
@@ -2673,6 +2696,7 @@ function attach(api) {
   api.onPlayerMapSquareChange(recordRegionVisit);
   api.onPlayerDisconnect(logoutHouse);
   api.onPlayerLogout(logoutHouse);
+  require("../../items/holidaytoys/Pelt.HolidayToys.js").setSittingOnChairCheck(player => isSittingOnChair(player) || Workbench.isSeated(player));
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, removeFurnitureNow, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, removeFurnitureNow, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, isSittingOnChair, attach });

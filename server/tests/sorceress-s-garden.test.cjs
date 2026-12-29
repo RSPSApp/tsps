@@ -45,6 +45,7 @@ function player({ level = 99, items = {}, name = "tester" } = {}) {
   const inventory = new Map(Object.entries(items).map(([id, amount]) => [Number(id), amount]));
   const p = {
     messages: [],
+    sounds: [],
     xp: [],
     moves: [],
     builder: null,
@@ -69,7 +70,7 @@ function player({ level = 99, items = {}, name = "tester" } = {}) {
       },
     }),
     getPacketSender() {
-      const sender = new Proxy({}, { get: () => () => sender });
+      const sender = new Proxy({ sendSoundEffect: (id) => p.sounds.push(id) }, { get: (target, key) => target[key] ?? (() => sender) });
       return sender;
     },
     sendMessage: (message) => p.messages.push(message),
@@ -142,6 +143,9 @@ test("a safe pick grants exactly one sq'irk, its Farming XP and sends the player
   assert.equal(xpOf(p, core.Skill.FARMING), 30);
   assert.equal(xpOf(p, core.Skill.THIEVING), 0);
   assert.deepEqual(p.moves.map((at) => [at.getX(), at.getY()]), [[2911, 5470]]);
+  // rsprox 227/01863 ticks 3134-3143: synth 3407, then the elemental-force line as the picker is put out.
+  assert.deepEqual(p.sounds, [3407]);
+  assert.deepEqual(p.messages, ["An elemental force emanating from the garden teleports you away."]);
   // Wiki (Rocky): Sq'irk tree 10,339, rolled on picking a fruit.
   assert.deepEqual(petRolls.filter((r) => r.player === p).map((r) => [r.skill, r.petBase]), [[core.Skill.THIEVING, 10339]]);
 

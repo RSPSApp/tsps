@@ -1,4 +1,0 @@
-{
-  "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-27, branch parity/quests-corsair-rocks: the rocks between the Corsair Cove Resource Area and the Feldip hunter area are climbed as recorded, both ways (rsprox capture 355: the turn west, the spam line, sound, sequence 1148 with a 4-tick exact move, and 2 Agility XP on landing), instead of a silent walk up and a silent climb down. The way up needs Haris's permission, as the Wiki says, and the route planner knows it. Not recorded: a start from beside the rocks and the refusals (without Haris's permission: the box his dungeon pillars give, ours). Verified by server/tests/agility.test.cjs, server/tests/corsair-cove-rocks.test.cjs and in game; details in docs/agility-shortcuts.md. Task statuses are unchanged."
-}

@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Spell teleports",
-  "note": "2026-12-28, fix/minigame-list-checks: a pick from the minigame teleport list passes the same checks as the Grouping tab's Teleport: the 20-minute cooldown, the world's rules and the teleport rules. Verified by a test of each. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/interface/MinigameTeleports.plugin.js",
-    "server/tests/minigame-teleports.test.cjs"
-  ]
-}

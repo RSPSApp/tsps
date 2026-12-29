@@ -61,6 +61,15 @@ const LAND_OF_THE_GOBLINS_MAGE_STAGES = new Set([12, 14]);
 const afterMakeover = new WeakMap();
 /** Saved while a new account still has its character to design, so a logout there brings the designer back. */
 const DESIGN_PENDING_ATTRIBUTE = "makeover-mage:first-design-pending";
+/**
+ * Why the designer is open: "makeover" for a Makeover Mage session, "creation" for a new
+ * account's first design. Only a makeover confirm answers "Your changes have been applied!"
+ * (rsprox 1552, rev 224: Mage Apply at t51; account-creation confirms are silent, Grid
+ * Master rsprox 3275 t36). Recorded on open, persisted across a logout in the designer,
+ * and reset when the design finishes.
+ */
+const DESIGN_PURPOSE_ATTRIBUTE = "makeover-mage:design-purpose";
+const APPLIED_LINE = "Your changes have been applied!";
 /** Set while the account still sets its first name; that screen opens the designer itself (TutorialScreen.DisplayName). */
 const NAME_PENDING_ATTRIBUTE = "display-names:first-name-pending";
 /** Logging back in to the designer, until it is up. */
@@ -74,6 +83,7 @@ function openFromTranscript(event) {
   event.handled = true;
   event.wait = (resume) => {
     afterMakeover.set(event.player, resume);
+    event.player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, "makeover");
     openMakeoverInterface(event.player);
   };
 }
@@ -248,9 +258,12 @@ function setBodyType(player, gender) {
   });
 }
 
+// Confirming answers "Your changes have been applied!" (rsprox 1552, rev 224, t51; the
+// packet path in ChangeAppearancePacketListener sends the same line).
 function confirmDesign(player) {
   const resume = afterMakeover.get(player);
   afterMakeover.delete(player);
+  if (player.getAttribute(DESIGN_PURPOSE_ATTRIBUTE) === "makeover") player.sendMessage(APPLIED_LINE);
   player.getPacketSender().sendInterfaceRemoval();
   player.getAppearance().setCanChangeAppearance(false);
   pluginApi.emitCustomEvent?.("appearance:confirmed", { player });
@@ -269,6 +282,7 @@ function initialDesign(login) {
     const request = { player, handled: false };
     pluginApi.emitCustomEvent?.("account:initial-design", request);
     if (request.handled) return;
+    player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, "creation");
     if (!skipped.has(player)) player.setAttribute(DESIGN_PENDING_ATTRIBUTE, true);
     const naming = { player, login, handled: false, then: () => openMakeoverInterface(player) };
     pluginApi.emitCustomEvent?.("account:initial-name", naming);
@@ -290,6 +304,7 @@ function resumeDesign({ player, isNewAccount }) {
 
 function designDone({ player }) {
   resuming.delete(player);
+  player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, "");
   if (player.getAttribute(DESIGN_PENDING_ATTRIBUTE) === true) player.setAttribute(DESIGN_PENDING_ATTRIBUTE, false);
 }
 
@@ -381,12 +396,16 @@ function canOpenMakeover(player, combatFactory) {
 
 function openMakeover({ player }) {
   afterMakeover.delete(player);
+  player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, "makeover");
   return openMakeoverInterface(player);
 }
 
 /** The makeover interface's "Body types" category (plugins/npcs/Makeover.plugin.js). */
-function openFromMakeover({ player }) {
+function openFromMakeover({ player, purpose }) {
   afterMakeover.delete(player);
+  // Onboarding callers (Grid Master, display-name recovery) pass "creation" explicitly;
+  // the Body-types handoff passes "makeover", which is also the default for older emitters.
+  player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, purpose === "creation" ? "creation" : "makeover");
   openMakeoverInterface(player);
 }
 
@@ -410,6 +429,7 @@ module.exports = {
     // A new account designs its character first, as in OSRS (there is no welcome screen for it).
     // The login hook runs just before the gameframe is sent: mount the modal after it.
     api.persistAttribute(DESIGN_PENDING_ATTRIBUTE, false);
+    api.persistAttribute(DESIGN_PURPOSE_ATTRIBUTE, "");
     api.onPlayerLogin(initialDesign);
     api.onPlayerLogin(resumeDesign);
     api.onCustomEvent("appearance:confirmed", designDone);
@@ -426,6 +446,7 @@ module.exports = {
           return true;
         }
         afterMakeover.delete(player);
+        player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, "makeover");
         return openMakeoverInterface(player);
       }, undefined, "Change your appearance");
     }

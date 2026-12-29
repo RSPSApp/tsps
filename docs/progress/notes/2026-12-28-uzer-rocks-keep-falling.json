@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Shadow of the Storm",
-  "note": "2026-12-28, fix/uzer-rocks-keep-falling: During the storm, rocks fell once after a climb down and never on a player who stayed in the temple after the first climb was stopped. They now keep falling, 1 damage each and with no message after the first, until the player leaves. Recorded: rsprox 243/971697 ticks 13976, 13996, 14001 and 14031 on one player who stayed below. Verified by the `shadow-of-the-storm*` test files: 246 passed on 1a6da43b23 with this fix and unrelated ones that touch other files. The new check was corrected after that run, and its file ran again: 33 passed, 0 failed. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/ShadowOfTheStorm.Quest.js",
-    "docs/quests/shadow-of-the-storm/README.md",
-    "server/tests/shadow-of-the-storm-scenes.test.cjs"
-  ]
-}

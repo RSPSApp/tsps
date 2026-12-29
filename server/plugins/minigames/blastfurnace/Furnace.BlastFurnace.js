@@ -5,6 +5,7 @@
  * level 60 also pay the foreman 2,500 coins for ten minutes. Behaviour comes from the OSRS Wiki
  * and transcripts; docs/blast-furnace.md distinguishes verified rules from timing estimates.
  */
+const { taken } = require("../../world/Landing");
 const Smithing = require("../../skills/Smithing.plugin");
 const Machinery = require("./Machinery.BlastFurnace");
 
@@ -72,6 +73,7 @@ let core;
 let pluginApi;
 let ORES = [];
 let BARS = [];
+let TAKE_ORDER = [];
 const inRoom = new Set();
 /** Online conveyor NPCs; each load is also saved on its owner's furnace state. */
 const belt = [];
@@ -121,8 +123,10 @@ function init(api) {
       ...recipe,
       varbit: barVarbits.get(recipe.barId),
       ingredients: recipe.ingredients.map(([id, amount]) => [id, id === Items.COAL ? amount / 2 : amount]),
-    }))
-    .sort((a, b) => usesCoal(b) - usesCoal(a));
+    }));
+  // Take offers iron before steel (rev 242 e5f91789 t170), even though steel gets the coal first.
+  TAKE_ORDER = BARS.map((bar) => bar.barId);
+  BARS.sort((a, b) => usesCoal(b) - usesCoal(a));
 }
 
 function usesCoal(bar) {
@@ -228,6 +232,7 @@ function enterRoom({ player }) {
 }
 
 function leaveRoom({ player }) {
+  cancelTake(player);
   inRoom.delete(player);
   waitingToTake.delete(player);
   Machinery.leave(player);
@@ -235,6 +240,7 @@ function leaveRoom({ player }) {
 }
 
 function logout({ player }) {
+  cancelTake(player);
   inRoom.delete(player);
   Machinery.leave(player);
   pouring.delete(player);
@@ -296,12 +302,22 @@ function askAmount(player, title, then) {
   player.getPacketSender().sendEnterAmountPrompt(title);
 }
 
+const COFFER_SOUND = 2115;
+/** The deposit box's coin pile: coins_100, the obj live draws whatever the total. */
+const COINS_100 = 1001;
+
 function depositCoins(player, amount) {
   const count = Math.min(amount, coins(player));
   if (!(count > 0)) return;
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, count);
   stateOf(player).coffer += count;
   syncCoffer(player);
+  // A deposit sounds synth 2115 and shows the new total in an item box with coins_100 (1001):
+  // rsprox.com a9829b21d13e470c8fb74998389a0c03 t792, aaf0f478a9954e2ea02b5c8ce10c21a0 (rev 241).
+  player.getPacketSender().sendSound(COFFER_SOUND);
+  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
+    COINS_100, `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`)));
 }
 
 function withdrawCoins(player, amount) {
@@ -533,6 +549,36 @@ function barsComing(player) {
     bar.ingredients.every(([id, amount]) => (ores[id] ?? 0) >= amount));
 }
 
+/** A skillmulti reply is routed before dialogue hooks. Retire only our own menu before that dispatch. */
+const takeMenus = new Map();
+const RUN_TOGGLE = 173;
+const CHATBOX_TARGET = (162 << 16) | 568;
+
+function cancelTake(player) {
+  const entry = takeMenus.get(player);
+  if (!entry) return;
+  takeMenus.delete(player);
+  if (player.getCreationMenu() !== entry.menu) return;
+  const sender = player.getPacketSender();
+  if (sender.getSubInterfaceAt(CHATBOX_TARGET) === entry.mount) sender.closeCreationMenu();
+  else player.setCreationMenu(null); // A replacement dialogue already owns the chatbox.
+}
+
+function checkTake({ player, packet }) {
+  const entry = takeMenus.get(player);
+  if (!entry) return;
+  const sender = player.getPacketSender();
+  if (!player.isRegistered() || taken(player) || player.getForceMovement() != null ||
+      player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT) ||
+      player.getTeleportSerial() !== entry.serial || !player.getLocation().equals(entry.tile) ||
+      sender.getInterruptibleInterfaceOpens() !== entry.opens || sender.hasInputPrompt() ||
+      (packet?.type === "varp_transmit" && packet.varpId === RUN_TOGGLE)) cancelTake(player);
+}
+
+function stopTakes() {
+  for (const player of takeMenus.keys()) cancelTake(player);
+}
+
 function takeBars({ player }) {
   const state = stateOf(player);
   const coming = !Object.values(state.bars).some((count) => count > 0) && barsComing(player);
@@ -548,7 +594,7 @@ function takeBars({ player }) {
     }
     cool(player);
   }
-  const bars = BARS.filter((bar) => (state.bars[bar.barId] ?? 0) > 0).map((bar) => bar.barId);
+  const bars = TAKE_ORDER.filter((id) => (state.bars[id] ?? 0) > 0);
   if (!bars.length) {
     setDispenser(player, DISPENSER_EMPTY);
     statement(player, "The dispenser doesn't contain any bars.");
@@ -561,9 +607,15 @@ function takeBars({ player }) {
   const maxAmount = Math.min(player.getInventory().getFreeSlots(), Math.max(...bars.map((id) => state.bars[id])));
   // rsprox rev 241/242: "What would you like to take?" when several metals wait (1001645 tick 168).
   const title = bars.length > 1 ? "What would you like to take?" : "How many would you like to take?";
-  player.getPacketSender().sendCreationMenu(new core.CreationMenu(title, bars, {
+  const menu = new core.CreationMenu(title, bars, {
     execute: (barId, amount) => take(player, barId, amount),
-  }, { mode: 17, maxAmount }));
+  }, { mode: 17, maxAmount, onClose: () => takeMenus.delete(player) });
+  const sender = player.getPacketSender();
+  sender.sendCreationMenu(menu);
+  if (player.getCreationMenu?.() === menu) {
+    takeMenus.set(player, { menu, serial: player.getTeleportSerial(), tile: player.getLocation().clone(),
+      opens: sender.getInterruptibleInterfaceOpens(), mount: sender.getSubInterfaceAt(CHATBOX_TARGET) });
+  }
 }
 
 function take(player, barId, amount) {
@@ -719,6 +771,7 @@ function tickCoffers() {
 
 /** Dispensers before the belt, so bars poured this tick start counting next tick. */
 function tick() {
+  for (const player of takeMenus.keys()) checkTake({ player });
   Machinery.tick();
   tickCoffers();
   tickDispensers();
@@ -752,6 +805,9 @@ function attachFurnace(api) {
   registerArea();
   api.persistAttribute(STATE_ATTRIBUTE);
   api.onServerStartup(start);
+  api.onServerShutdown(stopTakes);
+  api.onCustomEvent("player:input", checkTake);
+  api.onCustomEvent("interface:opened", checkTake);
   api.onPlayerLogout(logout);
   api.onObjectInteraction("Stairs", { "Climb-down": stairs, "Climb-up": stairs });
   api.onObjectInteraction("Gate", { Open: openAnvilGate });
@@ -780,4 +836,4 @@ function attachFurnace(api) {
 }
 
 module.exports = attachFurnace;
-module.exports._test = { init, tick, stateOf, putOre, smelt, takeBars, take, fillBucket, foremanCondition, foremanPaid, enterRoom, leaveRoom, logout, coolWithWater, stairs, checkPot, useOreOnBelt, checkDispenser };
+module.exports._test = { init, tick, stateOf, putOre, smelt, takeBars, take, fillBucket, foremanCondition, foremanPaid, enterRoom, leaveRoom, logout, coolWithWater, stairs, checkPot, useOreOnBelt, checkDispenser, depositCoins };

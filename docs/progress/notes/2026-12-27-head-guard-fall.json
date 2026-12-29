@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Beneath Cursed Sands",
-  "note": "2026-12-27, branch fix/head-guard-fall: the Head Menaphite Guard falls with human_death_loop (9101) and sound 512 instead of the ordinary silent death, lies until the next scene's copy takes him, and the other guard's fall plays area sound 512 (rsprox 227/00101). Task statuses unchanged.",
-  "implementedIn": [
-    "server/data/definitions/npc-combat-defs.json",
-    "server/plugins/quests/beneathcursedsands/Scenes.BeneathCursedSands.js",
-    "server/tests/beneath-cursed-sands-capture.test.cjs"
-  ]
-}

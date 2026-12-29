@@ -19,7 +19,7 @@ let dwarfOperated = true;
 let playerIndex = 0;
 let nativeRun = false, mockApi;
 const prompts = [];
-const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser } = BlastFurnace._test;
+const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser, depositCoins } = BlastFurnace._test;
 before(async () => {
  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(process.cwd());
  PluginManager.getCoreApi().RegionManager.init();
@@ -116,7 +116,7 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
       } });
       return sender;
     },
-    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.statement = chain.getDialogues().get(0)?.getText(); } }),
+    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.statement = chain.getDialogues().get(0)?.getText(); p.statementItem = chain.getDialogues().get(0)?.getItemId?.(); } }),
     sendMessage: (message) => p.messages.push(message),
     performAnimation() {},
   };
@@ -1127,6 +1127,21 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 0);
     assert.ok([gain(65), gain(77.5)].includes(xp(p) - before), "one bonus for one eligible bar; allocation order is a TSPS choice");
   });
+});
+
+// Coffer deposit, rsprox.com a9829b21d13e470c8fb74998389a0c03 t792 (41,000 deposited): synth 2115 and
+// an item box (coins_100) with the new total.
+test("a coffer deposit sounds 2115 and shows the new total; no coins means neither", () => {
+  const p = player({ items: { [ItemIds.COINS]: 41000 } });
+  stateOf(p).coffer = 1000;
+  depositCoins(p, 41000);
+  assert.equal(stateOf(p).coffer, 42000);
+  assert.deepEqual(p.sounds, [2115]);
+  assert.equal(p.statement, "The coffer now contains 42,000 coins.");
+  assert.equal(p.statementItem, 1001);
+  depositCoins(p, 10);
+  assert.deepEqual(p.sounds, [2115]);
+  assert.equal(p.dialogues, 1);
 });
 
 // RSProx 105653, 3278 and 1757 agree on every dwarf's tile, facing and wander box. The Wiki tiles had

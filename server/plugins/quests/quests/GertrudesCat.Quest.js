@@ -702,7 +702,7 @@ module.exports = function registerGertrudesCatQuest(api) {
       event.handled = true;
       player.performAnimation(new Animation(seq(PICKUP_SEQ)));
       handOver(player, () => {
-        if (itemId === MILK_ITEM_ID) player.getInventory().adds(BUCKET_ITEM_ID, 1);
+        if (itemId === MILK_ITEM_ID) giveReward(player, BUCKET_ITEM_ID, 1);
         if (quest.getStage(player) === STAGE_PAID_BOY) quest.setStage(player, STAGE_GAVE_MILK);
       }, fluffs, MILK_VARIANT);
       return;

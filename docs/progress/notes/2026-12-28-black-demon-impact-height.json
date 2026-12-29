@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Magic",
-  "note": "2026-12-28, fix/black-demon-impact-height: the standard spells' impacts show at live's height, 124, instead of 100 (0 for Crumble Undead, Vulnerability, Enfeeble, Iban Blast and Magic Dart); Saradomin Strike at 128 and Claws of Guthix at 96 instead of 0. On a black demon a standard-book spell's splash, and its impact if that is at 124 elsewhere, show at 248, on a bull shark and an eagle ray at 20 and on an osprey at 210; Confuse and Weaken land and splash at 200 on every other monster, and the Catablepon's Weaken at 200 on a player, as recorded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts",
-    "server/src/main/typescript/elvarg/game/content/combat/method/impl/MagicCombatMethod.ts",
-    "server/data/definitions/spell-impact-heights.json"
-  ]
-}

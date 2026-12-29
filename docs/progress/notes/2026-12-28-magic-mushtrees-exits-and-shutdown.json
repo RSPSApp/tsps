@@ -1,0 +1,60 @@
+{
+  "item": "World, NPCs & transport/Magic mushtrees",
+  "note": "2026-12-28, Magic Mushtrees retires displaced menus and releases owned crawl state on interruption or shutdown.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "branch fix/magic-mushtrees-rsprox-parity",
+          "date": "2026-12-28"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:80a088344f3443b8a83f25b6a623ee8d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 504",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Using loc 30924 at Mushroom Meadow (3674,3871,0) and choosing button2 (608:8) lands at Verdant Valley (3760,3758,0) three ticks after crawl start (t9966-9974, t16965-16972)."
+            ]
+          },
+          {
+            "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 490",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "608:8 pause t1056, crawl t1057, move to Verdant Valley (3760,3758,0) t1060 (+3), fade-in t1061 and close t1063."
+            ]
+          },
+          {
+            "id": "rsprox.com:832babad1e2b4c2d95c87d16d32050e7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Using loc 30924 at Mushroom Meadow (3674,3871,0) and choosing button2 (608:8) lands at Verdant Valley (3760,3758,0) three ticks after crawl start (t1346-1353)."
+            ]
+          }
+        ],
+        "notes": "608:8 from Mushroom Meadow lands at Verdant Valley (3760,3758,0) three ticks after crawl start. Interruption handling is defensive server behaviour.",
+        "uncovered": [
+          "The other three routes were not seen in the scanned opens.",
+          "Current-tree and undiscovered clicks remain unverified in decoded captures. Submission 3034 indexes the current-tree line only.",
+          "Menu replacement, interrupted crawls and called-off shutdown lack live verification."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

@@ -28,6 +28,10 @@ const SNOWFALL_SPOTANIM = "gublinch_snow_spell";
 const SNOWFALL_HEIGHT = 100;
 const SNOWFALL_SOUND = 3295;
 const SNOWFALL_SOUND_RADIUS = 3;
+/** Wiki sound list: gublinch_make_snowball. The making sequence has no frame sound (cache rev 243).
+ * rsprox 227/238 shows other players gathering with no area sound, so the gatherer hears a private synth.
+ * No recording has the local Take, so the synth packet itself is uncaptured. */
+const MAKE_SOUND = 3287;
 const MESSAGE = "You made some snow fall!";
 const HAT_REFUSAL = "This is not an appropriate place to play with your hat!";
 const SCENERY_TYPES = [10, 11];
@@ -112,7 +116,11 @@ function take({ player, object }) {
   const seq = core.CacheDefinitions.getSeqId("gub_xmas_human_snowball_making");
   let tick = 0;
   let animation = null;
-  const animate = () => { animation = new core.Animation(seq); player.performAnimation(animation); };
+  const animate = () => {
+    animation = new core.Animation(seq);
+    player.performAnimation(animation);
+    player.getPacketSender().sendSound(MAKE_SOUND, 1, 0);
+  };
   const task = new (class extends core.Task {
     constructor() { super(1, player.getIndex(), false); }
     execute() {

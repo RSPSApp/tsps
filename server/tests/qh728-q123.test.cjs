@@ -111,6 +111,9 @@ function makePlayer() {
     sendVarbit(id, value) { varbits.set(id, value); log.push(['sendVarbit', id, value]); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
     getVarp() { return 0; },
+    // Nothing is open: a timed line of Savant's is shown only then.
+    getChatboxGroupId() { return -1; },
+    getOpenSubInterfaces() { return []; },
   }, { get: (target, prop) => (prop in target ? target[prop] : () => sender) });
   return {
     attrs, items, bank, messages, moves, skills, equipment, log, varbits,
@@ -131,6 +134,7 @@ function makePlayer() {
     }),
     getUsername: () => 'qh728-q123', getDisplayName: () => 'qh728-q123',
     getPrivateArea: () => null,
+    getInterfaceId: () => -1,
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,

@@ -1,0 +1,40 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-28, branch fix/forgettable-tale-rsprox-parity: Rind offers his letter first. Elstan requires acceptance through handover and refuses a closed or harvested delivery. The pre-plant offer and reward, interrupted yes and combined-menu handoff are local choices. A direct visit to Khorvak shows the schematics question (rsprox.com 0aa6caa37b274465b89edc1f63b2a2e1 t2957-2958). The public samples checked did not show the combined menu, letter, lost-seed replacement or low-level refusals. Stage 5 recovery from main remains covered. The Wiki (revid 15413443) places the boostable 17 Farming and 22 Cooking requirements at the activities. Verified by the listed tests. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ForgettableTale.Quest.js",
+    "server/tests/forgettable-tale-talks.test.cjs",
+    "server/tests/forgettable-tale-old-saves.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "uncovered": [
+          "Ours by the Wiki (Forgettable Tale..., revid 15413443): the two quests are asked for at the start; 22 Cooking and 17 Farming are not, and are asked for at the vat and as the seeds are planted, a boost counting. No public recording read has a player without any of them, and the refusals' words are ours."
+        ],
+        "notes": "The boostable 17 Farming and 22 Cooking gates apply at planting and brewing. Neither blocks acceptance."
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "uncovered": [
+          "Local choices include the handoff from the combined menu to Between a Rock..., Rind offering the letter and paying before planting, and an interrupted yes leaving the offer open until handover. The drunken dwarf replaces lost seeds until planting, one per talk."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 512",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Direct click on Khorvak 4895 at t2957 and the schematics question at t2958 in Between a Rock... Only direct entry is shown."
+            ]
+          }
+        ],
+        "notes": "An absent letter state differs from acceptance (0). Elstan requires an accepted delivery at stage 5 or 6 through handover. Refusal (2), payment (3) and harvest end eligibility. I shows direct schematics entry only."
+      }
+    ]
+  }
+}

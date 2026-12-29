@@ -1,4 +1,0 @@
-{
-  "item": "Account types & game modes/Deadman Mode",
-  "note": "2026-12-27, branch fix/deadman-guarded-mode-flag: on permanent Deadman and Annihilation the guarded towns show their patrolling level-1337 guards. A Deadman login sends deadman_guarded_mode (varbit 12425), as all eleven Deadman recordings do (rsprox 223/1403, 236/3915, 241/911399 to 911427). Attacking such a guard says \"You probably don't want to do that.\" (241/911400 tick 93), except for a skulled player inside the town (Wiki: Guard (Deadman Mode)). Checked by server/tests/deadman-pvp-brackets-safezones.test.cjs, deadman-annihilation.test.cjs and the deadman-preparation tests. Task statuses unchanged."
-}

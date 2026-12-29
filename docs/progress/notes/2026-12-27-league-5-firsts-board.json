@@ -1,8 +1,0 @@
-{
-  "item": "Leagues/Leagues V - Raging Echoes",
-  "note": "2026-12-27, branch fix/league-5-firsts-board: The League Firsts board (55874) stands at 3223,3211 in Lumbridge Castle on a Raging Echoes world, as read there in rsprox 227/01718 and 227/02120. Verified by server/tests/league-firsts-board.test.cjs. Limits: its rotation is TSPS's; not looked at in a client. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/modes/league/Records.LeagueMode.js",
-    "server/tests/league-firsts-board.test.cjs"
-  ]
-}

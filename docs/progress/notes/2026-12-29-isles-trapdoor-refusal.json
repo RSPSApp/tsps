@@ -1,0 +1,35 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-29, branch fix/isles-trapdoor-refusal: a completed player clicking the eastern cave trapdoor (21584) now gets the caved-in refusal and stays outside (rsprox 3026 click t1593, line t1595, fris_quest 340 at login), instead of being sent straight to the cave's exit side. Scene entry and mid-quest straight-in entry are unchanged. Verified by server/tests/fremennik-isles-cave-entry.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
+    "server/plugins/quests/fremennikisles/CaveEntry.FremennikIsles.js",
+    "server/tests/fremennik-isles-cave-entry.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3026",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "fris_quest (3311) is 340 at login (quest complete). Clicking fris_troll_trapdoor_r2 (21584) at (2401,3889) at t1593: t1595 gamemessage The caves appear to have caved in after your great troll battle. You cannot get in! and no teleport."
+            ],
+            "excerptRef": "https://rsprox.net/download/3026"
+          }
+        ],
+        "notes": "Only the completed case is changed; the transports.json condition previously read as straight-in entry after the quest is contradicted by this capture.",
+        "uncovered": [
+          "Entry at stages 19-20 (trolls killed, head taken, quest not complete) is not recorded in this capture and is unchanged."
+        ]
+      }
+    ]
+  }
+}

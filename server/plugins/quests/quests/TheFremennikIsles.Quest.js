@@ -2299,7 +2299,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
-  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage,
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, isComplete: (player) => quest.isComplete(player), onSeen: publishStage,
     onOpen: (player) => player.getPacketSender().sendVarbit(VARBIT_TASK, TROLLS_TO_KILL) });
 
   const jesterShow = createPerformance(api, { onSuccess: performed });

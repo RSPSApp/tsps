@@ -23580,6 +23580,14 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
       if (prop === 'onNpcsInteraction') return (names, actions) => {
         for (const name of names) if (actions?.['Talk-to']) interactions.push({ name, action: actions['Talk-to'] });
       };
+      // Forgettable Tale plays its own people's talks through NpcDialogues, for their cancel.
+      if (prop === 'emitCustomEvent') return (name, event) => {
+        if (name === 'npc-dialogue:start') {
+          started.push({ npcId: event.npcId, page: event.variant.page, variant: event.variant.variant });
+          event.handled = true;
+        }
+        return target[prop]?.(name, event);
+      };
       return target[prop];
     },
   });
@@ -23601,6 +23609,8 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getAmount: () => 0 }),
+    getLocation: () => ({ clone() { return this; }, equals: () => true }),
+    getDialogueManager: () => ({ getOwner: () => undefined }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   const talk = (npcId, name) => {

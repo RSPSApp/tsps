@@ -6,6 +6,9 @@
  * the Brewing plugin's Keldagrim vat, the Red Axe tunnel sequence, the memory-wipe cutscene and the
  * reward.
  *
+ * Its talks end with their player (../forgettabletale/Talk.ForgettableTale.js) and have live's words where a recording has
+ * other ones than the transcript (../forgettabletale/Lines.ForgettableTale.js).
+ *
  * The stage numbers below are durable plugin stages. nativeProgress maps them to
  * the native cache phases; see docs/quests/native-quest-state-a.md.
  *
@@ -13,7 +16,7 @@
  * plugin's own; no cache consumer of 822 exists beyond the quest list. The sibling bits of
  * varp 521 are driven the way the cache expects:
  *   823 forget_farming (0-3 weeds->raked, 4-7 growing, 8 grown), 825 forget_boarding_removed,
- *   826/827/828 forget_seed2/3/4_given (rowdy/Gauss/Khorvak), 829/830/831 ..._told,
+ *   826/827/828 forget_seed2/3/4_given (rowdy/Gauss/Khorvak), 829/830/831 ..._told (he has been asked),
  *   833/834/835 forget_room2_bookcase/paper1/paper2, 837 forget_region_status,
  *   838 forget_beer_given. The Keldagrim vat and barrel (736 brewing_vat_varbit_1, 738
  *   brewing_barrel_varbit_1) are the Brewing plugin's: the quest allows the Kelda hops in and gives
@@ -40,7 +43,7 @@
  *    carried or banked (a death), gives its stones again and fills the platform boxes back up, the old ones going
  *    from the inventory and bank; the machinery counts no more stones than the chasm's searched boxes gave.
  *  - Once the director has the boarding removed, the station's southern cart rides into the tunnel
- *    as recorded; the southern cart conductor's talk sends the player in too.
+ *    as recorded.
  *  - Cutscenes play their transcript lines and move the player; no camera/interface effects.
  *  - The Keldagrim pot and rake ground spawns are the world's; a beer glass must be brought
  *    (pouring the barrel needs one).
@@ -62,9 +65,12 @@ module.exports = function registerForgettableTaleQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, loadTranscripts, startTranscript, questStartMessage } = require("../QuestRuntime");
   const Junctions = require("../forgettabletale/Junctions.ForgettableTale");
   const createPlantGrowth = require("../PlantGrowth.Quests");
+  const { amountAnywhere } = require("../OwnedItems.Quests");
+  const createTalks = require("../forgettabletale/Talk.ForgettableTale");
+  const createLines = require("../forgettabletale/Lines.ForgettableTale");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Forgettable Tale...";
@@ -77,6 +83,10 @@ module.exports = function registerForgettableTaleQuest(api) {
   const COMMANDER_VELDABAN_2 = NpcIdentifiers.COMMANDER_VELDABAN_2; // 6045, the Keldagrim spawn
   const VELDABAN_IDS = new Set([COMMANDER_VELDABAN, COMMANDER_VELDABAN_2]);
   const GIANT_DWARF_STAGE_ATTRIBUTE = "quest.giant_dwarf.stage";
+  const BETWEEN_A_ROCK_STAGE_ATTRIBUTE = "quest.between_a_rock.stage";
+  const BETWEEN_A_ROCK_ASSEMBLE_STAGE = 80; // from here Khorvak has schematics for it
+  const GIANT_DWARF_PAGE = "The Giant Dwarf";
+  const DIRECTOR_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-director";
   const GIANT_STARTED_STAGE = 5;
   const GIANT_COMPLETE_STAGE = 50;
 
@@ -135,6 +145,12 @@ module.exports = function registerForgettableTaleQuest(api) {
     "White Chisel Director",
     "Silver Cog Director",
     "Brown Engine Director",
+  ];
+
+  /** The people whose Talk-to is the quest's while it has a line for them. */
+  const OWN_TALKERS = [
+    "Commander Veldaban", "Rind the gardener", "Elstan", "Rowdy dwarf", "Gauss", "Khorvak, a dwarven engineer", "Barmaid", "Barman",
+    "Cart conductor", ...DIRECTOR_NAMES,
   ];
 
   const KELDA_SEED = ItemIdentifiers.KELDA_SEED; // 6112
@@ -313,6 +329,10 @@ module.exports = function registerForgettableTaleQuest(api) {
   const SEEDS_ATTRIBUTE = "quest.forgettable_tale.seeds";
   const FARMING_ATTRIBUTE = "quest.forgettable_tale.farming";
   const PLANT_TIME_ATTRIBUTE = "quest.forgettable_tale.plant-time";
+  /** Which of the three drinking buddies have been asked for their seed (their SEED_ bits). */
+  const ASKED_ATTRIBUTE = "quest.forgettable_tale.seeds-asked";
+  /** The drunken dwarf has his stout, and his tale has not been heard to its end. */
+  const TALE_ATTRIBUTE = "quest.forgettable_tale.tale-begun";
   // A save from before Brewing kept the Keldagrim vat here; only read to hand it over (migrateBrewing).
   const VAT_ATTRIBUTE = "quest.forgettable_tale.vat";
   const VAT_WATER_ATTRIBUTE = "quest.forgettable_tale.vat-water";
@@ -441,14 +461,36 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return (seeds(player) & bit) !== 0;
   }
 
+  const SEED_VARBITS = [
+    [SEED_ROWDY, VARBIT_SEED2_TOLD, VARBIT_SEED2_GIVEN],
+    [SEED_GAUSS, VARBIT_SEED3_TOLD, VARBIT_SEED3_GIVEN],
+    [SEED_KHORVAK, VARBIT_SEED4_TOLD, VARBIT_SEED4_GIVEN],
+  ];
+
+  /** Whether its owner has been asked for the seed. A save from before kept that for the rowdy dwarf alone, as his request. */
+  function hasAsked(player, bit) {
+    return (numberAttribute(player, ASKED_ATTRIBUTE) & bit) !== 0 || hasSeed(player, bit)
+      || (bit === SEED_ROWDY && requestedItemId(player) !== null);
+  }
+
+  function noteAsked(player, bit) {
+    player.setAttribute(ASKED_ATTRIBUTE, numberAttribute(player, ASKED_ATTRIBUTE) | bit);
+    sendSeedVarbits(player);
+  }
+
+  function sendSeedVarbits(player) {
+    const sender = player.getPacketSender();
+    for (const [bit, asked, given] of SEED_VARBITS) {
+      sender.sendVarbit(asked, hasAsked(player, bit) ? 1 : 0);
+      sender.sendVarbit(given, hasSeed(player, bit) ? 1 : 0);
+    }
+  }
+
   function addSeed(player, bit) {
     if (hasSeed(player, bit)) return false;
     player.setAttribute(SEEDS_ATTRIBUTE, seeds(player) | bit);
     giveReward(player, KELDA_SEED, 1);
-    const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_SEED2_GIVEN, hasSeed(player, SEED_ROWDY) ? 1 : 0);
-    sender.sendVarbit(VARBIT_SEED3_GIVEN, hasSeed(player, SEED_GAUSS) ? 1 : 0);
-    sender.sendVarbit(VARBIT_SEED4_GIVEN, hasSeed(player, SEED_KHORVAK) ? 1 : 0);
+    sendSeedVarbits(player);
     if (seeds(player) === ALL_SEEDS && quest.getStage(player) < STAGE_SEEDS_GATHERED) {
       quest.setStage(player, STAGE_SEEDS_GATHERED);
     }
@@ -467,8 +509,8 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   function lostSeeds(player) {
     // The first seed is owed once the beer is taken, even if the talk was left before he handed it over.
     if (!hasSeed(player, SEED_BASE) && stageOf(player) >= STAGE_BEER_GIVEN) return true;
-    const { expected, held } = seedCount(player);
-    return expected > 0 && held < expected;
+    const { expected } = seedCount(player);
+    return expected > 0 && amountAnywhere(api, player, KELDA_SEED) < expected;
   }
 
   function farming(player) {
@@ -479,6 +521,11 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     player.setAttribute(FARMING_ATTRIBUTE, value | 0);
     player.getPacketSender().sendVarbit(VARBIT_FARMING, value | 0);
   }
+
+  /** Neither carried nor kept or dropped anywhere else. */
+  const lost = (player, itemId) => amountAnywhere(api, player, itemId) === 0;
+
+  const taleBegun = (player) => player.getAttribute(TALE_ATTRIBUTE) === true;
 
   function boardingRemoved(player) {
     return player.getAttribute(BOARDING_ATTRIBUTE) === true;
@@ -599,7 +646,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const items = REQUEST_ITEMS.filter((itemId) => itemId !== current);
     player.setAttribute(REQUEST_ATTRIBUTE, items[Math.floor(Math.random() * items.length)]);
     player.setAttribute(REQUEST_TIME_ATTRIBUTE, Date.now());
-    player.getPacketSender().sendVarbit(VARBIT_SEED2_TOLD, 1); // forget_seed2_told
   }
 
   function ensureRequestedItem(player) {
@@ -621,10 +667,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const itemId = ensureRequestedItem(player);
     if (!carries(player, itemId) && Date.now() - timeAttribute(player, REQUEST_TIME_ATTRIBUTE) >= REQUEST_TIME_MS) drawRequestedItem(player);
     return requestedItemId(player);
-  }
-
-  function itemName(itemId) {
-    return ItemDefinition.forId(itemId)?.getName?.() ?? "item";
   }
 
   function companyName(player) {
@@ -661,8 +703,12 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return quest.getStage(player);
   }
 
-  function play(player, npcId, variant) {
-    return startTranscript(api, player, npcId, PAGE, variant);
+  const Talks = createTalks(api, PAGE);
+  const Lines = createLines(api.core);
+
+  /** A talk of the quest's page, which is over once its player is taken out of it. */
+  function play(player, npcId, variant, { npc = null, select } = {}) {
+    return Talks.play(player, npcId, variant, { npc, select });
   }
 
   // A wiki "Continues below at ..." stage direction names the line the shared tail
@@ -672,7 +718,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const walk = (list) => {
       for (let index = 0; index < (list?.length ?? 0); index++) {
         const step = list[index];
-        const text = typeof step.text === "string" ? step.text : typeof step.npc === "string" ? step.npc : "";
+        const text = step.text ?? step.npc ?? step.player ?? "";
         if (text.startsWith(marker)) return list.slice(index);
         const nested = walk(step.steps);
         if (nested) return nested;
@@ -745,9 +791,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_FARMING, farming(player));
     sender.sendVarbit(VARBIT_BOARDING, boardingRemoved(player) ? 1 : 0);
-    sender.sendVarbit(VARBIT_SEED2_GIVEN, hasSeed(player, SEED_ROWDY) ? 1 : 0);
-    sender.sendVarbit(VARBIT_SEED3_GIVEN, hasSeed(player, SEED_GAUSS) ? 1 : 0);
-    sender.sendVarbit(VARBIT_SEED4_GIVEN, hasSeed(player, SEED_KHORVAK) ? 1 : 0);
+    sendSeedVarbits(player);
     sender.sendVarbit(VARBIT_ROOM_BOOKCASE, (library(player) & LIB_BOOK) !== 0 ? 1 : 0);
     sender.sendVarbit(VARBIT_ROOM_PAPER1, (library(player) & LIB_LETTER) !== 0 ? 1 : 0);
     sender.sendVarbit(VARBIT_ROOM_PAPER2, (library(player) & LIB_REPORT) !== 0 ? 1 : 0);
@@ -864,19 +908,16 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   function rindVariant(player) {
     const stage = stageOf(player);
     if (stage < STAGE_SEEDS_GATHERED || quest.isComplete(player)) return null;
-    if (stage === STAGE_SEEDS_GATHERED) {
-      quest.setStage(player, STAGE_RIND_ASKED);
-      return "brewing-talking-to-rind";
-    }
+    if (stage === STAGE_SEEDS_GATHERED) return "brewing-talking-to-rind";
     const keldaVat = vat(player);
     if (stage >= STAGE_BREWED || keldaVat === VAT_BREWED) {
       return "brewing-speaking-to-rind-after-the-kelda-stout-has-finished-brewing";
     }
     if (keldaVat >= VAT_HOPS) return "brewing-speaking-to-rind-while-the-kelda-stout-is-brewing";
     if (stage >= STAGE_HOPS_HARVESTED) {
-      return held(player, KELDA_HOPS)
-        ? "brewing-speaking-to-rind-after-harvesting-the-kelda-hops"
-        : "brewing-speaking-to-rind-after-losing-the-kelda-hops";
+      return lost(player, KELDA_HOPS)
+        ? "brewing-speaking-to-rind-after-losing-the-kelda-hops"
+        : "brewing-speaking-to-rind-after-harvesting-the-kelda-hops";
     }
     if (farming(player) >= 4) {
       if (held(player, LETTER) || letterState(player) === LETTER_OFFERED) {
@@ -907,31 +948,37 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (event.giver === "Rowdy dwarf" && rowdyVariant(event.player)) event.held = true;
   }
 
+  const GAUSS_VARIANT = "getting-the-seeds-talking-to-gauss";
+  const GAUSS_AGAIN_VARIANT = "getting-the-seeds-talking-to-gauss-again";
+  const KHORVAK_VARIANT = "getting-the-seeds-talking-to-khorvak";
+  const KHORVAK_AGAIN_VARIANT = "getting-the-seeds-talking-to-khorvak-again-before-obtaining-his-seed";
+
   function gaussVariant(player) {
     const stage = stageOf(player);
     if (stage < STAGE_BEER_GIVEN || stage >= STAGE_RIND_ASKED) return null;
     if (hasSeed(player, SEED_GAUSS)) return null;
-    player.getPacketSender().sendVarbit(VARBIT_SEED3_TOLD, 1); // forget_seed3_told
-    return "getting-the-seeds-talking-to-gauss";
+    return hasAsked(player, SEED_GAUSS) ? GAUSS_AGAIN_VARIANT : GAUSS_VARIANT;
   }
 
   function khorvakVariant(player) {
     const stage = stageOf(player);
     if (stage < STAGE_BEER_GIVEN || stage >= STAGE_RIND_ASKED) return null;
     if (hasSeed(player, SEED_KHORVAK)) return null;
-    player.getPacketSender().sendVarbit(VARBIT_SEED4_TOLD, 1); // forget_seed4_told
-    return "getting-the-seeds-talking-to-khorvak";
+    return hasAsked(player, SEED_KHORVAK) ? KHORVAK_AGAIN_VARIANT : KHORVAK_VARIANT;
   }
 
   function barmaidVariant(player) {
-    if (stageOf(player) !== STAGE_STOUT_COLLECTED || quest.isComplete(player)) return null;
+    if (stageOf(player) !== STAGE_STOUT_COLLECTED || taleBegun(player)) return null;
     return "brewing-talking-to-the-laughing-miner-barmaid-after-brewing-kelda-stout";
   }
 
   function barmanVariant(player) {
-    if (stageOf(player) !== STAGE_STOUT_COLLECTED || quest.isComplete(player)) return null;
+    if (stageOf(player) !== STAGE_STOUT_COLLECTED || taleBegun(player)) return null;
     return "brewing-talking-to-the-king-s-axe-inn-barman-after-brewing-kelda-stout";
   }
+
+  /** Players who have picked "Ask any other question.": the cart conductor gives his own talk. */
+  const askingElse = new WeakSet();
 
   function conductorVariant(player) {
     const stage = stageOf(player);
@@ -939,9 +986,18 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
       return null;
     }
-    return boardingRemoved(player)
-      ? { page: PAGE, variant: "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-the-cart-conductor-again" }
-      : { page: PAGE, variant: "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-the-cart-conductor" };
+    // Once the tunnel is open its own cart goes in (rideIntoTunnel): he has nothing more to say about it.
+    if (boardingRemoved(player) || askingElse.has(player)) return null;
+    return conductorSpoken(player)
+      ? "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-the-cart-conductor-again"
+      : "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-the-cart-conductor";
+  }
+
+  function directorVariant(player) {
+    const stage = stageOf(player);
+    return stage >= STAGE_STORY_HEARD && stage < STAGE_TUNNEL_OPENED
+      ? "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-the-company-director"
+      : null; // the normal director dialogue
   }
 
   function selectVariant(event) {
@@ -959,9 +1015,30 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (npcId === KHORVAK) return khorvakVariant(player);
     if (npcId === BARMAID) return barmaidVariant(player);
     if (npcId === BARMAN) return barmanVariant(player);
+    if (DIRECTOR_IDS.has(npcId)) return directorVariant(player);
     if (npcId === DRUNKEN_DWARF_2 || npcId === DRUNKEN_DWARF_KELDAGRIM) return drunkDwarfVariant(player);
     if (CONDUCTOR_IDS.has(npcId)) return conductorVariant(player);
     return null;
+  }
+
+  /** "Same as above" after Gauss's question is what follows it the first time he asks. */
+  function gaussAsksAgain(steps) {
+    const first = loadTranscripts(api)[PAGE].variants[GAUSS_VARIANT];
+    const ask = first.findIndex((step) => step.text?.startsWith("Have a toast to our good health"));
+    return [...steps.filter((step) => step.type !== "jump"), ...first.slice(ask + 1)];
+  }
+
+  /**
+   * The quest plays its own people's talks, so that each ends with its player. Named Talk-to hooks count as handled unless
+   * they return false: anything the quest has no line for is the NPC's own talk.
+   */
+  function talkToOwn(event) {
+    const { player, npc, npcId } = event;
+    if (event.handled) return false;
+    const variant = selectVariant({ npcId, player });
+    if (typeof variant !== "string") return false;
+    event.handled = play(player, npcId, variant, { npc, select: variant === GAUSS_AGAIN_VARIANT ? gaussAsksAgain : undefined });
+    return event.handled ? undefined : false;
   }
 
   // ==========================================================================
@@ -973,15 +1050,15 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (!QUEST_NPC_IDS.has(event.npcId)) return null;
     switch (stepId) {
       case "hJML4Q":
-        return hasBeer(player);
+        return beerGiven(player) || hasBeer(player);
       case "w19V3O":
-        return !hasBeer(player);
+        return !beerGiven(player) && !hasBeer(player);
       case "MQ6lYP":
-        return !lostSeeds(player) && seedCount(player).held < 4;
+        return !lostSeeds(player) && seedCount(player).expected < 4;
       case "hXLJvV":
         return lostSeeds(player);
       case "dAdMmP":
-        return !lostSeeds(player) && seedCount(player).held >= 4;
+        return !lostSeeds(player) && seedCount(player).expected >= 4;
       case "qDq4Oo": {
         const itemId = ensureRequestedItem(player);
         return itemId !== null && held(player, itemId);
@@ -999,11 +1076,11 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       case "xnlH60":
         return !hasBeer(player) && !hasBeerGlass(player);
       case "qG7LM-":
-        return letterState(player) === LETTER_OFFERED && !held(player, LETTER);
+        return letterState(player) === LETTER_OFFERED && lost(player, LETTER);
       case "bCP3fB":
-        return hasStout(player);
+        return !lost(player, KELDA_STOUT);
       case "591Xrj":
-        return player.getAttribute(STOUT_ATTRIBUTE) === true && !hasStout(player);
+        return player.getAttribute(STOUT_ATTRIBUTE) === true && lost(player, KELDA_STOUT);
       case "Qou1Ch":
         return !hasStout(player);
       case "pmJ0UH":
@@ -1022,52 +1099,104 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   // Dialogue line / choice / action handlers
   // ==========================================================================
 
-  function handleLine(event) {
-    const { player, npcId } = event;
-    if (!QUEST_NPC_IDS.has(npcId)) return;
-    const raw = String(event.text ?? "");
-
-    // Only the quest's own request: the rowdy dwarf's Keldagrim tasks fill their own [item] (Tasks.Keldagrim.js).
-    if (raw.includes("[item]") && event.playing?.page === PAGE) {
-      // Mid-sentence, as the transcript writes it ("Get me... [item]."). The line comes once per talk and before his
-      // question for the item, so the request only changes here.
-      event.text = raw.replace(/\[item\]/g, itemName(renewRequestedItem(player)).toLowerCase());
-    } else if (raw.includes("[company name]") && event.playing?.page === PAGE) {
-      // The Giant Dwarf's directors say these words too and fill in their own company.
-      event.text = raw.replace(/\[company name\]/g, companyName(player));
-    }
-
+  /**
+   * What comes with a line, by how it begins: live moves the quest on as the line shows (rsprox.com A
+   * 3038ef54154c46ea9989051591be23bb, C 327b24a21c014aa1ae5d4efdccc117b8; B f0da29f3acf84751a16bf9cf54d3e906 has the seeds' alike).
+   */
+  const WITH_LINE = [
+    // forget_quest 20: A t1603
+    ["I'll shtop, right after you get me", (player) => advance(player, STAGE_STARTED, STAGE_DWARF_TOLD)],
+    // forget_seed2_told: A t1753, B t10678
+    ["I might... oh yeah, I jusht might", (player) => noteAsked(player, SEED_ROWDY)],
+    // forget_seed4_told: A t2284, B t11145
+    ["Oh, I've got a sheed you might like to borrow!", (player) => noteAsked(player, SEED_KHORVAK)],
+    // forget_seed3_told: A t2557, B t11406. The other answer is ours by it.
+    ["Drinking is bad for you, but I'll make an exception", (player) => noteAsked(player, SEED_GAUSS)],
+    ["I don't have anything suitable to toast with.", (player) => noteAsked(player, SEED_GAUSS)],
+    // forget_quest 40: A t2640, B t11483
+    ["Thank you! Your advice is much appreciated!", (player) => advance(player, STAGE_SEEDS_GATHERED, STAGE_RIND_ASKED)],
+    // forget_quest 70: C t285, A t6010
+    ["If you shay sho... I just want to smash up shome shtuff now.", taleHeard],
+    // forget_quest 100 and forget_boarding_removed: C t465
+    ["Thanks! I'll investigate the tunnel immediately!", openTunnel],
+    ["That's a little clumsy, ", (player) => {
+      if (letterState(player) === LETTER_OFFERED && lost(player, LETTER)) giveReward(player, LETTER, 1);
+    }],
+    ["Happy to hear that, [player name]! Please go", (player) => advance(player, STAGE_STORY_HEARD, STAGE_VELDABAN_BRIEFED)],
+    // forget_quest 130: C t1865
+    ["Watch out kebabs, I come for you!", (player) => advance(player, STAGE_WITNESSED, STAGE_REPORTED)],
+  ];
+  /** What follows a line, as the player continues past it. */
+  const AFTER_LINE = [
+    // forget_quest 80 as the talk closes: C t357, A t6094
+    ["I don't know. Perhaps you have an influential friend?", (player) => {
+      player.setAttribute(CONDUCTOR_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(stageOf(player), player));
+    }],
     // The player's closing line ends the scene: live moves the progress on from 105 to 110 after it.
-    if (event.playing?.variant === LISTENING_VARIANT && raw.startsWith("Pesky human, huh?")) {
-      event.after = () => {
-        if (stageOf(player) !== STAGE_EAVESDROPPED) return;
-        player.setAttribute(OVERHEARD_ATTRIBUTE, true);
-        player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(STAGE_EAVESDROPPED, player));
-      };
-    }
-    if (npcId === RIND && raw.startsWith("That's a little clumsy")) {
-      if (!held(player, LETTER) && letterState(player) === LETTER_OFFERED) {
-        giveReward(player, LETTER, 1);
-      }
-      return;
-    }
-    if (VELDABAN_IDS.has(npcId)) {
-      if (raw.startsWith("Happy to hear that") && stageOf(player) === STAGE_STORY_HEARD) {
-        quest.setStage(player, STAGE_VELDABAN_BRIEFED);
-        return;
-      }
-      if (raw.startsWith("Poor ") && raw.includes("bewitched") && stageOf(player) === STAGE_WITNESSED) {
-        quest.setStage(player, STAGE_REPORTED);
-        return;
-      }
-    }
-    if (CONDUCTOR_IDS.has(npcId) && raw.includes("influential friends")) {
-      if (boardingRemoved(player) && stageOf(player) < STAGE_TUNNEL_ENTERED) tunnelEnter(player);
-    }
+    ["Pesky human, huh?", (player) => {
+      if (stageOf(player) !== STAGE_EAVESDROPPED) return;
+      player.setAttribute(OVERHEARD_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(STAGE_EAVESDROPPED, player));
+    }],
+  ];
+
+  /** From one stage to the next, and never back. */
+  function advance(player, from, to) {
+    if (stageOf(player) === from) quest.setStage(player, to);
+  }
+
+  function taleHeard(player) {
+    if (stageOf(player) !== STAGE_STOUT_COLLECTED || !taleBegun(player)) return;
+    player.setAttribute(TALE_ATTRIBUTE, false);
+    quest.setStage(player, STAGE_STORY_HEARD);
+  }
+
+  function openTunnel(player) {
+    if (stageOf(player) < STAGE_STORY_HEARD || stageOf(player) >= STAGE_TUNNEL_OPENED) return;
+    setBoardingRemoved(player);
+    quest.setStage(player, STAGE_TUNNEL_OPENED);
+    refreshObject(player, BOARDED_TUNNEL, BOARDING_TILE[0], BOARDING_TILE[1], BOARDING_TILE[2]);
+  }
+
+  function handleLine(event) {
+    const { player, npcId, definition, step } = event;
+    if (!QUEST_NPC_IDS.has(npcId) || event.playing?.page !== PAGE) return;
+    // The transcript's own words: The Giant Dwarf has filled in the directors' names by now.
+    const raw = String(step.text ?? step.player ?? step.npc ?? ""), found = (table) => table.find(([start]) => raw.startsWith(start))?.[1];
+    const during = found(WITH_LINE), after = found(AFTER_LINE);
+    if (during) event.before = () => during(player);
+    if (after) event.after = () => after(player);
+    // The line that asks comes once per talk and before his question for the item, so the request only changes here.
+    Lines.dress(event, { request: () => (raw.includes("[item]") ? renewRequestedItem(player) : requestedItemId(player)), company: companyName(player) });
+    // The page has one director for all seven: the one spoken to says it.
+    if (DIRECTOR_IDS.has(npcId) && step.speaker) Object.assign(event, { speakerId: npcId, speakerName: definition?.getName?.() });
+  }
+
+  /** Khorvak starts on the seeds unless Between a Rock... has something for him too (A t2272, B t11133: no menu). */
+  function handleMenu(event) {
+    if (![KHORVAK_VARIANT, KHORVAK_AGAIN_VARIANT].includes(event.playing?.variant) || event.playing.page !== PAGE) return;
+    const seedsOption = event.options.find((option) => option.text === "Talk about Kelda hop seeds.");
+    if (seedsOption && !betweenARockAsksKhorvak(event.player)) event.select = seedsOption;
+  }
+
+  function betweenARockAsksKhorvak(player) {
+    return (Number(player.getAttribute(BETWEEN_A_ROCK_STAGE_ATTRIBUTE)) || 0) >= BETWEEN_A_ROCK_ASSEMBLE_STAGE
+      && !questComplete(player, "between_a_rock");
+  }
+
+  /**
+   * Two options of the director's menu are his usual ones, which the quest's page leaves to his own. His tasks are The Giant
+   * Dwarf's to give, and stay with it.
+   */
+  function directorsUsual(option) {
+    if (option !== "It's an honour to meet you!" && option !== "Thank you for your time.") return undefined;
+    const usual = loadTranscripts(api)[GIANT_DWARF_PAGE].variants[DIRECTOR_VARIANT].find((step) => step.type === "choice");
+    return usual?.options.find((entry) => entry.text === option)?.steps;
   }
 
   function handleChoice(event) {
-    const { player, npcId, option } = event;
+    const { player, npc, npcId, option } = event;
     // The archive's way on (rsprox.com 327b24a2 line 17781: "Yes." then Room 5's chasm).
     if (event.playing?.variant === DEEPER_VARIANT) {
       if (option === "Yes." && tunnelRoom(player) === ROOM_LIBRARY && (library(player) & LIB_ALL) === LIB_ALL) {
@@ -1076,26 +1205,14 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       }
       return;
     }
-    if (option === "I need to know about the Red Axe..." && DRUNKEN_DWARF_IDS.has(npcId)) {
-      if (stageOf(player) === STAGE_STARTED) quest.setStage(player, STAGE_DWARF_TOLD);
-      return;
+    if (CONDUCTOR_IDS.has(npcId) && option === "Ask any other question." && event.playing?.page === PAGE) {
+      event.end = true;
+      askingElse.add(player);
+      api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, handled: false });
+      askingElse.delete(player);
     }
-    if (option === "Ask about closed off tunnel." && CONDUCTOR_IDS.has(npcId)) {
-      player.setAttribute(CONDUCTOR_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(stageOf(player), player));
-      return;
-    }
-    if (option === "Can you help me with a boarded up tunnel?" && DIRECTOR_IDS.has(npcId)) {
-      if (stageOf(player) >= STAGE_STORY_HEARD && stageOf(player) < STAGE_TUNNEL_OPENED) {
-        setBoardingRemoved(player);
-        quest.setStage(player, STAGE_TUNNEL_OPENED);
-        refreshObject(player, BOARDED_TUNNEL, BOARDING_TILE[0], BOARDING_TILE[1], BOARDING_TILE[2]);
-      }
-      return;
-    }
-    if (npcId === RIND && option === "Alright, I'll deliver that letter for you.") {
-      setLetterState(player, LETTER_OFFERED);
-    }
+    if (DIRECTOR_IDS.has(npcId) && event.playing?.page === PAGE) event.steps = directorsUsual(option);
+    if (event.npcId === RIND && event.option === "Alright, I'll deliver that letter for you.") setLetterState(event.player, LETTER_OFFERED);
   }
 
   /** Wiki: 22 Cooking and 17 Farming. */
@@ -1124,14 +1241,12 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     event.handled = true;
     if (inventory.getAmount(COINS) < price) {
       player.sendMessage("You don't have enough coins.");
-      event.end = true;
-      return;
+      return Talks.finish(event);
     }
     // Paying with the last coins frees their slot.
     if (inventory.getFreeSlots() === 0 && inventory.getAmount(COINS) !== price) {
       player.sendMessage("You don't have enough inventory space.");
-      event.end = true;
-      return;
+      return Talks.finish(event);
     }
     inventory.deleteNumber(COINS, price);
     inventory.adds(itemId, 1);
@@ -1159,26 +1274,28 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         if (stageOf(player) === 0) {
           if (missingSkillRequirements(player).length > 0) {
             notifySkillRequirements(player);
-            return;
+            return Talks.finish(event);
           }
           if (!questComplete(player, "giant_dwarf")) {
             player.sendMessage("You must complete The Giant Dwarf to start this quest.");
-            return;
+            return Talks.finish(event);
           }
           if (!questComplete(player, "fishing_contest")) {
             player.sendMessage("You must complete Fishing Contest to start this quest.");
-            return;
+            return Talks.finish(event);
           }
           quest.setStage(player, STAGE_STARTED);
+          player.sendMessage(questStartMessage(player, quest.name));
         }
         player.moveTo(DWARF_HOUSE_TILE);
         return;
       case "7E9t4X":
         event.handled = true;
-        if (held(player, BEER)) player.getInventory().deleteNumber(BEER, 1);
-        else if (held(player, BEER_2)) player.getInventory().deleteNumber(BEER_2, 1);
+        // The stage waits for the seed (A t1625, t1685): a player who leaves before it need not bring another beer (ours).
+        if (beerGiven(player)) return;
+        if (!hasBeer(player)) return Talks.finish(event);
+        player.getInventory().deleteNumber(held(player, BEER) ? BEER : BEER_2, 1);
         setBeerGiven(player);
-        if (stageOf(player) < STAGE_BEER_GIVEN) quest.setStage(player, STAGE_BEER_GIVEN);
         return;
       case "l3edsC":
         event.handled = true;
@@ -1187,12 +1304,13 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         return;
       case "5-Cvcz":
         event.handled = true;
-        if (!addSeed(player, SEED_BASE)) giveReward(player, KELDA_SEED, 1);
+        if (lostSeeds(player) && !addSeed(player, SEED_BASE)) giveReward(player, KELDA_SEED, 1);
         return;
       case "CNN_hK": {
         event.handled = true;
         const itemId = ensureRequestedItem(player);
-        if (itemId !== null && held(player, itemId)) player.getInventory().deleteNumber(itemId, 1);
+        if (!held(player, itemId) || hasSeed(player, SEED_ROWDY)) return Talks.finish(event);
+        player.getInventory().deleteNumber(itemId, 1);
         return;
       }
       case "LG4J0x":
@@ -1201,7 +1319,8 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         return;
       case "1Ss_fy":
         event.handled = true;
-        if (held(player, DWARVEN_STOUT)) player.getInventory().deleteNumber(DWARVEN_STOUT, 1);
+        if (!held(player, DWARVEN_STOUT) || hasSeed(player, SEED_KHORVAK)) return Talks.finish(event);
+        player.getInventory().deleteNumber(DWARVEN_STOUT, 1);
         return;
       case "81z3Dh":
       case "D41l86":
@@ -1214,7 +1333,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         return;
       case "Xk9onS":
         event.handled = true;
-        if (!held(player, LETTER)) giveReward(player, LETTER, 1);
+        if (lost(player, LETTER)) giveReward(player, LETTER, 1);
         setLetterState(player, LETTER_OFFERED);
         return;
       case "9EYwOK":
@@ -1224,29 +1343,33 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         return;
       case "rn9wc4":
         event.handled = true;
-        if (held(player, LETTER)) player.getInventory().deleteNumber(LETTER, 1);
+        if (!held(player, LETTER)) return Talks.finish(event);
+        player.getInventory().deleteNumber(LETTER, 1);
         setLetterState(player, LETTER_DELIVERED);
         return;
       case "QDUHsY":
         event.handled = true;
+        if (letterState(player) !== LETTER_DELIVERED) return;
         giveReward(player, MARRENTILL_SEED, 2);
         setLetterState(player, LETTER_REWARDED);
         return;
       case "oKT26B":
         event.handled = true;
-        giveReward(player, KELDA_HOPS, 1);
+        if (lost(player, KELDA_HOPS)) giveReward(player, KELDA_HOPS, 1);
         if (stageOf(player) < STAGE_HOPS_HARVESTED) quest.setStage(player, STAGE_HOPS_HARVESTED);
         return;
       case "Z9bb9f":
         event.handled = true;
-        giveReward(player, KELDA_STOUT, 1);
+        if (lost(player, KELDA_STOUT)) giveReward(player, KELDA_STOUT, 1);
         player.setAttribute(STOUT_ATTRIBUTE, true);
         if (stageOf(player) < STAGE_STOUT_COLLECTED) quest.setStage(player, STAGE_STOUT_COLLECTED);
         return;
       case "2auRCe":
         event.handled = true;
-        if (held(player, KELDA_STOUT)) player.getInventory().deleteNumber(KELDA_STOUT, 1);
-        quest.setStage(player, STAGE_STORY_HEARD);
+        if (!held(player, KELDA_STOUT)) return Talks.finish(event);
+        player.getInventory().deleteNumber(KELDA_STOUT, 1);
+        player.setAttribute(TALE_ATTRIBUTE, true);
+        player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(stageOf(player), player)); // 65: C t191, A t5906
         return;
       case "YiJ1SP":
         event.handled = true;
@@ -1263,11 +1386,14 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   // ==========================================================================
-  // Drunken dwarf, cart conductor and company director (own conversations)
+  // Drunken dwarf
   // ==========================================================================
 
+  /** The rest of his tale, for a player who has given him the stout and left before its end (ours). */
+  const restOfTale = () => continuationSteps("brewing-talking-to-the-drunken-dwarf-after-collecting-the-kelda-stout", "The Red Axe? You want to know about them");
+
   function talkDrunkenDwarf(event) {
-    const { player, npcId } = event;
+    const { player, npc, npcId } = event;
     // Interactions carry the resolved content id (2408); 3198 is only the spawn id.
     if (npcId !== DRUNKEN_DWARF_KELDAGRIM && npcId !== DRUNKEN_DWARF_2) return;
     // 3198's cache name is "null", so it has no indexed page: this handler owns it.
@@ -1276,56 +1402,13 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       startTranscript(api, player, npcId, "Drunken Dwarf (Keldagrim)", "standard-dialogue-initial-dialogue");
       return;
     }
-    play(player, npcId, drunkDwarfVariant(player));
-  }
-
-  function talkCartConductor(event) {
-    const { player, npcId } = event;
-    if (!CONDUCTOR_IDS.has(npcId)) return false;
-    const stage = stageOf(player);
-    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
-      return false; // the normal cart-conductor dialogue
-    }
-    event.handled = true;
-    const choice = conductorVariant(player);
-    if (choice) startTranscript(api, player, npcId, choice.page, choice.variant);
-  }
-
-  function talkDirector(event) {
-    const { player, npcId } = event;
-    if (!DIRECTOR_IDS.has(npcId)) return false;
-    const stage = stageOf(player);
-    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_OPENED || quest.isComplete(player)) {
-      return false; // the normal director dialogue
-    }
-    event.handled = true;
-    play(player, npcId, "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-the-company-director");
-  }
-
-  // Named Talk-to hooks count as handled unless they return false: anything else here is the NPC's own talk.
-  function talkBarmaid(event) {
-    const { player, npcId } = event;
-    if (npcId !== BARMAID || stageOf(player) !== STAGE_STOUT_COLLECTED) return false;
-    event.handled = true;
-    play(player, npcId, "brewing-talking-to-the-laughing-miner-barmaid-after-brewing-kelda-stout");
-  }
-
-  function talkKhorvak(event) {
-    const { player, npcId } = event;
-    if (npcId !== KHORVAK) return false;
-    if (khorvakVariant(player) === null) return false;
-    event.handled = true;
-    play(player, npcId, "getting-the-seeds-talking-to-khorvak");
+    const tale = stageOf(player) === STAGE_STOUT_COLLECTED && taleBegun(player);
+    play(player, npcId, drunkDwarfVariant(player), { npc, select: tale ? restOfTale : undefined });
   }
 
   // ==========================================================================
   // Tunnel entry, puzzles and the archive
   // ==========================================================================
-
-  function tunnelEnter(player) {
-    tunnelReached(player, ROOM1_TILE);
-    tunnelSeen(player);
-  }
 
   function tunnelReached(player, at) {
     quest.setStage(player, STAGE_TUNNEL_ENTERED);
@@ -2004,6 +2087,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   function nativeProgress(stage, player) {
     stage |= 0;
     if ((stage === STAGE_STORY_HEARD || stage === STAGE_VELDABAN_BRIEFED) && player.getAttribute(CONDUCTOR_ATTRIBUTE)) return 80;
+    if (stage === STAGE_STOUT_COLLECTED) return player.getAttribute(TALE_ATTRIBUTE) === true ? 65 : 60;
     // 105 while the Red Axe scene plays, 110 once it has ended (and in saves from before, which had 105 throughout).
     if (stage === STAGE_EAVESDROPPED) return player.getAttribute(OVERHEARD_ATTRIBUTE) ? 110 : 105;
     const phases = [0, 10, 20, 30, 30, 40, 40, 50, 50, 60, 70, 70, 100, 100, 105, 118, 120, 130, 140];
@@ -2038,9 +2122,16 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  // A talk that is over does nothing more: asked first, and what its lines and boxes carry is held last.
+  for (const name of ["hook", "choice", "action", "menu"]) api.onCustomEvent(`npc-dialogue:${name}`, Talks.endsAt);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", Talks.hold);
+  api.onCustomEvent("npc-dialogue:action", Talks.hold);
+  api.onCustomEvent("interface:opened", Talks.windowOpened);
+  api.onCustomEvent("player:input", Talks.answered);
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("brewing:quest-brew", questBrew);
@@ -2048,12 +2139,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   api.onCustomEvent("brewing:valve", stoutInBarrel);
   api.onCustomEvent("brewing:poured", stoutPoured);
   api.onNpcInteraction(talkDrunkenDwarf);
-  api.onNpcInteraction("Cart conductor", { "Talk-to": talkCartConductor });
-  api.onNpcInteraction("Barmaid", { "Talk-to": talkBarmaid });
-  api.onNpcInteraction("Khorvak, a dwarven engineer", { "Talk-to": talkKhorvak });
-  for (const name of DIRECTOR_NAMES) {
-    api.onNpcInteraction(name, { "Talk-to": talkDirector });
-  }
+  for (const name of OWN_TALKERS) api.onNpcInteraction(name, { "Talk-to": talkToOwn });
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("minecarts:closed-tunnel", rideIntoTunnel);
   api.onItemOnObject(handleItemOnObject, { noted: false });

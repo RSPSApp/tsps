@@ -1098,12 +1098,12 @@ test("the rowdy dwarf's Forgettable Tale request is any item of the Wiki's list 
     const id = f.player.getAttribute("quest.forgettable_tale.item-request");
     asked.push(id);
     const name = core.ItemDefinition.forId(id).getName().toLowerCase();
-    assert.ok(f.lines.includes(`Lemme think... oh yesh. Get me... ${name}.`), f.lines.join(" / "));
+    assert.ok(["a", "an", "some"].some((article) => f.lines.includes(`Lemme think... oh yesh. Get me... ${article} ${name}.`)), f.lines.join(" / "));
   }
   // The pick is uniform: two evenly spaced rolls land on each item twice, whatever the list's order.
   assert.deepEqual([...asked].sort((a, b) => a - b), [...wiki, ...wiki].sort((a, b) => a - b), "each item of the list twice");
   assert.ok(!asked.includes(I.BEER_GLASS));
-  assert.ok(f.lines.includes("Lemme think... oh yesh. Get me... white apron."), "the name is written mid-sentence");
+  assert.ok(f.lines.includes("Lemme think... oh yesh. Get me... a white apron."), "as recorded (rsprox.com f0da29f3acf84751a16bf9cf54d3e906 tick 10689)");
 });
 
 test("a Forgettable Tale request saved for the Digsite's broken glass takes the common one", async (t) => {
@@ -1132,14 +1132,14 @@ test("the rowdy dwarf asks for another item after five minutes, unless the playe
   quest.setStage(f.player, 3);
   rolls(t, 0);
   await talk(f, rowdy);
-  assert.equal(asks(f), "Lemme think... oh yesh. Get me... potion.");
+  assert.equal(asks(f), "Lemme think... oh yesh. Get me... a potion.");
 
   now += 5 * MINUTE - 1;
   await talk(f, rowdy);
-  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... potion.", "a moment short of five minutes");
+  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... a potion.", "a moment short of five minutes");
   now += 1;
   await talk(f, rowdy);
-  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... amulet mould.", "the first roll skips the current item");
+  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... an amulet mould.", "the first roll skips the current item");
   assert.ok(f.lines.includes("I'm still looking for that."));
 
   // The time is saved with the request and counts while the player is away.

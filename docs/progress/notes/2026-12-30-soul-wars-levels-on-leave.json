@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Soul Wars",
+  "note": "2026-12-30, branch fix/soul-wars-levels-on-leave: Skill levels return to the player's own when they leave a Soul Wars game, by any way out. Verified by server/tests/soul-wars.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/soul-wars.test.cjs"]
+}

@@ -1,0 +1,32 @@
+{
+  "item": "Minigames/Trouble Brewing",
+  "note": "2026-12-29, branch fix/trouble-brewing-round-xp: The end of a round gives 100 Crafting, 250 Cooking and 150 Firemaking XP to a player who put in a whole share of an ingredient other than water (Wiki; rsprox recording 1849 tick 2425). Verified by server/tests/trouble-brewing-bottles.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "end-xp",
+        "state": "wiki-verified",
+        "rsprox": [
+          {
+            "id": "1849",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-08",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The round ends with \"You were awarded 100 Crafting, 250 Cooking and 150 Firemaking Experience!\" in interface 414, and drops in those skills at 16 times those amounts, the league's rate (t2425)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1849"
+          }
+        ],
+        "removeUncovered": [
+          "Wiki: 100 Crafting, 250 Cooking, 150 Firemaking to contributors; not in the finish in Game.TroubleBrewing.js"
+        ],
+        "uncovered": [
+          "The result window (interface 414) is not sent."
+        ]
+      }
+    ]
+  }
+}

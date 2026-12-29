@@ -54,7 +54,7 @@
             "worldActivity": "Leagues VI world 626",
             "qualifiesForTargetMode": false,
             "covered": [
-              "A waiting message box closes on the movement tick (t220)."
+              "After a choice, an NPC line with Continue opens at t219 (group 231). A knock-back closes that line at t220."
             ]
           },
           {
@@ -65,11 +65,11 @@
             "worldActivity": "Leagues VI world 738",
             "qualifiesForTargetMode": false,
             "covered": [
-              "A waiting message box closes on the movement tick (t4976)."
+              "After a choice, an NPC line with Continue opens at t4975 (group 231). A knock-back closes that line at t4976."
             ]
           }
         ],
-        "notes": "The normal world example covers an unanswered option menu. Seasonal worlds provide comparisons. TSPS keeps ordinary message boxes open so that scenes can continue.",
+        "notes": "The normal world example covers an unanswered option menu. The two seasonal knock-backs show NPC dialogue after an answer. They do not establish message box behavior (group 229). TSPS keeps ordinary dialogue lines available so scenes can continue.",
         "uncovered": [
           "No recording found of a move with Make-X open or of movement without a player click while options were open."
         ]

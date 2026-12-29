@@ -11,7 +11,8 @@ const Palette = require("./Palette.Construction");
 
 // The house dungeon, oubliette and treasure room. Guard, guardian and trap levels, the treasure
 // chest limits and the door odds are the OSRS Wiki's; the trap and hazard damage and the
-// locked-door messages are not on the Wiki or in captures and are this server's. Teleport-trap
+// challenge-locked door messages are not on the Wiki or in captures and are this server's (the
+// unlocked answers are recorded: rsprox 2881 ticks 4220-4273, 2873 ticks 2709-2718). Teleport-trap
 // dodge, experience, destination and fail timing follow rsprox.net 2885 and the Wiki Teleport trap
 // page (see docs/construction.md).
 
@@ -543,7 +544,7 @@ function doorAt(event) {
   const house = House.houseFor(event.player);
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   const door = furniture && (DOORS[furniture.buildableKey] ?? CAGES[furniture.buildableKey]);
-  return door ? { house, furniture, door: DOORS[door.door] ?? door, opens: door.open } : null;
+  return door ? { house, furniture, cage: CAGES[furniture.buildableKey] !== undefined, door: DOORS[door.door] ?? door, opens: door.open } : null;
 }
 
 function plain(location) {
@@ -612,6 +613,12 @@ function breakIn(event, skill) {
   if (!found) return false;
   const player = event.player;
   if (!locked(found.house, player)) {
+    // Cage doors refuse both ways outright (rsprox 2873 t2715/t2718); a plain dungeon door
+    // answers "The door is not locked." and swings open (rsprox 2881 t4220).
+    if (found.cage) {
+      player.sendMessage("Why do you want to go in there?");
+      return true;
+    }
     player.sendMessage("The door is not locked.");
     openDoor(found.house, found.furniture, found.opens, event.location);
     return true;

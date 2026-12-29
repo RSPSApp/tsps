@@ -3,8 +3,9 @@
 // The garden's magical pumpkin, Greenman statue and Annihilation exit portal, built through the real menu by a real
 // player in their own house, and the pumpkin's candy.
 // Recording 2856 (rev 230, ticks 1404 and 2330): the pumpkin waters in, sends the seeds line, takes one charge, gives 1
-// Construction experience and stays in the inventory. Recording 3950 (rev 236, tick 9490): the statue leaves the
-// inventory, with human_poh_build and synth 938. Recording 245 (rev 229, ticks 41-475): the candy. Wiki (Greenman statue
+// Construction experience and stays in the inventory. Recording 3950 (rev 236): the Annihilation exit portal is built
+// and removed (ticks 9454-9479), then the statue leaves the inventory at tick 9490, with human_poh_build and synth 938.
+// Recording 245 (rev 229, ticks 41-475): the candy. Wiki (Greenman statue
 // (Construction)): no experience, a hammer and a saw, and the statue comes back when it is removed.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -298,8 +299,11 @@ test("a statue built normally comes back when removed in creative mode, and one 
 });
 
 // The Annihilation exit portal: cache furniture row 9654, loc poh_exit_portal_wilderness 60789.
-// Wiki: Exit portal, Annihilation exit portal blueprints, Garden. One live house load places the loc
-// (rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 23, rev 242, world 330) and never clicks it.
+// Wiki: Exit portal, Annihilation exit portal blueprints, Garden. Recording 3950 (rev 236, world 367):
+// the garden menu lists row 9654 last (tick 9454); the pick plays human_poh_build and takes the bars
+// and blueprints (tick 9457); loc 60789 stands there (tick 9458); Remove asks "Really remove it?"
+// (tick 9475) and leaves the space empty with no blueprints returned (tick 9479). One live house load
+// also places the loc (rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 23, rev 242, world 330).
 const ANNIHILATION_PORTAL = "ANNIHILATION_EXIT_PORTAL";
 const WILDERNESS_PORTAL = () => C.getLocId("poh_exit_portal_wilderness");
 const BLUEPRINTS = () => C.getObjId("poh_exit_portal_wilderness_theme");

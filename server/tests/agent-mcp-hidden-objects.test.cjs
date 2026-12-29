@@ -56,6 +56,21 @@ test("a map loc hidden from a player is left out of their scene alone, until sho
   assert.equal(listed(player, object), true);
 });
 
+test("a click on a map loc hidden from the player finds nothing, until shown again", () => {
+  const player = playerAtLumbridge();
+  const other = playerAtLumbridge();
+  const object = mapObject(player);
+  const found = (who) => core.MapObjects.getPrivateArea(who, object.id, object.at.clone()) !== null;
+
+  assert.equal(found(player), true);
+  assert.ok(core.ObjectManager.hideMapObjectFor(player, object.id, object.at));
+  assert.equal(found(player), false);
+  assert.equal(found(other), true);
+
+  core.ObjectManager.showMapObjectFor(player, object.id, object.at);
+  assert.equal(found(player), true);
+});
+
 test("a suppressed shared loc is left out of the player's scene while it is suppressed", () => {
   const player = playerAtLumbridge();
   const object = mapObject(player);

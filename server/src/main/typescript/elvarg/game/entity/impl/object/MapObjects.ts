@@ -87,7 +87,7 @@ export class MapObjects {
         if (!object && location.getZ() > 0) {
             object = this.get(id, new Location(location.getX(), location.getY(), location.getZ() - 1), player.getPrivateArea());
         }
-        if (object && (ObjectManager.suppressedFor(player, object) || !ObjectDefinition.forPlayer(object.getId(), player))) return null;
+        if (object && (ObjectManager.isHiddenFrom(player, object) || !ObjectDefinition.forPlayer(object.getId(), player))) return null;
         return object;
     }
 

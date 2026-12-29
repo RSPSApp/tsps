@@ -218,6 +218,7 @@ class GliderTrip extends Task {
 }
 
 function leave({ player }) {
+  cancelPendingDialogueOpen(player);
   trips.get(player)?.close();
 }
 
@@ -269,6 +270,47 @@ function openMap(event) {
   return true;
 }
 
+/**
+ * A transcript's "open_interface Gnome glider map" step (Bleemadge's post-Grand Tree menu)
+ * opens the same map as the direct Glider option. It cannot open inside the action: the
+ * dialogue's own close removes the main interface as the branch ends. So it opens one tick
+ * later, allowing that dialogue cleanup to settle (the transcript only establishes the
+ * order of actions, not a delay), under a per-request token captured with the player's
+ * tile, teleport serial and movement state. A walk in the same turn, a map close, or any
+ * new interaction before that tick invalidates the token.
+ */
+const pendingDialogueOpens = new WeakMap();
+function cancelPendingDialogueOpen(player) {
+  pendingDialogueOpens.delete(player);
+}
+function openMapFromDialogue(event) {
+  if (event.action !== "open_interface" || event.target !== "Gnome glider map") return;
+  const { player, npc, definition } = event;
+  if (!npc || !definition) return;
+  event.handled = true;
+  const queue = player.getMovementQueue?.();
+  const token = {
+    tile: tileOf(player),
+    serial: player.getTeleportSerial?.(),
+    destination: queue?.getDestination?.() ?? null,
+    lastMove: queue?.getLastMoveCycle?.(),
+  };
+  pendingDialogueOpens.set(player, token);
+  api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+    if (pendingDialogueOpens.get(player) !== token) return;
+    pendingDialogueOpens.delete(player);
+    if (!token.tile?.equals?.(tileOf(player))) return;
+    if (token.serial !== undefined && player.getTeleportSerial?.() !== token.serial) return;
+    if (player.busy?.()) return;
+    const now = player.getMovementQueue?.();
+    if (token.lastMove !== undefined && now?.getLastMoveCycle?.() !== token.lastMove) return;
+    const dest = now?.getDestination?.() ?? null;
+    if (dest && !dest.equals?.(token.tile)) return;
+    if (!dest && token.destination && !token.destination.equals?.(token.tile)) return;
+    openMap({ player, npc, definition });
+  }));
+}
+
 function quickGlide(event) {
   const { player, npc, definition } = event;
   const origin = originOf(npc, definition.getName());
@@ -299,6 +341,7 @@ function chooseDestination(event) {
 
 /** Closing the map without flying. */
 function mapClosed({ player, interfaceId }) {
+  if (interfaceId === GLIDER_MAP) cancelPendingDialogueOpen(player);
   // Teleports close interfaces before asserting busy. Retire the trip now,
   // but let its next tick see the incoming owner before releasing busy.
   if (interfaceId === GLIDER_MAP && player.getInterfaceId() !== GLIDER_MAP) trips.get(player)?.close(true);
@@ -331,6 +374,12 @@ module.exports = {
     api.persistAttribute(MULTINPC_ATTRIBUTE);
     for (const name of PILOT_NAMES) api.onNpcInteraction(name, PILOT_ACTIONS);
     api.onInterfaceActionClick(chooseDestination);
+    api.onCustomEvent("npc-dialogue:action", openMapFromDialogue);
+    const cancelOnInteraction = (event) => { if (event.player) cancelPendingDialogueOpen(event.player); };
+    // The client's own close (IF_CLOSE), as opposed to the dialogue's branch-end close.
+    api.onCustomEvent("interface:close", cancelOnInteraction);
+    api.onBeforeNpcInteraction?.(cancelOnInteraction);
+    api.onBeforeObjectInteraction?.(cancelOnInteraction);
     api.onCustomEvent("interface:closed", mapClosed);
     api.onPlayerLogin(restoreVarbits);
     api.onPlayerDisconnect(leave);

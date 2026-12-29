@@ -74679,7 +74679,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Both trail-end signs are readable: the Burgh de Rott gate sign (23275) lists souls rescued from Burgh (ramble completions) and the Paterdomus sign (23276) lists soldiers escorted to Burgh (temple completions), each a world total since the last server restart as the Wiki states. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
+                "notes": "Both trail-end signs are readable: the Burgh de Rott gate sign (23275) lists souls rescued from Burgh (temple completions, Burgh de Rott to Paterdomus) and the Paterdomus sign (23276) lists soldiers escorted to Burgh (ramble completions, Paterdomus to Burgh de Rott), each a world total since the last server restart as the Wiki states. Other locs named Sign (the Hollows sign 26255) are left to their own hooks. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "death",

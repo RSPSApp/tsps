@@ -145,22 +145,29 @@ test('each undead lumberjack has a 25% outfit-piece chance, capped at one per en
 
 test("the trail-end signs list this world's completed treks in each direction", () => {
   const Signs = require('../plugins/minigames/templetrekking/Signs.TempleTrekking');
+  // Click through the registered hook, with PluginManager's named-action rule: the click is
+  // handled unless the action returns false.
+  let registered = null;
+  Signs.attachSigns({ onObjectInteraction: (name, actions) => { registered = { name, actions }; } });
+  assert.equal(registered.name, "Sign");
   const read = (id) => {
     const sent = [];
     const event = { object: { getId: () => id }, player: { sendMessage: (m) => sent.push(m) }, handled: false };
-    Signs.readSign(event);
+    if (registered.actions.Read(event) !== false) event.handled = true;
     return { sent, handled: event.handled };
   };
+  // temple is Burgh to Paterdomus, ramble is Paterdomus to Burgh (temple-trekking.json).
   Signs.noteCompletion('ramble');
   Signs.noteCompletion('ramble');
   Signs.noteCompletion('temple');
   Signs.noteCompletion('nowhere');
   assert.deepEqual(read(Signs.RESCUED_SIGN), {
-    sent: [`A total of ${Signs.completed.ramble} souls have been rescued from Burgh de Rott.`], handled: true,
-  });
+    sent: ["A total of 1 souls have been rescued from Burgh de Rott."], handled: true,
+  }, "the Burgh sign counts temple (Burgh to Paterdomus) completions");
   assert.deepEqual(read(Signs.SOLDIERS_SIGN), {
-    sent: [`A total of ${Signs.completed.temple} soldiers of fortune have been escorted to Burgh de Rott to fight against the Vampyric hordes.`], handled: true,
-  });
+    sent: ["A total of 2 soldiers of fortune have been escorted to Burgh de Rott to fight against the Vampyric hordes."], handled: true,
+  }, "the Paterdomus sign counts ramble (to Burgh) completions");
+  assert.deepEqual(read(26255), { sent: [], handled: false }, "the Hollows sign is left to its own hook");
   assert.deepEqual(read(99999), { sent: [], handled: false }, "other signs are not ours");
 });
 

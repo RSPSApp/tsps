@@ -21,9 +21,12 @@ const model: any = {
     verticesX: [-32, 32, 0], verticesY: [0, 0, -128], verticesZ: [192, 192, 256],
     faceCount: 1, indices1: [0], indices2: [1], indices3: [2], faceColors3: [1],
 };
-const meshes = (spotId: number, visualToken?: string) => attachedGfxMeshes(
-    { getActorInstances: () => [{ spotId, visualToken, startCycle: 0, anchor: "ground" }], getActorFrame: () => ({ frame: 0, cycle: 0 }) } as any,
-    { getModel: () => model, pickPoints: new Map() } as any,
+const meshes = (spotId: number, visualToken?: string, height = 0) => attachedGfxMeshes(
+    {
+        getActorInstances: () => [{ spotId, visualToken, startCycle: 0, anchor: height ? "offset" : "ground", yOffsetTiles: height / 128 }],
+        getActorFrame: () => ({ frame: 0, cycle: 0 }),
+    } as any,
+    { getModel: () => model, smoothingCycle: () => 0, pickPoints: new Map() } as any,
     { load: (id: number) => types.get(id) } as any, "npc", 42);
 
 function hits(kind: "npc" | "player", tileY: number, graphics: ReturnType<typeof meshes>, rotation = 0,
@@ -84,4 +87,17 @@ test("a graphic on an NPC lying flat under a boat is as flat", () => {
     const ray = new Ray([0, -0.6, 12.3], [1, 0, 0]);
     assert.equal(hits("npc", 0, meshes(1), 0, { ray }), 1, "through the standing flame");
     assert.equal(hits("npc", 0, meshes(1), 0, { ray, flat: true }), 0);
+});
+
+test("a raised graphic on a flat NPC lies with it, not at the height it had", () => {
+    // OSRS lifts the graphic, then flattens it with its lift: 100 units up end one unit higher.
+    const at = (up: number) => new Ray([0, -up / 128, 12.3], [1, 0, 0]);
+    const raised = meshes(1, undefined, 100);
+    assert.equal(hits("npc", 0, raised, 0, { ray: at(177) }), 1, "standing");
+    assert.equal(hits("npc", 0, raised, 0, { ray: at(177), flat: true }), 0);
+    assert.equal(hits("npc", 0, raised, 0, { ray: at(105.5), flat: true }), 0, "flat, but left up there");
+    // From above it is still there to click, on the surface.
+    const down = new Ray([10.5, -20 / 128, 12.3], [0, 1, 0]);
+    assert.equal(hits("npc", 0, raised, 0, { ray: down, flat: true }), 1, "under a ray that starts 20 units up");
+    assert.equal(hits("npc", 0, raised, 0, { ray: at(177) }), 1, "standing again");
 });

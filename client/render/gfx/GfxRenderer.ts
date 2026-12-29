@@ -1,4 +1,5 @@
 import { ACTOR_FLOOR_CLEARANCE } from "../../game/scene/ActorHeight";
+import { flattenedGraphicHeight } from "../../game/scene/ActorFlatten";
 import { graphicAgeMs } from './GfxManager';
 import { vec2 } from "gl-matrix";
 import PicoGL, { DrawCall, Texture } from "picogl";
@@ -273,9 +274,11 @@ export class GfxRenderer {
 
             if (npcOffset !== undefined) {
                 const npcEntries = this.mgr.getAttachedNpcsForMap(map);
-                renderAttachments(npcEntries, npcOffset, ({ inst }) => {
+                const flattened = r.osrsClient?.worldViewManager?.flattenedNpcs;
+                renderAttachments(npcEntries, npcOffset, ({ inst, ecsId }) => {
                     if (inst.anchor === "offset") {
-                        const tiles = inst.yOffsetTiles ?? 0;
+                        const height = inst.yOffsetTiles ?? 0;
+                        const tiles = flattened?.has(ecsId) ? flattenedGraphicHeight(height) : height;
                         const units = Math.round(tiles * 128);
                         return units + ACTOR_FLOOR_CLEARANCE;
                     }

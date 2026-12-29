@@ -1,5 +1,5 @@
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
-import { flattenedHeight } from "./ActorFlatten";
+import { flattenedGraphicHeight, flattenedHeight } from "./ActorFlatten";
 import { npcHeightOffset, playerHeightOffset } from "./ActorHeight";
 import { WorldEntityPicking } from "../../rs/config/worldentitytype/WorldEntityType";
 import { worldEntityPicking } from "../worldview/WorldEntityPermissions";
@@ -1716,7 +1716,7 @@ export class SceneRaycaster {
         for (const { points, height } of meshes) {
             if (points.length === 0) continue;
             if (this.gfxPoints.length < points.length) this.gfxPoints = new Float32Array(points.length);
-            const originY = groundY - height;
+            const originY = groundY - (flat ? flattenedGraphicHeight(height) : height);
             for (let i = 0; i < points.length; i += 3) {
                 this.gfxPoints[i] = worldX + (points[i] * cos + points[i + 2] * sin) * MODEL_WORLD_SCALE;
                 this.gfxPoints[i + 1] = originY + (flat ? flattenedHeight(points[i + 1]) : points[i + 1]) * MODEL_WORLD_SCALE;

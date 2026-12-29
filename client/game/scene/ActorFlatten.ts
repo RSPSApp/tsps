@@ -10,6 +10,12 @@ export const ACTOR_FLATTENED = 0x4000;
 /** A height of a flattened model, as the actor shaders place it: a hundredth, five units up. */
 export const flattenedHeight = (y: number): number => y * 0.01 - 5;
 
+/**
+ * How high a graphic is attached to a flattened NPC: OSRS lifts the graphic first and flattens it
+ * with its lift (ActorSpotAnim.getModelInternal), so (y - height) * 0.01 - 5.
+ */
+export const flattenedGraphicHeight = (height: number): number => height * 0.01;
+
 /** Turns an NPC's packed actor data (8 values from `offset`) into its flattened look, if it has one. */
 export function packFlattenedNpc(
     client: Pick<OsrsClient, "worldViewManager" | "npcEcs" | "npcTypeLoader">,

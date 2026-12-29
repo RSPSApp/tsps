@@ -1,3 +1,4 @@
+import { flattenedGraphicHeight } from "../../../game/scene/ActorFlatten";
 import { ACTOR_FLOOR_CLEARANCE, packActorLift, sequenceHeightOffset } from "../../../game/scene/ActorHeight";
 import { updateGearVisuals } from "../../../custom/items/GearVisualRuntime";
 import { resolveHeightSamplePlaneForLocal } from "../../../game/scene/PlaneResolver";
@@ -1402,10 +1403,13 @@ export class WebGPUActors {
         // Its frame sounds, as the WebGL renderer plays them (11428 on the Demonic Pacts reflect).
         dispatchGfxFrameSounds(this.renderer.osrsClient, inst, frameIdx, attachment);
         const frameCycle = runtime.frameCycleFor(inst.spotId, frameIdx, ageMs);
-        const tiles =
+        let tiles =
             inst.anchor === "offset"
                 ? inst.yOffsetTiles ?? inst.world?.heightOffsetTiles ?? 0
                 : 0;
+        if (attachment.ecsId !== undefined && this.renderer.osrsClient.worldViewManager?.flattenedNpcs?.has(attachment.ecsId)) {
+            tiles = flattenedGraphicHeight(tiles);
+        }
         const modelYOffset = Math.round(tiles * 128) + liftUnits;
         this.pushSpotGeometry(
             state,

@@ -17,3 +17,15 @@ export function menuOptionDisplayText(option: string): string {
     if (!transform || !option) return option;
     return transform(option) ?? option;
 }
+
+/**
+ * An entry's option as it is drawn. An op may colour part of its text ("Create <col>Buy</col>
+ * offer"): `option` is that text without tags, which everything else compares, and `optionText`
+ * keeps the tags. A plugin that renames or translates the option leaves them behind.
+ */
+export function menuEntryDisplayText(entry: { option?: string; optionText?: string }): string {
+    const option = entry.option || "";
+    const shown = menuOptionDisplayText(option);
+    if (!entry.optionText || shown !== option) return shown;
+    return entry.optionText.replace(/<[^>]+>/g, "").trim() === option ? entry.optionText : option;
+}

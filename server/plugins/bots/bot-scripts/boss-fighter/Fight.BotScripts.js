@@ -27,6 +27,8 @@ const HEAL_TRIES = 5;
 const CENTRE_TILES = 6;
 /** How far off a tile a player clicks to walk on, and how near a haunt has to be to see that nothing is there. */
 const STRIDE_TILES = 14;
+/** Farther off than this a tile is out of what the client has loaded round the player, and a click on it does nothing. */
+const VIEW_TILES = 40;
 const HAUNT_TILES = 11;
 const RESPAWN_WAIT_TICKS = 30;
 /** Climbing in or out of the arena, and a boss that was called coming up, take this long before a click is made again. */
@@ -418,6 +420,11 @@ function goToCentre(sdk, boss, visit, me, tick) {
   const { centre } = boss;
   if (!centre || Math.max(Math.abs(me.x - centre.x), Math.abs(me.y - centre.y)) <= CENTRE_TILES) return;
   const to = { x: centre.x, y: centre.y, z: me.z };
+  // Farther than a click reaches: a stretch at a time, along the way there.
+  if (apart(me, to) > VIEW_TILES) {
+    walkTowards(sdk, visit, me, to, tick);
+    return;
+  }
   const next = Cues.cleanStep(visit.memory, { me, to, blocked: (tile) => sdk.client.queries.tileBlocked(sdk.client.read.self(), tile) });
   if (next !== to || clickDue(visit, "centre", tick, CLICK_AGAIN_TICKS * 2)) sdk.client.write.walk(next.x, next.y, true);
 }

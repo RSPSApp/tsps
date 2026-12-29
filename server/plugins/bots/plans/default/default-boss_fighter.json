@@ -8091,6 +8091,9 @@
                 "Shark",
                 "Shark"
               ],
+              "attributes": {
+                "quest.fallen_from_grace.flags": 128
+              },
               "varbits": {
                 "15767": 1
               },
@@ -8184,6 +8187,9 @@
                 "Shark",
                 "Shark"
               ],
+              "attributes": {
+                "quest.fallen_from_grace.flags": 128
+              },
               "varbits": {
                 "15767": 1
               },
@@ -8276,6 +8282,9 @@
                 "Swordfish",
                 "Swordfish"
               ],
+              "attributes": {
+                "quest.fallen_from_grace.flags": 128
+              },
               "varbits": {
                 "15767": 1
               },

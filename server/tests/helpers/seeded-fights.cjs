@@ -56,6 +56,8 @@ async function bossScenario(t, { at, seed, params, boss, respawns = true, passes
   loadNpcDefinitions();
   const PM = s.core.PluginManager;
   for (const part of Plan.expandSetup({ script: "boss_fighter", params })) applySetup(s.player, part, s.core);
+  // The end of a login, which comes after the setup (Host.Bots.js): the quests send what they keep of the player, over a varbit set by hand.
+  PM.emitCustomEvent("player:bootstrap-complete", { player: s.player, username: s.player.getUsername(), ownAccount: true });
   const people = passes.flatMap(([x, y]) => spawnsNear({ x, y }, PEOPLE_TILES));
   const spawned = [...(boss === undefined ? [] : spawnsAround(boss, lair)), ...people].map(({ id, x, y, level = 0, wanderRadius = 5 }) =>
     PM.spawnNpc({ id, x, y, z: level, wanderRadius: id === boss ? 0 : wanderRadius }, "BossScenario"));

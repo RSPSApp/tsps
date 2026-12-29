@@ -92,6 +92,16 @@ test("every boss of the script has its fight here", () => {
   assert.deepEqual(Object.keys(BOSSES).sort(), Object.keys(FIGHTS).sort());
 });
 
+test("what a kit opens for its player is still open once it has logged in", async (t) => {
+  const { rows: [{ setup }] } = require("../plugins/bots/plans/default/default-boss_fighter.json");
+  for (const { params: { boss, skill }, setup: { varbits } } of setup.when.filter((kit) => kit.params.boss && kit.setup.varbits)) {
+    const s = await bossScenario(t, { at: [3094, 3492], seed: 1, params: { boss, skill } });
+    const shown = Object.fromEntries(Object.keys(varbits).map((id) => [id, s.sdk.client.read.getVarbit(/^\d+$/.test(id) ? Number(id) : s.core.CacheDefinitions.getVarbitId(id))]));
+    assert.deepEqual(shown, varbits, `${boss}, ${skill}`);
+    s.clear();
+  }
+});
+
 test("every kit can wear all the gear it carries", async (t) => {
   const cannot = [];
   for (const id of Object.keys(BOSSES)) for (const skill of ["learner", "average", "expert"]) {
@@ -730,6 +740,19 @@ test("the Abyssal Sire from a tired start, as after the walk there: no run energ
 test("a whole trip: from the Shantay Pass down two ropes of its own to the Kalphite Queen, home and back", async (t) => {
   const food = await twoTrips(t, "kalphite-queen", { at: [3308, 3120], minFood: 12, maxTicks: 5000, passes: [[3308, 3120], [3304, 3117]] });
   assert.deepEqual(food, [13, 13]);
+});
+
+test("the Revenant maledictus: from its chamber, a kill behind it, back to the orks at the other end of the caves", async (t) => {
+  const params = { boss: "revenant-maledictus", skill: "expert", mistakePercent: 0 };
+  const s = await bossScenario(t, { ...FIGHTS["revenant-maledictus"], at: [3238, 10203], seed: 2, params });
+  const run = await s.runScript("boss_fighter", params, {
+    maxTicks: 400,
+    until: (sdk) => {
+      const me = sdk.client.read.getPlayer();
+      return sdk.client.read.getNearbyNpcs({ radius: 25 }).some((npc) => npc.index === me.targetIndex && npc.name === "Revenant ork");
+    },
+  });
+  assert.equal(run.reached, true, run.why);
 });
 
 test("the Revenant maledictus: orks until the caves say it has come, then straight to its chamber, and out by the stairs", async (t) => {

@@ -8,7 +8,7 @@ import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type Act
 import { vec2 } from "gl-matrix";
 import PicoGL, { DrawCall, Texture, VertexBuffer } from "picogl";
 
-import { withPosedSeqHandItems } from "../../rs/config/player/Equipment";
+import { isSeatedReadyPose, withPosedSeqHandItems } from "../../rs/config/player/Equipment";
 import { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
@@ -41,12 +41,17 @@ export function shouldUseUnanimatedIdlePlayer(
     movementSeqId: number,
     idleSeqId: number,
 ): boolean {
+    // When no action is active the drawn pose is the idle/movement sequence.
+    // A seated ready pose holds the chair model, so dropping to sequence -1
+    // would show the worn weapon and shield while the house still hides the seat.
     return (
         activePlayerCount > getPerformancePolicy().unanimatedPlayerCount &&
         lowPriority &&
         !moving &&
         !actionActive &&
-        movementSeqId === idleSeqId
+        movementSeqId === idleSeqId &&
+        !isSeatedReadyPose(idleSeqId) &&
+        !isSeatedReadyPose(movementSeqId)
     );
 }
 

@@ -1,0 +1,36 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch cursor/deadman-annihilation-portal-4dda: the Annihilation exit portal can be built and used. The garden and formal garden centrepieces offer cache row 9654; a hammer and saw build poh_exit_portal_wilderness (60789) on an empty centrepiece from 10 iron bars and the Annihilation exit portal blueprints, for 100 Construction experience, and the blueprints are not returned. Enter, Lock and Remove board advert use the same handlers as the regular exit portal, and the portal counts toward the house's one required exit. Wiki: Exit portal, Annihilation exit portal blueprints, Garden. Recording 3950 (rev 236, world 367) builds and removes the piece: the garden menu lists row 9654 last, after the Greenman statue (tick 9454); the pick plays human_poh_build and takes the bars and blueprints (tick 9457); loc 60789 stands there (tick 9458); Remove asks \"Really remove it?\" (tick 9475) and leaves the space empty with no blueprints returned (tick 9479). Using the blueprints on a standing ordinary portal says \"Nothing interesting happens.\" (tick 9433). One live house load also places the loc (rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 23, rev 242, world 330). Verified by server/tests/construction-garden-pieces.test.cjs. Not recorded: whether the menu hides the row until the Wilderness theme is unlocked (that player had the blueprints), and a click that leaves through this portal. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/plugins/skills/construction/Instance.Construction.js",
+    "server/plugins/skills/construction/data/furniture.json",
+    "server/plugins/skills/construction/data/hotspots.json",
+    "server/tests/construction-garden-pieces.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-training-actions",
+        "rsprox": [
+          {
+            "id": "3950",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-05",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The garden centrepiece menu lists row 9654 last, after the Greenman statue, as \"Exit portal (Annihilation unlock)\", level 1, \"Iron bar: 10\", \"Annihilation exit portal blueprints: 1\" (t9454).",
+              "The pick plays human_poh_build (3676) and synth 938 and takes the bars and blueprints (t9457); loc 60789 stands there (t9458).",
+              "Remove asks \"Really remove it?\" (t9475); Yes leaves the centrepiece empty and returns no blueprints (t9479).",
+              "The blueprints used on a standing ordinary exit portal say \"Nothing interesting happens.\" (t9433)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3950"
+          }
+        ],
+        "notes": "Recording 3950 builds and removes the Annihilation exit portal on the garden centrepiece."
+      }
+    ]
+  }
+}

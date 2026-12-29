@@ -23,6 +23,9 @@ const PREVIEW_WALL = Ids.loc("poh_preview_wall");
 const BLOCKED_TILE = 0x200000;
 const HOUSE_BUILDING_MODE_VARBIT = Ids.varbit("poh_building_mode");
 const HOUSE_DYNAMIC_WINDOW = Ids.loc("poh_dynamic_window");
+// The regular exit portal and the Annihilation one both count as the house's exit.
+const EXIT_PORTAL_KEYS = new Set(["EXIT_PORTAL", "ANNIHILATION_EXIT_PORTAL"]);
+const isExitPortal = (key) => EXIT_PORTAL_KEYS.has(key);
 /** Curtain spaces sit on the dynamic windows. A walled window keeps the save and draws that tier's wall decoration. */
 const CURTAIN_HOTSPOTS = new Set(["CURTAINS", "DINING_ROOM_CURTAINS", "BEDROOM_CURTAINS", "NEXUS_CURTAINS"]);
 // Wiki (Curtains): a curtain whose window is now a wall is that tier's wall decoration.
@@ -331,7 +334,7 @@ class PlayerHouseInstance extends PrivateArea {
     if (Object.values(furniture.storage ?? {}).some(amount => amount > 0)) return "Empty this storage before removing it.";
     const leagueDisplay = require("./LeagueHall.Construction").furnitureRemovalProblem(furniture);
     if (leagueDisplay) return leagueDisplay;
-    if (furniture.buildableKey === "EXIT_PORTAL" && this.getExitPortalCount() === 1) {
+    if (isExitPortal(furniture.buildableKey) && this.getExitPortalCount() === 1) {
       return messageBox("Your house must have at least one exit portal.");
     }
     // The cape on the hanger is saved beside `storage`, and would go with the gallery.
@@ -626,7 +629,7 @@ class PlayerHouseInstance extends PrivateArea {
       for (let y = 0; y < this.gridSize; y++) {
         const room = this.save.rooms[1][x][y];
         if (!room || !this.hasExitPortal(room)) continue;
-        const savedExit = Object.values(room.furnitureByLocation ?? {}).find((furniture) => furniture.buildableKey === "EXIT_PORTAL");
+        const savedExit = Object.values(room.furnitureByLocation ?? {}).find((furniture) => isExitPortal(furniture.buildableKey));
         // In front of the portal (it is 2x2, from its saved corner), not on it.
         const local = Palette.rotateHotspot(savedExit?.localX ?? 3, savedExit ? savedExit.localY - 1 : 2, room.rotation);
         return new Location(this.allocation.baseX + (gridOffset + x) * 8 + local.x, this.allocation.baseY + (gridOffset + y) * 8 + local.y, 1);
@@ -1074,9 +1077,9 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   hasExitPortal(room) {
-    return room.furniture.CENTERPIECE === "EXIT_PORTAL"
-      || room.furniture.FORMAL_GARDEN_CENTERPIECE === "EXIT_PORTAL"
-      || Object.values(room.furnitureByLocation ?? {}).some((furniture) => furniture.buildableKey === "EXIT_PORTAL");
+    return isExitPortal(room.furniture.CENTERPIECE)
+      || isExitPortal(room.furniture.FORMAL_GARDEN_CENTERPIECE)
+      || Object.values(room.furnitureByLocation ?? {}).some((furniture) => isExitPortal(furniture.buildableKey));
   }
 
   getExitPortalCount() {

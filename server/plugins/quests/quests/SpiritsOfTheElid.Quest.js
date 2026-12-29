@@ -527,6 +527,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       if (stage >= STAGE_SPIRITS) return "the-crevice-talking-to-shiratti-the-custodian";
       return "starting-off-talking-to-shiratti-the-custodian";
     }
+    // After the quest Ali the Carter's own after-completion talk replaces his water pitch.
+    if (npcId === ALI_THE_CARTER_NPC_ID && quest.isComplete(player)) {
+      return { page: "Ali the Carter", variant: "standard-dialogue-after-completion-of-the-spirits-of-the-elid" };
+    }
     if (
       npcId === ALI_THE_CARTER_NPC_ID ||
       npcId === ROKUH_NPC_ID ||

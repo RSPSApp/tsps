@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Path of Glouphrie",
-  "note": "2026-12-27, branch review/path-of-glouphrie-r2: Interrupted quest talks, the bowl and lamp prompts, gate box and monolith question close without taking a replacement window with them. Local safeguard tested in path-of-glouphrie-exits.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-27, branch review/path-of-glouphrie-r2: Interrupted quest talks, the bowl and lamp prompts, gate box and monolith question retire on chatbox replacement. Stale picks leave replacement amount and text prompts answerable. Local safeguard tested in path-of-glouphrie-exits.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/pathofglouphrie/Talk.PathOfGlouphrie.js"
   ],

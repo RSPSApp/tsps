@@ -32,8 +32,17 @@
           }
         ],
         "uncovered": [
+          "The journal's text: no public recording opens it.",
           "Lost lamps and answering No: no public recording found.",
           "Rechecking the lamp slot at confirmation is a local safeguard."
+        ],
+        "notes": "The lamps ask before use and their varbits show the ones used.",
+        "audit": {
+          "ref": "docs/quests/the-path-of-glouphrie/README.md",
+          "date": "2026-12-27"
+        },
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ]
       }
     ]

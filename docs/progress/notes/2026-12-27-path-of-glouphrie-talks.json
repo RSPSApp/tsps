@@ -32,7 +32,19 @@
           }
         ],
         "uncovered": [
+          "10 with the key chest (t3864) and 12 with the golden chest (t3899): ours come with the monoliths and the tunnel.",
+          "28 on landing from the grapple (t5234): ours comes with Longramble's first line.",
+          "The start without a requirement: no public recording found.",
+          "18 with the lever (t4493): the client sees 20 immediately, during the return shot.",
           "Advancing to 36 without a chime and the recovery line for Bolren at stage 2 are local choices."
+        ],
+        "notes": "Each talk moves varbit 15288 with the line that does it in both recordings. The requirements are the Wiki's.",
+        "audit": {
+          "ref": "docs/quests/the-path-of-glouphrie/README.md",
+          "date": "2026-12-27"
+        },
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ]
       }
     ]

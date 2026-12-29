@@ -18,6 +18,7 @@
             "worldActivity": "normal world 394",
             "qualifiesForTargetMode": true,
             "covered": [
+              "The storeroom's tunnel, pushes, chests and bowl (t3740-t3941); the diary's three chapters (t3954-t4250); the machine's scene (t4493-t4517); the nightmare and the healing (t5496-t5512, t5655-t5689); the sewer (t5732); the guards, the trap and the rescue (t6285-t6489).",
               "Inspect, question, song and chime box (t3903-t3919)."
             ],
             "excerptRef": "https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=3740&to=6489"
@@ -30,12 +31,26 @@
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
             "covered": [
+              "The same: storeroom t2952-t3058, diary t3059-t3245, machine t3306-t3330, nightmare and healing t3812-t3896, sewer t3918, ending t4255-t4374.",
               "Inspect, question, song and chime box (t3022-t3032)."
             ]
           }
         ],
         "uncovered": [
+          "The machine has a return shot but no trip to the village (t4493-t4517). The diary (t3954-t4250) and nightmare (t5496-t5512) lack full staging.",
+          "Healing (t5659-t5683) lacks the fades, fixed tile and music. Rescue (t6285-t6489) restores controls two ticks late.",
+          "The storeroom is shared. Chest item boxes are present, but the pushes and chests lack their recorded animations, sounds and moving or opening objects.",
+          "The chests' discs: three at random in the recordings, a fixed set in ours.",
+          "'Strange Voice: So alone...' on the way to the tree is not said.",
           "Using the seed directly sings at once. Sing-crystal also sings immediately. Both are local choices, as are the seed slot and interruption checks."
+        ],
+        "notes": "The singing bowl retains its five-tick hold and checks the seed slot. The tunnel and sewer land on the recorded tiles.",
+        "audit": {
+          "ref": "docs/quests/the-path-of-glouphrie/README.md",
+          "date": "2026-12-27"
+        },
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ]
       }
     ]

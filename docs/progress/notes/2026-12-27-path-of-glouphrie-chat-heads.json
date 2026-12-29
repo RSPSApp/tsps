@@ -27,7 +27,7 @@
             "visibility": "public",
             "revision": 226,
             "captureDate": "2024-10-31",
-            "worldActivity": "normal world 367",
+            "worldActivity": "-",
             "qualifiesForTargetMode": true,
             "covered": [
               "The same talks, with Bolren's pet and Golrie's first questions, which the other recording's player had heard (t2788-t2805, t2882-t2890)."
@@ -37,7 +37,16 @@
         "uncovered": [
           "Golrie's other questions, second visits to Bolren, Golrie and Gianne jnr. and every talk without the chime: no public recording found. Which of Golrie's later talks comes before stage 18 and which after may be the wrong way round.",
           "Lines whose words differ from both recordings in the generated transcript: Bolren on Yewnock's device, Gianne jnr. on the coordinates, two answers of the player.",
-          "The nightmare and diary still lack their full scenes and recorded heads."
+          "The nightmare and diary still lack their full scenes and recorded heads.",
+          "Golrie's first two greeting lines (1694 t2882-t2884) retain the default expression. The recorded return greeting at t2888-t2890 has different words."
+        ],
+        "notes": "180 lines have their recorded chat head. The heads of telepathic lines changed between the recordings, one for one: 579, 4587, 4588 and 4590 in revision 226, 13967, 13982, 13983 and 13985 in revision 243, which is used.",
+        "audit": {
+          "ref": "docs/quests/the-path-of-glouphrie/README.md",
+          "date": "2026-12-27"
+        },
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ]
       }
     ]

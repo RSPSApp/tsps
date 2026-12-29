@@ -233,6 +233,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ObjectIdentifiers.ROPE_BRIDGE_11, // 21315
   ]);
   const EAST_CAVE = ObjectIdentifiers.CAVE_30; // 21584
+  const IZSO_BELL = ObjectIdentifiers.BELL_3; // 21394, on Jatizso's upper floor
   const WEST_CAVE = ObjectIdentifiers.CAVE_31; // 21585
   const MIDDLE_CAVE = ObjectIdentifiers.CAVE_32; // 21586
 
@@ -2066,6 +2067,13 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (objectId === SPINNING_WHEEL) {
       spinYakHair(event);
+    }
+    if (objectId === IZSO_BELL) {
+      // Ringing the warning bell (rsprox 3027 t5180, the tick after the click): everyone ignores it.
+      event.handled = true;
+      const { player } = event;
+      player.sendMessage("You ring the warning bell, but everyone ignores it!");
+      player.getPacketSender().sendSoundEffect(3385, 1, 0, 0);
     }
   }
 

@@ -142,6 +142,14 @@ export class PlayerSave {
         return this.skills;
     }
 
+    /** The highest level of every skill of this world, plugins' ones in their places, for who shows a save without a login. Changes nothing. */
+    public maxLevels(): number[] {
+        const saved = (this.attributes?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] ?? {}) as Record<string, any>;
+        const levels = [...this.skills.maxLevel];
+        for (const [skill, { key }] of Skill.registered()) levels[skill.getIndex()] = Number(saved[key]?.max) || 1;
+        return levels;
+    }
+
     /** Takes plugins' skills out of a save's lists; what they are by key, or undefined when there is nothing to save. */
     private static takePluginSkills(player: Player, skills: Skills): Record<string, unknown> | undefined {
         const saved: Record<string, unknown> = { ...PlayerSave.unusedAttributes.get(player)?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] as object };

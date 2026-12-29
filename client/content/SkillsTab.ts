@@ -18,7 +18,13 @@ const COLUMN = 62, WIDTH = 190, CELL_HEIGHT = 32, HEIGHT = 263, GAME_STEP = 28.7
 type Cell = { layer: WidgetNode; level: WidgetNode; base: WidgetNode; row: SkillRow };
 /** By the skill's number. */
 const cells = new Map<number, Cell>();
-let shownTotal: string | undefined;
+
+/** All skills together. The game writes the total of its own skills at any moment, so the sum never starts from what a text says. */
+function sum(skills: SkillRow[], value: (level: { baseLevel: number; xp: number } | undefined) => number): number {
+    const levels = client().skillsMap, ids = [...Array(CELLS).keys(), ...skills.map(({ clientId }) => clientId)];
+    return ids.reduce((total, id) => total + value(levels.get(id)), 0);
+}
+const levelOf = (level?: { baseLevel: number }) => level?.baseLevel ?? 1;
 
 /** What a new cell is made of: the same images and texts as the game's cells. */
 function build(manager: WidgetManager, root: WidgetNode, row: SkillRow): Cell {
@@ -48,7 +54,6 @@ function update(manager: WidgetManager, skills: SkillRow[]): void {
     const rows = Math.ceil((CELLS + skills.length + 1) / COLUMNS), step = Math.min(GAME_STEP, (HEIGHT - CELL_HEIGHT) / (rows - 1));
     const top = (row: number) => 1 + Math.round(row * step);
     for (let i = 0; i < CELLS; i++) put(manager, part(1 + i), { y: top(i % ROWS_OF_GAME) });
-    let own = 0;
     skills.forEach((row, i) => {
         let cell = cells.get(row.clientId);
         if (!cell || !(root.children as WidgetNode[] | null)?.includes(cell.layer)) cells.set(row.clientId, cell = build(manager, root, row));
@@ -57,39 +62,30 @@ function update(manager: WidgetManager, skills: SkillRow[]): void {
         put(manager, cell.layer, { x: 1 + (i % COLUMNS) * COLUMN, y: top(ROWS_OF_GAME + Math.floor(i / COLUMNS)) });
         put(manager, cell.level, { text: String(level?.currentLevel ?? 1) });
         put(manager, cell.base, { text: String(level?.baseLevel ?? 1) });
-        own += level?.baseLevel ?? 1;
     });
     const beside = skills.length % COLUMNS, x = 1 + beside * COLUMN;
     put(manager, part(TOTAL), { x, y: top(rows - 1) + 6, width: WIDTH - x });
     if (beside) TOTAL_MIDDLE.forEach((component, i) => put(manager, part(component), beside === 1 && i < 2 ? { x: 36 + i * 36 } : { hidden: true, isHidden: true }));
     // The game writes the total of its own skills again after each level.
     const total = part(TOTAL_TEXT), text = String((total as any)?.text ?? "");
-    const game = text !== shownTotal && /^Total level: (\d+)$/.exec(text.replace(/<br>/g, " "));
-    if (!game) return;
-    shownTotal = `Total level:${beside === 2 ? "<br>" : " "}${Number(game[1]) + own}`;
-    put(manager, total, { text: shownTotal });
+    if (/^Total level:(<br>| )\d+$/.test(text)) put(manager, total, { text: `Total level:${beside === 2 ? "<br>" : " "}${sum(skills, levelOf)}` });
 }
 
 /** The Character Summary: its layer, whose texts the game writes again after each level. */
 const SUMMARY = (712 << 16) | 2;
-const counted = new WeakMap<WidgetNode, string>();
 
 /** Adds plugins' skills to the total level and the total experience in the Character Summary. */
 function updateSummary(manager: WidgetManager, skills: SkillRow[]): void {
     const texts = manager.getWidgetByUid(SUMMARY)?.children as WidgetNode[] | null | undefined, levels = client().skillsMap;
     if (!texts || !levels || manager.isEffectivelyHidden(SUMMARY)) return;
-    const own = skills.map(({ clientId }) => levels.get(clientId));
-    const add = (widget: WidgetNode | undefined, number: RegExp, more: number) => {
+    const write = (widget: WidgetNode | undefined, number: RegExp, value: number) => {
         const text = String((widget as any)?.text ?? "");
-        if (!widget || counted.get(widget) === text || !number.test(text)) return;
-        const sum = text.replace(number, (_, before, value) => before + (Number(value) + more));
-        counted.set(widget, sum);
-        put(manager, widget, { text: sum });
+        if (widget && number.test(text)) put(manager, widget, { text: text.replace(number, (_, before) => before + value) });
     };
     texts.forEach((widget, i) => {
         const text = String((widget as any)?.text ?? "");
-        if (text === "Total Level:") add(texts[i + 1], /^(<col=\w+>)(\d+)/, own.reduce((sum, level) => sum + (level?.baseLevel ?? 1), 0));
-        else if (text.includes("Total XP:")) add(widget, /^(<long_0=)(\d+)/, own.reduce((sum, level) => sum + Math.floor(level?.xp ?? 0), 0));
+        if (text === "Total Level:") write(texts[i + 1], /^(<col=\w+>)\d+/, sum(skills, levelOf));
+        else if (text.includes("Total XP:")) write(widget, /^(<long_0=)\d+/, sum(skills, (level) => Math.floor(level?.xp ?? 0)));
     });
 }
 

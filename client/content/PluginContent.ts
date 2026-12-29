@@ -13,8 +13,11 @@ export type SkillRow = {
     guide?: string;
 };
 
-/** A quest in the quest list. The varp has its progress; `endState` in it is done. */
-export type QuestRow = { kind: "quest"; rowId: number; name: string; endState: number; varp: number; points: number; members: boolean; difficulty: number; length: number };
+/** A skill that counts for the combat level: the client can't work that out and takes its own level from the server. */
+export type CombatSkillRow = { kind: "combatSkill"; clientId: number };
+
+/** A quest in the quest list, with its number there (`id`). The varp has its progress; `endState` in it is done. */
+export type QuestRow = { kind: "quest"; rowId: number; id: number; name: string; endState: number; varp: number; points: number; members: boolean; difficulty: number; length: number };
 
 /** An orb at the minimap that shows how much of a skill is left. */
 export type OrbRow = {
@@ -84,7 +87,7 @@ export type CommandViewRow = {
     own?: { key: string; says: string };
 };
 
-export type ContentRow = SkillRow | QuestRow | OrbRow | SideTabRow | ItemMarkRow | FlyerRow | CommandViewRow;
+export type ContentRow = SkillRow | CombatSkillRow | QuestRow | OrbRow | SideTabRow | ItemMarkRow | FlyerRow | CommandViewRow;
 type Kind = ContentRow["kind"];
 
 const rows = new Map<Kind, ContentRow[]>();

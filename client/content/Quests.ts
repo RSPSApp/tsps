@@ -48,8 +48,7 @@ export function addQuestRows(tables: Map<number, DbRow[]>): void {
         if (table.some(({ id }) => id === quest.rowId)) continue;
         const row = new DbRow(quest.rowId);
         row.tableId = QUESTS;
-        // The list asks for the quests from 1 up to their count, so a new one takes the next number.
-        const numbers = [[ID, table.length + 1], [TYPE, 0], [MEMBERS, Number(quest.members)], [DIFFICULTY, quest.difficulty], [LENGTH, quest.length],
+        const numbers = [[ID, quest.id], [TYPE, 0], [MEMBERS, Number(quest.members)], [DIFFICULTY, quest.difficulty], [LENGTH, quest.length],
             [POINTS, quest.points], [END, quest.endState], ...NONE.map((column) => [column, 0]), ...ONE.map((column) => [column, 1])];
         for (const [columnId, value] of numbers) row.setColumn({ columnId, types: [0], values: [value] });
         for (const columnId of NAMES) row.setColumn({ columnId, types: [36], values: [quest.name] });

@@ -11,7 +11,8 @@ const DATASET = "pluginContent";
 /** The fields that a row of each kind must have. */
 const KINDS = {
   skill: ["clientId", "name", "icon"],
-  quest: ["rowId", "name", "endState", "varp"],
+  combatSkill: ["clientId"],
+  quest: ["rowId", "id", "name", "endState", "varp"],
   orb: ["name", "skill", "ball", "empty", "icon", "press", "target", "options"],
   sideTab: ["groups", "icon"],
   itemMark: ["pattern"],
@@ -28,13 +29,15 @@ function check(row) {
 }
 
 /** The skills and quests of plugins, from where they are registered: nobody has to say them twice. */
-function ownRows({ Skill }) {
+function ownRows({ Skill, CacheDefinitions }) {
   const skills = [...Skill.registered()].filter(([, { icon }]) => icon).flatMap(([skill, { name, icon, guide }]) => {
     // A plugin whose cache files were refused has no numbers; the others go on.
     try { return [{ kind: "skill", clientId: skill.getClientId(), name, icon: icon(), guide }]; }
     catch (error) { console.error(`[client-content] skill ${name} left out: ${error.message}`); return []; }
   });
-  return [...skills, ...listedQuests().map((quest) => ({ kind: "quest", ...quest }))];
+  // With one of these the client takes its own combat level from the server, also when the skill has no icon.
+  const combat = [...Skill.registered()].filter(([, definition]) => definition.combat).map(([skill]) => ({ kind: "combatSkill", clientId: skill.getClientId() }));
+  return [...skills, ...combat, ...listedQuests(CacheDefinitions).map((quest) => ({ kind: "quest", ...quest }))];
 }
 
 function collect(api) {

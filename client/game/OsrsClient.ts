@@ -3907,7 +3907,7 @@ export class OsrsClient {
                 const mage = 0.325 * Math.floor(magic * 1.5);
                 const combatLevel = Math.floor(base + Math.max(melee, range, mage));
                 // A plugin's skill can count too: then the level is the one in the player's own appearance.
-                if (!rowsOf("skill").length) this.setOwnCombatLevel(clamp(combatLevel, 3, 126));
+                if (!rowsOf("combatSkill").length) this.setOwnCombatLevel(clamp(combatLevel, 3, 126));
             });
         } catch {}
         // Subscribe to run energy updates to sync varp 173 (option_run) and run energy percent
@@ -5589,7 +5589,7 @@ export class OsrsClient {
             const combatLevel = data.combatLevel | 0;
             this.playerEcs.setCombatLevel(ecsIndex, combatLevel);
             if ((serverId | 0) === (this.controlledPlayerServerId | 0)) {
-                if (rowsOf("skill").length) this.setOwnCombatLevel(combatLevel);
+                if (rowsOf("combatSkill").length) this.setOwnCombatLevel(combatLevel);
                 else ClientState.localPlayerCombatLevel = this.playerEcs.getCombatLevel(ecsIndex) | 0;
             }
         }

@@ -20,14 +20,15 @@ function read(): any {
     if (!loader || loader === sequences) return sequences;
     sequences = loader;
     const load = loader.load.bind(loader);
-    const copies = new Map<number, any>();
+    // By the action itself: once the client has read its sequences again (another world), they are other objects.
+    const copies = new WeakMap<object, any>();
     loader.load = (sequence: number) => {
         if (sequence < SEATED) return load(sequence);
-        if (!copies.has(sequence)) {
-            const type = load(sequence - SEATED);
-            copies.set(sequence, Object.assign(Object.create(Object.getPrototypeOf(type)), type, { masks: load(SHOT).masks }));
+        const type = load(sequence - SEATED);
+        if (!copies.has(type)) {
+            copies.set(type, Object.assign(Object.create(Object.getPrototypeOf(type)), type, { masks: load(SHOT).masks }));
         }
-        return copies.get(sequence);
+        return copies.get(type);
     };
     return sequences;
 }

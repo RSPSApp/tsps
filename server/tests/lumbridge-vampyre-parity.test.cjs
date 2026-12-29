@@ -258,6 +258,22 @@ test('Morgan marks the legends and the relieved talk in vampire_secondary', () =
 
 test("Morgan's cupboard words a second clove differently", () => {
   const h = harness('VampyreSlayer'), p = player(), boxes = [];
+  h.quest.setStage(p, 3);
+  p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain.getDialogues().get(0)) });
+  const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
+  const search = () => h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
+  search(); search();
+  assert.deepEqual(boxes, [], 'rsprox 3202 t14960/t14962: game messages, no box');
+  assert.deepEqual(p.messages, [
+    'The cupboard contains garlic. You take a clove.',
+    'You take a clove of garlic.',
+  ]);
+  assert.equal(p.items.get(I.GARLIC), 2);
+});
+
+test("Morgan's cupboard in-quest gives the clove in an item box (rsprox 105381)", () => {
+  const h = harness('VampyreSlayer'), p = player(), boxes = [];
+  h.quest.setStage(p, 2);
   p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain.getDialogues().get(0)) });
   const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
   const search = () => h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
@@ -277,7 +293,7 @@ test("Morgan's cupboard with a full inventory shows the recorded no-room box and
   const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
   h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
   assert.deepEqual(boxes.map(box => [box.constructor.name, box.getText()]), [
-    ['StatementDialogue', "The cupboard contains garlic, but you don't have room to hold it at the moment."],
+    ['StatementDialogue', "The cupboard contains garlic, but you don't<br>have room to hold it at the moment."],
   ]);
   assert.deepEqual(p.messages, []);
   assert.equal(p.items.get(I.GARLIC) ?? 0, 0);

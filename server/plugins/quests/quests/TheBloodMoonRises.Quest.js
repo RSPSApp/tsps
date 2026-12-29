@@ -9090,6 +9090,23 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       [event.itemId]);
   }
 
+  /** The bare ancient shield on the empty mount: near enough to try, not enough to sit (rsprox 4288 ticks 13914, 13921; the "bit" is live's). */
+  function handleBareShieldOnMount(event) {
+    const player = event?.player;
+    if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
+      event.itemId !== ItemIdentifiers.ANCIENT_SHIELD) return;
+    const { x, y, z } = event.location ?? {};
+    if (x !== 2543 || y !== 7361 || z !== 0) return;
+    // The mount itself (multiloc 61698, placed empty form 61699), not any other object on that tile.
+    const mountId = event.objectId ?? event.object?.getId?.() ?? event.definition?.id;
+    if (mountId !== 61698 && mountId !== 61699) return;
+    if (player.getAttribute(SOLID_KEY_ATTRIBUTE)?.mounted) return;
+    event.handled = true;
+    boxes.box(player,
+      "You try to place the shield on the mount. It almost fits, bit it doesn't quite sit in place properly.",
+      [event.itemId]);
+  }
+
   function handleAncientShieldAssembly(event) {
     const player = event?.player;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE) return;
@@ -9693,6 +9710,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onItemOnObject(handleBasinPotion, { noted: false });
   api.onItemOnObject(handleMountShield, { noted: false });
   api.onItemOnObject(handleSymbolOnMount, { noted: false });
+  api.onItemOnObject(handleBareShieldOnMount, { noted: false });
   api.onItemOnObject(handleCastleDoorWrongKey, { noted: false });
   api.onItemOnObject(handleClockHandOnClock, { noted: false });
   api.onItemOnObject(handleRefinerVial, { noted: false });

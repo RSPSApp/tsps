@@ -16,6 +16,7 @@ const ITEM_CURRENCY_ALIASES = {
  * "Red topaz: currently costs 240 trade sticks." (rsprox 227/01858, 237/01102).
  */
 const ITEM_CURRENCY_UNITS = {
+  [ItemIdentifiers.MERMAIDS_TEAR]: "mermaid tears",
   [ItemIdentifiers.TRADING_STICKS]: "trade sticks",
 };
 

@@ -327,6 +327,38 @@ test("a currency with a unit uses OSRS's wording: costs, buy-back and too few", 
 });
 
 
+// rsprox 712: "Merfolk trident: currently costs 400 mermaid tears." The tear shop names its
+// currency in the unit, not as "400 x Mermaid's tear."
+test("mermaid tears use OSRS's wording: costs and too few", (t) => {
+  const Shopkeepers = require("../plugins/npcs/Shopkeepers.plugin");
+  mockShopFiles(t, [], []);
+  const TEARS = 21656;
+  DEFINITIONS[TEARS] = { name: "Mermaid's tear", stackable: true, value: 1 };
+  Shopkeepers.register({
+    core: { ShopManager: { open: () => true }, NpcDefinition: { forId: () => ({ getActions: () => [] }) } },
+    registerItemShopCurrency: (id, options) => ShopManager.registerItemCurrency(id, options),
+    registerShopCurrency: () => {},
+    persistAttribute: () => {},
+    registerNpcInteraction: () => {},
+    onAnyNpcInteraction: () => {},
+    emitCustomEvent: () => {},
+  });
+  ShopDefinition.replace([
+    new ShopDefinition(906, "Tear shop", "MERMAID'S TEAR", [
+      { id: STEEL_AXE, amount: 5, restockTicks: null, price: null },
+    ], 100, 100, 100, "test"),
+  ]);
+  ShopManager.initialize();
+  const player = createPlayer();
+  ShopManager.open(player, 906);
+  ShopManager.handleItemContainerAction(player, { kind: "value", containerId: ShopManager.ITEMS_INTERFACE_ID, slot: 0, itemId: STEEL_AXE, amount: 0 });
+  buy(player, 0, STEEL_AXE);
+  assert.deepEqual(player.messages, [
+    "Steel axe: currently costs 200 mermaid tears.",
+    "You don't have enough mermaid tears.",
+  ]);
+});
+
 // rsprox: "Blood rune: currently costs 400 coins.", "Empty plant pot: currently costs 1 coin.", "Steel axe: shop will
 // buy for 80 coins.", "You don't have enough coins." (186 recordings).
 test("coins use the same wording: N coins, 1 coin, and too few", () => {

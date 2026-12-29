@@ -5017,6 +5017,19 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), false);
   object({ player, definition: { getName: () => 'Crate' }, location: { x: 2439, y: 7378, z: 0 }, handled: false });
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the captured crate supplies the ancient shield after the symbol is found');
+  // Before assembly, while the mount is still empty: the bare shield gets live's near-fit
+  // mesbox (rsprox 4288 ticks 13914, 13921) and stays in the bag.
+  const bareShield = handlers.itemOnObject.find((handler) => handler.name === 'handleBareShieldOnMount');
+  assert.ok(bareShield, 'a bare-shield-on-mount handler is registered');
+  const bareEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(bareEvent);
+  assert.equal(bareEvent.handled, true);
+  assert.equal(boxes.at(-1),
+    "You try to place the shield on the mount. It almost fits, bit it doesn't quite sit in place properly.");
+  assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the bare shield is not consumed');
+  const awayEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2439, y: 7378, z: 0 }, handled: false };
+  bareShield(awayEvent);
+  assert.equal(awayEvent.handled, false, 'the bare shield on another object is unaffected');
   handlers.itemOnItem.find((handler) => handler.name === 'handleAncientShieldAssembly')({
     player, usedItemId: I.ANCIENT_SYMBOL, usedWithItemId: I.ANCIENT_SHIELD, handled: false,
   });
@@ -5035,6 +5048,13 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(prompts.at(-1).title, 'Search the compartment?');
   prompts.at(-1).pairs[1]();
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
+
+  // With the shield mounted, the bare shield no longer gets the empty-mount line.
+  const boxesBefore = boxes.length;
+  const occupiedEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(occupiedEvent);
+  assert.equal(occupiedEvent.handled, false, 'an occupied mount does not claim the bare shield');
+  assert.equal(boxes.length, boxesBefore, 'no near-fit mesbox on an occupied mount');
 });
 
 test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and first emblem in their rooms', () => {

@@ -9,6 +9,7 @@ let core, Data, Model, Patches, hooks;
 before(async () => {
     await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
     core = PluginManager.getCoreApi();
+    core.ObjectDefinition.init();
     require('../plugins/skills/farming/Core.Farming').init({ core });
     Data = require('../plugins/skills/farming/Data.Farming');
     Model = require('../plugins/skills/farming/Model.Farming');
@@ -22,16 +23,19 @@ before(async () => {
 });
 const ticks = (n) => { for (let i = 0; i < n; i++) Patches.tick(); };
 /** A player at a patch of `type`; `said` records [channel, text] with 'game' or 'spam', `sounds` the synth ids. */
-function fixture(t, type, items = []) {
+function fixture(t, type, items = [], native = false) {
     const player = new Player(null), said = [], sounds = [], anims = [], varbits = [];
     const sender = new Proxy({}, { get: (_, name) => name === 'sendTypedMessage' ? (_type, text) => { said.push(['spam', text]); return sender; }
         : name === 'sendSound' ? id => { sounds.push(id); return sender; }
         : name === 'sendVarbit' ? (id, value) => { varbits.push([id, value]); return sender; } : () => sender });
-    player.getPacketSender = () => sender; player.sendMessage = text => said.push(['game', text]);
-    player.performAnimation = animation => anims.push(animation.getId());
-    player.busy = () => false; player.getClickDelay().elapsedTime = () => true;
+    if (native) t.mock.method(player, 'getSession', () => ({ sendClientPacket() {}, write() {} }));
+    else {
+        player.getPacketSender = () => sender; player.sendMessage = text => said.push(['game', text]);
+        player.performAnimation = animation => anims.push(animation.getId());
+    }
+    if (!native) { player.busy = () => false; player.getClickDelay().elapsedTime = () => true; }
     player.getSkillManager().setCurrentLevel(core.Skill.FARMING, 99, false);
-    t.mock.method(core.MapObjects, 'get', () => null);
+    if (!native) t.mock.method(core.MapObjects, 'get', () => null);
     const patch = typeof type === 'string' ? Data.CACHE.patches.find(p => p.type === type) : type;
     player.moveTo(new core.Location(patch.x, patch.y, patch.z));
     for (const name of items) player.getInventory().add(new core.Item(Data.itemId(name)), false);
@@ -43,8 +47,18 @@ function fixture(t, type, items = []) {
         hooks.onItemOnObject(event({ itemId: id, itemSlot: player.getInventory().getSlotForItemId(id) }));
     };
     const click = option => {
-        t.mock.method(core.ObjectDefinition, 'forPlayer', () => ({ getInteractions: () => [option] }));
-        hooks.onObjectInteraction(event());
+        if (!native) t.mock.method(core.ObjectDefinition, 'forPlayer', () => ({ getInteractions: () => [option] }));
+        else {
+            player.setNeedsPlacement(false);
+            player.getMovementQueue().reset();
+            player.getPacketSender().sendVarbit(patch.varbit, Model.patchValue(patch, state));
+        }
+        if (native) {
+            const actions = core.ObjectDefinition.forPlayer(patch.id, player)?.getInteractions();
+            assert.ok(actions?.includes(option), `native actions ${JSON.stringify(actions)}`);
+            assert.equal(player.busy(), false, 'native player ready');
+            hooks.onObjectInteraction(event({ clickType: actions.indexOf(option) + 1 }));
+        } else hooks.onObjectInteraction(event());
     };
     return { player, patch, state, said, sounds, anims, varbits, use, click };
 }
@@ -654,17 +668,17 @@ test('an untreated empty vine takes the fertiliser too, with its 22 XP, and says
 test('sulphurous fertiliser multiplies only a vine\'s upper chance-to-save value by 1.2, floored after the boosts (Wiki: Grape seed charts)', () => {
     const grape = Data.CROPS.get('GRAPE');
     const fertilised = (level, secateurs = false, attas = false) => Model.saveLifeChance(grape, level, secateurs, false, 0, attas, true);
-    // Our upper value 180 becomes 216; with secateurs and Attas, floor(floor(198 * 1.05) * 1.2) = 248.
-    assert.deepEqual([Model.saveLifeChance(grape, 99), fertilised(99)], [181 / 256, 217 / 256]);
-    assert.equal(fertilised(99, true, true), 249 / 256);
-    // The lower value -50 is unchanged: level 36 interpolates (-50 * 63 + 216 * 35) / 98 = 45.
-    assert.deepEqual([Model.saveLifeChance(grape, 36), fertilised(36)], [33 / 256, 46 / 256]);
+    // The published upper value 170 becomes 204; secateurs and Attas give 234.
+    assert.deepEqual([Model.saveLifeChance(grape, 99), fertilised(99)], [171 / 256, 205 / 256]);
+    assert.equal(fertilised(99, true, true), 235 / 256);
+    // The lower value -50 is unchanged; level 36 rounds the interpolated value.
+    assert.deepEqual([Model.saveLifeChance(grape, 36), fertilised(36)], [30 / 256, 42 / 256]);
     assert.equal(Model.saveLifeChance(Data.CROPS.get('RANARR'), 99, false, false, 0, false, true), 81 / 256, 'only a vine');
 });
 
 test('a fertilised vine keeps a pick\'s life on a roll that ends an untreated vine', t => {
     const crop = Data.CROPS.get('GRAPE');
-    // Between the untreated 181/256 and the fertilised 217/256 at level 99.
+    // Between the untreated 171/256 and the fertilised 205/256 at level 99.
     const roll = 200 / 256;
     for (const sulphurous of [false, true]) {
         const f = fixture(t, 'GRAPES');
@@ -680,4 +694,98 @@ test('a fertilised vine keeps a pick\'s life on a roll that ends an untreated vi
         f.player.moveTo(new core.Location(f.patch.x + 20, f.patch.y, f.patch.z));
         ticks(1);
     }
+});
+
+
+test('ordinary grape harvest consumes its last life at the published upper threshold', t => {
+    const f = fixture(t, 'GRAPES', [], true);
+    const crop = Data.CROPS.get('GRAPE');
+    Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown', checked: true,
+        lives: 1, nextAt: Number.MAX_SAFE_INTEGER });
+    t.mock.method(Math, 'random', () => 171 / 256);
+    f.click('Pick');
+    ticks(1);
+    assert.equal(f.player.getInventory().getAmount(crop.produce), 1);
+    assert.equal(f.state.lives, 0);
+    assert.equal(f.state.status, 'dead');
+});
+
+
+test('ordinary grape life-save chances match every published yield chart endpoint', () => {
+    const crop = Data.CROPS.get('GRAPE');
+    const rows = [
+        [false, false, false, -50, 170], [false, true, false, -44, 186],
+        [false, false, true, -52, 178], [false, true, true, -46, 195],
+        [true, false, false, -50, 204], [true, true, false, -44, 223],
+        [true, false, true, -52, 213], [true, true, true, -46, 234],
+    ];
+    for (const [sulphurous, secateurs, attas, low, high] of rows) {
+        for (const level of [36, 70, 99, 120]) {
+            const capped = Math.min(99, level);
+            const expected = (1 + Math.floor((low * (99 - capped) + high * (capped - 1)) / 98 + 0.5)) / 256;
+            assert.equal(Model.saveLifeChance(crop, level, secateurs, false, 0, attas, sulphurous), expected,
+                `${sulphurous}/${secateurs}/${attas}/${level}`);
+        }
+    }
+});
+
+
+test('blessed grape life-save chances match every published yield chart endpoint', () => {
+    const crop = Data.CROPS.get('GRAPE');
+    const rows = [
+        [false, false, false, -70, 151], [false, true, false, -64, 166],
+        [false, false, true, -73, 158], [false, true, true, -67, 174],
+        [true, false, false, -50, 181], [true, true, false, -44, 199],
+        [true, false, true, -52, 189], [true, true, true, -46, 208],
+    ];
+    for (const [sulphurous, secateurs, attas, low, high] of rows) {
+        for (const level of [36, 70, 99, 120]) {
+            const capped = Math.min(99, level);
+            const expected = (1 + Math.floor((low * (99 - capped) + high * (capped - 1)) / 98 + 0.5)) / 256;
+            assert.equal(Model.saveLifeChance(crop, level, secateurs, false, 0, attas, sulphurous, true), expected,
+                `${sulphurous}/${secateurs}/${attas}/${level}`);
+        }
+    }
+});
+
+test('blessed grape native harvest uses its chart on both sides of every level-99 threshold', t => {
+    const crop = Data.CROPS.get('GRAPE');
+    const highs = [[151, 166, 158, 174], [181, 199, 189, 208]];
+    for (const sulphurous of [false, true]) for (const secateurs of [false, true]) for (const attas of [false, true]) {
+        const numerator = highs[Number(sulphurous)][Number(secateurs) + 2 * Number(attas)] + 1;
+        for (const saved of [true, false]) {
+            const f = fixture(t, 'GRAPES', ["Bologa's blessing", ...(secateurs ? ['Magic secateurs'] : [])], true);
+            Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown', checked: true,
+                lives: 1, nextAt: Number.MAX_SAFE_INTEGER, sulphurous });
+            if (attas) {
+                const anima = Data.CACHE.patches.find(p => p.type === 'ANIMA');
+                Patches.farmFor(f.player).patches[Data.patchKey(anima)] = { crop: 'ATTAS', stage: 0,
+                    plantedAt: Date.now() - 1000, nextAt: Date.now() + 60_000, status: 'growing' };
+            }
+            t.mock.method(Math, 'random', () => (numerator - (saved ? 0.5 : 0)) / 256);
+            f.click('Pick'); ticks(1);
+            assert.equal(f.player.getInventory().getAmount(Data.itemId("Zamorak's grapes")), 1);
+            assert.equal(f.player.getInventory().getAmount(Data.itemId("Bologa's blessing")), 0);
+            assert.equal(f.state.lives, saved ? 1 : 0, `${sulphurous}/${secateurs}/${attas}/${saved}`);
+            assert.equal(f.state.status, saved ? 'grown' : 'dead');
+            f.player.moveTo(new core.Location(f.patch.x + 20, f.patch.y, f.patch.z)); ticks(1);
+            Math.random.mock.restore();
+        }
+    }
+});
+
+test('native grape harvest returns to ordinary yield after the last blessing', t => {
+    const f = fixture(t, 'GRAPES', ["Bologa's blessing"], true);
+    const crop = Data.CROPS.get('GRAPE');
+    Object.assign(f.state, { crop: crop.key, stage: crop.stages, status: 'grown', checked: true,
+        lives: 2, nextAt: Number.MAX_SAFE_INTEGER });
+    t.mock.method(Math, 'random', () => 160 / 256);
+    f.click('Pick'); ticks(1);
+    assert.equal(f.state.lives, 1, 'the blessed pick consumes a life');
+    assert.equal(f.player.getInventory().getAmount(Data.itemId("Bologa's blessing")), 0);
+    ticks(3);
+    assert.equal(f.player.getInventory().getAmount(Data.itemId("Zamorak's grapes")), 1);
+    assert.equal(f.player.getInventory().getAmount(crop.produce), 1);
+    assert.equal(f.state.lives, 1, 'the ordinary pick saves its life at the same roll');
+    f.player.moveTo(new core.Location(f.patch.x + 20, f.patch.y, f.patch.z)); ticks(1);
 });

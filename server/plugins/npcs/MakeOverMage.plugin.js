@@ -401,9 +401,11 @@ function openMakeover({ player }) {
 }
 
 /** The makeover interface's "Body types" category (plugins/npcs/Makeover.plugin.js). */
-function openFromMakeover({ player }) {
+function openFromMakeover({ player, purpose }) {
   afterMakeover.delete(player);
-  player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, "makeover");
+  // Onboarding callers (Grid Master, display-name recovery) pass "creation" explicitly;
+  // the Body-types handoff passes "makeover", which is also the default for older emitters.
+  player.setAttribute(DESIGN_PURPOSE_ATTRIBUTE, purpose === "creation" ? "creation" : "makeover");
   openMakeoverInterface(player);
 }
 

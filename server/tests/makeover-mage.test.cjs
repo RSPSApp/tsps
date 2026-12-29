@@ -7,6 +7,7 @@ const Makeover = require("../plugins/npcs/MakeOverMage.plugin");
 const talks = new Map();
 const dialogueActions = [];
 const clicks = [];
+let openMakeoverEvent = null;
 Makeover.register({
   core: {
     Appearance: {
@@ -20,6 +21,7 @@ Makeover.register({
   onPlayerLogin() {},
   onCustomEvent(name, handler) {
     if (name === "npc-dialogue:action") dialogueActions.push(handler);
+    if (name === "makeover-mage:open") openMakeoverEvent = handler;
   },
   onInterfaceActionButton(uid, handler) { clicks.push([uid, handler]); },
   onNpcInteraction(name, actions) { talks.set(name, actions); },
@@ -79,4 +81,23 @@ test("Talk-to starts the transcript, the designer opens, and Confirm plays the r
   assert.deepEqual(mage.messages, ["Your changes have been applied!"], 'the makeover confirm answers with the applied line (rsprox 1552 t51)');
   assert.equal(mage.getInterfaceId(), -1);
   assert.equal(resumed, 1, "Confirm continues into the transcript's remark");
+});
+
+test("makeover-mage:open honours its purpose: creation confirms silently, makeover answers", () => {
+  assert.ok(openMakeoverEvent, "the open event is registered");
+  const confirm = clicks.find(([uid]) => (uid & 0xffff) === 74 || (Array.isArray(uid) && uid.some((id) => (id & 0xffff) === 74)));
+  assert.ok(confirm, "Confirm is a designer button");
+
+  const created = player();
+  openMakeoverEvent({ player: created, purpose: "creation" });
+  assert.equal(created.getAttribute("makeover-mage:design-purpose"), "creation");
+  assert.equal(created.getInterfaceId(), 679);
+  confirm[1]({ player: created, buttonId: (679 << 16) | 74 });
+  assert.deepEqual(created.messages, [], "a creation-purpose confirm sends no applied line");
+
+  const madeOver = player();
+  openMakeoverEvent({ player: madeOver, purpose: "makeover" });
+  assert.equal(madeOver.getAttribute("makeover-mage:design-purpose"), "makeover");
+  confirm[1]({ player: madeOver, buttonId: (679 << 16) | 74 });
+  assert.deepEqual(madeOver.messages, ["Your changes have been applied!"]);
 });

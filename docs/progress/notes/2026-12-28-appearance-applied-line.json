@@ -1,6 +1,6 @@
 {
   "item": "Core engine/Player and NPC synchronisation",
-  "note": "2026-12-28, branch fix/appearance-applied-line: confirming a Makeover Mage designer session now answers with the game message \"Your changes have been applied!\" on either confirm path (designer click or appearance packet), once per design (rsprox 1552, rev 224: designer opened by using the Mage at t31, Mage Apply confirm answered at t51). Account-creation confirms stay silent (Grid Master rsprox 3275, rev 234: design Confirm at t36 closes the designer with no line). The purpose is recorded when the designer opens, persisted across a logout in it, and reset when the design finishes. Verified: see PR. Task statuses are unchanged.",
+  "note": "2026-12-28, branch fix/appearance-applied-line: confirming a Makeover Mage designer session now answers with the game message \"Your changes have been applied!\" on either confirm path (designer click or appearance packet), once per design (rsprox 1552, rev 224: designer opened by using the Mage at t31, Mage Apply confirm answered at t51). Account-creation confirms stay silent (Grid Master rsprox 3275, rev 234: design Confirm at t36 closes the designer with no line). The purpose is recorded when the designer opens (onboarding callers Grid Master and display-name recovery pass an explicit creation purpose; the Body-types handoff keeps makeover), persisted across a logout in it, and reset when the design finishes. Verified: see PR. Task statuses are unchanged.",
   "parity": {
     "aspects": [
       {
@@ -40,7 +40,12 @@
   "implementedIn": [
     "server/src/main/typescript/elvarg/net/packet/impl/ChangeAppearancePacketListener.ts",
     "server/plugins/npcs/MakeOverMage.plugin.js",
+    "server/plugins/modes/gridmaster/Grid.GridMaster.js",
+    "server/plugins/commands/TutorialScreen.DisplayName.js",
+    "server/plugins/npcs/Makeover.plugin.js",
     "server/tests/makeover-design.test.cjs",
-    "server/tests/makeover-mage.test.cjs"
+    "server/tests/makeover-mage.test.cjs",
+    "server/tests/gridmaster-play.test.cjs",
+    "server/tests/display-name.test.cjs"
   ]
 }

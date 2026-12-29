@@ -1,6 +1,6 @@
 {
   "item": "Core engine/Player and NPC synchronisation",
-  "note": "2026-12-28, branch fix/appearance-applied-line: confirming the character designer now answers with the game message \"Your changes have been applied!\" on both confirm paths (the Makeover Mage designer click and the appearance packet), once per design (rsprox 1552, rev 224, tick 51). Verified: see PR. Task statuses are unchanged.",
+  "note": "2026-12-28, branch fix/appearance-applied-line: confirming a Makeover Mage designer session now answers with the game message \"Your changes have been applied!\" on either confirm path (designer click or appearance packet), once per design (rsprox 1552, rev 224: designer opened by using the Mage at t31, Mage Apply confirm answered at t51). Account-creation confirms stay silent (Grid Master rsprox 3275, rev 234: design Confirm at t36 closes the designer with no line). The purpose is recorded when the designer opens, persisted across a logout in it, and reset when the design finishes. Verified: see PR. Task statuses are unchanged.",
   "parity": {
     "aspects": [
       {
@@ -15,17 +15,32 @@
             "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Confirming the appearance designer (interface button 205:17) answers with the game message \"Your changes have been applied!\" (tick 51)."
+              "Makeover Mage session: using the Mage (opnpc4, t31) opens the designer (205), and its Apply/Confirm button (205:17) answers with the game message \"Your changes have been applied!\" (t51)."
+            ]
+          },
+          {
+            "id": "234/3275",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-15",
+            "worldActivity": "Grid Master:Yama",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Account-creation design Confirm (679:74, t36) closes the designer and advances the tutorial with no \"Your changes have been applied!\" line."
             ]
           }
         ],
-        "notes": "Designer confirmation answers with the applied line on both the designer-click and appearance-packet paths (rsprox 1552)."
+        "notes": "The applied line belongs to makeover sessions (rsprox 1552 Mage Apply); account-creation confirms are silent (Grid Master rsprox 3275).",
+        "uncovered": [
+          "A normal-world first-login design confirm recording was not found locally; the silent creation behaviour rests on the Grid Master recording."
+        ]
       }
     ]
   },
   "implementedIn": [
     "server/src/main/typescript/elvarg/net/packet/impl/ChangeAppearancePacketListener.ts",
     "server/plugins/npcs/MakeOverMage.plugin.js",
-    "server/tests/makeover-design.test.cjs"
+    "server/tests/makeover-design.test.cjs",
+    "server/tests/makeover-mage.test.cjs"
   ]
 }

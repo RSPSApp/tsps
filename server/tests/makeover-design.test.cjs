@@ -116,16 +116,16 @@ test('body type B takes the first female kit of each part; Confirm closes the de
   assert.equal(state.look[1], selectable(7)[0], 'female head');
   assert.deepEqual(state.varbits.at(-1), [14021, 1]);
   clickDesign({ player, buttonId: button(74) });
-  assert.deepEqual(state.messages, ["Your changes have been applied!"]);
+  assert.deepEqual(state.messages, [], 'no purpose recorded: an account-creation confirm is silent (Grid Master rsprox 3275 t36)');
   assert.equal(state.removed, true);
   assert.equal(state.canChange, false);
   assert.equal(clickDesign({ player, buttonId: button(16) }), false, 'no changes once confirmed');
 });
 
-test('the appearance packet path answers the same applied line, once (rsprox 1552 t51)', () => {
+test('the appearance packet path answers the applied line for a makeover session, once (rsprox 1552 t51)', () => {
   const { ChangeAppearancePacketListener } = require('../dist/net/packet/impl/ChangeAppearancePacketListener');
   const look = [0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 0];
-  const { state, player } = designer(look);
+  const { state, player } = designer(look, { "makeover-mage:design-purpose": "makeover" });
   const kits = look.slice(1, 8);
   const colors = look.slice(8, 13);
   ChangeAppearancePacketListener.apply(player, 0, kits, colors);
@@ -133,4 +133,13 @@ test('the appearance packet path answers the same applied line, once (rsprox 155
   assert.equal(state.removed, true);
   ChangeAppearancePacketListener.apply(player, 0, kits, colors);
   assert.deepEqual(state.messages, ["Your changes have been applied!"], 'a second apply after confirmation is a no-op');
+});
+
+test('an account-creation packet confirm is silent (Grid Master rsprox 3275 t36)', () => {
+  const { ChangeAppearancePacketListener } = require('../dist/net/packet/impl/ChangeAppearancePacketListener');
+  const look = [0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 0];
+  const { state, player } = designer(look, { "makeover-mage:design-purpose": "creation" });
+  ChangeAppearancePacketListener.apply(player, 0, look.slice(1, 8), look.slice(8, 13));
+  assert.deepEqual(state.messages, []);
+  assert.equal(state.removed, true);
 });

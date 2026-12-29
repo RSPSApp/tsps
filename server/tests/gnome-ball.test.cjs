@@ -278,7 +278,7 @@ test("a distant shot uses the return throw's arc and resolves after the ball arr
   }
 });
 
-test("tackle chance lerps 31/256 to 201/256, or 221/256 against a ball carrier", () => {
+test("tackle chance lerps 31/256 to 201/256, or 221/256 with the carrier bonus", () => {
   const { tackleChance } = Pitch._test;
   assert.equal(tackleChance(1), 31 / 256);
   assert.equal(tackleChance(99), 201 / 256);
@@ -741,8 +741,14 @@ test("each opposing team holds a stolen ball and a successful tackle recovers it
     Pitch._test.tackleBaller({ player: p, npc });
     assert.equal(Pitch.isCarrying(p), false, "a missed tackle leaves the ball with the gnome");
     assert.equal(npc.getId(), holding);
-    // Between the empty-handed (201/256) and ball-holder (221/256) chances at level 99.
-    Pitch._test.setRandom(() => 210 / 256);
+    // Only yellow and orange carriers get the higher limit (Wiki: Gnome baller).
+    if (empty === N.GNOME_BALLER_9) {
+      Pitch._test.setRandom(() => 201 / 256);
+      Pitch._test.tackleBaller({ player: p, npc });
+      assert.equal(Pitch.isCarrying(p), false, "a red carrier keeps the ball on roll 201");
+      assert.equal(npc.getId(), holding);
+    }
+    Pitch._test.setRandom(() => (empty === N.GNOME_BALLER_9 ? 200 : 220) / 256);
     Pitch._test.tackleBaller({ player: p, npc });
     assert.equal(Pitch.isCarrying(p), true);
     assert.equal(npc.getId(), empty);

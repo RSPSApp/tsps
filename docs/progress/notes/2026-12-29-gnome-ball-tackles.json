@@ -1,0 +1,15 @@
+{
+  "item": "Minigames/Gnome Ball",
+  "note": "2026-12-29, branch fix/gnome-ball-rsprox-parity: tackling a red ball carrier uses the normal Agility chance. Only yellow and orange carriers get the higher chance (OSRS Wiki, Gnome baller). Tested in server/tests/gnome-ball.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "pitch-mechanics-and-cleanup",
+        "notes": "The Gnome baller Wiki page gives the higher tackle ceiling only for yellow and orange carriers. The pitch spawns yellow 3143, orange 3147 and red 3151. A tackle now uses the underlying team even while the NPC is transformed.",
+        "uncovered": [
+          "The NPC tackle roll, pursuit range, knockout duration and damage distribution remain estimates. Player tackle probabilities have not been measured in recordings."
+        ]
+      }
+    ]
+  }
+}

@@ -13,7 +13,7 @@
  *   carries the 25-XP win bonus; 52 XP per skill per won game). The fifth goal resets the
  *   score. Hit or miss, the ball is lost and a new one must be asked from the referee.
  * - Tackle: a successful player tackle knocks a baller out for a few seconds;
- *   P = lerp(31/256, 201/256, (Agility - 1) / 98), or 221/256 against a baller holding the
+ *   P = lerp(31/256, 201/256, (Agility - 1) / 98), or 221/256 against a yellow or orange baller holding the
  *   ball. A successful tackle transfers the held ball back to the player.
  *   A baller that tackles the carrier deals damage (the Wiki says 1-2; the capture shows 1)
  *   and takes the ball. Ballers chase carriers within eight tiles and check for a tackle
@@ -130,9 +130,9 @@ function shotChance(distance, rangedLevel) {
   return Math.min(1, Math.max(0, threshold / 256));
 }
 
-/** Wiki: lerp(31/256, 201/256, (Agility - 1) / 98); 221/256 while the baller holds the ball. */
-function tackleChance(agilityLevel, ballerHasBall = false) {
-  const top = ballerHasBall ? TACKLE_HOLDING_MAX : TACKLE_MAX;
+/** Wiki: lerp(31/256, 201/256, (Agility - 1) / 98); 221/256 only for yellow and orange carriers (Wiki: Gnome baller). */
+function tackleChance(agilityLevel, carrierBonus = false) {
+  const top = carrierBonus ? TACKLE_HOLDING_MAX : TACKLE_MAX;
   const t = Math.max(0, Math.min(1, (agilityLevel - 1) / 98));
   return TACKLE_MIN + (top - TACKLE_MIN) * t;
 }
@@ -420,7 +420,10 @@ function tackleBaller(event) {
   player.setPositionToFace(npc.getLocation());
   npc.setPositionToFace(player.getLocation());
   const agility = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
-  if (random() < tackleChance(agility, holderSession !== null)) {
+  const team = npc.getRealId();
+  const carrierBonus = holderSession !== null
+    && (team === core.NpcIdentifiers.GNOME_BALLER || team === core.NpcIdentifiers.GNOME_BALLER_5);
+  if (random() < tackleChance(agility, carrierBonus)) {
     if (holderSession) {
       if (!unequipWeapon(player)) return true;
       clearNpcBall(holderSession);

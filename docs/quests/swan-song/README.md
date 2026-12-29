@@ -107,7 +107,7 @@ What is known to differ is under "Findings". None of it has been watched in a cl
 ## Findings
 
 - **open** The Wiki says running far away from the queen can make her move, and has a safespot built on it. Both recordings stay within nine tiles, so they
-  don't show it; ours never moves.
+  don't show it. Ours follows a player who is past her reach, out of the water and down the beach, until she can cast again; that distance is our choice.
 - **open** The Wiki says she destroys a dwarf multicannon at once; ours can't be set up there, as in any copy.
 - **open** After the crawl live shows a short shot of the hole (t2933-2945), the map off and a figure in another form crawling out of it and yawning, most likely the
   Wise Old Man; the recording doesn't say who it is. Ours leaves it out.

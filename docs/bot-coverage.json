@@ -670,8 +670,8 @@
         "server/tests/tempoross-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "tempoross-team (4 bots): all four rewarded for fight 1 and out again for the next. One bot alone (solo, collecting after every fight): fight 1 rewarded, 5 rewards taken from the pool and banked, fight 2 rewarded"
+        "date": "2026-12-29",
+        "result": "tempoross-team (4 bots): four to six rewarded fights each in an hour, and 10 rewards at a time from the reward pool to the bank"
       },
       "notes": "Its own script (tempoross) on the round helper it shares with the Wintertodt. Alone it is rewarded on 10 of 10 test seeds in 670-870 ticks (20 of 20 in a separate run); at the least level with empty hands on 8 of 10; a crew of four on 3 of 3, every player over 2,000 points. Its facts are sdk.data.server.bossFight('Tempoross'), because sdk.data.server takes no new entries. Harpoon special attacks are not in the content, so the bot does not use them."
     },
@@ -766,8 +766,8 @@
         "server/tests/wintertodt-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "wintertodt-team (4 bots): all four rewarded for round 1, nobody died. One bot alone: round 1 rewarded, 11 rewards taken from the cart and banked, back in for round 2"
+        "date": "2026-12-29",
+        "result": "wintertodt-team (4 bots): six rounds in a row rewarded, 11 to 12 rewards a bot from the reward cart to the bank, nobody died"
       },
       "notes": "Its own script (wintertodt), since there is no monster to fight. Alone it is rewarded on 10 of 10 seeds in 1,100-2,700 ticks; a team of four on 3 of 3, every player over 500 points; a level 50 player without tools or warm clothes passes the 8 of 10 bar (20 of 20 in a separate run). Its facts are sdk.data.server.bossFight('Wintertodt'), because sdk.data.server takes no new entries. No trigger logs bots in when a player arrives; that would be plan data."
     },
@@ -791,8 +791,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "zalcano-team (4 bots, expert) from Prifddinas: 3 kills, nobody died; bots low on food went home, restocked and came back"
+        "date": "2026-12-29",
+        "result": "zalcano-team (4 bots, expert) from Prifddinas: at least 5 kills with trips home for food in between; one bot died once, got its kit back from the plan, walked back in and helped with the next kill"
       },
       "notes": "A team fight: 4 bots with the expert kit win 10 of 10 seeds in 490-745 ticks. One player alone cannot get her down here (0 of 4 in 6,000 ticks: the golems mend her armour faster). The average kit wins 1 of 6 and the learner kit 0 of 6. Her ore, golems and symbols are sdk.data.server.bossFight('Zalcano').tephra."
     },
@@ -931,8 +931,8 @@
         "server/tests/barrows-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "barrows_solo (expert, one bot): all six brothers, the tunnels, the lock and the chest; the reward banked in Burgh de Rott, and out again for the next. That run showed it banking with the wrong weapon in hand; fixed, and rerun live after it"
+        "date": "2026-12-29",
+        "result": "three expert bots on one server: at least 2 chests each, every reward banked in Burgh de Rott and back out for the next, nobody died"
       },
       "notes": "Its own script (barrows) that fights the brothers with the boss fighter's turn. 10 of 10 seeds at each of the three levels with all six brothers beaten, in 420-630 ticks a chest; five chests in a row; 10 of 10 out by the ladder without a tablet. It leaves the tunnel monsters alone, so its reward potential is the brothers' only. Content bug found: the three wrong ladders the plugin hides come back on the client after a map reload (fixed on fix/barrows-phantom-ladders, to be its own PR); the bot remembers the right one either way."
     },
@@ -1032,7 +1032,20 @@
         "Minigames/TzHaar Fight Cave",
         "Bosses/TzTok-Jad"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-waves.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "one expert bot: all 63 waves in 47:32, TzTok-Jad beaten and the fire cape taken. It then went back in with five sharks; now it packs the whole trip again first (tested headless)"
+      },
+      "notes": "Fight Cave: wave engine (boss-fighter/Waves.BotScripts.js), facts exported by the plugin. The expert kit wins at least 8 of 10 seeds. Average dies about wave 45, learner about 31."
     },
     {
       "id": "tzhaar-fight-pit",
@@ -1046,7 +1059,19 @@
       "covers": [
         "Minigames/TzHaar-Ket-Rak's Challenges"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-waves.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "one expert bot from Mor Ul Rek's inner bank: four challenges in a row won"
+      },
+      "notes": "The headless test wins all six challenges."
     },
     {
       "id": "archery-competition",

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-29, branch fix/regicide-quartermaster-postquest: after completing Regicide, the Quartermaster (3438 at his Tyras Camp tile (2194, 3140, 0)) now plays his finished-regicide talk (Transcript:Quartermaster, 'standard-dialogue-after-finishing-regicide': 'We have a new stock of dragon halberds.') via a completion case in the Regicide Talk selector, instead of the before-finishing variant ('We should be getting a new stock soon.') the generic fallback played on main (probed at completion). Before completion he still awaits the new stock (control test). Wiki transcript evidence only; the local capture database was grepped for his post-quest lines and contains none. The implement-dialogue-branches aspect stays rsprox-partial (no state change claimed). Verified by server/tests/regicide-quartermaster-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/regicide/Common.Regicide.js",
+    "server/plugins/quests/regicide/Talk.Regicide.js",
+    "server/tests/regicide-quartermaster-postquest.test.cjs"
+  ]
+}

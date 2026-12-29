@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-29, branch fix/louie-legs-claim: Louie Legs now answers an acorn used on him (with bones also carried and pack space for both pieces) with his corrupted-legwear claim: he takes the acorn and the bones and gives corrupted platelegs and a corrupted plateskirt together, instead of doing nothing. Without bones, or without room for both pieces, the acorn does nothing. The set was introduced during the 2016 Christmas corrupt cluefest and remains obtainable this way (Wiki: Corrupted platelegs). Verified by server/tests/louie-legs-claim.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/louie-legs-claim: Talk-to Louie Legs with an acorn and bones in the pack (and pack space for both pieces) now plays his corrupted-legwear claim: he takes the acorn and the bones and gives corrupted platelegs and a corrupted plateskirt together, instead of the shop talk. Without the ingredients, or without room for both pieces, Talk-to keeps the ordinary shop talk and nothing is taken. The set was introduced during the 2016 Christmas corrupt cluefest and remains obtainable this way (Wiki: Corrupted platelegs). Verified by server/tests/louie-legs-claim.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/LouieLegs.plugin.js",
     "server/tests/louie-legs-claim.test.cjs"

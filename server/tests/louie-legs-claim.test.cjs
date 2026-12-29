@@ -1,11 +1,13 @@
 // Run after `yarn build`: node --test tests/louie-legs-claim.test.cjs
 //
-// Louie Legs (2876 at 3316,3175) and the corrupted legwear claim (Transcript:Louie Legs,
-// "Claiming Corrupted Platelegs/Plateskirt"): an acorn used on him, with bones also carried,
-// plays his line, takes the acorn and the bones ("Louie quickly takes an acorn and the bones
-// in exchange for some mysterious legwear.") and gives corrupted platelegs or a corrupted
-// plateskirt. Real plugins, cache map, spawned NPC at his real tile; input goes through
-// ClientConnection item-on-npc dispatch, under the isolated plugin runtime.
+// Louie Legs (2876 at 3316,3175) and the corrupted-legwear claim (Transcript:Louie Legs,
+// "Claiming Corrupted Platelegs/Plateskirt"): Talk-to with an acorn and bones in the pack
+// (and room for both pieces) plays his claim: he takes the acorn and the bones ("Louie
+// quickly takes an acorn and the bones in exchange for some mysterious legwear.") and
+// gives corrupted platelegs and a corrupted plateskirt together. Without the ingredients,
+// or without the room, Talk-to keeps his ordinary shop talk. Real plugins, cache map,
+// spawned NPC at his real tile; talks are native clicks through the real dialogue data
+// (the dialogue-condition-lines harness), under the isolated plugin runtime.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
@@ -13,7 +15,7 @@ process.env.DISABLE_PLAYER_BOTS = "1";
 require("./helpers/isolated-plugin-runtime.cjs")("louie-legs-claim");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
-const { PluginManager } = require("../dist/plugins/PluginManager");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
@@ -30,17 +32,17 @@ before(async () => {
   });
   try {
     await CachePipeline.initialize(path.resolve(__dirname, ".."));
-    PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
-    core = PluginManager.getCoreApi();
+    PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+    core = PM.getCoreApi();
     core.ObjectDefinition.init();
     core.RegionManager.init();
     core.RegionManager.loadMapFiles(3316, 3175);
-    PluginManager.emitServerStartup({});
+    PM.emitServerStartup({});
   } finally { config.mock.restore(); }
 });
-after(() => PluginManager.emitServerShutdown({}));
+after(() => PM.emitServerShutdown({}));
 
-async function actor(t, items) {
+function actor(t, items) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const session = new PlayerSession(channel);
   const player = new Player(session, new core.Location(3315, 3175, 0));
@@ -53,7 +55,7 @@ async function actor(t, items) {
   session.setPlayer(player);
   session.setTurnPacketProcessor(() => connection.processTurnPackets());
   for (let turns = 0; turns < 3; turns++) core.World.process();
-  const npc = PluginManager.spawnNpc({ id: LOUIE, x: 3316, y: 3175, z: 0, wanderRadius: 0 }, "LouieLegsClaimTest");
+  const npc = PM.spawnNpc({ id: LOUIE, x: 3316, y: 3175, z: 0, wanderRadius: 0 }, "LouieLegsClaimTest");
   const sender = player.getPacketSender(), manager = player.getDialogueManager(), said = [], messages = [];
   const sendMessage = sender.sendMessage.bind(sender);
   sender.sendMessage = (m) => { messages.push(m); return sendMessage(m); };
@@ -62,34 +64,33 @@ async function actor(t, items) {
     core.World.getPlayers().remove(player);
     core.World.getRemoveNPCQueue().push(npc);
   });
-  async function drive() {
+  const send = async (packet) => {
+    await connection.dispatch([packet]);
+    for (let i = 0; i < 2; i++) { core.TaskManager.process(); connection.processTurnPackets(); }
+  };
+  async function menu() {
     for (let i = 0; i < 40; i++) {
-      if (core.MultiChatboxPrompt.getPending(player)) break;
-      if (!manager.isActive()) {
-        for (let j = 0; j < 3; j++) core.World.process();
-        if (!manager.isActive()) break;
-        continue;
-      }
+      const pending = core.MultiChatboxPrompt.getPending(player);
+      if (pending) return pending.options;
+      if (!manager.isActive()) return null;
       const text = manager.getCurrent()?.getText?.()?.replace(/<br>/g, " ");
       if (text && said.at(-1) !== text) said.push(text);
       const group = sender.getChatboxGroupId();
       const box = group === 193;
-      await connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | (box ? 0 : group === 229 ? 4 : 5), childIndex: box ? 0 : -1 }]);
-      for (let j = 0; j < 4; j++) { core.TaskManager.process(); connection.processTurnPackets(); core.World.process(); }
+      await send({ type: "dialogue_continue", widgetId: (group << 16) | (box ? 0 : group === 229 ? 4 : 5), childIndex: box ? 0 : -1 });
     }
+    return assert.fail(`still talking: ${said.slice(-4).join(" | ")}`);
   }
-  async function useOnLouie(itemId) {
-    const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
-    assert.ok(slot >= 0, `holds ${itemId}`);
-    await connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: 149 << 16 }]);
-    await drive();
+  async function talk() {
+    assert.equal(PM.emitNpcInteraction({ player, npc, npcId: LOUIE, clickType: 1, handled: false }), true);
+    return menu();
   }
-  return { player, inv: player.getInventory(), said, messages, useOnLouie };
+  return { player, inv: player.getInventory(), said, messages, talk };
 }
 
-test("an acorn with bones in hand claims mysterious legwear (Transcript:Louie Legs)", async (t) => {
-  const f = await actor(t, [ACORN, BONES]);
-  await f.useOnLouie(ACORN);
+test("Talk-to with acorn and bones claims both legwear pieces (Transcript:Louie Legs)", async (t) => {
+  const f = actor(t, [ACORN, BONES]);
+  await f.talk();
   assert.deepEqual(f.said, [
     "This is just what I needed for my special secret... err... I've said too much! Take this and get out of here quickly!",
   ]);
@@ -100,24 +101,24 @@ test("an acorn with bones in hand claims mysterious legwear (Transcript:Louie Le
   assert.equal(f.inv.getAmount(SKIRT), 1, "corrupted plateskirt received at the same time");
 });
 
-test("a full pack with spare bones still fits both pieces (rsprox-free edge: slots freed per item)", async (t) => {
-  const f = await actor(t, [ACORN, BONES, BONES, BONES]);
-  // Fill every remaining slot so only the exchange's own freed slots can take the rewards.
+test("a full pack with spare bones still fits both pieces (slots freed per item)", async (t) => {
+  const f = actor(t, [ACORN, BONES, BONES, BONES]);
   for (let id = 1000; f.inv.getFreeSlots() > 0; id++) f.inv.adds(id, 1);
   assert.equal(f.inv.getFreeSlots(), 0);
-  await f.useOnLouie(ACORN);
+  await f.talk();
   assert.deepEqual(f.said, [
     "This is just what I needed for my special secret... err... I've said too much! Take this and get out of here quickly!",
   ]);
   assert.equal(f.inv.getAmount(ACORN), 0);
   assert.equal(f.inv.getAmount(BONES), 2, "one bones taken, spares kept");
-  assert.equal(f.inv.getAmount(LEGS), 1, "corrupted platelegs received");
-  assert.equal(f.inv.getAmount(SKIRT), 1, "corrupted plateskirt received");
+  assert.equal(f.inv.getAmount(LEGS), 1);
+  assert.equal(f.inv.getAmount(SKIRT), 1);
 });
 
-test("an acorn without bones does nothing", async (t) => {
-  const f = await actor(t, [ACORN]);
-  await f.useOnLouie(ACORN);
-  assert.deepEqual(f.said, []);
+test("Talk-to without bones keeps the shop talk and takes nothing", async (t) => {
+  const f = actor(t, [ACORN]);
+  const options = await f.talk();
+  assert.deepEqual(f.said, ["Hey, wanna buy some armour?"]);
+  assert.ok(options.includes("What have you got?"), JSON.stringify(options));
   assert.equal(f.inv.getAmount(ACORN), 1, "the acorn stays");
 });

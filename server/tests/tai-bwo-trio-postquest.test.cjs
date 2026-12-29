@@ -56,6 +56,32 @@ test("after the quest Lubufu who was refused apprenticeship is angry, no re-offe
   assert.ok(!lines.some((line) => line.includes("Have you changed your mind yet?")), JSON.stringify(lines));
 });
 
+for (const progress of [0, 25, 27]) {
+  test(`after the quest Lubufu at progress ${progress} (never apprenticed) is angry too`, async (t) => {
+    const lines = await talk(t, LUBUFU, [2770, 3169, 0], {
+      stage: h.quest().completionValue,
+      attributes: { "quest.tai_bwo_wannai_trio.lubufu": progress },
+    });
+    assert.ok(lines.some((line) => line.includes("You deceived me you confoundering dolt!")), JSON.stringify(lines));
+    assert.ok(!lines.some((line) => line.includes("Have you changed your mind yet?")), JSON.stringify(lines));
+    assert.ok(!lines.some((line) => line.includes("Watch where you're going")), JSON.stringify(lines));
+  });
+}
+
+test("after the quest Lubufu at progress 0 writes no progress on repeated talks", async (t) => {
+  const f = h.actor(t, { at: [2769, 3169, 0], stage: h.quest().completionValue, attributes: { "quest.tai_bwo_wannai_trio.lubufu": 0 } });
+  const npc = h.spawn(f, LUBUFU, [2770, 3169, 0]);
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 10 && f.player.busy(); j++) h.tick(f);
+    const before = f.messages.length;
+    const lines = await h.converse(f, () => h.talk(f, npc));
+    const heard = [...lines, ...f.messages.slice(before).map((m) => m.text)];
+    assert.ok(heard.some((line) => line.includes("You deceived me you confoundering dolt!")), JSON.stringify(heard));
+    for (let j = 0; j < 5; j++) h.tick(f);
+  }
+  assert.equal(Number(f.player.getAttribute("quest.tai_bwo_wannai_trio.lubufu")) || 0, 0);
+});
+
 test("control: mid-quest Lubufu who refused still gets the re-offer", async (t) => {
   const lines = await talk(t, LUBUFU, [2770, 3169, 0], {
     stage: 5,

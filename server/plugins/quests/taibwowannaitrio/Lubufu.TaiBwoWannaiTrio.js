@@ -77,8 +77,8 @@ module.exports = function attachLubufu(api, t) {
   function variant({ player, npcId }) {
     if (npcId !== NPC.LUBUFU) return null;
     const value = progress(player);
-    // Refused the apprenticeship and finished the quest anyway: his own page's angry line, not the re-offer.
-    if (value === LUBUFU.REFUSED && t.quest?.isComplete(player)) return { page: "Lubufu", variant: "standard-dialogue-after-tai-bwo-wannai-trio" };
+    // Finished the quest without becoming his apprentice: his own page's angry line, not the re-offer or a first talk.
+    if (value < LUBUFU.APPRENTICE && t.quest?.isComplete(player)) return { page: "Lubufu", variant: "standard-dialogue-after-tai-bwo-wannai-trio" };
     if (value >= LUBUFU.APPRENTICE) return VARIANT.APPRENTICE;
     if (value === LUBUFU.REFUSED) return VARIANT.REFUSED;
     if (value >= LUBUFU.GIVEN) return VARIANT.DELIVERED;

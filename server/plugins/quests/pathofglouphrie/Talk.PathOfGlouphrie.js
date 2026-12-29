@@ -16,46 +16,116 @@ const MODAL_TYPES = new Set([0, 3]);
 /** Dead, teleporting, out of the world, or in a forced move that has yet to land. */
 const gone = (player) => player.isRegistered() === false || taken(player) || player.getForceMovement() != null;
 
+const talks = new WeakMap();
+const owners = new WeakSet();
+
+/** Whether a window is up over the chatbox. */
+function covered(player) {
+  const sender = player.getPacketSender(), chatbox = sender.getChatboxGroupId();
+  return player.getInterfaceId() > 0 || sender.hasInputPrompt()
+    || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== chatbox && MODAL_TYPES.has(type));
+}
+
+// A native line changes the current entry. A transcript menu announces its own open.
+// Raw sub-interface replacements never present a dialogue entry, even for the same group.
+function mounted(player, talk) {
+  const sender = player.getPacketSender(), mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+  if (talk.displaced) return false;
+  const current = player.getDialogueManager().getCurrent();
+  if (talk.entry !== current || talk.menuPending) {
+    talk.entry = current;
+    talk.menuPending = false;
+    talk.mount = mount;
+  }
+  return mount === talk.mount && (!mount || mount.groupId === sender.getChatboxGroupId());
+}
+
+function over(player, talk) {
+  const sender = player.getPacketSender();
+  return gone(player) || player.getTeleportSerial() !== talk.serial
+    || (sender.getChatboxGroupId() >= 0 && (sender.getChatboxOwner() !== talk.owner || !mounted(player, talk)))
+    || covered(player);
+}
+
+function end(player, talk) {
+  if (talks.get(player) === talk) talks.delete(player);
+  const sender = player.getPacketSender(), dialogues = player.getDialogueManager();
+  if (sender.getChatboxOwner() === talk.owner && !mounted(player, talk)) {
+    // The sender still names the old owner. Closing its box would remove the new mount.
+    talk.prompts.forget(player);
+    if (dialogues.getOwner() === talk.owner) dialogues.reset();
+  } else if (talk.cancel) {
+    talk.cancel();
+  } else {
+    sender.closeChatboxFor(talk.owner);
+    if (dialogues.getOwner() === talk.owner) dialogues.reset();
+  }
+}
+
+function checkContinue(event, group = event.groupId) {
+  const { player } = event, sender = player.getPacketSender(), talk = talks.get(player);
+  if (group !== sender.getChatboxGroupId()) return;
+  const owner = sender.getChatboxOwner();
+  if (owners.has(owner) && owner !== talk?.owner) event.handled = true;
+  if (!talk || !over(player, talk)) return;
+  if (owner === talk.owner) event.handled = true;
+  end(player, talk);
+}
+
+// MultiChatboxPrompt closes interfaces before interface-action listeners get the pick.
+function handleInput(input) {
+  const { player, packet } = input;
+  if (packet?.type === "dialogue_amount" || packet?.type === "dialogue_input") {
+    const talk = talks.get(player);
+    if (talk && player.getPacketSender().hasInputPrompt()) end(player, talk);
+    return;
+  }
+  if (packet?.type === "dialogue_continue" || packet?.type === "widget_action") {
+    checkContinue(input, packet.widgetId >>> 16);
+  }
+}
+
+// Only raw mounts emit interface:opened. The talk's own chatboxes use sendChatboxInterface.
+function windowOpened({ player, targetUid }) {
+  const talk = talks.get(player);
+  if (!talk?.owner) return;
+  if (targetUid === CHATBOX_TARGET) talk.displaced = true;
+  if (over(player, talk)) end(player, talk);
+}
+
+/** The first event comes as the talk starts: its `startedOn` names the talk in all the others. */
+function noteStart({ player, startedOn }) {
+  const talk = talks.get(player);
+  if (talk && !talk.owner) talk.startedOn ??= startedOn;
+}
+
+const ofTalk = ({ player, startedOn }) => {
+  const talk = talks.get(player);
+  return talk?.startedOn && talk.startedOn === startedOn ? talk : null;
+};
+
+/** The menu about to come up is one more interface opened. */
+function noteMenu(event) {
+  noteStart(event);
+  const talk = ofTalk(event);
+  if (talk) {
+    talk.menuPending = true;
+    talk.opens = event.player.getPacketSender().getInterruptibleInterfaceOpens() + 1;
+  }
+}
+
+/** A menu's option is picked without a Continue. The quest's own handlers leave an event with `end` alone. */
+function checkPick(event) {
+  const { player } = event, talk = ofTalk(event);
+  if (!talk || (!over(player, talk) && !(player.getPacketSender().getInterruptibleInterfaceOpens() > talk.opens))) return;
+  event.end = true;
+  end(player, talk);
+}
+
 function createTalks(api) {
   const { ActionDialogue, DialogueChainBuilder, MultiChatboxPrompt, Task, TaskManager } = api.core;
-  /** Player -> { owner, serial, cancel, startedOn, opens }: `opens` counts the interfaces opened as the talk's last menu came up. */
-  const talks = new WeakMap();
-  /** Every owner a talk has had. */
-  const owners = new WeakSet();
-
-  /** Whether a window is up over the chatbox. */
-  function covered(player) {
-    const sender = player.getPacketSender(), chatbox = sender.getChatboxGroupId();
-    return player.getInterfaceId() > 0 || sender.hasInputPrompt()
-      || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== chatbox && MODAL_TYPES.has(type));
-  }
-
-  /** Whether the chatbox last opened is still there: a make menu takes its place without a word to it. */
-  const mounted = (sender) => sender.getSubInterfaceAt(CHATBOX_TARGET)?.groupId === sender.getChatboxGroupId();
-
-  function over(player, talk) {
-    const sender = player.getPacketSender();
-    return gone(player) || player.getTeleportSerial() !== talk.serial
-      || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner) || covered(player);
-  }
-
-  function end(player, talk) {
-    if (talks.get(player) === talk) talks.delete(player);
-    const sender = player.getPacketSender(), dialogues = player.getDialogueManager();
-    if (sender.getChatboxOwner() === talk.owner && !mounted(sender)) {
-      // Closing the box would close the make menu in its place: the talk is dropped by a dialogue that takes over from it.
-      const drop = { execute() { MultiChatboxPrompt.getPending(player); dialogues.reset(); } };
-      dialogues.startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, drop)), talk.owner);
-    } else if (talk.cancel) {
-      talk.cancel();
-    } else {
-      sender.closeChatboxFor(talk.owner);
-      if (dialogues.getOwner() === talk.owner) dialogues.reset();
-    }
-  }
-
   function begin(player, owner) {
-    const talk = { owner, serial: player.getTeleportSerial() };
+    const talk = { owner, prompts: MultiChatboxPrompt, serial: player.getTeleportSerial() };
     talks.set(player, talk);
     return talk;
   }
@@ -63,9 +133,13 @@ function createTalks(api) {
   /** A look at the talk on every tick until it is gone. */
   function watch(player, talk) {
     owners.add(talk.owner);
+    talk.entry = player.getDialogueManager().getCurrent();
+    talk.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET);
+    talk.menuPending = false;
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, talk, false); }
       execute() {
+        if (talks.get(player) !== talk) return this.stop();
         const open = player.getDialogueManager().getOwner() === talk.owner || player.getPacketSender().getChatboxOwner() === talk.owner;
         if (open && !over(player, talk)) return;
         end(player, talk);
@@ -119,67 +193,14 @@ function createTalks(api) {
     watch(player, talk);
   }
 
-  /**
-   * Every Continue and pick comes through here before what it answers. With the talk over, one on its own box closes that; one on
-   * another's is left to it, with no talk behind it to go on.
-   */
-  function checkContinue(event) {
-    const { player } = event, sender = player.getPacketSender(), talk = talks.get(player);
-    if (event.groupId !== sender.getChatboxGroupId()) return;
-    // On its way as a make menu took the box's place: left to go on, it would close the menu.
-    if (owners.has(sender.getChatboxOwner()) && !mounted(sender)) {
-      event.handled = true;
-      return;
-    }
-    if (!talk || !over(player, talk)) return;
-    const own = sender.getChatboxOwner() === talk.owner;
-    end(player, talk);
-    if (own) event.handled = true;
-  }
-
-  /** A window opened over the talk ends it at once, and stays open itself. */
-  function windowOpened({ player }) {
-    const talk = talks.get(player);
-    if (talk?.owner && over(player, talk)) end(player, talk);
-  }
-
-  /** The first event comes as the talk starts: its `startedOn` names the talk in all the others. */
-  function noteStart({ player, startedOn }) {
-    const talk = talks.get(player);
-    if (talk && !talk.owner) talk.startedOn ??= startedOn;
-  }
-
-  const ofTalk = ({ player, startedOn }) => {
-    const talk = talks.get(player);
-    return talk?.startedOn && talk.startedOn === startedOn ? talk : null;
-  };
-
-  /** The menu about to come up is one more interface opened. */
-  function noteMenu(event) {
-    noteStart(event);
-    const talk = ofTalk(event);
-    if (talk) talk.opens = event.player.getPacketSender().getInterruptibleInterfaceOpens() + 1;
-  }
-
-  /** A menu's option is picked without a Continue. The quest's own handlers leave an event with `end` alone. */
-  function checkPick(event) {
-    const { player } = event, talk = ofTalk(event);
-    if (!talk || (!over(player, talk) && !(player.getPacketSender().getInterruptibleInterfaceOpens() > talk.opens))) return;
-    event.end = true;
-    end(player, talk);
-  }
-
   /** Before the quest's own listeners of the same events. */
   function register() {
-    // An input prompt may be answered between watcher ticks. Leave its reply to the prompt handler.
-    api.onCustomEvent("player:input", ({ player, packet }) => {
-      if (packet?.type !== "dialogue_amount" && packet?.type !== "dialogue_input") return;
-      const talk = talks.get(player);
-      if (talk && player.getPacketSender().hasInputPrompt()) end(player, talk);
-    });
+    api.onCustomEvent("player:input", handleInput);
     api.onInterfaceActionClick(checkContinue);
     api.onCustomEvent("interface:opened", windowOpened);
-    for (const name of ["line", "condition", "action"]) api.onCustomEvent(`npc-dialogue:${name}`, noteStart);
+    api.onCustomEvent("npc-dialogue:line", noteStart);
+    api.onCustomEvent("npc-dialogue:condition", noteStart);
+    api.onCustomEvent("npc-dialogue:action", noteStart);
     api.onCustomEvent("npc-dialogue:menu", noteMenu);
     api.onCustomEvent("npc-dialogue:hook", checkPick);
     api.onCustomEvent("npc-dialogue:choice", checkPick);

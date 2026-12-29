@@ -20,12 +20,21 @@ before(() => h.setup([[2541, 3169], [2339, 3111], [2793, 4255], [2677, 3086], [1
 after(() => h.teardown());
 
 const plain = (text) => text?.replace(/<[^>]+>/g, "") ?? "";
+const DEVICE = "I need your help with a device.";
 /** Goes on, "Yes." and the device's or the gnome's question at each menu, until a line starts with `line`. */
 async function upTo(f, line) {
   for (let i = 0; i < 400; i++) {
     const shown = h.shown(f);
     if (!shown) { h.tick(f); continue; }
-    if (plain(shown.text).startsWith(line)) return;
+    if (line === DEVICE && shown.who === "menu") {
+      assert.equal(group(f), 219);
+      const { options } = h.MultiChatboxPrompt.getPending(f.player);
+      assert.equal(options[0], "Found anything interesting recently?");
+      f.pick = options.indexOf(DEVICE) + 1;
+      assert.ok(f.pick > 1);
+      return;
+    }
+    if (line !== DEVICE && plain(shown.text).startsWith(line)) return;
     if (shown.who !== "menu") { await h.continueLine(f); continue; }
     const options = shown.text.split("|");
     await h.choose(f, options.find((option) => /^Yes\.|a device\.|a certain gnome\./.test(option)) ?? options[0]);
@@ -59,7 +68,7 @@ async function reset(f) {
 const OURS = {
   "Bolren's offer": { at: BY_NPC, stage: 0, open: talkTo(4963, "Yes.|"), moves: true },
   "Bolren's last line but one": { at: BY_NPC, stage: 0, open: talkTo(4963, "He did a lot of work down in the caves."), moves: true },
-  "Golrie's menu": { at: BY_NPC, stage: 4, open: talkTo(892, "I need your help with a device."), moves: false },
+  "Golrie's menu": { at: BY_NPC, stage: 4, open: talkTo(892, DEVICE), moves: false },
   "Golrie's line before the storeroom": { at: BY_NPC, stage: 4, open: talkTo(892, "Oh, certainly."), moves: true },
   "Gianne jnr.'s line before the delivery": { at: BY_NPC, stage: 22, open: talkTo(2547, "Right, I guess I'd better get hunting."), moves: true },
   "Longramble's line before the outlet": { at: BY_NPC, stage: 24, open: talkTo(12466, "Well, whatever you call it, it's not normal."), moves: true },
@@ -87,8 +96,8 @@ function saved(f, { items = true } = {}) {
   ]);
 }
 const group = (f) => f.player.getPacketSender().getChatboxGroupId();
-/** The Continue, or the first option, of the chatbox `on`. */
-const goOn = (f, on) => send(f, { type: "dialogue_continue", ...(on === 219 ? { widgetId: (219 << 16) | 1, childIndex: 1 }
+/** The Continue, or the selected option, of the chatbox `on`. */
+const goOn = (f, on, pick = f.pick ?? 1) => send(f, { type: "dialogue_continue", ...(on === 219 ? { widgetId: (219 << 16) | 1, childIndex: pick }
   : { widgetId: (on << 16) | ([231, 217].includes(on) ? 5 : on === 229 ? 4 : 0), childIndex: -1 }) });
 
 async function opened(t, ours) {
@@ -135,6 +144,11 @@ for (const [name, ours] of Object.entries(OURS)) {
   test(`${name}: gone on with, as it should`, () => each(async (t) => {
     const f = await opened(t, ours);
     await goOn(f, f.group);
+    if (f.pick) {
+      assert.equal(text(f), DEVICE);
+      await h.continueLine(f);
+      assert.equal(text(f), "A device?");
+    }
     h.ticks(f, 2);
     assert.equal(saved(f) !== f.before, ours.moves);
   }));
@@ -178,8 +192,7 @@ for (const [name, ours] of Object.entries(OURS)) {
       h.ticks(f, 8);
       assert.equal(saved(f), f.before, what);
       nothingLeft(f, what);
-      // Main's menu closes every window as it is picked, whoever's it is (MultiChatboxPrompt).
-      if (!(f.group === 219 && wait === 0 && window.endsWith("prompt"))) assert.equal(up(f), true, `${what}: it stays`);
+      assert.equal(up(f), true, `${what}: it stays`);
     });
   });
 
@@ -190,7 +203,7 @@ for (const [name, ours] of Object.entries(OURS)) {
       h.ticks(f, wait);
       const theirs = group(f);
       assert.ok(theirs >= 0, `${what}: it stays`);
-      await goOn(f, theirs);
+      await goOn(f, theirs, 1);
       h.ticks(f, 8);
       assert.deepEqual([saved(f), group(f)], [f.before, -1], what);
       if (other === "another's menu") assert.equal(f.picked, 1, what);
@@ -245,3 +258,84 @@ test("Gianne: the Inventory stone with an occupied slot leaves the line usable",
   await h.continueLine(f);
   assert.equal(h.stage(f), 24);
 }));
+
+const golrie = OURS["Golrie's menu"];
+for (const ours of [delivery, golrie]) for (const wait of [0, 1]) {
+  test(`same-group replacement at stage ${ours.stage} survives a stale answer after ${wait} ticks`, () => each(async (t) => {
+    const f = await opened(t, ours), sender = f.player.getPacketSender(), target = (162 << 16) | 568;
+    assert.equal(f.group, ours === delivery ? 217 : 219);
+    const previous = sender.getSubInterfaceAt(target);
+    sender.sendSubInterface(target, f.group, 0);
+    const replacement = sender.getSubInterfaceAt(target);
+    assert.ok(replacement && replacement !== previous);
+    h.ticks(f, wait);
+    await goOn(f, f.group);
+    h.ticks(f, 2);
+    assert.equal(saved(f), f.before);
+    assert.equal(sender.getSubInterfaceAt(target), replacement);
+    nothingLeft(f, "remount");
+  }));
+}
+
+for (const name of ["Bolren's offer", "Golrie's menu", "the monoliths' question", "a lamp's question", "the bowl's question"]) {
+  for (const reply of [{ type: "dialogue_amount", amount: 7 }, { type: "dialogue_input", value: "test" }]) {
+    for (const type of ["dialogue_continue", "widget_action"]) test(`${name}: stale ${type} preserves ${reply.type}`, async () => {
+      for (const wait of [0, 1]) await each(async (t) => {
+        const f = await opened(t, OURS[name]), sender = f.player.getPacketSender(), answers = [];
+        assert.equal(f.group, 219);
+        const action = { execute(value) { answers.push(value); } };
+        if (reply.type === "dialogue_amount") {
+          f.player.setEnteredAmountAction(action);
+          sender.sendEnterAmountPrompt("How many?");
+        } else {
+          f.player.setEnteredSyntaxAction(action);
+          sender.sendEnterInputPrompt("Which one?");
+        }
+        h.ticks(f, wait);
+        if (type === "widget_action") await send(f, { ...button(219, 1), slot: f.pick ?? 1 });
+        else await goOn(f, 219);
+        assert.equal(sender.hasInputPrompt(), true);
+        nothingLeft(f, name);
+        await send(f, reply);
+        await send(f, reply);
+        h.ticks(f, 2);
+        assert.deepEqual(answers, [reply.amount ?? reply.value]);
+        assert.equal(saved(f), f.before);
+        if (OURS[name] === golrie) {
+          await golrie.open(f);
+          await goOn(f, 219);
+          assert.equal(text(f), DEVICE);
+          await h.continueLine(f);
+          assert.equal(text(f), "A device?");
+        }
+      });
+    });
+  }
+}
+
+test("Golrie: a disconnected player's menu cannot answer on a fresh login", async () => {
+  let username, pick;
+  await each(async (t) => {
+    const f = await opened(t, golrie);
+    username = f.player.getUsername();
+    pick = f.pick;
+  }); // each runs the harness disconnect, logout and world removal
+  await each(async (t) => {
+    const f = h.actor(t, { stage: golrie.stage, at: golrie.at, attributes: { "the-path-of-glouphrie:migration": 2 }, done: NEEDS.filter((key) => h.quest(key)) });
+    f.player.setUsername(username);
+    f.player.setLongUsername(h.core.Misc.stringToLongBigInt(username));
+    h.PM.emitPlayerLogin({ player: f.player, username });
+    assert.equal(h.stage(f), golrie.stage);
+    f.pick = pick;
+    const before = saved(f);
+    await goOn(f, 219);
+    h.ticks(f, 2);
+    nothingLeft(f, "fresh login");
+    assert.equal(saved(f), before);
+    await golrie.open(f);
+    await goOn(f, 219);
+    assert.equal(text(f), DEVICE);
+    await h.continueLine(f);
+    assert.equal(text(f), "A device?");
+  });
+});

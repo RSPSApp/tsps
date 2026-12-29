@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-29, branch fix/death-plateau-townsfolk-postquest: after completing Death Plateau, the other Burthorpe townsfolk (Hild 4112, Hygd 4110, Ocga 4108, Penda 4109) now give the relieved random talks (Transcript:Hild/Hygd/Ocga/Penda, 'standard-dialogue-after-completing-death-plateau') via completion branches in the Death Plateau selectVariant, instead of the troll-panic/generic set the fallback played on main (probed at completion: panic and welcome lines). Before completion they still play the panic set (control test at the started stage). Evidence scope: the same random set is corroborated for Ceolburg by rsprox capture 3250 (#11516); for these four NPCs the wording is Wiki-transcript only — the local capture database was grepped for their post-quest lines and contains none for them. The implement-dialogue-branches aspect stays rsprox-partial (no state change claimed). Verified by server/tests/death-plateau-townsfolk-postquest.test.cjs (real dispatch talks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathPlateau.Quest.js",
+    "server/tests/death-plateau-townsfolk-postquest.test.cjs"
+  ]
+}

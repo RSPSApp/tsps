@@ -6,8 +6,9 @@ const { Anim } = require("../Constants.Agility");
  * stepping stones, three rows of hurdles, a pipe, the skull slope and the deathslide, then the
  * stick handed to the Agility Trainer at the bottom: 730 XP with the stick's 380.
  * The stones, hurdles and deathslide follow rsprox captures 1849 and 1858 (rev 227, a Leagues
- * world), as does the pipe; the skull slope's movement, the deathslide's failure and the stick's landing
- * are guesses (docs/agility-courses.md).
+ * world), as do the pipe and the deathslide's helmet refusal (the trainer's chathead dialogue);
+ * the skull slope's movement, the deathslide's failure and the stick's landing are guesses
+ * (docs/agility-courses.md).
  */
 const Loc = Object.freeze({
   STEPPING_STONE: 11643, // werewolf_steping_stone
@@ -20,10 +21,14 @@ const Loc = Object.freeze({
   ZIP_LINE_SIDE: 11645, // werewolf_slide_side
   ZIP_LINE_SIDE_MIRROR: 11646, // werewolf_slide_side_mirror
 });
+const TRAINER = 5926; // werewolf_trainer_2
 const STICK_TRAINER = 5927; // werewolf_trainer_stick
+const RINGS_OF_CHAROS = [4202, 6465]; // ring_of_charos, ring_of_charos_unlocked
 const STICK = 4179; // waa_stick
 const JUMP_STONES = 1604; // human_jump_stones
 const PIPE_SOUND = 2489;
+/** The wolf trainer's chathead seq (LORE_WOLF_CHATHEAD_IDLE), sent by rsprox 1858 tick 15988. */
+const WOLF_CHATHEAD = 6551;
 /** rsprox 1849 and 1858: the grip line is a spam line; the yell comes two ticks later, with sound 1934. */
 const GRIP_MESSAGE = { spam: "You bravely cling on to the death slide by your teeth..." };
 const YELL = "WAAAAAARRRGGGHHHH!!!!!!";
@@ -107,13 +112,25 @@ function deathslide() {
   ];
 }
 
-/** No helmet on the deathslide: it can't be gripped with the teeth (Wiki, Agility Trainer). */
+/**
+ * No helmet on the deathslide: the Agility Trainer's chathead refuses (rsprox 1858 tick 15988,
+ * the line with the ring of Charos; the Wiki's without-ring line otherwise).
+ */
 function helmetOff({ player, core }) {
-  const head = player.getEquipment().getItems()[core.Equipment.HEAD_SLOT];
-  if (head && head.getId() > 0) {
-    return "You need to take your headgear off before you try the Deathslide, otherwise you won't be able to get a good enough grip with your teeth.";
-  }
-  return null;
+  const items = player.getEquipment().getItems();
+  const head = items[core.Equipment.HEAD_SLOT];
+  if (!head || head.getId() <= 0) return null;
+  const ring = items[core.Equipment.RING_SLOT];
+  const withRing = !!ring && RINGS_OF_CHAROS.includes(ring.getId());
+  return {
+    npc: {
+      id: TRAINER,
+      text: withRing
+        ? "You need to take your headgear off before you try the Deathslide, otherwise you won't be able to get a good enough grip with your teeth."
+        : "That headgear won't help you here, human! Take it off!",
+      expression: WOLF_CHATHEAD,
+    },
+  };
 }
 
 function deathslideEntry(object) {

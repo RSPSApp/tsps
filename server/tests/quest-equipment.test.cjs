@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const { ItemIdentifiers: Items } = require("../dist/util/ItemIdentifiers");
 const attachEquipment = require("../plugins/quests/Equipment.Quests");
 
-const WIELD = new Set([Items.DRAGON_SCIMITAR, Items.DRAGON_HALBERD]);
+const WIELD = new Set([Items.DRAGON_SCIMITAR, Items.DRAGON_HALBERD, Items.CRYSTAL_PICKAXE, Items.CRYSTAL_AXE, Items.CRYSTAL_PICKAXE_INACTIVE_, Items.CRYSTAL_AXE_INACTIVE_]);
 const world = { pluginConfig: {}, pvpMode: false, complete: new Map(), waived: new Set(), canEquip: null };
 
 attachEquipment({
@@ -84,6 +84,18 @@ test("a weapon says wield", () => {
 test("the quest done, the item goes on", () => {
   reset({ equipmentRequirements: true, complete: { "Monkey Madness I": true } });
   assert.deepEqual(equip(Items.DRAGON_SCIMITAR), { allow: null, messages: [] });
+});
+
+test("a crystal pickaxe or axe without Song of the Elves is refused with the two wield lines", () => {
+  reset({ equipmentRequirements: true, complete: { "Song of the Elves": false } });
+  for (const id of [Items.CRYSTAL_PICKAXE, Items.CRYSTAL_PICKAXE_INACTIVE_, Items.CRYSTAL_AXE, Items.CRYSTAL_AXE_INACTIVE_]) {
+    assert.deepEqual(equip(id), {
+      allow: false,
+      messages: ["You have not earned the right to wield this yet.", "You need to complete the Song of the Elves quest first."],
+    }, `item ${id}`);
+  }
+  reset({ equipmentRequirements: true, complete: { "Song of the Elves": true } });
+  assert.deepEqual(equip(Items.CRYSTAL_PICKAXE), { allow: null, messages: [] });
 });
 
 test("an item's own message replaces the two lines", () => {

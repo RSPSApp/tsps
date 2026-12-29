@@ -101499,13 +101499,12 @@
               {
                 "id": "crystal-quest",
                 "name": "Song of the Elves for the crystal pickaxe",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: requires Song of the Elves to use. The quest plugin exists, but neither equipping nor mining checks it."
-                ]
+                "uncovered": [],
+                "notes": "Crystal pickaxe (23680) and crystal axe (23673), active and inactive forms, refuse to equip without Song of the Elves, per their Wiki pages ('requires ... Song of the Elves to create and use'); the Mining and Woodcutting tool pickers also skip a carried crystal tool quest:can-equip refuses, so it cannot be used from the pack either. Implemented 2026-12-29 and verified by server/tests/quest-equipment.test.cjs and server/tests/crystal-tools-carried.test.cjs. The (cr) LMS copies are left out by data convention."
               }
             ]
           }

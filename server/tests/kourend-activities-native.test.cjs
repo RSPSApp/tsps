@@ -296,6 +296,37 @@ test("the information board gives the source line and a note", (t) => {
   }
 });
 
+test("a gang meeting note records the meeting it was taken for and reads back after it concludes", (t) => {
+  const player = fixture(t);
+  const saved = Date.now;
+  const slotStart = Math.ceil(saved() / Ginea._test.SLOT_MS) * Ginea._test.SLOT_MS;
+  const minutes = (slot) => slot % Ginea._test.MEETINGS.length;
+  try {
+    Date.now = () => slotStart + 1000;
+    const firstSlot = Ginea._test.status(slotStart + 1000).slot;
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    const note = player.getInventory().getItems().find((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
+    assert.ok(note, "a note was handed over");
+    assert.equal(Ginea._test.noteSlot(note), firstSlot, "the note records the current meeting slot");
+
+    // Half an hour later the meeting moved on; the note still reads its own meeting.
+    Date.now = () => slotStart + Ginea._test.SLOT_MS + 1000;
+    const secondSlot = Ginea._test.status(slotStart + Ginea._test.SLOT_MS + 1000).slot;
+    assert.notEqual(minutes(secondSlot), minutes(firstSlot), "a different meeting is listed now");
+    Ginea._test.readNote({ player });
+    assert.equal(player.getDialogueManager().getCurrent()?.getText?.(),
+      `${Ginea._test.MEETINGS[minutes(firstSlot)].message}\n\nInformation was correct at the time of writing, but will go out of date.`);
+
+    // Checking the board again deletes the stale inventory note and hands over the current one.
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    const notes = player.getInventory().getItems().filter((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
+    assert.equal(notes.length, 1, "only the current note remains");
+    assert.equal(Ginea._test.noteSlot(notes[0]), secondSlot);
+  } finally {
+    Date.now = saved;
+  }
+});
+
 test("the canonical gang boss drop is always Intelligence", () => {
   const drops = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../data/definitions/npc-drops.json"), "utf8"));
   const entry = drops.tables.gang_boss.entries.find((row) => row.item_id === Ginea._test.INTELLIGENCE);

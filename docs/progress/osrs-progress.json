@@ -81308,15 +81308,14 @@
               {
                 "id": "gang-meeting-note",
                 "name": "Gang meeting info item (Read, contents, cleanup)",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No Read handler for item 13394, so the recorded location cannot be read back.",
-                  "Deleting banked notes when no meeting is listed is not built."
+                  "Deleting banked notes when no meeting is listed is not built (the board schedule here always lists a next meeting)."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Notes now record the meeting slot they were taken for on the item; Read shows that recorded location with the transcript's out-of-date line, and checking the board again deletes inventory notes that do not match the current meeting (banked notes kept), per the Wiki behaviour. Implemented 2026-12-29 and verified by server/tests/kourend-activities-native.test.cjs."
               },
               {
                 "id": "captain-ginea-dialogue",

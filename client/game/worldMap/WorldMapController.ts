@@ -132,7 +132,8 @@ export class WorldMapController {
                 resolveMapElement(elementId, (id) => this.deps.getMapElementTypeLoader()?.load?.(id)),
             getWidgetManager: () => this.deps.getWidgetManager(),
             evictTextureKey: (key) => {
-                const textureCache = this.deps.getRenderer()?.canvas?.__textureCache;
+                const renderer = this.deps.getRenderer() as any;
+                const textureCache = (renderer?.getWidgetsGLCanvas?.() ?? renderer?.canvas)?.__textureCache;
                 if (textureCache && typeof textureCache.evictTextureKey === "function") {
                     try {
                         textureCache.evictTextureKey(key);

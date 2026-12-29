@@ -110,7 +110,7 @@ function readNote(event) {
   const recorded = noteSlot(item);
   const location = recorded === null ? status().location : MEETINGS[recorded % MEETINGS.length];
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-    new core.StatementDialogue(0, `${location.message}\n\nInformation was correct at the time of writing, but will go out of date.`),
+    new core.StatementDialogue(0, `${location.message}<br><br>Information was correct at the time of writing, but will go out of date.`),
     new core.EndDialogue(1),
   ));
 }
@@ -136,13 +136,19 @@ function checkBoard(event) {
   player.sendMessage(info.location.message);
   player.sendMessage(statusLine(info));
   const inventory = player.getInventory();
-  if (inventory.isFull()) {
-    inventory.full();
-  } else {
-    const note = new core.Item(GANG_MEETING_INFO, 1);
-    note.setMetaValue?.(NOTE_SLOT_META, info.slot);
-    inventory.addItem(note);
-    player.sendMessage("You take a note.");
+  // A note for this meeting is only handed out when none is left in the pack: checking again
+  // in the same slot gives the information, not another note (Wiki: bank each note first).
+  const hasCurrentNote = typeof inventory.getItems === "function"
+    && inventory.getItems().some((entry) => entry?.getId?.() === GANG_MEETING_INFO && noteSlot(entry) === info.slot);
+  if (!hasCurrentNote) {
+    if (inventory.isFull()) {
+      inventory.full();
+    } else {
+      const note = new core.Item(GANG_MEETING_INFO, 1);
+      note.setMetaValue?.(NOTE_SLOT_META, info.slot);
+      inventory.addItem(note);
+      player.sendMessage("You take a note.");
+    }
   }
   event.handled = true;
   return true;

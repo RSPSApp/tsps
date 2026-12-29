@@ -317,6 +317,8 @@ test("a gang meeting note records the meeting it was taken for and reads back af
     const note = player.getInventory().getItems().find((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
     assert.ok(note, "a note was handed over");
     assert.equal(Ginea._test.noteSlot(note), firstSlot, "the note records the current meeting slot");
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 1, "checking again in the same slot hands out no second note");
 
     // Half an hour later the meeting moved on; the note still reads its own meeting.
     Date.now = () => slotStart + Ginea._test.SLOT_MS + 1000;
@@ -324,7 +326,7 @@ test("a gang meeting note records the meeting it was taken for and reads back af
     assert.notEqual(minutes(secondSlot), minutes(firstSlot), "a different meeting is listed now");
     Ginea._test.readNote({ player });
     assert.equal(player.getDialogueManager().getCurrent()?.getText?.(),
-      `${Ginea._test.MEETINGS[minutes(firstSlot)].message}\n\nInformation was correct at the time of writing, but will go out of date.`);
+      `${Ginea._test.MEETINGS[minutes(firstSlot)].message}<br><br>Information was correct at the time of writing, but will go out of date.`);
 
     // Checking the board again deletes the stale inventory note and hands over the current one.
     assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);

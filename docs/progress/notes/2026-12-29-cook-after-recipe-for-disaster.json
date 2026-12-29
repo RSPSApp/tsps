@@ -10,9 +10,9 @@
     "aspects": [
       {
         "id": "connect-dialogue-animation-and-ui",
-        "state": "wiki-verified",
+        "state": "unverified",
         "rsprox": [],
-        "notes": "Wiki transcript (Transcript:Cook (Lumbridge), \"after-recipe-for-disaster\"): opening line \"You were seriously great when you defeated the Culinaromancer!\" with the cooking-advice choice following. No capture mentions that line (rsprox_find over the indexed corpus: 0 matches)."
+        "notes": "Cook-specific evidence only (broad aspect state unchanged): Wiki transcript (Transcript:Cook (Lumbridge), \"after-recipe-for-disaster\"): opening line \"You were seriously great when you defeated the Culinaromancer!\" with the cooking-advice choice following. No capture mentions that line (rsprox_find over the indexed corpus: 0 matches)."
       }
     ]
   }

@@ -1002,9 +1002,27 @@ function bow(npc, guest, delay = 0) {
   npc.setPositionToFace(guest.getLocation());
   npc.performAnimation(new api.core.Animation(BOW_ANIMATION, delay));
 }
+function ownerTitle(owner) {
+  return owner?.getAppearance?.()?.isMale?.() === false ? { Lord: "Lady", his: "her", him: "her" } : { Lord: "Lord", his: "his", him: "him" };
+}
+function ownerRoomName(house, owner) {
+  const position = house.getRoomPositionAt?.(owner.getLocation());
+  const room = position && house.getRoom?.(position);
+  return room ? Data.ROOM_BY_KEY.get(room.roomKey)?.name : null;
+}
+function sameHouseRoom(house, a, b) {
+  const pa = house.getRoomPositionAt?.(a.getLocation());
+  const pb = house.getRoomPositionAt?.(b.getLocation());
+  return !!(pa && pb && pa.x === pb.x && pa.y === pb.y && pa.plane === pb.plane);
+}
+function guestHeld(guest) {
+  return require("./ThroneRoom.Construction").holdsPlayer(guest);
+}
 /**
  * A guest's talk with the servant (rsprox 230/911210, 911211 and 911214-911218): Rick offers to lead them to the owner, the
- * others only bid them good day, and all of them show a guest out. An item used on the servant opens the same talk (911218 tick 34).
+ * Demon butler names the owner's room and offers to lead them when the owner is in another room (chisel 21876/32355; Wiki: Servant),
+ * the others (and the Demon butler in the same room) bid them good day, and all of them show a guest out. An item used on the
+ * servant opens the same talk (911218 tick 34).
  */
 function guestTalk(guest, runtime) {
   if (runtime.due !== undefined || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner))) { guest.sendMessage("The servant is busy."); return; }
@@ -1017,23 +1035,36 @@ function guestTalk(guest, runtime) {
     if (!runtime.arrivals.length) runtime.arrivals = undefined;
   }
   const def = definition(runtime.house.save), head = runtime.npc.getId();
-  const reply = (line, situation, action) => () => { if (withGuest(guest, runtime)) converse(guest, [playerSays(line), npcSays(def, situation, head)], action); };
-  const out = ["Can you show me out?", reply("guestOut", "guestOut", () => showOut(guest, runtime))];
+  const isDemon = def.id === Npcs.DEMON_BUTLER;
+  const demonRoom = isDemon && !sameHouseRoom(runtime.house, guest, runtime.house.owner)
+    ? ownerRoomName(runtime.house, runtime.house.owner)
+    : null;
+  const reply = (line, situation, action, allow = () => true) => () => {
+    if (withGuest(guest, runtime) && allow()) converse(guest, [playerSays(line), npcSays(def, situation, head)], action);
+  };
+  const out = ["Can you show me out?", reply("guestOut", "guestOut", () => showOut(guest, runtime), () => !guestHeld(guest))];
+  const greeting = demonRoom ? "guestHere" : "guest";
+  const vars = demonRoom ? { ...ownerTitle(runtime.house.owner), owner: runtime.house.owner?.getDisplayName?.() ?? "", room: demonRoom } : {};
+  const canLead = demonRoom ? true : (!isDemon && !!LINES[def.key].guestAlone);
   bow(runtime.npc, guest);
-  converse(guest, [npcSays(def, "guest", head)], () => {
+  converse(guest, [npcSays(def, greeting, head)], () => {
     if (!withGuest(guest, runtime)) return;
-    if (LINES[def.key].guestAlone) menu(guest, "Select an option",
-      "Lead on.", () => { if (withGuest(guest, runtime)) converse(guest, [playerSays("guestLead")], () => leadToOwner(guest, runtime)); },
+    if (canLead) menu(guest, "Select an option",
+      "Lead on.", () => { if (withGuest(guest, runtime) && !guestHeld(guest)) converse(guest, [playerSays("guestLead")], () => leadToOwner(guest, runtime)); },
       "I'll find my own way.", reply("guestAlone", "guestAlone"), ...out);
     else menu(guest, "Select an option", "Thank you", () => converse(guest, [playerSays("guestThanks")]), ...out);
-  });
+  }, vars);
 }
 /** 911211 ticks 182-184: black on the last continue, outside two ticks later. */
 function showOut(guest, runtime) {
-  if (!withGuest(guest, runtime)) return;
+  if (!withGuest(guest, runtime) || guestHeld(guest)) return;
   ObstacleRunner.run({ player: guest }, [{ fade: "out" }, { wait: 2 },
-    { run: () => { if (guest.getPrivateArea() === runtime.house) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save)); } },
+    { run: () => { if (guest.getPrivateArea() === runtime.house && !guestHeld(guest)) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save)); } },
     { fade: "in" }, { wait: 2 }]);
+}
+function guestLandable(house, tile) {
+  if (!inBuiltRoom(house, tile) || !canStepFrom(tile, house)) return false;
+  return !require("./CombatRings.Construction").fightTileAt(house, tile);
 }
 /**
  * An open tile beside the owner to set a guest down on, with no wall between: one a step away, or else one in the same room (an owner
@@ -1044,20 +1075,44 @@ function besideOwner(house) {
   const at = house.owner.getLocation();
   const roomOf = (tile) => { const { x, y } = house.getRoomPositionAt(tile) ?? {}; return `${x},${y}`; };
   const tiles = LOAD_STEPS.map(([dx, dy]) => new Location(at.getX() + dx, at.getY() + dy, at.getZ()))
-    .filter((tile) => inBuiltRoom(house, tile) && canStepFrom(tile, house));
+    .filter((tile) => guestLandable(house, tile));
   return tiles.find((tile) => RegionManager.canMovestart(at, tile, 1, 1, house)) ?? tiles.find((tile) => roomOf(tile) === roomOf(at));
+}
+/** Landing tile for the Demon butler: beside the owner, or the nearest open tile outside a combat ring or balance beam. */
+function demonLanding(house) {
+  const beside = besideOwner(house);
+  if (beside) return beside;
+  const at = house.owner.getLocation();
+  const roomOf = (tile) => { const { x, y } = house.getRoomPositionAt(tile) ?? {}; return `${x},${y}`; };
+  const ownerRoom = roomOf(at);
+  let fallback = undefined;
+  for (let reach = 1; reach <= 4; reach++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      for (let dy = -reach; dy <= reach; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== reach) continue;
+        const tile = new Location(at.getX() + dx, at.getY() + dy, at.getZ());
+        if (!guestLandable(house, tile)) continue;
+        if (roomOf(tile) === ownerRoom) return tile;
+        fallback ??= tile;
+      }
+    }
+  }
+  return fallback;
 }
 /** 911210 ticks 34-44: the guest and Rick are beside the owner two ticks after the screen goes black; Rick bows, and is back at his post six ticks on. */
 function leadToOwner(guest, runtime) {
-  if (!withGuest(guest, runtime) || !besideOwner(runtime.house)) return;
+  const landing = () => definition(runtime.house.save)?.id === Npcs.DEMON_BUTLER ? demonLanding(runtime.house) : besideOwner(runtime.house);
+  if (!withGuest(guest, runtime) || guestHeld(guest) || !landing()) return;
   ObstacleRunner.run({ player: guest }, [{ fade: "out" }, { wait: 2 },
     { run: () => {
-      const tile = withGuest(guest, runtime) ? besideOwner(runtime.house) : null;
+      const tile = withGuest(guest, runtime) && !guestHeld(guest) ? landing() : null;
       if (!tile) return;
       const { npc } = runtime;
       guest.moveTo(tile);
       npc.getMovementQueue().reset();
-      npc.moveTo(runtime.house.owner.getLocation().clone());
+      const ownerAt = runtime.house.owner.getLocation();
+      const npcTile = require("./CombatRings.Construction").fightTileAt(runtime.house, ownerAt) ? tile : ownerAt;
+      npc.moveTo(npcTile.clone());
       wanderFrom(npc, runtime.house, npc.getLocation());
       bow(npc, guest, 30);
       if (!runtime.house.save.servant.greet) return;

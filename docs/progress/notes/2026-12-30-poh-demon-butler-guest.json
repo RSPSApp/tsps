@@ -1,0 +1,12 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-30, branch fix/construction-demon-butler-guest: when the house owner is in another room, a guest talking to the Demon butler hears the owner's room and can choose Lead on., I'll find my own way., or Can you show me out? (same-room talk keeps rsprox 230/911217). Lead on. lands the guest outside a combat ring or balance beam via CombatRings.fightTileAt, and both Lead on. and Can you show me out? are refused while a throne-room cage or trapdoor fall holds the guest via ThroneRoom.holdsPlayer. Dialogue samples: chisel 21876, 39541, 44843, 32355, 24653; no public rsprox capture of the Demon butler's cross-room talk or held-guest refusals exists. Tests: poh-servant-load. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Servants.Construction.js",
+    "server/plugins/skills/construction/CombatRings.Construction.js",
+    "server/plugins/skills/construction/ThroneRoom.Construction.js",
+    "server/plugins/skills/construction/data/servants.json",
+    "server/tests/poh-servant-load.test.cjs",
+    "docs/construction.md"
+  ]
+}

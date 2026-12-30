@@ -532,6 +532,22 @@ for (const block of ["Wilderness", "Tele Block"]) {
 const elementCharges = "ring-of-elements:charges";
 const rubElements = () => button(149, 0, 4, 0, 26818);
 
+test("with both plugins enabled only the ring retires its altar menu", async t => {
+  const f = actor(t, 26818), p = f.player, sender = p.getPacketSender();
+  p.setAttribute(elementCharges, 2);
+  const show = t.mock.method(h.MultiChatboxPrompt, "showPrompt");
+  await h.dispatch(f, rubElements());
+  assert.equal(show.mock.callCount(), 1);
+  assert.equal(show.mock.calls[0].arguments[0], "RingOfElements");
+  const close = t.mock.method(sender, "closeChatboxFor"), writes = sender.getBusyWrites();
+  p.getInventory().setItem(0, new h.core.Item(26818, 1));
+  h.ticks(f, 2);
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(sender.getBusyWrites(), writes);
+  assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getAttribute(elementCharges), 2);
+});
+
 for (const reason of ["replacement", "movement hold", "answered prompt", "main opened and closed"]) {
   test(`Ring of the elements expires after ${reason} and a fresh Rub spends the last charge`, async t => {
     const f = actor(t, 26818), p = f.player, inventory = p.getInventory();

@@ -4,6 +4,7 @@
  * charged by using one air, water, earth, fire and law rune per charge on it, and uncharged
  * (runes back) at a bank. Live behaviour is in docs/ring-of-the-elements.md.
  */
+const { createChoices } = require("./jewellery/Choices.Jewellery");
 const { refundsFit, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
 
 const MAX_CHARGES = 10000;
@@ -24,7 +25,7 @@ const MISSING_RUNES = "You require at least one air, water, earth, fire and law 
 const NO_SPACE = "You don't have enough inventory space to do that.";
 
 let core = null;
-let api = null;
+const choices = createChoices("RingOfElements", () => core);
 let ringIds = null;
 let runeIds = null;
 let teleports = null;
@@ -181,10 +182,8 @@ function openTeleportPrompt(player, item) {
     noCharges(player);
     return;
   }
-  api.emitCustomEvent("jewellery:offer-destinations", {
-    player, item,
-    options: teleports.flatMap((destination) => [destination.label, () => teleport(player, destination)]),
-  });
+  choices.offerDestinations(player, item,
+    teleports.flatMap((destination) => [destination.label, () => teleport(player, destination)]));
 }
 
 /**
@@ -355,11 +354,6 @@ function chargeWithRunes(event) {
   chargeAttempt(event.player, ring);
 }
 
-function initializeFrom(coreApi, pluginApi) {
-  api = pluginApi;
-  initialize(coreApi);
-}
-
 function describeTeleports({ list }) {
   for (const destination of DESTINATIONS) list.push({ path: ["Jewellery", "Ring of the elements"],
     key: destination.label, name: destination.label, tile: [...destination.tile] });
@@ -376,7 +370,10 @@ module.exports = {
   register(pluginApi) {
     pluginApi.persistAttribute(CHARGES_ATTRIBUTE, 0);
     pluginApi.persistAttribute(LAST_DESTINATION_ATTRIBUTE);
-    pluginApi.onServerStartup(initializeFrom.bind(null, pluginApi.core, pluginApi));
+    pluginApi.onServerStartup(initialize.bind(null, pluginApi.core));
+    pluginApi.onCustomEvent("player:input", choices.checkCoveredChoice);
+    pluginApi.onPlayerLogout(choices.retireChoice);
+    pluginApi.onServerShutdown(choices.retireChoices);
     pluginApi.onPlayerLogin(syncVarbits);
     pluginApi.onItemAction(ringAction);
     pluginApi.onItemOnItem(chargeWithRunes);

@@ -625,7 +625,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   /** Neite talks only with a catspeak amulet worn; without one her page's overhead plays. */
-  function selectNeiteVariant(player, stage) {
+  function selectNeiteVariant(player, stage, npc) {
+    // Her Burthorpe spawn (8141, resolving to the same visible form 8035 after Dragon Slayer II)
+    // does not talk: she would rather be alone there (recording 3248), and main miaows overhead.
+    if (npc?.getId?.() === 8141) return null;
     if (!wearingCatspeak(player)) return null;
     return {
       page: "Neite",
@@ -669,11 +672,11 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // his own standard page after the quest
   }
 
-  function selectVariant({ npcId, player, pages }) {
+  function selectVariant({ npcId, player, pages, npc }) {
     const stage = quest.getStage(player);
     if (UNFERTH_NPC_IDS.has(npcId)) return selectUnferthVariant(player, stage);
     if (BOB_NPC_IDS.has(npcId)) return selectBobVariant(player, stage);
-    if (NEITE_NPC_IDS.has(npcId)) return selectNeiteVariant(player, stage);
+    if (NEITE_NPC_IDS.has(npcId)) return selectNeiteVariant(player, stage, npc);
     if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(stage, pages);
     if (HILD_NPC_ID === npcId) return selectHildVariant(player, stage);
     if (RELDO_NPC_IDS.has(npcId)) return selectReldoVariant(player, stage);

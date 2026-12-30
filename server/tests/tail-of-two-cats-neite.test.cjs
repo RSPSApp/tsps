@@ -7,7 +7,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const h = require("./quest-capture-harness.cjs");
 h.key = "a_tail_of_two_cats";
-before(() => h.setup([[3298, 2757]]));
+before(() => h.setup([[3298, 2757], [2930, 3557]]));
 after(() => h.teardown());
 
 const NEITE_SPAWN = 4211; // npc-spawns.json: 3298,2757
@@ -76,6 +76,17 @@ test("\"Where's Bob?\" during Bob's Sophanem trip: he is meant to be with you", 
   const seen = await follow(f, ["Where's Bob?"]);
   assert.ok(seen.some((text) => text.includes("He's meant to be with you")), seen.join(" | "));
   assert.ok(!seen.some((text) => text.includes("hunting noobs in the Wilderness")), seen.join(" | "));
+});
+
+test("at her Burthorpe spawn (8141) she does not talk, amulet or not", async (t) => {
+  // After Dragon Slayer II the Burthorpe spawn resolves to the same visible form (8035) as Sophanem.
+  const f = h.actor(t, { stage: 70, at: [2930, 3556, 0], done: ["lost_city", "nature_spirit", "a_tail_of_two_cats", "dragon_slayer_ii"] });
+  f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(h.core.ItemIdentifiers.CATSPEAK_AMULET_E_, 1));
+  const npc = h.spawn(f, 8141, [2930, 3557, 0]);
+  await h.talk(f, npc);
+  h.ticks(f, 2);
+  assert.ok(!h.shown(f), "no dialogue at Burthorpe");
+  assert.ok(f.messages.some((m) => /Miaoww/.test(m.text ?? "")), JSON.stringify(f.messages));
 });
 
 test("wearing the enchanted amulet after the quest, Neite talks again", async (t) => {

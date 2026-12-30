@@ -168,6 +168,7 @@ function statement(player, text) {
 const CHATBOX_TARGET = (162 << 16) | 568;
 const BUSY_VARBIT = 12393;
 const offers = new Map();
+const choiceMounts = new WeakSet();
 
 // The teleport takes over busy with its own write. Neither a refusal nor an
 // interruption can release a newer writer, a busy modal or a bank.
@@ -210,8 +211,17 @@ function currentChoice(offer) {
     && sender.getBusyWrites() === offer.writes && !sender.isBusyModal();
 }
 
-// A reply can open and finish between guard ticks. Leave it to its own input handler.
-function checkCoveredChoice({ player, packet }) {
+function checkCoveredChoice(event) {
+  const { player, packet, clickedMount } = event;
+  // The prompt dispatcher consumes the callback before running beforeSelect. A queued
+  // answer to another page must leave the new callback available for a fresh click.
+  if (clickedMount !== undefined && (packet.type === "dialogue_continue" || packet.type === "widget_action")
+      && (packet.widgetId >>> 16) === (pluginApi.core.MultiChatboxPrompt.OPTIONS_WIDGET_ID >>> 16)) {
+    const current = player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET);
+    if (clickedMount !== current && (choiceMounts.has(current) || choiceMounts.has(clickedMount))) event.handled = true;
+    return;
+  }
+  // A reply can open and finish between guard ticks. Leave it to its own input handler.
   if (packet.type !== "dialogue_amount" && packet.type !== "dialogue_input") return;
   const offer = offers.get(player);
   if (offer && !currentChoice(offer)) retireChoice(offer);
@@ -255,6 +265,7 @@ function showChoice(player, item, title, options, warning = false) {
     return;
   }
   offer.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+  if (offer.mount) choiceMounts.add(offer.mount);
   offer.opens = sender.getInterruptibleInterfaceOpens();
   offer.mainOpens = player.getInterfaceOpens();
   offer.writes ??= sender.getBusyWrites();

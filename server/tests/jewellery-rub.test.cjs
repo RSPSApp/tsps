@@ -417,3 +417,114 @@ for (const worn of [false, true]) {
     assert.equal(h.MultiChatboxPrompt.getPending(p), null);
   });
 }
+
+async function batch(f, ...packets) {
+  await f.connection.dispatch(packets);
+  f.connection.processTurnPackets();
+}
+
+for (const [name, reply] of [
+  ["resume", () => answer(1)],
+  ["widget", () => button(219, 1, 1, 1)],
+]) {
+  test(`Digsite ignores a premature ${name} and keeps the menu usable`, async t => {
+    const f = actor(t, 11194), p = f.player;
+    h.tick(f);
+    await batch(f, rub(11194), reply());
+    h.tick(f);
+    assert.equal(h.MultiChatboxPrompt.getPending(p)?.options[0], "Digsite");
+    assert.equal(p.isTeleportingReturn(), false);
+    await send(f, answer(1));
+    h.ticks(f, 7);
+    assert.equal(p.getInventory().getItems()[0].getId(), 11193, JSON.stringify(f.messages));
+  });
+
+  for (const [label, id, first, second] of [
+    ["Skills", 11968, "Fishing Guild", ["Woodcutting Guild", "Farming Guild"]],
+    ["Slayer", 11866, "Slayer Tower", ["Dark Beasts", "Wyrmscraig Cavern"]],
+  ]) {
+    test(`${label} More ignores a queued ${name} from page one`, async t => {
+      const f = actor(t, id), p = f.player;
+      p.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("zeah_playerhasvisited"), 1);
+      const actions = h.core.CacheDefinitions.getItem(id).inventoryActions;
+      const op = [2, 3, 4, 6, 7][actions.indexOf(label === "Skills" ? "Rub" : "Teleport")];
+      await h.dispatch(f, button(149, 0, op, 0, id));
+      const menu = () => h.MultiChatboxPrompt.getPending(p)?.options;
+      assert.equal(menu()?.[0], first);
+      assert.equal(menu()[4], "More...");
+      await batch(f, answer(5), reply());
+      assert.deepEqual(menu(), second);
+      assert.equal(p.isTeleportingReturn(), false);
+      await send(f, answer(1));
+      h.ticks(f, 7);
+      if (label === "Skills") assert.equal(p.getInventory().getItems()[0].getId(), 11970);
+      else {
+        assert.equal(h.shown(f)?.text, "You have not yet unlocked that destination.");
+        assert.equal(p.getInventory().getItems()[0].getId(), id);
+      }
+    });
+  }
+}
+
+test("an answer queued on Burning destinations cannot accept the warning", async t => {
+  const f = actor(t, burning), p = f.player;
+  await h.dispatch(f, rub(burning));
+  await batch(f, answer(3), answer(1));
+  assert.match(h.MultiChatboxPrompt.getPending(p)?.title, /level 41/);
+  assert.equal(p.getPacketSender().getVarbit(busy), 1);
+  assert.equal(p.isTeleportingReturn(), false);
+  await send(f, answer(2));
+  assert.equal(p.getPacketSender().getVarbit(busy), 0);
+});
+
+test("a queued jewellery reply cannot answer another plugin's question", async t => {
+  const f = actor(t, 11194), p = f.player;
+  await h.dispatch(f, rub(11194));
+  await f.connection.dispatch([answer(1)]);
+  let count = 0;
+  h.MultiChatboxPrompt.showPrompt("Other", p, "Another question?", ["Yes", () => count++, "No", () => {}]);
+  f.connection.processTurnPackets();
+  h.tick(f);
+  assert.equal(count, 0);
+  assert.equal(h.MultiChatboxPrompt.getPending(p)?.title, "Another question?");
+  await send(f, answer(1));
+  assert.equal(count, 1);
+});
+
+test("World logout retires a Burning warning after deregistration", async t => {
+  const f = actor(t, burning, true), p = f.player;
+  await h.dispatch(f, lava);
+  assert.equal(p.getPacketSender().getVarbit(busy), 1);
+  h.core.World.getRemovePlayerQueue().push(p);
+  h.core.World.process();
+  assert.equal(p.isRegistered(), false);
+  assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getPacketSender().getVarbit(busy), 0);
+  assert.equal(p.getEquipment().get(2).getId(), burning);
+});
+
+test("a prayer button interrupts Digsite before a queued reply", async t => {
+  const f = actor(t, 11194), p = f.player;
+  await h.dispatch(f, rub(11194));
+  assert.ok(h.MultiChatboxPrompt.getPending(p));
+  await batch(f, button(541, 9, 1), answer(1));
+  h.ticks(f, 7);
+  assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getInventory().getItems()[0].getId(), 11194);
+});
+
+for (const block of ["Wilderness", "Tele Block"]) {
+  test(`Digsite checks ${block} when accepting the menu`, async t => {
+    const at = block === "Wilderness" ? [3100, 3750, 0] : [3100, 3540, 0];
+    const f = h.actor(t, { at, items: [11194] }), p = f.player;
+    await h.dispatch(f, rub(11194));
+    assert.ok(h.MultiChatboxPrompt.getPending(p));
+    p.setWildernessLevel(block === "Wilderness" ? 30 : 3);
+    if (block === "Tele Block") p.getCombat().getTeleblockTimer().start(100);
+    await send(f, answer(1));
+    assert.equal(p.getTeleportStarts(), 0);
+    assert.equal(p.getInventory().getItems()[0].getId(), 11194);
+    const refusal = block === "Wilderness" ? /below level 20/i : /teleport block/i;
+    assert.ok(f.messages.some(({ text }) => refusal.test(text)));
+  });
+}

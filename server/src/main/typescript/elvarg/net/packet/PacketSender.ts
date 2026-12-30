@@ -239,6 +239,12 @@ export class PacketSender {
   /** A main modal that live marks busy (varbit 12393) is open; cleared with the interface. */
   private busyModal = false;
   private busyWrites = 0;
+  private minimapStateWrites = 0;
+
+  /** Repeated hides can transfer ownership without changing minimap_state. */
+  getMinimapStateWrites(): number {
+    return this.minimapStateWrites;
+  }
 
   /** A second action can take busy by writing 1 while it is already 1. */
   getBusyWrites(): number {
@@ -397,6 +403,11 @@ export class PacketSender {
       if (CacheDefinitions.getVarbit(12393)?.baseVar === id) this.busyWrites++;
     } catch {
       // A partial cache may lack busy. Still send the requested varp.
+    }
+    try {
+      if (CacheDefinitions.getVarbit(6719)?.baseVar === id) this.minimapStateWrites++;
+    } catch {
+      // A partial cache may lack minimap_state.
     }
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
@@ -1698,6 +1709,7 @@ export class PacketSender {
 
   sendVarbit(id: number, value: number): this {
     if (id === 12393) this.busyWrites++;
+    if (id === 6719) this.minimapStateWrites++;
     const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(id);
     let mask = BIT_MASKS[endBit - startBit];
     // Match the client's varbit range handling and shared backing varp.

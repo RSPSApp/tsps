@@ -6,7 +6,7 @@
 // When bots log in for a game is a plan's business, never this script's: the pest-control plan and its trigger (pest-control-landers).
 
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
-const { SCENE, apart, nearest } = require("./Rounds.BotScripts");
+const { SCENE, apart, nearest, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Pest Control";
 const LANDERS = ["novice", "intermediate", "veteran"];
@@ -61,7 +61,7 @@ const pests = ({ sdk, state }) => sdk.client.read.getNearbyNpcs({ radius: SCENE 
 function openPortal({ sdk, state }) {
   const { read } = sdk.client;
   const { portals, screen, dropped } = state.facts;
-  for (const { tick, text } of read.getChat({ limit: 40 })) {
+  for (const { tick, text } of told(sdk, 40)) {
     const portal = tick >= state.since && text.includes(dropped) && portals.find(({ name }) => text.includes(name));
     if (portal && !state.open.includes(portal)) state.open.push(portal);
   }

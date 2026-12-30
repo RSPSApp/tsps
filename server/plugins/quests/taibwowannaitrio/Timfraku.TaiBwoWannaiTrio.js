@@ -19,6 +19,7 @@ module.exports = function attachTimfraku(api, t) {
   const { questStartMessage, afterCompletionScroll } = require("../QuestRuntime");
   const { aboard } = require("../../world/Landing");
 
+  const TRIBAL_MASKS = new Set([6335, 6337, 6339]);
   const START_HOOK = "quest:tai-bwo-wannai-trio:start";
   const START_PROMPT = "Start the Tai Bwo Wannai Trio quest?";
   const NEWS_OPTION = "Trufitus sent me.";
@@ -55,6 +56,7 @@ module.exports = function attachTimfraku(api, t) {
   const WELCOME = /^(Welcome back, )(?:roving|travelling|wandering) (?=\w+\.$)/;
 
   const VARIANT = {
+    MASKED: "if-the-player-is-wearing-a-tribal-mask",
     START: "starting-off-talking-to-timfraku",
     AGAIN: "starting-off-talking-to-timfraku-again-before-jungle-potion",
     REFUSED: "starting-off-if-the-player-refused-to-start-the-quest-and-talks-to-timfraku-again",
@@ -63,8 +65,12 @@ module.exports = function attachTimfraku(api, t) {
     AFTER: "after-tai-bwo-wannai-trio",
   };
 
+  /** A worn broodoo tribal mask (Wiki: Transcript:Timfraku). */
+  const masked = (player) => TRIBAL_MASKS.has(player.getEquipment().getItems()[api.core.Equipment.HEAD_SLOT]?.getId());
+
   function variant({ player, npcId }) {
     if (npcId !== NPC.TIMFRAKU) return null;
+    if (masked(player)) return VARIANT.MASKED;
     const stage = t.stage(player);
     if (stage >= STAGE.COMPLETE) return VARIANT.AFTER;
     if (stage >= STAGE.BROTHERS_DONE) return VARIANT.REWARD;
@@ -76,7 +82,7 @@ module.exports = function attachTimfraku(api, t) {
 
   /** Talk-to for a met player with the news: straight into "Trufitus sent me." (JunglePotion tick 1429). */
   function talk({ player, npc }) {
-    if (t.stage(player) !== STAGE.MET || !t.junglePotionDone(player)) return false;
+    if (masked(player) || t.stage(player) !== STAGE.MET || !t.junglePotionDone(player)) return false;
     const news = t.findStep((step) => step?.text === NEWS_OPTION && Array.isArray(step.steps));
     if (!news) return false;
     return t.play(player, NPC.TIMFRAKU, VARIANT.START, () => news.steps, npc);

@@ -4,7 +4,7 @@
 // (Hunllef), run after run. What it is made of is `sdk.data`'s (bossFight("The Gauntlet")).
 
 const Prayers = require("../pvp-fighter/Prayers.BotScripts");
-const { NO_JOB, SCENE, apart, ask, due, takeWay, talk } = require("./Rounds.BotScripts");
+const { NO_JOB, SCENE, apart, ask, due, takeWay, talk, told } = require("./Rounds.BotScripts");
 const { mazeTurn, stock } = require("./GauntletMaze.BotScripts");
 const { newFight, fightTurn } = require("./Hunllef.BotScripts");
 
@@ -22,7 +22,7 @@ const REFUSED = /You need to complete Song of the Elves/;
 const plain = (text) => text.replace(/<[^>]+>/g, "");
 const inMaze = ({ sdk, state }) => sdk.client.read.getVarbit(state.facts.varbits.maze) === 1;
 const locNamed = (sdk, name, option) => sdk.client.read.findNearbyLoc(name, { radius: SCENE, option });
-const lineAfter = (sdk, tick, pattern) => sdk.client.read.getChat({ limit: 30 }).map((line) => ({ ...line, text: plain(line.text) })).find((line) => line.tick >= tick && pattern.test(line.text));
+const lineAfter = (sdk, tick, pattern) => told(sdk, 30).map((line) => ({ ...line, text: plain(line.text) })).find((line) => line.tick >= tick && pattern.test(line.text));
 
 /** Everything about a run it keeps: where the maze lies, and when its time is up. */
 function newRun({ sdk, state }) {

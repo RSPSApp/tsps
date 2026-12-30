@@ -20,6 +20,17 @@ const Data = require("./Data.Smithing");
 const Sessions = require("./Sessions.Smithing");
 const Common = require("./Common.Smithing");
 const { actionExperience } = require("../SkillActions");
+const { startTranscript } = require("../../quests/QuestRuntime");
+
+let api = null;
+/** Bartak's furnace in Dorgesh-Kaan (dorgesh_blacksmith_furnace_combine at 2710,5277): smelting there earns his warning instead. */
+const BARTOK_FURNACE_ID = 22721;
+const BARTOK_NPC_ID = 2294;
+const BARTOK_VARIANT = "when-trying-to-smelt-ores-at-the-furnace-near-bartak";
+
+function bartakWarning(player) {
+  startTranscript(api, player, BARTOK_NPC_ID, "Bartak", BARTOK_VARIANT, null, null);
+}
 const { animation, spam } = Common;
 
 // Wiki: goldsmith gauntlets (or the Smithing or max cape) raise gold bar XP from 22.5 to 56.2.
@@ -256,6 +267,9 @@ function recipeEntries(player, recipes, furnaceId) {
 /** "Smelt" on a furnace: the menu lists every bar; with nothing to smelt, a message box instead. */
 function smelt({ player, objectId }) {
   const hasOre = Data.SMELTING_RECIPES.some((recipe) => !recipe.skill && !recipe.furnace && recipe.ingredients.some(([id]) => id !== Core.ItemIdentifiers.COAL && available(player, id) > 0));
+  // Bartak's furnace (22721) offers no Smelt action in the cache, so this click never reaches
+  // here in play; the gate stays ore-only so a future action there cannot swallow glassmaking.
+  if (objectId === BARTOK_FURNACE_ID && hasOre) return bartakWarning(player);
   const extras = extraEntries(player, objectId ?? -1);
   if (!hasOre && extras.length === 0) {
     const crafting = Data.SMELTING_RECIPES.filter((recipe) => recipe.skill && !recipe.furnace
@@ -300,6 +314,15 @@ function useOnFurnace(event) {
     && (!recipe.members || Core.WorldDefinition.isMembersWorld())
     && recipe.ingredients.some(([id]) => id === event.itemId));
   if (recipes.length === 0) return;
+  // Bartak stops ore smelting at his furnace only: the warning is for a smithing ore (a
+  // non-Crafting recipe's non-coal ingredient). Glassmaking and jewellery keep their
+  // normal furnace paths below, as on other furnaces.
+  if (furnaceIdOf(event) === BARTOK_FURNACE_ID
+    && recipes.some((recipe) => !recipe.skill && recipe.ingredients.some(([id]) => id === event.itemId && id !== Core.ItemIdentifiers.COAL))) {
+    event.handled = true;
+    bartakWarning(event.player);
+    return;
+  }
   event.handled = true;
   // 'perfect' gold ore on the furnace smelts one bar at once (recording 1002185 ticks 9304, 9318, holding no other ore;
   // ours: the same with other ore carried).
@@ -357,7 +380,8 @@ function answerBarForOre(request) {
   request.xp = recipe.xp;
 }
 
-module.exports = function attach(api) {
+module.exports = function attach(pluginApi) {
+  api = pluginApi;
   api.onServerStartup(fillFurnaceIds);
   api.onCustomEvent("smithing:bar-for-ore", answerBarForOre);
   // Some furnaces (e.g. Tutorial Island 10082) only offer "Use".

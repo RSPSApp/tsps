@@ -1,0 +1,12 @@
+{
+  "item": "Minigames/Stealing artefacts",
+  "note": "2026-12-29, branch fix/stealing-artefacts-part2-rsprox-parity: Asking permission for a teleport no longer confiscates a stolen artefact. A teleport in progress or its landing removes it. A death without an artefact keeps the assignment. See server/tests/stealing-artefacts-khaled.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "carry-state-machine",
+        "notes": "This supersedes the earlier description of confiscation on a teleport permission check. Permission checks and vetoes now preserve the item. Stealing artefacts documents loss on teleport and logout. Session checks an active teleport and teleport:landed, logout and disconnect. Preserving the item during permission checks and preserving a job before theft on death are local safeguards. Live timing and death rules remain open."
+      }
+    ]
+  }
+}

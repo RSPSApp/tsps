@@ -12,6 +12,8 @@
  * the menu each come a tick after the click or number before them. No capture shows a sale going
  * through, so what he says then is the Wiki transcript's.
  */
+const Talk = require("./Talk.ImpetuousImpulses");
+const JarGenerator = require("./JarGenerator.ImpetuousImpulses");
 const { startTranscript } = require("../../quests/QuestRuntime");
 
 const ELNOCK_NPC_ID = 5734;
@@ -65,7 +67,18 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function boughtToday(player) {
   const state = player.getAttribute(BOUGHT_ATTRIBUTE);
-  return state?.day === today() ? Number(state.count) || 0 : 0;
+  if (state == null) return 0;
+  // Only a valid earlier record resets the allowance. Corrupt data cannot authorize payment.
+  const { day, count } = state;
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return DAILY_LIMIT;
+  const date = new Date(day);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return DAILY_LIMIT;
+  const now = today();
+  if (day < now) return 0;
+  if (day > now || (typeof count !== "number" && typeof count !== "string")
+      || (typeof count === "string" && !count.trim())) return DAILY_LIMIT;
+  const value = Number(count);
+  return Number.isSafeInteger(value) && value >= 0 && value <= DAILY_LIMIT ? value : DAILY_LIMIT;
 }
 
 const remaining = (player) => Math.max(0, DAILY_LIMIT - boughtToday(player));
@@ -76,22 +89,31 @@ const jars = (amount) => (amount === 1 ? "jar" : "jars");
 function nextTick(player, then) {
   const manager = player.getDialogueManager();
   const waiting = manager.getCurrent();
+  const talk = Talk.active.get(player);
   core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
-    if (waiting && manager.getCurrent() === waiting) then();
+    if (waiting && manager.getCurrent() === waiting && (!talk || Talk.valid(player, talk))) then();
   }));
 }
 
 /** The chatbox count prompt; 0 is an answer he has a line for. */
 function askQuantity(player, then) {
-  player.setEnteredAmountAction({
+  const talk = Talk.active.get(player);
+  const prompt = {
     acceptsZero: true,
     execute: (amount) => {
+      if (talk) {
+        if (talk.prompt !== prompt || player.getEnteredAmountAction() !== prompt || !Talk.valid(player, talk)) return;
+        talk.prompt = null;
+        talk.advance = true;
+      }
       Object.assign(order(player), { quantity: Math.max(0, Math.floor(Number(amount) || 0)), outcome: null });
       nextTick(player, then);
     },
-  });
+  };
+  player.setEnteredAmountAction(prompt);
   player.getPacketSender().sendEnterAmountPrompt(
     `How many jars would you like to purchase? (1 - ${remaining(player)})`);
+  if (talk) Object.assign(talk, { prompt, windows: player.getPacketSender().getInterruptibleInterfaceOpens() });
 }
 
 /** The transcript from just after its number prompt, to judge a second answer. */
@@ -111,7 +133,9 @@ function afterPrompt(steps) {
 const promptNextTick = (player, then) => nextTick(player, () => askQuantity(player, then));
 
 function askAgain(player, npcId, npc) {
-  promptNextTick(player, () => startTranscript(api, player, npcId, PAGE, AFTER_LEARNING, afterPrompt, npc));
+  promptNextTick(player, () => Talk.active.has(player)
+    ? Talk.play({ player, npcId, npc }, AFTER_LEARNING, afterPrompt)
+    : startTranscript(api, player, npcId, PAGE, AFTER_LEARNING, afterPrompt, npc));
 }
 
 function dialogueAction(event) {
@@ -166,6 +190,9 @@ function dialogueMenu(notice) {
   current.confirming = isPurchaseMenu(notice.options);
   if (!current.confirming) return;
   const { quantity } = current;
+  const items = notice.player.getInventory().getItems();
+  current.slot = items.findIndex(item => item?.getId() === core.ItemIdentifiers.COINS);
+  current.coins = items[current.slot];
   notice.prompt = `Purchase ${quantity} impling ${jars(quantity)} for ${coins(quantity * PRICE)} coins?`;
 }
 
@@ -185,12 +212,16 @@ function buy(player) {
     current.outcome = "no-coins";
     return true;
   }
+  const items = inventory.getItems();
+  if (items[current.slot] !== current.coins || current.coins?.getId() !== core.ItemIdentifiers.COINS
+      || current.coins.getAmount() !== held || JarGenerator.restricted(current.coins)
+      || items.some((item, slot) => slot !== current.slot && item?.getId() === core.ItemIdentifiers.COINS)) return false;
   // Jars do not stack; spending the last coin frees the coins' own slot.
   if (inventory.getFreeSlots() + (held === cost ? 1 : 0) < quantity) {
     player.sendMessage(NO_ROOM_MESSAGE);
     return false;
   }
-  inventory.deleteNumber(core.ItemIdentifiers.COINS, cost);
+  inventory.deleteAtSlot(current.slot, cost, false);
   inventory.adds(core.ItemIdentifiers.IMPLING_JAR, quantity);
   inventory.refreshItems();
   player.setAttribute(BOUGHT_ATTRIBUTE, { day: today(), count: boughtToday(player) + quantity });

@@ -1,0 +1,12 @@
+{
+  "item": "World, NPCs & transport/Quetzal transport",
+  "note": "2026-12-29, branch fix/quetzal-transport-part2-rsprox-parity: Cancel interrupted flights and release only their own movement, minimap and busy state. Interruption policy is inferred, not observed. See server/tests/quetzal-flights.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Cancel interrupted flights and release only their own movement, minimap and busy state. Interruption policy is inferred, not observed."
+      }
+    ]
+  }
+}

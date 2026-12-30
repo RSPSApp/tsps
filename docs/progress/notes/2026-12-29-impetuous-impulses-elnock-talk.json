@@ -1,0 +1,28 @@
+{
+  "item": "Minigames/Impetuous Impulses",
+  "note": "2026-12-29, branch fix/impetuous-impulses-part2-rsprox-parity: Check the current Elnock conversation, exchange, payment slots and unique generator before giving items. See server/tests/impetuous-impulses-elnock-talk.test.cjs. Wiki Elnock Inquisitor and Jar generator describe the offers. Interruption handling is local.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "notes": "Local safeguard only. Check the current Elnock conversation, exchange, payment slots and unique generator before giving items. See server/tests/impetuous-impulses-elnock-talk.test.cjs. Wiki Elnock Inquisitor and Jar generator describe the offers. Interruption handling is local.",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6d317d496ad5423caa69833f97fe1cab",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 429",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Public search index only, t0 line 1529 has ii_elnex (3729) = 4. This is a login value, not a Trade click or a confirmation."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The login selection does not establish how Elnock resets a new offer. The transcript cut off after line 1509, leaving 1618 rows of t0 outside the returned window."
+        ]
+      }
+    ]
+  }
+}

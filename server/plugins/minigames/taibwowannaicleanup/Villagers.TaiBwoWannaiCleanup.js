@@ -18,6 +18,7 @@
  * sticks). Villager clothes (more sticks, Wiki) are not modelled.
  */
 const Common = require("./Common.TaiBwoWannaiCleanup");
+const { startTranscript } = require("../../quests/QuestRuntime");
 const Favour = require("./Favour.TaiBwoWannaiCleanup");
 
 const { ATTR } = Common;
@@ -102,10 +103,26 @@ function grant(player, villager) {
   return true;
 }
 
-/** Talk-to: the claim when sticks are due; otherwise the villager's own transcript. */
+/** The broodoo tribal masks: villagers take a wearer for the beast (Wiki transcripts). */
+const TRIBAL_MASKS = new Set([6335, 6337, 6339]);
+const wearsTribalMask = (player) => TRIBAL_MASKS.has(player.getEquipment().getItems()[Common.core.Equipment.HEAD_SLOT]?.getId());
+
+/** Their fright at a masked player, ahead of any claim. Gabooty's page has no such talk. */
+function frightened(player, villager, npc, npcId) {
+  if (!wearsTribalMask(player)) return false;
+  const variant = villager.name === "Fanellaman"
+    ? "talking-to-him-while-wearing-a-tribal-mask" : "if-the-player-is-wearing-a-tribal-mask";
+  return startTranscript(Common.api, player, npcId, villager.name, variant, null, npc) !== false;
+}
+
+/** Talk-to: the fright for a masked player; the claim when sticks are due; otherwise the villager's own transcript. */
 function talkTo(event) {
   const { player } = event;
   const villager = villagerOf(event.npcId);
+  if (villager && frightened(player, villager, event.npc ?? null, event.npcId)) {
+    event.handled = true;
+    return true;
+  }
   if (!villager || !canClaim(player, villager)) return false;
   event.handled = true;
   const { ActionDialogue, DialogueChainBuilder, NpcDialogue } = Common.core;

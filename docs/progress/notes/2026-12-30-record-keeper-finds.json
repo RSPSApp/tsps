@@ -1,0 +1,18 @@
+{
+  "item": "Raids/The Fractured Archive",
+  "note": "2026-12-30, branch fix/g17-fresh-rz2-bookrecords. Showing finds to the Record Keeper now plays their talks instead of nothing happening: Living Records (all tiers) earn his praise, the Horn of Bran his Camelot theory, Archive studies (Obligator, Ascension crossbows, Zorya's tome, Rondache, elemental fragments) his study offer with the shown item named, and anything else his indifference. Items stay with the player. Wiki evidence (Transcript:Record Keeper); no recording checked. Verified by server/tests/fresh-itemon-reactions-4.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tfa/Records.FracturedArchive.js",
+    "server/tests/fresh-itemon-reactions-4.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-miniquest",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Record Keeper (Wiki) has the Living Record, Horn of Bran, study-items and other-items talks."
+      }
+    ]
+  }
+}

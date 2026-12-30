@@ -25,6 +25,7 @@ let data = null;
 
 function init(pluginApi) {
   api = pluginApi;
+  api.onCustomEvent("player:interaction-cleared", stopForInterface);
   core = pluginApi.core;
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "tai-bwo-wannai-cleanup.json"), "utf8"));
 }
@@ -43,7 +44,7 @@ function later(player, ticks, action) {
     }
     execute() {
       this.stop();
-      if (player.isRegistered()) action();
+      if (present(player)) action();
     }
   })());
 }
@@ -101,11 +102,6 @@ function wieldedMachete(player) {
   return data.machetes.find((machete) => objId(machete.item) === id) ?? null;
 }
 
-/** Any machete, wielded or carried. */
-function hasMachete(player) {
-  return wieldedMachete(player) !== null || data.machetes.some((machete) => player.getInventory().contains(objId(machete.item)));
-}
-
 function questComplete(player) {
   const request = { player, key: data.quest };
   api.emitCustomEvent("quest:is-complete", request);
@@ -117,6 +113,10 @@ const stops = [];
 
 function onStop(stop) {
   stops.push(stop);
+}
+
+function stopForInterface({ player, reason }) {
+  if (reason === "interface") stopActions(player);
 }
 
 function stopActions(player) {
@@ -140,14 +140,50 @@ function pauseOnLevelUp(event, sessions, stop) {
   });
 }
 
-/** Whether a session should end this tick: logged out, dead, walked or teleported off. */
-function interrupted(player, location) {
-  if (!player.isRegistered() || player.getHitpoints?.() <= 0) return true;
-  if (player.getMovementQueue()?.size?.() > 0) return true;
-  return !player.getLocation().isWithinInteractionDistance(location);
+/** A walk can end beside the same object. A teleport or obstacle can start and finish
+ * between turns. Remember both the tile and the engine's ownership generations. */
+function action(player, object) {
+  return {
+    location: object.getLocation().clone(), origin: player.getLocation().clone(),
+    teleportSerial: player.getTeleportSerial(), teleportStarts: player.getTeleportStarts(),
+    movement: player.getMovementQueue().getBlockMovementGeneration(),
+  };
 }
 
-const progress = (player) => Number(player.getAttribute(ATTR.PROGRESS)) || 0;
+// World processes tasks before removing queued players and running logout hooks.
+function present(player) {
+  return player.isRegistered() && !player.isQueuedToLeave();
+}
+
+function interrupted(player, session) {
+  const queue = player.getMovementQueue();
+  return !present(player) || player.isDyingReturn() || player.getHitpoints() <= 0 ||
+    player.isTeleportingReturn() || player.getForceMovement() != null ||
+    player.getTeleportSerial() !== session.teleportSerial || player.getTeleportStarts() !== session.teleportStarts ||
+    queue.isMovementBlocked() || queue.getBlockMovementGeneration() !== session.movement || queue.size() > 0 ||
+    !player.getLocation().equals(session.origin) || !player.getLocation().isWithinInteractionDistance(session.location);
+}
+
+function play(player, session, animation) {
+  const before = player.getAnimationGeneration();
+  player.performAnimation(animation);
+  const after = player.getAnimationGeneration();
+  if (after !== before) session.animationGeneration = after;
+}
+
+function end(player, sessions) {
+  const session = sessions.get(player);
+  if (!session) return;
+  sessions.delete(player);
+  if (session.animationGeneration === player.getAnimationGeneration()) {
+    player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+  }
+}
+
+function progress(player) {
+  const value = player.getAttribute(ATTR.PROGRESS);
+  return Number.isInteger(value) && value >= 0 && value <= data.progress.claimed ? value : 0;
+}
 
 /** Moves the progress on to `stage` (never back). */
 function advance(player, stage) {
@@ -157,8 +193,8 @@ function advance(player, stage) {
 }
 
 module.exports = {
-  init, ATTR, later, afterTicks, varbit, animate, sound, message, spam, statement, level, xp, locId, objId, seqId,
-  wieldedMachete, hasMachete, questComplete, progress, advance, onStop, stopActions, pauseOnLevelUp, interrupted,
+  init, ATTR, present, later, afterTicks, varbit, animate, sound, message, spam, statement, level, xp, locId, objId, seqId,
+  wieldedMachete, questComplete, progress, advance, onStop, stopActions, pauseOnLevelUp, action, interrupted, play, end,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

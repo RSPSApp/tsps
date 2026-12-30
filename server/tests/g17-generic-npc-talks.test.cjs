@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 h.key = "nature_spirit";
-before(async () => { await h.setup([[3444, 3459], [3603, 3321], [3600, 3390], [3627, 3389], [3735, 3815]]); });
+before(async () => { await h.setup([[3444, 3459], [3603, 3321], [3600, 3390], [3627, 3389], [3735, 3815], [3157, 2989]]); });
 after(() => h.teardown());
 
 const talkLines = async (f, npc, picks = []) => h.converse(f, () => h.talk(f, npc), picks);
@@ -86,4 +86,15 @@ test("David talks eggs once the Museum Camp cooking pot is built", async (t) => 
   const afterLines = await talkLines(built, h.spawn(built, 7791, [3735, 3815, 0]));
   assert.ok(has(afterLines, "About these eggs"), JSON.stringify(afterLines));
   assert.ok(!has(afterLines, "Build us a stove"), JSON.stringify(afterLines));
+});
+
+test("Bandit Camp bandits are hostile before Desert Treasure I and grateful after it", async (t) => {
+  const fresh = h.actor(t, { at: [3157, 2990, 0], done: [] });
+  const beforeLines = await talkLines(fresh, h.spawn(fresh, 691, [3157, 2989, 0]));
+  assert.ok(has(beforeLines, "Get out of this village"), JSON.stringify(beforeLines));
+
+  const done = h.actor(t, { at: [3157, 2990, 0], done: ["desert_treasure_i"] });
+  const afterLines = await talkLines(done, h.spawn(done, 691, [3157, 2989, 0]));
+  assert.ok(has(afterLines, "freed Azzanadra"), JSON.stringify(afterLines));
+  assert.ok(!has(afterLines, "Get out of this village"), JSON.stringify(afterLines));
 });

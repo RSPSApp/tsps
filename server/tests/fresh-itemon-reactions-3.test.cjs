@@ -58,6 +58,12 @@ test("showing Tarik the Pharaoh's sceptre starts the argument, sceptre kept", as
   assert.equal(f.player.getInventory().getAmount(9050), 1);
 });
 
+test("an acne potion offered to Raetul draws his refusal, potion kept", async (t) => {
+  const { f, lines } = await useItem(t, 11598, 195);
+  assert.ok(lines.some((line) => line.includes("insufferable idiot")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(195), 1);
+});
+
 test("a damp egg offered to Taiman is politely refused and kept", async (t) => {
   const { f, lines } = await useItem(t, 10614, 25571);
   assert.ok(lines.some((line) => line.includes("Would you care for an egg")), JSON.stringify(lines));

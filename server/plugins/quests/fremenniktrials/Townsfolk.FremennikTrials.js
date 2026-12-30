@@ -456,11 +456,34 @@ function ensurePages() {
   ({ byId: pageById, notCouncil: notCouncilById, talkers: talkerIds } = pagesById(require("../../../data/definitions/npc-dialogue-index.json")));
 }
 
+/** Rellekka citizens whose failed-pickpocket shout is theirs alone after the Trials (dump variants, overhead). */
+const SHOUT_NAMES = new Set(["Agnar", "Borrokar", "Freidir", "Inga", "Jennella", "Lanzig", "Lensa", "Pontak", "Sassilik"]);
+const SHOUT_LINES = [
+  "You shame us, [Fremennik name]!",
+  "How can you steal from me, [Fremennik name]?",
+  "You have betrayed your heritage, [Fremennik name]!",
+  "Why would you try to steal from me, [Fremennik name]?",
+];
+/** Pickpocket's shadow-veil notice chance (Pickpocket.Thieving.js): unnoticed picks draw no shout. */
+const SHADOW_VEIL_CHANCE = 0.15;
+
+function pickpocketShout({ player, method, npcId, npc }) {
+  if (!player || !npc || method !== "pickpocket" || !SHOUT_NAMES.has(core.NpcDefinition.forId(npcId)?.getName?.())) return;
+  if (!questComplete(player)) return;
+  if (core.ArceuusSpells.hasShadowVeil(player) && Math.random() < SHADOW_VEIL_CHANCE) return;
+  const request = { player };
+  api.emitCustomEvent("fremennik-trials:name", request);
+  const name = request.name ?? player.getDisplayName?.() ?? "";
+  const line = SHOUT_LINES[Math.floor(Math.random() * SHOUT_LINES.length)].replace("[Fremennik name]", name);
+  npc.forceChat(line);
+}
+
 module.exports = function registerFremennikTrialsTownsfolk(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   followTalks(api, ownTalk);
   api.onNpcDialogueVariant(townsfolkVariant);
+  api.onCustomEvent("thieving:failure", pickpocketShout);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", brundtBox);

@@ -95,8 +95,11 @@ quest's own stage window answers a shared NPC first:
 - Ferries (`plugins/world/data/ferries.json` gates): the Sailor's Miscellania option mid-quest plays his "not a council
   member" lines (1002313 t3630; 1001646 t1505); after the Trials and before the Isles, Mord and Maria refuse with their
   message boxes (t7989, t8001, t8014).
-- Recorded differences: Waterbirth landings 2543,3762 out and 2620,3685 back (1002313 t8088, t8119), against ours
-  2545,3761 and 2621,3683 from recording 2714. Not done: misc_visited / misc_approval 32 on the first Miscellania
+- Jarvald lands at 2620,3685 in Rellekka after seven ticks (rsprox.com 95ed4dd4949f40ab93f6fca91bdc1db3
+  t2599-2606, also 1002313 t8119). Both directions play silence 147 then jingle 171 for 4,671 ms, as does the
+  longship from Rellekka to Miscellania (7077741c4fef4651b3aa9f4692a20b6e t1883-1890). The Waterbirth end varies
+  (2547,3759 in 95ed4dd4949f40ab93f6fca91bdc1db3 t2481, 2543,3762 in 1002313 t8088). It still uses 2545,3761
+  from recording 2714. Not done: misc_visited / misc_approval 32 on the first Miscellania
   arrival (t7924; Throne of Miscellania's state).
 - Jarvald offers Waterbirth Island on his own menu only after a first crossing asked for in his talk: varbit
   dag_island_quick_travel goes to 1 on the tick of the YES (rsprox 227/01710 t8417). Whether

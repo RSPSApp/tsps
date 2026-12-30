@@ -261,3 +261,12 @@ test("Waterbirth return plays the short cue after silence", async t => {
   const { sent } = await returnFromWaterbirth(t);
   checkLongshipCue(sent);
 });
+
+test("Waterbirth return lands on the recorded Rellekka dock after seven ticks", async t => {
+  const { f } = await returnFromWaterbirth(t);
+  assert.deepEqual(place(f), [2620, 3685, 0]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.equal(f.player.getInterfaceId(), -1);
+});

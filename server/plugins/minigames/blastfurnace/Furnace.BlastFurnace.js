@@ -167,13 +167,25 @@ function stateOf(player) {
     player.setAttribute(STATE_ATTRIBUTE, state);
   }
   if (!checkedStates.has(state)) {
-    const ores = new Set(ORES.map(ore => String(ore.item)));
-    state.ores = counts(state.ores, ores, SECONDARY_LIMIT);
+    // Keep pot stock first, then belt loads in travel order. Reject a whole
+    // entry that cannot fit without spending capacity needed by later siblings.
+    const stock = state.ores, pending = state.conveyor;
+    state.ores = {};
+    state.conveyor = [];
+    if (stock && typeof stock === "object" && !Array.isArray(stock)) {
+      for (const ore of ORES) {
+        const count = stock[ore.item];
+        if (Number.isSafeInteger(count) && count >= 0 && count <= oreRoom(state, ore)) state.ores[ore.item] = count;
+      }
+    }
+    if (Array.isArray(pending)) for (const load of pending) {
+      const ore = ORES.find(candidate => candidate.item === load?.item);
+      if (ore && Number.isInteger(load.tiles) && load.tiles >= 0 && load.tiles <= BELT_TILES + 1 &&
+          Number.isSafeInteger(load.count) && load.count > 0 && load.count <= oreRoom(state, ore)) {
+        state.conveyor.push(load);
+      }
+    }
     state.bars = counts(state.bars, new Set(BARS.map(bar => String(bar.barId))), BAR_LIMIT);
-    state.conveyor = Array.isArray(state.conveyor) ? state.conveyor.filter(load =>
-      Number.isInteger(load?.item) && ores.has(String(load.item)) &&
-      Number.isInteger(load.count) && load.count > 0 && load.count <= SECONDARY_LIMIT &&
-      Number.isInteger(load.tiles) && load.tiles >= 0 && load.tiles <= BELT_TILES + 1) : [];
     checkedStates.add(state);
   }
   if (!Number.isSafeInteger(state.coffer) || state.coffer < 0) state.coffer = 0;
@@ -582,6 +594,13 @@ function oreTotal(state, item) {
     .reduce((sum, load) => sum + load.count, 0);
 }
 
+function oreRoom(state, ore) {
+  if (!ore.primary) return SECONDARY_LIMIT - oreTotal(state, ore.item);
+  const room = PRIMARY_LIMIT - primaryTotal(state);
+  return ore.item === core.ItemIdentifiers.NICKEL_ORE
+    ? Math.min(room, NICKEL_LIMIT - oreTotal(state, ore.item)) : room;
+}
+
 function spawnLoad(player, load) {
   const ore = ORES.find((ore) => ore.item === load.item);
   const tile = Math.min(load.tiles, BELT_TILES);
@@ -640,10 +659,7 @@ function putOre(player, onlyItemId = null, mode = "direct") {
       continue;
     }
     const held = inventory.getAmount(ore.item);
-    const room = ore.primary ? PRIMARY_LIMIT - primaryTotal(state) : SECONDARY_LIMIT - oreTotal(state, ore.item);
-    const limit = ore.item === core.ItemIdentifiers.NICKEL_ORE
-      ? Math.min(room, NICKEL_LIMIT - oreTotal(state, ore.item)) : room;
-    const count = Math.min(held, limit);
+    const count = Math.min(held, oreRoom(state, ore));
     if (count < held) overflow = true;
     if (count <= 0) continue;
     inventory.deleteNumber(ore.item, count);

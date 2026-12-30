@@ -1196,3 +1196,27 @@ test("furnace rejects malformed balances, permits, stock and pending loads on re
   BlastFurnace._test.logout({ player: p });
   assert.deepEqual(stateOf(p).conveyor, []);
 });
+
+for (const [name, item, limit] of [
+  ["primary", ItemIds.IRON_ORE, 28], ["nickel", ItemIds.NICKEL_ORE, 14],
+  ["coal", ItemIds.COAL, 254], ["tin", ItemIds.TIN_ORE, 254],
+]) {
+  test("restored " + name + " respects its limit across the pot and successive belt loads", () => {
+    const p = player();
+    for (const count of [limit, limit + 1]) {
+      p.setAttribute("blast-furnace", { ores: { [item]: count }, coffer: 900 });
+      assert.deepEqual(stateOf(p).ores, count === limit ? { [item]: count } : {});
+      assert.equal(stateOf(p).coffer, 900);
+    }
+
+    const stock = name === "primary" ? ItemIds.COPPER_ORE : item;
+    const sibling = item === ItemIds.COAL ? ItemIds.TIN_ORE : ItemIds.COAL;
+    const ores = { [stock]: limit - 10 };
+    const first = { item, count: 6, tiles: 4 };
+    const last = { item, count: 4, tiles: 1 };
+    const other = { item: sibling, count: 254, tiles: 0 };
+    p.setAttribute("blast-furnace", { ores, conveyor: [first, { ...last, count: 5 }, last, { ...last, count: 1 }, other] });
+    assert.deepEqual(stateOf(p).ores, ores);
+    assert.deepEqual(stateOf(p).conveyor, [first, last, other]);
+  });
+}

@@ -325,7 +325,7 @@ module.exports = function registerKnightsSwordQuest(api) {
   }
 
   function metThurgo(player) {
-    const request = { player, key: "the_giant_dwarf", complete: false };
+    const request = { player, key: "giant_dwarf", complete: false };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete || Boolean(player.getAttribute(GIANT_DWARF_PIE_ATTRIBUTE));
   }
@@ -373,10 +373,10 @@ module.exports = function registerKnightsSwordQuest(api) {
 
   /** GiantDwarf owns Thurgo while its axe-repair branch is active and the player holds the axe. */
   function giantDwarfOwnsThurgo(player) {
-    const started = { player, key: "the_giant_dwarf", started: false };
+    const started = { player, key: "giant_dwarf", started: false };
     api.emitCustomEvent("quest:is-started", started);
     if (!started.started) return false;
-    const complete = { player, key: "the_giant_dwarf", complete: false };
+    const complete = { player, key: "giant_dwarf", complete: false };
     api.emitCustomEvent("quest:is-complete", complete);
     if (complete.complete) return false;
     return [...GIANT_DWARF_AXE_ITEM_IDS].some((itemId) => hasItem(player, itemId));

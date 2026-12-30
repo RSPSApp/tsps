@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Lunar Diplomacy",
-  "note": "2026-12-28, fix/lost-speaker-lines-2: 129 more lines on 15 pages that the Wiki writes with the colon outside the speaker's bold, or with the bold never closed, are in the dialogue data. In Lunar Diplomacy the player answers 'Birds-Eye' Jack with \"AM NOT!\" in the talk about the feast. In Darkness of Hallowvale \"Can you introduce me to Old Man Ral?\" now comes from the data, and the code that filled that gap is gone, so the player says it once. The other lines are in the data; a scene with its own code still speaks its own, and Tomas Lawry's lines are in a variant no talk plays. Wiki text; no recording was compared. Verified by server/tests/darkness-of-hallowvale-ghetto.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/data/definitions/npc-dialogues.json",
-    "server/plugins/quests/hallowvale/Ghetto.DarknessOfHallowvale.js",
-    "server/tests/darkness-of-hallowvale-ghetto.test.cjs"
-  ]
-}

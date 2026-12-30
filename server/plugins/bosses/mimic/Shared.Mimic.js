@@ -19,8 +19,8 @@ function core() {
   return state.core;
 }
 
-function ids() {
-  const { NpcIdentifiers: N, ItemIdentifiers: I, ObjectIdentifiers: O } = state.core;
+function ids(core = state.core) {
+  const { NpcIdentifiers: N, ItemIdentifiers: I, ObjectIdentifiers: O } = core;
   return {
     CHALLENGE: N.THE_MIMIC,
     BOSS: N.THE_MIMIC_2,

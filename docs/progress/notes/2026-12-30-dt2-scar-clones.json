@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-30, branch fix/dt2-scar-clones: the shadow clones in the Ketla fight hold their cover tiles instead of chasing the player. Verified by server/tests/quest-plugins.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": ["server/tests/quest-plugins.test.cjs"]
+}

@@ -388,11 +388,18 @@ module.exports = function registerWitchsHouseQuest(api) {
     return npcId === BOY_NPC_ID && talks.play(player, selectVariant({ player, npcId }), npc);
   }
 
+  /** Below combat 10 a box comes before "Start the Witch's House quest?", and the player can still say yes. */
+  function warnBeforeStart(event) {
+    if (String(event.prompt).includes("Start the Witch's House quest") &&
+        (event.player.getSkillManager().getCombatLevel?.() ?? 10) < 10) {
+      event.warning = "Before starting this quest, be aware that your combat level is lower than the recommended level of 35.";
+    }
+  }
+
   function answerCondition({ player, text }) {
     const value = String(text).toLowerCase();
-    if (value.includes("below level 10 combat")) {
-      return (player?.getSkillManager?.().getCombatLevel?.() ?? 10) < 10;
-    }
+    // The start menu shows this as a box (warnBeforeStart), so the transcript's line is skipped.
+    if (value.includes("below level 10 combat")) return false;
     return null;
   }
 
@@ -1245,6 +1252,7 @@ module.exports = function registerWitchsHouseQuest(api) {
   api.onNpcInteraction("Boy", { "Talk-to": talkToBoy });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleMessage);

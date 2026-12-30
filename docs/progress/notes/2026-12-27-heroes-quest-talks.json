@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Heroes' Quest",
-  "note": "2026-12-27, branch fix/heroes-quest-rsprox-parity: A talk, box or menu of the quest ends with its player (moved, teleporting, in a forced move, dead, logged out) and when another box or a window opens over it, which stays. Before, it went on, up to a stage or the reward. Only the original, unmoved items qualify. The three proofs leave in one snapshot (41b tick 1928 shows one partial update). Ours: no public recording has a talk cut short. Grip finishes the lost-papers instructions and only announces a delivered key. A full pack allows a retry (our choice, no public recording). Verified by server/tests/heroes-quest-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Talk.HeroesQuest.js",
-    "server/tests/heroes-quest-parity.test.cjs"
-  ]
-}

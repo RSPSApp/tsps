@@ -1,0 +1,163 @@
+{
+  "item": "World, NPCs & transport/Wilderness obelisks",
+  "note": "2026-12-29, branch fix/wilderness-obelisks-rsprox-parity: Wilderness obelisks skip travellers already leaving, restore the stones once on shutdown and discard interrupted destination choices and house trips. Verified by the three wilderness-obelisks test files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/WildernessObelisks.plugin.js",
+    "server/plugins/areas/data/wilderness-obelisks.json",
+    "server/tests/wilderness-obelisks-claimed.test.cjs",
+    "server/tests/wilderness-obelisks-house.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "add-world-definitions",
+        "state": "wiki-verified",
+        "rsprox": [],
+        "notes": "The Wilderness Obelisk Wiki lists six 5 by 5 sites with a central 3 by 3 pad and stones 14826 through 14831, glowing as 14825. The level 44 map pin at 2980,3867 is on the pad, one tile north of its centre.",
+        "uncovered": [
+          "Confirm every stone and landing tile in live play."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3930",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-14",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Level 44 chosen travel at t308 reaches the level 13 pad at t321."
+            ]
+          },
+          {
+            "id": "3931",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-14",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Level 44 to level 13 at t596-609 and level 50 to level 13 at t2239-2252."
+            ]
+          },
+          {
+            "id": "2884",
+            "visibility": "public",
+            "revision": 230,
+            "captureDate": "2025-04-17",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "House Activate t5907-5909 reaches level 44. Set destination and chosen travel t6165-6180 reach level 13."
+            ]
+          }
+        ],
+        "notes": "Wilderness Obelisk and Tele Block describe the shared pad and the block on travel. Obelisk (Construction) describes individual travel from the house. Leaving a traveller behind during another move is an interruption safeguard.",
+        "uncovered": [
+          "Random destination distribution, including a return to the same pad, and the live Tele Block refusal at a pad."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3931",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-14",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The list at t591 sets busy at t592 and clears it at t594. The pad animates the traveller with 3945 and busy at t607, clearing both at t609. Repeated at t2235-2252."
+            ]
+          },
+          {
+            "id": "3930",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-14",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "List t304, busy t305-306, activation t308, restored stones t318, nine graphics and animation t319, arrival and reset t321. No smoke or area sound at t315."
+            ]
+          },
+          {
+            "id": "3889",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2026-01-07",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Level 13 row zero sets choice 4 at t75. Portal t88, landing t90."
+            ]
+          },
+          {
+            "id": "3886",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2026-01-07",
+            "worldActivity": "Nex FFA",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Level 50 sets choice 6 at t2492. At t2501 the smoke and sound coincide with a random event NPC on its tile. Portal t2505, landing t2507."
+            ]
+          },
+          {
+            "id": "464",
+            "visibility": "public",
+            "revision": 233,
+            "captureDate": "2025-09-11",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Level 19 row one sets choice 5 at t51 and lands at t69 after activation at t56."
+            ]
+          },
+          {
+            "id": "2884",
+            "visibility": "public",
+            "revision": 230,
+            "captureDate": "2025-04-17",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "House warning replies trigger animation 3945 at t5907 and t6178, followed two ticks later by the spam message, teleport and reset."
+            ]
+          }
+        ],
+        "notes": "The Wilderness Diary change on 25 February 2016 distinguishes random activation from choosing and using a favourite. The client choice follows the numbered stones while saves retain menu order. Values for levels 27, 35 and 44 are inferred. The other recorded pad trips lack the smoke and sound that coincide with the random event in 3886.",
+        "uncovered": [
+          "Confirm the three inferred choice values and the exact refusals without a claimed hard reward or a saved destination."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "state": "wiki-verified",
+        "rsprox": [],
+        "notes": "Wilderness Obelisk specifies the first activator's rules and collecting the hard reward. Interruption and shutdown handling are local safeguards tested separately from normal travel.",
+        "uncovered": [
+          "Live simultaneous activation, a traveller leaving the pad, and interruption by logout or another teleport."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

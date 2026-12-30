@@ -1089,6 +1089,7 @@ export class WidgetsOverlay implements Overlay {
                 }
                 // Rebuilt children (the mouseover box): where they were and where they will be.
                 preciseDirtyRects = (widgetManager as any).getPreciseDirtyRects?.() ?? [];
+                (widgetManager as any).consumePreciseDirty?.();
             }
 
             // Also check if menu is open - Choose Option menu needs to render even if widgets aren't dirty

@@ -21,8 +21,8 @@ const LUMBERJACK_ALIVE = 2;
 const LUMBERJACK_RESPAWN = [15, 22];
 const LUMBERJACK_STAGE_TICKS = 3;
 const LUMBERJACK_EMERGE = [5965, 5966, 5967, 5968];
-/** Once per encounter, a missing outfit piece (Wiki: no duplicates, one per encounter). */
-const OUTFIT_CHANCE = 1 / 3;
+/** Per lumberjack killed (Wiki Lumberjack outfit: "all have a 25% chance"), at most one piece per encounter. */
+const OUTFIT_CHANCE = 0.25;
 const LOGS = [1511, 1521, 1519, 6333, 1517, 6332, 1515, 1513, 19669, 10810, 2862, 24691];
 
 const STAGE_TEXT = [
@@ -212,3 +212,4 @@ function attachBridge(api) {
 }
 
 module.exports = { attachBridge };
+Object.assign(module.exports, { _test: { lumberjackDrops, OUTFIT_CHANCE } });

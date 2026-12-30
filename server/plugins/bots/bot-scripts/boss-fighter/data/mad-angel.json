@@ -1,0 +1,7 @@
+{
+  "id": "mad-angel",
+  "name": "the Mad Angel",
+  "npc": "Mad Angel",
+  "safeHitpoints": 50,
+  "alwaysLoot": []
+}

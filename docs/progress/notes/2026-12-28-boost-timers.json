@@ -1,8 +1,0 @@
-{
-  "item": "Consumables/Potions",
-  "note": "2026-12-28, https://github.com/RSPSApp/tsps/pull/11252 (issue #10534): boosted combat skills and other boosted skills drain on separate timers (Wiki, Temporary skill boost). The others drain as the \"Boosts draining\" countdown wraps to a full period, as all 208 such recorded drains do, and a login repeats the countdown's last value (docs/stat-restoration.md). Preserve adds 50 ticks to the countdown after 15 seconds and takes them back as it goes off, as recorded; that the drains follow it then too is ours. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/Potions.plugin.js",
-    "server/tests/consumable-edge-cases.test.cjs"
-  ]
-}

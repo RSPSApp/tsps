@@ -56,7 +56,8 @@
   },
   "sounds": {
     "discard": 2381,
-    "bought": 2304
+    "bought": 2304,
+    "coffer": 2115
   },
   "builds": [
     {
@@ -1159,6 +1160,8 @@
     "cofferEmptyDeposit": "The coffer is empty. You need at least 1,000 coins to make a deposit.",
     "cofferHas": "You have {amount} coins stored in the coffer.",
     "cofferHasDeposit": "You have {amount} coins stored in the coffer. You need at least 1,000 coins to make a deposit.",
+    "onlyDeposit": "You can only deposit multiples of 1,000 coins.",
+    "onlyWithdraw": "You can only withdraw multiples of 1,000 coins.",
     "deposit": "How much do you wish to deposit? ({max})",
     "withdraw": "How much do you wish to withdraw? ({max} coins)",
     "needWin": "You can browse my rewards, but you'll need to win a game of Last Man Standing before you can buy tradeable rewards.",
@@ -1263,5 +1266,5 @@
   },
   "$requirements": "Wiki: Competitive and High Stakes need a total level of 750 and 30 quest points, or a total level of 1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day bar both for the rest of the day.",
   "forfeitsPerDay": 3,
-  "$messages": "Captured unless listed here. Reworded for clarity: needWin (browsing is allowed; tradeable purchases require a win). Inferred (no capture, no Wiki quote): requirements, membersOnly, ironman, needFee, freeEntry, highStakesClosed, forfeited, claimed, prize, noRoomCoins, and the casual/high stakes wizard lines."
+  "$messages": "Captured unless listed here. Reworded for clarity: needWin (browsing is allowed; tradeable purchases require a win). Inferred (no capture, no Wiki quote): requirements, membersOnly, ironman, needFee, freeEntry, highStakesClosed, forfeited, claimed, prize, noRoomCoins, and the casual/high stakes wizard lines. onlyDeposit and onlyWithdraw are captured (rsprox-428-rev232 ticks 2408 and 2122)."
 }

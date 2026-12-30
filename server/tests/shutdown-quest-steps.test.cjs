@@ -131,6 +131,22 @@ async function stopAndLogIn(client) {
   return player;
 }
 
+async function offerRabbit(client) {
+  const { player, connection } = client;
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  const guard = place(1114, [2183, 3188, 0]);
+  await ticks(2);
+  const slot = player.getInventory().getSlotForItemId(I.COOKED_RABBIT);
+  await connection.dispatch([{ type: "inventory_use_on", slot, itemId: I.COOKED_RABBIT, target: { kind: "npc", id: guard.getIndex() } }]);
+  for (let i = 0; i < 20 && count(player, I.COOKED_RABBIT); i++) {
+    await ticks(1);
+    if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+  }
+  assert.equal(count(player, I.COOKED_RABBIT), 0);
+}
+
 /** A stop whose saves fail: it is called off. */
 async function stopCalledOff(t) {
   t.mock.method(console, "error", () => {});
@@ -264,8 +280,8 @@ const STEPS = {
     held: true, // Bugs' last line waits for its Continue
   },
   "Regicide: the rabbit the guard is eating": {
-    actor: () => ({ key: "regicide", stage: 11, at: [2192, 3148, 0], items: { [I.COOKED_RABBIT]: 1 } }),
-    start: async (client) => { PM.emitCustomEvent("regicide:guard-bribed", { player: client.player }); await ticks(5); assert.equal(count(client.player, I.COOKED_RABBIT), 0); },
+    actor: () => ({ key: "regicide", stage: 11, at: [2184, 3188, 0], items: { [I.COOKED_RABBIT]: 1 } }),
+    start: async (client) => { await offerRabbit(client); await ticks(5); assert.equal(count(client.player, I.COOKED_RABBIT), 0); },
     saved: (player) => assert.equal(count(player, I.COOKED_RABBIT), 1),
     after: (player) => assert.equal(count(player, I.COOKED_RABBIT), 0),
   },
@@ -289,9 +305,10 @@ const STEPS = {
   "Regicide: the bomb in the catapult": {
     actor: () => ({ key: "regicide", stage: 11, at: [2184, 3188, 0], items: { [I.COOKED_RABBIT]: 1, 3219: 1, [I.TINDERBOX]: 1 } }),
     start: async (client) => {
-      PM.emitCustomEvent("regicide:guard-bribed", { player: client.player });
+      await offerRabbit(client);
       await ticks(4);
-      useOnLoc(client, 3219, 3978, [2184, 3183]);
+      await client.connection.dispatch([{ type: "inventory_use_on", slot: client.player.getInventory().getSlotForItemId(3219),
+        itemId: 3219, target: { kind: "loc", id: 3978, x: 2184, y: 3183 } }]);
       for (let i = 0; i < 40 && count(client.player, 3219) > 0; i++) await ticks(1);
       assert.deepEqual([count(client.player, 3219), quest("regicide").getStage(client.player)], [0, 11]);
     },

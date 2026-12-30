@@ -1,7 +1,0 @@
-{
-  "item": "Skills/Fletching",
-  "note": "2026-12-27, branch fix/ogre-arrow-feathers: Feathering ogre arrow shafts with fewer than 24 feathers makes as many flighted ogre arrows as the feathers and shafts cover (4 feathers per shaft, 0.9 XP each), and fewer than 4 makes nothing and says \"You need at least 4 matching feathers to make an ogre arrow.\" Each batch sends the spam line \"You attach 8 feathers to 2 ogre arrow shafts.\" for 2 arrows (and \"You attach four feathers to an ogre arrow shaft.\" for one). Source: OSRS Wiki, Flighted ogre arrow; a live recording (normal world, ticks 294 and 305: 10 feathers on 8 shafts make 2, then the 2 left are refused); public rsprox.com recordings; docs/fletching.md. Verified by server/tests/fletching.test.cjs (6, 8, 10, 20, 23, 24 and 32 feathers, XP, messages and the refusal). The ogre arrow tipping lines (\"You make 6 ogre arrows.\") are still not sent. Task statuses unchanged. PR: https://github.com/RSPSApp/tsps/pull/10916",
-  "implementedIn": [
-    "server/tests/fletching.test.cjs"
-  ]
-}

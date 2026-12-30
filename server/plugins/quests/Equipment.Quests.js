@@ -15,8 +15,10 @@
  * An entry with `needs` has no `quest`. It asks the custom event `needs.event`, sent with `needs.request`
  * and the player, and reads the reply's `needs.answer` field: true, or at least `needs.atLeast`.
  * Without a `message` it refuses with the first line only: no recording or Wiki page has the second for
- * anything but a whole quest. "quest:equipment-waived" { player, itemId, waived } lets a game mode
- * that hands an item out without its training waive the need (the leagues' finished dragon hunter lance).
+ * anything but a whole quest.
+ *
+ * "quest:equipment-waived" { player, itemId, waived } waives either kind for whoever hands the item out: a game
+ * mode without its training (the leagues' finished dragon hunter lance), a PvP Arena duel's load-out.
  *
  * Only putting an item on is checked. Someone already wearing one keeps it, and can take it off.
  *
@@ -70,7 +72,7 @@ function partialNeedMet(player, { event, request, answer, atLeast }) {
   return atLeast === undefined ? reply !== false : reply >= atLeast;
 }
 
-/** Whether a game mode lets this player use the item without its `needs`. */
+/** Whether a game mode or an arena lets this player use the item without its quest or `needs`. */
 function waived(player, itemId) {
   const request = { player, itemId, waived: false };
   pluginApi.emitCustomEvent("quest:equipment-waived", request);
@@ -100,7 +102,7 @@ function checkEquipment(event) {
   const itemId = item?.getId?.();
   const entry = requirements().get(itemId);
   if (!entry) return;
-  if (requirementMet(player, entry) || (entry.needs && waived(player, itemId))) return;
+  if (requirementMet(player, entry) || waived(player, itemId)) return;
   event.allow = false;
   event.messages = refusalMessages(itemId, entry);
 }

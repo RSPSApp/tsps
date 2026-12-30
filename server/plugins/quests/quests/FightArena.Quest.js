@@ -386,8 +386,15 @@ module.exports = function registerFightArenaQuest(api) {
     return "entering-the-arena-talking-to-the-head-guard-without-khazard-armour-equipped";
   }
 
-  function guardVariant(player) {
+  /** The off-duty guard by the armour chest: after the quest he just orders the killer out. */
+  const OFF_DUTY_GUARD_NPC_ID = 1210;
+
+  function guardVariant(player, npcId) {
     const stage = quest.getStage(player);
+    // Only the off-duty guard's talk changes at completion; the arena guards keep theirs.
+    if (npcId === OFF_DUTY_GUARD_NPC_ID && quest.isComplete(player)) {
+      return { page: "Khazard Guard (Off duty)", variant: "standard-dialogue-after-fight-arena" };
+    }
     if (stage >= STAGE_FREED_SERVILS) {
       return "the-battles-upon-killing-bouncer-opening-the-door-to-the-arena-after-khazard-attacks";
     }
@@ -404,6 +411,9 @@ module.exports = function registerFightArenaQuest(api) {
 
   function doorGuardVariant(player) {
     const stage = quest.getStage(player);
+    // After the quest he recognises the player as the General's pet's killer and orders them out
+    // (Transcript:Door Guard, "standard-dialogue-after-completion-of-fight-arena").
+    if (quest.isComplete(player)) return { page: "Door Guard", variant: "standard-dialogue-after-completion-of-fight-arena" };
     // The jail return is the stage-8 leg only. After the scorpion (stage 10)
     // and Bouncer (stage 11) it would teleport into a sealed cell, so those
     // stages fall back to the Door Guard's own generated page.
@@ -453,7 +463,7 @@ module.exports = function registerFightArenaQuest(api) {
   }
 
   function selectVariant({ npcId, player }) {
-    if (KHAZARD_GUARD_IDS.has(npcId)) return guardVariant(player);
+    if (KHAZARD_GUARD_IDS.has(npcId)) return guardVariant(player, npcId);
     if (npcId === HEAD_GUARD_NPC_ID) return headGuardVariant(player);
     if (DOOR_GUARD_NPC_IDS.has(npcId)) return doorGuardVariant(player);
     if (JOE_KELVIN_NPC_IDS.has(npcId)) return prisonerVariant(player);

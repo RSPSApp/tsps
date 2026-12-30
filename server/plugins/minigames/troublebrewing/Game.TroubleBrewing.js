@@ -36,6 +36,7 @@ class Game {
     for (const team of Common.TEAMS) for (const player of this.members[team]) this.teams.set(player, team);
     this.states = { red: newState(), blue: newState() };
     this.contribution = new Map();
+    this.shares = new Map();
     this.elapsed = 0;
     this.over = false;
     this.starting = { red: this.members.red.size, blue: this.members.blue.size };
@@ -81,6 +82,47 @@ class Game {
     this.contribution.set(player, this.contributed(player) + amount);
   }
 
+  shareOf(player) {
+    if (!this.shares.has(player)) this.shares.set(player, { parts: {}, water: 0, other: 0, brewed: false });
+    return this.shares.get(player);
+  }
+
+  /** What one bottle needs of an ingredient lets the player take one bottle (rsprox 1849 ticks 849-1666, varbit 2301). */
+  addShare(player, kind, amount = 1) {
+    const share = this.shareOf(player);
+    const total = (share.parts[kind] ?? 0) + amount;
+    const gained = Math.floor(total / Common.BREW_REQUIRED[kind]);
+    share.parts[kind] = total % Common.BREW_REQUIRED[kind];
+    share[kind === "water" ? "water" : "other"] += gained;
+    if (kind !== "water" && gained > 0) share.brewed = true; // taking bottles does not undo this
+  }
+
+  /** The player's shares; water's extra cost can make them fewer bottles. */
+  bottlesOwed(player) {
+    const { water, other } = this.shareOf(player);
+    return water + other;
+  }
+
+  /**
+   * A bottle taken costs one share, and one more of water when there is any. The Wiki: a bitternut is a bottle, and "up to 10
+   * buckets of water may be deducted", 25 buckets being three. Ours: that the extra one is water's when there are others
+   * too. rsprox 1849 goes from 11 to 9 for a bottle, ten of them not water, without showing why (docs/trouble-brewing.md).
+   */
+  spendShare(player) {
+    const share = this.shareOf(player);
+    if (share.other > 0) share.other--;
+    else share.water--;
+    if (share.water > 0) share.water--;
+  }
+
+  /** The round's end pays a player who put in a whole share of something other than water, winner or not (Wiki; rsprox 1849 tick 2425). */
+  awardRoundExperience(player) {
+    if (!this.shareOf(player).brewed) return;
+    const { Skill } = Common.core;
+    const skills = player.getSkillManager();
+    for (const [skill, amount] of [[Skill.COOKING, 250], [Skill.FIREMAKING, 150], [Skill.CRAFTING, 100]]) skills.addExperiences(skill, amount);
+  }
+
   /** One item into the team's matching hopper. */
   deposit(player, kind, amount = 1) {
     const team = this.teamOf(player);
@@ -88,6 +130,8 @@ class Game {
     const state = this.stateOf(team);
     state.hoppers[kind] += amount;
     this.addContribution(player, amount);
+    this.addShare(player, kind, amount);
+    this.startBrew(team);
     return true;
   }
 
@@ -100,6 +144,7 @@ class Game {
       return true;
     }
     boiler.logs = Math.min(Common.MAX_BOILER_LOGS, boiler.logs + amount);
+    this.startBrew(team);
     return true;
   }
 
@@ -157,9 +202,21 @@ class Game {
 
   canBrew(team) {
     const state = this.stateOf(team);
-    if (state.brewing > 0 || state.cooldown > 0 || state.bottle) return false;
+    if (state.brewing > 0) return false;
     if (!state.boilers.every((boiler) => boiler.lit && boiler.logs >= Common.MIN_BOILER_LOGS)) return false;
     return Object.entries(Common.BREW_REQUIRED).every(([kind, needed]) => state.hoppers[kind] >= needed);
+  }
+
+  /**
+   * Start the next bottle if everything is there. An ingredient or a log does this at once (rsprox 1849: the last log and
+   * the brew both at tick 2003), also while the last bottle still lies on the belt; otherwise it waits out the cooldown (Wiki).
+   */
+  startBrew(team) {
+    if (!this.canBrew(team)) return;
+    this.consumeForBrew(team);
+    const state = this.stateOf(team);
+    state.brewing = Common.BREW_TICKS;
+    state.cooldown = 0;
   }
 
   consumeForBrew(team) {
@@ -170,13 +227,23 @@ class Game {
   completeBrew(team) {
     const state = this.stateOf(team);
     const owner = [...this.members[team]][0];
+    this.breakBottle(state);
     if (!owner) return;
     const [x, y, z] = Common.BASE[team].conveyor;
     const ground = Common.core.ItemOnGroundManager.registerLocation(
       owner, new Common.core.Item(itemIds().rum, 1), new Common.core.Location(x, y, z),
-      owner.getPrivateArea?.() ?? null, { public: true, despawnDelay: Common.BOTTLE_LIFETIME });
+      owner.getPrivateArea?.() ?? null, { public: true, despawnDelay: Common.GAME_TICKS }); // tick() breaks it
     if (ground) this.ground.add(ground);
     state.bottle = ground;
+    state.bottleAge = 0;
+  }
+
+  /** The bottle on the belt is gone: packed, or broken by the next one or by lying too long. */
+  breakBottle(state) {
+    if (!state.bottle) return;
+    try { Common.core.ItemOnGroundManager.deregister(state.bottle); } catch { /* already gone */ }
+    this.ground.delete(state.bottle);
+    state.bottle = null;
     state.bottleAge = 0;
   }
 
@@ -186,13 +253,11 @@ class Game {
     if (!team) return false;
     const state = this.stateOf(team);
     if (!state.bottle) return false;
-    if (this.contributed(player) <= 0) {
+    if (this.bottlesOwed(player) <= 0) {
       return false;
     }
-    try { Common.core.ItemOnGroundManager.deregister(state.bottle); } catch { /* already gone */ }
-    this.ground.delete(state.bottle);
-    state.bottle = null;
-    state.bottleAge = 0;
+    this.spendShare(player);
+    this.breakBottle(state);
     state.score++;
     return true;
   }
@@ -248,18 +313,7 @@ class Game {
         boiler.logs--;
         if (boiler.logs === 0) boiler.lit = false;
       }
-      if (state.bottle) {
-        state.bottleAge++;
-        if (state.bottleAge > Common.BOTTLE_LIFETIME) {
-          if (state.bottle) {
-            try { Common.core.ItemOnGroundManager.deregister(state.bottle); } catch { /* gone */ }
-            this.ground.delete(state.bottle);
-          }
-          state.bottle = null;
-          state.bottleAge = 0;
-          state.cooldown = 0;
-        }
-      }
+      if (state.bottle) state.bottleAge++;
       if (state.brewing > 0) {
         state.brewing--;
         if (state.brewing === 0) {
@@ -268,10 +322,11 @@ class Game {
         }
       } else if (state.cooldown > 0) {
         state.cooldown--;
-      } else if (this.canBrew(team)) {
-        this.consumeForBrew(team);
-        state.brewing = Common.BREW_TICKS;
+      } else {
+        this.startBrew(team);
       }
+      // While the next bottle brews this one waits for it, and breaks when it arrives (Wiki).
+      if (state.bottleAge > Common.BOTTLE_LIFETIME && state.brewing === 0) this.breakBottle(state);
     }
 
     for (const entry of this.monkeys.values()) {
@@ -317,6 +372,7 @@ class Game {
       const pieces = award.points;
       const total = (Number(player.getAttribute(Common.PIECES_ATTRIBUTE)) || 0) + pieces;
       player.setAttribute(Common.PIECES_ATTRIBUTE, total);
+      this.awardRoundExperience(player);
       Common.api.emitCustomEvent("trouble-brewing:completed", {
         player, team, winner, score: scores[team], otherScore: scores[Common.other(team)], pieces,
       });
@@ -344,6 +400,7 @@ class Game {
     this.teams.delete(player);
     this.members[team].delete(player);
     this.contribution.delete(player);
+    this.shares.delete(player);
     player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
     clearItems(player);
   }
@@ -429,7 +486,7 @@ function advanceTime({ ms, handledBy }) {
   handledBy?.push("TroubleBrewing");
 }
 
-/** A bottle picked up: only its own team, and only a player who contributed, may pack it. */
+/** A bottle picked up: only its own team, and only a player with a share left, may pack it. */
 function pickupRum(event) {
   if (!current) return false;
   for (const team of Common.TEAMS) {

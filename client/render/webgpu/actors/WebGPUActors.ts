@@ -1,3 +1,5 @@
+import { flattenedGraphicHeight } from "../../../game/scene/ActorFlatten";
+import { ACTOR_FLOOR_CLEARANCE, packActorLift, sequenceHeightOffset } from "../../../game/scene/ActorHeight";
 import { updateGearVisuals } from "../../../custom/items/GearVisualRuntime";
 import { resolveHeightSamplePlaneForLocal } from "../../../game/scene/PlaneResolver";
 import type { Frustum } from "../../../game/Frustum";
@@ -66,9 +68,8 @@ import { resolveGfxFaceProfile, type GfxAttachment } from "../../gfx/GfxFaceScop
 import { resolveLiveNpcFaceProfile, resolveNpcFaceProfile } from "../../npc/NpcFaceScope";
 
 /** Actor model clearance, same constant the WebGL renderer uses (npc offset is its negation). */
-const ACTOR_GROUND_CLEARANCE_MODEL_UNITS = -10;
-const NPC_MODEL_Y_OFFSET = -ACTOR_GROUND_CLEARANCE_MODEL_UNITS;
-const PLAYER_MODEL_Y_OFFSET = ACTOR_GROUND_CLEARANCE_MODEL_UNITS;
+const NPC_MODEL_Y_OFFSET = ACTOR_FLOOR_CLEARANCE;
+const PLAYER_MODEL_Y_OFFSET = -ACTOR_FLOOR_CLEARANCE;
 
 /** Actor geometry LRU: several hundred animated frames fit this budget. */
 const ACTOR_GEOMETRY_CACHE_ENTRIES = 2048;
@@ -380,7 +381,7 @@ export class WebGPUActors {
                         depthWriteEnabled: priorityPass !== "color",
                         depthCompare: "less-equal",
                     },
-                }));
+                }, mode === "extended"));
             }
             return out;
         };
@@ -532,12 +533,13 @@ export class WebGPUActors {
             }
             this.packMapNpcs(state, map);
             this.packMapPlayers(state, map);
-            if (deck) {
+            const flattened = !!deck && client.worldViewManager.isFlattened(deck.entityIndex);
+            if (deck && !flattened) {
                 // Before attached GFX: its lookups read this state's actor maps.
                 this.packDeckActors(state, map, deck.entityIndex, deck.overlay.deckHeight ?? 0);
             }
             this.packMapProjectiles(state, map);
-            this.packMapWorldGfx(state, map);
+            if (!flattened) this.packMapWorldGfx(state, map);
             this.packMapAttachedGfx(state, map);
             this.frameMaps.push(state);
             cosmeticMaps.set(getMapSquareId(map.mapX, map.mapY), map);
@@ -1131,6 +1133,7 @@ export class WebGPUActors {
         // No server interaction id is written for a cosmetic actor.
         const plane = resolveHeightSamplePlaneForLocal(map, npc.plane, Math.floor(npc.x) & 63, Math.floor(npc.y) & 63);
         this.writer.data[o + 2] = plane | (npc.rotation << 2);
+        this.writer.data[o + 7] = packActorLift(sequenceHeightOffset(this.renderer.osrsClient.seqTypeLoader, npc.seqId));
         const entry = this.actorEntry(state, map, map.timeLoaded, NPC_MODEL_Y_OFFSET, dataIndex, 0, 0, 0, poseRow);
         for (const alpha of [false, true]) {
             const gpu = geometry ? this.geometry?.getOrCreate(`${geometry.key}|${alpha ? "a" : "o"}`,
@@ -1371,7 +1374,7 @@ export class WebGPUActors {
             for (const entry of entries) {
                 const dataIndex = state.npcByEcsId.get(entry.ecsId);
                 if (dataIndex === undefined) continue;
-                this.pushInstanceGeometry(state, map, entry.inst, dataIndex, 0, entry);
+                this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry);
             }
         }
         const playerEntries = runtime.manager.getAttachedPlayersForMap(
@@ -1380,7 +1383,7 @@ export class WebGPUActors {
         for (const entry of playerEntries) {
             const dataIndex = state.playerByPid.get(entry.pid);
             if (dataIndex === undefined) continue;
-            this.pushInstanceGeometry(state, map, entry.inst, dataIndex, 0, entry);
+            this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry);
         }
     }
 
@@ -1400,10 +1403,13 @@ export class WebGPUActors {
         // Its frame sounds, as the WebGL renderer plays them (11428 on the Demonic Pacts reflect).
         dispatchGfxFrameSounds(this.renderer.osrsClient, inst, frameIdx, attachment);
         const frameCycle = runtime.frameCycleFor(inst.spotId, frameIdx, ageMs);
-        const tiles =
+        let tiles =
             inst.anchor === "offset"
                 ? inst.yOffsetTiles ?? inst.world?.heightOffsetTiles ?? 0
                 : 0;
+        if (attachment.ecsId !== undefined && this.renderer.osrsClient.worldViewManager?.flattenedNpcs?.has(attachment.ecsId)) {
+            tiles = flattenedGraphicHeight(tiles);
+        }
         const modelYOffset = Math.round(tiles * 128) + liftUnits;
         this.pushSpotGeometry(
             state,

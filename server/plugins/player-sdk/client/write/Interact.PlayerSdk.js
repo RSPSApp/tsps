@@ -3,7 +3,7 @@
 // The `write` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Interact
 
-const { Messages } = require("../../runtime/Sdk.PlayerSdk").shared;
+const { Messages, track } = require("../../runtime/Sdk.PlayerSdk").shared;
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkWriteInteract {
@@ -41,9 +41,9 @@ class SdkWriteInteract {
     return this.sendInteractNpc(index, "Talk-to");
   }
 
-  /** Click Attack, Trade with, Follow (or a 1-based slot) on another player by index. */
+  /** Click Attack, Trade with, Follow, another option the player menu shows here (Challenge) or a 1-based slot on another player by index. */
   sendInteractPlayer(index, option = "Attack") {
-    return this.send(Messages.playerOption(index, option));
+    return this.send(Messages.playerOption(index, option, track(this.player(), this.core.World).playerOptions));
   }
 
   /** Click Take (or another option) on a ground item. */
@@ -62,7 +62,12 @@ class SdkWriteInteract {
     return this.send(Messages.examineObject(id));
   }
 
-  /** Click an option on a world entity (a ship) by index. */
+  /** Click Examine on a ship by its config id. */
+  sendExamineWorldEntity(id) {
+    return this.send(Messages.examineWorldEntity(id));
+  }
+
+  /** Click an option (1-5) on a world entity (a ship) by index. */
   sendWorldEntityOption(index, clickType = 1) {
     return this.send(Messages.worldEntityOption(index, clickType));
   }

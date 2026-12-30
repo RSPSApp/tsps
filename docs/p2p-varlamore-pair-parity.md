@@ -59,63 +59,8 @@ Talia's eight lines after the quest have their animations from here and from no 
 these captures were not noted, so they are unverified. The quest's own talks follow two public recordings since
 2026-12-26: [docs/quests/a-ruff-situation/README.md](quests/a-ruff-situation/README.md).
 
-The main quest now uses varp5742 / varbit15889 and the captured stages:
-`5 → 10 → 15 → 20 → 25 → 30 → 35 → 40 → 45 → 50 → 55 → 60 → 65 → 66 → 70 → 75 → 80 → 85 → 90 → 95 → 100 → 105 → 110 → 115 → 120`.
-Its former stages1–10 migrate without granting rewards again. Accepting starts at5;
-Chase's Gertrude suggestion advances10, Gertrude's stray-dog lead15, and the
-player's agreement to follow20. The three dog routes follow recorded tiles.
-Den inspections preserve their separate bedding/newspaper/crate flags and delays
-(two/four/two ticks). Native parent locs62483/62486/62489 already exist in cache
-region12597; the plugin adds no replacement world objects. Gertrude3500 is the
-existing canonical NPC.
-
-All four recorded camera scenes are private, with owner-only actors. Their initial
-move/look targets and heights are:
-
-| Scene | Camera position | Look target | Rates |
-| --- | --- | --- | --- |
-| First puppy |3152,3451,400|3148,3456,250|232/100|
-| Outlaws |3132,3470,600|3137,3476,600|232/100|
-| Third puppy rescue |3131,3476,500|3137,3476,600|232/100|
-| Shelter |3044,3461,500|3038,3458,350|232/100|
-
-The first scene pans to3152,3454,400/look3145,3456,380 at3/30. The outlaw
-scene uses the native cycle motions:210 cycles with sine easing to3128,3476,400;
-60 then90 cycles with cubic easing to3129,3476,450 and3131,3476,500; the run-in
-moves to3130,3481,700 over90 cycles and looks at3136,3469,300 over150 cycles.
-The shelter pans to3044,3455,480/look3038,3459,330 when the puppies are placed,
-then3034,3450,400/look3039,3458,350 before the dog's refusal. Scene entry,
-fade/reset, automatic continuations and the recorded pauses replace manual
-teleports. The two outlaw combat actors16527/16528 must both die before rescue.
-
-Each rescued puppy is a distinct inventory item34598/34599/34600. Pickup uses
-animation827 and a two-tick delay; dropped/lost puppies return to the den and
-can be recovered. Full inventory does not advance the rescue. Crafting uses
-animation8839, consumes the captured grain/fur, retains needle/thread, and makes
-34602. The goblin trade consumes that dog at66, fades before their departure at70,
-and grants the second puppy at75. The shelter consumes all three puppies.
-The quest completes only after continuing Chase's final “Business is business.”
-line, granting one quest point and1,000 Crafting XP; the arriving guard does not
-complete it early. Logout/disconnect cancels pending choreography, releases
-controls, and preserves a recoverable quest state.
-
-Dialogue uses recorded expressions, named transform-parent heads and native
-right-side NPC chatboxes for paired speakers. Puppy barks are actor overheads,
-not extra chatboxes. Dialogue events carry their transcript page so this quest's
-metadata cannot affect another quest.
-
-Validation: nine Ruff runtime tests cover the native start/den/flags, all four
-camera scenes and continuations, both outlaw deaths, all real puppy items,
-goblin crafting/trade/fade, completion timing, drop recovery, migration, full
-inventory and interrupted-scene recovery. Seven Ribbiting tests and the shared
-NPC-dialogue regressions also pass.
-
-Remaining evidence gaps: the recording does not expose the dog script's exact
-follow-distance pause threshold (currently10 tiles), every refusal/alternate
-quest-history branch, death recovery, or puppy feeding/adulthood. Ambient sound
-and every individual actor facing/footstep are not exhaustively replayed; the
-main scene movements follow the captured actions. Full visual comparison with
-live OSRS is still required before claiming frame-for-frame parity.
+That page has the main quest's stages, walks, scenes, fight and gaps as they are now, and the tests that hold them.
+Its former stages 1 to 10 migrate without granting rewards again.
 
 ## Integrated client checks
 

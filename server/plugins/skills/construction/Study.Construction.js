@@ -22,11 +22,22 @@ const TELESCOPE_ACCURACY = { WOODEN_TELESCOPE: 24, TEAK_TELESCOPE: 9, MAHOGANY_T
 // Regions the message names with "the" (the Kharidian Desert is captured; the rest by analogy).
 const THE_REGIONS = new Set(["Kharidian Desert", "Wilderness", "Feldip Hills and the Isle of Souls", "Fremennik Lands and Lunar Isle", "Kebos Lowlands"]);
 
+// Observing plays human_use_telescope (3649) on the player and poh_use_telescope (3650) on the
+// telescope when the interaction executes, in every branch (rsprox 2804: t2069 and t2864
+// coincide with the clicks; basement click t2943 -> animations t2944).
+const TELESCOPE_SEQ = Ids.seq("human_use_telescope");
+const TELESCOPE_LOC_SEQ = Ids.seq("poh_use_telescope");
+
 function observe(event) {
   const furniture = furnitureAt(event);
   const accuracy = furniture && TELESCOPE_ACCURACY[furniture.buildableKey];
   if (!accuracy) return false;
   const player = event.player;
+  player.performAnimation(new Animation(TELESCOPE_SEQ));
+  const house = House.houseFor(player);
+  if (house && event.object) {
+    for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObjectAnimation(event.object, new Animation(TELESCOPE_LOC_SEQ));
+  }
   if (event.location.z === BASEMENT) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new PlayerDialogue(0, "Hmm... This telescope doesn't seem to work underground.")));
@@ -93,16 +104,27 @@ function takePlainRunes(player, runeId, amount) {
   });
 }
 
+// Choosing an element makes the staff feel a way with synth 2230, whether it changes or
+// already is that element (rsprox 2794, rev 229: air->light at t974 with the staff
+// unchanged, air->water damp at t2753, water->earth heavy at t2842, earth->fire hot at
+// t2861; the sphere at t3102 (click t3003) fire battlestaff->air feels light, and the
+// crystal of power at t3679 (click t3675) a mystic staff feels damp, both with synth 2230).
+const STAFF_FEELS = { Air: "light", Water: "damp", Earth: "heavy", Fire: "hot" };
+const STAFF_FEEL_SOUND = 2230;
+
 /** `used` is the staff the player used on the ball; it changes when still held, else the first copy does. */
 function changeStaff(player, itemId, staff, element, used) {
   const into = staff.ids[element];
-  if (into === itemId || !player.getInventory().contains(itemId)) return;
+  if (!player.getInventory().contains(itemId)) return;
   // Only plain runes pay: a preset (untradeable, unbankable) rune never pays for a tradeable staff's change.
-  if (staff.cost && plainRunes(player, RUNES[element]) < staff.cost) {
+  if (into !== itemId && staff.cost && plainRunes(player, RUNES[element]) < staff.cost) {
     return say(player, player.getInventory().getAmount(RUNES[element]) >= staff.cost
       ? "Preset items cannot be used for this."
       : `You need ${staff.cost.toLocaleString("en-US")} ${element.toLowerCase()} runes to change that staff.`);
   }
+  player.sendMessage(`The staff feels very ${STAFF_FEELS[element]} for a moment.`);
+  player.getPacketSender().sendSound(STAFF_FEEL_SOUND, 1, 0);
+  if (into === itemId) return;
   if (staff.cost) takePlainRunes(player, RUNES[element], staff.cost);
   // In place (setId keeps the staff's meta: a preset staff stays preset in its new element).
   const items = player.getInventory().getItems?.();

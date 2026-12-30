@@ -66,7 +66,7 @@ async function main() {
             renderModelCanvas: (_id: number, params: any) => { drawn.push(params); return { canvas: size as any, ...offset }; } } as any);
     };
     const tick = () => { osrsClient.transmitCycles.cycleCntr++; manager.tickModelAnimations(1, seqTypeLoader); };
-    const endFrame = () => { manager.beginFrame(); manager.consumeAllRootDirty(); };
+    const endFrame = () => { manager.consumePreciseDirty?.(); manager.beginFrame(); manager.consumeAllRootDirty(); };
 
     // Not drawn yet: whatever opens it draws it, and it must not redraw the interface on its own.
     endFrame();

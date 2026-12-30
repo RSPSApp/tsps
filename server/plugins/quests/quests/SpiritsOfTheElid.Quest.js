@@ -534,6 +534,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       npcId === NKUKU_NPC_ID ||
       npcId === USI_NPC_ID
     ) {
+      if (npcId === ALI_THE_CARTER_NPC_ID && quest.isComplete(player)) {
+        return { page: "Ali the Carter", variant: "standard-dialogue-after-completion-of-the-spirits-of-the-elid" };
+      }
       return stage >= STAGE_STARTED && stage < STAGE_SPIRITS ? ASKING_VARIANTS.get(npcId) : null;
     }
     if (npcId === GENIE_NPC_ID) {

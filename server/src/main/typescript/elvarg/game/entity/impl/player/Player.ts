@@ -606,7 +606,8 @@ export class Player extends Mobile {
      * the tick the player stepped is held a tick. A further step drops it, as the
      * client would.
      */
-    override performAnimation(animation: Animation) {
+    override performAnimation(animation: Animation | string | number) {
+        if (typeof animation === "string" || typeof animation === "number") animation = new Animation(animation);
         if (animation != null && this.getMovementQueue().steppedThisWorldCycle() &&
             getSequencePriority(animation.getId()) === 1) {
             this.arrivalAnimation = animation;
@@ -929,6 +930,8 @@ export class Player extends Mobile {
     /** Worn items changed: the next Hitpoints regen asks gear again, keeping the countdown. */
     public onEquipmentChanged(): void {
         this.hitpointsRegen = null;
+        // Combat reads the cached totals, so they follow whoever changed the worn set, not only a click.
+        if (BonusManager.wornChanged(this)) BonusManager.update(this);
     }
 
     private restartHitpointsTimer(cycle: number): void {
@@ -1245,6 +1248,7 @@ export class Player extends Mobile {
         const refused = savedSpell != null && this.getEquipment().hasStaffEquipped() && !Autocasting.canAutocast(this, savedSpell);
         if (refused) this.getCombat().setAutocastSpell(null);
         WeaponInterfaceManager.assign(this);
+        BonusManager.update(this);
         CombatSpecial.ensureRestoreTask(this);
         const autocastSpell = this.getCombat().getAutocastSpell();
         if (autocastSpell != null && autocastSpell.getSpellbook?.() !== this.getSpellbook()) {

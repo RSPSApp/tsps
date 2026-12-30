@@ -91,8 +91,9 @@ export class NpcType extends Type {
     headIconSpriteIndices?: number[];
 
     rotationSpeed: number;
-    canHideForOverlap?: boolean;
-    overlapTintHsl?: number;
+    /** Drawn flat, in the tint, while a boat lies over it. */
+    canHideForOverlap: boolean;
+    overlapTintHsl: number;
 
     transforms!: number[];
     transformVarbit: number;
@@ -158,7 +159,7 @@ export class NpcType extends Type {
         this.headIconPrayer = -1;
         this.rotationSpeed = 32;
         this.canHideForOverlap = false;
-        this.overlapTintHsl = -1;
+        this.overlapTintHsl = 39188;
         this.transformVarbit = -1;
         this.transformVarp = -1;
         this.isInteractable = true;
@@ -489,10 +490,8 @@ export class NpcType extends Type {
         } else if (opcode === 144) {
             buffer.readUnsignedShort();
         } else if (opcode === 145) {
-            // Newer OSRS: allows NPC to hide when overlapped by scenery (eg. Kraken in pools)
             this.canHideForOverlap = true;
         } else if (opcode === 146) {
-            // Tint applied when overlapped; stored as packed HSL
             this.overlapTintHsl = buffer.readUnsignedShort();
         } else if (opcode === 147) {
             // Unknown OSRS boolean flag with no payload; present on Thurgo in rev 236.

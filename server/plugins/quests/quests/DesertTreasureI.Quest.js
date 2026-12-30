@@ -237,6 +237,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const SHADOW_DIAMOND = ItemIdentifiers.SHADOW_DIAMOND;
   const GILDED_CROSS = ItemIdentifiers.GILDED_CROSS;
   const ANCIENT_STAFF = ItemIdentifiers.ANCIENT_STAFF;
+  const ANCIENT_ICON = ItemIdentifiers.ANCIENT_ICON;
+  const ANCIENT_SCEPTRE = ItemIdentifiers.ANCIENT_SCEPTRE;
+  const ANCIENT_SIGNET = ItemIdentifiers.ANCIENT_SIGNET;
   const BANDITS_BREW = ItemIdentifiers.BANDITS_BREW;
   const WARM_KEY = ItemIdentifiers.WARM_KEY;
   const SILVER_BAR = ItemIdentifiers.SILVER_BAR;
@@ -477,7 +480,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   // registered at the end of this file.
   const questRef = { getStage: (player) => quest.getStage(player) };
   const dt1 = require("../dt1/Common.DesertTreasureI")(api);
-  const mirrors = require("../dt1/Mirrors.DesertTreasureI")(api, { quest: questRef, stageMirrors: STAGE_MIRRORS });
+  const mirrors = require("../dt1/Mirrors.DesertTreasureI")(api, { quest: questRef, stageMirrors: STAGE_MIRRORS, spent: (player) => questRef.getStage(player) >= STAGE_PLACING });
   const smokeDungeon = require("../dt1/SmokeDungeon.DesertTreasureI")(api, {
     quest: questRef,
     stageHunt: STAGE_HUNT,
@@ -881,7 +884,10 @@ module.exports = function registerDesertTreasureIQuest(api) {
     const stage = quest.getStage(player);
     const atMirrors = EBLIS_MIRROR_IDS.has(npcId);
     if (stage >= STAGE_COMPLETE) {
-      return attr(player, ATTR_STAFF_BOUGHT) ? "post-quest-eblis-after-buying-his-staff" : "post-quest-eblis";
+      // Staff bought: his own page's talk (the ancient icon offer) replaces the quest page's short greeting.
+      return attr(player, ATTR_STAFF_BOUGHT)
+        ? { page: "Eblis", variant: "standard-dialogue-after-buying-the-ancient-staff" }
+        : "post-quest-eblis";
     }
     if (stage >= STAGE_PLACED) return "the-ancient-pyramid-after-replacing-the-diamonds-before-going-inside-eblis";
     if (stage >= STAGE_HUNT) {
@@ -1198,6 +1204,9 @@ module.exports = function registerDesertTreasureIQuest(api) {
       return value.includes("not completed") ? !done : done;
     }
     if (value.includes("has some ingredients")) return eblisTookSome.has(player);
+    if (value.includes("does not have an ancient staff")) return !has(player, ANCIENT_STAFF);
+    if (value.includes("has an ancient staff")) return has(player, ANCIENT_STAFF);
+    if (value.includes("ancient icon is in")) return has(player, ANCIENT_ICON);
     // Eblis' ancient staff, after the quest.
     if (value.includes("enough gold")) {
       const affords = has(player, COINS, ANCIENT_STAFF_PRICE);
@@ -1323,6 +1332,33 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   function handleAction(actionEvent) {
     const { player, npcId, stepId } = actionEvent;
+    if (stepId === "ZyuH4y") {
+      // "Eblis gives you a little signet.": one signet, and only into a pack with room. Already
+      // carrying one, or a full pack: not told a hand-over happened — a short inferred line instead,
+      // so the option does not end silently.
+      if (has(player, ANCIENT_SIGNET)) {
+        actionEvent.handled = true;
+        player.sendMessage("You already have an Ancient signet.");
+        return;
+      }
+      if (player.getInventory().isFull?.() === true) {
+        actionEvent.handled = true;
+        player.sendMessage("You haven't got enough room for it.");
+        return;
+      }
+      give(player, ANCIENT_SIGNET);
+      return;
+    }
+    if (stepId === "98G5-C") {
+      // "You've been given an Ancient sceptre.": staff and icon combine, irreversibly.
+      if (has(player, ANCIENT_STAFF) && has(player, ANCIENT_ICON)) {
+        take(player, ANCIENT_STAFF);
+        take(player, ANCIENT_ICON);
+        give(player, ANCIENT_SCEPTRE);
+      }
+      actionEvent.handled = true;
+      return;
+    }
     if (stepId === "aHOat3") {
       // The transcript's own message plays; the pouring itself is pourPot's.
       if (has(player, COMPLETE_POT)) pourPot(player);

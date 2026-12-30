@@ -1,0 +1,22 @@
+{
+  "item": "Weapons & equipment/Crossbows",
+  "note": "2026-12-29, branch fix/sunlight-crossbow-requirements: the hunters' sunlight crossbow now requires 66 Ranged and 50 Hunter (Wiki: \"requires level 66 Ranged and 50 Hunter to use\"); its item-gameplay entry carried no requirement, so anyone could wield it. Verified by server/tests/sunlight-crossbow-requirements.test.cjs (real equip path: 65 Ranged and 49 Hunter refused, 66/50 equips). Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/sunlight-crossbow-requirements.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "requirements",
+        "state": "unverified",
+        "removeUncovered": [
+          "Hunters' sunlight crossbow (28869) has no requirement (item-gameplay.json:26665); Wiki: 66 Ranged and 50 Hunter, so a level 1 player can wield it. Blurite: the class page table says The Knight's Sword is also required, its own page does not; ours does not require it. King's barrage's page states no level."
+        ],
+        "uncovered": [
+          "Blurite: the class page table says The Knight's Sword is also required, its own page does not; ours does not require it. King's barrage's page states no level."
+        ]
+      }
+    ]
+  }
+}

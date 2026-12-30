@@ -1,0 +1,84 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-29, branch review/ruff-situation-part3-r2: The shelter returns to light after two ticks, matching A. B takes three. Normally the reward and scroll follow light by two ticks. Interruption after the last line awards early and defers the scroll for this session only. No status change.",
+  "implementedIn": [],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Completion flag and recent list t3473, reward t3479."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3473&to=3479"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Completion flag and recent list t1757, reward t1764."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=1757&to=1764"
+          }
+        ],
+        "notes": "The client sees stage 120 on the last reply.",
+        "uncovered": [
+          "Live removes the in-progress entry on that reply. Here recent quests follow the saved stage at reward time."
+        ],
+        "removeUncovered": [
+          "The recent list follows the saved stage. Live removes the in-progress entry at A3473/B1757. Here the reward also comes on the last line."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Shelter t3303-3473, puppy cries t3349/3351/3352, return t3475, light t3477, scroll t3479."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3303&to=3479"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Shelter t1591-1757, puppy cries t1637/1639/1640, return t1759, light t1762, scroll t1764."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=1591&to=1764"
+          }
+        ],
+        "notes": "The scroll follows light by two ticks. It shows item 34602 at zoom 400 and (78, 128), one quest point, 1,000 Crafting XP and access to puppies. Jingle 154 lasts 5,869 ms.",
+        "uncovered": [
+          "Light follows return by two ticks here and in A, three in B. The server omits five zero camera-shake channels on entry and headbar and sequence resets on entry and return. Busy ends at the scroll here, while B clears it at t1769.",
+          "An interruption after the last reply can award early. A deferred scroll is lost on logout."
+        ],
+        "removeUncovered": [
+          "Recorded shelter choreography and delayed scroll are still missing."
+        ]
+      }
+    ]
+  }
+}

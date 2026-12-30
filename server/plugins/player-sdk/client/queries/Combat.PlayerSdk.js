@@ -13,6 +13,8 @@ const CONSUME_TICKS = 3;
 /** Tiles a powered staff casts over, and what the Longrange style adds. */
 const POWERED_STAFF_REACH = 7;
 const LONGRANGE_EXTRA = 2;
+/** The attack bonuses in the order of the equipment screen. */
+const ATTACK_TYPES = Object.freeze(["stab", "slash", "crush", "magic", "ranged"]);
 
 /** The style the client chose of its weapon's: varp 43 holds its button (0 to 3), and a weapon of three styles has no button 2. */
 function chosenStyle(weaponInterface, view) {
@@ -219,15 +221,23 @@ class QueriesQueriesCombat {
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkQueriesCombat {
-  /** The selected attack style: its combat-tab button (slot) and fight type name. */
+  /**
+   * The selected attack style: its combat-tab button (slot) and fight type name; `styles` are all the weapon has, each
+   * `{ slot, name, attack, stance }`: what it attacks with (stab, slash, crush, ranged, magic) and how (accurate,
+   * aggressive, defensive, controlled), as hovering its button tells.
+   */
   getCombatStyle() {
     const p = this.player();
     const view = track(p, this.core.World);
     const weapon = clientEquipment(p, this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
     const weaponInterface = (weapon > 0 ? this.core.ItemDefinition.forId(weapon) : null)?.getWeaponInterface?.() ?? this.core.WeaponInterfaces.UNARMED;
     const fightType = chosenStyle(weaponInterface, view);
-    const name = Object.entries(this.core.FightType ?? {}).find(([, value]) => value === fightType)?.[0] ?? null;
-    return { slot: fightType?.getChildId?.() ?? null, name };
+    const nameOf = (kinds, wanted) => Object.entries(kinds ?? {}).find(([, value]) => value === wanted)?.[0] ?? null;
+    const styles = Object.values(weaponInterface.getFightType?.() ?? {}).map((type) => ({
+      slot: type.getChildId(), name: nameOf(this.core.FightType, type),
+      attack: ATTACK_TYPES[type.getBonusType()] ?? null, stance: nameOf(this.core.FightStyle, type.getStyle())?.toLowerCase() ?? null,
+    }));
+    return { slot: fightType?.getChildId?.() ?? null, name: nameOf(this.core.FightType, fightType), styles };
   }
 }
 

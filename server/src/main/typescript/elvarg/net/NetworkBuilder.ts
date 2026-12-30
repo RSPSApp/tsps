@@ -80,6 +80,7 @@ import { SecondGroundItemOptionPacketListener } from "./packet/impl/SecondGround
 import { ItemDefinition } from "../game/definition/ItemDefinition";
 import { examineItem } from "../game/content/ExaminePrice";
 import { ItemOnGroundManager } from "../game/entity/impl/grounditem/ItemOnGroundManager";
+import { shipExamineText } from "../game/content/sailing/ShipExamines";
 import { BoatManager } from "../game/content/sailing/BoatManager";
 import { Sailing } from "../game/content/sailing/Sailing";
 import { Bank } from "../game/model/container/impl/Bank";
@@ -424,7 +425,7 @@ const BEING_RESTORED_MESSAGE = "Your character is being restored. Please contact
 const DYING_PACKETS = new Set([
   "hello", "ping", "raw", "login", "login_forget", "character_select", "character_create", "character_delete", "handshake",
   "logout", "plugin_message", "movement_input", "chat", "clan_chat", "clan_channel_action", "friends_chat_action",
-  "private_message", "chat_filter", "report_abuse", "examine_npc", "examine_object", "interface_close", "widget",
+  "private_message", "chat_filter", "report_abuse", "examine_npc", "examine_object", "examine_world_entity", "interface_close", "widget",
 ]);
 
 /**
@@ -1713,6 +1714,9 @@ export class ClientConnection {
             this.player.getPacketSender().sendTypedMessage(ChatType.LOC_EXAMINE,
               (seen && ObjectDefinition.examineText(seen.id) ? seen : definition)?.getExamine() ?? "It's nothing special.");
           }
+          continue;
+        case "examine_world_entity":
+          this.player?.getPacketSender().sendTypedMessage(ChatType.WORLDENTITY_EXAMINE, shipExamineText(packet.id));
           continue;
         case "appearance":
           if (this.player) ChangeAppearancePacketListener.apply(

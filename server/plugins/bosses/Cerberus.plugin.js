@@ -8,12 +8,14 @@ const Lair = require("./cerberus/Lair.Cerberus");
 const Combat = require("./cerberus/Combat.Cerberus");
 const Kills = require("./cerberus/Kills.Cerberus");
 const FireWall = require("./cerberus/FireWall.Cerberus");
+const { bossFight } = require("./cerberus/Facts.Cerberus");
 
 function describeEncounters({ npcIds }) {
   npcIds.add(Common.ids.npcs.attacking);
 }
 
 module.exports = {
+  bossFight,
   name: "Cerberus",
   description: "Cerberus in her lair: the winches, arenas, fire wall and exits, the triple attack with souls and lava, and the kill.",
   members: true,

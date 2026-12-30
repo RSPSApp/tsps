@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-29, branch fix/sote-siege: after the camp siege Essyllt arrives beside Elena instead of at the far end of the camp. Verified by server/tests/sote-essyllt-near-elena.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": ["server/tests/sote-essyllt-near-elena.test.cjs"]
+}

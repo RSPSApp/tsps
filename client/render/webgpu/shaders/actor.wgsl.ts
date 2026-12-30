@@ -392,6 +392,8 @@ struct ActorInfo {
     transparency: f32,
     // Drawn as the water's surface (ActorWaterFade.ts).
     noWaterFade: bool,
+    // Drawn flat under a boat (ActorFlatten.ts).
+    flattened: bool,
     // Half its footprint, in units (0: the ground under its centre).
     footprintHalf: f32,
 };
@@ -413,6 +415,7 @@ fn decodeActorInfo(index: i32) -> ActorInfo {
         f32((i32(data1.g) >> 7) & 0xFF),
     );
     info.noWaterFade = (data1.g & 0x8000u) != 0u;
+    info.flattened = (data1.r & 0x4000u) != 0u;
     info.transparency = f32(data1.b & 0xFFu) / 255.0;
     info.footprintHalf = f32(data1.b >> 8u);
     return info;
@@ -699,7 +702,11 @@ function placement(kind: ActorKind): string {
     let clipPosition = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);`;
     return `
     actorU = actorRows[a_instance];
-${info}${pose}
+${info}${pose}${kind === "npc" || kind === "gfx" ? `
+    // OSRS scales a flattened NPC to a hundredth of its height, five units up.
+    if (info.flattened) {
+        vertex.pos.y = vertex.pos.y * 0.01 - 5.0;
+    }` : ""}
 
     var localPos = glslRowMul(
         ${localVertex},

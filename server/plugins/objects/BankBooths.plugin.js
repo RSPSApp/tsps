@@ -106,6 +106,15 @@ function openBankFromBooth(api, event) {
   return openBankFromInteraction(api, event);
 }
 
+/** Bank tables and the Bank buffalo, which the name registrations above do not cover. */
+function openBankFromBankObject(api, event) {
+  const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
+  const name = String(event.definition?.getName?.() ?? "").replace(/<[^>]*>/g, "").toLowerCase();
+  if ((name !== "bank table" && name !== "bank buffalo") || (option !== "Bank" && option !== "Use")) return;
+  event.handled = true;
+  openBankFromBooth(api, event);
+}
+
 function talkToBanker(api, event) {
   const request = { ...event, variant: "standard-dialogue", handled: false };
   api.emitCustomEvent("npc-dialogue:start", request);
@@ -427,6 +436,7 @@ module.exports = {
     // Sleeping Giants' foundry chest (43866), the only "Big chest" with options: Use banks
     // (rsprox captures 1001431, 1001436, 1001438: bankmain on the arrival tick).
     api.onObjectInteraction("Big chest", { Use: openBankFromInteraction.bind(null, api) });
+    api.onObjectInteraction(openBankFromBankObject.bind(null, api));
     api.onNpcInteraction("Banker", { "Talk-to": talkToBanker.bind(null, api), Bank: openBankFromInteraction.bind(null, api) });
     api.onCustomEvent("npc-dialogue:action", bankerDialogueAction.bind(null, api));
     api.onItemOnNpc(refuseWhereClosed.bind(null, api));

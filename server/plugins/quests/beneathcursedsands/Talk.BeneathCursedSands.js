@@ -222,6 +222,7 @@ function register(api, common) {
     ZAHUR: [NPC.ZAHUR],
     TOWN_PRIEST: [NPC.TOWN_PRIEST, 4206, NPC.HIGH_PRIEST_NOSPOTS],
     OSMAN: [NPC.OSMAN], OSMAN_CAMP: [NPC.OSMAN_CAMP],
+    CARPENTER: [NPC.CARPENTER, NPC.CARPENTER_2],
   });
   const GROUP = new Map();
   for (const [name, ids] of Object.entries(IDS)) for (const id of ids) GROUP.set(id, name);
@@ -362,7 +363,7 @@ function register(api, common) {
   }
   function townPriest(player) {
     const s = stage(player);
-    if (s === STAGE.CRATE && common.has(player, ITEM.CRATE)) return bcs(V.HIGH_PRIEST);
+    if (s === STAGE.CRATE) return bcs(V.HIGH_PRIEST);
     if (s === STAGE.CRATE_DELIVERED) return bcs(V.HIGH_PRIEST_CRATE);
     if (s >= STAGE.PRIEST_TALKED && s < STAGE.OSMAN_LEFT) return bcs(V.HIGH_PRIEST_AGAIN);
     if (s === STAGE.OSMAN_LEFT) return bcs(V.ENDING);
@@ -382,6 +383,11 @@ function register(api, common) {
       case "TOWN_PRIEST": return townPriest(player);
       // Ours: at the camp after a logout or the fire's Leave at 100, Osman there has the talk the copy's Osman had.
       case "OSMAN": case "OSMAN_CAMP": return stage(player) === STAGE.AKH_DEAD ? bcs(V.OSMAN) : null;
+      // After the quest he is relieved the spots are gone (Transcript:Carpenter,
+      // "standard-dialogue-after-finishing-beneath-cursed-sands"; capture 331 ticks 6943-6944,
+      // with the spot-free 11597 portrait speaking while the world NPC stays the target).
+      case "CARPENTER": return stage(player) >= STAGE.COMPLETE
+        ? { page: "Carpenter", variant: "standard-dialogue-after-finishing-beneath-cursed-sands", speaker: NPC.CARPENTER_2 } : null;
       default: return null;
     }
   }
@@ -858,7 +864,7 @@ function register(api, common) {
       const chosen = conversationFor(player, npc, shown);
       if (chosen) {
         event.handled = true;
-        play(player, chosen.variant, { npc, npcId: shown });
+        play(player, chosen.variant, { npc, npcId: shown, page: chosen.page, speaker: chosen.speaker });
       }
     }
   }
@@ -871,9 +877,9 @@ function register(api, common) {
   }
 
   /** Plays one of the quest's variants for a loc or an NPC, with the context its conditions read. */
-  function play(player, variant, { npcId = NPC.MAISA_CAMP, npc = null, select, ...ctx } = {}) {
+  function play(player, variant, { npcId = NPC.MAISA_CAMP, npc = null, select, page = PAGE, speaker = null, ...ctx } = {}) {
     context.set(player, ctx);
-    return startTranscript(api, player, npc?.getContentId?.(player) ?? npcId, PAGE, variant, select, npc) !== false;
+    return startTranscript(api, player, speaker ?? npc?.getContentId?.(player) ?? npcId, page, variant, select, npc) !== false;
   }
 
   api.onNpcDialogueVariant(selectVariant);

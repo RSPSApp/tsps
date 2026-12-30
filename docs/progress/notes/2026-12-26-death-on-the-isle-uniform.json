@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Death on the Isle",
-  "note": "2026-12-26, branch fix/death-on-the-isle-rsprox-parity: The window squeeze gives 1 Agility XP each way and its line is a chat message only; the wardrobe plays sound 9529; \"Adala heads inside.\" is a box held through the fade, and the talk goes on after its Continue (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 t369, 384, 395 and 431-439).",
-  "implementedIn": [
-    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
-  ]
-}

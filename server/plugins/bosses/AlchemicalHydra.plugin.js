@@ -10,8 +10,10 @@ const Retrieval = require("./alchemicalhydra/Retrieval.AlchemicalHydra");
 const Combat = require("./alchemicalhydra/Combat.AlchemicalHydra");
 const Kills = require("./alchemicalhydra/Kills.AlchemicalHydra");
 const Loot = require("./alchemicalhydra/Loot.AlchemicalHydra");
+const { bossFight } = require("./alchemicalhydra/Facts.AlchemicalHydra");
 
 module.exports = {
+  bossFight,
   name: "AlchemicalHydra",
   description: "The Alchemical Hydra in Karuulm Slayer Dungeon: its private chamber, four-phase fight with vents, poison, lightning and fire, the kill, its brimstone ring pieces in order, and Orrvor quo Maten's item retrieval service.",
   members: true,

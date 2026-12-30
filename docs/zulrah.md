@@ -30,7 +30,7 @@ It is one plugin, `server/plugins/bosses/Zulrah.plugin.js`, which delegates to t
 
 ## Getting there
 
-**Access is open.** The Wiki's Regicide requirement and the High Priestess's permission are not checked. Login sets varbit 4391 to 3, and two things read it:
+**Access is earned** (`Access.Zulrah.js`). The player is accepted as the sacrifice by the High Priestess, then rowed out by the priestess. The stage is saved in the attribute `zulrah:access` (3: has been rowed out) and sent as varbit 4391. Two things read it:
 - The pier's boat is multiloc 10068 at (2214, 3056). At 3 it becomes the Sacrificial boat (46242, Board and Quick-Board).
 - The priestess is multinpc 2124. At 3 she becomes Zul-Gwenwynig (2033, Talk-to and Collect).
 
@@ -256,3 +256,9 @@ Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and
 - **Text:** the boat's "Return to Zulrah's shrine?" choice and the priestess's held/empty retrieval lines.
 - **Rare mechanics:** the extra phase deviation after the first rotation is not implemented pending evidence for their selection and odds.
 - **Resurrection:** the daily rescue still needs direct capture confirmation.
+
+## For bots
+
+`Facts.Zulrah.js` exports what a player can learn of the fight to `sdk.data.server.bossFight("Zulrah")`: the forms, the shots, the tail's wind-ups and the
+rotations. The bot's kits carry `zulrah:access` 3 and a full Trident of the seas: a setup cannot charge an item, so one that starts empty
+(the Trident of the swamp, the Serpentine helm) is of no use in a kit.

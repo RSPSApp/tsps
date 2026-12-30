@@ -1,0 +1,40 @@
+{
+  "item": "Minigames/Mastering Mixology",
+  "note": "2026-12-29: the missing-reagents box at the mixing vessel now holds varbit busy (12393) while it is up and clears it when the box closes, as recorded (rsprox-4184 t268-269, rsprox-4187 t80-88); on main the box set no busy varbit. Verified by server/tests/mixology-mixing.test.cjs (busy 1 with the box up after a shortfall take, 0 after close, no potion taken); revert-checked.",
+  "implementedIn": [
+    "server/plugins/minigames/mixology/Mixer.Mixology.js",
+    "server/tests/mixology-mixing.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "mixology-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "4184",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-26",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Missing reagents box holds varbit busy (t268-269)."
+            ]
+          },
+          {
+            "id": "4187",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-26",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Missing reagents box holds varbit busy (t80-88)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

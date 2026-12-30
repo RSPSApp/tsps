@@ -141,6 +141,15 @@ function openAreas(player) {
   return hooks[`button:${uid(SIDE_PANEL, 40)}`]({ player });
 }
 
+test("Twisted explains its fixed region without opening the area picker", () => {
+  const player = character("twistedarea", "league", { login: false });
+  player.setAttribute("league:type", 1);
+  assert.equal(openAreas(player), true);
+  assert.match(player.sent.messages.at(-1), /Great Kourend and the Kebos Lowlands/);
+  assert.deepEqual(player.sent.subs, []);
+  assert.equal(player.getAttribute("league:areas"), undefined);
+});
+
 function viewArea(player, area) {
   const button = areaButton(area);
   return hooks[`button:${button}`]({ player, buttonId: button });

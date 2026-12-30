@@ -96,6 +96,14 @@ export const VARBIT_MOUSECAM_DISABLED = 4134;
 export const VARBIT_FOLLOWEROPS_DEPRIORITISED = 5599;
 /** "Side panel can be closed by the hotkeys": %hotkey_cannot_close_sidepanel, 1 keeps it open (row 54). */
 export const VARBIT_HOTKEY_CANNOT_CLOSE_SIDEPANEL = 4611;
+/** Backing varp for mobile tap-to-drop varbit 16111 and nearby mobile settings bits. */
+export const VARP_SETTINGS_MOBILE_4 = 4507;
+/** NPC highlight / tagging settings. Varbit 11518 is the tagging toggle. */
+export const VARP_NPC_HIGHLIGHT_SETTINGS = 3416;
+/** Tile highlighting settings. Varbits 16112 (enabled) and 16115 (hidden). */
+export const VARP_TILE_HIGHLIGHT_SETTINGS = 4660;
+/** Desktop's "Tile highlighting" (row 112) is varbit 12342 here: 1 is off. */
+export const VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS = 2856;
 /** "World Switcher confirmation": %worldswitcher_disable_confirmation, 1 skips it (row 347). */
 export const VARBIT_WORLDSWITCHER_DISABLE_CONFIRMATION = 4100;
 /** "Scroll wheel can change zoom distance": %camera_zoom_mouse_disabled, 1 stops the wheel (row 13). */
@@ -379,6 +387,19 @@ export const TRANSMIT_VARPS: ReadonlySet<number> = new Set([
     // The Minimenu settings (varbits 71, 11520-11533): the cache's scripts flip the rows and the
     // spacing slider here, so the server saves them from the transmitted varp.
     4503,
+    // Mobile hotkeys: All Settings 408/414/415 flip varbits on 3053 in the client (scripts
+    // 7451-7453). Assignments, loadouts and the accordion lock are varbits on 4504-4507
+    // (scripts 7442, 7446, 7447, 7414). The server saves the transmitted whole varps.
+    3053,
+    4504,
+    4505,
+    4506,
+    4507,
+    // NPC tagging (11518 on 3416) and tile highlighting (16112/16115 on 4660) are flipped by
+    // the hotkey scripts 7583/7585 in the client. The server saves those All Settings rows
+    // from the transmitted whole varps.
+    3416,
+    4660,
 ]);
 
 // ========== VARC (Client variables - not persisted) ==========

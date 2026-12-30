@@ -549,4 +549,4 @@ function instanceSource(scene, x, y, z) {
   return { plane, chunkX: sourceChunkX, chunkY: sourceChunkY, rotation };
 }
 
-module.exports = { newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, unpackChunk, barType, barsAt, OP, CYCLES_PER_TICK };
+module.exports = { SCENE_TILES, newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, unpackChunk, barType, barsAt, OP, CYCLES_PER_TICK };

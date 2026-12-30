@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Royal Trouble",
-  "note": "2026-12-27, branch fix/royal-trouble-lair-exit-guard: leaving the Giant Sea Snake's lair through the crevice is the recorded squeeze: \"As you squeeze through the crack in the wall, rocks tumble behind you.\" with seq 2594 and sound 2489, then a tick later the player is on 2617,10271 with seq 2595 and sound 2490, and after the kill the Etceteria guard's \"Hello down there! Are you all right?\" starts with that move (the Wiki's guard says he has thrown down a rope because the player sounded trapped). The Leagues V recording 91 has all of it (ticks 21893-21894), as the main-game recording 243/975876 does (ticks 4317-4319). The move waits for a player still online, alive and on the same tile. Before the kill no recording leaves this way; ours plays the way in's \"You squeeze through the crack in the wall.\" (91 tick 21862) instead of the rocks line. Before, the talk started on the rope climb and the crevice only moved the player, to 2617,10270. The rope is now a plain climb in every state from the kill on, the finished quest included: \"You climb up the rope.\" with seq 828, landing on 2620,3864 (91 tick 21900; 243/975876 ticks 4339-4340). Before, it landed on 2621,3866 during the quest, and after it the loc-teleports row climbed with no animation. Verification: see PR.",
-  "implementedIn": [
-    "server/tests/royal-trouble-lair-exit.test.cjs"
-  ]
-}

@@ -36,6 +36,7 @@ import { SdMapDataLoader } from "../loader/SdMapDataLoader";
 import { SdMapLoaderInput, snapshotMapInput } from "../loader/SdMapLoaderInput";
 import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
+import { updateWorldEntityOverlap } from "../../game/worldview/WorldEntityOverlap";
 import { RoofCutaway } from "../RoofCutaway";
 import { visibleMapArea } from "../MapAreas";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
@@ -1108,6 +1109,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             const cycle = getClientCycle() | 0;
             this.worldEntityAnimator?.tick(cycle);
             this.osrsClient.worldViewManager.interpolateEntities(this.osrsClient.getFrameCycle());
+            updateWorldEntityOverlap(this.osrsClient);
             updateWorldEntityMotion(this);
             ensureWorldEntityOverlaysLoaded(this, performance.now());
             recorder?.mark("camera");
@@ -1150,7 +1152,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                     entityIndex !== undefined
                         ? this.worldEntityAnimator?.getTransform(entityIndex)
                         : undefined;
-                map.setWorldEntityTransform(transform);
+                const entity = entityIndex !== undefined
+                    ? this.osrsClient.worldViewManager.getWorldEntity(entityIndex) : undefined;
+                map.setWorldEntityTransform(transform, entity?.flattened
+                    ? this.osrsClient.worldEntityTypeLoader?.load(entity.configId)?.sceneTintHsl : undefined);
             }
         }
 
@@ -1593,6 +1598,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     getActorGfxManager() {
         return this.actors?.getActorGfxManager();
+    }
+
+    getActorGfxCache() {
+        return this.actors?.getActorGfxCache();
     }
 
     override registerHitsplat(event: HitsplatEventPayload): void {

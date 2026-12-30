@@ -19,12 +19,22 @@ let dwarfOperated = true;
 let playerIndex = 0;
 let nativeRun = false, mockApi;
 const prompts = [];
-const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser } = BlastFurnace._test;
+const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser, depositCoins } = BlastFurnace._test;
 before(async () => {
  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(process.cwd());
  PluginManager.getCoreApi().RegionManager.init();
  mockApi = {
-  core: { ...PluginManager.getCoreApi(), WorldDefinition: { hasGlobalWorldTag: () => dwarfOperated } },
+  core: {
+    ...PluginManager.getCoreApi(),
+    WorldDefinition: { hasGlobalWorldTag: () => dwarfOperated },
+    MultiChatboxPrompt: {
+      showPrompt(_, player, title, choices, beforeSelect) {
+        prompts.push({ player, title, choices: choices.map((choice, i) =>
+          i % 2 ? () => beforeSelect((i - 1) / 2) && choice() : choice) });
+        return true;
+      },
+    },
+  },
   spawnNpc: ({ id }) => {
     const npc = {
       id, removed: false, inViewMoves: [], plainMoves: 0,
@@ -48,7 +58,6 @@ before(async () => {
     }
   },
   getTaskManager: () => ({ submit: (task) => task.setRunning(true) }),
-  sendMultiChatboxPrompt: (player, title, ...choices) => prompts.push({ player, title, choices }),
  };
  init(mockApi);
 });
@@ -74,6 +83,9 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
     getNpcTransformationId: () => -1,
     getMovementQueue: () => ({ size: () => p.moving ? 1 : 0 }),
     getForceMovement: () => null,
+    getUpdateFlag: () => ({ flagged: () => false }),
+    getTeleportSerial: () => 0,
+    getInterfaceOpens: () => 0,
     getRunEnergy: Player.prototype.getRunEnergy,
     getRunEnergyUnits: Player.prototype.getRunEnergyUnits,
     setRunEnergy: Player.prototype.setRunEnergy,
@@ -104,6 +116,11 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
     getSkillManager: () => ({ getCurrentLevel: () => smithing, getMaxLevel: () => smithing, addExperiences: (_, xp) => { p.xp += xp; } }),
     getPacketSender() {
       const sender = new Proxy({}, { get: (_, name) => {
+        if (name === "withChatboxOwner") return (owner, present) => { p.owner = owner; return present(); };
+        if (name === "getChatboxOwner") return () => p.owner;
+        if (name === "getInterruptibleInterfaceOpens") return () => 0;
+        if (name === "getSubInterfaceAt") return () => undefined;
+        if (name === "hasInputPrompt") return () => false;
         if (name === "getVarbit") return (id) => p.varbits.get(id) ?? 0;
         return (...args) => {
           if (name === "sendVarbit") p.varbits.set(args[0], args[1]);
@@ -116,7 +133,7 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
       } });
       return sender;
     },
-    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.statement = chain.getDialogues().get(0)?.getText(); } }),
+    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.statement = chain.getDialogues().get(0)?.getText(); p.statementItem = chain.getDialogues().get(0)?.getItemId?.(); } }),
     sendMessage: (message) => p.messages.push(message),
     performAnimation() {},
   };
@@ -375,7 +392,7 @@ test("the belt, sink and dispenser give the recorded feedback", () => {
   assert.equal(p.spam.at(-1), "Your ore goes onto the conveyor belt.");
   fillBucket({ player: p });
   assert.equal(p.spam.at(-1), "You fill the bucket from the sink.");
-  assert.deepEqual(p.sounds, [2609]);
+  assert.deepEqual(p.sounds, [2739, 2609]);
   assert.equal(p.inventory.get(ItemIds.BUCKET_OF_WATER), 1);
   stateOf(p).bars[ItemIds.MITHRIL_BAR] = 23;
   p.varbits.set(DISPENSER, 3);
@@ -1127,6 +1144,21 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 0);
     assert.ok([gain(65), gain(77.5)].includes(xp(p) - before), "one bonus for one eligible bar; allocation order is a TSPS choice");
   });
+});
+
+// Coffer deposit, rsprox.com a9829b21d13e470c8fb74998389a0c03 t792 (41,000 deposited): synth 2115 and
+// an item box (coins_100) with the new total.
+test("a coffer deposit sounds 2115 and shows the new total; no coins means neither", () => {
+  const p = player({ items: { [ItemIds.COINS]: 41000 } });
+  stateOf(p).coffer = 1000;
+  depositCoins(p, 41000);
+  assert.equal(stateOf(p).coffer, 42000);
+  assert.deepEqual(p.sounds, [2115]);
+  assert.equal(p.statement, "The coffer now contains 42,000 coins.");
+  assert.equal(p.statementItem, 1001);
+  depositCoins(p, 10);
+  assert.deepEqual(p.sounds, [2115]);
+  assert.equal(p.dialogues, 1);
 });
 
 // RSProx 105653, 3278 and 1757 agree on every dwarf's tile, facing and wander box. The Wiki tiles had

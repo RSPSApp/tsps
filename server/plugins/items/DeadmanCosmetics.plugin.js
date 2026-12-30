@@ -10,9 +10,9 @@
  * between its standard and Deadman form at Nigel, keeping charges and metadata. Crystal
  * equipment leaving the Deadman look returns to its default colour (Meilyr armour, Hefin bow).
  * On a PvP death an unprotected Deadman weapon drops as its normal form for the killer, a crystal
- * piece or bow becomes its normal form and follows the plain piece's path to the victim's grave,
- * and a Deadman imbued cape breaks through broken-items.json and its repair cost falls for the
- * killer.
+ * bow becomes its normal form and follows the plain bow's path to the victim's grave, crystal
+ * pieces revert to seeds for the killer (CrystalArmour.plugin.js), and a Deadman imbued cape breaks
+ * through broken-items.json and its repair cost falls for the killer.
  */
 const DATA = require("./data/deadman-cosmetics.json");
 
@@ -219,9 +219,10 @@ function chooseUnlock(event) {
 /**
  * `onPlayerDeathItemDrop`: a PvP death turns an unprotected Deadman cosmetic into its normal form.
  * A tradeable weapon's normal form drops for the killer as the death's ordinary loot; a crystal
- * piece or bow follows its plain item's path (the normal form goes to the victim's grave); the
- * charged Toxic staff is left to ToxicStaffOfTheDead, which also hands out its scales. The capes
- * are left to Death.BrokenItems, which breaks them and pays the killer 96,000 coins.
+ * piece's normal form is then reverted to seeds for the killer by CrystalArmour, while the bow
+ * follows its plain item's path (the normal form goes to the victim's grave); the charged Toxic
+ * staff is left to ToxicStaffOfTheDead, which also hands out its scales. The capes are left to
+ * Death.BrokenItems, which breaks them and pays the killer 96,000 coins.
  */
 function normalizeOnPvpDeath(event) {
   const { player, killer, item } = event;
@@ -234,7 +235,7 @@ function normalizeOnPvpDeath(event) {
   event.dropEligible = item.isPlayerTradeable();
 }
 
-/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a Deadman weapon's normal form falls to the killer; a crystal piece or bow follows its plain piece to the grave. */
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a Deadman weapon's normal form falls to the killer; a crystal bow follows its plain bow to the grave (crystal pieces fall to the killer as seeds, which CrystalArmour answers). */
 function answerLostToPvpKiller(query) {
   const item = query?.item;
   if (!item || item.isPresetItem?.() === true || item.isUntradeable?.() === true) return;

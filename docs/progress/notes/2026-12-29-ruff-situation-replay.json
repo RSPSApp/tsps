@@ -1,0 +1,30 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-29, branch review/ruff-situation-part3-r2: A test plays the whole quest and compares every chat box with the recorded 255, the three talks the player closed and began again included. No status change.",
+  "implementedIn": [],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Final dialogue t3303-3473 and scroll t3479, closing the full run."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3303&to=3479"
+          }
+        ],
+        "notes": "The replay compares all 255 nonempty boxes of A, including three reopenings. It also checks the stage sequence, inventory, jingle and scroll.",
+        "uncovered": [],
+        "removeUncovered": []
+      }
+    ]
+  }
+}

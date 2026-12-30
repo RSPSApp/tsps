@@ -96,9 +96,11 @@ function groundItemOption(itemId, x, y, option = "Take") {
 }
 
 /** A player menu option: by name (Attack, Trade with, Follow) or by its 1-based slot. */
-function playerOption(index, option) {
-  const slot = typeof option === "number" ? option : PLAYER_OPTIONS[lower(option)];
-  if (!slot) throw new Error(`No player option "${option}"; use Attack, Trade with, Follow or a slot 1-8`);
+/** `offered` (slot to name) is what the server put on this client's player menu: Challenge, Fight... */
+function playerOption(index, option, offered = new Map()) {
+  const slot = typeof option === "number" ? option
+    : PLAYER_OPTIONS[lower(option)] ?? [...offered].find(([, name]) => name && lower(name) === lower(option))?.[0];
+  if (!slot) throw new Error(`No player option "${option}"; use Attack, Trade with, Follow, another option the menu shows here, or a slot 1-8`);
   return { type: "player_option", index, option: slot };
 }
 
@@ -499,6 +501,10 @@ function examineObject(id) {
   return { type: "examine_object", id };
 }
 
+function examineWorldEntity(id) {
+  return { type: "examine_world_entity", id };
+}
+
 function interactionStop() {
   return { type: "interaction_stop" };
 }
@@ -514,7 +520,7 @@ function localTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsDa
 module.exports = {
   typesCommand,
   movementInput, inventoryMove, bankMove, bankDepositEquipment, chatFilter, clanChat, clanChannelAction, friendsChatAction,
-  reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, interactionStop, face, localTrigger,
+  reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, examineWorldEntity, interactionStop, face, localTrigger,
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,

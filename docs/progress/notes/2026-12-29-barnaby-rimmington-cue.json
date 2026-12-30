@@ -1,0 +1,37 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-29, branch fix/boats-sailing-routes-rsprox-parity: The Rimmington trip sends the recorded 4500 ms duration with cue 171. Verified by server/tests/barnaby-rimmington.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e57070ebe74b41f9bae223cace785a1c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 317",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rimmington departure t3829: cue 171, 4500 ms."
+            ]
+          },
+          {
+            "id": "rsprox.com:93016b8ba75f4a3390e0351f3ffc9e04",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 407",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rimmington departure t2010: cue 171, 4500 ms."
+            ]
+          }
+        ],
+        "notes": "The Rimmington trip sends the recorded 4500 ms duration with cue 171."
+      }
+    ]
+  }
+}

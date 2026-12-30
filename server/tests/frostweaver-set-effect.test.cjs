@@ -188,3 +188,21 @@ test("the set effect starts off and the combat tab's Toggle set effect button (5
   f.cast();
   assert.equal(swings(f).length, 1, "off again after the second click");
 });
+
+// The combat tab draws its "Set Effect" button for weapon category 22 alone (CS2 7593 on varbit 357).
+test("wielding either Blue Moon spear puts the combat tab in the category that draws the Set Effect button", (t) => {
+  const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponInterfaceManager");
+  for (const name of ["BLUE_MOON_SPEAR", "BLUE_MOON_SPEAR_4"]) {
+    const varbits = new Map();
+    const sender = new Proxy({}, { get: (_, key) => (...args) => {
+      if (key === "sendVarbit") varbits.set(args[0], args[1]);
+      return sender;
+    } });
+    const p = new Player(null);
+    t.mock.method(p, "getPacketSender", () => sender);
+    p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers[name]));
+    WeaponInterfaceManager.assign(p);
+    assert.equal(varbits.get(357), 22, name);
+    assert.equal(p.getEquipment().hasStaffEquipped(), true, `${name} still autocasts`);
+  }
+});

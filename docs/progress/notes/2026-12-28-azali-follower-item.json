@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Twilight's Promise",
-  "note": "2026-12-28, branch fix/azali-follower-item: while Azali follows, varp 448 is 28977 beside varp 447, and both are -1 as he stops, as recorded (rsprox 243/922384 ticks 1116 and 1183, 243/923329 ticks 1477 and 1543). Before, only 447 was sent. Setting it is verified by server/tests/twilights-promise-chat-heads.test.cjs; clearing it is not asserted. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TwilightPromise.Quest.js",
-    "server/tests/twilights-promise-chat-heads.test.cjs"
-  ]
-}

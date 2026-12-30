@@ -382,6 +382,7 @@ export type ClientMessage =
   | { type: "spell_on_ground"; spellWidget: number; spellChild: number; spellItemId: number; groundItemId: number; x: number; y: number; modifierFlags?: number }
   | { type: "examine_npc"; id: number }
   | { type: "examine_object"; id: number }
+  | { type: "examine_world_entity"; id: number }
   | { type: "appearance"; gender: number; kits: number[]; colors: number[] }
   | { type: "world_map_click"; x: number; y: number; level: number }
   | { type: "emote"; index: number; loop: boolean }
@@ -789,8 +790,9 @@ export function decodeClientPacket(frame: Buffer): ClientMessage {
       reader.byteAdd();
       return { type: "world_entity_option", index: reader.shortLE(), clickType: 5 };
     }
+    // Examine: unlike the five options it names the ship's config, not the ship (opworldentity6).
     case NativeClientPacket.OPWORLDENTITY6:
-      return { type: "world_entity_option", index: reader.shortAddLE(), clickType: 6 };
+      return { type: "examine_world_entity", id: reader.shortAddLE() };
     case NativeClientPacket.IF_BUTTOND: {
       return {
         type: "widget_drag", targetItemId: reader.shortLE(), targetWidgetId: reader.intLE(),
@@ -1168,6 +1170,8 @@ export const ChatType = {
   NPC_EXAMINE: 28,
   /** An object's examine (rsprox `type=loc_examine`; RuneLite OBJECT_EXAMINE). */
   LOC_EXAMINE: 29,
+  /** A ship's examine (rsprox `type=worldentity_examine`). */
+  WORLDENTITY_EXAMINE: 47,
 } as const;
 
 /**
@@ -2818,6 +2822,11 @@ export function resolveGameframeRoot(
 
 // The popout interface group (728): buttons for the desktop frame and for the mobile toplevel.
 export const POPOUT_GROUP_ID = 728;
+// osm_hotkeys (892) sits on toplevel_osm:hotkeys (601:40). Enum 1745 maps no standard 161 child
+// onto that pane (161:40 is absent; 601:40 maps to itself), so the mobile boot addresses 601:40
+// directly. The client leaves a mount whose group is not 161 unmapped.
+export const OSM_HOTKEYS_GROUP_ID = 892;
+export const MOBILE_HOTKEYS_PANE_CHILD = 40;
 // popout:buttons (728:6), the desktop buttons: live enables op1 on its three right after the mount
 // (every rsprox capture, 227/02137.txt:3010). popout:osm_buttons (728:37) holds the mobile toplevel's,
 // each the even child before its icon (toplevel_osm_setup_popout_buttons), so op1 on 0-4.
@@ -2888,6 +2897,10 @@ export function encodeGameframeBootstrap(playerName: string, root: number = 161,
     ...mounts.flatMap(([child, group, postScript]) => group === POPOUT_GROUP_ID
       ? [encodeOpenSub(161, child, group, postScript), ...encodePopoutButtonEvents()]
       : [encodeOpenSub(161, child, group, postScript)]),
+    // Mobile hotkey bar: cache onLoad 7408. Desktop roots never open 892.
+    ...(root === MOBILE_GAMEFRAME_ROOT
+      ? [encodeOpenSub(MOBILE_GAMEFRAME_ROOT, MOBILE_HOTKEYS_PANE_CHILD, OSM_HOTKEYS_GROUP_ID)]
+      : []),
     encodeOpenSub(SIDE_JOURNAL_GROUP_ID, SIDE_JOURNAL_TAB_CONTAINER_CHILD_ID, INTERFACE_CHARACTER_SUMMARY_ID),
     encodeOpenSub(SIDE_CHANNELS_GROUP_ID, SIDE_CHANNELS_CONTENT_CHILD_ID, CHAT_CHANNEL_GROUP_ID),
     ...encodeGameframeFlags(root),

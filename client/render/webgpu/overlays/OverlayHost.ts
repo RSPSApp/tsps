@@ -1,7 +1,13 @@
+import { attachedGfxMeshes } from "../../gfx/AttachedGfxPick";
 import { sceneTileHeight } from "../../../game/scene/SceneGeometry";
 import { getClientCycle } from "../../../network/ServerConnection";
 import { hintArrow } from "../../../game/HintArrow";
 import { baseNpcTypeId } from "../../../custom/npcs/NpcModelOverrideRegistry";
+import {
+    collectNpcHighlightTileEntries,
+    collectTaggedNpcHighlightNames,
+    mergeTileHighlightEntries,
+} from "../../../game/highlights/npcHighlightDraw";
 import { mat4, vec3, vec4 } from "gl-matrix";
 import { Scene } from "../../../rs/scene/Scene";
 import type { HitsplatEventPayload } from "../../../game/GameRenderer";
@@ -63,7 +69,6 @@ import {
     getNpcFootprintRadius,
     getNpcWorldTile as getNpcWorldTileViaHost,
     getOccupancyPlaneForTile,
-    getSequenceVerticalOffsetTiles,
     getTileRenderFlagAt,
     hasNoVisibleFaces as hasNoVisibleFacesViaHost,
     healthBarGet,
@@ -99,6 +104,7 @@ import {
     trimActorHealthBars,
     trimHitsplats,
     updateHoveredTile as updateHoveredTileViaHost,
+    actorOverlayPosition,
     projectDeckToWorld,
     updateInteractHighlightHoverTarget as updateInteractHighlightHoverTargetViaHost,
     worldToScreen,
@@ -279,6 +285,9 @@ export class OverlayHost {
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });
+        this.sceneRaycaster.attachedGfxProvider = (kind, serverId) =>
+            attachedGfxMeshes(this.renderer.getActorGfxManager(), this.renderer.getActorGfxCache(),
+                this.osrsClient.spotAnimTypeLoader, kind, serverId);
         this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
             buildNpcPickTriangles(this.typedHost, {
                 kind: "npc",
@@ -391,6 +400,7 @@ export class OverlayHost {
         };
         entry.modIcon = undefined;
         entry.pattern = undefined;
+        entry.fontId = undefined;
         return entry;
     }
 
@@ -612,10 +622,6 @@ export class OverlayHost {
         return mapOverheadColor(this.typedHost, rawColor);
     }
 
-    getSequenceVerticalOffsetTiles(seqId: number | undefined): number {
-        return getSequenceVerticalOffsetTiles(this.typedHost, seqId);
-    }
-
     resolvePlayerAnimationHeightOffsetTiles(index: number): number {
         return resolvePlayerAnimationHeightOffsetTiles(this.typedHost, index);
     }
@@ -718,6 +724,11 @@ export class OverlayHost {
         const localY = (tileY | 0) - (map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE);
         if (localX < 0 || localY < 0 || localX >= span || localY >= span) return undefined;
         return { x: localX | 0, y: localY | 0 };
+    }
+
+    /** The boat the player is on, or -1: what is on it is not limited as another boat's is. */
+    getControlledPlayerWorldViewId(): number {
+        return getControlledPlayerWorldViewId(this.renderer);
     }
 
     /** The world entity a deck map id belongs to (loc/NPC highlight transforms). */
@@ -1237,7 +1248,10 @@ export class OverlayHost {
             }
         } catch {}
 
-        if (playerWorldX != null && playerWorldZ != null && hitsplats.length < hitsplatMaxEntries) {
+        const playerPlace = playerWorldX != null && playerWorldZ != null
+            ? actorOverlayPosition(this, osrsClient.playerEcs.getWorldViewId(playerAnchorIdx), playerWorldX, playerWorldZ)
+            : undefined;
+        if (playerPlace && hitsplats.length < hitsplatMaxEntries) {
             const localPlayerHeightFallback =
                 osrsClient.playerEcs.getDefaultHeightTiles?.(playerAnchorIdx) ??
                 playerDefaultHeightTiles;
@@ -1256,8 +1270,8 @@ export class OverlayHost {
                     const animProgress = this.getHitsplatVisibility(state, slot, clientCycle);
                     if (animProgress === undefined) continue;
                     const entry = this.acquireHitsplatEntry();
-                    entry.worldX = playerWorldX;
-                    entry.worldZ = playerWorldZ;
+                    entry.worldX = playerPlace.x;
+                    entry.worldZ = playerPlace.z;
                     entry.plane = playerLevel;
                     entry.footprintRadius = RENDER_CONSTANTS.PLAYER_FOOTPRINT_RADIUS;
                     entry.heightOffsetTiles = hitsplatOffset;
@@ -1278,8 +1292,8 @@ export class OverlayHost {
                     this.playerHealthBars,
                     playerServerId,
                     "player",
-                    playerWorldX,
-                    playerWorldZ,
+                    playerPlace.x,
+                    playerPlace.z,
                     playerLevel,
                     RENDER_CONSTANTS.PLAYER_FOOTPRINT_RADIUS,
                     healthBarOffset,
@@ -1354,6 +1368,48 @@ export class OverlayHost {
         } catch {}
 
         try {
+            const ne = osrsClient.npcEcs;
+            for (const label of collectTaggedNpcHighlightNames(osrsClient)) {
+                if (overheadTexts.length >= overheadTextMaxEntries) break;
+                if (osrsClient.clientPlugins?.hideActor?.("npc", label.ecsId)) continue;
+                const localX = ne.getX(label.ecsId) | 0;
+                const localY = ne.getY(label.ecsId) | 0;
+                const mid = ne.getMapId(label.ecsId) | 0;
+                const mapX = (mid >> 8) & 0xff;
+                const mapY = mid & 0xff;
+                let baseWorldX = mapX * 64 + localX / 128.0;
+                let baseWorldZ = mapY * 64 + localY / 128.0;
+                const worldViewId = ne.getWorldViewId(label.ecsId) | 0;
+                if (worldViewId >= 0) {
+                    const projected = projectDeckToWorld(this.renderer, worldViewId, baseWorldX * 128, baseWorldZ * 128);
+                    if (!projected) continue;
+                    baseWorldX = projected.x / 128;
+                    baseWorldZ = projected.y / 128;
+                }
+                const npcTypeId = ne.getNpcTypeId(label.ecsId) | 0;
+                const anchor = this.resolveNpcOverlayAnchor(label.ecsId, baseWorldX, baseWorldZ, npcTypeId);
+                const overhead = this.acquireOverheadTextEntry();
+                overhead.worldX = anchor.worldX;
+                overhead.worldZ = anchor.worldZ;
+                overhead.plane = ne.getLevel(label.ecsId) | 0;
+                overhead.text = label.text;
+                overhead.color = label.color;
+                overhead.colorId = -1;
+                overhead.fontId = label.fontId;
+                overhead.effect = 0;
+                overhead.modIcon = undefined;
+                overhead.pattern = undefined;
+                overhead.duration = 1;
+                overhead.remaining = 1;
+                overhead.life = 1;
+                overhead.footprintRadius = this.getNpcFootprintRadius(npcTypeId);
+                overhead.groupKey = undefined;
+                overhead.heightOffsetTiles = anchor.logicalHeightTiles + 15 / 128;
+                overheadTexts.push(overhead);
+            }
+        } catch {}
+
+        try {
             if (localPlayerTextIdx !== undefined) {
                 this.appendPlayerOverheadText(
                     localPlayerTextIdx,
@@ -1391,10 +1447,9 @@ export class OverlayHost {
                         (pe.getServerIdForIndex?.(i) ?? -1) === hintArrow.playerId;
                     if (headIconPk < 0 && headIconPrayer < 0 && !isHinted && customHeadIcons.length === 0) continue;
 
-                    const px = pe.getX(i) | 0;
-                    const py = pe.getY(i) | 0;
-                    const worldX = px / 128.0;
-                    const worldZ = py / 128.0;
+                    const place = actorOverlayPosition(this, pe.getWorldViewId(i), pe.getX(i) / 128, pe.getY(i) / 128);
+                    if (!place) continue;
+                    const { x: worldX, z: worldZ } = place;
                     const plane = pe.getLevel(i) | 0;
 
                     const entry = this.acquireOverheadPrayerEntry();
@@ -1424,7 +1479,7 @@ export class OverlayHost {
             ne.forEachActive((ecsId: number) => {
                 if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                 if (overheadPrayers.length >= overheadPrayerMaxEntries) return;
-                if (!this.isNpcMapVisible(ecsId)) return;
+                if ((ne.getWorldViewId(ecsId) | 0) < 0 && !this.isNpcMapVisible(ecsId)) return;
                 const type = this.getEffectiveNpcType(ne.getNpcTypeId(ecsId) | 0);
                 const serverIcons = osrsClient.npcHeadIcons?.get(ne.getServerId(ecsId) | 0);
                 const archives = type?.headIconSpriteIds;
@@ -1442,13 +1497,15 @@ export class OverlayHost {
 
                 const mid = ne.getMapId(ecsId) | 0;
                 const npcTypeId = ne.getNpcTypeId(ecsId) | 0;
-                const entry = this.acquireOverheadPrayerEntry();
                 const baseWorldX = ((mid >> 8) & 0xff) * 64 + (ne.getX(ecsId) | 0) / 128.0;
                 const baseWorldZ = (mid & 0xff) * 64 + (ne.getY(ecsId) | 0) / 128.0;
                 // Posed-model anchor like the health bar, not the raw model bounds.
                 const anchor = this.resolveNpcOverlayAnchor(ecsId, baseWorldX, baseWorldZ, npcTypeId);
-                entry.worldX = anchor.worldX;
-                entry.worldZ = anchor.worldZ;
+                const place = actorOverlayPosition(this, ne.getWorldViewId(ecsId), anchor.worldX, anchor.worldZ);
+                if (!place) return;
+                const entry = this.acquireOverheadPrayerEntry();
+                entry.worldX = place.x;
+                entry.worldZ = place.z;
                 entry.plane = ne.getLevel(ecsId) | 0;
                 entry.footprintRadius = this.getNpcFootprintRadius(npcTypeId);
                 entry.groupKey = this.makeActorGroupKey(true, ne.getServerId(ecsId) | 0);
@@ -1478,10 +1535,9 @@ export class OverlayHost {
                     const state = this.playerHitsplats.get(serverId);
                     if (!state) continue;
 
-                    const px = pe.getX(i) | 0;
-                    const py = pe.getY(i) | 0;
-                    const worldX = px / 128.0;
-                    const worldZ = py / 128.0;
+                    const place = actorOverlayPosition(this, pe.getWorldViewId(i), pe.getX(i) / 128, pe.getY(i) / 128);
+                    if (!place) continue;
+                    const { x: worldX, z: worldZ } = place;
                     const plane = pe.getLevel(i) | 0;
                     const playerHeightFallback = pe.getDefaultHeightTiles?.(i) ?? 200 / 128;
                     const hitsplatOffset = this.resolvePlayerHitsplatOffset(i, playerHeightFallback);
@@ -1565,14 +1621,9 @@ export class OverlayHost {
                         baseWorldZ,
                         npcTypeId,
                     );
-                    let worldX = overlayAnchor.worldX;
-                    let worldZ = overlayAnchor.worldZ;
-                    if (deckView >= 0) {
-                        const projected = projectDeckToWorld(this, deckView, worldX * 128, worldZ * 128);
-                        if (!projected) return;
-                        worldX = projected.x / 128;
-                        worldZ = projected.y / 128;
-                    }
+                    const place = actorOverlayPosition(this, deckView, overlayAnchor.worldX, overlayAnchor.worldZ);
+                    if (!place) return;
+                    const { x: worldX, z: worldZ } = place;
                     const hitsplatOffset = overlayAnchor.logicalHeightTiles * 0.5;
                     const healthBarOffset = overlayAnchor.logicalHeightTiles + 15 / 128;
                     if (hasHealth && healthBars.length < healthBarMaxEntries) {
@@ -1724,7 +1775,10 @@ export class OverlayHost {
             typeof osrsClient.tileHighlightManager.getRenderEntries
         > = [];
         try {
-            nativeTileHighlights = osrsClient.tileHighlightManager.getRenderEntries();
+            nativeTileHighlights = mergeTileHighlightEntries(
+                osrsClient.tileHighlightManager.getRenderEntries(),
+                collectNpcHighlightTileEntries(osrsClient),
+            );
         } catch {}
 
         const shouldOwnDestinationTile =

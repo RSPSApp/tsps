@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Fremennik Exiles",
-  "note": "2026-12-26, branch fix/quest-reward-scrolls: the completion scroll ends with V's Shield after the XP lines, as live (rsprox 227/1768 tick 4431, a leagues-v recording; no normal-world one); the Island of Stone and Basilisk Knights lines live doesn't show are gone. Verified by server/tests/quest-scroll-reward-order.test.cjs. Not tested in game.",
-  "implementedIn": [
-    "server/tests/quest-scroll-reward-order.test.cjs"
-  ]
-}

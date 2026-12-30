@@ -196,7 +196,20 @@ test("the panel's bottom-left label is the league's own on every mount", () => {
   assert.deepEqual(mounted(reloaded, INFO), [], "another interface");
 });
 
-test("Trailblazer Reloaded's bottom-left button is its Info, as its own panel had it; other leagues leave it to theirs", () => {
+test("Twisted and Trailblazer label the shared button Info and open it once per click", () => {
+  for (const league of [1, 2]) {
+    const player = character(`early-${league}`, { league });
+    player.sent.strings.length = 0;
+    query("interface:opened", { player, groupId: SIDE_PANEL, targetUid: uid(629, 43), type: 1 });
+    assert.deepEqual(player.sent.strings, [[uid(SIDE_PANEL, 33), "Info"]]);
+    const button = uid(SIDE_PANEL, 32);
+    const before = player.sent.subs.length;
+    hooks[`button:${button}`]({ player, buttonId: button });
+    assert.deepEqual(player.sent.subs.slice(before), [["main", INFO]]);
+  }
+});
+
+test("Trailblazer Reloaded opens Info while Raging Echoes and Demonic Pacts retain their own buttons", () => {
   const button = uid(SIDE_PANEL, 32);
   const reloaded = character("info-reloaded", { league: 4 });
   // (The tutorial's section watcher answers false here after it; on the server the first handler to

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Death on the Isle",
-  "note": "2026-12-27, branch fix/death-on-the-isle-villa-rsprox-parity: The Head Butler takes the player's things on the tick of the move into the villa (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 t568). First entry requires both uniform pieces through the move. Returning at stage 14 or later needs neither. A replacement window cancels entry and the player must ask again. The case file comes with the move to 1438,2940, out of the room (t1115). With a full pack it lies there (ours, no public recording). The staff exit and the wine recheck what they need at each step. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js",
-    "server/plugins/quests/deathontheisle/Talk.DeathOnTheIsle.js"
-  ]
-}

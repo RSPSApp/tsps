@@ -17,7 +17,15 @@ function screen(varbits = new Map()) {
     getVarbit: (id) => varbits.get(id) ?? 0,
     sendVarbit(id, value) { varbits.set(id, value); sender.sent.push(["varbit", id, value]); return sender; },
     getSubInterfaceAt: (uid) => mounts.get(uid),
-    sendSubInterface(uid, groupId) { mounts.set(uid, { targetUid: uid, groupId }); sender.sent.push(["open", groupId]); return sender; },
+    mountSubInterface(uid, groupId) {
+      const mount = { targetUid: uid, groupId };
+      mounts.set(uid, mount);
+      sender.sent.push(["open", groupId]);
+      return mount;
+    },
+    closeSubInterfaceMount(mount) {
+      if (mounts.get(mount.targetUid) === mount) sender.closeSubInterface(mount.targetUid);
+    },
     closeSubInterface(uid) { mounts.delete(uid); sender.sent.push(["close"]); return sender; },
     overlay: () => mounts.get((161 << 16) | 1)?.groupId ?? null,
   };
@@ -380,7 +388,7 @@ test("the dark shows on the screen by the light's brightness, and goes as the pl
   inventory.length = 0;
 
   // A transition's fade holds the slot: the darkness waits for it, then comes back.
-  display.sendSubInterface((161 << 16) | 1, 174);
+  display.mountSubInterface((161 << 16) | 1, 174);
   caves.process(player);
   assert.equal(display.overlay(), 174, "a fade is never replaced");
   assert.equal(display.getVarbit(278), 3);

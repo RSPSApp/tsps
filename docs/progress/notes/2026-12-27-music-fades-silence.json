@@ -1,9 +1,0 @@
-{
-  "item": "Client & interfaces/Audio & music",
-  "note": "2026-12-27, branch fix/music-fades-silence: Songs fade as recorded: none after silence or as the first song of a session, 0/50/0/0 into silence, and 0/60/60/0 between songs as before (rsprox 227/00553, 227/00555, 227/00563, 228/02189, 234/03284, 226/01694, 226/01703, 227/00100). This holds for area songs and for a plugin's song sent without fades of its own (227/910640); fades a plugin names stay. The next song also starts at once after a silence with a jingle, whether a scene only marks the silence (224/01434) or a plugin sends it, as a magic carpet ride does (227/01858). Verified by server/tests/music.test.cjs. Limits: not listened to in a client. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/net/PlayerSession.ts",
-    "server/src/main/typescript/elvarg/net/packet/PacketSender.ts",
-    "server/tests/music.test.cjs"
-  ]
-}

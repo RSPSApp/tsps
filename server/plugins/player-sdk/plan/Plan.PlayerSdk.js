@@ -611,6 +611,8 @@ const forgetBot = (name) => Plans.forget(name);
 
 /** What the supervisor does when this bot's script fails: `{ max, backoffSeconds }` from its row, its plan or the script's default plan (a plan's `retry`). */
 const retryOf = (username) => Plans.retryOf(username);
+/** The other bots on a bot's row of its run: its team, for the host's briefing. */
+const teamOf = (username) => Plans.teamOf(username);
 
 
 /** sdk.plan.brain.grant(player, { persona, tools, model, limits }): lets a bot's saved script think with a model (sdk.llm). A plan row's `brain` does the same for its bots. */
@@ -650,6 +652,6 @@ module.exports = {
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource, CATEGORIES: Plans.CATEGORIES,
-  expandSetup, rollKit, retryOf, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
+  expandSetup, rollKit, retryOf, teamOf, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
   QUESTION: Triggers.QUESTION, YES: Triggers.YES, NO: Triggers.NO,
 };

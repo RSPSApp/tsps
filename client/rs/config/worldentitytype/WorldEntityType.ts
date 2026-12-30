@@ -2,6 +2,26 @@ import { CacheInfo } from "../../cache/CacheInfo";
 import { ByteBuffer } from "../../io/ByteBuffer";
 import { Type } from "../Type";
 
+/** What a player may do to a boat they are not on (config opcode 24). */
+export const enum WorldEntityInteraction {
+    None = 0,
+    /** Examine only: another player's or your own moored hull. */
+    Examine = 1,
+    All = 2,
+}
+
+/** What a click on a boat you are not on picks (config opcode 23). */
+export const enum WorldEntityPicking {
+    /** The boat, whatever is under the pointer. */
+    Boat = 0,
+    /** Only what is on it. */
+    Contents = 1,
+    /** What is on it, or the boat where that has no menu of its own: its hull and deck. */
+    Hull = 2,
+    /** Nothing. */
+    Nothing = 3,
+}
+
 export class WorldEntityType extends Type {
     basePlane: number;
     baseXOffset: number;
@@ -15,7 +35,13 @@ export class WorldEntityType extends Type {
     actions: (string | null)[];
     idleAnimationId: number;
     spriteId: number;
+    /** The colour of the flat shape drawn instead of a boat that is in the way. */
     sceneTintHsl: number;
+    picking: WorldEntityPicking;
+    /** What may be done to it, and what is on it, from elsewhere. */
+    interaction: WorldEntityInteraction;
+    /** A ship that is nobody's is flattened too when it meets the boat you are on (r243). */
+    flattenOnOwnBoatOverlap: boolean;
 
     constructor(id: number, cacheInfo: CacheInfo) {
         super(id, cacheInfo);
@@ -32,6 +58,9 @@ export class WorldEntityType extends Type {
         this.idleAnimationId = -1;
         this.spriteId = -1;
         this.sceneTintHsl = 39188;
+        this.picking = WorldEntityPicking.Hull;
+        this.interaction = WorldEntityInteraction.All;
+        this.flattenOnOwnBoatOverlap = false;
     }
 
     override decodeOpcode(opcode: number, buffer: ByteBuffer): void {
@@ -78,10 +107,10 @@ export class WorldEntityType extends Type {
                 buffer.readUnsignedShort();
                 break;
             case 23:
-                buffer.readUnsignedByte();
+                this.picking = buffer.readUnsignedByte();
                 break;
             case 24:
-                buffer.readUnsignedByte();
+                this.interaction = buffer.readUnsignedByte();
                 break;
             case 25:
                 this.idleAnimationId = buffer.readUnsignedShort();
@@ -91,6 +120,9 @@ export class WorldEntityType extends Type {
                 break;
             case 27:
                 this.sceneTintHsl = buffer.readUnsignedShort();
+                break;
+            case 28:
+                this.flattenOnOwnBoatOverlap = true;
                 break;
         }
     }

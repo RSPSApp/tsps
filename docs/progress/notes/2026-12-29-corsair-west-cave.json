@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Corsair Curse",
+  "note": "2026-12-29, branch fix/corsair-west-cave: entering the west cave no longer lands the player beside Chief Tess. Verified by server/tests/corsair-curse-west-cave.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/corsair-curse-west-cave.test.cjs"
+  ]
+}

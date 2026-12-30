@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-27, branch fix/heart-of-darkness-urn: searching one of the four ruin urns for its icon now shows the item box \"You find an icon inside the urn.\" with the icon. Before, the box said \"You search the urn and find an icon.\", a line no recording has. The urn also turns into its empty version (vmq3_ruins_fire/water/air/earth_urn_empty, 54480/54483/54486/54489) for the player and changes back 49 ticks later (RSProx 1140, leagues world: air urn ticks 7408-7410; fire urn emptied at 7452 and back at 7501; water urn emptied at 7458 and back at 7507; the same box text in 1695). Ours: the earth urn's empty id comes from its gameval name; no recording empties it. Not tested in game.",
-  "implementedIn": [
-    "server/plugins/quests/hod/Ruins.TheHeartOfDarkness.js",
-    "server/tests/heart-of-darkness-recorded-lines.test.cjs"
-  ]
-}

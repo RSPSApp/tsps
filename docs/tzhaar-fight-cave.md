@@ -233,6 +233,18 @@ rule for a healer letting go, which they do not contradict often enough to chang
   The use and the stats coming back are saved together (`tzhaar:fight-cave-resurrecting`): a logout in those 7 ticks
   restores the stats before its save, and any other save (a restart, the periodic one) restores them at the next login.
 
+## Bots
+
+- `boss_fighter` with `boss: "tztok-jad"` plays all 63 waves with a bow from the middle of the cave
+  (`bot-scripts/boss-fighter/Waves.BotScripts.js`), and packs again at Mor Ul Rek's outer bank. What the monsters use, the
+  order to kill them in and the animations of their blows are `tzhaar/Facts.TzhaarFightCaves.js`, read through
+  `sdk.data.server.bossFight("TzTok-Jad")`.
+- An expert prays by their turns: each monster strikes every 4 ticks from the last blow it was seen to strike, so the prayer
+  up is the one against whoever is next. The average and learner kits keep the hardest hitter's up and die about waves 45 and 31.
+- TzHaar-Ket-Rak's Challenges are `boss: "jaltok-jad"`: he is asked for the hardest challenge the player may enter, and a win
+  is the game's own "Challenge duration" line. An expert puts the prayer against a Jad up for the one tick it counts and
+  protects from the healers' melee in between. Facts: `tzhaarketrak/Facts.TzHaarKetRak.js`.
+
 ## Not covered
 
 - Nothing else here: TzHaar-Mej-Jal's fire cape exchange (8,000 TokKul, or the cape for a 1/200 TzRek-Jad roll) is in

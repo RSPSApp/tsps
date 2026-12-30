@@ -106,6 +106,10 @@ function open(request) {
     player.getPacketSender().sendMessage(MESSAGE.NOT_IRONMAN);
     return;
   }
+  if (Store.unavailable(group.id)) {
+    player.getPacketSender().sendMessage("A plugin needed for your group storage is unavailable.");
+    return;
+  }
   if (allLeaving(group)) {
     player.getPacketSender().sendMessage(MESSAGE.ALL_LEAVING);
     return;

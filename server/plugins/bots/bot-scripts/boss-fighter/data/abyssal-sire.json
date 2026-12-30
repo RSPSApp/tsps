@@ -1,0 +1,10 @@
+{
+  "id": "abyssal-sire",
+  "name": "Abyssal Sire",
+  "npc": "Abyssal Sire",
+  "safeHitpoints": 55,
+  "alwaysLoot": [
+    "Unsired",
+    "Abyssal orphan"
+  ]
+}

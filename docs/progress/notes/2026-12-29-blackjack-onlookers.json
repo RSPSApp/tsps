@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-29, branch fix/blackjack-onlookers: bandits and thugs nearby now count as onlookers for a blackjack knock-out. Verified by server/tests/blackjacking.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/blackjacking.test.cjs"
+  ]
+}

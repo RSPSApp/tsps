@@ -1,3 +1,4 @@
+import { pluginAliases } from "../cache/PluginAliases";
 import { Priority } from "./Priority";
 
 /**
@@ -14,11 +15,11 @@ export class Animation {
     public delay: number;
     public priority: Priority;
 
-    constructor(id: number);
-    constructor(id: number, delay: number);
-    constructor(id: number, priority: Priority);
-    constructor(id: number, delayOrPriority?: number | Priority) {
-        this.id = id;
+    constructor(id: number | string);
+    constructor(id: number | string, delay: number);
+    constructor(id: number | string, priority: Priority);
+    constructor(id: number | string, delayOrPriority?: number | Priority) {
+        this.id = typeof id === "string" ? pluginAliases.resolve("seq", id) : id;
         if (
             delayOrPriority === Priority.LOW ||
             delayOrPriority === Priority.MEDIUM ||

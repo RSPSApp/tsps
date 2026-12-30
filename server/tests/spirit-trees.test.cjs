@@ -37,6 +37,8 @@ before(async () => {
     onInterfaceActionClick() {},
     onCustomEvent() {},
     onPlayerLogin: (hook) => { loginHook = hook; },
+    onPlayerLogout() {},
+    onServerShutdown() {},
     emitCustomEvent: (name, request) => {
       if (name === "spirit-trees:grown") request.patches.push(...grown);
       if (name === "spirit-trees:travelled") travelled.push(request);
@@ -55,11 +57,20 @@ function traveller(at) {
   player.setLocation(new core.Location(...at));
   const ticks = [[]];
   const log = (entry) => ticks[ticks.length - 1].push(entry);
+  const mounts = new Map();
   const sender = new Proxy({}, {
     get: (target, key) => {
       if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${JSON.stringify(args)}`), sender);
-      if (key === "sendSubInterface") return (uid, id) => (log(`open ${id}`), sender);
-      if (key === "closeSubInterface") return (uid) => (log(`close ${uid >>> 16}:${uid & 0xffff}`), sender);
+      if (key === "sendSubInterface") return (uid, id) => (mounts.set(uid, { targetUid: uid, groupId: id }), log(`open ${id}`), sender);
+      if (key === "getSubInterfaceAt") return (uid) => mounts.get(uid);
+      if (key === "closeSubInterface") return (uid) => (mounts.delete(uid), log(`close ${uid >>> 16}:${uid & 0xffff}`), sender);
+      if (key === "closeSubInterfaceMount") return (m) => {
+        if (!m || mounts.get(m.targetUid) !== m) return false;
+        mounts.delete(m.targetUid);
+        log(`close ${m.targetUid >>> 16}:${m.targetUid & 0xffff}`);
+        return true;
+      };
+      if (key === "isBusyModal") return () => false;
       if (key === "sendChatboxInterface") return (id) => (log(`chatbox ${id}`), sender);
       if (key === "sendString") return (text, uid) => (log(`text ${uid >>> 16}:${uid & 0xffff} ${text}`), sender);
       if (key === "sendTypedMessage") return (type, text) => (log(`chat ${type} ${text}`), sender);
@@ -280,12 +291,12 @@ test("every landing tile can be stood on", () => {
   }
 });
 
-test("a Magic Mushtree opens its interface with the four names, and crawls to the chosen one", () => {
+test("a Magic Mushtree opens its interface with discovered names and Not yet found, and crawls to the chosen one", () => {
   const visit = traveller([3760, 3758, 0]);
   MagicMushtrees._test.useMushtree({ player: visit.player, object: tree(3758, 3756) });
   assert.deepEqual(visit.ticks[0].filter((line) => line.startsWith("text")), [
-    "text 608:5 <col=8f8f8f>1.</col> House on the Hill", "text 608:9 <col=8f8f8f>2.</col> Verdant Valley",
-    "text 608:13 <col=8f8f8f>3.</col> Sticky Swamp", "text 608:17 <col=8f8f8f>4.</col> Mushroom Meadow",
+    "text 608:5 <col=8f8f8f>1.</col> Not yet found", "text 608:9 <col=8f8f8f>2.</col> Verdant Valley",
+    "text 608:13 <col=8f8f8f>3.</col> Not yet found", "text 608:17 <col=8f8f8f>4.</col> Not yet found",
   ]);
   choose(visit, 608, 8, 0);
   assert.deepEqual(visit.ticks[0].slice(-1), ["message You are already at that Magic Mushtree."], "Verdant Valley is this one");
@@ -295,12 +306,24 @@ test("a Magic Mushtree opens its interface with the four names, and crawls to th
   MagicMushtrees._test.useMushtree({ player: visit.player, object: tree(3674, 3871) });
   assert.equal(MagicMushtrees._test.discovered(visit.player, 3), true);
   assert.equal(visit.player.getAttribute(MagicMushtrees._test.DISCOVERED_ATTRIBUTE), 0b1010, "Verdant Valley and Mushroom Meadow");
+  assert.deepEqual(visit.ticks[0].filter((line) => line.startsWith("text")).slice(-4), [
+    "text 608:5 <col=8f8f8f>1.</col> Not yet found", "text 608:9 <col=8f8f8f>2.</col> Verdant Valley",
+    "text 608:13 <col=8f8f8f>3.</col> Not yet found", "text 608:17 <col=8f8f8f>4.</col> Mushroom Meadow",
+  ]);
   MagicMushtrees._test.useMushtree({ player: visit.player, object: tree(3758, 3756) });
   visit.ticks.length = 0;
   visit.nextTick();
   assert.equal(choose(visit, 608, 16, 0), true, "Mushroom Meadow");
   runTicks(visit, 6);
-  assert.deepEqual(visit.ticks, [["anim 844", "sound 2266", "open 174", "close 161:16", "restore chat input"], [], [], ["move 3676,3871,0"], ["open 174"], [], ["close 161:1"]]);
+  assert.deepEqual(visit.ticks, [
+    ["varbit 12393=1", "anim 844", "restore chat input", "sound 2266", "text 174:4 ", "open 174", "close 161:16"],
+    [],
+    [],
+    ["move 3676,3871,0", "anim 65535"],
+    ["varbit 12393=0", "anim 65535", "text 174:4 ", "open 174"],
+    [],
+    ["close 161:1"],
+  ]);
 });
 
 test("Talk-to: the tree greets the player, then the menu opens", () => {

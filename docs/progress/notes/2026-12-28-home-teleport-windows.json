@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Spell teleports",
-  "note": "2026-12-28, branch fix/home-teleport-landing-chat: a window, menu or prompt open as the home teleport is cast closes on the click's own tick, as live does (rsprox 241/911576 t22053, 242/911853 t291), and one opened since the cast locked closes at the landing. Before, it stayed up through the cast. A refused cast closes nothing and the admin panel stays. Demonic Pacts' home teleport to Yama's Lair does the same. Ours: the close at the landing, as no recording shows a window opened that late. Verified by server/tests/home-teleport-landing-chat.test.cjs. Not tried in a live client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/combat/HomeTeleportSequence.js",
-    "server/plugins/modes/leagueareas/HomeTeleport.LeagueAreaUnlocks.js",
-    "server/tests/home-teleport-landing-chat.test.cjs"
-  ]
-}

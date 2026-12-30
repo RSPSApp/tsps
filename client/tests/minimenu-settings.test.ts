@@ -5,6 +5,7 @@ import {
     MINIMENU_BLOCK_ENTITY,
     MINIMENU_BLOCK_EXAMINE,
     MINIMENU_BLOCK_PLAYER,
+    MINIMENU_BLOCK_WALK,
 } from "../ui/menu/minimenuFilters";
 import {
     drawChooseOptionMenu,
@@ -54,6 +55,10 @@ assert.ok(noPlayer.includes("Talk-to"));
 const noExamine = options(modes(MINIMENU_BLOCK_EXAMINE));
 assert.ok(!noExamine.includes("Examine"));
 assert.ok(noExamine.includes("Talk-to") && noExamine.includes("Take"));
+
+const noWalk = options(modes(MINIMENU_BLOCK_WALK));
+assert.ok(!noWalk.includes("Walk here"), "tile highlighting and the walk filter leave Walk here out");
+assert.ok(noWalk.includes("Talk-to") && noWalk.includes("Follow (player)"));
 
 // Minimenu options: the start entry and spacing are game options 13 and 14 (scripts 7458-7460),
 // the scrollbar the client's scroll flag (script 728).

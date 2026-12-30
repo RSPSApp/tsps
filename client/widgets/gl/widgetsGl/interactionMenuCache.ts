@@ -21,7 +21,7 @@ type WidgetMenuDeriveCacheEntry = {
     actionsKey: string;
     hasOnOpArray: boolean;
     hasOnOpHandler: boolean;
-    entries: Array<{ option: string; target?: string }>;
+    entries: Array<{ option: string; optionText?: string; target?: string }>;
 };
 
 type WidgetInteractionSnapshot = {
@@ -213,7 +213,7 @@ export function deriveMenuEntriesForWidgetCached(
     w: any,
     getWidgetFlags?: (w: any) => number,
     getWidgetOpMask?: (w: any) => number,
-): Array<{ option: string; target?: string }> {
+): Array<{ option: string; optionText?: string; target?: string }> {
     const selectionEntries = getSelectionTargetEntries(w);
     if (selectionEntries) return selectionEntries;
     const uid = typeof w?.uid === "number" ? w.uid | 0 : 0;

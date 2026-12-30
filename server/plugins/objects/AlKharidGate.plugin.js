@@ -106,6 +106,15 @@ function interceptGate(event) {
   startGuardDialogue(event.player, event.object);
 }
 
+/** The captured free-passage line (rsprox 1318 rev 223, t1924), which the dump words differently. */
+const FREE_PASS_CAPTURED = "You may pass for free! You are a friend of Al Kharid.";
+function guardLine(request) {
+  if (!BORDER_GUARD_IDS.has(request.npcId)) return;
+  if (typeof request.text === "string" && request.text.startsWith("You may pass for free")) {
+    request.text = FREE_PASS_CAPTURED;
+  }
+}
+
 function answerCondition({ player, npcId, text }) {
   if (!BORDER_GUARD_IDS.has(npcId)) return null;
   const value = String(text).toLowerCase();
@@ -135,10 +144,23 @@ function payToll({ player, object }) {
   crossGate(player, gateTile(object), { fromClick: true });
 }
 
+/** The gate tile nearest a guard who was talked to (no gate click remembered one). */
+function gateNearGuard(npc) {
+  if (!npc) return null;
+  const at = npc.getLocation();
+  for (let dy = 0; dy <= 3; dy++) for (const dir of dy === 0 ? [0] : [-dy, dy]) {
+    for (const dx of [0, -1, 1]) {
+      const probe = new core.Location(at.getX() + dx, at.getY() + dir, at.getZ());
+      for (const id of GATE_LEAF_IDS) if (core.MapObjects.get(id, probe, null)) return gateTile({ getLocation: () => probe });
+    }
+  }
+  return null;
+}
+
 function handleDialogueAction(event) {
   if (!BORDER_GUARD_IDS.has(event.npcId)) return;
   if (event.stepId === PAY_AND_CROSS_STEP) {
-    const gate = rememberedGate(event.player);
+    const gate = rememberedGate(event.player) ?? gateNearGuard(event.npc);
     if (!gate || !canCross(event.player, gate)) return;
     if (!tryPay(event.player)) return;
     event.player.setAttribute(GATE_ATTRIBUTE, null);
@@ -148,8 +170,8 @@ function handleDialogueAction(event) {
     return;
   }
   if (event.stepId === FREE_CROSS_STEP) {
-    const gate = rememberedGate(event.player);
-    if (!gate || !atGate(event.player.getLocation(), gate)) return;
+    const gate = rememberedGate(event.player) ?? gateNearGuard(event.npc);
+    if (!gate || !canCross(event.player, gate)) return;
     event.player.setAttribute(GATE_ATTRIBUTE, null);
     event.handled = true;
     event.end = false;
@@ -295,5 +317,6 @@ module.exports = {
     registry.onObjectInteraction("Gate", { "Pay-toll(10gp)": payToll });
     registry.onNpcDialogueCondition(answerCondition);
     registry.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+    registry.onCustomEvent("npc-dialogue:line", guardLine);
   },
 };

@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-27, branch parity/quests-meiyerditch-cave-shortcut: the 93 Agility cave from the tunnel under The Hollows into the Meiyerditch Laboratories can be entered, as recorded (rsprox 1632, 1636): it did nothing when clicked, and neither did the cleared strange wall at its other end. Until that wall's rubble is cleared the cave plays its recorded dead end. The three caves ask for Darkness of Hallowvale (Wiki), no longer for Sins of the Father. Not recorded: the way back and the quest's refusal line. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/agility/shortcuts/MeiyerditchCave.Agility.js",
-    "server/tests/meiyerditch-cave-shortcut.test.cjs"
-  ]
-}

@@ -1,0 +1,312 @@
+// Real object, NPC and chatbox packets in the furnace room.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { send, widget, each, AWAY, CLICKS, OTHER_BOXES, readyToTeleport } = require("./helpers/tears-of-guthix-interrupts.cjs");
+
+before(() => h.setup([[1940, 4963], [3222, 3218]], { definitions: true }));
+after(h.teardown);
+
+const sender = f => f.player.getPacketSender();
+const choose = (f, childIndex) => send(f, { type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex });
+const amount = (f, amount) => send(f, { type: "dialogue_amount", amount });
+const coins = f => f.player.getInventory().getAmount(995);
+const coffer = f => h.clickObject(f, 29330, [1946, 4957]);
+
+function smith(t, balance = 0, at = [1945, 4957, 0]) {
+  const state = { coffer: balance, ores: { 453: 10 } };
+  const f = h.actor(t, { at, attributes: { "blast-furnace": state } });
+  f.state = state;
+  f.player.getInventory().adds(995, 676598);
+  h.ticks(f, 2);
+  f.scripts = [];
+  const script = sender(f).sendClientScript.bind(sender(f));
+  sender(f).sendClientScript = (...args) => {
+    f.scripts.push(args);
+    return script(...args);
+  };
+  return f;
+}
+
+test("empty coffer, carried balance, deposit receipt and bank click (aaf0f478 t65-81)", async t => {
+  const f = smith(t);
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "Deposit coins.|Cancel");
+  await choose(f, 2);
+  assert.equal(sender(f).hasInputPrompt(), false);
+  await coffer(f);
+  await choose(f, 1);
+  assert.deepEqual(f.scripts.find(([id]) => id === 108), [108, "Deposit how much? (676,598 coins)"]);
+  await amount(f, 20000);
+  assert.equal(coins(f), 656598);
+  assert.equal(f.state.coffer, 20000);
+  assert.equal(h.shown(f)?.text, "The coffer now contains 20,000 coins.");
+  assert.ok(f.scripts.some(([id, arg]) => id === 6665 && arg === 1));
+  assert.ok(f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2115));
+  assert.ok(f.calls.some(c => c.name === "sendItemOnInterfaces" &&
+    c.args[0] === ((193 << 16) | 1) && c.args[1] === 1001 && c.args[2] === 400));
+  await h.dispatch(f, { type: "object_option", id: 26707, x: 1948, y: 4956, clickType: 1 });
+  assert.equal(sender(f).getChatboxGroupId(), -1);
+  for (let i = 0; i < 8 && f.player.getInterfaceId() !== 12; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 12);
+});
+
+test("withdraw quotes the remaining coffer balance when selected", async t => {
+  const f = smith(t, 30000);
+  await coffer(f);
+  h.tick(f);
+  const balance = f.state.coffer;
+  await choose(f, 2);
+  assert.deepEqual(f.scripts.find(([id]) => id === 108), [108, `Withdraw how much? (${balance.toLocaleString("en-US")} coins)`]);
+  await amount(f, 100);
+  assert.equal(coins(f), 676698);
+  assert.equal(f.state.coffer, balance - 100);
+});
+
+const paths = ["coffer", "deposit", "withdraw", "pot", "destroy", "pay"];
+const target = (162 << 16) | 568;
+
+async function open(f, path) {
+  if (path === "pay") {
+    f.foreman ??= h.spawn(f, 2923, [1944, 4957, 0]);
+    await h.talk(f, f.foreman, 3);
+    assert.equal(h.shown(f)?.text, "Yes|No");
+  } else if (path === "destroy" || path === "pot") {
+    await h.clickObject(f, 9098, [1942, 4963]);
+    assert.equal(h.shown(f)?.title, "Melting pot");
+    if (path === "destroy") {
+      await choose(f, 2);
+      assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
+    }
+  } else {
+    await coffer(f);
+    assert.match(h.shown(f)?.text, /Withdraw coins/);
+    if (path !== "coffer") {
+      await choose(f, path === "deposit" ? 1 : 2);
+      assert.ok(f.player.getEnteredAmountAction());
+    }
+  }
+}
+
+const actor = (t, path) => smith(t, 30000, ["destroy", "pot"].includes(path) ? [1941, 4963, 0] : undefined);
+const numeric = path => ["deposit", "withdraw"].includes(path);
+const reply = (f, path) => numeric(path) ? amount(f, 100) : choose(f, path === "pot" ? 2 : 1);
+const assets = f => [coins(f), f.state.coffer, f.state.ores[453], f.state.permitUntil];
+
+async function stale(f, path, label) {
+  const before = assets(f);
+  await reply(f, path);
+  assert.deepEqual(assets(f), before, label);
+  assert.ok(f.player.getEnteredAmountAction() == null, label);
+  assert.notEqual(h.shown(f)?.title, "Destroy all ore in the furnace?", label);
+}
+
+function force(f) {
+  f.player.setForceMovement(new h.core.ForceMovement(
+    f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
+}
+
+const exits = {
+  ...AWAY, ...CLICKS, force,
+  finished: f => { force(f); f.player.setForceMovement(null); },
+  logout: f => f.player.onLogout(),
+  shutdown: () => h.PM.emitServerShutdown({}),
+  bank: f => f.player.getBank(0).open(),
+  modal: f => sender(f).sendSubInterface((161 << 16) | 16, 392, 0),
+  remount: f => sender(f).sendSubInterface(target, 219, 0),
+  statement: OTHER_BOXES["a statement"],
+  creation: f => sender(f).sendCreationMenu(new h.core.CreationMenu("Other", [952], { execute() {} })),
+};
+
+for (const path of paths) {
+  test(path + " rejects stale replies without closing replacements", async () => {
+    for (const [name, leave] of Object.entries(exits)) await each(async t => {
+      const f = actor(t, path);
+      if (name.includes("teleport")) readyToTeleport(f);
+      await open(f, path);
+      await leave(f);
+      const replacement = sender(f).getSubInterfaceAt(target);
+      await stale(f, path, name);
+      if (["remount", "statement", "creation"].includes(name)) {
+        assert.ok(replacement);
+        assert.equal(sender(f).getSubInterfaceAt(target), replacement);
+      }
+      if (name === "bank") assert.equal(f.player.getInterfaceId(), 12);
+      if (name === "modal") assert.equal(sender(f).getSubInterfaceAt((161 << 16) | 16)?.groupId, 392);
+      if (name === "shutdown") await open(f, path);
+    });
+  });
+
+  test(path + " leaves held and same-turn answers alone and can reopen", async () => {
+    for (const held of [true, false]) for (const number of [true, false]) await each(async t => {
+      const f = actor(t, path);
+      await open(f, path);
+      let received;
+      const action = { execute: value => { received = value; } };
+      if (number) {
+        f.player.setEnteredAmountAction(action);
+        sender(f).sendEnterAmountPrompt("How many?");
+      } else {
+        f.player.setEnteredSyntaxAction(action);
+        sender(f).sendEnterInputPrompt("Who?");
+      }
+      if (held) h.tick(f);
+      if (number) await amount(f, 7);
+      else await send(f, { type: "dialogue_input", value: "test" });
+      assert.equal(received, number ? 7 : "test");
+      await stale(f, path, "covered");
+      await open(f, path);
+    });
+  });
+
+  test(path + " remains usable after clicking Inventory with coins in it", async t => {
+    const f = actor(t, path);
+    await open(f, path);
+    assert.equal(coins(f), 676598);
+    await send(f, widget(161, 62));
+    h.tick(f);
+    await reply(f, path);
+    if (path === "pay") {
+      assert.ok(f.state.permitUntil > Date.now());
+      assert.equal(coins(f), 674098);
+    }
+    if (path === "destroy") assert.deepEqual(f.state.ores, {});
+    if (path === "pot") assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
+    if (path === "coffer") assert.ok(f.player.getEnteredAmountAction());
+    if (numeric(path)) assert.equal(coins(f), path === "deposit" ? 676498 : 676698);
+  });
+}
+
+const foremanChoices = ["What?", "Can I use the furnace to smelt ore?", "I don't have level 60.", "Okay."];
+
+async function reachForemanQuestion(t, stop) {
+  const f = smith(t);
+  await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]));
+  for (const choice of foremanChoices) {
+    for (let i = 0; i < 8 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+    const options = h.shown(f)?.text.split("|") ?? [];
+    assert.ok(options.includes(choice), JSON.stringify(options));
+    const index = options.indexOf(choice) + 1;
+    if (choice === stop) return { f, index };
+    await choose(f, index);
+    h.tick(f);
+  }
+}
+
+for (const stop of foremanChoices) {
+  test("Talk-to preserves an immediate replacement at " + stop, async t => {
+    const { f, index } = await reachForemanQuestion(t, stop);
+    const before = assets(f);
+    const s = sender(f);
+    s.withChatboxOwner({}, () => s.sendChatboxInterface(219, true));
+    const replacement = s.getSubInterfaceAt(target);
+    mainWindow(f, false);
+    await choose(f, index);
+    checkWindow(f, false);
+    assert.equal(s.getSubInterfaceAt(target), replacement);
+    assert.deepEqual(assets(f), before);
+  });
+
+  test("a new question gets its first reply after Talk-to at " + stop, async t => {
+    const { f } = await reachForemanQuestion(t, stop);
+    const before = assets(f);
+    let answered = false;
+    h.PM.createApi("OtherQuestion").sendMultiChatboxPrompt(f.player, "Other?", "Yes", () => { answered = true; }, "No", () => {});
+    await choose(f, 1);
+    assert.equal(answered, true);
+    assert.deepEqual(assets(f), before);
+  });
+}
+
+test("the fee through Talk-to stays scoped through successive lines and choices", async t => {
+  for (const stop of [false, true]) {
+    const f = smith(t);
+    await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]));
+    for (const choice of foremanChoices) {
+      for (let i = 0; i < 8 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+      const options = h.shown(f)?.text.split("|") ?? [];
+      assert.ok(options.includes(choice), JSON.stringify(options));
+      if (stop && choice === "Okay.") h.PM.emitServerShutdown({});
+      await choose(f, options.indexOf(choice) + 1);
+      h.tick(f);
+    }
+    for (let i = 0; i < 4 && h.shown(f)?.who === "PLAYER"; i++) await h.continueLine(f);
+    assert.equal(coins(f), stop ? 676598 : 674098);
+    assert.equal(f.state.permitUntil > Date.now(), !stop);
+  }
+});
+
+test("another 219 question owns its first reply, even over a coffer amount", async () => {
+  for (const path of paths) await each(async t => {
+    const f = actor(t, path);
+    await open(f, path);
+    let answered = false;
+    h.PM.createApi("OtherQuestion").sendMultiChatboxPrompt(f.player, "Other?", "Yes", () => { answered = true; }, "No", () => {});
+    const before = assets(f);
+    await choose(f, 1);
+    assert.equal(answered, true);
+    assert.deepEqual(assets(f), before);
+    assert.ok(f.player.getEnteredAmountAction() == null);
+  });
+});
+
+const PRAYERS = 541, THICK_SKIN = 9, QUICK_PRAYER = 4;
+const actions = {
+  prayer: widget(PRAYERS, THICK_SKIN),
+  "quick prayer": widget(PRAYERS, QUICK_PRAYER),
+  "direct emote": { type: "emote", index: 0, loop: false },
+};
+
+function mainWindow(f, closed) {
+  sender(f).sendInterface(392);
+  sender(f).setBusyModal(true);
+  assert.equal(f.player.getInterfaceId(), 392);
+  assert.ok(sender(f).isBusyModal());
+  if (closed) {
+    f.player.setInterfaceId(-1);
+    sender(f).setBusyModal(false);
+  }
+}
+
+function checkWindow(f, closed) {
+  assert.equal(f.player.getInterfaceId(), closed ? -1 : 392);
+  assert.equal(sender(f).isBusyModal(), !closed);
+}
+
+for (const path of paths) {
+  for (const closed of [false, true]) test(path + " rejects an unrendered " + (closed ? "closed" : "open") + " window", async t => {
+    const f = actor(t, path);
+    f.player.setPlayerBot(true);
+    assert.ok(f.player.isUnwatchedBot());
+    await open(f, path);
+    mainWindow(f, closed);
+    await stale(f, path, "main window");
+    checkWindow(f, closed);
+  });
+
+  if (numeric(path)) {
+    for (const [name, packet] of Object.entries(actions)) test(path + " expires on " + name, async t => {
+      const f = actor(t, path);
+      await open(f, path);
+      await send(f, packet);
+      await stale(f, path, name);
+      await open(f, path);
+      await reply(f, path);
+      assert.equal(coins(f), path === "deposit" ? 676498 : 676698);
+    });
+  } else {
+    for (const direct of [false, true]) test(path + " preserves a 219 " + (direct ? "remount" : "owner change") + " and main window", async t => {
+      const f = actor(t, path);
+      await open(f, path);
+      if (direct) sender(f).sendSubInterface(target, 219, 0);
+      else sender(f).withChatboxOwner({}, () => sender(f).sendChatboxInterface(219, true));
+      const replacement = sender(f).getSubInterfaceAt(target);
+      mainWindow(f, false);
+      const before = assets(f);
+      await choose(f, 1);
+      assert.deepEqual(assets(f), before);
+      checkWindow(f, false);
+      assert.equal(sender(f).getSubInterfaceAt(target), replacement);
+    });
+  }
+}

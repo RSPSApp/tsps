@@ -1,0 +1,29 @@
+{
+  "item": "Clues, achievements & collections/Elite clues",
+  "note": "2026-12-29, branch fix/sherlock-item-on-refusal: using a non-clue item on Sherlock now gets his dismissal, \"That's nice, but.... I don't really need one of those.\" (chatquiz1), as recorded (rsprox 1036 rev235 tick 1060: a spade used on Sherlock, the line the same tick). Clue scrolls are not refused: they are shown by talking to him. Verified by server/tests/treasure-trails-sherlock-item.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Skills.TreasureTrails.js",
+    "server/tests/treasure-trails-sherlock-item.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "sherlock-item-on-refusal",
+        "name": "Non-clue items used on Sherlock are dismissed",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "235/1036",
+            "visibility": "local",
+            "revision": 235,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": ["Spade used on Sherlock: one dialogue line with chatquiz1 chathead on the click tick (t1060)."]
+          }
+        ],
+        "notes": "Skills.TreasureTrails registers onItemOnNpc for Sherlock: items outside the clue-scroll id set (every tier's catalogue step clue items) play the line; clue scrolls fall through to the usual talk-to handling."
+      }
+    ]
+  }
+}

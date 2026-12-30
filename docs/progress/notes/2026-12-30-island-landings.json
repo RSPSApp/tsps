@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-30, branch fix/drumstick-isle-landing: disembarking at Drumstick Isle and Ynysdail puts the player on the island; they landed in the sea and inside a rock. No recording covers either landing: they are the nearest land to the mooring point that is not shut in, and at Ynysdail the tile the small key is dug up on (\"dig where you dock\"). Verified by server/tests/sailing-island-landings.test.cjs and server/tests/sailing-moorings.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/sailing-island-landings.test.cjs"]
+}

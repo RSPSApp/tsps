@@ -14,7 +14,7 @@ type CachedClickTarget = {
     rect: { x: number; y: number; w: number; h: number };
     priority: number;
     hoverText?: string;
-    primaryOption?: { option: string; target?: string };
+    primaryOption?: { option: string; optionText?: string; target?: string };
     /**
      * number of minimenu options for this hover target (including Cancel).
      * Used by CS2 minimenu_* opcodes via ClientOps snapshot logic.

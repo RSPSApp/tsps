@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Prayer",
-  "note": "2026-12-29, branch fix/augury-scroll-presentation: confirming Learn Augury plays read sequence 7403, sound 2655 and opens the prayer tab without adding a graphic. Introduction and Cancel stay silent; consumption, unlock and refusal paths are unchanged. Native inventory/dialogue checks, real packet encoding and decoding, and actor-update projection validate the implementation. Active cache entries verify the identifiers. Normal-world presentation parity, rendering and audible playback remain unverified; task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/PrayerUnlocks.plugin.js",
-    "server/tests/prayer-deadeye-mystic-vigour.test.cjs"
-  ]
-}

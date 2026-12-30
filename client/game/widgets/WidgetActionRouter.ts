@@ -22,10 +22,12 @@ import {
     buildWidgetActionPayload,
     inferWidgetOpId,
     isCombatSkillWidgetAction,
+    resolveActionWidget,
     resolveTransmitFlagWidget,
     type WidgetActionEvent,
 } from "./widgetActionPayload";
 import { handleTradeWidgetAction, type WidgetActionTradeDeps } from "./widgetActionTrade";
+import { isNpcTagHotkeyWidget, toggleNpcHighlights } from "../menu/ClientOwnedOps";
 
 export type { WidgetActionEvent } from "./widgetActionPayload";
 
@@ -105,6 +107,11 @@ export class WidgetActionRouter {
         let w = resolveDynamicChildForAction(widgetManager, event.widget, event.slot);
         if (w !== event.widget) {
             event = { ...event, widget: w, slot: (w.childIndex ?? event.slot) as any };
+        }
+        const actionWidget = resolveActionWidget(widgetManager, w);
+        if (actionWidget !== w) {
+            w = actionWidget;
+            event = { ...event, widget: w };
         }
         const groupId = w?.groupId ?? w?.uid >>> 16;
         const childId =
@@ -297,6 +304,12 @@ export class WidgetActionRouter {
                 if (handler) {
                     this.deps.executeScriptListener(event.widget, handler, eventContext);
                 }
+            }
+
+            // 7423 handles the tagging hotkey's tap, not Show / Hide tagged NPCs.
+            if ((opIndex | 0) === 2 && isNpcTagHotkeyWidget(event.widget)) {
+                const osrsClient = (widgetManager as any)?.osrsClient;
+                if (osrsClient) toggleNpcHighlights({ osrsClient });
             }
         }
 

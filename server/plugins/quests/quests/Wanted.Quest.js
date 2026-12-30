@@ -8,7 +8,7 @@
  * the Solus fight and the completion hand-in. Sir Amik, Sir Tiffy and Lord
  * Daquarius are all Talk-to'd through quest-scoped name hooks (the same pattern
  * My Arm's Big Adventure uses for Burntmeat): while this quest is active the
- * Wanted page is played explicitly with startTranscript so Black Knights'
+ * Wanted page is played explicitly with its own talk (Talk.Wanted.js) so Black Knights'
  * Fortress / Recruitment Drive selectors and the shared id-index pages cannot
  * shadow it; when the quest is not active the hooks return false and those
  * other conversations run untouched.
@@ -80,7 +80,8 @@
  */
 module.exports = function registerWantedQuest(api) {
   const { ItemIdentifiers, NpcIdentifiers, Skill } = api.core;
-  const { loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { afterCompletionScroll, loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const talks = require("../wanted/Talk.Wanted")(api);
 
   const PAGE = "Wanted!";
   const VARP_WANTED = 571; // "quest_wanted"
@@ -808,36 +809,40 @@ module.exports = function registerWantedQuest(api) {
     return variant ? wantedVariant(variant) : null;
   }
 
+  /** Plays a variant as a talk that ends when its player is taken away (Talk.Wanted.js). */
+  function talk(player, npcId, variant, { page = PAGE, select, npc } = {}) {
+    return talks.play(player, npcId, variant, { page, select, npc }) || startTranscript(api, player, npcId, page, variant, select, npc);
+  }
+
   /** Plays a claimed Talk-to; false leaves the NPC to the other plugins. */
-  function playClaimedVariant(player, npcId, variant) {
+  function playClaimedVariant({ player, npcId, npc }, variant) {
     if (!variant) return false;
-    if (!startTranscript(api, player, npcId, PAGE, variant)) return false;
+    if (!talk(player, npcId, variant, { npc })) return false;
     return undefined;
   }
 
   function talkToAmik(event) {
-    const { player, npcId } = event;
+    const { player } = event;
     if (!quest.isStarted(player) || quest.isComplete(player)) return false;
-    return playClaimedVariant(player, npcId, amikVariantKey(player));
+    return playClaimedVariant(event, amikVariantKey(player));
   }
 
   function talkToTiffy(event) {
-    const { player, npcId } = event;
+    const { player } = event;
     if (quest.isComplete(player)) return false;
     if (quest.getStage(player) === 0) return false;
-    return playClaimedVariant(player, npcId, tiffyVariantKey(player));
+    return playClaimedVariant(event, tiffyVariantKey(player));
   }
 
   function talkToDaquarius(event) {
-    const { player, npcId } = event;
-    return playClaimedVariant(player, npcId, daquariusVariantKey(player));
+    return playClaimedVariant(event, daquariusVariantKey(event.player));
   }
 
   function talkToMage({ player, npcId, npc }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_FUR || stage > STAGE_MAGE_DEAL) return false;
     if (npcId !== WILDERNESS_MAGE_NPC_ID) return false;
-    return startTranscript(api, player, npcId, "Mage of Zamorak", "standard-dialogue-wilderness", undefined, npc);
+    return talk(player, npcId, "standard-dialogue-wilderness", { page: "Mage of Zamorak", npc });
   }
 
   function mageDealMenu([menu]) {
@@ -858,8 +863,7 @@ module.exports = function registerWantedQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_FUR || stage > STAGE_MAGE_DEAL) return;
     // Temple of the Eye claims this same Talk-to, even after completion.
-    event.handled = startTranscript(api, player, npcId, PAGE, V_MAGE,
-      stage === STAGE_MAGE_DEAL ? mageDealMenu : undefined, npc);
+    event.handled = talk(player, npcId, V_MAGE, { select: stage === STAGE_MAGE_DEAL ? mageDealMenu : undefined, npc });
   }
 
   function openOtherMageTopics(event) {
@@ -1043,7 +1047,7 @@ module.exports = function registerWantedQuest(api) {
       const previous = event.after;
       event.after = () => {
         previous?.();
-        startTranscript(api, player, npcId, PAGE, V_AMIK_SQUIRE, undefined, event.npc);
+        talk(player, npcId, V_AMIK_SQUIRE, { npc: event.npc });
       };
     }
     if (npcId === SAVANT_NPC_ID && text === "So I should try a scan here in Canifis?" && quest.getStage(player) === STAGE_HUNT
@@ -1142,6 +1146,12 @@ module.exports = function registerWantedQuest(api) {
     if (text === "something else." && event.npc) openOtherMageTopics(event);
   }
 
+  /** What Sir Amik says once the hat is his. */
+  function afterTheHat(steps) {
+    const withHat = steps.find((step) => step.id === "OUdNKz").steps;
+    return withHat.slice(withHat.findIndex((step) => step.id === "iDVsvn") + 1);
+  }
+
   function handleDialogueAction(event) {
     const { player, npcId, stepId } = event;
     if (!player) return;
@@ -1156,16 +1166,23 @@ module.exports = function registerWantedQuest(api) {
       // existing Wanted! offer without replaying another copy of that menu.
       event.handled = true;
       event.end = true;
-      startTranscript(api, player, npcId, PAGE, V_TIFFY_START, (steps) =>
+      talk(player, npcId, V_TIFFY_START, { npc: event.npc, select: (steps) =>
         steps.find((step) => step.type === "choice")?.options
-          ?.find((option) => option.text === "Do you have any jobs for me yet?")?.steps ?? [], event.npc);
+          ?.find((option) => option.text === "Do you have any jobs for me yet?")?.steps ?? [] });
       return;
     }
     if (npcId === SIR_AMIK_VARZE_NPC_ID && stepId === "iDVsvn") { // "Congratulations! Quest complete!"
+      // Live says nothing under the scroll: he goes on, on the tick the player closes it (recording 8f6aed1f, ticks 1714-1716).
+      // Without the hat nothing is completed, and he says nothing more.
       event.handled = true;
+      event.end = true;
       if (quest.getStage(player) >= STAGE_DEFEATED && hasHat(player) && !quest.isComplete(player)) {
         player.getInventory().deleteNumber(SOLUSS_HAT_ITEM_ID, 1);
         quest.complete(player);
+        const still = talks.waiting(player);
+        afterCompletionScroll(player, () => {
+          if (still()) talk(player, npcId, V_AMIK_DONE, { select: afterTheHat, npc: event.npc });
+        });
       }
       return;
     }
@@ -1191,14 +1208,14 @@ module.exports = function registerWantedQuest(api) {
       writeVarbit(player, MISSION_VARBIT[mission], 0);
       writeVarbit(player, MISSION_VARBIT[mission] + 1, 0);
     }
-    later(player, 1, () => startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_CANIFIS_CALL));
+    later(player, 1, () => talk(player, SAVANT_NPC_ID, V_SAVANT_CANIFIS_CALL));
   }
 
+  /** Unless something has taken or moved the player in the meantime, or is open. */
   function later(player, ticks, callback) {
     const { CountdownTask, TaskManager } = api.core;
-    TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (player.isRegistered?.() !== false) callback();
-    }));
+    const still = talks.waiting(player);
+    TaskManager.submit(new CountdownTask(player, ticks, () => { if (still()) callback(); }));
   }
 
   /** The mission the scene at `position` points at next: a random one at 1/3/5, fixed otherwise. */
@@ -1251,7 +1268,7 @@ module.exports = function registerWantedQuest(api) {
 
   /** A failed scan: one of Savant's ten answers, two ticks after the scan (capture ticks 2578-2580). */
   function failScan(player) {
-    later(player, 2, () => startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_FAILING));
+    later(player, 2, () => talk(player, SAVANT_NPC_ID, V_SAVANT_FAILING));
   }
 
   function handleScan(player) {
@@ -1299,24 +1316,24 @@ module.exports = function registerWantedQuest(api) {
     }
     if (stage === STAGE_COMMORB) {
       quest.setStage(player, STAGE_CONTACTED);
-      startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_FIRST);
+      talk(player, SAVANT_NPC_ID, V_SAVANT_FIRST);
       return;
     }
     if (stage < STAGE_HUNT) {
-      startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_AGAIN);
+      talk(player, SAVANT_NPC_ID, V_SAVANT_AGAIN);
       return;
     }
     if (stage === STAGE_HUNT) {
       const { destination } = ensureHuntState(player);
       // Still on Canifis: the fur clue's recap (capture tick 2422); afterwards the clue item's.
-      startTranscript(api, player, SAVANT_NPC_ID, PAGE, destination === MISSION_CANIFIS ? V_SAVANT_HINT_CANIFIS : V_SAVANT_HINT);
+      talk(player, SAVANT_NPC_ID, destination === MISSION_CANIFIS ? V_SAVANT_HINT_CANIFIS : V_SAVANT_HINT);
       return;
     }
-    startTranscript(api, player, SAVANT_NPC_ID, PAGE, V_SAVANT_HAT);
+    talk(player, SAVANT_NPC_ID, V_SAVANT_HAT);
   }
 
   function replayRecord(player, variant) {
-    startTranscript(api, player, SAVANT_NPC_ID, PAGE, variant);
+    talk(player, SAVANT_NPC_ID, variant);
   }
 
   function handlePlayback(player) {
@@ -1415,7 +1432,7 @@ module.exports = function registerWantedQuest(api) {
     if (!killer) return;
     if (TAVERLEY_BLACK_KNIGHT_IDS.has(event.npcId) && quest.getStage(killer) === STAGE_DAQUARIUS && !blackKnightDead(killer)) {
       setBlackKnightDead(killer, true);
-      startTranscript(api, killer, LORD_DAQUARIUS_NPC_ID, PAGE, V_DAQUARIUS_STOP);
+      talk(killer, LORD_DAQUARIUS_NPC_ID, V_DAQUARIUS_STOP);
     }
   }
 
@@ -1635,10 +1652,11 @@ module.exports = function registerWantedQuest(api) {
   api.onNpcInteraction("Lord Daquarius", { "Talk-to": talkToDaquarius });
   api.onBeforeNpcInteraction(offerVarrockMageTopics);
   api.onNpcInteraction("Mage of Zamorak", { "Talk-to": talkToMage });
-  api.onCustomEvent("npc-dialogue:hook", handleHook);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:hook", handleHook);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:action", handleDialogueAction);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.holdAll();
   api.onItemAction(handleCommorbAction);
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(CANIFIS_ZONE, handleCanifisZoneEnter);

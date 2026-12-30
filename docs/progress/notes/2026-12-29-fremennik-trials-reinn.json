@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-29, branch fix/fremennik-trials-reinn-postquest: after completing The Fremennik Trials, Reinn (Sunset Coast) (13161 at (1521, 2983, 0)) now greets the player by their Fremennik name (Transcript:Reinn (Sunset Coast), 'standard-dialogue-after-completing-the-fremennik-trials') via an AFTER-map entry in the Townsfolk variant selector, instead of the before-Trials greeting the fallback played on main (probed at completion). Its two Colosseum rank conditions are answered via the existing colosseum:has-rank query (Rookie below Brawler, Brawler-or-higher at 2,000+ Glory; both branches tested). Before the quest he still gives the day greeting (control test). Wiki transcript evidence only; the local capture database was grepped for his post-quest greeting and contains none. The implement-dialogue-branches aspect stays rsprox-partial (no state change claimed). Verified by server/tests/fremennik-trials-reinn-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Townsfolk.FremennikTrials.js",
+    "server/tests/fremennik-trials-reinn-postquest.test.cjs"
+  ]
+}

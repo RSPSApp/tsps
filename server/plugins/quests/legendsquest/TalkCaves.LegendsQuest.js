@@ -166,11 +166,11 @@ function register(api, common) {
     return state;
   };
 
-  function play(player, group, variant, { npc = null, select, data = {} } = {}) {
+  function play(player, group, variant, { npc = null, select, data = {}, page = PAGE } = {}) {
     const head = groups[group].head;
     const state = { group, head, variant, npc, last: null, ...data };
     talking.set(player, state);
-    if (common.play(player, head, variant, (raw) => staged(select ? select(raw) : raw), npc) === false) return false;
+    if (common.play(player, head, variant, (raw) => staged(select ? select(raw) : raw), npc, page) === false) return false;
     return true;
   }
 
@@ -538,6 +538,10 @@ function register(api, common) {
   /** Talk-to: the possession inside the flames until the demon is out of him, then his stage's conversation. */
   function ungadulu(player, npc = ungaduluNear(player)) {
     const s = stage(player);
+    // Once the quest is complete he talks from his own page (the totem-pole blessing), not the finishing-up lines.
+    if (s >= STAGE.COMPLETE) {
+      return play(player, "ungadulu", "standard-dialogue-after-finishing-legends-quest", { npc, page: "Ungadulu" });
+    }
     if (s < STAGE.DEMON_FIRE) {
       // Across the flames nothing is said (t1539); Investigate on the wall is how he is spoken to.
       if (s < STAGE.FOUND_CAVE || !insideOctagram(player)) return false;

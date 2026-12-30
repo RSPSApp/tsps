@@ -410,6 +410,22 @@ export class Sailing {
         Sailing.moveExpected(player, Sailing.returnLocation(player));
     }
 
+    /**
+     * Docks the boat of a player who is no longer aboard it (they left it for another ship) at the port it last left,
+     * cargo and all. False when there is no such boat.
+     */
+    public static dockLeftBoat(player: Player): boolean {
+        const instance = Sailing.instanceFor(player);
+        if (!instance || Sailing.instanceAboard(player)) return false;
+        const boat = Sailing.ownedOf(instance);
+        const port = boat && Sailing.lastPortOf(boat);
+        const dock = port ? Sailing.docks.get(port) : undefined;
+        if (!boat || !dock) return false;
+        Sailing.leave(player, instance, "removed");
+        boat.location = { kind: "docked", dock: dock.id };
+        return true;
+    }
+
     /** Forced relocation removes a visitor without moving or disposing the host's boat. */
     public static ejectGuest(guest: Player, destination: Location): boolean {
         const instance = Sailing.guestBoat(guest);

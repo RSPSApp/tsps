@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Biohazard",
-  "note": "2026-12-26, branch fix/biohazard-cauldron-apple. Opening a pigeon cage and using a rotten apple on the cauldron spend the clicked copy and show the recorded line breaks. Normal world revision 243 https://rsprox.com/recordings/5e750f31870e4f5bae60749c77179639/?from=18816&to=18819#t18817 shows the full cage leaving slot 11 and the empty cage entering 10. Ticks 18960–18964 show the apple leaving slot 8. Duplicate copies tested locally in server/tests/biohazard-capture.test.cjs. Live clients unverified. All four task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/quests/Biohazard.Quest.js", "server/tests/biohazard-capture.test.cjs"]
-}

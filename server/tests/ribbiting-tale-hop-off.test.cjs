@@ -267,3 +267,22 @@ test("cancelTasks on the player does not strand it", async (t) => {
   back(f);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
+
+test("a line closed without continuing opens again and the scene still ends", async (t) => {
+  const f = await hopOff(t);
+  overlay(f);
+  const closed = new Set();
+  for (let i = 0; i < 250 && f.fades.length < 2; i++) {
+    const line = h.shown(f)?.text;
+    if (!line) { h.tick(f); continue; }
+    if (closed.has(line)) { await h.continueLine(f); continue; }
+    closed.add(line);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 3);
+    assert.ok(h.shown(f)?.text, `a line is back after closing: ${line}`);
+  }
+  assert.ok(closed.size > 1);
+  h.ticks(f, 12);
+  assert.equal(h.stage(f), STAGE_TERMS);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});

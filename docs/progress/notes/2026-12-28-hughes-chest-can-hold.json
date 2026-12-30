@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Queen of Thieves",
-  "note": "2026-12-28, fix/hughes-chest-can-hold: Picking the lock always worked. It can now fail with \"You fail to picklock the chest.\" and its sound, and the player can try again at once. Recorded: rsprox 242/920019 ticks 2277-2279 and 243/920669 ticks 1642-1644. Verified by the `queen-of-thieves*` test files: 58 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/QueenOfThieves.Quest.js",
-    "server/tests/queen-of-thieves-chest.test.cjs"
-  ]
-}

@@ -93,6 +93,7 @@ module.exports = function ruins(shared) {
   function enter(player) {
     if (stage(player) < S.BELOW || stage(player) >= S.BANISHED) return;
     player.moveTo(new Location(1693, 9633, 2));
+    if (stage(player) === S.MINED) { naguaScene(player); return; }
     openRuins(player);
     if (stage(player) === S.BELOW) {
       advance(player, S.RUINS);

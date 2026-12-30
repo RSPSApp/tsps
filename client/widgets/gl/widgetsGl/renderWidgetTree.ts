@@ -28,7 +28,7 @@ import { INTERACTION_WORLD_ROOT, TileInteractionMode, interactionModes } from ".
 import { createMinimapGeometry, minimapHeadingAt, minimapRotation, minimapTileAt } from "../../../game/scene/minimapProjection";
 import { drawChooseOptionMenu } from "../choose-option";
 import { isChatMessageAreaWidget } from "../../../game/widgets/interaction/chatboxClickThrough";
-import { getWorldClickBlockingWidgetAtPoint } from "../../../game/widgets/interaction/widgetClickProbe";
+import { getWorldClickBlockingWidgetAtPoint, isMinimapUnderWindow } from "../../../game/widgets/interaction/widgetClickProbe";
 import { heldWidgetTranslucentUid } from "../../../game/widgets/interaction/widgetDragHelpers";
 import { getWorldMapRetainedSquares } from "../../../game/worldMap/WorldMapImageCache";
 import { GLRenderer } from "../renderer";
@@ -1461,7 +1461,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             hoverText: primaryOptionText,
                             primaryOption:
                                 primaryOptionText || primaryTarget
-                                    ? { option: primaryOptionText, target: primaryTarget }
+                                    ? { option: primaryOptionText, optionText: primary?.optionText, target: primaryTarget }
                                     : undefined,
                             menuOptionsCount: entries.length | 0,
                             persist: true, // OSRS-style: persist for perf, visibility checked at query time
@@ -1487,10 +1487,12 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             if (!target.primaryOption) {
                                 target.primaryOption = {
                                     option: primaryOptionText,
+                                    optionText: primary?.optionText,
                                     target: primaryTarget,
                                 };
                             } else {
                                 target.primaryOption.option = primaryOptionText;
+                                target.primaryOption.optionText = primary?.optionText;
                                 target.primaryOption.target = primaryTarget;
                             }
                         } else {
@@ -2724,6 +2726,14 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         return true;
                     };
 
+                    // A press on a window lying over the minimap (the mobile world map) is the
+                    // window's, also when that press closes it before the release.
+                    const walkUnlessUnderWindow = (clickX?: number, clickY?: number) => {
+                        const rootInterface = osrsClient.widgetManager?.rootInterface ?? -1;
+                        if (isMinimapUnderWindow(osrsClient.inputManager?.pressWidgetHits, w.uid, rootInterface)) return;
+                        walkToMinimapPoint(clickX, clickY);
+                    };
+
                     // OSRS minimap_state 1 and 4 leave the map drawn but unclickable.
                     if (opts.widgetManager?.isMinimapClickable?.() ?? true) {
                         clicks.register({
@@ -2737,9 +2747,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             // The client's reset is the right button; the middle one stays as ours.
                             onRightClick: resetMinimapZoom,
                             onMiddleClick: resetMinimapZoom,
-                            onDown: walkToMinimapPoint,
+                            onDown: walkUnlessUnderWindow,
                             // A widget over the minimap can consume the press first (#1797).
-                            onReleaseWithoutPress: walkToMinimapPoint,
+                            onReleaseWithoutPress: walkUnlessUnderWindow,
                         });
                     }
                 } // end if (playerState)

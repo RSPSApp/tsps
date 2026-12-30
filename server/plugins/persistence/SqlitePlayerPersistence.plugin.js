@@ -1,3 +1,4 @@
+const PluginItems = require("./PluginItems");
 const fs = require("fs");
 const path = require("path");
 const { Worker } = require("worker_threads");
@@ -644,6 +645,8 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   }
 
   replacer(_key, value) {
+    if (value instanceof Item) return PluginItems.savedItem(value, Item.pluginAliases);
+    if (_key === "attributes" && value) return PluginItems.savedAttributes(value, Item.pluginAliases);
     if (value instanceof Map) {
       return {
         __type: "Map",
@@ -666,7 +669,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   }
 
   hydratePlayerSave(raw) {
-    const parsed = raw && typeof raw === "object" ? raw : {};
+    const parsed = PluginItems.restore(raw && typeof raw === "object" ? raw : {}, Item.pluginAliases, PlayerSave.canRestoreEquipment);
 
     const save = Object.assign(
       new PlayerSave(),

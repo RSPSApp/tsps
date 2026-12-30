@@ -106,6 +106,7 @@ const JEWELLERY = [
       [ItemIds.GAMES_NECKLACE_1_, 1],
     ],
     spent: null,
+    filteredRub: true,
     rubMessage: "You rub the necklace...",
     emptyMessage: "Your necklace hasn't got any charges left.",
     lastChargeMessage: "Your games necklace crumbles to dust.",
@@ -137,6 +138,7 @@ const JEWELLERY = [
       [ItemIds.RING_OF_DUELING_1_, 1],
     ],
     spent: null,
+    filteredRub: true,
     rubMessage: "You rub the ring...",
     emptyMessage: "Your ring hasn't got any charges left.",
     lastChargeMessage: "Your ring of dueling crumbles to dust.",
@@ -174,6 +176,8 @@ const JEWELLERY = [
     // Dragonstone needs the quest too, unlike for glories.
     recharge: { totem: true, quest: "Legends' Quest", spellNeedsQuest: true },
     wildernessLevel: DRAGONSTONE_WILDERNESS_LEVEL,
+    filteredRub: true,
+    rubMessage: "You rub the necklace...",
     emptyMessage: "You will need to recharge your skills necklace before you can use it again.",
     lastChargeMessage: "You use your skills necklace's last charge.",
     destinations: [
@@ -208,6 +212,7 @@ const JEWELLERY = [
     // Legends' Guild totem pole (Wiki); Recharge Dragonstone needs the quest too.
     recharge: { totem: true, quest: "Legends' Quest", spellNeedsQuest: true },
     wildernessLevel: DRAGONSTONE_WILDERNESS_LEVEL,
+    filteredRub: true,
     rubMessage: "You rub the bracelet...",
     emptyMessage: "You will need to recharge your combat bracelet before you can use it again.",
     lastChargeMessage: "You use your combat bracelet's last charge.",
@@ -230,6 +235,7 @@ const JEWELLERY = [
       [ItemIds.BURNING_AMULET_1_, 1],
     ],
     spent: null,
+    filteredRub: true,
     rubMessage: "You rub the amulet...",
     emptyMessage: "Your amulet hasn't got any charges left.",
     lastChargeMessage: "Your burning amulet crumbles away.",
@@ -238,7 +244,8 @@ const JEWELLERY = [
     destinations: [
       { label: "Chaos Temple", tile: [3235, 3637, 0] },
       { label: "Bandit Camp", tile: [3038, 3651, 0] },
-      { label: "Lava Maze", tile: [3027, 3839, 0] },
+      // The recorded warning refers to level 41 even though our fixed tile is just south of it.
+      { label: "Lava Maze", tile: [3027, 3839, 0], warningLevel: 41 },
     ],
   },
   {
@@ -278,6 +285,7 @@ const JEWELLERY = [
       [ItemIds.NECKLACE_OF_PASSAGE_1_, 1],
     ],
     spent: null,
+    filteredRub: true,
     rubMessage: "You rub the necklace...",
     emptyMessage: "Your necklace hasn't got any charges left.",
     lastChargeMessage: "Your necklace of passage crumbles away.",

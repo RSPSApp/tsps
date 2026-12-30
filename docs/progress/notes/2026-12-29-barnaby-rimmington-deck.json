@@ -1,0 +1,46 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-29, branch fix/boats-sailing-routes-rsprox-parity: Captain Barnaby lands passengers on the Rimmington ship. Cross takes them ashore. Verified by server/tests/barnaby-rimmington.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/barnaby-rimmington.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e57070ebe74b41f9bae223cace785a1c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 317",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ardougne to Rimmington: 30 coins at t3829, deck (2915,3221,1) at t3832, then Cross to (2915,3225,0) at t3837."
+            ]
+          },
+          {
+            "id": "rsprox.com:93016b8ba75f4a3390e0351f3ffc9e04",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 407",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ardougne to Rimmington: 30 coins at t2010, deck (2915,3221,1) at t2013, then Cross to (2915,3225,0) at t2018."
+            ]
+          }
+        ],
+        "notes": "Captain Barnaby lands passengers on the Rimmington ship. Cross takes them ashore.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "The same deck from Brimhaven and by dialogue is inferred from the common destination. Other routes and gates still need individual checks."
+        ]
+      }
+    ]
+  }
+}

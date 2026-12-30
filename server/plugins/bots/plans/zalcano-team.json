@@ -1,0 +1,45 @@
+{
+  "id": "zalcano-team",
+  "name": "Zalcano team",
+  "description": "A team that sets out from Prifddinas and brings Zalcano down kill after kill: each fetches its share of tephra, throws it at her and at the golems, mines her while she lies there and keeps to a tile of its own.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Players in the team",
+      "default": 4,
+      "min": 3,
+      "max": 8
+    },
+    "minFood": {
+      "type": "number",
+      "label": "Food to go on with",
+      "default": 4,
+      "min": 1,
+      "max": 8
+    }
+  },
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": "$bots",
+      "params": {
+        "boss": "zalcano",
+        "skill": "expert",
+        "minFood": "$minFood",
+        "party": "$bots"
+      },
+      "location": {
+        "x": 3295,
+        "y": 6059,
+        "z": 0
+      },
+      "prefix": "ZalcBot"
+    }
+  ]
+}

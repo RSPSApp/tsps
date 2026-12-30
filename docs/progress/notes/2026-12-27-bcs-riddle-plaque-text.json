@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Beneath Cursed Sands",
-  "note": "2026-12-27, branch fix/beneath-cursed-sands-riddle-plaque-text: the tomb's riddle plaque (woodplaque 749) reads as recorded in rsprox 227/00101 tick 9699 (a Leagues V world). It opens with \"In the days that followed the great sacrifice, Osmumten was faced with the task of ruling without the guidance of his lord. From north and south the four avatars came, offering their support.\" and closes with \"After receiving their gifts and offering their guidance, the avatars returned from whence they came. But where did they come from?\"; before, both were missing. The riddle between them stays random per player. The lines are broken as the client measures them (font p12_full, 396 pixels: line 6 of the Scabaras plaque, in the same component, is 396 wide, and the riddle's shortest overflow is 399), which reproduces the recording's eleven lines (749:3-13) and the stored lines of the four gods' plaques; the old 60-character break did not. Every order of the four gods fits the eleven lines. Verification: see PR.",
-  "implementedIn": [
-    "server/tests/beneath-cursed-sands-capture.test.cjs"
-  ]
-}

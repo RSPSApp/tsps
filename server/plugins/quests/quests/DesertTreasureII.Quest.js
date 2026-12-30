@@ -1991,6 +1991,8 @@ module.exports = function registerDesertTreasureII(api) {
       clone.__skipDefaultRespawn = true;
       clone.setMaxHitpoints?.(1);
       clone.setHitpoints?.(1);
+      // Hold the cover tile: clones are aggressive ranged attackers and would chase the player off the line.
+      clone.getMovementQueue?.()?.setBlockMovement?.(true);
       area.add(clone);
       api.core.World.getAddNPCQueue().push(clone);
       return clone;
@@ -3435,7 +3437,13 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   function talkCatalyticGuardian({ player: p, npcId }) {
-    if (!inChapter(p, "leviathan") || scarCampOf(p)) return false;
+    if (scarCampOf(p)) return false;
+    // After the quest he offers the ride back from his own page; outside the chapter the generic pick had nothing to say.
+    if (stage(p) >= S.COMPLETE) {
+      talk(p, npcId, "standard-dialogue-after-completion-of-desert-treasure-ii", null, "Catalytic Guardian");
+      return;
+    }
+    if (!inChapter(p, "leviathan")) return false;
     talk(p, npcId, p.getAttribute(SCAR_GUARDIAN_ACCEPTED)
       ? "praefectus-classis-perseriya-talking-to-the-catalytic-guardian-talking-to-the-catalytic-guardian-after-exiting-the-scar-for-the-first-time"
       : "praefectus-classis-perseriya-talking-to-the-catalytic-guardian");
@@ -3809,16 +3817,21 @@ module.exports = function registerDesertTreasureII(api) {
       scarLive.spam(p, "<col=06600c>You touch the right growth in the link and cause it to shrivel up.");
       showScarMemoryGrowth(p, area, index, true);
       scarLive.sound(p, 1183);
-      if (next === SCAR_MEMORY_GROWTHS.length) scarLive.finishMemoryRoom(p, {
-        area,
-        exit: area.tile(57, 26, 0),
-        passages: [[area.tile(41, 36, 0), 0], [area.tile(56, 27, 0), 1]].map(([at, face]) => new api.core.GameObject(49419, at, 10, face, area)),
-        done: () => {
-          p.setAttribute(SCAR_MEMORY_COMPLETE, true);
-          p.setAttribute(SCAR_MEMORY_UNDERWATER, false);
-          p.getPacketSender().sendVarbit(15258, 1);
-        },
-      });
+      if (next === SCAR_MEMORY_GROWTHS.length) {
+        // The room is solved: stop the underwater air at once so it cannot run out during the exit fade and pull the
+        // player back. The breath display keeps its last value.
+        p.setAttribute(SCAR_MEMORY_UNDERWATER, false);
+        scarLive.finishMemoryRoom(p, {
+          area,
+          exit: area.tile(57, 26, 0),
+          passages: [[area.tile(41, 36, 0), 0], [area.tile(56, 27, 0), 1]].map(([at, face]) => new api.core.GameObject(49419, at, 10, face, area)),
+          done: () => {
+            p.setAttribute(SCAR_MEMORY_COMPLETE, true);
+            p.setAttribute(SCAR_MEMORY_UNDERWATER, false);
+            p.getPacketSender().sendVarbit(15258, 1);
+          },
+        });
+      }
       return true;
     }
     if (id === 49412 && tile.x === 1902 && tile.y === 6411) {
@@ -4219,6 +4232,12 @@ module.exports = function registerDesertTreasureII(api) {
         event.after = () => event.player.setAttribute(VARDORVIS_PROGRESS, 11);
       if (event.npcId === N.KASONDE && progress === 15 && event.text === "We're running out of time! I'm running out of time! Drink that potion. It should strengthen your immunity against the Strangler. Now go!")
         event.after = () => event.player.setAttribute(SERUM_DISCUSSED, true);
+    }
+    // After the quest his "Very well. Good luck." sends the player to the Leviathan site's
+    // arrival (the site plugin answers), not into this chapter's copy of the Scar.
+    if (event.player && [N.CATALYTIC_GUARDIAN, N.CATALYTIC_GUARDIAN_2].includes(event.npcId)
+      && event.text === "Very well. Good luck." && stage(event.player) >= S.COMPLETE) {
+      event.after = () => api.emitCustomEvent("leviathan:guardian-arrival", { player: event.player });
     }
     if (!inChapter(event?.player, "leviathan")) return;
     const scarNow = Number(event.player.getAttribute(SCAR_VARBIT_SENT)) || 0;
@@ -5153,8 +5172,8 @@ module.exports = function registerDesertTreasureII(api) {
   const BLACKSTONE_FRAGMENTS = [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
   /** Ketla's fragment is replaced only when none is carried or banked. */
   const ownsBlackstoneFragment = (p) => BLACKSTONE_FRAGMENTS.some((id) => ownsAnywhere(api, p, id));
-  function talk(p, npcId, variant, next) {
-    startTranscript(api, p, npcId, PAGE, variant);
+  function talk(p, npcId, variant, next, page = PAGE) {
+    startTranscript(api, p, npcId, page, variant);
     if (next) setStage(p, next);
   }
   /** The quest's last talk, from its start or from the step that follows `after`. */
@@ -7258,6 +7277,11 @@ module.exports = function registerDesertTreasureII(api) {
   function progressBosses({ player: p, npcId }) {
     if (inChapter(p, "leviathan") && [N.WIZARD_PERSTEN_5, N.WIZARD_PERSTEN_6, N.WIZARD_PERSTEN_7].includes(npcId)) {
       return handleBossTalk({ player: p, npcId, chapter: "leviathan" });
+    }
+    // After the quest she tells the player to stop bothering them (Transcript:Captain Malleta,
+    // "standard-dialogue-after-completing-desert-treasure-ii") instead of the pre-completion talk.
+    if (quest.isComplete(p) && npcId === N.CAPTAIN_MALLETA) {
+      return startTranscript(api, p, npcId, "Captain Malleta", "standard-dialogue-after-completing-desert-treasure-ii");
     }
     if (inChapter(p, "sucellus") && npcId === N.CAPTAIN_MALLETA) return talk(p, npcId, "duke-sucellus-of-the-sixth-legion-talking-to-captain-malleta");
     if (inChapter(p, "whisperer") && [N.KETLA, N.KETLA_2].includes(npcId)) {

@@ -812,10 +812,9 @@ module.exports = function registerCorsairCurseQuest(api) {
       if (observeTelescope(player)) event.handled = true;
       return;
     }
-    if (objectId === DUNGEON_HOLE_OBJECT || objectId === OGRE_CAVE_OBJECT) {
+    if (objectId === DUNGEON_HOLE_OBJECT) {
       event.handled = true;
-      if (objectId === DUNGEON_HOLE_OBJECT) climbVine(player, true);
-      else moveTo(player, DUNGEON_LANDING);
+      climbVine(player, true);
       return;
     }
     if (objectId === VINE_LADDER_OBJECT) {

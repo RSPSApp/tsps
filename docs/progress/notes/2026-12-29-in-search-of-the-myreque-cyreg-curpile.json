@@ -1,0 +1,8 @@
+{
+  "item": "Quests/In Search of the Myreque",
+  "note": "2026-12-29, branch fix/in-search-curpile-cyreg-postquest: after completing In Search of the Myreque, Cyreg Paddlehorn (5046 at (3522, 3284, 0); until Sins of the Father is also complete) and Curpile Fyod (parent spawn 8295 at (3508, 3440, 0), resolving to visible form 9619) now talk from their own pages' after-completion variants (Transcript:Cyreg Paddlehorn / Curpile Fyod, 'standard-dialogue-after-completion-of-in-search-of-the-myreque') via completion branches in the In Search selectVariant, instead of the quest-page convincing/quiz talks the fallback returned on main at completion (probed). Mid-quest they still use those talks (control test). Wiki transcript evidence only; the local capture database was grepped (distinctive fragments, case-insensitive, all capture directories) and contains none of their post-quest lines. The implement-dialogue-branches aspect stays unverified (two NPCs' talks do not verify the quest-wide aspect; no state change claimed). Verified by server/tests/in-search-of-the-myreque-cyreg-curpile-postquest.test.cjs (real dispatch talks at the real spawn tiles). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/InSearchOfTheMyreque.Quest.js",
+    "server/tests/in-search-of-the-myreque-cyreg-curpile-postquest.test.cjs"
+  ]
+}

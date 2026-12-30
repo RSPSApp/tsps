@@ -1240,6 +1240,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return { page: amik.page, variant: "finding-the-lair-talking-to-the-wise-old-man" };
     }
     if (COOK_IDS.has(npcId) && page) {
+      // After the feast the Lumbridge Cook gives his standard after-RfD talk; without this the
+      // pick falls through to his pre-quest greetings.
+      if (quest.isComplete(player) && pages.some((entry) => entry.page === "Cook (Lumbridge)")) {
+        return { page: "Cook (Lumbridge)", variant: "standard-dialogue-after-recipe-for-disaster" };
+      }
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
       if (stage(player) === 0 && hasCookAssistant(player)) return { page: PAGE, variant: "starting-out" };
       if (stage(player) === STAGE_STARTED) {
@@ -1344,6 +1349,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const ownPage = pageNames.some(page => page.startsWith("Recipe for Disaster"));
     // The castle Cook's shared menu is the only non-RFD page RFD answers.
     const ownCondition = ownPage || (COOK_IDS.has(npcId) && pageNames.includes("Cook (Lumbridge)"));
+    // After the feast his "any other quests?" menu answers with the no-quests line, not the
+    // members'-world jump into Another Cook's Quest.
+    if (COOK_IDS.has(npcId) && quest.isComplete(player)) {
+      if (stepId === "NMPUpC") return true;
+      if (stepId === "r1C5xz") return false;
+    }
     if (ROHAK_IDS.has(npcId)) {
       const cake = [ItemIdentifiers.DWARVEN_ROCK_CAKE, ItemIdentifiers.DWARVEN_ROCK_CAKE_2];
       // Rohak's talk once the dwarf is freed (Transcript:Rohak), and the quest's lost-cake check.

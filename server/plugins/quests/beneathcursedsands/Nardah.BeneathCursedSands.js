@@ -71,7 +71,8 @@ function register(api, common, talk) {
   }
   function stone(player) {
     const s = stage(player);
-    if (s < STAGE.MAISA_LEFT || common.field(player, "LILY_TYPE") === 0 && s < STAGE.ROGER_FED) return false;
+    if (s < STAGE.MAISA_LEFT) return false;
+    if (common.field(player, "LILY_TYPE") === 0 && s < STAGE.ROGER_FED) common.setField(player, "LILY_TYPE", 1);
     if (s >= STAGE.ROGER_FED) return cross(player);
     if (s === STAGE.ROGER) return talk.play(player, holdsMeat(player) ? V.ROGER_MEAT : V.ROGER_NO_MEAT);
     return talk.play(player, V.ROGER);

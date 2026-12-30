@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Sins of the Father",
+  "note": "2026-12-29, branch fix/sins-of-the-father-mordan-postquest: once Sins of the Father and The Blood Moon Rises are both complete, Mordan Nikazsi (9589 at (3662, 3347, 0)) talks from his after-completion page (Transcript:Mordan Nikazsi, 'after-completion-of-the-blood-moon-rises': 'Fancy a leg?') via a branch in the Sins mordanChoice (playChoice now honours a choice.page), instead of the generic when-not-disguised slave-pens line the fallback played after Sins alone (probed at both completions). With only Sins complete he still gives the slave-pens line (control test). Wiki transcript evidence only; the local capture database was grepped for his post-quest line and contains none. The implement-dialogue-branches aspect stays unverified (one NPC's talk does not verify the quest-wide aspect; no state change claimed). Verified by server/tests/sins-of-the-father-mordan-postquest.test.cjs (real dispatch talks at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SinsOfTheFather.Quest.js",
+    "server/tests/sins-of-the-father-mordan-postquest.test.cjs"
+  ]
+}

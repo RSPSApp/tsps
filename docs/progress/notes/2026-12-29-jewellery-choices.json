@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Jewellery teleports",
+  "note": "2026-12-29, branch fix/jewellery-teleports-part2-rsprox-parity: jewellery destination menus and Burning amulet warnings expire when interrupted or when the offered item leaves its slot. These are local safeguards. See server/tests/jewellery-rub.test.cjs. Task statuses unchanged."
+}

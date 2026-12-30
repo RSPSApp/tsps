@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Taste of Hope",
-  "note": "2026-12-27, branch fix/taste-of-hope-flail-box: buying another Ivandis flail from Vertida for 20,000 coins now follows live (rsprox 1637 ticks 2450-2452, normal world): Yes (tick 2450) only checks the coins and the room; after the player's \"Sounds good to me. I'll take it.\" (tick 2451) comes the item box \"Vertida gives you an Ivandis Flail.\", and the flail and the coins move with that box (tick 2452), as in the recording. The recording ends with the box still open (a teleport closes it at tick 2456), so the Wiki's \"Here you go. Put it to good use\" still follows the box. Before, the items moved at Yes and a made-up chat line said \"You buy an Ivandis flail from Vertida.\". The not-enough-coins line (\"You need 20,000 coins to buy another flail.\") is still ours: no recording or Wiki transcript has the live text. Not tested in game.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TasteOfHope.Quest.js",
-    "server/tests/qh728-q112.test.cjs"
-  ]
-}

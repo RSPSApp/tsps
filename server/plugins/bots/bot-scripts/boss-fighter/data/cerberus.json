@@ -1,0 +1,7 @@
+{
+  "id": "cerberus",
+  "name": "Cerberus",
+  "npc": "Cerberus",
+  "safeHitpoints": 50,
+  "alwaysLoot": []
+}

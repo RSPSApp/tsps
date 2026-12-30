@@ -136,6 +136,7 @@ function spawn(id, { owner, ownerOnly = false, entityIndex, fineX, fineY, level 
   }, entityIndex);
   if (!boat) return undefined;
   boat.ownerOnly = ownerOnly;
+  boat.drawMode = definition.drawMode;
   if (definition.musicTracks) coreApi().BoatManager.getDeck(boat).musicTracks = definition.musicTracks;
   const maxHitpoints = stats?.hitpoints ?? definition.hitpoints;
   const ship = {

@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/Grotesque Guardians",
-  "note": "2026-12-28, fix/guardians-throw-facing: a player Dusk throws into a prison faces away from him along the axis they are further from him on, not always north; from a diagonal, south on his south-east side and west on his north-west side. All 105 recorded throws agree. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/grotesqueguardians/Fight.GrotesqueGuardians.js"
-  ]
-}

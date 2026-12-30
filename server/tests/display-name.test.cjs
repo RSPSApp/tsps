@@ -693,6 +693,42 @@ test('an account with a save on any of its worlds is not asked for a first name 
   assert.equal(ask({ isNewLoginAccount: true }), true);
 });
 
+test('display-name recovery opens the designer as account creation, whose confirm is silent', async t => {
+  const hooks = { custom: new Map(), buttons: [] };
+  require('../plugins/npcs/MakeOverMage.plugin').register(new Proxy({
+    core: PluginManager.getCoreApi(),
+    onCustomEvent: (name, handler) => hooks.custom.set(name, handler),
+    onInterfaceActionButton: (uid, handler) => hooks.buttons.push([uid, handler]),
+    getCombatFactory: () => ({ inCombat: () => false }),
+  }, { get: (target, key) => key in target ? target[key] : () => {} }));
+  const [, confirm] = hooks.buttons.find(([uid]) => [uid].flat().some(id => (id & 0xffff) === 74));
+
+  const recover = async setName => {
+    events.length = 0;
+    const f = nativePlayer(t);
+    const screen = firstNameScreen(t, f);
+    if (setName) saved.delete(DisplayNames.key('Alice'));
+    else persistence('Alice');
+    f.who.setAttribute(FirstName.PENDING_ATTRIBUTE, true);
+    FirstName.login({ player: f.who, isNewAccount: false });
+    await new Promise(resolve => queueMicrotask(resolve));
+    if (setName) {
+      assert.equal(f.who.getInterfaceId(), 558, 'a name still to set');
+      await screen.lookUp('Queen of Art');
+      screen.ticks(2);
+      await screen.click('set_name');
+      screen.ticks(3);
+    }
+    const open = events.find(event => event.type === 'makeover-mage:open');
+    assert.equal(open?.purpose, 'creation');
+    hooks.custom.get('makeover-mage:open')(open);
+    assert.equal(confirm({ player: f.who, buttonId: (679 << 16) | 74 }), true);
+    assert.ok(!f.messages.includes('Your changes have been applied!'));
+  };
+  await recover(false);
+  await recover(true);
+});
+
 test('onboarding skipped before the screen opens keeps it away, for a new account and a returning one', async t => {
   const f = nativePlayer(t);
   saved.delete('alice');

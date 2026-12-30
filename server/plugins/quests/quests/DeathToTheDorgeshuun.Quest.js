@@ -191,6 +191,15 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   }
   for (const name of ["Cadmus", "Wilfred", "Captain Harlan", "Feoras", "Monlum", "Finlay"]) TALK[name] = tour.talkTutor;
 
+  // After the quest the cave goblin guards greet the player kindly instead of ordering
+  // them out of the mines (Transcript:Cave goblin guard, after-completion variant).
+  function guardVariant({ npcId, player }) {
+    if (npcId !== N.CAVE_GOBLIN_GUARD && npcId !== N.CAVE_GOBLIN_GUARD_2) return null;
+    return quest.isComplete(player)
+      ? { page: "Cave goblin guard", variant: "after-completion-of-death-to-the-dorgeshuun-standard-dialogue" }
+      : null;
+  }
+
   function answerCondition(event) {
     if (Array.isArray(event.pages) && !event.pages.some((entry) => entry?.page === PAGE)) return null;
     for (const part of [tour, hideout, tears, mill]) {
@@ -356,6 +365,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   api.onNpcDeath(mill.guardDied);
   api.onPlayerBeforeDeath(mill.beforeDeath);
 
+  api.onNpcDialogueVariant(guardVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:hook", handleHook);

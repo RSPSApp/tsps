@@ -164,16 +164,18 @@ function useOnPump(event, team) {
   return false;
 }
 
-/** The watering hole still fills every bucket at once (no recording of it). */
-function fillBuckets(player) {
-  const inventory = player.getInventory();
-  const table = ids();
-  const empty = inventory.getAmount(table.bucket);
-  if (empty === 0) {
-    return;
-  }
-  inventory.deleteNumber(table.bucket, empty);
-  inventory.addItem(new Common.core.Item(table.water, empty));
+/**
+ * The watering hole fills only the bucket used on it (Wiki: "this is done manually as opposed to using the pump where it
+ * fills buckets automatically"). Ours: it looks and sounds as the pump does; no recording of it was found.
+ */
+const FILL_ANIMATION = 832; // human_pickuptable
+const FILL_SOUND = 2609;
+
+function fillBucket({ player, itemSlot }) {
+  player.getInventory().setItem(itemSlot, new Common.core.Item(ids().water, 1)).refreshItems();
+  player.performAnimation(new Common.core.Animation(FILL_ANIMATION));
+  player.getPacketSender().sendSoundEffect(FILL_SOUND, 1, 0);
+  player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "You fill the bucket.");
 }
 
 function useOnMound(event) {
@@ -234,7 +236,7 @@ function itemOnObject(event) {
   if (Common.SWEETGRUB_MOUNDS.has(tile)) { event.handled = true; return useOnMound(event); }
   if (Common.BITTERNUT_TREES.has(tile)) { event.handled = true; return useOnBitternutTree(event); }
   if (Common.WATERING_HOLE.z === 0 && insideWateringHole(event.location) && event.itemId === ids().bucket) {
-    event.handled = true; fillBuckets(event.player); return true;
+    event.handled = true; fillBucket(event); return true;
   }
   return false;
 }

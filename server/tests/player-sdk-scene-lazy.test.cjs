@@ -96,3 +96,22 @@ test("getNearbyLoc answers nothing for a tile that is no pair of whole numbers",
     assert.equal(read.getNearbyLoc(x, y), null, `${typeof x} ${x}, ${typeof y} ${y}`);
   }
 });
+
+test("reads of the map objects refuse a radius that is not a number of tiles", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218] });
+  const { read } = s.sdk.client;
+  read.getPlayer();
+  await s.ticks(2);
+  for (const radius of [NaN, -1, -Infinity, null, "10", Infinity]) {
+    for (const [name, ask] of [
+      ["getNearbyLocs", () => read.getNearbyLocs({ radius })],
+      ["findNearbyLoc", () => read.findNearbyLoc(/door/i, { radius })],
+      ["getState", () => read.getState({ radius })],
+    ]) assert.throws(ask, { name: "RangeError", message: /number of tiles/ }, `${name} ${typeof radius} ${radius}`);
+  }
+  assert.ok(read.getNearbyLocs({ radius: 7.5 }).every((loc) => loc.distance <= 7.5), "part of a tile is still a distance");
+  assert.ok(read.getNearbyLocs({ radius: 0 }).every((loc) => loc.distance === 0));
+  assert.deepEqual(await read.scanNearbyLocs(Infinity), await read.scanNearbyLocs(64), "a scan is still its widest");
+  // Nothing is looked for farther off than a scene is wide.
+  assert.equal(read.getNearbyLocs({ radius: 200 }).length, read.getNearbyLocs({ radius: 104 }).length);
+});

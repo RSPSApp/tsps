@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Troll Romance",
-  "note": "2026-12-27, branch fix/troll-romance-wax-slots. Mixing sled wax uses the selected bucket and one tar. Waxing puts the finished sled in the earlier of the two slots and the tin in the later one. Normal rev 243 https://rsprox.com/recordings/8fa6a7185b82467daaa48024ce01b99b/?from=1561&to=1575#t1570 shows wax 0 and sled 9 becoming sled 0 and tin 9. In 78796958eaa94c7f876c99f2734fd7cf at 5331 the sled starts and stays in 0. Tested in server/tests/troll-romance-capture-parity.test.cjs. Spare bucket tested locally. Earlier unrelated gaps and live clients unverified. All four task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/quests/TrollRomance.Quest.js", "server/tests/troll-romance-capture-parity.test.cjs"]
-}

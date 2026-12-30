@@ -1,5 +1,6 @@
 import { ClientState } from "../../game/ClientState";
 import { MenuTargetType } from "../../rs/MenuEntry";
+import { resolveTextTemplates } from "../../rs/font/textTemplates";
 import { EQUIPMENT, SHOPSIDE, WORNITEMS } from "../../runelite/api/gameval/InterfaceID";
 import { asLeftClickEntry, getShiftClickActionIndex, INVENTORY_OBJ_OP_WIDGET_OPS } from "../../ui/menu/MenuEngine";
 import { applyMenuTransform } from "../../ui/menu/menuTransforms";
@@ -8,6 +9,8 @@ import type { WidgetNode } from "../WidgetNode";
 
 export type SimpleMenuEntry = {
     option: string;
+    /** The option with its colour tags, when the op has any (drawn only; see menuEntryDisplayText) */
+    optionText?: string;
     target?: string;
     /** 1-based widget op index (identifier); 0 for targetVerb entries */
     opIndex?: number;
@@ -51,6 +54,12 @@ function getWidgetSubOptions(w: any, actionIndex: number): string[] | undefined 
     return out.some((text) => text.length > 0) ? out : undefined;
 }
 
+/** An op's text with its tags, when tags are left once its templates are filled in. */
+function opMarkup(action: unknown): string | undefined {
+    const text = resolveTextTemplates(String(action)).trim();
+    return text.includes("<") ? text : undefined;
+}
+
 function buildWidgetOpEntry(w: any, actionIndex: number, option: string, target?: string) {
     const lowPriority = actionIndex > getWidgetTargetPriority(w);
     const entry: SimpleMenuEntry = {
@@ -59,6 +68,8 @@ function buildWidgetOpEntry(w: any, actionIndex: number, option: string, target?
         opIndex: actionIndex + 1,
         opcode: lowPriority ? WIDGET_OP_LOW_PRIORITY : WIDGET_OP_NORMAL,
     };
+    const optionText = opMarkup(w.actions[actionIndex]);
+    if (optionText) entry.optionText = optionText;
     if (!lowPriority && w?.forceLeftClick) entry.forceLeftClick = true;
     const subOptions = getWidgetSubOptions(w, actionIndex);
     if (subOptions) entry.subOptions = subOptions;
@@ -71,10 +82,10 @@ function colorStartTag(rgb: number): string {
     return `<col=${(rgb >>> 0).toString(16)}>`;
 }
 
-// Basic OSRS-style sanitization for widget strings
+// Widget strings as plain text: templates (`<int_0:spacer>`) filled in, then every tag removed.
 export function sanitizeText(s?: string | null): string | undefined {
     if (!s) return undefined;
-    const t = String(s)
+    const t = resolveTextTemplates(String(s))
         .replace(/<[^>]+>/g, "")
         .trim();
     if (!t || t === "*" || t.toLowerCase() === "null") return undefined;
@@ -391,8 +402,30 @@ export function deriveMenuEntriesForWidget(
         // component that is not a target offers only Cancel, and a click on it ends the selection.
         if (isSelectionActive()) return [{ option: "Cancel" }];
     }
+    w = widgetOrParentOps(w, getWidgetByUid);
     const entries = deriveRawMenuEntriesForWidget(w, onlyBasic, getWidgetFlags, getWidgetByUid, getWidgetOpMask);
     return onlyBasic ? entries : transformWidgetMenuEntries(w, entries);
+}
+
+/** A graphic child with no ops of its own uses the parent button's menu (mobile hotkeys). */
+function widgetOrParentOps(w: any, getWidgetByUid?: (uid: number) => any): any {
+    if ((w?.fileId | 0) !== -1 || typeof getWidgetByUid !== "function") return w;
+    const actions: any[] = Array.isArray(w?.actions) ? w.actions : [];
+    const selfHasOps =
+        actions.some((action) => !!sanitizeText(action)) ||
+        !!sanitizeText(w?.targetVerb) ||
+        !!(w?.onOp || w?.eventHandlers?.onOp);
+    if (selfHasOps) return w;
+    const parentUid = typeof w?.parentUid === "number" ? w.parentUid | 0 : -1;
+    if (parentUid < 0) return w;
+    const parent = getWidgetByUid(parentUid);
+    if (!parent) return w;
+    const parentActions: any[] = Array.isArray(parent.actions) ? parent.actions : [];
+    const parentHasOps =
+        parentActions.some((action) => !!sanitizeText(action)) ||
+        !!sanitizeText(parent.targetVerb) ||
+        !!(parent.onOp || parent.eventHandlers?.onOp);
+    return parentHasOps ? parent : w;
 }
 
 /**

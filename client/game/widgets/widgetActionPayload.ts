@@ -173,6 +173,34 @@ export function triggeredOpPayload(
     return shouldTransmitAction(flags, opIndex - 1, opMask) ? payload : undefined;
 }
 
+export function dynamicChildHasOwnOps(widgetManager: WidgetManager | undefined, child: any): boolean {
+    const flags = widgetManager?.getWidgetFlags?.(child) ?? (typeof child?.flags === "number" ? child.flags | 0 : 0);
+    const opMask = widgetManager?.getWidgetOpMask?.(child) ?? 0;
+    if ((flags & 0x7fe) !== 0 || opMask !== 0) return true;
+    const actions: Array<string | null | undefined> = Array.isArray(child?.actions) ? child.actions : [];
+    if (actions.some((action) => !!sanitizeText(action))) return true;
+    if (sanitizeText(child?.targetVerb)) return true;
+    return !!(child?.onOp || child?.eventHandlers?.onOp);
+}
+
+/**
+ * Graphic children of a cache button (mobile hotkey slots, the Hide/Customise toggle) have no
+ * ops or onOp of their own. The click is the parent's, so CS2 and the menu run on the parent.
+ */
+export function resolveActionWidget(widgetManager: WidgetManager | undefined, widget: any): any {
+    if (!widget || (widget.fileId | 0) !== -1) return widget;
+    if (dynamicChildHasOwnOps(widgetManager, widget)) return widget;
+    const parentUid = typeof widget.parentUid === "number" ? widget.parentUid | 0 : -1;
+    if (parentUid < 0) return widget;
+    const parent = widgetManager?.getWidgetByUid?.(parentUid);
+    if (!parent) return widget;
+    const parentHasOps =
+        (Array.isArray(parent.actions) && parent.actions.some((action: any) => !!sanitizeText(action))) ||
+        !!sanitizeText(parent.targetVerb) ||
+        !!(parent.onOp || parent.eventHandlers?.onOp);
+    return parentHasOps ? parent : widget;
+}
+
 export function resolveTransmitFlagWidget(
     widgetManager: WidgetManager | undefined,
     eventWidget: any,
@@ -185,7 +213,15 @@ export function resolveTransmitFlagWidget(
         (eventWidget?.fileId | 0) === -1 &&
         typeof eventWidget?.childIndex === "number" &&
         (eventWidget.childIndex | 0) === slot;
-    if (eventIsExactDynamicChild) return eventWidget;
+    if (eventIsExactDynamicChild) {
+        // Graphic children of a cache button (the mobile hotkey toggle) have no ops or transmit
+        // flags of their own. The click is the parent's, so the parent's flags decide transmit.
+        if (!dynamicChildHasOwnOps(widgetManager, eventWidget)) {
+            const parent = widgetManager?.getWidgetByUid?.(payload.widgetId | 0);
+            if (parent) return parent;
+        }
+        return eventWidget;
+    }
 
     const parentId = payload.widgetId | 0;
     const parent = widgetManager?.getWidgetByUid?.(parentId);

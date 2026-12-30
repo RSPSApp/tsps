@@ -60,6 +60,23 @@ function register(api, common, talk) {
     else letter(player, KINGS_MESSAGE.text(player.getUsername?.() ?? ""), KINGS_MESSAGE.signature);
   }
 
+  // A scene can outlive its opening line (Escape, reading a letter, a retry).
+  // Only the actor that began this watch may end the encounter.
+  function watchActor(player, actors, npc, remove) {
+    const serial = player.getTeleportSerial();
+    const present = () => serial === player.getTeleportSerial() && common.present(player, npc);
+    const watch = () => {
+      if (actors.get(player) !== npc) return;
+      if (!present()) {
+        common.guard.retire(player, [npc]);
+        return remove({ player });
+      }
+      common.later(player, 1, watch);
+    };
+    common.later(player, 1, watch);
+    return present;
+  }
+
   // ---- the King's Messenger -------------------------------------------------------------------
   const messengers = new Map();
   const undergroundPassDone = (player) => getRegisteredQuests().find((entry) => entry.key === "underground_pass")?.isComplete?.(player) === true;
@@ -76,13 +93,21 @@ function register(api, common, talk) {
     const npc = api.spawnNpc({ id: MESSENGER, x: at.getX() + MESSENGER_FROM, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return;
     messengers.set(player, npc);
+    const present = watchActor(player, messengers, npc, () => {
+      removeMessenger({ player });
+      common.later(player, MESSENGER_RETRY, () => sendMessenger(player));
+    });
     // He has no Talk-to (the cache gives him no ops): he walks up and speaks himself.
     common.walkNpc(npc, [at.getX() + 1, at.getY()]);
     common.later(player, MESSENGER_SPEAKS, () => {
-      if (messengers.get(player) !== npc || stage(player) !== STAGE.NOT_STARTED) return;
-      if (player.getDialogueManager().getCurrent?.() || player.getInterfaceId?.() > 0) {
+      if (messengers.get(player) !== npc || !present() || stage(player) !== STAGE.NOT_STARTED) return;
+      if (!common.guard.clear(player)) {
         // Busy with something else: he waits and tries again.
-        common.later(player, MESSENGER_SPEAKS, () => { removeMessenger({ player }); sendMessenger(player); });
+        common.later(player, MESSENGER_SPEAKS, () => {
+          if (messengers.get(player) !== npc) return;
+          removeMessenger({ player });
+          sendMessenger(player);
+        });
         return;
       }
       npc.setPositionToFace?.(player.getLocation());
@@ -94,14 +119,14 @@ function register(api, common, talk) {
   function watchMessenger(player, npc) {
     common.later(player, 2, () => {
       if (messengers.get(player) !== npc || stage(player) !== STAGE.NOT_STARTED) return;
-      if (player.getDialogueManager().getCurrent?.()) return watchMessenger(player, npc);
+      if (common.guard.talking(player)) return watchMessenger(player, npc);
       removeMessenger({ player });
       common.later(player, MESSENGER_RETRY, () => sendMessenger(player));
     });
   }
   function removeMessenger({ player }) {
     const npc = messengers.get(player);
-    if (npc) api.removeNpc(npc);
+    if (npc?.isRegistered()) api.removeNpc(npc);
     messengers.delete(player);
   }
 
@@ -117,18 +142,22 @@ function register(api, common, talk) {
     const npc = api.spawnNpc({ id: NPC.ARIANWYN, x: at.getX() + ARIANWYN_BEHIND, y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return;
     arianwyns.set(player, npc);
+    const present = watchActor(player, arianwyns, npc, removeArianwyn);
     // t4685-t4690: the player stops where the road check caught them and is held (busy) until she speaks.
     player.getMovementQueue().reset();
     common.run(player, [{ wait: ARIANWYN_SPEAKS }], { busyVarbit: true });
     // t4687-t4688: south-west, then west, beside the player.
     common.walkNpc(npc, [at.getX() + 2, at.getY() - 1], [at.getX() + 1, at.getY() - 1]);
-    common.later(player, ARIANWYN_SPEAKS, () => {
-      if (arianwyns.get(player) !== npc || stage(player) !== STAGE.SCROLL) return;
-      // Died or teleported while held: no chat at the respawn or in Varrock; the road brings her again.
-      if (!common.present(player, npc) || !onRoad(player.getLocation())) return removeArianwyn({ player });
+    const speak = () => {
+      if (arianwyns.get(player) !== npc) return;
+      if (stage(player) !== STAGE.SCROLL || !present() || !onRoad(player.getLocation())
+          || !common.has(player, ITEM.IORWERTHS_MESSAGE)) return removeArianwyn({ player });
+      if (common.guard.talking(player)) return;
+      if (!common.guard.clear(player)) return common.later(player, 1, speak);
       npc.setPositionToFace?.(player.getLocation());
       talk.play(player, NPC.ARIANWYN, talk.V.ARIANWYN, npc);
-    });
+    };
+    common.later(player, ARIANWYN_SPEAKS, speak);
   }
   /** Her chat over (t4772): east along the road from the next tick (t4773), gone at t4781. */
   const leaving = new WeakSet();
@@ -142,7 +171,7 @@ function register(api, common, talk) {
   }
   function removeArianwyn({ player }) {
     const npc = arianwyns.get(player);
-    if (npc) api.removeNpc(npc);
+    if (npc?.isRegistered()) api.removeNpc(npc);
     arianwyns.delete(player);
   }
 

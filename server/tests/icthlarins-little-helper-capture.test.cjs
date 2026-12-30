@@ -1235,3 +1235,29 @@ test('third review: leaving in the east door\'s wait starts no ceremony on the r
   const at = f.p.getLocation();
   assert.deepEqual([at.getX(), at.getY()], [3222, 3218]);
 });
+
+for (const kind of ['BUCKET_OF_SAP', 'BUCKET_OF_SALTWATER']) {
+  test(`Empty changes only the selected ${kind} in a full inventory`, async (t) => {
+    const f = fixture(t);
+    const other = fixture(t);
+    const id = I()[kind];
+    f.give(id);
+    other.give(id);
+    f.give(I().TINDERBOX, 26);
+    f.give(id);
+    const inventory = f.p.getInventory();
+    assert.equal(inventory.getFreeSlots(), 0);
+    const first = inventory.getItems()[0];
+    const last = inventory.getItems()[27];
+    assert.equal(last.getId(), id);
+    const packet = { type: 'inventory_action', slot: 27, itemId: id, widgetId: 149 << 16, option: 'Empty' };
+    await f.send(packet);
+    await f.send({ ...packet });
+    f.step();
+    assert.equal(inventory.getItems()[27].getId(), I().BUCKET);
+    assert.equal(inventory.getItems()[0], first);
+    assert.equal(f.has(id), 1);
+    assert.equal(other.has(id), 1);
+    assert.equal(other.has(I().BUCKET), 0);
+  });
+}

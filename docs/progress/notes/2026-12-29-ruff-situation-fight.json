@@ -1,0 +1,49 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-29, branch review/ruff-situation-part3-r3: The stray dog holds the second outlaw off, barking every six ticks, until the player turns on him. The outlaws count however they die, a ring of recoil included. The fight is there only while its player is alive at the camp. Seven bites dealt 0 to 2 damage and drew five replies. No status change.",
+  "implementedIn": [
+    "server/plugins/quests/ruff/Fight.ARuffSituation.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Dog and puppy return t3164. Growl t3165, spoken bites t3172/3178/3184 (0/0/1). Silent t3190 after the first outlaw falls: index 50760, parry 388, hit 13 for 0, fill 30. Click and HUD 20/20 t3193, rescue t3238."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3164&to=3238"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Dog and puppy return t1483. Growl t1484, spoken bites t1491/1497 (1/0). First outlaw hit lethally t1502. Silent t1503: index 45185, parry 388, hit 17 for 2, fill 27. Click t1504, HUD 19/20 t1505, rescue t1525."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=1483&to=1525"
+          }
+        ],
+        "notes": "The dog faces north and holds off the second outlaw. She barks every six ticks and bites two ticks later until the player engages him. The owner gets credit even without a killer.",
+        "uncovered": [
+          "The 15-tile camp radius, eight-tile sight range, recovery on departure and uniform draws of six pleas and 0/1/2 damage are server choices. We infer silence after the first outlaw falls and recovery of one point after two ticks, then the remainder at the next bark if unengaged and otherwise unharmed. Five responses use four distinct pleas."
+        ],
+        "removeUncovered": [
+          "Dog combat, killerless credit, fight departure cleanup, shared shelter residents and Chase adoption protection are not built. Outlaw 16528 still has 13 HP in osrsreboxed-db data instead of 20 (A3193/B1505).",
+          "Part 3 starts at the combat handoff (A3164–3165/B1483–1484). Live brings back dog 16530 and puppy 16533. The dog steps north, growls, plays sequence 4776 and synth 12127 and engages outlaw 16528. Here the private cast disappears, dog 16504 returns to camp and only the two fighters spawn at the encounter. Combat, the final hand-in and the shelter remain separate."
+        ]
+      }
+    ]
+  }
+}

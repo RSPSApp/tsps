@@ -1,7 +1,0 @@
-{
-  "item": "Client & interfaces/Mobile controls",
-  "note": "2026-12-27, branch fix/touch-drag-rank-titles: in the desktop layout on a touch screen, a finger picks up a title in the clan's Rank Titles list, which was taken for a window's resize handle. The mobile layout already worked: script 4311 gives a title no hover script there. Verified by client/tests/touch-drag-non-items.test.ts. Not tried on a phone. Task statuses unchanged.",
-  "implementedIn": [
-    "client/game/widgets/input/widgetTouchDrag.ts"
-  ]
-}

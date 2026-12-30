@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Grotesque Guardians",
-  "note": "2026-12-26, branch fix/south-force-movement: in the Echo fight, the player flung against the bell when Dusk goes below a third now faces south (exactmove angle 0), as all 230 recorded flings do (rsprox 227/01754 and others, 81 cycles to 1696,4582). The fling stored direction 0, which PlayerSession sends as north 1024. Prison throws in the normal fight are unchanged: live sends several angles there depending on where the player stood, and we send 1024. Verified by server/tests/echo-grotesque-guardians.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/grotesqueguardians/EchoFight.GrotesqueGuardians.js",
-    "server/tests/echo-grotesque-guardians.test.cjs"
-  ]
-}

@@ -191,7 +191,10 @@ function recover(player) {
   return true;
 }
 
-const itemsOf = ({ items }) => items;
+function itemsOf({ items }) {
+  if (items.some(([id]) => typeof id === "string")) throw new Error("Group storage needs an unavailable plugin item");
+  return items;
+}
 const entryOf = (fields, items) => ({ ...fields, items });
 
 function settleStorages(player) {

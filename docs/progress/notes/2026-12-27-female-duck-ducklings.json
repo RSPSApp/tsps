@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/NPC spawns",
-  "note": "2026-12-27, branch fix/female-duck-ducklings: a female duck says \"Quack?\" only with a duckling within 5 tiles, and the nearest duckling within 2 tiles says \"Eep!\" 2 ticks later with area sound 412. Beside ducklings her lines have the recorded weights (\"Quack?\" 6,169, \"Quack!\" 4,404); without one she says \"Quack!\" at the male duck's pace. Source: the 1,663 recordings of revisions 242 and 243 that show a female duck (6,050 of the 6,169 \"Quack?\" lines beside a duckling were answered 2 ticks later). Verified by server/tests/npc-chatter.test.cjs. Ducklings still do not follow her. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/NpcChatter.plugin.js",
-    "server/plugins/npcs/data/npc-chatter.json",
-    "server/tests/npc-chatter.test.cjs"
-  ]
-}

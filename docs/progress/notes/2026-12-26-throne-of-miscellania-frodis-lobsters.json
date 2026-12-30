@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Throne of Miscellania",
-  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: a lobster fished beside Fisherman Frodi raises approval about half the time, each time with his \"Thanks!\", its message is on the spam channel, and a lobster brings no notice at 75% (approval 96 of 127) (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20) and d98bfe20477840fa9c9db1ea475d37e3: 65 of 121 catches). The 0.5 is our reading of that sample; the Wiki's Managing Miscellania page (Approval rating calculations) gives 50% a fish for the kingdom after the quest. The other work is unrecorded and unchanged, with its notice at 75%. Verified by server/tests/throne-of-miscellania-capture.test.cjs."
-}

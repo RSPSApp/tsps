@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Troll Romance",
-  "note": "2026-12-28, branch fix/troll-sled-facing: after a sled ride the player turns to the slope tile they clicked, as recorded (rsprox 243/923733 tick 2018, 243/923509 ticks 5921 and 5974). Before, they turned to one fixed tile per slope. Verified by server/tests/troll-romance-sled-start.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/trollromance/Mountain.TrollRomance.js",
-    "server/tests/troll-romance-sled-start.test.cjs"
-  ]
-}

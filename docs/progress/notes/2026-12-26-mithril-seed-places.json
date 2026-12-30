@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Clan Wars",
-  "note": "2026-12-26, issue https://github.com/RSPSApp/tsps/issues/7855: mithril seeds are refused in fourteen places, thirteen that the Wiki names and one from a recording, before one leaves the pack. With lines of their own: Wintertodt, the Ancient Guthixian Temple, Yama's Domain, underwater off Fossil Island, outside the Chaos Temple, around Gilbert and the Realm of Memories. With the usual line: Death's Office, Clan Wars (battles and the free-for-all), the Kalphite Queen's chamber, the Elemental Workshop's upper level, the ship to Tempoross Cove, Pest Control and, from the recording, the PvP Arena's room with the bank chests. Which outlines and lines are ours is in server/docs/mithril-seeds.md. Verified by server/tests/mithril-seed-places.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/items/MithrilSeeds.plugin.js",
-    "server/plugins/items/data/mithril-seed-places.json",
-    "server/tests/mithril-seed-places.test.cjs"
-  ]
-}

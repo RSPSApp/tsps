@@ -26,6 +26,71 @@ const Storage = require("./Storage.BalloonTransport");
 const Controls = require("./Controls.BalloonTransport");
 const { maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
 
+const { holdSceneClicks } = require("../../quests/QuestScenes");
+const landings = new Map();
+const { taken } = require("../Landing");
+const MAIN_MODAL = (161 << 16) | 16;
+const pendingMaps = new Map();
+
+/** Even a prompt answered between two ticks, or a move back onto this very tile, ends a trip. */
+function checkpoint(player) {
+  const sender = player.getPacketSender();
+  const at = tileOf(player), serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
+  const opens = sender.getInterruptibleInterfaceOpens?.(), interfaces = player.getInterfaceOpens?.();
+  return (logout = false) => (logout || player.isRegistered?.() !== false)
+    && !taken(player) && !player.getForceMovement?.() && at.equals(player.getLocation())
+    && player.getTeleportSerial?.() === serial && player.getTeleportStarts?.() === starts
+    && sender.getInterruptibleInterfaceOpens?.() === opens && player.getInterfaceOpens?.() === interfaces
+    && sender.hasInputPrompt?.() !== true;
+}
+
+/** The logical map can exist without a client mount. Keep both identities for its whole lifetime. */
+function mapWindow(player) {
+  const sender = player.getPacketSender(), mount = sender.getSubInterfaceAt?.(MAIN_MODAL);
+  const opened = player.getInterfaceOpens?.(), here = checkpoint(player);
+  const owns = () => player.getInterfaceId?.() === Common.ids.map && player.getInterfaceOpens?.() === opened;
+  const mounted = () => sender.getSubInterfaceAt?.(MAIN_MODAL) === mount
+    && sender.hasModalInterface?.(Common.ids.map) !== true;
+  const visible = () => (!player.getInterfaceId || owns()) && mounted();
+  let closedByLogout = false;
+  return {
+    visible,
+    onLogoutClose() { closedByLogout = mounted(); },
+    current: (logout) => here(logout) && (visible() || (logout && closedByLogout)),
+    close() {
+      const current = sender.getSubInterfaceAt?.(MAIN_MODAL);
+      if (current?.groupId === Common.ids.map && current !== mount) return;
+      if (mount?.groupId === Common.ids.map) sender.closeSubInterfaceMount(mount);
+      if (owns()) player.setInterfaceId(-1);
+    },
+  };
+}
+
+function queueMap(player, from, npcId) {
+  const current = checkpoint(player), at = tileOf(player);
+  pendingMaps.set(player, current);
+  Common.later(1, () => {
+    if (pendingMaps.get(player) !== current) return;
+    pendingMaps.delete(player);
+    if (!current() || player.getPacketSender().hasModalInterface?.() || !maySetOff(player, { from: at })) return;
+    openMap(player, from, npcId);
+  });
+}
+
+function cancelMap({ player }) {
+  pendingMaps.delete(player);
+  const pending = openMaps.get(player);
+  if (!pending) return;
+  openMaps.delete(player);
+  pending.window.close();
+}
+
+function watchMap(player, pending) {
+  if (openMaps.get(player) !== pending) return;
+  if (!pending.window.current()) return cancelMap({ player });
+  Common.later(1, () => watchMap(player, pending));
+}
+
 const OPEN_MAP_TARGET = "Balloon transport system";
 const BALLOONISTS = ["Auguste", "Assistant Stan", "Assistant Brock", "Assistant Serf", "Assistant Marrow", "Assistant Le Smith", "Assistant Lori"];
 const BASKET = "Basket";
@@ -38,7 +103,7 @@ const SEARCHED_ATTRIBUTE = "balloon-transport:searched";
 const SEARCHED_VARBIT = "zep_already_searched";
 
 /** Players with the map open -> { from, npcId, at }. */
-const openMaps = new WeakMap();
+const openMaps = new Map();
 /** Players mid-flight -> their flight. */
 const flights = new Map();
 /** Arrival payloads created only by a passenger flight that completed its landing. */
@@ -61,12 +126,72 @@ function sendSearched(player) {
   if (id != null) player.getPacketSender().sendVarbit(id, player.getAttribute?.(SEARCHED_ATTRIBUTE) ? 1 : 0);
 }
 
+const CHAT = (162 << 16) | 568;
+const questions = new Map();
+const covered = new WeakSet();
+
+/** One trip question at a time, including the optional inventory/storage choice. */
+function question(player, show) {
+  const sender = player.getPacketSender(), owner = {};
+  if (!sender.withChatboxOwner) return show(owner);
+  const result = sender.withChatboxOwner(owner, () => show(owner));
+  // A single available source goes straight to the flight, with no question.
+  if (sender.getChatboxOwner() !== owner) return result;
+  const here = checkpoint(player), mount = sender.getSubInterfaceAt(CHAT);
+  const box = { owner, mount, current: () => here() && sender.getChatboxOwner() === owner
+    && sender.getSubInterfaceAt(CHAT) === mount && player.getInterfaceId() < 0 };
+  questions.set(player, box);
+  Common.later(1, () => watchQuestion(player, box));
+  return result;
+}
+
+function endQuestion(player, box) {
+  if (questions.get(player) !== box) return;
+  questions.delete(player);
+  const sender = player.getPacketSender(), manager = player.getDialogueManager();
+  if (sender.getChatboxOwner() === box.owner) {
+    Common.core.MultiChatboxPrompt.forget(player);
+    // A creation menu can take this mount without updating the chatbox owner.
+    if (sender.getSubInterfaceAt(CHAT) === box.mount) sender.closeChatboxFor(box.owner);
+    else covered.add(box.owner);
+  }
+  if (manager.getOwner() === box.owner) manager.reset();
+}
+
+function watchQuestion(player, box) {
+  if (questions.get(player) !== box) return;
+  if (!box.current()) return endQuestion(player, box);
+  Common.later(1, () => watchQuestion(player, box));
+}
+
+function beforeInput(input) {
+  const { player, packet } = input, box = questions.get(player);
+  if (!box && packet?.type !== "dialogue_continue") return;
+  const sender = player.getPacketSender();
+  if (!box || box.current()) {
+    if (packet?.type === "dialogue_continue" && covered.has(sender.getChatboxOwner?.())
+        && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
+    return;
+  }
+  if (packet?.type === "dialogue_continue" && sender.getChatboxOwner() === box.owner
+      && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
+  endQuestion(player, box);
+}
+
 function say(player, npcId, text, then = null) {
   const { DialogueChainBuilder, NpcDialogue, StatementDialogue, ActionDialogue } = Common.core;
-  const chain = new DialogueChainBuilder();
-  chain.add(npcId ? new NpcDialogue(0, npcId, text) : new StatementDialogue(0, text));
-  if (then) chain.add(new ActionDialogue(1, { execute: then }));
-  player.getDialogueManager().startDialogues(chain);
+  return question(player, (owner) => {
+    const chain = new DialogueChainBuilder();
+    chain.add(npcId ? new NpcDialogue(0, npcId, text) : new StatementDialogue(0, text));
+    chain.add(new ActionDialogue(1, { execute() {
+      const box = questions.get(player);
+      if (box && box.owner !== owner) return;
+      const valid = !box || box.current();
+      if (box) endQuestion(player, box);
+      if (valid) then?.();
+    } }));
+    player.getDialogueManager().startDialogues(chain, owner);
+  });
 }
 
 function fill(text, values) {
@@ -103,10 +228,18 @@ function carriesEntranaContraband(player) {
 /** The balloon map, from the station the player is at - one that is open to them. */
 function openMap(player, from, npcId = null) {
   if (flying(player) || !Common.questComplete(player) || !from || !Common.opened(player, from)) return false;
+  landings.get(player)?.();
   const sender = player.getPacketSender();
-  sender.sendInterfaceRemoval();
+  Common.closeFade(player);
+  sender.closeChatForPlayerAction?.();
+  player.getMovementQueue().reset();
   sender.sendInterface(Common.ids.map);
-  openMaps.set(player, { from, npcId, at: tileOf(player) });
+  // rsprox.com cec4b21f t1480. Reset the flying map when choosing another journey.
+  sender.sendInterfaceDisplayState(Common.ids.closeButton, false);
+  sender.sendInterfaceRawModel(Common.ids.markers[Common.data.stations.indexOf(from)], Common.data.flight.balloonModel);
+  const pending = { from, npcId, at: tileOf(player), window: mapWindow(player) };
+  openMaps.set(player, pending);
+  Common.later(1, () => watchMap(player, pending));
   return true;
 }
 
@@ -132,7 +265,7 @@ function onAction(event) {
   event.end = true;
   const { player, npc, npcId } = event;
   // The conversation closes its window as it ends; the map opens on the next tick.
-  Common.later(1, () => openMap(player, Common.stationAt(npc?.getLocation?.() ?? player.getLocation()), npcId ?? null));
+  queueMap(player, Common.stationAt(npc?.getLocation?.() ?? player.getLocation()), npcId ?? null);
 }
 
 function chooseDestination(event) {
@@ -141,8 +274,9 @@ function chooseDestination(event) {
   const to = Common.ids.buttons.get(event.childId);
   if (!pending || !to) return;
   event.handled = true;
-  openMaps.delete(event.player);
-  event.player.getPacketSender().sendInterfaceRemoval();
+  const current = pending.window.current();
+  cancelMap(event);
+  if (!current || !Common.questComplete(event.player) || !Common.opened(event.player, pending.from)) return;
   travel(event.player, pending.from, to, pending.npcId, pending.at);
 }
 
@@ -189,14 +323,17 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
   // player must still be where they started from.
   // Opening a route flies the balloon controls where its screens are known.
   const controls = opening && Controls.hasRoute(to);
-  const go = () => Storage.chooseSource(player, to, cost, (source) => {
-    if (!maySetOff(player, { from: at })) return;
+  const go = () => question(player, () => Storage.chooseSource(player, to, cost, (source) => {
+    if (!maySetOff(player, { from: at }) || !Common.questComplete(player)
+        || Common.opened(player, to) === opening) return;
+    if (firemaking(player) < to.level) return say(player, npcId, fill(messages.level, { level: to.level }));
     if (to.key === ENTRANA && carriesEntranaContraband(player)) return say(player, npcId, messages.entranaRefused);
     const after = refusal();
     if (after) return say(player, npcId, after);
+    if (occupiedOverlay(player)) return;
     const started = controls ? Controls.takeOff(player, to, cost, source) : fly(player, to, cost, arrived, source);
     if (!started && !flying(player)) say(player, npcId, refusal() ?? fill(messages.needLog, { type: to.logName ?? "normal" }));
-  });
+  }));
   if (controls) return say(player, null, messages.boardControls, go);
   if (to.key !== ENTRANA) return go();
   // Entrana: searched first (the assistants' transcript); the trip is checked again after it.
@@ -217,6 +354,10 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
     searched();
   }));
   return true;
+}
+
+function occupiedOverlay(player) {
+  return Number.isInteger(player.getPacketSender().getSubInterfaceAt?.(Common.OVERLAY_ATMOSPHERE_UID)?.groupId);
 }
 
 /** The map again, flying the route: markers hidden, the balloon playing its journey (recorded). */
@@ -242,88 +383,112 @@ function showJourney(player, from, to) {
 function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
   if (flying(player)) return false;
   const { flight: timing, messages } = Common.data;
-  const movement = player.getMovementQueue?.();
+  const movement = player.getMovementQueue();
   const originStation = Common.stationAt(player.getLocation());
   if (!originStation) return false;
   const origin = {
     station: originStation.key,
     isPublic: typeof player.getPrivateArea === "function" && player.getPrivateArea() === null,
   };
+  const sender = player.getPacketSender();
+  const fadeAt = () => sender.getSubInterfaceAt?.(Common.OVERLAY_ATMOSPHERE_UID);
+  // Another scene's fade must not be replaced, even for a single tick.
+  if (occupiedOverlay(player) || taken(player) || player.getForceMovement?.()) return false;
   if (!Storage.pay(player, to, logs, source)) return false;
-  const from = player.getLocation();
-  const departed = { x: from.getX(), y: from.getY(), z: from.getZ() };
-  movement?.setBlockMovement?.(true);
-  movement?.reset?.();
-  player.getPacketSender().sendJingle(timing.jingle, timing.jingleLength);
+  movement.setBlockMovement(true);
+  const hold = movement.getBlockMovementGeneration?.();
+  movement.reset();
+  sender.sendJingle(timing.jingle, timing.jingleLength);
   Storage.tellPaid(player, to, source);
-  Common.fade(player, timing.fadeStart);
+  let overlay = Common.fade(player, timing.fadeStart);
   showJourney(player, originStation, to);
-  const flight = { done: false };
+  const window = mapWindow(player);
+  const flight = { done: false, window };
   flights.set(player, flight);
-  // The search has passed: the flight counts as Entrana until it lands or is called off.
   if (to.key === ENTRANA) Common.api.emitCustomEvent("entrana:bound", { player, stillGoing: () => !flight.done });
-  const finish = () => {
-    if (flight.done) return;
+
+  function release() {
     flight.done = true;
     flights.delete(player);
-    movement?.setBlockMovement?.(false);
-  };
-  const validFlight = () => {
-    const at = player.getLocation();
-    const moved = at.getX() !== departed.x || at.getY() !== departed.y || at.getZ() !== departed.z;
-    return player.isDyingReturn?.() !== true && player.getHitpoints?.() > 0 && !moved
+    if (movement.getBlockMovementGeneration?.() === hold) movement.setBlockMovement(false);
+  }
+
+  function clear() {
+    landings.delete(player);
+    window.close();
+    if (overlay) sender.closeSubInterfaceMount(overlay);
+  }
+
+  function aboard(logout, leaving) {
+    // Earlier logout hooks can already have removed the overlay and reset movement.
+    return window.current(logout) && (fadeAt() === overlay || (leaving && !fadeAt()))
+      && (leaving || movement.getBlockMovementGeneration?.() === hold)
       && !(to.key === ENTRANA && carriesEntranaContraband(player));
-  };
-  flight.land = (logout = false) => {
+  }
+
+  function abort() {
+    release();
+    clear();
+    Storage.refund(player, to, logs, source);
+  }
+
+  // Check before the landing tick too: a death must have the fare back before belongings are distributed.
+  function check() {
     if (flight.done) return;
-    if (!validFlight()) return flight.abort();
+    if (!aboard(false)) return abort();
+    Common.later(1, check);
+  }
+
+  flight.land = (logout = false, leaving = false) => {
+    if (flight.done) return;
+    if (!aboard(logout, leaving)) return abort();
     player.moveTo(Common.tile(to.land));
     player.sendMessage(fill(messages.boarded, { place: to.place }));
     arrived?.();
-    finish();
+    release();
+    // From this point the fare and the arrival stand. Only the flight's own windows are left to retire.
+    const landed = checkpoint(player);
+    landings.set(player, clear);
     const event = { player, station: to.key, origin, opensRoute: false, logout };
     passengerArrivals.add(event);
     Common.api.emitCustomEvent("balloon-transport:passenger-arrival", event);
-  };
-  /** No flight after all: the logs back, the player where they are. */
-  flight.abort = () => {
-    if (flight.done) return;
-    Storage.refund(player, to, logs, source);
-    player.getPacketSender().sendInterfaceRemoval();
-    Common.closeFade(player);
-    finish();
-  };
-  Common.later(timing.teleportAt, () => {
-    if (flight.done) return;
-    if (!validFlight()) return flight.abort();
-    flight.land();
-    // The map and fade belong to this flight: a newer one, or something the player opened since
-    // landing, is left alone.
+    if (logout) return clear();
     Common.later(timing.closeAt - timing.teleportAt, () => {
-      if (flying(player) || !player.isRegistered?.()) return;
-      if (player.getInterfaceId?.() === Common.ids.map) player.getPacketSender().sendInterfaceRemoval();
-      Common.fade(player, timing.fadeEnd);
+      if (landings.get(player) !== clear) return;
+      if (!landed() || !window.visible() || fadeAt() !== overlay || movement.isMovementBlocked?.()) return clear();
+      window.close();
+      overlay = Common.fade(player, timing.fadeEnd);
       Common.later(timing.overlayCloseAt - timing.closeAt, () => {
-        if (!flying(player)) Common.closeFade(player);
+        if (landings.get(player) === clear) clear();
       });
     });
-  });
+  };
+  Common.later(timing.teleportAt, flight.land);
+  Common.later(1, check);
   return true;
+}
+
+/** onLogout clears the logical map before unmounting it and notifying logout hooks. */
+function mapRemoved({ player, previousId, interfaceId }) {
+  if (previousId !== Common.ids.map || interfaceId !== -1 || !player.isLoggingOut?.()) return;
+  flights.get(player)?.window.onLogoutClose();
 }
 
 /** Logging out mid-flight lands the player (the save is at the destination). */
 function logout({ player }) {
-  openMaps.delete(player);
-  flights.get(player)?.land(true);
+  cancelMap({ player });
+  if (questions.has(player)) endQuestion(player, questions.get(player));
+  flights.get(player)?.land(true, true);
+  landings.get(player)?.();
 }
 
 /** A server stop saves everyone without a logout: the flights land, and the map and the fade go. */
 function landEveryone() {
-  for (const [player, flight] of [...flights]) {
-    flight.land(true);
-    player.getPacketSender().sendInterfaceRemoval();
-    Common.closeFade(player);
-  }
+  pendingMaps.clear();
+  for (const [player, box] of questions) endQuestion(player, box);
+  for (const player of openMaps.keys()) cancelMap({ player });
+  for (const flight of [...flights.values()]) flight.land(true);
+  for (const clear of [...landings.values()]) clear();
 }
 
 function login({ player }) {
@@ -333,7 +498,7 @@ function login({ player }) {
 
 /** Another plugin's "Yes." to "Do you want to use the balloon?" (Taverley's Auguste after the quest): the map. */
 function openMapFor({ player, npcId }) {
-  Common.later(1, () => openMap(player, Common.stationAt(player.getLocation()), npcId ?? null));
+  queueMap(player, Common.stationAt(player.getLocation()), npcId ?? null);
 }
 
 /** Any close of the map: its pick is gone. */
@@ -341,7 +506,17 @@ function mapClosed({ player, interfaceId }) {
   if (interfaceId === Common.ids.map) openMaps.delete(player);
 }
 
+function cancelOffer({ player }) {
+  pendingMaps.delete(player);
+}
+
+const held = (player) => flights.has(player);
+
 function attach(api) {
+  api.onCustomEvent("player:input", beforeInput);
+  holdSceneClicks(api, held);
+  api.onCustomEvent("interface:close", cancelOffer);
+  api.onCustomEvent("player:world-input", cancelOffer);
   api.persistAttribute(Common.ROUTES_ATTRIBUTE, 0);
   api.persistAttribute(SEARCHED_ATTRIBUTE, 0);
   api.onCustomEvent("balloon-transport:open-map", openMapFor);
@@ -350,6 +525,7 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onInterfaceActionClick(chooseDestination);
   api.onCustomEvent("interface:closed", mapClosed);
+  api.onCustomEvent("interface:changed", mapRemoved);
   api.onPlayerLogin(login);
   api.onCustomEvent("quest:stage-changed", Common.questStageChanged);
   api.onPlayerLogout(logout);

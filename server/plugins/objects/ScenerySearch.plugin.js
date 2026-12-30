@@ -79,6 +79,10 @@
  * 1047 ticks 2375-2377, an easy-clue search spot): Search gives the game message "You
  * search the food barrel, but nothing inside looks particularly tasty." A fallback, so a
  * handler of its own still answers first.
+ *
+ * The Digsite's ordinary bush (digsitebush 2357, rsprox 232/03228 ticks 663-673): Search plays
+ * the search animation (832) with "You search the bush...You find nothing of interest." The
+ * sample bush (2358) is the teddy bush in Finds.DigSite.js; the other Bush locs carry no options.
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 const { ownsAnywhere } = require("../quests/OwnedItems.Quests");
@@ -455,6 +459,16 @@ function searchSacks({ objectId, player }) {
   player.sendMessage(SACKS_NOTHING);
 }
 
+// The Digsite's ordinary bush (digsitebush 2357 at 3329,3420, rsprox 232/03228 ticks 663-673):
+// Search plays the search animation (832) with "You search the bush...You find nothing of
+// interest."; the sample bush (2358) is the teddy bush in Finds.DigSite.js. The other Bush
+// locs carry no options.
+function searchBush({ objectId, player }) {
+  if (objectId !== locId("digsitebush")) return false;
+  player.performAnimation(new core.Animation(832));
+  player.sendMessage("You search the bush...You find nothing of interest.");
+}
+
 function searchApples({ player }) {
   player.sendMessage(NOT_YOUR_APPLES);
 }
@@ -486,5 +500,6 @@ module.exports = {
     api.onObjectInteraction("Study desk", { Search: searchChemistDesk }, fallback);
     api.onObjectInteraction("Shelves", { Search: searchChemistShelves }, fallback);
     api.onObjectInteraction("Food pot", { Search: searchFoodPot }, fallback);
+    api.onObjectInteraction("Bush", { Search: searchBush }, fallback);
   },
 };

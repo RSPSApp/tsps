@@ -155,6 +155,11 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   }
 
   function leelaVariant(player, stage) {
+    // Once the reward is claimed her own post-quest line takes over, as Osman's and Hassan's do;
+    // the prince-ali-rescued variant is the moment-of-rescue talk only.
+    if (stage >= STAGE_COMPLETE) {
+      return { page: "Leela", variant: "standard-dialogue-after-the-completion-of-prince-ali-rescue" };
+    }
     if (stage >= STAGE_PRINCE_SAVED) return PAR("prince-ali-rescued-talking-to-leela");
     // Wiki: the first visit explains the plan; coming back asks "Do you have everything needed yet?".
     if (stage === STAGE_SPOKEN_TO_OSMAN) {
@@ -243,6 +248,12 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     if (LADY_KELI_NPC_IDS.has(npcId)) return keliVariant(stage);
     if (JOE_NPC_IDS.has(npcId)) return joeVariant(stage);
     if (PRINCE_ALI_NPC_IDS.has(npcId)) return princeVariant(stage);
+    // From the rescue on, the gate guard waves the player through for free (the toll
+    // gate's own dialogue choice matches); Talk-to plays the after-quest variant too.
+    if ((npcId === NpcIdentifiers.BORDER_GUARD || npcId === NpcIdentifiers.BORDER_GUARD_2)
+      && stage >= STAGE_PRINCE_SAVED) {
+      return { page: "Border Guard", variant: "after-completing-prince-ali-rescue-quest" };
+    }
     return null;
   }
 

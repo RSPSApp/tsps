@@ -135,6 +135,10 @@ import {
     getNpcMenuActions,
     isMouseInUIRegion as checkMouseInUIRegion,
 } from "../../../game/menu/WorldMenuBuilder";
+import { isMenuEntryPermittedInWorld, worldEntityPicking } from "../../../game/worldview/WorldEntityPermissions";
+import { WorldEntityPicking } from "../../../rs/config/worldentitytype/WorldEntityType";
+import { appendNpcClientOps, appendTileClientOps } from "../../../game/menu/ClientOwnedOps";
+import { MINIMENU_BLOCK_WALK } from "../../../ui/menu/minimenuFilters";
 import {
     advanceAnimation,
     computeMovementOrientation,
@@ -328,7 +332,11 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             return;
         }
 
+        // Mobile layout turns hover tooltips off. Closing here used to wipe an open
+        // Choose Option on the next frame, then return before the overlay bridge, so
+        // the menu stayed on screen with an empty menuState and Tag did nothing.
         if (
+            !host.osrsClient.menuOpen &&
             !picked &&
             !leftClicked &&
             !host.osrsClient.tooltips &&
@@ -502,6 +510,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     },
                 };
                 menuEntries.push(walkHereEntry);
+                appendTileClientOps(menuEntries, walkTile ? { tileX, tileY, plane: (walkTile as any)?.plane } : undefined, host);
             }
 
             const ray = host.screenToRay(anchorX, anchorY);
@@ -830,6 +839,19 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 // The NPC 'Attack' options setting moves only Attack: a higher-level NPC's other
                 // options (Pickpocket, Talk-to) stay the left click.
                 const followerDeprioritized = isFollowerLowPriority;
+                // Tag / Tag-All sit under the NPC's own ops: insert them before those ops so the
+                // reverse display order keeps Talk-to / Attack as the left click.
+                appendNpcClientOps(menuEntries, {
+                    uid: sid | 0,
+                    typeId: npcType.id,
+                    name: npcType.name,
+                    combatLevel: npcType.combatLevel,
+                    localX,
+                    localY,
+                    tileX: worldTileX,
+                    tileY: worldTileY,
+                    plane: npcPlane,
+                }, host);
 
                 // OSRS: Non-attack options first (4..0).
                 for (let actionIdx = 4; actionIdx >= 0; actionIdx--) {
@@ -938,8 +960,55 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 }
             }
 
+            // A boat's own options (Board, Attack, Examine), once however much of it is under the pointer.
+            const addWorldEntityEntries = (weIndex: number, mapX: number, mapY: number): void => {
+                if (worldEntityIds.has(weIndex)) return;
+                worldEntityIds.add(weIndex);
+                const entity = host.osrsClient.worldViewManager.getWorldEntity(weIndex);
+                const type = entity && entity.configId >= 0 ? host.osrsClient.worldEntityTypeLoader?.load(entity.configId) : undefined;
+                // An item or spell in hand leaves them out, as the client does for a spell.
+                if (!entity || !type || ClientState.isItemSelected === 1 || ClientState.isSpellSelected) return;
+                const target = { targetType: MenuTargetType.WORLD_ENTITY, targetName: type.name, targetLevel: -1, mapX, mapY };
+                for (let index = type.actions.length - 1; index >= 0; index--) {
+                    let option = type.actions[index];
+                    if (!option || !entity.isActionEnabledAt(index)) continue;
+                    if (weIndex === aboard) {
+                        if (!/^board$/i.test(option)) continue;
+                        option = "Disembark";
+                    }
+                    menuEntries.push({
+                        ...target,
+                        option,
+                        targetId: weIndex,
+                        opcode: MenuOpcode.Custom,
+                        onClick: () => sendWorldEntityOption(weIndex, index + 1),
+                    });
+                }
+                if (weIndex === aboard) return;
+                menuEntries.push({
+                    ...target,
+                    option: "Examine",
+                    targetId: weIndex,
+                    opcode: MenuOpcode.ExamineWorldEntity,
+                    // Unlike the other options this one names the config, not the boat.
+                    onClick: () => sendWorldEntityOption(type.id, 6),
+                });
+            };
+
             // Process raycast hits to build menu entries
             let lastTagKey: string | null = null;
+            // What stands on another boat may add only what that boat and the server's mode allow.
+            const aboard = host.getControlledPlayerWorldViewId?.() ?? -1;
+            let worldEntriesFrom = menuEntries.length;
+            let entriesWorld = -1;
+            const enterWorld = (worldId: number): void => {
+                for (let i = menuEntries.length - 1; i >= worldEntriesFrom; i--) {
+                    const { targetType, option } = menuEntries[i];
+                    if (!isMenuEntryPermittedInWorld(host.osrsClient, entriesWorld, aboard, targetType, option === "Examine")) menuEntries.splice(i, 1);
+                }
+                worldEntriesFrom = menuEntries.length;
+                entriesWorld = worldId;
+            };
             for (let hitIndex = raycastHits.length - 1; hitIndex >= 0; hitIndex--) {
                 const hit = raycastHits[hitIndex];
                 const interactId = hit.interactId | 0;
@@ -949,6 +1018,13 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 }|${hit.npcServerId ?? ""}|${hit.playerEcsIndex ?? ""}`;
                 if (tagKey === lastTagKey) continue;
                 lastTagKey = tagKey;
+                enterWorld((host as any).getWorldEntityIndexForMapId?.(hit.mapId) ?? -1);
+
+                if (hit.hull || (entriesWorld >= 0 && worldEntityPicking(host.osrsClient,
+                    host.osrsClient.worldViewManager.getWorldEntity(entriesWorld), aboard) === WorldEntityPicking.Boat)) {
+                    addWorldEntityEntries(entriesWorld, ((hit.tileX ?? 0) - baseX) | 0, ((hit.tileY ?? 0) - baseY) | 0);
+                    continue;
+                }
 
                 if (interactType === InteractType.LOC) {
                     const baseLocType = host.osrsClient.locTypeLoader.load(interactId);
@@ -968,8 +1044,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     const localX = (worldTileX - baseX) | 0;
                     const localY = (worldTileY - baseY) | 0;
                     const weIndex = (host as any).getWorldEntityIndexForMapId?.(hit.mapId);
-                    const currentWorldView = host.getControlledPlayerWorldViewId?.() ?? -1;
-                    const warpActions = !host.instanceActive && currentWorldView < 0 && (weIndex === undefined || weIndex < 0)
+                    const warpActions = !host.instanceActive && aboard < 0 && (weIndex === undefined || weIndex < 0)
                         ? getMapWarpActions(interactId, worldTileX, worldTileY, hit.locLevel ?? interactionPlane)
                         : undefined;
                     if (resolvedLocType.name === "null" && !host.osrsClient.debugId && !warpActions?.size) continue;
@@ -979,36 +1054,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     if (locIds.has(dedupeKey)) continue;
                     locIds.add(dedupeKey);
 
-                    // A loc hit on a static ship's deck scene offers the world entity's own
-                    // actions (Board/Attack) instead, unless the player is already on it.
-                    if (typeof weIndex === "number" && weIndex >= 0 && !worldEntityIds.has(weIndex)) {
-                        worldEntityIds.add(weIndex);
-                        const overlay = (host as any).worldEntityOverlays?.get(weIndex);
-                        const weType = overlay && host.osrsClient.worldEntityTypeLoader?.load(overlay.configId);
-                        let actions = (weType?.actions ?? []).map((action: string | null, index: number) =>
-                            action ? { action, index } : undefined).filter(Boolean) as Array<{ action: string; index: number }>;
-                        if (actions.length === 0 && weType?.name && weType.name !== "null") {
-                            actions = [{ action: "Board", index: 0 }];
-                        }
-                        if (weIndex === currentWorldView) {
-                            const board = actions.find(({ action }) => /^board$/i.test(action));
-                            if (!board) actions = [];
-                            else actions = [{ action: "Disembark", index: board.index }];
-                        }
-                        for (const { action, index } of actions) {
-                            menuEntries.push({
-                                option: action,
-                                targetId: weIndex,
-                                targetType: MenuTargetType.WORLD_ENTITY,
-                                targetName: weType?.name || "ship",
-                                targetLevel: -1,
-                                mapX: localX,
-                                mapY: localY,
-                                opcode: MenuOpcode.Custom,
-                                onClick: () => sendWorldEntityOption(weIndex, index + 1),
-                            });
-                        }
-                    }
+                    // A ship you can board is left the same way.
+                    if (typeof weIndex === "number" && weIndex === aboard) addWorldEntityEntries(weIndex, localX, localY);
 
                     // Item selection suppresses normal actions/examine.
                     if (ClientState.isItemSelected === 1) {
@@ -1209,6 +1256,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                                     targetLevel: -1,
                                     mapX: localX,
                                     mapY: localY,
+                                    tile: { tileX: worldTileX, tileY: worldTileY, plane },
                                     spellCast: {
                                         spellId: activeSpell.spellId,
                                         spellName: activeSpell.spellName,
@@ -1441,12 +1489,14 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 }
             }
 
+            enterWorld(deferredCombatTarget ? playerEcs.getWorldViewId?.(deferredCombatTarget.ecsIndex) ?? -1 : -1);
             if (deferredCombatTarget) {
                 addPlayerMenuEntries(
                     deferredCombatTarget.ecsIndex,
                     deferredCombatTarget.worldTileX,
                     deferredCombatTarget.worldTileY,
                 );
+                enterWorld(-1);
             }
 
             // Wrap NPC/LOC/PLAYER/OBJ entries to spawn a red cross when selected
@@ -1656,7 +1706,10 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 }
             } else if (clicked) {
                 host.clearInteractHighlightActiveTarget();
-                try {
+                // Tile highlighting sets walk block mode 4, so a tap marks instead of walking.
+                if (host.osrsClient.minimenuBlockModes?.[MINIMENU_BLOCK_WALK] === 0) {
+                    host.osrsClient.closeMenu();
+                } else try {
                     // Fallback: route like Walk here
                     const sx = inputManager.leftClickX | 0;
                     const sy = inputManager.leftClickY | 0;

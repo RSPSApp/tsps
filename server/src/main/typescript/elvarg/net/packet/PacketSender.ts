@@ -238,6 +238,12 @@ export class PacketSender {
   private afterInterfaceRemovalCallbacks: Array<() => void> = [];
   /** A main modal that live marks busy (varbit 12393) is open; cleared with the interface. */
   private busyModal = false;
+  private busyWrites = 0;
+
+  /** A second action can take busy by writing 1 while it is already 1. */
+  getBusyWrites(): number {
+    return this.busyWrites;
+  }
   private busyModalHeld = false;
   private chatboxUnclamped = false;
   private chatboxOwner: object | undefined;
@@ -386,6 +392,12 @@ export class PacketSender {
   }
 
   sendConfig(id: number, state: number): this {
+    // A full write also replaces busy, even when its bit doesn't change.
+    try {
+      if (CacheDefinitions.getVarbit(12393)?.baseVar === id) this.busyWrites++;
+    } catch {
+      // A partial cache may lack busy. Still send the requested varp.
+    }
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
     return this;
@@ -1009,8 +1021,16 @@ export class PacketSender {
   }
 
   /** Close this owner's chatbox without removing an unrelated main modal. */
-  public closeChatboxFor(owner: object): boolean {
+  public closeChatboxFor(owner: object, mount?: SubInterfaceMount): boolean {
     if (this.chatboxGroupId < 0 || this.chatboxOwner !== owner) return false;
+    // A make menu can occupy the same target without replacing the logical chatbox.
+    if (mount && this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID) !== mount) {
+      const group = this.chatboxGroupId;
+      this.chatboxGroupId = -1;
+      this.chatboxOwner = undefined;
+      this.emitInterfaceClosed(group);
+      return true;
+    }
     this.closeCurrentChatbox(this.player.getDialogueManager?.()?.getOwner?.() === owner);
     return true;
   }
@@ -1045,16 +1065,20 @@ export class PacketSender {
    * tick 10898, 235/03897 tick 78, 234/03276 tick 6520). A line of a talk stays: a scene moves the player under it.
    */
   public closeChatboxQuestion(): this {
+    if (this.player.getCreationMenu?.()) {
+      // A make menu may cover a line that is still counted as up: the mounted menu goes, and the line under it, which is no
+      // longer on screen. A newer line may instead have covered the menu, which then only loses the selection.
+      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) {
+        if (this.chatboxGroupId >= 0) this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+        this.closeCreationMenu();
+        return this.closeCurrentChatbox();
+      }
+      this.player.setCreationMenu?.(null);
+    }
     if (this.chatboxGroupId >= 0) {
-      // A newer line can cover a make menu without clearing the pending selection.
-      if (this.player.getCreationMenu?.()) this.player.setCreationMenu(null);
       if (!MultiChatboxPrompt.getPending(this.player) && !this.player.getDialogueManager?.()?.isAwaitingAnswer?.()) return this;
       this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
       return this.closeCurrentChatbox();
-    }
-    if (this.player.getCreationMenu?.()) {
-      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) return this.closeCreationMenu();
-      this.player.setCreationMenu?.(null);
     }
     return this;
   }
@@ -1673,6 +1697,7 @@ export class PacketSender {
   }
 
   sendVarbit(id: number, value: number): this {
+    if (id === 12393) this.busyWrites++;
     const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(id);
     let mask = BIT_MASKS[endBit - startBit];
     // Match the client's varbit range handling and shared backing varp.

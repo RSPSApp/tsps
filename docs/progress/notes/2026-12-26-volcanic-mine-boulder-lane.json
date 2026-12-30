@@ -1,5 +1,0 @@
-{
-  "item": "Minigames/Volcanic Mine",
-  "note": "2026-12-26, branch fix/volcanic-mine-boulder-lane: the vessel's water is refused only where the boulder still has to go, as wide as the boulder on each stretch, so the lava beside the giant and large boulders hardens and they can be mined from there. The tiny boulder's way past the small one's stop is refused too, and the whole way before the game starts (rsprox 227/1858). In the western channel two recorded throws near the medium boulder's stop are still refused, as that stop is calibrated (227/910571, 227/910587). Task statuses unchanged.",
-  "implementedIn": ["server/tests/volcanic-mine.test.cjs"]
-}

@@ -284,16 +284,96 @@ test("the meeting schedule spawns a boss and gangsters and removes them after fi
   assert.equal(Ginea._test.current, null);
 });
 
-test("the information board gives the source line and a note", (t) => {
+test("the information board refuses before talking to Captain Ginea, then gives the source line and a note", (t) => {
   const player = fixture(t);
+  const sent = [];
+  t.mock.method(player.getPacketSender(), "sendMessage", (message) => { sent.push(message); return player.getPacketSender(); });
   const saved = Date.now;
   Date.now = () => Math.ceil(saved() / Ginea._test.SLOT_MS) * Ginea._test.SLOT_MS + 1000;
   try {
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    assert.equal(player.getDialogueManager().getCurrent()?.getText?.(), "Come over here and talk to me before you mess around with that.",
+      "Ginea calls you over first, in her dialogue box (transcript)");
+    assert.deepEqual(sent, [], "no game message is sent for her refusal");
+    assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 0, "no note before talking to her");
+    Ginea._test.onDialogueVariant({ player, npcId: Ginea._test.GINEA });
     assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
     assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 1);
   } finally {
     Date.now = saved;
   }
+});
+
+test("a gang meeting note records the meeting it was taken for and reads back after it concludes", (t) => {
+  const player = fixture(t);
+  const saved = Date.now;
+  const slotStart = Math.ceil(saved() / Ginea._test.SLOT_MS) * Ginea._test.SLOT_MS;
+  const minutes = (slot) => slot % Ginea._test.MEETINGS.length;
+  try {
+    Date.now = () => slotStart + 1000;
+    const firstSlot = Ginea._test.status(slotStart + 1000).slot;
+    Ginea._test.onDialogueVariant({ player, npcId: Ginea._test.GINEA });
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    const note = player.getInventory().getItems().find((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
+    assert.ok(note, "a note was handed over");
+    assert.equal(Ginea._test.noteSlot(note), firstSlot, "the note records the current meeting slot");
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 1, "checking again in the same slot hands out no second note");
+
+    // Half an hour later the meeting moved on; the note still reads its own meeting.
+    Date.now = () => slotStart + Ginea._test.SLOT_MS + 1000;
+    const secondSlot = Ginea._test.status(slotStart + Ginea._test.SLOT_MS + 1000).slot;
+    assert.notEqual(minutes(secondSlot), minutes(firstSlot), "a different meeting is listed now");
+    Ginea._test.readNote({ player });
+    assert.equal(player.getDialogueManager().getCurrent()?.getText?.(),
+      `${Ginea._test.MEETINGS[minutes(firstSlot)].message}<br><br>Information was correct at the time of writing, but will go out of date.`);
+
+    // Checking the board again deletes the stale inventory note and hands over the current one.
+    assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    const notes = player.getInventory().getItems().filter((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
+    assert.equal(notes.length, 1, "only the current note remains");
+    assert.equal(Ginea._test.noteSlot(notes[0]), secondSlot);
+  } finally {
+    Date.now = saved;
+  }
+});
+
+test("reading a training manual offers a skill and grants the Wiki table XP for its base level", (t) => {
+  assert.equal(Ginea._test.trainingXp(11), 134, "Wiki table: level 11");
+  assert.equal(Ginea._test.trainingXp(36), 720, "Wiki table: level 36");
+  assert.equal(Ginea._test.trainingXp(72), 2250, "Wiki table: level 72 boundary");
+  assert.equal(Ginea._test.trainingXp(97), 3031, "Wiki table: level 97");
+  const player = fixture(t);
+  const skills = player.getSkillManager();
+  // Drained Attack (base 70, current 40) and Hitpoints at 10 health (base 99): the reward
+  // follows the base level in both cases, as the Wiki table is by level.
+  skills.setMaxLevels(core.Skill.ATTACK, 70, false);
+  skills.setCurrentLevels(core.Skill.ATTACK, 40, false);
+  skills.setExperiences(core.Skill.ATTACK, 0);
+  skills.setMaxLevels(core.Skill.HITPOINTS, 99, false);
+  skills.setCurrentLevels(core.Skill.HITPOINTS, 10, false);
+  skills.setExperiences(core.Skill.HITPOINTS, 0);
+  player.getInventory().add(new core.Item(Ginea._test.TRAINING_MANUAL, 2), false);
+  const sender = player.getPacketSender();
+  let removals = 0;
+  const originalRemoval = sender.sendInterfaceRemoval.bind(sender);
+  sender.sendInterfaceRemoval = (...args) => { removals++; return originalRemoval(...args); };
+  // Drive choices through the real dialogue click entry (handleResume, as the packet path does).
+  const click = (choice) => player.getDialogueManager().handleResume((219 << 16) | 1, choice);
+  Ginea._test.readManual({ player });
+  const current = player.getDialogueManager().getCurrent();
+  assert.ok(current, "the skill choice dialogue opens");
+  assert.deepEqual(current.getOptions?.() ?? current.options, ["Attack", "Strength", "Defence", "Hitpoints"]);
+  assert.equal(click(1), true, "the Attack click lands");
+  assert.equal(player.getInventory().getAmount(Ginea._test.TRAINING_MANUAL), 1, "one manual used");
+  assert.equal(skills.getExperience(core.Skill.ATTACK), Ginea._test.trainingXp(70), "Attack XP for base level 70, not drained 40");
+  assert.ok(removals >= 1, "the menu closes on the choice");
+  assert.equal(click(1), false, "a repeated click is refused once the menu is closed");
+  assert.equal(player.getInventory().getAmount(Ginea._test.TRAINING_MANUAL), 1, "no second manual spent on the repeated click");
+  Ginea._test.readManual({ player });
+  assert.equal(click(4), true, "the Hitpoints click lands");
+  assert.equal(skills.getExperience(core.Skill.HITPOINTS), Ginea._test.trainingXp(99), "Hitpoints XP for base level 99, not the 10 health left");
+  assert.equal(player.getInventory().getAmount(Ginea._test.TRAINING_MANUAL), 0, "the second manual is used up");
 });
 
 test("the canonical gang boss drop is always Intelligence", () => {

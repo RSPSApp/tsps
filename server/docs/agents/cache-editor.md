@@ -250,7 +250,7 @@ next start (`Assets.CacheEditor.cjs`).
 | Kind | Stored as | Ids | Loaded by |
 | --- | --- | --- | --- |
 | `model` | `model/<sha256>.dat` | 1,000,000 and up, clear of custom items' models | `Catalog` ships them as custom models |
-| `animation` | `animation/<sha256>/` with `seq.dat`, `frames/`, `framemap-<id>.dat` | sequence ids from 50,000 to 65,534 | `plugins/world/CustomAnimations` |
+| `animation` | `animation/<sha256>/` with `seq.dat`, `frames/` (`keyframes.dat` for a skeletal one), `framemap-<id>.dat` | sequence ids from 50,000 to 65,534 | `plugins/world/CustomAnimations` |
 | `graphic` | `graphic/<sha256>/` with `spotanim.dat`; its model and animation are their own assets | spot animation ids from 50,000 to 65,534 | `plugins/world/CustomAnimations` |
 
 Files are content-addressed: the same upload twice is one file and one row. An animation's or a

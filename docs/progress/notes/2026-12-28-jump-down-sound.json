@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-28, branch fix/jump-down-sound: the Falador and Yanille castle-wall jump downs now play synth 2462 with the leap (2586), landing 2588 the tick after, as in rsprox-349-rev230 (Falador) and rsprox-358-rev230 (Yanille); they were silent. Verified by server/tests/agility.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/data/agility-shortcuts.json",
-    "server/tests/agility.test.cjs"
-  ]
-}

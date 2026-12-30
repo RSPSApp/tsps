@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Pest Control",
-  "note": "2026-12-28, branch fix/pest-gate-damaged: Open or Close on a gate at damage 2 now answers \"It's too damaged to be moved!\" and leaves the gate as it is, as in rsprox-4025-rev237 (tick 264, pest_wall_gate_damaged_2_open); a destroyed gate still says \"It's been totally destroyed!\". Verified by server/tests/pest-control-repair.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/PestControl.plugin.js",
-    "server/tests/pest-control-repair.test.cjs"
-  ]
-}

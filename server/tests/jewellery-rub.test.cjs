@@ -102,8 +102,8 @@ for (const [route, id, charged, first] of [
 const interruptions = {
   "same-tile move": p => p.moveTo(p.getLocation().clone()),
   "forced movement": p => p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(2, 0), 0, 300, 1, -1)),
-  "queued step": p => p.getMovementQueue().walkStep(1, 0),
-  walk: (p, f) => send(f, walk),
+  "far move": p => p.moveTo(new h.core.Location(3300, 3300, 0)),
+  "new walk click": (p, f) => send(f, walk),
   Escape: (p, f) => send(f, { type: "interface_close" }),
   run: (p, f) => send(f, { type: "varp_transmit", varpId: 173, value: p.isRunningReturn() ? 0 : 1 }),
   prayer: (p, f) => {
@@ -143,6 +143,31 @@ for (const worn of [false, true]) {
     h.ticks(f, 7);
     assert.equal(held(f.player).getId(), worn ? 21169 : 2556);
   }
+  test(`${label} keeps five queued steps and accepts a reply after moving`, async t => {
+    const f = actor(t, id, worn), p = f.player, queue = p.getMovementQueue();
+    const sender = p.getPacketSender();
+    h.tick(f); // Finish initial placement before queuing the route.
+    queue.walkStep(5, 0);
+    assert.equal(queue.size(), 5);
+    // Process the click before the first movement tick.
+    await send(f, worn ? lava : rub(id));
+    assert.equal(queue.size(), 5);
+    const prompt = h.MultiChatboxPrompt.getPending(p);
+    assert.ok(prompt);
+    h.ticks(f, 2);
+    assert.ok(p.getLocation().getX() > 3222);
+    assert.deepEqual(h.MultiChatboxPrompt.getPending(p), prompt);
+    if (worn) assert.equal(sender.getVarbit(busy), 1);
+    await send(f, reply());
+    assert.ok(p.isTeleportingReturn());
+    if (worn) assert.equal(sender.getVarbit(busy), 1);
+    h.ticks(f, 7);
+    const landing = worn ? new h.core.Location(3027, 3839, 0) : new h.core.Location(2440, 3090, 0);
+    assert.ok(landing.equals(p.getLocation()));
+    assert.equal(held(p).getId(), worn ? 21169 : 2556);
+    assert.equal(sender.getVarbit(busy), 0);
+  });
+
   for (const [name, interrupt] of Object.entries(interruptions)) {
     test(`${label} retires on ${name}`, async t => {
       const f = actor(t, id, worn), p = f.player;
@@ -150,6 +175,7 @@ for (const worn of [false, true]) {
       await interrupt(p, f);
       h.tick(f);
       await stale(f);
+      if (name === "new walk click") assert.equal(p.getPacketSender().getVarbit(busy), 0);
       if (name === "dialogue") assert.equal(h.shown(f)?.text, "Another talk.");
       if (name === "bank") assert.equal(p.getInterfaceId(), 12);
       if (name.includes("busy") || name === "bank") assert.equal(p.getPacketSender().getVarbit(busy), 1);

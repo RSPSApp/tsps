@@ -200,7 +200,7 @@ function currentChoice(offer) {
   const { player, item, container, slot } = offer;
   const sender = player.getPacketSender();
   return !gone(player) && player.getTeleportSerial() === offer.serial
-    && player.getTeleportStarts() === offer.starts && offer.tile.equals(player.getLocation())
+    && player.getTeleportStarts() === offer.starts
     && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
     && player.getMovementQueue().getBlockMovementGeneration() === offer.movementGeneration
     && container.getItems()[slot] === item && item.getId() === offer.id
@@ -223,7 +223,7 @@ function showChoice(player, item, title, options, warning = false) {
   retireChoice({ player });
   const { MultiChatboxPrompt, Task, TaskManager } = pluginApi.core;
   const sender = player.getPacketSender();
-  const offer = { player, warning, ...source, id: item.getId(), tile: player.getLocation().clone(),
+  const offer = { player, warning, ...source, id: item.getId(),
     movementGeneration: player.getMovementQueue().getBlockMovementGeneration(),
     serial: player.getTeleportSerial(), starts: player.getTeleportStarts() };
 
@@ -258,7 +258,6 @@ function showChoice(player, item, title, options, warning = false) {
   offer.opens = sender.getInterruptibleInterfaceOpens();
   offer.mainOpens = player.getInterfaceOpens();
   offer.writes ??= sender.getBusyWrites();
-  player.getMovementQueue().reset();
   offers.set(player, offer);
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, offer, false); }

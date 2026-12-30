@@ -439,7 +439,6 @@
       "properNames": true,
       "quest": {"key": "fremennik_trials", "name": "The Fremennik Trials"},
       "level": 45,
-      "catchLine": false,
       "xp": 65,
       "stunDamage": 2,
       "low": 50,

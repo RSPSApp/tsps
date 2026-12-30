@@ -103,6 +103,12 @@ test("showing the Record Keeper a Living Record earns his praise, record kept", 
   assert.equal(f.player.getInventory().getAmount(34667), 1);
 });
 
+test("showing the Record Keeper the Horn of Bran earns his Camelot theory, horn kept", async (t) => {
+  const { f, lines } = await useItem(t, 16692, 34679);
+  assert.ok(lines.some((line) => line.includes("crest on the side")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(34679), 1);
+});
+
 test("declining Watson's exchange keeps the book", async (t) => {
   const watsonScroll = h.core.CacheDefinitions.getObjId("teleportscroll_watson");
   const { f, lines } = await useItem(t, 7303, 21389, { picks: ["Don't exchange the book"] });

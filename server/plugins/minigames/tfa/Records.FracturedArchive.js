@@ -364,9 +364,11 @@ module.exports = function registerRecords(api) {
     if (!player || event.handled || definition?.getName?.() !== RECORD_KEEPER) return;
     const folio = [api.core.ItemIdentifiers.ARCHIVISTS_FOLIO, api.core.ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_];
     const livingRecord = [34659, 34660, 34661, 34662, 34663, 34664, 34665, 34666, 34667, 34668];
+    const hornOfBran = [api.core.ItemIdentifiers.HORN_OF_BRAN, api.core.ItemIdentifiers.HORN_OF_BRAN_2];
     const variant = folio.includes(itemId)
       ? "using-items-on-the-record-keeper-archivist-s-folio"
-      : livingRecord.includes(itemId) ? "using-items-on-the-record-keeper-any-living-record" : null;
+      : livingRecord.includes(itemId) ? "using-items-on-the-record-keeper-any-living-record"
+      : hornOfBran.includes(itemId) ? "using-items-on-the-record-keeper-horn-of-bran" : null;
     if (!variant) return;
     const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
     event.handled = startTranscript(api, player, npcId, RECORD_KEEPER,

@@ -2352,15 +2352,6 @@
     "If the player has Scurrius' spine:": 1
    }
   },
-  "Historian Minas": {
-   "quest": {
-    "If the player has not yet taken the exams during The Dig Site quest:": 1
-   },
-   "state": {
-    "If the player has not passed the exams:": 1,
-    "If the player has passed the exams:": 1
-   }
-  },
   "Hiylik Myna": {
    "scene": {
     "If the player has a reward token (Burgh de Rott Ramble) in their inventory": 2,

@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-30, branch fix/g17-sote-camp-iestin. Iestin's Prifddinas forms (4556, 4557) got no talk from Talk-to: they are multinpc bases the dialogue index does not list and whose own definition name is null, so neither the name-keyed Talk-to hooks nor generic dispatch reached them (4556 silent at every stage; 4557 silent after the quest). Talk-to on those spawns is now claimed by id before normal handlers: chapter 16 plays his after-the-attack talk, chapter 17 the dwarf-camp preparations talk, and after the quest his Lord Iestin Iorwerth talk. The camp form (8926) already talked through the chapter picker and is unchanged. Verified by server/tests/song-of-the-elves-iestin-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SongOfTheElves.Quest.js",
+    "server/tests/song-of-the-elves-iestin-talks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Evidence is the dump's Song of the Elves chapter variants and the flat Lord Iestin Iorwerth page, played for the indexed forms (8924-8926, 9126) before this change; no recording was checked for his lines. At chapter 18 the chapter picker still plays another NPC's variant for the camp form; no chapter-18 Iestin variant exists in the dump, so that is left as-is and noted on the PR."
+      }
+    ]
+  }
+}

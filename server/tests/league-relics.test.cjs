@@ -234,6 +234,42 @@ test("View Relics opens the interface with its click events; a slot click record
   assert.equal(forger.getAttribute("league:relics"), undefined);
 });
 
+test("Trailblazer 2020 requires earlier relics even with enough points for every tier", () => {
+  const previous = worldLeague;
+  try {
+    worldLeague = 2;
+    const player = character("TrailOrder");
+    givePoints(player, 15000);
+    const open = () => hooks[`button:${uid(SIDE_PANEL, 44)}`]({ player });
+    const view = slot => {
+      hooks[`button:${uid(RELICS, 22)}`]({ player, slot });
+      return player.sent.scripts.filter(([id]) => id === 3193).at(-1)[1][18];
+    };
+    const confirm = () => hooks[`button:${uid(RELICS, 51)}`]({ player });
+    open();
+    const locked = view(14); // Draining Strikes, first slot of tier six
+    confirm();
+    assert.equal(player.getAttribute("league:relics")?.[5], undefined);
+    assert.equal(locked, 0);
+    assert.match(player.sent.messages.at(-1), /earlier tiers/);
+    open();
+    assert.equal(view(0), 2);
+    confirm();
+    assert.deepEqual(player.getAttribute("league:relics"), { 0: 1 });
+    open();
+    assert.equal(view(3), 2);
+    assert.equal(view(6), 0);
+
+    // Older saves could have a gap even immediately before a chosen tier.
+    player.setAttribute("league:relics", { 0: 1, 2: 1 });
+    assert.equal(view(9), 0);
+    assert.equal(view(6), 1);
+    assert.equal(view(3), 2);
+  } finally {
+    worldLeague = previous;
+  }
+});
+
 test("the relic view's state: 1 for the character's own relic (its toggles unlocked), 4 for another of a chosen tier, 2 to choose, 0 out of reach", () => {
   const league = character("states");
   givePoints(league, 500);

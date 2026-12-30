@@ -1298,7 +1298,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     playedAny = true;
     manager.reset();
     if (draw) return draw(pairs);
-    if (!presentOwned(() => api.sendMultiChatboxPrompt(player, formatPlayerText(notice.prompt, player), ...pairs))) {
+    // Named playback can reject a stale answer before it closes a replacement window.
+    const title = formatPlayerText(notice.prompt, player);
+    if (!presentOwned(() => event.beforeSelect
+      ? api.core.MultiChatboxPrompt.showPrompt(module.exports.name, player, title, pairs, event.beforeSelect)
+      : api.sendMultiChatboxPrompt(player, title, ...pairs))) {
       unavailable();
     }
   }
@@ -2093,7 +2097,7 @@ module.exports = {
       if (request.npcId == null && typeof request.variant?.page === "string") return startPage(request);
       const definition = NpcDefinition.forId(request.npcId);
       if (!request.player || !definition) return;
-      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking };
+      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking, beforeSelect: request.beforeSelect };
       if (Array.isArray(request.steps)) {
         if (!request.steps.length) return;
         request.cancel = startDialogue(api, event, request.steps, undefined, { pages: [], speakerIdByName: load().speakerIdByName });

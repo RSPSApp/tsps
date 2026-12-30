@@ -15,7 +15,7 @@
  * Gloria's is set as "Yes." is picked on "Respawn in Civitas illa Fortis?": live sets
  * civitas_spawn on that click, with "Thanks!" (rsprox_transcripts/237/04115.txt tick 2142).
  *
- * "respawn-point:location" { player, location } answers where the player's point is, for the
+ * "respawn-point:location" { player, location, spell? } answers where the player's point is, for the
  * items that send them there; "player:respawn" puts a dying player there when nothing (a
  * minigame, a game mode) took the respawn first. A members point on a free-to-play world is
  * Lumbridge.
@@ -23,7 +23,7 @@
  * Camelot is granted by the Knight Waves Training Ground ("respawn-point:grant" { player, key,
  * set }, which also unlocks it). Merlin's "You have chosen...sensibly." sets it back, and
  * "I have done as you asked. Your presence will be missed here." returns the player to Lumbridge. The Respawn
- * Teleport spell is separate.
+ * Teleport spell uses the same point, with its own landing area.
  *
  * The points with a spawn varbit (falador_spawn, camelot_spawn, edgeville_spawn, kourend_spawn,
  * civitas_spawn) read 1 while they are the point, from login on; Lumbridge, Prifddinas and Ferox
@@ -92,8 +92,9 @@ function pointOf(player) {
   return key;
 }
 
-function locationOf(player) {
-  const tile = load().points[pointOf(player)]?.tile;
+function locationOf(player, spell = false) {
+  const point = load().points[pointOf(player)];
+  const tile = spell ? point.spellTile ?? point.tile : point.tile;
   return tile ? new api.core.Location(tile[0], tile[1], tile[2] ?? 0) : api.core.GameConstants.DEFAULT_LOCATION.clone();
 }
 
@@ -211,7 +212,7 @@ function dialogueAction(action) {
 
 /** "respawn-point:location": where the player respawns. */
 function location(request) {
-  if (request?.player && !request.location) request.location = locationOf(request.player);
+  if (request?.player && !request.location) request.location = locationOf(request.player, request.spell);
 }
 
 /** A death nothing else placed: the player's own point. */

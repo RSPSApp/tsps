@@ -74517,13 +74517,12 @@
               {
                 "id": "ghasts",
                 "name": "Ghasts",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Hidden/pouch/rot match; a revealed ghast that gets stuck can switch to the follower (Combat.TempleTrekking.js:189-196). Wiki: \"Only hidden ghasts will attack your follower\""
-                ]
+                "uncovered": [],
+                "notes": "Hidden/pouch/rot match, and a revealed ghast now keeps to the player: targeting the follower turns straight back, and getting stuck retries the player instead of switching (Wiki: \"Only hidden ghasts will attack your follower\"). Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "snails",
@@ -74561,12 +74560,12 @@
               {
                 "id": "sanfew",
                 "name": "Sanfew serum on nail beasts",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "OSRS Wiki \"Events\": 20-40 damage and Attack XP; no handler"
+                  "20-40 damage per dose (Wiki) with Attack XP equal to the damage; the Wiki says only \"melee experience\" without an amount or skill, and no dose animation or message is stated. A wielded weapon is unequipped through the shared EquipPacketListener.unequip first, and if that fails no dose is spent. A dead or dying beast refuses the dose, and damage and XP are capped at the hitpoints left after already-queued damage."
                 ]
               },
               {
@@ -74594,13 +74593,12 @@
               {
                 "id": "boat-poison",
                 "name": "Poison spreading across parts",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "OSRS Wiki \"Events\": poison/venom on one part afflicts all; no code"
-                ]
+                "uncovered": [],
+                "notes": "When a hit poisons or venoms one part of the boat creature (head or a tentacle), every other living part takes the same dose (venom spreads as venom), per the Wiki's Events text. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs through the real hit-resolved hook."
               },
               {
                 "id": "bridge",
@@ -81305,15 +81303,14 @@
               {
                 "id": "gang-meeting-note",
                 "name": "Gang meeting info item (Read, contents, cleanup)",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No Read handler for item 13394, so the recorded location cannot be read back.",
-                  "Deleting banked notes when no meeting is listed is not built."
+                  "Deleting banked notes when no meeting is listed is not built (the board schedule here always lists a next meeting)."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Notes now record the meeting slot they were taken for on the item; Read shows that recorded location with the transcript's out-of-date line, and checking the board again deletes inventory notes that do not match the current meeting (banked notes kept), per the Wiki behaviour. Implemented 2026-12-29 and verified by server/tests/kourend-activities-native.test.cjs."
               },
               {
                 "id": "captain-ginea-dialogue",
@@ -81408,14 +81405,14 @@
               {
                 "id": "training-manual-reading",
                 "name": "Reading a training manual for combat XP",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No Read handler for item 13396: no skill menu and no XP. Wiki: floor(5/4 * (level^2/4 + 7*level)) below level 72, floor(5/4 * 25 * level) from 72, to Attack, Strength, Defence or Hitpoints."
+                  "The skill menu's option order is not stated on the Wiki page; implemented as Attack/Strength/Defence/Hitpoints on the chosen skill's base level (max level, so draining or boosting and Hitpoints health left do not change the reward), manual consumed and menu closed on the choice."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Read handler implemented 2026-12-29 with the Wiki formula (floor(5/4 * (level^2/4 + 7*level)) below 72, floor(5/4 * 25 * level) from 72) verified by server/tests/kourend-activities-native.test.cjs against the Wiki table values."
               },
               {
                 "id": "item-restrictions",
@@ -82185,14 +82182,12 @@
               {
                 "id": "drop-warning",
                 "name": "Warning when dropping an item in the Games Room",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: \"Are you sure you want to put that down? If you start playing a boardgame, you may not get back to retrieve it.\""
-                ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "uncovered": [],
+                "notes": "Dropping an item in the Games Room now asks with the Wiki's exact warning text until an item is put down (declining re-asks next drop); the yes is forgotten on teleporting out of the Games Room or going south of Burthorpe Castle's walls, while the castle stairs keep it. Implemented 2026-12-29 and verified by server/tests/games-room-access.test.cjs through the real drop packet. Option wording follows the house-guest drop warning's; not separately recorded for this box."
               }
             ]
           }
@@ -103281,13 +103276,12 @@
               {
                 "id": "effects",
                 "name": "Unique effects",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: claws cannot be wielded with a crab claw equipped ('You need to remove your claw first.'). No such refusal found in server code."
-                ]
+                "uncovered": [],
+                "notes": "Claw weapons refuse to equip while a crab claw (7537) is worn on the hands (\"You need to remove your claw first.\"), and the crab claw refuses while claw weapons are wielded (\"You need to remove your claws first.\"); implemented 2026-12-29 and verified by server/tests/crab-claw-refusal.test.cjs through the real equip path."
               }
             ]
           }
@@ -104505,7 +104499,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "22 of 24 agree. Spatula (7439) strength +22, Wiki +26. Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112, Wiki 106/64/106."
+                  "24 of 24 agree with the cache. Bonuses come from the cache's item params (ItemDefinition.hydrateFromCache; item-gameplay.json is our overlay and does not replace them): Spatula (7439) strength 22 and Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112 with prayer 7 both match ours; the Wiki's +26 (spatula) and 106/64/106 (corrupted AGS) are the outliers."
                 ]
               },
               {
@@ -104516,7 +104510,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Spatula has no requirement (item-gameplay.json:7441); Wiki: 10 Attack and three Recipe for Disaster subquests. Shadow sword and Giant bronze dagger pages state no level; ours has none."
+                  "Spatula has no requirement in the cache (its cache entry carries none), so ours has none; the Wiki's 10 Attack and three Recipe for Disaster subquests are not in the cache. Shadow sword and Giant bronze dagger pages state no level; ours has none."
                 ]
               },
               {
@@ -107023,13 +107017,12 @@
               {
                 "id": "wilderness-players",
                 "name": "No casting on players in the Wilderness",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: powered staff spells cannot be cast on players there except Thammaron and accursed. Tridents, warped, Shadow and Eye of Ayak refuse; Sanguinesti and Zorya's tome have no such check, nor do the League-only lithic sceptre and Nature's reprisal."
-                ]
+                "uncovered": [],
+                "notes": "Powered staff spells refuse player targets outside the safe-PvP places for every staff except the accursed/Thammaron sceptres (ANYWHERE) — Sanguinesti (default places), Zorya's tome (refusesPlayer), lithic sceptre and Nature's reprisal (default places) all refuse in the Wilderness, as the Wiki states. Verified 2026-12-29 by server/tests/powered-staves-players.test.cjs (matrix: only the two sceptres cast on a player in the Wilderness, Bounty Hunter, PvP Arena and Last Man Standing). The earlier audit line claiming Sanguinesti/Zorya had no check predates the PowerStaff refusal wiring."
               },
               {
                 "id": "charges-and-effects",
@@ -111097,12 +111090,12 @@
               {
                 "id": "pvp-death",
                 "name": "Reverting to seeds on a PvP death",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Wiki: an unprotected piece reverts to seeds dropped for the killer. These untradeables have no death rule and stay with the victim (PlayerDeath.ts)."
+                  "Wiki: an unprotected piece reverts to seeds dropped for the killer. Ours: the worn item itself becomes its seeds (helm 1, body 3, legs 2, charges and colour forfeited) as ordinary death loot on a PvP death, so a killer's loot key can hold them; preset pieces never revert, a protected piece stays with the victim, a PvM death keeps the piece, and the Items Kept on Death preview counts the piece lost to the killer (CrystalArmour.plugin.js deathSeeds/answerLostToPvpKiller). Crystal weapons' seed form on death is not covered here."
                 ]
               },
               {

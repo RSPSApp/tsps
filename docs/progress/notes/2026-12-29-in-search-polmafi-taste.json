@@ -1,0 +1,8 @@
+{
+  "item": "Quests/In Search of the Myreque",
+  "note": "2026-12-29, branch fix/polmafi-after-taste-talk: between A Taste of Hope complete and Sins of the Father started, Polmafi Ferdygris (route parent spawn 9628 at (3514, 9838, 0), resolving to 5052) plays his own page's after-Taste variant ('Thanks. Speaking of Veliaf, where is he?' / 'He's out on business...', Transcript:Polmafi Ferdygris 'dialogue-after-finishing-a-taste-of-hope-but-haven-t-started-sins-of-the-father') via a new first branch in the InSearch member selector, instead of the truncated after-Darkness talk he got in that window. Once Sins has started he is back to the after-Darkness talk (test pins both). Wiki transcript evidence only; the local capture database was grepped for 'Speaking of Veliaf, where is he' and contains none. One NPC branch only; the implement-dialogue-branches aspect stays unverified.",
+  "implementedIn": [
+    "server/plugins/quests/quests/InSearchOfTheMyreque.Quest.js",
+    "server/tests/in-aid-of-the-myreque-radigad-polmafi-postquest.test.cjs"
+  ]
+}

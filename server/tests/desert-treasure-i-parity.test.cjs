@@ -758,7 +758,7 @@ test('after the quest: no staff given, Eblis sells it for 80,000 once, Azzanadra
   fire(h.events['npc-dialogue:condition'], { player: p, npcId: N.EBLIS_2, text: 'If the player has enough gold to purchase it:' });
   assert.equal(p.items.get(I.ANCIENT_STAFF), 1);
   assert.equal(p.items.get(I.COINS), 20000);
-  assert.equal(variantOf(h, p, N.EBLIS_2), 'post-quest-eblis-after-buying-his-staff');
+  assert.deepEqual(variantOf(h, p, N.EBLIS_2), { page: 'Eblis', variant: 'standard-dialogue-after-buying-the-ancient-staff' });
 });
 
 // --- the bosses, raised by the quest -----------------------------------------------------------

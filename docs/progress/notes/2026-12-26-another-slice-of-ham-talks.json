@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Another Slice of H.A.M.",
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: Scoped talks check for movement and replacement interfaces before advancing. The quest closes its own chat. A separate combat hit can still close another box. The capture tests exercise stale replies and replacement chat at selected points. Held scenes block Escape, tabs and world clicks. These are local choices with no public recording. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/anothersliceofham/Talk.AnotherSliceOfHAM.js",
+    "server/tests/another-slice-of-ham-capture.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "uncovered": [
+          "What ends a talk (its player moved, teleporting, dead or gone, or another box, menu or window over it) is ours: no public recording."
+        ]
+      }
+    ]
+  }
+}

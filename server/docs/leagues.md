@@ -346,7 +346,9 @@ data `panels`):
 **The bottom-left label.** 656:33, the label of 656:32, is static text this cache has as "Demonic
 Pacts", and no script writes it. Each mount of the panel on an older league sends that league's own
 with IF_SETTEXT (`journal.buttonText`, `league/Journal.LeagueMode.js`): "Masteries" on Raging Echoes
-(its cache, OpenRS2 2023), "Info" on Trailblazer Reloaded (OpenRS2 1642). The op stays "View Demonic
+(its cache, OpenRS2 2023), "Info" on Trailblazer Reloaded (OpenRS2 1642). Twisted and Trailblazer
+reuse Reloaded's Info button on this panel. View Areas in Twisted explains the fixed Great Kourend
+and Kebos Lowlands region in chat. The op stays "View Demonic
 Pacts" (both older caches said "View Info"): no server packet sets an op, and every cache script that
 sets one from its arguments also replaces the listeners script 3225 gives the button.
 
@@ -905,6 +907,9 @@ tooltip is 655:53.
   Relic Available!" / "You've gained enough points to unlock a tier N Relic!" with jingle 281, in
   the orange the capture shows on a Raging Echoes world (the task popup, by contrast, uses the
   league's colour). Slot and confirm clicks count only after View Relics opened the interface.
+- **Trailblazer (2020) tier order.** The relic screen and the server require one choice in each
+  earlier tier, even if a player has enough points for several tiers. Existing picks remain
+  permanent. A returning player who skipped a tier can fill the earliest gap.
 - **The checks.** A league character, a real slot, no pick in that tier, the tier's points, a
   bank open when the Wiki says the relic must be unlocked in one (`requiresBank`: every
   Trailblazer Reloaded item relic; Raging Echoes' Clue Compass, Bank Heist and Fairy's Flight,

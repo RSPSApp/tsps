@@ -160,6 +160,22 @@ test("a message over a make menu stays after the move", async () => {
   assert.equal(box(player), MESSAGE_BOX);
 });
 
+test("a make menu over a line takes the line with it as the player is moved", async () => {
+  const client = await login();
+  const { player } = client;
+  let count = 0;
+  const { ask, pick } = QUESTIONS["a make-X menu"];
+  chain(player, new core.StatementDialogue(0, "You travel on."));
+  ask(player, () => { count++; });
+  move(player);
+  assert.equal(box(player), -1);
+  assert.equal(player.getPacketSender().getSubInterfaceAt((162 << 16) | 568), undefined, "nothing mounted");
+  assert.equal(player.getDialogueManager().isActive(), false, "no talk left open");
+  assert.equal(player.hasBlockingInterface(), false);
+  await answer(client, ...pick);
+  assert.equal(count, 0);
+});
+
 for (const name of ["an option menu", "an item box with buttons of its own", "a make-X menu"]) {
   test(`two boxes followed by ${name} remember a move under the first box`, async () => {
     const client = await login();

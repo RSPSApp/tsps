@@ -35,6 +35,11 @@ function init(pluginApi) {
     }
   };
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "leagues.json"), "utf8"));
+  // Twisted and Trailblazer reuse Reloaded’s Info slot on the current side panel.
+  for (const type of [1, 2]) {
+    data.journal.buttonText.byLeague[type] = data.journal.buttonText.byLeague[4];
+    data.panels.info.buttonByLeague[type] = data.panels.info.buttonByLeague[4];
+  }
   // A world whose plugin config names a league runs it: every login is the league character.
   if (worldLeague() === null) return;
   api.setWorldProfile(LEAGUE_PROFILE);

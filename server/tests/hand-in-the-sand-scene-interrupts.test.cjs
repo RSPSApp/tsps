@@ -345,8 +345,10 @@ for (const [name, chat] of Object.entries(CHATS)) test(`the scene: ${name} from 
     await playOn(f, ticks);
     if (h.stage(f) !== 130) return;
     const what = `${name}, ${ticks} ticks on`;
+    // The way back out of the copy is a move, and no menu stays up over one (dialogue-click-close.md).
+    const closed = name === "a menu" && inCopy(f);
     chat(f);
-    const group = f.player.getPacketSender().getChatboxGroupId(), up = lone(name) ? null : h.shown(f);
+    const group = closed ? -1 : f.player.getPacketSender().getChatboxGroupId(), up = closed || lone(name) ? null : h.shown(f);
     h.ticks(f, 20);
     assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, what);
     assert.deepEqual(h.shown(f), up, what);

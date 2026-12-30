@@ -1,0 +1,56 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-29, branch review/ruff-situation-part3-r2: Talia, Chase and Sky wander the Dog Shelter for everyone, where each player had a still Talia and Chase of their own, and Blaze, Vinny and Rumi are there for one who has done the quest. Chase checks the current conversation, trip, distance and free interfaces before opening adoption. Sky can be petted (the Wiki's two lines; no public recording). No status change.",
+  "implementedIn": [],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Talia, Chase, Sky and three puppies on the public map t3475."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=3475&to=3475"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same six public NPCs with viewer transforms t1759."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=1759&to=1759"
+          }
+        ],
+        "notes": "Shared shelter residents use viewer-specific transforms. Chase offers Adopt after completion.",
+        "uncovered": [
+          "The residents wander differently in A and B. Wander bounds are inferred. Sky uses Wiki dialogue."
+        ],
+        "removeUncovered": []
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [],
+        "notes": "Chase checks proximity and conversation ownership before opening adoption.",
+        "uncovered": [
+          "Neither run tests interrupted adoption. Purchase and release have separate handlers."
+        ],
+        "removeUncovered": [
+          "No public recording for the tested bank, death or teleport interruptions. Scoped cancellation covers quest talks and craft choices. Pet release and adoption have separate handlers."
+        ]
+      }
+    ]
+  }
+}

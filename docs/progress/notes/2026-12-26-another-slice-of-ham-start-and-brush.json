@@ -1,0 +1,104 @@
+{
+  "item": "Quests/Another Slice of H.A.M.",
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: the quest starts, with its message, on Alvijar's line instead of the \"Yes.\", and a find is brushed for ten ticks before the clean one takes its place (rsprox.com 70d75f90624e4db28046ffbd5c264556 t502, t651-661; f46dc50168b44648b4c41aea7090c7d0 t427, t596-606). Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:70d75f90624e4db28046ffbd5c264556",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 625",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varbit 3550: 1 with Alvijar's \"Perhaps now we can get this finished...\" and the start's message (t502), 2 with the tools (t626), 3 with the last find (t986), 4 after the scribe (t1171), 5 with the sphere (t1240), 6 as the village has scattered (t1456), 7 with the second sniper's fall (t1553), 8 with the mace (t1624), 9 with the sergeants' last line (t1744), 10 with Sigmund's defeat (t2034), 11 at the end (t2104)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=498&to=2104"
+          },
+          {
+            "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same values on the same acts: 1 (t427), 2 (t576), 3 (t928), 4 (t1137), 5 (t1212), 6 (t1451), 7 (t1582), 8 (t1656), 9 (t1777), 10 (t2099), 11 (t2170)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=423&to=2170"
+          },
+          {
+            "id": "rsprox.com:feb24aa0a0934000981703d1363a167c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same values on the same acts up to 9: 3 (t5264), 4 (t5472), 5 (t5552), 6 (t5809), 7 (t5900), 8 (t5982), 9 (t6307)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/feb24aa0a0934000981703d1363a167c/?from=4115&to=6310"
+          }
+        ],
+        "uncovered": [
+          "The requirements (15 Attack, 25 Prayer, three quests) and the refusal follow the Wiki: no public recording.",
+          "Start highlight script 4871 is absent (70d t502, feb24 t4119)."
+        ],
+        "notes": "The stage takes every recorded value on the recorded act. Saves from the older stage orders are brought to the nearest stage at login (ours).",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "audit": {
+          "ref": "docs/quests/another-slice-of-ham/README.md",
+          "date": "2026-12-26"
+        }
+      },
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:70d75f90624e4db28046ffbd5c264556",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 625",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The dig: a find at once, its varbit four ticks later, ten ticks of brushing (t640-661 and five more)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=640&to=2107"
+          },
+          {
+            "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The dig (t585-794)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=585&to=2173"
+          },
+          {
+            "id": "rsprox.com:feb24aa0a0934000981703d1363a167c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The dig (t4362-4940)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/feb24aa0a0934000981703d1363a167c/?from=4361&to=6879"
+          }
+        ]
+      }
+    ]
+  }
+}

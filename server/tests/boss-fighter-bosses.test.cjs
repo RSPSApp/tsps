@@ -1068,6 +1068,6 @@ for (const id of ["vardorvis", "duke-sucellus", "leviathan", "the-whisperer"]) {
     const run = await s.runScript("boss_fighter", params, { maxTicks });
     s.clear();
     assert.ok(run.logs.some((line) => line.startsWith("Kill 1:")), `${run.status} ${run.error ?? ""} ${run.logs.join("; ")}`);
-    assert.equal(bag.getAmount(orb), 1, "the orb is not used up");
+    assert.ok(bag.getAmount(orb) >= 1, "the orb is not used up"); // more if the boss dropped one
   });
 }

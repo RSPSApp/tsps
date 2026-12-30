@@ -191,9 +191,9 @@ function closed({ player, interfaceId }) {
 function legacyState(player, warning) {
   if (warning === STRONGHOLD && player.getAttribute(Shared.LEGACY_STRONGHOLD_OFF_ATTRIBUTE) === true) return Shared.OFF;
   const key = Shared.LEGACY_ATTRIBUTES[warning];
-  const saved = key ? Number(player.getAttribute(key)) : 0;
-  if (!Number.isFinite(saved)) return 0;
-  return Math.max(0, Math.min(warning === SHANTAY_PASS ? Shared.OFF : Shared.SHOWN_ENOUGH, Math.floor(saved)));
+  const saved = key ? player.getAttribute(key) : 0;
+  if (!Number.isInteger(saved) || saved < 0) return 0;
+  return Math.min(warning === SHANTAY_PASS ? Shared.OFF : Shared.SHOWN_ENOUGH, saved);
 }
 
 /** Login: carries any old count over once, then gives the client every warning's state. */

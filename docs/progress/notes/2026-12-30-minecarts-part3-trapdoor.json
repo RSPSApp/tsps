@@ -1,0 +1,29 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-30: Inspect starts the Grand Exchange ride on Continue, not on dismissal or a timer (rsprox.com 3038ef54154c46ea9989051591be23bb t1237-1273, t2055-2082 and t2376-2411). Travel respects the follower refusal. Tested in server/tests/keldagrim-minecart-ride.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "rsprox": [
+          {
+            "id": "rsprox.com:3038ef54154c46ea9989051591be23bb",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1237-1273 and t2376-2411: Inspect opens conductor chat 231 with animation 568, busy follows one tick later. Yes opens player chat 217 with animation 567. Continue starts fade 948, first glide +6, dismount +23.",
+              "t2055-2082: Yes, player Continue, first glide six ticks after Continue and dismount after 23 ticks."
+            ]
+          }
+        ],
+        "notes": "Inspect keeps busy through the accepted reply and ride, starting on Continue. Interrupted and replaced questions cannot start a trip.",
+        "uncovered": [
+          "Cancellation and direct Travel with a pet use local guards. Exact dialogue timing beyond the accepted answer is unverified."
+        ]
+      }
+    ]
+  }
+}

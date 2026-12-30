@@ -34,14 +34,16 @@ const TRAPDOOR_VARIANT = "inspecting-the-trapdoor-at-the-grand-exchange";
 const TRAPDOOR_FOLLOWER_VARIANT = "inspecting-the-trapdoor-at-the-grand-exchange-inspecting-the-trapdoor-at-the-grand-exchange-with-a-follower";
 /** The Pets plugin's following pet (the only follower visible from here). */
 const PET_ATTRIBUTE = "pets:current";
-const TRAPDOOR_WAIT_TICKS = 10;
+const HAPPY_CONDUCTOR = 568, HAPPY_REPLY = 567;
+const CHAT = (162 << 16) | 568;
 /** How far from the trapdoor a "Yes please." still rides. */
 const TRAPDOOR_REACH = 2;
 
 /** Players mid-ride -> their ride. */
 const rides = new Map();
-/** Players asked by the trapdoor's conductor -> the tile they were asked on; they ride once the talk closes. */
-const trapdoorAsked = new WeakMap();
+/** Only continuing the final player line boards the cart. */
+const trapdoorAsked = new Map();
+let shutdowns = 0;
 /** A rider's tile after the last glide, taken up as the next one starts (or the ride lands). */
 const glidingTo = new WeakMap();
 /** Players on the station's rails, riding or fallen there -> the tile beside them: where they boarded, or step off. */
@@ -151,14 +153,14 @@ function unglide(player) {
  * Plays `steps` (tick -> actions) on the player's ticks from now, the player held still. `land`
  * puts a rider who logs out, or whom a server stop saves, where the ride ends; `cleanup` runs however it ends.
  */
-function run(player, steps, { last, land, cleanup }) {
+function run(player, steps, { last, land, cleanup, releaseBusy }) {
   const { Task, TaskManager } = Common.core;
   const movement = player.getMovementQueue?.();
   movement?.setBlockMovement?.(true);
   movement?.reset?.();
   const generation = movement.getBlockMovementGeneration();
   const starts = player.getTeleportStarts?.();
-  const ride = { tick: 0, done: false, display: Common.display(player) };
+  const ride = { tick: 0, done: false, display: Common.display(player, releaseBusy) };
   const ownHold = () => generation === movement.getBlockMovementGeneration();
   const interrupted = () => dying(player) || player.isTeleportingReturn() || starts !== player.getTeleportStarts?.()
     || (player.getForceMovement() && player.getForceMovement() !== ride.glide);
@@ -229,7 +231,7 @@ function addStep(steps, tick, action) {
 }
 
 /** Into Keldagrim from an outstation or the trapdoor: from the fade to stepping off. */
-function arrive(player, ticket = null) {
+function arrive(player, ticket = null, question = null) {
   if (!canBoard(player)) return false;
   const { arrival } = Common.data;
   const steps = new Map();
@@ -239,19 +241,21 @@ function arrive(player, ticket = null) {
     onRails.set(player, tile(arrival.off));
     player.moveTo(tile(arrival.land));
   });
-  addStep(steps, arrival.blankTick, () => hideWorn(player, true));
-  const first = arrival.fadeInTick;
+  // All three inspected trapdoor rides in 3038ef54 wait one extra tick after the rebuild.
+  const delay = question ? 1 : 0;
+  addStep(steps, arrival.blankTick + delay, () => hideWorn(player, true));
+  const first = arrival.fadeInTick + delay;
   addStep(steps, first, () => cartSound(player, CART_AWAY, CART_DELAY));
   addStep(steps, first, (display) => display.lift());
   // Both ends of each bend sound, including two on the shared middle tick.
   for (const offset of [0, 1, 1, 2]) addStep(steps, first + offset, () => cartSound(player, CART_TURN));
-  for (const step of arrival.steps) addStep(steps, step[0], () => glide(player, step));
-  addStep(steps, arrival.offTick, () => {
+  for (const step of arrival.steps) addStep(steps, step[0] + delay, () => glide(player, step));
+  addStep(steps, arrival.offTick + delay, () => {
     place(player, arrival.off);
     player.getPacketSender().sendObject?.(cartAt(arrival.unridable, Common.ids.locs.unridable));
   });
   run(player, steps, {
-    last: arrival.offTick,
+    last: arrival.offTick + delay, releaseBusy: question?.release,
     land: () => place(player, arrival.off),
   });
   return true;
@@ -367,47 +371,153 @@ function hasFollower(player) {
 function inspectTrapdoor({ player, objectId }) {
   if (objectId !== Common.ids.locs.trapdoor) return false;
   if (riding(player)) return true;
+  interrupt({ player });
   if (hasFollower(player)) {
     Common.api.emitCustomEvent("npc-dialogue:start", { player, npcId: Common.ids.npcs.trapdoor, variant: TRAPDOOR_FOLLOWER_VARIANT, exact: true, handled: false });
     return true;
   }
   const start = { player, npcId: Common.ids.npcs.trapdoor, variant: TRAPDOOR_VARIANT, exact: true, handled: false };
-  trapdoorAsked.set(player, tileOf(player));
+  const question = {
+    start, from: tileOf(player), shutdowns, serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
+    force: player.getForceMovementGeneration?.(),
+    generation: player.getMovementQueue().getBlockMovementGeneration(), opens: player.getInterfaceOpens?.(),
+  };
+  start.beforeSelect = () => {
+    if (currentQuestion(player, question)) return true;
+    if (trapdoorAsked.get(player) === question) interrupt({ player });
+    return false;
+  };
   Common.api.emitCustomEvent("npc-dialogue:start", start);
-  if (!start.handled) trapdoorAsked.delete(player);
+  if (start.handled) {
+    question.owner = player.getPacketSender().getChatboxOwner?.();
+    trapdoorAsked.set(player, question);
+    Common.later(1, () => watchQuestion(player, question));
+  }
   return true;
 }
 
 function travelTrapdoor({ player, objectId }) {
   if (objectId !== Common.ids.locs.trapdoor) return false;
   if (riding(player)) return true;
+  if (hasFollower(player)) return inspectTrapdoor({ player, objectId });
   if (startedGiantDwarf(player)) arrive(player);
   return true;
 }
 
-/** The trapdoor's conductor's question answered: "Yes please." rides as the talk closes. */
+function watchQuestion(player, question) {
+  if (trapdoorAsked.get(player) !== question) return;
+  if (player.getPacketSender().getChatboxOwner?.() !== question.owner || !currentQuestion(player, question)) {
+    interrupt({ player });
+    return;
+  }
+  if (!question.checked) {
+    question.checked = true;
+    question.release = Common.holdBusy(player);
+  }
+  Common.later(1, () => watchQuestion(player, question));
+}
+
+function currentQuestion(player, question) {
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  return trapdoorAsked.get(player) === question && shutdowns === question.shutdowns
+    && canBoard(player) && !hasFollower(player) && byTrapdoor(player) && !sender.hasInputPrompt?.()
+    && player.getForceMovementGeneration?.() === question.force
+    && !movement.size?.() && movement.getBlockMovementGeneration() === question.generation
+    && player.getTeleportSerial?.() === question.serial && player.getTeleportStarts?.() === question.starts
+    && player.getInterfaceOpens?.() === question.opens && question.from.equals(player.getLocation());
+}
+
 function onChoice({ player, npcId, option }) {
-  const from = trapdoorAsked.get(player);
-  if (npcId !== Common.ids.npcs.trapdoor || !from) return;
+  const question = trapdoorAsked.get(player);
+  if (npcId !== Common.ids.npcs.trapdoor || !question) return;
+  if (option !== TRAPDOOR_YES || !currentQuestion(player, question)) forgetQuestion(player);
+  else question.accepted = true;
+}
+
+function finalLine(request) {
+  const { player, npcId, step } = request;
+  const question = trapdoorAsked.get(player);
+  if (npcId === Common.ids.npcs.trapdoor && request.playing?.variant === TRAPDOOR_VARIANT && step?.npc) {
+    request.expression = HAPPY_CONDUCTOR;
+  }
+  if (!question?.accepted || npcId !== Common.ids.npcs.trapdoor || step?.player !== TRAPDOOR_YES) return;
+  request.expression = HAPPY_REPLY;
+  request.after = () => {
+    if (!currentQuestion(player, question)) return;
+    trapdoorAsked.delete(player);
+    if (!maySetOff(player, question) || !startedGiantDwarf(player) || !arrive(player, null, question)) question.release?.();
+  };
+}
+
+function forgetQuestion(player) {
+  const question = trapdoorAsked.get(player);
   trapdoorAsked.delete(player);
-  if (option !== TRAPDOOR_YES || !startedGiantDwarf(player)) return;
-  waitForTalk(player, from, TRAPDOOR_WAIT_TICKS);
+  question?.release?.();
+}
+
+function interrupt({ player }) {
+  const question = trapdoorAsked.get(player);
+  if (!question) return;
+  forgetQuestion(player);
+  question.start.cancel?.();
+}
+
+function questionStep(notice) {
+  if (notice.npcId === Common.ids.npcs.trapdoor && notice.playing?.variant === TRAPDOOR_VARIANT) {
+    notice.onPresented = Common.rememberChat;
+  }
+}
+
+// Core already checked any current MultiChatboxPrompt. Native options lack mount metadata on resume.
+function retiredOption(event) {
+  if (event.groupId === 219 && Common.retiredReply(event)) event.handled = true;
+}
+
+function input(event) {
+  const type = event.packet?.type;
+  if (type === "dialogue_continue" || type === "widget_action") {
+    const group = event.packet.widgetId >>> 16;
+    if (group !== 231 && group !== 217) return;
+    if (Common.retiredReply(event)) event.handled = true;
+    else reply(event);
+    return;
+  }
+  if (!trapdoorAsked.has(event.player)) return;
+  if (type === "move" || type === "interface_close"
+      || ((type === "dialogue_amount" || type === "dialogue_input") && event.player.getPacketSender().hasInputPrompt())) interrupt(event);
+}
+
+function covered({ player, targetUid, type }) {
+  const question = trapdoorAsked.get(player);
+  if (!question || (targetUid !== CHAT && type !== 0 && type !== 3)) return;
+  // A direct mount can cover the logical chatbox without adopting its owner.
+  if (targetUid === CHAT) forgetQuestion(player);
+  else interrupt({ player });
+}
+
+function cleared(event) {
+  if (event.reason === "interface") interrupt(event);
+}
+
+function reply(event) {
+  const { player } = event, question = trapdoorAsked.get(player);
+  if (!question) return;
+  const sender = player.getPacketSender(), chat = sender.getSubInterfaceAt(CHAT);
+  if (question.owner !== sender.getChatboxOwner() || chat?.groupId !== (event.packet.widgetId >>> 16)) return;
+  if ("clickedMount" in event && chat !== event.clickedMount) {
+    event.handled = true;
+    return;
+  }
+  if (!currentQuestion(player, question)) {
+    event.handled = true;
+    interrupt(event);
+  }
 }
 
 function byTrapdoor(player) {
   const [x, y] = Common.data.trapdoor;
   const at = player.getLocation();
   return at.getZ() === 0 && Math.abs(at.getX() - x) <= TRAPDOOR_REACH && Math.abs(at.getY() - y) <= TRAPDOOR_REACH;
-}
-
-/** The player's own line still showing: the ride waits for it, by the trapdoor, a few ticks at most. */
-function waitForTalk(player, from, left) {
-  Common.later(1, () => {
-    if (player.isRegistered?.() === false || riding(player) || !byTrapdoor(player)) return;
-    const talking = player.getDialogueManager?.()?.getCurrent?.() != null;
-    if (talking && left > 0) waitForTalk(player, from, left - 1);
-    else if (!talking && maySetOff(player, { from })) arrive(player);
-  });
 }
 
 /** The station's carts, for everyone (the map has none). */
@@ -418,12 +528,14 @@ function placeCarts() {
 }
 
 function logout({ player }) {
-  trapdoorAsked.delete(player);
+  forgetQuestion(player);
   rides.get(player)?.fastForward(true);
 }
 
 /** A server stop saves the riders without a logout: they finish the ride first, free to play on if it is called off. */
 function finishEveryRide() {
+  shutdowns++;
+  for (const player of trapdoorAsked.keys()) interrupt({ player });
   for (const ride of [...rides.values()]) ride.fastForward();
 }
 
@@ -445,12 +557,19 @@ function attach(api) {
   api.onObjectInteraction("Train cart", { Ride: rideCart });
   api.onObjectInteraction("Trapdoor", { Inspect: inspectTrapdoor, Travel: travelTrapdoor });
   api.onCustomEvent("npc-dialogue:choice", onChoice);
+  api.onCustomEvent("npc-dialogue:line", finalLine);
+  api.onCustomEvent("npc-dialogue:line", questionStep);
+  api.onCustomEvent("npc-dialogue:menu", questionStep);
+  api.onInterfaceActionClick(retiredOption);
+  api.onCustomEvent("player:input", input);
+  api.onCustomEvent("interface:opened", covered);
+  api.onCustomEvent("player:interaction-cleared", cleared);
   // World announces removal before other disconnect hooks can tear down the display.
   api.onCustomEvent("player:leaving-world", logout);
   api.onPlayerLogout(logout);
 }
 
 module.exports = {
-  attach, rideCart, inspectTrapdoor, travelTrapdoor, onChoice, arrive, depart, riding, placeCarts, logout, hideWorn,
+  attach, rideCart, inspectTrapdoor, travelTrapdoor, onChoice, finalLine, arrive, depart, riding, placeCarts, logout, hideWorn,
   get placedCarts() { return placedCarts; },
 };

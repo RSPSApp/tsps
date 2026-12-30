@@ -368,8 +368,10 @@ test('the Grand Exchange trapdoor: Travel rides at once; Inspect asks, and "Yes 
   Ride.onChoice({ player: asker, npcId: 2388, option: 'Yes please.' });
   tick(2);
   assert.equal(Ride.riding(asker), false, 'the player line still showing');
+  const line = { player: asker, npcId: 2388, step: { player: 'Yes please.' } };
+  Ride.finalLine(line);
   asker.talking = null;
-  tick();
+  line.after();
   assert.equal(Ride.riding(asker), true);
 
   const declined = fakePlayer();

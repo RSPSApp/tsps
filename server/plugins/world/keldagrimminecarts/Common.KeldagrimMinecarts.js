@@ -75,9 +75,8 @@ function holdBusy(player) {
 }
 
 /** The ride owns only its own layers, HUD reset and minimap write. */
-function display(player) {
+function display(player, release = holdBusy(player)) {
   const sender = player.getPacketSender(), layers = sceneLayers(player), scope = {};
-  const release = holdBusy(player);
   let minimapWrite = null;
   function fade(out) {
     const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
@@ -126,8 +125,21 @@ function wearingCharos(player) {
   return player.getEquipment?.()?.getItems?.()[core.Equipment.RING_SLOT]?.getId?.() === ids.objs.ringOfCharosA;
 }
 
+// Remember individual draws even after the conversation has been cancelled.
+const cartChats = new WeakSet();
+const CHAT = (162 << 16) | 568;
+
+function rememberChat(mount) {
+  if (mount) cartChats.add(mount);
+}
+
+function retiredReply({ player, clickedMount }) {
+  return cartChats.has(clickedMount) && player.getPacketSender().getSubInterfaceAt(CHAT) !== clickedMount;
+}
+
 module.exports = {
-  init, later, display, statement, questStarted, questComplete, wearingCharos,
+  rememberChat, retiredReply,
+  init, later, holdBusy, display, statement, questStarted, questComplete, wearingCharos,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

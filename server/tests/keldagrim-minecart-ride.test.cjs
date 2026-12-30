@@ -150,6 +150,73 @@ test("a paid rider lands before the owned fade closes on World removal", async t
   assert.equal(ride.riding(p), false);
 });
 
+async function inspect(f) {
+  await f.connection.dispatch([{ ...trapdoor, clickType: 1 }]);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /Ahoy up there/);
+  await h.continueLine(f);
+  await h.choose(f, "Yes please.");
+  assert.equal(h.shown(f)?.text, "Yes please.");
+}
+
+test("Inspect waits for the player's Continue even after a long read and occupied Inventory", async t => {
+  const f = passenger(t, [3143, 3504, 0]);
+  await inspect(f);
+  assert.equal(f.player.getInventory().get(0).getId(), 995);
+  await f.connection.dispatch([{ type: "widget_action", groupId: 161, childId: 62, widgetId: (161 << 16) | 62, buttonNum: 1 }]);
+  h.ticks(f, 15);
+  assert.equal(h.shown(f)?.text, "Yes please.");
+  assert.ok(!ride.riding(f.player));
+  assert.equal(f.player.getPacketSender().getVarbit(BUSY), 1);
+  f.frames.length = 0;
+  await h.continueLine(f);
+  assert.ok(ride.riding(f.player));
+  packets(f, { 0: fade(true), 6: [roll, ...fade(false), turn], 7: [turn, turn], 8: [turn], 23: [busy(0), close] }, 23);
+  assert.ok(f.player.getLocation().equals(new h.core.Location(2909, 10174, 0)));
+});
+
+for (const reason of ["Escape", "interface", "replacement", "shutdown", "same tile", "queued step", "hold"]) {
+  test("Inspect never takes a closed Yes line for Continue after " + reason, async t => {
+    const f = passenger(t), p = f.player, out = p.getPacketSender(), queue = p.getMovementQueue();
+    await inspect(f);
+    const reply = { type: "dialogue_continue", widgetId: (217 << 16) | 5, childIndex: -1 };
+    if (reason === "Escape") await f.connection.dispatch([{ type: "interface_close" }]);
+    if (reason === "interface") p.interactionCleared("interface");
+    if (reason === "replacement") { p.setInterfaceId(94); p.setInterfaceId(-1); }
+    if (reason === "shutdown") h.PM.emitServerShutdown({ timestamp: Date.now() });
+    if (reason === "same tile") p.moveTo(p.getLocation().clone());
+    if (reason === "hold") { queue.setBlockMovement(true); queue.setBlockMovement(false); }
+    if (reason === "queued step") queue.addFirstStep(new h.core.Location(3142, 3504, 0));
+    await f.connection.dispatch([reply]);
+    f.connection.processTurnPackets();
+    if (reason === "queued step") assert.equal(queue.size(), 1);
+    h.ticks(f, 4);
+    assert.ok(!ride.riding(p));
+    assert.equal(overlay(p), undefined);
+    assert.equal(out.getVarbit(BUSY), 0);
+  });
+}
+
+for (const amount of [true, false]) for (const held of [true, false]) {
+  test("Inspect yields to " + (held ? "held " : "instant ") + (amount ? "amount" : "text"), async t => {
+    const f = passenger(t), p = f.player, out = p.getPacketSender(), answers = [];
+    await inspect(f);
+    const action = { execute(...args) { answers.push(args); } };
+    if (amount) { p.setEnteredAmountAction(action); out.sendEnterAmountPrompt("How many?"); }
+    else { p.setEnteredSyntaxAction(action); out.sendEnterInputPrompt("Name?"); }
+    if (held) h.tick(f);
+    const answer = amount ? { type: "dialogue_amount", amount: 4 } : { type: "dialogue_input", value: "test" };
+    await f.connection.dispatch([answer, { type: "dialogue_continue", widgetId: (217 << 16) | 5, childIndex: -1 }]);
+    h.ticks(f, 3);
+    assert.equal(answers.length, 1);
+    assert.ok(answers[0].includes(amount ? 4 : "test"));
+    assert.ok(!ride.riding(p));
+    await inspect(f);
+    await h.continueLine(f);
+    assert.ok(ride.riding(p));
+  });
+}
+
 test("White Wolf departure turns at +9 and +10 and fades once at +16", async t => {
   const f = passenger(t, [2919, 10170, 0]);
   f.player.getInventory().adds(5022, 1);
@@ -176,4 +243,81 @@ test("a departing rider keeps the ticket through the walk-to turn", async t => {
   h.tick(f);
   assert.equal(p.getInventory().getAmount(5020), 1);
   assert.equal(ride.riding(p), false);
+});
+
+const reply = (group, childIndex = -1) => ({
+  type: "dialogue_continue", widgetId: (group << 16) | (group === 219 ? 1 : group === 229 ? 4 : 5), childIndex,
+});
+
+async function replaceAndAnswer(f, group, kind, index = -1) {
+  const p = f.player;
+  assert.equal(p.getPacketSender().getChatboxGroupId(), group);
+  const queued = f.connection.dispatch([reply(group, index)]);
+  let actions = 0;
+  const count = () => { actions++; };
+  const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ActionDialogue, OptionDialogue } = h.core;
+  const manager = p.getDialogueManager();
+  if (kind === "prompt") h.MultiChatboxPrompt.showPrompt("test", p, "Purchase?", ["One", count, "Two", count]);
+  else if (kind === "options") manager.startDialogues(new DialogueChainBuilder()
+    .add(new OptionDialogue(0, { executeOption: count }, "One", "Two")));
+  else {
+    const line = kind === "npc" ? new NpcDialogue(0, 306, "Other NPC.")
+      : kind === "player" ? new PlayerDialogue(0, "Other answer.") : new StatementDialogue(0, "Other statement.");
+    manager.startDialogues(new DialogueChainBuilder().add(line).add(new ActionDialogue(1, { execute: count })));
+  }
+  await queued;
+  f.connection.processTurnPackets();
+  assert.equal(actions, 0);
+  await f.connection.dispatch([reply(kind === "statement" ? 229 : group, index)]);
+  f.connection.processTurnPackets();
+  assert.equal(actions, 1);
+}
+
+for (const kind of ["npc", "options", "prompt", "player", "statement"]) {
+  test("retired Inspect reply leaves the replacement " + kind + " alone", async t => {
+    const f = passenger(t);
+    await h.clickObject(f, 16168, [3140, 3504]);
+    if (kind === "npc") return replaceAndAnswer(f, 231, kind);
+    await h.continueLine(f);
+    if (kind === "options" || kind === "prompt") return replaceAndAnswer(f, 219, kind, 1);
+    await h.choose(f, "Yes please.");
+    await replaceAndAnswer(f, 217, kind);
+  });
+}
+
+for (const timing of ["same stack", "after yield"]) {
+  for (const group of [219, 217]) test("Inspect replacement " + group + " " + timing, async t => {
+    const f = passenger(t);
+    await h.clickObject(f, 16168, [3140, 3504]);
+    if (group === 217) await h.continueLine(f);
+    await f.connection.dispatch([group === 219 ? reply(231) : reply(219, 1)]);
+    f.connection.processTurnPackets();
+    if (timing === "after yield") await Promise.resolve();
+    await replaceAndAnswer(f, group, group === 219 ? "options" : "player", group === 219 ? 1 : -1);
+  });
+}
+
+for (const passes of [1, 2]) {
+  test("Inspect refuses a late cancelled force across " + passes + " world passes", async t => {
+    const f = passenger(t);
+    await inspect(f);
+    require("./minecart-force.cjs")(f.player, passes);
+    await h.continueLine(f);
+    assert.ok(!ride.riding(f.player));
+    await inspect(f);
+    await h.continueLine(f);
+    assert.ok(ride.riding(f.player));
+  });
+}
+
+test("departing during Inspect cannot board on Continue", async t => {
+  const f = passenger(t), p = f.player;
+  await inspect(f);
+  await f.connection.dispatch([reply(217)]);
+  p.requestLogout();
+  assert.ok(p.isLeavingWorld());
+  f.connection.processTurnPackets();
+  h.core.World.process();
+  assert.equal(p.isRegistered(), false);
+  assert.ok(p.getLocation().equals(new h.core.Location(...start)));
 });

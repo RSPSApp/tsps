@@ -14,6 +14,24 @@
 // scenario plays the same way. `seed` fixes Math.random for the run.
 const path = require("node:path");
 
+/**
+ * Every test world starts at this minute of the hour (the clock runs on from there): what the world does by the clock, as the gang's
+ * meeting in its first five minutes, rolls the same dice as the scenarios.
+ */
+const START_MINUTE = 6;
+const RealDate = Date;
+const MINUTE_MS = 60_000;
+const shift = (START_MINUTE - new RealDate().getUTCMinutes()) * MINUTE_MS;
+globalThis.Date = class Date extends RealDate {
+  constructor(...args) {
+    if (args.length) super(...args);
+    else super(RealDate.now() + shift);
+  }
+  static now() {
+    return RealDate.now() + shift;
+  }
+};
+
 if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("scenario");
 process.env.DISABLE_PLAYER_BOTS ??= "1";
 // The route planner's worker threads answer in real time, which the stepped ticks run far ahead of; travel-worker.test.cjs turns them on.

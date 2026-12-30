@@ -32,3 +32,7 @@
 # Preserve the historical cache export's deterministic bytes on Windows.
 /server/plugins/world/seasonal/data/christmas-2025-archive.json text eol=lf
 /server/data/definitions/item-player-tradeability.json text eol=lf
+
+# Windows reads these with CRLF line endings.
+/windows/*.cmd text eol=crlf
+/windows/scripts/*.ps1 text eol=crlf

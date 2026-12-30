@@ -115,3 +115,6 @@ server/data/definitions/world-admin.restart.json
 
 # Left behind by builds from before worlds advertised their protocol version
 server/src/main/typescript/elvarg/ClientVersion.generated.ts
+
+# The Windows double-click files: private tools, backups and logs (windows/)
+/.windows/

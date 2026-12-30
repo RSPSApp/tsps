@@ -26,6 +26,7 @@ the versions "after a game update on 6 January 2021 (post-event)" where it has s
 | The cave exit with the sled worn | 911355 tick 282 | "You remove the sled." on the move's tick, the sled back in the pack. With a full pack (Wiki): "You remove the sled. It's destroyed in the process." Leaving the cave any other way (a teleport) takes it off the same way (the Wiki's "possibly via teleportation"). |
 | Enter on the slope (40893) without a sled worn | Wiki transcript | The player says "It looks too steep to go down by foot. Maybe I could find something to slide down with." Troll Romance's waxed sled counts as a sled (Wiki: Sled Racing). |
 | Enter with a sled worn | Wiki transcript | Yes./No.; Yes starts the race: the player is taken just down the slope, and varbit 11731 (`xmas20_time`) counts every tick from 0 until the Jump. |
+| A follower | [Wiki: Pet](https://oldschool.runescape.wiki/w/Pet), "Unable to enter with follower" | "It wouldn't be safe to bring a follower with you.", for every pet that is out; one in the pack may come along. |
 | Jump on the slope end (40894) | Wiki transcript | "New personal best: X:XX" or "You completed the race in: X:XX. Personal best: X:XX" (the time in red), the overhead "Woohoo!", then "You land softly in a pile of snow at the bottom of the slope." The best is varbit 11732 (`xmas20_time_pb`), saved as `sled-racing:personal-best`. The sled stays worn (the post-event version takes nothing off). |
 | Leaving early | Wiki transcript | "You make it back to the top of the slope.", at 1964,6226,3. |
 | Login | rsprox 223/01411 tick 0 (world 367, flags 1) and 810 more; 911270 (rev 231) | Varbit 11731 holds the last run's time, sent again at login: 123 on an account whose best (11732) is 0, as the event ran before bests existed, so it is not the best; 132 beside a best of 132 on another. It is saved as `sled-racing:last-time`, and the best is sent after it. |
@@ -44,6 +45,8 @@ the versions "after a game update on 6 January 2021 (post-event)" where it has s
 - **The HUD:** `sledding_hud` (438) is opened on the overlay HUD layer for the race, from its
   name; both of its button's options, Exit and Quick-exit, leave early. Whether live asks first
   on Exit is unknown.
+- **Where a follower is refused:** the Wiki gives the line, not the action. Enter with a sled worn
+  says it (in a message box) instead of asking Yes./No., and so does dropping a pet during the race.
 - **Walking speed on the course:** the Wiki's ice "increases to a running speed" and, when it
   ends, "decreases to a walking speed", so the race runs at walking speed: run is switched off
   each tick of the race.
@@ -66,5 +69,3 @@ the versions "after a game update on 6 January 2021 (post-event)" where it has s
   of running speed on ice; 10 slowed ticks on rocks, whose speed is not given) wait for a source
   that places them.
 - **Idling** off the course: the Wiki does not say how long.
-- **Followers:** the Wiki's Pet page lists "It wouldn't be safe to bring a follower with you."
-  for Sled Racing, but not which action refuses it.

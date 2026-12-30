@@ -18,8 +18,9 @@
  * foot, the snow chute's foot and the tile in front of the lobby's crevice, all read from the
  * cache map), the HUD (sledding_hud, by name) with both of its options leaving early, walking
  * speed on the course, the time as minutes and seconds of 0.6 s ticks, the time an unfinished run
- * leaves, and dying on the course ending the run as the death animation starts.
- * Not done: the ice and rock patches (no source places them), idling off the course, followers.
+ * leaves, dying on the course ending the run as the death animation starts, and where a follower is
+ * refused (Wiki: Pet has the line, not the action): Enter with a sled worn, and dropping one on the course.
+ * Not done: the ice and rock patches (no source places them), idling off the course.
  */
 
 const PERSONAL_BEST_ATTRIBUTE = "sled-racing:personal-best";
@@ -72,6 +73,7 @@ const Text = Object.freeze({
   NO_SPACE: "You don't have enough inventory space to do that.",
   NOT_HERE: "You cannot use that here!",
   TOO_STEEP: "It looks too steep to go down by foot. Maybe I could find something to slide down with.",
+  FOLLOWER: "It wouldn't be safe to bring a follower with you.",
   LEFT_EARLY: "You make it back to the top of the slope.",
   WOOHOO: "Woohoo!",
   LANDED: "You land softly in a pile of snow at the bottom of the slope.",
@@ -81,6 +83,7 @@ const Text = Object.freeze({
 });
 
 let core;
+let api;
 /** Players on the course: player -> { ticks }. */
 const racing = new Map();
 
@@ -194,11 +197,21 @@ function stopRace(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
 }
 
+function hasFollower(player) {
+  const request = { player, pet: null };
+  api.emitCustomEvent("pets:current", request);
+  return Boolean(request.pet);
+}
+
 function enterSlope({ player }) {
   if (racing.has(player)) return true;
   const { DialogueChainBuilder, OptionDialogue, PlayerDialogue } = core;
   if (!ridingSled(player)) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, Text.TOO_STEEP)));
+    return true;
+  }
+  if (hasFollower(player)) {
+    statement(player, Text.FOLLOWER);
     return true;
   }
   const choice = new OptionDialogue(0, {
@@ -289,6 +302,14 @@ function loggedIn({ player }) {
 
 function createCave() {
   class ScrubfootsCave extends core.Area {
+    followerRefusal = Text.FOLLOWER;
+    followerRefusalBox = true;
+
+    /** The course only: a pet may be out in the lobby and the finish area. */
+    hidesFollowers(player) {
+      return racing.has(player);
+    }
+
     postLeave(mobile, logout) {
       if (logout || !mobile.isPlayer?.()) return;
       stopRace(mobile);
@@ -303,7 +324,8 @@ module.exports = {
   name: "SledRacing",
   description: "Sled Racing in Scrubfoot's cave: the sled, the timed slope, the finish and the crevice back up.",
   members: false,
-  register(api) {
+  register(pluginApi) {
+    api = pluginApi;
     core = api.core;
     api.persistAttribute(PERSONAL_BEST_ATTRIBUTE, 0);
     api.persistAttribute(LAST_TIME_ATTRIBUTE, 0);

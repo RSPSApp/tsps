@@ -13,6 +13,13 @@
     "folder": "",
     "exe": "cmd/git.exe"
   },
+  "yarn": {
+    "version": "4.12.0",
+    "url": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.12.0.tgz",
+    "sha256": "c60829c8dbf2263e6c6be34c15ebb2830f67a267de4b7d646f4043680fe47a66",
+    "folder": "package",
+    "exe": "bin/yarn.js"
+  },
   "jdk21": {
     "version": "21.0.13.1",
     "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",

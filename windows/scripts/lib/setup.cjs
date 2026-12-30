@@ -60,7 +60,7 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given }
   let n = 0;
   const next = (label, fn) => step(++n, 2 + wanted.length + (rebuild ? 4 : 0), label, fn);
 
-  await next("Getting tools", () => run.tools(root, ["node", "git", ...wanted.flatMap(key => EXTRAS[key].java)]));
+  await next("Getting tools", () => run.tools(root, ["node", "git", "yarn", ...wanted.flatMap(key => EXTRAS[key].java)]));
   const notes = [];
   if (!isClone(root)) {
     const newest = await source.newestDeployed();

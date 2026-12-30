@@ -137,6 +137,7 @@ export class DialogueManager {
         if (!sender.isChatboxInterface(groupId) || sender.isChatboxPauseOff(widgetId)) return false;
         // A menu with an owner of its own (a choice it rejected lands here) is not a lone box.
         if (MultiChatboxPrompt.getPending(this.player)) return false;
+        if (widgetId === OptionDialogue.OPTIONS_WIDGET_ID && sender.getChatboxOwner()) return false;
         sender.closeInterface(groupId);
         return true;
     }

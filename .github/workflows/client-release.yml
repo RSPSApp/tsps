@@ -43,7 +43,6 @@ on:
             - 'server/.yarnrc.yml'
             - 'server/.yarn/**'
             - 'scripts/run-with-env.mjs'
-            - 'scripts/client-version.mjs'
             - '.github/scripts/client-release/build-web.mjs'
             - '.github/scripts/client-release/release*.mjs'
             - '.github/scripts/client-release/package*.json'
@@ -88,7 +87,6 @@ on:
             - 'server/.yarnrc.yml'
             - 'server/.yarn/**'
             - 'scripts/run-with-env.mjs'
-            - 'scripts/client-version.mjs'
             - '.github/scripts/client-release/build-web.mjs'
             - '.github/scripts/client-release/release*.mjs'
             - '.github/scripts/client-release/package*.json'
@@ -131,7 +129,6 @@ jobs:
                   npm ci --prefix .github/scripts/client-release
             - name: Check and build the shared client
               run: |
-                  node scripts/client-version.mjs
                   yarn --cwd client typecheck
                   npm --prefix .github/scripts/client-release test
                   npm --prefix .github/scripts/client-release run build:web
@@ -175,43 +172,49 @@ jobs:
                   GH_REPO: ${{ github.repository }}
                   REQUESTED_VERSION: ${{ inputs.version }}
               run: |
-                  gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | .tag_name, .name' > "$RUNNER_TEMP/client-release-tags"
-                  version=$(node .github/scripts/client-release/release-version.mjs < "$RUNNER_TEMP/client-release-tags")
-                  echo "CLIENT_VERSION=$version" >> "$GITHUB_ENV"
-            - name: Read client compatibility identifier
-              run: |
-                  client_build=$(node -p 'require("./client/build/client-release.json").clientVersion')
-                  echo "CLIENT_BUILD=$client_build" >> "$GITHUB_ENV"
-                  if draft=$(gh release view "client-$client_build" --json isDraft --jq .isDraft 2>/dev/null); then
-                      if [ "$draft" = false ]; then
-                          echo "CLIENT_ALREADY_PUBLISHED=true" >> "$GITHUB_ENV"
-                      else
-                          name=$(gh release view "client-$client_build" --json name --jq .name)
-                          reserved=${name#Web client }
-                          REQUESTED_VERSION="$reserved" node .github/scripts/client-release/release-version.mjs </dev/null
-                          echo "CLIENT_VERSION=$reserved" >> "$GITHUB_ENV"
-                          echo "CLIENT_DRAFT_EXISTS=true" >> "$GITHUB_ENV"
-                      fi
+                  echo "CLIENT_CHANNEL=$(node -p 'const { protocolVersion, cacheRevision } = require("./client/build/client-release.json"); `client-protocol-${protocolVersion}-cache-${cacheRevision}`')" >> "$GITHUB_ENV"
+                  # Re-running an old workflow must not publish old code as the newest client.
+                  latest=$(gh api "repos/$GH_REPO/releases/latest")
+                  released=$(jq -r .target_commitish <<< "$latest")
+                  status=$(gh api "repos/$GH_REPO/compare/$released...$GITHUB_SHA" --jq .status)
+                  tag=$(jq -r .tag_name <<< "$latest")
+                  if [ "$status" = identical ] && { [ -z "$REQUESTED_VERSION" ] || [ "client-v$REQUESTED_VERSION" = "$tag" ]; }; then
+                      # Already released: only refresh the channel, in case that step failed.
+                      echo "CLIENT_TAG=$tag" >> "$GITHUB_ENV"
+                  elif [ "$status" = ahead ] || [ "$status" = identical ]; then
+                      gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | .tag_name, .name' > "$RUNNER_TEMP/client-release-tags"
+                      version=$(node .github/scripts/client-release/release-version.mjs < "$RUNNER_TEMP/client-release-tags")
+                      echo "CLIENT_VERSION=$version" >> "$GITHUB_ENV"
+                      echo "CLIENT_TAG=client-v$version" >> "$GITHUB_ENV"
+                  else
+                      echo "A newer client is already released; nothing to publish."
                   fi
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  GH_REPO: ${{ github.repository }}
             - name: Sign web client release
-              if: env.CLIENT_ALREADY_PUBLISHED != 'true'
+              if: env.CLIENT_VERSION != ''
               env:
                   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.CLIENT_UPDATE_SIGNING_KEY }}
                   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.CLIENT_UPDATE_SIGNING_KEY_PASSWORD }}
-              run: npm --prefix .github/scripts/client-release run release:web -- "$CLIENT_VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/download/client-$CLIENT_BUILD/"
+              run: npm --prefix .github/scripts/client-release run release:web -- "$CLIENT_VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/download/$CLIENT_TAG/"
             - name: Publish complete release
-              if: env.CLIENT_ALREADY_PUBLISHED != 'true'
+              if: env.CLIENT_VERSION != ''
               env:
                   GH_TOKEN: ${{ github.token }}
                   GH_REPO: ${{ github.repository }}
-                  CLIENT_COMMIT: ${{ github.sha }}
               run: |
-                  tag="client-$CLIENT_BUILD"
-                  if [ "${CLIENT_DRAFT_EXISTS:-false}" != true ]; then
-                      gh release create "$tag" --draft --target "$CLIENT_COMMIT" --title "Web client $CLIENT_VERSION" --notes "Signed web client bundle from $CLIENT_COMMIT. Shared web client assets; native installers are distributed separately."
+                  cd .github/scripts/client-release/releases/client
+                  gh release create "$CLIENT_TAG" --latest --target "$GITHUB_SHA" --title "Web client $CLIENT_VERSION" \
+                      --notes "Signed web client bundle from $GITHUB_SHA, channel $CLIENT_CHANNEL. Shared web client assets; native installers are distributed separately." \
+                      "client-$CLIENT_VERSION.tar.gz" manifest.json manifest.json.minisig
+            - name: Point the client channel at this release
+              if: env.CLIENT_TAG != ''
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  # Holds the newest manifest for this protocol and cache, and stops moving when either is raised.
+                  gh release download "$CLIENT_TAG" --pattern 'manifest.json*' --dir "$RUNNER_TEMP/channel"
+                  if ! gh release view "$CLIENT_CHANNEL" > /dev/null 2>&1; then
+                      gh release create "$CLIENT_CHANNEL" --prerelease --latest=false --target "$GITHUB_SHA" --title "Newest ${CLIENT_CHANNEL#client-}" \
+                          --notes "Moving pointer read by desktop launchers. The client itself is in the numbered release named by manifest.json."
                   fi
-                  gh release upload "$tag" --clobber ".github/scripts/client-release/releases/client/client-$CLIENT_VERSION.tar.gz" .github/scripts/client-release/releases/client/manifest.json .github/scripts/client-release/releases/client/manifest.json.minisig
-                  gh release edit "$tag" --draft=false --latest
+                  gh release upload "$CLIENT_CHANNEL" --clobber "$RUNNER_TEMP/channel/manifest.json" "$RUNNER_TEMP/channel/manifest.json.minisig"

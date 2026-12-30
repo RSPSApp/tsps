@@ -14,6 +14,7 @@ module.exports = {
   },
   members: true,
   register(api) {
+    api.onCustomEvent("farming:register-crop", require("./farming/Data.Farming").registerCrop);
     require("./farming/Core.Farming").init(api);
     require("./farming/Charcoal.Farming").attach(api); // before Patches, whose login draws what is near
     require("./farming/Patches.Farming").attach(api);

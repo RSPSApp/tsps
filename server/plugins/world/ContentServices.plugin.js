@@ -1,49 +1,58 @@
 "use strict";
 
-// The door from a separately installed plugin to code of the world's own plugins (docs/custom-content.md, "Services").
-// A plugin that is installed from a ZIP can't require files of the server, so it asks:
-//
-//   const request = { services: null };
-//   api.emitCustomEvent("content:services", request);   // from its own cache:ready handler or later
-//
-// Each part loads when it is first asked for, because the order in which plugins load counts.
-
-const services = {
-  /** Eating and drinking: what potions do (`curePoison`), and `isFoodItem`. */
-  get consumables() { return require("../items/ConsumableEffects.js"); },
-  get food() { return require("../items/Food.plugin.js"); },
-  /** Farming: the patches, how one is kept, and the crops. */
-  get patches() { return require("../skills/farming/Patches.Farming.js"); },
-  get patchModel() { return require("../skills/farming/Model.Farming.js"); },
-  get crops() { return require("../skills/farming/Data.Farming.js"); },
-  /** More herbs and potions (`register`), and more creatures for box traps (`registerCreature`). */
-  get herblore() { return require("../skills/herblore/Common.Herblore.js"); },
-  get hunter() { return require("../skills/hunter/Data.Hunter.js"); },
-  /** More pets (`addLatePets`), and a follower that becomes another one (`replaceFollowerNpc`). */
-  get pets() { return require("../npcs/Pets.plugin.js"); },
-  /** Hidden levels for a roll, from every plugin that gives them. */
-  get rollBoost() { return require("../skills/RollBoost.js").rollBoost; },
-  /** What stands on fields to pick. */
-  get pickables() { return require("../objects/data/pickables.json"); },
-  /** Quests and their dialogues, and scenes in which players can't click. */
-  get quests() { return require("../quests/QuestRuntime.js"); },
-  get scenes() { return require("../quests/QuestScenes.js"); },
-  /** Builds the widgets of an interface. */
-  get widgets() { return require("../interface/widgetGroup.js"); },
-  /** The faces of a dialogue. */
-  get DialogueExpression() { return require("../../src/main/typescript/elvarg/game/model/dialogues/DialogueExpression").DialogueExpression; },
-  /** Which log and ore a tree and a rock give. */
-  get woodcutting() { return require("../skills/Woodcutting.plugin.js"); },
-  get mining() { return require("../skills/Mining.plugin.js"); },
-  /** Which logs burn, and a fire of them. */
-  get firemaking() { return require("../skills/firemaking/Logs.Firemaking.js"); },
-};
+// Resolve lazily so installing a consumer never changes plugin registration order.
+// Only named operations cross this boundary. Keep module state and lookup tables private.
+const services = Object.freeze({
+  consumables: { curePoison: player => require("../items/ConsumableEffects").curePoison(player) },
+  food: { isFoodItem: id => require("../items/Food.plugin").isFoodItem(id) },
+  patches: {
+    find: (player, id) => require("../skills/farming/Data.Farming").CACHE.patches.find(patch =>
+      patch.id === id && require("../skills/farming/Patches.Farming").nearPatch(player, patch)),
+    stateFor: (player, patch) => require("../skills/farming/Patches.Farming").stateFor(player, patch),
+    syncPatch: (player, patch) => require("../skills/farming/Patches.Farming").syncPatch(player, patch),
+  },
+  patchModel: { resetWillowBranches: (...args) => require("../skills/farming/Model.Farming").resetWillowBranches(...args) },
+  crops: {
+    herbs: () => [...require("../skills/farming/Data.Farming").CROPS.values()]
+      .filter(crop => crop.type === "HERB").map(({ seed, produce }) => ({ seed, produce })),
+  },
+  rollBoost: (...args) => require("../skills/RollBoost").rollBoost(...args),
+  pickables: () => structuredClone(require("../objects/data/pickables.json").pickables),
+  quests: {
+    registerQuest: (api, definition) => require("../quests/QuestRuntime").registerQuest(api, definition),
+    questStartMessage: (...args) => require("../quests/QuestRuntime").questStartMessage(...args),
+    startDialogue: (...args) => require("../quests/QuestRuntime").startDialogue(...args),
+  },
+  scenes: { holdSceneClicks: (...args) => require("../quests/QuestScenes").holdSceneClicks(...args) },
+  get widgets() {
+    const { TYPE_RECTANGLE, TYPE_TEXT, TYPE_GRAPHIC, TYPE_MODEL, createWidgetGroup } = require("../interface/widgetGroup");
+    return { TYPE_RECTANGLE, TYPE_TEXT, TYPE_GRAPHIC, TYPE_MODEL, createWidgetGroup };
+  },
+  tree(id, name) {
+    const trees = require("../skills/Woodcutting.plugin");
+    const tree = trees.TREES_BY_OBJECT_ID.get(id) ?? trees.TREES_BY_NAME.get(name);
+    return tree && { ...tree };
+  },
+  rock(name) {
+    const rock = require("../skills/Mining.plugin").ROCK_BY_NAME.get(name);
+    return rock && { ...rock };
+  },
+  get firemaking() {
+    const logs = require("../skills/firemaking/Logs.Firemaking");
+    const { canPlayerBurnLog, canLightFireAt, spawnFire, grantFiremakingLogXp } = logs;
+    return { canPlayerBurnLog, canLightFireAt, spawnFire, grantFiremakingLogXp,
+      log: id => logs.LIGHTABLE_LOGS_BY_ID.get(id) };
+  },
+});
+for (const service of Object.values(Object.getOwnPropertyDescriptors(services))) {
+  if (typeof service.value === "object") Object.freeze(service.value);
+}
 
 function answer(request) { request.services = services; }
 
 module.exports = {
   name: "ContentServices",
-  description: "Gives installed plugins the parts of the world's own plugins that they build on.",
+  description: "Exposes selected gameplay operations to installed plugins.",
   register(api) {
     api.onCustomEvent("content:services", answer);
   },

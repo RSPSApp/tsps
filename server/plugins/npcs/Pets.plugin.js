@@ -960,7 +960,15 @@ function addPets(rows) {
   return added;
 }
 
-/** The same rows from a plugin that knows its ids later (content:services, `pets`): plugin-cache pets, in its cache:ready handler. */
+/** Installed plugins can register pets once their cache IDs resolve. */
+function registerPets(api, { pets }) {
+  addLatePets(api, pets);
+}
+
+function replacePet({ player, npc, npcId, itemId }) {
+  if (npc && player.getAttribute(CURRENT_PET_ATTRIBUTE) === npc) replaceFollowerNpc(player, npc, npcId, itemId);
+}
+
 function addLatePets(api, rows) {
   const added = addPets(rows).map((pet) => pet.petId);
   if (added.length) for (let clickType = 1; clickType <= 5; clickType++) api.onNpcClick(added, clickType, handlePetClick);
@@ -2729,6 +2737,8 @@ module.exports = {
     api.onCustomEvent("pets:rat-pits-advance-growth", advanceRatPitsGrowth);
     api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
+    api.onCustomEvent("pets:register", registerPets.bind(null, api));
+    api.onCustomEvent("pets:replace-follower", replacePet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
     api.onCustomEvent("pets:house-npc", answerHouseNpc);
     api.onCustomEvent("pets:eligible", answerPetEligibility);
@@ -2769,8 +2779,6 @@ module.exports = {
     });
   },
 
-  addLatePets,
-  replaceFollowerNpc,
 
   // Exposed for tests/pets.test.cjs; nothing else reads them.
   __internals: {

@@ -1981,6 +1981,7 @@ export interface PluginCoreApi {
   PluginManager: any;
   CustomInterfaceRegistry: any;
   ShopManager: any;
+  DialogueExpression: typeof import("../game/model/dialogues/DialogueExpression").DialogueExpression;
   ShopDefinition: any;
   MultiChatboxPrompt: any;
   /** Public chat as a client sends it (filter, mute, broadcast): bots speak through it too. */

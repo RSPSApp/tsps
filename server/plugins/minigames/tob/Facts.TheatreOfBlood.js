@@ -13,7 +13,7 @@ const Verzik = require("./Verzik.TheatreOfBlood");
 const Rewards = require("./Rewards.TheatreOfBlood");
 const Supplies = require("./Supplies.TheatreOfBlood");
 
-const { ITEM, INTERFACE, OBJECT, OUTSIDE, ROOMS, SCRIPT, THEATRE, VARBIT } = Shared;
+const { ITEM, INTERFACE, MODES, OBJECT, OUTSIDE, ROOMS, SCRIPT, THEATRE, VARBIT } = Shared;
 /** Where a player reads the notice board and searches the retrieval chest from. */
 const BOARD_SIDE = [3662, 3217, 0];
 const RETRIEVAL_SIDE = [3658, 3215, 0];
@@ -49,6 +49,8 @@ function bossFight({ CacheDefinitions: cache }) {
         board: OBJECT.NOTICE_BOARD, option: "Read", most: Shared.MAX_PARTY_SIZE,
         list: { interface: INTERFACE.PARTIES_OVERVIEW, script: SCRIPT.PARTY_ROW, buttons: Lobby.LIST_BUTTONS_UID, rows: Lobby.LIST_UID, refresh: Lobby.LIST_BUTTON.REFRESH, make: Lobby.LIST_BUTTON.MY_PARTY, size: 5 },
         details: { interface: INTERFACE.PARTY_INFORMATION, applicant: SCRIPT.PARTY_APPLICANT, buttons: Lobby.INFO_UID, refresh: Lobby.INFO_BUTTON.REFRESH, apply: Lobby.INFO_BUTTON.PRIMARY, accept: Lobby.INFO_BUTTON.ACCEPT_FIRST },
+        // The column of a party's row that names its mode, the argument of the screen's last script that numbers it, and what chooses another.
+        mode: { name: MODES.normal.name, column: 8, script: SCRIPT.PARTY_FOOTER, argument: 3, index: MODES.normal.index, choose: Lobby.INFO_BUTTON.MODE, says: `${MODES.normal.name} Mode.` },
         names: (INTERFACE.PARTY_HUD << 16) | 12, state: VARBIT.PARTY_STATE, inside: 2,
         door: { id: OBJECT.ENTRANCE, tile: [OUTSIDE.x, OUTSIDE.y, 0] }, ready: "Yes, let's go!",
       },
@@ -125,7 +127,7 @@ function bossFight({ CacheDefinitions: cache }) {
         rewards: {
           box: { minX: 3210, maxX: 3264, minY: 4290, maxY: 4340, z: 0 }, on: { x: ROOMS.REWARDS.entrance.x, y: ROOMS.REWARDS.entrance.y },
           chests: Rewards.CHESTS.map(({ id, varbit, x, y }) => ({ id, varbit, x, y })), opened: Object.values(Rewards.OPENED), mine: [2, 3],
-          interface: Rewards.INTERFACE, bankAll: (Rewards.INTERFACE << 16) | Rewards.COMPONENT.BANK_ALL,
+          loot: { interface: Rewards.INTERFACE, inventory: Rewards.LOOT_INVENTORY, bankAll: Rewards.COMPONENT.BANK_ALL, takeAll: Rewards.COMPONENT.TAKE_ALL, empty: Rewards.EMPTY_MESSAGE },
           crystal: OBJECT.TELEPORT_CRYSTAL, leave: "Leave the Theatre.",
         },
       },

@@ -121,11 +121,11 @@ class QueriesDataSkilling {
    * NPC ids `ready` and `charged`) and the one that gathers a `blast` from the `walkers` that reach her; the style of each of her `blows` by its animation, the `rifts` that open under a graphic, the `husks`
    * that hold a player by the style each uses, the `flowers`' cross and which are `safe`, the lines of her `curse` and which prayer then `answers` which style, the `parasite`'s lines, the `spores`, and the
    * `surge` down one of her `lanes` so many ticks after she `appears` there.
-   * `theatre`: a raid of rooms one after another (the Theatre of Blood). `party`: the notice `board`, the screens a party is made and joined on and the `door` in; `slots` the varbits
-   * that show who is alive; the `barrier` a room starts behind and the `passages` on; the `supplies` chests and what their `points` buy; the words a room is `won` with. `rooms`: each its
-   * `box`, where a party arrives (`gate`), goes `out` and `on`, the `floor`, its boss's NPC ids (`forms`, or by name) and what it shows before it hits: Maiden's `blood`, Bloat's `corners` and
+   * `theatre`: a raid of rooms one after another (the Theatre of Blood). `party`: the notice `board`, the screens a party is made and joined on, the `mode` all of
+   * this is about (its name in the list and how to choose it) and the `door` in; the `barrier` a room starts behind and the `passages` on; the `supplies` chests and what their `points` buy; the words a room is `won` with. `rooms`: each its
+   * name in that line (`wave`), the `cells` its dead wait in, its `box`, where a party arrives (`gate`), goes `out` and `on`, the `floor`, its boss's NPC ids (`forms`, or by name) and what it shows before it hits: Maiden's `blood`, Bloat's `corners` and
    * falling `hands`, the Nylocas' `styles`, Sotetseg's `balls` and `realm`, Xarpus' `spits` and `stare`, Verzik's `blast` with the `pillars` to hide behind and the `clock` from each animation
-   * to her next attack. `rewards`: the vault's `chests`, the screen that banks it and the `crystal` out.
+   * to her next attack. `rewards`: the vault's `chests`, what empties one (`loot`) and the `crystal` out.
    * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
    * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
    * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.

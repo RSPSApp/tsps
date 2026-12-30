@@ -34,11 +34,17 @@ const press = ({ write }, widgetId, slot) => write.send({ type: "dialogue_contin
 
 const namesOf = ({ read }, party) => plain(String(read.getWidgetText(party.names) ?? "").replaceAll(/<br>/g, "|")).split("|").map((name) => name.trim()).filter((name) => name && name !== "-");
 
-/** The parties on the open list, by its scripts: `{ row, leader, size }`. */
-function listed({ read }, { list }, since) {
+/** The parties on the open list, by its scripts: `{ row, leader, size, mode }`. */
+function listed({ read }, { list, mode }, since) {
   const rows = new Map();
   for (const { scriptId, args, tick } of read.getWidgetScripts()) if (scriptId === list.script && tick >= since) rows.set(args[0], String(args[1]).split("|"));
-  return [...rows].filter(([, texts]) => plain(texts[0])).map(([row, texts]) => ({ row, leader: plain(texts[0]), size: Number(texts[list.size]) }));
+  return [...rows].filter(([, texts]) => plain(texts[0])).map(([row, texts]) => ({ row, leader: plain(texts[0]), size: Number(texts[list.size]), mode: mode && texts[mode.column] }));
+}
+
+/** Whether the party on the open screen is of the mode it plays; where there is only one it is. */
+function rightMode({ read }, { mode }) {
+  const shown = mode && read.getWidgetScripts().findLast(({ scriptId }) => scriptId === mode.script);
+  return !shown || shown.args[mode.argument] === mode.index;
 }
 
 function openBoard({ read, write }, { board, option }) {
@@ -59,14 +65,24 @@ function make({ sdk, params }, party, memory) {
   };
   for (const { name } of read.getNearbyPlayers({ radius: SIGHT })) memory.team.add(plain(name));
   if (read.getVarbit(party.state) > 0) {
-    if (namesOf(sdk.client, party).length >= size) return true;
-    if (!memory.leads) return false;
+    const whole = namesOf(sdk.client, party).length >= size;
+    if (!memory.leads) return whole;
+    const asked = party.mode && read.getDialog()?.options?.map(plain).indexOf(party.mode.says);
+    if (asked >= 0) {
+      write.clickDialog(asked);
+      return false;
+    }
     if (!read.isInterfaceOpen(party.details.interface)) {
       if (due()) openBoard(sdk.client, party);
       if (read.isInterfaceOpen(party.list.interface)) press(sdk.client, party.list.buttons, party.list.make);
       return false;
     }
     if (!due()) return false;
+    if (!rightMode(sdk.client, party)) {
+      press(sdk.client, party.details.buttons, party.mode.choose);
+      return false;
+    }
+    if (whole) return true;
     const applied = read.getWidgetScripts().filter(({ scriptId, tick: at }) => scriptId === party.details.applicant && at >= (memory.refreshed ?? 0)).map(({ args }) => plain(String(args[0]).split("|")[0]));
     const wanted = applied.findIndex((name) => memory.team.has(name));
     memory.refreshed = tick + 1;
@@ -79,8 +95,11 @@ function make({ sdk, params }, party, memory) {
     return false;
   }
   if (memory.asks && read.isInterfaceOpen(party.details.interface)) {
+    memory.asks = false;
+    // Its leader may have chosen another mode since the list was drawn.
+    if (!rightMode(sdk.client, party)) return false;
     press(sdk.client, party.details.buttons, party.details.apply);
-    Object.assign(memory, { asks: false, appliedAt: tick });
+    memory.appliedAt = tick;
     return false;
   }
   if (!read.isInterfaceOpen(party.list.interface)) {
@@ -88,7 +107,7 @@ function make({ sdk, params }, party, memory) {
     return false;
   }
   if (!due()) return false;
-  const theirs = listed(sdk.client, party, memory.refreshed ?? 0).find((row) => memory.team.has(row.leader) && row.size < party.most);
+  const theirs = listed(sdk.client, party, memory.refreshed ?? 0).find((row) => memory.team.has(row.leader) && row.size < party.most && row.mode === party.mode?.name);
   memory.refreshed = tick + 1;
   if (theirs) {
     memory.asks = true;

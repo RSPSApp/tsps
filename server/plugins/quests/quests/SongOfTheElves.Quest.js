@@ -789,6 +789,25 @@ module.exports = function registerSongOfTheElves(api) {
     const record = event.pages?.find((candidate) => candidate.page === page);
     return record?.variants?.includes(variant) ? { page, variant } : null;
   }
+  /**
+   * Jethick (Lletya), back after the insurrection chapters when the mourners have been
+   * driven out, greets the player as a friend (Wiki: Transcript:Jethick). His resolved pages do not
+   * carry his own page at those chapters, so Talk-to starts it exactly; before that,
+   * Plague City's and this quest's resistance talks own him.
+   */
+  function talkJethick(event) {
+    const { player, npc, npcId } = event;
+    if (!player || currentChapter(player) < 4) return false;
+    event.handled = true;
+    const request = {
+      player, npc, npcId,
+      variant: { page: "Jethick", variant: "standard-dialogue-after-getting-rid-of-the-mourners-during-song-of-the-elves" },
+      exact: true, handled: false,
+    };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return true;
+  }
+
   function selectVariant(event) {
     const player = event?.player;
     if (!player) return null;
@@ -4395,6 +4414,7 @@ module.exports = function registerSongOfTheElves(api) {
     },
   });
   api.onNpcDialogueVariant(selectVariant);
+  api.onNpcInteraction("Jethick", { "Talk-to": talkJethick });
   api.onNpcDialogueCondition(fallsInventoryCondition);
   api.onNpcDialogueCondition(preparationCondition);
   // Before the quest's own login hooks, so they run after the scouts' reminder.

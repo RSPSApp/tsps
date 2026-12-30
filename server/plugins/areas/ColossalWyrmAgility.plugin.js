@@ -41,6 +41,8 @@
 const { Loc } = require("../skills/agility/courses/ColossalWyrmSteps.Agility");
 
 const TERMITE_MARKER_ATTRIBUTE = "colossal-wyrm-agility:termite-marker";
+const WORM_TONGUE_MET_ATTRIBUTE = "colossal-wyrm-agility:worm-tongue-met";
+const WORM_TONGUE = 13982;
 const TERMITE_MARKER_VARBIT = "varlamore_wyrm_agility_termite_obstacle";
 
 const COURSE = Object.freeze({ BASIC: "wyrm-basic", ADVANCED: "wyrm-advanced" });
@@ -245,6 +247,20 @@ function purchase(request) {
   inventory.refreshItems();
 }
 
+/**
+ * Worm Tongue's talks (Wiki: Transcript:Worm Tongue): the first Talk-to is the long
+ * introduction to the preservation mission; every later one is the short menu. Generic
+ * selection played the course-entry variant ("You there! Over here!") on every talk.
+ */
+function selectWormTongueVariant({ player, npcId }) {
+  if (!player || npcId !== WORM_TONGUE) return null;
+  if (player.getAttribute(WORM_TONGUE_MET_ATTRIBUTE) === true) {
+    return { page: "Worm Tongue", variant: "standard-dialogue-talking-to-worm-tongue-after-the-introduction" };
+  }
+  player.setAttribute(WORM_TONGUE_MET_ATTRIBUTE, true);
+  return { page: "Worm Tongue", variant: "standard-dialogue-talking-to-worm-tongue-for-the-first-time" };
+}
+
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -257,6 +273,8 @@ module.exports = {
   register(pluginApi) {
     init(pluginApi);
     pluginApi.persistAttribute(TERMITE_MARKER_ATTRIBUTE, 0);
+    pluginApi.persistAttribute(WORM_TONGUE_MET_ATTRIBUTE, false);
+    pluginApi.onNpcDialogueVariant?.(selectWormTongueVariant);
     pluginApi.onPlayerLogin(syncMarker);
     pluginApi.onCustomEvent("agility:lap", spawnTermites);
     pluginApi.onCustomEvent("agility:obstacle", scoopTermites);

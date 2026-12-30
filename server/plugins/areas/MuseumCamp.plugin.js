@@ -142,6 +142,19 @@ function login({ player }) {
   for (const build of DATA.builds) if (isBuilt(player, build)) sendBuilt(player, build);
 }
 
+/** David (7791) at the camp: starving until the cooking pot is built, then on about the birds' eggs (Wiki transcript variants). */
+const DAVID = 7791;
+
+function selectDavidVariant({ player, npcId }) {
+  if (npcId !== DAVID || !player) return null;
+  return {
+    page: "David (Fossil Island)",
+    variant: builtKeys(player).includes("cooking-pot")
+      ? "standard-dialogue-after-building-the-fire-pit"
+      : "standard-dialogue-before-building-the-fire-pit",
+  };
+}
+
 module.exports = {
   name: "MuseumCamp",
   description: "Fossil Island Museum Camp's improvements: building the bank chest, well, cooking pot, spinning wheel and loom with Construction, and petting the camp's dog.",
@@ -159,5 +172,6 @@ module.exports = {
     api.onNpcInteraction("Dog", { Pet: petDog });
     api.onObjectRoute(approachBuiltSpinningWheel);
     api.onPlayerLogin(login);
+    api.onNpcDialogueVariant(selectDavidVariant);
   },
 };

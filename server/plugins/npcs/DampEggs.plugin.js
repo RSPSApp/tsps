@@ -27,7 +27,7 @@ function dampEggIds() {
 
 module.exports = {
   name: "DampEggs",
-  description: "Offering a damp egg to Koanee, Lauretta or Marla at the Tempoross cove.",
+  description: "Offering a damp egg to Koanee and Lauretta at the Ruins of Unkah or to Marla at the Darkfrost camp.",
   register(api) {
     core = api.core;
     api.onItemOnNpc((event) => {

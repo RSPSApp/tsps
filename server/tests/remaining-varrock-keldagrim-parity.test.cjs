@@ -484,7 +484,7 @@ test('Giant Dwarf consortium tasks, joining and the meeting reward exactly once'
   p.attrs.set('quest.giant_dwarf.points', 100);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.PURPLE_PEWTER_DIRECTOR_3, option: "I'd like to officially join your company." });
   assert.equal(p.attrs.get('quest.giant_dwarf.joined'), true);
-  h.action(p, N.COMMANDER_VELDABAN, 'hp1hc7');
+  h.emit('npc-dialogue:choice', { player: p, npcId: N.PURPLE_PEWTER_DIRECTOR_3, option: 'Yes! Long live the [company name]!' });
   assert.equal(h.quest.getStage(p), 40);
   assert.equal(h.variant(p, N.COMMANDER_VELDABAN), 'art-by-committee-talking-to-commander-veldaban');
   h.action(p, N.COMMANDER_VELDABAN, 'lEFN0h');

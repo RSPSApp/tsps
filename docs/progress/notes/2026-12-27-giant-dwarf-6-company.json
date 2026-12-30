@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-27, branch fix/giant-dwarf-rsprox-parity: the companies pay coins for each delivery (the value and 10% more for ore, 15% more for bars: rsprox.com 8017ab22 t2314-t3772, and all 54 deliveries of the nine recordings), a secretary's words change with the third delivery as in all nine, not the first, the option to join is in the menu after bars are handed in, and the support is promised as the player says it. The director's tasks for coins after the quest are still not built. Verified by server/tests/giant-dwarf-recorded.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/giant-dwarf-recorded.test.cjs"
+  ]
+}

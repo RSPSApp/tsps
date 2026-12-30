@@ -136,6 +136,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const THURGO_REPAIR_OPTION = "Can you repair that axe now?";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
   const SECRETARY_OWN_OPTIONS = new Set(["Who are you?", "Where am I?", "I have to go!"]);
+  const HONOUR_OPTION = "It's an honour to meet you!";
+  const JOIN_OPTION = "I'd like to officially join your company.";
+  const NO_MORE_WORK = ["You should speak directly to the director.", "I'm afraid I have no more work to offer you"];
   const SECRETARY_WORK_OPTION = "Is there anything I can help you with?";
   const SECRETARY_TURN_IN_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-turning-in-items";
   const RED_AXE_SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-talking-to-the-red-axe-secretary";
@@ -365,6 +368,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const SECRETARY_TASK_POINTS = 20;
   const DIRECTOR_TASK_POINTS = 12;
   const CANCEL_POINTS = 2;
+  /**
+   * Up to two deliveries' points a secretary speaks as to a newcomer; the words for "some tasks" come with the third in all nine
+   * recordings (8017ab22 t2634 at 40 points, t2887 at 60). No recording has a score between the two (a refusal costs 2):
+   * there the words are those for some tasks, as before.
+   */
+  const NEWCOMER_POINTS = 2 * SECRETARY_TASK_POINTS;
   const DIRECTOR_POINTS = 75;
   const JOIN_POINTS = 100;
   const HAM_HEADSTART_POINTS = 20;
@@ -891,6 +900,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
    * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
    * quest's question joins that menu instead of waiting for a talk that never comes.
    */
+  /** Live's words for the way back to the meeting (8017ab22 t3981); the Wiki's are "On second thought, I can spare a few minutes to attend." */
+  function rewordSecondThoughts(notice) {
+    if (!VELDABAN_NPC_IDS.has(notice.npcId)) return;
+    notice.options = (notice.options ?? []).map((option) =>
+      option.text?.startsWith("On second thought, ") ? { ...option, text: "On second thoughts, I don't want to miss out." } : option);
+  }
+
   /** "npc-dialogue:menu": the "[company name]" blank in a director's option label. */
   function fillCompanyOptions(notice) {
     if (!notice.options?.some((option) => option.text?.includes("[company name]"))) return;
@@ -1119,15 +1135,15 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       case "waIrdt":
       case "TRnN0M":
       case "Oto6R9":
-        return points(player, event.npcId) < 20;
+        return points(player, event.npcId) <= NEWCOMER_POINTS;
       case "jzxdAM":
       case "358NnA":
       case "WG1P6M":
       case "tRKFXE":
       case "OsZ4_q":
-        return points(player, event.npcId) >= 20;
+        return points(player, event.npcId) > NEWCOMER_POINTS;
       case "j33FhT":
-        return points(player, event.npcId) >= 20 && points(player, event.npcId) < DIRECTOR_POINTS;
+        return points(player, event.npcId) > NEWCOMER_POINTS && points(player, event.npcId) < DIRECTOR_POINTS;
       case "5mNpjN":
       case "Rx8A7A":
       case "nhMUz4":
@@ -1230,6 +1246,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       event.skip = true;
       return;
     }
+    if (SECRETARY_NPC_IDS.has(npcId)) secretarySaysMore(event);
     if (npcId === VERMUNDI_NPC_ID && text.startsWith("Oh yes, did you get those designs") && flag(player, BOOK_GIVEN_ATTRIBUTE)) vermundiRemembers(event);
     applyLineEffects(player, npcId, text);
     const onContinue = continueEffect(npcId, text);
@@ -1244,6 +1261,29 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (speaker?.includes("[company name]")) event.speakerName = fillPlaceholders(player, npcId, speaker);
     const filled = fillPlaceholders(player, npcId, text);
     if (filled !== text) event.text = filled;
+  }
+
+  /** What the transcript leaves out after two of a secretary's lines. */
+  function secretarySaysMore(event) {
+    const { text, step } = event;
+    if (text === "Just a moment.") { // 8017ab22 t2329-t2332
+      event.steps = [{ type: "line", speaker: step?.speaker, text: "Yes, we do have something that needs doing at the moment." }];
+    } else if (NO_MORE_WORK.some((words) => text.startsWith(words))) { // her menu comes back (t3248-t3251)
+      const menu = companyMenu(SECRETARY_VARIANT);
+      if (menu) event.steps = [menu];
+    }
+  }
+
+  /** The menu of a secretary's or a director's talk. */
+  const companyMenu = (variant) => loadTranscripts(api)[PAGE]?.variants?.[variant]?.find((step) => step.type === "choice");
+
+  /** Live's menu after bars are handed in still has the option to join, which the transcript leaves out (t3485, t3782). */
+  function addJoinOption(notice) {
+    const options = notice.options ?? [], [first, ...others] = options;
+    if (!DIRECTOR_NPC_IDS.has(notice.npcId) || first?.text !== HONOUR_OPTION || joined(notice.player)) return;
+    if (options.some((option) => option.text === JOIN_OPTION)) return;
+    const join = companyMenu(DIRECTOR_VARIANT)?.options.find((option) => option.text === JOIN_OPTION);
+    if (join) notice.options = [first, join, ...others];
   }
 
   /** What a line gives or notes as the player continues it, not before. Santiri's axe: 8017ab22 t1635. */
@@ -1357,11 +1397,22 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     player.setAttribute(AXE_STARTED_ATTRIBUTE, true);
   }
 
+  /**
+   * A delivery pays a tenth over the value of the ore, and 15% over that of the bars, rounded down: 495 coins for three gold
+   * ore, 16 for five tin, 4 for four clay, 93 for five iron, 690 for two gold bars (8017ab22 t2314, t2630, t2884, t3234, t3479).
+   */
+  const DELIVERY_PERCENT = { bar: 115, ore: 110 };
+  function taskPay({ kind, itemId, amount }) {
+    const value = api.core.CacheDefinitions.getItem(itemId).price * amount;
+    return Math.floor(value * DELIVERY_PERCENT[kind] / 100);
+  }
+
   function completeTask(player, kind) {
     const task = activeTask(player);
     if (!task || task.kind !== kind) return;
     if (!hasItem(player, task.itemId, task.amount)) return;
     player.getInventory().deleteNumber(task.itemId, task.amount);
+    giveReward(player, COINS_ITEM, taskPay(task));
     addPoints(player, kind === "bar" ? DIRECTOR_TASK_POINTS : SECRETARY_TASK_POINTS);
     clearTask(player);
   }
@@ -1492,9 +1543,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   /** What Thurgo needs may be gone by now, as he starts and as he has finished: then the talk ends. */
   function thurgoRepairs(event) {
     const { player } = event, going = talks.going(event);
-    const set = offers.get(event.startedOn)?.get(AXE_SAPPHIRES_ITEM) >= 0;
+    const slots = offers.get(event.startedOn);
+    const set = slots?.get(AXE_SAPPHIRES_ITEM) >= 0;
     const axe = set ? AXE_SAPPHIRES_ITEM : AXE_ITEM;
-    if (!flag(player, PIE_ATTRIBUTE) || !hasItem(player, IRON_BAR_ITEM) || !hasItem(player, axe)) {
+    const inventory = player.getInventory();
+    const inputs = [IRON_BAR_ITEM, axe].map(id => ({ id, slot: slots?.get(id), item: inventory.getItems()[slots?.get(id)] }));
+    if (!flag(player, PIE_ATTRIBUTE) || !inputs.every(({ id, slot }) => stillThere(player, slot, id))) {
       event.handled = true;
       event.end = true;
       return;
@@ -1502,7 +1556,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     event.wait = (resume) => {
       const done = () => {
         if (!going()) return;
-        if (!takeOffer(event, [IRON_BAR_ITEM], [axe])) return talks.end(player);
+        if (inventory !== player.getInventory() || !inputs.every(({ slot, item }) => inventory.getItems()[slot] === item)
+            || !takeOffer(event, [IRON_BAR_ITEM], [axe])) return talks.end(player);
         player.getInventory().adds(set ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
         player.setAttribute(set ? FIXED_AXE_ATTRIBUTE : AXE_REPAIRED_ATTRIBUTE, true);
         syncVarbits(player);
@@ -1639,6 +1694,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       case "NLR5CC":
       case "WUkGdF":
       case "ioAm7x":
+      case "hp1hc7":
         event.box = { statement: true };
         return;
       case PAIR_BOX_STEP: // 8017ab22 t1493
@@ -1687,10 +1743,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         event.handled = true;
         setStage(player, STAGE_CONSORTIUM);
         scenes.showStatue(player);
-        return;
-      case "hp1hc7":
-        // message step: keep the "visit Veldaban" line, mark the support promised
-        setStage(player, STAGE_VELDABAN);
         return;
       case "LsMtIf": {
         event.handled = true;
@@ -1852,14 +1904,19 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return;
     }
     if (SECRETARY_NPC_IDS.has(npcId)) {
-      if (option === "I'll take it.") promoteTask(player, npcId);
-      else if (option === "No thanks.") cancelPending(player, npcId);
+      if (option === "I'll take it.") {
+        promoteTask(player, npcId);
+        // The player says it (8017ab22 t2075), as the director's transcript has it.
+        event.steps = [{ player: option }, ...(findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[SECRETARY_VARIANT], option) ?? [])];
+      } else if (option === "No thanks.") cancelPending(player, npcId);
       return;
     }
     if (DIRECTOR_NPC_IDS.has(npcId)) {
       if (option === "I'll take it.") promoteTask(player, npcId);
       else if (option === "No thanks.") cancelPending(player, npcId);
-      else if (option === "I'd like to officially join your company." && points(player) >= JOIN_POINTS) {
+      else if (option.startsWith("Yes! Long live the ") && stageOf(player) === STAGE_CONSORTIUM) {
+        setStage(player, STAGE_VELDABAN); // 8017ab22 t3872, as the player says it
+      } else if (option === JOIN_OPTION && points(player) >= JOIN_POINTS) {
         joinCompanyForNpc(player, npcId);
       }
     }
@@ -1978,6 +2035,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
    */
   function handleConsortiumNpc(event) {
     const { player, npcId } = event;
+    if (scenes.interrupted(player)) return false;
     if (!companyWorkOpen(player, npcId)) return DIRECTOR_NPC_IDS.has(npcId) ? directorAside(player, npcId) : false;
     expireTask(player);
     if (npcId === RED_AXE_SECRETARY_NPC_ID) {
@@ -2464,6 +2522,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   talks.listen("npc-dialogue:menu", addLibrarianQuestion);
   talks.listen("npc-dialogue:menu", fillCompanyOptions);
   talks.listen("npc-dialogue:menu", hideCompanyWork);
+  talks.listen("npc-dialogue:menu", addJoinOption);
+  talks.listen("npc-dialogue:menu", rewordSecondThoughts);
   talks.listen("npc-dialogue:choice", handleChoice);
   talks.listen("npc-dialogue:line", handleLine);
   talks.holdAll();

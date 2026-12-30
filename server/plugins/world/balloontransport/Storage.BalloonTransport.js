@@ -30,11 +30,17 @@ function fill(template, values) {
 
 function storedAll(player) {
   const saved = player.getAttribute?.(STORED_ATTRIBUTE);
-  return saved && typeof saved === "object" ? { ...saved } : {};
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+  const counts = {};
+  for (const key of settings().order) {
+    const value = saved[key];
+    if (Object.hasOwn(saved, key) && Number.isInteger(value) && value >= 0 && value <= settings().max) counts[key] = value;
+  }
+  return counts;
 }
 
 function stored(player, key) {
-  return Math.max(0, Number(storedAll(player)[key]) || 0);
+  return storedAll(player)[key] ?? 0;
 }
 
 function setStored(player, key, amount) {

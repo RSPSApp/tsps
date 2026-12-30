@@ -1,0 +1,12 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-30, branch fix/balloon-transport-part2-rsprox-parity: Log storage ignores invalid counts independently and keeps valid stock from 0 through 100. Invalid preferences still ask. This is defensive handling of existing data, without a login migration. See server/tests/balloon-log-storage.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Log storage ignores invalid counts independently and keeps valid stock from 0 through 100. Invalid preferences still ask. This is defensive handling of existing data, without a login migration. See server/tests/balloon-log-storage.test.cjs."
+      }
+    ]
+  }
+}

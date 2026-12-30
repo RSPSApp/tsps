@@ -74,8 +74,6 @@ function make({ sdk, params }, party, memory) {
   if (read.getVarbit(party.state) > 0) {
     const names = namesOf(sdk.client, party);
     const whole = names.length >= size;
-    if (memory.alone) memory.joinedAt = tick;
-    memory.alone = false;
     // Whoever leads is named first: also in a party that was there before.
     if (party.mode && names[0] === plain(me.name)) memory.leads = true;
     if (!memory.leads && party.mode?.tag) return whole && rightMode(sdk.client, party);
@@ -104,7 +102,6 @@ function make({ sdk, params }, party, memory) {
     press(sdk.client, party.details.buttons, wanted >= 0 ? party.details.accept + wanted : party.details.refresh);
     return false;
   }
-  memory.alone = true;
   if (memory.appliedAt !== undefined && tick - memory.appliedAt < APPLIED_TICKS) return false;
   if (read.getDialog()) {
     write.continueDialog();
@@ -145,10 +142,12 @@ function make({ sdk, params }, party, memory) {
   return false;
 }
 
-/** Whether the others may follow whoever leads in: null until the game says that the raid has begun, false when it is of another mode by then. Where the game does not say which, their party's own screen does. */
+/** Whether the others may follow whoever leads in: null until their own party's raid has begun, false when what the game said of that is another mode. Of raids of other parties, or before this one, the chat may still tell. Where the game does not say which mode, their party's own screen does. */
 function mayFollow(sdk, party, since) {
   const { mode } = party;
-  const begun = Cues.told(sdk, CHAT_LINES).findLast(({ text, tick }) => tick >= since && plain(text).includes(mode.begins));
+  if (sdk.client.read.getVarbit(party.state) !== party.inside) return null;
+  const begins = `${namesOf(sdk.client, party)[0]} ${mode.begins}`;
+  const begun = Cues.told(sdk, CHAT_LINES).findLast(({ text, tick }) => tick >= since && plain(text).startsWith(begins));
   if (!begun) return null;
   return mode.tag ? plain(begun.text).includes(mode.tag) : rightMode(sdk.client, party);
 }
@@ -172,7 +171,7 @@ async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
       if (memory.leads || !party.mode || party.mode.tag) await actions.closeInterface();
     }
     // The raid before this one was begun before it went in there.
-    const follows = whole === null || memory.leads || !party.mode || mayFollow(sdk, party, memory.joinedAt ?? (state.wentIn ?? -Infinity) + 1);
+    const follows = whole === null || memory.leads || !party.mode || mayFollow(sdk, party, (state.wentIn ?? -Infinity) + 1);
     if (follows === false) {
       log(`The party has gone into ${boss.name} in another mode than the one it plays`);
       return "stop";

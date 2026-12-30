@@ -1304,6 +1304,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       ? api.core.MultiChatboxPrompt.showPrompt(module.exports.name, player, title, pairs, event.beforeSelect)
       : api.sendMultiChatboxPrompt(player, title, ...pairs))) {
       unavailable();
+    } else {
+      notice.onPresented?.(player.getPacketSender().getSubInterfaceAt((162 << 16) | 568));
     }
   }
 
@@ -1582,7 +1584,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             ? new PlayerDialogue(autoAdvance ? -1 : index++, text, head, request.playerName) // `playerName` (a line handler's): the player's title
             : new NpcDialogue(autoAdvance ? -1 : index++, speakerId, text, speakerName, head, (request.side ?? step.side) === "right" ? 217 : 231);
           held ??= dialogue;
-          if (!autoAdvance) chain.add(dialogue);
+          if (!autoAdvance) {
+            // Let a line handler observe each native page, including wrapped continuations.
+            request.onPage?.(dialogue);
+            chain.add(dialogue);
+          }
         }
         // `pauseTicks` (set by a line handler): after the line the chatbox closes and the
         // conversation waits that many ticks while a scene plays, then carries on.

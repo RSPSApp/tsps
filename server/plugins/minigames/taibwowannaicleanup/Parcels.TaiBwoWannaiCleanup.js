@@ -13,6 +13,7 @@
  * Send-parcel op does what the conversation does.
  */
 const Common = require("./Common.TaiBwoWannaiCleanup");
+const { villageLine } = require("./Villagers.TaiBwoWannaiCleanup");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const parcels = () => Common.data.parcels;
@@ -170,7 +171,7 @@ function sendParcel(event) {
   }
   const { DialogueChainBuilder, EndDialogue, NpcDialogue } = Common.core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, cache().getNpcId("tbwcu_rionasta"), Common.message("parcelTooFew")),
+    villageLine(new NpcDialogue(0, cache().getNpcId("tbwcu_rionasta"), Common.message("parcelTooFew"))),
     new EndDialogue(1),
   ));
   return true;

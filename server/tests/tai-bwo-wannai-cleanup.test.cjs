@@ -1516,7 +1516,7 @@ function connectedVillager(t, options) {
     connection.processTurnPackets();
     core.TaskManager.processWalkTo(p.getIndex());
   }
-  return { p, send };
+  return { p, send, connection };
 }
 
 function hackOption(tile) {
@@ -1838,4 +1838,132 @@ for (const reverse of [false, true]) {
     assert.equal(inv.getAmount(spar), 0);
     assert.equal(inv.getAmount(tool), 1);
   });
+}
+
+for (const mode of ['replacement', 'leaving', 'obstacle', 'cooldown', 'stage', 'cancelled shutdown']) {
+  test('a queued village Continue belongs to the original offer: ' + mode, async t => {
+    const { p, connection, send } = connectedVillager(t);
+    login(p);
+    Favour.gain(p, 600);
+    Common.advance(p, Common.data.progress.claimed);
+    const sticks = obj('village_trade_sticks');
+    talk(p, 'Murcaily');
+    const sender = p.getPacketSender(), target = (162 << 16) | 568;
+    const old = sender.getSubInterfaceAt(target);
+    assert.equal(old.groupId, 231);
+    const reply = () => ({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+    await connection.dispatch([reply()]);
+    if (mode === 'replacement') {
+      talk(p, 'Sharimika');
+      assert.notEqual(sender.getSubInterfaceAt(target), old);
+    }
+    if (mode === 'leaving') p.setRemovingNow();
+    if (mode === 'obstacle') {
+      require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      assert.ok(p.getMovementQueue().isMovementBlocked());
+    }
+    if (mode === 'cooldown') p.setAttribute(Common.ATTR.COOLDOWNS, { Murcaily: 7 });
+    if (mode === 'stage') p.setAttribute(Common.ATTR.PROGRESS, 1);
+    if (mode === 'cancelled shutdown') await stopCalledOff(t);
+    connection.processTurnPackets();
+    const paid = mode === 'cancelled shutdown' ? Villagers.sticksFor(600) : 0;
+    assert.equal(p.getInventory().getAmount(sticks), paid);
+    assert.equal(Favour.points(p), 600 - paid);
+    if (mode === 'replacement') {
+      await send(reply());
+      assert.equal(p.getInventory().getAmount(sticks), Villagers.sticksFor(600));
+      assert.equal(varbit(p, 'chat_sharimika'), 7);
+      assert.equal(varbit(p, 'chat_murc'), 1);
+    }
+  });
+}
+
+for (const type of ['dialogue_continue', 'widget_action']) {
+  for (const target of ['native options', 'owned prompt']) {
+    test('a queued Layleen ' + type + ' cannot answer replacement ' + target, async t => {
+      const { p, connection, send } = connectedVillager(t);
+      login(p);
+      talk(p, 'Layleen');
+      continueAll(p);
+      const mount = () => p.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+      const old = mount();
+      assert.ok(core.MultiChatboxPrompt.getPending(p));
+      const widgetId = (219 << 16) | 1;
+      const packet = type === 'dialogue_continue' ? { type, widgetId, childIndex: 1 }
+        : { type, widgetId, groupId: 219, childId: 1, buttonNum: 1, slot: 1 };
+      await connection.dispatch([packet]);
+      let calls = 0;
+      if (target === 'native options') {
+        p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+          new core.OptionDialogue(0, { executeOption: () => calls++ }, 'First', 'Second')));
+        assert.ok(!core.MultiChatboxPrompt.getPending(p));
+      } else {
+        core.MultiChatboxPrompt.showPrompt('test', p, 'Replacement', ['First', () => calls++]);
+        assert.ok(core.MultiChatboxPrompt.getPending(p));
+      }
+      const current = mount();
+      assert.notEqual(current, old);
+      connection.processTurnPackets();
+      assert.equal(calls, 0);
+      assert.equal(mount(), current);
+      await send({ ...packet });
+      assert.equal(calls, 1);
+    });
+  }
+
+  for (const source of ['claim', 'player', 'page two', 'refusal', 'claim to refusal']) {
+    test('a stale ' + type + ' cannot answer a replacement box: ' + source, async t => {
+      const { p, connection, send } = connectedVillager(t);
+      login(p);
+      const manager = p.getDialogueManager();
+      const mount = () => p.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+      const refuse = () => {
+        const npc = new core.NPC(id('Npc', 'tbwcu_rionasta_multinpc'), at([2771, 3063, 0]));
+        PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getContentId(p),
+          definition: npc.getCurrentDefinition(p), npcIndex: 1, clickType: 3, handled: false });
+        assert.equal(manager.getCurrent()?.getText(), Common.message('parcelTooFew'));
+      };
+      if (source === 'refusal') refuse();
+      else if (source === 'player') {
+        PluginManager.emitCustomEvent('npc-dialogue:start', { player: p, npcId: id('Npc', 'tbwcu_layleen'),
+          steps: [{ player: "I've been doing some work around the village." }] });
+      } else if (source === 'page two') {
+        // Force the page break even when the cache font is unavailable.
+        const text = Common.data.murcaily.hackedLine + "...good,<br>now if you have some thatching spars<br>" +
+          "you can go and fix the fence.<br>It's just to the south near the jungle,<br>again, you'll need a machete for this.";
+        PluginManager.emitCustomEvent('npc-dialogue:start', { player: p, npcId: id('Npc', 'tbwcu_murcaily'),
+          steps: [{ npc: text }] });
+        assert.ok(manager.getCurrent()?.getText()?.startsWith(Common.data.murcaily.hackedLine));
+        manager.advance();
+        assert.match(manager.getCurrent().getText(), /machete/);
+      } else {
+        Common.advance(p, Common.data.progress.claimed);
+        Favour.gain(p, 600);
+        talk(p, 'Murcaily');
+      }
+      const old = mount();
+      const groupId = source === 'player' ? 217 : 231;
+      assert.equal(old.groupId, groupId);
+      const widgetId = (groupId << 16) | 5;
+      await connection.dispatch([type === 'dialogue_continue' ? { type, widgetId, childIndex: -1 }
+        : { type, widgetId, groupId, childId: 5, buttonNum: 1, slot: -1 }]);
+      let runs = 0;
+      if (source === 'claim to refusal') refuse();
+      else manager.startDialogues(new core.DialogueChainBuilder().add(
+        groupId === 217 ? new core.PlayerDialogue(0, 'Another conversation.')
+          : new core.NpcDialogue(0, id('Npc', 'hans'), 'Another conversation.'),
+        new core.ActionDialogue(1, { execute: () => runs++ }),
+      ));
+      const current = mount();
+      assert.notEqual(current, old);
+      assert.equal(current.groupId, groupId);
+      connection.processTurnPackets();
+      assert.equal(runs, 0);
+      assert.equal(mount(), current);
+      assert.ok(manager.isActive());
+      await send({ type: 'dialogue_continue', widgetId, childIndex: -1 });
+      if (source === 'claim to refusal') assert.equal(manager.isActive(), false);
+      else assert.equal(runs, 1);
+    });
+  }
 }

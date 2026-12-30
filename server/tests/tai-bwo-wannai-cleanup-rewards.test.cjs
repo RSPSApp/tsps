@@ -789,6 +789,12 @@ test("the claim side, when a villager gives sticks: its hand-over is the real cl
   assert.equal(ask("Murcaily", "If Murcaily already gave some trading sticks recently:"), false);
   const favour = Favour.points(p);
   const event = { player: p, definition: named("Layleen"), kind: "message", text: "You get [amount] trading sticks. You are left with [amount]% favour.", stepId: "MWSvDY", step: { type: "message" }, handled: false };
+  function showOffer(definition) {
+    const line = { player: p, definition, text: WORK, step: { player: WORK } };
+    PluginManager.emitCustomEvent('npc-dialogue:line', line);
+    line.before();
+  }
+  showOffer(event.definition);
   Villagers.claimStep(event);
   assert.equal(event.handled, true, "the placeholder box is not shown");
   const sticks = held(p, STICKS);
@@ -803,6 +809,7 @@ test("the claim side, when a villager gives sticks: its hand-over is the real cl
   assert.equal(ask("Layleen", "If the player can't claim trading sticks from Layleen:"), true);
   // Karaday's claim is a step the Wiki marks missing: it is the claim too.
   const missing = { player: p, definition: named("Karaday"), step: { type: "missing" }, stepId: "XlUgxz", handled: false };
+  showOffer(missing.definition);
   Villagers.claimStep(missing);
   assert.equal(missing.handled, true);
   assert.ok(held(p, STICKS) > sticks, "Karaday pays as well");
@@ -829,6 +836,46 @@ test("a claim refused for a full inventory says so once, and pays nothing, throu
     assert.equal(Favour.points(p), favour, `${name}: no favour spent`);
   }
 });
+
+test('Murcaily refuses a claim after cancelled force movement', t => {
+  const p = worker(t, false);
+  npcOp(p, 'tbwcu_murcaily');
+  assert.ok(p.getDialogueManager().getCurrent() instanceof core.NpcDialogue);
+  forceMovement(p, true);
+  p.getDialogueManager().advance();
+  assert.equal(held(p, STICKS), 0);
+  assert.equal(p.getAttribute(Common.ATTR.POINTS), 500);
+});
+
+for (const mode of ['moved', 'obstacle', 'force', 'cancelled force', 'leaving', 'stationary']) {
+  test('Layleen rechecks the transcript claim: ' + mode, t => {
+    const p = worker(t, true);
+    npcOp(p, 'tbwcu_layleen');
+    play(p);
+    p.setAttribute(Common.ATTR.COOLDOWNS, {});
+    choose(p, WORK);
+    const manager = p.getDialogueManager();
+    assert.ok(manager.getCurrent() instanceof core.PlayerDialogue);
+    manager.advance();
+    assert.ok(manager.getCurrent() instanceof core.NpcDialogue);
+    if (mode === 'moved') p.setLocation(new Location(2796, 3066, 0));
+    if (mode === 'obstacle') {
+      require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      assert.ok(p.getMovementQueue().isMovementBlocked());
+    }
+    if (mode === 'force' || mode === 'cancelled force') forceMovement(p, mode === 'cancelled force');
+    if (mode === 'leaving') {
+      const queue = core.World.getRemovePlayerQueue();
+      queue.push(p);
+      t.after(() => { if (queue.includes(p)) queue.splice(queue.indexOf(p), 1); });
+      assert.ok(p.isLeavingWorld());
+    }
+    manager.advance();
+    const paid = mode === 'stationary' ? 29 : 0;
+    assert.equal(held(p, STICKS), paid);
+    assert.equal(p.getAttribute(Common.ATTR.POINTS), 500 - paid);
+  });
+}
 
 function forceMovement(p, cancel) {
   const move = new core.ForceMovement(p.getLocation().clone(), new Location(0, 1, 0), 0, 90, 0, -1);
@@ -867,3 +914,43 @@ for (const mode of ['full bank', 'saturated', 'partial', 'ultimate', 'leaving', 
     assert.equal(held(p, STICKS), 50 - sent * 10);
   });
 }
+
+for (const mode of ['leaving', 'lost gem', 'lost tuber', 'lost payment', 'moved', 'cancelled force']) {
+  test('Safta Doc rechecks the order on Continue: ' + mode, t => {
+    const p = villager(t, { sticks: 300 });
+    login(p);
+    give(p, 'opal', 3);
+    give(p, 'village_rare_tuber');
+    npcOp(p, 'tbwcu_safta_doc');
+    const choices = ['What do you do here?', "Yes, I'd like to get a machete.", 'Opal machete.', 'Order the Opal machete.'];
+    const manager = p.getDialogueManager();
+    const order = () => manager.getCurrent()?.getText?.()?.toLowerCase().startsWith(Common.data.safta.machetes[0].order.toLowerCase());
+    for (let i = 0; i < 40 && !order(); i++) {
+      if (manager.getCurrent()) manager.advance();
+      else choose(p, choices.shift());
+    }
+    assert.ok(order());
+    if (mode === 'leaving') p.setRemovingNow();
+    if (mode === 'moved') p.setLocation(new Location(2796, 3066, 0));
+    if (mode === 'cancelled force') forceMovement(p, true);
+    if (mode === 'lost gem') p.getInventory().delete(obj('opal'), 1);
+    if (mode === 'lost tuber') p.getInventory().delete(obj('village_rare_tuber'), 1);
+    if (mode === 'lost payment') p.getInventory().delete(obj(STICKS), 1);
+    const items = () => [STICKS, 'opal', 'village_rare_tuber', 'machette_opal'].map(name => held(p, name));
+    const before = items();
+    manager.advance();
+    assert.deepEqual(items(), before);
+    assert.deepEqual(p.jingles, []);
+  });
+}
+
+test('Gabooty cannot open a shop while the player is being removed', t => {
+  const p = villager(t);
+  login(p);
+  npcOp(p, 'tbwcu_gabooty');
+  play(p, ['What do you do here?']);
+  assert.equal(p.getAttribute(Shop.ASKED_ATTRIBUTE), true);
+  p.setRemovingNow();
+  npcOp(p, 'tbwcu_gabooty', 3);
+  assert.equal(core.ShopManager.getOpenShop(p) == null, true);
+});

@@ -193,12 +193,12 @@ async function takeBoat(f) {
   await f.connection.dispatch([{ type: "npc_option", index: monk.getIndex(), clickType: monkOption("take-boat") }]);
 }
 
-/** What `opens` says on each of the next `count` ticks. */
-function sample(f, count) {
+/** Observe availability on each of the next `count` ticks. */
+function sample(f, count, observe = opens) {
   const seen = [];
   for (let i = 0; i < count; i++) {
     h.tick(f);
-    seen.push(JSON.stringify(opens(f)));
+    seen.push(JSON.stringify(observe(f)));
   }
   return seen;
 }
@@ -279,6 +279,36 @@ test("Entrana by the teleport list: carrying a weapon it never starts, and a sto
   assert.deepEqual(opens(g), ALL, "the teleport was cut short");
 });
 
+/** Ask the entry policy directly while the flight owns its map. */
+function permittedDuringFlight(f) {
+  const ask = (event) => {
+    const request = { player: f.player, allow: true, message: null };
+    h.PM.emitCustomEvent(event, request);
+    return request.allow;
+  };
+  const permitted = [];
+  if (ask("grand-exchange:can-open")) permitted.push("exchange", "collection box");
+  if (ask("custom-shops:can-open")) permitted.push("shops");
+  if (ask("presets:can-use")) permitted.push("presets");
+  return permitted;
+}
+
+function assertCommandsHeldDuringFlight(f) {
+  const sender = f.player.getPacketSender();
+  const mainModal = (161 << 16) | 16;
+  const map = sender.getSubInterfaceAt(mainModal);
+  const group = h.core.CacheDefinitions.getInterfaceId("zep_balloon_map");
+  assert.equal(map?.groupId, group, "the flight map is mounted");
+  assert.equal(f.player.getInterfaceId(), group);
+  for (const name of ["ge", "gecollect", "shops", "presets"]) {
+    const messageCount = f.messages.length;
+    assert.equal(command(f, name), true, name);
+    assert.equal(f.player.getInterfaceId(), group, name);
+    assert.ok(sender.getSubInterfaceAt(mainModal) === map, name + " leaves the original map mounted");
+    assert.equal(f.messages.length, messageCount, name + " is held before its handler");
+  }
+}
+
 async function balloonTo(f, button) {
   const Common = require("../plugins/world/balloontransport/Common.BalloonTransport");
   const action = { player: f.player, startedOn: f.player.getLocation().clone(), action: "open_interface", target: "Balloon transport system", handled: false, end: false };
@@ -310,21 +340,45 @@ test("Entrana by balloon: shut from the search to the landing, and let go when t
   assert.deepEqual(opens(f), ALL, "at the Falador station");
   await balloonTo(f, "zep_balloon_map:btn_ent");
   assert.equal(Travel.flying(f.player), true, "the flight started");
-  const seen = sample(f, 12);
+  const seen = sample(f, 12, permittedDuringFlight);
   assert.equal(seen.every((state) => state === "[]"), true, [...new Set(seen)].join());
   assert.equal(Travel.flying(f.player), false, "landed");
   assert.equal(f.player.getLocation().getY() < 3400 && f.player.getLocation().getX() < 2900, true, "on Entrana");
 
-  // Something carried onto the flight calls it off at the landing: the player stays where they were.
+  assert.deepEqual(opens(f), [], "at the destination");
+
+  // Contraband acquired during the flight cancels it, leaving the player at the station.
   const g = balloonVisitor(t);
   await balloonTo(g, "zep_balloon_map:btn_ent");
   assert.equal(Travel.flying(g.player), true);
-  assert.deepEqual(opens(g), [], "in flight");
+  assert.deepEqual(permittedDuringFlight(g), [], "in flight");
   g.player.getInventory().add(new h.core.Item(h.core.ItemIdentifiers.RUNE_SCIMITAR, 1), false);
-  sample(g, 14);
+  h.ticks(g, 14);
   assert.equal(Travel.flying(g.player), false, "called off");
   assert.equal(g.player.getLocation().getY() > 3400, true, "still at the station");
   assert.deepEqual(opens(g), ALL, "nobody stays refused");
+});
+
+test("Entrana by balloon: closing the flight map refunds the fare and releases entry restrictions", async (t) => {
+  const Travel = require("../plugins/world/balloontransport/Travel.BalloonTransport");
+  const f = balloonVisitor(t);
+  const { player } = f;
+  const start = player.getLocation().clone();
+  const logId = h.core.ItemIdentifiers.LOGS;
+  const logs = player.getInventory().getAmount(logId);
+
+  await balloonTo(f, "zep_balloon_map:btn_ent");
+  assert.equal(Travel.flying(player), true);
+  assert.equal(player.getInventory().getAmount(logId), logs - 1);
+  assert.deepEqual(permittedDuringFlight(f), []);
+
+  player.getPacketSender().sendInterfaceRemoval();
+  h.tick(f);
+
+  assert.equal(Travel.flying(player), false);
+  assert.ok(player.getLocation().equals(start));
+  assert.equal(player.getInventory().getAmount(logId), logs);
+  assert.deepEqual(opens(f), ALL);
 });
 
 test("a later trip elsewhere is its own: nothing is shut when Entrana was reached and left without asking", async (t) => {
@@ -367,5 +421,6 @@ test("a later trip elsewhere is its own: nothing is shut when Entrana was reache
   flyer.player.getInventory().add(new h.core.Item(Data.ids.objs[other.log], 1), false);
   assert.equal(Travel.fly(flyer.player, other, 1), true);
   assert.equal(Travel.flying(flyer.player), true);
-  assert.deepEqual(opens(flyer), ALL, "another flight");
+  assert.deepEqual(permittedDuringFlight(flyer), ALL, "the later flight has no Entrana restriction");
+  assertCommandsHeldDuringFlight(flyer);
 });

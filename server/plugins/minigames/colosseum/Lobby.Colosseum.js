@@ -136,6 +136,28 @@ function minimusVariant({ player, npcId }) {
   return "first-time-dialogue";
 }
 
+const HARMINIA_CHAMPION_VARIANT =
+  "standard-dialogue-initial-dialogue-after-achieving-champion-rank-or-higher-in-the-fortis-colosseum";
+const CHAMPION_GLORY = Shared.RANKS.find(([, title]) => title === "Champion")?.[0] ?? 16000;
+const GRAND_CHAMPION_GLORY = Shared.RANKS.find(([, title]) => title === "Grand Champion")?.[0] ?? 20000;
+
+/** From Champion rank on, Harminia greets the contender instead of the farming menu (Transcript:Harminia). */
+function harminiaVariant({ player, npcId }) {
+  if (npcId !== Shared.NPC.HARMINIA || !player || Shared.gloryOf(player) < CHAMPION_GLORY) return null;
+  return HARMINIA_CHAMPION_VARIANT;
+}
+
+/** Her two rank branches inside that talk. */
+function harminiaRankCondition({ player, text }) {
+  if (!player) return null;
+  const glory = Shared.gloryOf(player);
+  if (text === "If the player has achieved Champion rank but not Grand Champion rank:") {
+    return glory >= CHAMPION_GLORY && glory < GRAND_CHAMPION_GLORY;
+  }
+  if (text === "If the player has achieved Grand Champion rank:") return glory >= GRAND_CHAMPION_GLORY;
+  return null;
+}
+
 /** The transcript's "[rank]" is the player's Glory title. */
 function fillRank(request) {
   if (request.npcId !== Shared.NPC.MINIMUS_LOBBY && request.npcId !== Shared.NPC.MINIMUS_ARENA) return;
@@ -165,6 +187,8 @@ module.exports = function registerColosseumLobby(api) {
   api.onBeforeObjectInteraction(gateBankChest);
   api.onCustomEvent("bank:booth-closed", refuseItems);
   api.onNpcDialogueVariant(minimusVariant);
+  api.onNpcDialogueVariant(harminiaVariant);
+  api.onNpcDialogueCondition(harminiaRankCondition);
   api.onCustomEvent("npc-dialogue:line", fillRank);
   api.onCustomEvent("colosseum:has-rank", answerHasRank);
   api.onPlayerLogin(syncIntroOnLogin);

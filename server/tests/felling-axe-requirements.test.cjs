@@ -16,16 +16,17 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 
-let core, next = 9970;
+let core, next = 9970, sote;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  sote = require("../plugins/quests/QuestRuntime").questNamed("Song of the Elves");
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
 
-function tryEquip(itemId, levels) {
+function tryEquip(itemId, levels, completeSote = false) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setIndex(next++);
@@ -42,6 +43,7 @@ function tryEquip(itemId, levels) {
       skills.setMaxLevels(core.Skill[name], level, false);
       skills.setCurrentLevels(core.Skill[name], level, false);
     }
+    if (completeSote) sote.setStage(player, sote.completionValue);
     player.getInventory().add(new core.Item(itemId, 1));
     EquipPacketListener.equip(player, itemId, 0, 3214);
     const worn = player.getEquipment().getItems().map(i => i?.getId?.() ?? 0);
@@ -59,8 +61,14 @@ test("felling axes require their Attack levels (crystal also 50 Agility)", () =>
     assert.equal(tryEquip(id, { ATTACK: level }), true, `${id} at ${level} Attack`);
   }
   for (const id of [28220, 28223]) {
-    assert.equal(tryEquip(id, { ATTACK: 69 }), false, `${id} at 69 Attack`);
-    assert.equal(tryEquip(id, { AGILITY: 49 }), false, `${id} at 49 Agility`);
-    assert.equal(tryEquip(id, { ATTACK: 70, AGILITY: 50 }), true, `${id} at 70 Attack and 50 Agility`);
+    assert.equal(tryEquip(id, { ATTACK: 69 }, true), false, `${id} at 69 Attack`);
+    assert.equal(tryEquip(id, { AGILITY: 49 }, true), false, `${id} at 49 Agility`);
+    assert.equal(tryEquip(id, { ATTACK: 70, AGILITY: 50 }, true), true, `${id} at 70 Attack and 50 Agility`);
   }
 });
+
+for (const id of [28220, 28223]) {
+  test(`crystal felling axe ${id} cannot be equipped before Song of the Elves`, () => {
+    assert.equal(tryEquip(id, { ATTACK: 70, AGILITY: 50 }), false);
+  });
+}

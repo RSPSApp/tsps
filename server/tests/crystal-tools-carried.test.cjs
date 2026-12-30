@@ -80,3 +80,26 @@ test("with Song of the Elves complete the crystal tools are picked again", (t) =
   chopper.getInventory().add(new core.Item(core.ItemIdentifiers.RUNE_AXE, 1));
   assert.equal(Woodcutting.findBestUsableAxe(chopper)?.id, core.ItemIdentifiers.CRYSTAL_AXE);
 });
+
+for (const variant of ["CRYSTAL_FELLING_AXE", "CRYSTAL_FELLING_AXE_INACTIVE_"]) {
+  for (const location of ["inventory", "equipment"]) {
+    test(`${variant} in ${location} is skipped until Song of the Elves is complete`, (t) => {
+      const player = actor(t);
+      const id = core.ItemIdentifiers[variant];
+      const fallback = core.ItemIdentifiers.DRAGON_FELLING_AXE;
+      const skills = player.getSkillManager();
+      skills.setCurrentLevel(core.Skill.AGILITY, 50, false);
+      skills.setCurrentLevel(core.Skill.WOODCUTTING, 71, false);
+      if (location === "inventory") player.getInventory().add(new core.Item(id, 1));
+      else player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1));
+      player.getInventory().add(new core.Item(fallback, 1));
+      assert.equal(Woodcutting.findBestUsableAxe(player)?.id, fallback);
+      player.getInventory().deleteNumber(fallback, 1);
+      assert.equal(Woodcutting.findBestUsableAxe(player), null);
+      sote.setStage(player, sote.completionValue);
+      assert.equal(Woodcutting.findBestUsableAxe(player)?.id, id);
+      skills.setCurrentLevel(core.Skill.AGILITY, 49, false);
+      assert.equal(Woodcutting.findBestUsableAxe(player), null);
+    });
+  }
+}

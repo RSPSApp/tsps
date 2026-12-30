@@ -1,4 +1,5 @@
 "use strict";
+process.env.SCENARIO_CLOCK = "machine"; // it measures how long the search itself takes
 // A goal nobody can get to (behind a bank counter, on Tutorial Island) is proven closed off from its own side, instead of by searching
 // everything on the player's: that search ran to its 600 000 tile bound, about 2 s of the bots' shared planning time each, and answered
 // only "search-limit", so nothing remembered it and it was asked again (live 2026-12-23, 120 bots: 82% of all planning time in 32

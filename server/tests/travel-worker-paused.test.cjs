@@ -5,6 +5,7 @@ process.env.TRAVEL_WORKER_DISABLED = "0"; // before the scenario helper, which t
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Worker } = require("node:worker_threads");
+process.env.SCENARIO_CLOCK = "machine"; // it measures how long the search itself takes
 const { scenario } = require("./helpers/scenario.cjs");
 const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
 const { PluginManager } = require("../dist/plugins/PluginManager");

@@ -4,6 +4,7 @@
 process.env.TRAVEL_WORKER_DISABLED = "0"; // before the scenario helper, which turns them off
 const test = require("node:test");
 const assert = require("node:assert/strict");
+process.env.SCENARIO_CLOCK = "machine"; // it measures how long the search itself takes
 const { scenario } = require("./helpers/scenario.cjs");
 const { stats } = require("../plugins/player-sdk/runtime/TravelWorkerPool.PlayerSdk");
 const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");

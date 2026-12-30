@@ -3,6 +3,7 @@
 // (loc 2142, Druidic Ritual's meats are used on it). A RegExp query stays on the clickable index.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+process.env.SCENARIO_CLOCK = "machine"; // it measures how long the search itself takes
 const { scenario } = require("./helpers/scenario.cjs");
 
 test("objectSites: the Cauldron of Thunder (no option) is found by its exact name; a RegExp and clickable names are unchanged", async (t) => {

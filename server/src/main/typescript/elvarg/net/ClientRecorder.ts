@@ -1,5 +1,9 @@
-import type { Player } from "../game/entity/impl/player/Player";
-import { clientContent, clientSnapshot } from "./NetworkBuilder";
+import { Player } from "../game/entity/impl/player/Player";
+import { RegionManager } from "../game/collision/RegionManager";
+import { Location } from "../game/model/Location";
+import { World } from "../game/World";
+import { BotPlayerSession } from "./BotPlayerSession";
+import { clientContent, clientSnapshot, sceneOnlySnapshot } from "./NetworkBuilder";
 
 /** Everyone further off is outside the scene the client holds. */
 const MAX_RADIUS = 64;
@@ -24,6 +28,12 @@ export type ClientRecorder = {
  */
 export function recordClient(player: Player, radius: number | null, onTick: (tick: RecordedTick) => void): ClientRecorder {
   if (player.getSession().isRecorded()) throw new Error(`${player.getUsername()} is already being recorded`);
+  return record(player, radius, onTick, clientSnapshot);
+}
+
+function record(
+  player: Player, radius: number | null, onTick: (tick: RecordedTick) => void, snapshot: (player: Player) => Buffer[],
+): ClientRecorder {
   let frames: Buffer[] = [];
   let start = false;
   let stopped = false;
@@ -31,7 +41,7 @@ export function recordClient(player: Player, radius: number | null, onTick: (tic
     radius: radius === null ? null : Math.max(1, Math.min(MAX_RADIUS, Math.trunc(radius))),
     onStart: () => {
       start = true;
-      frames = clientSnapshot(player);
+      frames = snapshot(player);
     },
     onFrame: (frame) => frames.push(frame),
     onTickEnd: (tick) => {
@@ -45,6 +55,31 @@ export function recordClient(player: Player, radius: number | null, onTick: (tic
     stop: () => {
       if (!stopped) player.getSession()?.setRecording(null);
       stopped = true;
+    },
+  };
+}
+
+/** The scene a client holds reaches at least this far from its middle: a wider place needs more than one recording. */
+export const MAX_AREA_RADIUS = 48;
+
+/**
+ * Records a place, with nobody there as well: what a client would be sent whose player stood at `centre`, unseen, and saw everything
+ * within `radius` tiles; without an interface, as it is nobody's. The place is awake while it is recorded, as with a player near.
+ */
+export function recordArea(centre: { x: number; y: number; level: number }, radius: number, onTick: (tick: RecordedTick) => void): ClientRecorder {
+  if (!(radius >= 0 && radius <= MAX_AREA_RADIUS)) throw new RangeError(`A recorded area reaches at most ${MAX_AREA_RADIUS} tiles from its middle`);
+  RegionManager.loadMapFiles(centre.x, centre.y);
+  const observer = new Player(new BotPlayerSession(), new Location(centre.x, centre.y, centre.level));
+  observer.setUsername("Area");
+  observer.setAppearanceHidden(true);
+  observer.setNpcViewDistance(radius);
+  const recorder = record(observer, radius, onTick, sceneOnlySnapshot);
+  World.addObserver(observer);
+  return {
+    content: recorder.content,
+    stop: () => {
+      recorder.stop();
+      World.removeObserver(observer);
     },
   };
 }

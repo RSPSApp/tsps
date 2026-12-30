@@ -244,11 +244,26 @@ function playerAppearance(player: Player): PlayerAppearance {
   };
 }
 
-/** The handshake and the gameframe: how every client's world starts. */
-function loginFrames(player: Player, admin = PlayerRights.hasAdminRights(player)): Buffer[] {
+/** The start of the world for a client with no interface at all, not even a gameframe: one that only looks at a place. */
+export function sceneOnlySnapshot(player: Player): Buffer[] {
+  return captureFrames(player, (frames) => {
+    frames.push(encodeLoginResponse(true, -1, "", player.getDisplayName(), ""), ...handshakeFrames(player, false));
+    const tile = player.getLocation();
+    MapRegionReplacementManager.sendVisibleReplacementsToPlayer(player, tile.getX(), tile.getY());
+  });
+}
+
+function handshakeFrames(player: Player, admin: boolean): Buffer[] {
   return [
     encodeHandshake(player.getIndex(), player.getUsername(), admin, playerAppearance(player), player.getChatIcons(), isMembersWorld()),
     encodeDefaultAnimations(),
+  ];
+}
+
+/** The handshake and the gameframe: how every client's world starts. */
+function loginFrames(player: Player, admin = PlayerRights.hasAdminRights(player)): Buffer[] {
+  return [
+    ...handshakeFrames(player, admin),
     // 548/164/161 - what the "Game client layout" dropdown (Settings.plugin.js)
     // stores; the client maps the standard mounts onto the chosen layout.
     // Mobile clients resolve to the stock mobile toplevel (601) instead.

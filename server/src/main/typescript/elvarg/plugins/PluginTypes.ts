@@ -1996,6 +1996,7 @@ export interface PluginCoreApi {
   endPlayerControl: (controlled: any) => boolean;
   /** Records what a client watching the player would be sent, until stopped (net/ClientRecorder.ts). */
   recordClient: typeof import("../net/ClientRecorder").recordClient;
+  recordArea: typeof import("../net/ClientRecorder").recordArea;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
   /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
   attachBotInput: (player: any) => boolean;

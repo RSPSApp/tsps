@@ -102,7 +102,7 @@ export class GameObject extends Entity {
             if (player.getPrivateArea() !== this.getPrivateArea()) {
                 return;
             }
-            if (!player.getLocation().isViewableFrom(this.getLocation())) {
+            if (!player.getLocation().isViewableFrom(this.getLocation()) && !World.observes(player, this.getLocation())) {
                 return;
             }
             player.getPacketSender().sendObjectAnimation(this, animation);
@@ -114,7 +114,7 @@ export class GameObject extends Entity {
             if (player.getPrivateArea() !== this.getPrivateArea()) {
                 return;
             }
-            if (!player.getLocation().isViewableFrom(this.getLocation())) {
+            if (!player.getLocation().isViewableFrom(this.getLocation()) && !World.observes(player, this.getLocation())) {
                 return;
             }
             player.getPacketSender().sendGraphic(graphic, this.getLocation());

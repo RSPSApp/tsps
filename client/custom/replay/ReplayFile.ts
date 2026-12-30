@@ -6,8 +6,10 @@ export type ReplayInfo = {
     players: string[];
     /** Everyone in the world was recorded. */
     world: boolean;
-    /** Whoever was in this part of the world was recorded. */
+    /** This part of the world was recorded, and whoever was in it. */
     area?: { fromX: number; fromY: number; toX: number; toY: number; level?: number };
+    /** The file has one more stream after the players': the area itself, with nobody watching. */
+    overview?: boolean;
     /** Tiles around each player, or "client": what their own client saw. */
     range: number | "client";
     tickMs: number;
@@ -66,7 +68,12 @@ export class Replay {
         return new Replay(info, await unzip(packedContent), chunks);
     }
 
-    /** The ticks of the player at this place in `info.players`. */
+    /** The place of the area's own stream, which every recording of an area has. */
+    get overview(): number | undefined {
+        return this.info.overview ? this.info.players.length : undefined;
+    }
+
+    /** The ticks of the player at this place in `info.players`, or of the area (`overview`). */
     stream(index: number): Promise<ReplayTick[]> {
         let stream = this.streams.get(index);
         if (!stream) this.streams.set(index, (stream = this.unpack(index)));

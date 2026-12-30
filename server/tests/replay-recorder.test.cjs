@@ -80,6 +80,19 @@ function read(name) {
   return { header, content, streams };
 }
 
+/** A tick's bytes as the server's separate packets. */
+function packets(data) {
+  const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
+  const found = [];
+  for (let at = 0; at < data.length;) {
+    const length = SERVER_PACKET_LENGTHS[data[at]];
+    const end = at + (length >= 0 ? 1 + length : length === -1 ? 2 + data[at + 1] : 3 + data.readUInt16BE(at + 1));
+    found.push(data.subarray(at, end));
+    at = end;
+  }
+  return found;
+}
+
 test("two bots recorded at once: a stream each on the same ticks, everyone in range in it, their own state untouched", () => {
   const first = bot("ReplayOne", 0);
   const second = bot("ReplayTwo", 24); // further than a client sees
@@ -140,7 +153,7 @@ test("range \"client\" records what the client sees; a world recording takes in 
   assert.deepEqual(streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [3, 4, 5, 6, 7]]);
 });
 
-test("an area recording holds whoever is in the area, while they are", () => {
+test("an area recording holds the place from start to stop, and whoever is in it while they are", () => {
   const [first, second] = made;
   const area = { fromX: AT.x - 5, fromY: AT.y - 5, toX: AT.x + 5, toY: AT.y + 5 };
   Replays.start(core, { players: [first], area, range: "client", name: "area", maxMinutes: 5 });
@@ -153,7 +166,38 @@ test("an area recording holds whoever is in the area, while they are", () => {
   Replays.playerMoved({ player: second });
   tick(2);
   Replays.stop("area");
-  assert.deepEqual(read("area").streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [2, 3]]);
+  assert.deepEqual(read("area").streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [2, 3], [0, 1, 2, 3, 4, 5]]);
+  assert.equal(read("area").header.overview, true);
+  assert.deepEqual(read("area").header.players, ["ReplayOne", "ReplayTwo"]);
+  assert.throws(() => Replays.start(core, { players: [], area: { fromX: 3000, fromY: 3000, toX: 3097, toY: 3000 }, maxMinutes: 5 }), /at most 97/);
+});
+
+test("a place with nobody near is awake while it is recorded, its effects reach the recording and nobody is in it", () => {
+  const at = { x: 2965, y: 3380 }; // Falador
+  const { World, Location } = core;
+  const [players, viewers] = [World.getPlayers().size ?? 0, World.getNetworkPlayerCount()];
+  const npc = PM.spawnNpc({ id: 3106, x: at.x + 30, y: at.y, z: 0, wanderRadius: 0 }, "ReplayTest");
+  assert.equal(World.isLocationActive(npc.getLocation()), false);
+  Replays.start(core, { players: [], area: { fromX: at.x - 40, fromY: at.y - 40, toX: at.x + 40, toY: at.y + 40 }, name: "empty", maxMinutes: 5 });
+  tick(3);
+  assert.equal(World.isLocationActive(npc.getLocation()), true);
+  assert.equal(World.getNetworkPlayerCount(), viewers);
+  assert.equal(World.getPlayers().size ?? 0, players);
+  World.sendLocalGraphics(86, new Location(at.x + 38, at.y, 0));
+  tick(2);
+  Replays.stop("empty");
+  tick(1);
+  assert.equal(World.isLocationActive(npc.getLocation()), false);
+  const { header, streams } = read("empty");
+  assert.deepEqual([header.players, header.ticks, streams.length], [[], 5, 1]);
+  const scene = Scene.newScene();
+  for (const { data } of streams[0]) for (const packet of packets(data)) Scene.apply(scene, packet);
+  assert.ok(scene.npcs.has(npc.getIndex()));
+  assert.deepEqual([...scene.players.keys()], [World.OBSERVER_INDEX]);
+  const { encodeTileSpotAnim } = require("../dist/net/protocol/ClientProtocol");
+  const graphic = encodeTileSpotAnim(86, at.x + 38, at.y, 0, 0, 0);
+  assert.ok(streams[0].some(({ data }) => data.includes(graphic)), "an effect at the edge of the area is recorded");
+  PM.removeNpc(npc);
 });
 
 test("a recording is saved when the last recorded player leaves, and only recordings are served", () => {

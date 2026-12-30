@@ -6,6 +6,9 @@ import { state } from "../../network/serverConnection/state";
 import type { GfxManager } from "../../render/gfx/GfxManager";
 import type { Replay, ReplayTick } from "./ReplayFile";
 import { ReplaySocket } from "./ReplaySocket";
+import { MenuTargetType } from "../../rs/MenuEntry";
+import type { ClientPlugin } from "../../game/plugins/ClientPluginManager";
+import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
 
 /** WebGL keeps its graphics on the renderer, WebGPU with its actors. */
 type RendererGraphics = OsrsClient["renderer"] & { gfxManager?: GfxManager; getActorGfxManager?(): GfxManager | undefined };
@@ -15,6 +18,8 @@ const CLIENT_CYCLE_MS = 20;
 const SETTLE_TICKS = 8;
 /** A jump hands the page back this often, so that it stays responsive. */
 const SEEK_SLICE_MS = 30;
+/** Tiles: an area is seen whole, whatever the draw distance set for playing. */
+const AREA_SCENERY = { drawDistance: 64, detailDistance: 64 };
 
 /** Who the camera follows. "recorded" is the player the recording was made of, cutscene cameras included. */
 export type ReplayView = "recorded" | "free" | { playerServerId: number } | { npcServerId: number };
@@ -25,7 +30,7 @@ export type ReplayView = "recorded" | "free" | { playerServerId: number } | { np
  */
 export class ReplayPlayer {
     replay?: Replay;
-    /** Whose stream plays: the place in `replay.info.players`. */
+    /** Whose stream plays: the place in `replay.info.players`, or `replay.overview`. */
     watched = 0;
     /** Ticks of the recording played so far. */
     position = 0;
@@ -34,6 +39,8 @@ export class ReplayPlayer {
     error?: string;
     speed = 1;
     view: ReplayView = "recorded";
+    /** The recorded player under the mouse: the place in `replay.info.players`. */
+    pointedAt?: number;
     onChange: () => void = () => {};
 
     private ticks: ReplayTick[] = [];
@@ -46,6 +53,11 @@ export class ReplayPlayer {
     private moved = false;
     /** The map, the view distance and the sounds follow the free camera, paused or not. */
     private readonly freeCameraTile: { x: number; y: number; level: number };
+    private readonly hooks: ClientPlugin = {
+        scenerySettings: () => this.inOverview ? AREA_SCENERY : undefined,
+        // A recorded player in the world is clicked to watch them; the other options would do nothing here.
+        transformMenuEntries: (entries, context) => context.surface === "world" ? this.watchOptions(entries) : entries,
+    };
 
     constructor(private readonly client: OsrsClient) {
         this.freeCameraTile = {
@@ -60,23 +72,33 @@ export class ReplayPlayer {
     }
 
     async load(replay: Replay): Promise<void> {
-        const ticks = await replay.stream(0);
+        const watched = replay.overview ?? 0;
+        const ticks = await replay.stream(watched);
+        // Again for every replay: the client drops hooks when its own plugins change.
+        this.client.clientPlugins.add(this.hooks);
         this.replay = replay;
         this.ticks = ticks;
-        this.watched = 0;
+        this.watched = watched;
         this.error = undefined;
         this.view = "recorded";
         this.playing = true;
         this.socket = undefined;
         await this.seek(0);
+        // From above the middle of the area, where the camera stands now.
+        if (this.replay === replay && this.inOverview) this.setView("free");
     }
 
-    /** Another recorded player, at the same moment. */
+    get inOverview(): boolean {
+        return this.replay !== undefined && this.watched === this.replay.overview;
+    }
+
+    /** Another recorded player, or the area, at the same moment. */
     async watch(index: number): Promise<void> {
         const replay = this.replay;
-        if (!replay || index === this.watched || !replay.info.players[index]) return;
+        if (!replay || index === this.watched || (!replay.info.players[index] && index !== replay.overview)) return;
         this.watched = index;
-        this.view = "recorded";
+        // The area is seen from where the camera was: over the player just watched.
+        this.view = this.inOverview ? "free" : "recorded";
         this.onChange();
         const ticks = await replay.stream(index);
         if (this.replay !== replay || this.watched !== index) return;
@@ -221,6 +243,28 @@ export class ReplayPlayer {
         const loading = this.client.gameState !== GameState.LOGGED_IN;
         setClientClockSpeed(this.seeking ? 0 : loading ? 1 : this.playing ? this.speed : 0);
         if (loading && this.replay && !this.seeking) setTimeout(() => this.applyClock(), 100);
+    }
+
+    private watchOptions(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {
+        const names = this.replay?.info.players;
+        if (!names) return entries;
+        const { playerEcs } = this.client;
+        const options = new Map<number, SimpleMenuEntry>();
+        this.pointedAt = undefined;
+        for (const entry of entries) {
+            const id = entry.targetType === MenuTargetType.PLAYER ? entry.playerServerId : undefined;
+            const index = id === undefined || options.has(id) ? undefined : playerEcs.getIndexForServerId(id);
+            const place = index === undefined ? -1 : names.indexOf(playerEcs.getName(index) ?? "");
+            if (place < 0) continue;
+            this.pointedAt ??= place;
+            options.set(id!, {
+                option: "Watch", target: `<col=ffffff>${names[place]}</col>`, targetType: MenuTargetType.PLAYER, targetId: id, playerServerId: id,
+                forceLeftClick: true, onClick: () => void this.watch(place),
+            });
+        }
+        if (options.size === 0) return entries;
+        return [...options.values(), ...entries.filter(({ targetType, playerServerId }) =>
+            targetType !== MenuTargetType.PLAYER || !options.has(playerServerId!))];
     }
 
     /** After every tick too: the recording can move the camera itself (a cutscene). */

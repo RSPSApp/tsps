@@ -70,7 +70,7 @@ function register(api) {
     }
   };
   api.onPlayerLogin(sendDefinitions);
-  api.onCustomEvent("client:content", sendDefinitions);
+  api.onCustomEvent?.("client:content", sendDefinitions);
   api.registerContentEndpoint("cache-kinds", () => ({ kinds: inspect.kinds(core) }));
   // Every custom model (custom items' and the model assets), as players get them at login: the editor
   // page never logs in, and its previews draw them (a graphic's model is a model asset).

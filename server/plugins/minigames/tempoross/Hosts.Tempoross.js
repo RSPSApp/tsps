@@ -49,8 +49,45 @@ function leave(event) {
   return true;
 }
 
-function attachHosts(api) {
-  api.onNpcsInteraction(["Captain Pudi", "Captain Dudi", "First Mate Deri", "First Mate Peri"], { Forfeit: forfeit, Leave: leave });
+/** The leave actions in their cove transcripts (Wiki): "The player returns to the Ruins of Unkah." */
+const LEAVE_ACTIONS = new Set(["-iV2XM", "nEU5Ca", "PJMYk-", "oZvUzq", "2QoP_U"]);
+
+/**
+ * Talk-to on a cove host plays his cove transcript, and after a win his after-subduing one
+ * (Wiki, Transcript:Captain Pudi / Captain Dudi / First Mate Deri / First Mate Peri).
+ * Generic selection otherwise played the ruins talk at the cove. Peri's ids index to
+ * Deri's page, so his own page is tried first, then Deri's.
+ */
+function selectVariant(event) {
+  const cove = coveOfNpc(event?.npc);
+  if (!cove) return null;
+  const name = event.definition?.getName?.() ?? "";
+  const won = cove.fight?.result === "won";
+  const pages = [name, "First Mate Deri"];
+  const variants = name.startsWith("First Mate")
+    ? (won ? "standard-dialogue-after-subduing-tempoross" : "standard-dialogue")
+    : (won ? "at-tempoross-cove-after-subduing-tempoross" : "at-tempoross-cove");
+  for (const page of pages) {
+    const listed = event.pages?.find((entry) => entry.page === page);
+    if (listed?.variants?.includes(variants)) return { page, variant: variants };
+  }
+  return null;
 }
 
-module.exports = { attachHosts, sailHome };
+/** Choosing to leave in the talk sails home the way the Leave option does. */
+function leaveInTalk(event) {
+  if (!LEAVE_ACTIONS.has(event?.stepId)) return;
+  const cove = coveOfNpc(event.npc) ?? coveOf(event.player);
+  if (!cove) return;
+  event.handled = true;
+  if (cove.fight?.result === "won") cove.fight.sendHome(event.player, true);
+  else sailHome(event.player);
+}
+
+function attachHosts(api) {
+  api.onNpcsInteraction(["Captain Pudi", "Captain Dudi", "First Mate Deri", "First Mate Peri"], { Forfeit: forfeit, Leave: leave });
+  api.onNpcDialogueVariant(selectVariant);
+  api.onCustomEvent("npc-dialogue:action", leaveInTalk);
+}
+
+module.exports = { attachHosts, sailHome, selectVariant, leaveInTalk };

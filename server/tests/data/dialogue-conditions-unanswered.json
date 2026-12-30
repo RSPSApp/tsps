@@ -3835,11 +3835,6 @@
     "If the player has the requirements to start the quest:": 1
    }
   },
-  "Ramarno": {
-   "items": {
-    "If the player has found an item within the Ruins of Camdozaal:": 1
-   }
-  },
   "Ranael": {
    "scene": {
     "If reward is a casket:": 1,

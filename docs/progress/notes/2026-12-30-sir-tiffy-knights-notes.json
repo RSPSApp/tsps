@@ -1,0 +1,19 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-30, branch fix/g17-overflow. Knight's notes now work end to end: Read breaks the seal (11842 to 11843) and shows Sir Gerry's message; using either form on Sir Tiffy Cashien plays the matching talk (sealed: the urgency story; opened: the broken-seal remark) and hands the notes over. Wiki evidence (Transcript:Sir Tiffy Cashien; Knight's notes transcript for the scroll text); no recording checked. Verified by server/tests/sir-tiffy-notes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/KnightsNotes.plugin.js",
+    "server/plugins/quests/SirTiffy.Quests.js",
+    "server/tests/sir-tiffy-notes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Opened state is the item form itself (11843), so no separate tracking is needed; the notes are consumed at the handover talk."
+      }
+    ]
+  }
+}

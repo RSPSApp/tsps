@@ -5,7 +5,7 @@
 // says what is in the hoppers or on the fires, so it keeps count of what it put there. Where everything is, is `sdk.data`'s
 // (bossFight("Trouble Brewing")).
 
-const { SCENE, apart } = require("./Rounds.BotScripts");
+const { SCENE, apart, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Trouble Brewing";
 const TRAVEL_TICKS = 3000;
@@ -364,7 +364,7 @@ const troubleBrewing = {
         const jimmy = read.findNearbyNpc(crew.npc, { option: crew.option });
         if (!jimmy) return void (await actions.waitForTicks(1));
         write.interactNpc(jimmy.index, crew.option);
-        if (!(await until(sdk, () => waitingIn(sdk, state.facts), ANSWER_TICKS * 2))) log(read.getChat({ limit: 1 })[0]?.text ?? `${crew.npc} did not answer`);
+        if (!(await until(sdk, () => waitingIn(sdk, state.facts), ANSWER_TICKS * 2))) log(told(sdk, 1)[0]?.text ?? `${crew.npc} did not answer`);
       },
     },
   ],

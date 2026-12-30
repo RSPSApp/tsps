@@ -9,7 +9,7 @@ const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 
 const SCRIPT = "stealing_artefacts";
 const SEEDS = 4;
-/** The guards take about every other one. */
+/** Each seed must complete two deliveries, including any retries after a catch. */
 const ARTEFACTS = 2;
 const MOST_TICKS = 10000;
 

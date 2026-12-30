@@ -11,6 +11,7 @@
  * The ivy, windows and spikey chains are agility shortcuts (skills/agility/shortcuts/Morytania).
  * This is under areas/ so its door and ladder handlers run before objects/Doors and Ladders.
  */
+const { lastingLayer, OVERLAY_ATMOSPHERE_UID } = require("../world/AtmosphereOverlay");
 const Darkness = require("../world/Darkness.plugin");
 
 let core = null;
@@ -23,7 +24,6 @@ const SOUND = { OPEN: [46, 2717, 2717], CLOSE: [60, 2718, 2718] };
 const BASEMENT = { landing: [3412, 9932, 3], exit: [3417, 3536, 0], bounds: [3392, 3455, 9920, 9983, 3] };
 const DARKNESS_VARBIT = 278; // darkness_level
 const DARKNESS_OVERLAY = 97; // darkness_light
-const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 
 function ids() {
   const O = core.ObjectIdentifiers;
@@ -87,21 +87,24 @@ function claimBasementLadder(request) {
   api.emitCustomEvent("ladders:climbUp", { player: request.player, destination: at(x, y, z) });
 }
 
+// Absent outside the basement, null when lit, otherwise the layer we maintain while dim.
+const basementLayers = new WeakMap();
+
 function showDarkness(player, dark) {
   const sender = player.getPacketSender();
-  sender.sendVarbit(DARKNESS_VARBIT, dark ? 1 : 0);
-  if (dark) sender.sendSubInterface(OVERLAY_ATMOSPHERE_UID, DARKNESS_OVERLAY, 1);
-  else sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  let layer = basementLayers.get(player);
+  if (layer === undefined || Boolean(layer) !== dark) {
+    sender.sendVarbit(DARKNESS_VARBIT, dark ? 1 : 0);
+    layer?.close();
+    layer = dark ? lastingLayer(player, () => sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, DARKNESS_OVERLAY, 1)) : null;
+    basementLayers.set(player, layer);
+  }
+  // Opening the same group elsewhere would move it. Retry after that window or a covering fade closes.
+  if (layer && !sender.isSubInterfaceOpen(DARKNESS_OVERLAY)) layer.keep();
 }
 
-/** Whether each player in the basement is being shown the dark, so it's sent only on a change. */
-const shownDark = new WeakMap();
-
 function updateDarkness(player) {
-  const dark = !Darkness.hasLightSource(player);
-  if (shownDark.get(player) === dark) return;
-  shownDark.set(player, dark);
-  showDarkness(player, dark);
+  showDarkness(player, !Darkness.hasLightSource(player));
 }
 
 /** The basement, dim while you're in it without a light source. */
@@ -122,8 +125,9 @@ function basementArea() {
 
     postLeave(mobile, logout) {
       if (!mobile.isPlayer()) return;
-      shownDark.delete(mobile.getAsPlayer());
-      if (!logout) showDarkness(mobile.getAsPlayer(), false);
+      const player = mobile.getAsPlayer();
+      if (!logout) showDarkness(player, false);
+      basementLayers.delete(player);
     }
   }
   const [minX, maxX, minY, maxY, z] = BASEMENT.bounds;

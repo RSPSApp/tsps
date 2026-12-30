@@ -16,6 +16,8 @@ const BAG = 28;
 
 const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const inBox = (tile, box) => tile.z === box.z && tile.x >= box.minX && tile.x <= box.maxX && tile.y >= box.minY && tile.y <= box.maxY;
+/** The last lines the game itself sent, its messages and what is said by an NPC: anyone near by can type the same words, and those are another player's. */
+const told = (sdk, limit) => sdk.client.read.getChat({ types: ["game", "typed"], limit });
 const nearest = (from, list) => [...list].sort((a, b) => apart(from, a) - apart(from, b))[0] ?? null;
 
 /** Whether it has the levels a tool asks for (`{ name, levels }`), as they are now: a boost counts. */
@@ -148,4 +150,4 @@ async function rub(sdk, { item, place }) {
   return went;
 }
 
-module.exports = { talk, ask, rub, IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward };
+module.exports = { told, talk, ask, rub, IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward };

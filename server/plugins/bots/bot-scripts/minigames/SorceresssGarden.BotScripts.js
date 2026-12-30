@@ -4,7 +4,7 @@
 // of the best garden its Thieving opens until there is a way past every elemental (Patrols.BotScripts.js), picks the fruit, and after enough of
 // them presses the juice and takes it to Osman. The gardens and the rounds are `sdk.data`'s (bossFight("Sorceress's Garden")).
 
-const { apart, inBox, nearest, SCENE } = require("./Rounds.BotScripts");
+const { apart, inBox, nearest, SCENE, told } = require("./Rounds.BotScripts");
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
 const { eyesOf, lapOf, phaseOf, unseenWay } = require("./Patrols.BotScripts");
 
@@ -161,7 +161,7 @@ const sorceresssGarden = {
         const { garden, facts } = state;
         const before = items(sdk, garden.juice).length;
         write.useItemOnItem(items(sdk, facts.brew.with)[0].slot, items(sdk, garden.fruit)[0].slot);
-        if (!(await until(sdk, () => items(sdk, garden.juice).length > before, CLICK_TICKS))) throw new Error(`Could not press the ${garden.fruit}s: ${read.getChat().at(-1)?.text}`);
+        if (!(await until(sdk, () => items(sdk, garden.juice).length > before, CLICK_TICKS))) throw new Error(`Could not press the ${garden.fruit}s: ${told(sdk, 1).at(-1)?.text}`);
       },
     },
     {

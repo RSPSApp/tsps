@@ -5,7 +5,7 @@
 // mean and the captain are `sdk.data`'s (bossFight("Intelligence Gathering")).
 
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
-const { SCENE, apart, ask, nearest, talk } = require("./Rounds.BotScripts");
+const { SCENE, apart, ask, nearest, talk, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Intelligence Gathering";
 const TRAVEL_TICKS = 3000;
@@ -43,7 +43,7 @@ function due({ sdk, state }, key) {
 
 /** The meeting the board has just told of: where, and until when it is worth being there. */
 function report({ sdk, state }, since) {
-  const lines = sdk.client.read.getChat({ limit: 20 }).filter((line) => line.tick >= since).map(({ text }) => text);
+  const lines = told(sdk, 20).filter((line) => line.tick >= since).map(({ text }) => text);
   const meeting = state.facts.meetings.find((one) => lines.includes(one.report));
   if (!meeting) return null;
   const minutes = Number(lines.map((line) => EXPECTED.exec(line)?.[1]).find(Boolean) ?? 0);

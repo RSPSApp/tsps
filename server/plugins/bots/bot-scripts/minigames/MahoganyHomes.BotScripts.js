@@ -5,7 +5,7 @@
 // homes and planks are `sdk.data`'s (bossFight("Mahogany Homes")); a script reads and clicks only.
 
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
-const { talk, ask, apart, inBox, nearest, SCENE } = require("./Rounds.BotScripts");
+const { talk, ask, apart, inBox, nearest, SCENE, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Mahogany Homes";
 const TRAVEL_TICKS = 4000;
@@ -58,9 +58,9 @@ async function shutBeside(sdk, npc) {
 
 /** The lines the game sent since `serial`, and what is said to it now. */
 const heard = (sdk, serial) => [
-  ...sdk.client.read.getChat({ limit: 20 }).filter((line) => line.serial > serial).map(({ text }) => plain(text)), plain(sdk.client.read.getDialog()?.text),
+  ...told(sdk, 20).filter((line) => line.serial > serial).map(({ text }) => plain(text)), plain(sdk.client.read.getDialog()?.text),
 ];
-const lastSerial = (sdk) => sdk.client.read.getChat({ limit: 1 })[0]?.serial ?? -1;
+const lastSerial = (sdk) => told(sdk, 1)[0]?.serial ?? -1;
 
 /** The best tier for its level that the pack and the bank together have the planks for. */
 function bestTier(sdk, { tiers, homes }, wanted, owned) {

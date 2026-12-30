@@ -3,7 +3,7 @@
 // The Hallowed Sepulchre, run after run: down the lobby stairs, floor by floor past the traps (SepulchreTraps), and out by the obelisk, or
 // on floor 5 with what the Grand Hallowed Coffin holds. The floors and their traps are `sdk.data`'s (bossFight("Hallowed Sepulchre")).
 
-const { NO_JOB, SCENE, apart, due, talk } = require("./Rounds.BotScripts");
+const { NO_JOB, SCENE, apart, due, talk, told } = require("./Rounds.BotScripts");
 const { trapMap, distances, nextStep } = require("./SepulchreTraps.BotScripts");
 
 const ACTIVITY = "Hallowed Sepulchre";
@@ -30,7 +30,7 @@ const locOf = (sdk, id) => sdk.client.read.getNearbyLocs({ radius: SCENE }).filt
 
 /** The lines of chat that are new to it. */
 function heard({ sdk, state }) {
-  const lines = sdk.client.read.getChat({ limit: 40 }).filter(({ serial }) => serial > state.heard);
+  const lines = told(sdk, 40).filter(({ serial }) => serial > state.heard);
   if (lines.length) state.heard = Math.max(...lines.map(({ serial }) => serial));
   return lines.map((line) => ({ ...line, text: plain(line.text) }));
 }
@@ -185,7 +185,7 @@ const hallowedSepulchre = {
     floors: { type: "number", label: "The lowest floor to go down to", default: 5, min: 1, max: 5 },
   },
   onStart({ sdk, state }) {
-    Object.assign(state, { facts: sdk.data.server.bossFight(ACTIVITY), runs: 0, best: 0, heard: sdk.client.read.getChat({ limit: 1 })[0]?.serial ?? -1 });
+    Object.assign(state, { facts: sdk.data.server.bossFight(ACTIVITY), runs: 0, best: 0, heard: told(sdk, 1)[0]?.serial ?? -1 });
   },
   tasks: [
     { name: "done", when: ({ params, state }) => params.runs > 0 && state.runs >= params.runs, run: () => "stop" },
@@ -217,7 +217,7 @@ const hallowedSepulchre = {
         write.interactLoc(stairs.x, stairs.y, stairs.id, stairs.options[0]);
         const away = () => apart(read.getTemplateTile(), from) > SCENE;
         await talk(sdk, state.facts.answers, away, ENTER_TICKS);
-        if (!away()) throw new Error(`The way down stays shut: ${read.getDialog()?.text ?? read.getChat({ limit: 1 })[0]?.text}`);
+        if (!away()) throw new Error(`The way down stays shut: ${read.getDialog()?.text ?? told(sdk, 1)[0]?.text}`);
         await play(ctx);
       },
     },

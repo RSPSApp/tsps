@@ -1693,8 +1693,31 @@ test('DOTI login restores the captured finale fight varbit', () => {
   assert.equal(p.varbits.get(11258), 6, 'capture 1695 leaves doti_final_fight at 6 after completion');
 });
 
+function trackQuetzalMounts(p) {
+  const sender = p.getPacketSender(), mounts = new Map();
+  Object.assign(sender, {
+    getSubInterfaceAt: uid => mounts.get(uid),
+    getOpenSubInterfaces: () => [...mounts.values()],
+    hasModalInterface: ignored => [...mounts.values()].some(m => m.groupId !== ignored && (m.type === 0 || m.type === 3)),
+    mountSubInterface(targetUid, groupId, type) {
+      const mount = { targetUid, groupId, type };
+      mounts.set(targetUid, mount);
+      return mount;
+    },
+    sendSubInterface(...args) { sender.mountSubInterface(...args); return sender; },
+    closeSubInterfaceMount(mount) {
+      if (mounts.get(mount.targetUid) !== mount) return false;
+      mounts.delete(mount.targetUid);
+      p.log.push(['closeSubInterface', mount.targetUid]);
+      return true;
+    },
+    isBusyModal: () => false,
+  });
+}
+
 test('Quetzals use cache destinations, reject closed or locked map clicks, and finish the captured flight once', () => {
   const h = harness('TwilightPromise'), p = player();
+  trackQuetzalMounts(p);
   const plugin = require('../plugins/world/Quetzals.plugin'); plugin.register(h.api);
   h.emit('quetzal:unlock', { player: p });
   const sites = plugin._test.landingSites(), slot = sites.findIndex(site => site.id !== 1 && site.autoUnlocked);
@@ -1702,8 +1725,10 @@ test('Quetzals use cache destinations, reject closed or locked map clicks, and f
   const click = chosen => plugin._test.chooseSite({ player: p, groupId: 874, childId: 12, slot: chosen });
   click(slot); assert.notEqual(p.blocked, true);
   h.namedNpcs.get('Renu').Travel({ player: p }); h.tick(1); const opened = h.tasks.length;
-  p.setInterfaceId(874); click(sites.findIndex(site => !site.autoUnlocked)); assert.notEqual(p.blocked, true);
-  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, opened + 1);
+  assert.equal(p.getInterfaceId(), 874); click(sites.findIndex(site => !site.autoUnlocked)); assert.notEqual(p.blocked, true);
+  click(slot); assert.equal(p.blocked, true);
+  assert.equal(p.getPacketSender().getSubInterfaceAt((161 << 16) | 16), undefined);
+  click(slot); assert.equal(h.tasks.length, opened + 1);
   h.tick(3); assert.notEqual(p.getLocation().getX(), site.x);
   h.tick(1); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [site.x, site.y, site.z]);
   h.tick(3); assert.equal(p.blocked, false); assert.equal(p.varbits.get(6719), 0);
@@ -1784,6 +1809,7 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   assert.equal(p.varbits.get(9652), 4, 'finishing the captured welcome reaches the final first-trip state');
 
   h.namedNpcs.get('Primio').Travel({ player: p, npcId: N.PRIMIO_3 });
+  assert.ok(p.getMovementQueue().isMovementBlocked(), 'the accepted question cannot consume the next Travel');
   h.tick(4);
   // rsprox 226/01695.txt:41709 (and 234/03275.txt:91289, :91595): Primio lands at (3280, 3412, 0).
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3280, 3412, 0]);

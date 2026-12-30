@@ -17,9 +17,9 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, items) {
+function actor(t, items, bought = true) {
   const f = h.actor(t, { at: PLAYER_AT, stage: h.quest().completionValue, done: ["desert_treasure_i"], items });
-  f.player.setAttribute("desert-treasure-i:staff-bought", 1);
+  if (bought) f.player.setAttribute("desert-treasure-i:staff-bought", 1);
   return f;
 }
 
@@ -54,6 +54,33 @@ test("the symbols branch hands over one Ancient signet, unless the pack is full 
   assert.equal(full.player.getInventory().getAmount(I.ANCIENT_SIGNET), 0, "no signet claimed into a full pack");
   assert.ok(!said.some((line) => line.includes("Eblis gives you a little signet")) && !full.messages.some((m) => m.text.includes("Eblis gives you a little signet")), said.join(" | "));
   assert.ok(full.messages.some((m) => m.text.includes("You haven't got enough room for it.")), JSON.stringify(full.messages));
+});
+
+for (const decline of [false, true]) {
+  test(`before buying the staff, Eblis gives one signet ${decline ? "after No thanks" : "directly"}`, async (t) => {
+    const I = h.core.ItemIdentifiers;
+    const f = actor(t, [], false);
+    const npc = h.spawn(f, EBLIS, NPC_AT);
+    const symbols = "Have you got any symbols of your god?";
+    const ask = () => h.converse(f, () => h.talk(f, npc), decline ? ["No thanks", symbols] : [symbols]);
+    const said = await ask();
+    assert.ok(said.some(line => line.includes("Are you interested?")), said.join(" | "));
+    assert.equal(f.player.getInventory().getAmount(I.ANCIENT_SIGNET), 1, said.join(" | "));
+    assert.equal(f.player.getInventory().getAmount(I.ANCIENT_STAFF), 0);
+    await ask();
+    assert.equal(f.player.getInventory().getAmount(I.ANCIENT_SIGNET), 1);
+    assert.ok(f.messages.some(m => m.text.includes("You already have an Ancient signet.")));
+  });
+}
+
+test("before buying the staff, a full pack stops the signet handover", async (t) => {
+  const f = actor(t, Array(28).fill(1511), false);
+  assert.ok(f.player.getInventory().isFull());
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, EBLIS, NPC_AT)), ["Have you got any symbols of your god?"]);
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.ANCIENT_SIGNET), 0);
+  assert.ok(!said.some(line => line.includes("Eblis gives you a little signet")));
+  assert.ok(!f.messages.some(m => m.text.includes("Eblis gives you a little signet")));
+  assert.ok(f.messages.some(m => m.text.includes("You haven't got enough room for it.")));
 });
 
 test("without the icon the offer is not made", async (t) => {

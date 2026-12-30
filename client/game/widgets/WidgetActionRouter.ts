@@ -200,7 +200,7 @@ export class WidgetActionRouter {
         }
 
         const widgetInteraction = this.deps.getWidgetInteraction();
-        if (event.source === "primary" && event.widget && widgetInteraction.isWidgetDraggable(event.widget)) {
+        if (event.source === "primary" && !event.pressEnded && event.widget && widgetInteraction.isWidgetDraggable(event.widget)) {
             const isMouseDown = this.deps.getInputManager()?.isDragging?.() === true;
             if (isMouseDown) {
                 widgetInteraction.deferredWidgetAction = event;

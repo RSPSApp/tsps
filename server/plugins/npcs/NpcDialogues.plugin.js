@@ -838,10 +838,24 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     notice.onPresented?.(player.getPacketSender().getSubInterfaceAt((162 << 16) | 568));
   }
   function presentOwned(present) {
-    return owner ? sender.withChatboxOwner(owner, present) : present();
+    const result = owner ? sender.withChatboxOwner(owner, present) : present();
+    event.afterPresent?.(owner);
+    return result;
   }
   function startChain(builder) {
-    if (!cancelled) manager.startDialogues(builder, owner);
+    if (cancelled) return;
+    // Native Continue and redisplay send entries directly, after startDialogues returns.
+    if (event.afterPresent) {
+      for (const entry of builder.getDialogues().values()) {
+        if (entry instanceof ActionDialogue) continue;
+        const send = entry.send.bind(entry);
+        entry.send = player => {
+          send(player);
+          event.afterPresent(owner);
+        };
+      }
+    }
+    manager.startDialogues(builder, owner);
   }
   function cancel() {
     if (cancelled || !owner) return false;
@@ -2115,7 +2129,7 @@ module.exports = {
       const definition = NpcDefinition.forId(request.npcId);
       if (!request.player || !definition) return;
       const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking,
-        beforeSelect: request.beforeSelect, afterSelect: request.afterSelect };
+        beforeSelect: request.beforeSelect, afterSelect: request.afterSelect, afterPresent: request.afterPresent };
       if (Array.isArray(request.steps)) {
         if (!request.steps.length) return;
         request.cancel = startDialogue(api, event, request.steps, undefined, { pages: [], speakerIdByName: load().speakerIdByName });

@@ -1,0 +1,38 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-30: the stone bridges below the well can be failed (Wiki, Stone bridge: Agility chart 160-300): \"...and fall off it.\", the stumble, a slide off the side, a step down into the pit and 5 damage three ticks later (rsprox.com recordings bc569379cf424414a50ea90176dae961 t3575-3581 and t3638-3644, 8085242c3b824818850ad2ace1237307 t1795-1801). They always succeeded before. The falls of the quest are heard as the player's own hurt sound instead of one fixed sound. Ours: the two bridges whose pit lies north (2399,9632 and 2406,9632, by the map) drop the player north; the direction is inferred. Checked by server/tests/underground-pass-maze.test.cjs.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A failed stone bridge crossing drops the player into the pit for 5 damage. (t3575-3644)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/bc569379cf424414a50ea90176dae961/?from=3575&to=3644"
+          },
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A failed stone bridge crossing drops the player into the pit for 5 damage. (t1795-1801)",
+              "The ledge stumble at t4850 is followed by a 5 hit and human_hit_1 with delay 20 at t4851."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=1795&to=4851"
+          }
+        ]
+      }
+    ]
+  }
+}

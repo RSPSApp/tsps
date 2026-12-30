@@ -195,10 +195,9 @@ function createHandlers(api, common) {
     }], [3, () => {
       player.forceChat("Ouch!");
       const max = player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS);
-      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(max * 0.2) + 5, HitMask.RED)]);
+      common.hurt(player, Math.floor(max * 0.2) + 5);
       common.anim(player, SEQ.GETUP);
       common.sound(player, SOUND.fall_land);
-      common.sound(player, SOUND.human_hit_3, 20);
       common.fade(player, FADE.FROM_BLACK, { close: 2 });
       release(player, token);
     }]], cutShort(token));

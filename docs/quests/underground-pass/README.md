@@ -62,8 +62,9 @@ osrsreboxed-db#192 and #194.
 - **Below the well:** capture t2410-3858. Wiki: the ledge chart (200-260) and its fall (the cell and the
   mud again: the ledge can't be reached from the rat pit), crate, cage and smashed-cage variants, the
   two-way pipe, the paladins' badge drops, the cell gates' Thieving chart (low 128, high 400; Wiki: Gate
-  (Underground Pass, slave)). Ours: a failed pick's line, and the pit's "I can't reach that!". Not built:
-  the stone bridges' failures (no failure line or chance in any source; they always succeed).
+  (Underground Pass, slave)). Wiki too: the stone bridges' chart (low 160, high 300; Wiki: Stone
+  bridge) and their fall (5 damage; rsprox.com bc569379 t3575-3581, t3638-3644, 8085242c t1795-1801). Ours: a failed pick's line,
+  the pit's "I can't reach that!", and the fall to the north off the two bridges whose pit lies there (2399,9632 and 2406,9632).
 - **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99) and fall
   damage (20% of max Hitpoints + 5), the cat, witch door and chest variants, the four elements'
   refusals, Kalrag and the cages without gauntlets (a 10 Hitpoint bite; Wiki: Iban's dove; empty once Iban

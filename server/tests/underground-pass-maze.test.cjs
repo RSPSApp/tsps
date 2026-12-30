@@ -129,11 +129,81 @@ test("the ledge: made it (t2914) and fell into the rat pit for 5 (t2860)", async
 });
 
 test("a stone bridge: both lines and two steps across (t2994)", async (t) => {
+  t.mock.method(Math, "random", () => 0);
   const f = player(t, { at: [2393, 9627, 0] });
   await H.objectOption(f, 3276, [2392, 9627]);
   settle(f, 5);
   assert.deepEqual(texts(f).filter((m) => m.includes("bridge") || m.includes("make it")), [TEXT.BRIDGE_START, TEXT.BRIDGE_MADE]);
   assert.deepEqual(H.xy(f.player.getLocation()), [2391, 9627, 0]);
+});
+
+test("a stone bridge failed: the slide off its side, a step down, and 5 damage three ticks on (rsprox.com bc569379 t3575-3581)", async (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  // The pit is south of five bridges and north of two, whichever way the player crosses (the map).
+  for (const [from, bridge, pit] of [[[2379, 9634], [2380, 9634], -1], [[2381, 9634], [2380, 9634], -1], [[2407, 9632], [2406, 9632], 1]]) {
+    const f = player(t, { at: [...from, 0] });
+    const max = f.player.getHitpoints(), forced = [];
+    const force = f.player.setForceMovement.bind(f.player);
+    f.player.setForceMovement = (move) => { if (move) forced.push({ tick: f.tick, move }); return force(move); };
+    const where = () => H.xy(f.player.getLocation()).slice(0, 2);
+    await H.objectOption(f, 3276, bridge);
+    for (let i = 0; i < 6 && !texts(f).includes(TEXT.BRIDGE_START); i++) H.tick(f);
+    const start = f.tick;
+    assert.deepEqual(where(), bridge);
+    H.tick(f);
+    assert.equal(texts(f).at(-1), TEXT.BRIDGE_FALL);
+    assert.deepEqual(where(), bridge);
+    assert.ok(f.animations.some((entry) => entry.id === 764));
+    assert.ok(sounds(f).includes(2493));
+    H.tick(f);
+    assert.deepEqual(where(), [bridge[0], bridge[1] + pit]);
+    assert.equal(forced.at(-1)?.tick, start + 2);
+    H.tick(f);
+    assert.deepEqual(where(), [bridge[0], bridge[1] + 2 * pit]);
+    assert.ok(sounds(f).includes(2455));
+    H.ticks(f, 2);
+    assert.equal(f.player.getHitpoints(), max, "not hurt yet");
+    H.ticks(f, 2);
+    assert.equal(f.player.getHitpoints(), max - 5);
+    assert.ok(sounds(f).some((id) => id >= 518 && id <= 521));
+    assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
+    assert.ok(!texts(f).includes(TEXT.BRIDGE_MADE));
+  }
+});
+
+test("a stone bridge failed, left half-way by a teleport or a death: no slide, no step, no later hit", async (t) => {
+  t.mock.method(Math, "random", () => 0.999);
+  for (const [way, leave] of [["moved", (f) => f.player.moveTo(new core.Location(2393, 9650, 0))], ["dead", (f) => { f.player.setHitpoints(0); f.player.appendDeath(); }]]) {
+    const f = player(t, { at: [2379, 9634, 0] });
+    await H.objectOption(f, 3276, [2380, 9634]);
+    for (let i = 0; i < 6 && !texts(f).includes(TEXT.BRIDGE_FALL); i++) H.tick(f);
+    assert.ok(texts(f).includes(TEXT.BRIDGE_FALL));
+    leave(f);
+    const at = H.xy(f.player.getLocation()), hp = f.player.getHitpoints();
+    H.ticks(f, 2);
+    assert.deepEqual(H.xy(f.player.getLocation()), at, way);
+    H.ticks(f, 4);
+    if (way === "moved") {
+      assert.equal(f.player.getHitpoints(), hp);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
+    }
+  }
+});
+
+test("the ledge's fall is heard as the player's own hurt sound, not one sound every time (8085242c t4850-4851)", async (t) => {
+  const heard = new Set();
+  for (const pick of [0, 0.999]) {
+    const f = player(t, { at: [2375, 9644, 0] });
+    // The roll fails; what is drawn once the player is falling picks the sound.
+    const random = t.mock.method(Math, "random", () => (texts(f).includes(TEXT.LEDGE_FALL) ? pick : 0.999));
+    await H.objectOption(f, 3238, [2374, 9644]);
+    settle(f, 8);
+    random.mock.restore();
+    const hurt = sounds(f).filter((id) => id >= 518 && id <= 521);
+    assert.equal(hurt.length, 1);
+    heard.add(hurt[0]);
+  }
+  assert.equal(heard.size, 2);
 });
 
 test("the cage's railing, once (t3239; Wiki transcript)", async (t) => {

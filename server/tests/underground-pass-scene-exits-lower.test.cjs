@@ -34,6 +34,7 @@ takeThroughExits({
   "the ledge": { stage: STAGE.WELL, at: [2375, 9644, 0], random: 0, start: click(3238, [2374, 9644]) },
   "a fall from the ledge": { stage: STAGE.WELL, at: [2375, 9644, 0], random: 0.999, start: click(3238, [2374, 9644]) },
   "a stone bridge": { stage: STAGE.WELL, at: [2393, 9627, 0], random: 0, start: click(3276, [2392, 9627]) },
+  "a fall from a stone bridge": { stage: STAGE.WELL, at: [2393, 9627, 0], random: 0.999, start: click(3276, [2392, 9627]) },
   "the pipe to the unicorn": pipe,
   "the boulder": { box: true, stage: STAGE.WELL, at: [2397, 9594, 0], items: [ITEM.RAILING], start: (f) => {
     const rock = H.spawn(f, 4543, [2396, 9595, 0]);

@@ -7,8 +7,7 @@
  * Sources: the user's capture "Underground Pass" (rev 243.1), ticks cited at each handler; what it lacks
  * is from the OSRS Wiki (the quest transcript, Crate, Cage, Ledge, Gate, Pipe, the paladins' pages).
  * Not built, for want of a source: the failure line of the cell and shortcut gates (no failure seen,
- * none on the Wiki), and the stone bridges' fall chance (one fall captured at t3008, no odds anywhere),
- * so both always succeed here.
+ * none on the Wiki).
  */
 
 const LOC = Object.freeze({
@@ -41,6 +40,7 @@ const SEQ = Object.freeze({
   SIDESTEP_OUT: 758, // human_outof_sidestep
   SIDESTEP_FALL: 3061, // agility_pyramid_sidestep_fall
   LOG_WALK: 762, // the log-balance walk paired with 764
+  LOG_FALL: 764,
   PICKUP: 827, // human_pickupfloor
   LONGCRAWL: 2796, // human_longcrawl
 });
@@ -67,6 +67,7 @@ const TEXT = Object.freeze({
   LEDGE_FALL: "...but you fall into the rat pit.",
   BRIDGE_START: "You start to cross the rock bridge...",
   BRIDGE_MADE: "...and make it.",
+  BRIDGE_FALL: "...and fall off it.",
   RAILING: "You find a broken piece of railing lying on the floor. You take it.",
   RAILING_FULL: "You find a broken piece of railing lying on the floor but you don't have enough room to take it.",
   CAGE_EMPTY: "You search the cage but find nothing.",
@@ -115,7 +116,9 @@ const LEDGE_NORTH = [2375, 9644];
 const LEDGE_SOUTH_Y = 9638;
 /** The rat pit's rows beside the ledge (a fall lands at 2373,9642; t2862). */
 const RAT_PIT_Y = [9640, 9644];
-const FALL_DAMAGE = 5; // Ours: t2863 (ledge) and t3014 (bridge), both falls hit 5; no source gives a rule
+const FALL_DAMAGE = 5; // t2863 (ledge), t3014 and three more recorded bridge falls all hit 5
+/** The stone bridges with their pit on the north side; the other five have it south (the map). Ours: no fall here is recorded. */
+const NORTH_PIT_BRIDGES = Object.freeze([[2399, 9632], [2406, 9632]]);
 
 /** The paladins' spawned multinpcs (varbit 9128-9130 hides them once their badge is in the well) and their visible ids. */
 const PALADINS = [9210, 9211, 9212];
@@ -331,9 +334,8 @@ function createHandlers(api, common) {
         { sound: SOUND.stumble_loop, loops: 10 },
         { move: [x - 1, y], speed: [18, 30], dir: "south", anim: SEQ.SIDESTEP_FALL, ticks: 1 },
         { anim: -1 },
-        { hit: FALL_DAMAGE },
+        { run: () => common.hurt(player, FALL_DAMAGE) },
         { sound: SOUND.fall_land },
-        { sound: SOUND.human_hit_3, delay: 20 },
       );
     } else {
       steps.push(
@@ -350,20 +352,43 @@ function createHandlers(api, common) {
   }
 
   // ---- stone bridges -------------------------------------------------------------------------
-  /** t2994: the first line, log_balance and a step onto the bridge; next tick "...and make it." and the step off. */
+  /**
+   * t2994: the first line, log_balance and a step onto the bridge; next tick "...and make it." and the step off. Wiki: the
+   * chance is the Agility chart 160-300, no XP. A fall (rsprox.com bc569379 t3575-3581, t3638-3644; 8085242c t1795-1801):
+   * next tick its line and the stumble, then the slide off the side, a step down into the pit, and the hit three ticks on.
+   */
   function crossBridge(player, location) {
     const { x, y } = location;
     const px = here(player).getX(), py = here(player).getY();
     const alongX = Math.abs(px - x) >= Math.abs(py - y);
     const far = alongX ? [x + Math.sign(x - px || 1), y] : [x, y + Math.sign(y - py || 1)];
+    const falls = Math.random() >= chartChance(160, 300, level(player, Skill.AGILITY));
+    const side = NORTH_PIT_BRIDGES.some(([bx, by]) => bx === x && by === y) ? 1 : -1;
     common.runObstacle(player, [
       { msg: TEXT.BRIDGE_START },
       { render: SEQ.LOG_WALK },
       { sound: SOUND.log_balance, loops: 2 },
       { walk: [[x, y]] },
-      { msg: TEXT.BRIDGE_MADE },
-      { walk: [far], arrive: true },
-      { render: null },
+      ...(falls ? [
+        { msg: TEXT.BRIDGE_FALL },
+        { anim: SEQ.LOG_FALL, delay: 10 },
+        { sound: SOUND.stumble_loop, loops: 5, delay: 10 },
+        { wait: 1 },
+        { render: null },
+        { move: [x, y + side], speed: [30, 45], dir: side > 0 ? "north" : "south", ticks: 0 },
+        { tele: [x, y + side], preserveForceMovement: true },
+        { wait: 1 },
+        { run: () => player.setForceMovement(null) },
+        { anim: -1 },
+        { sound: SOUND.fall_land },
+        { walk: [[x, y + 2 * side]] },
+        { wait: 2 },
+        { run: () => common.hurt(player, FALL_DAMAGE) },
+      ] : [
+        { msg: TEXT.BRIDGE_MADE },
+        { walk: [far], arrive: true },
+        { render: null },
+      ]),
     ], { busyVarbit: true, agility: true });
   }
 

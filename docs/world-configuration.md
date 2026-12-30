@@ -1101,6 +1101,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Apothecary` | Apothecary | npcs | yes | Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. Half the time he gives a free potion to a player who asks. |
 | `AraneiBuckets` | AraneiBuckets | npcs | yes | The Aranei bucket dealers on Vampyrium: free buckets with Take and Take-many after a first talk. (members only) |
 | `AraneiRescue` | AraneiRescue | npcs | yes | The Aranei scout attacked by three Sanguidae in Sotfa Forest; saving him unlocks the scouts' trips across Vampyrium. (members only) |
+| `Archpriest` | Archpriest | npcs | yes | The Archpriest of the Unicorn blesses a shown Ring of endurance. |
 | `Asyff` | Asyff | npcs | yes | Adds Asyff, Pellem and Nia's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees. (members only) |
 | `BanditCamp` | BanditCamp | npcs | yes | The Bandit Camp bandits: hostile before Desert Treasure I, grateful after it. (members only) |
 | `BanditInsults` | BanditInsults | npcs | yes | Desert bandits attack and shout at players wearing Saradomin or Zamorak items, or attacking one of them. (members only) |
@@ -1116,6 +1117,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CanifisCitizens` | CanifisCitizens | npcs | yes | Turns Canifis citizens into werewolves when a player attacks them without a Wolfbane, keeping their remaining health, and back into humans after five minutes. (members only) |
 | `Catablepon` | Catablepon | npcs | yes | Catablepons cast their weakening glare (Weaken) on players until 8% + 3 of their Strength is drained. |
 | `ChaosDruid` | ChaosDruid | npcs | yes | Chaos druids punch and cast their Bind-and-Confuse spell, holding the player for a tick and lowering their Attack, with the captured animations, projectile and sounds. (members only) |
+| `CharosVillagers` | CharosVillagers | npcs | yes | Canifis villagers react to a player wearing a Ring of Charos(a). |
 | `CivilianCats` | CivilianCats | npcs | yes | West Ardougne civilians buy adult, overgrown, wily, lazy and hell cats for 100 Death runes (200 after the Ardougne easy diary) when the cat is used on them; Talk-to offers the price. (members only) |
 | `CustodianStalkers` | CustodianStalkers | npcs | yes | Custodian stalkers stomp spores at 20% health: a magic attack that hits for 5 and makes the player bleed. (members only) |
 | `DarkmeyerFrank` | DarkmeyerFrank | npcs | yes | Lets players pet Frank, the bloodveld of Darkmeyer. (members only) |
@@ -1210,6 +1212,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TarMonster` | TarMonster | npcs | yes | Fossil Island's Tar Monsters: come out of their Tar Bubbles when a player steps near, throw tar, and go back under. (members only) |
 | `Taxidermist` | Taxidermist | npcs | yes | The Canifis Taxidermist stuffs monster heads and big fish for the coins her transcript names, and stuffed trophies can be unstuffed from the inventory. (members only) |
 | `TheGuns` | TheGuns | npcs | yes | 'The Guns' counts his lifts aloud by the Tower of Life. (members only) |
+| `Timallus` | Timallus | npcs | yes | Timallus recoils from spooky and damp eggs. |
 | `TindelMarchant` | TindelMarchant | npcs | yes | Tindel Marchant in Port Khazard identifies rusted swords and scimitars for a fee, giving a random sword or scimitar and Ardougne Diary credit. (members only) |
 | `TrainingSkeleton` | TrainingSkeleton | npcs | yes | Respawns the Edgeville training skeleton at its post as soon as it dies, rather than after the normal delay. |
 | `Tramp` | Tramp | npcs | yes | The Varrock Tramp shouts about the last player who turned him down, and names them to the next. |
@@ -1218,6 +1221,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Ulizius` | Ulizius | npcs | yes | Ulizius at the Mort Myre Swamp gate: refuses passage before Nature Spirit, lets a questing player through, and waves them through after it. (members only) |
 | `UndeadDruids` | UndeadDruids | npcs | yes | Undead Druids use melee at melee range and magic from range, matching the Wiki and RSProx 2966. (members only) |
 | `VampyreJuveniles` | VampyreJuveniles | npcs | yes | Lets the Retainer special attack hold vampyre juveniles and juvinates for 50 ticks, turns the roaming ones into mist that escapes at a quarter of their hitpoints or less and lets Guthix balance kill, cure or anger a held one. (members only) |
+| `Veos` | Veos | npcs | yes | Veos tells his wolf story when shown wolf bones. |
 | `VikingShouters` | VikingShouters | npcs | yes | The Jatizso and Neitiznot watchtower guards chant their islands' names, and Watch-shouting shows their recorded insult round with its camera. (members only) |
 | `VyrewatchSentinels` | VyrewatchSentinels | npcs | yes | Darkmeyer's Vyrewatch Sentinels leave players in vyre noble clothing alone, and everyone after The Blood Moon Rises unless they carry a garlic cocktail. |
 | `Wesley` | Wesley | npcs | yes | Wesley in Nardah crushes pestle-and-mortar items, noted or not, for 50 coins each: the Crush 1/X/all menu and the recorded crush box. (members only) |

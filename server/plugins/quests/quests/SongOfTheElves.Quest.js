@@ -793,6 +793,12 @@ module.exports = function registerSongOfTheElves(api) {
     const player = event?.player;
     if (!player) return null;
     if (quest.isComplete(player)) return postQuestVariant(event);
+    // Arvel's own talk after the attack on Lletya (chapter 16 on), on his page.
+    if (event.definition?.getName?.() === "Arvel" && currentChapter(player) >= 16) {
+      const variant = "during-song-of-the-elves-after-the-attack-on-lletya";
+      const arvelPage = event.pages?.find((entry) => entry.page === "Arvel");
+      if (arvelPage?.variants?.includes(variant)) return { page: "Arvel", variant };
+    }
     const page = event.pages?.find((entry) => entry.page === PAGE);
     if (!page) return null;
     const value = quest.getStage(player);

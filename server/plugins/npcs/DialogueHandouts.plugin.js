@@ -143,6 +143,7 @@ const GNOME_WORM_MESSAGE = "cWfr94";
 const HUNTER_KIT_ATTRIBUTE = "dialogue-handouts:hunter-kit-received";
 const FRITZ_EXPLAINED_ATTRIBUTE = "dialogue-handouts:fritz-explained";
 const FRITZ = "Fritz the Glassblower";
+const FRITZ_GLASS_PRICE = 20;
 /** Sir Gerry's notes are given once; after that his own variant says he is in no condition to talk. */
 const KNIGHT_NOTES_ATTRIBUTE = "dialogue-handouts:knights-notes-given";
 const SIR_GERRY_NPC = 5929;
@@ -227,7 +228,17 @@ const SCRIPTED = new Map([
   // Entrana: the old bucket from his glassmaking talk, once. His later transcript (buying molten
   // glass) is not built, so he keeps his first one.
   // The rest of his talk explains glassmaking, so a refused bucket does not cut it short.
-  [FRITZ, { conditions: {}, steps: { "sC8-cm": { give: [["BUCKET", 1]], set: FRITZ_EXPLAINED_ATTRIBUTE, once: true, continueIfRefused: true } } }],
+  [FRITZ, {
+    // His subsequent talk (buying molten glass at 20 a piece, and the bucket
+    // reminder) answers by what the player is carrying.
+    conditions: {
+      q_7clY: has("MOLTEN_GLASS"),
+      "lxEvc-": (p) => !has("MOLTEN_GLASS")(p),
+      CDlPy6: has("BUCKET"),
+      "sicHA-": (p) => !has("BUCKET")(p),
+    },
+    steps: { "sC8-cm": { give: [["BUCKET", 1]], set: FRITZ_EXPLAINED_ATTRIBUTE, once: true, continueIfRefused: true } },
+  }],
   // One free Hunter kit, from either hunting expert.
   ["Hunting expert", {
     conditions: { MlYQUf: (p) => !hunterKitTaken(p), "3R_LQX": hunterKitTaken },
@@ -603,6 +614,10 @@ function onMenu(notice) {
 function onLine(event) {
   const chat = SCRIPTED.get(pageOf(event))?.chat, text = String(event.text ?? "");
   if (chat && Object.hasOwn(chat, text)) event.expression = chat[text];
+  // Fritz quotes 20 gold a piece for every molten glass carried ("... [amount] gold pieces!").
+  if (pageOf(event) === FRITZ && event.player && text.includes("[amount]")) {
+    event.text = text.replace("[amount]", String(FRITZ_GLASS_PRICE * event.player.getInventory().getAmount(ids().MOLTEN_GLASS)));
+  }
 }
 
 /** A condition's branch starts: its first line shows next. */
@@ -621,6 +636,19 @@ function onAction(event) {
   // Message steps are emitted twice (as an action, then as kind "message"); act once.
   if (step.type === "message" && event.kind !== "message") return;
   if (step.saysBox) { event.box = { items: step.saysBox.map((key) => ids()[key]) }; return; }
+  // Fritz's sale: he takes every molten glass carried at 20 gold a piece (the
+  // quote line above has already named the total).
+  if (page === FRITZ && (step.id === "fng54P" || step.id === "cG1f5t")) {
+    if (step.id === "fng54P") {
+      const held = player.getInventory().getAmount(ids().MOLTEN_GLASS);
+      if (held > 0) {
+        player.getInventory().deleteNumber(ids().MOLTEN_GLASS, held);
+        give(player, ids().COINS, FRITZ_GLASS_PRICE * held);
+      }
+    }
+    if (step.type === "action") event.handled = true;
+    return;
+  }
   const scripted = SCRIPTED.get(page)?.steps[step.id];
   if (scripted) {
     // `whileTalking`: nothing for a player who has died or been moved away since, or once the NPC is gone.

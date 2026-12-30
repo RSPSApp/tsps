@@ -195,6 +195,12 @@ const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 function spyExtras(f) {
   const sender = f.player.getPacketSender();
   const extras = { sounds: [], scripts: [], closes: [], facings: [], varbits: [] };
+  const mount = sender.mountSubInterface.bind(sender);
+  extras.mounts = [];
+  sender.mountSubInterface = (...args) => {
+    extras.mounts.push({ tick: f.tick, args });
+    return mount(...args);
+  };
   const origSound = sender.sendSound.bind(sender);
   sender.sendSound = (id, ...rest) => { extras.sounds.push({ tick: f.tick, id }); return origSound(id, ...rest); };
   const origScript = sender.sendInterfaceScript.bind(sender);
@@ -245,7 +251,7 @@ test("Mushroom Meadow to Verdant Valley uses the recorded crawl and fade timing 
   assert.ok(extras.scripts.some((s) => s.tick === chooseTick && s.id === 2158), "chatdefault_restoreinput 2158");
   assert.ok(extras.sounds.some((s) => s.tick === chooseTick && s.id === 2266), "sound 2266");
   assert.ok(f.calls.some((c) => c.tick === chooseTick && c.name === "sendString" && c.args[0] === "" && c.args[1] === FADE_OVERLAY_MESSAGE), "clears 174:4");
-  assert.ok(f.calls.some((c) => c.tick === chooseTick && c.name === "sendSubInterface" && c.args[0] === OVERLAY_ATMOSPHERE_UID && c.args[1] === FADE_OVERLAY && c.args[3]?.postScripts?.[0]?.scriptId === 948 && c.args[3].postScripts[0].args.join(",") === "0,255,0,0,50"), "fade out script 948");
+  assert.ok(extras.mounts.some((c) => c.tick === chooseTick && c.args[0] === OVERLAY_ATMOSPHERE_UID && c.args[1] === FADE_OVERLAY && c.args[3]?.postScripts?.[0]?.scriptId === 948 && c.args[3].postScripts[0].args.join(",") === "0,255,0,0,50"), "fade out script 948");
   assert.equal(f.player.getInterfaceId(), -1);
   assert.deepEqual(f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === BUSY_VARBIT), [], "no spurious busy=0 when closing 608 into crawl");
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
@@ -266,7 +272,7 @@ test("Mushroom Meadow to Verdant Valley uses the recorded crawl and fade timing 
   assert.ok(extras.varbits.some((v) => v.tick === chooseTick + 4 && v.id === BUSY_VARBIT && v.value === 0), "busy clears to 0 on fade-in");
   assert.ok(f.animations.some((a) => a.tick === chooseTick + 4 && a.id === RESET_ANIM), "resets animation on fade-in");
   assert.ok(f.calls.some((c) => c.tick === chooseTick + 4 && c.name === "sendString" && c.args[0] === "" && c.args[1] === FADE_OVERLAY_MESSAGE), "clears 174:4 on fade-in");
-  assert.ok(f.calls.some((c) => c.tick === chooseTick + 4 && c.name === "sendSubInterface" && c.args[0] === OVERLAY_ATMOSPHERE_UID && c.args[1] === FADE_OVERLAY && c.args[3]?.postScripts?.[0]?.args?.join(",") === "0,0,0,255,50"), "fade in script 948");
+  assert.ok(extras.mounts.some((c) => c.tick === chooseTick + 4 && c.args[0] === OVERLAY_ATMOSPHERE_UID && c.args[1] === FADE_OVERLAY && c.args[3]?.postScripts?.[0]?.args?.join(",") === "0,0,0,255,50"), "fade in script 948");
 
   // Tick 6: overlay closes.
   h.ticks(f, 2);
@@ -891,4 +897,85 @@ test("optional movement and logout probes may be absent", async t => {
   h.ticks(f, 8);
   assert.equal(player.getLocation().getX(), 3760);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("Meadow faces the footprint on Use, then the anchor on choice and releases it at landing", async t => {
+  const f = await ready(t);
+  const face = () => f.player.getPositionToFace();
+  assert.deepEqual([face().getX(), face().getY()], [3674.5, 3871.5]);
+  await f.connection.dispatch([buttonPacket(8)]);
+  h.tick(f);
+  assert.deepEqual([face().getX(), face().getY()], [3674, 3871]);
+  h.ticks(f, 3);
+  assert.equal(face(), null);
+});
+
+for (const mode of ["both", "new HUD", "foreign HUD mount", "foreign fade", "no reset listener"]) {
+  test(`HP HUD clears follow owned fades (80a08834 t9971 and t9975): ${mode}`, async t => {
+    const f = await ready(t);
+    const sender = f.player.getPacketSender();
+    const extras = spyExtras(f);
+    const hidden = [], hide = sender.sendInterfaceDisplayState.bind(sender);
+    sender.sendInterfaceDisplayState = (uid, value) => {
+      if (uid === ((303 << 16) | 5) && value) hidden.push(f.tick);
+      return hide(uid, value);
+    };
+    if (mode === "no reset listener") {
+      const hooks = h.PM.customEventHooks, key = "boss-hud:reset", saved = hooks.get(key);
+      assert.ok(hooks.delete(key));
+      t.after(() => hooks.set(key, saved));
+    }
+    const slot = mode === "foreign fade" ? OVERLAY_ATMOSPHERE_UID : (161 << 16) | 2;
+    if (mode.startsWith("foreign")) sender.sendSubInterface(slot, mode === "foreign fade" ? 174 : 303, 1);
+    const mount = sender.getSubInterfaceAt(slot);
+    await f.connection.dispatch([buttonPacket(8)]);
+    h.tick(f);
+    const start = f.tick;
+    if (mode === "new HUD") h.PM.emitCustomEvent("boss-hud:show", { player: f.player, npcId: 50, current: 42, maximum: 50 });
+    h.ticks(f, 7);
+    const expected = mode === "both" ? [start, start + 4] : mode === "new HUD" ? [start] : [];
+    assert.deepEqual(hidden, expected);
+    assert.deepEqual(extras.scripts.filter(s => s.id === 2249).map(s => [s.tick, s.args[0]]),
+      expected.map(tick => [tick, [(303 << 16) | 1]]));
+    assert.equal(sender.getSubInterfaceAt(slot), mount);
+    assert.equal(f.player.getLocation().getX(), 3760);
+    assert.equal(sender.getVarbit(BUSY_VARBIT), 0);
+  });
+}
+
+test("all four map buttons reach the configured landing tiles and release their holds", async t => {
+  for (let i = 0; i < TREES.length; i++) {
+    const from = TREES[(i + 1) % TREES.length];
+    const f = makeActor(t, from.stand, { [DISCOVERED_ATTRIBUTE]: 15 });
+    await useTree(f, from);
+    assert.equal(f.player.getInterfaceId(), INTERFACE);
+    h.tick(f);
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (INTERFACE << 16) | BUTTON_CHILDS[i], childIndex: -1 }]);
+    h.ticks(f, 8);
+    const at = f.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], TREES[i].stand, TREES[i].name);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.player.getPacketSender().getVarbit(BUSY_VARBIT), 0);
+  }
+});
+
+test("a fade replaced inside the open hook is never lifted or closed by the crawl", async t => {
+  const f = await ready(t);
+  const sender = f.player.getPacketSender(), extras = spyExtras(f);
+  const emit = sender.emitInterfaceOpened.bind(sender);
+  let foreign;
+  sender.emitInterfaceOpened = (slot, group, type) => {
+    emit(slot, group, type);
+    if (slot === OVERLAY_ATMOSPHERE_UID && group === FADE_OVERLAY && !foreign) {
+      foreign = true;
+      foreign = sender.mountSubInterface(slot, FADE_OVERLAY, 1);
+      sender.sendString("Replacement", FADE_OVERLAY_MESSAGE);
+    }
+  };
+  await f.connection.dispatch([buttonPacket(8)]);
+  h.ticks(f, 8);
+  assert.equal(foreign?.groupId, FADE_OVERLAY);
+  assert.equal(sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID), foreign);
+  assert.deepEqual(f.calls.filter(c => c.name === "sendString" && c.args[1] === FADE_OVERLAY_MESSAGE).map(c => c.args[0]), ["", "Replacement"]);
+  assert.ok(!extras.scripts.some(s => s.id === 2249));
 });

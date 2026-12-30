@@ -2,11 +2,11 @@ import { pluginAliases } from "../cache/PluginAliases";
 
 /** A skill that a plugin adds: see {@link Skill.register}. */
 export interface PluginSkillDefinition {
-    /** As the game's own are named, "SUMMONING": `Skill.SUMMONING` is the skill from then on, and saves know it by this key. */
+    /** As the game's own are named, "SUMMONING": `Skill.SUMMONING` is the skill from then on, independent of its save alias. */
     key: string;
     /** What players see. */
     name: string;
-    /** The stat's number in the client, from 24 (the game's own end at 23). Only the save key must stay the same. */
+    /** The stat's number in the client, from 24 (the game's own end at 23). The manifest alias stays the same. */
     clientId: number;
     /** false: a lowered level doesn't come back by itself. */
     regenerates?: boolean;
@@ -85,7 +85,7 @@ export class Skill {
         Skill.SAILING,
     ];
     /** The skills of plugins, which follow the game's own in VALUES. */
-    private static readonly REGISTERED = new Map<Skill, PluginSkillDefinition>();
+    private static readonly REGISTERED = new Map<Skill, PluginSkillDefinition & { saveKey: string }>();
     private static readonly NAMES: string[] = [
         "Attack",
         "Defence",
@@ -174,7 +174,7 @@ export class Skill {
 
     /**
      * Adds a plugin's skill. Register it once its cache aliases resolve, before anyone logs in. A save keeps the skill under
-     * its key, so it stays when the plugin is off for a while, and no other skill gets its experience.
+     * its manifest alias, so it stays when the plugin is off for a while, and no other skill gets its experience.
      */
     public static register(definition: PluginSkillDefinition): Skill {
         const { key, name, clientId } = definition;
@@ -185,16 +185,17 @@ export class Skill {
         const own = Skill as unknown as Record<string, unknown>;
         const taken = Skill.VALUES.find((skill) => skill.getName() === name || skill.getClientId() === clientId);
         if (own[key] !== undefined || taken) throw new Error(`Skill.register: ${key} (${name}, ${clientId}) is taken`);
+        const saveKey = pluginAliases.savedSkill(clientId, key);
         const skill = new Skill(-1, -1, clientId);
         Skill.VALUES.push(skill);
         Skill.NAMES.push(name);
-        Skill.REGISTERED.set(skill, definition);
+        Skill.REGISTERED.set(skill, Object.freeze({ ...definition, saveKey }));
         own[key] = skill;
         return skill;
     }
 
     /** The plugins' skills with their definitions. */
-    public static registered(): ReadonlyMap<Skill, PluginSkillDefinition> {
+    public static registered(): ReadonlyMap<Skill, PluginSkillDefinition & { saveKey: string }> {
         return Skill.REGISTERED;
     }
 

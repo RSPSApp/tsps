@@ -213,7 +213,7 @@ function outfitCatchBonus(player) {
 function chance(player, creature, bonus = 0, required = creature.level) {
   const l = level(player);
   if (l < required) return false;
-  const request = { player, npcId: creature.npc, chance: Math.min(1, probability(creature.low, creature.high, l + rollBoost(player, H.core.Skill.HUNTER)) + bonus + outfitCatchBonus(player)) };
+  const request = { player, npcId: creature.npc, chance: Math.min(1, probability(creature.low, creature.high, l + rollBoost(H.api, player, H.core.Skill.HUNTER)) + bonus + outfitCatchBonus(player)) };
   H.api.emitCustomEvent("hunter:catch-chance", request);
   return Math.random() < request.chance;
 }

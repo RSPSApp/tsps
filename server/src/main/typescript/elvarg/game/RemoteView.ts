@@ -27,15 +27,9 @@ export class RemoteView {
     /** How far eyes see, in tiles: as a player sees NPCs, but as a circle, so that the edge can be drawn. */
     static readonly SIGHT = 15;
 
-    private static readonly lookouts: (() => Iterable<ViewTile> | undefined)[] = [];
     private static readonly views = new WeakMap<Player, { at: ViewTile; eyes: ViewTile[] }>();
     private static places: ViewTile[] = [];
     private static known = "";
-
-    /** `where()` gives the tiles to keep awake now. It is asked every tick, so it must be cheap. */
-    static addLookouts(where: () => Iterable<ViewTile> | undefined): void {
-        RemoteView.lookouts.push(where);
-    }
 
     /** From now on the player's view is at `at` and shows what is near one of `eyes`. Call it again when either changes. */
     static look(player: Player, at: ViewTile, eyes: ViewTile[]): void {
@@ -56,16 +50,7 @@ export class RemoteView {
     }
 
     /** Asks the lookouts again and spawns the NPCs around new places. True when another part of the world has to wake. */
-    static refresh(): boolean {
-        if (RemoteView.lookouts.length === 0) return false;
-        const places: ViewTile[] = [];
-        for (const where of RemoteView.lookouts) {
-            try {
-                places.push(...(where() ?? []));
-            } catch (error) {
-                console.error("[remote-view] A lookout failed", error);
-            }
-        }
+    static refresh(places: ViewTile[]): boolean {
         RemoteView.places = places;
         const now = [...new Set(places.map(({ x, y, z }) => `${x >> 3},${y >> 3},${z}`))].sort().join(";");
         if (now === RemoteView.known) return false;

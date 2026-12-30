@@ -978,7 +978,7 @@ function saveLifeChance(player, patch, crop, level, attas, blessing = false) {
         ? vars.getVarbit(4478) ? 25 : vars.getVarbit(4477) ? 17 : vars.getVarbit(4476) ? 10 : 0
         : [1738, 1238].includes(patch.x) && vars.getVarbit(7927) ? 10 : 0;
     const sulphurous = crop.type === "GRAPES" && stateFor(player, patch).sulphurous === true;
-    return Model.saveLifeChance(crop, level + rollBoost(player, core.Skill.FARMING), hasTool(player, "Magic secateurs"), cape, diary, attas, sulphurous, blessing);
+    return Model.saveLifeChance(crop, level + rollBoost(core.api, player, core.Skill.FARMING), hasTool(player, "Magic secateurs"), cape, diary, attas, sulphurous, blessing);
 }
 function dig(player, patch) {
     const state = stateFor(player, patch);

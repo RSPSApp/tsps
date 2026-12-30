@@ -1321,7 +1321,9 @@ This table lists bundled plugins that have a description. The world config page 
 | `ChangeOfClaus` | ChangeOfClaus | world | yes | The 2026 Christmas event, A Change of Claus: decorating Varrock with Anti-Santa, the children's presents and the minions' invasion, running only in its calendar window. |
 | `CharterShips` | CharterShips | world | yes | Charter ship crew: pay a fare to sail between ports on the map, or trade with them, with Ring of Charos discounts and Sailing ports. (members only) |
 | `ChristmasDinner` | ChristmasDinner | world | yes | The Christmas 2025 Dinner event: scene, NPC dialogue, serving platters, escort and completion cutscene and rewards, running only in its calendar window. |
+| `ClientContent` | ClientContent | world | yes | Sends the client what installed plugins add to it: skills, quests, orbs and more. |
 | `CommemorativePlaques` | CommemorativePlaques | world | yes | Reading the Clan Cup Trophy on the Giants' Plateau or the Crack the Clue III noticeboard in Falador opens the cba_plaque winners list with live's text. |
+| `ContentServices` | ContentServices | world | yes | Exposes selected gameplay operations to installed plugins. |
 | `CrossFloor` | CrossFloor | world | no | See nearby players, NPCs, ground items and temporary objects on lower floors. |
 | `CustomAnimations` | CustomAnimations | world | yes | Loads the cache editor's animation and graphic assets as custom animations and graphics, and sends them to players at login. |
 | `CustomSprites` | CustomSprites | world | yes | Serves the world's own sprites (data/sprites) to the browser client over the content API. |

@@ -1125,8 +1125,11 @@ function registerQuest(api, def) {
     if (known && sameListing(known, def)) return known;
     if (known) throw new Error(`${def.key}: another quest is registered with this key already`);
   }
-  registerQuestWidgets(api);
+  const conflict = Number.isInteger(def.varpId) && def.varpId >= 0 && quests.find(q =>
+    q.varpId === def.varpId && (q.list || def.list));
+  if (conflict) throw new Error(`${def.key}: progress varp ${def.varpId} belongs to ${conflict.key}`);
   if (def.list) listQuest(def);
+  registerQuestWidgets(api);
   if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
   if (!def.readStage) api.persistAttribute(stageAttribute(def.key), 0);
   api.persistAttribute(QUEST_POINTS_ATTRIBUTE, 0);

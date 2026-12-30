@@ -211,7 +211,7 @@ function successChance(player, target) {
   // `fixedChance`: the chance whatever the level, gear or bonuses (the builder's boots: Wiki 'No fingers', Mod Ash's
   // "flat 1/4 roll regardless of skill or other buffs").
   if (target.fixedChance !== undefined) return target.fixedChance;
-  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) + rollBoost(player, core.Skill.THIEVING);
+  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) + rollBoost(pluginApi, player, core.Skill.THIEVING);
   let low = target.low;
   let high = target.high;
   const bonuses = [];

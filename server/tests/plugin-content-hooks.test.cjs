@@ -52,6 +52,10 @@ test("a plugin's skill has a place of its own and raises the combat level by its
 test("somebody can look from afar, and stops", () => {
   const player = {}, at = { x: 3200, y: 3200, z: 0 };
   assert.equal(RemoteView.of(player), undefined);
+  RemoteView.refresh([at]);
+  assert.deepEqual(RemoteView.active(), [at]);
+  RemoteView.refresh([]);
+  assert.deepEqual(RemoteView.active(), []);
   RemoteView.look(player, at, [at]);
   assert.deepEqual(RemoteView.of(player), at);
   assert.equal(RemoteView.stopLooking(player), true);
@@ -68,8 +72,8 @@ test("without an answer the rules are the game's own", (t) => {
 });
 
 test("hidden levels add up and never go below zero", (t) => {
-  answering(t, "skills:roll-boost", (event) => { event.boost += 3; }, () => assert.equal(rollBoost({}, Skill.MINING), 3));
-  answering(t, "skills:roll-boost", (event) => { event.boost -= 3; }, () => assert.equal(rollBoost({}, Skill.MINING), 0));
+  answering(t, "skills:roll-boost", (event) => { event.boost += 3; }, () => assert.equal(rollBoost(PluginManager, {}, Skill.MINING), 3));
+  answering(t, "skills:roll-boost", (event) => { event.boost -= 3; }, () => assert.equal(rollBoost(PluginManager, {}, Skill.MINING), 0));
 });
 
 test("the client gets the rows that are complete, after a reset", (t) => {
@@ -88,18 +92,22 @@ test("the client gets the rows that are complete, after a reset", (t) => {
 
 test("the services that plugins ask for are there", () => {
   let answer;
-  ContentServices.register({ onCustomEvent: (name, run) => { assert.equal(name, "content:services"); answer = run; } });
+  ContentServices.register({ emitCustomEvent() {}, onCustomEvent: (name, run) => { assert.equal(name, "content:services"); answer = run; } });
   const request = { services: null };
   answer(request);
   const { services } = request;
   for (const work of [services.tree, services.rock, services.quests.registerQuest, services.rollBoost]) assert.equal(typeof work, "function");
   for (const name of ["pets", "mining", "woodcutting", "DialogueExpression"]) assert.equal(services[name], undefined);
+  assert.equal(services.tree(1276, "Tree"), undefined);
+  assert.equal(services.rock("Copper rocks"), undefined);
+  assert.equal(services.patches, undefined);
+  assert.deepEqual(services.pickables(), []);
   assert.equal(services.food.register, undefined);
   assert.ok(Object.isFrozen(services.food));
 });
 
 test("a listed quest has one number for server and client, and one that can't be shown takes none", (t) => {
-  const quest = (key, rowId, more) => ({ key, name: `Testing ${key}`, varpId: 4000, list: { rowId }, ...more });
+  const quest = (key, rowId, more) => ({ key, name: `Testing ${key}`, varpId: rowId, list: { rowId }, ...more });
   const last = Math.max(...[...metadata(CacheDefinitions).values()].map((row) => row.id[0]));
   assert.throws(() => listQuest(quest("varbit", 70901, { varpId: undefined, varbitId: 5 })), /varp of its own/);
   assert.throws(() => listQuest(quest("low", 12)), /free number/);
@@ -109,6 +117,7 @@ test("a listed quest has one number for server and client, and one that can't be
   const errors = t.mock.method(console, "error", () => {});
   listQuest(quest("cook", 70904, { name: "Cook's Assistant" }));
   assert.equal(errors.mock.callCount(), 1);
+  assert.throws(() => listQuest(quest("second", 70905, { varpId: 70902 })), /progress varp 70902 belongs to first/);
   listQuest(quest("second", 70905));
   assert.deepEqual(listedQuests(CacheDefinitions).map(({ rowId, id }) => [rowId, id]), [[70902, last + 1], [70905, last + 2]]);
   for (const { rowId, id } of listedQuests(CacheDefinitions)) assert.equal([...metadata(CacheDefinitions).values()].find((row) => row.id[0] === id).rowId, rowId);
@@ -118,11 +127,13 @@ test("the journal button opens the quest of its own row, also when a plugin's qu
   t.mock.method(console, "error", () => {});
   const { registerQuest, openQuestJournal, getRegisteredQuests } = require("../plugins/quests/QuestRuntime"), opened = [], login = [];
   const nothing = new Proxy({}, { get: () => () => nothing }), api = new Proxy({ core: { CacheDefinitions }, onPlayerLogin: (run) => login.push(run) }, { get: (own, name) => own[name] ?? (() => {}) });
-  const quest = (key, name, rowId, more) => registerQuest(api, { key, name, varpId: 4001, readStage: () => 1, writeStage() {}, buildJournal: () => { opened.push(key); return ["A line."]; }, ...(rowId && { list: { rowId } }), ...more });
+  const quest = (key, name, rowId, more) => registerQuest(api, { key, name, varpId: ({ real: 4010, refused: 4011, unlisted: 4012, thief: 4013 })[key] ?? 4001, readStage: () => 1, writeStage() {}, buildJournal: () => { opened.push(key); return ["A line."]; }, ...(rowId && { list: { rowId } }), ...more });
   const idOf = (name) => [...metadata(CacheDefinitions).values()].find((row) => row.displayname[0] === name).id[0];
   quest("real", "Sheep Shearer");
   const refused = quest("refused", "Sheep Shearer", 70910);
   const own = quest("own", "Testing buttons", 70911);
+  assert.throws(() => quest("collision", "Conflict", 70919), /progress varp 4001 belongs to own/);
+  assert.ok(!getRegisteredQuests().some(row => row.key === "collision"));
   // Another quest with that row and name is refused before it is registered, and so is the same one with its progress elsewhere.
   assert.throws(() => quest("thief", "Testing buttons", 70911, { varpId: 4002 }), /free number/);
   assert.throws(() => quest("thief", "testing BUTTONS", 70911), /free number/);
@@ -149,6 +160,8 @@ test("the journal button opens the quest of its own row, also when a plugin's qu
 });
 
 test("the character picker counts plugins' skills, without a change to the save", () => {
+  const { pluginAliases } = require("../dist/game/cache/PluginAliases");
+  pluginAliases.install(new Map([["skill:original:craft", 59]]));
   const skill = Skill.register({ key: "PICKED", name: "Picked", clientId: 59, combat: { share: 0.5 } });
   const { Skills } = require("../dist/game/content/skill/SkillManager");
   const list = (attributes) => {
@@ -159,7 +172,15 @@ test("the character picker counts plugins' skills, without a change to the save"
     assert.equal(JSON.stringify(save.skills), before);
     return row;
   };
-  const low = list({}), high = list({ "skills:plugin-skills": { PICKED: { level: 0, max: 99, xp: 1 } } });
+  pluginAliases.install(new Map());
+  const row = { level: 0, max: 99, xp: 1 };
+  const old = { PICKED: row, "other:craft": row };
+  const low = list({}), high = list({ "skills:plugin-skills": { "original:craft": row } });
+  assert.equal(list({ "skills:plugin-skills": old }).totalLevel, low.totalLevel);
+  const player = {};
+  PlayerSave.unusedAttributes.set(player, { "skills:plugin-skills": old });
+  const save = Object.assign(new PlayerSave(), { skills: new Skills(), attributes: { "skills:plugin-skills": { ...old, "original:craft": row } } });
+  assert.deepEqual(PlayerSave.takePluginSkills(player, save.withPluginSkills()), { ...old, "original:craft": row });
   assert.equal(high.totalLevel - low.totalLevel, 98);
   assert.ok(high.combatLevel > low.combatLevel);
   assert.ok(skill.getIndex() >= SkillManager.AMOUNT_OF_SKILLS);

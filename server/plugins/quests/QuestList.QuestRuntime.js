@@ -52,6 +52,8 @@ function listQuest(def) {
   if (listed.some(same)) throw new Error(`${def.key}: the quest list has a quest named ${def.name} already`);
   if (!normalize(def.name) || def.name.length > MAX_NAME) throw new Error(`${def.key}: a listed quest needs a name of at most ${MAX_NAME} characters`);
   if (!Number.isInteger(def.varpId) || def.varpId < 0) throw new Error(`${def.key}: a listed quest keeps its progress in a varp of its own (varpId)`);
+  const conflict = listed.find(row => row.varp === def.varpId);
+  if (conflict) throw new Error(`${def.key}: progress varp ${def.varpId} belongs to ${conflict.key}`);
   listed.push(quest);
   if (metadataCache) addRow(metadataCache, quest);
 }

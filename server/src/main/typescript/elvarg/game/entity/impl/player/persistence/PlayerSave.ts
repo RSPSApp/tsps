@@ -126,14 +126,14 @@ export class PlayerSave {
             && Math.abs(this.position.getY() - y) <= PlayerSave.PLACE_RANGE;
     }
 
-    /** Plugins' skills ({@link Skill.register}) by their key: `{ KEY: { level, max, xp } }`. Those of an absent plugin stay. */
+    /** Plugins' skills ({@link Skill.register}) by manifest alias. Keep absent owners and unowned legacy keys untouched. */
     private static readonly PLUGIN_SKILLS_ATTRIBUTE = "skills:plugin-skills";
 
     /** The saved skills with those of plugins in the places they have now. */
     private withPluginSkills(): Skills {
         const saved = (this.attributes?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] ?? {}) as Record<string, any>;
         const { level, maxLevel, experience } = this.skills;
-        for (const [skill, { key }] of Skill.registered()) {
+        for (const [skill, { saveKey: key }] of Skill.registered()) {
             const index = skill.getIndex(), xp = Number(saved[key]?.xp) || 0, max = Number(saved[key]?.max) || 1;
             level[index] = Number(saved[key]?.level ?? max) || 0;
             maxLevel[index] = max;
@@ -146,14 +146,14 @@ export class PlayerSave {
     public maxLevels(): number[] {
         const saved = (this.attributes?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] ?? {}) as Record<string, any>;
         const levels = [...this.skills.maxLevel];
-        for (const [skill, { key }] of Skill.registered()) levels[skill.getIndex()] = Number(saved[key]?.max) || 1;
+        for (const [skill, { saveKey: key }] of Skill.registered()) levels[skill.getIndex()] = Number(saved[key]?.max) || 1;
         return levels;
     }
 
     /** Takes plugins' skills out of a save's lists; what they are by key, or undefined when there is nothing to save. */
     private static takePluginSkills(player: Player, skills: Skills): Record<string, unknown> | undefined {
         const saved: Record<string, unknown> = { ...PlayerSave.unusedAttributes.get(player)?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] as object };
-        for (const [skill, { key }] of Skill.registered()) {
+        for (const [skill, { saveKey: key }] of Skill.registered()) {
             const index = skill.getIndex();
             const row = { level: skills.level[index] ?? 1, max: skills.maxLevel[index] ?? 1, xp: skills.experience[index] ?? 0 };
             if (row.level !== 1 || row.max !== 1 || row.xp !== 0) saved[key] = row;

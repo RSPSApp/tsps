@@ -20,7 +20,7 @@ import { TreeMap } from 'treemap'
 import { PluginManager } from '../plugins/PluginManager';
 import { ServerPerf } from '../util/ServerPerf';
 import { CrossFloor } from "./CrossFloor";
-import { RemoteView } from "./RemoteView";
+import { RemoteView, type ViewTile } from "./RemoteView";
 import { ActiveRegionIndex, ActiveRegionSnapshot } from './ActiveRegionIndex';
 import { ShopManager } from './model/container/shop/ShopManager';
 import { BoatManager } from "./content/sailing/BoatManager";
@@ -1698,7 +1698,9 @@ export class World {
         timed("move_boats", () => {
             BoatManager.tick();
             World.refreshRegionsUnderBoats();
-            if (RemoteView.refresh()) World.wakeRegions();
+            const places: ViewTile[] = [];
+            PluginManager.emitCustomEvent("world:collect-lookouts", { places });
+            if (RemoteView.refresh(places)) World.wakeRegions();
         });
 
         // Owners that did not take a turn this cycle (bot stride) still need their

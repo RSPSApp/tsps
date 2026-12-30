@@ -14,9 +14,23 @@ module.exports = {
   },
   members: true,
   register(api) {
+    api.onCustomEvent("farming:query-content", answerContent);
     api.onCustomEvent("farming:register-crop", require("./farming/Data.Farming").registerCrop);
     require("./farming/Core.Farming").init(api);
     require("./farming/Charcoal.Farming").attach(api); // before Patches, whose login draws what is near
     require("./farming/Patches.Farming").attach(api);
   },
 };
+
+function answerContent(request) {
+  const data = require("./farming/Data.Farming");
+  const patches = require("./farming/Patches.Farming");
+  request.patches = {
+    find: (player, id) => data.CACHE.patches.find(patch => patch.id === id && patches.nearPatch(player, patch)),
+    stateFor: patches.stateFor,
+    syncPatch: patches.syncPatch,
+  };
+  request.patchModel = { resetWillowBranches: require("./farming/Model.Farming").resetWillowBranches };
+  request.herbs = () => [...data.CROPS.values()].filter(crop => crop.type === "HERB")
+    .map(({ seed, produce }) => ({ seed, produce }));
+}

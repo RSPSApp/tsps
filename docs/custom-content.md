@@ -2,7 +2,7 @@
 
 The server can add items, models, NPCs and interfaces that aren't in the OSRS cache. The client
 receives them at login in the `GAMEMODE_DATA` packet and resolves them alongside cache data, so
-a plugin never brings code to the browser. [Architecture](ARCHITECTURE.md#custom-content) explains
+the server package sends only data. Client code belongs in a separate client plugin. [Architecture](ARCHITECTURE.md#custom-content) explains
 the pipeline; this page covers custom items and pets, and [what a plugin can add beyond the
 cache](#skills-quests-and-other-content): skills, quests, crops, orbs and views. What needs its own code in the browser is in a [client plugin](#client-hooks).
 
@@ -277,8 +277,8 @@ An installed plugin can't `require` server files. These are the ways in, each fo
 | Something in the client | [Client content](#client-content) |
 
 `Skill.register({ key, name, clientId, ... })` returns the skill, which is `Skill[key]` from then on.
-Resolve `clientId` with `idOf("frost-king:frostcraft", "skill")`. Never change the save key. A save keeps the skill by its key, also while
-the plugin is away. With an `icon` it's in the skills tab, the total level and the Character Summary.
+Resolve `clientId` with `idOf("frost-king:frostcraft", "skill")`. Keep the manifest alias stable. Saves use `frost-king:frostcraft` even when the numeric ID changes or the plugin is absent.
+Legacy bare keys are preserved without assigning XP to an unknown owner. After verifying ownership, move each old entry under `skills:plugin-skills` to its qualified alias before login, keeping a backup and checking for existing progress. With an `icon` it's in the skills tab, the total level and the Character Summary.
 The other fields are optional: `regenerates`, `combat`, `music`, `unlocks`, `cape` and `guide`
 ([Skill.ts](https://github.com/RSPSApp/tsps/blob/main/server/src/main/typescript/elvarg/game/model/Skill.ts)).
 
@@ -396,10 +396,9 @@ of `core.setSeatedPose`.
 
 ### Views
 
-`core.RemoteView` lets a player see a place without being there. `addLookouts(where)` keeps the world
-awake around the tiles that `where()` returns. `look(player, at, eyes)` sends the player what is near
+`core.RemoteView` lets a player see a place without being there. Use `api.onCustomEvent("world:collect-lookouts", collectLookouts)` and append active tiles to `event.places` each tick to keep those areas awake. `look(player, at, eyes)` sends the player what is near
 `eyes`, with the camera at `at`, until `stopLooking(player)`. A client plugin moves the camera there with the
-`camera` and `view` hooks.
+`cameraFollowTarget` and `remoteView` hooks.
 
 ## Ranks and custom crown sprites
 

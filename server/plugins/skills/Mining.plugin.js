@@ -559,7 +559,7 @@ function getRollMiningLevel(player) {
   const request = { player, boost: 0 };
   pluginApi.emitCustomEvent("mining:level-boost", request);
   return Math.min(MAX_VISIBLE_LEVEL, getMiningLevel(player)) + Math.max(0, Number(request.boost) || 0)
-    + rollBoost(player, Skill.MINING);
+    + rollBoost(pluginApi, player, Skill.MINING);
 }
 
 /** The Wiki skilling success numerator out of 256 for a chart's [low, high] at this level. */
@@ -1513,6 +1513,7 @@ module.exports = {
     return ACTIVE_MINERS.has(player);
   },
   register(api) {
+    api.onCustomEvent("mining:query-rock", answerContent);
     pluginApi = api;
     TaskManager = api.getTaskManager();
     ObjectManager = api.getObjectManager();
@@ -1564,3 +1565,8 @@ module.exports = {
     });
   },
 };
+
+function answerContent(request) {
+  const rock = ROCK_BY_NAME.get(request.name);
+  if (rock) request.rock = { ...rock };
+}

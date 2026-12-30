@@ -156,6 +156,29 @@ test("the development: Hazelmere's arrival plays inside the cutscene and release
   assert.equal(own(f, 13511).length, 1, "Thaerisk respawned at home after the scene");
 });
 
+for (const [name, leave] of [["accepts at the staged tile", false], ["refuses after leaving it", true]]) {
+  test(`the development: Akrisae's Ice Mountain choice ${name}`, async (t) => {
+    const f = actor(t, 340, [2989, 3342, 0]);
+    const akrisae = own(f, 13543)[0];
+    await h.talk(f, akrisae);
+    await readTo(f, "If you want, I can speed things up a bit by teleporting you to Ice Mountain.");
+    await h.continueLine(f);
+    assert.equal(h.shown(f)?.who, "menu");
+    assert.equal(akrisae.isRegistered(), false);
+    h.ticks(f, 12);
+    assert.equal(h.stage(f), 400, "development advanced the castle chapter");
+    assert.equal(f.player.busy(), false, "the scene released the player before choosing");
+    if (leave) f.player.setLocation(new core.Location(2995, 3343, 0));
+    await h.choose(f, "Yes.");
+    h.ticks(f, 12);
+    const tile = f.player.getLocation();
+    assert.deepEqual([tile.getX(), tile.getY(), tile.getZ()], leave ? [2995, 3343, 0] : [3019, 3486, 0]);
+    assert.equal(f.player.getAttribute("while-guthix-sleeps:ice-mountain-teleport") ?? 0, leave ? 0 : 1);
+    assert.equal(h.shown(f), null);
+  });
+}
+
+
 test("the ladder guard: the room camera plays, then the fight starts with the camera back", async (t) => {
   const f = actor(t, 580, [4142, 4854, 1], true);
   if (!own(f, 13566).length) h.spawn(f, 13566, [4143, 4855, 1]);
@@ -171,6 +194,7 @@ test("the ladder guard: the room camera plays, then the fight starts with the ca
   assert.ok(own(f, 13482).length > 0, "Surok revealed for the fight");
   assert.ok(resets(f).length > 0, "camera reset as the fight starts");
 });
+
 
 test("the ladder guard: closing the chat during Surok's intro cannot soft-lock the player", async (t) => {
   const f = actor(t, 580, [4142, 4854, 1], true);

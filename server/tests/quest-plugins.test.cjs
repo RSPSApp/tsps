@@ -13258,7 +13258,7 @@ test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be u
  player.getCombat=()=>({reset:()=>resets++});player.getLocation=()=>new api.core.Location(2990,3342,0);freeToAct(player);
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress});
  const teleport=handlers.custom.get('npc-dialogue:choice'),e={player,npcId:13543,stepId:'wgs-ice-mountain',startedOn:player.getLocation()};
- teleport(e);assert.deepEqual(player.position,[3006,3499,0]);assert.equal(attributes.get('while-guthix-sleeps:ice-mountain-teleport'),1);
+ teleport(e);assert.deepEqual(player.position,[3019,3486,0]);assert.equal(attributes.get('while-guthix-sleeps:ice-mountain-teleport'),1);
  player.position=null;teleport(e);assert.equal(player.position,null);assert.equal(resets,1);
  progress=490;attributes.delete('while-guthix-sleeps:ice-mountain-teleport');teleport(e);assert.equal(player.position,null);
 });

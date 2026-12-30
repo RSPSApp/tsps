@@ -35,6 +35,7 @@ import {
   CREATION_MENU_MAX_QUANTITY,
   CREATION_MENU_LAST_ITEM_ATTRIBUTE,
   creationMenuRemembersLastItem,
+  type SubInterfaceMount,
 } from "./packet/PacketSender";
 import { Equipment } from "../game/model/container/impl/Equipment";
 import { MapRegionReplacementManager } from "../game/collision/MapRegionReplacementManager";
@@ -720,6 +721,8 @@ export class ClientConnection {
   /** Packets received since this player's last turn (see IMMEDIATE_PACKETS). */
   private turnPackets: ClientMessages = [];
   private readonly queuedQuestions = new WeakMap<ClientMessages[number], { serial: number; plainItem: boolean }>();
+  /** The mount a queued interface click was made on: by its turn, the same group can be open anew. */
+  private readonly queuedMounts = new WeakMap<ClientMessages[number], SubInterfaceMount | null>();
   /**
    * A click held while an attack animation stalls the player (Wiki: Animation stall). Only one
    * is kept: the last click made during the lock is the one that runs, on the tick it releases.
@@ -1001,6 +1004,10 @@ export class ClientConnection {
             serial: this.player.getTeleportSerial(),
             plainItem: group === 193 && !this.player.getDialogueManager().isAwaitingAnswer(),
           });
+        }
+        if (group >= 0) {
+          const mounts = this.player.getPacketSender().getOpenSubInterfaces();
+          this.queuedMounts.set(packet, mounts.find((mount) => mount.groupId === group) ?? null);
         }
         this.turnPackets.push(packet);
         continue;
@@ -1328,6 +1335,7 @@ export class ClientConnection {
             action: packet.childIndex,
             groupId: packet.widgetId >>> 16,
             childId: packet.widgetId & 0xffff,
+            clickedMount: this.queuedMounts.get(packet),
             handled: false,
           })) {
             continue;
@@ -1534,6 +1542,7 @@ export class ClientConnection {
                 slot: actionPacket.slot,
                 option: actionPacket.option,
                 subOpId: actionPacket.subOpId,
+                clickedMount: this.queuedMounts.get(packet),
               });
               // A prompt callback may start a new dialogue; do not send this same click to it.
               if (handled) continue;

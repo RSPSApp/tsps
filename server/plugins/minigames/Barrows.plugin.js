@@ -76,7 +76,6 @@ const PUZZLE_ID = 25;
 const PUZZLE_BUTTONS = [12, 14, 16];
 const PUZZLE_SEQUENCE_MODELS = [3, 5, 7];
 const PUZZLE_OPTION_MODELS = [13, 15, 17];
-const GAMEFRAME_OVERLAY_UID = (161 << 16) | 92;
 const CLOSE_INTERFACE_ATTRIBUTE = "interface:close-on-interface-close";
 const POTENTIAL_VARBIT = 463;
 const KILL_COUNT_VARBIT = 464;
@@ -908,16 +907,43 @@ function showRewards(player, rewards) {
 function showPuzzle(player, door) {
   const puzzle = randomInt(0, PUZZLES.length - 1);
   const options = shuffled([0, 1, 2]);
-  session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player) };
-  player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
   const sender = player.getPacketSender();
-  sender.sendSubInterface(GAMEFRAME_OVERLAY_UID, PUZZLE_ID, 0);
+  sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
+  const mount = sender.mountSubInterface(MAIN_MODAL_UID, PUZZLE_ID, 0);
+  if (sender.getSubInterfaceAt(MAIN_MODAL_UID) !== mount) return; // Replaced as it opened.
+  player.setInterfaceId?.(PUZZLE_ID);
+  session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player), mount };
+  player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
   const definition = PUZZLES[puzzle];
   for (let slot = 0; slot < 3; slot++) {
     sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_SEQUENCE_MODELS[slot], definition.sequence[slot]);
     sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_OPTION_MODELS[slot], definition.options[options[slot]]);
     sender.sendInterfaceFlags((PUZZLE_ID << 16) | PUZZLE_BUTTONS[slot], 1 << 1);
   }
+}
+
+function clearPuzzleState(player) {
+  session(player).puzzle = null;
+  if (player.getAttribute(CLOSE_INTERFACE_ATTRIBUTE) === PUZZLE_ID) {
+    player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, null);
+  }
+}
+
+function closePuzzle(player) {
+  clearPuzzleState(player);
+  player.getPacketSender().closeInterface(PUZZLE_ID);
+  if (player.getInterfaceId?.() === PUZZLE_ID) player.setInterfaceId(-1);
+}
+
+function puzzleClosed({ player, interfaceId }) {
+  if (interfaceId === PUZZLE_ID) clearPuzzleState(player);
+}
+
+/** "interface:opened": a window mounted over the puzzle ends it; no "interface:closed" follows a replacement. */
+function puzzleReplaced({ player, targetUid }) {
+  if (targetUid !== MAIN_MODAL_UID || !sessions.get(player)?.puzzle) return;
+  clearPuzzleState(player);
+  if (player.getInterfaceId?.() === PUZZLE_ID) player.setInterfaceId(-1);
 }
 
 function answerPuzzle(event) {
@@ -927,9 +953,9 @@ function answerPuzzle(event) {
   event.handled = true;
   const state = session(player);
   const pending = state.puzzle;
-  state.puzzle = null;
-  player.getPacketSender().closeInterface(PUZZLE_ID);
-  if (!pending || !inTunnels(player) || !pending.from.equals(player.getLocation()) || getRun(player) !== pending.run) return;
+  if (!pending || (event.clickedMount !== undefined && event.clickedMount !== pending.mount)) return;
+  closePuzzle(player);
+  if (!inTunnels(player) || !pending.from.equals(player.getLocation()) || getRun(player) !== pending.run) return;
   if (pending.options[slot] !== 0) {
     randomiseLayout(pending.run);
     syncTunnels(player, pending.run);
@@ -1191,7 +1217,7 @@ function processPlayer({ player }) {
   const state = session(player);
   if (state.puzzle && !state.puzzle.from.equals(player.getLocation())) {
     state.puzzle = null;
-    player.getPacketSender().closeInterface(PUZZLE_ID);
+    closePuzzle(player);
   }
   if (state.dig && --state.dig.ticks <= 0) {
     const dig = state.dig;
@@ -1457,6 +1483,8 @@ module.exports = {
     api.onObjectRoute(routeDoor);
     api.onObjectInteraction(handleObject);
     api.onInterfaceActionClick(answerPuzzle);
+    api.onCustomEvent("interface:closed", puzzleClosed);
+    api.onCustomEvent("interface:opened", puzzleReplaced);
     api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, restoreOverlayAfterWelcome);
     // Mobile skips the welcome screen, so its gameframe is never replaced and
     // this mount survives. Desktop keeps waiting for the Play button, which runs

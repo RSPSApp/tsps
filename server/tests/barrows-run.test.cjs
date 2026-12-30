@@ -79,6 +79,7 @@ before(async () => {
     onPlayerLogout: (fn) => { cleanupPlayer = fn; },
     onPlayerDeath: (fn) => { deathHook = fn; },
     onPlayerDefeated: (fn) => { defeatedHook = fn; },
+    onCustomEvent: (name, fn) => { if (name === "interface:closed" || name === "interface:opened") diaryApi.onCustomEvent(name, fn); },
     emitCustomEvent: (name, request) => diaryApi.emitCustomEvent(name, request),
     // A menu is logged as [title, ...option texts] on its player.
     sendMultiChatboxPrompt: (subject, title, ...rest) => (subject.prompts ??= []).push([title, ...rest.filter((entry) => typeof entry === "string")]),
@@ -102,6 +103,7 @@ function player() {
     sendTypedMessage: (type, text) => sent.spam.push(text),
     sendInterfaceScript: (id, args, _a, _b, inventories) => (sent.scripts.push([id, args]), sent.rewards = inventories ?? sent.rewards),
     sendSubInterface: (...args) => sent.mounts.push(args),
+    mountSubInterface: (...args) => sent.mounts.push(args),
     sendCameraShake: (...shake) => sent.camera.push(shake),
     sendCameraReset: () => sent.camera.push("reset"),
   };
@@ -832,10 +834,15 @@ test("Barrows: the chest room's door says it is puzzle-locked; a solve unlocks i
   assert.ok(door, "a puzzle door side outside the chest room");
   subject.setLocation(outside.clone());
   processPlayer({ player: subject });
+  subject.sent.calls.length = 0;
+  subject.sent.mounts.length = 0;
+  subject.sent.scripts.length = 0;
   useDoor(subject, door);
   assert.ok(subject.sent.spam.includes("The door is locked with a strange puzzle."), subject.sent.spam.join(" | "));
   const pending = session(subject).puzzle;
   assert.ok(pending, "the puzzle is open");
+  assert.deepEqual(subject.sent.scripts.find(([id]) => id === 2524), [2524, [-1, -1]], "toplevel_mainmodal_open before mounting puzzle");
+  assert.deepEqual(subject.sent.mounts.filter(([, id]) => id === 25), [[(161 << 16) | 16, 25, 0]], "barrows_puzzle mounts in mainmodal");
   const slot = pending.options.indexOf(0);
   const queue = core.World.getAddNPCQueue();
   const before = queue.length;
@@ -844,6 +851,8 @@ test("Barrows: the chest room's door says it is puzzle-locked; a solve unlocks i
     answerPuzzle({ player: subject, buttonId: (25 << 16) | [12, 14, 16][slot] });
     assert.ok(subject.sent.messages.includes("You hear the doors' locking mechanism grind open."), subject.sent.messages.join(" | "));
     assert.deepEqual(subject.sent.calls.filter(([key]) => key === "sendSoundEffect").map(([, id]) => id), [37], "with sound 37");
+    assert.deepEqual(subject.sent.calls.find(([key]) => key === "closeInterface"), ["closeInterface", 25]);
+    assert.equal(subject.getAttribute("interface:close-on-interface-close"), null, "close attribute cleared on answer");
     assert.equal(session(subject).crossing, null, "solving it does not cross");
     assert.ok(subject.getLocation().equals(outside));
     useDoor(subject, door);
@@ -851,6 +860,76 @@ test("Barrows: the chest room's door says it is puzzle-locked; a solve unlocks i
   } finally {
     queue.length = before;
   }
+});
+
+// Issue #11565: barrows_puzzle (25) must mount on MAIN_MODAL_UID (161:16), which maps to a valid
+// mainmodal target across all 5 gameframe redirect enums (Fixed 548, Stretch 161, Modern 164,
+// Classic 165, Mobile 601). Mounting on 161:92 (viewport_tracker_back) mapped to -1 in Fixed (548)
+// and was absent from Classic (165), so the client silently dropped the puzzle interface.
+test("Barrows: puzzle modal mounts on mainmodal across every gameframe and closes on wrong answer or moving away (#11565)", () => {
+  const { getTunnelMap, getRun, doorSides, useDoor, answerPuzzle, processPlayer, session, roomAt } = Barrows._test;
+  const openPuzzle = (subject) => {
+    arrive(subject, CHEST_ROOM);
+    const run = getRun(subject);
+    const [door, outside] = getTunnelMap().doors.filter((entry) => entry.varbit === run.puzzleDoor)
+      .flatMap((entry) => doorSides(entry).map((side) => [entry, side]))
+      .find(([, side]) => roomAt(side) !== 4);
+    assert.ok(door, "a puzzle door side outside the chest room");
+    subject.setLocation(outside.clone());
+    processPlayer({ player: subject });
+    subject.sent.calls.length = 0;
+    subject.sent.mounts.length = 0;
+    subject.sent.scripts.length = 0;
+    useDoor(subject, door);
+    return { run, door, outside };
+  };
+
+  // Verify mount target, script order, and cache gameframe pane redirects for all 5 layouts.
+  const subject = player();
+  const { run } = openPuzzle(subject);
+  const puzzleMounts = subject.sent.mounts.filter(([, id]) => id === 25);
+  assert.deepEqual(puzzleMounts, [[(161 << 16) | 16, 25, 0]]);
+  const [targetUid] = puzzleMounts[0];
+  const keys = subject.sent.calls.map(([key]) => key);
+  assert.ok(keys.indexOf("sendInterfaceScript") >= 0 && keys.indexOf("sendInterfaceScript") < keys.indexOf("mountSubInterface"),
+    "toplevel_mainmodal_open sent before the mount");
+  assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceRawModel").length, 6, "3 sequence + 3 option models");
+  assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceFlags").length, 3, "3 clickable option buttons");
+
+  const gameframeRedirects = [
+    ["Fixed (548)", 548, 1129, (548 << 16) | 41],
+    ["Resizable Stretch (161)", 161, 1130, (161 << 16) | 16],
+    ["Resizable Modern (164)", 164, 1131, (164 << 16) | 16],
+    ["Resizable Classic (165)", 165, 1132, (165 << 16) | 14],
+    ["Mobile (601)", 601, 1745, (601 << 16) | 27],
+  ];
+  for (const [label, root, enumId, expected] of gameframeRedirects) {
+    const mapped = core.CacheDefinitions.getEnumValues(enumId).get(targetUid);
+    assert.equal(mapped, expected, `${label}: enum ${enumId} must map target ${targetUid >>> 16}:${targetUid & 0xffff} to ${root}:${expected & 0xffff}`);
+  }
+
+  // Wrong answer closes the puzzle, clears the close attribute, and shifts the layout.
+  const wrongSlot = session(subject).puzzle.options.findIndex((opt) => opt !== 0);
+  subject.sent.calls.length = 0;
+  subject.sent.varbits.clear();
+  answerPuzzle({ player: subject, buttonId: (25 << 16) | [12, 14, 16][wrongSlot] });
+  assert.equal(session(subject).puzzle, null);
+  assert.equal(run.puzzleSolved, false);
+  assert.equal(subject.getAttribute("interface:close-on-interface-close"), null);
+  assert.deepEqual(subject.sent.calls.find(([key]) => key === "closeInterface"), ["closeInterface", 25]);
+  assert.ok(subject.sent.messages.includes("Wrong! The passages shift around you."));
+  for (let id = 469; id <= 484; id++) assert.ok(subject.sent.varbits.has(id), `door varbit ${id} re-synced after wrong answer`);
+
+  // Moving away closes the puzzle and clears session state + close attribute.
+  const walker = player();
+  const { outside } = openPuzzle(walker);
+  assert.ok(session(walker).puzzle);
+  walker.sent.calls.length = 0;
+  walker.setLocation(new Location(outside.getX() + 1, outside.getY(), 0));
+  processPlayer({ player: walker });
+  assert.equal(session(walker).puzzle, null);
+  assert.equal(walker.getAttribute("interface:close-on-interface-close"), null);
+  assert.deepEqual(walker.sent.calls.find(([key]) => key === "closeInterface"), ["closeInterface", 25]);
 });
 
 test("Barrows: a brother met at a tunnel door says nothing; one woken in his crypt or at the chest has his line", () => {
@@ -1190,4 +1269,127 @@ test("Barrows: only the run's own ladder shows, also once the map has reloaded o
   assert.equal(shown.length, 1);
   const [x, y] = shown[0].split(",").map(Number);
   assert.ok(new Location(x, y).getDistance(new Location(3534 + run.exitRoom % 3 * 17, 9712 - Math.floor(run.exitRoom / 3) * 17)) <= 7, "the one in the run's exit room");
+});
+
+test("Barrows: dismissing the puzzle modal via IF_CLOSE, outside click, or mount replacement clears pending state and rejects stale answers", async () => {
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { getTunnelMap, getRun, doorSides, useDoor, answerPuzzle, processPlayer, session, roomAt } = Barrows._test;
+  const MAIN_MODAL_UID = (161 << 16) | 16;
+
+  const makeRealPlayer = () => {
+    const channel = {
+      kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+      send: () => true, close() {}, onData() {}, onError() {}, onClose() {},
+    };
+    const p = new Player(new PlayerSession(channel), CHEST_ROOM.clone());
+    subjects.add(p);
+    p.setUsername("barrows-close");
+    p.setRegistered(true);
+    const conn = new ClientConnection(channel);
+    conn.player = p;
+    return { p, conn };
+  };
+
+  const openRealPuzzle = () => {
+    const { p, conn } = makeRealPlayer();
+    p.setLocation(CHEST_ROOM.clone());
+    processPlayer({ player: p });
+    const run = getRun(p);
+    const [door, outside] = getTunnelMap().doors.filter((entry) => entry.varbit === run.puzzleDoor)
+      .flatMap((entry) => doorSides(entry).map((side) => [entry, side]))
+      .find(([, side]) => roomAt(side) !== 4);
+    assert.ok(door, "puzzle door outside chest room");
+    p.setLocation(outside.clone());
+    processPlayer({ player: p });
+    useDoor(p, door);
+    const pending = session(p).puzzle;
+    assert.ok(pending, "puzzle opened");
+    assert.equal(p.getInterfaceId(), 25);
+    assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN_MODAL_UID), pending.mount);
+    return { p, conn, run, pending, door };
+  };
+
+  // 1. Native IF_CLOSE packet clears pending puzzle and rejects stale correct answer.
+  {
+    const { p, conn, run, pending } = openRealPuzzle();
+    const correctSlot = pending.options.indexOf(0);
+    await conn.dispatch([{ type: "interface_close" }]);
+    conn.processTurnPackets();
+    assert.equal(session(p).puzzle, null, "IF_CLOSE clears pending puzzle");
+    assert.equal(p.getAttribute("interface:close-on-interface-close"), null, "IF_CLOSE clears close attribute");
+    assert.equal(p.getInterfaceId(), -1);
+    assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN_MODAL_UID), undefined);
+    answerPuzzle({ player: p, buttonId: (25 << 16) | [12, 14, 16][correctSlot] });
+    assert.equal(run.puzzleSolved, false, "stale answer after IF_CLOSE must not solve puzzle");
+  }
+
+  // 2. Outside-click / world interaction (closeInterruptibleInterfaces) clears pending puzzle and rejects stale wrong answer.
+  {
+    const { p, run, pending } = openRealPuzzle();
+    const wrongSlot = pending.options.findIndex((o) => o !== 0);
+    const beforeDoor = run.puzzleDoor;
+    p.closeInterruptibleInterfaces();
+    assert.equal(session(p).puzzle, null, "outside-click dismissal clears pending puzzle");
+    assert.equal(p.getAttribute("interface:close-on-interface-close"), null);
+    assert.equal(p.getInterfaceId(), -1);
+    answerPuzzle({ player: p, buttonId: (25 << 16) | [12, 14, 16][wrongSlot] });
+    assert.equal(run.puzzleSolved, false);
+    assert.equal(run.puzzleDoor, beforeDoor, "stale wrong answer after dismissal must not shift layout");
+  }
+
+  // 3. Another window mounted over the puzzle ends it at once: no interface:closed follows a replacement.
+  {
+    const { p, run, pending } = openRealPuzzle();
+    const correctSlot = pending.options.indexOf(0);
+    p.getPacketSender().sendSubInterface(MAIN_MODAL_UID, 155, 0);
+    assert.equal(session(p).puzzle, null, "a replacement clears the pending puzzle");
+    assert.equal(p.getAttribute("interface:close-on-interface-close"), null);
+    answerPuzzle({ player: p, buttonId: (25 << 16) | [12, 14, 16][correctSlot] });
+    assert.equal(run.puzzleSolved, false, "answer against replaced mainmodal mount must not solve puzzle");
+  }
+
+  // 4. Replaced while it opens (an interface:opened listener): the replacement is never taken for the puzzle.
+  {
+    const { p, door } = openRealPuzzle();
+    p.closeInterruptibleInterfaces();
+    const sender = p.getPacketSender();
+    const mount = sender.mountSubInterface.bind(sender);
+    sender.mountSubInterface = (...args) => {
+      const own = mount(...args);
+      if (args[1] === 25) mount(MAIN_MODAL_UID, 155, 0);
+      return own;
+    };
+    useDoor(p, door);
+    assert.equal(sender.getSubInterfaceAt(MAIN_MODAL_UID).groupId, 155);
+    assert.equal(session(p).puzzle, null, "no puzzle is pending behind the replacement");
+    assert.notEqual(p.getInterfaceId(), 25);
+  }
+
+  // 5. An answer queued for one puzzle never answers the next; a fresh one does.
+  {
+    const { p, conn, run, pending, door } = openRealPuzzle();
+    const { PluginManager } = require("../dist/plugins/PluginManager");
+    const click = (slot) => ({
+      type: "widget_action", widgetId: (25 << 16) | [12, 14, 16][slot], groupId: 25, childId: [12, 14, 16][slot], buttonNum: 1,
+    });
+    const real = PluginManager.emitInterfaceActionClick;
+    PluginManager.emitInterfaceActionClick = (event) => (answerPuzzle(event), event.handled);
+    try {
+      await conn.dispatch([click(pending.options.indexOf(0))]);
+      p.closeInterruptibleInterfaces();
+      useDoor(p, door);
+      const fresh = session(p).puzzle;
+      assert.notEqual(fresh.mount, pending.mount);
+      fresh.options = [...pending.options]; // the old click would be right here too
+      conn.processTurnPackets();
+      assert.equal(run.puzzleSolved, false, "the old answer is not taken");
+      assert.equal(session(p).puzzle, fresh, "and the new puzzle stays open");
+      await conn.dispatch([click(fresh.options.indexOf(0))]);
+      conn.processTurnPackets();
+      assert.equal(run.puzzleSolved, true, "a new answer is");
+    } finally {
+      PluginManager.emitInterfaceActionClick = real;
+    }
+  }
 });

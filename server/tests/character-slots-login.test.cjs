@@ -25,6 +25,7 @@ const { SkillManager, Skills } = require('../dist/game/content/skill/SkillManage
 const { MAIN_PROFILE, LEAGUE_PROFILE, HARDCORE_PROFILE, PLAYER_PROFILES, profileStorageKey } = require('../dist/game/entity/impl/player/persistence/PlayerProfile');
 const net = require('../dist/net/NetworkBuilder');
 const { LOGIN_FLAG_CHARACTER_SELECT, LOGIN_TOKENS_ATTRIBUTE, issueLoginToken } = require('../dist/net/login/LoginTokens');
+const { SEARCH_HIDE_PARAM_ATTRIBUTE } = require('../dist/net/protocol/ClientProtocol');
 const Characters = require('../plugins/accounts/Characters.plugin');
 const { createLoginExtension } = require('../plugins/accounts/characters/Login.Characters');
 const picker = require('../plugins/accounts/characters/Picker.Characters');
@@ -199,14 +200,14 @@ function lastResult(channel) {
 }
 
 /** Enters the world without a world: the player list, regions, sailing and plugins are stubbed. */
-async function handshake(t, connection, name) {
+async function handshake(t, connection, name, capabilities = 0) {
   const logins = [];
   t.mock.method(World.getPlayers(), 'add', (p) => { p.setIndex(1); return true; });
   t.mock.method(World, 'refreshActiveRegions', () => {});
   t.mock.method(Sailing, 'onLogin', () => {});
   t.mock.method(PluginManager, 'emitPlayerLogin', (event) => logins.push(event));
   t.mock.method(PluginManager, 'emitCustomEvent', () => {});
-  connection.inject([{ type: 'handshake', name, clientType: 0, capabilities: 0 }]);
+  connection.inject([{ type: 'handshake', name, clientType: 0, capabilities }]);
   await connection.idle();
   return logins;
 }
@@ -229,6 +230,15 @@ test('a first login writes no account until the handshake, and sends no list wit
   assert.ok(Accounts.charactersOf('zezima')[0].lastPlayedAt > 0);
   Accounts.reset();
   assert.deepEqual(Accounts.charactersOf('zezima').map((c) => c.name), ['Zezima'], 'on disk');
+});
+
+test('only a client whose handshake says so is asked to hide an item param in its search', async (t) => {
+  for (const [name, capabilities, expected] of [['Oldclient', 0, false], ['Newclient', 0x2, true]]) {
+    const { connection } = await connect(name, 'pw', 0);
+    await handshake(t, connection, name, capabilities);
+    assert.equal(connection.getPlayer().getAttribute(SEARCH_HIDE_PARAM_ATTRIBUTE) === true, expected, name);
+    t.mock.restoreAll();
+  }
 });
 
 test('a disabled plugin keeps the legacy login exchange after the protocol announcement', async (t) => {

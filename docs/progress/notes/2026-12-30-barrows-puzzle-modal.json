@@ -1,0 +1,45 @@
+{
+  "item": "Minigames/Barrows",
+  "note": "2026-12-30, fix/barrows-puzzle-modal (https://github.com/RSPSApp/tsps/issues/11565): the chest-room door puzzle (group 25) runs toplevel_mainmodal_open (2524, [-1, -1]) and mounts on mainmodal (161:16), which every gameframe maps, instead of 161:92 (-1 in Fixed 548, absent in Resizable Classic 165). A close (IF_CLOSE, outside click) clears the pending puzzle through interface:closed; a window mounted over it sends no interface:closed, so interface:opened clears it. A queued click carries the mount it arrived on (clickedMount), so an answer to one puzzle never answers the next. TSPS sends the model updates after the mount, live before it. Guarded by server/tests/barrows-run.test.cjs. Not verified: browser rendering, a revision 241 replay. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/Barrows.plugin.js",
+    "server/src/main/typescript/elvarg/net/NetworkBuilder.ts",
+    "server/tests/barrows-run.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "arena-mechanics-maze-and-cleanup",
+        "rsprox": [
+          {
+            "id": "3929",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-13",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The chest-room door's puzzle: the locked door opens it with the main modal script (t415), a right answer closes it with synth 37 (t417), and the next click on the door crosses (t418)."
+            ],
+            "excerptRef": "https://rsprox.net/database"
+          },
+          {
+            "id": "rsprox.com:c61d1941a0cd46bf9c81bc24727a0adc",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 621",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The door puzzle (group 25) mounts on the main modal pane, 164:16 in the modern gameframe, after its model updates (t4259), and closes after the answer (t4262)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c61d1941a0cd46bf9c81bc24727a0adc/?from=4258&to=4263#t4259"
+          }
+        ],
+        "uncovered": [
+          "The door puzzle dismissed without an answer, or replaced by another window: no public recording found."
+        ]
+      }
+    ]
+  }
+}

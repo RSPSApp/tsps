@@ -245,6 +245,8 @@ module.exports = function registerPandemoniumQuest(api) {
   const BACK_NO_SPACE_CONDITION_ID = "jS98T4";
   const DEPLOY_NO_SPACE_CONDITION_ID = "XUpDAq";
   const STEVE_NOT_ASKED_CONDITION_ID = "CNjUL8";
+  /** "If the player has not yet sailed with Will and Anne during the quest" (Port master page). */
+  const PORT_MASTER_NOT_SAILED_CONDITION_ID = "C5gkxL";
   const CUP_RECOVERY_NO_SPACE_CONDITION_ID = "43Ms0-";
   const LOST_OLD_CUP_CONDITION_ID = "A7s0Gf";
   const LOST_CUP_CONDITION_ID = "hf2_5G";
@@ -1441,7 +1443,8 @@ module.exports = function registerPandemoniumQuest(api) {
     if (npcId === PORT_MASTER_PANDEMONIUM_NPC_ID) {
       if (stage === STAGE_PANDEMONIUM) return PORT_MASTER_PANDEMONIUM_VARIANT;
       if (stage >= STAGE_CARGO_DELIVERED && stage < STAGE_JIM_DONE) return PORT_MASTER_DONE_VARIANT;
-      return null;
+      if (stage >= STAGE_COMPLETE) return { page: "Port master", variant: "talking-to-the-port-master-after-completing-pandemonium" };
+      return { page: "Port master", variant: "talking-to-the-port-master-before-completing-pandemonium" };
     }
     return null;
   }
@@ -1458,6 +1461,7 @@ module.exports = function registerPandemoniumQuest(api) {
   }
 
   function answerCondition({ player, stepId }) {
+    if (stepId === PORT_MASTER_NOT_SAILED_CONDITION_ID) return quest.getStage(player) < STAGE_BOARDED;
     if (stepId === TOBIAS_GLOVES_CONDITION_ID) return wornKaramjaGloves(player);
     if (stepId === TOBIAS_NO_GLOVES_CONDITION_ID) return !wornKaramjaGloves(player);
     if (ASK_STEVE_FOR_CUP_CONDITION_IDS.has(stepId)) return quest.getStage(player) < STAGE_CUP_GIVEN && !ownsCup(player);

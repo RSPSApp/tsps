@@ -127,7 +127,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const SMOKEY_WELL_ID = ObjectIdentifiers.SMOKEY_WELL;
   const BURNT_CHEST_ID = ObjectIdentifiers.BURNT_CHEST;
   /** The pyramid sarcophagi the capture searched (ticks 9500-9528). */
-  const SARCOPHAGUS_IDS = new Set([ObjectIdentifiers.SARCOPHAGUS, ObjectIdentifiers.SARCOPHAGUS_2, ObjectIdentifiers.SARCOPHAGUS_3]);
+  const SARCOPHAGUS_IDS = new Set([ObjectIdentifiers.SARCOPHAGUS, ObjectIdentifiers.SARCOPHAGUS_2, ObjectIdentifiers.SARCOPHAGUS_3, ObjectIdentifiers.SARCOPHAGUS_4]);
   const SMOKE_GATE_IDS = new Set([6451, 6452]);
   const ICE_GATE_IDS = new Set([ObjectIdentifiers.ICE_GATE, ObjectIdentifiers.ICE_GATE_2]);
   const ICE_PATH_GATE_IDS = new Set([6461, 6462]); // icegate_left/right_small on the ice path
@@ -2714,6 +2714,10 @@ module.exports = function registerDesertTreasureIQuest(api) {
    * "You search the sarcophagus..." then, four ticks on, "You don't find anything interesting."
    */
   function searchSarcophagus({ player }) {
+    if (quest.getStage(player) >= STAGE_COMPLETE) {
+      player.sendMessage("It seems like someone has already looted this Sarcophagus...");
+      return true;
+    }
     player.sendMessage("You search the sarcophagus...");
     dt1.later(player, 4, () => player.sendMessage("You don't find anything interesting."));
     return true;

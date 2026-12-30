@@ -208,6 +208,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     NpcIdentifiers.GLOUGH_7, // 7115
   ]);
   const BONZARA_IDS = new Set([NpcIdentifiers.BONZARA]); // 5284
+  const CARADO_IDS = new Set([1437, 7164, 7165, 7187, 7188]); // final-battle and aa/gs forms, and their parents
   // The MM1 Awowogei is an object (4771) whose Talk-to is driven by this plugin;
   // 5264 is the matching "Awowogei" NPC definition, used as the chathead.
   const AWOWOGEI_OBJECT_ID = ObjectIdentifiers.AWOWOGEI; // 4771
@@ -987,6 +988,14 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     return "chapter-4-talking-to-bonzara";
   }
 
+  function selectCaradoVariant({ npcId, player }) {
+    if (!CARADO_IDS.has(npcId)) return null;
+    if (stageOf(player) < STAGE_COMPLETE) return null;
+    // Monkey Madness II owns Carado once it has started, as with Narnode.
+    if (otherQuestStage(player, "monkey_madness_ii") > 0) return null;
+    return { page: PAGE, variant: "post-quest-carado" };
+  }
+
   /** One selector so register() stays one line per hook. */
   function selectVariant(event) {
     return (
@@ -1010,6 +1019,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       ?? selectMinderVariant(event)
       ?? selectGloughVariant(event)
       ?? selectBonzaraVariant(event)
+      ?? selectCaradoVariant(event)
       ?? null
     );
   }

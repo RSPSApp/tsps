@@ -1,0 +1,19 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-30, branch fix/g17-after-quest-talks-a. After the quest, King Bolren now takes the one-time Arposandra exchange on the first talk and the subsequent variant afterwards (persisted across login), instead of repeating the one-time exchange. Until this quest takes over he keeps his Tree Gnome Village after-quest greeting. Wiki evidence (Transcript:King Bolren); no recording checked. Verified by server/tests/path-of-glouphrie-bolren-postquest.test.cjs and tree-gnome-village-bolren-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
+    "server/tests/path-of-glouphrie-bolren-postquest.test.cjs",
+    "server/tests/tree-gnome-village-bolren-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:King Bolren (Wiki) has the once-after-The-Path-of-Glouphrie and subsequent talks; the lost-amulet replacement was already answered by Tree Gnome Village's plugin."
+      }
+    ]
+  }
+}

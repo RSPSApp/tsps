@@ -265,6 +265,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   const BITS_ATTRIBUTE = "quest.the_path_of_glouphrie.bits";
   const GOLRIE_GREETED_ATTRIBUTE = "quest.the_path_of_glouphrie.golrie-greeted";
+  const BOLREN_POSTQUEST_ATTRIBUTE = "quest.the_path_of_glouphrie.bolren-postquest-greeted";
   const VARBIT_GOLRIE_CHAT = 8463; // roving_golrie_chat
   const LAMPS_ATTRIBUTE = "quest.the_path_of_glouphrie.lamps";
   const REDEEMED_LAMPS_ATTRIBUTE = "quest.the_path_of_glouphrie.redeemed_lamps";
@@ -622,7 +623,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function bolrenVariant(player) {
     const stage = quest.getStage(player);
-    if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-king-bolren-after-the-quest";
+    if (stage >= STAGE_COMPLETE) {
+      return player.getAttribute(BOLREN_POSTQUEST_ATTRIBUTE)
+        ? "standard-dialogue-after-tree-gnome-village-subsequent-dialogue"
+        : "standard-dialogue-after-tree-gnome-village-once-after-the-path-of-glouphrie";
+    }
     if (stage >= STAGE_LONGRAMBLE_MET) {
       return "arbor-incomitata-talking-to-king-bolren-after-talking-to-longramble";
     }
@@ -796,6 +801,14 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         };
       }
       if (event.text !== text) return;
+    }
+    if (npcId === KING_BOLREN_NPC_ID && event.playing?.variant === "standard-dialogue-after-tree-gnome-village-once-after-the-path-of-glouphrie" &&
+        text.includes("Any luck in the quest for Arposandra?")) {
+      // The one-time exchange is only spent once this greeting actually shows (npc-dialogue:line
+      // runs at chain build, so the flag waits for the before hook): closing during the opening
+      // amulet lines keeps the one-time talk for next time.
+      event.before = () => { player.setAttribute(BOLREN_POSTQUEST_ATTRIBUTE, true); };
+      return;
     }
     if (npcId === KING_BOLREN_NPC_ID && text.includes("Did you have a look down in the caves?")) {
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_GOLRIE_TOLD);
@@ -1998,6 +2011,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(GOLRIE_GREETED_ATTRIBUTE);
+  api.persistAttribute(BOLREN_POSTQUEST_ATTRIBUTE);
   api.persistAttribute(LAMPS_ATTRIBUTE);
   api.persistAttribute(REDEEMED_LAMPS_ATTRIBUTE, null);
   api.persistAttribute(MONOLITH_ATTRIBUTE, null);

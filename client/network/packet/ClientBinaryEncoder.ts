@@ -184,6 +184,8 @@ export class ClientBinaryEncoder {
             this.buffer.writeBoolean(false);
         }
         this.buffer.writeByte((clientType ?? 0) & 0xff);
+        // Capability bits: 0x2, the chatbox search takes an item param to hide (openChatboxSearch).
+        this.buffer.writeByte(0x2);
         return this.buffer.toPacket(ClientPacketId.HANDSHAKE);
     }
 

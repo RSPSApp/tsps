@@ -1,0 +1,5 @@
+{
+  "item": "Account types & game modes/Spawn mode",
+  "note": "2026-12-29, branch fix/items-search-hide-lms-copies: the ::items search leaves out the 243 rev 243 items whose param 403 is 1: 242 Last Man Standing copies of real gear and supplies (Dragon defender 23597, Abyssal whip 20405) and the PvP tutorial's supply crate (34643). The real items and the Last Man Standing rewards stay listed, ::item <id> still spawns any id, and the Grand Exchange and ::npcs searches are unchanged. The command chooses the param, and only sends it to a client whose handshake says it takes one; an older client gets the unfiltered search. A server feature with no live OSRS equivalent. Verified by client/tests/item-search.test.ts, client/tests/character-slots-protocol.test.ts, server/tests/agent-mcp-text-prompt.test.cjs and server/tests/character-slots-login.test.cjs, and against the rev 243 cache's item definitions; not opened in a live browser client. Task statuses unchanged.",
+  "implementedIn": ["client/rs/cs2/spawnSearch.ts", "client/tests/item-search.test.ts", "server/tests/agent-mcp-text-prompt.test.cjs"]
+}

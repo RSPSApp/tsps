@@ -11,7 +11,7 @@ import {
     getReplacedChallengeStructIds,
     getStructOverride,
 } from "../../../common/gamemode/GamemodeContentStore";
-import { isNpcSearch, isNpcSearchResult, setNpcSearchResults } from "../spawnSearch";
+import { isNpcSearch, isNpcSearchResult, itemSearchHiddenParam, setNpcSearchResults } from "../spawnSearch";
 import { createTypedArrayFromCode } from "../Cs2ArrayObject";
 import { Opcodes } from "../Opcodes";
 import { SPECIAL_ATTACK_ENUM, customSpecialAttackCost } from "../../../custom/items/CustomSpecialAttacks";
@@ -50,7 +50,13 @@ function itemNameIndex(ctx: HandlerContext): ItemNameIndexEntry[] {
             obj.placeholderTemplate === -1 &&
             obj.noteTemplate === -1
         ) {
-            entries.push({ id, name: obj.name.toLowerCase(), displayName: obj.name, tradable: obj.isTradable === true });
+            entries.push({
+                id,
+                name: obj.name.toLowerCase(),
+                displayName: obj.name,
+                tradable: obj.isTradable === true,
+                params: obj.params,
+            });
         }
     }
     ctx.itemNameIndex = { loader, membersWorld, entries };
@@ -188,10 +194,18 @@ export function registerConfigOps(handlers: HandlerMap): void {
                 setNpcSearchResults(ctx.itemSearchResults);
             } else if (query.length > 0 && ctx.objTypeLoader) {
                 // A tradable-only search (the Grand Exchange) also drops the untradeable variants
-                // that share a real item's name (Abyssal whip 4178, 20405).
+                // that share a real item's name (Abyssal whip 4178, 20405). A server search
+                // can also name an item param whose flagged items it leaves out.
+                const hiddenParam = itemSearchHiddenParam();
                 const matches: ItemNameIndexEntry[] = [];
                 for (const entry of itemNameIndex(ctx)) {
-                    if ((!tradableOnly || entry.tradable) && entry.name.includes(query)) matches.push(entry);
+                    if (
+                        (!tradableOnly || entry.tradable) &&
+                        (hiddenParam === null || entry.params?.get(hiddenParam) !== 1) &&
+                        entry.name.includes(query)
+                    ) {
+                        matches.push(entry);
+                    }
                 }
                 // OSRS returns the matches sorted by item name (capitals before lower case),
                 // which is the order the Grand Exchange search lists them in.

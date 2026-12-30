@@ -1371,7 +1371,7 @@ function fairyRingHouse(request) {
   request.owns = save.owned !== false;
   if (!request.owns) return;
   const { name, region } = Estate.houseLocation(save);
-  Object.assign(request, { location: name, region, built: hasBuilt(save, FAIRY_RING_KEYS), exit: Estate.houseExit(save) });
+  Object.assign(request, { location: name, region, built: hasBuilt(save, FAIRY_RING_KEYS), exit: Estate.houseExit(save), servant: save.servant?.id ?? null });
   const house = houseFor(request.player);
   if (house?.owner === request.player) request.landing = fairyRingLanding(house);
 }

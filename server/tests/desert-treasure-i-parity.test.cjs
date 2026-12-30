@@ -1502,6 +1502,18 @@ test('the sarcophagi: "You search the sarcophagus...", then four ticks on, nothi
   }
 });
 
+test('the sarcophagi after the quest: "It seems like someone has already looted this Sarcophagus..." (rsprox-3017 t2490)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 15);
+  for (const objectId of [6512, 6513, 6514, 6515]) {
+    const event = { player: p, objectId, handled: false };
+    fire(h.objectInteraction, event);
+    assert.equal(event.handled, true);
+    assert.equal(p.messages.at(-1), 'It seems like someone has already looted this Sarcophagus...');
+  }
+});
+
 test('Asgarnia Smith\'s "Read book" opens the Translation Primer and keeps the translation', () => {
   const book = require('../plugins/items/data/reading-books.json').Translation;
   assert.equal(book.title, 'Translation Primer');

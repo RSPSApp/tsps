@@ -18,7 +18,7 @@ const offers = new WeakMap();
 
 module.exports = {
   name: "Timallus",
-  description: "Timallus recoils from spooky and damp eggs.",
+  description: "Timallus reacts to offered eggs and salmon.",
   register(pluginApi) {
     api = pluginApi;
     api.onItemOnNpc((event) => {

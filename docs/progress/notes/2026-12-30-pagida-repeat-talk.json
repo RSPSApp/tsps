@@ -1,18 +1,32 @@
 {
   "item": "Quests/Tale of the Righteous",
-  "note": "2026-12-30, branch fix/g17-quest-uncovered. Pagida, asked again after the prison offer (stage 2 onward), now opens with the recorded line \"I guess you're wanting me to teleport you to the prison again? Be aware that any items left in the prison will be lost.\" (2cb95ba6 t921) and the offer's Yes/No choice, instead of replaying the whole first talk. The first talk at stage 1 is unchanged, and \"Very well, prepare yourself.\" still casts. Verified by server/tests/tale-of-the-righteous-stages.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-30, branch fix/g17-quest-uncovered. Pagida, asked again after the prison offer (stage 2 onward), keeps the greeting and both topics; inside the King Shayzien VII topic she now warns \"I guess you're wanting me to teleport you to the prison again? Be aware that any items left in the prison will be lost.\" (2cb95ba6 t921, chat head 556) and offers the teleport, instead of replaying the whole first talk's lore. The repeat plays through the quest-owned Talk-to path (a steps transform of the first talk), so the generated dialogue dump is untouched. The first talk at stage 1 is unchanged, and \"Very well, prepare yourself.\" still casts. Verified by server/tests/tale-of-the-righteous-stages.test.cjs and tale-of-the-righteous-chat-heads.test.cjs. Task statuses unchanged.",
   "implementedIn": [
-    "server/data/definitions/npc-dialogues.json",
     "server/plugins/quests/quests/TaleOfTheRighteous.Quest.js",
-    "server/tests/tale-of-the-righteous-stages.test.cjs"
+    "server/plugins/quests/data/tale-of-the-righteous-chatheads.json",
+    "server/tests/tale-of-the-righteous-stages.test.cjs",
+    "server/tests/tale-of-the-righteous-chat-heads.test.cjs"
   ],
   "parity": {
     "aspects": [
       {
         "id": "implement-dialogue-branches",
         "state": "unverified",
-        "rsprox": [],
-        "notes": "Recording 2cb95ba6 tick 921 (docs/quests/tale-of-the-righteous/README.md): the repeat line is not in the Wiki transcript. The Yes/No shape after it reuses the first talk's choice."
+        "rsprox": [
+          {
+            "id": "rsprox.com:2cb95ba6b64e4410b2a93b7bb350556b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 333",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Pagida asked again at stage 2+: greeting (t909, head 588), both topics (t914), the King Shayzien VII question chosen (t917), her warning \"I guess you're wanting me to teleport you to the prison again? Be aware that any items left in the prison will be lost.\" (t921, head 556), \"Yes please.\" (t935) and \"Very well, prepare yourself.\" (t941). The No answer is not recorded."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=909&to=946"
+          }
+        ],
+        "notes": "The repeat line is not in the Wiki transcript, so the repeat talk is quest-owned (a steps transform of the first talk) rather than a generated-dump variant. The No line reuses the first talk's \"I'll be here if you change your mind.\"; the recording never declines."
       }
     ]
   }

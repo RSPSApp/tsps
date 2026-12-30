@@ -1,7 +1,7 @@
 "use strict";
 
 // A PvP fighter's prayers: the overhead against the style it sees its opponent fight with (after its
-// profile's reaction delay), an offensive prayer for its own style, Protect Item and Smite by the risk it
+// profile's reaction delay), an offensive prayer for its own style, Protect Item whenever available, Smite by the risk it
 // sees, and a restore potion when its prayer runs low. Clicks are the prayer buttons; a button clicked
 // this tick is remembered so the same tick does not click it twice (the client shows it on the next update).
 
@@ -64,9 +64,16 @@ function only(sdk, state, wanted, group) {
   return pick;
 }
 
-/** Turns every prayer it manages off (the fight is over). */
-function allOff(sdk, state) {
-  for (const id of managed(sdk)) set(sdk, state, id, false);
+function protectItem(sdk, state) {
+  only(sdk, state, [sdk.data.server.prayers.PROTECT_ITEM], []);
+}
+
+/** A fleeing fighter still risks its gear until it gets away. */
+function allOff(sdk, state, keepItem = false) {
+  for (const id of managed(sdk)) {
+    if (keepItem && id === sdk.data.server.prayers.PROTECT_ITEM) continue;
+    set(sdk, state, id, false);
+  }
 }
 
 /** What anyone sees an opponent wear, valued at the Grand Exchange guide price. */
@@ -112,22 +119,13 @@ function foeProtects(sdk, state, foe) {
  * an opponent that protects too, and smites anyone else (with no Smite it keeps its overhead off; its offensive prayer stays).
  */
 function review(sdk, state, foe, profile, { nowMs, smiteOnly = false, smarter = false, force = false }) {
+  protectItem(sdk, state);
   const holdProtection = smarter && !foeProtects(sdk, state, foe);
   if (!force && nowMs < (state.nextPrayerAt ?? 0)) return;
   const me = sdk.client.read.self();
   const { P, overheads, melee, ranged, magic } = prayerIds(sdk);
   const tier = profile.confidenceTier;
   const name = sdk.client.read.name(foe);
-
-  // Protect Item: rolled once per opponent, more likely when carrying something valuable.
-  if (state.protectItemFor !== name) {
-    const carried = [...sdk.client.read.equipment(me), ...sdk.client.read.inventory(me)];
-    const valuable = carried.some((entry) => entry?.id > 0 && (sdk.data.db.itemValue(entry.id)?.guide ?? 0) >= VALUABLE_GEAR_VALUE);
-    state.protectItemFor = name;
-    state.protectItem = Math.random() < (valuable ? 0.5 : 0.4);
-  }
-  if (state.protectItem) only(sdk, state, [P.PROTECT_ITEM], []);
-  else set(sdk, state, P.PROTECT_ITEM, false);
 
   state.nextPrayerAt = nowMs + between(profile.prayerReviewMs.min, profile.prayerReviewMs.max);
   if (tier < 2 && !smiteOnly) return;
@@ -161,4 +159,4 @@ function restore(sdk, profile) {
   return Gear.use(sdk, slot);
 }
 
-module.exports = { review, restore, allOff, managed, set, isOn, seenStyle };
+module.exports = { review, restore, protectItem, allOff, managed, set, isOn, seenStyle };

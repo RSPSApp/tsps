@@ -286,6 +286,7 @@ module.exports = function registerSongOfTheElves(api) {
     "Martha Rehnison": ["Martha Rehnison", "standard-dialogue-after-song-of-the-elves"],
     "Ted Rehnison": ["Ted Rehnison", "standard-dialogue-after-song-of-the-elves"],
     "Milli Rehnison": ["Milli Rehnison", "standard-dialogue-after-song-of-the-elves"],
+    Jethick: ["Jethick", "standard-dialogue-after-getting-rid-of-the-mourners-during-song-of-the-elves"],
   };
   const PLAGUE_CITY_KEY = "plague_city";
   const REQUIRED_QUESTS = [
@@ -789,10 +790,40 @@ module.exports = function registerSongOfTheElves(api) {
     const record = event.pages?.find((candidate) => candidate.page === page);
     return record?.variants?.includes(variant) ? { page, variant } : null;
   }
+  /** Jethick's town-square form in West Ardougne (5312 resolves to it while he is in town);
+   * the Rehnison basement spawn (3983 -> 8806) keeps the resistance talks. */
+  const JETHICK_TOWN_FORM = 8974;
+  const JETHICK_MOURNERS_VARIANT = "standard-dialogue-after-getting-rid-of-the-mourners-during-song-of-the-elves";
+
+  /**
+   * Jethick back in West Ardougne after the insurrection chapters, when the mourners have
+   * been driven out, greets the player as a friend (Wiki: Transcript:Jethick). Plague City's
+   * selector answers before this quest's for him, so Talk-to in town starts his variant
+   * exactly; the basement form and earlier chapters keep their own talks.
+   */
+  function talkJethick(event) {
+    const { player, npc, npcId } = event;
+    if (!player || npcId !== JETHICK_TOWN_FORM || currentChapter(player) < 4) return false;
+    event.handled = true;
+    const request = {
+      player, npc, npcId,
+      variant: { page: "Jethick", variant: JETHICK_MOURNERS_VARIANT },
+      exact: true, handled: false,
+    };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return true;
+  }
+
   function selectVariant(event) {
     const player = event?.player;
     if (!player) return null;
     if (quest.isComplete(player)) return postQuestVariant(event);
+    // Jethick back in West Ardougne after the insurrection chapters (his town form is
+    // hidden while he is with the resistance): the mourners-gone greeting.
+    if (event.npcId === JETHICK_TOWN_FORM && currentChapter(player) >= 4) {
+      const record = event.pages?.find((entry) => entry.page === "Jethick");
+      if (record?.variants?.includes(JETHICK_MOURNERS_VARIANT)) return { page: "Jethick", variant: JETHICK_MOURNERS_VARIANT };
+    }
     // Arvel's own talk after the attack on Lletya (chapter 16 on), on his page.
     if (event.definition?.getName?.() === "Arvel" && currentChapter(player) >= 16) {
       const variant = "during-song-of-the-elves-after-the-attack-on-lletya";
@@ -1617,6 +1648,30 @@ module.exports = function registerSongOfTheElves(api) {
         steps: campElenaSupplySteps(player, option.steps ?? []) }));
       return [copy];
     });
+  }
+
+  /**
+   * Iestin's Prifddinas forms (4556, 4557) are not in the dialogue index: 4556 gets no talk at all and
+   * 4557 none after the quest, though his chapter talks and post-quest talk are on the pages above. His
+   * definition name is null, so the name-keyed Talk-to hooks never reach him; claim Talk-to by id here.
+   */
+  function talkToUnindexedIestin(event) {
+    const { player, npc, definition, clickType } = event;
+    const npcId = npc?.getId?.();
+    // The multinpc bases carry no actions of their own; their forms' first option is Talk-to.
+    if (!player || ![4556, 4557].includes(npcId) || clickType !== 1) return;
+    if (quest.getStage(player) === STAGE.NOT_STARTED) return;
+    if (quest.isComplete(player)) {
+      event.handled = true;
+      const steps = loadTranscripts(api)?.["Lord Iestin Iorwerth"]?.steps;
+      if (steps) api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, steps });
+      return;
+    }
+    const variant = currentChapter(player) === 16 ? "after-the-attack-talking-to-iestin"
+      : currentChapter(player) === 17 ? "preparations-at-the-dwarf-camp-talking-to-iestin" : null;
+    if (!variant) return;
+    event.handled = true;
+    startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
   }
 
   function onTalk(event) {
@@ -4401,6 +4456,7 @@ module.exports = function registerSongOfTheElves(api) {
     },
   });
   api.onNpcDialogueVariant(selectVariant);
+  api.onNpcInteraction("Jethick", { "Talk-to": talkJethick });
   api.onNpcDialogueCondition(fallsInventoryCondition);
   api.onNpcDialogueCondition(preparationCondition);
   // Before the quest's own login hooks, so they run after the scouts' reminder.
@@ -4601,6 +4657,7 @@ module.exports = function registerSongOfTheElves(api) {
   api.onNpcInteraction(onCrwysTreeInteraction);
   api.onNpcsInteraction([...Object.keys(CITIZEN_SUPPORT), "Baker"], { "Talk-to": onTalk });
   api.onAnyNpcInteraction({ "Talk-to": onTalk });
+  api.onBeforeNpcInteraction(talkToUnindexedIestin);
   api.onNpcDeath(handleBattleDeath);
   api.onPlayerDeath(handleQuestPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);

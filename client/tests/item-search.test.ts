@@ -5,6 +5,7 @@ import {
     isNpcSearchResult,
     ITEM_SEARCH_TITLE,
     NPC_SEARCH_TITLE,
+    openChatboxSearch,
     setSpawnSearch,
 } from "../rs/cs2/spawnSearch";
 
@@ -69,7 +70,13 @@ assert.deepEqual(search("dragon defender", false), [12954]);
 assert.deepEqual(search("abyssal whip", false), [4151, 4178, 26482]);
 assert.deepEqual(search("deadman's chest", false), [24189]);
 assert.deepEqual(search("victor's cape", false), [24207]);
-setSpawnSearch(ITEM_SEARCH_TITLE);
+// Script 750 has room for four arguments, so the param to hide never reaches it. An older server sends only the four.
+const packetArgs = [ITEM_SEARCH_TITLE, 0, -1, 0, 403];
+openChatboxSearch(packetArgs);
+assert.deepEqual(packetArgs, [ITEM_SEARCH_TITLE, 0, -1, 0]);
+assert.deepEqual(search("dragon defender", false), [12954]);
+openChatboxSearch(packetArgs);
+assert.deepEqual(packetArgs, [ITEM_SEARCH_TITLE, 0, -1, 0]);
 assert.deepEqual(search("dragon defender", false), [12954, 23597], "nothing is hidden unless the server asks");
 setSpawnSearch(null);
 assert.deepEqual(search("dragon defender", false), [12954, 23597]);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import {
     decodeClientPacket,
+    HANDSHAKE_CAPABILITY_SEARCH_HIDE_PARAM,
     encodeCharacterList,
     encodeCharacterResult,
     encodeWelcome,
@@ -78,7 +79,9 @@ async function checkPluginProtocol(): Promise<void> {
     assert.equal(client.loginState.extension, undefined, "a new primary skips the picker");
     assert.deepEqual(decodeClientPacket(Buffer.from(sent.at(-1)!)), { type: "character_select", name: zezima.name });
     handleAuthTickMessage({ type: "character_result", payload: { ok: true, code: 0, message: "" } });
-    assert.equal(decodeClientPacket(Buffer.from(sent.at(-1)!)).type, "handshake");
+    const handshake: any = decodeClientPacket(Buffer.from(sent.at(-1)!));
+    assert.equal(handshake.type, "handshake");
+    assert.equal(handshake.capabilities, HANDSHAKE_CAPABILITY_SEARCH_HIDE_PARAM, "says its item search can hide a param");
 
     plugin.loginAttempt();
     plugin.beforeLoginHandshake(() => fallback++);

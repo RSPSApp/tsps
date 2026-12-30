@@ -131,8 +131,12 @@ test("the ::items search stays a search after a pick, until it is closed", async
   const sendInterfaceScript = sender.sendInterfaceScript;
   sender.sendInterfaceScript = function (id, args) { scripts.push([id, args]); return sendInterfaceScript.apply(this, arguments); };
   AdminCommands._test.itemSearchCommand({ player });
-  // The fifth argument asks the client to hide items flagged by param 403, the Last Man Standing copies.
-  assert.deepEqual(scripts, [[750, ["Item Search", 0, -1, 0, 403]]]);
+  // Script 750 on an older client fails on a fifth argument, so only a client that says it takes one is asked to hide
+  // the items flagged by param 403, the Last Man Standing copies.
+  assert.deepEqual(scripts.pop(), [750, ["Item Search", 0, -1, 0]]);
+  player.setAttribute(core.SEARCH_HIDE_PARAM_ATTRIBUTE, true);
+  AdminCommands._test.itemSearchCommand({ player });
+  assert.deepEqual(scripts.pop(), [750, ["Item Search", 0, -1, 0, 403]]);
   await settled();
   const box = await call("dialogue");
   assert.deepEqual([box.kind, box.search, box.question], ["search", "item", "Item Search"]);

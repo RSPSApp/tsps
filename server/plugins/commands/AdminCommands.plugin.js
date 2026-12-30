@@ -535,7 +535,10 @@ function spawnSearchedNpc(player, id, amount) {
 }
 
 function itemSearchCommand({ player }) {
-  openSpawnSearch(player, ITEM_SEARCH_TITLE, (id, amount) => spawnSearchedItem(player, id, amount), [LMS_COPY_PARAM]);
+  // An older client passes the extra argument on to the script, which then fails: it gets the unfiltered search.
+  const canHide = player.getAttribute(PluginManager.getCoreApi().SEARCH_HIDE_PARAM_ATTRIBUTE) === true;
+  openSpawnSearch(player, ITEM_SEARCH_TITLE, (id, amount) => spawnSearchedItem(player, id, amount),
+    canHide ? [LMS_COPY_PARAM] : []);
   return true;
 }
 

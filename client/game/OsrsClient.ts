@@ -259,7 +259,7 @@ import { FriendLoginUpdates, friendLoginNoticesShown } from "./chat/FriendLoginU
 import { Cs2Vm, ScriptArgMagic, type ScriptEvent, createScriptEvent } from "../rs/cs2/Cs2Vm";
 import { minMenuSnapshot } from "../rs/cs2/minimenu";
 import { orderSocialSnapshot } from "../rs/cs2/SocialSort";
-import { setSpawnSearch } from "../rs/cs2/spawnSearch";
+import { openChatboxSearch, setSpawnSearch } from "../rs/cs2/spawnSearch";
 import { Opcodes as Cs2Opcodes } from "../rs/cs2/Opcodes";
 import { BitmapFont } from "../rs/font/BitmapFont";
 import { breakTextLines } from "../rs/font/breakTextLines";
@@ -3508,8 +3508,7 @@ export class OsrsClient {
                     }
                     console.log(`[OsrsClient] run_script: scriptId=${scriptId}, args=`, args);
                     if (scriptId === SCRIPT_CHATBOX_SEARCH) {
-                        // A fifth argument is the item param the search hides; the script itself takes four.
-                        setSpawnSearch(args[0], args.splice(4)[0]);
+                        openChatboxSearch(args);
                     } else if (scriptId === SCRIPT_CHATBOX_SEARCH_CLOSE) {
                         setSpawnSearch(null);
                     }

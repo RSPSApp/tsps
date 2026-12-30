@@ -24,6 +24,11 @@ export function setSpawnSearch(title: unknown, hideParam?: unknown): void {
     hiddenParam = mode === "item" && typeof hideParam === "number" ? hideParam : null;
 }
 
+/** Takes script 750's arguments. A fifth is the item param to hide: removed here, as the script has room for four. */
+export function openChatboxSearch(args: unknown[]): void {
+    setSpawnSearch(args[0], args.splice(4)[0]);
+}
+
 export function itemSearchHiddenParam(): number | null {
     return hiddenParam;
 }

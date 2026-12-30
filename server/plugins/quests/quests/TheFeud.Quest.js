@@ -140,9 +140,38 @@ module.exports = function registerTheFeudQuest(api) {
     if (quest.isStarted(player) && !quest.isComplete(player)) state.set(player, "usedSauce", 1);
   }
 
+  // Pollnivneach residents whose dump pages have a first and a subsequent talk
+  // (Transcript:Cassim, Transcript:Ali the Tea Seller): after his first talk each
+  // strikes up the subsequent one, and Cassim's tea topic waits until the player
+  // has spoken to Ali (the dump's condition on that topic in both of his variants).
+  const ALI_TEA_SELLER_NPC_ID = 12102; // Ali the Tea Seller, south Pollnivneach
+  const CASSIM_NPC_ID = 12104; // Cassim, east Pollnivneach
+  const CASSIM_HEARD_ATTRIBUTE = "the-feud:cassim-heard";
+  const TEA_SELLER_HEARD_ATTRIBUTE = "the-feud:ali-tea-seller-heard";
+  const CASSIM_GREETING = "Greetings! I'm Cassim. Welcome to my home.";
+  const TEA_SELLER_GREETING = "Welcome! I'm Ali, and this is my tea shop! Is there anything I can do for you today?";
+
+  function cassimAliVariant({ player, npcId }) {
+    if (npcId === CASSIM_NPC_ID) return player.getAttribute(CASSIM_HEARD_ATTRIBUTE) ? "standard-dialogue-subsequent-dialogue" : null;
+    if (npcId === ALI_TEA_SELLER_NPC_ID) return player.getAttribute(TEA_SELLER_HEARD_ATTRIBUTE) ? "standard-dialogue-subsequent-dialogue" : null;
+    return null;
+  }
+
+  function cassimAliCondition({ player, npcId, text }) {
+    if (npcId !== CASSIM_NPC_ID || text !== "After talking to Ali the Tea Seller:") return null;
+    return !!player.getAttribute(TEA_SELLER_HEARD_ATTRIBUTE);
+  }
+
+  function cassimAliHeard({ player, npcId, text }) {
+    if (npcId === CASSIM_NPC_ID && text === CASSIM_GREETING) player.setAttribute(CASSIM_HEARD_ATTRIBUTE, 1);
+    else if (npcId === ALI_TEA_SELLER_NPC_ID && text === TEA_SELLER_GREETING) player.setAttribute(TEA_SELLER_HEARD_ATTRIBUTE, 1);
+  }
+
   for (const { attribute } of Object.values(FIELDS)) api.persistAttribute(attribute, 0);
   for (const key of Object.values(LEGACY)) api.persistAttribute(key);
   api.persistAttribute(SAVE_VERSION_ATTRIBUTE, 0);
+  api.persistAttribute(CASSIM_HEARD_ATTRIBUTE, 0);
+  api.persistAttribute(TEA_SELLER_HEARD_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: KEY,
@@ -169,6 +198,9 @@ module.exports = function registerTheFeudQuest(api) {
   stay.holdAll();
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onCustomEvent("ugthanki-dung:sauce-poured", saucePoured);
+  api.onNpcDialogueVariant(cassimAliVariant);
+  api.onNpcDialogueCondition(cassimAliCondition);
+  api.onCustomEvent("npc-dialogue:line", cassimAliHeard);
   api.onNpcInteraction("Ali Morrisane", { "Talk-to": talk.aliMorrisane });
   api.onNpcsInteraction(["Drunken Ali", "Jalal the Drunk"], { "Talk-to": talk.drunkenAli });
   api.onNpcsInteraction(["Ali the Barman", "Ali The barman", "Faisal the Barman"], { "Talk-to": talk.barman });

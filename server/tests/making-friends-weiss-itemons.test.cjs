@@ -58,6 +58,20 @@ test("using Basalt on Snowflake after the quest notes it all", async (t) => {
   assert.equal(f.player.getInventory().getAmount(22604), 2);
 });
 
+test("using goat dung on Snowflake after the quest is refused", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const stage = h.quest().completionValue;
+  const f = h.actor(t, { at: SNOWFLAKE_SPOT, stage, done: ["lost_city", "nature_spirit", "fremennik_trials", "giant_dwarf"] });
+  const npc = h.spawn(f, SNOWFLAKE, SNOWFLAKE_TILE);
+  f.player.getInventory().add(new h.core.Item(I.GOAT_DUNG, 1));
+  const slot = f.player.getInventory().getSlotForItemId(I.GOAT_DUNG);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: I.GOAT_DUNG, slot, widgetId: 149 << 16 });
+  h.ticks(f, 5);
+  const shownText = f.messages.map((m) => m.text).join(" | ");
+  assert.ok(shownText.includes("I do not need more poo in a bucket from you."), shownText);
+  assert.equal(f.player.getInventory().getAmount(I.GOAT_DUNG), 1);
+});
+
 test("using a bucket on Goat Poo gets his joke", async (t) => {
   const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.BUCKET });
   assert.ok(lines.some((line) => line.includes("go find goat pen")), JSON.stringify(lines));

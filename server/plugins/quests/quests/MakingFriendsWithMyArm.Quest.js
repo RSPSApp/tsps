@@ -907,6 +907,12 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     const { player, itemId } = event;
     const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
     if (!player || event.handled || !SNOWFLAKE_NPC_IDS.has(npcId) || !quest.isComplete(player)) return;
+    if (itemId === ItemIdentifiers.GOAT_DUNG) {
+      event.handled = true;
+      startTranscript(api, player, npcId, "Snowflake", "when-using-goat-dung-on-her",
+        (steps) => steps.map((step) => step.type === "message" ? { ...step, box: { statement: true } } : step));
+      return;
+    }
     if (itemId !== BASALT_ITEM_ID) return;
     const inventory = player.getInventory();
     const amount = inventory.getAmount(itemId);

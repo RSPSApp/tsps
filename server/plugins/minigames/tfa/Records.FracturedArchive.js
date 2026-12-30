@@ -393,7 +393,8 @@ module.exports = function registerRecords(api) {
       ? "using-items-on-the-record-keeper-archivist-s-folio"
       : livingRecord.includes(itemId) ? "using-items-on-the-record-keeper-any-living-record"
       : hornOfBran.includes(itemId) ? "using-items-on-the-record-keeper-horn-of-bran"
-      : studyItems.includes(itemId) ? STUDY_SLUG : null;
+      : studyItems.includes(itemId) ? STUDY_SLUG
+      : "using-items-on-the-record-keeper-other-items";
     if (!variant) return;
     const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
     event.handled = startTranscript(api, player, npcId, RECORD_KEEPER,

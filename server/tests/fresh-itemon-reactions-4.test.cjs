@@ -117,6 +117,12 @@ test("showing the Record Keeper an Obligator lets him study it, item kept", asyn
   assert.equal(f.player.getInventory().getAmount(34715), 1);
 });
 
+test("showing the Record Keeper anything else draws his indifference, item kept", async (t) => {
+  const { f, lines } = await useItem(t, 16692, 995);
+  assert.ok(lines.some((line) => /And what should I do with that\?|Nothing that concerns you\.|That's nice\./.test(line)), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(995), 1);
+});
+
 test("declining Watson's exchange keeps the book", async (t) => {
   const watsonScroll = h.core.CacheDefinitions.getObjId("teleportscroll_watson");
   const { f, lines } = await useItem(t, 7303, 21389, { picks: ["Don't exchange the book"] });

@@ -1,0 +1,5 @@
+{
+  "item": "Weapons & equipment/Axes",
+  "note": "2026-12-30, branch fix/crystal-felling-axe-requirement: active and inactive crystal felling axes (28220 and 28223) now require Song of the Elves to equip or to be selected for chopping with the quest equipment requirements enabled, including axes stored with a canoe station assistant. The Axe table footnote lists the quest and 50 Agility to use (https://oldschool.runescape.wiki/w/Axe?oldid=15358360). The individual item page lists skill requirements without naming the quest. Verified by server/tests/felling-axe-requirements.test.cjs and server/tests/crystal-tools-carried.test.cjs with native equip and real carried/equipped axe selection. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/data/quest-equipment.json", "server/tests/crystal-tools-carried.test.cjs"]
+}

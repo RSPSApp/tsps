@@ -23,7 +23,7 @@ function core() {
   };
 }
 
-test("Akrisae's teleport still works after the development scene replaced him", () => {
+test("Akrisae's teleport refuses an unrelated despawn during the talk", () => {
   const events = new Map();
   const c = core();
   const api = {
@@ -53,12 +53,13 @@ test("Akrisae's teleport still works after the development scene replaced him", 
     getMovementQueue: () => ({ getMobilityIgnoringFreeze: () => ({ canMove: () => true, sendMessage() {} }) }),
     moveTo(location) { position = [location.getX(), location.getY(), location.getZ()]; },
   };
-  // The development scene removed the Akrisae this talk began with and moved the player.
+  // This NPC disappeared without the development scene moving the dialogue.
   const gone = { isRegistered: () => false, getLocation: () => new c.Location(2989, 3342, 0), getSize: () => 1 };
   const choice = events.get("npc-dialogue:choice").at(-1);
   const event = { player, npc: gone, npcId: 13543, stepId: "wgs-ice-mountain", startedOn: new c.Location(2989, 3341, 0) };
   choice(event);
-  assert.deepEqual(position, [3006, 3499, 0]);
-  assert.equal(attributes.get("while-guthix-sleeps:ice-mountain-teleport"), 1);
-  assert.equal(resets, 1);
+  assert.equal(event.end, true);
+  assert.equal(position, null);
+  assert.equal(attributes.has("while-guthix-sleeps:ice-mountain-teleport"), false);
+  assert.equal(resets, 0);
 });

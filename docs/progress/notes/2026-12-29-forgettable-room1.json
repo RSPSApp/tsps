@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Forgettable Tale...",
-  "note": "2026-12-29, branch fix/forgettable-room1: going back from the listening room to Room 1 leaves Room 1's box and cart usable. Verified by server/tests/forgettable-tale-listening-room-return.test.cjs; no rendered client was checked. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/forgettable-tale-listening-room-return.test.cjs"
-  ]
-}

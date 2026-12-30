@@ -734,12 +734,21 @@ function applyPreset(player, preset, { server = false } = {}) {
     sender.sendMessage(busyText);
     return false;
   }
-  // The gear goes straight into the slots below: each piece must pass what wearing it would (duel rules, minigame
-  // and quest gear, members items). Checked before anything is banked or cleared.
-  for (const item of server ? [] : preset.getEquipment() ?? []) {
+  // The load replaces all slots. Pairing rules need the gear that will remain, while account,
+  // area and quest rules must still see the actual player before anything is banked or cleared.
+  const wearer = presetWearer(preset);
+  const equipment = server ? [] : preset.getEquipment() ?? [];
+  const equipped = new Array(Math.max(...EQUIPMENT_SLOTS) + 1).fill(null);
+  for (const item of equipment) {
     if (!isValidItem(item)) continue;
     const slot = equipmentSlotOf(item.getId());
-    if (slot >= 0 && PluginManager.emitCanEquip(player, slot, item) === false) {
+    if (slot >= 0 && EquipmentRequirements.meets(wearer, item.getDefinition())) equipped[slot] = item;
+  }
+  const equipmentIds = Object.freeze(equipped.map((item) => item?.getId() ?? -1));
+  for (const item of equipment) {
+    if (!isValidItem(item)) continue;
+    const slot = equipmentSlotOf(item.getId());
+    if (slot >= 0 && PluginManager.emitCanEquip(player, slot, item, false, equipmentIds) === false) {
       sender.sendMessage(`You can't wear the ${item.getDefinition().getName()} here.`);
       return false;
     }
@@ -758,11 +767,13 @@ function applyPreset(player, preset, { server = false } = {}) {
   // banked or cleared, so a preset you cannot yet afford is a no-op instead of a wipe.
   const nonSpawnableRequirements = [];
   if (!preset.getIsGlobal()) {
-    for (const item of [...(preset.getInventory() ?? []), ...(preset.getEquipment() ?? [])]) {
+    const inventory = preset.getInventory() ?? [];
+    for (const item of [...inventory, ...(preset.getEquipment() ?? [])]) {
       if (!isValidItem(item) || isSpawnable(item.getId())) {
         continue;
       }
-      nonSpawnableRequirements.push(item);
+      // Check ownership for the entire preset, but only take copies that have a destination.
+      if (server || inventory.includes(item) || equipped.includes(item)) nonSpawnableRequirements.push(item);
 
       // Only real copies count: the preset's own spawned copies are wiped below, not banked, so counting them let a
       // custom preset take nothing from the bank and spawn a plain copy (free preset items became tradeable ones).
@@ -844,7 +855,6 @@ function applyPreset(player, preset, { server = false } = {}) {
     player.getInventory().addItem(next);
   }
 
-  const wearer = presetWearer(preset);
   for (const item of preset.getEquipment() ?? []) {
     const next = spawnTaken(item);
     if (!next) {
@@ -862,7 +872,7 @@ function applyPreset(player, preset, { server = false } = {}) {
       );
       continue;
     }
-    player.getEquipment().setItem(slot, next);
+    if (server || equipped[slot] === item) player.getEquipment().setItem(slot, next);
   }
   for (const part of extraParts) {
     if (player.getInventory().getAddableAmount(part) >= part.getAmount()) player.getInventory().addItem(part);

@@ -755,14 +755,16 @@ module.exports = function registerSheepHerderQuest(api) {
    * only answers whether an item may go on; a later hook can still refuse the jacket.
    */
   function canEquipSuit(event) {
-    const { player, slot, item } = event;
+    const { player, slot, item, equipmentIds } = event;
     if (event.allow === false) return;
-    if (slot === Equipment.HANDS_SLOT && wornId(player, Equipment.BODY_SLOT) === JACKET_ITEM_ID) {
+    if (equipmentIds && equipmentIds[slot] !== item.getId()) return;
+    if (slot === Equipment.HANDS_SLOT && (equipmentIds?.[Equipment.BODY_SLOT] ?? wornId(player, Equipment.BODY_SLOT)) === JACKET_ITEM_ID) {
       player.sendMessage("You can't wear those on top of this protective jacket.");
       event.allow = false;
       return;
     }
-    if (item?.getId?.() !== JACKET_ITEM_ID) return;
+    // Only an individual Wear moves the old gloves into the current pack.
+    if (equipmentIds || item?.getId?.() !== JACKET_ITEM_ID) return;
     if (wornId(player, Equipment.HANDS_SLOT) > 0 && player.getInventory().getFreeSlots() < 1) {
       player.sendMessage("You should empty your hands first.");
       event.allow = false;

@@ -1310,7 +1310,11 @@ module.exports = function registerARuffSituationQuest(api) {
     { id: SHELTER_MULTIS.RUMI, x: 3039, y: 3457, wanderRadius: 2 },
   ];
   function atStartup() {
-    for (const spawn of SHELTER) api.spawnNpc({ ...spawn, z: 0 });
+    for (const spawn of SHELTER) {
+      const npc = api.spawnNpc({ ...spawn, z: 0 });
+      // The player speaks first when adopting. Chase must not walk out of range before replying.
+      if (spawn.id === SHELTER_MULTIS.CHASE) npc?.setFlag(api.core.NPC.HELD_WHEN_SPOKEN_TO_FLAG);
+    }
   }
 
   function grantReward(player) {

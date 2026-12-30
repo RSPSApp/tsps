@@ -1,0 +1,86 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-29, The Lovakengj list now sets busy on the next tick. Selection restores chat and fades, sound 1112 follows at +2, arrival at +3, return fade and busy release at +4, close at +6 (rsprox.com fbaa54ea908c4aa683981e972b6369d3 t44-55). Same-station refusal holds busy through chat. Inventory interruption restores chat after list close. Tested in server/tests/lovakengj-minecart-menu.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f50eb36166894230abe631b280b972ee",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t9997-10009 paid menu and ride to Mount Quidamortem, selection t10003."
+            ]
+          },
+          {
+            "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 490",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t44-55 free menu and ride to Shayzien East, selection t49."
+            ]
+          },
+          {
+            "id": "rsprox.com:8292afa5a81342a999bd711229848baf",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t114-123 free ride to Port Piscarilius, selection t117."
+            ]
+          },
+          {
+            "id": "rsprox.com:9405d6837b8244138374f753124a1f84",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 322",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t6378-6390 free ride to Port Piscarilius, selection t6384."
+            ]
+          },
+          {
+            "id": "rsprox.com:68af9cfd89fc42c7ba5ec91a8eedd215",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-16",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t6174-6177 and t6205-6208 restore chat (2158), open refusal 231 and close the list. Busy remains set until the refusal closes."
+            ]
+          },
+          {
+            "id": "rsprox.com:4bbd86b7a66f4eca88f06a02cae7c9a8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 343",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t9430 list 187 survives Inventory stone 164:55 at t9434. Drinking 12625 at t9436 clears busy, closes the main and runs 2158."
+            ]
+          }
+        ],
+        "notes": "The four completed rides show busy 12393 one tick after the list until +4, 2158 on selection, 174:4 and 948 with 303:5 and 2249 at +0/+4, minimap state 2 at +1 and 0 at +4, sound 1112 delay 5 at +2, arrival +3 and close +6. Foreign layers and later busy writes take precedence by design.",
+        "removeUncovered": [
+          "Selection between layouts 187 and 947, busy timing, ride effects, fare timing and landing tiles remain open."
+        ],
+        "uncovered": [
+          "Layout selection (187 or 947), exact landing tiles, separate minimap toggle, tracking varp 4513, area music and energy timing remain unverified or differ."
+        ]
+      }
+    ]
+  }
+}

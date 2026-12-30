@@ -67,7 +67,14 @@ function standardChance(energy) {
   return Math.max(0, Math.min(1, energy / Shared.MAX_ENERGY)) ** STANDARD_FALLOFF;
 }
 
+function protectedFromCold(player) {
+  const event = { player, protected: false };
+  Shared.api()?.emitCustomEvent?.("wintertodt:cold", event);
+  return event.protected;
+}
+
 function standardAttack(player, ctx) {
+  if (protectedFromCold(player)) return;
   player.__wintertodtColdAt = player.__wintertodtTick;
   // rsprox_transcripts/233/03254 and 03262 (53 times) + rev 241-243 captures (10/10 across 5 recordings):
   // spam message and fletch/feed interruption on tick +0, warmth deduction + hitsplat on tick +1.
@@ -108,7 +115,7 @@ function smallBrazierAttack(index, ctx) {
     ctx.broadcast();
     for (const player of ctx.players()) {
       if (Shared.actionOf(player) !== `feed:${index}`) continue;
-      Shared.stopAction(player);
+      if (!protectedFromCold(player)) Shared.stopAction(player);
       player.sendMessage(GONE_OUT_MESSAGE);
     }
   });
@@ -132,7 +139,7 @@ function largeBrazierAttack(index, ctx) {
     Effects.areaSound(Shared.SOUND.BRAZIER_BREAK, c.corner.brazier, BRAZIER_SOUND_RADIUS);
     ctx.broadcast();
     for (const player of ctx.players()) {
-      if (Shared.distance(player.getLocation(), centre) > 2) continue;
+      if (Shared.distance(player.getLocation(), centre) > 2 || protectedFromCold(player)) continue;
       if (Shared.actionOf(player) === `feed:${index}`) Shared.stopAction(player);
       Warmth.hurt(player, "brazier", SHRAPNEL_MESSAGE);
     }
@@ -224,7 +231,7 @@ function areaAttack(target, ctx) {
     if (!ctx.isActive()) return;
     tiles.forEach((tile, i) => Effects.tempLoc(i === 0 ? Shared.OBJECT.ICICLE : Shared.OBJECT.SNOW, tile, Math.floor(random() * 4), 7));
     for (const player of ctx.players()) {
-      if (onTiles(player, marked)) Warmth.hurt(player, "area", AREA_MESSAGE);
+      if (onTiles(player, marked) && !protectedFromCold(player)) Warmth.hurt(player, "area", AREA_MESSAGE);
     }
     Corners.state.forEach((c, index) => {
       if (marked.some((tile) => tile.x === c.corner.pyromancer.x && tile.y === c.corner.pyromancer.y)) {

@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-30, branch fix/eblis-signet-dialogue. After Desert Treasure I, Eblis now gives the Ancient signet before the staff purchase, both directly and after declining his offer. The existing checks for a carried signet and a full pack apply to both routes. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureI.Quest.js",
+    "server/tests/eblis-after-staff.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Desert Treasure I (Wiki revision 15343078) shows the symbols option in both post-quest menus and the signet handover. The full-pack and already-carried replies follow the existing post-purchase behavior. Their live wording remains unverified."
+      }
+    ]
+  }
+}

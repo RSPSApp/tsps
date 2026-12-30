@@ -1,8 +1,0 @@
-{
-  "item": "Quests/While Guthix Sleeps",
-  "note": "2026-12-29, branch fix/while-guthix-sleeps-launderer-postquest: after While Guthix Sleeps is complete (stage 900), the Khazard Launderer (13516 at (2564, 3172, 0)) plays his own page's after-quest talk ('Hello again. Do you need anything? ... Well in that case, all the best.', Transcript:Khazard Launderer 'standard-dialogue-after-while-guthix-sleeps') via a completion branch in his Talk-to handler, instead of the standard washing-service talk. Mid-quest (stages 40-199) he still plays the shirt-exchange variants; before starting he gives the standard talk (control test). Wiki transcript evidence only; the local capture database was grepped for 'Well in that case, all the best' and contains none. One NPC only; the implement-dialogue-branches aspect stays unverified.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WhileGuthixSleeps.Quest.js",
-    "server/tests/while-guthix-sleeps-launderer-postquest.test.cjs"
-  ]
-}

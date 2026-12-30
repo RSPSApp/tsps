@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Leagues I - Twisted",
+  "note": "2026-12-28, branch feat/twisted-league-gameplay: Added 495 objectives, including six unavailable favour and Architectural Alliance tasks, and 15 relic choices. League task and relic tests cover repeat login, gameplay events and permanent choices. See server/docs/leagues.md for Wiki attribution and modern substitutes. Historical region limits, starting stats, assignment weights, retired task policy and full live parity remain open. No launch-era capture verified. 2026-12-29, PR #11683 (https://github.com/RSPSApp/tsps/pull/11683) uses the shared task generator, trigger overlay and relic data. Regression tests cover unnoted bank deposits through the operator and cart, retained Konar assignment locations and the brazier message for protected feeders. Twisted and Trailblazer now use the same earlier-tier check for both the relic screen and confirmation. server/tests/league-relics.test.cjs covers skipped tiers and existing picks with gaps.",
+  "implementedIn": [
+    "server/plugins/modes/league/Twisted.LeagueMode.js",
+    "server/plugins/modes/leaguerelics/Twisted.LeagueRelics.js",
+    "server/plugins/modes/leaguetasks/Twisted.LeagueTasks.js"
+  ]
+}

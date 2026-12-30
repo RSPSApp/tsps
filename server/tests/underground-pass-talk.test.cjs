@@ -30,11 +30,12 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, who, stage, { bits = 0, free = 28, done = ["biohazard"], ranged = 60, spawn = SPAWN[who] } = {}) {
+function actor(t, who, stage, { bits = 0, free = 28, done = ["biohazard"], ranged = 60, thieving = 50, agility = 73, combat = 75, spawn = SPAWN[who] } = {}) {
   const [x, y, z] = AT[who];
   const f = h.actor(t, { stage, at: [x + 1, y, z], done, attributes: { [BITS]: bits, "quest.underground_pass.schema": 1 } });
   const skills = f.player.getSkillManager();
-  for (const [skill, value] of [[Skill.RANGED, ranged], [Skill.STRENGTH, 60], [Skill.AGILITY, 73], [Skill.CRAFTING, 40]]) {
+  for (const [skill, value] of [[Skill.RANGED, ranged], [Skill.STRENGTH, 60], [Skill.AGILITY, agility], [Skill.CRAFTING, 40],
+    [Skill.THIEVING, thieving], [Skill.ATTACK, combat], [Skill.DEFENCE, combat], [Skill.HITPOINTS, combat]]) {
     skills.setMaxLevels(skill, value);
     skills.setCurrentLevel(skill, value, false);
   }
@@ -97,6 +98,25 @@ test("Lathas starts the quest as the player's answer is continued, with his own 
   assert.ok(!bit(f, BIT.KOFTIK_OUTSIDE));
   assert.ok(messages(f).some((text) => /You've started a new quest: .*Underground Pass/.test(text)));
   await until(f, "Remember, the Underground Pass is lethal.");
+});
+
+test("a level below the recommended ones gets the warning box before the offer (rsprox.com 8034ff95 t419-420)", async (t) => {
+  const SKILLS = "Before starting this quest, be aware that one or more of your skill levels are lower than recommended.";
+  const COMBAT = "Before starting this quest, be aware that your combat level is lower than the recommended level of 60.";
+  const both = `${COMBAT} One or more of your skill levels are also lower than recommended.`;
+  for (const [levels, box] of [[{ thieving: 42 }, SKILLS], [{ agility: 49 }, SKILLS], [{ combat: 20 }, COMBAT],
+    [{ combat: 20, thieving: 42 }, both], [{ thieving: 50, agility: 50 }, null]]) {
+    const f = actor(t, "lathas", 0, levels);
+    await h.talk(f, f.npc);
+    await until(f, "If my brother is to be stopped", ["I am. What's our plan?"]);
+    await h.continueLine(f);
+    if (box) {
+      assert.equal(h.shown(f).text, box);
+      assert.equal(h.stage(f), 0);
+      await h.continueLine(f);
+    }
+    assert.deepEqual(h.shown(f), { who: "menu", text: "Yes.|No.", title: "Start the Underground Pass quest?" }, JSON.stringify(levels));
+  }
 });
 
 test("No. leaves it unstarted; without 25 Ranged or Biohazard he is not asked", async (t) => {

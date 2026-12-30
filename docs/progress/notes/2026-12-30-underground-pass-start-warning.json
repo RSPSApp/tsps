@@ -1,0 +1,25 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-30: before \"Start the Underground Pass quest?\" a player below 50 Agility or 50 Thieving (Wiki: recommended) gets the box \"Before starting this quest, be aware that one or more of your skill levels are lower than recommended.\" (rsprox.com recording 8034ff95a06a4edab1d5749a82a9639f t419). Ours: below 60 combat (Wiki: recommended) the combat sentence other quests use. Checked by server/tests/underground-pass-talk.test.cjs.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8034ff95a06a4edab1d5749a82a9639f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A warning about recommended skill levels precedes the offer. (t419-420)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=419&to=420"
+          }
+        ]
+      }
+    ]
+  }
+}

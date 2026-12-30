@@ -1,0 +1,25 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-29, branch fix/captured-action-messages: a guest who falls through an opened throne-room trapdoor now gets the spam line \"You fall through the trapdoor!\" on the fall tick (rsprox 2530 tick 1904), alongside the comedy fall. Verified by server/tests/construction-throne-trapdoor.test.cjs with a real house, lever pull and guest. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/skills/construction/ThroneRoom.Construction.js", "server/tests/construction-throne-trapdoor.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "rsprox": [
+          {
+            "id": "2530",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-02-26",
+            "worldActivity": "Nightmare of Ashihama",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Guest falling through the opened throne-room trapdoor gets the spam \"You fall through the trapdoor!\" on the fall tick, with the comedy fall animation (t1904)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-29, branch fix/boats-sailing-routes-part2-rsprox-parity: Silence 147 precedes the sailing cue even with area music playing. Verified by server/tests/ferry-decks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:9834b296c050474f88565f5f718f2e42",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 629",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Port Sarim to Land's End t8697-8700 and t9171-74: Song 147 without fades immediately before cue 171."
+            ]
+          },
+          {
+            "id": "rsprox.com:93016b8ba75f4a3390e0351f3ffc9e04",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 407",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Brimhaven to Ardougne t1721-28: Song 147 without fades immediately before cue 171."
+            ]
+          },
+          {
+            "id": "rsprox.com:b0cf4f764be445b68a60a3e05c430944",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 567",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rimmington to Ardougne t1692-97: Song 147 without fades immediately before cue 171."
+            ]
+          },
+          {
+            "id": "rsprox.com:fee5a648763d4daea789d7ce11f51742",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-17",
+            "worldActivity": "normal world 302",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ardougne to Brimhaven t3128-37: Song 147 without fades immediately before cue 171."
+            ]
+          },
+          {
+            "id": "rsprox.com:a6d139491b9347aba9bc1bfa4d65f92c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-07",
+            "worldActivity": "normal world 509",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Port Sarim to Port Piscarilius t1743-46: Song 147 without fades immediately before cue 171."
+            ]
+          },
+          {
+            "id": "rsprox.com:2cb95ba6b64e4410b2a93b7bb350556b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 333",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Port Sarim to Port Piscarilius t732-37: Song 147 without fades immediately before cue 171."
+            ]
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Port Piscarilius to Port Sarim t5177-80: Song 147 without fades immediately before cue 171."
+            ]
+          },
+          {
+            "id": "rsprox.com:0dbc2130e3074e949ccd4c27bdac5bbb",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 591",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Port Piscarilius to Port Sarim t3777-80: Song 147 without fades immediately before cue 171."
+            ]
+          }
+        ],
+        "notes": "Silence 147 precedes the sailing cue even with area music playing.",
+        "uncovered": [
+          "Fade-in timing varies. The server keeps +4. Interruption and recovery rules are inferred."
+        ]
+      }
+    ]
+  }
+}

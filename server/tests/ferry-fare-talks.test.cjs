@@ -33,7 +33,7 @@ const TALKS = {
 let closedTo = null;
 
 before(async () => {
-  await h.setup([[2707, 3734], [2808, 3355], ...Object.values(TALKS).flatMap(({ npc, to }) => [npc.slice(1, 3), to.slice(0, 2)])], { definitions: true });
+  await h.setup([[2707, 3734], [2808, 3355], [1495, 2985], [1442, 2977], ...Object.values(TALKS).flatMap(({ npc, to }) => [npc.slice(1, 3), to.slice(0, 2)])], { definitions: true });
   h.PM.createApi("ClosedPortStandIn").onCanTeleport((event) => {
     if (event.player === closedTo) event.allow = false;
   });
@@ -127,6 +127,18 @@ test("walked up to, he takes the fare as he sails, and only if it is still carri
   }
 });
 
+test("moving on the spot ends the shared ferrymen's last fare lines", async t => {
+  for (const name of ["Andras, out", "Kathy, north", "Sandicrahb, out"]) {
+    const talk = TALKS[name], f = await lastLine(t, talk);
+    assert.ok(h.shown(f), name);
+    f.player.moveTo(f.player.getLocation().clone());
+    await finish(f);
+    assert.deepEqual(place(f), talk.at, name);
+    assert.equal(amount(f, COINS), talk.coins, name);
+    assert.equal(h.shown(f), null);
+  }
+});
+
 test("Larry's boat to the iceberg leaves from where his line began", async (t) => {
   h.key = ARMS;
   for (const state of [null, "not beside", "busy", "refused", "closed"]) {
@@ -157,5 +169,32 @@ test("Auguste's first flight takes off from beside him, and keeps the logs other
     h.ticks(f, 3);
     assert.equal(Controls.inFlight(f.player), flies, state ?? "beside him");
     assert.equal(amount(f, LOGS), flies ? 0 : 10, state ?? "beside him");
+  }
+});
+
+for (const name of ["Barnaby, charmed", "Kathy, charmed"]) {
+  test(name + " never converts a lost charm into a paid or free trip", async t => {
+    const talk = TALKS[name], f = await lastLine(t, talk);
+    assert.ok(h.shown(f));
+    f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(-1, 0));
+    await finish(f, talk.last);
+    assert.deepEqual(place(f), talk.at);
+    assert.equal(amount(f, COINS), talk.coins);
+    assert.equal(Common.travelling(f.player), false);
+  });
+}
+
+test("both Antonia charms require the ring at boarding", async t => {
+  for (const [npc, at, to] of [
+    [[13984, 1495, 2985, 0], [1494, 2985, 0], [1443, 2977, 0]],
+    [[13985, 1442, 2977, 0], [1443, 2977, 0], [1494, 2985, 0]],
+  ]) {
+    for (const remove of [true, false]) {
+      const f = await lastLine(t, { npc, at, coins: 100, ring: CHAROS_A, picks: ["[Charm] How about I pay you nothing at all..."] });
+      if (remove) f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(-1, 0));
+      await finish(f);
+      assert.deepEqual(place(f), remove ? at : to);
+      assert.equal(amount(f, COINS), 100);
+    }
   }
 });

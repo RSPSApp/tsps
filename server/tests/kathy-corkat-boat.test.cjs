@@ -311,9 +311,13 @@ test("a conversation started during the fade does not row or charge once the tri
   click(f, "Talk-to");
   f.connection.processTurnPackets();
   assert.equal(shownText(f), "Oh dear, oh dear, oh dear...", "NPC clicks still work during the fade");
+  const stale = continuePacket(f);
   trip(f, 5);
   assert.deepEqual(at(f), NORTH_LANDING);
-  await payAgain(f);
+  assert.equal(chatbox(f), -1, "landing ends the old conversation before its next reply");
+  await f.connection.dispatch([stale, continuePacket(f, 1)]);
+  f.connection.processTurnPackets();
+  assert.equal(menu(f), null);
   assert.equal(coinsOf(f), 150, "no second fare");
   assert.equal(chatbox(f), -1, "the conversation ends");
   trip(f, 9);

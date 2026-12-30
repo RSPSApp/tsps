@@ -340,3 +340,99 @@ test("a quest flight is not paid for by a player who dies or teleports on the ti
     assert.equal(f.player.getInventory().getAmount(I.LOGS), 10, name);
   });
 });
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+
+const { Server } = require("../dist/Server");
+const { GameConstants } = require("../dist/game/GameConstants");
+
+async function stopCalledOff() {
+  const saves = GameConstants.PLAYER_PERSISTENCE, { refusedAtShutdown } = saves, { error } = console;
+  let refused = 0;
+  saves.refusedAtShutdown = () => { refused++; return Promise.reject(new Error("write failed")); };
+  console.error = (...args) => { if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args); };
+  try {
+    await Server.gracefulShutdown("test");
+  } finally {
+    saves.refusedAtShutdown = refusedAtShutdown;
+    console.error = error;
+  }
+  assert.deepEqual([refused, Server.isShuttingDown()], [1, false]);
+}
+
+
+const MAIN_TARGET = (161 << 16) | 16, SIDE_TARGET = (161 << 16) | 74, MAP_STATE = 6719;
+const overlayOf = f => f.player.getPacketSender().getSubInterfaceAt(Common.OVERLAY_ATMOSPHERE_UID);
+
+async function phaseAt(t, phase) {
+  const f = takeOff(t, "gnome");
+  if (phase === "unlock") await fly(f, FLIGHTS.gnome);
+  if (phase === "crash") await fly(f, "R7 N1 R12 E6");
+  if (phase === "bail") {
+    await click(f, "zep_btn_close");
+    f.connection.processTurnPackets();
+  }
+  assert.equal(mounted(f, FADE), phase !== "controls", phase);
+  return f;
+}
+
+for (const phase of ["controls", "unlock", "crash", "bail"]) {
+  test(phase + " leaves newer holds, windows, fade and minimap writes alone", async () => {
+    for (const replace of ["hold", "fade", "main", "side", "prompt", "logical"]) await each(async t => {
+      const f = await phaseAt(t, phase), p = f.player, out = p.getPacketSender();
+      const before = at(f);
+      let mount;
+      if (replace === "hold") p.getMovementQueue().setBlockMovement(true);
+      if (replace === "fade") mount = out.mountSubInterface(Common.OVERLAY_ATMOSPHERE_UID, FADE, 1);
+      if (replace === "main") mount = out.mountSubInterface(MAIN_TARGET, 470, 0);
+      if (replace === "side") mount = out.mountSubInterface(SIDE_TARGET, 471, 0);
+      if (replace === "prompt") {
+        p.setEnteredSyntaxAction({ execute() {} });
+        out.sendEnterInputPrompt("Name?");
+      }
+      if (replace === "logical") { p.setInterfaceId(94); p.setInterfaceId(-1); }
+      out.sendVarbit(MAP_STATE, 2);
+      const writes = out.getMinimapStateWrites();
+      h.ticks(f, 10);
+      assert.equal(Controls.inFlight(p), false, replace);
+      advanced(f, "gnome", false, replace);
+      assert.deepEqual(at(f), before, replace);
+      assert.equal(out.getMinimapStateWrites(), writes, replace);
+      if (mount) assert.equal(out.getSubInterfaceAt(mount.targetUid), mount);
+      if (replace === "hold") assert.ok(p.getMovementQueue().isMovementBlocked());
+      if (replace === "prompt") assert.ok(out.hasInputPrompt());
+    });
+  });
+
+  test(phase + " settles once through World.process logout", async t => {
+    const f = await phaseAt(t, phase), p = f.player;
+    const onLogout = t.mock.method(p, "onLogout", function () {
+      assert.equal(this.isRegistered(), false);
+      return Object.getPrototypeOf(this).onLogout.call(this);
+    });
+    const saved = [];
+    t.mock.method(GameConstants.PLAYER_PERSISTENCE, "save", (player, reason) => {
+      if (player === p && reason === "logout") saved.push(at(f));
+    });
+    p.setAttribute("bot-skip-persistence", false);
+    p.requestLogout();
+    h.core.World.process();
+    assert.equal(onLogout.mock.callCount(), 1);
+    const site = phase === "unlock" ? f.station.land : phase === "crash" ? Controls.data().crashSites.ardougne : BESIDE;
+    assert.deepEqual(saved, [site.slice(0, 2)]);
+    assert.ok(!Controls.inFlight(p));
+    advanced(f, "gnome", phase === "unlock", phase);
+  });
+
+  test(phase + " restores tabs and clears overlays after a cancelled shutdown", async t => {
+    const f = await phaseAt(t, phase);
+    await stopCalledOff();
+    h.ticks(f, 10);
+    clean(f, phase);
+    assert.ok(mounted(f, 149));
+    advanced(f, "gnome", phase === "unlock", phase);
+    f.player.moveTo(new h.core.Location(...BESIDE));
+    h.ticks(f, 2);
+    assert.ok(Travel.openMap(f.player, Common.stationAt(f.player.getLocation())));
+  });
+}

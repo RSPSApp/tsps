@@ -149,20 +149,8 @@ test("two continues at once start it once", async (t) => {
 
 test("Pagida never moves a later stage back, and still offers the prison", async (t) => {
   const { f, npc } = meet(t, "PAGIDA", PAGIDA, 5);
-  const seen = await play(f, npc, ["No thanks."]);
-  assert.ok(seen.some(({ text }) => text.startsWith("I guess you're wanting me to teleport you to the prison again?")));
-  assert.deepEqual(state(f), [5, 7]);
-});
-
-// 2cb95ba6 t921: asked again, she opens with the teleport line itself, not the whole first talk.
-test("Pagida, asked again, offers the prison in one line", async (t) => {
-  const { f, npc } = meet(t, "PAGIDA", PAGIDA, 5);
-  const seen = await play(f, npc, ["Yes please."]);
-  const texts = seen.map(({ text }) => text);
-  assert.ok(texts[0]?.startsWith("I guess you're wanting me to teleport you to the prison again?"), texts.join(" | "));
-  assert.ok(texts.join(" ").includes("Be aware that any items left in the prison will be lost."), texts.join(" | "));
-  assert.ok(!texts.some((text) => text.includes("Well the prison is abandoned")), texts.join(" | "));
-  assert.ok(texts.includes("Very well, prepare yourself."), texts.join(" | "));
+  const seen = await play(f, npc, [...PRISON_MENU, "No thanks."]);
+  assert.ok(seen.some(({ text }) => text.startsWith("Well the prison is abandoned")));
   assert.deepEqual(state(f), [5, 7]);
 });
 

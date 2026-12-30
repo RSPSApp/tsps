@@ -1459069,53 +1459069,6 @@
           "text": "(Non-quest dialogue.)",
           "id": "RsTZ-H"
         }
-      ],
-      "perhaps-the-archives-are-incomplete-talking-to-pagida-again": [
-        {
-          "type": "line",
-          "speaker": "Pagida",
-          "text": "I guess you're wanting me to teleport you to the prison again? Be aware that any items left in the prison will be lost.",
-          "speaker_ids": [
-            7608
-          ]
-        },
-        {
-          "type": "choice",
-          "options": [
-            {
-              "text": "Yes please.",
-              "steps": [
-                {
-                  "player": "Yes please."
-                },
-                {
-                  "type": "line",
-                  "speaker": "Pagida",
-                  "text": "Very well, prepare yourself.",
-                  "speaker_ids": [
-                    7608
-                  ]
-                }
-              ]
-            },
-            {
-              "text": "No thanks.",
-              "steps": [
-                {
-                  "player": "No thanks."
-                },
-                {
-                  "type": "line",
-                  "speaker": "Pagida",
-                  "text": "I'll be here if you change your mind.",
-                  "speaker_ids": [
-                    7608
-                  ]
-                }
-              ]
-            }
-          ]
-        }
       ]
     },
     "branches": {

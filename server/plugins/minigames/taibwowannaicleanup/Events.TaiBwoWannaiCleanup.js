@@ -2,7 +2,7 @@
  * Tai Bwo Wannai Cleanup: what hacking the jungle can disturb.
  *
  * The Wiki (Light Jungle, "Event rate", from Mod Ash): a counter that rises by one for each hack
- * result, to at most 7, is the chance out of 101 rolled on every tick of a swing; it is 0 again
+ * result, to at most 7, is the chance out of 101 rolled between the start delay and skill tick; it is 0 again
  * after an event, and logging out resets it (eventchance, rsprox 227/01858 and 237/01102). An
  * event takes the place of that swing's result and ends the hack. The Wiki's table: a gout tuber
  * first (1/100 at Woodcutting 10 to 1/33 at 99), else spider 22, tribesman 21, snake 21, a large
@@ -25,13 +25,15 @@ const Locs = require("./Locs.TaiBwoWannaiCleanup");
 const COUNTER = "tai-bwo-wannai-cleanup:event-chance";
 /** By spawned NPC: { player, event, due }. */
 const spawned = new Map();
+const pending = new Map();
 
 const events = () => Common.data.events;
 const npcId = (name) => Common.core.CacheDefinitions.getNpcId(name) ?? -1;
 const between = ([low, high]) => low + Math.floor(Math.random() * (high - low + 1));
 
 function counter(player) {
-  return Number(player.getAttribute(COUNTER)) || 0;
+  const value = player.getAttribute(COUNTER);
+  return Number.isInteger(value) && value >= 0 && value <= events().chance.max ? value : 0;
 }
 
 function setCounter(player, value) {
@@ -48,10 +50,16 @@ function counted(player) {
 function roll(player, jungle, object) {
   const chance = counter(player);
   if (chance <= 0 || Math.floor(Math.random() * events().chance.outOf) >= chance) return false;
+  const action = Common.action(player, object);
+  if (Common.interrupted(player, action)) return false;
+  pending.set(player, action);
   setCounter(player, 0);
   Common.animate(player, events().stall);
-  const location = player.getLocation().clone();
-  Common.later(player, 1, () => disturb(player, jungle, object, location));
+  Common.later(player, 1, () => {
+    if (pending.get(player) !== action) return;
+    pending.delete(player);
+    if (!Common.interrupted(player, action)) disturb(player, jungle, object);
+  });
   return true;
 }
 
@@ -93,7 +101,7 @@ function goutFound(player) {
   return Math.random() < goutChance(Common.level(player, "WOODCUTTING")) * Math.max(1, Number(gout.multiplier) || 1);
 }
 
-function disturb(player, jungle, object, location) {
+function disturb(player, jungle, object) {
   const live = Locs.find([Common.locId(jungle.locs[0]), Common.locId(jungle.locs[1]), Common.locId(jungle.locs[2]), Common.locId(jungle.locs[3])], object.getLocation());
   if (!live) return;
   shake(player, live);
@@ -101,6 +109,7 @@ function disturb(player, jungle, object, location) {
   const entry = pick();
   if (entry.key === "gemRock") return revealGemRock(player, jungle, live);
   say(player, entry);
+  const location = player.getLocation().clone();
   stepBack(player, live);
   spawn(player, entry, location);
 }
@@ -121,7 +130,6 @@ function stepBack(player, bush) {
   if (RegionManager.blocked(to, area) || !RegionManager.canMoveIsBlocked(at, stepDirection(dx, dy), area)) return;
   // ForceMovement directions: 0 north, 1 east, 2 south, 3 west; the player faces the bush.
   const facing = dy < 0 ? 0 : dx < 0 ? 1 : dy > 0 ? 2 : 3;
-  player.getMovementQueue().reset();
   TaskManager.submit(new ForceMovementTask(player, 1,
     new ForceMovement(at.clone(), new Location(dx, dy), stepback.speed, stepback.reverse, facing, Common.seqId(stepback.seq))));
 }
@@ -133,6 +141,7 @@ function stepDirection(dx, dy) {
 
 function spawn(player, entry, location) {
   const { NPC, World } = Common.core;
+  const starts = player.getTeleportStarts();
   const npc = new NPC(npcId(entry.spawn ?? entry.npc), location.clone());
   npc.__skipDefaultRespawn = true;
   spawned.set(npc, { player, entry, due: World.getProcessCycle() + events().lifeTicks });
@@ -145,7 +154,9 @@ function spawn(player, entry, location) {
       // Its health is the attacking form's (a Broodoo victim's hidden form has 10, its own 100).
       npc.setHitpoints(npc.getMaxHitpoints());
     }
-    if (player.isRegistered()) npc.getCombat().attack(player);
+    if (Common.present(player) && !player.isDyingReturn() && player.getHitpoints() > 0 &&
+        !player.isTeleportingReturn() && player.getTeleportStarts() === starts &&
+        player.getLocation().isWithinInteractionDistance(location)) npc.getCombat().attack(player);
   });
   return npc;
 }
@@ -278,7 +289,22 @@ function forgetRemoved() {
   }
 }
 
+function stop(player) {
+  pending.delete(player);
+}
+
+function logout({ player }) {
+  stop(player);
+}
+
+function shutdown() {
+  pending.clear();
+}
+
 function attachEvents(api) {
+  Common.onStop(stop);
+  api.onPlayerLogout(logout);
+  api.onServerShutdown(shutdown);
   const { Task, TaskManager } = Common.core;
   api.onItemOnObject("Spade", Common.core.CacheDefinitions.getObject(Common.locId(events().gout.loc)).name, digGout);
   api.onNpcDeath(rewardKill);

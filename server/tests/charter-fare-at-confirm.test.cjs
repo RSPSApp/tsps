@@ -54,17 +54,16 @@ function route() {
 }
 
 function yes(f) {
-  const prompt = core.MultiChatboxPrompt.getPending(f.p);
-  assert.ok(prompt, "a question is open");
-  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1 });
+  assert.ok(f.p.getDialogueManager().getCurrent() instanceof core.OptionDialogue, "a question is open");
+  click(f);
 }
 
 /** Picks option `slot` (1 Yes, 3 Yes and don't ask again) as the client would, whatever is open. */
 function click(f, slot = 1) {
-  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot, action: slot });
+  PM.emitInterfaceActionClick({ player: f.p, buttonId: core.OptionDialogue.OPTIONS_WIDGET_ID, groupId: 219, slot, action: slot });
 }
 const nextTick = () => { core.World.processCycle++; };
-const asks = (f, fare) => new RegExp(`for ${fare.toLocaleString("en-US")} coins`).test(core.MultiChatboxPrompt.getPending(f.p)?.title ?? "");
+const asks = (f, fare) => new RegExp(`for ${fare.toLocaleString("en-US")} coins`).test(f.p.getDialogueManager().getCurrent()?.getTitle() ?? "");
 const RING = () => new core.Item(I.RING_OF_CHAROS_A_, 1);
 const NONE = () => new core.Item(-1, 0);
 
@@ -163,7 +162,7 @@ test("Yes rechecks the map's requirements: a destination no longer offered charg
   assert.equal(f.inv.getAmount(I.COINS), 100000, "nothing charged");
   assert.equal(Charter.portAt(f.p.getLocation()), from, "still ashore");
   assert.notEqual(f.p.getAttribute(Charter.SKIP_CONFIRMATION_ATTRIBUTE), true, "don't ask again is not set");
-  assert.equal(core.MultiChatboxPrompt.getPending(f.p) ?? null, null, "no fare question re-asked");
+  assert.equal(f.p.getDialogueManager().isAwaitingAnswer(), false, "no fare question re-asked");
 
   // Requirement met again: the same answer sails.
   f.p.getPacketSender().sendVarbit(gate, needed[gates[to.slug]]);
@@ -190,7 +189,7 @@ test("one coin short at Yes charges nothing and says what it costs", (t) => {
   f.inv.setItem(0, new core.Item(I.COINS, fare - 1));
   click(f);
   assert.equal(f.inv.getAmount(I.COINS), fare - 1);
-  assert.match(core.MultiChatboxPrompt.getPending(f.p).title, /costs/);
+  assert.match(f.p.getDialogueManager().getCurrent().getTitle(), /costs/);
 });
 
 test("a normal double Yes with the fare unchanged charges once", (t) => {
@@ -210,13 +209,13 @@ test("taking off a ring of charos(a) after the half-fare question is asked again
   const half = Charter.fareFor(f.p, Charter.portAt(tile), to);
   f.inv.setItem(0, new core.Item(I.COINS, 100000));
   Charter.offerFare(f.p, to, half);
-  assert.match(core.MultiChatboxPrompt.getPending(f.p).title, new RegExp(`for ${half.toLocaleString("en-US")} coins`));
+  assert.match(f.p.getDialogueManager().getCurrent().getTitle(), new RegExp(`for ${half.toLocaleString("en-US")} coins`));
   f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(-1, 0));
   yes(f);
   assert.equal(f.inv.getAmount(I.COINS), 100000, "nothing charged at the old fare");
   const full = Charter.fareFor(f.p, Charter.portAt(tile), to);
   assert.ok(full > half);
-  assert.match(core.MultiChatboxPrompt.getPending(f.p).title, new RegExp(`for ${full.toLocaleString("en-US")} coins`), "asked again at the full fare");
+  assert.match(f.p.getDialogueManager().getCurrent().getTitle(), new RegExp(`for ${full.toLocaleString("en-US")} coins`), "asked again at the full fare");
   nextTick();
   yes(f);
   assert.equal(f.inv.getAmount(I.COINS), 100000 - full);
@@ -256,7 +255,7 @@ test("a charter asked from beside the trader, off the port's zone, re-checks the
   yes(f);
   assert.equal(f.inv.getAmount(I.COINS), 100000, "nothing charged at the old fare");
   const full = Charter.fareFor(f.p, from, to);
-  assert.match(core.MultiChatboxPrompt.getPending(f.p).title, new RegExp(`for ${full.toLocaleString("en-US")} coins`));
+  assert.match(f.p.getDialogueManager().getCurrent().getTitle(), new RegExp(`for ${full.toLocaleString("en-US")} coins`));
 });
 
 test("Yes away from any port, with no trader, charges nothing", (t) => {

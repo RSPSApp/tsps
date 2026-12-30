@@ -6,7 +6,7 @@
 // (bossFight("Guardians of the Rift")).
 
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
-const { SCENE, apart, inBox, nearest } = require("./Rounds.BotScripts");
+const { SCENE, apart, inBox, nearest, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Guardians of the Rift";
 const TRAVEL_TICKS = 3000;
@@ -352,7 +352,7 @@ function noteEnd(ctx) {
   }
   if (!state.playing) return;
   state.playing = false;
-  const lines = sdk.client.read.getChat({ limit: 40 }).filter((line) => line.tick >= state.since);
+  const lines = told(sdk, 40).filter((line) => line.tick >= state.since);
   const won = lines.some(({ text }) => text.includes(state.facts.won));
   const over = won || lines.some(({ text }) => text.includes(state.facts.lost));
   if (!over) return;

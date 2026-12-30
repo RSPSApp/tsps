@@ -29,8 +29,11 @@ function firstSpar(player) {
 }
 
 function stop(player) {
-  if (!sessions.delete(player)) return;
-  player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+  Common.end(player, sessions);
+}
+
+function shutdown() {
+  for (const player of sessions.keys()) stop(player);
 }
 
 function start(event, reinforce) {
@@ -42,16 +45,21 @@ function start(event, reinforce) {
     Common.statement(player, Common.message("notToldFence"));
     return true;
   }
-  if (!Common.hasMachete(player)) {
-    player.sendMessage(Common.message("noFenceMachete"));
+  if (!Common.wieldedMachete(player)) {
+    // Rev 243 29c42fec t6409-6431: carried machete, item box, wield, then prepare.
+    const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = Common.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, Common.objId("machette"), Common.message("noFenceMachete")), new EndDialogue(1)));
     return true;
   }
   if (!firstSpar(player)) {
     player.sendMessage(Common.message("noSpars"));
     return true;
   }
+  const action = Common.action(player, object);
+  if (Common.interrupted(player, action)) return true;
   Common.stopActions(player);
-  const session = { location: object.getLocation().clone(), tick: 0, reinforce };
+  const session = { ...action, tick: 0, reinforce };
   sessions.set(player, session);
   // The prepare-wood animation plays on the arrival tick itself.
   step(player, session);
@@ -72,7 +80,7 @@ function finish(player, session, current) {
   // Someone else may have finished it (or it fell back to rotten) since this repair began.
   if (session.reinforce ? stage !== finished() : stage >= finished()) return false;
   const next = session.reinforce ? stage : stage + 1;
-  Common.animate(player, "fenceEnd");
+  Common.play(player, session, new Common.core.Animation(Common.seqId("fenceEnd")));
   player.getInventory().delete(Common.objId(spar.item), 1);
   Locs.swap(current, fenceIds()[next], Common.data.fence.decayTicks, fenceIds()[0]);
   Common.xp(player, "WOODCUTTING", spar.xp);
@@ -89,12 +97,12 @@ function step(player, session) {
   if (!current) return stop(player);
   if (at === 0) {
     player.setPositionToFace(session.location);
-    Common.animate(player, "prepare", 30);
+    Common.play(player, session, new Common.core.Animation(Common.seqId("prepare"), 30));
     Common.sound(player, Common.data.sounds.prepare, 30);
   } else if (at === fence.startAt) {
-    Common.animate(player, "fenceStart");
+    Common.play(player, session, new Common.core.Animation(Common.seqId("fenceStart")));
   } else if (at > fence.startAt && at < fence.doneAt) {
-    Common.animate(player, "fenceMid");
+    Common.play(player, session, new Common.core.Animation(Common.seqId("fenceMid")));
     Common.sound(player, Common.data.sounds.fence);
   } else if (at === fence.doneAt && !finish(player, session, current)) {
     sessions.delete(player);
@@ -103,12 +111,11 @@ function step(player, session) {
 
 function process() {
   for (const [player, session] of [...sessions]) {
-    if (session.paused) continue;
-    if (Common.interrupted(player, session.location)) {
+    if (Common.interrupted(player, session) || !Common.wieldedMachete(player)) {
       stop(player);
       continue;
     }
-    step(player, session);
+    if (!session.paused) step(player, session);
   }
 }
 
@@ -127,6 +134,7 @@ function attachFence(api) {
   api.onObjectInteraction(names[names.length - 1], { Reinforce: reinforce });
   Common.onStop(stop);
   api.onPlayerLogout(forget);
+  api.onServerShutdown(shutdown);
   api.onCustomEvent("level-up:popup-opened", pause);
   TaskManager.submit(new (class extends Task {
     constructor() {

@@ -93,14 +93,14 @@ function tick(n = 1) {
 const at = ([x, y, z]) => new Location(x, y, z);
 
 /** A real player by the jungle, past Jungle Potion and told of the cleanup, with a red topaz machete. */
-function villager(t, { told = true, machete = 'machette_redtopaz', woodcutting = 99, events = false } = {}) {
+function villager(t, { told = true, machete = 'machette_redtopaz', woodcutting = 99, events = false, session = null } = {}) {
   // Most tests fix Math.random, which would also roll jungle events: those are tested on their own.
   if (!events && !Events.roll.mock) t.mock.method(Events, 'roll', () => false);
-  const p = new Player(null);
+  const p = new Player(session);
   p.setIndex(index++);
   p.setUsername(`tbwc${p.getIndex()}`);
   p.setRegistered(true);
-  p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
+  if (!session) p.getSession = () => ({ getChannel: () => null, sendClientPacket: () => true, write: () => true });
   p.messages = [];
   t.mock.method(p, 'sendMessage', (text) => p.messages.push(text));
   const sender = p.getPacketSender();
@@ -192,11 +192,11 @@ for (const [name, tile, first, spar] of [['light', LIGHT, 9010, 6281], ['medium'
     mockRandom(t, () => draw);
     hackPacket(p, tile);
     hackPacket(p, tile);
-    tick(7);
+    tick(5);
     assert.deepEqual(cuts, [], 'a miss consumes no key');
     draw = 0;
     for (let stage = 0; stage < 4; stage++) {
-      tick(9);
+      tick(8);
       assert.equal(p.getInventory().getAmount(spar), stage + 1);
       assert.deepEqual(cuts.splice(0), [
         [7193, 4, first + stage, stage + 1, 10, -1], 1287,
@@ -221,7 +221,7 @@ test('an interrupted Hack sends no spar or loot entry', (t) => {
     p.setAttribute('bot-skip-persistence', true);
     const cuts = captureCuts(p);
     hackPacket(p, LIGHT);
-    tick(6);
+    tick(4);
     interrupt(p);
     tick(4);
     assert.equal(Jungle._sessions.has(p), false);
@@ -236,7 +236,7 @@ function pendingCut(t, woodcutting = 10) {
   const cuts = captureCuts(p);
   p.setAttribute('loot-tracker:next-key', 38);
   hackPacket(p, LIGHT);
-  tick(6);
+  tick(12);
   p.resetUpdating();
   function assertCancelled() {
     assert.equal(Jungle._sessions.has(p), false);
@@ -321,7 +321,7 @@ for (const [tile, level, tool] of [[LIGHT, 10, 'machette'], [MEDIUM, 20, 'machet
     const initialXp = xp(p);
     mockRandom(t, () => 0);
     hackPacket(p, tile);
-    tick(6);
+    tick(13 - Math.floor(level / 10));
     p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, level - 1);
     tick(1);
     assert.equal(Jungle._sessions.has(p), false);
@@ -333,13 +333,13 @@ for (const [tile, level, tool] of [[LIGHT, 10, 'machette'], [MEDIUM, 20, 'machet
     assert.equal(p.getAttribute(Events.COUNTER) ?? 0, 0);
     assert.deepEqual(cuts, []);
     hackPacket(p, tile);
-    tick(7);
+    tick(14 - Math.floor(level / 10));
     assert.equal(cuts.length, 4, 'a fresh cut works');
   });
 }
 
-test('a hack: the result 7 ticks after the click (01858), the jungle one stage down in place, its spar, XP, then favour 3 ticks on', (t) => {
-  const p = villager(t);
+test('a hack: the result on tick 7 at level 71, the jungle one stage down in place, its spar, XP, then favour 3 ticks on', (t) => {
+  const p = villager(t, { woodcutting: 71 });
   mockRandom(t, () => 0);
   const before = xp(p);
   const original = MapObjects.get(loc('tai_bwo_jungle_vegetation_easy_1'), at(LIGHT), null);
@@ -358,8 +358,8 @@ test('a hack: the result 7 ticks after the click (01858), the jungle one stage d
   assert.equal(varbit(p, 'vill_comm_points'), 3);
   assert.equal(varbit(p, 'favour_percentage'), 0);
   assert.equal(varbit(p, 'tbw_overlayopen'), 1, 'the overlay is up in the village');
-  tick(6);
-  assert.equal(locAt(LIGHT), loc('tai_bwo_jungle_vegetation_easy_3'), 'the next result, 9 ticks after the first');
+  tick(7);
+  assert.equal(locAt(LIGHT), loc('tai_bwo_jungle_vegetation_easy_3'), 'the next result, 10 ticks after the first');
 });
 
 test('a miss gives 1 XP and leaves the jungle', (t) => {
@@ -378,12 +378,16 @@ test('cut to the ground: stage 5 ends the hack with the message, and the jungle 
   mockRandom(t, () => 0);
   const emit = t.mock.method(Common.api, 'emitCustomEvent');
   click(p, DENSE, 'Hack');
-  tick(9 * 3 + 7);
+  tick(8 * 3 + 5);
   assert.deepEqual(emit.mock.calls.map((call) => call.arguments).filter(([name]) => name === 'tai-bwo-wannai-cleanup:jungle-cleared')
     .map(([, { jungle }]) => jungle), ['dense'], 'the league deed');
   assert.equal(locAt(DENSE), loc('tai_bwo_jungle_vegetation_hard_5'));
   assert.equal(Jungle._sessions.has(p), false);
-  tick(3);
+  assert.equal(p.getAnimation().getId(), Common.seqId('success'));
+  tick();
+  assert.equal(varbit(p, 'busy'), 1);
+  tick(2);
+  assert.equal(varbit(p, 'busy'), 0);
   assert.ok(p.messages.includes('This jungle has been cut back to the ground.'));
   assert.equal(p.getInventory().getAmount(obj('thatching_spar_dense')), 4);
   tick(149 - 4);
@@ -468,7 +472,9 @@ test('no spars, or no machete, and the fence is left alone', (t) => {
   const q = villager(t, { machete: null });
   q.getInventory().add(new Item(obj('thatching_spar_light'), 1));
   click(q, FENCE, 'Repair');
-  assert.deepEqual(q.messages, ['You need a machete to repair this fence.']);
+  const warning = q.getDialogueManager().getCurrent();
+  assert.equal(warning.getItemId(), obj('machette'));
+  assert.equal(warning.getText(), 'You need to be holding a machete in order to cut the<br>thatching spars to length when fixing the fence.');
   assert.equal(Fence._sessions.size, 0);
 });
 
@@ -809,7 +815,7 @@ test('an event takes the swing: the stall, then the message, the step back and t
   randoms(t, [0, 0.99, 50 / 99]);
   const before = MapObjects.get(loc('tai_bwo_jungle_vegetation_easy_1'), at(LIGHT), null);
   click(p, LIGHT, 'Hack');
-  tick(1);
+  tick(2);
   assert.equal(Jungle._sessions.has(p), false, 'the hack ends');
   assert.equal(varbit(p, 'eventchance'), 0);
   tick(1);
@@ -846,7 +852,7 @@ test("a gout tuber: the plant, the finder's to dig with a spade, two digs, the t
   finder.setAttribute(Events.COUNTER, 7);
   randoms(t, [0, 0]); // the roll, then the gout tuber
   click(finder, LIGHT, 'Hack');
-  tick(2);
+  tick(3);
   assert.equal(locAt(LIGHT) ?? MapObjects.get(loc('village_gout_tuber'), at(LIGHT), null)?.getId(), loc('village_gout_tuber'));
   assert.ok(finder.messages.includes('You hack away at the remaining bush to reveal an unusual plant.'));
   const plant = MapObjects.get(loc('village_gout_tuber'), at(LIGHT), null);
@@ -1021,7 +1027,7 @@ test('a pickup that fills the last slot during a swing: the result cuts nothing 
   p.getInventory().add(new Item(obj('bones'), 27));
   const xpBefore = xp(p);
   click(p, LIGHT, 'Hack');
-  tick(5);
+  tick(4);
   // A shark on the player's own tile, taken through the pickup packet's own handler.
   const { ItemOnGroundManager } = core;
   const { PickupItemPacketListener } = require('../dist/net/packet/impl/PickupItemPacketListener');
@@ -1361,8 +1367,343 @@ for (const paused of [false, true]) {
     tick(10);
     assertCancelled();
     hackPacket(p, LIGHT);
-    tick(7);
+    tick(13);
     assert.equal(p.getInventory().getAmount(6281), 1);
     assert.equal(cuts.length, 4);
   });
 }
+
+for (const [woodcutting, interval] of [[10, 16], [55, 12], [71, 10], [89, 9], [90, 8], [99, 8]]) {
+  test('Hack opening, repeat, chip and event ticks at ' + woodcutting, (t) => {
+    const p = villager(t, { woodcutting, events: true });
+    mockRandom(t, () => 0.999);
+    const chips = [], rolls = [], results = [], busy = [];
+    const start = cycle;
+    t.mock.method(Events, 'roll', () => { rolls.push(cycle - start); return false; });
+    t.mock.method(p.getPacketSender(), 'sendGlobalGraphic', () => chips.push(cycle - start));
+    hackPacket(p, LIGHT);
+    const first = interval - 3;
+    for (let i = 1; i <= first + interval; i++) {
+      const before = xp(p);
+      tick();
+      if (xp(p) !== before) results.push(i);
+      if (varbit(p, 'busy')) busy.push(i);
+    }
+    assert.deepEqual(results, [first, first + interval]);
+    assert.deepEqual(chips, results.flatMap(n => [n - 4, n - 2]).filter(n => n !== 1));
+    assert.deepEqual(rolls, results.flatMap(n => Array.from({ length: first - 2 }, (_, j) => n - first + 2 + j)));
+    assert.deepEqual(busy, [first + 1, first + 2]);
+  });
+}
+
+function connectedVillager(t, options) {
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = villager(t, { ...options, session: new PlayerSession(channel) });
+  const connection = new ClientConnection(channel);
+  connection.player = p;
+  p.needsPlacement = false;
+  async function send(packet) {
+    await connection.dispatch([packet]);
+    connection.processTurnPackets();
+    core.TaskManager.processWalkTo(p.getIndex());
+  }
+  return { p, send };
+}
+
+function hackOption(tile) {
+  return { type: 'object_option', id: locAt(tile), x: tile[0], y: tile[1], clickType: 4 };
+}
+
+for (const offset of [5, 6, 7]) {
+  test('Hack switches bushes during the result pause at tick ' + offset, async (t) => {
+    const { p, send } = connectedVillager(t);
+    mockRandom(t, () => 0.999);
+    const first = [2767, 3056, 0];
+    p.setLocation(at([2766, 3056, 0]));
+    const before = xp(p);
+    await send(hackOption(first));
+    tick(offset);
+    const original = Jungle._sessions.get(p);
+    assert.ok(original.location.equals(at(first)));
+    assert.equal(xp(p) - before, 1);
+    await send(hackOption(first));
+    assert.equal(Jungle._sessions.get(p), original);
+    await send(hackOption(MEDIUM));
+    tick(4);
+    assert.ok(Jungle._sessions.get(p).location.equals(at(MEDIUM)));
+    assert.equal(p.getPacketSender().getVarbit(id('Varbit', 'busy')), 0);
+    tick();
+    assert.equal(xp(p) - before, 2);
+  });
+}
+
+test('same-bush Hack clicks at 9221-9223 keep the level-71 result at 9227', async (t) => {
+  const { p, send } = connectedVillager(t, { woodcutting: 71 });
+  mockRandom(t, () => 0.999);
+  p.setLocation(at([2771, 3061, 0]));
+  const before = xp(p);
+  for (let turn = 9221; turn <= 9227; turn++) {
+    if (turn <= 9223) await send(hackOption(LIGHT));
+    tick();
+    assert.equal(xp(p) - before, turn === 9227 ? 1 : 0);
+  }
+});
+
+function beforeSettlement(p, kind) {
+  if (kind === 'event') {
+    p.setAttribute(Events.COUNTER, 7);
+    click(p, MEDIUM, 'Hack');
+    tick(2);
+    assert.equal(varbit(p, 'eventchance'), 0);
+    assert.ok(!Jungle._sessions.has(p));
+  } else if (kind === 'cut') {
+    click(p, LIGHT, 'Hack');
+    tick(4);
+    assert.ok(Jungle._sessions.has(p));
+  } else if (kind === 'repair') {
+    p.getInventory().add(new Item(obj('thatching_spar_light'), 1));
+    click(p, FENCE, 'Repair');
+    tick(9);
+    assert.ok(Fence._sessions.has(p));
+  } else {
+    startMining(p);
+    tick(GemRock._sessions.get(p).pickaxe.attemptIntervalTicks - 1);
+  }
+  const inventory = p.getInventory();
+  const woodcutting = xp(p);
+  const mining = p.getSkillManager().getExperience(core.Skill.MINING);
+  return function assertUnpaid() {
+    assert.equal(locAt(MEDIUM), 9015);
+    assert.equal(Events._spawned.size, 0);
+    assert.ok(Locs.find([kind === 'mine' ? 9030 : 9010], at(LIGHT)));
+    assert.equal(locAt(FENCE), loc('village_fence_rotten'));
+    assert.equal(inventory.getAmount(obj('thatching_spar_light')), kind === 'repair' ? 1 : 0);
+    assert.equal(inventory.getAmount(obj('uncut_opal')), 0);
+    assert.equal(xp(p), woodcutting);
+    assert.equal(p.getSkillManager().getExperience(core.Skill.MINING), mining);
+    for (const action of [Jungle, Fence, GemRock]) assert.equal(action._sessions.has(p), false);
+  };
+}
+
+function joinWorld(p) {
+  p.setAttribute('bot-skip-persistence', true);
+  p.setRegistered(false);
+  assert.ok(core.World.getPlayers().add(p));
+}
+
+test('a revealed snake does not attack a player queued for removal', (t) => {
+  const { p } = connectedVillager(t);
+  joinWorld(p);
+  const snake = entry('snake');
+  const npc = Events.spawn(p, snake, at(LIGHT));
+  const attack = t.mock.method(npc.getCombat(), 'attack', () => {});
+  tick(snake.turnAfter - 1);
+  assert.ok(npc.isRegistered());
+  p.requestLogout();
+  cycle++;
+  core.World.process();
+  assert.equal(p.isRegistered(), false);
+  assert.equal(attack.mock.callCount(), 0);
+});
+
+for (const kind of ['event', 'cut', 'repair', 'mine']) {
+  test('queued logout prevents ' + kind + ' before World removal', (t) => {
+    const { p } = connectedVillager(t, { events: kind === 'event' });
+    joinWorld(p);
+    mockRandom(t, () => 0);
+    const assertUnpaid = beforeSettlement(p, kind);
+    p.requestLogout();
+    assert.ok(p.isRegistered() && p.isQueuedToLeave());
+    cycle++;
+    core.World.process();
+    assert.equal(p.isRegistered(), false);
+    assertUnpaid();
+  });
+
+  for (const bot of [false, true]) for (const close of [false, true]) {
+    test('equipment stats stop ' + kind + (bot ? ' for unwatched bot' : ' for player') +
+        (close ? ' even when closed immediately' : ' while retaining busy'), async (t) => {
+      const { p, send } = connectedVillager(t, { events: kind === 'event' });
+      p.setPlayerBot(bot);
+      assert.equal(p.isUnwatchedBot(), bot);
+      mockRandom(t, () => 0);
+      const assertUnpaid = beforeSettlement(p, kind);
+      const sender = p.getPacketSender();
+      await send({ type: 'widget_action', widgetId: (387 << 16) | 1, groupId: 387, childId: 1, buttonNum: 1, slot: 0 });
+      assert.equal(p.getInterfaceId(), 84);
+      if (close) await send({ type: 'interface_close' });
+      const writes = sender.getBusyWrites();
+      tick(2);
+      assert.equal(p.getInterfaceId() === 84, !close);
+      assert.equal(sender.getBusyWrites(), writes);
+      if (!close) assert.ok(sender.isBusyModal());
+      assertUnpaid();
+    });
+  }
+}
+
+test('Inventory side tab leaves a pending cut running', async (t) => {
+  const { p, send } = connectedVillager(t);
+  mockRandom(t, () => 0);
+  beforeSettlement(p, 'cut');
+  await send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1, slot: 0 });
+  tick();
+  assert.equal(locAt(LIGHT), 9011);
+});
+
+for (const after of [0, 1]) {
+  test('another busy writer owns the pulse at result +' + after, (t) => {
+    const p = villager(t);
+    mockRandom(t, () => 0.999);
+    click(p, LIGHT, 'Hack');
+    tick(5 + after);
+    const sender = p.getPacketSender();
+    sender.sendVarbit(id('Varbit', 'busy'), 1);
+    const writes = sender.getBusyWrites();
+    tick(4);
+    assert.equal(sender.getBusyWrites(), writes);
+    assert.equal(varbit(p, 'busy'), 1);
+  });
+}
+
+function startMining(p) {
+  p.getSkillManager().setMaxLevel(core.Skill.MINING, 60).setCurrentLevel(core.Skill.MINING, 60);
+  p.getInventory().add(new Item(obj('rune_pickaxe'), 1));
+  Events.revealGemRock(p, Common.data.jungle[0], Locs.find([9010], at(LIGHT)));
+  const object = Locs.find([9030], at(LIGHT));
+  PluginManager.emitObjectInteraction({ player: p, object, objectId: object.getId(),
+    definition: ObjectDefinition.forPlayer(object.getId(), p), clickType: 1,
+    location: { x: LIGHT[0], y: LIGHT[1], z: 0 }, handled: false });
+  assert.ok(GemRock._sessions.has(p));
+}
+
+for (const change of ['loss', 'drain', 'replacement']) {
+  test('gem roll rechecks the usable pickaxe and Mining on ' + change, (t) => {
+    const p = villager(t);
+    mockRandom(t, () => 0);
+    startMining(p);
+    tick(GemRock._sessions.get(p).pickaxe.attemptIntervalTicks - 1);
+    if (change === 'drain') p.getSkillManager().setCurrentLevel(core.Skill.MINING, 39);
+    else p.getInventory().delete(obj('rune_pickaxe'), 1);
+    if (change === 'replacement') p.getInventory().add(new Item(obj('bronze_pickaxe'), 1));
+    tick();
+    assert.ok(Locs.find([9030], at(LIGHT)));
+    assert.equal(p.getInventory().getAmount(obj('uncut_opal')), 0);
+    assert.equal(GemRock._sessions.has(p), change === 'replacement');
+    if (change === 'replacement') {
+      assert.equal(GemRock._sessions.get(p).pickaxe.id, obj('bronze_pickaxe'));
+      tick(10);
+      assert.ok(p.getInventory().contains(obj('uncut_opal')));
+    }
+  });
+}
+
+test('unequipping cancels repair, the warning survives Inventory and wielding permits retry', async (t) => {
+  const p = villager(t);
+  p.getInventory().add(new Item(obj('thatching_spar_light'), 1));
+  click(p, FENCE, 'Repair');
+  tick(9);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));
+  tick();
+  assert.equal(Fence._sessions.has(p), false);
+  assert.equal(locAt(FENCE), loc('village_fence_rotten'));
+  assert.equal(p.getInventory().getAmount(obj('thatching_spar_light')), 1);
+  p.getInventory().add(new Item(obj('machette'), 1));
+  click(p, FENCE, 'Repair');
+  assert.equal(Fence._sessions.has(p), false);
+  const warning = p.getDialogueManager().getCurrent();
+  assert.equal(warning.getItemId(), obj('machette'));
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const c = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  c.player = p;
+  p.needsPlacement = false;
+  assert.equal(p.getInventory().getItems()[0].getId(), obj('thatching_spar_light'));
+  await c.dispatch([{ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1, slot: 0 }]);
+  c.processTurnPackets();
+  tick();
+  assert.equal(p.getDialogueManager().getCurrent(), warning);
+  await c.dispatch([{ type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 }]);
+  c.processTurnPackets();
+  assert.equal(p.getDialogueManager().isActive(), false);
+  p.getInventory().delete(obj('machette'), 1);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(obj('machette'), 1));
+  click(p, FENCE, 'Repair');
+  tick(10);
+  assert.equal(locAt(FENCE), loc('village_fence_fixed1'));
+});
+
+async function stopCalledOff(t) {
+  const saves = require('../dist/game/GameConstants').GameConstants.PLAYER_PERSISTENCE;
+  const refused = t.mock.method(saves, 'refusedAtShutdown', async () => { throw new Error('write failed'); });
+  const error = console.error;
+  const log = t.mock.method(console, 'error', (...args) => {
+    if (!String(args[0]).startsWith('[shutdown] Persistence failed')) error(...args);
+  });
+  try {
+    await Server.gracefulShutdown('test');
+    assert.equal(refused.mock.callCount(), 1);
+    assert.equal(Server.isShuttingDown(), false);
+  } finally {
+    log.mock.restore();
+    refused.mock.restore();
+  }
+}
+
+for (const kind of ['walk', 'adjacent tile', 'moveTo', 'obstacle', 'death', 'shutdown', 'logout',
+  'ANCIENT', 'LUNAR', 'ARCEUUS', 'LEVER', 'LADDER_UP', 'PURO_PURO']) {
+  test('pending event, fence and gem rock yield on ' + kind, async (t) => {
+    const event = villager(t, { events: true });
+    const miner = villager(t, { events: true });
+    const builder = villager(t, { events: true });
+    mockRandom(t, () => 0);
+    builder.getInventory().add(new Item(obj('thatching_spar_light'), 1));
+    click(builder, FENCE, 'Repair');
+    startMining(miner);
+    event.setAttribute(Events.COUNTER, 7);
+    click(event, MEDIUM, 'Hack');
+    tick(2);
+    assert.equal(varbit(event, 'eventchance'), 0);
+    const players = [event, builder, miner];
+    const runner = require('../plugins/skills/agility/ObstacleRunner.Agility');
+    for (const p of players) {
+      const here = p.getLocation();
+      const next = new Location(here.getX(), here.getY() + 1, here.getZ());
+      if (kind === 'walk') p.getMovementQueue().addSteps(next);
+      else if (kind === 'adjacent tile') p.setLocation(next);
+      else if (kind === 'moveTo') p.moveTo(here.clone());
+      else if (kind === 'obstacle') runner.run({ player: p }, [{ wait: 10 }], { busyVarbit: false });
+      else if (kind === 'death') p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0);
+      else if (kind === 'logout') {
+        p.setAttribute('bot-skip-persistence', true);
+        p.onLogout();
+      } else if (kind !== 'shutdown') core.TeleportHandler.teleport(p, new Location(3222, 3218, 0), core.TeleportType[kind], false);
+    }
+    if (kind === 'shutdown') await stopCalledOff(t);
+    tick();
+    assert.equal(GemRock._sessions.has(miner), false);
+    assert.equal(Fence._sessions.has(builder), false);
+    assert.equal(locAt(MEDIUM), 9015);
+    assert.equal(Events._spawned.size, 0);
+    if (kind === 'walk') assert.ok(event.getMovementQueue().size() > 0);
+    if (kind === 'obstacle') assert.ok(players.every(p => p.getMovementQueue().isMovementBlocked()));
+    tick(15);
+    assert.ok(Locs.find([9030], at(LIGHT)));
+    assert.equal(locAt(FENCE), loc('village_fence_rotten'));
+    assert.equal(builder.getInventory().getAmount(obj('thatching_spar_light')), 1);
+  });
+}
+
+test('malformed progress and event counters cannot unlock actions or force a roll', (t) => {
+  const p = villager(t, { events: true });
+  for (const value of [Infinity, -1, 1.5, [5], '5', 999]) {
+    p.setAttribute(Common.ATTR.PROGRESS, value);
+    p.setAttribute(Events.COUNTER, value);
+    assert.equal(Common.progress(p), 0);
+    Events.counted(p);
+    assert.equal(varbit(p, 'eventchance'), 1);
+  }
+});

@@ -8,7 +8,7 @@
 const Fight = require("../boss-fighter/Fight.BotScripts");
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
 const { LEVEL_IDS, skillOf } = require("../boss-fighter/Skill.BotScripts");
-const { NO_JOB, SCENE, apart, inBox, nearest, due } = require("./Rounds.BotScripts");
+const { NO_JOB, SCENE, apart, inBox, nearest, due, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Barrows";
 /** The hardest hitters while the prayer is full, then as the graves lie (indexes of the brothers). */
@@ -66,8 +66,8 @@ function nextDoor(passages, open, at, goal) {
   return ways.length ? { passage: ways[0], room: at } : null;
 }
 
-const heardSince = (sdk, serial, text) => sdk.client.read.getChat({ limit: 20 }).some((line) => line.serial > serial && line.text.includes(text));
-const lastHeard = (sdk) => sdk.client.read.getChat({ limit: 1 })[0]?.serial ?? -1;
+const heardSince = (sdk, serial, text) => told(sdk, 20).some((line) => line.serial > serial && line.text.includes(text));
+const lastHeard = (sdk) => told(sdk, 1)[0]?.serial ?? -1;
 
 /** Clicks an object's option when it is due (Rounds' `due`), named after it. */
 function clickLoc({ sdk, state }, loc, option, patience) {

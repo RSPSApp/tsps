@@ -1,0 +1,47 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-27: Riki wears what he was handed: his varbit counts the boots as 1 and the clothes as 2 (rsprox.com 8017ab22 t1891-t1903, and the cache's forms of him), where the two were swapped. He also takes the boots alone or two items at once, which he refused (ours). The saved attribute is unchanged. Verified by server/tests/giant-dwarf-riki.test.cjs and server/tests/giant-dwarf-playthrough.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/giant-dwarf-riki.test.cjs",
+    "server/tests/giant-dwarf-playthrough.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8017ab2242fd47ef8478bff7deebbb86",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varp 482 from 0 to 50: 5 (t383), 10 (t648), 20 (t847), 30 with 575 cleared (t1948), 40 as the player promises the support (t3872), 50 with 576, 2781 and 2782 cleared and 581 and 582 set (t3997); 572, 573, 577 and 578 (t602, t631, t782), 584 with the book (t1116), 2782 with the pair (t1493), 580 with the pie (t1787), 2781 with the finished axe (t1862), 576 as 1, 3, 7 for boots, clothes, axe (t1891-t1903), 578 as the company joined (t3792)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8017ab2242fd47ef8478bff7deebbb86/?from=376&to=4005"
+          }
+        ],
+        "uncovered": [],
+        "notes": "Riki maps the existing delivery flags to the recorded forms.",
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-27"
+        }
+      },
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "uncovered": [
+          "All nine runs bring Riki all three items. Accepting fewer and reusing the same lines are local choices. Full packs (no axe or book, minutes on the floor), expired deliveries and refusals are unverified."
+        ],
+        "notes": "Riki accepts partial deliveries by inference from the recorded item order.",
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-27"
+        }
+      }
+    ]
+  }
+}

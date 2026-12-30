@@ -10,6 +10,24 @@ before(() => {
   Common.init({ core: {} });
 });
 
+test('hard treks spawn five or six monsters; easy and medium stay fixed (Wiki)', () => {
+  const Combat = require('../plugins/minigames/templetrekking/Combat.TempleTrekking');
+  const hard = new Trek.Trek({ isRegistered: () => true },
+    Common.data.followers.find((entry) => entry.difficulty === 'hard'));
+  const easy = new Trek.Trek({ isRegistered: () => true },
+    Common.data.followers.find((entry) => entry.difficulty === 'easy'));
+  const original = Math.random;
+  try {
+    Math.random = () => 0;
+    assert.equal(Combat.monsterCount(hard), 6);
+    assert.equal(Combat.monsterCount(easy), 3);
+    Math.random = () => 0.99;
+    assert.equal(Combat.monsterCount(hard), 5);
+  } finally {
+    Math.random = original;
+  }
+});
+
 function trek(direction, route) {
   const follower = Common.data.followers.find((entry) => entry.direction === direction);
   const t = new Trek.Trek({ isRegistered: () => true }, follower);

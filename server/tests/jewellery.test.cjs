@@ -65,7 +65,21 @@ class ItemStatementDialogue {
 const respawnPoints = new Map();
 Jewellery.register({
   getBonusManager: () => ({ update() {} }),
-  core: { ChatType: require('../dist/net/protocol/ClientProtocol').ChatType, Animation: require('../dist/game/model/Animation').Animation, TaskManager: { submit() {} }, CountdownTask: class {}, EndDialogue: class {}, ObjectIdentifiers, ItemIdentifiers, ItemDefinition, ObjectDefinition, Flag: require("../dist/game/model/Flag").Flag, DialogueChainBuilder, StatementDialogue, ItemStatementDialogue },
+  core: {
+    Bank: { MAIN_INTERFACE_ID: 12 },
+    Task: class {},
+    MultiChatboxPrompt: {
+      showPrompt(name, player, title, pairs, beforeSelect) {
+        const options = [];
+        for (let i = 0; i < pairs.length; i += 2) {
+          options.push({ text: pairs[i], pick() { if (beforeSelect(i / 2)) pairs[i + 1](); } });
+        }
+        prompts.push({ title, options });
+        return true;
+      },
+      forget() {},
+    },
+    ChatType: require('../dist/net/protocol/ClientProtocol').ChatType, Animation: require('../dist/game/model/Animation').Animation, TaskManager: { submit() {} }, CountdownTask: class {}, EndDialogue: class {}, ObjectIdentifiers, ItemIdentifiers, ItemDefinition, ObjectDefinition, Flag: require("../dist/game/model/Flag").Flag, DialogueChainBuilder, StatementDialogue, ItemStatementDialogue },
   persistAttribute() {},
   onCustomEvent() {},
   onItemAction: (handler) => { PluginManager.itemActionHooks.push({ pluginName: "Jewellery", handlerName: "handleJewelleryAction", handler }); },
@@ -80,12 +94,8 @@ Jewellery.register({
     if (name === "jewellery:use-charge") payload.free = freePieces.has(payload.key);
     if (name === "respawn-point:location" && respawnPoints.has(payload.player)) payload.location = respawnPoints.get(payload.player);
   },
-  sendMultiChatboxPrompt: (player, title, ...pairs) => {
-    const options = [];
-    for (let i = 0; i < pairs.length; i += 2) options.push({ text: pairs[i], pick: pairs[i + 1] });
-    prompts.push({ title, options });
-    return true;
-  },
+  onPlayerLogout() {},
+  onServerShutdown() {},
 });
 
 function container(capacity) {
@@ -105,6 +115,7 @@ function createPlayer({ farming = 1, clientType = 0, visitedKourend = true } = {
   const attributes = new Map();
   const varbits = new Map();
   const dialogues = [];
+  let owner;
   return {
     messages,
     statements,
@@ -119,8 +130,25 @@ function createPlayer({ farming = 1, clientType = 0, visitedKourend = true } = {
     getEquipment() { return this.equipment; },
     sendMessage: (message) => messages.push(message),
     getUpdateFlag: () => ({ flag() {} }),
-    getPacketSender: () => ({ getVarbit: (id) => (id === ZEAH_VISITED_VARBIT ? Number(visitedKourend) : clientType), getVarp: () => 0,
-      sendVarbit: (id, value) => varbits.set(id, value), sendTypedMessage() {} }),
+    getLocation: () => ({ clone: () => ({ equals: () => true }) }),
+    isLocked: () => false,
+    getMovementQueue: () => ({ reset() {}, isMovementBlocked: () => false, getBlockMovementGeneration: () => 0 }),
+    getTeleportSerial: () => 0,
+    getTeleportStarts: () => 0,
+    isTeleportingReturn: () => false,
+    getInterfaceOpens: () => 0,
+    getInterfaceId: () => -1,
+    getPacketSender: () => ({
+      withChatboxOwner(value, show) { owner = value; return show(); },
+      getChatboxOwner: () => owner,
+      closeChatboxFor() { owner = undefined; },
+      getSubInterfaceAt: () => undefined,
+      getInterruptibleInterfaceOpens: () => 0,
+      getBusyWrites: () => 0,
+      isBusyModal: () => false,
+      hasInputPrompt: () => false,
+      getVarbit: (id) => (id === ZEAH_VISITED_VARBIT ? Number(visitedKourend) : clientType), getVarp: () => 0,
+      sendVarbit: (id, value) => varbits.set(id, value), sendTypedMessage(type, text) { messages.push(text); } }),
     getSkillManager: () => ({ getMaxLevel: () => farming }),
     performAnimation() {},
   };
@@ -323,8 +351,8 @@ test("the burning amulet asks before teleporting into the Wilderness", () => {
   inventoryClick(player, amulet, "Rub");
   pick("Lava Maze");
   assert.equal(teleports.length, 0);
-  assert.match(prompts.at(-1).title, /^That's in level \d+ Wilderness\.$/);
-  pick("No.");
+  assert.equal(prompts.at(-1).title, "That's in level 41 Wilderness!");
+  pick("Cancel.");
   assert.equal(teleports.length, 0);
 
   inventoryClick(player, amulet, "Rub");

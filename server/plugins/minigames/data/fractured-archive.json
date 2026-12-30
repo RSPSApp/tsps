@@ -70,6 +70,38 @@
       "endAfterTicks": 4
     }
   },
+  "closing": {
+    "lines": [
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "<player>! What happened?" },
+      { "player": true, "text": "It's hard to put into words... There was someone in the inner vault... but he was Guthixian!" },
+      { "speaker": "ARMACUS_CUTSCENE", "name": "Armacus Selles", "text": "Ah, a new ally for our cause!" },
+      { "player": true, "text": "I wish that were so..." },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "They opposed you? Who were they?" },
+      { "player": true, "text": "He called himself Ocellus." },
+      { "speaker": "EVA_CUTSCENE", "name": "Eva Cashien", "text": "Ocellus? I'm not familiar with this name." },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "Surely it can't be so..." },
+      { "speaker": "ARMACUS_CUTSCENE", "name": "Armacus Selles", "text": "You know who this Ocellus is, Ivy?" },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "I have heard only stories... and very few at that. It is said that when the God Wars ended, Guthix tasked a select few with guarding items and areas of great power." },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "There is Juna of course, but also Valluta... Aeternam... These are just some of the names passed down through our order. Ocellus was another." },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "It is never said exactly what it was he was tasked with, but the stories call him the Guardian of Ascension." },
+      { "speaker": "EVA_CUTSCENE", "name": "Eva Cashien", "text": "And he was guarding this vault? But then... what was in it?" },
+      { "player": true, "text": "It was... a sword of some sorts. It had been shattered, but Ocellus was still able to use it. Its power was... extraordinary." },
+      { "speaker": "EVA_CUTSCENE", "name": "Eva Cashien", "text": "Fascinating... and terrifying..." },
+      { "speaker": "ARMACUS_CUTSCENE", "name": "Armacus Selles", "text": "If you know of Ocellus, Ivy, then perhaps you are familiar with this blade as well?" },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "I'm afraid not, but for Ocellus to be guarding it, I fear it is of a power far beyond our understanding." },
+      { "player": true, "text": "Ocellus said none could resist its power. In truth, I think that might have included him. He claimed none were worthy of claiming it, and yet was happy to try and use it himself." },
+      { "speaker": "EVA_CUTSCENE", "name": "Eva Cashien", "text": "Hmm... What was Ocellus' fate, <player>?" },
+      { "player": true, "text": "He's dead." },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "Forgive me, <player>, but I suspect that is unlikely. Ocellus will have been granted power by Guthix himself. He will not die easily." },
+      { "speaker": "ARMACUS_CUTSCENE", "name": "Armacus Selles", "text": "Then we must consider him another enemy." },
+      { "speaker": "EVA_CUTSCENE", "name": "Eva Cashien", "text": "And our other foes will soon regroup. I fear our defence of the Archive has only just begun." },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "I suspect you're right. Thank you, <player>, for all of your help here, but it seems we must prepare to resume our defence. Any help you can continue to provide would be greatly appreciated." },
+      { "player": true, "text": "I'll do what I can." },
+      { "speaker": "IVY_CUTSCENE", "name": "Ivy Sophista", "text": "That is all we can ever ask. Now, best we begin our preparations for the next wave of attacks." },
+      { "speaker": "ARMACUS_CUTSCENE", "name": "Armacus Selles", "text": "Yes! Time to beat back our foes once more!" },
+      { "statement": true, "text": "The others depart." }
+    ]
+  },
   "gathering": {
     "rocks": [
       { "tile": [4111, 5538], "variant": 0, "face": 0 },

@@ -26,11 +26,24 @@ const STEP_EXCHANGE = "v6LLHe";
 
 const Text = Object.freeze({
   INSPECT: "Treasure recovered from an underwater cavern at the Graveyard north-east of Rellekka. Perhaps Volf would be interested in it?",
+  LOCKED: "You need to complete The Graveyard to exchange sunken treasure.",
   NO_TREASURE: "You don't have any sunken treasure to exchange.",
   NO_SPACE: "You don't have enough inventory space for any more marks of grace.",
 });
 
-let core;
+let core, pluginApi;
+function completed(player) {
+  const request = { player, key: "the_graveyard", complete: false };
+  pluginApi.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
+function lockedTalk({ player, npcId }) {
+  resolveIds();
+  if (npcId !== volfId || completed(player)) return false;
+  player.sendMessage(Text.LOCKED);
+  return true;
+}
 let volfId = -1;
 let treasureId = -1;
 let markId = -1;
@@ -53,6 +66,7 @@ function exchangeLine(amount) {
  * only debits what actually fits.
  */
 function exchangeTreasure(player) {
+  if (!completed(player)) return { exchanged: 0, reason: Text.LOCKED };
   resolveIds();
   const inventory = player.getInventory();
   const count = inventory.getAmount(treasureId);
@@ -73,9 +87,9 @@ function exchangeTreasure(player) {
   return { exchanged, reason: null };
 }
 
-function volfVariant({ npcId }) {
+function volfVariant({ npcId, player }) {
   resolveIds();
-  return npcId === volfId ? { page: PAGE, variant: VARIANT } : null;
+  return npcId === volfId && completed(player) ? { page: PAGE, variant: VARIANT } : null;
 }
 
 function volfCondition({ player, npcId, stepId, text }) {
@@ -136,11 +150,12 @@ module.exports = {
   description: "Volf Olafson's post-The Graveyard Sunken treasure -> Marks of Grace exchange and Sunken treasure Inspect.",
   members: true,
   register(api) {
+    pluginApi = api;
     core = api.core;
     api.onNpcDialogueVariant(volfVariant);
     api.onNpcDialogueCondition(volfCondition);
     api.onCustomEvent("npc-dialogue:action", volfDialogueAction);
-    api.onNpcInteraction("Volf Olafson", { "Exchange-all": exchangeAll });
+    api.onNpcInteraction("Volf Olafson", { "Talk-to": lockedTalk, "Exchange-all": exchangeAll });
     api.onItemAction("Sunken treasure", { Inspect: inspectTreasure });
   },
 };

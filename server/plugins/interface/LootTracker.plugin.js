@@ -29,6 +29,10 @@
 // cake arrives; mining (category 8), woodcutting (10) and runecrafting (4) use the same pair. The key
 // is the one 7197 counts with (1001517: a herb patch's 7197 takes 9363, the next tin rock's 7193 9364).
 //
+// When the loc changes between source and drop (a jungle cut), split the pair:
+// "loot-tracker:add-loc-source" { player, locId, category } sends 7193 and fills in `key`.
+// "loot-tracker:add-loc-item" { player, locId, key, itemId, amount } sends 7194 for the new loc.
+//
 // Loot made from an item (remains burnt on Mort'ton's pyres) comes in two parts. As the item is used up,
 // "loot-tracker:add-obj-source":
 //   { player, objId, category } (filled with `key`)
@@ -74,14 +78,33 @@ function addNpcEntry({ player, npcId, items = [], key: given }) {
   for (const [itemId, amount] of found) sender.sendClientScript(NPC_LOOT_SCRIPT, npcId, key, itemId, amount);
 }
 
+function validLoc(player, locId) {
+  return player && Number.isInteger(locId) && locId >= 0;
+}
+
+function addLocSource(entry) {
+  const { player, locId, category } = entry ?? {};
+  if (!validLoc(player, locId) || !Number.isInteger(category)) return;
+  entry.key = nextKey(player);
+  player.getPacketSender().sendClientScript(LOC_SOURCE_ADD_SCRIPT, locId, entry.key, category, SOURCE_ADD_UNUSED);
+}
+
+function validLocItem(itemId, amount) {
+  return Number.isInteger(itemId) && itemId >= 0 && amount > 0;
+}
+
+function addLocItem({ player, locId, key, itemId, amount }) {
+  if (!validLoc(player, locId) || !Number.isInteger(key) || key < 1) return;
+  if (!validLocItem(itemId, amount)) return;
+  player.getPacketSender().sendClientScript(LOC_LOOT_ADD_SCRIPT, locId, key, itemId, amount);
+}
+
 function addLocEntry({ player, locId, category, items = [] }) {
-  if (!player || !Number.isInteger(locId) || locId < 0 || !Number.isInteger(category)) return;
-  const found = items.filter(([itemId, amount]) => Number.isInteger(itemId) && itemId >= 0 && amount > 0);
-  if (found.length === 0) return;
-  const key = nextKey(player);
-  const sender = player.getPacketSender();
-  sender.sendClientScript(LOC_SOURCE_ADD_SCRIPT, locId, key, category, SOURCE_ADD_UNUSED);
-  for (const [itemId, amount] of found) sender.sendClientScript(LOC_LOOT_ADD_SCRIPT, locId, key, itemId, amount);
+  if (!items.some(([itemId, amount]) => validLocItem(itemId, amount))) return;
+  const source = { player, locId, category };
+  addLocSource(source);
+  if (source.key === undefined) return;
+  for (const [itemId, amount] of items) addLocItem({ player, locId, key: source.key, itemId, amount });
 }
 
 function addObjSource(entry) {
@@ -112,6 +135,8 @@ module.exports = {
     api.onCustomEvent("loot-tracker:add", addEntry);
     api.onCustomEvent("loot-tracker:add-npc", addNpcEntry);
     api.onCustomEvent("loot-tracker:add-loc", addLocEntry);
+    api.onCustomEvent("loot-tracker:add-loc-source", addLocSource);
+    api.onCustomEvent("loot-tracker:add-loc-item", addLocItem);
     api.onCustomEvent("loot-tracker:add-obj-source", addObjSource);
     api.onCustomEvent("loot-tracker:add-obj", addObjLoot);
     api.onCustomEvent("loot-tracker:next-key", reserveKey);

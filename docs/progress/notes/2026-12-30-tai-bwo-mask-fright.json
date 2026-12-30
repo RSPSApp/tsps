@@ -1,0 +1,19 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-30, branch fix/g17-fresh-rz3. Talking to a Tai Bwo Wannai villager (Sharimika, Mamma Bufetta, Layleen, Karaday, Safta Doc, Fanellaman, Jagbakoba, Murcaily, Rionasta) or Timfraku while wearing a broodoo tribal mask (6335/6337/6339) now plays their fright reaction instead of the ordinary talk or a trading-sticks claim. Wiki/dump evidence (the pages' wearing-a-tribal-mask variants); no recording checked. Verified by server/tests/tai-bwo-mask-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/taibwowannaicleanup/Villagers.TaiBwoWannaiCleanup.js",
+    "server/plugins/quests/taibwowannaitrio/Timfraku.TaiBwoWannaiTrio.js",
+    "server/tests/tai-bwo-mask-talks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Each page's wearing-a-tribal-mask variant (random of four cries) requires the worn mask; Gabooty's page has no such variant."
+      }
+    ]
+  }
+}

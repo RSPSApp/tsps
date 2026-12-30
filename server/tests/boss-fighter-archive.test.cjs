@@ -137,3 +137,36 @@ test("whoever died does nothing until the others have won, and a script started 
   assert.equal(goesOn({ lines: [won(ezekiel, 400)], there: false }), false, "nothing leads on yet");
   assert.equal(goesOn({ lines: [won(ezekiel, 400)], visit: { cameIn: true } }), false, "one that came in itself saw every win");
 });
+
+/** Ticks in the vault with this in the open chest, `takes` when a click on one of its buttons empties it: what the player did, and what the script counted. */
+function atTheChest(takes) {
+  const { vault } = archive.rooms;
+  let items = [{ id: 560, amount: 500 }];
+  let open = true;
+  let tick = 500;
+  const did = [];
+  const logs = [];
+  const me = { ...vault.landing, z: vault.box.z, hitpoints: 99, maxHitpoints: 99, index: 1, name: "Raider" };
+  const read = {
+    tick: () => tick, getPlayer: () => me, getTemplateTile: () => null, getDialog: () => null, getChat: () => [], isInterfaceOpen: (id) => open && id === vault.loot.interface,
+    getVarbit: (id) => (id === archive.mySlot ? 1 : 20), getWidgetItems: (id) => (id === vault.loot.inventory ? items : []),
+    getNearbyNpcs: () => [{ id: vault.on.npc, index: 9, x: me.x + 1, y: me.y, options: [vault.on.option] }],
+  };
+  const write = {
+    clickComponent: (uid) => { did.push(uid & 0xffff); if (takes) items = []; }, closeModal: () => { open = false; }, interactNpc: (_index, option) => did.push(option),
+  };
+  const ctx = { sdk: { client: { read, write } }, state: { visit: Fight.newVisit(), kills: 0, diedAt: null }, params: { kills: 1 }, log: (line) => logs.push(line) };
+  const run = () => { for (; tick < 540; tick++) Archive.turn(ctx, boss, {}, { ...Fight, pray() {} }); };
+  return { run, did, logs, vault, left: () => items.length };
+}
+
+test("a raid counts, and is left, once the chest is empty; what fits nowhere keeps the player there", () => {
+  const done = atTheChest(true);
+  done.run();
+  assert.deepEqual([...new Set(done.did)], [done.vault.loot.bankAll, done.vault.on.option]);
+  assert.deepEqual(done.logs, [`Kill 1: ${boss.name}`]);
+  const full = atTheChest(false);
+  assert.throws(full.run, /still in the chest/);
+  assert.deepEqual([...new Set(full.did)], [full.vault.loot.bankAll, full.vault.loot.takeAll], "the bag is tried after the bank, and the way out not at all");
+  assert.deepEqual([full.logs, full.left()], [[], 1]);
+});

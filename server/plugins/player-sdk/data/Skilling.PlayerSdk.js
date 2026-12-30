@@ -121,12 +121,12 @@ class QueriesDataSkilling {
    * NPC ids `ready` and `charged`) and the one that gathers a `blast` from the `walkers` that reach her; the style of each of her `blows` by its animation, the `rifts` that open under a graphic, the `husks`
    * that hold a player by the style each uses, the `flowers`' cross and which are `safe`, the lines of her `curse` and which prayer then `answers` which style, the `parasite`'s lines, the `spores`, and the
    * `surge` down one of her `lanes` so many ticks after she `appears` there.
-   * `theatre`: a raid of rooms one after another (the Theatre of Blood). `party`: the notice `board`, the screens a party is made and joined on and the `door` in; `slots` the varbits
-   * that show who is alive; the `barrier` a room starts behind and the `passages` on; the `supplies` chests and what their `points` buy; the words a room is `won` with. `rooms`: each its
-   * `box`, where a party arrives (`gate`), goes `out` and `on`, the `floor`, its boss's NPC ids (`forms`, or by name) and what it shows before it hits: Maiden's `blood`, Bloat's `corners` and
+   * `theatre`: a raid of rooms one after another (the Theatre of Blood). `party`: the notice `board`, the screens a party is made and joined on, the `mode` all of
+   * this is about (its name in the list and how to choose it) and the `door` in; the `barrier` a room starts behind and the `passages` on; the `supplies` chests and what their `points` buy; the words a room is `won` with. `rooms`: each its
+   * name in that line (`wave`), the `cells` its dead wait in, its `box`, where a party arrives (`gate`), goes `out` and `on`, the `floor`, its boss's NPC ids (`forms`, or by name) and what it shows before it hits: Maiden's `blood`, Bloat's `corners` and
    * falling `hands`, the Nylocas' `styles`, Sotetseg's `balls` and `realm`, Xarpus' `spits` and `stare`, Verzik's `blast` with the `pillars` to hide behind and the `clock` from each animation
-   * to her next attack. `rewards`: the vault's `chests`, the screen that banks it and the `crystal` out.
-   * `archive`: a raid through a hub (the Fractured Archive). `party`, `slots`, `yes` and `won` as of the theatre; `weakens` is the special that wears a boss's Defence down (`hits` of it are enough) and
+   * to her next attack. `rewards`: the vault's `chests`, what empties one (`loot`) and the `crystal` out.
+   * `archive`: a raid through a hub (the Fractured Archive). `party`, `yes` and `won` as of the theatre; `slots` the varbits that show who is alive or `dead`, `mySlot` which of them is the player's; `weakens` is the special that wears a boss's Defence down (`hits` of it are enough) and
    * `supplies` what the `seller` in the hub has for the `points` of each boss, a list (`stocks`) for each shop the varp `shop` names. `rooms`: each its `title`, `box`, `floor` and where a party gathers (`landing`), what
    * begins it (`start`) and leads `on`: the Guardian's `battery` to take its beam, its `mushroom`s and `vine`s; the `doors` of the `nexus`; Ezekiel's flying `sword`s, his `star` and the `pen` of his end with the
    * `rows` each light strikes; the Dreadnoth's `volley`, `jump` and `burning` floor; Xarth's `corpse`s, `heaps`, `shower` and `blast`; and Ocellus': the `crack`s to stand on before what is in them `flows` back,

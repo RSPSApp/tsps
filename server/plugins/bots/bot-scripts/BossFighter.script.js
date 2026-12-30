@@ -649,7 +649,8 @@ const bossFighter = {
         for (let piece = 0; piece < state.worn.length && Supplies.wearAgain(sdk, state.worn); piece += 1) await sdk.client.actions.waitForTicks(1);
         const short = await Supplies.restock(sdk, state.packed, state.ammo);
         if (short.length) log(`The bank ran short of ${short.join(", ")}`);
-        if (Supplies.foodCount(sdk) < ctx.params.minFood) {
+        // Whoever set out with less, living on brews, goes on with as much.
+        if (Supplies.foodCount(sdk) < Math.min(ctx.params.minFood, state.packedFood)) {
           log("Not enough food for another trip; stopping");
           return "stop";
         }

@@ -4,6 +4,7 @@
 // through its barrier and left by its passage, the chest of the vault and the crystal out. Whoever dies waits in the room's cells until
 // the others have won it.
 
+const Chest = require("./raid/Chest.BotScripts");
 const Cues = require("./Cues.BotScripts");
 const Party = require("./raid/Party.BotScripts");
 const Shop = require("./raid/Shop.BotScripts");
@@ -52,29 +53,28 @@ function go({ read, write }, visit, fight, ids, at, options, tick) {
   if (option && fight.clickDue(visit, "pass", tick, PASS_TICKS)) write.interactLoc(loc.x, loc.y, loc.id, option);
 }
 
-/** In the vault: the player's own chest, all of it to the bank, then the crystal out. */
+/** In the vault: the player's own chest, all of it to the bank, then the crystal out. The raid counts once nothing is left in the chest. */
 function collect(ctx, boss, fight, room, tick) {
   const { sdk, state, log } = ctx;
   const { read, write } = sdk.client;
   const { visit } = state;
-  if (visit.killedAt === -Infinity) {
-    visit.killedAt = tick;
+  if (visit.killedAt === -Infinity) visit.killedAt = tick;
+  if (Party.answer(sdk.client, saysOf(boss.theatre))) return;
+  if (read.isInterfaceOpen(room.loot.interface)) {
+    Chest.empty(sdk, room.loot, visit, tick, fight, "the Theatre's");
+    return;
+  }
+  visit.emptied ||= Chest.saysEmpty(sdk, room.loot, visit.killedAt);
+  if (!visit.emptied) {
+    const chest = room.chests.find(({ varbit }) => room.mine.includes(read.getVarbit(varbit)));
+    if (chest) go(sdk.client, visit, fight, [chest.id, ...room.opened], chest, ["Open", "Search"], tick);
+    return;
+  }
+  if (!visit.leaving) {
     state.kills += 1;
     log(`Kill ${state.kills}: ${boss.name}`);
   }
-  if (Party.answer(sdk.client, saysOf(boss.theatre))) return;
-  if (read.isInterfaceOpen(room.interface)) {
-    if (fight.clickDue(visit, "bank", tick)) write.clickComponent(room.bankAll);
-    visit.opened = (visit.opened ?? 0) + 1;
-    if (visit.opened > PASS_TICKS) write.closeModal();
-    return;
-  }
-  const chest = room.chests.find(({ varbit }) => room.mine.includes(read.getVarbit(varbit)));
-  if (chest && !visit.opened) {
-    go(sdk.client, visit, fight, [chest.id, ...room.opened], chest, ["Open", "Search"], tick);
-    return;
-  }
-  visit.leaving = ctx.params.kills > 0 && state.kills >= ctx.params.kills ? fight.DONE : fight.KILLED;
+  visit.leaving ??= ctx.params.kills > 0 && state.kills >= ctx.params.kills ? fight.DONE : fight.KILLED;
   go(sdk.client, visit, fight, [room.crystal], room.on, ["Use"], tick);
 }
 

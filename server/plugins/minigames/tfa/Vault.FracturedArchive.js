@@ -55,6 +55,7 @@ const LOOT_TRACKER_CATEGORY = 3;
 /** The reward chest's inventory (gameval inv tfa_chests) and its size in the cache. */
 const CHEST_INV = 1029;
 const CHEST_SLOTS = 6;
+const EMPTY_MESSAGE = "There's nothing left in here for you.";
 /** interface_inv_init: the items' grid and their options. */
 const INV_INIT_SCRIPT = 149;
 /** The items' click events: Take, Take-5, Take-10, Take-All and Examine. */
@@ -124,7 +125,7 @@ class VaultRoom extends Raid.Room {
     if (!unique && (!own || own.npc !== npc || !own.open)) return;
     const loot = this.loot.get(player.getUsername());
     if (!loot) {
-      player.sendMessage("There's nothing left in here for you.");
+      player.sendMessage(EMPTY_MESSAGE);
       return;
     }
     if (loot.unique && !unique) {
@@ -559,4 +560,4 @@ module.exports = function registerVault(api) {
     items.push(...(vaultOf(player)?.loot.get(player.getUsername())?.entries ?? []), ...held(player)));
 };
 
-Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, OWED_ATTRIBUTE, deliverHeld });
+Object.assign(module.exports, { VaultRoom, LAYOUT, CHEST_INV, EMPTY_MESSAGE, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, OWED_ATTRIBUTE, deliverHeld });

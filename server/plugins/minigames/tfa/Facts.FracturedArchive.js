@@ -11,8 +11,11 @@ const Dreadnoth = require("./Dreadnoth.FracturedArchive");
 const Xarth = require("./Xarth.FracturedArchive");
 const Ocellus = require("./Ocellus.FracturedArchive");
 const Quartermaster = require("./Quartermaster.FracturedArchive");
+const Vault = require("./Vault.FracturedArchive");
 const Omnishop = require("../../interface/Omnishop.plugin");
 
+/** The part of a packed component that is its place in its interface. */
+const CHILD = 0xffff;
 /** Where a player reads the Grouping Board from. */
 const BOARD_SIDE = [4134, 5549, 0];
 /** The Guardian's floor between the walls, its corners' batteries in it. */
@@ -142,9 +145,10 @@ function bossFight(core) {
         ocellus: ocellus(named, ROOMS.OCELLUS),
         // Each raider's own chest, by their number in the party: opened, it is a Rift to search. One of them may be told of the great one instead.
         vault: {
+          loot: { interface: iface.CHESTS, inventory: Vault.CHEST_INV, bankAll: component.CHEST_BANK_ALL & CHILD, takeAll: component.CHEST_TAKE_ALL & CHILD, empty: Vault.EMPTY_MESSAGE },
           box: square(64, 90, 2), landing: { x: 4127, y: 5794 }, chests: Array.from({ length: MAX_PARTY_SIZE }, (_, slot) => ["closed", "open"].map((state) => named("npc", `tfa_rewards_chest_vault_${slot + 1}_${state}`))),
           special: { npcs: ["closed", "open"].map((state) => named("npc", `tfa_unique_chest_vault_${state}`)), says: "Something special waits for you" },
-          options: ["Search", "Open"], interface: iface.CHESTS, bankAll: component.CHEST_BANK_ALL, on: { npc: named("npc", "tfa_vault_exit_small"), option: "Quick-leave" },
+          options: ["Search", "Open"], on: { npc: named("npc", "tfa_vault_exit_small"), option: "Quick-leave" },
         },
       },
     },

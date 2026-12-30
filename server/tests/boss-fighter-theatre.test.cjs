@@ -1,19 +1,21 @@
 // The Theatre of Blood as the boss fighter plays it: what each room tells it, and where it stands for that.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { boot } = require("./helpers/scenario.cjs");
+const { boot, scenario } = require("./helpers/scenario.cjs");
+const { bossScenario } = require("./helpers/seeded-fights.cjs");
 const Theatre = require("../plugins/bots/bot-scripts/boss-fighter/Theatre.BotScripts");
 const Fight = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const Verzik = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Verzik.BotScripts");
 const Xarpus = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Xarpus.BotScripts");
 const { shareOut } = require("../plugins/bots/bot-scripts/boss-fighter/raid/Stage.BotScripts");
 
+let core;
 let rooms;
 let boss;
 let Room;
 let Shared;
 test.before(async () => {
-  const core = await boot();
+  core = await boot();
   Room = require("../plugins/minigames/tob/Xarpus.TheatreOfBlood");
   boss = require("../plugins/minigames/tob/Facts.TheatreOfBlood").bossFight(core);
   ({ rooms } = boss.theatre);
@@ -99,4 +101,65 @@ test("a script started in a room that has been won goes on, by the last win told
   assert.equal(onward({ chat: [winOf("VERZIK", 100), winOf("XARPUS", 400)] }), false, "the win of a raid before this one");
   assert.equal(onward({ chat: [winOf("VERZIK", 400)], npcs: [{ id: rooms.verzik.forms.waiting, index: 5, options: ["Talk-to"], ...rooms.verzik.on }] }), false, "she is still there");
   assert.equal(onward({ chat: [winOf("VERZIK", 400)], visit: { cameIn: true } }), false, "one that came in itself saw every win");
+});
+
+const BOARD = [3662, 3217];
+const fighter = (party) => ({ boss: "theatre-of-blood", skill: "expert", kills: 1, party });
+
+test("it applies to a party of the mode it plays, past one of another on the same board", async (t) => {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const parties = [];
+  for (const mode of ["entry", "normal", "hard"]) parties.push(Object.assign(Parties.create((await scenario(t, { at: BOARD })).player), { mode }));
+  const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });
+  t.after(() => parties.forEach((party) => party.dispose()));
+  await bot.runScript("boss_fighter", fighter(3), { maxTicks: 80, until: () => !!Parties.applicationOf(bot.player) });
+  assert.equal(Parties.applicationOf(bot.player)?.mode, "normal");
+});
+
+test("a party it makes itself is of that mode, whatever its leader plays otherwise", async (t) => {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });
+  // It waits for its team before it goes to the board.
+  for (let n = 0; n < 2; n++) await scenario(t, { at: BOARD });
+  bot.player.setAttribute(Parties.DEFAULT_MODE_ATTRIBUTE, "entry");
+  t.after(() => Parties.partyOf(bot.player)?.dispose());
+  const modes = new Set();
+  await bot.runScript("boss_fighter", fighter(3), { maxTicks: 200, until: () => { modes.add(Parties.partyOf(bot.player)?.mode); return modes.has("normal"); } });
+  assert.deepEqual([...modes].filter(Boolean), ["entry", "normal"]);
+});
+
+/** A player at the end of a raid with this in their chest, `full` when neither bank nor bag takes any. */
+async function inVault(t, { full }) {
+  const [Raid, Parties, Rewards] = ["RaidState", "Parties", "Rewards"].map((file) => require(`../plugins/minigames/tob/${file}.TheatreOfBlood`));
+  const s = await bossScenario(t, { at: BOARD, params: fighter(3) });
+  const bag = s.player.getInventory();
+  if (full) while (bag.getFreeSlots() > 0) bag.add(385, 1);
+  // The client keeps what it is sent from its first look on: which chest is the player's comes as they go in.
+  s.sdk.client.read.tick();
+  s.sdk.client.read.getVarbit(rooms.rewards.chests[0].varbit);
+  Parties.create(s.player);
+  const raid = Raid.begin(s.player);
+  // Whoever went in has a chest: so into the first room, and on to the last.
+  for (const room of ["MAIDEN", "REWARDS"]) {
+    raid.buildRoom(room);
+    raid.enter(s.player);
+    await s.ticks(4);
+  }
+  t.after(() => raid.dispose());
+  await s.ticks(8);
+  Rewards.setLoot(s.player, [{ id: 560, amount: 500 }]);
+  if (full) t.mock.method(core.Bank, "takesDeliveries", () => false);
+  const run = await s.runScript("boss_fighter", fighter(3), { maxTicks: 200 });
+  return { run, left: Rewards.lootOf(s.player).map(({ id, amount }) => ({ id, amount })), inside: Shared.inTheatre(s.player.getLocation()), counted: run.logs.some((line) => line.startsWith("Kill 1:")) };
+}
+
+test("the raid counts, and is left, once the chest in the vault is empty", async (t) => {
+  const { run, ...after } = await inVault(t, { full: false });
+  assert.deepEqual({ status: run.status, ...after }, { status: "finished", left: [], inside: false, counted: true });
+});
+
+test("rewards neither the bank nor the bag takes keep the player in the vault, and nothing is counted", async (t) => {
+  const { run, ...after } = await inVault(t, { full: true });
+  assert.match(String(run.error), /still in the chest/);
+  assert.deepEqual(after, { left: [{ id: 560, amount: 500 }], inside: true, counted: false });
 });

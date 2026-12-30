@@ -51,6 +51,7 @@ const SIDE_MODAL = (161 << 16) | 74;
 const SIDE_MODAL_TYPE = 3;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const MODAL_BACKGROUND_SCRIPT = 917;
+const RESTORE_CHAT_INPUT = 2158;
 const MODAL_BACKGROUND = [-1, -1];
 /** Interface event flags: op1 on every marker and list slot, two per table row. */
 const OP1_FLAGS = 1 << 1;
@@ -597,7 +598,11 @@ const reaskedAt = new WeakMap();
  * ignores an answer arriving on the tick it opened, which can only be a second click aimed at the old question.
  */
 function offerFare(player, destination, fare, reask = false) {
+  // The map restores chat before the question (5ed5d2d9 t11526), or on direct payment
+  // (dcbee996 t699). Neither a later Yes nor Charter-to closes another map.
+  const fromMap = choices.get(player)?.side;
   retireChoice(player);
+  if (fromMap) player.getPacketSender().sendClientScript(RESTORE_CHAT_INPUT);
   const cancel = () => {};
   function ask(title, ...options) {
     const choice = {};

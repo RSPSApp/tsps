@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
-const { encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodePlaySong, encodePlayJingle, SONG_NO_FADES } = require("../dist/net/protocol/ClientProtocol");
+const { encodeRunClientScript, encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodePlaySong, encodePlayJingle, SONG_NO_FADES } = require("../dist/net/protocol/ClientProtocol");
 
 before(async () => {
   h.key = "lost_city";
@@ -42,6 +42,7 @@ for (const [port, at, crew, skip] of [
     assert.equal(player.getInterfaceId(), 72);
     await connection.dispatch([KHAZARD]);
     h.tick(f);
+    const mapClosed = f.tick;
     if (!skip) {
       assert.equal(player.getInventory().getAmount(COINS), 1000);
       assert.ok(!music().some((packet) => packet[0] === encodePlayJingle(0)[0]));
@@ -55,6 +56,9 @@ for (const [port, at, crew, skip] of [
     assert.deepEqual(packets[index], encodePlayJingle(171, 4500));
     const payment = f.tick;
     h.ticks(f, 6);
+    // dcbee996 t699 and 5ed5d2d9 t11526: restore chat on map close, never again on Yes.
+    const restore = encodeRunClientScript(2158);
+    assert.deepEqual(frames.filter(([, packet]) => packet.equals(restore)).map(([at]) => at), [mapClosed]);
     // dcbee996 t699/703 and 5ed5d2d9 t11528/11532, on both owned fades.
     for (const expected of [
       encodeWidgetSetText((174 << 16) | 4, ""),

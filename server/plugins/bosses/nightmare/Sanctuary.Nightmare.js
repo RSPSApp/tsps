@@ -142,14 +142,20 @@ function sengaCondition({ player, text }) {
   return null;
 }
 
-/** Her introduction counts as heard once the first-time talk's closing line is delivered. */
+/** Her introduction counts as heard once the first-time talk's closing line is delivered (the
+ * accepted path ends "Indeed. Good luck, traveller.", declining it "Be safe, traveller."), with
+ * both intro varbits set in this session as the pool introduction and the login sync set them. */
+const SENGA_CLOSING_LINES = ["Indeed. Good luck, traveller.", "Be safe, traveller."];
 function sengaHeard(event) {
   if (!event.player || event.playing?.variant !== SENGA_FIRST_VARIANT) return;
-  if (!String(event.text ?? "").startsWith("Indeed. Good luck, traveller.")) return;
+  if (!SENGA_CLOSING_LINES.some((line) => String(event.text ?? "").startsWith(line))) return;
   const prior = event.before;
   event.before = () => {
     prior?.();
     event.player.setAttribute(Common.PHOSANI_INTRO_ATTRIBUTE, true);
+    const sender = event.player.getPacketSender();
+    sender.sendVarbit(Common.data.varbits.phosaniSkipIntro, 1);
+    sender.sendVarbit(Common.data.varbits.phosaniIntro, 1);
   };
 }
 

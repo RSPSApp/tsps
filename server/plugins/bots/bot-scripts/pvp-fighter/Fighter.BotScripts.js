@@ -194,7 +194,7 @@ function endFight(sdk, state, nowMs, cooldown) {
   state.pendingSpec = null;
   state.unreachableSince = null;
   if (cooldown) state.restUntil = nowMs + between(COOLDOWN_MS);
-  Prayers.allOff(sdk, state);
+  Prayers.allOff(sdk, state, !!state.retreat);
 }
 
 /**
@@ -251,6 +251,7 @@ function turn(sdk, state, options) {
   // nobody on it, it stays put, auto-retaliate on, until food is back or someone attacks: it does not start a retreat every turn.
   const noFood = options.retreat !== false && Movement.shouldRetreat(sdk);
   if (!noFood) {
+    if (state.retreat && !foe) Prayers.allOff(sdk, state);
     state.restingSafe = false;
     state.retreat = null;
   }
@@ -264,9 +265,11 @@ function turn(sdk, state, options) {
   if (state.retreat) {
     const result = Movement.retreat(sdk, state, foe, nowMs);
     if (result === "safe") {
+      Prayers.allOff(sdk, state);
       state.restingSafe = true;
       return "resting";
     }
+    if (foe) Prayers.protectItem(sdk, state);
     if (result !== "trapped") return "retreating";
     // Trapped (frozen, cornered): it fights whoever is on it.
     foe = sdk.client.read.attacker(me) ?? foe;
@@ -318,6 +321,7 @@ function turn(sdk, state, options) {
       const found = Seek.pick(sdk, state, { profile, roster: options.roster ?? [], fightsPerHour: options.fightsPerHour ?? null, nowMs });
       if (found) {
         beginFight(sdk, state, found, nowMs);
+        Prayers.protectItem(sdk, state);
         if (!Magic.maybeFreeze(sdk, state, found, profile, { f2p, nowMs })) attack(sdk, state, found, again);
         return "fighting";
       }

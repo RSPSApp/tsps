@@ -246,6 +246,7 @@ function revealGemRock(player, jungle, bush) {
   const { gem } = events();
   player.sendMessage(gem.message);
   const rock = Locs.swap(bush, Common.locId(gem.locs[0]), gem.lifeTicks, Common.locId(jungle.locs[0]));
+  Common.sound(player, gem.revealSound);
   finders.set(tileKey(rock.getLocation()), { username: player.getUsername(), jungle });
 }
 

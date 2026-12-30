@@ -268,3 +268,23 @@ test("the shipped plans: Bounty Hunter, PvP and boss fighters all drop their kit
   }
   Plans._state.deployed.delete("shipped");
 });
+
+test("a skulled PvP fighter protects its whip only with 25 Prayer and points left", (t) => {
+  const Fighter = require("../plugins/bots/bot-scripts/pvp-fighter/Fighter.BotScripts");
+  const { profileOf } = require("../plugins/bots/bot-scripts/pvp-fighter/Profiles.BotScripts");
+  const Gear = require("../plugins/bots/bot-scripts/pvp-fighter/Gear.BotScripts");
+  const target = deployed(t, KIT);
+  for (const [prayer, points, protectedItem] of [[24, 24, false], [25, 0, false], [25, 1, true]]) {
+    const bot = deployed(t, { skills: { ...KIT.skills, prayer }, equipment: ["Abyssal whip"], inventory: ["Shark"] });
+    const { sdk } = require("../plugins/player-sdk/PlayerSdk.plugin").createSdk({ username: bot.getUsername() });
+    bot.getSkillManager().setCurrentLevel(core.Skill.PRAYER, points, true);
+    tick(3);
+    const opts = { target: target.getUsername(), profile: profileOf("novice"), combat: Gear.combatIds(sdk), chatter: false, nowMs: Date.now() };
+    assert.equal(Fighter.turn(sdk, {}, opts), "fighting");
+    tick(2);
+    assert.equal(!!bot.getPrayerActive()[PrayerHandler.PROTECT_ITEM], protectedItem);
+    const floor = die(t, bot, human(t));
+    assert.equal(floor[I.ABYSSAL_WHIP] ?? 0, protectedItem ? 0 : 1);
+    assert.equal(floor[I.SHARK], 1);
+  }
+});

@@ -1,11 +1,13 @@
 // Run after `yarn build`: node --test tests/ring-of-elements.test.cjs
 const assert = require("node:assert/strict");
-const { test, before } = require("node:test");
+const { test, before, after, describe, mock } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { Server } = require("../dist/Server");
-Server.installProductionPathResolver();
+require("./helpers/clean-hook-log.cjs");
+const h = require("./quest-capture-harness.cjs");
+require("./helpers/keeps-shooting-stars.cjs");
+if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\elements-" + process.pid;
 
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -22,6 +24,8 @@ const api = {
   persistAttribute() {},
   onCustomEvent: (name, handler) => { handlers[name] = handler; },
   onServerStartup: (handler) => { handlers.startup = handler; },
+  onPlayerLogout() {},
+  onServerShutdown() {},
   onPlayerLogin: (handler) => { handlers.login = handler; },
   onItemAction: (handler) => { handlers.action = handler; },
   onItemOnItem: (handler) => { handlers.itemOnItem = handler; },
@@ -439,4 +443,115 @@ test("Uncharge and its Yes are refused while a teleport is in progress, and Yes 
   } finally {
     MapObjects.mapObjects.delete(hash);
   }
+});
+
+describe("RingOfElements without Jewellery", () => {
+  before(async () => {
+    mock.method(PluginManager, "loadPluginSwitches", () =>
+      PluginManager.parsePluginSwitches({ plugins: { Jewellery: false, RingOfElements: true } }), { times: 1 });
+    await h.setup([[3222, 3218]]);
+    const loaded = PluginManager.getLoadedPluginFiles(path.resolve(__dirname, "../plugins"));
+    assert.ok(loaded.has(require.resolve("../plugins/items/RingOfElements.plugin")));
+    assert.ok(!loaded.has(require.resolve("../plugins/items/Jewellery.plugin")));
+  });
+  after(() => h.teardown());
+
+  const charges = "ring-of-elements:charges";
+  const answer = { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 };
+
+  async function open(t, worn = false, queued) {
+    const id = ItemIdentifiers.RING_OF_THE_ELEMENTS_4;
+    const f = h.actor(t, { at: [3222, 3218, 0], items: worn ? [] : [id] });
+    const p = f.player;
+    if (worn) p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(id, 1));
+    p.setAttribute(charges, 2);
+    const [groupId, childId, buttonNum] = worn ? [387, 24, 2] : [149, 0, 4];
+    const click = { type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId,
+      buttonNum, opId: buttonNum, slot: worn ? -1 : 0, itemId: worn ? -1 : id };
+    h.tick(f);
+    await f.connection.dispatch(queued ? [click, queued] : [click]);
+    h.tick(f);
+    assert.deepEqual(h.MultiChatboxPrompt.getPending(p)?.options, ["Air Altar", "Water Altar", "Earth Altar", "Fire Altar"]);
+    return { f, click };
+  }
+
+  for (const worn of [false, true]) {
+    test(worn ? "worn Last Destination falls back to the altar menu" : "inventory Rub opens the altar menu", async t => {
+      const { f } = await open(t, worn), p = f.player;
+      await h.dispatch(f, answer);
+      h.ticks(f, 7);
+      assert.equal(p.getTeleportStarts(), 1);
+      assert.equal(p.getAttribute(charges), 1);
+      assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2980, 3278]);
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      assert.equal(p.getPacketSender().getVarbit(12393), 0);
+    });
+  }
+
+  const chat = (162 << 16) | 568;
+  const interruptions = {
+    "movement hold": (p, f) => {
+      require("../plugins/skills/agility/ObstacleRunner.Agility").run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      h.ticks(f, 6);
+    },
+    "answered prompt": async (p, f) => {
+      let value;
+      p.setEnteredAmountAction({ execute: amount => { value = amount; } });
+      p.getPacketSender().sendEnterAmountPrompt("Amount");
+      await f.connection.dispatch([{ type: "dialogue_amount", amount: 5 }]);
+      f.connection.processTurnPackets();
+      assert.equal(value, 5);
+    },
+    "main opened and closed": p => { p.setInterfaceId(12); p.setInterfaceId(-1); },
+    "replacement mount": p => p.getPacketSender().sendSubInterface(chat, 219, 0),
+    death: p => { p.setHitpoints(0); p.appendDeath(); },
+    teleport: p => TeleportHandler.teleport(p, new core.Location(3223, 3218, 0), core.TeleportType.NORMAL, false),
+    logout: p => p.onLogout(),
+    shutdown: () => PluginManager.emitServerShutdown({}),
+  };
+  for (const [reason, interrupt] of Object.entries(interruptions)) {
+    test("rejects altar selection after " + reason, async t => {
+      const { f, click } = await open(t), p = f.player;
+      await interrupt(p, f);
+      const replacement = p.getPacketSender().getSubInterfaceAt(chat);
+      await f.connection.dispatch([answer]);
+      f.connection.processTurnPackets();
+      h.ticks(f, 7);
+      assert.equal(p.getAttribute(charges), 2);
+      if (reason === "teleport") assert.equal(p.getLocation().getX(), 3223);
+      if (reason === "shutdown") {
+        await h.dispatch(f, click);
+        await h.dispatch(f, answer);
+        h.ticks(f, 7);
+        assert.equal(p.getAttribute(charges), 1);
+      }
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      if (reason === "replacement mount") assert.equal(p.getPacketSender().getSubInterfaceAt(chat), replacement);
+    });
+  }
+
+  for (const reply of [answer, { type: "widget_action", groupId: 219, childId: 1, widgetId: answer.widgetId,
+    buttonNum: 1, opId: 1, slot: 1, itemId: -1 }]) {
+    test("rejects a premature " + reply.type + " and accepts a fresh reply", async t => {
+      const { f } = await open(t, false, reply);
+      h.tick(f);
+      assert.equal(f.player.getTeleportStarts(), 0);
+      await h.dispatch(f, answer);
+      h.ticks(f, 7);
+      assert.equal(f.player.getAttribute(charges), 1);
+    });
+  }
+
+  test("a queued altar click leaves a replacement question usable", async t => {
+    const { f } = await open(t), p = f.player;
+    await f.connection.dispatch([answer]);
+    let count = 0;
+    h.MultiChatboxPrompt.showPrompt("Other", p, "Another question?", ["Yes", () => count++, "No", () => {}]);
+    f.connection.processTurnPackets();
+    h.tick(f);
+    assert.equal(count, 0);
+    await h.dispatch(f, answer);
+    assert.equal(count, 1);
+    assert.equal(p.getAttribute(charges), 2);
+  });
 });

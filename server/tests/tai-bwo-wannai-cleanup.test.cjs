@@ -872,6 +872,112 @@ test("a gout tuber: the plant, the finder's to dig with a spade, two digs, the t
   assert.equal(locAt(LIGHT), loc('tai_bwo_jungle_vegetation_easy_5'));
 });
 
+test('a Hack revealing a gem rock sends the game message and discovery sound once', (t) => {
+  const p = villager(t, { events: true });
+  const frames = gemPackets(p);
+  p.setAttribute(Events.COUNTER, 7);
+  randoms(t, [0, 0.99, 0.87]); // Event, no gout tuber, gem rock (85-89 of 99).
+  hackPacket(p, MEDIUM);
+  tick(3);
+  assert.ok(Locs.find([9030], at(MEDIUM)));
+  assert.ok(p.messages.includes('The jungle parts to reveal a gem-rich rock.'));
+  assert.deepEqual(frames, [1270]);
+});
+
+function gemPackets(p) {
+  const frames = [];
+  const session = {
+    getChannel: () => null,
+    write: () => true,
+    sendClientPacket(packet) {
+      const buf = Buffer.from(packet);
+      if (buf[0] === 120) {
+        const end = buf.indexOf(0, 3);
+        const text = buf.toString('latin1', 3, end);
+        if (text.startsWith('You swing') || text.startsWith('You just mined')) frames.push([buf[end + 1], text]);
+      }
+      if (buf[0] === 131 && [1270, 2655].includes(buf.readUInt16BE(2))) frames.push(buf.readUInt16BE(2));
+      if (buf[0] === 170 && buf.readUInt16BE(3) === 5474) {
+        frames.push([5474, buf[5], ...Array.from({ length: buf[5] }, (_, i) => buf.readInt32BE(7 + i * 5))]);
+      }
+      return true;
+    },
+  };
+  p.getSession = () => session;
+  return frames;
+}
+
+function mineMedium(p) {
+  p.setLocation(new Location(MEDIUM[0] + 1, MEDIUM[1], 0));
+  p.needsPlacement = false;
+  p.getSkillManager().setMaxLevel(core.Skill.MINING, 60).setCurrentLevel(core.Skill.MINING, 60);
+  p.getInventory().add(new Item(obj('rune_pickaxe'), 1));
+  Events.revealGemRock(p, Common.data.jungle[1], Locs.find([9015], at(MEDIUM)));
+  const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
+  new ObjectActionPacketListener().executeAction(p, 9030, MEDIUM[0], MEDIUM[1], 1);
+  core.TaskManager.processWalkTo(p.getIndex());
+  return GemRock._sessions.get(p).pickaxe.attemptIntervalTicks;
+}
+
+test('Mine sends spam and brackets each replacement timer with found_gem, including the stump', (t) => {
+  const p = villager(t);
+  const frames = gemPackets(p);
+  const interval = mineMedium(p);
+  assert.deepEqual(frames.splice(0), [1270, [105, 'You swing your pick at the rock.']]);
+  let draw = 0.999;
+  mockRandom(t, () => draw);
+  tick(interval);
+  assert.deepEqual(frames, [], 'miss');
+  draw = 0;
+  for (const id of [9031, 9032, 9014]) {
+    tick(interval);
+    assert.deepEqual(frames.splice(0), [
+      [105, 'You just mined an Opal!'], 2655,
+      [5474, 7, (MEDIUM[0] << 14) | MEDIUM[1], id, 10, 1, 99, 16765184, 0], 2655,
+    ]);
+    assert.ok(Locs.find([id], at(MEDIUM)));
+  }
+  tick(98);
+  assert.equal(locAt(MEDIUM), 9014);
+  tick();
+  assert.equal(locAt(MEDIUM), 9015);
+});
+
+test('a gem clears the mining animation before the next swing, preserving a newer animation', (t) => {
+  const p = villager(t);
+  const interval = mineMedium(p);
+  mockRandom(t, () => 0);
+  tick(interval);
+  assert.equal(p.getAnimation().getId(), 65535);
+  p.resetUpdating(); // Clear the previous sequence mask as World does.
+  tick();
+  assert.equal(p.getAnimation().getId(), 624);
+  p.resetUpdating();
+  p.performAnimation(new core.Animation(390));
+  tick(interval - 1);
+  assert.equal(p.getInventory().getAmount(obj('uncut_opal')), 2);
+  assert.equal(p.getAnimation().getId(), 390);
+});
+
+test('a full last slot still gets the timer and a single reset, then the rock expires', (t) => {
+  const p = villager(t);
+  const frames = gemPackets(p);
+  const interval = mineMedium(p);
+  p.getInventory().add(new Item(obj('bones'), 26));
+  mockRandom(t, () => 0);
+  tick(interval - 1);
+  const generation = p.getAnimationGeneration();
+  tick();
+  assert.equal(p.getAnimationGeneration(), generation + 1);
+  assert.equal(GemRock._sessions.has(p), false);
+  assert.deepEqual(frames.slice(-3), [2655, [5474, 7, (MEDIUM[0] << 14) | MEDIUM[1], 9031, 10, 1, 99, 16765184, 0], 2655]);
+  tick(98);
+  assert.ok(Locs.find([9031], at(MEDIUM)));
+  tick();
+  assert.equal(locAt(MEDIUM), 9015);
+});
+
+
 test('a gem rock: Mine at 40 with a pickaxe, a gem a swing, 65 XP, three gems and it is gone', (t) => {
   const p = villager(t, { events: true });
   p.setLocation(new Location(LIGHT[0] + 1, LIGHT[1], 0));

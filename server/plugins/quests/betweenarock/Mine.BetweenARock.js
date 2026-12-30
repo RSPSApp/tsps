@@ -7,7 +7,7 @@
  *   helmet comes off.
  * - Taking the helmet off (or the time running out) ends the visit: "The world turns black...",
  *   the player is outside next to Dondakan, and any gold ore they carried is gone, with its box six
- *   ticks later (3679, 5751-5757).
+ *   ticks later if idle (3679, 5751-5757). A finishing talk defers it to scroll close.
  * - The Being speaks up while the player mines gold, the room shaking (cam_shake, demon_shakeroom),
  *   the camera back as its line goes (3381-3454). Ours: one in two gold ores.
  * - The gold rocks and veins come back after 9 ticks in here (3379-3388, 3389-3398).
@@ -28,7 +28,7 @@ const BANK_INTERFACE_ID = 12;
 const TIMER_ATTRIBUTE = "quest.between_a_rock.helmet-time";
 const TAUNT_CHANCE = 0.5;
 const GOLD_ABSORBED_DELAY = 6;
-const GOLD_ABSORBED = "You suddenly notice all the gold in your inventory has disappeared! It must have been absorbed into the rock!";
+const GOLD_ABSORBED = "You suddenly notice all the gold in your inventory has disappeared!<br>It must have been absorbed into the rock!";
 const SUCKED_OUT = "The world turns black and you feel as if you're being sucked out of the rock.";
 const HELMET_DROPPED = "You don't have any space in your inventory, so you drop your helmet.";
 const ARZINIAN_MINE = { minX: 2300, maxX: 2431, minY: 4920, maxY: 5010, z: 0 };
@@ -132,11 +132,11 @@ function leave(player, { helmetOff = false, killed = false } = {}) {
   player.getMovementQueue().reset().setBlockMovement(false);
   player.moveTo(landing);
   if (dropHelmet) api.getItemOnGroundManager().registerLocation(player, new core.Item(ctx.ids.goldHelmet, 1), landing);
-  ctx.left(player, { killed });
+  ctx.left(player, { killed, gold });
   if (gold > 0) {
+    const here = ctx.dondakan.stillHere(player);
     core.TaskManager.submit(new core.CountdownTask(player, GOLD_ABSORBED_DELAY, () => {
-      if (player.isRegistered?.() === false) return;
-      core.StatementDialogue.send(player, GOLD_ABSORBED);
+      if (here() && ctx.dondakan.available(player)) ctx.idleNotice(player, killed);
     }));
   }
 }
@@ -311,6 +311,6 @@ function attach(pluginApi, context) {
 }
 
 module.exports = {
-  attach, inside, checkLeap, startTimer, stopTimer, tickTimer, timeLeft, leave, taunt, shake, jumpThrough, minedGold,
+  GOLD_ABSORBED, attach, inside, checkLeap, startTimer, stopTimer, tickTimer, timeLeft, leave, taunt, shake, jumpThrough, minedGold,
   timing: (player) => timers.has(player), TIMER_VARBIT,
 };

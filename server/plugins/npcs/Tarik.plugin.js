@@ -3,10 +3,13 @@
  * argument about shares (Wiki transcript).
  */
 const { startTranscript } = require("../quests/QuestRuntime");
+const Sceptre = require("../items/pharaohssceptre/Common.PharaohsSceptre");
 
 const TARIK_IDS = [1781, 11473];
-// Pharaoh's sceptre at every charge count, noted and unnoted.
-const SCEPTRES = [9044, 9045, 9046, 9047, 9048, 9049, 9050];
+// The charge-count sceptres of the old item set, noted and unnoted; the current
+// forms are the sceptre plugin's.
+const OLD_SCEPTRES = [9044, 9045, 9046, 9047, 9048, 9049, 9050];
+const isSceptre = (id) => OLD_SCEPTRES.includes(id) || (Sceptre.ids !== null && Sceptre.isSceptre(id));
 
 let api = null;
 
@@ -18,7 +21,7 @@ module.exports = {
     api.onItemOnNpc((event) => {
       const { player, itemId } = event;
       const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
-      if (!player || event.handled || !TARIK_IDS.includes(npcId) || !SCEPTRES.includes(itemId)) return;
+      if (!player || event.handled || !TARIK_IDS.includes(npcId) || !isSceptre(itemId)) return;
       event.handled = startTranscript(api, player, npcId, "Tarik",
         "using-items-on-him-pharaoh-s-sceptre", null, event.target ?? event.npc ?? null) !== false;
     });

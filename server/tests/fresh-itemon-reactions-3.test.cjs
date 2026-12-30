@@ -79,6 +79,14 @@ test("showing Tarik the Pharaoh's sceptre starts the argument, sceptre kept", as
   assert.equal(f.player.getInventory().getAmount(9050), 1);
 });
 
+for (const [form, itemId] of [["uncharged", 26945], ["charged", 26948], ["newly found", 26950]]) {
+  test(`showing Tarik the ${form} sceptre starts the argument, sceptre kept`, async (t) => {
+    const { f, lines } = await useItem(t, 1781, itemId);
+    assert.ok(lines.some((line) => line.includes("What's my share?")), JSON.stringify(lines));
+    assert.equal(f.player.getInventory().getAmount(itemId), 1);
+  });
+}
+
 test("an acne potion offered to Raetul draws his refusal, potion kept", async (t) => {
   const { f, lines } = await useItem(t, 11598, 195);
   assert.ok(lines.some((line) => line.includes("insufferable idiot")), JSON.stringify(lines));

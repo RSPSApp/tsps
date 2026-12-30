@@ -49,12 +49,19 @@ export class ReplayPlayer {
     private socket?: ReplaySocket;
     private cycles = 0;
     private seekRun = 0;
+    /** Where the camera stood in the area when a player was picked: "Back to area" returns there. */
+    private overviewCamera?: { x: number; y: number; z: number; pitch: number; yaw: number; fov: { low: number; high: number } };
     /** Whether the camera was taken from the recording. */
     private moved = false;
     /** The map, the view distance and the sounds follow the free camera, paused or not. */
     private readonly freeCameraTile: { x: number; y: number; level: number };
     private readonly hooks: ClientPlugin = {
         scenerySettings: () => this.inOverview ? AREA_SCENERY : undefined,
+        // The free camera turns with the arrow keys only. A touch screen has none.
+        handleCameraMouse: ({ input }) => this.view === "free" && !input.isTouch,
+        transformCameraRotation: (rotation) => {
+            if (this.view === "free") rotation.dragPitch = rotation.dragYaw = 0;
+        },
         // A recorded player in the world is clicked to watch them; the other options would do nothing here.
         transformMenuEntries: (entries, context) => context.surface === "world" ? this.watchOptions(entries) : entries,
     };
@@ -77,6 +84,7 @@ export class ReplayPlayer {
         // Again for every replay: the client drops hooks when its own plugins change.
         this.client.clientPlugins.add(this.hooks);
         this.replay = replay;
+        this.overviewCamera = undefined;
         this.ticks = ticks;
         this.watched = watched;
         this.error = undefined;
@@ -96,8 +104,11 @@ export class ReplayPlayer {
     async watch(index: number): Promise<void> {
         const replay = this.replay;
         if (!replay || index === this.watched || (!replay.info.players[index] && index !== replay.overview)) return;
+        if (this.inOverview) {
+            const { camera } = this.client;
+            this.overviewCamera = { x: camera.getPosX(), y: camera.getPosY(), z: camera.getPosZ(), pitch: camera.pitch, yaw: camera.yaw, fov: camera.getViewportFovValues() };
+        }
         this.watched = index;
-        // The area is seen from where the camera was: over the player just watched.
         this.view = this.inOverview ? "free" : "recorded";
         this.onChange();
         const ticks = await replay.stream(index);
@@ -105,6 +116,13 @@ export class ReplayPlayer {
         this.ticks = ticks;
         this.socket = undefined;
         await this.seek(this.position - 1);
+        const { overviewCamera: from } = this;
+        if (this.replay !== replay || this.watched !== index || !this.inOverview || !from) return;
+        const { camera } = this.client;
+        camera.snapToPosition(from.x, from.y, from.z);
+        camera.updatePitch(camera.pitch, from.pitch - camera.pitch);
+        camera.setYaw(from.yaw);
+        camera.setViewportFovValues(from.fov.low, from.fov.high);
     }
 
     setPlaying(playing: boolean): void {

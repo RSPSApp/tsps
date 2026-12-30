@@ -175,7 +175,7 @@ function PointedPlayer({ player }: { player: ReplayPlayer }) {
         };
         const down = (event: PointerEvent) => { pressed = event.button === 0 && onGame(event) ? { x: event.clientX, y: event.clientY } : undefined; };
         const up = (event: PointerEvent) => {
-            // A drag turns the camera.
+            // A drag is not a click.
             const clicked = pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_PX;
             pressed = undefined;
             if (clicked) settled((place) => { if (place !== undefined) void player.watch(place); });

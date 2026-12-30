@@ -9,7 +9,7 @@ const IDLE_MS = 2500;
 /** Lists longer than this can be searched. */
 const SEARCHED_FROM = 12;
 /** The free camera's keys (GameRenderer.handleKeyInput): kept from the chat box, which would type them. */
-const CAMERA_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyR", "KeyF", "KeyC"]);
+const CAMERA_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyR", "KeyF", "KeyC"]);
 
 const ICONS = {
     back: "M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z",
@@ -209,7 +209,7 @@ export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
                 ) : null}
                 <div className="replay-anchor">
                     {menuButton("camera", "Camera", "replay-pick", <><Icon name="camera" /><span>{cameraLabel}</span></>)}
-                    {menu === "camera" ? <Choices label="Camera" close={() => setMenu(undefined)} hint="Free camera: W A S D to fly, E and Q for up and down, drag to look"
+                    {menu === "camera" ? <Choices label="Camera" close={() => setMenu(undefined)} hint="Free camera: W A S D to fly, E and Q for up and down, arrow keys to turn"
                         groups={[
                             { title: "Camera", choices: [camera("recorded", home, "recorded"), camera("free", "Free camera", "free")] },
                             { title: "Players", choices: players.map(({ key, label, view }) => camera(key, label, view)) },
@@ -265,6 +265,7 @@ function Choices({ label, groups, hint, close }: { label: string; groups: { titl
     );
 }
 
+/** Empty while typing, with the running number as its placeholder: a number that counts on cannot stay selected to type over. */
 function TickField({ label, title, value, first, last, jump }: {
     label: string; title: string; value: number; first: number; last: number; jump: (tick: number) => void;
 }) {
@@ -275,14 +276,14 @@ function TickField({ label, title, value, first, last, jump }: {
     };
     return (
         <label className="replay-tick" title={title}>{label}
-            <input inputMode="numeric" value={typed ?? value} onFocus={(event) => event.target.select()}
+            <input inputMode="numeric" value={typed ?? value} placeholder={String(value)} onFocus={() => setTyped("")}
                 onChange={(event) => setTyped(event.target.value.replace(/\D/g, ""))} onBlur={done}
                 onKeyDown={(event) => {
                     const step = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
                     if (event.key === "Enter") event.currentTarget.blur();
                     if (!step) return;
                     event.preventDefault();
-                    setTyped(undefined);
+                    setTyped("");
                     jump(Math.max(first, Math.min(last, value + step)));
                 }} />
         </label>
@@ -317,7 +318,7 @@ function Timeline({ position, last, worldTick, seconds, seek }: {
             {preview === undefined ? null
                 : <span className="replay-preview" style={{ left: `clamp(84px, ${share(preview)}, calc(100% - 84px))` }}>{clock(seconds(preview))} · world tick {worldTick + preview - 1}</span>}
             <input type="range" aria-label="Time" aria-valuetext={clock(seconds(shown))} min={1} max={last} value={Math.max(1, shown)}
-                onChange={(event) => setDragged(Number(event.target.value))} onPointerUp={release} onKeyUp={release} onBlur={release} />
+                onChange={(event) => setDragged(Number(event.target.value))} onPointerUp={(event) => { release(); event.currentTarget.blur(); }} onKeyUp={release} onBlur={release} />
         </div>
     );
 }

@@ -38,7 +38,8 @@ them with that in mind. The server gives them only to a client on the computer i
 | F | Full screen (not with the free camera, which flies with it); the bar hides while the mouse is still |
 | `[` and `]` | The previous or next recorded player, or the area, at the same moment |
 | Click a recorded player | Watch them, their interface included; "Back to area" returns to the overview |
-| W A S D, E, Q, drag | The free camera |
+| W A S D, E, Q | Fly with the free camera |
+| Arrow keys | Turn the camera |
 
 **World tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
 can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. The

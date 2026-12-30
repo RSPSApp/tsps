@@ -66,6 +66,7 @@
     width: 72px; height: 30px; padding: 0 8px; border: 1px solid #ffffff33; border-radius: 6px; color: #f1f1f1; background: #ffffff14; font: 14px/1 "IBM Plex Sans", "Segoe UI", sans-serif;
     text-align: center;
 }
+.replay-tick input::placeholder { color: inherit; opacity: .45; }
 .replay-name { flex: 1; min-width: 0; margin: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #aaa; }
 .replay-away { margin-right: 8px; color: #f0cf86; white-space: nowrap; }
 .replay-controls > .replay-pill { height: 32px; margin-right: 6px; padding: 0 14px; color: #0f0f10; background: #f1f1f1; font-weight: 600; }

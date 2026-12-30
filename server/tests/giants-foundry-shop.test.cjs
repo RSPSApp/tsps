@@ -340,7 +340,7 @@ test("a locked double ammo mould and repeat library unlocks cost nothing", async
 });
 
 test("malformed saved balances cannot fund a purchase or be rewritten by it", async () => {
-  for (const value of [[53], "53", 53.5, -1, 2147483648, true, { toString: null }]) await each(async t => {
+  for (const value of [[53], "5.3e1", 53.5, -1, 2147483648, true, { toString: null }]) await each(async t => {
     const f = smith(t), p = f.player;
     p.setAttribute(Shared.REPUTATION_ATTRIBUTE, value);
     PlayerSave.fromPlayer(p).applyToPlayer(p);
@@ -349,6 +349,20 @@ test("malformed saved balances cannot fund a purchase or be rewritten by it", as
     assert.equal(p.getInventory().getAmount(27017), 0);
     assert.deepEqual(p.getAttribute(Shared.REPUTATION_ATTRIBUTE), value);
   });
+});
+
+test("legacy decimal reputation and a locked mould agree on login and purchase", async t => {
+  const f = smith(t), p = f.player;
+  const entry = [...Shop.entries().values()].find(row => row.mould);
+  p.setAttribute(Shared.REPUTATION_ATTRIBUTE, String(entry.cost));
+  Shared.stateOf(p).vars[entry.mould.varbit] = "0";
+  PlayerSave.fromPlayer(p).applyToPlayer(p);
+  assert.equal(Shared.reputation(p), entry.cost);
+  await shop(f);
+  await send(f, button(22, (entry.index - 1) * 13));
+  await send(f, buy());
+  assert.equal(Shared.get(p, entry.mould.varbit), 1);
+  assert.equal(Shared.reputation(p), 0);
 });
 
 test("malformed mould flags cannot charge for a library unlock", async t => {

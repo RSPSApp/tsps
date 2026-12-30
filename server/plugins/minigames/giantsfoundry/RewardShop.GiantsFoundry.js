@@ -204,7 +204,7 @@ function open(player, fromTalk = false) {
   if (!valid) delete vars[Shared.VARBIT.SHOP_FILTER]; // Shared.set converts the previous value to a number.
   Shared.set(player, Shared.VARBIT.SHOP_FILTER, valid ? raw : 0);
   sender.sendConfig(Shared.VARP.SHOP_SELECTED, 0);
-  sender.sendConfig(Shared.VARP.REPUTATION, balance(player));
+  sender.sendConfig(Shared.VARP.REPUTATION, Shared.reputation(player));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -3]);
   sender.sendInterface(group);
   sender.sendClientScript(SCRIPT_SHOP_INIT);
@@ -260,15 +260,8 @@ function refuse(player, message) {
   player.sendMessage(message);
 }
 
-// setReputation writes non-negative signed integers. Never turn a malformed
-// balance into spending power, or rewrite it just for opening the shop.
-function balance(player) {
-  const value = player.getAttribute(Shared.REPUTATION_ATTRIBUTE);
-  return Number.isInteger(value) && value >= 0 && value <= 0x7fffffff ? value : 0;
-}
-
 function canAfford(player, cost) {
-  if (balance(player) >= cost) return true;
+  if (Shared.reputation(player) >= cost) return true;
   refuse(player, MESSAGE.TOO_POOR);
   return false;
 }
@@ -276,11 +269,11 @@ function canAfford(player, cost) {
 function buyMould(player, entry) {
   const state = Shared.stateOf(player), vars = state.vars;
   const key = entry.mould.varbit;
-  if (key == null || Array.isArray(state) || Array.isArray(vars) || (Object.hasOwn(vars, key) && vars[key] !== 0)) return;
+  if (key == null || Array.isArray(state) || Array.isArray(vars) || (Object.hasOwn(vars, key) && Shared.savedCount(vars[key], 1) !== 0)) return;
   if (!canAfford(player, entry.cost)) return;
   Shared.set(player, entry.mould.varbit, 1);
   player.getPacketSender().sendConfig(Shared.VARP.SHOP_SELECTED, 0);
-  Shared.setReputation(player, balance(player) - entry.cost);
+  Shared.setReputation(player, Shared.reputation(player) - entry.cost);
   Shared.api().emitCustomEvent("persistence:save", { player, reason: "reward-shop" });
   player.sendMessage(MESSAGE.MOULD);
   Shared.sound(player, SOUND_BOUGHT);
@@ -307,7 +300,7 @@ function buyItem(player, entry, quantity) {
     refuse(player, MESSAGE.NO_SPACE);
     return;
   }
-  const points = balance(player), before = inventory.getAmount(entry.itemId);
+  const points = Shared.reputation(player), before = inventory.getAmount(entry.itemId);
   Shared.setReputation(player, points - cost);
   inventory.add(reward);
   const received = inventory.getAmount(entry.itemId) - before;

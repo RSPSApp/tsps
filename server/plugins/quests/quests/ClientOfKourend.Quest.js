@@ -647,19 +647,19 @@ module.exports = function registerClientOfKourendQuest(api) {
     ["If The Ascent of Arceuus has not been started:", "the_ascent_of_arceuus"],
     ["If A Kingdom Divided has not been started:", "a_kingdom_divided"],
   ];
-  const rumourQuestState = (player, key, what) => {
+  const rumourQuestStarted = (player, key) => {
     const request = { player, key, complete: false, started: false };
-    api.emitCustomEvent(`quest:${what}`, request);
-    return what === "is-complete" ? request.complete === true : request.started === true;
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
   };
 
   function rumourCondition({ player, npcId, text }) {
     if (!RUMOUR_NPC_IDS.has(npcId)) return null;
     if (text === "If all quests above have been completed:") {
-      return RUMOUR_QUESTS.every(([, key]) => rumourQuestState(player, key, "is-complete"));
+      return RUMOUR_QUESTS.every(([, key]) => isQuestComplete(player, key));
     }
     const match = RUMOUR_QUESTS.find(([condition]) => condition === text);
-    return match ? !rumourQuestState(player, match[1], "is-started") : null;
+    return match ? !rumourQuestStarted(player, match[1]) : null;
   }
 
   /** Answer the page's prose conditions. `stepId` disambiguates repeated wording. */

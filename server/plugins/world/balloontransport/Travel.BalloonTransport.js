@@ -142,14 +142,14 @@ function firemaking(player) {
 }
 
 /** Carried and worn weight in kg, one log of the fare aside. */
-function weightKg(player, station) {
+function weightKg(player, station, source) {
   let grams = 0;
   for (const item of [...player.getInventory().getItems(), ...player.getEquipment().getItems()]) {
     if (!item || item.getId() <= 0 || item.getAmount() <= 0) continue;
     grams += (Number(item.getDefinition().getWeight()) || 0) * (item.getDefinition().isStackable?.() ? 1 : item.getAmount());
   }
   const log = Common.core.ItemDefinition.forId(Common.ids.objs[station.log]);
-  grams -= Number(log?.getWeight?.()) || 0;
+  if (source !== Storage.STORAGE && player.getInventory().getAmount(Common.ids.objs[station.log]) > 0) grams -= Number(log?.getWeight?.()) || 0;
   return grams / GRAMS_PER_KG;
 }
 
@@ -264,10 +264,10 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
     say(player, npcId, opening ? fill(messages.unlockLogs, { count: cost, type }) : fill(messages.needLog, { type }));
     return false;
   }
-  const refusal = () => {
+  const refusal = (source) => {
     if (!Storage.canPay(player, to, cost)) return opening ? fill(messages.unlockLogs, { count: cost, type: to.logName ?? "normal" }) : fill(messages.needLog, { type: to.logName ?? "normal" });
     if (hasPet(player)) return messages.pet;
-    if (weightKg(player, to) > Common.data.maxWeightKg) return messages.weight;
+    if (weightKg(player, to, source) > Common.data.maxWeightKg) return messages.weight;
     return null;
   };
   const before = refusal();
@@ -289,7 +289,7 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
         || Common.opened(player, to) === opening) return;
     if (firemaking(player) < to.level) return say(player, npcId, fill(messages.level, { level: to.level }));
     if (to.key === ENTRANA && carriesEntranaContraband(player)) return say(player, npcId, messages.entranaRefused);
-    const after = refusal();
+    const after = refusal(source);
     if (after) return say(player, npcId, after);
     if (occupiedOverlay(player)) return;
     const started = controls ? Controls.takeOff(player, to, cost, source) : fly(player, to, cost, arrived, source);

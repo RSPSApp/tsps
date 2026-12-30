@@ -207,7 +207,7 @@ test("a shutdown mid-activation puts the stones back and ends it, so none is lef
 });
 
 test("a departing activator cannot start a pad or take another traveller's landing", () => {
-  for (const leaving of ["isLoggingOut", "isTeleportingReturn", "isDyingReturn", "getForceMovement", "getPrivateArea"]) {
+  for (const leaving of ["isLoggingOut", "isLeavingWorld", "isTeleportingReturn", "isDyingReturn", "getForceMovement", "getPrivateArea"]) {
     const first = fakePlayer([3155, 3619]);
     const other = fakePlayer([3156, 3620]);
     first[leaving] = () => true;

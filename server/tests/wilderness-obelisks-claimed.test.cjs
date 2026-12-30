@@ -205,6 +205,21 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
   obelisks._test.resetActive();
   click(p, "Teleport to Destination"); assert.equal(obelisks._test.active.size, 1);
   assert.deepEqual(obelisks._test.active.get(0), { to: 1, chosen: true });
+  // World runs due tasks before removing players. Only the departing rider stays behind.
+  const rider = actor("obelrider");
+  const pad = new Location(3156, 3620, 0);
+  rider.setLocation(pad.clone());
+  p.setLocation(pad.clone());
+  for (let i = 0; i < 12; i++) TaskManager.process();
+  assert.equal(rider.getPacketSender().getVarbit(12393), 1);
+  rider.requestLogout();
+  assert.equal(rider.isLeavingWorld(), true);
+  assert.equal(rider.isLoggingOut(), false);
+  World.process();
+  assert.equal(rider.isRegistered(), false);
+  assert.ok(rider.getLocation().equals(pad), "the last tick must not move a departing rider");
+  assert.equal(rider.getPacketSender().getVarbit(12393), 0);
+  assert.ok(p.getLocation().getY() >= 3666 && p.getLocation().getY() <= 3668);
   PM.emitServerShutdown({}); started = false;
   assert.equal(obelisks._test.active.size, 0); assertStones();
 });

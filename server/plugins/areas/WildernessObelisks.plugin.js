@@ -127,7 +127,7 @@ function isTeleblocked(player) {
 }
 
 function available(player) {
-  return player?.isRegistered?.() && !player.isLoggingOut?.() && !taken(player) && player.getForceMovement?.() == null;
+  return player?.isRegistered?.() && !(player.isLeavingWorld?.() ?? player.isLoggingOut?.()) && !taken(player) && player.getForceMovement?.() == null;
 }
 
 /** Runs `action` `ticks` ticks from now (a world task: an obelisk outlives its activator). */

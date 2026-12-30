@@ -40,7 +40,13 @@ before(() => {
   const nativeItems = PluginManager.createApi("SoulWarsNativeItems");
   nativeItems.onItemOnPlayer(event => nativeItemUses.push({player:event.player, target:event.target, item:event.item, slot:event.slot, itemId:event.itemId}));
   const api = {
-    core,
+    core: { ...core, MultiChatboxPrompt: {
+      showPrompt(name, player, title, args, beforeSelect) {
+        hooks.prompts.push({ player, title, args: args.map((arg, i) => typeof arg === 'function'
+          ? () => beforeSelect(i >> 1) && arg() : arg) });
+        return true;
+      },
+    } },
     persistAttribute() {},
     displacedAttribute() {},
     getPluginConfig: (key, fallback) => config[key] ?? fallback,
@@ -61,6 +67,7 @@ before(() => {
     onShouldDropItemsOnDeath: (fn) => hooks.drops.push(fn),
     onPlayerLogin: (fn) => (hooks.login ??= []).push(fn),
     onPlayerLogout() {},
+    onCanBank: nativeItems.onCanBank,
     onCanUnequip() {},
     onCustomEvent: (name, fn) => { const events = (hooks.events ??= {}); const prior = events[name]; events[name] = prior ? (e) => { prior(e); fn(e); } : fn; },
     emitCustomEvent(name, event) { if (name === 'collection-log:obtain') obtains.push(event); },
@@ -154,6 +161,7 @@ function fakePlayer({ combat = 100, total = 1500, at = new Location(2192, 2842, 
     }),
     getPacketSender() {
       const sender = {
+        withChatboxOwner: (owner, show) => show(),
         sendVarbit: (vid, value) => { p.varbits.set(vid, value); return sender; },
         sendConfig: (vid, value) => { p.varps.set(vid, value); return sender; },
         sendString: (text, cid) => { p.texts.set(cid, text); return sender; },

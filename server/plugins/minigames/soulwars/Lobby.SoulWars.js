@@ -14,17 +14,19 @@
  * for small worlds.
  */
 const Common = require("./Common.SoulWars");
+const Sessions = require("./Sessions.SoulWars");
 const Match = require("./Match.SoulWars");
 const Entering = require("../../combat/EnteringInCombat");
 const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const MIN_PLAYERS_CONFIG = "SoulWars:minPlayers";
+const PORTAL_SOUND = 200;
 const LEAVE_PORTAL = "soul_wars_leave_soulwars_portal";
 const WAITING_BARRIER = "soul_wars_main_waiting_area_barrier";
 const ENTRY_PORTALS = ["soul_wars_edgeville_portal", "soul_wars_enclave_portal"];
 
 /** Players with the lobby HUD up. */
-const hud = new Set();
+const hud = new Map();
 /** The lobby's registered Area (so only its own players are looked at). */
 let lobbyArea = null;
 /** Who's in the lobby (the area's players; a test can swap it). */
@@ -58,13 +60,14 @@ function noSnow(request) {
 }
 
 function waitingPlayers() {
-  return [...source.players()].filter((player) => player?.isRegistered?.() && waiting(player));
+  return [...source.players()].filter((player) => player?.isRegistered?.() && waiting(player) && Sessions.available(player) && !player.getMovementQueue?.().isMovementBlocked?.());
 }
 
 function enterPortal({ player, object }) {
   if (!ENTRY_PORTALS.some((name) => locId(name) === object?.getId())) return false;
-  if (Entering.refused(player)) return true;
+  if (!Sessions.available(player) || Entering.refused(player)) return true;
   player.moveTo(Common.toLocation(Common.data.lobby.arrive));
+  player.getPacketSender().sendSound?.(PORTAL_SOUND, 100, 0);
   player.getPacketSender().sendSong?.(Common.data.music.lobby);
   return true;
 }
@@ -72,20 +75,33 @@ function enterPortal({ player, object }) {
 function leaveTo(player, where) {
   closeHud(player);
   player.moveTo(Common.toLocation(Common.data.lobby[where]));
+  player.getPacketSender().sendSound?.(PORTAL_SOUND, 100, 0);
+}
+
+function ask(player, title, ...options) {
+  const sender = player.getPacketSender();
+  Sessions.retire({ player });
+  const owner = { prompt: true };
+  const beforeSelect = () => Sessions.take(player, owner) && inLobby(player) && !Match.gameOf(player);
+  if (sender.withChatboxOwner(owner, () =>
+    Common.core.MultiChatboxPrompt.showPrompt("Soul Wars", player, title, options, beforeSelect))) {
+    Sessions.track(owner, player);
+  }
 }
 
 function leavePortal({ player, object, option }) {
   if (object?.getId() !== locId(LEAVE_PORTAL)) return false;
-  if (option === "Edgeville") return leaveTo(player, "edgeville"), true;
-  if (option === "Ferox Enclave") return leaveTo(player, "ferox"), true;
-  Common.api.sendMultiChatboxPrompt(player, Common.message("leavePortal"),
+  if (!Sessions.available(player) || !inLobby(player) || Match.gameOf(player)) return true;
+  if (option?.toLowerCase() === "edgeville") return leaveTo(player, "edgeville"), true;
+  if (option?.toLowerCase() === "ferox enclave") return leaveTo(player, "ferox"), true;
+  ask(player, Common.message("leavePortal"),
     "Edgeville.", () => leaveTo(player, "edgeville"),
     "Ferox Enclave.", () => leaveTo(player, "ferox"),
     "Nowhere.", () => {});
   return true;
 }
 
-/** Why the player can't wait for a game, or null (the Wiki's rules, the recorded back-slot line). */
+/** Nomad checks the same minimum levels as the waiting area. */
 function meetsLevels(player) {
   const { entry } = Common.data;
   const totalLevel = player.getSkillManager().getTotalLevel?.() ?? Infinity;
@@ -120,9 +136,10 @@ function restrictedItems(player) {
  */
 function barrier({ player, object }) {
   if (object?.getId() !== locId(WAITING_BARRIER)) return false;
+  if (!Sessions.available(player) || Match.gameOf(player)) return true;
   const [bx, by] = Common.data.lobby.barrier;
   if (waiting(player)) {
-    Common.api.sendMultiChatboxPrompt(player, Common.message("leaveWaiting"),
+    ask(player, Common.message("leaveWaiting"),
       // The game can start while the question is open; Yes then must not walk them out of it.
       "Yes.", () => { if (waiting(player)) player.moveTo(new Common.core.Location(bx + 1, by, 0)); },
       "No.", () => {});
@@ -145,14 +162,17 @@ function countdownText(left) {
 }
 
 function openHud(player) {
-  if (hud.has(player)) return;
-  hud.add(player);
-  player.getPacketSender().sendSubInterface(Common.component("toplevel_osrs_stretch:overlay_hud"), Common.core.CacheDefinitions.getInterfaceId("soul_wars_lobby"), 1);
+  const target = Common.component("toplevel_osrs_stretch:overlay_hud");
+  const sender = player.getPacketSender();
+  if (sender.getSubInterfaceAt?.(target) || (!sender.getSubInterfaceAt && hud.has(player))) return;
+  sender.sendSubInterface(target, Common.core.CacheDefinitions.getInterfaceId("soul_wars_lobby"), 1);
+  hud.set(player, sender.getSubInterfaceAt?.(target));
 }
 
 function closeHud(player) {
-  if (!hud.delete(player)) return;
-  player.getPacketSender().closeSubInterface?.(Common.component("toplevel_osrs_stretch:overlay_hud"));
+  const mount = hud.get(player);
+  hud.delete(player);
+  if (mount) player.getPacketSender().closeSubInterfaceMount(mount);
 }
 
 function tick() {
@@ -172,7 +192,10 @@ function tick() {
         return !refused;
       });
       if (ready.length >= min) {
-        for (const player of ready) closeHud(player);
+        for (const player of ready) {
+          Sessions.retire({ player });
+          closeHud(player);
+        }
         new Match.Game(ready).start();
       }
     }
@@ -191,8 +214,13 @@ function tick() {
   }
 }
 
+function shutdown() {
+  countdown = null;
+  for (const player of hud.keys()) closeHud(player);
+}
+
 function forget({ player }) {
-  hud.delete(player);
+  closeHud(player);
 }
 
 function lobbyAreaClass() {
@@ -213,7 +241,10 @@ function lobbyAreaClass() {
     }
 
     postLeave(mobile) {
-      if (mobile.isPlayer?.()) closeHud(mobile.getAsPlayer());
+      if (!mobile.isPlayer?.()) return;
+      const player = mobile.getAsPlayer();
+      Sessions.retire({ player });
+      closeHud(player);
     }
   };
 }
@@ -241,6 +272,7 @@ function attachLobby(api) {
   api.onObjectInteraction("Portal", { Enter: leavePortal, Edgeville: leavePortal, "Ferox Enclave": leavePortal });
   api.onObjectInteraction("Barrier", { Pass: barrier });
   api.onPlayerLogout(forget);
+  api.onServerShutdown?.(shutdown);
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onCustomEvent("combat:safe-pvp", describeSafePvp);
   api.onCustomEvent("snow:allowed", noSnow);

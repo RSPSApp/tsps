@@ -33,6 +33,7 @@ Gliders.register({
   getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
   persistAttribute() {},
   onNpcInteraction() {},
+  onNpcDialogueVariant() {},
   onInterfaceActionClick() {},
   onCustomEvent() {},
   onPlayerLogin() {},

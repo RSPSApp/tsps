@@ -244,12 +244,14 @@ class GliderTrip extends Task {
 }
 
 function leave({ player }) {
+  retireReply(player);
   cancelPendingDialogueOpen(player);
   trips.get(player)?.close();
 }
 
 function shutdown() {
   shutdowns++;
+  for (const player of replies.keys()) retireReply(player);
   for (const trip of pendingReleases) trip.releaseBusy();
   for (const trip of [...trips.values()]) trip.close();
 }
@@ -309,17 +311,134 @@ function openMap(event) {
  * new interaction before that tick invalidates the token.
  */
 const pendingDialogueOpens = new WeakMap();
+const PILOT_VARIANTS = new Map([
+  ["Captain Dalbur", "after-the-grand-tree"],
+  ["Captain Klemfoodle", "standard-dialogue-after-the-grand-tree"],
+  ["Captain Errdo", "standard-dialogue-tree-gnome-stronghold"],
+]);
+
+// Leave the escape, crash sites and One Small Favour overrides to their own handlers.
+function pilotVariant({ player, npc, definition }) {
+  const name = definition?.getName();
+  const variant = PILOT_VARIANTS.get(name);
+  if (variant && npc && originOf(npc, name) && questComplete(player, DATA.requires)) return { page: name, variant };
+  return null;
+}
+
+const CHATBOX = (162 << 16) | 568;
+const MAP_TARGETS = new Set(["Gnome glider map", "Glider", "Glider transport"]);
+const menus = new WeakMap();
+const replies = new Map();
+const replyMounts = new WeakSet();
+const opensMap = step => step.action === "open_interface" && MAP_TARGETS.has(step.target);
+
+function offerFlight({ player, npc, definition, startedOn, options }) {
+  if (!npc || !startedOn || !PILOT_NAMES.includes(definition?.getName())) return;
+  const flight = options.find(option => option.steps?.some(opensMap));
+  if (!flight || !originOf(npc, definition.getName())) return;
+  menus.set(startedOn, {
+    movement: movementGeneration(player),
+    flight, shutdowns, force: player.getForceMovementGeneration?.(), serial: player.getTeleportSerial(),
+    opens: player.getPacketSender().getInterruptibleInterfaceOpens(),
+  });
+}
+
+function validReply(player, talk) {
+  return !unavailable(player) && !movementInterrupted(player, talk.movement)
+    && talk.shutdowns === shutdowns && talk.force === player.getForceMovementGeneration?.()
+    && talk.serial === player.getTeleportSerial() && isThere(player, { from: talk.startedOn })
+    && talk.npc.isRegistered() && isThere(player, { npc: talk.npc })
+    && !player.getPacketSender().hasInputPrompt() && player.getInterfaceId() < 0;
+}
+
+function retireReply(player) {
+  const talk = replies.get(player);
+  if (!talk) return;
+  replies.delete(player);
+  player.getPacketSender().closeChatboxFor(talk.owner, talk.mount);
+  talk.cancel();
+}
+
+// The native menu owns its choice. Only the two lines leading to the map need a
+// separate owner. Pin each presentation before another packet in the batch runs.
+function pinReply(player, talk) {
+  const sender = player.getPacketSender();
+  if (!talk.owner || sender.getChatboxOwner() !== talk.owner || player.getDialogueManager().getOwner() !== talk.owner) {
+    replies.delete(player);
+    return;
+  }
+  talk.mount = sender.getSubInterfaceAt(CHATBOX);
+  if (!talk.mount) return retireReply(player);
+  replyMounts.add(talk.mount);
+  talk.opens = sender.getInterruptibleInterfaceOpens();
+}
+
+function acceptFlight(event) {
+  const { player, npc, npcId, startedOn } = event;
+  const menu = menus.get(startedOn);
+  if (!menu || event.option !== menu.flight.text) return;
+  event.end = true;
+  menus.delete(startedOn);
+  const talk = { ...menu, startedOn, npc };
+  const sender = player.getPacketSender();
+  if (!validReply(player, talk) || sender.getInterruptibleInterfaceOpens() !== menu.opens + 1) return;
+  retireReply(player);
+  const request = { player, npc, npcId, steps: menu.flight.steps, whileTalking: true };
+  api.emitCustomEvent("npc-dialogue:start", request);
+  if (!request.handled) return;
+  talk.cancel = request.cancel;
+  talk.owner = sender.getChatboxOwner();
+  replies.set(player, talk);
+  pinReply(player, talk);
+  TaskManager.submit(new class extends Task {
+    constructor() { super(1); }
+    execute() {
+      if (replies.get(player) === talk && !currentReply(player, talk)) retireReply(player);
+      if (replies.get(player) !== talk) this.stop();
+    }
+  }());
+}
+
+function currentReply(player, talk) {
+  const sender = player.getPacketSender();
+  return validReply(player, talk) && sender.getInterruptibleInterfaceOpens() === talk.opens
+    && sender.getChatboxOwner() === talk.owner && player.getDialogueManager().getOwner() === talk.owner
+    && sender.getSubInterfaceAt(CHATBOX) === talk.mount;
+}
+
+function continueFlight(event) {
+  const { player, clickedMount } = event;
+  // An old pilot Continue must not answer a different conversation, even after
+  // the watcher has retired the flight offer.
+  if (replyMounts.has(clickedMount) && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX)) {
+    event.handled = true;
+    return;
+  }
+  const talk = replies.get(player);
+  if (!talk || event.groupId !== talk.mount.groupId) return;
+  if (!currentReply(player, talk)) return retireReply(player);
+  event.handled = true;
+  if (clickedMount !== undefined && clickedMount !== talk.mount) return;
+  player.getDialogueManager().handleResume(event.buttonId, event.slot ?? event.action);
+  pinReply(player, talk);
+}
+
+function cancelOnInteraction({ player }) {
+  if (player) cancelPendingDialogueOpen(player);
+}
+
 function cancelPendingDialogueOpen(player) {
   pendingDialogueOpens.delete(player);
 }
 function openMapFromDialogue(event) {
-  // Gnormadium's after-quest transcript names the target "Glider"; the map quests name it in full.
-  if (event.action !== "open_interface" || (event.target !== "Gnome glider map" && event.target !== "Glider")) return;
+  if (!opensMap(event)) return;
   const { player, npc, definition } = event;
-  if (!npc || !definition) return;
+  if (!npc || !definition || !originOf(npc, definition.getName())) return;
   event.handled = true;
   const queue = player.getMovementQueue?.();
+  const talk = replies.get(player);
   if (unavailable(player) || queue?.isMovementBlocked?.()) return;
+  if (talk && movementInterrupted(player, talk.movement)) return;
   const token = {
     movement: movementGeneration(player),
     shutdowns,
@@ -414,9 +533,12 @@ module.exports = {
     api.persistAttribute(PREVIOUS_ATTRIBUTE);
     api.persistAttribute(MULTINPC_ATTRIBUTE);
     for (const name of PILOT_NAMES) api.onNpcInteraction(name, PILOT_ACTIONS);
+    api.onNpcDialogueVariant(pilotVariant);
+    api.onCustomEvent("npc-dialogue:menu", offerFlight);
+    api.onCustomEvent("npc-dialogue:choice", acceptFlight);
+    api.onInterfaceActionClick(continueFlight);
     api.onInterfaceActionClick(chooseDestination);
     api.onCustomEvent("npc-dialogue:action", openMapFromDialogue);
-    const cancelOnInteraction = (event) => { if (event.player) cancelPendingDialogueOpen(event.player); };
     // The client's own close (IF_CLOSE), as opposed to the dialogue's branch-end close.
     api.onCustomEvent("interface:close", cancelOnInteraction);
     api.onBeforeNpcInteraction?.(cancelOnInteraction);

@@ -150,17 +150,34 @@ function usesCoal(bar) {
 
 // --- The player's saved furnace: coffer, ore in the pot, bars in the dispenser, foreman's permit.
 
+const checkedStates = new WeakSet();
+
+function counts(value, ids, limit) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  for (const [key, count] of Object.entries(value)) {
+    if (!ids.has(key) || !Number.isSafeInteger(count) || count < 0 || count > limit) delete value[key];
+  }
+  return value;
+}
+
 function stateOf(player) {
   let state = player.getAttribute(STATE_ATTRIBUTE);
-  if (!state || typeof state !== "object") {
+  if (!state || typeof state !== "object" || Array.isArray(state)) {
     state = {};
     player.setAttribute(STATE_ATTRIBUTE, state);
   }
-  state.coffer ??= 0;
-  state.ores ??= {};
-  state.conveyor ??= [];
-  state.bars ??= {};
-  state.permitUntil ??= 0;
+  if (!checkedStates.has(state)) {
+    const ores = new Set(ORES.map(ore => String(ore.item)));
+    state.ores = counts(state.ores, ores, SECONDARY_LIMIT);
+    state.bars = counts(state.bars, new Set(BARS.map(bar => String(bar.barId))), BAR_LIMIT);
+    state.conveyor = Array.isArray(state.conveyor) ? state.conveyor.filter(load =>
+      Number.isInteger(load?.item) && ores.has(String(load.item)) &&
+      Number.isInteger(load.count) && load.count > 0 && load.count <= SECONDARY_LIMIT &&
+      Number.isInteger(load.tiles) && load.tiles >= 0 && load.tiles <= BELT_TILES + 1) : [];
+    checkedStates.add(state);
+  }
+  if (!Number.isSafeInteger(state.coffer) || state.coffer < 0) state.coffer = 0;
+  if (!Number.isSafeInteger(state.permitUntil) || state.permitUntil < 0) state.permitUntil = 0;
   return state;
 }
 
@@ -266,7 +283,7 @@ function logout({ player }) {
   waitingToTake.delete(player);
   const state = player.getAttribute(STATE_ATTRIBUTE);
   // Wiki: coal alone on the belt is lost on logout; mixed loads remain on the belt.
-  if (state?.conveyor?.every((load) => load.item === core.ItemIdentifiers.COAL)) state.conveyor = [];
+  if (Array.isArray(state?.conveyor) && state.conveyor.every((load) => load?.item === core.ItemIdentifiers.COAL)) state.conveyor = [];
   for (const ore of belt.filter((entry) => entry.player === player)) {
     if (ore.npc) pluginApi.removeNpc(ore.npc);
     belt.splice(belt.indexOf(ore), 1);
@@ -460,7 +477,7 @@ const COINS_100 = 1001;
 
 function depositCoins(player, amount) {
   if (!Machinery.automated()) return;
-  const count = Math.min(amount, coins(player));
+  const count = Math.min(amount, coins(player), Number.MAX_SAFE_INTEGER - stateOf(player).coffer);
   if (!(count > 0)) return;
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, count);
   stateOf(player).coffer += count;

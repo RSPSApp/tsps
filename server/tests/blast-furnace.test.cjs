@@ -1182,3 +1182,17 @@ test("Blast Furnace dwarves spawn on their captured tiles and face their machine
   assert.deepEqual(at("Jorzik"), [{ x: 1939, y: 4968, direction: undefined, wanderRadius: 2 }]);
   assert.deepEqual(at("Blast Furnace Foreman"), [{ x: 1944, y: 4958, direction: undefined, wanderRadius: 2 }]);
 });
+
+test("furnace rejects malformed balances, permits, stock and pending loads on restore", () => {
+  const p = player();
+  const coal = { item: ItemIds.COAL, count: 3, tiles: 1 };
+  p.setAttribute("blast-furnace", {
+    coffer: "4000", permitUntil: "9999999999999", bars: { [ItemIds.IRON_BAR]: -1 },
+    ores: { [ItemIds.COAL]: 10, [ItemIds.IRON_ORE]: "20" },
+    conveyor: [null, { ...coal, count: -1 }, { ...coal, item: ItemIds.COINS }, { ...coal, tiles: 8 }, coal],
+  });
+  assert.deepEqual(stateOf(p), { coffer: 0, permitUntil: 0, bars: {}, ores: { [ItemIds.COAL]: 10 }, conveyor: [coal] });
+  p.setAttribute("blast-furnace", { conveyor: "bad" });
+  BlastFurnace._test.logout({ player: p });
+  assert.deepEqual(stateOf(p).conveyor, []);
+});

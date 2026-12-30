@@ -146,6 +146,29 @@ test("Volf Olafson Exchange-all works even with a full 28-slot inventory and ref
   assert.equal(currentDialog(s).getText(), "You don't have any sunken treasure to exchange.");
 });
 
+test("Volf Olafson caps exchange at actual Mark of Grace inventory capacity and preserves treasure when full", async (t) => {
+  const MAX_STACK = 2147483647;
+  // Near-cap Mark of Grace stack: only 2 fit, so only 2 sunken treasure are debited (leaving 3).
+  const s = await scenario(t, { at: [2669, 3661, 0], inventory: [[SUNKEN_TREASURE, 5], [MARK_OF_GRACE, MAX_STACK - 2]] });
+  s.sdk.client.read.getNearbyNpcs();
+  const volf = spawnFromTable(t, VOLF_ID);
+  await s.ticks(1);
+  s.sdk.client.write.interactNpc(volf.getIndex(), "Exchange-all");
+  assert.ok(await waitFor(s, () => currentDialog(s)?.constructor?.name === "DoubleItemStatementDialogue"));
+  assert.equal(currentDialog(s).getText(), "You exchange 2 sunken treasure for 2 marks of grace.");
+  assert.equal(s.player.getInventory().getAmount(SUNKEN_TREASURE), 3);
+  assert.equal(s.player.getInventory().getAmount(MARK_OF_GRACE), MAX_STACK);
+
+  // At cap (0 room): refuses and preserves remaining 3 sunken treasure.
+  s.sdk.client.write.continueDialog();
+  await s.ticks(1);
+  s.sdk.client.write.interactNpc(volf.getIndex(), "Exchange-all");
+  assert.ok(await waitFor(s, () => currentDialog(s)?.constructor?.name === "StatementDialogue"));
+  assert.equal(currentDialog(s).getText(), "You don't have enough inventory space for any more marks of grace.");
+  assert.equal(s.player.getInventory().getAmount(SUNKEN_TREASURE), 3);
+  assert.equal(s.player.getInventory().getAmount(MARK_OF_GRACE), MAX_STACK);
+});
+
 test("Sunken treasure Inspect shows the Wiki item statement box", async (t) => {
   const s = await scenario(t, { at: [2669, 3661, 0], inventory: [[SUNKEN_TREASURE, 3]] });
   s.sdk.client.write.useItem(0, "Inspect");

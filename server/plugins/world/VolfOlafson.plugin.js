@@ -13,8 +13,6 @@
  * so NPC 16983 is spawned directly at his post-quest Rellekka tile (2669, 3660, 0) while NPC 4489
  * remains at (2659, 3698, 0) for Olaf's Quest.
  */
-const MAX_STACK = 2147483647;
-
 const VOLF_GAMEVAL = "olaf_volf_2op";
 const TREASURE_GAMEVAL = "sunken_treasure";
 const MARK_GAMEVAL = "grace";
@@ -48,17 +46,28 @@ function exchangeLine(amount) {
   return `You exchange ${amount} sunken treasure for ${amount} ${marks}.`;
 }
 
+/**
+ * Plan the 1:1 Sunken treasure -> Mark of Grace swap on a copy of the inventory first
+ * (OddOldMan's pattern): checks the inventory's actual addable capacity after removing the
+ * debited treasure, so a full bag still swaps into the freed slot and a near-cap Marks stack
+ * only debits what actually fits.
+ */
 function exchangeTreasure(player) {
   resolveIds();
   const inventory = player.getInventory();
   const count = inventory.getAmount(treasureId);
   if (count <= 0) return { exchanged: 0, reason: Text.NO_TREASURE };
-  const existing = inventory.getAmount(markId);
-  const room = existing > 0
-    ? Math.max(0, MAX_STACK - existing)
-    : (inventory.getFreeSlots() > 0 || count <= MAX_STACK ? MAX_STACK : 0);
-  const exchanged = Math.min(count, room);
+  const fullPlan = new core.Inventory(player).setItems(inventory.getCopiedItems());
+  fullPlan.deleted(treasureId, count, false);
+  const exchanged = Math.min(count, fullPlan.getAddableAmount(new core.Item(markId, count)));
   if (exchanged <= 0) return { exchanged: 0, reason: Text.NO_SPACE };
+  if (exchanged < count) {
+    const partialPlan = new core.Inventory(player).setItems(inventory.getCopiedItems());
+    partialPlan.deleted(treasureId, exchanged, false);
+    if (partialPlan.getAddableAmount(new core.Item(markId, exchanged)) < exchanged) {
+      return { exchanged: 0, reason: Text.NO_SPACE };
+    }
+  }
   inventory.deleteNumber(treasureId, exchanged);
   inventory.adds(markId, exchanged);
   return { exchanged, reason: null };

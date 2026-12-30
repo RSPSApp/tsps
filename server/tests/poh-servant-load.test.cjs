@@ -594,3 +594,155 @@ test("talking to an approaching servant releases the completed arrival's movemen
   assert.equal(f.npc.isScriptedMovement(), false, "no approach is left without an arrival");
   assert.equal(f.bows.length, 1, "the arrival was greeted once");
 });
+
+const AWAY_LINES = [
+  ["Sorry mate, the guv'nor ain't here."],
+  ["Oh! I'm sorry, sir, but the owner has left the house."],
+  ["The owner isn't here."],
+  ["I regret that the owner is not at home, sir."],
+  [(owner) => "It seems that your host has left the house, sir.", (owner) => `I regret that my Lord ${owner} is currently away from home.`],
+];
+
+test("when the owner walks out, guests and the servant stay; leaving cleans up once the last guest goes", (t) => {
+  const f = visit(t, 0);
+  const portal = f.house.furnitureObjects.find((drawn) => drawn.getId() === 4525);
+  assert.ok(portal, "the garden draws the exit portal");
+  const at = portal.getLocation();
+  const click = { player: f.owner, object: portal, objectId: portal.getId(), clickType: 1, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+  assert.equal(PM.emitObjectInteraction(click), true);
+  assert.equal(House.houseFor(f.owner), null, "owner left via the exit portal");
+  assert.equal(House.houseFor(f.guest), f.house, "guest remains in the house");
+  assert.equal(f.house.isDestroyed(), false);
+  assert.equal(f.npc.isRegistered(), true, "the servant stays with the remaining guest");
+  // Re-entering while the guest is still there keeps the same servant instead of spawning a second one.
+  assert.equal(House.enterHouse(f.owner, false), true);
+  assert.equal(f.house.getNpcs().filter(n => n.isRegistered() && n.getId() === f.npc.getId()).length, 1);
+  f.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+  assert.equal(f.npc.isRegistered(), true);
+  f.house.exitHouse(f.guest, new core.Location(2954, 3224, 0));
+  assert.equal(f.house.isDestroyed(), true, "the house closes when the last guest leaves");
+  assert.equal(f.npc.isRegistered(), false, "the servant is cleaned up when the last guest leaves");
+});
+
+test("when the owner leaves while guests stay, held goods go to the bank and an erranding servant returns for guests", (t) => {
+  const { owner, house } = servantHouse(t);
+  owner.getBank(0);
+  owner.getInventory().add(new core.Item(core.ItemIdentifiers.PLANK, 5), false);
+  assert.equal(Servants.startServantTask(owner, { kind: "bank", itemId: core.ItemIdentifiers.PLANK, amount: 5 }), true);
+  assert.equal(owner.getBank(0).getAmount(core.ItemIdentifiers.PLANK), 0);
+  assert.equal(house.getNpcs().filter(n => n.isRegistered() && n.getId() === Servants.SERVANTS[0].id).length, 0, "servant is away on the errand");
+  const guest = player(t);
+  guest.moveTo(new core.Location(2954, 3224, 0));
+  guest.setNeedsPlacement(false);
+  House.visitHouse(guest, owner.getUsername(), 1);
+  assert.equal(House.houseFor(guest), house);
+  house.exitHouse(owner, new core.Location(2954, 3224, 0));
+  assert.equal(House.houseFor(guest), house);
+  assert.equal(owner.getBank(0).getAmount(core.ItemIdentifiers.PLANK), 5, "held planks reach the owner's bank");
+  assert.equal(house.save.servant?.cargo, undefined);
+  const npc = servantOf(house);
+  assert.equal(inBuiltRoom(house, npc.getLocation()), true, "the erranding servant returns inside the house for the guest");
+  house.exitHouse(guest, new core.Location(2954, 3224, 0));
+  assert.equal(house.isDestroyed(), true);
+  assert.equal(npc.isRegistered(), false);
+});
+
+for (const [which, expected] of AWAY_LINES.entries()) {
+  test(`after the owner leaves, servant ${which} tells the guest the host is away and can still show them out`, (t) => {
+    const f = visit(t, which);
+    f.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+    assert.equal(f.npc.isRegistered(), true, "servant stays after owner leaves");
+    f.talk();
+    const lines = expected.map(line => typeof line === "function" ? line(f.owner.getDisplayName()) : line);
+    for (let i = 0; i < lines.length; i++) f.next();
+    assert.deepEqual(f.said, [...lines, "Thank you|Can you show me out?"]);
+    assert.deepEqual(f.bows, [[0, 858]]);
+    f.choose(2);
+    f.next();
+    assert.deepEqual(f.said.slice(lines.length + 1), ["Can you show me out?", GUEST_TALKS[which][2]]);
+    f.next();
+    for (let i = 0; i < 6 && House.houseFor(f.guest); i++) f.tick();
+    assert.equal(House.houseFor(f.guest), null, "guest shown out after owner left");
+    assert.equal(f.house.isDestroyed(), true, "house destroyed once last guest is shown out");
+    assert.equal(f.npc.isRegistered(), false, "servant removed once last guest is shown out");
+    assert.deepEqual(f.fades.map(([at, way]) => [at - f.fades[0][0], way]), [[0, "out"], [2, "in"]]);
+  });
+}
+
+test("Rick refuses Lead on if the owner leaves before or during the fade-out", (t) => {
+  // Owner leaves while Rick's menu is open, before the guest picks Lead on.
+  const a = visit(t, 0);
+  a.talk();
+  a.next();
+  assert.equal(a.said.at(-1), "Lead on.|I'll find my own way.|Can you show me out?");
+  a.house.exitHouse(a.owner, new core.Location(2954, 3224, 0));
+  a.choose(1);
+  assert.equal(a.said.at(-1), "Lead on!");
+  a.next();
+  assert.equal(a.said.at(-1), "Sorry mate, the guv'nor ain't here.");
+  assert.deepEqual(a.fades, [], "no fade when owner already left");
+  assert.equal(House.houseFor(a.guest), a.house);
+
+  // Owner leaves during the 2-tick fade-out of Lead on.
+  const b = visit(t, 0);
+  const start = b.guest.getLocation().clone();
+  b.talk();
+  b.next();
+  b.choose(1);
+  b.next();
+  assert.deepEqual(b.fades, [[0, "out"]], "fade-out started");
+  b.tick();
+  b.house.exitHouse(b.owner, new core.Location(2954, 3224, 0));
+  for (let i = 0; i < 6; i++) b.tick();
+  assert.equal(House.houseFor(b.guest), b.house, "guest remains in the house");
+  assert.equal(b.guest.getLocation().getX(), start.getX(), "guest was not moved to the departed owner");
+  assert.equal(b.guest.getLocation().getY(), start.getY());
+  assert.equal(b.npc.isScriptedMovement(), false);
+  assert.deepEqual(b.fades.map(([at, way]) => [at - b.fades[0][0], way]), [[0, "out"], [2, "in"]], "fade-in completed cleanly");
+  assert.equal(b.said.at(-1), "Sorry mate, the guv'nor ain't here.");
+});
+
+test("an active arrival greeting walk finishes while the owner is away and tells the guest the host left", (t) => {
+  const f = visit(t, 0, { greet: true, entrance: false });
+  for (let i = 0; i < 4 && !f.npc.isScriptedMovement(); i++) f.tick();
+  assert.equal(f.npc.isScriptedMovement(), true, "approach walk started");
+  f.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+  assert.equal(f.npc.isRegistered(), true);
+  for (let i = 0; i < 16 && !f.said.length; i++) f.tick();
+  assert.deepEqual(f.said, ["Sorry mate, the guv'nor ain't here."]);
+  assert.equal(f.npc.isScriptedMovement(), false, "approach ended cleanly while owner was away");
+  f.next();
+  assert.equal(f.said.at(-1), "Thank you|Can you show me out?");
+});
+
+test("visiting another house while the first house still stands preserves drinks across ticks and house close", (t) => {
+  const f = visit(t, 0);
+  f.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+  assert.equal(f.npc.isRegistered(), true, "first house servant stays with guest");
+  const host = servantHouse(t);
+  host.house.save.doorMode = 1;
+  House.visitHouse(f.owner, host.owner.getUsername(), 1);
+  assert.ok(House.houseFor(f.owner) === host.house);
+  const inventory = f.owner.getInventory();
+  inventory.add(new core.Item(core.ItemIdentifiers.BEER_3, 1), false);
+  for (let i = 0; i < 5; i++) core.World.process();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER_3), 1, "visited house drink stays while first house stands");
+  assert.equal(f.npc.isRegistered(), true, "first house servant still stands with guest");
+  f.house.exitHouse(f.guest, new core.Location(2954, 3224, 0));
+  assert.equal(f.house.isDestroyed(), true);
+  assert.equal(f.npc.isRegistered(), false);
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER_3), 1, "closing first house preserves visited house drink");
+  host.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER_3), 0, "leaving visited house strips its drink");
+});
+
+test("owner logout after walking out still kicks remaining guests and cleans up the servant", (t) => {
+  const f = visit(t, 0);
+  f.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+  assert.equal(House.houseFor(f.guest), f.house);
+  assert.equal(f.npc.isRegistered(), true);
+  f.owner.onLogout();
+  assert.equal(House.houseFor(f.guest), null, "guest kicked on owner logout");
+  assert.equal(f.house.isDestroyed(), true, "house destroyed on owner logout");
+  assert.equal(f.npc.isRegistered(), false, "servant cleaned up on owner logout");
+});

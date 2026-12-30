@@ -82,6 +82,9 @@ test("closing the warning does not decline; native repeated confirmation cannot 
   const f = actor(t); await offer(f, "hard"); await choose(f, 2);
   f.p.closeInterruptibleInterfaces(); await choose(f, 2);
   assert.equal(f.p.getAttribute(LOCKOUTS), undefined);
+  assert.ok(Restaurant._test.sessionOf(f.p), "closing keeps the assigned job");
+  Restaurant._test.advanceTime({ player: f.p, ms: 660000 });
+  f.p.closeInterruptibleInterfaces();
   await refuse(f, "hard"); const deadline = f.p.getAttribute(LOCKOUTS).hard;
   now += 1000; await choose(f, 2);
   assert.equal(f.p.getAttribute(LOCKOUTS).hard, deadline);
@@ -91,14 +94,15 @@ test("closing the warning does not decline; native repeated confirmation cannot 
 test("tiers retain independent deadlines and saved timestamps survive a real PlayerSave restore", async t => {
   let now = 1800000000000; t.mock.method(Date, "now", () => now);
   const f = actor(t); await refuse(f, "hard");
-  f.p.closeInterruptibleInterfaces(); talk(f);
-  assert.equal(pending(f)?.options.length, 2, "easy and changed mind remain available");
+  f.p.closeInterruptibleInterfaces(); talk(f); await input(f, (217 << 16) | 5);
+  assert.equal(pending(f)?.options.length, 2, "easy and reminder remain available");
   await refuse(f, "easy");
   assert.deepEqual(f.p.getAttribute(LOCKOUTS), { hard: now + 330000, easy: now + 300000 });
   const saved = PlayerSave.fromPlayer(f.p); const g = actor(t); saved.applyToPlayer(g.p);
   now += 300000; g.p.closeInterruptibleInterfaces(); await offer(g, "easy");
-  g.p.closeInterruptibleInterfaces(); talk(g, "Get job (hard)"); assert.match(line(g), /just refused a hard job/);
+  g.p.closeInterruptibleInterfaces(); talk(g, "Get job (hard)"); assert.match(line(g), /already have a delivery/);
   assert.equal(g.p.getAttribute(LOCKOUTS).hard, 1800000330000, "restore does not restart timer");
+  Restaurant._test.abandon({ player: g.p });
   now += 30000; g.p.closeInterruptibleInterfaces(); await offer(g, "hard");
 });
 
@@ -107,9 +111,12 @@ test("low Cooking, reopening an offer, and accepted-order expiry never create a 
   const f = actor(t); f.p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 28);
   talk(f); assert.match(line(f), /level 29 Cooking/); assert.equal(f.p.getAttribute(LOCKOUTS), undefined);
   f.p.closeInterruptibleInterfaces(); f.p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 29);
-  await offer(f, "hard"); f.p.closeInterruptibleInterfaces(); await offer(f, "hard");
+  await offer(f, "hard"); const assigned = Restaurant._test.sessionOf(f.p);
+  f.p.closeInterruptibleInterfaces(); talk(f, "Get job (hard)");
+  assert.equal(Restaurant._test.sessionOf(f.p), assigned);
   assert.equal(f.p.getAttribute(LOCKOUTS), undefined); await choose(f, 1);
   const order = Restaurant._test.sessionOf(f.p); now = order.deadline;
+  f.p.closeInterruptibleInterfaces();
   Restaurant._test.tick(); assert.equal(Restaurant._test.sessionOf(f.p), undefined);
   assert.equal(f.p.getAttribute(LOCKOUTS), undefined);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ALUFT_ALOFT_BOX), 0);
@@ -228,8 +235,8 @@ for (const [tier, other, field, credits] of [["easy", "hard", 11960, 1], ["hard"
   test(tier + " deliveries pay once with malformed or missing saved counts", async t => {
     const events = t.mock.method(PM, "emitCustomEvent");
     const errors = t.mock.method(console, "error");
-    const save = PlayerSave.fromPlayer(actor(t).p);
     for (const raw of [[8], true, {}, { toString: null }, 1.5, "8", -1, NaN, Number.MAX_SAFE_INTEGER + 1, undefined, Number.MAX_SAFE_INTEGER]) {
+      const save = PlayerSave.fromPlayer(actor(t).p);
       if (raw === undefined || Number.isNaN(raw)) delete save.attributes[key];
       else save.attributes[key] = raw;
       const f = actor(t);

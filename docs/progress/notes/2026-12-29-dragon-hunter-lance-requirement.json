@@ -1,0 +1,5 @@
+{
+  "item": "Weapons & equipment/Spears",
+  "note": "2026-12-29, branch fix/weapon-requirement-values: the dragon hunter lance (22978) now requires 78 Attack to equip instead of 70. The Wiki page states level 78 Attack, raised from 70 by the 11 May 2022 equipment rebalance. Verified by server/tests/weapon-requirement-values.test.cjs with native equip at 77 and 78 Attack (Barbarian Training parts waived, as quest-equipment owns them). No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/weapon-requirement-values.test.cjs"]
+}

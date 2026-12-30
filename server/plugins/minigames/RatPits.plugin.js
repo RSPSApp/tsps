@@ -102,14 +102,30 @@ function gamerContinuation(event) {
   event.handled = true;
 }
 
+function markGamerHeard(player, npcId) {
+  const heard = gamerHeardList(player);
+  if (!heard.includes(String(npcId))) {
+    player.setAttribute(GAMERS_HEARD_ATTRIBUTE, [...heard, String(npcId)].join(","));
+  }
+}
+
+/**
+ * A gamer counts as heard only once their talk is delivered: the leather story
+ * at its closing aside, the other appearances at the transition into the pit
+ * rules. Line events fire while the chain is built, so marking rides the
+ * request's `before` callback, which runs as the line is delivered.
+ */
 function gamerHeard(event) {
   const npcId = event.npcId ?? event.playing?.npcId;
   if (!event.player || !GAMER_APPEARANCES.has(npcId)) return;
-  if (!String(event.text ?? "").includes(GAMER_TALE_END)) return;
-  const heard = gamerHeardList(event.player);
-  if (!heard.includes(String(npcId))) {
-    event.player.setAttribute(GAMERS_HEARD_ATTRIBUTE, [...heard, String(npcId)].join(","));
-  }
+  const text = String(event.text ?? "");
+  const delivered = text.includes(GAMER_TALE_END) || text === "So how do these rat pits work?";
+  if (!delivered || gamerHeardList(event.player).includes(String(npcId))) return;
+  const prior = event.before;
+  event.before = () => {
+    prior?.();
+    markGamerHeard(event.player, npcId);
+  };
 }
 
 /** The after-specific talk's pit branches, by the pit the player stands in. */

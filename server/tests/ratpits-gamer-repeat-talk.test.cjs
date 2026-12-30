@@ -52,6 +52,22 @@ test("leather-body gamer (1018): the tale itself, then the pits talk", async (t)
   assert.ok(second.some((line) => line.includes(AFTER_LINE)), JSON.stringify(second));
 });
 
+test("leather-body gamer (1018): closing on his first line does not skip the story after relogin", async (t) => {
+  const f = h.actor(t, { at: PLAYER, stage: 0 });
+  const npc = h.spawn(f, 1018, TILE);
+  await h.talk(f, npc);
+  assert.ok(h.shown(f)?.text, "his opening line is showing");
+  h.ticks(f, 2);
+  const heard = f.player.getAttribute("ratpits:gamers-heard");
+  assert.ok(!String(heard ?? "").includes("1018"), `early close must not record the tale (attr=${heard})`);
+
+  const relogged = h.actor(t, { at: PLAYER, stage: 0, attributes: { "ratpits:gamers-heard": heard ?? "" } });
+  const npc2 = h.spawn(relogged, 1018, TILE);
+  const lines = await h.converse(relogged, () => h.talk(relogged, npc2));
+  assert.ok(lines.some((line) => line.includes(TALE_LINE)), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
+});
+
 test("closing the tale early does not count as heard, across a relogin", async (t) => {
   const f = h.actor(t, { at: PLAYER, stage: 0 });
   const npc = h.spawn(f, 1017, TILE);

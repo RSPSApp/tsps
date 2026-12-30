@@ -236,6 +236,9 @@ function startDecay() {
 }
 
 function stopDecay() {
+  // A graceful shutdown pauses ticks and can still be cancelled by a failed save.
+  // Leave the world task alive for that case. A plugin unload still stops it.
+  if (core().Server.isShuttingDown()) return;
   decayTask?.stop();
   decayTask = null;
 }

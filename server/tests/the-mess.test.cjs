@@ -585,4 +585,24 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
     const b = actor(test, 0, null);
     assert.deepEqual(b.hud.at(-1), [860, 1000, 1000]);
   });
+
+  await t.test("appreciation keeps recovering after a cancelled graceful shutdown", async test => {
+    reset();
+    const saves = core.GameConstants.PLAYER_PERSISTENCE;
+    const exit = test.mock.method(process, "exit", () => {});
+    const refusal = test.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("write failed"); });
+    const error = console.error;
+    const log = test.mock.method(console, "error", (...args) => {
+      if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args);
+    });
+    await Server.gracefulShutdown("test");
+    assert.equal(refusal.mock.callCount(), 1);
+    assert.equal(exit.mock.callCount(), 0);
+    assert.equal(Server.isShuttingDown(), false);
+    log.mock.restore();
+    const { p, hud } = actor(test, 1);
+    assert.equal(usePie(p), true);
+    for (let tick = 0; tick < APPRECIATION.DECAY_TICKS; tick++) core.TaskManager.process();
+    assert.deepEqual(hud.at(-1), [860, 1000, 1000]);
+  });
 });

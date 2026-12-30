@@ -261,6 +261,30 @@ function selectWormTongueVariant({ player, npcId }) {
   return { page: "Worm Tongue", variant: "standard-dialogue-talking-to-worm-tongue-for-the-first-time" };
 }
 
+/** Lap counts from the agility plugin's `agility:lap-count` event, by course key. */
+function lapsOf(player, course) {
+  const request = { player, course, laps: 0 };
+  api.emitCustomEvent("agility:lap-count", request);
+  return request.laps | 0;
+}
+
+/**
+ * Worm Tongue's "How am I doing so far?" answers. The dump's lines are the zero-lap wording
+ * with literal X global figures (whole-world counts TSPS does not keep); answer with the
+ * player's own laps for the chosen route and leave the globals out.
+ */
+function wormLapChoice(choice) {
+  if (choice?.npcId !== WORM_TONGUE) return;
+  const route = choice.option === "Colossal Wyrm Basic Course." ? "wyrm-basic"
+    : choice.option === "Colossal Wyrm Advanced Course." ? "wyrm-advanced" : null;
+  if (!route) return;
+  const laps = lapsOf(choice.player, route);
+  const line = laps === 0
+    ? `You haven't completed any laps of the ${route === "wyrm-basic" ? "basic" : "advanced"} agility course yet.`
+    : `You've completed ${laps} lap${laps === 1 ? "" : "s"} of the ${route === "wyrm-basic" ? "basic" : "advanced"} agility course so far.`;
+  choice.steps = [{ npc: line }];
+}
+
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -280,6 +304,7 @@ module.exports = {
     pluginApi.onCustomEvent("agility:obstacle", scoopTermites);
     pluginApi.onNpcInteraction("Worm Tongue", { Shop: openShop });
     pluginApi.onCustomEvent("npc-dialogue:action", openFromDialogue);
+    pluginApi.onCustomEvent("npc-dialogue:choice", wormLapChoice);
     pluginApi.onCustomEvent("omnishop:describe", describe);
     pluginApi.onCustomEvent("omnishop:purchase", purchase);
   },

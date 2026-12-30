@@ -1,0 +1,5 @@
+{
+  "item": "Clues, achievements & collections/Collection log",
+  "note": "2026-12-30, branch fix/revenant-clog-kills: the Revenants page showed \"Revenant kills: 0\" whatever the player killed. It now shows the Slayer Kill Log's Revenants row, so earlier kills show too. That row includes the Revenant maledictus; whether live's page does is not recorded. Verified by server/tests/slayer-kill-log.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/skills/slayer/Log.Slayer.js", "server/tests/slayer-kill-log.test.cjs"]
+}

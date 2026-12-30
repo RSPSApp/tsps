@@ -17,6 +17,10 @@ const Data = require("../plugins/skills/slayer/Data.Slayer");
 const Superiors = require("../plugins/skills/slayer/Superiors.Slayer");
 const Log = require("../plugins/skills/slayer/Log.Slayer");
 const KillLog = require("../plugins/interface/KillLog.plugin");
+const CollectionLog = require("../plugins/achievements/CollectionLog.plugin");
+const ClogData = require("../plugins/achievements/collectionlog/Data.CollectionLog");
+const ClogProgress = require("../plugins/achievements/collectionlog/Progress.CollectionLog");
+const { REVENANT_IDS, MALEDICTUS_ID } = require("../plugins/npcs/revenants/Data.Revenants");
 const ROWS = require("../plugins/skills/slayer/data/slayer-kill-log.json");
 
 let api;
@@ -27,6 +31,7 @@ before(async () => {
   Superiors.init(api);
   KillLog.register(api);
   Log.attach(api);
+  CollectionLog.register(api);
 });
 
 function player() {
@@ -186,4 +191,36 @@ test("the ring's and gem's Log opens the kill log with the slayer rows, and the 
   assert.equal(boss.sent.length, 1);
   assert.equal(boss.sent[0][4], "Boss Kill Log");
   assert.equal(boss.sent[0][1].length, 71);
+});
+
+test("the collection log's Revenants page shows the revenants killed, every kind of them, streak reset or not", () => {
+  const COUNT_VARP = 2048;
+  const page = ClogData.tabs().flatMap((tab) => tab.categories).find((category) => category.name === "Revenants");
+  /** The count the page sends the client as it is drawn ("Revenant kills: 1"). */
+  const shown = (p) => {
+    const varps = new Map();
+    p.getPacketSender().sendConfig = (id, value) => varps.set(id, value);
+    ClogProgress.sendCategoryCounts(p, page);
+    return varps.get(COUNT_VARP);
+  };
+
+  const p = player();
+  assert.equal(shown(p), 0);
+  [...REVENANT_IDS, MALEDICTUS_ID].forEach((npcId, index) => {
+    Log.npcKilled({ killer: p, npc: npcOf(npcId), npcId });
+    assert.equal(shown(p), index + 1, `${npcOf(npcId).getDefinition().getName()} (${npcId})`);
+  });
+
+  const spectre = findNpc((definition) => param50(definition) === 41, "spectre");
+  Log.npcKilled({ killer: p, npc: npcOf(spectre), npcId: spectre });
+  Log.resetRow({ player: p, log: "slayer", name: "Revenants" });
+  assert.equal(shown(p), REVENANT_IDS.length + 1, "another monster adds none, and a streak reset takes none away");
+
+  const veteran = player();
+  veteran.setAttribute(Log.KILLS_ATTRIBUTE, { Revenants: 3070 });
+  assert.equal(shown(veteran), 3070, "kills from before the page was counted");
+
+  const other = { player: veteran, category: "Zulrah", count: null };
+  Log.collectionLogCount(other);
+  assert.equal(other.count, null, "other pages are left to their own plugins");
 });

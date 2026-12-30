@@ -23,14 +23,18 @@ const Shared = require("./Shared.FracturedArchive");
 const { createQuestScenes } = require("../../quests/QuestScenes");
 const { died } = require("../../world/Landing");
 
-const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "fractured-archive.json"), "utf8")).intro;
+const FILE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "fractured-archive.json"), "utf8"));
+const DATA = FILE.intro;
+const CLOSING = FILE.closing.lines;
 
-/** Saved: the shortcut, and the miniquest's stage as tfa_miniquest shows it (2 after the cutscene, 4 once in). */
+/** Saved: the shortcut, and the miniquest's stage as tfa_miniquest shows it (2 after the cutscene, 4 once in, 8 once a full run is won). */
 const ATTR = {
   SHORTCUT: "fractured-archive:shortcut-unlocked",
   MINIQUEST: "fractured-archive:miniquest",
 };
-const STAGE = { NOT_STARTED: 0, INTRO_SEEN: 2, ENTERED: 4 };
+const STAGE = { NOT_STARTED: 0, INTRO_SEEN: 2, ENTERED: 4, COMPLETE: 8 };
+/** The miniquest's quest list entry (cache quest row 217: miniquest, tfa_miniquest, endstate 8). */
+let quest = null;
 /** Captured: the move two ticks after the crawl starts, and the fade back the tick after. */
 const CRAWL_MOVE_TICKS = 2;
 const CRAWL_LOOPS = 4;
@@ -60,6 +64,36 @@ function advanceMiniquest({ player, stage }) {
   if ((Number(player.getAttribute(ATTR.MINIQUEST)) || 0) >= stage) return;
   player.setAttribute(ATTR.MINIQUEST, stage);
   player.getPacketSender().sendVarbit(Shared.id("varbit", "MINIQUEST"), stage);
+}
+
+/** A normal full run was won ("fractured-archive:raid-complete" { player }): the closing talk, then the miniquest is done. */
+function finishMiniquest({ player }) {
+  if ((Number(player.getAttribute(ATTR.MINIQUEST)) || 0) >= STAGE.COMPLETE) return;
+  const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ActionDialogue } = Shared.core();
+  const chain = new DialogueChainBuilder();
+  CLOSING.forEach((line, index) => {
+    const text = line.text.replace(/<player>/g, Shared.displayName(player));
+    chain.add(line.statement
+      ? new StatementDialogue(index, text)
+      : line.player
+        ? new PlayerDialogue(index, text)
+        : new NpcDialogue(index, Shared.id("npc", line.speaker), text, line.name));
+  });
+  // The stage is set as the talk ends; a player who walks away from it is completed at the next login (completeOwed).
+  chain.add(new ActionDialogue(CLOSING.length, { execute: () => completeMiniquest(player) }));
+  Shared.later(player, 2, () => player.getDialogueManager().startDialogues(chain));
+}
+
+/** No scroll or chat line: the live run's completion changes only tfa_miniquest and the counts (see docs). */
+function completeMiniquest(player) {
+  quest.complete(player, { scroll: false, announce: false });
+}
+
+/** Login: an account with a saved normal-run completion but no 8 (won before the miniquest could finish) gets it. */
+function completeOwed({ player }) {
+  if ((Number(player.getAttribute(ATTR.MINIQUEST)) || 0) >= STAGE.COMPLETE) return;
+  const records = player.getAttribute(require("./Records.FracturedArchive").ATTR);
+  if ((Number(records?.overall?.completions) || 0) > 0) completeMiniquest(player);
 }
 
 // ---------------------------------------------------------------- the shortcut
@@ -195,10 +229,28 @@ module.exports = function registerEntry(api) {
   Scenes = createQuestScenes(api, { onEnd: endIntro });
   api.persistAttribute(ATTR.SHORTCUT, false);
   api.persistAttribute(ATTR.MINIQUEST, 0);
+  quest = require("../../quests/QuestRuntime").registerQuest(api, {
+    key: "the_fractured_archive",
+    name: "The Fractured Archive",
+    varbitId: Shared.id("varbit", "MINIQUEST"),
+    startedValue: STAGE.INTRO_SEEN,
+    completionValue: STAGE.COMPLETE,
+    questPoints: 0,
+    otherRewards: ["Access to further runs of The Fractured Archive"],
+    // Estimate: the journal wording is unrecorded; replace when a capture shows it.
+    buildJournal: (player) => (quest.isComplete(player)
+      ? ["<str>I helped defend the Fractured Archive.", "", "<col=ff0000>MINIQUEST COMPLETE!"]
+      : ["Ivy Sophista, Armacus Selles and Eva Cashien need help defending the Fractured Archive.",
+        "I must complete a full run of the raid to finish."]),
+    readStage: (player) => Number(player.getAttribute(ATTR.MINIQUEST)) || 0,
+    writeStage: (player, stage) => player.setAttribute(ATTR.MINIQUEST, stage),
+  });
   api.onPlayerLogin(sendVarbits);
+  api.onPlayerLogin(completeOwed);
+  api.onCustomEvent("fractured-archive:raid-complete", finishMiniquest);
   api.onPlayerMapSquareChange(unlockShortcut);
   api.onObjectInteraction("Opening", { "Crawl-through": crawlThrough, Enter: leaveToChasm });
   api.onCustomEvent("fractured-archive:miniquest-stage", advanceMiniquest);
 };
 
-Object.assign(module.exports, { ATTR, STAGE, crawlThrough, playIntro, unlockShortcut, advanceMiniquest, sendVarbits });
+Object.assign(module.exports, { ATTR, STAGE, finishMiniquest, crawlThrough, playIntro, unlockShortcut, advanceMiniquest, sendVarbits });

@@ -133,7 +133,8 @@ function boardFromDialogue(event) {
   const { player, npc, startedOn, stepId } = event;
   // The talk's last click follows the ferries' rules for one; the fare is asked as he sails.
   api.emitCustomEvent("ferries:beside", { player, npc, startedOn, action: () => {
-    const charmed = CHARM_BOARD_STEPS.has(stepId) && wearsCharos(player);
+    const charmed = CHARM_BOARD_STEPS.has(stepId);
+    if (charmed && !wearsCharos(player)) return;
     sail(player, port, charmed ? 0 : fareFor(player));
   } });
 }

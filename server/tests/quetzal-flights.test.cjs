@@ -358,6 +358,17 @@ test("movement-only and busy obstacles keep their hold until completion, includi
   }
 });
 
+test("minimap write count includes repeated hides and whole varps", async t => {
+  const { s } = await map(t);
+  const base = h.core.CacheDefinitions.getVarbit(6719).baseVar;
+  const before = s.getMinimapStateWrites();
+  s.sendVarbit(6719, 2).sendVarbit(6719, 2);
+  assert.equal(s.getMinimapStateWrites(), before + 2);
+  s.sendConfig(base, s.getVarp(base));
+  s.sendVarbit(12393, 1).sendConfig(3077, s.getVarp(3077));
+  assert.equal(s.getMinimapStateWrites(), before + 3);
+});
+
 test("minimap restoration respects earlier and later states", async t => {
   for (const previous of [true, false]) {
     const f = await map(t);

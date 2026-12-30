@@ -96,11 +96,17 @@ async function show(f, throne, itemId, picks = [], beforePick = null) {
 
 const slots = (f) => f.player.getInventory().getItems().map((item) => item?.getId() ?? -1).filter((id) => id >= 0);
 
-test("seated Yama in the Domain eats half of the offered pizza", async (t) => {
-  const { f, throne } = await inDomain(t, [2289]);
-  const lines = await show(f, throne, 2289, ["Yes."]);
+test("seated Yama in the Domain eats half of the offered pizza and nothing else", async (t) => {
+  const { f, throne } = await inDomain(t, [2289, 2293]);
+  const lines = await show(f, throne, 2293, ["Yes."]);
   assert.ok(lines.some((line) => line.includes("Hand me it")), JSON.stringify(lines));
-  assert.deepEqual(slots(f), [2291]);
+  assert.deepEqual(slots(f), [2289, 2295]);
+});
+
+test("Yama takes no other pizza when the offered one is gone", async (t) => {
+  const { f, throne } = await inDomain(t, [2293, 2289]);
+  await show(f, throne, 2293, ["Yes."], () => f.player.getInventory().deleteNumber(2293, 1));
+  assert.deepEqual(slots(f), [2289]);
 });
 
 test("a burnt pizza is taken", async (t) => {

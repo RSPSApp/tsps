@@ -1,6 +1,7 @@
 /**
  * Showing pizzas to Yama on his throne (Wiki: Transcript:Yama). He eats half of a full one, on
- * "Yes." or, by the contract, on "No."; a burnt pizza is incinerated. Halves are scorned. The 100-noted-pizzas fight offer and the after-showing variants are not wired.
+ * "Yes." or, by the contract, on "No."; a burnt pizza is incinerated. Halves are scorned. The handover is bound to the pizza that
+ * was offered. The 100-noted-pizzas fight offer and the after-showing variants are not wired.
  */
 const { startTranscript, loadTranscripts } = require("../../quests/QuestRuntime");
 const Common = require("./Common.Yama");
@@ -26,6 +27,9 @@ const BORROWED = new Map([
 const EATS_ACTION = "Yama eats half of the pizza.";
 const INCINERATES_MESSAGE = "Yama begrudgingly takes the pizza and incinerates it.";
 
+/** The pizza each player has offered in their current talk: { item, id }. */
+const offers = new WeakMap();
+
 const isSeatedYama = (npcId) => npcId === Common.data.npcs.throneYama;
 
 function borrowPlainOptions(api, steps, texts) {
@@ -39,14 +43,32 @@ function borrowPlainOptions(api, steps, texts) {
   });
 }
 
+/** The offered pizza, if it is still carried. */
+function offeredSlot(player) {
+  const offer = offers.get(player);
+  offers.delete(player);
+  if (!offer) return -1;
+  const at = player.getInventory().getItems().indexOf(offer.item);
+  return at >= 0 && offer.item.getId() === offer.id ? at : -1;
+}
+
+/** The talk is over without a handover: the pizza he was offered is gone. */
+function breakOff(player) {
+  player.getDialogueManager().reset();
+  player.getPacketSender().sendInterfaceRemoval();
+}
+
 function attachPizzas(api) {
   api.onItemOnNpc((event) => {
-    const { player, itemId } = event;
+    const { player, itemId, slot } = event;
     const npc = event.target ?? event.npc ?? null;
     const npcId = npc?.getContentId?.(player) ?? event.npcId ?? npc?.getId?.();
     if (!player || event.handled || !isSeatedYama(npcId) || !Domain.sessionOf(player)) return;
     const variant = VARIANTS.get(itemId) ?? (HALF_PIZZAS.has(itemId) ? "using-items-on-yama-any-half-pizza" : null);
     if (!variant) return;
+    const item = player.getInventory().getItems()[slot];
+    if (item?.getId() !== itemId) return;
+    offers.set(player, { item, id: itemId });
     const borrowed = BORROWED.get(variant);
     event.handled = startTranscript(api, player, npcId, "Yama", variant,
       borrowed ? (steps) => borrowPlainOptions(api, steps, borrowed) : null, npc) !== false;
@@ -55,18 +77,20 @@ function attachPizzas(api) {
     if (!event?.player || !isSeatedYama(event.npcId)) return;
     const eats = event.text === EATS_ACTION;
     if (!eats && !(event.kind === "message" && event.text === INCINERATES_MESSAGE)) return;
-    const inventory = event.player.getInventory();
-    if (!eats) {
-      inventory.deleteNumber(BURNT_PIZZA, 1);
+    const { player } = event;
+    const inventory = player.getInventory();
+    const at = offeredSlot(player);
+    const id = at >= 0 ? inventory.getItems()[at].getId() : -1;
+    if (eats ? !HALVES.has(id) : id !== BURNT_PIZZA) {
+      event.handled = true;
+      event.end = true;
+      breakOff(player);
       return;
     }
-    for (const [full, half] of HALVES) {
-      if (inventory.getAmount(full) > 0) {
-        inventory.deleteNumber(full, 1);
-        inventory.adds(half, 1);
-        return;
-      }
-    }
+    if (eats) {
+      inventory.setItem(at, new Common.core.Item(HALVES.get(id), 1));
+      inventory.refreshItems();
+    } else inventory.deleteAtSlot(at, 1);
   });
 }
 

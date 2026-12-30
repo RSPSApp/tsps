@@ -357,15 +357,20 @@ module.exports = function registerRecords(api) {
   api.onObjectInteraction("Alliance records", { Read: readRecords });
   api.onInterfaceActionClick(tableTrigger);
   api.onCustomEvent("npc-dialogue:action", keeperAction);
-  // Showing the Archivist's folio to the Record Keeper earns his marvel talk.
+  // Showing finds to the Record Keeper (folio, Living Record, Horn of Bran, Archive studies).
   api.onItemOnNpc((event) => {
     const { player, itemId } = event;
     const definition = event.definition ?? event.target?.getDefinition?.();
+    if (!player || event.handled || definition?.getName?.() !== RECORD_KEEPER) return;
     const folio = [api.core.ItemIdentifiers.ARCHIVISTS_FOLIO, api.core.ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_];
-    if (!player || event.handled || definition?.getName?.() !== RECORD_KEEPER || !folio.includes(itemId)) return;
+    const livingRecord = [34659, 34660, 34661, 34662, 34663, 34664, 34665, 34666, 34667, 34668];
+    const variant = folio.includes(itemId)
+      ? "using-items-on-the-record-keeper-archivist-s-folio"
+      : livingRecord.includes(itemId) ? "using-items-on-the-record-keeper-any-living-record" : null;
+    if (!variant) return;
     const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
     event.handled = startTranscript(api, player, npcId, RECORD_KEEPER,
-      "using-items-on-the-record-keeper-archivist-s-folio", null, event.target ?? event.npc ?? null) !== false;
+      variant, null, event.target ?? event.npc ?? null) !== false;
   });
   api.onNpcDialogueVariant(talkVariant);
   api.onCustomEvent("fractured-archive:record", onRecord);

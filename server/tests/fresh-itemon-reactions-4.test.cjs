@@ -97,6 +97,12 @@ test("Watson exchanges a master scroll book for 10-20 Watson teleports, stored c
   assert.deepEqual(f.player.getAttribute("master-scroll-book:scrolls"), counts);
 });
 
+test("showing the Record Keeper a Living Record earns his praise, record kept", async (t) => {
+  const { f, lines } = await useItem(t, 16692, 34667);
+  assert.ok(lines.some((line) => line.includes("Your Living Record!")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(34667), 1);
+});
+
 test("declining Watson's exchange keeps the book", async (t) => {
   const watsonScroll = h.core.CacheDefinitions.getObjId("teleportscroll_watson");
   const { f, lines } = await useItem(t, 7303, 21389, { picks: ["Don't exchange the book"] });

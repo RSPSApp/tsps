@@ -7,7 +7,7 @@ const { test } = require("node:test");
 const { NpcIdentifiers: N } = require("../dist/util/NpcIdentifiers");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const { shelter, pathOf } = require("../plugins/bots/bot-scripts/boss-fighter/Shelter.BotScripts");
-const { siphon, sparing } = require("../plugins/bots/bot-scripts/boss-fighter/Siphon.BotScripts");
+const { hasten, siphon, sparing } = require("../plugins/bots/bot-scripts/boss-fighter/Siphon.BotScripts");
 const Siege = require("../plugins/bots/bot-scripts/boss-fighter/Siege.BotScripts");
 const Stand = require("../plugins/bots/bot-scripts/boss-fighter/Stand.BotScripts");
 const { remembered } = require("../plugins/bots/bot-scripts/boss-fighter/Waves.BotScripts");
@@ -132,6 +132,40 @@ test("a healer whose fire goes to the floor has been drawn off, and is not shot 
   assert.equal(drawn.boss.healed, false);
 });
 
+/** TzKal-Zuk's healers at their four places, by their x. */
+const healers = () => [2262, 2266, 2276, 2280].map((x, index) => foe(N.JAL_MEJJAK, { npc: { x, y: 5363, index: 50 + index } }));
+const EAST = finale.shield.walls[1];
+
+test("it brings the healers out only as the shield comes to a wall, from where it passes all four in one go", () => {
+  const visit = {};
+  const middle = (WEST + EAST) >> 1;
+  const tick = 100;
+  const left = finale.rages + 30;
+  look(visit, [zuk(1200)], tick, { x: middle - 1 });
+  const midway = zuk(left);
+  look(visit, [midway], tick + 1, { x: middle });
+  assert.equal(midway.leave, true, "half of them would be behind it");
+  look(visit, [zuk(left)], tick + 2, { x: EAST - 3 });
+  const near = zuk(left);
+  look(visit, [near], tick + 3, { x: EAST - 2 });
+  assert.equal(near.leave, false);
+});
+
+test("of the healers it goes for one at a time, in the order the shield passes them, and one shot at counts as drawn off at once", () => {
+  const goesFor = (from, to, fired) => {
+    const visit = { finale: undefined, fired };
+    look(visit, [zuk(200)], 100, { x: from });
+    const four = healers();
+    look(visit, [zuk(200), ...four], 101, { x: to });
+    return four.filter(({ leave }) => !leave).map(({ npc }) => npc.x);
+  };
+  assert.deepEqual(goesFor(WEST + 1, WEST + 2), [2262], "on its way east");
+  assert.deepEqual(goesFor(EAST - 4, EAST - 5), [2280], "on its way west");
+  assert.deepEqual(goesFor(EAST - 2, EAST - 1), [2280], "about to turn");
+  assert.deepEqual(goesFor(WEST + 1, WEST + 2, new Map([[50, 99]])), [2266], "the first has been shot at");
+  assert.deepEqual(goesFor(WEST + 1, WEST + 2, new Map([[50, 60]])), [2262], "long ago and it still heals: again");
+});
+
 test("what a monster had left is remembered once its health bar is gone, for that one only", () => {
   const visit = {};
   const npc = { index: 4, id: N.JAL_XIL, hitpoints: 125 };
@@ -163,6 +197,27 @@ test("a hurt player draws the weapon whose special heals, but not when it must s
   assert.equal(siphon(armed(100).sdk, {}, { ...how, bad: (x, y, ahead) => (ahead === 12 ? 80 : 0) }).shot, true, "that is time enough");
   assert.equal(siphon(armed(20).sdk, {}, how).shot, false, "not enough energy");
   assert.equal(siphon(armed(100).sdk, {}, { ...how, me: { ...hurt, hitpoints: 97 } }).shot, false, "not hurt");
+});
+
+test("for the healers it takes the quicker weapon in hand, and its own again after", () => {
+  const speeds = { [BOW]: 6, [BLOWPIPE]: 3 };
+  const quicker = (bySpeed) => {
+    const { sdk, clicks } = armed(0);
+    sdk.data.db.item = (id) => ({ ranged: { distance: 5 }, attackSpeed: bySpeed[id] });
+    return { sdk, clicks, visit: {} };
+  };
+  const { sdk, clicks, visit } = quicker(speeds);
+  assert.equal(hasten(sdk, visit, false, 10), null);
+  assert.equal(clicks.length, 0, "nothing to hurry for");
+  assert.deepEqual(hasten(sdk, visit, true, 10), { distance: 5, every: 2 });
+  assert.equal(clicks.length, 1);
+  assert.deepEqual(hasten(sdk, visit, true, 10), { distance: 5, every: 2 });
+  assert.equal(clicks.length, 1, "it is in hand");
+  assert.deepEqual(hasten(sdk, visit, false, 10), { distance: 10, every: 5 }, "its own reach once more");
+  assert.equal(clicks.length, 2);
+  const slow = quicker({ [BOW]: 3, [BLOWPIPE]: 3 });
+  assert.equal(hasten(slow.sdk, slow.visit, true, 10), null, "no quicker: it keeps its own");
+  assert.equal(slow.clicks.length, 0);
 });
 
 test("the last one left is spared to heal on, unless it raises others or is alone no longer", () => {

@@ -88,4 +88,28 @@ function siphon(sdk, visit, { map, foes, me, loads, tick, distance, bad = null }
   return { shot: false, distance: known.distance };
 }
 
-module.exports = { siphon, sparing, toolOf };
+/**
+ * While there is something to hit once each and as soon as can be (`quick`), the healing weapon does it if it shoots faster than the one it
+ * fights with, which it takes in hand again after. Its reach and the ticks between two of its shots while it is in hand, else null.
+ */
+function hasten(sdk, visit, quick, distance) {
+  const { data } = sdk;
+  const weapon = Gear.weaponId(sdk);
+  const known = visit.hastened;
+  if (!quick) {
+    if (known && weapon !== known.main) Gear.equip(sdk, known.main);
+    else visit.hastened = null;
+    return known && weapon !== known.main ? { distance: known.distance, every: known.every } : null;
+  }
+  const tool = toolOf(sdk);
+  const speed = (id) => data.db.item(id)?.attackSpeed ?? Infinity;
+  if (!known) {
+    if (!tool || weapon === tool.id || speed(tool.id) >= speed(weapon)) return null;
+    // Rapid takes a tick off.
+    visit.hastened = { main: weapon, distance, every: speed(weapon) - 1 };
+  }
+  if (weapon !== tool.id) Gear.equip(sdk, tool.id);
+  return { distance: tool.distance, every: speed(tool.id) - 1 };
+}
+
+module.exports = { hasten, siphon, sparing, toolOf };

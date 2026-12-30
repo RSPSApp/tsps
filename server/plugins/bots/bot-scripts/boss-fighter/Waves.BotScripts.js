@@ -236,7 +236,7 @@ function fromCover(ctx, boss, skill, fight, me, tick, { foes, dying, cue }) {
   followAims(visit, visit.map, foes, me, tick);
   siege(ctx, skill, fight, me, tick, {
     map: visit.map, foes: foes.map((foe) => ({ npc: foe.npc, body: bodyOf(foe) })), coming: dying, style: guardOf(visit, visit.map, foes, me, cue), own, distance,
-    covers: visit.map.covers, every: SHOT_EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: open && beside ? (x, y, ahead) => open(x, y, ahead) + beside(x, y) : open ?? beside, ...(open ? { within: SHELTER_TILES } : {}),
+    covers: visit.map.covers, every: SHOT_EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: open && beside ? (x, y, ahead) => open(x, y, ahead) + beside(x, y) : open ?? beside, ...(open ? { within: SHELTER_TILES, quick: visit.finale.quick } : {}),
   });
 }
 

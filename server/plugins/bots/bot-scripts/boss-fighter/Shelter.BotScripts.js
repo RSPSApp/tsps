@@ -17,6 +17,12 @@ const SHOT_HITPOINTS = 70;
 const LAST_PART_TICKS = 190;
 /** Enraged and with no more left than this, it is finished: those it calls then shoot at the shield, which stands longer than it does. */
 const FINISH_HITPOINTS = 150;
+/** From a shot at one that mends to what it sends next, at the latest. */
+const SHOWS_TICKS = 6;
+/** How far a weapon that is quick shoots. */
+const TAG_TILES = 5;
+/** Near enough to a wall for it to be as good as there. */
+const NEAR_WALL_TILES = 3;
 /** How far ahead it looks for blows. */
 const AHEAD_TICKS = 16;
 
@@ -47,6 +53,27 @@ function countSets(memory, { sets }, left, paired, tick) {
   if (!memory.late) memory.setAt += sets.late.by;
   memory.late = true;
   if (left >= sets.late.until) memory.setAt += 1;
+}
+
+/** Of those round the way of the shield the next to go by: the first it passes from here on, those it has left behind last. */
+function nextBy(memory, { shield }, foes) {
+  if (!memory.shield) return foes[0];
+  const { x, way, since } = memory.shield;
+  const turns = since !== null || (way > 0 ? shield.walls[1] - x : x - shield.walls[0]) <= NEAR_WALL_TILES;
+  const sweep = (turns ? -way : way) || -1;
+  const past = ({ npc }) => (x + (shield.size >> 1) - npc.x) * sweep > shield.reach + TAG_TILES;
+  return foes.toSorted((a, b) => Number(past(a)) - Number(past(b)) || (a.npc.x - b.npc.x) * sweep)[0];
+}
+
+/**
+ * Whether the shield is about to turn at a wall or has just done so. Those that mend the boss come up all along its way: from a wall it
+ * passes them all in one go, from the middle it has to come back for half of them.
+ */
+function byWall(memory, { shield }) {
+  if (!memory.shield) return false;
+  const { x, way, since } = memory.shield;
+  if (since !== null) return true;
+  return (way > 0 ? shield.walls[1] - x : x - shield.walls[0]) <= NEAR_WALL_TILES;
 }
 
 /** Where its south-west tile is on each of the next ticks. */
@@ -90,7 +117,8 @@ function shelter(visit, finale, { foes, tick, npcs, projectiles }) {
   const { fire } = finale;
   const sent = projectiles.filter(({ id }) => id === fire.projectile);
   const sentBy = (npc) => sent.findLast(({ from }) => Math.max(Math.abs(from.x - npc.x), Math.abs(from.y - npc.y)) <= 1);
-  const turned = (npc) => sentBy(npc) !== undefined && !sentBy(npc).target;
+  // One shot at has turned, but it shows only as it next sends something.
+  const turned = (npc) => (sentBy(npc) !== undefined && !sentBy(npc).target) || tick - (visit.fired?.get(npc.index) ?? -Infinity) <= SHOWS_TICKS;
   const mending = foes.some(({ npc, monster }) => monster.mends && !turned(npc));
   // Those it calls go for the shield until they are shot at: one after the other, or two of them shoot at once,
   // in the order they are killed in anywhere else.
@@ -99,13 +127,15 @@ function shelter(visit, finale, { foes, tick, npcs, projectiles }) {
   const both = called.length > 1 && called.every(({ onMe }) => onMe);
   const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || (both ? a.hits - b.hits : 0) || a.monster.order - b.monster.order || a.npc.hitpoints - b.npc.hitpoints);
   if (boss) countSets(memory, finale, boss.hitpoints, called.some(({ npc }) => finale.sets.npcs.includes(npc.id)), tick);
-  const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS);
+  const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS || !byWall(memory, finale));
+  memory.quick = !!boss && memory.enraged && mending;
   const finishing = !!boss && memory.enraged && !mending && boss.hitpoints <= FINISH_HITPOINTS;
+  const turning = memory.quick ? nextBy(memory, finale, foes.filter(({ npc, monster }) => monster.mends && !turned(npc))) : null;
   for (const foe of foes) {
     const { npc, monster, onMe } = foe;
     if (npc === boss) foe.healed = mending;
     else if (!monster.mends) foe.still = !onMe;
-    foe.leave = (npc === boss && waits) || (monster.mends && turned(npc)) || (called.includes(foe) && !onMe && (finishing || (!worn && foe !== first)));
+    foe.leave = (npc === boss && waits) || (monster.mends && (turning ? foe !== turning : turned(npc))) || (called.includes(foe) && !onMe && (finishing || (!worn && foe !== first)));
     if (finishing && npc === boss) foe.order = URGENT_ORDER * 2;
     else if (worn && called.includes(foe) && !onMe) foe.order = URGENT_ORDER + monster.order * ORDER_SHARE;
     // Not one that others heal: they are drawn off it first.

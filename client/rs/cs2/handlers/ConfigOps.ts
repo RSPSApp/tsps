@@ -11,7 +11,7 @@ import {
     getReplacedChallengeStructIds,
     getStructOverride,
 } from "../../../common/gamemode/GamemodeContentStore";
-import { isItemSearch, isNpcSearch, isNpcSearchResult, setNpcSearchResults } from "../spawnSearch";
+import { isNpcSearch, isNpcSearchResult, itemSearchHiddenParam, setNpcSearchResults } from "../spawnSearch";
 import { createTypedArrayFromCode } from "../Cs2ArrayObject";
 import { Opcodes } from "../Opcodes";
 import { SPECIAL_ATTACK_ENUM, customSpecialAttackCost } from "../../../custom/items/CustomSpecialAttacks";
@@ -22,8 +22,6 @@ import { GAMEFRAME_LAYOUT_ENUM, GAMEFRAME_317_OPTION, GAMEFRAME_317_LABEL, GAMEF
 /** Item ids 0-65535 cover every standard item. */
 const ITEM_SEARCH_MAX_ID = 65535;
 const ITEM_SEARCH_MAX_RESULTS = 250;
-/** Cache param 403 marks Last Man Standing (and PvP tutorial) minigame-only items. */
-const LMS_ITEM_PARAM = 403;
 
 /**
  * The names every oc_find searches, read from the definitions once. The Grand Exchange and
@@ -57,7 +55,7 @@ function itemNameIndex(ctx: HandlerContext): ItemNameIndexEntry[] {
                 name: obj.name.toLowerCase(),
                 displayName: obj.name,
                 tradable: obj.isTradable === true,
-                lmsOnly: obj.params?.get(LMS_ITEM_PARAM) === 1,
+                params: obj.params,
             });
         }
     }
@@ -196,15 +194,14 @@ export function registerConfigOps(handlers: HandlerMap): void {
                 setNpcSearchResults(ctx.itemSearchResults);
             } else if (query.length > 0 && ctx.objTypeLoader) {
                 // A tradable-only search (the Grand Exchange) also drops the untradeable variants
-                // that share a real item's name (Abyssal whip 4178, 20405). The ::items spawner
-                // drops Last Man Standing minigame items (param 403) so duplicate minigame gear
-                // (e.g. Dragon defender 23597) doesn't clutter results, while keeping LMS rewards.
-                const hideLms = isItemSearch();
+                // that share a real item's name (Abyssal whip 4178, 20405). A server search
+                // can also name an item param whose flagged items it leaves out.
+                const hiddenParam = itemSearchHiddenParam();
                 const matches: ItemNameIndexEntry[] = [];
                 for (const entry of itemNameIndex(ctx)) {
                     if (
                         (!tradableOnly || entry.tradable) &&
-                        !(hideLms && entry.lmsOnly) &&
+                        (hiddenParam === null || entry.params?.get(hiddenParam) !== 1) &&
                         entry.name.includes(query)
                     ) {
                         matches.push(entry);

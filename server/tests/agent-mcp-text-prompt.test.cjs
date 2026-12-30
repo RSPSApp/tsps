@@ -126,7 +126,13 @@ test("a puzzle lock's armed answer is not a box, even after one was asked", asyn
 test("the ::items search stays a search after a pick, until it is closed", async () => {
   const { call, ctx, player } = agent();
   player.setRights(core.PlayerRights.OWNER);
+  const scripts = [];
+  const sender = player.getPacketSender();
+  const sendInterfaceScript = sender.sendInterfaceScript;
+  sender.sendInterfaceScript = function (id, args) { scripts.push([id, args]); return sendInterfaceScript.apply(this, arguments); };
   AdminCommands._test.itemSearchCommand({ player });
+  // The fifth argument asks the client to hide items flagged by param 403, the Last Man Standing copies.
+  assert.deepEqual(scripts, [[750, ["Item Search", 0, -1, 0, 403]]]);
   await settled();
   const box = await call("dialogue");
   assert.deepEqual([box.kind, box.search, box.question], ["search", "item", "Item Search"]);

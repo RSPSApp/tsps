@@ -5,6 +5,7 @@ import type {
     WidgetEventType,
     WidgetNode,
 } from "../../../widgets/WidgetNode";
+import type { ParamsMap } from "../../config/Type";
 import type { TypeLoader } from "../../config/TypeLoader";
 import type { DbRepository } from "../../config/db/DbRepository";
 import type { EnumType } from "../../config/enumtype/EnumType";
@@ -211,8 +212,7 @@ export interface ItemNameIndexEntry {
     /** As the cache spells it, for sorting. */
     displayName: string;
     tradable: boolean;
-    /** Cache param 403: Last Man Standing (and PvP tutorial) minigame-only item. */
-    lmsOnly: boolean;
+    params?: ParamsMap;
 }
 
 /** The item name index, valid for one item loader and members flag. */

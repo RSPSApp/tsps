@@ -62,13 +62,15 @@ assert.deepEqual(search("abyssal whip", true), [4151]);
 assert.deepEqual(search("abyssal whip", false), [4151, 4178, 20405, 26482]);
 assert.deepEqual(search("dragon defender", false), [12954, 23597]);
 
-// The ::items spawner hides Last Man Standing minigame items (param 403), such as the duplicate
+// The ::items plugin asks to hide items flagged by param 403 (Last Man Standing copies), such as the
 // Dragon defender (23597) and Abyssal whip (20405), while keeping real items and LMS rewards.
-setSpawnSearch(ITEM_SEARCH_TITLE);
+setSpawnSearch(ITEM_SEARCH_TITLE, 403);
 assert.deepEqual(search("dragon defender", false), [12954]);
 assert.deepEqual(search("abyssal whip", false), [4151, 4178, 26482]);
 assert.deepEqual(search("deadman's chest", false), [24189]);
 assert.deepEqual(search("victor's cape", false), [24207]);
+setSpawnSearch(ITEM_SEARCH_TITLE);
+assert.deepEqual(search("dragon defender", false), [12954, 23597], "nothing is hidden unless the server asks");
 setSpawnSearch(null);
 assert.deepEqual(search("dragon defender", false), [12954, 23597]);
 
@@ -82,7 +84,7 @@ const firstScan = loads;
 assert.ok(firstScan > 0, "the first search reads the definitions");
 assert.deepEqual(search("whip", false), [4151, 4178, 20405, 26482]);
 assert.deepEqual(search("yami", false), [30888]);
-setSpawnSearch(ITEM_SEARCH_TITLE);
+setSpawnSearch(ITEM_SEARCH_TITLE, 403);
 assert.deepEqual(search("dragon defender", false), [12954]);
 setSpawnSearch(null);
 assert.equal(loads, firstScan, "later searches reuse the name index instead of reloading every item");

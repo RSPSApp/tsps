@@ -3508,7 +3508,8 @@ export class OsrsClient {
                     }
                     console.log(`[OsrsClient] run_script: scriptId=${scriptId}, args=`, args);
                     if (scriptId === SCRIPT_CHATBOX_SEARCH) {
-                        setSpawnSearch(args[0]);
+                        // A fifth argument is the item param the search hides; the script itself takes four.
+                        setSpawnSearch(args[0], args.splice(4)[0]);
                     } else if (scriptId === SCRIPT_CHATBOX_SEARCH_CLOSE) {
                         setSpawnSearch(null);
                     }

@@ -281,6 +281,27 @@ test("Koftik's last box fades out, hides him and lands the player at the entranc
   assert.deepEqual(mounts.at(-1).args[3]?.postScripts?.[0]?.args, [0, 0, 0, 255, 50], "t5831: fade from black");
 });
 
+test("the fade out of Koftik's caves stays up until his box closes (rsprox.com 8034ff95 t3741-3748)", async (t) => {
+  const ATMOSPHERE = (161 << 16) | 1;
+  const ways = {
+    Continue: (f) => h.continueLine(f),
+    "a walk": async (f) => { await f.connection.dispatch([{ type: "move", worldX: 2480, worldY: 9717, modifierFlags: 0, run: false }]); h.tick(f); },
+    "a teleport": (f) => { f.player.moveTo(new core.Location(3222, 3218, 0)); h.ticks(f, 2); },
+    "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); h.ticks(f, 2); },
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    const f = actor(t, "end", 10, { bits: 1 << BIT.KOFTIK_BRIDGE });
+    await h.talk(f, f.npc);
+    await until(f, "At last! I've had enough of these caves.");
+    await h.continueLine(f);
+    h.ticks(f, 14);
+    const faded = () => f.player.getPacketSender().getSubInterfaceAt(ATMOSPHERE)?.groupId === 174;
+    assert.ok(faded(), `${way}: still up after ten ticks of the box`);
+    await leave(f);
+    assert.equal(faded(), false, `${way}: gone with the box`);
+  }
+});
+
 // ---- the paladins -----------------------------------------------------------------------------------
 
 test("A paladin with fewer than 7 free slots: the double box, nothing given (t3396)", async (t) => {

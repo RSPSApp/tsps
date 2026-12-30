@@ -99,7 +99,7 @@ osrsreboxed-db#192 and #194.
   walking off; the box a crossing ends with (entrance, boulder, the unicorn room's tunnel, temple doors) keeps busy and the fade
   up until then (rsprox.com 8034ff95 t632-637, t1700-1706, t1731-1736, t1767-1774; c8df92f4 t2712-2715). Koftik in the lair
   speaks as the arrival box is continued, and busy and the fade stay up until he is done (8034ff95 t2107-2145; c8df92f4
-  t4151-4186). The exit's and the rock pile's last boxes close as the
+  t4151-4186). The fade on Koftik's way out closes with his last box (8034ff95 t3741-3748). The exit's and the rock pile's last boxes close as the
   entrance's does (ours). The wrap and light creation menus set busy immediately.
 - **What ends a talk or a box** (Ours; `undergroundpass/Chats.UndergroundPass.js`): a death, a teleport from its cast on, any
   other move, a forced movement, another feature's chatbox, or a window over it (a main interface, a make menu, an amount

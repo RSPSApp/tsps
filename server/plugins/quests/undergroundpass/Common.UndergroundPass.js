@@ -658,6 +658,32 @@ function createCommon(api) {
     const sender = player.getPacketSender();
     if (fades.has(player) && sender.getSubInterfaceAt(ATMOSPHERE_UID) === fades.get(player)) sender.closeSubInterface(ATMOSPHERE_UID);
   }
+  /** Player -> { owner, serial }: the chatbox their fade goes with. */
+  const fading = new WeakMap();
+  function lookAtFade(player) {
+    const sender = player.getPacketSender(), box = fading.get(player);
+    if (!box) return;
+    const up = sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() === box.owner;
+    if (up && !taken(player) && player.getTeleportSerial?.() === box.serial) return;
+    fading.delete(player);
+    closeFade(player);
+  }
+  /**
+   * The fade stays up as long as the chatbox that is up now: down as it closes, or a tick after another takes its place or the
+   * player dies, teleports or is moved.
+   */
+  function fadeWithChat(player) {
+    fading.set(player, { owner: player.getPacketSender().getChatboxOwner(), serial: player.getTeleportSerial?.() });
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, fading, false); }
+      execute() {
+        lookAtFade(player);
+        if (!fading.has(player) || player.isRegistered?.() === false) this.stop();
+      }
+    })());
+  }
+  function fadeClosed({ player }) { lookAtFade(player); }
+  api.onCustomEvent("interface:closed", fadeClosed);
   /** A scene cut short (a death, a teleport): its held box, its fade and its busy go. */
   function letGo(player) {
     closeHeldBox(player);
@@ -814,7 +840,7 @@ function createCommon(api) {
     quest: () => quest,
     stage, advance, savedInt, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
     has, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, heldBox, closeHeldBox,
-    chats, HELD, here, makeMenu, askAmount, slotOf, takeFrom, busy, free, hurt, closeFade, letGo,
+    chats, HELD, here, makeMenu, askAmount, slotOf, takeFrom, busy, free, hurt, closeFade, fadeWithChat, letGo,
     hold, release, held, cutShort, runObstacle,
     later, scene, takeBack, worldLater, onPassTick, onPassAggression, onPassCanAttack, inPass, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
   };

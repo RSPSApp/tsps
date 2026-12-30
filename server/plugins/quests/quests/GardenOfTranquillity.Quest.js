@@ -425,14 +425,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const interaction = new WeakMap();
   const trolleys = new WeakMap();
 
-  const jsonObject = (value) => (value && typeof value === "object" ? value : {});
+  const jsonObject = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
 
   function stateOf(player) {
     let state = stateCache.get(player);
     if (state) return state;
     let parsed;
     try {
-      parsed = JSON.parse(player.getAttribute(STATE_ATTRIBUTE) || "{}");
+      parsed = jsonObject(JSON.parse(player.getAttribute(STATE_ATTRIBUTE) || "{}"));
     } catch {
       parsed = {};
     }
@@ -504,6 +504,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   let quest;
   let quiz;
+  // A saved result is never authority to enchant a ring. Only this live verdict can do it.
+  const passed = new WeakMap();
   let patches;
   let statues;
   let well;
@@ -1129,8 +1131,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "aNbCRo": return !hasCharosAnywhere(player);
       case "dz2FuV": return hasCharosAnywhere(player);
       case "INprox": return wearingCharosA(player);
-      case "uBaVsz": return state.f.quiz !== "pass";
-      case "p6_fVN": return state.f.quiz === "pass";
+      case "uBaVsz": return !passed.has(player);
+      case "p6_fVN": return passed.has(player);
 
       // Elstan.
       case "PJG3SE": return !wearingCharosA(player);
@@ -1462,9 +1464,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     else if (event.text.startsWith("... Congratulations! You have clearly")) event.expression = CONGRATULATIONS;
 
     if (event.text === RETAKE_LINE) {
-      event.after = () => startTranscript(api, player, npcId, PAGE, WISE_OLD_MAN_VARIANT, testSteps, npc);
+      event.after = () => talks.play(player, npcId, WISE_OLD_MAN_VARIANT, npc, { select: testSteps, diplomacy: true });
     } else if (stage(player) === STAGE_RING_WANTED && String(event.text).startsWith(RING_STORY_LINE)) {
-      event.after = () => startTranscript(api, player, npcId, PAGE, WISE_OLD_MAN_VARIANT, storyAfterRing, npc);
+      event.after = () => talks.play(player, npcId, WISE_OLD_MAN_VARIANT, npc, { select: storyAfterRing, diplomacy: true });
     }
   }
 
@@ -1503,9 +1505,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   /** The last answer: both outcomes reach 30 before the verdict (worlds 550 and 325, ticks 953 and 837). */
-  function finishTest(player, passed) {
-    stateOf(player).f.quiz = passed ? "pass" : "fail";
-    saveState(player);
+  function finishTest(player, success) {
+    if (success) passed.set(player, player.getDialogueManager().getOwner());
+    else passed.delete(player);
+    if (Object.hasOwn(stateOf(player).f, "quiz")) {
+      delete stateOf(player).f.quiz;
+      saveState(player);
+    }
     if (stage(player) < STAGE_TEST_TAKEN) quest.setStage(player, STAGE_TEST_TAKEN);
   }
 
@@ -1532,7 +1538,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   /** The Wise Old Man passes his hand over the ring: it turns into the activated ring and the quest moves on. */
   function activateForPass(event) {
     const { player } = event;
-    if (stage(player) !== STAGE_TEST_TAKEN || !hasRingEquippedOrHeld(player)) {
+    const owner = passed.get(player);
+    passed.delete(player);
+    if (!owner || player.getDialogueManager().getOwner() !== owner || !talks.consumeVerdict(player, owner)
+      || stage(player) !== STAGE_TEST_TAKEN || !hasRingEquippedOrHeld(player)) {
       event.handled = true;
       event.end = true;
       return;
@@ -1543,8 +1552,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     activateRing(player);
     removeSpareRings(player);
     if (worn) player.getEquipment().refreshItems();
-    delete stateOf(player).f.quiz;
-    saveState(player);
   }
 
   // ==========================================================================
@@ -1562,8 +1569,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (stepId === TEST_STEP_ID) {
       event.handled = true;
-      delete stateOf(player).f.quiz;
-      event.wait = (resume) => quiz.start(player, resume);
+      passed.delete(player);
+      if (!eligibleForTest(player)) event.end = true;
+      else event.wait = (resume) => quiz.start(player, resume);
       return;
     }
     if (ACTIVATION_MESSAGE_IDS.has(stepId)) {
@@ -1697,6 +1705,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
+
+    if (option === "talk-to" && WISE_OLD_MAN_NPC_IDS.has(npcId) && stage(player) < STAGE_BUILDING) {
+      const variant = selectVariant(event);
+      if (variant && talks.play(player, npcId, variant, npc, { diplomacy: true })) event.handled = true;
+      return;
+    }
 
     if (option === "talk-to" && ELLAMARIA_NPC_IDS.has(npcId) && stage(player) === 0) {
       const variant = selectVariant(event);
@@ -2110,6 +2124,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleLogout({ player }) {
+    passed.delete(player);
+    talks.stop(player);
     removeTrolley(player);
     statues.stop(player);
     well.stop(player);
@@ -2122,6 +2138,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleDisconnect({ player }) {
+    passed.delete(player);
+    talks.stop(player);
     stopWhiteTreeFruitTask(player);
     patches.stop(player);
   }
@@ -2257,7 +2275,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   api.persistAttribute(STATE_ATTRIBUTE);
 
-  quiz = createQuiz(api, { onFinish: finishTest });
+  function eligibleForTest(player) {
+    return [STAGE_SENT_TO_WOM, STAGE_RING_WANTED, STAGE_TEST_TAKEN].includes(stage(player)) && hasRingEquippedOrHeld(player);
+  }
+
+  quiz = createQuiz(api, { talks, eligible: eligibleForTest, onFinish: finishTest });
   createList(api, { isDone: listLineDone });
   falador = createFaladorScene(api, {
     onSeen: (player) => vset(player, VARBIT_CUTSCENE_SEEN, 1),

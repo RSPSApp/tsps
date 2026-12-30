@@ -14,7 +14,7 @@ const SAILOR_RELLEKKA = { id: 3936, npc: [2630, 3692, 0], at: [2629, 3693, 0], a
 const SAILOR_MISCELLANIA = { id: 3680, npc: [2580, 3844, 0], at: [2581, 3845, 0], ask: "Let's go!", to: [2629, 3693, 0], says: "The ship arrives at Rellekka." };
 
 before(async () => {
-  await h.setup([[2644, 3709], [2311, 3782], [2420, 3782], [2629, 3693], [2581, 3845], [2659, 2676], [3041, 3202]], { definitions: true });
+  await h.setup([[2644, 3709], [2311, 3782], [2420, 3782], [2629, 3693], [2545, 3761], [2581, 3845], [2659, 2676], [3041, 3202]], { definitions: true });
   h.key = ISLES;
 });
 after(() => h.teardown());
@@ -206,15 +206,14 @@ test("a trip the player may not take is refused the same way when asked", async 
   assert.ok(place(exiled)[0] > 2600, `still on the dock: ${place(exiled)}`);
 });
 
-test("Miscellania departure silences area music and plays the 4671 ms longship cue", async t => {
+function listen(t, f, track) {
+  const session = f.player.getSession();
+  session.setCurrentMusicTrack(track);
+  return t.mock.method(session, "sendClientPacket");
+}
+
+function checkLongshipCue(sent) {
   const { encodePlaySong, SONG_NO_FADES, encodePlayJingle } = require("../dist/net/protocol/ClientProtocol");
-  const f = visit(t, SAILOR_RELLEKKA), session = f.player.getSession();
-  session.setCurrentMusicTrack(289);
-  const sent = t.mock.method(session, "sendClientPacket");
-  await h.dispatch(f, { type: "npc_option", index: f.npc.getIndex(), clickType: 3 });
-  const result = land(f, SAILOR_RELLEKKA.to);
-  assert.deepEqual(result.at, SAILOR_RELLEKKA.to);
-  assert.equal(result.ticks, 7);
   const music = sent.mock.calls.map(call => call.arguments[0])
     .filter(frame => frame[0] === encodePlaySong(0)[0] || frame[0] === encodePlayJingle(0)[0]);
   const cue = encodePlayJingle(171, 4671);
@@ -222,4 +221,43 @@ test("Miscellania departure silences area music and plays the 4671 ms longship c
   assert.ok(index > 0);
   assert.deepEqual(music[index - 1], encodePlaySong(147, SONG_NO_FADES));
   assert.equal(music.filter(frame => frame[0] === cue[0]).length, 1);
+}
+
+test("Miscellania departure silences area music and plays the 4671 ms longship cue", async t => {
+  const f = visit(t, SAILOR_RELLEKKA), sent = listen(t, f, 289);
+  await h.dispatch(f, { type: "npc_option", index: f.npc.getIndex(), clickType: 3 });
+  const result = land(f, SAILOR_RELLEKKA.to);
+  assert.deepEqual(result.at, SAILOR_RELLEKKA.to);
+  assert.equal(result.ticks, 7);
+  checkLongshipCue(sent);
+});
+
+test("Waterbirth departure plays the short cue after Jarvald accepts the trip", async t => {
+  const f = visit(t, { id: 6535, npc: [2621, 3684, 0], at: [2621, 3683, 0] }, {});
+  await h.converse(f, () => h.talk(f, f.npc), ["What Jarvald is doing.", "Can I come?"]);
+  const sent = listen(t, f, 289);
+  await h.choose(f, "YES");
+  checkLongshipCue(sent);
+  h.ticks(f, 7);
+  assert.ok(f.messages.some(m => m.text === "The ship arrives at Waterbirth Island."));
+});
+
+async function returnFromWaterbirth(t) {
+  const f = visit(t, { id: 10407, npc: [2544, 3761, 0], at: [2543, 3761, 0] }, {});
+  const sent = listen(t, f, 461);
+  const clickType = f.npc.getCurrentDefinition(f.player).getActions().indexOf("Rellekka") + 1;
+  assert.ok(clickType);
+  await h.dispatch(f, { type: "npc_option", index: f.npc.getIndex(), clickType });
+  for (let i = 0; i < 8 && f.player.getInterfaceId() !== 224; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 224);
+  h.ticks(f, 6);
+  assert.equal(f.player.getInterfaceId(), 224);
+  h.tick(f);
+  assert.ok(f.messages.some(m => m.tick === f.tick && m.text === "The ship arrives at Rellekka."));
+  return { f, sent };
+}
+
+test("Waterbirth return plays the short cue after silence", async t => {
+  const { sent } = await returnFromWaterbirth(t);
+  checkLongshipCue(sent);
 });

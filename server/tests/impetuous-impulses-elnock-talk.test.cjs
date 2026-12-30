@@ -280,3 +280,245 @@ test("his menu's storage option plays his lines, then opens his equipment storag
   // play() has already processed the tick after the chat closed.
   assert.equal(f.player.getInterfaceId(), 661, "his equipment storage (the transcript's open_interface Kzan6f)");
 });
+
+async function send(f, packet) {
+  await f.connection.dispatch([packet]);
+  f.connection.processTurnPackets();
+}
+
+async function menu(f) {
+  f.player.setAttribute(TAUGHT, true);
+  talk(f);
+  await play(f);
+  await choose(f, MORE);
+  const pending = MultiChatboxPrompt.getPending(f.player);
+  assert.ok(pending?.options.includes(SCROLL_OPTION));
+  return { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+    childIndex: pending.options.indexOf(SCROLL_OPTION) + 1 };
+}
+
+test("a same-group remount survives a stale Elnock selection", async t => {
+  const f = fixture(t);
+  const pick = await menu(f);
+  const sender = f.player.getPacketSender(), target = (162 << 16) | 568;
+  sender.sendSubInterface(target, 219, 0);
+  const replacement = sender.getSubInterfaceAt(target);
+  await send(f, pick);
+  assert.equal(sender.getSubInterfaceAt(target), replacement);
+  assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 0);
+});
+
+test("instant and held text and amount replies belong to the covering prompt", async t => {
+  for (const number of [true, false]) for (const heldOpen of [true, false]) {
+    const f = fixture(t);
+    const pick = await menu(f);
+    const sender = f.player.getPacketSender();
+    let result;
+    const action = { execute(value) { result = value; } };
+    if (number) {
+      f.player.setEnteredAmountAction(action);
+      sender.sendEnterAmountPrompt("How many?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      sender.sendEnterInputPrompt("Which?");
+    }
+    if (heldOpen) core.TaskManager.process();
+    await send(f, number ? { type: "dialogue_amount", amount: 3 } : { type: "dialogue_input", value: "hello" });
+    assert.equal(result, number ? 3 : "hello");
+    await send(f, pick);
+    assert.equal(f.manager.isActive(), false);
+    assert.equal(MultiChatboxPrompt.getPending(f.player), null);
+    await menu(f);
+  }
+});
+
+test("a competing busy write and an unwatched bot modal retire only the covered menu", async t => {
+  for (const kind of ["packed", "bit", "bot", "move", "walk", "escape"]) {
+    const f = fixture(t);
+    if (kind === "bot") f.player.setPlayerBot(true);
+    const pick = await menu(f);
+    const sender = f.player.getPacketSender();
+    if (kind === "packed") sender.sendConfig(3077, sender.getVarp(3077));
+    if (kind === "bit") sender.sendVarbit(12393, 1);
+    if (kind === "bot") {
+      assert.ok(f.player.isUnwatchedBot());
+      sender.sendInterface(540);
+      f.player.setInterfaceId(-1);
+    }
+    if (kind === "move") f.player.moveTo(f.player.getLocation().clone());
+    if (kind === "walk") await send(f, { type: "move", worldX: AT[0] + 2, worldY: AT[1], modifierFlags: 0 });
+    if (kind === "escape") await send(f, { type: "interface_close" });
+    await send(f, pick);
+    assert.equal(f.manager.isActive(), false, kind);
+    assert.equal(MultiChatboxPrompt.getPending(f.player), null, kind);
+    if (kind === "bit") assert.equal(sender.getVarbit(12393), 1);
+  }
+});
+
+test("Inventory with an occupied slot leaves Elnock usable by each player", async t => {
+  const a = fixture(t), b = fixture(t);
+  for (const f of [a, b]) {
+    f.player.getInventory().adds(core.ItemIdentifiers.COINS, 1);
+    await menu(f);
+    await send(f, { type: "widget_action", widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+  }
+  core.TaskManager.process();
+  for (const f of [a, b]) {
+    await choose(f, SCROLL_OPTION);
+    await play(f);
+    assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 1);
+  }
+});
+
+async function askQuantity(f) {
+  f.player.getInventory().adds(core.ItemIdentifiers.COINS, 6000);
+  await menu(f);
+  await choose(f, "Can I buy a few impling jars?");
+  for (let i = 0; i < 10 && !f.player.getEnteredAmountAction(); i++) {
+    if (f.manager.getCurrent()?.getText?.()) await nextLine(f);
+    else core.TaskManager.process();
+  }
+  assert.ok(f.player.getEnteredAmountAction());
+}
+
+test("the sale checks the quoted coin slot and a fresh payment succeeds", async t => {
+  for (const swap of [true, false]) {
+    const f = fixture(t);
+    await askQuantity(f);
+    await send(f, { type: "dialogue_amount", amount: 2 });
+    core.TaskManager.process();
+    await nextLine(f);
+    core.TaskManager.process();
+    if (swap) f.player.getInventory().setItem(0, new core.Item(core.ItemIdentifiers.COINS, 6000));
+    await choose(f, "Yes");
+    assert.equal(held(f, core.ItemIdentifiers.COINS), swap ? 6000 : 2000);
+    assert.equal(held(f, core.ItemIdentifiers.IMPLING_JAR), swap ? 0 : 2);
+  }
+});
+
+test("a replacement dialogue or modal survives the one tick before Exchange", async t => {
+  for (const kind of ["modal", "talk", "move", "escape", "stop"]) {
+    const f = fixture(t);
+    f.player.setAttribute(TAUGHT, true);
+    talk(f);
+    await play(f);
+    await choose(f, "Can I trade some jarred implings please?");
+    for (let i = 0; i < 8 && f.manager.getCurrent(); i++) await nextLine(f);
+    assert.ok(!f.manager.getCurrent());
+    if (kind === "modal") f.player.getPacketSender().sendInterface(683);
+    if (kind === "talk") talk(f);
+    if (kind === "move") f.player.moveTo(f.player.getLocation().clone());
+    if (kind === "escape") await send(f, { type: "interface_close" });
+    if (kind === "stop") PM.emitServerShutdown({ stopCalledOff: true });
+    core.TaskManager.process();
+    assert.equal(f.player.getInterfaceId(), kind === "modal" ? 683 : -1, kind);
+    if (kind === "talk") assert.equal(f.manager.getCurrent()?.getText(), GREETING);
+  }
+});
+
+test("logout and a called-off stop discard the sale prompt and delayed answer", async t => {
+  for (const logout of [true, false]) {
+    const f = fixture(t);
+    await askQuantity(f);
+    const stale = f.player.getEnteredAmountAction();
+    if (logout) {
+      f.player.saveLast = () => {};
+      f.player.onLogout();
+    } else PM.emitServerShutdown({ stopCalledOff: true });
+    assert.ok(!f.player.getEnteredAmountAction());
+    stale.execute(2);
+    core.TaskManager.process();
+    assert.ok(!f.manager.isActive());
+    assert.equal(held(f, core.ItemIdentifiers.COINS), 6000);
+    if (!logout) await menu(f);
+  }
+});
+
+function actionButton(groupId, childId) {
+  return { type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, slot: 0, buttonNum: 1 };
+}
+
+function openTrade(f) {
+  PM.emitNpcInteraction({ player: f.player, npc: f.npc, npcId: ELNOCK, action: "Trade",
+    clickType: f.npc.getCurrentDefinition(f.player).getActions().indexOf("Trade") + 1, handled: false });
+}
+
+for (const mode of ["unchanged", "reopened", "reopened with fresh selection"]) {
+  test(`queued Trade on ${mode} panel`, async t => {
+    const f = fixture(t);
+    const { BABY_IMPLING_JAR, IMPLING_JAR } = core.ItemIdentifiers;
+    for (let i = 0; i < 2; i++) f.player.getInventory().adds(BABY_IMPLING_JAR, 1);
+    openTrade(f);
+    const mount = () => f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 16);
+    const original = mount();
+    assert.equal(original.groupId, 540);
+    const select = { ...actionButton(540, 4), slot: 9 };
+    await f.connection.dispatch([select, actionButton(540, 7)]);
+    const unchanged = mode === "unchanged";
+    if (!unchanged) openTrade(f);
+    assert.equal(mount() === original, unchanged);
+    if (mode === "reopened with fresh selection") {
+      await send({ ...f, connection: secondConnection(f) }, { ...select });
+      assert.equal(f.player.getAttribute("impetuous-impulses:elnex"), 4);
+    }
+    f.connection.processTurnPackets();
+    assert.equal(f.player.getAttribute("impetuous-impulses:elnex"), mode === "reopened" ? 0 : 4);
+    assert.equal(held(f, BABY_IMPLING_JAR), unchanged ? 1 : 2);
+    assert.equal(held(f, IMPLING_JAR), unchanged ? 3 : 0);
+  });
+}
+
+function secondConnection(f) {
+  const connection = new ClientConnection(f.player.getSession().getChannel());
+  connection.player = f.player;
+  return connection;
+}
+
+async function finishPurchase(f) {
+  await send(f, { type: "dialogue_amount", amount: 1 });
+  core.TaskManager.process();
+  if (f.manager.getCurrent()) await nextLine(f);
+  core.TaskManager.process();
+  if (MultiChatboxPrompt.getPending(f.player)) await choose(f, "Yes");
+}
+
+for (const [name, packet] of [["prayer", actionButton(541, 9)], ["quick prayer", actionButton(541, 4)],
+  ["emote button", actionButton(216, 2)], ["emote packet", { type: "emote", index: 0, loop: false }]]) {
+  for (const delay of [false, true]) {
+    test(`${name} interrupts a jar sale before a${delay ? " next-tick" : "n instant"} reply`, async t => {
+      const f = fixture(t);
+      await askQuantity(f);
+      await send(f, packet);
+      if (delay) core.TaskManager.process();
+      await finishPurchase(f);
+      assert.equal(held(f, core.ItemIdentifiers.COINS), 6000);
+      assert.equal(held(f, core.ItemIdentifiers.IMPLING_JAR), 0);
+      assert.ok(!f.player.getEnteredAmountAction());
+    });
+  }
+}
+
+test("occupied Inventory leaves a jar purchase usable", async t => {
+  const f = fixture(t);
+  await askQuantity(f);
+  await send(f, actionButton(161, 62));
+  await finishPurchase(f);
+  assert.equal(held(f, core.ItemIdentifiers.COINS), 4000);
+  assert.equal(held(f, core.ItemIdentifiers.IMPLING_JAR), 1);
+});
+
+test("malformed daily jar counts cannot authorize a purchase", t => {
+  const { player } = fixture(t);
+  const sales = require("../plugins/minigames/impetuousimpulses/JarSales.ImpetuousImpulses")._test;
+  const day = new Date().toISOString().slice(0, 10);
+  for (const count of [JSON.parse('{"toString":null}'), [1], true, null, "", " ", -1, 1.5, Infinity, 11, "1e99"]) {
+    player.setAttribute(sales.BOUGHT_ATTRIBUTE, { day, count });
+    assert.equal(sales.remaining(player), 0);
+  }
+  for (const invalid of [false, {}, { day: "2000-02-31", count: 1 }, { day: "2999-01-01", count: 1 }]) {
+    player.setAttribute(sales.BOUGHT_ATTRIBUTE, invalid);
+    assert.equal(sales.remaining(player), 0);
+  }
+  player.setAttribute(sales.BOUGHT_ATTRIBUTE, { day, count: "9" });
+  assert.equal(sales.remaining(player), 1);
+});

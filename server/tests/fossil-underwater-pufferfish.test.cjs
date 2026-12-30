@@ -85,4 +85,17 @@ test("login underwater resolves the catchable pufferfish and Catch works (231/00
   assert.equal(player.getInventory().getAmount(puffer), 1, "the pufferfish is in the pack");
   assert.ok(sent.spam.includes("You catch the pufferfish and stuff it in your pack."), "the recorded spam line is sent");
   assert.equal(npc.isVisible(), false, "the fish is gone from the sea floor");
+
+  const other = setUp(t);
+  PluginManager.emitPlayerLogin({ player: other.player, username: other.player.getUsername() });
+  const catchFish = () => other.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+  const held = () => other.player.getInventory().getAmount(puffer);
+  await catchFish();
+  for (let n = 0; n < 10; n++) other.turn();
+  assert.equal(held(), 0, "the next catch waits for the fish to return");
+  for (let n = 0; n < 100 && !npc.isVisible(); n++) other.turn();
+  assert.ok(npc.isVisible(), "the fish returns");
+  await catchFish();
+  for (let n = 0; n < 10 && !held(); n++) other.turn();
+  assert.equal(held(), 1, "another diver can catch the returning fish");
 });

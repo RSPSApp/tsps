@@ -285,6 +285,7 @@ function fakePuffer() {
     state,
     isRegistered: () => true,
     setVisible: (v) => { state.visible = v; },
+    isVisible: () => state.visible,
     getMovementQueue: () => ({ reset: () => {}, setBlockMovement: (b) => { state.blocked = b; } }),
     getSpawnPosition: () => "spawn",
     moveTo: (p) => state.moves.push(p),

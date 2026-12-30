@@ -10,7 +10,7 @@
   "parity": {
     "aspects": [
       {
-        "id": "connect-client-feedback",
+        "id": "entry-lobby-and-setup-rules",
         "state": "unverified",
         "rsprox": [],
         "notes": "Transcript:Harminia (Wiki) has the after-achieving-champion-rank dialogue with both title branches."

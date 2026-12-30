@@ -31,6 +31,37 @@ test("showing Veos Kharedst's memoirs plays the auction talk, book kept", async 
   assert.equal(f.player.getInventory().getAmount(21760), 1);
 });
 
+test("Veos: accepting the collar hunt changes the bones talk until the collar is returned", async (t) => {
+  const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, 1063, TILE);
+  f.player.getInventory().add(new h.core.Item(2859, 1), false);
+  f.player.getInventory().add(new h.core.Item(21263, 1), false);
+  const show = async (itemId, picks = []) => {
+    const slot = f.player.getInventory().getSlotForItemId(itemId);
+    assert.ok(slot >= 0, `item ${itemId} in inventory`);
+    return h.converse(f, async () => {
+      await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: 149 << 16 });
+    }, picks);
+  };
+
+  const story = await show(2859, ["Would you feel comfortable sharing your story?", "I can help! I'll search for Copper's collar."]);
+  assert.ok(story.some((line) => line.includes("These remind me of a pet I once had")), JSON.stringify(story));
+  f.player.getDialogueManager().reset();
+
+  const hunt = await show(2859);
+  assert.ok(hunt.some((line) => line.includes("How goes the hunt for Copper's collar")), JSON.stringify(hunt));
+  assert.ok(hunt.some((line) => line.includes("fox which killed Copper")), JSON.stringify(hunt));
+  f.player.getDialogueManager().reset();
+
+  const returned = await show(21263);
+  assert.ok(returned.some((line) => line.includes("I can't thank you enough")), JSON.stringify(returned));
+  assert.equal(f.player.getInventory().getAmount(21263), 0);
+  f.player.getDialogueManager().reset();
+
+  const after = await show(2859, ["Would you feel comfortable sharing your story?"]);
+  assert.ok(after.some((line) => line.includes("These remind me of a pet I once had")), JSON.stringify(after));
+});
+
 test("control: an unrelated item draws nothing from Veos", async (t) => {
   const { lines } = await useItem(t, 1063, 4151);
   assert.ok(!lines.some((line) => line.includes("auction")), JSON.stringify(lines));

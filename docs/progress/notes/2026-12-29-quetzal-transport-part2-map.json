@@ -16,7 +16,8 @@
             "worldActivity": "normal world 387",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t43-58, 392-396: map, departure at 51 and 396, return fade at 56."
+              "t43-58, 392-396: map, departure at 51 and 396, return fade at 56.",
+              "t62-69: Primio leaves Fortis at 64, minimap and busy at 65, Varrock at 68, release at 69."
             ]
           },
           {
@@ -47,7 +48,7 @@
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ],
         "uncovered": [
-          "Interrupted trips, locked sites and direct routes need separate capture evidence."
+          "Interrupted trips, locked sites, Renu Last-destination and whistle travel need separate capture evidence."
         ]
       }
     ]

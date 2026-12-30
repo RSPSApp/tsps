@@ -46,6 +46,7 @@ function makeOil(event) {
   event.handled = true;
   const I = core.ItemIdentifiers;
   const { player } = event;
+  if (player.isLeavingWorld?.()) return;
   const inventory = player.getInventory();
   const items = inventory.getItems();
   if (items[pair.pasteSlot] !== pair.paste || items[pair.toolSlot] !== pair.toolItem

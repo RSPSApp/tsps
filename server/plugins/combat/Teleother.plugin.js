@@ -20,6 +20,7 @@ const CAST_SOUND = 199;
 // Same recorded Accept Aid refusal as Lunar Cure Group (rsprox rec 820); wiki Teleother does not quote a line.
 const NOT_ACCEPTING_AID = (name) => `That spell cannot be cast on ${name} as they are not accepting aid.`;
 const pending = new WeakMap();
+const MAIN_MODAL = (161 << 16) | 16;
 const spells = new WeakMap();
 let impactTeleport;
 
@@ -131,7 +132,7 @@ function showOffer(api, { caster, target, place, accept }) {
   const group = mustId(cache.getInterfaceId("teleport_other"), "teleport_other");
   const sender = target.getPacketSender();
   sender.sendInterface(group);
-  pending.set(target, { accept });
+  pending.set(target, { accept, mount: sender.getSubInterfaceAt(MAIN_MODAL) });
   sender.sendString(caster.getDisplayName(), component(api, "teleport_other:casters_name"), true);
   sender.sendString(place, component(api, "teleport_other:teleport_location"), true);
 }
@@ -176,19 +177,16 @@ function teleport(api, player, name) {
   });
 }
 
-function onAccept(api, event) {
-  const offer = pending.get(event.player);
+function answerOffer(accepted, { player, clickedMount }) {
+  const offer = pending.get(player);
   if (!offer) return false;
-  pending.delete(event.player);
-  event.player.getPacketSender().sendInterfaceRemoval();
-  offer.accept();
-  return true;
-}
-
-function onDecline(_api, event) {
-  if (!pending.has(event.player)) return false;
-  pending.delete(event.player);
-  event.player.getPacketSender().sendInterfaceRemoval();
+  const sender = player.getPacketSender();
+  // Another caster can have opened the same window before this turn runs.
+  if (!offer.mount || sender.getSubInterfaceAt(MAIN_MODAL) !== offer.mount
+      || (clickedMount !== undefined && clickedMount !== offer.mount)) return true;
+  pending.delete(player);
+  sender.sendInterfaceRemoval();
+  if (accepted) offer.accept();
   return true;
 }
 
@@ -209,8 +207,8 @@ module.exports = {
   register(api) {
     api.onCustomEvent("magic:spell-on-player", onCast.bind(null, api));
     api.onCustomEvent("teleport:offer", showOffer.bind(null, api));
-    api.onInterfaceActionButton(component(api, "teleport_other:teleport_accept"), onAccept.bind(null, api));
-    api.onInterfaceActionButton(component(api, "teleport_other:teleport_decline"), onDecline.bind(null, api));
+    api.onInterfaceActionButton(component(api, "teleport_other:teleport_accept"), answerOffer.bind(null, true));
+    api.onInterfaceActionButton(component(api, "teleport_other:teleport_decline"), answerOffer.bind(null, false));
     api.onCustomEvent("interface:closed", onClosed.bind(null, api));
     api.onPlayerLogout(onLogout);
   },

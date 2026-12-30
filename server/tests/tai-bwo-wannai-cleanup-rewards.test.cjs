@@ -514,7 +514,7 @@ test('the grove: a player moved away before the step pays nothing and is not pul
 });
 
 
-test("a deferred parcel request preserves a newer native shop modal", async t => {
+test("parcel requests and Pack-X only use the current window", async t => {
   const { PlayerSession } = require("../dist/net/PlayerSession");
   const { ClientConnection } = require("../dist/net/NetworkBuilder");
   core.RegionManager.loadMapFiles(3226, 3218);
@@ -524,7 +524,8 @@ test("a deferred parcel request preserves a newer native shop modal", async t =>
   assert.equal(ITEMS, (323 << 16) | 5);
   const STICK = obj(STICKS), TEAK = obj("teak_logs"),
     COIN = core.ItemIdentifiers.COINS;
-  for (const mode of ["stationary parcel", "direct parcel", "direct shop", "newer shop"]) await t.test(mode, async t => {
+  for (const mode of ["stationary parcel", "direct parcel", "direct shop", "newer shop",
+    "moved", "cancelled force", "obstacle", "equipment", "inventory", "lost fee", "queued pack", "Pack-X"]) await t.test(mode, async t => {
     const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
       close() {}, onData() {}, onError() {}, onClose() {} };
     const p = new Player(new PlayerSession(channel));
@@ -630,7 +631,8 @@ test("a deferred parcel request preserves a newer native shop modal", async t =>
       assert.equal(manager.isActive(), false);
       const choice = prompt.options.indexOf(text) + 1;
       assert.ok(choice > 0, text);
-      await send({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: choice });
+      const reply = () => ({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: choice });
+      await send(reply(), reply()); // Both clicks were queued against the same menu.
     };
     // The shop permission is produced by Gabooty's actual question, never an invented unlock flag.
     await send(option(gabooty, "Talk-to"));
@@ -664,7 +666,20 @@ test("a deferred parcel request preserves a newer native shop modal", async t =>
       assert.equal(sender.isSubInterfaceOpen(PARCEL), false);
       unchanged();
       // Both inputs drain in one real player turn, before the next global task phase.
-      await send(resume(), ...(mode === "newer shop" ? [option(gabooty, "Trade-Co-op")] : []));
+      const extra = [];
+      if (mode === "newer shop") extra.push(option(gabooty, "Trade-Co-op"));
+      if (mode === "equipment" || mode === "inventory") {
+        const [groupId, childId] = mode === "equipment" ? [387, 1] : [161, 62];
+        extra.push({ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, slot: 0 });
+      }
+      await send(resume(), ...extra);
+      if (mode === "equipment") {
+        assert.equal(p.getInterfaceId(), 84);
+        turn();
+        assert.equal(p.getInterfaceId(), 84);
+        unchanged();
+        return;
+      }
       assert.equal(sender.isSubInterfaceOpen(PARCEL), false, "deferred parcel open has not run yet");
       unchanged();
       if (mode === "newer shop") {
@@ -684,14 +699,43 @@ test("a deferred parcel request preserves a newer native shop modal", async t =>
         return;
       }
       assert.notEqual(PluginManager.emitCanBank(p, "deposit-box"), false);
+      if (mode === "moved") p.setLocation(new Location(3225, 3218, 0));
+      if (mode === "cancelled force") forceMovement(p, true);
+      if (mode === "lost fee") inv.delete(STICK, 200);
+      if (mode === "obstacle") {
+        require("../plugins/skills/agility/ObstacleRunner.Agility").run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+        assert.ok(p.getMovementQueue().isMovementBlocked());
+      }
       turn();
+      if (["moved", "lost fee", "obstacle", "cancelled force"].includes(mode)) {
+        assert.equal(sender.isSubInterfaceOpen(PARCEL), false);
+        assert.equal(inv.getAmount(TEAK), 1);
+        return;
+      }
     }
     assert.equal(p.getInterfaceId(), PARCEL, "stationary/direct native parcel positive control");
     assert.equal(sender.isSubInterfaceOpen(PARCEL), true);
     unchanged();
     const slot = inv.getSlotForItemId(TEAK);
-    await send({ type: "widget_action", widgetId: ITEMS, groupId: PARCEL, childId: ITEMS & 0xffff,
-      buttonNum: 2, opId: 2, slot, itemId: TEAK });
+    const click = op => ({ type: "widget_action", widgetId: ITEMS, groupId: PARCEL, childId: ITEMS & 0xffff,
+      buttonNum: op, opId: op, slot, itemId: TEAK });
+    if (mode === "queued pack") {
+      await send({ type: "interface_close" }, option(rionasta, "Send-parcel"), click(2));
+      assert.equal(p.getInterfaceId(), PARCEL);
+      unchanged();
+    }
+    if (mode === "Pack-X") {
+      await send(click(6));
+      const old = p.getEnteredAmountAction();
+      assert.ok(old);
+      await send({ type: "interface_close" }, option(rionasta, "Send-parcel"));
+      await send(click(6));
+      assert.ok(p.getEnteredAmountAction());
+      assert.notEqual(p.getEnteredAmountAction(), old);
+      old.execute(1);
+      unchanged();
+      await send({ type: "dialogue_amount", amount: 1 });
+    } else await send(click(2));
     assert.equal(inv.getAmount(TEAK), 0);
     assert.equal(stores(TEAK).bank, 1);
     assert.equal(owned(TEAK), 1);
@@ -785,3 +829,41 @@ test("a claim refused for a full inventory says so once, and pays nothing, throu
     assert.equal(Favour.points(p), favour, `${name}: no favour spent`);
   }
 });
+
+function forceMovement(p, cancel) {
+  const move = new core.ForceMovement(p.getLocation().clone(), new Location(0, 1, 0), 0, 90, 0, -1);
+  const task = new core.ForceMovementTask(p, 3, move);
+  core.TaskManager.submit(task);
+  if (cancel) task.stop();
+  assert.equal(p.getForceMovement(), cancel ? null : move);
+}
+
+for (const mode of ['full bank', 'saturated', 'partial', 'ultimate', 'leaving', 'moved', 'force', 'cancelled force']) {
+  test('Pack-X charges only accepted units: ' + mode, t => {
+    const { MAX_STACK_AMOUNT } = require('../dist/game/model/container/StackType');
+    const p = villager(t, { sticks: 50 });
+    login(p);
+    give(p, 'feather', 5);
+    npcOp(p, 'tbwcu_rionasta', 3);
+    pack(p, 'feather', 6);
+    const action = p.getEnteredAmountAction();
+    assert.ok(action);
+    if (mode === 'ultimate') p.setAttribute('ironman:mode', 'ultimate');
+    if (mode === 'leaving') p.setRemovingNow();
+    if (mode === 'moved') p.setLocation(new Location(2796, 3066, 0));
+    if (mode === 'force' || mode === 'cancelled force') forceMovement(p, mode === 'cancelled force');
+    if (mode === 'full bank') {
+      const count = core.Bank.getCapacity(p);
+      for (let i = 0; i < count; i++) p.getBank(0).setItem(i, new Item(core.ItemIdentifiers.LOGS));
+      assert.equal(core.Bank.freeSlots(p), 0);
+    }
+    if (mode === 'partial' || mode === 'saturated')
+      p.getBank(0).add(new Item(obj('feather'), MAX_STACK_AMOUNT - (mode === 'partial' ? 2 : 0)), false);
+    const before = banked(p, 'feather');
+    action.execute(5);
+    const sent = mode === 'partial' ? 2 : 0;
+    assert.equal(banked(p, 'feather') - before, sent);
+    assert.equal(held(p, 'feather'), 5 - sent);
+    assert.equal(held(p, STICKS), 50 - sent * 10);
+  });
+}

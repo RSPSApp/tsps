@@ -177,16 +177,10 @@ function trade(player, key, recharge = null) {
   if (existing) {
     if (JarGenerator.restricted(existing.item)) { player.sendMessage("Preset items cannot be used for this."); return false; }
     if (!recharge) {
-      let talk;
-      const question = new core.OptionDialogue(0, {
-        executeOption(option) {
-          if (!Talk.valid(player, talk)) return;
-          Talk.retire({ player });
-          if (Number(option) === 1) trade(player, key, { ...existing, payment });
-        },
-      }, "Recharge my jar generator.", "Cancel.").setTitle("You already own a jar generator.");
-      talk = Talk.question(player, question);
-      return true;
+      return Talk.question(player, "You already own a jar generator.", [
+        "Recharge my jar generator.", () => trade(player, key, { ...existing, payment }),
+        "Cancel.", () => {},
+      ]);
     }
     if (recharge.container !== existing.container || recharge.slot !== existing.slot || recharge.item !== existing.item
         || payment.length !== recharge.payment.length || payment.some((row, i) =>

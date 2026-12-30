@@ -706,24 +706,26 @@ test("jar generator recharges the banked instance after a fresh complete payment
     PM.emitInterfaceActionClick({ player: f.p, buttonId: (540 << 16) | 4, slot: 6, action: 1, opId: 1, handled: false });
     PM.emitInterfaceActionClick({ player: f.p, buttonId: (540 << 16) | 7, slot: 9, action: 1, opId: 1, handled: false });
   };
-  // The player and bank are supplied; registered exchange and real dialogue-choice handler run.
+  const answer = slot => PM.emitInterfaceActionClick({
+    player: f.p, buttonId: (219 << 16) | 1, groupId: 219, slot, action: 1, handled: false,
+  });
   payment(); offer();
   assert.equal(f.inv.getAmount(I.JAR_GENERATOR), 0);
-  f.p.getDialogueManager().handleOption(2);
+  answer(2);
   assert.equal(generator.getMetaValue(GENERATOR_CHARGES_META), 17);
   assert.equal(f.inv.getAmount(I.NATURE_IMPLING_JAR), 1);
   offer();
   const replacement = new core.Item(I.JAR_GENERATOR, 1);
   replacement.setMetaValue(GENERATOR_CHARGES_META, 9);
   f.p.getBank(2).setItem(0, replacement);
-  f.p.getDialogueManager().handleOption(1);
+  answer(1);
   assert.equal(replacement.getMetaValue(GENERATOR_CHARGES_META), 9, "a changed generator cannot consume a stale recharge choice");
   assert.equal(f.inv.getAmount(I.NATURE_IMPLING_JAR), 1);
   assert.equal(f.inv.getAmount(I.ESSENCE_IMPLING_JAR), 3);
   assert.equal(f.inv.getAmount(I.JAR_GENERATOR), 0);
   f.p.getBank(2).setItem(0, generator);
   offer(); f.inv.deleteNumber(I.NATURE_IMPLING_JAR, 1);
-  f.p.getDialogueManager().handleOption(1);
+  answer(1);
   assert.equal(generator.getMetaValue(GENERATOR_CHARGES_META), 17, "payment is rechecked after choosing recharge");
   assert.equal(f.inv.getAmount(I.ESSENCE_IMPLING_JAR), 3);
   for (const change of ["moved", "duplicate", "swap", "remount"]) {
@@ -733,14 +735,14 @@ test("jar generator recharges the banked instance after a fresh complete payment
     if (change === "duplicate" || change === "moved") f.inv.setItem(6, generator);
     if (change === "swap") f.inv.setItem(0, new core.Item(I.ESSENCE_IMPLING_JAR, 1));
     if (change === "remount") f.p.getPacketSender().sendSubInterface((162 << 16) | 568, 219, 0);
-    f.p.getDialogueManager().handleOption(1);
+    answer(1);
     assert.equal(generator.getMetaValue(GENERATOR_CHARGES_META), 17, change);
     assert.equal(f.inv.getAmount(I.NATURE_IMPLING_JAR), 1, change);
     f.p.closeInterruptibleInterfaces();
     f.inv.setItem(6, new core.Item(-1, 0));
     f.p.getBank(2).setItem(0, generator);
   }
-  payment(); offer(); f.p.getDialogueManager().handleOption(1);
+  payment(); offer(); answer(1);
   assert.equal(generator.getMetaValue(GENERATOR_CHARGES_META), 100);
   assert.equal(f.inv.getAmount(I.JAR_GENERATOR), 0);
   for (const id of [I.ESSENCE_IMPLING_JAR, I.ECLECTIC_IMPLING_JAR, I.NATURE_IMPLING_JAR]) assert.equal(f.inv.getAmount(id), 0);

@@ -16,8 +16,8 @@ const AT = {
 };
 const SPAWN = { lathas: 9228, outside: 4528, bridge: 4529, paladin: 9210, harry: 9212, niloof: 4551, klank: 4552,
   kamen: 4553, lair: 4531, end: 4532, slave2: 9203 };
-const ITEM = { CLOTH: 1485, GAUNTLETS: 1495, MEAT_PIE: 2327, MEAT_PIZZA: 2293, STEW: 2003, BREAD: 2309, ATTACK_2: 123,
-  PRAYER_2: 141, FILLER: 1511 };
+const ITEM = { CLOTH: 1485, GAUNTLETS: 1495, OLD_JOURNAL: 1494, MEAT_PIE: 2327, MEAT_PIZZA: 2293, STEW: 2003, BREAD: 2309,
+  ATTACK_2: 123, PRAYER_2: 141, FILLER: 1511 };
 const BOOK = 392;
 let core, Skill, Talk;
 
@@ -587,14 +587,15 @@ test("the hand-in: the recorded scroll (the doll, its lines) and the quest's ite
   const positions = [];
   const position = sender.sendInterfacePosition?.bind(sender);
   sender.sendInterfacePosition = (...args) => { positions.push(args.slice(0, 3)); return position?.(...args); };
-  const questItems = [1481, 1485, 1486, 1487, 1488, 1491, 1492, 1493, 1494, 1496, 1497, 1498, 1499, 1500, 1501, 1502];
-  for (const id of [...questItems, ITEM.GAUNTLETS]) inv.add(new core.Item(id, 1), false);
+  const questItems = [1481, 1485, 1486, 1487, 1488, 1491, 1492, 1493, 1496, 1497, 1498, 1499, 1500, 1501, 1502];
+  for (const id of [...questItems, ITEM.OLD_JOURNAL, ITEM.GAUNTLETS]) inv.add(new core.Item(id, 1), false);
   await h.talk(f, f.npc);
   await until(f, "For now, I thank you for your help adventurer.");
   await h.continueLine(f);
   assert.equal(h.stage(f), 11);
   for (const id of questItems) assert.equal(count(f, id), 0, `item ${id} removed`);
   assert.equal(count(f, ITEM.GAUNTLETS), 1, "Klank's gauntlets stay");
+  assert.equal(count(f, ITEM.OLD_JOURNAL), 1, "the history of Iban stays (rsprox.com 8034ff95 t3852, c8df92f4 t5875)");
   await until(f, "So how long do you think the repairs will take?");
   await h.converse(f, () => h.continueLine(f), ["Sounds good. See you later."]);
   for (let i = 0; i < 4; i++) h.tick(f);

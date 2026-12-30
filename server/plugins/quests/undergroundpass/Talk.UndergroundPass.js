@@ -379,11 +379,11 @@ function createHandlers(api, common) {
   /**
    * Wiki (Underground Pass): "all quest items will be removed upon completing the quest. In order to keep the
    * desired quest item(s), it/they should be dropped before speaking to King Lathas". The inventory only (the
-   * Wiki doesn't mention the bank); Iban's staff and Klank's gauntlets are rewards and stay. The recording's
-   * player kept the history of Iban (t5958): the Wiki wins.
+   * Wiki doesn't mention the bank); Iban's staff and Klank's gauntlets are rewards and stay. So does the
+   * history of Iban, inferred from the quest capture and one slot clearing at each public hand-in (8034ff95 t3852, c8df92f4 t5875).
    */
   const QUEST_ITEMS = Object.freeze([...ITEM.ORBS, ITEM.DAMP_CLOTH, ITEM.RAILING, ITEM.UNICORN_HORN, ...ITEM.BADGES,
-    ITEM.CAT, ITEM.DOLL, ITEM.JOURNAL, ITEM.OLD_JOURNAL, ...ITEM.AMULETS, ITEM.DOVE, ITEM.SHADOW, ITEM.DWARF_BREW,
+    ITEM.CAT, ITEM.DOLL, ITEM.JOURNAL, ...ITEM.AMULETS, ITEM.DOVE, ITEM.SHADOW, ITEM.DWARF_BREW,
     ITEM.ASHES]);
   function removeQuestItems(player) {
     const inventory = player.getInventory();

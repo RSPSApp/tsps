@@ -39,8 +39,8 @@ osrsreboxed-db#192 and #194.
 - **Start and end (King Lathas):** capture t8-35 and t5925-5985. The completion scroll as recorded (t5958)
   and on the Wiki's reward scroll: the doll at 78,128, "Use of the Iban Blast spell" and "Iban's Staff". The
   hand-in removes the quest's items from the inventory (Wiki: "all quest items will be removed upon
-  completing the quest"); Iban's staff and Klank's gauntlets stay. The recording's player kept the history
-  of Iban: the Wiki wins. Not captured: "I'm just passing
+  completing the quest"); Iban's staff and Klank's gauntlets stay, and so
+  does the history of Iban (t5958; rsprox.com 8034ff95 t3852, c8df92f4 t5875). Not captured: "I'm just passing
   through.", "No.", and the post-quest menu's other options (Wiki). Before Biohazard he says his own
   page's "Leave me citizen. I'm far too busy to talk." (Wiki: Transcript:King Lathas).
 - **Upper pass (entrance to the well):** capture t197-2410. Wiki: the swamp always fails, the rope swing

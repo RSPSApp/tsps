@@ -23,6 +23,8 @@ const SHOWS_TICKS = 6;
 const TAG_TILES = 5;
 /** Near enough to a wall for it to be as good as there. */
 const NEAR_WALL_TILES = 3;
+/** From a shot at the boss to those it calls being there. */
+const LANDS_TICKS = 4;
 /** How far ahead it looks for blows. */
 const AHEAD_TICKS = 16;
 
@@ -65,17 +67,6 @@ function nextBy(memory, { shield }, foes) {
   return foes.toSorted((a, b) => Number(past(a)) - Number(past(b)) || (a.npc.x - b.npc.x) * sweep)[0];
 }
 
-/**
- * Whether the shield is about to turn at a wall or has just done so. Those that mend the boss come up all along its way: from a wall it
- * passes them all in one go, from the middle it has to come back for half of them.
- */
-function byWall(memory, { shield }) {
-  if (!memory.shield) return false;
-  const { x, way, since } = memory.shield;
-  if (since !== null) return true;
-  return (way > 0 ? shield.walls[1] - x : x - shield.walls[0]) <= NEAR_WALL_TILES;
-}
-
 /** Where its south-west tile is on each of the next ticks. */
 function pathOf(memory, { shield }, tick) {
   let { x, way, since } = memory.shield;
@@ -96,6 +87,16 @@ function pathOf(memory, { shield }, tick) {
     path.push(x);
   }
   return path;
+}
+
+/**
+ * Whether the shield is by a wall as a shot sent now lands. Those that mend the boss come up all along its way: from a wall it passes them
+ * all in one go, from the middle it has to come back for half of them.
+ */
+function byWall(memory, finale, tick) {
+  if (!memory.shield) return false;
+  const x = pathOf(memory, finale, tick)[LANDS_TICKS];
+  return Math.min(...finale.shield.walls.map((wall) => Math.abs(wall - x))) <= NEAR_WALL_TILES;
 }
 
 /**
@@ -127,7 +128,7 @@ function shelter(visit, finale, { foes, tick, npcs, projectiles }) {
   const both = called.length > 1 && called.every(({ onMe }) => onMe);
   const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || (both ? a.hits - b.hits : 0) || a.monster.order - b.monster.order || a.npc.hitpoints - b.npc.hitpoints);
   if (boss) countSets(memory, finale, boss.hitpoints, called.some(({ npc }) => finale.sets.npcs.includes(npc.id)), tick);
-  const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS || !byWall(memory, finale));
+  const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS || !byWall(memory, finale, tick));
   memory.quick = !!boss && memory.enraged && mending;
   const finishing = !!boss && memory.enraged && !mending && boss.hitpoints <= FINISH_HITPOINTS;
   const turning = memory.quick ? nextBy(memory, finale, foes.filter(({ npc, monster }) => monster.mends && !turned(npc))) : null;

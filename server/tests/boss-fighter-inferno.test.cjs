@@ -9,6 +9,7 @@ const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk"
 const { shelter, pathOf } = require("../plugins/bots/bot-scripts/boss-fighter/Shelter.BotScripts");
 const { hasten, siphon, sparing } = require("../plugins/bots/bot-scripts/boss-fighter/Siphon.BotScripts");
 const Siege = require("../plugins/bots/bot-scripts/boss-fighter/Siege.BotScripts");
+const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const Stand = require("../plugins/bots/bot-scripts/boss-fighter/Stand.BotScripts");
 const { remembered } = require("../plugins/bots/bot-scripts/boss-fighter/Waves.BotScripts");
 
@@ -295,6 +296,39 @@ test("leaving all of them alone makes it no more eager: after a long wait it sta
   // The first of the pair stands just out of reach, two ticks before the next blow.
   step(400, [boss, { npc: { index: 2, hitpoints: 220 }, body: body({ x: 2266, y: 5351, size: 4, order: 1, hitpoints: 220 }) }], 402);
   assert.deepEqual(clicks, []);
+});
+
+test("one it leaves alone it stops shooting at: once clicked, a player goes on by itself", () => {
+  const walks = [];
+  const read = { self: () => 1, autoRetaliate: () => false, getInventory: () => [], equipment: () => [] };
+  const sdk = { data: DATA_WITHOUT_SPECIALS, client: { read, queries: { attackDelay: () => 3 }, write: { walk: (x, y) => walks.push([x, y]), interactNpc() {} } } };
+  const fight = { pray() {}, clickDue: () => true, attackDue: () => true };
+  const boss = (leave) => ({ npc: { index: 7, hitpoints: 270 }, body: { x: 2268, y: 5364, size: 7, order: 20, hitpoints: 270, uses: "magic", hits: 0, waits: 99, every: 10, still: true, leave } });
+  const step = (leave, targetIndex) => {
+    walks.length = 0;
+    Siege.siege({ sdk, state: { visit: {} } }, { flicks: true }, fight, { x: 2270, y: 5356, hitpoints: 99, maxHitpoints: 99, targetIndex }, 100, { map: open, foes: [boss(leave)], own: "ranged", distance: 10, every: 5, shot: 25, worth: 7, share: 0.3 });
+    return walks.map((tile) => tile.join());
+  };
+  assert.deepEqual(step(true, 7), ["2270,5356"], "a click on its own tile");
+  assert.deepEqual(step(true, -1), [], "it was not shooting");
+});
+
+test("what lifts its level is saved for TzKal-Zuk: in the waves before him it drinks no further than two potions", () => {
+  const drinks = (potions, keeps) => {
+    const clicks = [];
+    const read = {
+      self: () => 1, level: () => 99, maxLevel: () => 99, inventory: () => potions.map((id) => ({ id, amount: 1 })),
+      getInventory: () => potions.map((id, slot) => ({ id, slot })), getPlayer: () => ({ prayerPoints: 99, maxPrayerPoints: 99 }),
+    };
+    const write = new Proxy({}, { get: (_, name) => (...args) => clicks.push([name, ...args]) });
+    const names = { 2444: "Ranging potion(4)", 169: "Ranging potion(3)" };
+    const sdk = { client: { read, write, queries: { onCooldown: () => false } }, data: { server: { potionName: (id) => names[id].replace(/\(\d\)$/, "") }, db: { item: (id) => ({ name: names[id] }) } } };
+    Supplies.sustain(sdk, "ranged", false, false, 28, keeps);
+    return clicks.length;
+  };
+  assert.equal(drinks([2444, 2444, 169], 8), 1);
+  assert.equal(drinks([2444, 2444], 8), 0, "the last two are for him");
+  assert.equal(drinks([2444, 2444], 0), 1, "and he is here");
 });
 
 test("the pair TzKal-Zuk calls shoots as far as it does in the fight, and its mage raises nobody", () => {

@@ -72,7 +72,11 @@ function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [],
     return;
   }
   visit.walkedTo = null;
-  if (!target) return;
+  if (!target) {
+    // Once clicked it goes on shooting by itself: at one to be left alone it has to be stopped.
+    if (foes.some(({ npc, body }) => body.leave && npc.index === me.targetIndex)) write.walk(me.x, me.y, true);
+    return;
+  }
   visit.healed = target.body.healed;
   visit.aimedAt = target.npc.index;
   if (fight.attackDue(sdk, visit, me, target.npc, tick)) write.interactNpc(target.npc.index, "Attack");

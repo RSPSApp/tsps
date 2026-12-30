@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-30, branch fix/boats-sailing-routes-part3-rsprox-parity: Barnaby and Kourend deck crossings refuse new trips during logout or movement holds and check for replacement holds and a changed force movement generation on each tick before landing and at settlement. Even a force cancelled before update reset displaces the crossing. Logout cleanup can clear the original hold before a paid trip settles. These are inferred safeguards. Verified by server/tests/ferry-decks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "A displaced crossing releases only its own controls and cannot move the passenger.",
+        "uncovered": [
+          "No live evidence for interruption, logout, shutdown or refund behavior."
+        ]
+      }
+    ]
+  }
+}

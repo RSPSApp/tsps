@@ -298,12 +298,17 @@ function deckTrip(player, trip) {
   const serial = player.getTeleportSerial?.();
   const wasUntargetable = player.isUntargetable?.() ?? false;
   let landed = false, busyWrite, tick = 0;
-  const aboard = () => !taken(player) && !player.getForceMovement?.()
+  // A force can start and stop after our tick, before update flags reset.
+  const force = player.getForceMovementGeneration();
+  // Logout hooks clear movement before landNow settles an accepted fare.
+  const aboard = (logout = false) => !taken(player) && !player.getForceMovement?.()
+    && force === player.getForceMovementGeneration()
+    && (generation === movement.getBlockMovementGeneration?.() || (logout && !movement.isMovementBlocked()))
     && serial === player.getTeleportSerial?.() && from.equals(player.getLocation());
   const pending = {
     inheritBusy(write) { busyWrite = write; },
-    land() {
-      if (!landed && aboard()) land();
+    land(offline, reason) {
+      if (!landed && aboard(reason === "logout")) land();
       task.stop();
     },
     abandon() { task.stop(); },
@@ -589,6 +594,8 @@ function travel(player, routeName, boxText = null) {
   if (trip.deckFrom?.some(([x, y]) => (x >> 6) === (from.getX() >> 6) && (y >> 6) === (from.getY() >> 6))) {
     trip.style = "deck";
   }
+  if (trip.style === "deck" && (player.isLeavingWorld?.() || player.getMovementQueue().isMovementBlocked?.()
+    || taken(player) || player.getForceMovement?.() || player.getUpdateFlag?.().flagged(Common.core.Flag.FORCED_MOVEMENT))) return false;
   STYLES[trip.style](player, trip);
   Common.api.emitCustomEvent("ferries:departed", { player, route: routeName, from });
   return true;
@@ -596,7 +603,7 @@ function travel(player, routeName, boxText = null) {
 
 /** A logout or shutdown mid-trip: the player lands where the trip was going. */
 function landNow({ player }) {
-  Common.trips.get(player)?.land?.(true);
+  Common.trips.get(player)?.land?.(true, "logout");
 }
 
 /** The killing blow (`player:death-began`), before the trip's next step. */

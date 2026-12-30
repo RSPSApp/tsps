@@ -1,0 +1,121 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
+const { test } = require("node:test");
+const { tempDir, git, put, commit, read } = require("./helpers.cjs");
+const { update, finishInterrupted } = require("../scripts/lib/update.cjs");
+const { PlayerError } = require("../scripts/lib/report.cjs");
+
+const repo = path.join(__dirname, "../..");
+const MINE = { ".env": "MY=1", "server/data/definitions/world.local.json": "{\"mine\":1}", "server/plugins/imported/x/X.plugin.js": "x", "runelite-gateway/keys/rsa.txt": "key",
+  "server/data/saves/party-room.json": "hats", "server/data/saves/Bans.txt": "badguy\n" };
+const BUILDS = { "server/dist/Server.js": "old server", "client/build/index.html": "old client" };
+const IGNORE = "/.windows/\n.env\ndist/\n/client/build\nnode_modules\n*.sqlite\n*.sqlite.pid\nrecovery/\nworld.local.json\n/server/plugins/imported/\nkeys/\n";
+
+/** An installed world one version behind "GitHub". */
+function world(t, { next = {}, relationship = "ahead", fail } = {}) {
+  const upstream = tempDir(t, "upstream");
+  git(upstream, "init", "-q", "-b", "main");
+  git(upstream, "config", "uploadpack.allowAnySHA1InWant", "true");
+  const shared = Object.fromEntries(["SavesInUse.js", "RecoveryFile.js"].map(name => [`server/plugins/persistence/${name}`, fs.readFileSync(path.join(repo, "server/plugins/persistence", name), "utf8")]));
+  const old = commit(upstream, { ...shared, ".gitignore": IGNORE, "windows/scripts/cli.cjs": "1", "server/a.js": "old", "yarn.lock": "1", "server/yarn.lock": "1", "client/yarn.lock": "1", "server/data/saves/Bans.txt": "" });
+  const root = tempDir(t);
+  git(root, "clone", "-q", upstream, ".");
+  put(root, { ...MINE, ...BUILDS });
+  const db = new DatabaseSync(path.join(root, "server/data/saves/players.sqlite"));
+  try { db.exec("CREATE TABLE player_saves (username TEXT)"); } finally { db.close(); }
+  const to = commit(upstream, { "server/a.js": "new", ...next });
+  const events = [];
+  const parts = Object.fromEntries(["tools", "dependencies", "server", "cache", "client"].map(name => [name, async () => {
+    events.push(name);
+    // Going back installs the old dependencies again; those are still in the private cache.
+    if (name === fail && events.filter(event => event === name).length === 1) { put(root, { "server/dist/half.js": "half" }); throw new PlayerError(`${name} broke`); }
+    if (name === "server") put(root, { "server/dist/Server.js": "new server" });
+    if (name === "client") put(root, { "client/build/index.html": "new client" });
+  }]));
+  const json = body => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+  const fetch = async url => json(String(url).includes("/compare/") ? { status: relationship } : { workflow_runs: [{ head_sha: to }] });
+  const snapshot = () => Object.fromEntries(fs.readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
+    .filter(name => !/^\.(git|windows)\//.test(name)).sort().map(name => [name, read(root, name)]));
+  return { root, old, to, events, snapshot, head: () => git(root, "rev-parse", "HEAD"), run: () => update(root, { fetch, url: upstream, parts, say: () => {} }) };
+}
+
+test("an update brings the new version and keeps everything of the player's", async t => {
+  const w = world(t);
+  const characters = w.snapshot()["server/data/saves/players.sqlite"];
+  const result = await w.run();
+  assert.equal(w.snapshot()["server/data/saves/players.sqlite"], characters);
+  assert.deepEqual([result.from, result.to, w.head()], [w.old, w.to, w.to]);
+  assert.equal(read(w.root, "server/a.js"), "new");
+  assert.equal(read(w.root, "server/dist/Server.js"), "new server");
+  for (const [file, text] of Object.entries(MINE)) assert.equal(read(w.root, file), text, file);
+  assert.deepEqual(w.events, ["tools", "server", "cache", "client"]);
+  for (const left of ["update.json", "carry", "previous"]) assert.equal(fs.existsSync(path.join(w.root, ".windows", left)), false, left);
+});
+
+for (const file of ["yarn.lock", "server/yarn.lock", "client/yarn.lock"]) test(`dependencies are installed again when ${file} changed`, async t => {
+  const w = world(t, { next: { [file]: "2" } });
+  await w.run();
+  assert.deepEqual(w.events, ["tools", "dependencies", "server", "cache", "client"]);
+});
+
+for (const relationship of ["behind", "identical"]) test(`nothing changes when this version is already ${relationship === "behind" ? "newer" : "the newest"}`, async t => {
+  const w = world(t, { relationship });
+  const before = w.snapshot();
+  const result = await w.run();
+  assert.equal(result.to, result.from);
+  assert.deepEqual([w.head(), w.snapshot(), w.events], [w.old, before, []]);
+});
+
+for (const [name, prepare, expected, options] of [
+  ["the player has commits of their own", () => {}, /changes of your own/, { relationship: "diverged" }],
+  ["GitHub can't say how the versions relate", () => {}, /try again later/i, { relationship: "?" }],
+  ["another branch is checked out", w => git(w.root, "checkout", "-qb", "feature"), /feature/],
+  ["code was edited", w => put(w.root, { "server/a.js": "mine" }), /server\/a\.js/],
+  ["a file of theirs is where a new one goes", w => put(w.root, { "server/b.js": "mine" }), /server\/b\.js/, { next: { "server/b.js": "new" } }],
+  ["the game is running", w => put(w.root, { "server/data/saves/players.sqlite.pid": String(process.pid) }), /running/],
+  ["a character is waiting to be restored", w => put(w.root, { "server/data/saves/recovery/2026-12-30T10-00-00-000Z-0123456789abcdef.json": "{\n  \"key\": \"zezima\",\n}" }), /zezima/],
+  ["the new version has no Windows files", () => {}, /try again later/i, { next: { "windows/scripts/cli.cjs": null } }],
+]) test(`Update changes nothing when ${name}`, async t => {
+  const w = world(t, options);
+  prepare(w);
+  const before = w.snapshot();
+  await assert.rejects(w.run(), error => error instanceof PlayerError && expected.test(`${error.message} ${error.fix}`));
+  assert.deepEqual([w.head(), w.snapshot(), w.events], [w.old, before, []]);
+});
+
+for (const fail of ["dependencies", "server", "cache", "client"]) test(`when ${fail} fails, the old version is back exactly as it was`, async t => {
+  const w = world(t, { fail, next: { "yarn.lock": "2", "server/new.js": "new" } });
+  const before = w.snapshot();
+  await assert.rejects(w.run(), error => /old version is back/.test(error.message));
+  assert.deepEqual([w.head(), w.snapshot()], [w.old, before]);
+});
+
+test("a full clone keeps its history", async t => {
+  const w = world(t);
+  await w.run();
+  assert.equal(git(w.root, "rev-list", "--count", "HEAD"), "2");
+});
+
+for (const stage of ["carry", "moving", "moved", "reset"]) test(`an update cut off at "${stage}" goes back to the old version`, async t => {
+  const w = world(t, { next: { "server/new.js": "new" } });
+  const before = w.snapshot();
+  // Rebuild by hand what a power cut leaves, from what a finished stage has done.
+  const data = path.join(w.root, ".windows");
+  put(w.root, { ".windows/update.json": { from: w.old, to: w.to, stage: stage === "carry" ? "carry" : "moving", dependencies: false } });
+  if (stage !== "carry") put(w.root, { ".windows/carry/carried.json": { from: w.old, target: w.to, files: ["server/data/saves/Bans.txt"] }, ".windows/carry/files/server/data/saves/Bans.txt": "badguy\n" });
+  if (stage === "moved" || stage === "reset") {
+    fs.mkdirSync(path.join(data, "previous"), { recursive: true });
+    fs.renameSync(path.join(w.root, "server/dist"), path.join(data, "previous", "server-dist"));
+  }
+  if (stage === "reset") {
+    git(w.root, "fetch", "-q", "origin", w.to);
+    git(w.root, "reset", "-q", "--hard", w.to);
+    put(w.root, { "server/dist/Server.js": "half built", ".git/index.lock": "" });
+  }
+  assert.equal(await finishInterrupted(w.root, { say: () => {}, parts: {} }), true);
+  assert.deepEqual([w.head(), w.snapshot()], [w.old, before]);
+  assert.equal(await finishInterrupted(w.root, { say: () => {}, parts: {} }), false);
+});

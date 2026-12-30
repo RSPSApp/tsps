@@ -29,7 +29,7 @@ function checkout(t, { fail, answers = {} } = {}) {
     return key ? answers[key] : preset;
   };
   const pc = { platform: "win32", arch: "x64", build: 26100, freeBytes: 2 ** 40, root: "C:\\tsps" };
-  return { root, head, events, run: () => setup(root, { ask, parts, pc }), work: () => events.filter(event => !event.startsWith("?")), questions: () => events.filter(event => event.startsWith("?")) };
+  return { root, head, events, run: source => setup(root, { ask, parts, pc, source: { newestDeployed: async () => null, ...source } }), stopFailing: () => { fail = undefined; }, work: () => events.filter(event => !event.startsWith("?")), questions: () => events.filter(event => event.startsWith("?")) };
 }
 
 test("the world is only open to this PC, and the player's own .env is left alone", t => {
@@ -92,4 +92,44 @@ test("Setup refuses while a server uses the saves, however it was started", asyn
   put(c.root, { "server/data/saves/players.sqlite.pid": String(process.pid) });
   await assert.rejects(c.run(), /running/);
   assert.deepEqual(c.events, []);
+});
+
+const UP = "b".repeat(40);
+test("a ZIP is connected to its updates before it is built", async t => {
+  const c = checkout(t);
+  fs.renameSync(path.join(c.root, ".git"), path.join(c.root, "..", "upstream.git"));
+  let converted;
+  await c.run({ newestDeployed: async () => ({ sha: UP }), zipToClone: async (root, sha) => { converted = sha; c.events.push("zip"); fs.renameSync(path.join(root, "..", "upstream.git"), path.join(root, ".git")); return ["a note"]; } });
+  assert.equal(converted, UP);
+  assert.deepEqual(c.work().slice(0, 3), ["tools", "zip", "dependencies"]);
+  assert.equal(readInstall(c.root).revision, c.head);
+});
+
+test("a ZIP is still built when GitHub can't be reached, and the player is told", async t => {
+  const c = checkout(t);
+  fs.rmSync(path.join(c.root, ".git"), { recursive: true, force: true });
+  const { notes } = await c.run({ newestDeployed: async () => null });
+  assert.match(notes.join(), /Update\.cmd won't work/);
+  assert.equal(c.work().at(-1), "play");
+});
+
+for (const accept of [true, false]) test(`when the newest code doesn't build, the last working version is offered (${accept ? "yes" : "no"})`, async t => {
+  const c = checkout(t, { fail: "client", answers: { "last version": accept } });
+  const moves = [];
+  const source = { newestDeployed: async () => ({ sha: UP }), moveTo: async (root, sha) => { moves.push(sha); c.stopFailing(); } };
+  if (accept) await c.run(source); else await assert.rejects(c.run(source), /client broke/);
+  assert.deepEqual(moves, accept ? [UP] : []);
+});
+
+test("when that version can't be had either, the player hears why the build failed", async t => {
+  const c = checkout(t, { fail: "client" });
+  await assert.rejects(c.run({ newestDeployed: async () => ({ sha: UP }), moveTo: async () => { throw new PlayerError("no internet"); } }), /client broke/);
+});
+
+test("someone's edited clone is never moved to another version", async t => {
+  const c = checkout(t, { fail: "client", answers: { "last version": true } });
+  commit(c.root, { "server/a.js": "1" });
+  put(c.root, { "server/a.js": "2" });
+  await assert.rejects(c.run({ newestDeployed: async () => ({ sha: UP }), moveTo: () => assert.fail("moved") }), /client broke/);
+  assert.ok(!c.questions().some(question => /last version/.test(question)));
 });

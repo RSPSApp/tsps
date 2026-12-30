@@ -10,24 +10,16 @@ const GAME_DATA = ["server/data/definitions/npc-spawns.json", "server/data/defin
 
 const carryFolder = root => path.join(layout(root).data, "carry");
 
-function filesIn(folder, base = folder) {
-  if (!fs.existsSync(folder)) return [];
-  return fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
-    const full = path.join(folder, entry.name);
-    return entry.isDirectory() ? filesIn(full, base) : [path.relative(base, full).replaceAll("\\", "/")];
-  });
-}
-
 function takeOut(root, { git, target }) {
   const folder = carryFolder(root);
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
   const from = git.text("rev-parse", "HEAD");
   const changed = new Set(git.names("diff", "--name-only", "-z", "HEAD", "--", SAVES, ...GAME_DATA));
-  const shipped = new Set(git.names("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", SAVES));
-  // A shipped save file the player never changed isn't theirs: the new version's is right.
-  const saves = filesIn(path.join(root, SAVES)).filter(file => !shipped.has(`${SAVES}/${file}`) || changed.has(`${SAVES}/${file}`));
-  const files = [...saves.map(file => `${SAVES}/${file}`), ...GAME_DATA.filter(file => changed.has(file) && fs.existsSync(path.join(root, file)))];
+  // Not the shipped save files the player never changed: the new version's are right. Not the ones git
+  // ignores, characters included: a checkout never touches them, so there is nothing to put back.
+  const unknown = git.names("ls-files", "--others", "--exclude-standard", "-z", "--", SAVES);
+  const files = [...changed, ...unknown].filter(file => fs.existsSync(path.join(root, file)));
   for (const file of files) fs.cpSync(path.join(root, file), path.join(folder, "files", file));
   const carried = { from, target, files };
   writeJson(path.join(folder, "carried.json"), carried);
@@ -74,17 +66,26 @@ function merge(base, mine, next) {
   return out;
 }
 
+/** Keeps a copy of a file that is about to be replaced, where the player can find it. */
+function setAside(root, file, now = new Date()) {
+  const savedAs = path.join(layout(root).backups, `changed-${now.toISOString().replace(/[:.]/g, "-")}`, path.basename(file));
+  fs.cpSync(file, savedAs);
+  return savedAs;
+}
+
 function putBack(root, carried, { git, now = new Date() }) {
   const folder = path.join(carryFolder(root), "files");
   const head = git.text("rev-parse", "HEAD");
+  const tracked = new Set(git.names("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", SAVES, ...GAME_DATA));
   const merged = [];
   const replaced = [];
   for (const file of carried.files) {
     const saved = path.join(folder, file);
     const place = path.join(root, file);
     if (!GAME_DATA.includes(file) || head === carried.from) {
-      fs.mkdirSync(path.dirname(place), { recursive: true });
-      fs.cpSync(saved, place);
+      // Only over what the checkout wrote. After a cut-off update the player may have used the file since.
+      const fromCheckout = !fs.existsSync(place) || (tracked.has(file) && !git.names("diff", "--name-only", "-z", "HEAD", "--", file).length);
+      if (fromCheckout) fs.cpSync(saved, place);
       continue;
     }
     let result = null;
@@ -96,12 +97,10 @@ function putBack(root, carried, { git, now = new Date() }) {
       fs.writeFileSync(place, `${JSON.stringify(result, null, 2)}\n`);
       merged.push(file);
     } else {
-      const savedAs = path.join(layout(root).backups, `changed-${now.toISOString().replace(/[:.]/g, "-")}`, path.basename(file));
-      fs.cpSync(saved, savedAs);
-      replaced.push({ file, savedAs });
+      replaced.push({ file, savedAs: setAside(root, saved, now) });
     }
   }
   return { merged, replaced };
 }
 
-module.exports = { GAME_DATA, SAVES, takeOut, putBack, readCarried, dropCarried };
+module.exports = { GAME_DATA, SAVES, takeOut, putBack, readCarried, dropCarried, setAside };

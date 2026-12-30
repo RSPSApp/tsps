@@ -10,6 +10,9 @@ const { exec } = require("./exec.cjs");
 const { envFor, layout, readJson, readSettings } = require("./layout.cjs");
 const { waitingCharacters } = require("./recovery.cjs");
 const { PlayerError } = require("./report.cjs");
+const { gitIn } = require("./git.cjs");
+const source = require("./source.cjs");
+const { finishInterrupted } = require("./update.cjs");
 
 const START_MS = 120000;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -85,6 +88,7 @@ async function startSupervisor(root) {
 }
 
 async function play(root, { open = openUrl, browser = true, say = console.log } = {}) {
+  await finishInterrupted(root);
   if (!isBuilt(root)) throw new PlayerError("The game isn't ready yet.", { fix: "Run Setup.cmd first." });
   if (!(await status(root)).running) {
     say("Starting the game. This can take a minute...");
@@ -94,6 +98,17 @@ async function play(root, { open = openUrl, browser = true, say = console.log } 
   const url = `http://127.0.0.1:${readSettings(root).webPort}/`;
   if (browser) await open(url);
   return url;
+}
+
+/** Whether Update.cmd has something to do. Never keeps the player waiting, and never fails. */
+async function updateAvailable(root) {
+  try {
+    if (!source.isClone(root)) return false;
+    const git = gitIn(root);
+    if (source.developmentReasons(root, { git }).length) return false;
+    const newest = await source.newestDeployed({ timeoutMs: 3000 });
+    return newest !== null && await source.relation(git.text("rev-parse", "HEAD"), newest.sha, { timeoutMs: 3000 }) === "ahead";
+  } catch { return false; }
 }
 
 /** Saves and stops. `saved` is only true when the server said so and no character was left out. */
@@ -122,4 +137,4 @@ async function openWorldSettings(root, { open = openUrl } = {}) {
   await open(`http://127.0.0.1:${readSettings(root).adminPort}/?token=${encodeURIComponent(token)}`);
 }
 
-module.exports = { play, stop, status, startGateway, openWorldSettings, refuseTakenPort };
+module.exports = { play, updateAvailable, stop, status, startGateway, openWorldSettings, refuseTakenPort };

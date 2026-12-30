@@ -8,6 +8,10 @@ function gitIn(root) {
   const env = { ...toolEnv(root), GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" };
   // Another repository's settings must not redirect these commands.
   for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete env[key];
+  // A folder cloned or unpacked by an administrator belongs to another Windows user, and git would refuse it.
+  // Line endings: whichever git made the clone, its files must not all look changed to ours. "input" accepts both.
+  Object.assign(env, { GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "safe.directory", GIT_CONFIG_VALUE_0: root.replaceAll("\\", "/"),
+    GIT_CONFIG_KEY_1: "core.autocrlf", GIT_CONFIG_VALUE_1: "input" });
   function bytes(...args) {
     const result = spawnSync("git", args, { cwd: root, env, windowsHide: true, maxBuffer: 1024 ** 3, timeout: 5 * 60 * 1000 });
     if (result.error || result.status !== 0) {

@@ -211,6 +211,8 @@ export interface ItemNameIndexEntry {
     /** As the cache spells it, for sorting. */
     displayName: string;
     tradable: boolean;
+    /** Cache param 403: Last Man Standing (and PvP tutorial) minigame-only item. */
+    lmsOnly: boolean;
 }
 
 /** The item name index, valid for one item loader and members flag. */

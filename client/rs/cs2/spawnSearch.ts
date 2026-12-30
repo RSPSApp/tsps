@@ -21,6 +21,10 @@ export function setSpawnSearch(title: unknown): void {
     results = new Set();
 }
 
+export function isItemSearch(): boolean {
+    return mode === "item";
+}
+
 export function isNpcSearch(): boolean {
     return mode === "npc";
 }

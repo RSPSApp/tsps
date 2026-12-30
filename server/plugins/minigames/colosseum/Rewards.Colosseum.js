@@ -345,7 +345,7 @@ function openChest(event) {
   const rewards = rewardsOf(player);
   if (!rewards) return false;
   if (rewards.length === 0) {
-    player.sendMessage("The chest appears to be empty.");
+    player.sendMessage(EMPTY_CHEST);
     return true;
   }
   const sender = player.getPacketSender();
@@ -406,6 +406,7 @@ function take(player, entry, amount, destination) {
   return moved;
 }
 
+const EMPTY_CHEST = "The chest appears to be empty.";
 const TAKE_ALL_REFUSAL = {
   bank: "Your bank cannot hold your items.",
   inventory: "You don't have enough space to take anything.",
@@ -504,4 +505,4 @@ Object.assign(module.exports, {
   openChest, valueOf, rewardsOf, countChest,
 });
 /** The rewards chest as a player uses it (Facts.Colosseum). */
-module.exports.facts = { object: CHEST.id, option: "Search", interface: CHEST_INTERFACE, bankAll: COMPONENT.BANK_ALL, takeAll: COMPONENT.TAKE_ALL };
+module.exports.facts = { object: CHEST.id, option: "Search", interface: CHEST_INTERFACE, bankAll: COMPONENT.BANK_ALL, takeAll: COMPONENT.TAKE_ALL, inventory: INVENTORY.REWARDS, empty: EMPTY_CHEST };

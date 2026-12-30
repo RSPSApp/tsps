@@ -4,6 +4,7 @@
 // through its barrier and left by its passage, the chest of the vault and the crystal out. Whoever dies waits in the room's cells until
 // the others have won it.
 
+const Cues = require("./Cues.BotScripts");
 const Party = require("./raid/Party.BotScripts");
 const Stage = require("./raid/Stage.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
@@ -32,7 +33,7 @@ const partyNames = (client, { party }) => Party.namesOf(client, party);
 const goIn = (ctx, boss, fight, lookAfter) => Party.goIn(ctx, boss, { party: boss.theatre.party, says: saysOf(boss.theatre) }, fight, lookAfter);
 
 /** The room has been won, by the line the game writes for it since the player came in. */
-const isWon = ({ read }, { won }, since) => read.getChat({ limit: CHAT_LINES }).some(({ text, tick }) => tick >= since && plain(text).startsWith(won.starts) && text.includes(won.says));
+const isWon = (sdk, { won }, since) => Cues.told(sdk, CHAT_LINES).some(({ text, tick }) => tick >= since && plain(text).startsWith(won.starts) && text.includes(won.says));
 
 /** Clicks the nearest of these to a tile; true while it is there. */
 function go({ read, write }, visit, fight, ids, at, options, tick) {
@@ -95,7 +96,7 @@ function turn(ctx, boss, skill, fight) {
   }
   visit.rooms ??= {};
   const known = visit.rooms[name] ??= { since: tick };
-  known.won ||= isWon(sdk.client, theatre, known.since);
+  known.won ||= isWon(sdk, theatre, known.since);
   const within = Stage.inside(room.floor, me) || (room.realm && me.z === room.realm.z);
   if (known.won) {
     if (!known.told) log(`Cleared: ${name}`);

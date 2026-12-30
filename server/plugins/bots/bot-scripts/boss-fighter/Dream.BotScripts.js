@@ -161,7 +161,7 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   const locs = read.getNearbyLocs({ radius: SIGHT });
   const alive = (ids) => npcs.filter((npc) => ids.includes(npc.id) && npc.hitpoints > 0);
   const body = npcs.find((npc) => npc.name === placed.npc && npc.size > dream.totems.size) ?? null;
-  const known = listen(dream, visit.dream ??= {}, read.getChat({ limit: CHAT_LINES }));
+  const known = listen(dream, visit.dream ??= {}, Cues.told(sdk, CHAT_LINES));
   watch(dream, known, { tick, by, body, graphics: read.getGraphics() }, skill, random);
 
   const awake = !!body && dream.forms.includes(body.id);

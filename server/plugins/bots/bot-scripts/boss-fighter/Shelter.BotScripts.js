@@ -32,11 +32,17 @@ function watchShield(memory, { shield }, npc, tick) {
   memory.shield = { x: npc.x, way, since: atWall ? (known?.x === npc.x ? known.since : tick) : null };
 }
 
-/** When it next calls others, as a player counts it. */
-function countSets(memory, { sets }, left, called, tick) {
+/** A pair is a new one when none of it was seen for so long. */
+const NEW_PAIR_TICKS = 10;
+/**
+ * When it next calls its pair (`paired`: whether one of them stands), as a player counts it. What else it calls, a Jad, has nothing to do
+ * with that; and the count starts again when it is up, also if one of the last pair still stands and nobody new comes.
+ */
+function countSets(memory, { sets }, left, paired, tick) {
   memory.setAt ??= tick + sets.first;
-  if (called && !memory.called) memory.setAt = tick + sets.every;
-  memory.called = called;
+  if (paired && tick - (memory.pairedAt ?? -Infinity) > NEW_PAIR_TICKS) memory.setAt = tick + sets.every;
+  else if (tick > memory.setAt) memory.setAt += sets.every;
+  if (paired) memory.pairedAt = tick;
   if (left > sets.late.below) return;
   if (!memory.late) memory.setAt += sets.late.by;
   memory.late = true;
@@ -92,7 +98,7 @@ function shelter(visit, finale, { foes, tick, npcs, projectiles }) {
   // They came up together and strike together, and the prayer is for the hardest hitter: with all of them on the player, the other goes first.
   const both = called.length > 1 && called.every(({ onMe }) => onMe);
   const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || (both ? a.hits - b.hits : 0) || a.monster.order - b.monster.order || a.npc.hitpoints - b.npc.hitpoints);
-  if (boss) countSets(memory, finale, boss.hitpoints, called.length > 0, tick);
+  if (boss) countSets(memory, finale, boss.hitpoints, called.some(({ npc }) => finale.sets.npcs.includes(npc.id)), tick);
   const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS);
   const finishing = !!boss && memory.enraged && !mending && boss.hitpoints <= FINISH_HITPOINTS;
   for (const foe of foes) {

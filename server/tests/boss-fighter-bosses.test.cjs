@@ -2,6 +2,8 @@
 //
 // Every boss of the boss_fighter script against the bar it has to clear (docs/bot-coverage.json): the kit the default
 // plan gives an expert wins at least 8 of 10 seeded fights with the real boss, in and out alive.
+const path = require("node:path");
+const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { bossScenario, seededFights, teamFights } = require("./helpers/seeded-fights.cjs");
@@ -49,6 +51,7 @@ function freshDream() {
   for (const player of World.getPlayers()) if (player) require("../plugins/bosses/nightmare/Dream.Nightmare").dreamOf(player)?.end();
 }
 
+const { bossFight } = require("../plugins/player-sdk/data/DataServer.PlayerSdk").DataServer;
 const FIGHTS = {
   // The first of TzHaar-Ket-Rak's Challenges; all six are in boss-fighter-waves.test.cjs.
   "jaltok-jad": { at: [2544, 5111], passes: [[2545, 5110]] },
@@ -1056,6 +1059,33 @@ test("Zalcano's ore: a golem before anything, some kept for the next one, and he
   assert.equal(at(visit, { bag: { imbued: 5 }, body: { ...her, hitpoints: 30 } }).kind, "throw", "unless they finish her armour");
   assert.equal(at(visit, { dropped: [{ x: 3030, y: 6050, id: 1 }] }).kind, "take");
   assert.deepEqual([at(visit, { bag: { imbued: 9 }, body: { ...her, id: fallen } })].map(({ kind, option }) => [kind, option]), [["chip", "Mine"]]);
+});
+
+/** The lines of the game that tell of a kill or the way to it, as a stranger beside the fighter could type them. */
+const CUES = {
+  nex: ({ coven }) => [coven.phases[1].says, coven.dying.says],
+  "tzkal-zuk": ({ horde }) => [`${horde.over}: 1.`],
+};
+for (const [id, name] of [["nex", "Nex"], ["tzkal-zuk", "TzKal-Zuk"]]) test(`${id}: a stranger who types what the game says at a kill makes none`, async (t) => {
+  const { maxTicks, team, ...setup } = FIGHTS[id];
+  const params = { boss: id, skill: "expert", kills: 1, mistakePercent: 0, party: 1 };
+  const s = await bossScenario(t, { ...setup, seed: 3, params, respawns: false });
+  const lines = CUES[id](bossFight(name));
+  const heard = () => lines.every((line) => s.sdk.client.read.getChat({ types: ["public"] }).some(({ text }) => text === line));
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 150, until: () => {
+    for (const line of lines) s.player.getPacketSender().sendPublicChat(line, "Stranger", 1999);
+    return false;
+  } });
+  assert.ok(heard(), "the player hears them");
+  assert.ok(!run.logs.some((line) => line.startsWith("Kill")), run.logs.join("; "));
+  s.clear();
+});
+
+test("whatever the fighter reads in the chat, it reads of the game's own lines: anyone can type the rest", () => {
+  const root = path.join(__dirname, "../plugins/bots/bot-scripts");
+  const files = [path.join(root, "BossFighter.script.js"), ...fs.readdirSync(path.join(root, "boss-fighter"), { recursive: true }).filter((file) => file.endsWith(".js")).map((file) => path.join(root, "boss-fighter", file))];
+  const open = files.flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes("getChat(") && !/types: \["game"/.test(line)).map((line) => `${path.basename(file)}: ${line.trim()}`));
+  assert.deepEqual(open, []);
 });
 
 for (const id of ["vardorvis", "duke-sucellus", "leviathan", "the-whisperer"]) {

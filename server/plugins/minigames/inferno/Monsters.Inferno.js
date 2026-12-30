@@ -6,14 +6,16 @@
 // that counts is the one up on the attack's tick (after that tick's clicks), whatever is up as it
 // lands: the off-tick flicking of the Inferno relies on it. Melee lands on the tick it is thrown.
 // JalTok-Jad keeps its own rule (its shot leaves three ticks after its tell).
+/** How far what shoots does, and how far the ranger and the mage TzKal-Zuk calls. */
+const RANGES = Object.freeze({ LONG_RANGE: 14, ZUK_WAVE_RANGE: 30 });
+
 module.exports = function registerInfernoMonsters(api, hooks) {
   const {
     Animation, CombatFactory, CombatMethod, CombatType, Graphic, Misc, NpcIdentifiers: Npcs,
     PendingHit, PrayerHandler, Projectile, Task, TaskManager, World,
   } = api.core;
 
-  const LONG_RANGE = 14;
-  const ZUK_WAVE_RANGE = 30;
+  const { LONG_RANGE, ZUK_WAVE_RANGE } = RANGES;
   // Wiki (Jal-MejRah): "a very short attack range compared to other Inferno creatures, at only
   // 4 squares" - the live bat reaches one tile further than the old 3.
   const BAT_RANGE = 4;
@@ -544,3 +546,4 @@ module.exports = function registerInfernoMonsters(api, hooks) {
 
   return { later, land };
 };
+module.exports.RANGES = RANGES;

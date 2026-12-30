@@ -3,6 +3,7 @@
 // Xarpus: on the exhumed while they would heal it, each player on one; then its spit, off the tile it was aimed at and off every pool it
 // leaves; and once it stares, a blow only from where it will not be looking as that lands.
 
+const Cues = require("../Cues.BotScripts");
 const { CYCLES_PER_TICK, act, from, gap, inside, keepUp, key, shareOut } = require("../raid/Stage.BotScripts");
 
 const POOL_COST = 14;
@@ -29,7 +30,7 @@ function safeBlow({ staring, turned, first, every, from: started }, mine, tick) 
 }
 
 function turn(stage) {
-  const { room, known, npcs, me, players, locs, projectiles, tick, read } = stage;
+  const { room, known, npcs, me, players, locs, projectiles, tick, sdk } = stage;
   const body = npcs.find(({ id }) => [room.waiting, room.feeding, room.fighting].includes(id));
   keepUp(stage, { protect: null, style: "melee", target: body?.id, boost: body?.id === room.fighting });
   if (!body) return;
@@ -55,7 +56,7 @@ function turn(stage) {
     act(stage, { style: "melee", floor: room.floor, cost, far: spot ? (x, y) => gap(spot, { x, y }) * 3 : (x, y) => gap(room.centre, { x, y }) / 2 });
     return;
   }
-  const line = read.getChat({ limit: 40 }).findLast(({ text }) => text.includes(room.stare.says));
+  const line = Cues.told(sdk, 40).findLast(({ text }) => text.includes(room.stare.says));
   if (line && line.tick > (known.stareFrom ?? -Infinity)) Object.assign(known, { stareFrom: line.tick, staring: null, faced: body.facing && key(body.facing.x, body.facing.y) });
   if (known.stareFrom !== undefined && body.facing && key(body.facing.x, body.facing.y) !== known.faced) {
     Object.assign(known, { faced: key(body.facing.x, body.facing.y), staring: quarter(room.centre, body.facing), turned: tick });

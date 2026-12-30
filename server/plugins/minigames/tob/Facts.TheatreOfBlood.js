@@ -44,8 +44,8 @@ function bossFight({ CacheDefinitions: cache }) {
     retrieval: { object: name(OBJECT.RETRIEVAL_CHEST), option: "Claim", tile: RETRIEVAL_SIDE },
     theatre: {
       party: {
-        board: OBJECT.NOTICE_BOARD, most: Shared.MAX_PARTY_SIZE,
-        list: { interface: INTERFACE.PARTIES_OVERVIEW, script: SCRIPT.PARTY_ROW, buttons: Lobby.LIST_BUTTONS_UID, rows: Lobby.LIST_UID, refresh: Lobby.LIST_BUTTON.REFRESH, make: Lobby.LIST_BUTTON.MY_PARTY },
+        board: OBJECT.NOTICE_BOARD, option: "Read", most: Shared.MAX_PARTY_SIZE,
+        list: { interface: INTERFACE.PARTIES_OVERVIEW, script: SCRIPT.PARTY_ROW, buttons: Lobby.LIST_BUTTONS_UID, rows: Lobby.LIST_UID, refresh: Lobby.LIST_BUTTON.REFRESH, make: Lobby.LIST_BUTTON.MY_PARTY, size: 5 },
         details: { interface: INTERFACE.PARTY_INFORMATION, applicant: SCRIPT.PARTY_APPLICANT, buttons: Lobby.INFO_UID, refresh: Lobby.INFO_BUTTON.REFRESH, apply: Lobby.INFO_BUTTON.PRIMARY, accept: Lobby.INFO_BUTTON.ACCEPT_FIRST },
         names: (INTERFACE.PARTY_HUD << 16) | 12, state: VARBIT.PARTY_STATE, inside: 2,
         door: { id: OBJECT.ENTRANCE, tile: [OUTSIDE.x, OUTSIDE.y, 0] }, ready: "Yes, let's go!",

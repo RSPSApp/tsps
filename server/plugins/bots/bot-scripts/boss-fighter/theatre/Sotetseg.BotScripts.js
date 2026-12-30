@@ -3,7 +3,7 @@
 // Sotetseg: the whole team on one tile, out of reach of its horns, so that the great ball is everyone's to share; each prays against the
 // ball that is on its way to it. Whoever it sends to the shadow realm takes the portal back, and the others wait for that beside the maze.
 
-const { act, from, keepUp, CYCLES_PER_TICK } = require("./Stage.BotScripts");
+const { act, from, keepUp, CYCLES_PER_TICK } = require("../raid/Stage.BotScripts");
 
 /** A maze is on its way from his cry to its tiles; so long after it goes the floor is clear again. */
 const FLOOR_SIGHT = 1;

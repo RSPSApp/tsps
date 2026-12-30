@@ -3,7 +3,7 @@
 // Xarpus: on the exhumed while they would heal it, each player on one; then its spit, off the tile it was aimed at and off every pool it
 // leaves; and once it stares, a blow only from where it will not be looking as that lands.
 
-const { CYCLES_PER_TICK, act, from, gap, inside, keepUp, key, shareOut } = require("./Stage.BotScripts");
+const { CYCLES_PER_TICK, act, from, gap, inside, keepUp, key, shareOut } = require("../raid/Stage.BotScripts");
 
 const POOL_COST = 14;
 const SPIT_COST = 6;

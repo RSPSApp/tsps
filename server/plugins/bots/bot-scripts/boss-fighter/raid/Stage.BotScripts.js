@@ -1,6 +1,6 @@
 "use strict";
 
-// What the rooms of the Theatre of Blood have in common: what the player sees of the room this tick (`stage`), and the move it makes
+// What the rooms of a raid have in common: what the player sees of the room this tick (`stage`), and the move it makes
 // there: a tile out of harm's way that its next blow reaches from, with the weapon that blow asks for.
 
 const Gear = require("../../pvp-fighter/Gear.BotScripts");
@@ -8,7 +8,7 @@ const Cues = require("../Cues.BotScripts");
 const { plan } = require("../SolHeredit.BotScripts");
 const Supplies = require("../Supplies.BotScripts");
 
-/** A theatre's room is seen whole. */
+/** A raid's room is seen whole. */
 const SIGHT = 32;
 const GRAPHIC_TICKS = 40;
 const CYCLES_PER_TICK = 30;
@@ -66,7 +66,7 @@ function arm({ sdk, read, own }, style, fast) {
  * Makes this tick's move: against `target` with `style`, on the tile of `floor` that costs least (`cost(ahead, x, y)`, judged as the tick after
  * that one begins). Without a target it only keeps out of the way; `far` draws it somewhere. `chase`: nothing to keep out of, so it just goes for its target.
  */
-function act(stage, { target = null, style = stage.own, floor, cost = () => 0, blocked = () => false, hits, far, worth = SWING_WORTH, fast = false, chase = false }) {
+function act(stage, { target = null, style = stage.own, floor, cost = () => 0, blocked = () => false, hits, far, worth = SWING_WORTH, every = SWING_TICKS, fast = false, chase = false }) {
   const { sdk, read, write, queries, visit, fight, tick, me, own, reach } = stage;
   const armed = own !== null && arm(stage, style, fast);
   if (chase && target && armed) {
@@ -76,7 +76,7 @@ function act(stage, { target = null, style = stage.own, floor, cost = () => 0, b
   const prey = target ?? { x: me.x, y: me.y, size: 1 };
   const strikes = (x, y) => !!target && armed && Cues.inReach({ x, y }, prey, prey.size ?? 1, reach) && (!hits || hits(x, y));
   const step = plan({ arena: floor }, { ...prey, size: prey.size ?? 1 }, me, {
-    waits: queries.attackDelay(read.self()), every: SWING_TICKS, worth, cost,
+    waits: queries.attackDelay(read.self()), every, worth, cost,
     blocked: (x, y) => blocked(x, y) || queries.tileBlocked(read.self(), { x, y, z: me.z }),
     hits: strikes,
     far: far ?? ((x, y) => (target ? Math.max(0, from({ x, y }, prey) - reach) : 0)),
@@ -90,6 +90,22 @@ function act(stage, { target = null, style = stage.own, floor, cost = () => 0, b
 
 /** The player's place among those of the team in view, in the order they all agree on. */
 const rank = ({ me, players }) => players.filter(({ index }) => index < me.index).length;
+
+/** How often the weapon in hand strikes and what one of its blows is worth beside the slow ones, for `act`. */
+function pace({ sdk, read }) {
+  const every = read.getEquipment().map(({ id }) => sdk.data.db.item(id)?.attackSpeed).find(Boolean) ?? SWING_TICKS;
+  return { every, worth: (SWING_WORTH * every) / SWING_TICKS };
+}
+
+/** Each of a team its own side of a body: how far a tile is from there, on the floor there is. */
+function side({ me, players, floor }, body, reach) {
+  const all = players.length + 1;
+  const turn = (2 * Math.PI * rank({ me, players })) / all;
+  const half = ((body.size ?? 1) - 1) / 2;
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, Math.round(value)));
+  const spot = { x: clamp(body.x + half + Math.cos(turn) * (half + reach), floor.minX, floor.maxX), y: clamp(body.y + half + Math.sin(turn) * (half + reach), floor.minY, floor.maxY) };
+  return (x, y) => gap(spot, { x, y });
+}
 
 /** Who goes to which: the nearest pair first, each of them once. */
 function shareOut(me, players, spots) {
@@ -108,4 +124,4 @@ function shareOut(me, players, spots) {
   return null;
 }
 
-module.exports = { shareOut, stage, keepUp, act, rank, key, gap, inside, from, landing, CYCLES_PER_TICK, SWING_WORTH };
+module.exports = { pace, side, shareOut, stage, keepUp, act, rank, key, gap, inside, from, landing, CYCLES_PER_TICK, SWING_WORTH };

@@ -4,7 +4,7 @@
 // air and as a spider: slashed between two of her attacks and a step away for each, out of her urns, her exploding nylocas shot down and the red ones killed before they heal her. As a
 // spider also: prayed against as she draws, on a yellow spot each for her blast and together for the green ball.
 
-const { act, from, gap, inside, keepUp, key, rank, shareOut } = require("./Stage.BotScripts");
+const { act, from, gap, inside, keepUp, key, rank, shareOut } = require("../raid/Stage.BotScripts");
 
 const BLAST_COST = 70;
 const PILLAR_COST = 60;

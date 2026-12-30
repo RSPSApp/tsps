@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { boot } = require("./helpers/scenario.cjs");
 const Verzik = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Verzik.BotScripts");
 const Xarpus = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Xarpus.BotScripts");
-const { shareOut } = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Stage.BotScripts");
+const { shareOut } = require("../plugins/bots/bot-scripts/boss-fighter/raid/Stage.BotScripts");
 
 let rooms;
 let Room;

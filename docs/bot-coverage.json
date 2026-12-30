@@ -1955,7 +1955,19 @@
       "covers": [
         "Raids/Theatre of Blood"
       ],
-      "status": "doing"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/theatre-of-blood-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-theatre.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Five expert bots on the worktree server made a party at the notice board, cleared all six rooms, banked the chest and left: each logged Kill 1: Theatre of Blood."
+      },
+      "notes": "Seeded team raids: at least 8 of 10 won (all five saw the kill). A raider that falls waits in the cells and is back for the next room, as the game has it."
     },
     {
       "id": "tombs-of-amascut",

@@ -3,7 +3,7 @@
 // The Pestilent Bloat: round the tank in the middle, always with it between the player and the Bloat, while that walks; at it with all it
 // has once it lies down, and out of its sight again before it stomps.
 
-const { act, from, keepUp, key, landing } = require("./Stage.BotScripts");
+const { act, from, keepUp, key, landing } = require("../raid/Stage.BotScripts");
 
 const FLIES_COST = 15;
 const STOMP_COST = 80;

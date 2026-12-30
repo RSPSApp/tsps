@@ -150,11 +150,14 @@ async function scenario(t, setup = {}) {
   Math.random = random;
   const { sdk, actions } = createSdk({ execution: null });
 
-  t.after(() => {
+  /** Takes the player out of the world: after the test, or before its next fight. */
+  const leave = () => {
+    if (core.World.getPlayers().get(player.getIndex()) !== player) return;
     Runner.forget(username);
     TaskManager.cancelTasks(player.getIndex());
-    if (core.World.getPlayers().get(player.getIndex()) === player) core.World.getPlayers().remove(player);
-  });
+    core.World.getPlayers().remove(player);
+  };
+  t.after(leave);
 
   /**
    * Steps the world until the execution ends, `until(sdk)` holds (the run is then stopped), or
@@ -210,7 +213,7 @@ async function scenario(t, setup = {}) {
   }
 
   return {
-    core, player, sdk, actions, username,
+    core, player, sdk, actions, username, leave,
     /** Run SDK code (a function body string, or async (sdk, actions, log, params, state) => ...). */
     run(code, options = {}) {
       // Stepped ticks from the start: the run reaches its first wait inside Runner.start, before drive.

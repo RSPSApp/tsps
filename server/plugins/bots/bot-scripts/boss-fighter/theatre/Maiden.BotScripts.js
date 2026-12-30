@@ -2,7 +2,7 @@
 
 // The Maiden of Sugadinti: beside her under Protect from Magic, off the blood she throws, and off her for the Matomenos that come to heal her.
 
-const { act, from, inside, keepUp, key, landing } = require("./Stage.BotScripts");
+const { act, from, inside, keepUp, key, landing } = require("../raid/Stage.BotScripts");
 
 const BLOOD_COST = 25;
 const TRAIL_COST = 14;

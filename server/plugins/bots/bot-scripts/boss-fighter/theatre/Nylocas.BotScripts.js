@@ -3,7 +3,7 @@
 // The Nylocas: each is hurt only by its own style, so everyone has a style that is theirs first and helps with the others; then Vasilias,
 // who changes his: struck and prayed against in the style he has at the time.
 
-const { act, from, inside, keepUp, rank } = require("./Stage.BotScripts");
+const { act, from, inside, keepUp, rank } = require("../raid/Stage.BotScripts");
 
 const STYLES = ["melee", "ranged", "magic"];
 /** How many tiles nearer one of another style has to be: than one the player holds the weapon for, and than one of its own. */

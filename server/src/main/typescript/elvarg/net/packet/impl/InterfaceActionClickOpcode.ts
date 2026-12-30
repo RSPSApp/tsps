@@ -1,4 +1,5 @@
 import { PluginManager } from "../../../plugins/PluginManager";
+import type { SubInterfaceMount } from "../PacketSender";
 
 export class InterfaceActionClickOpcode {
   /** A refuseWhileBusy button's answer to a locked player. */
@@ -25,6 +26,7 @@ export class InterfaceActionClickOpcode {
       sourceItemId?: number;
       argsData?: Buffer;
       scriptTrigger?: boolean;
+      clickedMount?: SubInterfaceMount | null;
     } = {}
   ): boolean {
 

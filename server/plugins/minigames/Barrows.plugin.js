@@ -909,9 +909,9 @@ function showPuzzle(player, door) {
   const options = shuffled([0, 1, 2]);
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
+  const mount = sender.mountSubInterface(MAIN_MODAL_UID, PUZZLE_ID, 0);
+  if (sender.getSubInterfaceAt(MAIN_MODAL_UID) !== mount) return; // Replaced as it opened.
   player.setInterfaceId?.(PUZZLE_ID);
-  sender.sendSubInterface(MAIN_MODAL_UID, PUZZLE_ID, 0);
-  const mount = sender.getSubInterfaceAt?.(MAIN_MODAL_UID);
   session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player), mount };
   player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
   const definition = PUZZLES[puzzle];
@@ -939,14 +939,11 @@ function puzzleClosed({ player, interfaceId }) {
   if (interfaceId === PUZZLE_ID) clearPuzzleState(player);
 }
 
-function puzzleMountCurrent(player, pending) {
-  if (!pending) return false;
-  if (typeof player.getInterfaceId === "function" && player.getInterfaceId() !== PUZZLE_ID) return false;
-  const sender = player.getPacketSender();
-  if (pending.mount && typeof sender.getSubInterfaceAt === "function") {
-    return sender.getSubInterfaceAt(MAIN_MODAL_UID) === pending.mount;
-  }
-  return true;
+/** "interface:opened": a window mounted over the puzzle ends it; no "interface:closed" follows a replacement. */
+function puzzleReplaced({ player, targetUid }) {
+  if (targetUid !== MAIN_MODAL_UID || !sessions.get(player)?.puzzle) return;
+  clearPuzzleState(player);
+  if (player.getInterfaceId?.() === PUZZLE_ID) player.setInterfaceId(-1);
 }
 
 function answerPuzzle(event) {
@@ -956,10 +953,7 @@ function answerPuzzle(event) {
   event.handled = true;
   const state = session(player);
   const pending = state.puzzle;
-  if (!puzzleMountCurrent(player, pending)) {
-    clearPuzzleState(player);
-    return;
-  }
+  if (!pending || (event.clickedMount !== undefined && event.clickedMount !== pending.mount)) return;
   closePuzzle(player);
   if (!inTunnels(player) || !pending.from.equals(player.getLocation()) || getRun(player) !== pending.run) return;
   if (pending.options[slot] !== 0) {
@@ -1490,6 +1484,7 @@ module.exports = {
     api.onObjectInteraction(handleObject);
     api.onInterfaceActionClick(answerPuzzle);
     api.onCustomEvent("interface:closed", puzzleClosed);
+    api.onCustomEvent("interface:opened", puzzleReplaced);
     api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, restoreOverlayAfterWelcome);
     // Mobile skips the welcome screen, so its gameframe is never replaced and
     // this mount survives. Desktop keeps waiting for the Play button, which runs

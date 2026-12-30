@@ -71,11 +71,28 @@ function answerCondition({ player, npcId, text }) {
   return null;
 }
 
-/** Debit `count` amulets, uncharged first, and pay the noted bones for them. */
+/** Slots the `count` amulets about to be taken occupy: one per amulet, or the stack's slot when it stacks. */
+function freedSlots(inventory, count) {
+  let freed = 0;
+  let left = count;
+  for (const item of inventory.getItems()) {
+    if (!item || left <= 0) continue;
+    const id = item.getId();
+    if (id !== UNCHARGED && id !== CHARGED) continue;
+    const amount = item.getAmount();
+    const taken = Math.min(amount, left);
+    freed += api.core.ItemDefinition.forId(id).isStackable() ? (taken === amount ? 1 : 0) : taken;
+    left -= taken;
+  }
+  return freed;
+}
+
+/** Debit `count` amulets, uncharged first, and pay the noted bones for them, planned as one swap. */
 function exchange(player, count, event) {
   const inventory = player.getInventory();
   if (count <= 0) return;
-  if (inventory.getFreeSlots() <= 0 && inventory.getAmount(NOTED_BIG_BONES) === 0) {
+  // The amulets taken free their slots for the bones stack, so a full pack still trades.
+  if (inventory.getFreeSlots() + freedSlots(inventory, count) <= 0 && inventory.getAmount(NOTED_BIG_BONES) === 0) {
     event.handled = true;
     event.end = true;
     return;

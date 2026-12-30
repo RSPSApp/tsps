@@ -86,6 +86,32 @@ test("several amulets: the quantity is asked and paid per amulet", async (t) => 
   assert.equal(f.player.getInventory().getAmount(NOTED_BONES), 60);
 });
 
+/** Fills every slot but `keep` with whips, then adds the amulets: a full pack. */
+function fillPack(f, amulets) {
+  for (let i = 0; i < 28 - amulets; i++) f.player.getInventory().add(new h.core.Item(4151, 1), false);
+  f.player.getInventory().add(new h.core.Item(UNCHARGED, amulets), false);
+  assert.equal(f.player.getInventory().getFreeSlots(), 0, "pack is full");
+}
+
+test("a full pack still trades: the amulet's own slot takes the noted bones", async (t) => {
+  const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, ODD, TILE);
+  fillPack(f, 1);
+  await play(f, () => useAmulet(f, npc, UNCHARGED), ["Yes"]);
+  assert.equal(f.player.getInventory().getAmount(UNCHARGED), 0, "amulet taken");
+  assert.equal(f.player.getInventory().getAmount(NOTED_BONES), 30, "bones paid into the freed slot");
+});
+
+test("a full pack still trades by quantity: freed slots cover the bones stack", async (t) => {
+  const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, ODD, TILE);
+  fillPack(f, 3);
+  const lines = await play(f, () => useAmulet(f, npc, UNCHARGED), [], 2);
+  assert.ok(lines.some((line) => line.includes("Here's 60 big bones")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(UNCHARGED), 1);
+  assert.equal(f.player.getInventory().getAmount(NOTED_BONES), 60);
+});
+
 test("control: another item draws no giantsoul talk", async (t) => {
   const { f, npc } = oddMan(t, [[4151, 1]]);
   const lines = await play(f, () => useAmulet(f, npc, 4151));

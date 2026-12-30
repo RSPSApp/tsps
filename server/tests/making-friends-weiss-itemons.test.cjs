@@ -36,6 +36,12 @@ test("using goat dung on Goat Poo gets the one-time joke", async (t) => {
   assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.GOAT_DUNG), 1);
 });
 
+test("using ugthanki dung on Goat Poo gets the not-from-a-goat line", async (t) => {
+  const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.UGTHANKI_DUNG });
+  assert.ok(lines.some((line) => line.includes("It not even from goat!")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.UGTHANKI_DUNG), 1);
+});
+
 test("using a bucket on Goat Poo gets his joke", async (t) => {
   const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.BUCKET });
   assert.ok(lines.some((line) => line.includes("go find goat pen")), JSON.stringify(lines));

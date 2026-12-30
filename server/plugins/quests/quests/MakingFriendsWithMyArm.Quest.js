@@ -896,6 +896,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const GOAT_POO_REACTIONS = new Map([
     [ItemIdentifiers.BUCKET, "when-using-a-bucket-on-goat-poo"],
     [ItemIdentifiers.GOAT_DUNG, "when-using-goat-dung-on-goat-poo"],
+    [ItemIdentifiers.UGTHANKI_DUNG, "when-using-ugthanki-dung-on-goat-poo"],
   ]);
 
   function itemOnGoatPoo(event) {

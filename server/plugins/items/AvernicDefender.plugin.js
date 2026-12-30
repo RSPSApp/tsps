@@ -3,7 +3,8 @@
  *
  * The hilt on a dragon defender warns that the hilt can't be had back, then asks "Proceed regardless?".
  * Yes puts the Avernic defender in the dragon defender's slot and empties the hilt's, with no message
- * (rsprox 3285, rev 234, t26901-26904: a Grid Master world, word for word the Wiki's transcript 15007684).
+ * (rsprox 3285, rev 234, t26901-26904: a Grid Master world, word for word the Wiki's transcript 15007684;
+ * its slot was also the first free one, so keeping the slot is our reading).
  * Dismantle warns (rsprox 1000310, rev 227, t4528), asks the same and returns the dragon defender in place,
  * destroying the hilt; its last box is the Wiki's (14829468). Inspect on the hilt gives the Wiki's line.
  * Preset (untradeable, unbankable) copies never convert: they are refused at the prompt and only an

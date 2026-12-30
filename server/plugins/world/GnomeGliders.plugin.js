@@ -24,6 +24,7 @@ const { taken } = require("./Landing");
 const { holdSceneClicks } = require("../quests/QuestScenes");
 
 const GLIDER_MAP = 138;
+const CLOSE_BUTTON = 26;
 const MAIN_MODAL_OPEN = 2524;
 const PILOT_JOURNEY_VARP = 153;
 const PREVIOUS_DESTINATION_VARBIT = 9584;
@@ -485,13 +486,18 @@ function chooseDestination(event) {
   const childId = event.childId ?? (buttonId & 0xffff);
   if (groupId !== GLIDER_MAP) return;
   const { player } = event;
-  const to = BY_BUTTON.get(childId);
-  const origin = DESTINATIONS.find((destination) => destination.index === player.getAttribute(ORIGIN_ATTRIBUTE));
-  if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires, to.minimumStage)) return;
   const trip = trips.get(player);
   if (!trip || trip.to) return;
   // Both Continue and widget actions carry the mount at enqueue time.
   if (event.clickedMount !== undefined && event.clickedMount !== (trip.map ?? null)) return;
+  if (childId === CLOSE_BUTTON) {
+    event.handled = true;
+    trip.close();
+    return;
+  }
+  const to = BY_BUTTON.get(childId);
+  const origin = DESTINATIONS.find((destination) => destination.index === player.getAttribute(ORIGIN_ATTRIBUTE));
+  if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires, to.minimumStage)) return;
   if (!trip.current() || !mayFly(player) || !maySetOff(player, { from: trip.tile, menu: GLIDER_MAP })) {
     trip.close();
     return;

@@ -542,3 +542,31 @@ for (const quick of [false, true]) {
     assert.ok(!f.player.getAttribute("gnome-gliders:flying"));
   });
 }
+
+test("White Wolf recording: 138:26 closes only the idle map, in the click turn", async t => {
+  const f = await phase(t, false, -1);
+  const sender = f.player.getPacketSender();
+  f.packets.length = 0;
+  await choose(f, 26);
+  clear(f, "close button");
+  assert.equal(f.player.getInterfaceId(), -1);
+  assert.deepEqual(busyPackets(f), [0]);
+  await choose(f, 4);
+  h.ticks(f, 5);
+  assert.deepEqual(tile(f), [3284, 3211, 0]);
+  assert.equal(sender.getVarbit(12393), 0);
+});
+
+test("a queued 138:26 cannot close a newer map or stop a held flight", async t => {
+  const f = await dalbur(t), { player } = f, npc = f.npcs[0];
+  const sender = player.getPacketSender(), old = sender.getSubInterfaceAt(MAIN);
+  await f.connection.dispatch([widget(138, 26)]);
+  h.PM.emitNpcInteraction({ player, npc, npcId: npc.getId(), npcIndex: npc.getIndex(), clickType: 1, handled: false });
+  const replacement = sender.getSubInterfaceAt(MAIN);
+  assert.notEqual(replacement, old);
+  f.connection.processTurnPackets();
+  assert.equal(sender.getSubInterfaceAt(MAIN), replacement);
+  await f.connection.dispatch([widget(138, 4), widget(138, 26)]);
+  h.ticks(f, 5);
+  assert.deepEqual(tile(f), [2465, 3500, 3]);
+});

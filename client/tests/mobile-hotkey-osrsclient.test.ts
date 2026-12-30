@@ -8,6 +8,8 @@ import { ModelHighlightManager } from "../game/highlights/ModelHighlightManager"
 import { EntityOverlayManager } from "../game/highlights/EntityOverlayManager";
 import { TileHighlightManager } from "../game/highlights/TileHighlightManager";
 import { clientOwnedOps } from "../game/menu/ClientOwnedOps";
+import { isMobileClient } from "../rs/cs2/ClientType";
+import { MINIMENU_BLOCK_WALK } from "../ui/menu/minimenuFilters";
 import { GameState } from "../game/login/GameState";
 import { ClientState } from "../game/ClientState";
 import { chatHistory } from "../rs/cs2/ChatHistory";
@@ -17,6 +19,7 @@ import { groundObjOpsVisibility } from "../game/GroundObjOpsVisibility";
 import { getTransmitCycles, resetTransmitCycles } from "../game/TransmitCycles";
 import {
     TRANSMIT_VARPS,
+    VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS,
     VARP_NPC_HIGHLIGHT_SETTINGS,
     VARP_SETTINGS_MOBILE_4,
     VARP_TILE_HIGHLIGHT_SETTINGS,
@@ -89,6 +92,9 @@ const methodProto = new Function(
     "SCRIPT_NPC_TAGGING_REFRESH",
     "SCRIPT_TILE_HIGHLIGHT_REFRESH",
     "SCRIPT_NPC_HIGHLIGHT_STYLE",
+    "SCRIPT_MINIMENU_SETTINGS",
+    "SCRIPT_DESKTOP_TILE_HIGHLIGHT_REFRESH",
+    "isMobileClient",
     "clientOwnedOps",
     "chatHistory",
     "interactionModes",
@@ -108,6 +114,9 @@ const methodProto = new Function(
     SCRIPT_NPC_TAGGING_REFRESH,
     SCRIPT_TILE_HIGHLIGHT_REFRESH,
     SCRIPT_NPC_HIGHLIGHT_STYLE,
+    7468,
+    6681,
+    isMobileClient,
     clientOwnedOps,
     chatHistory,
     interactionModes,
@@ -262,6 +271,7 @@ async function main() {
         "VARP_SETTINGS_MOBILE_4",
         "VARP_NPC_HIGHLIGHT_SETTINGS",
         "VARP_TILE_HIGHLIGHT_SETTINGS",
+        "VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS",
         "markStockTransmit",
         "module",
         compile("module.exports = (" + varpCallback + ");"),
@@ -278,6 +288,7 @@ async function main() {
         VARP_SETTINGS_MOBILE_4,
         VARP_NPC_HIGHLIGHT_SETTINGS,
         VARP_TILE_HIGHLIGHT_SETTINGS,
+        VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS,
         () => {},
         exported,
     );
@@ -304,6 +315,32 @@ async function main() {
     await settle();
     await settle();
     assert.deepEqual(ranScripts, [7581, 7587, 6684], "a varp 4660 change re-runs Tag, Mark tile and highlight style");
+
+    // The mobile mode blocks Walk here. Script 7587 does nothing on desktop, so a layout change
+    // while it is on would leave the ground without Walk here.
+    const tileOps = () => clientOwnedOps.list("tile").map((op) => op.label);
+    vars.setVarbit(16112, 1);
+    await settle();
+    await settle();
+    assert.equal(client.minimenuBlockModes[MINIMENU_BLOCK_WALK], 0, "mobile tile highlighting blocks Walk here");
+    manager.setRootInterface(161);
+    ranScripts.length = 0;
+    client.scheduleMobileHotkeyFeatureRefresh();
+    await settle();
+    await settle();
+    assert.deepEqual(ranScripts, [7581, 7468, 6681, 6684], "the desktop layout runs its own tile script");
+    assert.equal(client.minimenuBlockModes[MINIMENU_BLOCK_WALK], 1, "the desktop layout has Walk here back");
+    assert.equal(client.settings.tapToDrop, false, "and no simulated Shift");
+    assert.deepEqual(tileOps(), ["Mark tile"], "desktop tile highlighting is on by default");
+    vars.setVarbit(12342, 1);
+    await settle();
+    await settle();
+    assert.deepEqual(tileOps(), [], "All Settings row 112 removes Mark tile at once");
+    vars.setVarbit(12342, 0);
+    await settle();
+    await settle();
+    assert.deepEqual(tileOps(), ["Mark tile"], "and brings it back");
+    manager.setRootInterface(MOBILE_ROOT);
 
     vars.setVarbit(14168, 1);
     vars.setVarbit(14169, 1);

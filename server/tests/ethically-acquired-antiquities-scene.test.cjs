@@ -282,7 +282,9 @@ for (const [moment, reach] of Object.entries(MOMENTS)) test(`every way out at ${
     assert.deepEqual([h.stage(f), varbit(f, VB.SHAME)], [stage, shame], what);
     assert.deepEqual(f.said.slice(said).filter(({ text }) => text && text !== ELSE && text !== "One|Two"), [], what);
     if (way === "the bank") assert.equal(f.player.getInterfaceId(), 12, what);
-    if (OTHERS[way]) assert.deepEqual([chat(f), f.player.getPacketSender().hasInputPrompt()], [OTHERS[way][0], way === "an amount prompt"], `${what}: it stays`);
+    // The way out is a teleport, which closes an unanswered menu; where the scene does not move them it stays, as do lines.
+    const closed = (way === "a menu" || way === "a creation menu") && before.join() !== expected.join();
+    if (OTHERS[way]) assert.deepEqual([chat(f), f.player.getPacketSender().hasInputPrompt()], [closed ? -1 : OTHERS[way][0], way === "an amount prompt"], `${what}: ${closed ? "the move closes it" : "it stays"}`);
     if (way === "a move by the server") assert.deepEqual(tile(f.player), E.LUMBRIDGE, what);
     else if (way === "a real death") {
       const grave = f.player.getAttribute("gravestones:grave");
@@ -356,15 +358,16 @@ test("scene windows and same-turn answers leave no scene behind", async (t) => {
 });
 
 for (const group of [231, 219]) for (const type of [null, 0, 3]) {
-  const replacement = type === null ? 270 : 383;
-  test(`stale scene reply ${group} leaves ${replacement} usable (type ${type ?? "make"})`, async (t) => {
+  // A make menu over the scene's chat ends the scene, whose teleport out of its copy closes the menu at once.
+  const replacement = type === null ? -1 : 383;
+  test(`stale scene reply ${group} ${type === null ? "after a make menu the scene's teleport closed does nothing" : "leaves 383 usable"} (type ${type ?? "make"})`, async (t) => {
     const f = await begin(t), sender = f.player.getPacketSender();
     if (group === 219) await toMenu(f);
     else h.ticks(f, 6);
     assert.equal(chat(f), group);
     const target = (162 << 16) | 568, was = E.progress(f);
     let made;
-    if (type === null) E.make(f, (item, amount) => { made = [item, amount]; });
+    if (type === null) E.make(f, (item, amount) => { made = [item, amount]; }, replacement);
     else sender.sendSubInterface(target, 383, type);
     const mount = sender.getSubInterfaceAt(target);
     if (group === 231) await E.continueNow(f, group);
@@ -375,12 +378,14 @@ for (const group of [231, 219]) for (const type of [null, 0, 3]) {
     h.ticks(f, 5);
     free(f, "stale reply");
     assert.deepEqual(E.progress(f), was);
-    assert.equal(chat(f), replacement);
-    assert.equal(sender.getSubInterfaceAt(target), mount);
     if (type === null) {
+      // A late click on the closed menu makes nothing.
+      assert.equal(chat(f), replacement);
       await h.dispatch(f, { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 });
-      assert.deepEqual(made, [E.FILLER, 1]);
+      assert.equal(made, undefined);
     } else {
+      assert.equal(chat(f), replacement);
+      assert.equal(sender.getSubInterfaceAt(target), mount);
       sender.closeSubInterfaceMount(mount);
       assert.equal(chat(f), -1);
     }
@@ -395,7 +400,7 @@ test("a real forced move stops the scene before the landing", async (t) => {
   free(f, "forced");
 });
 
-test("one make menu survives the interrogation and the black return", async (t) => {
+test("a make menu closes with the scene's teleport out of its copy, and stays over the black return", async (t) => {
   for (const returning of [false, true]) {
     const f = await begin(t);
     if (returning) {
@@ -407,10 +412,10 @@ test("one make menu survives the interrogation and the black return", async (t) 
       f.connection.processTurnPackets();
       assert.equal(chat(f), 229);
     } else h.ticks(f, 6);
-    E.make(f);
+    E.make(f, undefined, returning ? 270 : -1);
     h.ticks(f, 8);
     free(f, "make");
-    assert.equal(chat(f), 270);
+    assert.equal(chat(f), returning ? 270 : -1);
   }
 });
 

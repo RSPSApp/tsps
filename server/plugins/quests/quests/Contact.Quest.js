@@ -259,11 +259,14 @@ module.exports = function registerContactQuest(api) {
   const PARCHMENT_INTERFACE = 498; // contact_scroll_blood: the parchment's words are the cache's own
 
   let quest;
+  const talks = require("../contact/Talk.Contact")(api);
   const scenes = createContactScenes(api, {
     PAGE,
     VARIANTS,
     COENUS_NPC_ID,
     OSMAN_NPC_ID,
+    takeBusy: talks.takeBusy,
+    releaseBusy: talks.release,
     bridgeFinished,
     afterBridge,
     spyFinished,
@@ -387,15 +390,20 @@ module.exports = function registerContactQuest(api) {
   };
 
   /** Back at the temple, the High Priest takes up the talk by himself (capture tick 1004). */
-  function afterBridge(player) {
-    startTranscript(api, player, NpcIdentifiers.HIGH_PRIEST_2, PAGE, VARIANTS.AFTER_BRIDGE, (steps) => {
-      const out = [];
-      for (const step of steps) {
-        out.push(step);
-        if (step.text?.includes("less traditional burials")) out.push(QUARANTINE_STEP);
-      }
-      return out;
-    });
+  function afterBridge(player, writes) {
+    const event = { player, npcId: NpcIdentifiers.HIGH_PRIEST_2 };
+    if (quest.getStage(player) !== STAGE_CUTSCENE_1_DONE || !talks.play(event, VARIANTS.AFTER_BRIDGE, afterSteps, true, writes)) {
+      talks.release(player, writes);
+    }
+  }
+
+  function afterSteps(steps) {
+    const out = [];
+    for (const step of steps) {
+      out.push(step);
+      if (step.text?.includes("less traditional burials")) out.push(QUARANTINE_STEP);
+    }
+    return out;
   }
 
   /** Nineteen ticks after Jex's "Huh?" (capture tick 2120): contact 90 and the cave's Osman shown. */
@@ -515,8 +523,6 @@ module.exports = function registerContactQuest(api) {
   // ==========================================================================
   // Variant selection
   // ==========================================================================
-
-  const talks = require("../contact/Talk.Contact")(api);
 
   // A separate Talk-to after Little Helper uses the returning greeting (t887).
   // On retry, replay the explanation without offering an already accepted quest.
@@ -1459,6 +1465,8 @@ module.exports = function registerContactQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDisconnect(scenes.interruptBridge);
+  api.onServerShutdown(scenes.settleContactBridges);
   // The dungeon's spike and spear traps (Evade/Disable, stepping on them).
   require("../contact/Traps.Contact")(api);
   // Its wall crushers, sand pits and scarab traps.

@@ -1,5 +1,5 @@
 /**
- * The quiz and persuasion use the ordinary Talk-to route. Keep the transcript's cancel
+ * The High Priest, quiz and persuasion use the ordinary Talk-to route. Keep the transcript's cancel
  * handle through the change from a line to a menu and back. The recording shows the
  * uninterrupted route only. On interruption we keep progress already shown.
  */
@@ -24,7 +24,9 @@ module.exports = function createContactTalks(api) {
   function lost(talk) {
     const { player, owner, serial, tile } = talk;
     const sender = player.getPacketSender();
-    return gone(player) || player.isQueuedToLeave() || player.getTeleportSerial() !== serial || !tile.equals(player.getLocation())
+    return gone(player) || player.isQueuedToLeave()
+      || player.getMovementQueue().getBlockMovementGeneration() !== talk.hold
+      || player.getTeleportSerial() !== serial || !tile.equals(player.getLocation())
       || sender.getChatboxOwner() !== owner || covered(sender, talk)
       || player.getInterfaceOpens() !== talk.opens || player.getInterfaceId() > 0 || sender.hasInputPrompt()
       || sender.getOpenSubInterfaces().some(({ groupId, type }) =>
@@ -90,6 +92,7 @@ module.exports = function createContactTalks(api) {
   function play({ player, npc, npcId }, variant, select = (steps) => steps, priest = false, writes) {
     if (!variant || gone(player)) return false;
     const talk = { player, opens: player.getInterfaceOpens(), serial: player.getTeleportSerial(), tile: player.getLocation().clone() };
+    talk.hold = player.getMovementQueue().getBlockMovementGeneration();
     const finish = { type: "play", play: () => { end(talk); return []; } };
     const request = {
       player, npc, npcId, variant: { page: "Contact!", variant }, exact: true,

@@ -333,6 +333,7 @@ function listen(f) {
       if ((opcode === 40 || opcode === 41) && p.readUInt16BE() === 964) {
         wire.push((opcode === 40 ? p[2] : p.readInt32BE(2)) & 255);
       }
+      if (opcode === 132) wire.push(["jingle", p.readUInt16BE(), (p[2] << 16) | (p[4] << 8) | p[3]]);
       if (opcode === 42 && p.readUInt16BE() === 3274) wire.push(p.readInt32BE(2));
       if (opcode === 105 && [217, 231].includes(p.readUInt16BE()) && p.readUInt16BE(2) === 6) {
         wire.push(p.subarray(4).toString("latin1").split("\0")[0].replace(/<br>/g, " ").replace(/\s+/g, " "));
@@ -428,13 +429,7 @@ test("Contact journal after Escape at stage 10 directs me back to the High Pries
 });
 
 test("Contact journal at stage 20 describes the ambush after the bridge return", async (t) => {
-  const f = actor(t, { ...PRIEST, stage: 10 });
-  await h.talk(f, f.agent);
-  for (let i = 0; i < 40 && h.shown(f)?.text !== "Fire!"; i++) {
-    if (h.shown(f)?.text) await h.continueLine(f);
-    else h.tick(f);
-  }
-  assert.equal(h.shown(f)?.text, "Fire!");
+  const f = await fire(t);
   h.ticks(f, 15);
   assert.equal(h.stage(f), 20);
   assert.equal(f.player.getLocation().getX(), 3282);
@@ -496,3 +491,165 @@ for (const packet of [{ type: "dialogue_amount", amount: 7 }, { type: "dialogue_
     assert.equal(h.stage(f), 10);
   });
 }
+
+async function bridge(t) {
+  const f = actor(t, { ...PRIEST, stage: 10 });
+  await h.talk(f, f.agent);
+  for (let i = 0; i < 3; i++) await h.continueLine(f);
+  assert.ok(sender(f).isSubInterfaceOpen(174), h.shown(f)?.text);
+  return f;
+}
+
+async function fire(t) {
+  const f = await bridge(t);
+  const read = listen(f);
+  for (let i = 0; i < 30 && h.shown(f)?.text !== "Fire!"; i++) {
+    if (h.shown(f)?.text) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.equal(h.shown(f)?.text, "Fire!");
+  f.wire = read();
+  return f;
+}
+
+function freed(f) {
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(sender(f).getVarbit(542), 0);
+  assert.equal(sender(f).isSubInterfaceOpen(174), false);
+  assert.ok(!f.player.getAttribute("contact:scene-exit"));
+  assert.equal(sender(f).getVarbit(12393), 0);
+}
+
+test("bridge jingle and stage, return and automatic talk on the recorded ticks", async (t) => {
+  const f = await fire(t);
+  assert.deepEqual(f.wire.find(Array.isArray), ["jingle", 88, 13500]);
+  assert.ok(f.wire.includes("Step back or we will open fire!"));
+  assert.equal(sender(f).getVarbit(12393), 1);
+  h.ticks(f, 7);
+  assert.equal(h.stage(f), 10);
+  h.tick(f);
+  assert.equal(h.stage(f), 20);
+  h.ticks(f, 2);
+  assert.equal(f.player.getLocation().getX(), 3282);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  assert.match(h.shown(f)?.text, /^So they just started/);
+  await exits.Escape(f);
+  h.ticks(f, 3);
+  freed(f);
+});
+
+for (const name of ["same tile", "one step", "death", "logout", "replacement", "bank", "creation", "prompt", "modal"]) {
+  test("bridge delayed talk yields to " + name, async (t) => {
+    const f = await fire(t);
+    h.ticks(f, 10);
+    await exits[name](f);
+    h.ticks(f, 7);
+    assert.equal(h.stage(f), 20);
+    if (name === "replacement") assert.equal(h.shown(f)?.text, "Another talk.");
+    else assert.equal(h.shown(f), null);
+    if (name === "creation") assert.ok(sender(f).isSubInterfaceOpen(270));
+    if (name === "bank") assert.equal(f.player.getInterfaceId(), 12);
+    if (name === "prompt") assert.ok(sender(f).hasInputPrompt());
+    assert.equal(sender(f).isSubInterfaceOpen(174), false);
+  });
+}
+
+for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO"]) {
+  test("bridge lets go on " + type, async (t) => {
+    const f = await bridge(t);
+    core.TeleportHandler.teleport(f.player, new core.Location(3222, 3218, 0), core.TeleportType[type], false);
+    h.ticks(f, 16);
+    assert.equal(f.player.getLocation().getX(), 3222);
+    assert.equal(h.stage(f), 10);
+    freed(f);
+  });
+}
+
+for (const name of ["shutdown", "disconnect", "logout"]) {
+  for (const ticks of [0, 3, 10]) test("bridge " + name + " after " + ticks, async (t) => {
+    const f = await bridge(t);
+    h.ticks(f, ticks);
+    if (name === "shutdown") h.PM.emitServerShutdown({ timestamp: Date.now() });
+    if (name === "disconnect") h.PM.emitPlayerDisconnect({ player: f.player, username: f.player.getUsername(), source: "removed" });
+    if (name === "logout") {
+      f.player.requestLogout();
+      core.World.process();
+      assert.equal(f.player.isRegistered(), false);
+      assert.ok(f.player.getLocation().equals(new core.Location(3282, 2772, 0)));
+    } else {
+      h.ticks(f, 12);
+    }
+    assert.equal(h.stage(f), 10);
+    assert.equal(f.player.getLocation().getX(), 3282);
+    freed(f);
+    if (name === "shutdown") {
+      await h.talk(f, f.agent);
+      assert.match(h.shown(f)?.text, /^I'm very grateful/);
+    }
+  });
+}
+
+for (const writer of ["bit", "packed", "movement"]) test("bridge preserves a newer " + writer + " hold", async (t) => {
+  const f = await bridge(t);
+  const p = f.player;
+  if (writer === "movement") {
+    const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+    runner.run({ player: p }, [{ wait: 6 }], { busyVarbit: false });
+  } else if (writer === "bit") sender(f).sendVarbit(12393, 1);
+  else sender(f).sendConfig(3077, sender(f).getVarp(3077));
+  if (writer !== "movement") h.PM.emitServerShutdown({ timestamp: Date.now() });
+  h.tick(f);
+  if (writer === "movement") assert.ok(p.getMovementQueue().isMovementBlocked());
+  else assert.equal(sender(f).getVarbit(12393), 1);
+});
+
+for (const name of ["replacement", "creation", "Rub"]) test("bridge completes volleys through " + name, async (t) => {
+  const f = await fire(t);
+  if (name === "Rub") {
+    h.MultiChatboxPrompt.showPrompt("ring", f.player, "Teleport?", ["Here", () => {}, "There", () => {}]);
+  } else await exits[name](f);
+  h.ticks(f, 9);
+  if (name === "creation") assert.ok(sender(f).isSubInterfaceOpen(270));
+  if (name === "Rub") assert.equal(h.MultiChatboxPrompt.getPending(f.player)?.title, "Teleport?");
+  h.ticks(f, 8);
+  assert.equal(h.stage(f), 20);
+  assert.equal(f.player.getLocation().getX(), 3282);
+  if (name === "replacement") assert.equal(h.shown(f)?.text, "Another talk.");
+  // Mobile.moveTo closes questions on placement. No automatic conversation follows.
+  else assert.equal(h.shown(f), null);
+  freed(f);
+});
+
+test("a called-off shutdown leaves each volley and return tick playable", async (t) => {
+  for (let wait = 0; wait <= 15; wait++) {
+    await t.test("Fire plus " + wait, async (t) => {
+      const f = await fire(t);
+      h.ticks(f, wait);
+      h.PM.emitServerShutdown({ timestamp: Date.now() });
+      h.ticks(f, 16);
+      assert.equal(h.stage(f), wait < 8 ? 10 : 20);
+      assert.equal(f.player.getLocation().getX(), 3282);
+      freed(f);
+      await h.talk(f, f.agent);
+      assert.match(h.shown(f)?.text, wait < 8 ? /^I'm very grateful/ : /^So they just started/);
+    });
+  }
+});
+
+test("a movement-only obstacle retires the start prompt even after landing", async (t) => {
+  const f = actor(t, PRIEST);
+  await offer(f);
+  const yes = reply(f, "Yes.");
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  runner.run({ player: f.player }, [{ wait: 4 }], { busyVarbit: false });
+  h.tick(f);
+  assert.ok(f.player.getMovementQueue().isMovementBlocked());
+  assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+  h.ticks(f, 6);
+  await send(f, yes);
+  h.tick(f);
+  assert.equal(h.stage(f), 0);
+  freed(f);
+});

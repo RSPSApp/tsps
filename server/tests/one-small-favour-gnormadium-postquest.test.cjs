@@ -15,15 +15,16 @@ const AFTER_LINE = "Hello, how's the work going?";
 before(() => h.setup([[2544, 2973]], { definitions: true }));
 after(() => h.teardown());
 
-async function talk(f) {
+async function talk(f, picks = []) {
   const npc = h.spawn(f, GNORMADIUM, TILE);
-  return h.converse(f, () => h.talk(f, npc));
+  return h.converse(f, () => h.talk(f, npc), picks);
 }
 
 test("after One Small Favour Gnormadium uses his post-quest talk", async (t) => {
-  const f = h.actor(t, { at: PLAYER, stage: h.quest().completionValue });
-  const lines = await talk(f);
+  const f = h.actor(t, { at: PLAYER, stage: h.quest().completionValue, done: ["lost_city", "nature_spirit", "grand_tree"] });
+  const lines = await talk(f, ["Can I take a flight in the glider?"]);
   assert.ok(lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
+  assert.equal(f.player.getInterfaceId(), 138, "the flight option opens the glider map (interface 138)");
 });
 
 test("control: at the lights-fixed stage he does not use the after line", async (t) => {

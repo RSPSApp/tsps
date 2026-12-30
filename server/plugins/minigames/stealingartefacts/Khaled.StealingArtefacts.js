@@ -30,7 +30,10 @@ function onDialogueVariant(context) {
   return Common.isKhaled(context.npcId) ? Common.variantFor(context.player) : null;
 }
 
+const offers = new WeakMap();
+
 function talk({ player, npc, npcId }) {
+  offers.set(player, Common.offerOf(player));
   Common.getApi().emitCustomEvent("npc-dialogue:start", {
     player, npc, npcId, variant: Common.variantFor(player), handled: false,
   });
@@ -53,6 +56,7 @@ function onDialogueMenu(notice) {
 /** U7CpW_: the missing assignment line, which ends the talk. Under 49 the level line plays instead. */
 function assignStep(request) {
   request.handled = true;
+  if (Common.taskOf(request.player) || Common.carriedArtefactId(request.player)) return;
   request.steps = [{
     npc: Common.meetsLevel(request.player)
       ? Common.taskLine(Common.assignTask(request.player))
@@ -63,7 +67,9 @@ function assignStep(request) {
 /** slk6Qf: "Captain Khaled takes the stolen item and hands the player some coins." */
 function deliverStep(request, random) {
   request.handled = true;
-  Common.handIn(request.player, random);
+  const offer = offers.get(request.player);
+  offers.delete(request.player);
+  Common.handIn(request.player, offer, random);
 }
 
 function onDialogueAction(request) {

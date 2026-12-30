@@ -26,6 +26,10 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(1767, 3750);
+  core.RegionManager.loadMapFiles(1847, 3755);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -47,6 +51,7 @@ function actor(t, { base, current = base, id = KHALED }) {
     manager.reset(); player.setRegistered(false); core.TaskManager.cancelTasks(player);
     core.World.getRemoveNPCQueue().push(npc);
   });
+  player.setHitpoints(10);
   const send = async (packet) => {
     await connection.dispatch([packet]);
     for (let i = 0; i < 2; i++) { core.TaskManager.process(); connection.processTurnPackets(); }
@@ -74,7 +79,10 @@ function actor(t, { base, current = base, id = KHALED }) {
     await send({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: options.indexOf(option) + 1 });
     return menu();
   }
-  return { player, inv: player.getInventory(), said, messages, talk, choose, task: () => player.getAttribute(TASK) };
+  function open() {
+    assert.ok(PM.emitNpcInteraction({ player, npc, npcId: id, clickType: 1, handled: false }));
+  }
+  return { player, npc, connection, open, menu, send, inv: player.getInventory(), said, messages, talk, choose, task: () => player.getAttribute(TASK) };
 }
 
 test("a task needs 49 Thieving, the player's own level: a boost doesn't help and a drain doesn't hurt", async (t) => {
@@ -156,7 +164,7 @@ test("permission checks and a later veto leave the stolen item alone", t => {
   const f = carrying(t), to = new core.Location(3200, 3200, 0);
   assert.equal(TeleportHandler.destinationAllowed(f.player, to), true);
   assert.equal(f.inv.getAmount(f.id), 1);
-  const veto = { plugin: "test", handler(event) { event.allow = false; } };
+  const veto = { pluginName: "test", handler(event) { event.allow = false; } };
   PM.canTeleportHooks.push(veto);
   try {
     assert.equal(TeleportHandler.destinationAllowed(f.player, to), false);
@@ -212,4 +220,161 @@ test("logout and disconnect forfeit the item, a called-off stop keeps it playabl
   assert.equal(g.inv.getAmount(g.id), 1);
   await g.talk();
   assert.ok(g.inv.getAmount(COINS) >= 500);
+});
+
+async function walkUp(f, packet) {
+  await f.connection.dispatch([packet]);
+  for (let i = 0; i < 14; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+    f.connection.processTurnPackets();
+    f.player.getMovementQueue().beginCycle();
+    f.player.getMovementQueue().process();
+    core.TaskManager.processWalkTo(f.player.getIndex());
+    f.player.resetUpdating();
+  }
+}
+
+test("native Talk-to walks up to Khaled and can deliver", async t => {
+  const f = carrying(t);
+  f.player.setLocation(new core.Location(1844, 3755, 0));
+  await walkUp(f, { type: "npc_option", index: f.npc.getIndex(), clickType: 1 });
+  assert.ok(f.player.getDialogueManager().isActive());
+  await f.menu();
+  assert.ok(f.inv.getAmount(COINS) >= 500);
+});
+
+test("native Pick-lock at the north drawer awards once", async t => {
+  const f = actor(t, { base: 60 });
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  f.inv.addItem(1523);
+  f.player.setLocation(new core.Location(1767, 3749, 0));
+  const click = { type: "object_option", id: 27771, x: 1767, y: 3750, clickType: 1 };
+  await walkUp(f, click);
+  assert.ok(activity.carriedArtefactId(f.player), f.messages.join("|"));
+  const earned = xp(f);
+  await walkUp(f, click);
+  assert.equal(xp(f), earned);
+});
+
+const xp = f => f.player.getSkillManager().getExperience(core.Skill.THIEVING);
+
+test("charging an alchemist's amulet rebuilds the pack and Khaled pays exactly once", async t => {
+  const f = carrying(t), original = f.inv.getItems()[0];
+  const empty = core.CacheDefinitions.getObjId("amulet_of_chemistry_imbued_uncharged");
+  const chemistry = core.CacheDefinitions.getObjId("amulet_of_chemistry");
+  f.inv.addItem(empty);
+  f.inv.addItem(chemistry);
+  await f.send({ type: "inventory_use_on", slot: 2, itemId: chemistry, target: { kind: "inventory", slot: 1, itemId: empty } });
+  await f.send({ type: "dialogue_amount", amount: 1 });
+  assert.equal(f.inv.getItems()[1].getMetaValue("alchemists-amulet:charges"), 10);
+  const pendant = f.inv.getItems()[0];
+  assert.notEqual(pendant, original);
+  assert.equal(pendant.getId(), f.id);
+  assert.equal(pendant.getAmount(), 1);
+  await f.talk();
+  const coins = f.inv.getAmount(COINS), paidXp = xp(f);
+  await f.talk();
+  assert.ok(coins >= 500 && coins <= 1000);
+  assert.equal(f.inv.getAmount(f.id), 0);
+  assert.equal(f.task() ?? null, null);
+  assert.equal(f.inv.getAmount(COINS), coins);
+  assert.equal(xp(f), paidXp);
+});
+
+test("a mid-talk inventory rebuild needs a fresh offer", async t => {
+  const f = carrying(t), before = xp(f);
+  f.open();
+  f.inv.setItems(f.inv.getCopiedItems());
+  await f.menu();
+  assert.equal(f.inv.getAmount(COINS), 0);
+  assert.equal(xp(f), before);
+  assert.equal(f.task().house, "North");
+  assert.equal(f.inv.getAmount(f.id), 1);
+  await f.talk();
+  assert.ok(f.inv.getAmount(COINS) >= 500);
+  assert.equal(f.inv.getAmount(f.id), 0);
+});
+
+test("a fresh offer rejects a duplicate, a bare replacement and an earlier run's clone", async t => {
+  const f = carrying(t), copy = f.inv.getItems()[0].clone();
+  f.inv.setItem(1, copy);
+  await f.talk();
+  assert.equal(f.inv.getAmount(COINS), 0);
+  f.inv.deleteAtSlot(1);
+  f.inv.setItem(0, new core.Item(f.id, 1));
+  await f.talk();
+  assert.equal(f.inv.getAmount(COINS), 0);
+  f.inv.deleteAtSlot(0);
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  activity.giveArtefact(f.player, f.id);
+  f.inv.setItem(0, copy);
+  await f.talk();
+  assert.equal(f.inv.getAmount(COINS), 0);
+});
+
+test("Khaled checks the offered slot, item, quantity and task before paying", async t => {
+  for (const change of ["swap", "replace", "remove", "different", "quantity", "task"]) {
+    const f = carrying(t), before = xp(f);
+    f.open();
+    assert.ok(f.player.getDialogueManager().isActive());
+    const slot = f.inv.getSlotForItemId(f.id);
+    if (change === "swap") f.inv.swap(slot, 4);
+    if (change === "replace") f.inv.setItem(slot, new core.Item(f.id, 1));
+    if (change === "remove") f.inv.deleteAtSlot(slot);
+    if (change === "different") f.inv.setItem(slot, new core.Item(core.ItemIdentifiers.STOLEN_CIRCLET, 1));
+    if (change === "quantity") f.inv.getItems()[slot].setAmount(2);
+    if (change === "task") activity.assignTask(f.player, activity.HOUSES[1]);
+    const held = f.inv.getAmount(f.id);
+    await f.menu();
+    assert.equal(f.inv.getAmount(COINS), 0, change);
+    assert.equal(f.inv.getAmount(f.id), held, change);
+    assert.equal(xp(f), before);
+    if (change === "swap") {
+      await f.talk();
+      assert.ok(f.inv.getAmount(COINS) >= 500);
+    }
+  }
+});
+
+test("full pack uses the freed slot once, a capped stack keeps the artefact", async t => {
+  for (const coins of [2147483647, 0, 1]) {
+    const f = carrying(t), before = xp(f);
+    if (coins) f.inv.addItem(COINS, coins);
+    for (let i = f.inv.getFreeSlots(); i > 0; i--) f.inv.addItem(1523);
+    assert.equal(f.inv.getFreeSlots(), 0);
+    await f.talk();
+    if (coins === 2147483647) {
+      assert.equal(f.inv.getAmount(f.id), 1);
+      assert.equal(xp(f), before);
+      assert.ok(f.task());
+      continue;
+    }
+    const paid = f.inv.getAmount(COINS), after = xp(f);
+    assert.ok(paid >= coins + 500 && paid <= coins + 1000);
+    assert.ok(after > before);
+    assert.equal(f.inv.getAmount(f.id), 0);
+    await f.talk();
+    assert.equal(xp(f), after);
+    assert.equal(f.inv.getAmount(COINS), paid);
+  }
+});
+
+test("invalid houses cannot trap the player in the reminder", async t => {
+  const f = actor(t, { base: 60 });
+  f.player.setAttribute(TASK, { house: "unknown" });
+  assert.deepEqual(await f.talk(), FIRST_MENU);
+});
+
+test("a blocked or dead player cannot take the drawer reward", t => {
+  for (const dead of [true, false]) {
+    const f = actor(t, { base: 60 }), before = xp(f);
+    activity.assignTask(f.player, activity.HOUSES[0]);
+    f.inv.addItem(1523);
+    if (dead) f.player.setHitpoints(0);
+    else f.player.getMovementQueue().setBlockMovement(true);
+    activity.pickLock({ player: f.player, objectId: 27771 });
+    assert.equal(activity.carriedArtefactId(f.player), 0);
+    assert.equal(xp(f), before);
+  }
 });

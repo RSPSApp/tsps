@@ -24,6 +24,7 @@ const { taken } = require("./Landing");
 const { holdSceneClicks } = require("../quests/QuestScenes");
 
 const GLIDER_MAP = 138;
+const MAIN_MODAL_OPEN = 2524;
 const PILOT_JOURNEY_VARP = 153;
 const PREVIOUS_DESTINATION_VARBIT = 9584;
 /** Feldip Hills' and Ape Atoll's pilots read these (as pilot_multinpc_var 9567) instead. */
@@ -120,6 +121,7 @@ class GliderTrip extends Task {
     this.landed = false;
     this.rememberPosition();
     const sender = player.getPacketSender();
+    sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
     sender.sendInterface(GLIDER_MAP);
     this.map = sender.getSubInterfaceAt(MAIN_MODAL);
     // Some sessions open only a logical interface. Keep the original absence as

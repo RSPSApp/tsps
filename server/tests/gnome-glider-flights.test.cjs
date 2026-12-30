@@ -432,3 +432,15 @@ for (const quick of [false, true]) {
     clear(f, "removed");
   });
 }
+
+for (const quick of [false, true]) {
+  test((quick ? "Quick" : "Map") + " sizes the main window immediately before opening 138", async t => {
+    const f = await dalbur(t, { quick });
+    const size = encodeWidgetRunScript(2524, [-1, -1]);
+    const open = encodeWidgetOpenSub(MAIN, 138, 0);
+    const index = f.packets.findIndex(([, p]) => p.equals(open));
+    assert.ok(index > 0);
+    assert.deepEqual(f.packets[index - 1], [f.packets[index][0], size]);
+    assert.equal(count(f, size), 1);
+  });
+}

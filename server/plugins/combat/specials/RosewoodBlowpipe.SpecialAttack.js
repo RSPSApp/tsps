@@ -2,8 +2,8 @@
  * Rapid Burst (https://oldschool.runescape.wiki/w/Rosewood_blowpipe): two darts in rapid succession for
  * 25% special energy, at ordinary accuracy and damage (since 22 July 2026). Both darts are spent, each
  * with its own Ava's roll. Ours: like the dragon knife's special, it needs two darts loaded.
- * rsprox 235/3858 (ticks 145, 233, 271, 288 and 336): sequence 13145, projectile 3486 starting at 32 and at 47,
- * and the dart's sound with a delay of 0 and of 15.
+ * rsprox 235/3858 (ticks 145, 233, 271, 288 and 336): sequence 13145, projectile 3486 starting at 32 and at 47
+ * (angle 15 and progress 105, the ordinary dart's), and the dart's sound with a delay of 0 and of 15.
  */
 module.exports = function registerRosewoodBlowpipeSpecialAttack(api) {
   const { Animation, CombatFactory, CombatPosition, CombatSpecial, ItemIdentifiers, Projectile, RangedCombatMethod, Sound, Sounds, WeaponProfiles } = api.core;
@@ -37,7 +37,7 @@ module.exports = function registerRosewoodBlowpipeSpecialAttack(api) {
       for (let dart = 0; dart < DARTS; dart++) {
         const wait = dart * DART_GAP;
         Projectile.createProjectile(player, target, SPECIAL_PROJECTILE, shot.delay + wait, end + wait, shot.startHeight, shot.endHeight)
-          .sendProjectile();
+          .withAngle(shot.angle).withProgress(shot.progress).sendProjectile();
         Sounds.sendSound(player, new Sound(DART_SOUND.getId(), DART_SOUND.getVolume(), wait, DART_SOUND.getLoopType()));
       }
     }

@@ -106,10 +106,11 @@ that are refused with the poisoned dart's line, which is not captured for them. 
 takes adamant darts only when the pipe is used on them; used on the pipe they are refused (the Wiki
 lists it as a bug; the refusal's words are not captured).
 
-Each plays its own attack: the rosewood's sequence 13144 is in rsprox 235/3858, the camphor's and
-ironwood's (13142, 13143) come from the cache's names.
+Each plays its own attack: the rosewood's sequence 13144 and its darts' arc (angle 15, progress 105)
+are in rsprox 235/3858; the camphor's and ironwood's sequences (13142, 13143) come from the cache's
+names, and their darts keep the style's arc.
 
 The rosewood's Rapid Burst (`RosewoodBlowpipe.SpecialAttack.js`) spends 25% energy and two darts
 for two hits, at ordinary accuracy and damage since 22 July 2026. It plays sequence 13145 and sends
-two projectiles 3486, starting at 32 and 47, with the dart's sound 2696 at 0 and 15 (rsprox 235/3858).
+two projectiles 3486 with the same arc, starting at 32 and 47, with the dart's sound 2696 at 0 and 15 (rsprox 235/3858).
 That it needs two loaded darts is inferred from the dragon knife's special.

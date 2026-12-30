@@ -99,8 +99,13 @@ function attack(t, player, special = false) {
     t.mock.method(core.Sounds, "sendSound", (_, sound) => sounds.push([sound.getId(), sound.getDelay()])),
     t.mock.method(Projectile, "createProjectile", (...args) => {
       shots.push(args[2]);
-      flights.push({ start: args[3], end: args[4] });
-      const shot = new Proxy({}, { get: () => () => shot });
+      const flight = { start: args[3], end: args[4], angle: 16, progress: 64 };
+      flights.push(flight);
+      const shot = {
+        withAngle: (angle) => { flight.angle = angle; return shot; },
+        withProgress: (progress) => { flight.progress = progress; return shot; },
+        sendProjectile: () => shot,
+      };
       return shot;
     }),
   ];
@@ -127,11 +132,12 @@ for (const [wood, level, accuracy, strength, best, dartStrength, sequence] of PI
     const bonuses = player.getBonusManager().getAttackBonus();
     assert.equal(bonuses[core.BonusManager.ATTACK_RANGE], accuracy);
     assert.equal(player.getBonusManager().getOtherBonus()[core.BonusManager.RANGED_STRENGTH], strength + dartStrength);
-    const { went, hits, shots } = attack(t, player);
+    const { went, hits, shots, flights } = attack(t, player);
     assert.equal(went, true);
     assert.equal(hits.length, 1);
     assert.deepEqual(shots, [core.Ammunition.getForItem(I[best]).getProjectileId()]);
     assert.deepEqual(player.animations, [sequence]);
+    assert.deepEqual([flights[0].angle, flights[0].progress], wood === "ROSEWOOD" ? [15, 105] : [16, 64], "the dart's arc");
     assert.equal(State.read(pipe).dartAmount, 99);
   });
 
@@ -194,7 +200,7 @@ test("Rapid Burst: two hits and two darts for 25% energy, at ordinary accuracy a
   assert.equal(hits.reduce((sum, hit) => sum + hit.getHits().length, 0), 2);
   // rsprox 235/3858: two projectiles 3486 from 32 and 47, the dart's sound at 0 and 15, nothing on the player.
   assert.deepEqual(shots, [3486, 3486]);
-  assert.deepEqual(flights.map((flight) => flight.start), [32, 47]);
+  assert.deepEqual(flights.map((flight) => [flight.start, flight.angle, flight.progress]), [[32, 15, 105], [47, 15, 105]]);
   assert.equal(flights[1].end - flights[0].end, 15);
   assert.deepEqual(sounds, [[2696, 0], [2696, 15]]);
   assert.deepEqual(player.animations, [13145]);

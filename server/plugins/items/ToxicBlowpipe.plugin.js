@@ -76,10 +76,10 @@ function initializePipes(api) {
     weapon: core.RangedWeapon.DRYGORE_BLOWPIPE, rejectsPoisonedDarts: true,
     pairs: [[I.DRYGORE_BLOWPIPE_EMPTY_, I.DRYGORE_BLOWPIPE]],
   };
-  const wooden = (wood, name, attack, strength, bestDart, attackAnimation, extra) => {
+  const wooden = (wood, name, attack, strength, bestDart, profile, extra) => {
     const [empty, charged] = [I[`${wood}_BLOWPIPE_EMPTY_`], I[`${wood}_BLOWPIPE`]];
     const darts = [...DART_RANGED_STRENGTHS].filter(([, power]) => power <= DART_RANGED_STRENGTHS.get(bestDart));
-    api.registerWeaponProfile({ itemIds: [charged], attackAnimation });
+    api.registerWeaponProfile({ itemIds: [charged], ...profile });
     return {
       name, scales: false, venom: false, attack, strength, bestDart, rejectsPoisonedDarts: true, ...extra,
       weapon: new core.RangedWeapon([charged, I[`${wood}_BLOWPIPE_2`]], darts.map(([dart]) => core.Ammunition[dart]), core.RangedWeaponType.BLOWPIPE),
@@ -90,9 +90,13 @@ function initializePipes(api) {
     toxic,
     drygore,
     // Wiki (Camphor blowpipe, bugs): adamant darts load by using the pipe on them; used on the pipe, they are refused.
-    wooden("CAMPHOR", "Camphor blowpipe", 12, 2, "ADAMANT_DART", 13142, { bestDartNeedsPipeUsed: true }),
-    wooden("IRONWOOD", "Ironwood blowpipe", 16, 4, "ADAMANT_DART", 13143),
-    wooden("ROSEWOOD", "Rosewood blowpipe", 22, 6, "RUNE_DART", 13144),
+    wooden("CAMPHOR", "Camphor blowpipe", 12, 2, "ADAMANT_DART", { attackAnimation: 13142 }, { bestDartNeedsPipeUsed: true }),
+    wooden("IRONWOOD", "Ironwood blowpipe", 16, 4, "ADAMANT_DART", { attackAnimation: 13143 }),
+    wooden("ROSEWOOD", "Rosewood blowpipe", 22, 6, "RUNE_DART", {
+      attackAnimation: 13144,
+      // The style's flight, but for the arc (rsprox 235/3858 t147 and t149; Rapid Burst's darts have it too).
+      projectiles: [{ delay: 32, lengthAdjustment: 0, stepMultiplier: 5, startHeight: 35.5, endHeight: 36.5, angle: 15, progress: 105 }],
+    }),
   ];
   pipeByItem.clear();
   for (const kind of PIPES) {
@@ -157,6 +161,8 @@ function dartShot(player, target, projectileId) {
     end: core.RangedCombatMethod.projectileEnd(shot, core.CombatPosition.edgeDistance(player, target)),
     startHeight: shot.startHeight,
     endHeight: shot.endHeight,
+    ...(shot.angle != null && { angle: shot.angle }),
+    ...(shot.progress != null && { progress: shot.progress }),
   };
 }
 
@@ -827,8 +833,10 @@ function combatMethod(special) {
         core.Projectile.createProjectile(character, target, ammo.getProjectileId(), 40, 60, 40, 35).sendProjectile();
       } else {
         const shot = dartShot(player, target, ammo.getProjectileId());
-        core.Projectile.createProjectile(character, target, shot.id, shot.delay, shot.end, shot.startHeight, shot.endHeight)
-          .sendProjectile();
+        const flight = core.Projectile.createProjectile(character, target, shot.id, shot.delay, shot.end, shot.startHeight, shot.endHeight);
+        if (shot.angle != null) flight.withAngle(shot.angle);
+        if (shot.progress != null) flight.withProgress(shot.progress);
+        flight.sendProjectile();
       }
       core.Sounds.sendSound(character, core.Sound.THROW_DART);
       if (this.special) {

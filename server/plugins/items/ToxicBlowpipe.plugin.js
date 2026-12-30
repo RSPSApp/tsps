@@ -55,12 +55,16 @@ const POISONED_DART_NAME = /\bdart\(p\+{0,2}\)$/i;
  * no poisoned darts; against players it is as slow as the toxic one (3 ticks on Rapid). Its passives
  * are DrygoreBlowpipe.plugin.js's. Loading, Check and the attack's packets are as the Raging Echoes
  * League's version of the pipe plays them (the same item there, without the burn).
+ * The camphor, ironwood and rosewood blowpipes (Wiki) hold darts alone too, up to `bestDart`, and each
+ * plays its own attack (rosewood's 13144: rsprox 235/3858; 13142 and 13143: the cache's camphor_ and
+ * ironwood_blowpipe_attack).
+ * The rosewood's Rapid Burst is RosewoodBlowpipe.SpecialAttack.js's.
  */
 let PIPES = null;
 /** Item id -> { kind, empty, charged }. */
 const pipeByItem = new Map();
 
-function initializePipes() {
+function initializePipes(api) {
   const I = core.ItemIdentifiers;
   const toxic = {
     name: "Toxic blowpipe", scales: true, venom: true, attack: 30, strength: 20,
@@ -72,7 +76,28 @@ function initializePipes() {
     weapon: core.RangedWeapon.DRYGORE_BLOWPIPE, rejectsPoisonedDarts: true,
     pairs: [[I.DRYGORE_BLOWPIPE_EMPTY_, I.DRYGORE_BLOWPIPE]],
   };
-  PIPES = [toxic, drygore];
+  const wooden = (wood, name, attack, strength, bestDart, profile, extra) => {
+    const [empty, charged] = [I[`${wood}_BLOWPIPE_EMPTY_`], I[`${wood}_BLOWPIPE`]];
+    const darts = [...DART_RANGED_STRENGTHS].filter(([, power]) => power <= DART_RANGED_STRENGTHS.get(bestDart));
+    api.registerWeaponProfile({ itemIds: [charged], ...profile });
+    return {
+      name, scales: false, venom: false, attack, strength, bestDart, rejectsPoisonedDarts: true, ...extra,
+      weapon: new core.RangedWeapon([charged, I[`${wood}_BLOWPIPE_2`]], darts.map(([dart]) => core.Ammunition[dart]), core.RangedWeaponType.BLOWPIPE),
+      pairs: [[empty, charged]],
+    };
+  };
+  PIPES = [
+    toxic,
+    drygore,
+    // Wiki (Camphor blowpipe, bugs): adamant darts load by using the pipe on them; used on the pipe, they are refused.
+    wooden("CAMPHOR", "Camphor blowpipe", 12, 2, "ADAMANT_DART", { attackAnimation: 13142 }, { bestDartNeedsPipeUsed: true }),
+    wooden("IRONWOOD", "Ironwood blowpipe", 16, 4, "ADAMANT_DART", { attackAnimation: 13143 }),
+    wooden("ROSEWOOD", "Rosewood blowpipe", 22, 6, "RUNE_DART", {
+      attackAnimation: 13144,
+      // The style's flight, but for the arc (rsprox 235/3858 t147 and t149; Rapid Burst's darts have it too).
+      projectiles: [{ delay: 32, lengthAdjustment: 0, stepMultiplier: 5, startHeight: 35.5, endHeight: 36.5, angle: 15, progress: 105 }],
+    }),
+  ];
   pipeByItem.clear();
   for (const kind of PIPES) {
     for (const [empty, charged] of kind.pairs) {
@@ -121,6 +146,11 @@ function isToxicBlowpipeDartId(itemId) {
   return [...DART_RANGED_STRENGTHS.keys()].some((name) => core.ItemIdentifiers[name] === Number(itemId));
 }
 
+/** Whether a pipe of this kind can fire the dart: any up to its best one (the strengths rise with the tier). */
+function firesDart(kind, itemId) {
+  return !kind.bestDart || getToxicBlowpipeDartStrength(itemId) <= DART_RANGED_STRENGTHS.get(kind.bestDart);
+}
+
 /** The ordinary attack's dart: the blowpipe's own profile, ending by the distance to the target's nearest tile. */
 function dartShot(player, target, projectileId) {
   const shot = core.WeaponProfiles.ranged(player).projectiles?.[0]
@@ -131,6 +161,8 @@ function dartShot(player, target, projectileId) {
     end: core.RangedCombatMethod.projectileEnd(shot, core.CombatPosition.edgeDistance(player, target)),
     startHeight: shot.startHeight,
     endHeight: shot.endHeight,
+    ...(shot.angle != null && { angle: shot.angle }),
+    ...(shot.progress != null && { progress: shot.progress }),
   };
 }
 
@@ -806,8 +838,10 @@ function combatMethod(special) {
         core.Projectile.createProjectile(character, target, ammo.getProjectileId(), 40, 60, 40, 35).sendProjectile();
       } else {
         const shot = dartShot(player, target, ammo.getProjectileId());
-        core.Projectile.createProjectile(character, target, shot.id, shot.delay, shot.end, shot.startHeight, shot.endHeight)
-          .sendProjectile();
+        const flight = core.Projectile.createProjectile(character, target, shot.id, shot.delay, shot.end, shot.startHeight, shot.endHeight);
+        if (shot.angle != null) flight.withAngle(shot.angle);
+        if (shot.progress != null) flight.withProgress(shot.progress);
+        flight.sendProjectile();
       }
       core.Sounds.sendSound(character, core.Sound.THROW_DART);
       if (this.special) {
@@ -948,8 +982,11 @@ function combatMethodResolverResolve(attacker) {
   if (!blowpipeItem || !isChargedBlowpipeItemId(blowpipeItem.getId())) {
     return null;
   }
-  if (player.isSpecialActivated?.() === true && player.getCombatSpecial?.()?.getId?.() === "toxic_blowpipe") {
-    return combatMethod(true);
+  if (player.isSpecialActivated?.() === true) {
+    const special = player.getCombatSpecial?.()?.getId?.();
+    if (special === "toxic_blowpipe") return combatMethod(true);
+    // Rapid Burst has its own method (RosewoodBlowpipe.SpecialAttack.js).
+    if (special === "rosewood_blowpipe") return null;
   }
   return combatMethod(false);
 }
@@ -984,6 +1021,12 @@ function itemOnItem(event) {
   }
   if (isToxicBlowpipeDartId(otherItemId)) {
     event.handled = true;
+    // Ours: a dart too good for the pipe is refused with the poisoned dart's line.
+    const wrongWay = kind.bestDartNeedsPipeUsed && !blowpipeOnLeft && otherItemId === core.ItemIdentifiers[kind.bestDart];
+    if (wrongWay || !firesDart(kind, otherItemId)) {
+      player.sendMessage(POISONED_DART_TEXT);
+      return;
+    }
     chargeDarts(player, blowpipeItem, blowpipeSlot, otherItem);
   }
 }
@@ -1004,7 +1047,7 @@ function fillCharges(event) {
   if (!item || !isToxicBlowpipeItemId(item.getId())) return;
   BlowpipeState.write(item, {
     scales: kindOf(item).scales ? TOXIC_BLOWPIPE_MAX_SCALES : 0,
-    dartId: core.ItemIdentifiers.DRAGON_DART,
+    dartId: core.ItemIdentifiers[kindOf(item).bestDart ?? "DRAGON_DART"],
     dartAmount: TOXIC_BLOWPIPE_MAX_DARTS,
   });
   event.handled = true;
@@ -1023,7 +1066,7 @@ module.exports = {
   register(api) {
     core = api.core;
     pluginApi = api;
-    initializePipes();
+    initializePipes(api);
     // The ornament changes appearance only. Native ranged-weapon and profile lookups
     // should see the corresponding charged or empty Toxic Blowpipe definition.
     core.ItemAliases.register(core.ItemIdentifiers.BLAZING_BLOWPIPE, core.ItemIdentifiers.TOXIC_BLOWPIPE);
@@ -1041,7 +1084,9 @@ module.exports = {
     api.onItemAction("Magic fang", { Dismantle: dismantleUnique });
     api.onItemAction("Serpentine visage", { Dismantle: dismantleUnique });
     api.onItemAction("Serpentine helm (uncharged)", { Dismantle: dismantleUnique });
-    api.onItemAction("Drygore blowpipe", { Check: checkBlowpipe, Unload: unloadBlowpipe });
+    for (const name of ["Drygore blowpipe", "Camphor blowpipe", "Ironwood blowpipe", "Rosewood blowpipe"]) {
+      api.onItemAction(name, { Check: checkBlowpipe, Unload: unloadBlowpipe });
+    }
     api.onItemAction("Toxic blowpipe", {
       Check: checkBlowpipe,
       Unload: unloadBlowpipe,

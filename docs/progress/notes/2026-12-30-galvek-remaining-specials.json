@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-30, Refs #8062 (branch fix/ds2-galvek-remaining-specials): Galvek throws his eight phase I fire bombs, binds without damage in phase IV, and moves from the bow to the west, the east and the middle of the ship between phases. The Lift, the Rope and the rematch now land inside the walkable deck (x 1626-1636, y 5711-5732); they landed behind terrain the player could not cross. From the Wiki and the cache; no public recording shows the fight. Chosen: the bombs' fuse and two southern rows, the bind's 8 ticks and his exact tiles (docs/galvek.md). Tests: galvek-specials, loc-teleports, quest-plugins. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
+    "server/plugins/world/data/loc-teleports.json",
+    "server/tests/galvek-specials.test.cjs",
+    "docs/galvek.md"
+  ]
+}

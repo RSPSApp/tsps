@@ -910,6 +910,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `KaruulmNotes` | KaruulmNotes | items | yes | Karuulm Slayer Dungeon: Search the seven stone chests for the old notes, Read them, and Combine all seven into the Mount Karuulm diary. (members only) |
 | `Keris` | Keris | items | yes | Gives the keris family extra damage against Kalphites and Scabarites, with a rare triple-damage hit, and Amascut's partisan its own boost and its higher stats in the Tombs of Amascut, and the sun partisan's Tombs of Amascut accuracy and kill heal. (members only) |
 | `KingsBarrage` | KingsBarrage | items | yes | The King's barrage crossbow: in Leagues VI, a second ice bolt that freezes, with a toggle. (members only) |
+| `KnightsNotes` | KnightsNotes | items | yes | Reading Knight's notes breaks the seal and shows Sir Gerry's message. (members only) |
 | `KourendTravelItems` | KourendTravelItems | items | yes | Adds Kharedst's memoirs, the Book of the Dead and Xeric's talisman teleports to Kourend, with charges and Wilderness limits. (members only) |
 | `LightSources` | LightSources | items | yes | Lets a tinderbox light unlit torches, candles and lanterns at the right Firemaking level, and lets lit torches, candles, candle, emerald and bug lanterns and mining helmets be put out again (not your last light in the dark). (members only) |
 | `Lightbearer` | Lightbearer | items | yes | Makes a worn Lightbearer ring restore special attack energy every 25 ticks instead of every 50. (members only) |
@@ -1111,6 +1112,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Barlak` | Barlak | npcs | yes | Barlak in Dorgesh-Kaan buys long and curved bones for Construction XP, and giant snail and tortoise shells. (members only) |
 | `Bartenders` | Bartenders | npcs | yes | Makes the Blue Moon Inn, Dancing Donkey, Sheared Ram and Dragon Inn bartenders take coins and hand over a beer or Greenman's ale, and the Dead Man's Chest bartender sell Grog and rum. |
 | `BasiliskKnights` | BasiliskKnights | npcs | yes | Basilisk Knight combat: walks into melee range, then melee or magic beside the player; magic from where it can't step closer, at the player's attack speed (4 ticks at the fastest), with the captured cast. The Basilisk Sentinel also throws an orb that encases a player who stands still in stone. (members only) |
+| `CabinBoy` | CabinBoy | npcs | yes | The cabin boy talks about the hypnotised girl once the player has an emerald lens. |
 | `Caique` | Caique | npcs | yes | Lets players pet the sitting caiques of Kastori and the Tlati Rainforest, which peck back for 1 damage with the captured animations. (members only) |
 | `CamdozaalGolems` | CamdozaalGolems | npcs | yes | Lets players Awaken golem rubble in the Ruins of Camdozaal into Flawed, Mind, Body or (members) Chaos golems, which disintegrate if left behind. |
 | `CandleSeller` | CandleSeller | npcs | yes | The Candle seller by the Lumbridge Swamp Caves sells a lit candle for 1,000 coins through his Talk-to dialogue. (members only) |
@@ -1120,6 +1122,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CharosVillagers` | CharosVillagers | npcs | yes | Canifis villagers react to a player wearing a Ring of Charos(a). |
 | `CivilianCats` | CivilianCats | npcs | yes | West Ardougne civilians buy adult, overgrown, wily, lazy and hell cats for 100 Death runes (200 after the Ardougne easy diary) when the cat is used on them; Talk-to offers the price. (members only) |
 | `CustodianStalkers` | CustodianStalkers | npcs | yes | Custodian stalkers stomp spores at 20% health: a magic attack that hits for 5 and makes the player bleed. (members only) |
+| `DampEggs` | DampEggs | npcs | yes | Offering a damp egg to Koanee and Lauretta at the Ruins of Unkah or to Marla at the Darkfrost camp. |
 | `DarkmeyerFrank` | DarkmeyerFrank | npcs | yes | Lets players pet Frank, the bloodveld of Darkmeyer. (members only) |
 | `DarkmeyerWerewolves` | DarkmeyerWerewolves | npcs | yes | Darkmeyer's werewolves: the meat-shop and Crypt talks, and Lord Myrmel's guard who sells garlic cocktails after The Blood Moon Rises. (members only) |
 | `DemonicGorillas` | DemonicGorillas | npcs | yes | Adds the Crash Site Cavern's demonic and tortured gorillas: style changes after misses, protection prayers, boulders and anti-safespot rules. (members only) |
@@ -1143,6 +1146,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GeDecanters` | GeDecanters | npcs | yes | Adds the Grand Exchange decanting service, which swaps potion doses between vials in a player's inventory for a fee. (members only) |
 | `GelatinnothMother` | GelatinnothMother | npcs | yes | The Gelatinnoth Mother (Recipe for Disaster, Nightmare Zone): her 18-second colour cycle, damage only from the colour's weakness, and her paired ranged and magic attack. (members only) |
 | `Gertrude` | Gertrude | npcs | yes | Lets players buy another kitten from Gertrude after her quest for 100 coins, of a random colour, or of their choice while wearing an activated Ring of Charos. (members only) |
+| `GhostspeakTalks` | GhostspeakTalks | npcs | yes | Larran and Raulyn speak plainly to a player who understands ghosts (ghostspeak amulet or Morytania legs 2+). |
 | `Goraks` | Goraks | npcs | yes | Gorak drops from the player's saved Gorak Plane kill and action hold; their melee ignores protection prayers and drains a random stat. (members only) |
 | `GracesGracefulClothing` | GracesGracefulClothing | npcs | yes | Grace's Graceful Clothing on the cache's shop interface: graceful for marks of grace, and for coins once the whole outfit is in the collection log. (members only) |
 | `Gryphons` | Gryphons | npcs | yes | Ordinary gryphons' knockback (and Troubled Tortugans' lair Gryphon's): every few attacks a player under 30 kg equipped is thrown up to 3 tiles and hurt; a heavier one leaves the gryphon stunned, and clicking it then shoves it back for an attack free of attack delay. The dire gryphon's needs 40 kg and throws whoever doesn't click it in time, and its melee is far worse without a tortugan shield. (members only) |
@@ -1161,6 +1165,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LouieLegs` | LouieLegs | npcs | yes | Louie Legs in Al Kharid takes an acorn and bones (Talk-to) for corrupted platelegs and a corrupted plateskirt together, from his transcript's claim. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Plays the Lumbridge Guide's live dialogue and answers its conditions: first or later greeting, owed experience, and the Amulet of the Eye recovery. |
+| `Lutwidge` | Lutwidge | npcs | yes | Showing Lutwidge the moonfly scroll starts his talk about the poem. |
 | `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence; dust devils and choke devils against Ranged defence. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, unlock Halloween skins and demonic red skin; new accounts see it at creation. |
 | `Makeover` | Makeover | npcs | yes | Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel. |
@@ -1180,6 +1185,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `NpcErrands` | NpcErrands | npcs | yes | Arnold's cabbage, Camarst's beer and Franklin's iron sheet sales. |
 | `NpcRivalries` | NpcRivalries | npcs | yes | Makes opposing NPC factions, such as Shayzien soldiers against lizardmen and the God Wars armies, hunt and fight each other. (members only) |
 | `NpcSpawns` | NpcSpawns | npcs | yes | Registers the NPC spawn list and the map editor's custom spawn patch as definition sources. |
+| `OddOldMan` | OddOldMan | npcs | yes | The Odd Old Man exchanges giantsoul amulets for 30 noted big bones each. |
 | `Odovacar` | Odovacar | npcs | yes | Odovacar, Tarn's Lair's travelling banker: 100 coins for the bank or the collection box. (members only) |
 | `Osten` | Osten | npcs | yes | Lets Osten recolour graceful pieces to the Kourend house colours for 15 marks of grace each, after each house's quest, and revert them for free. (members only) |
 | `Patchy` | Patchy | npcs | yes | Patchy's sewing interface on Mos Le'Harmless: Sew and Talk-to open it, Confirm sews the picked costume piece for 500 coins, and a sewn piece used on him is separated for 600. (members only) |

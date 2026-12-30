@@ -14,6 +14,7 @@
  * on reaching the wheat that is its 6, 8 and 10. The XP comes as the push starts. The two-tile
  * step assumes the wheat is one tile thick; a dense hedge simply takes another push.
  */
+const Movement = require("./Movement.ImpetuousImpulses");
 const TIERS = [
   { ticks: 5, animation: "ii_human_walk_thru_wheat_fast", xp: 4, message: "You use your strength to push through the wheat in the most efficient fashion." },
   { ticks: 7, animation: "ii_human_walk_thru_wheat_mid_speed", xp: 2, message: "You use your strength to push through the wheat." },
@@ -62,7 +63,7 @@ const facing = (dx, dy) => (dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2);
 
 function pushThrough({ player, object, random = Math.random }) {
   const movement = player.getMovementQueue();
-  if (pushes.has(player) || movement.isMovementBlocked()) return true;
+  if (!Movement.canStart(player)) return true;
   const from = player.getLocation().clone();
   const to = destination(from, object);
   if (!to) return true;
@@ -88,13 +89,13 @@ function pushThrough({ player, object, random = Math.random }) {
 function holdForSlide(player, to, slide, ticks) {
   let tick = 0;
   return new (class extends core.Task {
-    constructor() { super(1, player, false); }
+    constructor() { super(1, player, false); this.hold = Movement.hold(player, this, slide); }
     execute() {
       tick++;
       // The slide goes out once; the client plays it through on its own.
       if (player.getForceMovement() === slide) player.setForceMovement(null);
       // Dead, or teleported away mid-push: whatever moved them owns the animation now.
-      if (player.getHitpoints() <= 0 || !player.getLocation().equals(to)) {
+      if (!this.hold.current() || !player.getLocation().equals(to)) {
         this.stop();
         return;
       }
@@ -105,8 +106,7 @@ function holdForSlide(player, to, slide, ticks) {
     stop() {
       if (pushes.get(player) === this) {
         pushes.delete(player);
-        player.getMovementQueue().setBlockMovement(false);
-        if (player.getForceMovement() === slide) player.setForceMovement(null);
+        this.hold.release();
       }
       super.stop();
     }

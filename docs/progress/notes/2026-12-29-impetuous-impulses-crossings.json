@@ -1,0 +1,16 @@
+{
+  "item": "Minigames/Impetuous Impulses",
+  "note": "2026-12-29, branch fix/impetuous-impulses-part2-rsprox-parity: Release only the crop circle or wheat push movement hold on interruption, logout or shutdown. Keep later movement intact. See server/tests/impetuous-impulses-crossings.test.cjs. No new recording claim.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-requirement-rules",
+        "notes": "Local safeguard only. Release only the crop circle or wheat push movement hold on interruption, logout or shutdown. Keep later movement intact. See server/tests/impetuous-impulses-crossings.test.cjs. No new recording claim."
+      },
+      {
+        "id": "arena-mechanics-and-cleanup",
+        "notes": "Local safeguard only. Release only the crop circle or wheat push movement hold on interruption, logout or shutdown. Keep later movement intact. See server/tests/impetuous-impulses-crossings.test.cjs. No new recording claim."
+      }
+    ]
+  }
+}

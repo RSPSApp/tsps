@@ -15,6 +15,7 @@ type PendingMultiChatboxPrompt = {
   pluginName: string;
   title: string;
   options: MultiChatboxPromptOption[];
+  mount?: PluginInterfaceActionClickEvent["clickedMount"];
   expiresAt: number;
   beforeSelect?: (optionIndex: number) => boolean;
 };
@@ -22,6 +23,7 @@ type PendingMultiChatboxPrompt = {
 export class MultiChatboxPrompt {
   private static pendingPrompts = new WeakMap<any, PendingMultiChatboxPrompt>();
   private static readonly INTERFACE_ID = 219;
+  private static readonly CHATBOX_TARGET = (162 << 16) | 568;
   /** Option n is picked with a resume (dialogue_continue) on this widget, childIndex n. */
   public static readonly OPTIONS_WIDGET_ID = (219 << 16) | 1;
   private static readonly PROMPT_TTL_MS = 10 * 60_000;
@@ -94,6 +96,7 @@ export class MultiChatboxPrompt {
     const sender = player.getPacketSender();
     sender.sendInterfaceScript(2379);
     sender.sendChatboxInterface(MultiChatboxPrompt.INTERFACE_ID, true);
+    const mount = sender.getSubInterfaceAt?.(MultiChatboxPrompt.CHATBOX_TARGET);
     sender.sendClientScript(58, title, options.map((option) => option.text).join("|"));
     sender.sendInterfaceFlagsRange(
       MultiChatboxPrompt.OPTIONS_WIDGET_ID,
@@ -106,6 +109,7 @@ export class MultiChatboxPrompt {
       pluginName,
       title,
       options,
+      mount,
       beforeSelect,
       expiresAt: Date.now() + MultiChatboxPrompt.PROMPT_TTL_MS,
     });
@@ -131,9 +135,12 @@ export class MultiChatboxPrompt {
   private static ownedPrompt(player: any): PendingMultiChatboxPrompt | null {
     const pending = MultiChatboxPrompt.pendingPrompts.get(player);
     if (!pending) return null;
+    const sender = player.getPacketSender?.();
     if (!Number.isInteger(pending.expiresAt) || pending.expiresAt < Date.now()
       || player.getDialogueManager?.()?.isActive?.()
-      || !player.getPacketSender?.()?.isChatboxInterface?.(MultiChatboxPrompt.INTERFACE_ID)) {
+      || !sender?.isChatboxInterface?.(MultiChatboxPrompt.INTERFACE_ID)
+      // Another owner can replace the chatbox without changing its group.
+      || (pending.mount && sender.getSubInterfaceAt?.(MultiChatboxPrompt.CHATBOX_TARGET) !== pending.mount)) {
       MultiChatboxPrompt.pendingPrompts.delete(player);
       return null;
     }
@@ -153,6 +160,10 @@ export class MultiChatboxPrompt {
     ) {
       return false;
     }
+
+    // A previous answer in this batch may already have opened the next page.
+    // Direct dispatch has no queued metadata. A queued click with no mount carries null.
+    if (event.clickedMount !== undefined && pending.mount && event.clickedMount !== pending.mount) return true;
 
     const optionNumber = typeof event.slot === "number" && Number.isInteger(event.slot)
       ? event.slot

@@ -10,6 +10,7 @@
  * is drawn up by the portal two ticks after that and lands in Puro-Puro eleven ticks after the
  * step. The portal's sound comes with it, heard by anyone near the circle.
  */
+const Movement = require("./Movement.ImpetuousImpulses");
 const ENTRY_ATTRIBUTE = "impetuous-impulses:entry-field";
 const DEFAULT_FIELD = [2427, 4446, 0];
 const HUNTER_LEVEL = 17;
@@ -41,6 +42,7 @@ function enterCropCircle({ player, object }) {
     player.sendMessage(`You need a Hunter level of ${HUNTER_LEVEL} to enter Puro-Puro.`);
     return true;
   }
+  if (!Movement.canStart(player)) return true;
   const at = object.getLocation();
   player.setAttribute(ENTRY_ATTRIBUTE, [at.getX(), at.getY(), at.getZ()]);
   playEntry(player, at.clone());
@@ -50,18 +52,17 @@ function enterCropCircle({ player, object }) {
 /** Walks the player onto the circle and teleports them, held still until they land. */
 function playEntry(player, centre) {
   const movement = player.getMovementQueue();
-  if (movement.isMovementBlocked()) return;
   movement.setBlockMovement(true).reset();
   player.setPositionToFace(centre);
   const start = player.getLocation().clone();
   let tick = 0;
   core.TaskManager.submit(new (class extends core.Task {
-    constructor() { super(1, player, false); }
+    constructor() { super(1, player, false); this.hold = Movement.hold(player, this); }
     execute() {
       tick++;
       const at = player.getLocation();
       // Dead, gone, or moved somewhere else by something else.
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || !(at.equals(start) || at.equals(centre))) {
+      if (!this.hold.current() || !(at.equals(start) || at.equals(centre))) {
         this.stop();
         return;
       }
@@ -81,7 +82,7 @@ function playEntry(player, centre) {
       }
     }
     stop() {
-      movement.setBlockMovement(false);
+      this.hold.release();
       super.stop();
     }
   })());
@@ -122,6 +123,7 @@ function portalOption(event) {
 
 function registerEntry(api) {
   init(api);
+  Movement.register(api);
   // By id: other crop circles share the name, and "Portal" is everywhere.
   const O = core.ObjectIdentifiers;
   api.onObjectClick([O.CENTRE_OF_CROP_CIRCLE_2, O.CENTRE_OF_CROP_CIRCLE], 1, enterCropCircle);

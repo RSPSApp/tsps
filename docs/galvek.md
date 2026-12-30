@@ -41,10 +41,25 @@ timing; the Wiki only says "a few ticks later"). He launches the fireball and th
   7878, a tile a tick, 7879 at the end). While a wall is crossing, his next water special is a
   fireball instead.
 
-## Not done yet
+- **Fire bombs** (phase I): eight `Fire trap` locs (32378), thrown with `galvek_fire_proj` (1495) and going up with
+  `galvek_boom` (1467). The Wiki: they are "always placed in the same position", "cover a 3x3 radius", and go up after
+  a set time, when a player comes within one tile, or when he is forced into the next phase, for "up to your max health
+  in damage". **The tiles** (columns 1627 and 1633, rows 5730, 5726, 5722 and 5718) are measured from the Wiki's picture
+  *Dragon Slayer II - Galvek's fire traps* against the deck's floor locs: it shows the two northern rows (one of its four
+  bombs less certainly), and the two southern rows repeat their spacing. **Ours:** the 20-tick fuse, and the hit being
+  always the player's maximum Hitpoints.
+- **Earth** (phase IV): `galvek_earth_proj` (1493), then 1494 where it lands. It binds a player still on that tile and
+  does no damage (Wiki: "no actual damage", avoided by moving one square). **Ours:** the bind lasts 8 ticks; the Wiki
+  says "several seconds".
 
-These have no source for the values they need (#8062):
+## The deck and his places on it
 
-- the phase I fire bombs (the Wiki gives no tiles or fuse);
-- the phase IV earth attack's bind (the Wiki says "several seconds"); it still deals 30 damage;
-- his moves to the west, east and middle of the ship.
+The cache's terrain blocks rows 5710 and 5733 of the deck, so the player fights in a pen of 11 by 22 tiles, x 1626 to
+1636 and y 5711 to 5732. The Lift, the Rope and the rematch all land at 1631,5730, inside it. They used to land north
+of row 5733, from where the rest of the deck could not be walked to.
+
+The Wiki has him at the bow, then the west side, the east side and the middle of the ship, in melee range each time.
+**Ours:** the exact tiles, set so that his 7x7 touches the pen: 1628,5733 (bow), 1619,5718 (west), 1637,5718 (east) and
+1628,5718 (middle). He leaves with `galvek_grounded_disappear` (7909, 3 ticks) or `galvek_flight_disappear`
+(7906, 2 ticks) and arrives with `galvek_flight_reappear` (7907) or `galvek_grounded_land` (7908), launching nothing
+until he has landed.

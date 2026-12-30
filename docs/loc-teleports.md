@@ -532,6 +532,11 @@ to too); each row says where its landing, animation and ticks come from.
   Fire's Rope (30234), two of the Ice Troll Caves' three Cave openings (21597, 21599), Trollweiss
   Mountain's Tunnels (5011, 5013), the Lizardman Temple's Strange hole (34422), and ladders and stairs under
   Yanille (15657), Sophanem (20356, 20357), the Ice Queen's Lair (17385) and the Abandoned Mine (4968).
+- **The Ardougne Sewers' ladder** (17385 at 2632,9694), added on 2026-12-29, led nowhere while the manhole above it was
+  closed: Ladders looks for something to climb down above it, and a closed manhole only has Open. Each side lands on the
+  player's own tile 6400 to the south, as Shortest Path has it from the north and as the recorded way down does (rsprox
+  1625, revision 226, tick 1668). The planner's corrections took Shortest Path's row out because the ladder did nothing;
+  it is back.
 - **Areas nobody could walk into**: the Kurask Lair (60202, 60203), Minotaurs' Rest Cave (60173, 60174),
   Sunbleak Cave (60129, 60144), and the cave between the Wrath Altar's island and the Myths' Guild (31606,
   31807). The Wiki pins both ends; the landings are the walkable tiles in front of them.

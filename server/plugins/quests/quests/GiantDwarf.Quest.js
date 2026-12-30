@@ -776,7 +776,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return VELDABAN_AGAIN_VARIANT;
     }
     if (npcId === BLASIDAR_NPC_ID) {
-      if (stage >= STAGE_COMPLETE || stage < STAGE_STARTED) return null;
+      if (stage >= STAGE_COMPLETE) return { page: "Blasidar the sculptor", variant: "standard-dialogue-after-the-giant-dwarf" };
+      if (stage < STAGE_STARTED) return BLASIDAR_START_VARIANT;
       if (stage >= STAGE_CONSORTIUM) return BLASIDAR_AGAIN_VARIANT;
       if (stage >= STAGE_ITEMS) {
         return modelState(player) === MODEL_ALL ? BLASIDAR_AFTER_ITEMS_VARIANT : BLASIDAR_ITEMS_VARIANT;

@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Tree Gnome Village",
+  "note": "2026-12-30, branch fix/g17-after-quest-talks-a. After the quest, King Bolren now greets the player with his after-quest talk and takes the subsequent variant on later talks, instead of repeating the first after-quest talk. Wiki evidence (Transcript:King Bolren); no recording checked. Verified by server/tests/tree-gnome-village-bolren-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TreeGnomeVillage.Quest.js",
+    "server/tests/tree-gnome-village-bolren-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:King Bolren (Wiki) has the after-quest and subsequent after-quest talks. The lost-amulet replacement was already answered by this plugin."
+      }
+    ]
+  }
+}

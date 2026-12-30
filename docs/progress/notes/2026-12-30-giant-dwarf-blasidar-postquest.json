@@ -1,0 +1,18 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-30, branch fix/g17-after-quest-talks-a. Blasidar the sculptor now talks about the new statue only after the quest, and opens his commission talk before it starts, instead of playing the after-quest lines at every stage. Wiki evidence (Transcript:Blasidar the sculptor); no recording checked. Verified by server/tests/giant-dwarf-blasidar-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GiantDwarf.Quest.js",
+    "server/tests/giant-dwarf-blasidar-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Blasidar the sculptor (Wiki) has the after-the-giant-dwarf standard dialogue."
+      }
+    ]
+  }
+}

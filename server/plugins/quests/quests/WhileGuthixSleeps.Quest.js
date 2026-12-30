@@ -123,6 +123,10 @@ module.exports = function registerWhileGuthixSleeps(api) {
     if(val(player,SHIRT_ATTRIBUTE)&&!held(player,DIRTY_SHIRT))give(player,DIRTY_SHIRT);
     play(player,npcId,val(player,SHIRT_ATTRIBUTE)?'monitoring-movario-talking-to-the-khazard-launderer-talking-to-the-khazard-launderer-again':'monitoring-movario-talking-to-the-khazard-launderer');return true;
   }
+  function harrallak({player,npcId}) {
+    if(stage(player)<900)return false;
+    startTranscript(api,player,npcId,'Harrallak Menarous','after-completing-while-guthix-sleeps');return true;
+  }
   function hunter({player,npcId}) {
     if(npcId!==HUNTER||stage(player)<40||stage(player)>=200)return false;
     play(player,npcId,held(player,UNCONSCIOUS_BROAV)?'monitoring-movario-talking-to-the-hunting-expert-with-a-broav':'monitoring-movario-talking-to-the-hunting-expert');return true;
@@ -270,6 +274,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   api.onNpcInteraction('Thaerisk',{'Talk-to':thaerisk});
   api.onNpcInteraction('Khazard Launderer',{'Talk-to':launderer});
   api.onNpcInteraction('Hunting expert',{'Talk-to':hunter});
+  api.onNpcInteraction('Harrallak Menarous',{'Talk-to':harrallak});
   api.onObjectInteraction('Ladder',{'Climb-up':ladder,'Climb-down':ladder});
   api.onObjectInteraction('Broken table',{Search:table});
   api.onObjectInteraction('Trapdoor table',{Open:table});

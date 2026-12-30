@@ -48,6 +48,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
   const TRACKER_STATE_ATTRIBUTE = "tree-gnome-village:trackers";
   /** Bolren has taken the orbs for the ceremony (live takes them as the chant box opens); kept so a cut-off ceremony can finish. */
   const ORBS_GIVEN_ATTRIBUTE = "tree-gnome-village:orbs-given";
+  const BOLREN_POSTQUEST_ATTRIBUTE = "tree-gnome-village:bolren-postquest-talked";
   const BALLISTA_COORDINATE_ATTRIBUTE = "tree-gnome-village:ballista-coordinate";
 
   const BALLISTA_OBJECT_ID = 2181;
@@ -560,6 +561,16 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
       }
       if (KHAZARD_WARLORD_NPC_IDS.has(npcId)) {
         return { page: "Khazard warlord", variant: "after-killing-him-in-tree-gnome-village" };
+      }
+      if (npcId === KING_BOLREN_NPC_ID) {
+        const talked = player.getAttribute(BOLREN_POSTQUEST_ATTRIBUTE) === true;
+        player.setAttribute(BOLREN_POSTQUEST_ATTRIBUTE, true);
+        return {
+          page: "King Bolren",
+          variant: talked
+            ? "standard-dialogue-after-tree-gnome-village-subsequent-dialogue"
+            : "standard-dialogue-after-tree-gnome-village",
+        };
       }
       return null;
     }

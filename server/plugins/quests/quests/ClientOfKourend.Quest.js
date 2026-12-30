@@ -653,6 +653,10 @@ module.exports = function registerClientOfKourendQuest(api) {
     return request.started === true;
   };
 
+  // Every quest started but not all complete matches no branch on either page:
+  // both transcripts have no line for that state, so the chat ends after the
+  // question, as live's dialogue data (the dump) does. That fall-through is
+  // deliberate; the rumours test pins it for both landlords.
   function rumourCondition({ player, npcId, text }) {
     if (!RUMOUR_NPC_IDS.has(npcId)) return null;
     if (text === "If all quests above have been completed:") {

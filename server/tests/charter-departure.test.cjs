@@ -177,7 +177,33 @@ for (const phase of ["map", "fare"]) {
 }
 
 const deck = () => new h.core.Location(2674, 3141, 1);
-for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", "creation", "window", "fade out", "fade in", "logout"]) {
+for (const menu of ["Amulet of glory", "creation menu", "dialogue"]) {
+  test("paid charter lands after opening the " + menu, async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    if (menu === "Amulet of glory") {
+      p.getInventory().adds(1712, 1);
+      await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: 1, itemId: 1712, option: "Rub", optionIndex: 4 }]);
+      f.connection.processTurnPackets();
+      assert.match(h.MultiChatboxPrompt.getPending(p)?.title, /teleport/i);
+    } else if (menu === "creation menu") {
+      out.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} }));
+      assert.ok(p.getCreationMenu());
+    } else {
+      p.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder()
+        .add(new h.core.OptionDialogue(0, { executeOption() {} }, "Yes.", "No.")));
+      assert.ok(p.getDialogueManager().isAwaitingAnswer());
+    }
+    h.ticks(f, 8);
+    assert.equal(p.getInventory().getAmount(COINS), 600);
+    const tile = p.getLocation();
+    assert.deepEqual([tile.getX(), tile.getY(), tile.getZ()], [2674, 3141, 1]);
+    assert.equal(out.getVarbit(12393), 0);
+    assert.equal(out.getSubInterfaceAt(FADE), undefined);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", "window", "fade out", "fade in", "logout"]) {
   test("paid charter respects " + cover, async (t) => {
     const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
     h.tick(f);
@@ -190,7 +216,6 @@ for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", 
       case "modal": out.setBusyModal(true); break;
       case "busy": out.sendVarbit(12393, 1); break;
       case "movement": p.getMovementQueue().setBlockMovement(true); break;
-      case "creation": out.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} })); target = CHAT; break;
       case "window": out.sendInterface(94); target = MAIN; break;
       case "fade in": h.ticks(f, 3); // fall through
       case "fade out": out.sendSubInterface(FADE, 174, 1); target = FADE; break;
@@ -200,13 +225,12 @@ for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", 
     if (target) assert.ok(mount);
     h.ticks(f, 8);
     if (target) assert.equal(out.getSubInterfaceAt(target), mount);
-    if (cover === "creation") assert.ok(p.getCreationMenu());
     if (["bank", "modal", "busy"].includes(cover)) {
       assert.equal(out.getBusyWrites(), writes);
       assert.equal(out.getVarbit(12393), 1);
     }
     if (cover === "movement") assert.ok(p.getMovementQueue().isMovementBlocked());
-    if (cover === "force" || cover === "displaced" || cover === "creation") {
+    if (cover === "force" || cover === "displaced") {
       assert.equal(p.getLocation().getZ(), 0);
       assert.equal(out.getVarbit(12393), 0);
       assert.equal(out.getSubInterfaceAt(FADE), undefined);

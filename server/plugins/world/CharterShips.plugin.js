@@ -17,7 +17,7 @@
  *   171 and fades out; the minimap goes a tick later, the player lands on the ship's deck (the
  *   row's port_coord) on the third tick, the screen fades back in on the fourth and the overlay
  *   closes on the sixth. The gangplank (Ladders) takes them ashore.
- * - Death, forced movement, another teleport or a new unanswered menu can interrupt a paid trip. A dying passenger
+ * - Death, forced movement or another teleport can interrupt a paid trip. A dying passenger
  *   stays where they fell and keeps the death's movement lock. Ours, as on the ferries: whoever
  *   leaves on the way (a logout, a lost connection, a server stop) has paid, and is on the deck
  *   when they come back.
@@ -422,12 +422,9 @@ function setPreviousDestination(player, destination) {
   setVarbit(player, PREVIOUS_DESTINATION_VARBIT, destination.id);
 }
 
-// moveTo closes unanswered questions, including make-X. A new question owns the
-// player just as a forced move does. Never take it along or recreate its mount.
 function aboard(player, voyage) {
   return !taken(player) && !player.getForceMovement() && isThere(player, { from: voyage.origin })
-    && voyage.casts === player.getTeleportStarts() && !player.getCreationMenu()
-    && !player.getDialogueManager().isAwaitingAnswer() && !core.MultiChatboxPrompt.getPending(player);
+    && voyage.casts === player.getTeleportStarts();
 }
 
 function releaseVoyage(player, voyage) {

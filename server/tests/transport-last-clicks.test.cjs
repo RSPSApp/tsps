@@ -267,8 +267,10 @@ async function click(f, trip, before = () => {}) {
     clicks++;
     if (!line && picks.length) { await f.connection.dispatch([picks.shift()()]); h.tick(f); continue; }
     if (line?.who !== "menu") { if (line) await h.continueLine(f); else h.tick(f); continue; }
+    const prompt = h.MultiChatboxPrompt.getPending(f.player);
+    if (!prompt) break; // The state change in before() can close the menu immediately.
     const wanted = picks.shift();
-    const option = h.MultiChatboxPrompt.getPending(f.player).options.find((text) => typeof wanted === "string" ? text === wanted : wanted?.test(text));
+    const option = prompt.options.find((text) => typeof wanted === "string" ? text === wanted : wanted?.test(text));
     assert.ok(option, `${wanted} in ${line.text}`);
     await h.choose(f, option);
   }

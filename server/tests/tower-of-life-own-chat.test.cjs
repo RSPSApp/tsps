@@ -96,8 +96,10 @@ for (const [name, scene] of Object.entries(ALL_SCENES)) {
         assert.equal(h.stage(f), scene.stage, label);
         assert.deepEqual(sent, [], label);
         assert.deepEqual(tileOf(f), at[0] >= COPIES ? WAY_OUT : at, label);
-        assertLetGo(f, left, label);
-        await answer(f, left, label);
+        // A scene that had them in its copy teleports them out, and a teleport closes an unanswered menu; the rest stays.
+        const kept = at[0] >= COPIES && left[0] === MENU ? LOSSES.closed.left : left;
+        assertLetGo(f, kept, label);
+        await answer(f, kept, label);
         done(f);
       }
       assert.ok(tried > 0);

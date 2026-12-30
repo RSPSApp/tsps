@@ -482,6 +482,10 @@ function withdrawCoins(player, amount) {
 
 // --- The foreman's fee, through his transcript.
 
+function wearingCharm(player) {
+  return equipped(player, core.Equipment.RING_SLOT) === core.ItemIdentifiers.RING_OF_CHAROS_A_;
+}
+
 function foremanCondition({ player, npcId, text, stepId }) {
   if (npcId !== core.NpcIdentifiers.BLAST_FURNACE_FOREMAN) return null;
   const level = player.getSkillManager().getMaxLevel(core.Skill.SMITHING);
@@ -492,8 +496,7 @@ function foremanCondition({ player, npcId, text, stepId }) {
     "If the player has fewer than 2,500 coins on them:": coins(player) < FOREMAN_FEE,
     "If the player has 2,500 or more coins on them:": coins(player) >= FOREMAN_FEE,
     "If the player does not have enough coins:": coins(player) < fee,
-    "If the player is wearing the Ring of Charos(a):":
-      equipped(player, core.Equipment.RING_SLOT) === core.ItemIdentifiers.RING_OF_CHAROS_A_,
+    "If the player is wearing the Ring of Charos(a):": wearingCharm(player),
     // Chromium ingots (The Giant Dwarf's sequel content) are not in this server.
     "If the player has discovered how to smith chromium ingots:": false,
   };
@@ -504,8 +507,15 @@ function foremanCondition({ player, npcId, text, stepId }) {
 function foremanPaid(request) {
   const { player, npcId, text } = request;
   if (npcId !== core.NpcIdentifiers.BLAST_FURNACE_FOREMAN || !String(text).startsWith(FOREMAN_OK_LINE)) return;
-  const fee = text.includes("four humans") ? CHARM_FEE : FOREMAN_FEE;
-  if (coins(player) < fee) return;
+  // Playback builds several lines at once. Charge only when the permit line is reached.
+  request.before = () => collectFee(player, text.includes("four humans"));
+}
+
+function collectFee(player, charm) {
+  const fee = charm ? CHARM_FEE : FOREMAN_FEE;
+  if (freeSmithing(player)) return statement(player, "You no longer need to pay the foreman.");
+  if (charm && !wearingCharm(player)) return statement(player, "You are no longer wearing the ring of charos (a).");
+  if (coins(player) < fee) return statement(player, "You don't have enough coins.");
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, fee);
   stateOf(player).permitUntil = Date.now() + FOREMAN_PERMIT_MS;
 }

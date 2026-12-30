@@ -761,7 +761,10 @@ test("the foreman's conditions and fee", () => {
   assert.equal(ask("If the player is wearing the Ring of Charos(a):"), false);
   assert.equal(ask("If the player has discovered how to smith chromium ingots:"), false);
   assert.equal(ask("Something else:"), null);
-  foremanPaid({ player: p, npcId: NpcIds.BLAST_FURNACE_FOREMAN, text: "Okay, you can use the furnace for ten minutes. Remember, you only need half as much coal as with a regular furnace." });
+  const line = { player: p, npcId: NpcIds.BLAST_FURNACE_FOREMAN, text: "Okay, you can use the furnace for ten minutes. Remember, you only need half as much coal as with a regular furnace." };
+  foremanPaid(line);
+  assert.equal(p.inventory.get(ItemIds.COINS), 3000);
+  line.before();
   assert.equal(p.inventory.get(ItemIds.COINS), 500);
   assert.ok(stateOf(p).permitUntil > Date.now());
 });

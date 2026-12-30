@@ -186,15 +186,19 @@ for (const path of paths) {
 
 const foremanChoices = ["What?", "Can I use the furnace to smelt ore?", "I don't have level 60.", "Okay."];
 
-async function reachForemanQuestion(t, stop) {
+async function reachForemanQuestion(t, stop, charm = false) {
   const f = smith(t);
+  if (charm) f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_CHAROS_A_, 1));
   await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]));
   for (const choice of foremanChoices) {
     for (let i = 0; i < 8 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
     const options = h.shown(f)?.text.split("|") ?? [];
     assert.ok(options.includes(choice), JSON.stringify(options));
     const index = options.indexOf(choice) + 1;
-    if (choice === stop) return { f, index };
+    if (choice === stop) {
+      if (charm) assert.ok(options.some(text => text.includes("1250")));
+      return { f, index: charm ? options.findIndex(text => text.includes("1250")) + 1 : index };
+    }
     await choose(f, index);
     h.tick(f);
   }
@@ -376,4 +380,47 @@ test("belt releases busy after non-busy teleports and movement-only obstacles", 
       assert.equal(p.getInventory().getAmount(453), 1, name);
     });
   }
+});
+
+for (const change of ["ring removed", "base 60", "coins removed", "still wearing"]) {
+  test("Foreman checks the negotiated fee at the permit line: " + change, async t => {
+    const { f, index } = await reachForemanQuestion(t, "Okay.", true);
+    await choose(f, index);
+    for (let i = 0; i < 6 && !h.shown(f)?.text.includes("1250GP"); i++) await h.continueLine(f);
+    assert.match(h.shown(f)?.text, /1250GP/);
+    assert.equal(coins(f), 676598);
+    assert.equal(f.state.permitUntil, 0);
+    if (change === "ring removed") f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, null);
+    if (change === "base 60") f.player.getSkillManager().setMaxLevels(h.core.Skill.SMITHING, 60, false);
+    if (change === "coins removed") f.player.getInventory().deleteNumber(995, coins(f));
+    const before = coins(f);
+    await h.continueLine(f);
+    const paid = change === "still wearing";
+    assert.equal(coins(f), before - (paid ? 1250 : 0));
+    assert.equal(f.state.permitUntil > Date.now(), paid);
+    assert.equal(h.shown(f)?.text.includes("ten minutes"), paid);
+  });
+}
+
+test("an empty purse cannot buy a permit or fund an empty coffer", async t => {
+  const f = smith(t);
+  f.player.getInventory().deleteNumber(995, coins(f));
+  await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]), 3);
+  assert.match(h.shown(f)?.text, /fee to use the furnace is 2,500 coins/);
+  for (let i = 0; i < 4 && h.shown(f); i++) await h.continueLine(f);
+  assert.equal(f.state.permitUntil, 0);
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "There are no coins in the coffer or your inventory.");
+  assert.equal(coins(f), 0);
+  assert.equal(f.state.coffer, 0);
+});
+
+test("Pay does not charge a smith who reached base 60 after the offer", async t => {
+  const f = actor(t, "pay");
+  await open(f, "pay");
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.SMITHING, 60, false);
+  await choose(f, 1);
+  assert.equal(coins(f), 676598);
+  assert.equal(f.state.permitUntil, 0);
+  assert.doesNotMatch(h.shown(f)?.text ?? "", /ten minutes/);
 });

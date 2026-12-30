@@ -9,7 +9,7 @@ const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 h.key = "one_small_favour";
 
-const REGIONS = [[3280, 3657], [3424, 9953], [2082, 3926], [3811, 9777], [3252, 9516]];
+const REGIONS = [[3280, 3657], [3424, 9953], [2082, 3926], [3811, 9777], [3252, 9516], [2138, 3891]];
 before(() => h.setup(REGIONS, { definitions: true }));
 after(() => h.teardown());
 
@@ -56,6 +56,23 @@ test("cabin boy plays the lens variant only while the player carries or banks an
     items: [9066], attributes: { "quest.lunar_diplomacy.stage": 110 },
   });
   assert.ok(!lunar.lines.some((line) => line.includes("She---has---no---spell---on---me.")), JSON.stringify(lunar.lines));
+
+  // On the island after landing (Lunar Isle, stage 125) and after the quest, his lens talk applies again, banked lens included.
+  for (const stage of [125, 220]) {
+    const islandActor = h.actor(t, { at: [2082, 3925, 0], stage: 0, attributes: { "quest.lunar_diplomacy.stage": stage } });
+    islandActor.player.getBanks()[0] = new h.core.Bank(islandActor.player).resetItems();
+    islandActor.player.getBanks()[0].adds(9066, 1);
+    const islandNpc = h.spawn(islandActor, 3856, [2082, 3926, 0]);
+    const islandLines = await h.converse(islandActor, () => h.talk(islandActor, islandNpc));
+    assert.ok(islandLines.some((line) => line.includes("She---has---no---spell---on---me.")), `stage ${stage}: ${JSON.stringify(islandLines)}`);
+  }
+
+  // Aboard ship (his 6162 form) the crew route still answers at the same stages.
+  const ship = await talk(t, 6162, [2138, 3891, 3], {
+    items: [9066], attributes: { "quest.lunar_diplomacy.stage": 110 },
+  });
+  assert.ok(ship.lines.length > 0, "the shipboard talk plays");
+  assert.ok(!ship.lines.some((line) => line.includes("She---has---no---spell---on---me.")), JSON.stringify(ship.lines));
 });
 
 test("Sister Senga's first talk branches on normal Nightmare kills, then goes standard", async (t) => {

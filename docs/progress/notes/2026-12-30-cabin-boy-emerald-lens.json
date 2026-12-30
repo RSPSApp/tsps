@@ -1,6 +1,6 @@
 {
-  "item": "Quests/Rum Deal",
-  "note": "2026-12-30, branch fix/g17-fresh-census-g. The cabin boy on Braindeath Island's approach now talks about the hypnotised girl while the player owns an emerald lens (carried or banked); Lunar Diplomacy's crew route keeps him from its start on, symbols stage included. Wiki evidence (Transcript:Cabin boy (Wiki)); no recording checked. Verified by server/tests/fresh-census-g.test.cjs. Task statuses unchanged.",
+  "item": "Quests/Lunar Diplomacy",
+  "note": "2026-12-30, branch fix/g17-fresh-census-g. The cabin boy now talks about the hypnotised girl while the player owns an emerald lens (carried or banked): on Braindeath approach and, from Lunar Isle arrival on, on the island; aboard ship Lunar Diplomacy's crew route keeps him from its start on, symbols stage included. Wiki evidence (Transcript:Cabin boy (Wiki)); no recording checked. Verified by server/tests/fresh-census-g.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/CabinBoy.plugin.js",
     "server/tests/fresh-census-g.test.cjs"
@@ -8,7 +8,7 @@
   "parity": {
     "aspects": [
       {
-        "id": "dialogue-branches",
+        "id": "implement-dialogue-branches",
         "state": "unverified",
         "rsprox": [],
         "notes": "Transcript:Cabin boy (Wiki) has the variant."

@@ -215,11 +215,21 @@ class LunarSpell extends Spell {
 
 class LunarTeleport extends LunarSpell {
     constructor(name: string, readonly teleport: TeleportData) { super(name, { ...teleport, cast: null }); }
+    /** Self and group casts share the spell confirmation chain before payment or passenger offers. */
+    confirmCast(player: Player, cast: () => void): void {
+        if (!TeleportHandler.checkReqs(player, this.teleport.destination) || !this.castable(player)) return;
+        // Sailing and Deadman wrap proceed here too. Dispatch just once per cast.
+        const request = { player, name: this.name, handled: false, proceed: () => {
+            if (TeleportHandler.checkReqs(player, this.teleport.destination)) cast();
+        } };
+        PluginManager.emitCustomEvent("spell:teleport-confirm", request);
+        if (!request.handled) request.proceed();
+    }
+
     castTeleport(player: Player): boolean {
         // The cast's own checks come before anything asks (the boat-at-sea warning), so it never asks for a cast that
         // can't happen; paying checks them again.
-        if (!TeleportHandler.checkReqs(player, this.teleport.destination) || !this.castable(player)) return true;
-        TeleportHandler.confirm(player, this.teleport.destination, () => this.cast(player, () => TeleportHandler.teleport(player,
+        this.confirmCast(player, () => this.cast(player, () => TeleportHandler.teleport(player,
             this.teleport.destination, TeleportType.LUNAR, false, () => PluginManager.emitCustomEvent("spell:teleport-arrival", { player, name: this.name }))));
         return true;
     }
@@ -343,8 +353,7 @@ export class LunarSpells {
      */
     private static castGroupTeleport(player: Player, spell: LunarTeleport): boolean {
         if (this.singleWayByRule(player)) return true;
-        if (!TeleportHandler.checkReqs(player, spell.teleport.destination) || !spell.castable(player)) return true;
-        TeleportHandler.confirm(player, spell.teleport.destination, () => spell.cast(player, () => {
+        spell.confirmCast(player, () => spell.cast(player, () => {
             TeleportHandler.teleport(player, spell.teleport.destination, TeleportType.LUNAR, false,
                 () => PluginManager.emitCustomEvent("spell:teleport-arrival", { player, name: spell.name }));
             this.forNearbyPlayers(player, 1, target => {

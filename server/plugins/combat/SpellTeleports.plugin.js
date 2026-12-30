@@ -265,7 +265,7 @@ function useTablet(event) {
     () => core.TeleportHandler.teleport(player, target.destination, core.TeleportType.TELE_TAB, false, target.onArrival, useUp), 20, { item: event.itemId });
   if (!warning || !warningOn(player, warning)) return breakTablet();
   const [title, yes, no] = tabletWarning(warning);
-  pluginApi.sendMultiChatboxPrompt(player, title, yes, () => usable() && breakTablet(), no, () => {});
+  askTeleportQuestion(player, title, yes, () => usable() && breakTablet(), no, () => {});
 }
 
 /**
@@ -381,13 +381,86 @@ function toggleWarning(event) {
   setWarning(event.player, warning, !warningOn(event.player, warning));
 }
 
+const CHATBOX_TARGET = (162 << 16) | 568;
+const teleportQuestions = new WeakSet();
+let shutdownGeneration = 0;
+
+function invalidateQuestions() {
+  shutdownGeneration++;
+}
+
+// MultiChatboxPrompt checks queued options. Only the boat statement needs an input check.
+function checkBoatStatement(event) {
+  const { player, packet, clickedMount } = event;
+  if (clickedMount === undefined) return;
+  const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
+    : packet.type === "widget_action" ? packet.groupId : -1;
+  if (group !== 229) return;
+  const sender = player.getPacketSender();
+  const owner = sender.getChatboxOwner();
+  if (teleportQuestions.has(owner) && owner.mount?.groupId === group
+      && sender.getSubInterfaceAt(CHATBOX_TARGET) === owner.mount && clickedMount !== owner.mount) event.handled = true;
+}
+
+function askTeleportQuestion(player, title, yes, accept, no, decline) {
+  const sender = player.getPacketSender();
+  const movement = player.getMovementQueue();
+  const owner = {};
+  teleportQuestions.add(owner);
+  const serial = player.getTeleportSerial();
+  const block = movement.getBlockMovementGeneration();
+  const force = player.getForceMovementGeneration();
+  const busy = sender.getBusyWrites();
+  const shutdown = shutdownGeneration;
+  function shown() {
+    owner.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    owner.opens = sender.getInterruptibleInterfaceOpens();
+    owner.mainOpens = player.getInterfaceOpens();
+  }
+  function forced() {
+    return player.getForceMovementGeneration() !== force || player.getForceMovement() != null
+      || player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT);
+  }
+  function beforeAnswer() {
+    if (sender.getChatboxOwner() !== owner) return false;
+    if (owner.mount && sender.getSubInterfaceAt(CHATBOX_TARGET) === owner.mount
+        && sender.getInterruptibleInterfaceOpens() === owner.opens && player.getInterfaceOpens() === owner.mainOpens
+        && player.getTeleportSerial() === serial && player.getHitpoints() > 0 && player.isRegistered()
+        && !player.isLoggingOut() && !player.isLeavingWorld() && shutdownGeneration === shutdown && !player.isLocked()
+        && sender.getBusyWrites() === busy && !sender.isBusyModal() && !forced()
+        && !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === block) return true;
+    sender.closeChatboxFor(owner, owner.mount);
+    return false;
+  }
+  const opened = sender.withChatboxOwner(owner, () =>
+    core.MultiChatboxPrompt.showPrompt(module.exports.name, player, title, [yes, accept, no, decline], beforeAnswer));
+  if (opened) {
+    shown();
+    // A cancelled force can disappear without moving the player or changing the movement hold.
+    core.TaskManager.submit(new (class extends core.Task {
+      execute() {
+        if (!player.isRegistered() || sender.getChatboxOwner() !== owner
+            || sender.getSubInterfaceAt(CHATBOX_TARGET) !== owner.mount) return this.stop();
+        if (!forced()) return;
+        sender.closeChatboxFor(owner, owner.mount);
+        this.stop();
+      }
+    })(1, player));
+  }
+  return { owner, shown, beforeAnswer };
+}
+
 /** A Wilderness teleport spell about to be cast (nothing used yet): with its warning on, it waits for a yes. */
 function confirmSpell(request) {
+  if (request.handled) return;
+  // Ice Plateau Teleport and Tele Group Ice Plateau warn before casting (Wiki).
+  // Reuse the deep tablet wording, without coupling the spells to the tablet setting.
+  const plateau = request.name === "ice plateau teleport" || request.name === "tele group ice plateau";
   const warning = SPELL_WARNINGS.get(request.name);
-  if (request.handled || !warning || !warningOn(request.player, warning)) return;
+  if (!plateau && (!warning || !warningOn(request.player, warning))) return;
   request.handled = true;
-  const [title, yes, no] = SPELL_WARNING;
-  pluginApi.sendMultiChatboxPrompt(request.player, title, yes, () => request.proceed(), no, () => {});
+  const [title, yes, no] = plateau ? tabletWarning({ deep: true }) : SPELL_WARNING;
+  request.guard = askTeleportQuestion(request.player, title, yes, () => request.proceed(), no, () => {});
 }
 
 /** All Settings' enable/disable-all buttons set every spell's, or every tablet's, warning. */
@@ -409,7 +482,7 @@ function configureSpell(player, alternate) {
   }
   const chosen = alternateChosen(player, alternate);
   const next = chosen ? alternate.configure.primary : alternate.configure.alternate;
-  pluginApi.sendMultiChatboxPrompt(player, `Spellbook/portal default: ${chosen ? alternate.alternate : alternate.primary}`,
+  askTeleportQuestion(player, `Spellbook/portal default: ${chosen ? alternate.alternate : alternate.primary}`,
     next.change, () => {
       chooseAlternate(player, alternate, !chosen);
       player.sendMessage(next.message);
@@ -650,6 +723,8 @@ module.exports = {
     api.onCustomEvent("magic:teleport-quest-lock", teleportQuestLock);
     api.onCustomEvent("spell:landing-tile", landingTile);
     api.onCustomEvent("spell:teleport-confirm", confirmSpell);
+    api.onCustomEvent("player:input", checkBoatStatement);
+    api.onServerShutdown?.(invalidateQuestions);
     api.onCustomEvent("settings:setting-clicked", setAllWarnings);
     api.onCustomEvent("teleport-scroll:read", readStoredScroll);
   },

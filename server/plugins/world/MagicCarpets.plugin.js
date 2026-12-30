@@ -17,6 +17,7 @@
  * Diary). Rogue Trader's discount (100 coins, 75 with the ring) follows its 914 varbit, and both paid titles are recorded with
  * it (1003246 t1364, t3717); the "not enough coins" message is this server's wording. The discount is asked of plugins/npcs/RogueTrader.plugin.js by the "rogue-trader:cheap-flights" event.
  */
+const { taken } = require("./Landing");
 const { restoreSideTabs } = require("../quests/QuestScenes");
 const DATA = require("./data/magic-carpets.json");
 const { maySetOff, tileOf, placeOf } = require("./LastClick");
@@ -153,6 +154,7 @@ function depart(player, from, to, place) {
   player.setAttribute(RIDE_ATTRIBUTE, task);
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
+  task.hold = player.getMovementQueue().getBlockMovementGeneration?.();
   core.TaskManager.submit(task);
 }
 
@@ -287,13 +289,20 @@ function createRideTask(Task) {
       this.flightTick = -1;
       this.pending = null;
       this.finished = false;
+      this.serial = player.getTeleportSerial?.();
+    }
+
+    interrupted() {
+      return taken(this.player) || this.player.getTeleportSerial?.() !== this.serial;
     }
 
     execute() {
-      if (this.player.isDyingReturn?.() === true) {
+      if (this.interrupted()) {
         this.abandon();
         return;
       }
+      // A lost connection can leave a combatant in the world until combat ends.
+      if (this.player.getSession && !core.World.isPlayerSessionConnected(this.player)) return this.fastForward();
       if (!this.started) this.setOff();
       else if (this.sitAt == null) this.walk();
       if (this.sitAt == null) return;
@@ -304,7 +313,6 @@ function createRideTask(Task) {
     setOff() {
       this.started = true;
       const { player, route } = this;
-      player.getPacketSender().sendInterfaceRemoval();
       // Live stops facing the merchant here; the walk to the carpet then faces the way it goes.
       player.setMobileInteraction(null);
       for (const shot of route.camera) if (shot[0] < 0) camera(player, shot);
@@ -329,6 +337,7 @@ function createRideTask(Task) {
       if (this.pending) {
         player.setForceMovement(null);
         player.moveTo(toLocation(player, this.pending));
+        this.serial = player.getTeleportSerial?.();
         this.pending = null;
       }
       if (tick === 0) {
@@ -365,14 +374,15 @@ function createRideTask(Task) {
     move([, x, y, angle, cycles = DEFAULT_MOVE_CYCLES]) {
       const { player } = this;
       const at = player.getLocation();
-      player.setForceMovement(new core.ForceMovement(
+      this.force = new core.ForceMovement(
         at.clone(),
         new core.Location(x - at.getX(), y - at.getY()),
         0,
         cycles,
         CARDINAL_DIRECTIONS[angle] ?? angle,
         -1,
-      ));
+      );
+      player.setForceMovement(this.force);
       this.pending = [x, y];
     }
 
@@ -381,7 +391,7 @@ function createRideTask(Task) {
       const { player, route, flightTick } = this;
       const sender = player.getPacketSender();
       this.pending = null;
-      player.setForceMovement(null);
+      if (this.force && player.getForceMovement?.() === this.force) player.setForceMovement(null);
       if (flightTick >= 1 && flightTick <= route.land) {
         sender.sendVarbit(HIDE_CARPETS_VARBIT, 0);
         setFlying(player, false);
@@ -394,18 +404,18 @@ function createRideTask(Task) {
     abandon() {
       if (this.finished) return;
       this.undo();
-      this.finish(false);
+      this.finish(!this.player.isDyingReturn?.());
     }
 
     /** Lands the rider at once: a logout mid-flight, or a server stop, which they play on from if it is called off. */
     fastForward() {
       if (this.finished) return;
-      if (this.player.isDyingReturn?.() === true) {
+      if (this.interrupted()) {
         this.abandon();
         return;
       }
-      this.undo();
       this.player.moveTo(toLocation(this.player, this.route.walkOff));
+      this.undo();
       this.arrive();
     }
 
@@ -425,7 +435,8 @@ function createRideTask(Task) {
       super.stop();
       const { player } = this;
       player.setAttribute(RIDE_ATTRIBUTE, null);
-      if (free) player.getMovementQueue().setBlockMovement(false);
+      const queue = player.getMovementQueue();
+      if (free && queue.getBlockMovementGeneration?.() === this.hold) queue.setBlockMovement(false);
     }
 
     /** Anything that cancels the task must still free the rider. */
@@ -455,6 +466,7 @@ module.exports = {
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:line", travelLine);
     api.onCanTeleport(blockTeleport);
+    api.onPlayerDisconnect(finishOnLogout);
     api.onPlayerLogout(finishOnLogout);
     api.onServerShutdown(finishEveryRide);
   },

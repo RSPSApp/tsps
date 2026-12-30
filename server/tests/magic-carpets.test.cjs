@@ -27,6 +27,7 @@ Carpets.register({
   onNpcDialogueCondition: (handler) => { hooks.condition = handler; },
   onCustomEvent: (_name, handler) => { hooks.line = handler; },
   onCanTeleport: (handler) => { hooks.canTeleport = handler; },
+  onPlayerDisconnect() {},
   onPlayerLogout: (handler) => { hooks.logout = handler; },
   onServerShutdown() {},
   sendMultiChatboxPrompt: (player, title, ...pairs) => {

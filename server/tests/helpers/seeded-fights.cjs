@@ -133,7 +133,7 @@ async function teamFights(t, { team, params, maxTicks = 1500, seeds = SEEDS, rai
     const logs = [run.logs, ...(await Promise.all(runs.map((other) => other.done))).map((summary) => summary.logs)];
     first.clear();
     // Whoever is done would stand about in the next fight's world.
-    for (const s of [first, ...others]) s.leave();
+    for (const s of [first, ...others]) s.leaveWorld();
     const kills = logs.filter((log) => log.some((line) => line.startsWith("Kill 1:"))).length;
     // In a raid whoever falls is back for the next room: it is won when all have cleared its last and left with the reward.
     const win = raid ? kills === team : kills > 0 && died === 0;

@@ -109,6 +109,14 @@ test("showing the Record Keeper the Horn of Bran earns his Camelot theory, horn 
   assert.equal(f.player.getInventory().getAmount(34679), 1);
 });
 
+test("showing the Record Keeper an Obligator lets him study it, item kept", async (t) => {
+  const { f, lines } = await useItem(t, 16692, 34715, { picks: ["Yes."] });
+  assert.ok(f.messages.some((m) => (m.text ?? "").includes("You show the Obligator to the Record Keeper.")), JSON.stringify(f.messages.map((m) => m.text)));
+  assert.ok(lines.some((line) => line.includes("study it")), JSON.stringify(lines));
+  assert.ok(lines.some((line) => line.includes("Incredible! There is so much to learn")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(34715), 1);
+});
+
 test("declining Watson's exchange keeps the book", async (t) => {
   const watsonScroll = h.core.CacheDefinitions.getObjId("teleportscroll_watson");
   const { f, lines } = await useItem(t, 7303, 21389, { picks: ["Don't exchange the book"] });

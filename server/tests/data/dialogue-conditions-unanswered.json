@@ -1010,12 +1010,6 @@
     "If the reward is anything else:": 1
    }
   },
-  "Captain Pudi": {
-   "refused": {
-    "If the player does not have the required Fishing level:": 1,
-    "If the player has the required Fishing level:": 1
-   }
-  },
   "Captain Rachelle": {
    "quest": {
     "If the player has at least 5% Shayzien favour:": 1,

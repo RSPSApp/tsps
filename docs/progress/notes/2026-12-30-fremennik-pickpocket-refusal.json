@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-30, branch fix/deferred-skill-talks: before The Fremennik Trials, pickpocketing a Fremennik citizen is refused with their Wiki overhead (\"You stay away from me outerlander!\") and the too-suspicious message instead of the generic quest-requirement line; the merged post-Trials catch lines are unchanged. Wiki evidence (every citizen's before-Trials pickpocket variant); no recording checked. Verified by server/tests/thieving-pickpocket.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/skills/data/pickpocketing.json", "server/plugins/skills/thieving/Pickpocket.Thieving.js", "server/tests/thieving-pickpocket.test.cjs"]
+}

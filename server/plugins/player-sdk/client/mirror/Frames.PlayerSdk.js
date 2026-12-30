@@ -168,4 +168,20 @@ function applyClan(state, frame) {
   return true;
 }
 
-module.exports = { applyGround, applyClan, decodeChat, CHAT_KINDS, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };
+const FRIENDS_CHAT_UPDATE = 121;
+
+/**
+ * The chat-channel's part of the friends chat frame (FRIENDS_CHAT_UPDATE, always whole), applied to `state.chatChannel`:
+ * { name, owner, kickRank, rank (the player's own), members: [{ name, world, rank }] }, or null outside one. True when it was that frame.
+ */
+function applyChatChannel(state, frame) {
+  if (frame[0] !== FRIENDS_CHAT_UPDATE) return false;
+  const read = reader(shortPayload(frame));
+  state.chatChannel = read.u8() === 0 ? null : {
+    name: read.str(), owner: read.str(), kickRank: read.i8(), rank: read.i8(),
+    members: Array.from({ length: read.u16() }, () => ({ name: read.str(), world: read.u16(), rank: read.i8() })),
+  };
+  return true;
+}
+
+module.exports = { applyGround, applyClan, applyChatChannel, decodeChat, CHAT_KINDS, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };

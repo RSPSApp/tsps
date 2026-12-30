@@ -46,6 +46,8 @@ class Session extends Encounter {
     // rsprox 227 (00100 tick 4743, 01751 tick 12491): on arrival the island rowboat is the
     // Escape/Quick-escape boat (49215); the kill turns it into the Travel boat (49214).
     Common.replaceLoc(this.area, Common.data.site.islandBoat, Common.ids.locs.boatEscape);
+    // rsprox 243: every arrival adds the north-east wall's no-op handhold at 2091,6380 (shape 10, rotation 2).
+    Common.replaceLoc(this.area, [2091, 6380], Common.ids.locs.climbNoop, 10);
   }
   killed() {
     if (!this.ended) Common.replaceLoc(this.area, Common.data.site.islandBoat, Common.ids.locs.boatLeave);
@@ -205,16 +207,18 @@ function quickEscape({ player, objectId }) {
 /**
  * The climbed handholds are a wall, so the arena has no walk back to the island boat. Wiki
  * (Handholds (The Leviathan)): "Players who wish to leave the Leviathan without teleporting out can
- * click the rowboat after killing it once." From the arena floor the boat's op runs where the
- * player stands instead of routing to a loc they can no longer reach.
+ * click the rowboat after killing it once." Live runs to the boat through the arena and leaves
+ * once within ten tiles of its 3x2 footprint: clicking from (2082,6378) walked to (2076,6377) and
+ * left the next tick, while from (2071,6372) it left at once (rsprox 243). The approach range
+ * also stops a far click from teleporting out of the arena.
  */
+const BOAT_REACH = 10;
 function boatFromArena(event) {
   if (event.objectId !== Common.ids.locs.boatLeave) return;
   // The fight's own floor says who stands in the arena: its west side reaches further out than the tile climbed onto.
   const hazards = sessionOf(event.player)?.fight?.hazards;
   if (!hazards?.floor.has(Model.key(hazards.playerTile()))) return;
-  const at = event.player.getLocation();
-  event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
+  event.approachRange = BOAT_REACH;
 }
 function leave(player) {
   const session = sessionOf(player);

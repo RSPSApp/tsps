@@ -1041,6 +1041,7 @@ export class PlayerSession {
     return {
       ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
       interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
+      forceInteraction: npc.getForcedInteractionUpdate?.() === true || undefined,
       index: npc.getIndex(),
       typeId: npc.getId(),
       worldView: npcBoat?.entityIndex,

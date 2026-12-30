@@ -552,8 +552,20 @@ test("the Whisperer: from Edgeville by ring and on foot through Lassar, home by 
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 
-test("the Leviathan: from Edgeville by ring and boat, home by an ancient teleport, packed again and back", async (t) => {
-  const food = await twoTrips(t, "leviathan", { at: [3094, 3492], minFood: 15, maxTicks: 5000, passes: [[3094, 3492]] });
+test("the Leviathan: from Edgeville by ring and boat, home in the post-kill boat, packed again and back", async (t) => {
+  const table = bossTable({ server: { bossFight: (npc) => require("../plugins/player-sdk/data/server.json").bossFights[npc] }, db: { monsters: () => [{ size: 7, attackTypes: [] }] } }, "leviathan");
+  let inside = false, felled = false, returned = 0;
+  const food = await twoTrips(t, "leviathan", { at: [3094, 3492], minFood: 15, maxTicks: 5000, passes: [[3094, 3492]], onTick: (sdk) => {
+    const now = inLair(sdk, table), me = sdk.client.read.getPlayer();
+    if (now && sdk.client.read.getNearbyNpcs({ radius: 25 }).some((npc) => npc.name === table.npc && npc.hitpoints <= 0)) felled = true;
+    if (inside && !now && felled) {
+      assert.deepEqual([me.x, me.y, me.z], [2063, 6435, 0], "the post-kill Rowboat's Travel returns to camp; the ring fallback lands at 2019,6434");
+      returned += 1;
+      felled = false;
+    }
+    inside = now;
+  } });
+  assert.equal(returned, 1, "the completed kill leaves by the boat, not the teleport fallback; the helper stops on the second entry");
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 

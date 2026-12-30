@@ -19,6 +19,8 @@ const BUTLER_OUTFIT_ATTRIBUTE = "construction:demon-butler-outfits";
 // House reskin of the Demon butler after the Demonic pacts scroll (cache poh_servant_demon_leagues_6).
 const DEMON_BUTLER_OUTFIT = Ids.npc("poh_servant_demon_leagues_6");
 const SCROLL = Ids.obj("league_6_butler_scroll");
+// A fairy ring stowaway copy of a servant is scenery, not a guild servant: no talk, no hiring.
+const STOWAWAY_FLAG = "fairy-rings:stowaway";
 const Instance = require("./Instance.Construction");
 const House = require("./House.Construction");
 const Estate = require("./Estate.Construction");
@@ -1257,6 +1259,7 @@ function readScroll(event) {
   return true;
 }
 function talk(event) {
+  if (event.npc?.hasFlag?.(STOWAWAY_FLAG)) return true;
   const outfit = event.npcId === DEMON_BUTLER_OUTFIT;
   const def = outfit ? SERVANTS.find(s => s.id === Npcs.DEMON_BUTLER) : SERVANTS.find(s => s.id === event.npcId || s.id + 1 === event.npcId);
   if (!def && event.npcId !== Npcs.CHIEF_SERVANT) return false;

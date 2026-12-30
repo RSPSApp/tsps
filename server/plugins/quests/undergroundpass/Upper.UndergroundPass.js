@@ -156,8 +156,10 @@ const TEXT = Object.freeze({
   CLOTH_FULL: "You find some cloth but you don't don't have enough inventory room to take any.", // sic (Wiki)
   WRAP_TITLE: "How many would you like to make?",
   WRAP: "You wrap oily cloth around the arrow heads.",
+  WRAP_ONE: "You wrap the oily cloth around the arrow head.",
   LIGHT_TITLE: "How many would you like to light?",
   LIGHT: "You light the cloth wrapped arrow heads.",
+  LIGHT_ONE: "You light the cloth wrapped arrow head.",
   FIRE: ["You fire your arrow at the rope supporting the bridge...", "...the arrow impales the rope support.",
     "You rush across the bridge as it falls."],
   NO_BOW: "You'll need a bow to do that.",
@@ -501,6 +503,7 @@ function createHandlers(api, common) {
     return true;
   }
 
+  /** No menu when only one can be made (rsprox.com 8034ff95 t734-743, c8df92f4 t2818-2827). Ours: one picked from it reads the same. */
   function wrapArrows(player, arrowId) {
     if (player.isLeavingWorld?.()) return;
     const unlit = ARROWS.get(arrowId);
@@ -512,12 +515,13 @@ function createHandlers(api, common) {
       // The cloth (one per slot) goes first, so the wrapped arrows always have room.
       player.getInventory().delete(ITEM.DAMP_CLOTH, count);
       convert(player, arrowId, unlit, count);
-      common.message(player, TEXT.WRAP);
+      common.message(player, count === 1 ? TEXT.WRAP_ONE : TEXT.WRAP);
     };
+    if (max === 1) return wrap(1);
     common.makeMenu(player, TEXT.WRAP_TITLE, unlit, { mode: 0, maxAmount: max, onClose: menuBusy(player) }, wrap);
   }
 
-  /** Skillmulti mode 21, as live sends it for lighting (t581). */
+  /** Skillmulti mode 21, as live sends it for lighting (t581); none for a single arrow. */
   function lightArrows(player, unlit, arrowSlot, tinderboxSlot = null) {
     if (player.isLeavingWorld?.()) return;
     const lit = LIT.get(unlit);
@@ -530,9 +534,10 @@ function createHandlers(api, common) {
       const count = Math.min(amount, items[arrowSlot].getAmount());
       if (count <= 0) return;
       if (!convert(player, unlit, lit, count)) return;
-      common.message(player, TEXT.LIGHT);
+      common.message(player, count === 1 ? TEXT.LIGHT_ONE : TEXT.LIGHT);
       common.sound(player, SFX.FIRE_LIT);
     };
+    if (max === 1) return light(1);
     common.makeMenu(player, TEXT.LIGHT_TITLE, lit, { mode: 21, maxAmount: max, onClose: menuBusy(player) }, light);
   }
 

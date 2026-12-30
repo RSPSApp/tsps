@@ -1,0 +1,37 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-30: wrapping or lighting when only one arrow can be made opens no menu and says so in the singular (rsprox.com recordings 8034ff95a06a4edab1d5749a82a9639f t734-743 and c8df92f4cf4b4463ae64a527ce666da5 t2818-2827). Ours: one arrow picked from the menu reads the same. Checked by server/tests/underground-pass-upper.test.cjs.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8034ff95a06a4edab1d5749a82a9639f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A single arrow is wrapped and lit without a quantity menu. (t734-743)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=734&to=743"
+          },
+          {
+            "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A single arrow is wrapped and lit without a quantity menu. (t2818-2827)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=2818&to=2827"
+          }
+        ]
+      }
+    ]
+  }
+}

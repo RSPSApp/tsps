@@ -623,6 +623,29 @@ test("Wiki branches: equipment with a full pack, log trap disarmed with a full p
   assert.deepEqual(lines.slice(0, 3), ["", "", "Here lies the sacred well,"]);
 });
 
+test("one arrow: no menu, and the line for one, wrapped and lit (rsprox.com 8034ff95 t734-743, c8df92f4 t2818-2827)", async (t) => {
+  // One cloth for many arrows, or one arrow for many cloths.
+  for (const items of [[[ITEM.STEEL_ARROW, 10], ITEM.DAMP_CLOTH], [ITEM.STEEL_ARROW, ITEM.DAMP_CLOTH, ITEM.DAMP_CLOTH]]) {
+    const f = player(t, { at: [2451, 9716, 0], items });
+    const inventory = f.player.getInventory();
+    const cloth = count(f, ITEM.DAMP_CLOTH), arrows = count(f, ITEM.STEEL_ARROW);
+    await f.connection.dispatch([{ type: "inventory_use_on", slot: inventory.getSlotForItemId(ITEM.DAMP_CLOTH), itemId: ITEM.DAMP_CLOTH, target: { kind: "inventory", slot: inventory.getSlotForItemId(ITEM.STEEL_ARROW) } }]);
+    step(f);
+    assert.ok(!f.player.getCreationMenu?.(), "no menu");
+    assert.equal(count(f, ITEM.STEEL_UNLIT), 1);
+    assert.equal(count(f, ITEM.STEEL_ARROW), arrows - 1);
+    assert.equal(count(f, ITEM.DAMP_CLOTH), cloth - 1);
+    assert.ok(texts(f).includes("You wrap the oily cloth around the arrow head."));
+    await useOn(f, ITEM.STEEL_UNLIT, LOC.FIRE, [2451, 9715]);
+    ticks(f, 2);
+    assert.ok(!f.player.getCreationMenu?.(), "no menu");
+    assert.equal(count(f, ITEM.STEEL_LIT), 1);
+    assert.ok(texts(f).includes("You light the cloth wrapped arrow head."));
+    assert.ok(soundIds(f).includes(2596));
+    assert.ok(!busyValues(f).includes(1), "and busy never up");
+  }
+});
+
 test("a tinderbox lights unlit fire arrows as the fire does (Wiki: Fire arrows)", async (t) => {
   const f = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 3], ITEM.TINDERBOX] });
   const inventory = f.player.getInventory();

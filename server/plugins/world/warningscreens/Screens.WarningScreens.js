@@ -189,10 +189,10 @@ function closed({ player, interfaceId }) {
  * live's 7 for off; the Stronghold counted to 15 and kept its off apart.
  */
 function legacyState(player, warning) {
-  if (warning === STRONGHOLD && player.getAttribute(Shared.LEGACY_STRONGHOLD_OFF_ATTRIBUTE) === true) return Shared.OFF;
   const key = Shared.LEGACY_ATTRIBUTES[warning];
-  const saved = key ? player.getAttribute(key) : 0;
-  if (!Number.isInteger(saved) || saved < 0) return 0;
+  const raw = key ? player.getAttribute(key) : 0;
+  const saved = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+  if (!Number.isSafeInteger(saved) || saved < 0) return undefined;
   return Math.min(warning === SHANTAY_PASS ? Shared.OFF : Shared.SHOWN_ENOUGH, saved);
 }
 
@@ -200,13 +200,15 @@ function legacyState(player, warning) {
 function login({ player }) {
   for (const entry of Shared.all().values()) {
     let value = Shared.state(player, entry.warning);
-    const legacy = legacyState(player, entry.warning);
+    const count = legacyState(player, entry.warning);
+    const off = entry.warning === STRONGHOLD && player.getAttribute(Shared.LEGACY_STRONGHOLD_OFF_ATTRIBUTE) === true;
+    const legacy = off ? Shared.OFF : count;
     if (legacy > value) {
       value = legacy;
       player.setAttribute(Shared.stateAttribute(entry.warning), value);
     }
-    if (Shared.LEGACY_ATTRIBUTES[entry.warning]) player.setAttribute(Shared.LEGACY_ATTRIBUTES[entry.warning], 0);
-    if (entry.warning === STRONGHOLD) player.setAttribute(Shared.LEGACY_STRONGHOLD_OFF_ATTRIBUTE, false);
+    if (count !== undefined && Shared.LEGACY_ATTRIBUTES[entry.warning]) player.setAttribute(Shared.LEGACY_ATTRIBUTES[entry.warning], 0);
+    if (off) player.setAttribute(Shared.LEGACY_STRONGHOLD_OFF_ATTRIBUTE, false);
     if (value > 0 && entry.varbit !== null) player.getPacketSender().sendVarbit(entry.varbit, value);
   }
 }

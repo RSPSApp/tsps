@@ -293,4 +293,15 @@ test("legacy warning migration ignores malformed JSON", () => {
   const player = createPlayer({ "lost-tribe:dark-warnings": { toString: null } });
   for (const handler of hooks.logins) handler({ player });
   assert.equal(Shared.state(player, 16), 0);
+  assert.deepEqual(player.getAttribute("lost-tribe:dark-warnings"), { toString: null });
+});
+
+test("login clears only successfully migrated legacy warnings", () => {
+  const flag = Shared.LEGACY_STRONGHOLD_OFF_ATTRIBUTE;
+  const player = createPlayer({ [flag]: "unknown", "shantay-pass:warnings": "7", "sos.descent-warnings": 12 });
+  for (const handler of hooks.logins) handler({ player });
+  assert.equal(Shared.state(player, 10), 7);
+  assert.equal(Shared.state(player, 4), 6);
+  assert.equal(player.getAttribute("shantay-pass:warnings"), 0);
+  assert.equal(player.getAttribute(flag), "unknown");
 });

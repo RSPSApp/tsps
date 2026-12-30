@@ -202,7 +202,7 @@ function garden() {
 const START_HOOK = 'quest:garden-of-tranquillity:start';
 const STATE_KEY = 'quest.garden_of_tranquillity.state';
 
-test('Garden stage 0 -> 40: start hook, list, Ring of Charos and diplomacy test', () => {
+test('Garden stage 0 -> 30: the List, ring request and refusal without a live verdict', () => {
   const { h, p } = garden();
   assert.equal(h.quest.getStage(p), 0);
   assert.equal(h.variant(p, N.QUEEN_ELLAMARIA), 'starting-off-talking-to-ellamaria');
@@ -223,9 +223,9 @@ test('Garden stage 0 -> 40: start hook, list, Ring of Charos and diplomacy test'
   h.itemOnObject(p, I.SECATEURS, 9263, 3007, 3497);
   assert.equal(p.varbits.get(976) ?? 0, 0, 'white tree gated before the garden phase');
   h.action(p, N.WISE_OLD_MAN, 'vOan_E');
-  assert.equal(h.quest.getStage(p), 40, 'the activation box after a pass');
-  assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS), 0);
-  assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 1, 'same ring activated, 6465');
+  assert.equal(h.quest.getStage(p), 30, 'a bare activation action has no passing verdict');
+  assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS), 1);
+  assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 0);
 
 });
 

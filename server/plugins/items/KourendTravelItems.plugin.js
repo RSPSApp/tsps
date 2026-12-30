@@ -365,10 +365,12 @@ function inspectMemorialForRecharge({ player, object }) {
 function bookPages(player, item) {
   const full = item.getId() === BOOK_OF_THE_DEAD_ID;
   const attached = new Set(unlockedCities(player).map((page) => page.key));
+  // The secret page, once used on the memoirs, is attached like a city page.
+  if (pageRecord(player).tread === true) attached.add("tread");
   const pages = [BOOK.dedication];
   for (const entry of BOOK.entries) {
     if (BOOK_OF_THE_DEAD_ONLY.has(entry.key)) {
-      if (full) pages.push(...entry.pages);
+      if (full || attached.has(entry.key)) pages.push(...entry.pages);
     } else {
       pages.push(...(full || attached.has(entry.key) ? entry.pages : [entry.missing]));
     }

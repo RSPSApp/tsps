@@ -201,6 +201,7 @@ function dialogueMenu(notice) {
  * false when there is no room, which ends the talk with the game message.
  */
 function buy(player) {
+  if (player.isLeavingWorld?.()) return false;
   const current = order(player);
   const { quantity } = current;
   const left = remaining(player);

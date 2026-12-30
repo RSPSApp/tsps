@@ -13,6 +13,9 @@ const caught = new Map();
 // Players wearing a falconer's glove, so leaving the falconry grounds is checked for them only.
 const gloved = new Set();
 const pendingLoot = new WeakMap();
+// Cache enum 4976, rsprox.com 2130b79ce0ba4d4b896e94f7ae2bd078 t2251.
+const IMPLINGS_SOURCE = 51;
+const HUNTER_CATEGORY = 3;
 const IMPLING_CATCH_SOUND = 2623;
 // Every net throw at a butterfly or moth plays 2623, hit or miss.
 const NET_THROW_SOUND = 2623;
@@ -488,6 +491,7 @@ function freed(player, def) {
  * Leagues 95, 164, 1823 and 1858. The Wiki (Implings) sets the Puro-Puro jar rule and respawns.
  */
 function catchImpling(player, npc, npcId, def) {
+  if (player.isLeavingWorld?.()) return;
   if (!available(npc) || !nearby(player, npc) || !active(player) || player.busy()) return;
   // Content may refuse the catch (Puro-Puro: an impling an imp defender freed from someone else).
   const attempt = { player, npc, allow: true };
@@ -496,7 +500,14 @@ function catchImpling(player, npc, npcId, def) {
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
   const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
-  const jarred = player.getInventory().contains(I.IMPLING_JAR);
+  const inventory = player.getInventory();
+  const slot = inventory.getItems().findIndex(item => usableJar(item, I.IMPLING_JAR));
+  const empty = inventory.getItems()[slot];
+  const jarred = slot >= 0;
+  if (!jarred && inventory.contains(I.IMPLING_JAR)) {
+    player.sendMessage("Preset items cannot be used for this.");
+    return;
+  }
   const puro = inPuroPuro(player);
   if (!jarred && puro) { player.sendMessage(NO_JAR_MESSAGE); return; }
   const required = net ? def.level : def.hands;
@@ -520,11 +531,21 @@ function catchImpling(player, npc, npcId, def) {
   if (!chance(player, def, improved ? 20 / 256 : 0, required)) {
     player.sendMessage("The creature slips away."); return;
   }
-  if (!exchange(player, inputs, outputs)) return;
-  if (!jarred) receivedRewards(player, def, outputs);
+  if (player.isLeavingWorld?.() || !active(player) || !available(npc) || !nearby(player, npc)) return;
+  if (jarred) {
+    if (inventory.getItems()[slot] !== empty || !usableJar(empty, I.IMPLING_JAR)) return;
+    empty.setId(def.jar);
+    inventory.refreshItems();
+  } else {
+    if (!exchange(player, inputs, outputs)) return;
+    receivedRewards(player, def, outputs);
+  }
   player.getPacketSender().sendSound(IMPLING_CATCH_SOUND, 1, 0);
   // Spam in every recording: the jar line 395 times, the loot line 7.
   player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, jarred ? JAR_MESSAGE : LOOT_MESSAGE);
+  if (jarred) H.api.emitCustomEvent("loot-tracker:add", { player, source: IMPLINGS_SOURCE, category: HUNTER_CATEGORY, items: outputs });
+  // Both unjarred captures (01d2a3be t3653 and 4a2b19b9 t813) send 7192 against the NPC.
+  else H.api.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items: outputs });
   xp(player, puro ? def.puroXp : def.xp, "impling", npcId);
   npc.performAnimation(new H.core.Animation(ANIM.IMPLING_CAUGHT));
   // Roaming spawns (Puro-Puro's and the overworld's) manage their own removal and respawn.
@@ -697,10 +718,20 @@ function receivedRewards(player, def, result) {
   }
 }
 
+function usableJar(item, id) {
+  const { Item } = H.core;
+  return item?.getId() === id && item.getAmount() === 1 && !item.isPresetItem?.()
+    && !item.getMetaValue?.(Item.UNTRADEABLE_META) && !item.getMetaValue?.(Item.UNBANKABLE_META);
+}
+
 function loot(event) {
   const def = H.data.implings.find(c => c.jar === event.itemId);
   if (!def) return false;
-  if (!event.player.getInventory().contains(event.itemId)) return true;
+  const { player, itemId, slot, item } = event;
+  const inventory = player.getInventory();
+  const held = () => !player.isLeavingWorld?.() && (slot == null ? inventory.contains(itemId)
+    : inventory.getItems()[slot] === item && usableJar(item, itemId));
+  if (!held()) return true;
   let pending = pendingLoot.get(event.player);
   if (!pending) pendingLoot.set(event.player, pending = new Map());
   if (!pending.has(event.itemId)) {
@@ -713,7 +744,13 @@ function loot(event) {
     pending.set(event.itemId, result);
   }
   const result = pending.get(event.itemId);
-  if (exchange(event.player, [[event.itemId, 1]], result)) {
+  if (!held()) return true;
+  if (exchange(player, [[itemId, 1]], result, slot == null)) {
+    if (slot != null) {
+      inventory.deleteAtSlot(slot, 1, false);
+      for (const [id, amount] of result) inventory.adds(id, amount);
+      inventory.refreshItems();
+    }
     pending.delete(event.itemId);
     receivedRewards(event.player, def, result);
   } else event.player.getInventory().full();

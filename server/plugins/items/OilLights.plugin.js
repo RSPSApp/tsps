@@ -50,6 +50,7 @@ function fuel(e){
  if((isRepellent||isJar)&&(e.handled||!rimmington))return;
  e.handled=true;
  if(isRepellent||isJar){
+  if(p.isLeavingWorld?.())return;
   const inv=p.getInventory(),item=e.item,slot=e.itemSlot;
   if(inv.getItems()[slot]!==item||item?.getId()!==e.itemId)return;
   if(item.isPresetItem?.()===true||item.getMetaValue?.(core.Item.PRESET_META)===true||item.getMetaValue?.(core.Item.UNTRADEABLE_META)===true||item.getMetaValue?.(core.Item.UNBANKABLE_META)===true){p.sendMessage('Preset items cannot be used for this.');return;}

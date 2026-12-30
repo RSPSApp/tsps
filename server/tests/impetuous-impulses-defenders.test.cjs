@@ -114,7 +114,7 @@ test("the lowest tier jar goes first, and empty and crystal jars never", (t) => 
   assert.equal(defenders.lowestJar(player({ jars: { 0: I.IMPLING_JAR, 1: I.CRYSTAL_IMPLING_JAR } })), null);
 });
 
-test("a failed try then a theft plays as recorded, a tick apart", (t) => {
+test("a failed try then a theft plays as recorded, a tick apart across a refused shutdown", async (t) => {
   const world = setup(t), queue = rolls(t);
   const npc = defender(), p = player({ jars: { 15: I.GOURMET_IMPLING_JAR }, thieving: 62 });
   world.players.push(p); world.npcs.push(npc);
@@ -143,6 +143,8 @@ test("a failed try then a theft plays as recorded, a tick apart", (t) => {
   assert.equal(world.spawned.length, 0);
   assert.equal(world.items.length, 0);
 
+  PluginManager.createApi("Defender shutdown").onServerShutdown(defenders.shutdown);
+  await require("./impetuous-impulses-shutdown.cjs")(t);
   defenders.process();
   const [impling] = world.spawned;
   assert.deepEqual([impling.def.id, impling.def.x, impling.def.y], [N.GOURMET_IMPLING, 2619, 4323]);
@@ -158,6 +160,7 @@ test("a failed try then a theft plays as recorded, a tick apart", (t) => {
 
   defenders.process();
   assert.equal(npc.blocked, false);
+  assert.deepEqual([world.items.length, world.spawned.length], [1, 1]);
 });
 
 test("a defender gives up after two failed tries and waits before the next", (t) => {
@@ -357,4 +360,21 @@ test("ordinary Catch refuses another player's freed impling and lets its owner j
   for (let tick = 0; tick < 50; tick++) defenders.process();
   assert.equal(robbed(), 1);
   assert.equal(owner.getInventory().getAmount(I.BABY_IMPLING_JAR), 1);
+});
+
+test("a defender skips preset jars and stops following a departing player", t => {
+  const world = setup(t), queue = rolls(t);
+  const p = player({ jars: { 0: I.BABY_IMPLING_JAR, 1: I.YOUNG_IMPLING_JAR } });
+  p.items[0].setMetaValue(Item.PRESET_META, true);
+  assert.deepEqual(defenders.lowestJar(p), { slot: 1, tier: "YOUNG" });
+  world.players.push(p);
+  world.npcs.push(defender());
+  queue.push(0, 0.99);
+  defenders.process();
+  assert.equal(p.messages.length, 1);
+  p.isLeavingWorld = () => true;
+  queue.push(0);
+  defenders.process();
+  assert.equal(p.items[1].getId(), I.YOUNG_IMPLING_JAR);
+  assert.equal(world.projectiles.length, 0);
 });

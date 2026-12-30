@@ -20,7 +20,7 @@ function snapshot(player) {
 }
 
 function present(player, state) {
-  return player.isRegistered() && !player.isLoggingOut() && player.getDisconnectSource() == null
+  return player.isRegistered() && !player.isLeavingWorld() && player.getDisconnectSource() == null
     && player.getHitpoints() > 0 && !player.isDyingReturn() && !player.isTeleportingReturn()
     && !player.getForceMovement() && state.area === player.getPrivateArea()
     && state.serial === player.getTeleportSerial() && state.tile.equals(player.getLocation())

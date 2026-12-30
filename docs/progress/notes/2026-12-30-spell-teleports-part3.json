@@ -1,0 +1,50 @@
+{
+  "item": "World, NPCs & transport/Spell teleports",
+  "note": "2026-12-30, both Lunar Ice Plateau casts warn before payment. Queued replies are checked against the clicked window for MultiChatboxPrompt menus (#11759), Teleother 326, Minigame 951 and Rat Pits 229/219. A queued reply can still reach a replacement native OptionDialogue. A movement-only obstacle cancels an unanswered Rat Pits choice and interrupts Home and Minigame casts before lock. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/Teleother.plugin.js",
+    "server/plugins/interface/MinigameTeleports.plugin.js",
+    "server/plugins/combat/SpellTeleports.plugin.js",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/LunarSpells.ts",
+    "server/plugins/combat/HomeTeleportSequence.js",
+    "server/tests/lunar-spellbook.test.cjs",
+    "server/tests/teleother.test.cjs",
+    "server/tests/minigame-teleports.test.cjs",
+    "server/tests/teleport-ends-actions.test.cjs",
+    "server/tests/wilderness-teleport-warnings.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Wiki Ice Plateau Teleport https://oldschool.runescape.wiki/w/Ice_Plateau_Teleport?oldid=15356653 and Tele Group Ice Plateau https://oldschool.runescape.wiki/w/Tele_Group_Ice_Plateau?oldid=15362979 describe a Deep Wilderness warning and abort. Tele Group Khazard (oldid 15362976) and Teleother Lumbridge (oldid 15403605) describe consent. Reusing the deep tablet wording independently of tablet settings, ordering before the boat warning, binding answers to mounts and rechecking after interruptions are local decisions. No live cast or queued reply identified.",
+        "uncovered": [
+          "Record solo and group Ice Plateau warnings, cost and XP timing, passenger acceptance and replacement prompts."
+        ]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:4a273b34484340e78d0dc41ba96be5a6",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-11",
+            "worldActivity": "normal world 408",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Shared boat warning only. Equipment 387:17 opens 229 at t505, Continue opens 219 at t509, option 1 closes it at t513, landing t516. https://rsprox.com/recordings/4a273b34484340e78d0dc41ba96be5a6/?from=505&to=516#t505"
+            ]
+          }
+        ],
+        "notes": "This equipment recording does not establish a spell caller. Minigame Teleport (Wiki oldid 15396126) describes interruption. Cancelling before lock when movement ownership changes, leaving a newer animation alone, and expiring the initial Rat Pits question are local safeguards tested with ObstacleRunner. No recorded obstacle, logout or shutdown race.",
+        "uncovered": [
+          "Record movement holds during the choice and before and after long-cast lock, including cooldown and animation ownership."
+        ]
+      }
+    ]
+  }
+}

@@ -327,6 +327,25 @@ async function casting(t, begin) {
   return f;
 }
 for (const [spell, begin] of Object.entries(LONG_CASTS)) {
+  test(`a movement-only obstacle interrupts ${spell} before lock`, async t => {
+    const f = await casting(t, begin);
+    const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+    const from = f.p.getLocation().clone();
+    runner.run({ player: f.p }, [{ wait: 6 }], { busyVarbit: false });
+    for (let i = 0; i < 6; i++) {
+      assert.ok(f.p.getMovementQueue().isMovementBlocked());
+      tick();
+    }
+    assert.ok(!runner.isBusy(f.p));
+    for (let i = 0; i < 25; i++) tick();
+    assert.ok(f.p.getLocation().equals(from));
+    assert.equal(f.p.getAttribute("home-teleport:last-minute"), undefined);
+    assert.equal(f.p.getAttribute("minigame-teleport:last-minute"), undefined);
+    assert.deepEqual(f.animations.filter(id => id >= 4847 && id <= 4857), []);
+  });
+}
+
+for (const [spell, begin] of Object.entries(LONG_CASTS)) {
   for (const [name, [act, resets]] of Object.entries(ENDS)) {
     test(`${name} ends ${spell}`, async (t) => {
       const f = await casting(t, begin), from = f.p.getLocation().clone();

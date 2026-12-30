@@ -264,6 +264,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
 
   const sender = player.getPacketSender();
   const windowsOpened = sender.getInterruptibleInterfaceOpens?.();
+  const movement = player.getMovementQueue();
+  const blockGeneration = movement.getBlockMovementGeneration?.();
   let windowOpen;
   /** A window (a main or chatbox modal, not a floater) opened or closed since the cast began. */
   const windowChanged = () => {
@@ -317,6 +319,12 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
     play() {
       tick++;
       if (!player.isRegistered() || player.getHitpoints() <= 0) {
+        this.stop();
+        return;
+      }
+      // An obstacle can take and release movement without moving a tile or writing busy.
+      // Leave its animation and movement alone, even if it started just before our lock.
+      if (!locked && (movement.getBlockMovementGeneration?.() !== blockGeneration || player.getForceMovement?.() != null)) {
         this.stop();
         return;
       }

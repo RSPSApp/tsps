@@ -21,6 +21,7 @@
  * "Trident of the Swamp" (rsprox.com c3e724855b63454b9477ec92b5ecc275 t7165, t8694-t8702).
  */
 
+const { startTranscript } = require("../quests/QuestRuntime");
 const BankCharges = require("./BankCharges");
 const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
@@ -427,6 +428,33 @@ function enhancements(I) {
   ]);
 }
 
+/** Showing Lieve tentacles without a trident: her hold-onto-them variants, by how many are shown. */
+function tentacleShow(event) {
+  const { player, npcId, itemId } = event;
+  if (event.handled || npcId !== LIEVE) return;
+  const I = core.ItemIdentifiers;
+  const noted = core.ItemDefinition.forId(I.KRAKEN_TENTACLE).getNoteId();
+  if (itemId !== I.KRAKEN_TENTACLE && itemId !== noted) return;
+  const total = player.getInventory().getAmount(I.KRAKEN_TENTACLE) + player.getInventory().getAmount(noted);
+  const variant = total <= 1
+    ? "using-items-on-lieve-mccracken-one-kraken-tentacle"
+    : "using-items-on-lieve-mccracken-multiple-kraken-tentacles";
+  event.handled = startTranscript(api, player, npcId, "Lieve McCracken", variant, null, event.target) !== false;
+}
+
+/** Tentacle storage is not kept (see enhance's ponytail), so hers is always the nothing-stored branch. */
+function tentacleCondition({ text }) {
+  return text === "If the player does not have any kraken tentacles stored with Lieve McCracken:" ? true : null;
+}
+
+function tentacleCountFill(event) {
+  if (event.playing?.page !== "Lieve McCracken" || !String(event.text ?? "").includes("[number]") || !event.player) return;
+  const I = core.ItemIdentifiers;
+  const noted = core.ItemDefinition.forId(I.KRAKEN_TENTACLE).getNoteId();
+  const total = event.player.getInventory().getAmount(I.KRAKEN_TENTACLE) + event.player.getInventory().getAmount(noted);
+  event.text = String(event.text).replace("[number]", String(total));
+}
+
 function enhance(event) {
   const { player, npcId, itemId } = event;
   if (event.handled || npcId !== LIEVE) return;
@@ -495,6 +523,9 @@ module.exports = {
   register(pluginApi) {
     initialize(pluginApi);
     pluginApi.onItemOnNpc(enhance);
+    pluginApi.onItemOnNpc(tentacleShow);
+    pluginApi.onNpcDialogueCondition?.(tentacleCondition);
+    pluginApi.onCustomEvent("npc-dialogue:line", tentacleCountFill);
     pluginApi.onItemOnItem(chargeWithResources, { noted: false });
     BankCharges.register(pluginApi, BANK_CHARGES);
     for (const name of [

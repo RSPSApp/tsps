@@ -2,6 +2,7 @@
 module.exports = function registerKnightsSwordQuest(api) {
   const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, CountdownTask, TaskManager, World, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, NpcDialogue, Item, ItemOnGroundManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const SQUIRE_NPC_ID = NpcIdentifiers.SQUIRE_14;
   const THURGO_NPC_ID = NpcIdentifiers.THURGO;
@@ -325,7 +326,7 @@ module.exports = function registerKnightsSwordQuest(api) {
   }
 
   function metThurgo(player) {
-    const request = { player, key: "the_giant_dwarf", complete: false };
+    const request = { player, key: "giant_dwarf", complete: false };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete || Boolean(player.getAttribute(GIANT_DWARF_PIE_ATTRIBUTE));
   }
@@ -371,15 +372,27 @@ module.exports = function registerKnightsSwordQuest(api) {
     return null;
   }
 
-  /** GiantDwarf owns Thurgo while its axe-repair branch is active and the player holds the axe. */
+  /**
+   * GiantDwarf owns Thurgo only while it actually has a Thurgo conversation for this player,
+   * mirroring its own variant selector: the items stage with the rusty axe awaiting its iron
+   * bar, a repairable axe in hand, or the repaired axe lost. With the axe fully restored and
+   * kept, there is no repair to discuss and the sword request resumes.
+   */
   function giantDwarfOwnsThurgo(player) {
-    const started = { player, key: "the_giant_dwarf", started: false };
-    api.emitCustomEvent("quest:is-started", started);
-    if (!started.started) return false;
-    const complete = { player, key: "the_giant_dwarf", complete: false };
-    api.emitCustomEvent("quest:is-complete", complete);
-    if (complete.complete) return false;
-    return [...GIANT_DWARF_AXE_ITEM_IDS].some((itemId) => hasItem(player, itemId));
+    const request = { player, key: "giant_dwarf", stage: null };
+    api.emitCustomEvent("quest:get-stage", request);
+    const stage = Number(request.stage) || 0;
+    if (stage < 20 || stage >= 50) return false;
+    const [rusty, sharpened, sapphires] = GIANT_DWARF_AXE_ITEM_IDS;
+    const unrepaired = hasItem(player, rusty) || hasItem(player, sapphires);
+    if (unrepaired && Boolean(player.getAttribute(GIANT_DWARF_PIE_ATTRIBUTE))) return true;
+    if (unrepaired || hasItem(player, sharpened)) return true;
+    const repaired = player.getAttribute("quest.giant_dwarf.axe-repaired") === true
+      || player.getAttribute("quest.giant_dwarf.fixed-axe") === true;
+    if (!repaired) return false;
+    const ownsAxe = [...GIANT_DWARF_AXE_ITEM_IDS].some((itemId) => ownsAnywhere(api, player, itemId));
+    const modelBit = (Number(player.getAttribute("quest.giant_dwarf.model")) || 0) & 4;
+    return !ownsAxe && !modelBit;
   }
 
   // A pie handover sets stage 3 before the captured sword-request tail is shown. If the

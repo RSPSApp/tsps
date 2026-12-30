@@ -66,3 +66,16 @@ test("control: an unrelated item draws nothing from Veos", async (t) => {
   const { lines } = await useItem(t, 1063, 4151);
   assert.ok(!lines.some((line) => line.includes("auction")), JSON.stringify(lines));
 });
+
+test("the Swamp Priest recognises the Fisher's Flute in the memoirs", async (t) => {
+  const { f, lines } = await useItem(t, 7601, 21760, { give: [21764] });
+  assert.ok(lines.some((line) => line.includes("Are you the 'Rey' this entry mentions?")), JSON.stringify(lines));
+  assert.ok(lines.some((line) => line.includes("wonderful little one")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(21760), 1);
+  assert.equal(f.player.getInventory().getAmount(21764), 1);
+});
+
+test("control: the memoirs alone draw nothing from the Swamp Priest", async (t) => {
+  const { lines } = await useItem(t, 7601, 21760);
+  assert.ok(!lines.some((line) => line.includes("Rey")), JSON.stringify(lines));
+});

@@ -5,6 +5,7 @@ const { TeleportType } = require("../../src/main/typescript/elvarg/game/model/te
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { RING_OF_WEALTH_DESTINATIONS, LOCKED_DESTINATION_MESSAGE } = require("./Teleports.Jewellery");
+const { createChoices } = require("./jewellery/Choices.Jewellery");
 const { gone } = require("../world/ScopedTalks");
 
 const RING_OF_WEALTH_SCROLL = 12783;
@@ -185,6 +186,7 @@ function imbue(player, ring) {
   return true;
 }
 
+const choices = createChoices("RingOfWealth", () => pluginApi.core);
 const CHATBOX = (162 << 16) | 568;
 const MODAL_TYPES = new Set([0, 3]);
 const offers = new Map();
@@ -195,8 +197,9 @@ function covered(sender, offer) {
   return mount && mount !== offer.mount;
 }
 
-function stillHere({ player, event, tile, serial }) {
-  return !gone(player) && player.getTeleportSerial() === serial && tile.equals(player.getLocation())
+function stillHere({ player, event, tile, serial, forceGeneration }) {
+  return !choices.unavailable(player) && !gone(player) && player.getForceMovementGeneration?.() === forceGeneration
+    && player.getTeleportSerial() === serial && tile.equals(player.getLocation())
     && event.item.getId() === event.itemId && sourceMatches(player, event, event.item);
 }
 
@@ -269,7 +272,8 @@ function openTeleportPrompt(api, event) {
     return;
   }
   const sender = player.getPacketSender();
-  const offer = { player, event, tile: player.getLocation().clone(), serial: player.getTeleportSerial() };
+  const offer = { player, event, forceGeneration: player.getForceMovementGeneration?.(),
+    tile: player.getLocation().clone(), serial: player.getTeleportSerial() };
   const shown = sender.withChatboxOwner(offer, () => api.sendMultiChatboxPrompt(
     player,
     "Where would you like to teleport to?",
@@ -285,6 +289,7 @@ function openTeleportPrompt(api, event) {
   if (!shown) return;
   // Unwatched bots may have no rendered mount. A later mount still invalidates the offer.
   offer.mount = sender.getSubInterfaceAt(CHATBOX);
+  choices.trackMount(offer.mount);
   player.getMovementQueue().reset();
   offers.set(player, offer);
   watchOffer(offer);
@@ -383,12 +388,13 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onCustomEvent("player:input", beforeRingReply);
+    api.onCustomEvent("player:input", choices.checkCoveredChoice);
     api.onCustomEvent("interface:opened", ringWindow);
     api.onPlayerLogout(ringLogout);
     api.onServerShutdown(closeRingMenus);
     const itemOnGroundManager = api.getItemOnGroundManager();
     api.onItemAction((event) => {
-      if (!isRingOfWealth(event.itemId)) {
+      if (!isRingOfWealth(event.itemId) || choices.unavailable(event.player)) {
         return;
       }
       const option = String(event.option ?? "").toLowerCase();

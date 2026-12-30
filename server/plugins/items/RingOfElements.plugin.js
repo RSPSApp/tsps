@@ -311,7 +311,7 @@ function addCharges(player, ring, requested) {
 }
 
 function ringAction(event) {
-  if (!isRingOfElements(event.itemId)) {
+  if (!isRingOfElements(event.itemId) || choices.unavailable(event.player)) {
     return;
   }
   event.handled = true;

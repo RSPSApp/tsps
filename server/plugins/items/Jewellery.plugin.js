@@ -286,7 +286,7 @@ function emitAction(player, item, action, equipped) {
 
 function handleJewelleryAction(event) {
   const entry = JEWELLERY_BY_ITEM.get(event.itemId);
-  if (!entry || !event.item) return;
+  if (!entry || !event.item || choices.unavailable(event.player)) return;
   const { player, item } = event;
   const { piece } = entry;
   const equipped = event.interfaceId === Equipment.INVENTORY_INTERFACE_ID;

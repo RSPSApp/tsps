@@ -1,6 +1,7 @@
 const { gone } = require("../../world/ScopedTalks");
 
 const CHATBOX_TARGET = (162 << 16) | 568;
+const OPTIONS = 219;
 const BUSY_VARBIT = 12393;
 
 /**
@@ -24,7 +25,14 @@ function findItem(player, item, itemId = item.getId()) {
 // Each plugin owns its prompts and lifecycle hooks, even when both are enabled.
 function createChoices(pluginName, getCore) {
   const offers = new Map();
-  const choiceMounts = new WeakSet();
+  const retiredMounts = new WeakSet();
+  function trackMount(mount) {
+    if (mount?.groupId === OPTIONS) retiredMounts.add(mount);
+  }
+
+  function unavailable(player) {
+    return player.isLeavingWorld?.() || getCore().Server?.isShuttingDown();
+  }
 
   // The teleport takes over busy with its own write. Neither a refusal nor an
   // interruption can release a newer writer, a busy modal or a bank.
@@ -56,7 +64,8 @@ function createChoices(pluginName, getCore) {
   function currentChoice(offer) {
     const { player, item, container, slot } = offer;
     const sender = player.getPacketSender();
-    return !gone(player) && player.getTeleportSerial() === offer.serial
+    return !unavailable(player) && !gone(player)
+      && player.getForceMovementGeneration?.() === offer.forceGeneration && player.getTeleportSerial() === offer.serial
       && player.getTeleportStarts() === offer.starts
       && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
       && player.getMovementQueue().getBlockMovementGeneration() === offer.movementGeneration
@@ -68,13 +77,14 @@ function createChoices(pluginName, getCore) {
   }
 
   function checkCoveredChoice(event) {
-    const { player, packet, clickedMount } = event;
-    // The prompt dispatcher consumes the callback before running beforeSelect. A queued
-    // answer to another page must leave the new callback available for a fresh click.
-    if (!event.handled && clickedMount !== undefined && (packet.type === "dialogue_continue" || packet.type === "widget_action")
-        && (packet.widgetId >>> 16) === (getCore().MultiChatboxPrompt.OPTIONS_WIDGET_ID >>> 16)) {
-      const current = player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET);
-      if (clickedMount !== current && (choiceMounts.has(current) || choiceMounts.has(clickedMount))) event.handled = true;
+    const { player, packet } = event;
+    const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
+      : packet.type === "widget_action" ? packet.groupId : -1;
+    // Core validates live prompts. Only block our old replies falling through to native options.
+    if (group === OPTIONS && event.clickedMount !== undefined && retiredMounts.has(event.clickedMount)
+        && !getCore().MultiChatboxPrompt.getPending(player) && player.getDialogueManager().isActive()
+        && event.clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
+      event.handled = true;
       return;
     }
     // A reply can open and finish between guard ticks. Leave it to its own input handler.
@@ -90,6 +100,7 @@ function createChoices(pluginName, getCore) {
     const { MultiChatboxPrompt, Task, TaskManager } = getCore();
     const sender = player.getPacketSender();
     const offer = { player, warning, ...source, id: item.getId(),
+      forceGeneration: player.getForceMovementGeneration?.(),
       movementGeneration: player.getMovementQueue().getBlockMovementGeneration(),
       serial: player.getTeleportSerial(), starts: player.getTeleportStarts() };
 
@@ -121,7 +132,7 @@ function createChoices(pluginName, getCore) {
       return;
     }
     offer.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
-    if (offer.mount) choiceMounts.add(offer.mount);
+    trackMount(offer.mount);
     offer.opens = sender.getInterruptibleInterfaceOpens();
     offer.mainOpens = player.getInterfaceOpens();
     offer.writes ??= sender.getBusyWrites();
@@ -142,7 +153,7 @@ function createChoices(pluginName, getCore) {
     showChoice(player, item, "Where would you like to teleport to?", options);
   }
 
-  return { showChoice, offerDestinations, checkCoveredChoice, retireChoice, retireChoices };
+  return { trackMount, unavailable, showChoice, offerDestinations, checkCoveredChoice, retireChoice, retireChoices };
 }
 
 module.exports = { createChoices, findItem };

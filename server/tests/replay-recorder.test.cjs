@@ -153,7 +153,7 @@ test("range \"client\" records what the client sees; a world recording takes in 
   assert.deepEqual(streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [3, 4, 5, 6, 7]]);
 });
 
-test("an area recording holds the place from start to stop, and whoever is in it while they are", () => {
+test("an area recording holds the place from start to stop, and whoever came into it from then on, also after they left", () => {
   const [first, second] = made;
   const area = { fromX: AT.x - 5, fromY: AT.y - 5, toX: AT.x + 5, toY: AT.y + 5 };
   Replays.start(core, { players: [first], area, range: "client", name: "area", maxMinutes: 5 });
@@ -166,7 +166,7 @@ test("an area recording holds the place from start to stop, and whoever is in it
   Replays.playerMoved({ player: second });
   tick(2);
   Replays.stop("area");
-  assert.deepEqual(read("area").streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [2, 3], [0, 1, 2, 3, 4, 5]]);
+  assert.deepEqual(read("area").streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [2, 3, 4, 5], [0, 1, 2, 3, 4, 5]]);
   assert.equal(read("area").header.overview, true);
   assert.deepEqual(read("area").header.players, ["ReplayOne", "ReplayTwo"]);
   assert.throws(() => Replays.start(core, { players: [], area: { fromX: 3000, fromY: 3000, toX: 3097, toY: 3000 }, maxMinutes: 5 }), /at most 97/);

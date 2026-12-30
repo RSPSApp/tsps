@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { OsrsClient } from "../../game/OsrsClient";
-import type { ReplayPlayer, ReplayView } from "./ReplayPlayer";
+import type { ReplayPlayer, ReplayTarget } from "./ReplayPlayer";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
 const JUMP_SECONDS = 10;
 /** Full screen, the bar goes when the mouse has been still this long. */
 const IDLE_MS = 2500;
-/** Lists longer than this can be searched. */
-const SEARCHED_FROM = 12;
-/** The free camera's keys (GameRenderer.handleKeyInput): kept from the chat box, which would type them. */
-const CAMERA_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyR", "KeyF", "KeyC"]);
+/** Turn the camera, and fly it (GameRenderer.handleKeyInput): kept from the chat box, which would type them. */
+const TURN_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const FLY_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+/** Only once the camera flies. */
+const HEIGHT_KEYS = new Set(["KeyQ", "KeyE"]);
 
 const ICONS = {
     back: "M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z",
     play: "M8 5v14l11-7z",
     pause: "M6 5h4v14H6zM14 5h4v14h-4z",
     again: "M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z",
-    rewind: "M11 18V6l-8.5 6zM20 18V6l-8.5 6z",
-    forward: "M4 18l8.5-6L4 6zM13 6v12l8.5-6z",
     person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z",
-    camera: "M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.500l4 4v-11z",
-    settings: "M19.400 13a7.500 7.500 0 0 0 0-2l2.100-1.600-2-3.500-2.500 1a7.400 7.400 0 0 0-1.700-1L15 3.300h-4l-.4 2.600a7.400 7.400 0 0 0-1.700 1l-2.500-1-2 3.500L6.600 11a7.500 7.500 0 0 0 0 2l-2.200 1.600 2 3.500 2.500-1a7.400 7.400 0 0 0 1.700 1l.4 2.600h4l.4-2.600a7.400 7.400 0 0 0 1.700-1l2.500 1 2-3.500zM13 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z",
+    center: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z",
+    open: "M7 10l5 5 5-5z",
     fullscreen: "M5 14H3v7h7v-2H5zM3 10h2V5h5V3H3zM19 19h-5v2h7v-7h-2zM14 3v2h5v5h2V3z",
     window: "M3 16h5v5h2v-7H3zM8 8H3v2h7V3H8zM14 21h2v-5h5v-2h-7zM16 8V3h-2v7h7V8z",
 };
@@ -36,42 +35,36 @@ export function clock(seconds: number): string {
     return hours ? `${hours}:${rest}` : rest;
 }
 
-const viewKey = (view: ReplayView): string =>
-    typeof view === "string" ? view : "playerServerId" in view ? `player:${view.playerServerId}` : `npc:${view.npcServerId}`;
+const keyOf = (target: ReplayTarget): string =>
+    "place" in target ? `recorded:${target.place}` : "playerServerId" in target ? `player:${target.playerServerId}` : `npc:${target.npcServerId}`;
 
-type Actor = { key: string; label: string; view: ReplayView };
-
-/** Everyone in the scene besides the recorded player, players first. */
-function actorsOf(client: OsrsClient): { players: Actor[]; npcs: Actor[] } {
-    const players: Actor[] = [];
-    for (const id of client.playerEcs.getAllServerIds()) {
-        const index = client.playerEcs.getIndexForServerId(id);
-        if (id === client.controlledPlayerServerId || index === undefined) continue;
-        const view = { playerServerId: id };
-        players.push({ key: viewKey(view), label: client.playerEcs.getName(index) || `Player ${id}`, view });
+/** Who else is in the scene: players who were not recorded, and NPCs. */
+function actorsOf(client: OsrsClient, recorded: string[]): { players: ReplayTarget[]; npcs: ReplayTarget[] } {
+    const named = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+    const players: { playerServerId: number; name: string }[] = [];
+    for (const playerServerId of client.playerEcs.getAllServerIds()) {
+        const index = client.playerEcs.getIndexForServerId(playerServerId);
+        const name = index === undefined ? undefined : client.playerEcs.getName(index);
+        if (name && playerServerId !== client.controlledPlayerServerId && !recorded.includes(name)) players.push({ playerServerId, name });
     }
-    const npcs: Actor[] = [];
+    const npcs: { npcServerId: number; name: string }[] = [];
     for (const ecsId of client.npcEcs.getAllActiveIds()) {
-        const id = client.npcEcs.getServerId(ecsId);
-        if (!(id > 0)) continue;
+        const npcServerId = client.npcEcs.getServerId(ecsId);
         const name = client.npcTypeLoader.load(client.npcEcs.getNpcTypeId(ecsId))?.name;
-        if (!name || name === "null") continue;
-        const view = { npcServerId: id };
-        npcs.push({ key: viewKey(view), label: name.replace(/<[^>]*>/g, ""), view });
+        if (npcServerId > 0 && name && name !== "null") npcs.push({ npcServerId, name: name.replace(/<[^>]*>/g, "") });
     }
-    const named = (a: Actor, b: Actor) => a.label.localeCompare(b.label);
     return { players: players.sort(named), npcs: npcs.sort(named) };
 }
 
-type MenuName = "watch" | "camera" | "settings";
+type MenuName = "who" | "speed";
 type Choice = { key: string; label: string; chosen: boolean; choose: () => void };
 
 /** The bar under a replay, as a video player's. */
-export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
-    player: ReplayPlayer; client: OsrsClient; uiHidden: boolean; setUiHidden: (hidden: boolean) => void; toList: () => void;
+export function ReplayBar({ player, client, toList }: {
+    player: ReplayPlayer; client: OsrsClient; toList: () => void;
 }) {
     const replay = player.replay!;
-    const { info, overview } = replay;
+    const { info } = replay;
     const last = info.ticks;
     const ended = !player.playing && player.position >= last;
     const [menu, setMenu] = useState<MenuName>();
@@ -80,6 +73,14 @@ export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
     const bar = useRef<HTMLDivElement>(null);
     const seconds = (ticks: number) => (ticks * info.tickMs) / 1000;
     const jump = (by: number) => void player.seek(player.position - 1 + Math.round((by * 1000) / info.tickMs));
+    const { following } = player;
+    const placeOf = (target: ReplayTarget | undefined) => target && "place" in target ? target.place : -1;
+    /** Back to who was followed last, or the list to choose from. */
+    const follow = () => {
+        if (following) return;
+        if (player.lastFollowed) void player.follow(player.lastFollowed);
+        else setMenu("who");
+    };
     const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 
     useEffect(() => {
@@ -125,8 +126,10 @@ export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
             if (menu && code === "Escape") {
                 if (down) setMenu(undefined);
             } else if (event.target instanceof HTMLInputElement && event.target.type !== "range") return;
-            else if (CAMERA_KEYS.has(code) && player.view === "free") {
-                if (down) client.inputManager.keys.set(code, false);
+            else if (TURN_KEYS.has(code) || FLY_KEYS.has(code) || HEIGHT_KEYS.has(code)) {
+                if (down && FLY_KEYS.has(code)) player.fly();
+                const flying = !player.following || player.flown;
+                if (down && (flying || !HEIGHT_KEYS.has(code))) client.inputManager.keys.set(code, false);
                 else client.inputManager.keys.delete(code);
             } else if (!down) return;
             else if ((code === "Space" && !(event.target instanceof HTMLButtonElement)) || code === "KeyK") {
@@ -139,8 +142,9 @@ export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
             else if (code === "KeyF") {
                 if (!event.repeat) toggleFull();
             } else if (code === "BracketLeft" || code === "BracketRight") {
-                const count = info.players.length + (overview === undefined ? 0 : 1);
-                void player.watch((player.watched + (code === "BracketLeft" ? count - 1 : 1)) % count);
+                const count = info.players.length;
+                const from = placeOf(following ?? player.lastFollowed);
+                if (count) void player.follow({ place: code === "BracketRight" ? (from + 1) % count : (Math.max(from, 0) + count - 1) % count });
             } else return;
             event.preventDefault();
             event.stopPropagation();
@@ -164,19 +168,12 @@ export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
         );
     }
 
-    const watched = player.inOverview ? "Area" : info.players[player.watched];
-    const watchChoices: Choice[] = [
-        ...(overview === undefined ? [] : [{ key: "area", label: "Area", chosen: player.inOverview, choose: () => void player.watch(overview) }]),
-        ...info.players.map((name, index) => ({ key: name, label: name, chosen: index === player.watched, choose: () => void player.watch(index) })),
-    ];
-    const { players, npcs } = actorsOf(client);
-    const selected = viewKey(player.view);
-    const camera = (key: string, label: string, view: ReplayView): Choice =>
-        ({ key, label, chosen: key === selected, choose: () => player.setView(view) });
-    const home = player.inOverview ? "Middle of the area" : `Follow ${watched}`;
-    const cameraLabel = selected === "recorded" ? home : selected === "free" ? "Free camera"
-        : [...players, ...npcs].find((actor) => actor.key === selected)?.label ?? "Out of view";
-    const speedLabel = (speed: number) => speed === 1 ? "Normal" : `${speed}×`;
+    const { players, npcs } = actorsOf(client, info.players);
+    const choice = (target: ReplayTarget, label: string): Choice => ({
+        key: keyOf(target), label, chosen: following !== undefined && keyOf(target) === keyOf(following), choose: () => void player.follow(target),
+    });
+    const others = (targets: ReplayTarget[]) => targets.map((target) => choice(target, "name" in target ? target.name : ""));
+    const followedName = !following ? "" : "place" in following ? info.players[following.place] : following.name;
 
     const menuButton = (name: MenuName, title: string, className: string, content: ReactNode) => (
         <button type="button" className={className} title={title} aria-label={title} aria-expanded={menu === name}
@@ -191,47 +188,34 @@ export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
                 <button type="button" title={`${player.playing ? "Pause" : ended ? "Play again" : "Play"} (space)`}
                     aria-label={player.playing ? "Pause" : ended ? "Play again" : "Play"}
                     onClick={() => player.setPlaying(!player.playing)}><Icon name={player.playing ? "pause" : ended ? "again" : "play"} /></button>
-                <button type="button" title="10 seconds back (J)" aria-label="10 seconds back" onClick={() => jump(-JUMP_SECONDS)}><Icon name="rewind" /></button>
-                <button type="button" title="10 seconds on (L)" aria-label="10 seconds on" onClick={() => jump(JUMP_SECONDS)}><Icon name="forward" /></button>
+                <div className="replay-anchor">
+                    {menuButton("speed", "Speed (< and >)", "replay-pill", <span>{player.speed}x</span>)}
+                    {menu === "speed" ? <Choices label="Speed" side="left" close={() => setMenu(undefined)} groups={[{ title: "Speed", choices: [...SPEEDS].reverse().map((speed) => ({
+                        key: String(speed), label: speed === 1 ? "1x (normal)" : `${speed}x`, chosen: speed === player.speed, choose: () => player.setSpeed(speed),
+                    })) }]} /> : null}
+                </div>
                 <span className="replay-time">{clock(seconds(player.position))} / {clock(seconds(last))}</span>
                 <TickField label="World tick" title="The server's own tick number: type one to jump to it, or step with the up and down keys"
                     first={info.worldTick} last={info.worldTick + last - 1} value={info.worldTick + player.position - 1}
                     jump={(tick) => void player.seek(tick - info.worldTick)} />
                 <span className="replay-name" title={info.name}>{info.name}</span>
-                {player.away ? <span className="replay-away" role="status">Not there now</span> : null}
-                {overview !== undefined && !player.inOverview
-                    ? <button type="button" className="replay-pill" onClick={() => void player.watch(overview)}>Back to area</button> : null}
-                {watchChoices.length > 1 ? (
-                    <div className="replay-anchor">
-                        {menuButton("watch", "Who to watch ([ and ])", "replay-pick", <><Icon name="person" /><span>{watched}</span></>)}
-                        {menu === "watch" ? <Choices label="Watch" groups={[{ title: "Watch", choices: watchChoices }]} close={() => setMenu(undefined)} /> : null}
-                    </div>
+                {player.notice ? <span className="replay-notice" role="status">{player.notice}</span> : null}
+                {following && player.flown ? (
+                    <button type="button" className="replay-pill replay-center" title={`Back to ${followedName}`} onClick={() => player.center()}>
+                        <Icon name="center" /><span>Center</span></button>
                 ) : null}
                 <div className="replay-anchor">
-                    {menuButton("camera", "Camera", "replay-pick", <><Icon name="camera" /><span>{cameraLabel}</span></>)}
-                    {menu === "camera" ? <Choices label="Camera" close={() => setMenu(undefined)} hint="Free camera: W A S D to fly, E and Q for up and down, arrow keys to turn"
-                        groups={[
-                            { title: "Camera", choices: [camera("recorded", home, "recorded"), camera("free", "Free camera", "free")] },
-                            { title: "Players", choices: players.map(({ key, label, view }) => camera(key, label, view)) },
-                            { title: "NPCs", choices: npcs.map(({ key, label, view }) => camera(key, label, view)) },
-                        ]} /> : null}
-                </div>
-                <div className="replay-anchor">
-                    {menuButton("settings", "Settings", "", <><Icon name="settings" />{player.speed === 1 ? null : <b className="replay-speed">{player.speed}×</b>}</>)}
-                    {menu === "settings" ? (
-                        <div className="replay-menu" role="dialog" aria-label="Settings">
-                            <h2>Speed</h2>
-                            <div className="replay-speeds" role="group" aria-label="Speed">{SPEEDS.map((speed) => (
-                                <button key={speed} type="button" aria-pressed={speed === player.speed} onClick={() => player.setSpeed(speed)}>{speedLabel(speed)}</button>
-                            ))}</div>
-                            <TickField label="Replay tick" title="Ticks since the replay began" first={1} last={last}
-                                value={player.position} jump={(tick) => void player.seek(tick - 1)} />
-                            {player.inOverview ? null : (
-                                <button type="button" role="switch" aria-checked={!uiHidden} className="replay-switch" onClick={() => setUiHidden(!uiHidden)}>
-                                    Game interface<i /></button>
-                            )}
-                        </div>
-                    ) : null}
+                    {following ? menuButton("who", "Who to follow ([ and ])", "replay-pill replay-who", <><Icon name="person" /><span>{followedName}</span><Icon name="open" /></>) : null}
+                    <div className="replay-switch" role="group" aria-label="Camera">
+                        <button type="button" aria-pressed={following !== undefined} title="Follow a player or NPC" onClick={follow}>Follow</button>
+                        <button type="button" aria-pressed={following === undefined} title="Fly around: W A S D, E and Q for up and down, arrow keys to turn"
+                            onClick={() => { setMenu(undefined); void player.free(); }}>Free</button>
+                    </div>
+                    {menu === "who" ? <Choices label="Follow" side="right" searched close={() => setMenu(undefined)} groups={[
+                        { title: "Players", choices: info.players.map((name, place) => choice({ place }, name)) },
+                        { title: "Players nearby, without their interface", choices: others(players) },
+                        { title: "NPCs", choices: others(npcs) },
+                    ]} /> : null}
                 </div>
                 <button type="button" title={`${full ? "Exit full screen" : "Full screen"} (F)`} aria-label={full ? "Exit full screen" : "Full screen"}
                     onClick={toggleFull}><Icon name={full ? "window" : "fullscreen"} /></button>
@@ -240,14 +224,13 @@ export function ReplayBar({ player, client, uiHidden, setUiHidden, toList }: {
     );
 }
 
-function Choices({ label, groups, hint, close }: { label: string; groups: { title: string; choices: Choice[] }[]; hint?: string; close: () => void }) {
+function Choices({ label, side, searched = false, groups, close }: { label: string; searched?: boolean; side: "left" | "right"; groups: { title: string; choices: Choice[] }[]; close: () => void }) {
     const [search, setSearch] = useState("");
     const wanted = search.trim().toLowerCase();
-    const searched = groups.reduce((sum, group) => sum + group.choices.length, 0) > SEARCHED_FROM;
     const shown = groups.map((group) => ({ ...group, choices: group.choices.filter((choice) => choice.label.toLowerCase().includes(wanted)) }))
         .filter((group) => group.choices.length > 0);
     return (
-        <div className="replay-menu" role="dialog" aria-label={label}>
+        <div className={`replay-menu ${side}`} role="dialog" aria-label={label}>
             {searched ? <input type="search" autoFocus placeholder="Search" aria-label={`Search: ${label}`} value={search}
                 onChange={(event) => setSearch(event.target.value)} /> : null}
             <div className="replay-choices">
@@ -260,7 +243,6 @@ function Choices({ label, groups, hint, close }: { label: string; groups: { titl
                 ))}
                 {shown.length === 0 ? <p>Nobody by that name is here now.</p> : null}
             </div>
-            {hint ? <p>{hint}</p> : null}
         </div>
     );
 }
@@ -316,7 +298,7 @@ function Timeline({ position, last, worldTick, seconds, seek }: {
             </div>
             <i className="replay-knob" style={{ left: share(shown) }} />
             {preview === undefined ? null
-                : <span className="replay-preview" style={{ left: `clamp(84px, ${share(preview)}, calc(100% - 84px))` }}>{clock(seconds(preview))} · world tick {worldTick + preview - 1}</span>}
+                : <span className="replay-preview" style={{ left: `clamp(140px, ${share(preview)}, calc(100% - 140px))` }}>{clock(seconds(preview))} · world tick {worldTick + preview - 1} · replay tick {preview}</span>}
             <input type="range" aria-label="Time" aria-valuetext={clock(seconds(shown))} min={1} max={last} value={Math.max(1, shown)}
                 onChange={(event) => setDragged(Number(event.target.value))} onPointerUp={(event) => { release(); event.currentTarget.blur(); }} onKeyUp={release} onBlur={release} />
         </div>

@@ -21,8 +21,24 @@ const SEEK_SLICE_MS = 30;
 /** Tiles: an area is seen whole, whatever the draw distance set for playing. */
 const AREA_SCENERY = { drawDistance: 64, detailDistance: 64 };
 
-/** Who the camera follows. "recorded" is the player the recording was made of, cutscene cameras included. */
-export type ReplayView = "recorded" | "free" | { playerServerId: number } | { npcServerId: number };
+/** Tiles: the follow camera stands this far from who it follows, so beside the area it still looks at it. */
+const AREA_MARGIN = 20;
+/** Zoom of the follow camera without an interface, whose own scripts do it otherwise: its factor per wheel notch and its limits. */
+const ZOOM_NOTCH = 1.12;
+const ZOOM_NOTCH_DELTA = 100;
+const ZOOM_MIN = 128;
+const ZOOM_MAX = 1200;
+/** Tiles above the ground: over a player's head, its health bar and its name. */
+const LABEL_HEIGHT = 2;
+const NOTICE_MS = 6000;
+
+/**
+ * Who is followed. A recorded player (the place in `replay.info.players`) is seen in their own stream: their interface, and the
+ * cutscene cameras they saw. Anyone else in the scene is only looked at.
+ */
+export type ReplayTarget = { place: number } | { playerServerId: number; name: string } | { npcServerId: number; name: string };
+
+type CameraPose = { x: number; y: number; z: number; pitch: number; yaw: number; fov: { low: number; high: number } };
 
 /**
  * Plays a recording in the game client: the server's packets go through the client's own connection code, a tick's packets
@@ -38,9 +54,16 @@ export class ReplayPlayer {
     seeking = false;
     error?: string;
     speed = 1;
-    view: ReplayView = "recorded";
-    /** The recorded player under the mouse: the place in `replay.info.players`. */
-    pointedAt?: number;
+    /** Undefined: the free camera, over the whole area if one was recorded. */
+    following?: ReplayTarget;
+    /** Who was followed last: "Follow" goes back to them. */
+    lastFollowed?: ReplayTarget;
+    /** The camera was flown away from who is followed; they stay selected. */
+    flown = false;
+    /** Why the view changed by itself, for a moment. */
+    notice?: string;
+    /** The recorded player under the mouse. */
+    pointedAt?: { place: number; serverId: number };
     onChange: () => void = () => {};
 
     private ticks: ReplayTick[] = [];
@@ -49,21 +72,36 @@ export class ReplayPlayer {
     private socket?: ReplaySocket;
     private cycles = 0;
     private seekRun = 0;
-    /** Where the camera stood in the area when a player was picked: "Back to area" returns there. */
-    private overviewCamera?: { x: number; y: number; z: number; pitch: number; yaw: number; fov: { low: number; high: number } };
+    /** Counts the changes of view; `shownRun` is the last one whose stream plays. */
+    private viewRun = 0;
+    private shownRun = 0;
+    private noticeTimer?: ReturnType<typeof setTimeout>;
+    /** Where the free camera last stood in the area. */
+    private areaCamera?: CameraPose;
     /** Whether the camera was taken from the recording. */
     private moved = false;
     /** The map, the view distance and the sounds follow the free camera, paused or not. */
     private readonly freeCameraTile: { x: number; y: number; level: number };
     private readonly hooks: ClientPlugin = {
         scenerySettings: () => this.inOverview ? AREA_SCENERY : undefined,
-        // The free camera turns with the arrow keys only. A touch screen has none.
-        handleCameraMouse: ({ input }) => this.view === "free" && !input.isTouch,
+        // A loose camera turns with the arrow keys only. A touch screen has none.
+        handleCameraMouse: ({ input }) => !this.client.followPlayerCamera && !input.isTouch,
         transformCameraRotation: (rotation) => {
-            if (this.view === "free") rotation.dragPitch = rotation.dragYaw = 0;
+            if (!this.client.followPlayerCamera) rotation.dragPitch = rotation.dragYaw = 0;
         },
-        // A recorded player in the world is clicked to watch them; the other options would do nothing here.
-        transformMenuEntries: (entries, context) => context.surface === "world" ? this.watchOptions(entries) : entries,
+        handleCameraScroll: ({ camera, input }) => {
+            if (!this.client.followPlayerCamera || this.showsInterface) return false;
+            const delta = input.getCameraZoomDelta();
+            if (delta) {
+                const { low, high } = camera.getViewportFovScale();
+                const wanted = high * ZOOM_NOTCH ** (-delta / ZOOM_NOTCH_DELTA);
+                const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, wanted));
+                camera.setViewportFovScale(Math.round((low / high) * zoom), Math.round(zoom));
+            }
+            return true;
+        },
+        // A recorded player in the world is clicked to follow them; the other options would do nothing here.
+        transformMenuEntries: (entries, context) => context.surface === "world" ? this.followOptions(entries) : entries,
     };
 
     constructor(private readonly client: OsrsClient) {
@@ -84,45 +122,89 @@ export class ReplayPlayer {
         // Again for every replay: the client drops hooks when its own plugins change.
         this.client.clientPlugins.add(this.hooks);
         this.replay = replay;
-        this.overviewCamera = undefined;
+        this.areaCamera = undefined;
+        this.lastFollowed = undefined;
+        this.flown = false;
+        this.notice = undefined;
+        this.shownRun = ++this.viewRun;
         this.ticks = ticks;
         this.watched = watched;
         this.error = undefined;
-        this.view = "recorded";
+        this.following = { place: watched };
         this.playing = true;
         this.socket = undefined;
         await this.seek(0);
-        // From above the middle of the area, where the camera stands now.
-        if (this.replay === replay && this.inOverview) this.setView("free");
+        if (this.replay !== replay) return;
+        if (this.inOverview) {
+            // From above the middle of the area, where the camera stands now.
+            this.following = undefined;
+            this.applyView();
+        } else this.lastFollowed = this.following;
+        this.onChange();
     }
 
     get inOverview(): boolean {
         return this.replay !== undefined && this.watched === this.replay.overview;
     }
 
-    /** Another recorded player, or the area, at the same moment. */
-    async watch(index: number): Promise<void> {
-        const replay = this.replay;
-        if (!replay || index === this.watched || (!replay.info.players[index] && index !== replay.overview)) return;
-        if (this.inOverview) {
-            const { camera } = this.client;
-            this.overviewCamera = { x: camera.getPosX(), y: camera.getPosY(), z: camera.getPosZ(), pitch: camera.pitch, yaw: camera.yaw, fov: camera.getViewportFovValues() };
-        }
-        this.watched = index;
-        this.view = this.inOverview ? "free" : "recorded";
+    /** The followed player's own interface is on screen; nobody else's was recorded. */
+    get showsInterface(): boolean {
+        return !this.inOverview && this.following !== undefined && "place" in this.following;
+    }
+
+    /** At the same moment, with the camera on them. */
+    async follow(target: ReplayTarget, notice?: string): Promise<void> {
+        const { replay } = this;
+        if (!replay || ("place" in target && !replay.info.players[target.place])) return;
+        if (!this.following && this.inOverview) this.areaCamera = this.cameraPose();
+        const stream = "place" in target ? target.place : this.inArea(this.positionOf(target)) ? replay.overview! : this.watched;
+        this.following = this.lastFollowed = target;
+        this.flown = false;
+        this.setNotice(notice);
+        await this.show(stream);
+    }
+
+    /** The free camera goes on from where it is, or returns to the area when that is elsewhere. */
+    async free(notice?: string): Promise<void> {
+        const { replay } = this;
+        if (!replay || !this.following) return;
+        const here = this.cameraPose();
+        this.following = undefined;
+        this.flown = false;
+        this.setNotice(notice);
+        const from = replay.overview === undefined || this.inArea(here, AREA_MARGIN) ? here : this.areaCamera ?? here;
+        if (await this.show(replay.overview ?? this.watched)) this.setCameraPose(from);
+    }
+
+    /** Away from who is followed; `center` returns to them. */
+    fly(): void {
+        if (!this.following || this.flown) return;
+        this.flown = true;
+        this.applyView();
         this.onChange();
-        const ticks = await replay.stream(index);
-        if (this.replay !== replay || this.watched !== index) return;
-        this.ticks = ticks;
-        this.socket = undefined;
-        await this.seek(this.position - 1);
-        const { overviewCamera: from } = this;
-        if (this.replay !== replay || this.watched !== index || !this.inOverview || !from) return;
-        const { camera } = this.client;
-        camera.snapToPosition(from.x, from.y, from.z);
-        camera.updatePitch(camera.pitch, from.pitch - camera.pitch);
-        camera.setYaw(from.yaw);
-        camera.setViewportFovValues(from.fov.low, from.fov.high);
+    }
+
+    center(): void {
+        this.flown = false;
+        this.applyView();
+        this.onChange();
+    }
+
+    /** Where the label over a player's head goes, in pixels of the page. */
+    labelPoint(serverId: number): { x: number; y: number } | undefined {
+        const { playerEcs, sceneGeometry, camera, renderer } = this.client;
+        const index = playerEcs.getIndexForServerId(serverId);
+        if (index === undefined || !sceneGeometry) return undefined;
+        const [x, y] = [playerEcs.getX(index) / 128, playerEcs.getY(index) / 128];
+        const ground = sceneGeometry.tileHeight(x, y, playerEcs.getLevel(index));
+        const point = ground === undefined ? undefined : sceneGeometry.worldToScreen(x, ground - LABEL_HEIGHT, y);
+        if (!point) return undefined;
+        const { canvas } = renderer;
+        const box = canvas.getBoundingClientRect();
+        return {
+            x: box.left + (point[0] * box.width) / (camera.screenWidth || canvas.width),
+            y: box.top + (point[1] * box.height) / (camera.screenHeight || canvas.height),
+        };
     }
 
     setPlaying(playing: boolean): void {
@@ -138,12 +220,6 @@ export class ReplayPlayer {
     setSpeed(speed: number): void {
         this.speed = speed;
         this.applyClock();
-        this.onChange();
-    }
-
-    setView(view: ReplayView): void {
-        this.view = view;
-        this.applyView();
         this.onChange();
     }
 
@@ -190,11 +266,14 @@ export class ReplayPlayer {
         this.seeking = false;
         this.applyClock();
         this.onChange();
+        void this.leaveEnded();
     }
 
     /** Stops where it is: the list is open again. */
     unload(): void {
         this.seekRun++;
+        this.viewRun++;
+        this.setNotice(undefined);
         this.seeking = false;
         this.replay = undefined;
         this.playing = false;
@@ -202,10 +281,82 @@ export class ReplayPlayer {
         this.onChange();
     }
 
-    /** The watched player had left the game, or the recorded area, by now: the screen shows their last tick. */
-    get away(): boolean {
+    /**
+     * The played stream has nothing at this moment (its player had left the game): their last tick is not left standing. The
+     * area is shown, or without one another player who is still there.
+     */
+    private async leaveEnded(): Promise<void> {
+        const { replay, viewRun: run } = this;
         const last = this.ticks[this.next - 1];
-        return !this.seeking && last !== undefined && last.at < this.position - 1;
+        if (!replay || !this.following || this.seeking || run !== this.shownRun || last === undefined || last.at >= this.position - 1) return;
+        const { players } = replay.info;
+        const ended = `The recording of ${players[this.watched]} ends here`;
+        if (replay.overview === undefined) {
+            for (let place = 0; place < players.length; place++) {
+                if (place === this.watched) continue;
+                const ticks = await replay.stream(place);
+                if (run !== this.viewRun) return;
+                if (ticks[0].at < this.position && ticks[ticks.length - 1].at >= this.position - 1) return this.follow({ place }, ended);
+            }
+        }
+        return this.free(ended);
+    }
+
+    private setNotice(notice: string | undefined): void {
+        clearTimeout(this.noticeTimer);
+        this.notice = notice;
+        if (notice) this.noticeTimer = setTimeout(() => { this.notice = undefined; this.onChange(); }, NOTICE_MS);
+    }
+
+    /** Plays another stream, at the same moment; false when something else was asked for meanwhile. */
+    private async show(index: number): Promise<boolean> {
+        const run = ++this.viewRun;
+        this.applyView();
+        this.onChange();
+        if (index === this.watched) {
+            this.shownRun = run;
+            return true;
+        }
+        this.watched = index;
+        const ticks = await this.replay!.stream(index);
+        if (run !== this.viewRun) return false;
+        this.shownRun = run;
+        this.ticks = ticks;
+        this.socket = undefined;
+        await this.seek(this.position - 1);
+        return run === this.viewRun;
+    }
+
+    private cameraPose(): CameraPose {
+        const { camera } = this.client;
+        return { x: camera.getPosX(), y: camera.getPosY(), z: camera.getPosZ(), pitch: camera.pitch, yaw: camera.yaw, fov: camera.getViewportFovScale() };
+    }
+
+    private setCameraPose({ x, y, z, pitch, yaw, fov }: CameraPose): void {
+        const { camera } = this.client;
+        camera.snapToPosition(x, y, z);
+        camera.updatePitch(camera.pitch, pitch - camera.pitch);
+        camera.setYaw(yaw);
+        camera.setViewportFovScale(fov.low, fov.high);
+    }
+
+    /** In tiles, `z` being the map's y; undefined when they are not in the scene. */
+    private positionOf(target: ReplayTarget): { x: number; z: number } | undefined {
+        const { playerEcs, npcEcs } = this.client;
+        if ("npcServerId" in target) {
+            const id = npcEcs.getEcsIdForServer(target.npcServerId);
+            if (id === undefined || id < 0) return undefined;
+            const map = npcEcs.getMapId(id);
+            return { x: (map >> 8) * 64 + npcEcs.getX(id) / 128, z: (map & 0xff) * 64 + npcEcs.getY(id) / 128 };
+        }
+        const index = "playerServerId" in target ? playerEcs.getIndexForServerId(target.playerServerId) : undefined;
+        return index === undefined ? undefined : { x: playerEcs.getX(index) / 128, z: playerEcs.getY(index) / 128 };
+    }
+
+    private inArea(at: { x: number; z: number } | undefined, margin = 0): boolean {
+        const { area } = this.replay!.info;
+        return area !== undefined && at !== undefined && this.replay!.overview !== undefined
+            && at.x >= area.fromX - margin && at.x < area.toX + 1 + margin && at.z >= area.fromY - margin && at.z < area.toY + 1 + margin;
     }
 
     private cyclesPerTick(): number {
@@ -225,6 +376,7 @@ export class ReplayPlayer {
             this.applyClock();
         }
         this.onChange();
+        void this.leaveEnded();
     }
 
     private deliver(): void {
@@ -263,7 +415,7 @@ export class ReplayPlayer {
         if (loading && this.replay && !this.seeking) setTimeout(() => this.applyClock(), 100);
     }
 
-    private watchOptions(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {
+    private followOptions(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {
         const names = this.replay?.info.players;
         if (!names) return entries;
         const { playerEcs } = this.client;
@@ -274,10 +426,10 @@ export class ReplayPlayer {
             const index = id === undefined || options.has(id) ? undefined : playerEcs.getIndexForServerId(id);
             const place = index === undefined ? -1 : names.indexOf(playerEcs.getName(index) ?? "");
             if (place < 0) continue;
-            this.pointedAt ??= place;
+            this.pointedAt ??= { place, serverId: id! };
             options.set(id!, {
-                option: "Watch", target: `<col=ffffff>${names[place]}</col>`, targetType: MenuTargetType.PLAYER, targetId: id, playerServerId: id,
-                forceLeftClick: true, onClick: () => void this.watch(place),
+                option: "Follow", target: `<col=ffffff>${names[place]}</col>`, targetType: MenuTargetType.PLAYER, targetId: id, playerServerId: id,
+                forceLeftClick: true, onClick: () => void this.follow({ place }),
             });
         }
         if (options.size === 0) return entries;
@@ -285,10 +437,11 @@ export class ReplayPlayer {
             targetType !== MenuTargetType.PLAYER || !options.has(playerServerId!))];
     }
 
-    /** After every tick too: the recording can move the camera itself (a cutscene). */
+    /** After every tick too: the recording can move the camera itself (a cutscene), and who is followed can come and go. */
     private applyView(): void {
-        const { client, view } = this;
-        if (view === "recorded") {
+        const { client, following } = this;
+        const loose = !following || this.flown;
+        if (!loose && "place" in following) {
             if (this.moved) {
                 client.cameraTarget = undefined;
                 client.followPlayerCamera = true;
@@ -298,8 +451,10 @@ export class ReplayPlayer {
         }
         this.moved = true;
         client.camera.clearScriptedCamera();
-        client.followPlayerCamera = view !== "free";
-        client.cameraTarget = view === "free" ? this.freeCameraTile : view;
+        // Gone for now (a boss between two lives): the camera waits where it is.
+        const actor = loose || "place" in following || !this.positionOf(following) ? undefined : following;
+        client.followPlayerCamera = actor !== undefined;
+        client.cameraTarget = actor ?? this.freeCameraTile;
     }
 
 }

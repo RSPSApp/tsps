@@ -16,8 +16,9 @@ With `AGENT_MCP=1`:
 - One recording is one file, with a stream for each player. For a file per player, start a recording for each.
 - `range` is what is recorded around each player: `"client"` (what their own client sees) or a number of tiles up to 64 (default 32).
 - With `"all"`, players who log in later are recorded too.
-- An area is recorded from start to stop, also with nobody there, and everyone in it from their own view too, while they are in it. It is
-  at most 97 by 97 tiles, what the client can draw at once; record a larger place as several areas.
+- An area is recorded from start to stop, also with nobody there, and everyone who comes into it from their own view too, from then
+  until they log out, also after they leave: a death ends in Lumbridge. It is at most 97 by 97 tiles, what the client can draw at once;
+  record a larger place as several areas. A busy crossing fills the file with everyone who passed.
 - A player is in one recording at a time. "all" and areas pass over who is already being recorded.
 - A recording saves itself when the last named player logs out, after `maxMinutes`, at 200 MB, and when the server stops.
 - Recording changes nothing for the players: their client, script and view stay as they are. An area does change one thing in the world:
@@ -35,15 +36,27 @@ them with that in mind. The server gives them only to a client on the computer i
 | Space, K | Play or pause |
 | J and L (or `,` and `.`) | 10 seconds back or on |
 | `<` and `>` | Slower or faster |
-| F | Full screen (not with the free camera, which flies with it); the bar hides while the mouse is still |
-| `[` and `]` | The previous or next recorded player, or the area, at the same moment |
-| Click a recorded player | Watch them, their interface included; "Back to area" returns to the overview |
-| W A S D, E, Q | Fly with the free camera |
-| Arrow keys | Turn the camera |
+| F | Full screen; the bar hides while the mouse is still |
+| `[` and `]` | Follow the previous or next recorded player, at the same moment |
+| Arrow keys | Turn the camera, also while paused |
+| W A S D | Fly; from someone followed too, and Center in the bar returns to them |
+| E, Q | Up and down, while flying |
+| Scroll wheel | Zoom in or out; with Free, move closer or further |
+
+The bar switches between two views:
+
+| | Follow | Free |
+| --- | --- | --- |
+| Camera | On a player or NPC, picked from the list beside the switch | Flies around |
+| Interface | The recorded player's own; an NPC, or a player who was not recorded, has none | None |
+| Shows | What was near the followed player | The whole recorded area. Without one: what was near the player followed last |
+
+With Free, click a recorded player to follow them. Follow goes back to who was followed last. When a player's recording ends (they logged
+out), the bar says so and the view goes to Free, or without an area to another player who is still there.
 
 **World tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
-can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. The
-settings (the gear) have the speed, the game interface on or off, and the tick counted from the start of the replay.
+can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. Over
+the timeline the label also has the tick counted from the start of the replay.
 
 Known limits:
 

@@ -109,7 +109,7 @@ class Recording {
     this.core = core;
     this.name = name;
     this.world = world;
-    /** Part of the world: the place itself is recorded, and whoever is in it, while they are. */
+    /** Part of the world: the place itself is recorded, and whoever comes into it, from then on. */
     this.area = area;
     /** Lower-case names wanted, without `world` or `area`. */
     this.wanted = new Set(players.map(keyOf));
@@ -252,12 +252,10 @@ function playerJoined({ player }) {
   for (const recording of running.values()) if (recording.wants(player)) recording.join(player);
 }
 
-/** Each tick: who walks into a recorded part of the world is recorded, who walks out is not. */
+/** Each tick: who comes into a recorded part of the world is recorded, and stays so wherever they go: a death ends in Lumbridge. */
 function playerMoved({ player }) {
   for (const recording of running.values()) {
-    if (!recording.area) continue;
-    if (recording.wants(player)) recording.join(player);
-    else recording.leave(player);
+    if (recording.area && recording.wants(player)) recording.join(player);
   }
 }
 
@@ -293,8 +291,8 @@ function registerReplayTools(ctx) {
       area: z.object({
         fromX: z.number().int(), fromY: z.number().int(), toX: z.number().int(), toY: z.number().int(),
         level: z.number().int().min(0).max(3).optional(),
-      }).optional().describe(`Instead of players: a place of at most ${MAX_AREA_TILES} by ${MAX_AREA_TILES} tiles. Everything there is recorded from start to stop, also with no player near, and everyone in it `
-        + "from their own view too, interface included, while they are there. Its NPCs are awake as with a player near. level: the floor (default: seen from 0, players of every floor)."),
+      }).optional().describe(`Instead of players: a place of at most ${MAX_AREA_TILES} by ${MAX_AREA_TILES} tiles. Everything there is recorded from start to stop, also with no player near, and everyone who comes there `
+        + "from their own view too, interface included, from then until they log out, also after they leave (a death ends in Lumbridge). Its NPCs are awake as with a player near. level: the floor (default: seen from 0, players of every floor)."),
       players: z.union([z.literal("all"), z.array(z.string().min(1).max(12)).min(1).max(200)]).optional()
         .describe("Usernames of online players or bots, or \"all\": everyone in the world, also who logs in later (each costs the server as much as a connected client)."),
       range: z.union([z.literal("client"), z.number().int().min(1).max(64)]).default(32)

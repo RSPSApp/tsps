@@ -48,7 +48,6 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
     const [dropping, setDropping] = useState(false);
-    const [uiHidden, setUiHidden] = useState(false);
     const fileInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -95,9 +94,9 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
     }, [player, openSaved]);
 
     const replay = player?.replay;
-    /** An area has no interface to hide, only the click menu. */
-    const inOverview = player?.inOverview ?? false;
-    useEffect(() => { client?.renderer?.setUiHidden(uiHidden && !inOverview); }, [client, uiHidden, inOverview, replay]);
+    /** Without a player followed there is no interface. The area's own stream has none to hide, and its players are clicked. */
+    const uiHidden = !!player && !!replay && !player.showsInterface && !player.inOverview;
+    useEffect(() => { client?.renderer?.setUiHidden(uiHidden); }, [client, uiHidden, replay]);
 
     const importFile = (file: File | undefined) => {
         if (file) void open(() => file.arrayBuffer());
@@ -146,49 +145,52 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
 
     const toList = () => {
         player.unload();
-        setUiHidden(false);
         if (document.fullscreenElement) void document.exitFullscreen();
         window.history.replaceState(null, "", replayUrl());
         refresh();
     };
     return <>
-        {inOverview ? <PointedPlayer player={player} /> : null}
-        <ReplayBar player={player} client={client} uiHidden={uiHidden} setUiHidden={setUiHidden} toList={toList} />
+        {!player.following ? <PointedPlayer player={player} /> : null}
+        <ReplayBar player={player} client={client} toList={toList} />
     </>;
 }
 
-/** In an area, without the game's own interface and click menu: the player under the mouse is named, and watched on a click. */
+/** With the free camera, without the game's own click menu: the player under the mouse is named over their head, and followed on a click. */
 function PointedPlayer({ player }: { player: ReplayPlayer }) {
-    const [pointed, setPointed] = useState<{ name: string; x: number; y: number }>();
+    const [name, setName] = useState<string>();
+    const label = useRef<HTMLDivElement>(null);
     useEffect(() => {
+        let frame = 0;
         let timer: ReturnType<typeof setTimeout>;
         let pressed: { x: number; y: number } | undefined;
-        const settled = (act: (place: number | undefined) => void) => {
-            clearTimeout(timer);
-            timer = setTimeout(() => act(player.pointedAt), POINTED_MS);
+        const place = () => {
+            frame = requestAnimationFrame(place);
+            const pointed = player.pointedAt;
+            const point = pointed && player.labelPoint(pointed.serverId);
+            setName(point ? player.replay?.info.players[pointed.place] : undefined);
+            if (point && label.current) label.current.style.transform = `translate(${point.x}px, ${point.y}px) translate(-50%, -100%)`;
         };
+        place();
         const onGame = (event: PointerEvent) => event.target instanceof HTMLCanvasElement;
-        const moved = (event: PointerEvent) => {
-            const { clientX: x, clientY: y } = event;
-            if (!onGame(event)) player.pointedAt = undefined;
-            settled((place) => setPointed(place === undefined ? undefined : { name: player.replay?.info.players[place] ?? "", x, y }));
-        };
+        const moved = (event: PointerEvent) => { if (!onGame(event)) player.pointedAt = undefined; };
         const down = (event: PointerEvent) => { pressed = event.button === 0 && onGame(event) ? { x: event.clientX, y: event.clientY } : undefined; };
         const up = (event: PointerEvent) => {
             // A drag is not a click.
             const clicked = pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_PX;
             pressed = undefined;
-            if (clicked) settled((place) => { if (place !== undefined) void player.watch(place); });
+            clearTimeout(timer);
+            if (clicked) timer = setTimeout(() => { if (player.pointedAt) void player.follow({ place: player.pointedAt.place }); }, POINTED_MS);
         };
         window.addEventListener("pointermove", moved, true);
         window.addEventListener("pointerdown", down, true);
         window.addEventListener("pointerup", up, true);
         return () => {
+            cancelAnimationFrame(frame);
             clearTimeout(timer);
             window.removeEventListener("pointermove", moved, true);
             window.removeEventListener("pointerdown", down, true);
             window.removeEventListener("pointerup", up, true);
         };
     }, [player]);
-    return pointed ? <div className="replay-pointed" style={{ left: pointed.x, top: pointed.y }}>Watch {pointed.name}</div> : null;
+    return name ? <div ref={label} className="replay-pointed">Follow {name}</div> : null;
 }

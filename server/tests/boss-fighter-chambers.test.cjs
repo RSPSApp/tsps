@@ -6,6 +6,7 @@ const Crabs = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Crabs.B
 const Errand = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Errand.BotScripts");
 const Frame = require("../plugins/bots/bot-scripts/boss-fighter/raid/Frame.BotScripts");
 const Olm = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Olm.BotScripts");
+const PartyOf = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Party.BotScripts");
 const Prayers = require("../plugins/bots/bot-scripts/pvp-fighter/Prayers.BotScripts");
 
 let facts;
@@ -130,18 +131,18 @@ test("no more grubs are waited for than the chests give", () => {
 });
 
 /** A stand-in for the bottom of the chambers with the raid done, the player on one side of the barrier. */
-function below(y, { chest = true, leads = false, others = 0, emptied = true, dialog = null } = {}) {
+function below(y, { chest = true, leads = false, others = 0, seen = others, emptied = true, dialog = null } = {}) {
   const { olm } = facts;
   const did = [];
   const x = olm.rewards.landing.x;
   const me = { x, y, z: 0, index: 1, hitpoints: 99, maxHitpoints: 99 };
   const locs = [{ id: olm.gate.loc, x, y: olm.gate.y, options: ["Pass", "Quick-pass"] }, ...(chest ? [{ id: olm.rewards.chest, x, y: olm.floor.maxY + 2, options: ["Search"] }] : [])];
   const write = { walk: (...at) => did.push(["walk", ...at]), interactLoc: (atX, atY, id, option) => did.push([option, id]), continueDialog: () => { dialog = null; } };
-  const client = { read: { getPlayer: () => me, isInterfaceOpen: () => false, getNearbyLocs: () => locs, getDialog: () => dialog, getChat: () => [], getInventory: () => [], getVarbit: (id) => (leads && id === facts.begin.leads ? 1 : 0) }, write, queries: {}, actions: {} };
+  const client = { read: { getPlayer: () => me, isInterfaceOpen: () => false, getNearbyLocs: () => locs, getDialog: () => dialog, getChat: () => [], getInventory: () => [], getVarbit: (id) => ({ [facts.begin.leads]: leads ? 1 : 0, [facts.begin.players]: others + 1 }[id] ?? 0) }, write, queries: {}, actions: {} };
   locs.push({ id: olm.rewards.on.locs[0], x, y: olm.floor.maxY + 4, options: ["Climb"] });
   const visit = { killedAt: -Infinity, emptied };
   const fight = { pray() {}, clickDue: () => true, DONE: "done", KILLED: "killed" };
-  const stage = { sdk: { client }, state: { visit, kills: 0 }, skill: {}, room: olm, known: {}, me, locs, npcs: [], players: Array.from({ length: others }, (_, n) => ({ index: n + 2, x, y })), visit, tick: 100, write, read: client.read };
+  const stage = { sdk: { client }, state: { visit, kills: 0 }, skill: {}, room: olm, known: {}, me, locs, npcs: [], players: Array.from({ length: seen }, (_, n) => ({ index: n + 2, x, y })), visit, tick: 100, write, read: client.read };
 
   return { did, visit, stage, run: () => Olm.turn({ sdk: { client }, state: { visit, kills: 0 }, params: { kills: 1 }, log() {} }, { name: "Great Olm", chambers: facts }, stage, { rested: () => false, fight }) };
 }
@@ -218,12 +219,48 @@ test("whoever leads the raid leaves it last, but not never", () => {
   const leader = below(at, { leads: true, others: 2 });
   leader.run();
   assert.ok(!climbs(leader), "the leader waits for them");
+  const afar = below(at, { leads: true, others: 1, seen: 0 });
+  afar.run();
+  assert.ok(!climbs(afar), "and for one who is out of sight");
   leader.stage.tick += 300;
   leader.run();
   assert.ok(climbs(leader), "though not for one who stays");
   const alone = below(at, { leads: true });
   alone.run();
   assert.ok(climbs(alone));
+});
+
+/** A raider at the board, second by name to nobody it waits for: what is said there (`lines` by tick) and whose channels have a party behind them. */
+async function atTheBoard(lines, { parties }) {
+  const { party } = facts;
+  const said = [];
+  const state = { diedAt: null };
+  const joined = [];
+  let tick = 100;
+  let channel = null;
+  let inside = false;
+  const near = ["Aaron", "Bea", "Stranger"].map((name) => ({ name, x: 1, y: 1 }));
+  const game = (text, from = "", type = "game") => said.push({ tick, text, from, type });
+  const read = {
+    tick: () => tick, getPlayer: () => ({ name: "Zoe", x: 1, y: 1 }), getNearbyPlayers: () => near, getVarbit: () => 0, getDialog: () => null, getPrompt: () => null, isInterfaceOpen: () => false,
+    getChat: ({ types }) => said.filter(({ type }) => types.includes(type)), getChatChannel: () => channel, getNearbyLocs: () => [{ id: party.door.id, x: 2, y: 2 }],
+  };
+  const write = {
+    friendsChatAction: ({ action, name }) => { channel = action === "join" ? { owner: name, members: [{ name }] } : null; if (channel) joined.push(name); },
+    interactLoc: () => { if (parties.includes(channel?.owner)) inside = true; else game(party.none); },
+  };
+  const actions = { closeInterface: async () => {}, waitForTicks: async () => { tick += 1; for (const { at, from, text = party.says, type = "public" } of lines) if (at === tick) game(text, from, type); } };
+  const fight = { inLair: () => inside, newVisit: () => ({}) };
+  const until = () => { if (tick > 180) state.diedAt = tick; };
+  await PartyOf.goIn({ sdk: { client: { read, write, actions }, data: { cache: { component: () => 0 } } }, state, params: { party: 3 }, log() {} }, { name: "Great Olm", chambers: facts }, fight, until);
+  return { inside, joined };
+}
+
+test("a raider follows a call said aloud by somebody there, and not for good one with no party behind it", async () => {
+  assert.deepEqual(await atTheBoard([{ at: 104, from: "Bea" }], { parties: ["Bea"] }), { inside: true, joined: ["Bea"] });
+  const others = [{ at: 102, from: "Aaron", type: "private" }, { at: 102, from: "Aaron", type: "clan" }, { at: 103, from: "Far away" }, { at: 103, from: "Aaron", text: "Chambers anyone?" }];
+  assert.deepEqual(await atTheBoard([...others, { at: 108, from: "Bea" }], { parties: ["Bea"] }), { inside: true, joined: ["Bea"] });
+  assert.deepEqual(await atTheBoard([{ at: 104, from: "Stranger" }, { at: 112, from: "Bea" }], { parties: ["Bea"] }), { inside: true, joined: ["Stranger", "Bea"] });
 });
 
 test("the raid counts once the chest is empty, also for one who emptied it before the script was started again", () => {

@@ -5,7 +5,7 @@
 
 const Gear = require("../../pvp-fighter/Gear.BotScripts");
 const { act, gap, inside, keepUp, key, CYCLES_PER_TICK } = require("../raid/Stage.BotScripts");
-const { answer, collect } = require("../raid/Party.BotScripts");
+const { answer, collect, plain } = require("../raid/Party.BotScripts");
 const { thrown } = require("./Room.BotScripts");
 
 const COST = { trapped: 25, singed: 9, falling: 25, shadow: 25, near: 14, pool: 9, burning: 14, cluster: 30, bolt: 28, siphon: 30, tileApart: 5, crowd: 3 };
@@ -20,7 +20,6 @@ const RANGED_TILES = 8;
 /** So long whoever leads waits for the others to go first. */
 const LAST_TICKS = 200;
 
-const plain = (text) => String(text).replace(/<[^>]*>/g, "");
 const within = (on, at, slack = 0) => Math.abs(on - at) <= slack;
 
 /** What the player knows of the Olm so far: which rise this is, what is left of the claws and what it last threw. */
@@ -157,10 +156,10 @@ function fightOn(stage) {
   });
 }
 
-/** Whether the player leads the raid and has others still in it: without a leader the game puts them out, with what is theirs still in the chest. */
-function last({ read, known, players, tick }, { begin }) {
+/** Whether the player leads the raid and has others still in it, in view or not: without a leader the game puts them out, with what is theirs still in the chest. */
+function last({ read, known, tick }, { begin }) {
   known.goes ??= tick;
-  return read.getVarbit(begin.leads) === 1 && players.length > 0 && tick - known.goes < LAST_TICKS;
+  return read.getVarbit(begin.leads) === 1 && read.getVarbit(begin.players) > 1 && tick - known.goes < LAST_TICKS;
 }
 
 /** One tick at the bottom of the chambers, on either side of the barrier. */

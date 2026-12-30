@@ -3,6 +3,7 @@
 // How a party gets into the Chambers of Xeric: it is a chat-channel. Whoever leads switches their own on, makes a party of it at the
 // recruiting board and calls the others into it, then goes in first and begins the raid from its tab once everyone is inside.
 
+const Cues = require("../Cues.BotScripts");
 const { SIGHT, answer, plain } = require("../raid/Party.BotScripts");
 
 const PARTY_TICKS = 600;
@@ -27,11 +28,20 @@ function every(memory, name, tick, ticks, click) {
   return true;
 }
 
+/** Who calls for a party aloud nearby: whoever's channel the player is in already, else the last of them. One the game knows no party of is not heard until they call again. */
+function callerOf({ read }, party, { since, refused }, me) {
+  const near = new Set(read.getNearbyPlayers({ radius: SIGHT }).map(({ name }) => plain(name)));
+  const callers = read.getChat({ types: ["public"], limit: CHAT_LINES }).map(({ tick, text, from }) => ({ tick, text: plain(text), from: plain(from ?? "") }))
+    .filter(({ tick, text, from }) => text === party.says && from !== plain(me.name) && near.has(from) && tick >= since - RECENT_TICKS && tick > (refused.get(from) ?? -Infinity)).map(({ from }) => from);
+  const owner = plain(read.getChatChannel()?.owner ?? "");
+  return callers.includes(owner) ? owner : callers.at(-1) ?? null;
+}
+
 /** The leader's own chat-channel: joined, and before that switched on. True once in it. */
 function ownChannel(sdk, me, memory, tick) {
   const { read, write } = sdk.client;
   const button = (name) => sdk.data.cache.component(name);
-  const says = (words) => read.getChat({ limit: CHAT_LINES }).some((line) => !line.from && line.tick >= memory.since && line.text.includes(words));
+  const says = (words) => Cues.told(sdk, CHAT_LINES).some((line) => line.tick >= memory.since && line.text.includes(words));
   const channel = read.getChatChannel();
   if (channel) {
     if (plain(channel.owner) === plain(me.name)) return true;
@@ -61,10 +71,12 @@ function gather({ sdk, params }, party, memory, tick) {
   const { read, write } = sdk.client;
   const me = read.getPlayer();
   for (const { name } of read.getNearbyPlayers({ radius: SIGHT })) memory.team.add(plain(name));
-  const call = read.getChat({ limit: CHAT_LINES }).findLast((line) => line.tick >= memory.since - RECENT_TICKS && line.type === "public" && plain(line.text) === party.says && plain(line.from ?? "") !== plain(me.name));
-  if (call && !memory.leads) {
-    if (read.getChatChannel()) return plain(read.getChatChannel().owner) === plain(call.from) && !!read.getChatChannel().members.length;
-    every(memory, "join", tick, CLICK_TICKS, () => write.friendsChatAction({ action: "join", name: plain(call.from) }));
+  const caller = memory.leads ? null : callerOf(sdk.client, party, memory, me);
+  if (caller) {
+    const channel = read.getChatChannel();
+    if (channel && plain(channel.owner) === caller) return channel.members.length > 0;
+    if (channel) every(memory, "leave", tick, CLICK_TICKS, () => write.friendsChatAction({ action: "leave" }));
+    else every(memory, "join", tick, CLICK_TICKS, () => write.friendsChatAction({ action: "join", name: caller }));
     return false;
   }
   if (!memory.leads) {
@@ -97,7 +109,7 @@ async function goIn(ctx, boss, fight, lookAfter) {
   const { sdk, state, log } = ctx;
   const { read, write, actions } = sdk.client;
   const { party, yes } = boss.chambers;
-  const memory = { since: read.tick(), team: new Set(), passed: new Set(), clicks: {}, leads: false };
+  const memory = { since: read.tick(), team: new Set(), passed: new Set(), refused: new Map(), clicks: {}, leads: false };
   let ready = false;
   for (let waited = 0; waited < PARTY_TICKS; waited++) {
     lookAfter(ctx);
@@ -110,6 +122,12 @@ async function goIn(ctx, boss, fight, lookAfter) {
     if (!ready && gather(ctx, party, memory, tick)) {
       ready = true;
       await actions.closeInterface();
+    }
+    // Whoever called has no party: anyone can say the words.
+    if (ready && !memory.leads && Cues.told(sdk, CHAT_LINES).some((line) => line.tick >= memory.clicks.door && line.text === party.none)) {
+      memory.refused.set(plain(read.getChatChannel()?.owner ?? ""), tick);
+      delete memory.clicks.door;
+      ready = false;
     }
     if (ready && !answer(sdk.client, yes)) {
       every(memory, "door", tick, CLICK_TICKS, () => {

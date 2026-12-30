@@ -129,7 +129,7 @@ function bossFight() {
     chambers: {
       party: {
         board: OBJECT.RECRUITING_BOARD, option: "Read", list: INTERFACE.RECRUITING_BOARD, page: INTERFACE.PARTY, buttons: uid(INTERFACE.RECRUITING_BOARD, Lobby.BOARD.BUTTONS), make: Lobby.BOARD_BUTTON.MAKE,
-        leads: VARBIT.PARTY_LEADER, says: "Chambers of Xeric: join my chat-channel", door: { id: OBJECT.ENTRANCE, tile: [1233, 3572, 0] }, outside: { ...OUTSIDE },
+        leads: VARBIT.PARTY_LEADER, says: "Chambers of Xeric: join my chat-channel", none: Lobby.NO_PARTY_LINE, door: { id: OBJECT.ENTRANCE, tile: [1233, 3572, 0] }, outside: { ...OUTSIDE },
       },
       weakens: { weapon: "Elder maul", graphic: ELDER_MAUL_IMPACT, hits: 2, energy: 50 },
       yes: ["Accept warning and proceed.", "Begin the raid.", "Yes", "Leave."],

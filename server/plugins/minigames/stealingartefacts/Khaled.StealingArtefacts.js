@@ -65,7 +65,7 @@ function current(talk) {
     talk.mount = mount;
     talk.opens++;
   }
-  if (talk.there() && stillTalking(player, npc) && !player.isLocked() && !player.getForceMovement()
+  if (!Common.unavailable(player) && talk.there() && stillTalking(player, npc) && !player.isLocked() && !player.getForceMovement()
       && player.getTeleportStarts() === talk.starts && !player.getMovementQueue().isMovementBlocked()
       && player.getMovementQueue().getBlockMovementGeneration() === talk.blocks
       && player.getInterfaceId() < 0 && player.getInterfaceOpens() === talk.main
@@ -105,6 +105,7 @@ function replaced({ player, targetUid, type }) {
 
 function talk({ player, npc, npcId }) {
   retire({ player });
+  if (Common.unavailable(player)) return;
   const sender = player.getPacketSender();
   const talk = {
     player, npc, offer: Common.offerOf(player), there: staying(player),

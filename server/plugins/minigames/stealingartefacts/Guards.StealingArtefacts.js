@@ -104,7 +104,7 @@ function createPatrol() {
       if (mobile.isNpc?.()) return walks.step(mobile.getAsNpc());
       if (!mobile.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
-      if (player.getHitpoints() <= 0 || !Common.carriedArtefactId(player)) return;
+      if (!Common.carriedArtefactId(player) || Common.unavailable(player)) return;
       for (const npc of this.getNpcs()) {
         if (!Common.isGuard(npc.getId())) continue;
         const distance = npc.getLocation().getDistance(player.getLocation());

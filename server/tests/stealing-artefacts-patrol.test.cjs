@@ -130,3 +130,38 @@ for (const x of [1777,1780]) test("bridge " + x + " stays put and returns after 
   ticks(8);
   assert.deepEqual(at(npc), home);
 });
+
+for (const exit of ["logout", "teleport"]) test("a bridge guard cannot relocate a carrier during " + exit, async t => {
+  const { f, npc } = patrol(t, 6980, 1777);
+  const p = f.player, tile = npc.getLocation().transform(0, 1);
+  p.setLocation(tile.clone());
+  activity.assignTask(p, activity.HOUSES[0]);
+  activity.giveArtefact(p, h.core.ItemIdentifiers.STOLEN_PENDANT);
+  let finish;
+  if (exit === "logout") {
+    const queue = h.core.World.getRemovePlayerQueue();
+    queue.push(p);
+    t.after(() => {
+      const index = queue.indexOf(p);
+      if (index >= 0) queue.splice(index, 1);
+    });
+    assert.equal(p.isLeavingWorld(), true);
+    finish = () => p.onLogout();
+  } else {
+    const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
+    const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+    const to = new h.core.Location(3200, 3200, 0);
+    TeleportHandler.teleport(p, to, TeleportType.NORMAL, false);
+    assert.ok(p.isTeleportingReturn());
+    finish = () => {
+      for (let i = 0; i < 12; i++) h.core.TaskManager.process();
+      assert.ok(p.getLocation().equals(to));
+    };
+  }
+  npc.getArea().process(p);
+  assert.ok(p.getLocation().equals(tile));
+  assert.ok(activity.carriedArtefactId(p));
+  await finish();
+  assert.equal(activity.carriedArtefactId(p), 0);
+  assert.equal(activity.failedOf(p), true);
+});

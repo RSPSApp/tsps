@@ -119,6 +119,17 @@ function dismantle(player, itemValue) {
   });
 }
 
+/** The warning box's text, when that is what is open. */
+const warning = (player) => {
+  const current = player.getDialogueManager().getCurrent();
+  return current instanceof core.StatementDialogue ? current.getText().replaceAll("<br>", " ") : null;
+};
+
+/** "Click here to continue" on the box, as the client resumes it. */
+function readOn(player) {
+  assert.equal(player.getDialogueManager().handleResume((229 << 16) | 4, -1), true, "the box continues");
+}
+
 function yes(player) {
   return core.MultiChatboxPrompt.handleInterfaceActionClick({
     player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1,
@@ -138,6 +149,7 @@ test("a preset dragon defender with a real hilt is refused at the prompt", (t) =
   give(player, defender, hilt);
   itemOnItem(player, hilt, defender);
   assert.equal(pending(player), null, "no confirmation is offered");
+  assert.equal(warning(player), null);
   assert.deepEqual(ids(player), sortedIds([I.DRAGON_DEFENDER, I.AVERNIC_DEFENDER_HILT]));
   assert.equal(held(player).find((item) => item.getId() === I.DRAGON_DEFENDER).isPresetItem(), true);
   assert.ok(messages.length >= 1, "the player is told why");
@@ -150,6 +162,7 @@ test("a preset hilt with a real dragon defender is refused at the prompt", (t) =
   give(player, defender, hilt);
   itemOnItem(player, defender, hilt);
   assert.equal(pending(player), null);
+  assert.equal(warning(player), null);
   assert.deepEqual(ids(player), sortedIds([I.DRAGON_DEFENDER, I.AVERNIC_DEFENDER_HILT]));
 });
 
@@ -161,6 +174,7 @@ test("with a preset and a real dragon defender, using the preset one is refused"
   give(player, presetDefender, realDefender, hilt);
   itemOnItem(player, hilt, presetDefender);
   assert.equal(pending(player), null);
+  assert.equal(warning(player), null);
   assert.equal(ids(player).length, 3);
 });
 
@@ -171,6 +185,7 @@ test("with a preset and a real dragon defender, Yes consumes the real one", (t) 
   const hilt = real(I.AVERNIC_DEFENDER_HILT);
   give(player, presetDefender, realDefender, hilt);
   itemOnItem(player, hilt, realDefender);
+  readOn(player);
   assert.ok(pending(player), "the confirmation is offered");
   yes(player);
   const left = held(player);
@@ -187,6 +202,7 @@ test("a preset defender swapped in after the prompt is not consumed at Yes", (t)
   const hilt = real(I.AVERNIC_DEFENDER_HILT);
   give(player, defender, hilt);
   itemOnItem(player, hilt, defender);
+  readOn(player);
   assert.ok(pending(player));
   swapIn(player, defender, preset(I.DRAGON_DEFENDER));
   yes(player);
@@ -200,6 +216,7 @@ test("a preset hilt swapped in after the prompt is not consumed at Yes", (t) => 
   const hilt = real(I.AVERNIC_DEFENDER_HILT);
   give(player, defender, hilt);
   itemOnItem(player, defender, hilt);
+  readOn(player);
   assert.ok(pending(player));
   swapIn(player, hilt, preset(I.AVERNIC_DEFENDER_HILT));
   yes(player);
@@ -213,6 +230,7 @@ test("Dismantle on a restricted Avernic defender is refused and keeps it", (t) =
   give(player, defender);
   dismantle(player, defender);
   assert.equal(pending(player), null, "no confirmation is offered");
+  assert.equal(warning(player), null);
   assert.deepEqual(ids(player), [I.AVERNIC_DEFENDER]);
   assert.equal(held(player)[0].isPresetItem(), true);
   assert.ok(messages.length >= 1);
@@ -223,6 +241,7 @@ test("a restricted Avernic defender swapped in after the Dismantle prompt is not
   const defender = real(I.AVERNIC_DEFENDER);
   give(player, defender);
   dismantle(player, defender);
+  readOn(player);
   assert.ok(pending(player));
   swapIn(player, defender, preset(I.AVERNIC_DEFENDER));
   yes(player);
@@ -236,6 +255,7 @@ test("Dismantle refuses the real Main AGS preset sword before prompting", (t) =>
   give(player, sword);
   dismantle(player, sword);
   assert.equal(pending(player), null, "no confirmation is offered");
+  assert.equal(warning(player), null);
   assert.deepEqual(ids(player), [I.ARMADYL_GODSWORD]);
   assert.equal(held(player)[0].isPresetItem(), true);
   assert.equal(held(player).some((item) => item.getId() === I.GODSWORD_BLADE || item.getId() === I.ARMADYL_HILT), false);
@@ -264,17 +284,20 @@ test("ordinary items still combine and dismantle", (t) => {
   const hilt = real(I.AVERNIC_DEFENDER_HILT);
   give(player, defender, hilt);
   itemOnItem(player, hilt, defender);
+  readOn(player);
   yes(player);
   assert.deepEqual(ids(player), [I.AVERNIC_DEFENDER]);
   dismantle(player, held(player)[0]);
+  readOn(player);
   yes(player);
   assert.deepEqual(ids(player), [I.DRAGON_DEFENDER]);
 });
 
-/** Last Man Standing's copy: another item with the real one's name, which the item spawner lists too (#11707). */
+/** The copy that lent kits use: another item with the real one's name, which the item spawner lists too (#11707). */
 const lentDefender = () => core.CacheDefinitions.getObjId("br_dragon_parryingdagger");
+const slots = (player) => player.getInventory().getItems().flatMap((item, slot) => item?.getId() > 0 ? [[slot, item.getId()]] : []);
 
-test("every item named Dragon defender that opens the prompt is combined at Yes, used either way round", (t) => {
+test("every item named Dragon defender that opens the warning is combined at Yes, in its own slot and without a message", (t) => {
   assert.notEqual(lentDefender(), I.DRAGON_DEFENDER);
   assert.equal(real(lentDefender()).getDefinition().getName(), real(I.DRAGON_DEFENDER).getDefinition().getName());
   for (const id of [I.DRAGON_DEFENDER, lentDefender()]) {
@@ -282,26 +305,31 @@ test("every item named Dragon defender that opens the prompt is combined at Yes,
       const { player, messages } = actor(t);
       const defender = real(id);
       const hilt = real(I.AVERNIC_DEFENDER_HILT);
-      give(player, defender, hilt);
+      give(player, hilt, real(I.COINS), defender);
       if (hiltFirst) itemOnItem(player, hilt, defender);
       else itemOnItem(player, defender, hilt);
-      assert.ok(pending(player), `item ${id} opens the confirmation`);
+      assert.equal(warning(player), "WARNING: You will not be able to re-obtain the Avernic hilt after combining it with a dragon defender.");
+      assert.equal(pending(player), null, "nothing is asked before the warning is read");
+      readOn(player);
+      assert.deepEqual(pending(player), { title: "Proceed regardless?", options: ["Yes.", "No."] });
+      messages.length = 0; // the box's own chat line
       yes(player);
-      assert.deepEqual(ids(player), [I.AVERNIC_DEFENDER], `item ${id} makes the defender`);
-      assert.deepEqual(messages, ["You combine the hilt with the dragon defender to make an Avernic defender."]);
+      assert.deepEqual(slots(player), [[1, I.COINS], [2, I.AVERNIC_DEFENDER]], `item ${id} makes the defender`);
+      assert.deepEqual(messages, []);
     }
   }
 });
 
-test("Yes takes the Dragon defender the prompt was opened for and leaves the other one", (t) => {
+test("Yes takes the Dragon defender the warning was opened for and leaves the others", (t) => {
   for (const [used, kept] of [[I.DRAGON_DEFENDER, lentDefender()], [lentDefender(), I.DRAGON_DEFENDER]]) {
     const { player } = actor(t);
     const defender = real(used);
     const hilt = real(I.AVERNIC_DEFENDER_HILT);
     give(player, real(kept), defender, hilt);
     itemOnItem(player, hilt, defender);
+    readOn(player);
     yes(player);
-    assert.deepEqual(ids(player), sortedIds([kept, I.AVERNIC_DEFENDER]));
+    assert.deepEqual(slots(player), [[0, kept], [1, I.AVERNIC_DEFENDER]]);
   }
 });
 
@@ -312,8 +340,39 @@ test("a defender dropped before Yes costs nothing, whichever one it was", (t) =>
     const hilt = real(I.AVERNIC_DEFENDER_HILT);
     give(player, defender, hilt);
     itemOnItem(player, hilt, defender);
+    readOn(player);
     player.getInventory().deleteAtSlot(slotOf(player, defender), 1, false);
     yes(player);
     assert.deepEqual(ids(player), [I.AVERNIC_DEFENDER_HILT]);
   }
+});
+
+test("a bank placeholder with the hilt's or the defender's name is not combined", (t) => {
+  for (const [hiltId, defenderId] of [[I.AVERNIC_DEFENDER_HILT_3, I.DRAGON_DEFENDER], [I.AVERNIC_DEFENDER_HILT, I.DRAGON_DEFENDER_4]]) {
+    const { player } = actor(t);
+    const defender = real(defenderId);
+    const hilt = real(hiltId);
+    give(player, defender, hilt);
+    itemOnItem(player, hilt, defender);
+    assert.equal(warning(player), null);
+    assert.equal(pending(player), null);
+    assert.deepEqual(ids(player), sortedIds([defenderId, hiltId]));
+  }
+});
+
+test("Dismantle warns, asks, and leaves the dragon defender in the same slot; No keeps the Avernic defender", (t) => {
+  const { player } = actor(t);
+  const defender = real(I.AVERNIC_DEFENDER);
+  give(player, real(I.COINS), defender);
+  for (const answer of [2, 1]) {
+    dismantle(player, defender);
+    assert.equal(warning(player), "WARNING: You will not be able to re-obtain the Avernic hilt. It will become too damaged in the process and you will be left with only a Dragon defender.");
+    readOn(player);
+    assert.deepEqual(pending(player), { title: "Proceed regardless?", options: ["Yes.", "No."] });
+    core.MultiChatboxPrompt.handleInterfaceActionClick({
+      player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: answer, action: answer,
+    });
+    assert.deepEqual(slots(player), [[0, I.COINS], [1, answer === 1 ? I.DRAGON_DEFENDER : I.AVERNIC_DEFENDER]]);
+  }
+  assert.equal(warning(player), "You dismantle your Avernic defender and are left with only a Dragon defender.");
 });

@@ -443,9 +443,9 @@ module.exports = function registerDragonSlayerII(api) {
           // still be on a distant wreckage deck (or may have logged back in at
           // Torfinn). His arena attacks must only advance once the player has
           // actually reached the same deck.
-          if (!playerLocation || !bossLocation || !GALVEK_DECK.inside(playerLocation)) return clearGalvekSpecials(this);
+          if (!playerLocation || !bossLocation || !GALVEK_DECK.inside(playerLocation)) return clearGalvekSpecials(this, player);
           // His death animation still ticks here; a dead Galvek launches and lands nothing.
-          if ((boss.getHitpoints?.() ?? 1) <= 0) return clearGalvekSpecials(this);
+          if ((boss.getHitpoints?.() ?? 1) <= 0) return clearGalvekSpecials(this, player);
           boss.getCombat().getLastAttack().reset();
           boss.setScriptedMovement(true);
           processGalvek(this, player, boss);
@@ -469,6 +469,7 @@ module.exports = function registerDragonSlayerII(api) {
             player.setAttribute(ATTR_AREA, null);
             player.setAttribute(ATTR_REMATCH, false); // left the deck by any way: the rematch is over
           }
+          releaseGalvekBind(this, player);
           if (!logout) player.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
           player.setAttribute(ATTR_BOSS, null);
         }
@@ -2194,7 +2195,7 @@ module.exports = function registerDragonSlayerII(api) {
       } else if (pending.kind === "hurricane") {
         if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
-        if (Math.max(dx, dy) === 0) entombPlayer(player);
+        if (Math.max(dx, dy) === 0) entombPlayer(area, player);
       }
     }
     if (area.galvekArrivesAt != null || area.galvekHazard || area.galvekTick < (area.galvekNextSpecial || 7)) return;
@@ -2247,10 +2248,22 @@ module.exports = function registerDragonSlayerII(api) {
     area.galvekNextSpecial = Math.max(area.galvekNextSpecial || 0, area.galvekTick + GALVEK_ARRIVE_TICKS);
   }
   /** Wiki "Galvek": caught by the earth, the player is "bound for several seconds", with "no actual damage". */
-  function entombPlayer(player) {
+  function entombPlayer(area, player) {
     player.performGraphic(new Graphic(GALVEK_EARTH_IMPACT));
-    player.getTimers().extendOrRegister(TimerKey.FREEZE, GALVEK_EARTH_BIND_TICKS);
+    const timers = player.getTimers();
+    const before = timers.timers().get(TimerKey.FREEZE);
+    timers.extendOrRegister(TimerKey.FREEZE, GALVEK_EARTH_BIND_TICKS);
+    const installed = timers.timers().get(TimerKey.FREEZE);
+    if (installed && installed !== before) area.galvekBind = installed;
     player.getMovementQueue().reset();
+  }
+  /** Release only the freeze timer Galvek installed, preserving any unrelated or replacement freeze. */
+  function releaseGalvekBind(area, player) {
+    const bind = area?.galvekBind;
+    if (!bind) return;
+    area.galvekBind = null;
+    const timers = player?.getTimers?.();
+    if (timers?.timers?.().get(TimerKey.FREEZE) === bind) timers.cancel(TimerKey.FREEZE);
   }
   function throwGalvekTraps(area, boss) {
     launchGalvekAnimation(boss);
@@ -2296,10 +2309,11 @@ module.exports = function registerDragonSlayerII(api) {
     if (traps.tiles.length === 0) area.galvekTraps = null;
   }
   /** Nothing of his stays on the deck once he is dead or the player is off it. */
-  function clearGalvekSpecials(area) {
+  function clearGalvekSpecials(area, player) {
     area.galvekHazard = null;
     clearGalvekTsunami(area);
     if (area.galvekTraps) removeGalvekTraps(area, area.galvekTraps.tiles);
+    if (player) releaseGalvekBind(area, player);
   }
   /** Wiki "Galvek": the bomb kills on its tile, and "standing next to it will deal 50% as much damage". */
   function galvekFireballDamage(hitpoints, distance) {

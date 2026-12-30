@@ -13,15 +13,17 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const core = PluginManager.getCoreApi();
 const { Location, NpcIdentifiers: N, Skill, World } = core;
 let quest;
+let handleNpcDeath;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   new NpcDefinitionLoader().load();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(1631, 5735); // the ship's deck, for real walking
+  core.RegionManager.loadMapFiles(2466, 2845); // Pool of Dreams (REMATCH_RETURN), for real walking after rematch
   // Real core, every hook a no-op: only the fight code is exercised.
   const noop = () => {};
-  const api = new Proxy({ core, getPluginConfig: (_key, fallback) => fallback }, {
+  const api = new Proxy({ core, getPluginConfig: (_key, fallback) => fallback, onNpcDeath: (fn) => { handleNpcDeath = fn; } }, {
     get: (target, key) => (key in target ? target[key] : noop),
   });
   quest = require('../plugins/quests/quests/DragonSlayerII.Quest');
@@ -323,5 +325,69 @@ test('every way onto his deck lands in the pen, from where all of it, and so eve
       }
     }
     assert.equal(seen.size, 11 * 22, 'the whole pen and nothing else');
+  }
+});
+
+test('winning the rematch while bound by earth clears Galvek\'s bind so the player can walk at the Pool of Dreams', (t) => {
+  const { player, galvek, area, tick } = fight(t, { hitpoints: 299 });
+  player.setAttribute('dragon-slayer-ii:galvek-rematch', true);
+  player.getAsPlayer = () => player;
+  tick();
+  nextSpecial(area, true);
+  tick();
+  area.galvekNextSpecial = 1e9;
+  for (let i = 0; i < 3; i++) tick();
+  assert.equal(player.getTimers().has(core.TimerKey.FREEZE), true, 'bound by earth');
+
+  // Win the rematch while still bound.
+  galvek.setHitpoints(0);
+  handleNpcDeath({ npc: galvek, killer: player });
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2466, 2845, 0]);
+  assert.equal(player.getTimers().has(core.TimerKey.FREEZE), false, 'Galvek earth bind released on exit');
+
+  // First walk at the Pool of Dreams succeeds immediately once placed.
+  player.needsPlacement = false;
+  const start = player.getLocation().clone();
+  const dest = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    .map(([dx, dy]) => new Location(start.getX() + dx, start.getY() + dy, 0))
+    .find((tile) => core.RegionManager.canMove(start.getX(), start.getY(), tile.getX(), tile.getY(), 0, 1, 1, null));
+  assert.ok(dest, 'adjacent walkable tile at Pool of Dreams');
+  player.getMovementQueue().addFirstStep(dest);
+  player.getMovementQueue().process();
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [dest.getX(), dest.getY()], 'walked on first tick');
+});
+
+test('leaving Galvek preserves an unrelated longer freeze and any replacement freeze', (t) => {
+  // 1. Unrelated longer freeze already active when earth lands: extendOrRegister keeps it, so leaving keeps it.
+  {
+    const { player, area, tick } = fight(t, { hitpoints: 299 });
+    player.getAsPlayer = () => player;
+    const longer = quest._test.galvek.bindTicks + 10;
+    player.getTimers().extendOrRegister(core.TimerKey.FREEZE, longer);
+    const unrelated = player.getTimers().timers().get(core.TimerKey.FREEZE);
+    tick();
+    nextSpecial(area, true);
+    tick();
+    area.galvekNextSpecial = 1e9;
+    for (let i = 0; i < 3; i++) tick();
+    assert.equal(player.getTimers().timers().get(core.TimerKey.FREEZE), unrelated);
+    area.postLeave(player, false);
+    assert.equal(player.getTimers().timers().get(core.TimerKey.FREEZE), unrelated, 'unrelated longer freeze preserved');
+  }
+
+  // 2. Replacement freeze registered after earth lands: leaving keeps the replacement.
+  {
+    const { player, area, tick } = fight(t, { hitpoints: 299 });
+    player.getAsPlayer = () => player;
+    tick();
+    nextSpecial(area, true);
+    tick();
+    area.galvekNextSpecial = 1e9;
+    for (let i = 0; i < 3; i++) tick();
+    assert.equal(player.getTimers().has(core.TimerKey.FREEZE), true);
+    player.getTimers().extendOrRegister(core.TimerKey.FREEZE, quest._test.galvek.bindTicks + 12);
+    const replacement = player.getTimers().timers().get(core.TimerKey.FREEZE);
+    area.postLeave(player, false);
+    assert.equal(player.getTimers().timers().get(core.TimerKey.FREEZE), replacement, 'replacement freeze preserved');
   }
 });

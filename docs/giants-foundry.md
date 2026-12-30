@@ -234,11 +234,14 @@ The client draws everything from varbits; the server keeps them right.
   - A ruined sword gives 30 XP and 60 coins.
 - The collection log's "Giants' Foundry" count is the number of swords made.
 
-**Reward shop** (recording 96)
+**Reward shop** (recording 96 and normal world 662, revision 241)
+
+Direct Shop sets busy one tick after opening and clears it on close (a8ee79f581054a2ea9b9326e10e70dcf, ticks 1172-1174 and 1188-1189, and abe1d53a86db4e51a35670b2036b509b, ticks 4732-4737). In the latter recording the last Talk-to Continue opens the shop at tick 4875 with busy already set. The server checks that the player is still present and that each click belongs to this opening of the shop. These interruption checks are local safeguards.
+
 - Shop (op5), and Talk-to's "I'd like to buy something.":
   - opens 753 after `toplevel_mainmodal_open`;
   - sets OP1-OP4 on the list (0-312) and OP1 on the filter dropdown (0-12);
-  - runs `reward_shop_init` (6082).
+  - runs `reward_shop_init` (6082) before setting the flags.
 - A list entry is 13 components.
   - Op1 on sub `s` selects entry `s / 13 + 1` (varp 3435).
   - On items, op2-op4 buy 1, 5 or 10.

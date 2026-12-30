@@ -12,6 +12,7 @@
  * kept here: there are no world-wide records, so the others stay blank.
  */
 
+const { startTranscript } = require("../../quests/QuestRuntime");
 const Shared = require("./Shared.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 
@@ -356,6 +357,16 @@ module.exports = function registerRecords(api) {
   api.onObjectInteraction("Alliance records", { Read: readRecords });
   api.onInterfaceActionClick(tableTrigger);
   api.onCustomEvent("npc-dialogue:action", keeperAction);
+  // Showing the Archivist's folio to the Record Keeper earns his marvel talk.
+  api.onItemOnNpc((event) => {
+    const { player, itemId } = event;
+    const definition = event.definition ?? event.target?.getDefinition?.();
+    const folio = [api.core.ItemIdentifiers.ARCHIVISTS_FOLIO, api.core.ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_];
+    if (!player || event.handled || definition?.getName?.() !== RECORD_KEEPER || !folio.includes(itemId)) return;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    event.handled = startTranscript(api, player, npcId, RECORD_KEEPER,
+      "using-items-on-the-record-keeper-archivist-s-folio", null, event.target ?? event.npc ?? null) !== false;
+  });
   api.onNpcDialogueVariant(talkVariant);
   api.onCustomEvent("fractured-archive:record", onRecord);
   api.onCustomEvent("fractured-archive:record-time", onRecordTime);

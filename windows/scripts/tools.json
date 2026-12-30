@@ -26,5 +26,10 @@
     "sha256": "eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87",
     "folder": "jdk-17.0.21.1+2",
     "exe": "bin/java.exe"
+  },
+  "rsprox": {
+    "version": "1.0.0",
+    "url": "https://github.com/blurite/rsprox/releases/download/v1.0/RSProxSetup.exe",
+    "sha256": "5e042d7a872fce0ed94bad285fe003430f82aa8b1cfaa9c37b0b53d0effda3c9"
   }
 }

@@ -7,6 +7,7 @@ const { backup } = require("./lib/backup.cjs");
 const control = require("./lib/control.cjs");
 const { offerRestore, runScript, waitingCharacters } = require("./lib/recovery.cjs");
 const { PlayerError, writeHelpReport } = require("./lib/report.cjs");
+const { addQuestHelper, addRunelite, playRunelite, refreshExtras } = require("./lib/extras.cjs");
 const { takeLock } = require("./lib/lock.cjs");
 const { setup } = require("./lib/setup.cjs");
 const { update } = require("./lib/update.cjs");
@@ -49,7 +50,7 @@ async function stopFirst() {
 
 const COMMANDS = {
   setup: { help: "Setup: gets everything the game needs, builds it and starts it. Run it again to repair, or to add Quest Helper or RuneLite.",
-    exclusive: true, run: async () => { await stopFirst(); await setup(root, { ask, parts: { play: () => control.play(root) } }); } },
+    exclusive: true, run: async () => { await stopFirst(); await setup(root, { ask, parts: { questHelper: addQuestHelper, runelite: addRunelite, play: () => control.play(root) } }); } },
   play: { help: "Play: starts the game and opens it in your browser.",
     exclusive: true, run: async () => {
       await control.play(root);
@@ -58,11 +59,12 @@ const COMMANDS = {
         await new Promise(resolve => setTimeout(resolve, 6000));
       }
     } },
-  "play-runelite": { help: "Play-RuneLite: starts the game for the RuneLite client." },
+  "play-runelite": { help: "Play-RuneLite: starts the game for the RuneLite client.",
+    exclusive: true, run: () => playRunelite(root) },
   stop: { help: "Stop: saves every character, stops the game and makes a backup.",
     run: stopGame },
   update: { help: "Update: gets the newest working version. Your characters and settings stay.",
-    exclusive: true, run: async () => { await stopFirst(); await update(root); } },
+    exclusive: true, run: async () => { await stopFirst(); await update(root, { parts: { extras: refreshExtras } }); } },
   backup: { help: "Backup: copies your characters and settings to .windows\\backups.",
     run: () => console.log(backup(root, { reason: "Backup.cmd" }) ?? "There are no characters to back up yet.") },
   "world-settings": { help: "World-Settings: opens the page where you change your world.",

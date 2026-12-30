@@ -323,6 +323,27 @@ test('first pass reaches 30 at the verdict and 40 on the worn ring box (550 t953
   assert.equal(f.sender.getBusyWrites(), busy);
 });
 
+for (const worn of [true, false]) {
+  test('enchantment removes spare inactive rings from pack and bank, worn=' + worn, async t => {
+    const f = await diplomacy(t, 10, worn);
+    const ring = I().RING_OF_CHAROS;
+    f.p.getInventory().adds(ring, 2);
+    f.p.getBank(0).setItem(0, new core.Item(ring, 3));
+    f.p.getBank(2).setItem(0, new core.Item(ring, 1));
+    f.p.getBank(2).setItem(1, new core.Item(995, 100));
+    await answerAll(f, rightButton);
+    await f.talk();
+    assert.equal(quest.getStage(f.p), 40);
+    assert.equal(f.amount(ring), 0);
+    assert.equal(f.amount(6465), worn ? 0 : 1);
+    assert.equal(f.p.getEquipment().get(core.Equipment.RING_SLOT).getId() === 6465, worn);
+    const total = id => f.p.getBanks().slice(0, core.Bank.BANK_SEARCH_TAB_INDEX).reduce((n, bank) => n + bank.getAmount(id), 0);
+    assert.equal(total(ring), 0);
+    assert.equal(total(995), 100);
+    assert.equal(f.log.some(e => e[1] === 'sendAreaSound' && e[2] === 200), false);
+  });
+}
+
 test('the diplomacy test: interface 133, every attempt shuffled, a wrong run fails it (10 -> 30, tick 438)', async (t) => {
   const f = fixture(t, [3089, 3255, 0]);
   setStage(f, 10);
@@ -364,7 +385,7 @@ test('the retake at 30 opens the test straight after "here goes then-" and six o
   assert.equal(quest.getStage(f.p), 40);
   assert.equal(f.amount(I().RING_OF_CHAROS), 0);
   assert.equal(f.amount(I().RING_OF_CHAROS_A_), 1);
-  assert.ok(f.since(from).some((e) => e[1] === 'sendAreaSound' && e[2] === 200), 'teleport_all as the ring changes');
+  assert.equal(f.since(from).some((e) => e[1] === 'sendAreaSound' && e[2] === 200), false, 'world 330 t18099');
 });
 
 test('five of seven right fails again; "can I have another go?" retakes it at once (ticks 476-481)', async (t) => {

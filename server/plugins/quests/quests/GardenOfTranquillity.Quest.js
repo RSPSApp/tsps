@@ -415,7 +415,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const RING_STORY_LINE = "Charos rose to power under the rule of Lord Drakan";
   const CALM = 589, NEAR_TEARS = 598, DEFAULT_EXPRESSION = 591, DISTRESSED = 596;
   const ASK_VERDICT = 555, EVIL = 592, CONGRATULATIONS = 568;
-  const ACTIVATION_SOUND = 200; // teleport_all, an area sound on the player (capture tick 579)
 
   // ==========================================================================
   // Persisted state
@@ -1510,14 +1509,40 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (stage(player) < STAGE_TEST_TAKEN) quest.setStage(player, STAGE_TEST_TAKEN);
   }
 
+  // Wiki, Enchanting the Ring of Charos. Only the test consumes spare unenchanted
+  // rings. Completion and later recovery use activateRing without this cleanup.
+  function removeSpareRings(player) {
+    const inventory = player.getInventory();
+    const heldCount = inventory.getAmount(RING_OF_CHAROS);
+    if (heldCount > 0) inventory.deleteNumber(RING_OF_CHAROS, heldCount);
+    // Refresh only once, since reconfiguring a bank can renumber later tabs.
+    let changed = false;
+    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+      if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
+      const bank = player.getBank(tab);
+      const count = bank.getAmount(RING_OF_CHAROS);
+      if (count > 0) {
+        bank.deleted(RING_OF_CHAROS, count, false);
+        changed = true;
+      }
+    }
+    if (changed) player.getBank(0).refreshItems();
+  }
+
   /** The Wise Old Man passes his hand over the ring: it turns into the activated ring and the quest moves on. */
   function activateForPass(event) {
     const { player } = event;
+    if (stage(player) !== STAGE_TEST_TAKEN || !hasRingEquippedOrHeld(player)) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
     event.box = { items: [RING_OF_CHAROS_A] };
+    const worn = wearing(player, RING_OF_CHAROS);
+    quest.setStage(player, STAGE_BUILDING);
     activateRing(player);
-    const at = player.getLocation();
-    player.getPacketSender().sendAreaSound(ACTIVATION_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, 10);
-    if (stage(player) < STAGE_BUILDING) quest.setStage(player, STAGE_BUILDING);
+    removeSpareRings(player);
+    if (worn) player.getEquipment().refreshItems();
     delete stateOf(player).f.quiz;
     saveState(player);
   }

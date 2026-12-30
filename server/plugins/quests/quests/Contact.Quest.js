@@ -50,8 +50,7 @@
  *   searching Kaleef's body sets found_kaleef and shows the parchment in an item box, and
  *   reading it (contact_scroll_blood, 498) is stage 50.
  * - Kaleef's body is the cache "Body" (Search) multi 44597; the handler refuses
- *   repeated searches but the object's cache form cannot leave the searchable
- *   range because the stage map never enters 71-110.
+ *   duplicate copies and replacements once the orders have been read.
  * - A retry after a wrong Prince Ali answer replays the full two-question
  *   conversation instead of the shorter retry variant.
  * - The Sophanem bank is shut until the quest is complete (Wiki, Sophanem bank): its booths,
@@ -78,6 +77,7 @@ module.exports = function registerContactQuest(api) {
     NpcIdentifiers,
     OptionDialogue,
     Skill,
+    Task,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage, startTranscript } = require("../QuestRuntime");
@@ -229,6 +229,7 @@ module.exports = function registerContactQuest(api) {
   // State
   // ==========================================================================
 
+  const STAGE_ATTRIBUTE = "quest.contact.stage";
   const BITS_ATTRIBUTE = "quest.contact.bits";
   const LAMP_WISHES_ATTRIBUTE = "contact:lamp-wishes";
   const BIT_HP_MENU_SEEN = 1 << 0;
@@ -300,7 +301,10 @@ module.exports = function registerContactQuest(api) {
   }
 
   function bits(player) {
-    return Number(player.getAttribute(BITS_ATTRIBUTE)) || 0;
+    const saved = player.getAttribute(BITS_ATTRIBUTE);
+    // Only these five flags have ever been written. Don't coerce a corrupt value into progress.
+    const mask = BIT_HP_MENU_SEEN | BIT_OSMAN_MET | BIT_KERIS_TAKEN | BIT_BODY_SEARCHED | BIT_BEEN_DOWNSTAIRS;
+    return Number.isInteger(saved) && saved >= 0 && saved <= mask ? saved : 0;
   }
 
   function hasBit(player, bit) {
@@ -539,13 +543,60 @@ module.exports = function registerContactQuest(api) {
     });
   }
 
+  const CHATBOX = (162 << 16) | 568;
+  const issued = new WeakSet();
+  const owners = new WeakMap();
+
+  // Keep issued mounts after replacement. A queued Continue may arrive
+  // after the transcript has already relinquished its owner.
+  function trackBoxes(player, owner) {
+    const sender = player.getPacketSender();
+    const remember = () => {
+      const mount = sender.getSubInterfaceAt(CHATBOX);
+      if (mount && sender.getChatboxOwner() === owner) issued.add(mount);
+    };
+    // Tasks run before turn packets. Retain the scope for that last batch
+    // even when the replacement is already visible to this tick's watcher.
+    let displaced = false;
+    owners.set(player, owner);
+    remember();
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, owner, false); }
+      execute() {
+        if (!displaced && player.isRegistered()) {
+          if (sender.getChatboxOwner() === owner) return remember();
+          displaced = true;
+          return;
+        }
+        if (owners.get(player) === owner) owners.delete(player);
+        this.stop();
+      }
+    })());
+  }
+
+  function guardReply(event) {
+    const { player, clickedMount, groupId } = event;
+    if (![193, 217, 229, 231].includes(groupId)) return;
+    const sender = player.getPacketSender();
+    const mount = sender.getSubInterfaceAt(CHATBOX);
+    const owner = owners.get(player);
+    if (owner && sender.getChatboxOwner() === owner && mount) issued.add(mount);
+    // null means this group was absent at queue time (e.g. 229 while
+    // reading 193). A fresh Continue on the replacement still matches.
+    if (clickedMount !== mount && (issued.has(clickedMount) || issued.has(mount)
+      || (owner && clickedMount === null))) {
+      event.handled = true;
+    }
+  }
+
   function talkToAgent(event) {
     const { player, npcId, npc } = event;
     const stage = quest.getStage(player);
     if (HIGH_PRIEST_NPC_IDS.has(npcId) && stage <= STAGE_STARTED && isQuestComplete(player, ILH_KEY)) {
       return talks.play(event, VARIANTS.OPENING, (steps) => opening(steps, stage), true);
     }
-    if (MAISA_NPC_IDS.has(npcId) && (stage === STAGE_JEX_TOLD || stage === STAGE_BODY_SEARCHED)) {
+    if (MAISA_NPC_IDS.has(npcId) && inDungeon(npc) && stage === STAGE_JEX_TOLD) return true;
+    if (MAISA_NPC_IDS.has(npcId) && stage === STAGE_BODY_SEARCHED) {
       return talks.play(event, selectMaisaVariant(player, npc));
     }
     if (npcId === OSMAN_NPC_ID && stage === STAGE_MAISA_CONVINCED && near(npc, AL_KHARID_OSMAN.x, AL_KHARID_OSMAN.y)) {
@@ -606,8 +657,8 @@ module.exports = function registerContactQuest(api) {
   function selectMaisaVariant(player, npc) {
     if (!inDungeon(npc)) return null;
     const stage = quest.getStage(player);
-    if (stage < STAGE_JEX_TOLD) return null;
-    if (stage <= STAGE_BODY_SEARCHED) {
+    if (stage < STAGE_BODY_SEARCHED) return null;
+    if (stage === STAGE_BODY_SEARCHED) {
       answersRight.set(player, 0);
       return "kaleef-s-corpse-talking-to-maisa";
     }
@@ -811,7 +862,7 @@ module.exports = function registerContactQuest(api) {
     const previous = {
       [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_CUTSCENE_1_DONE],
       [STAGE_JEX_TOLD]: [STAGE_ASKED_ABOUT_TUNNELS],
-      [STAGE_MAISA_CONVINCED]: [STAGE_JEX_TOLD, STAGE_BODY_SEARCHED],
+      [STAGE_MAISA_CONVINCED]: [STAGE_BODY_SEARCHED],
       [STAGE_OSMAN_AGREED]: [STAGE_MAISA_CONVINCED],
     }[stage] ?? [];
     if (previous.includes(quest.getStage(player))) quest.setStage(player, stage);
@@ -1083,27 +1134,27 @@ module.exports = function registerContactQuest(api) {
       if (useCavernLadder(event.player)) event.handled = true;
       return;
     }
-    if (event.objectId !== KALEEF_BODY_MULTI_ID) return;
+    if (event.handled || event.objectId !== KALEEF_BODY_MULTI_ID) return;
     const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_JEX_TOLD) return;
-    if (hasBit(player, BIT_BODY_SEARCHED) || held(player, PARCHMENT_ITEM_ID)) {
-      player.sendMessage("There is nothing else of interest on the body.");
-      return;
-    }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You don't have enough room to take anything.");
-      return;
-    }
-    player.getInventory().adds(PARCHMENT_ITEM_ID, 1);
+    // Wiki, Parchment (Contact!): no replacement after reading. Allow recovery
+    // before that point if the original is gone, including from the bank.
+    if (player.getAttribute(STAGE_ATTRIBUTE) !== STAGE_JEX_TOLD) return;
+    const inventory = player.getInventory();
+    if (inventory.isFull() || held(player, PARCHMENT_ITEM_ID)
+      || player.getBanks().some((bank) => bank?.getAmount(PARCHMENT_ITEM_ID) > 0)) return;
+    inventory.adds(PARCHMENT_ITEM_ID, 1);
+    if (!held(player, PARCHMENT_ITEM_ID)) return;
     setBit(player, BIT_BODY_SEARCHED);
     // Capture 106029 tick 1472: found_kaleef and the parchment's box; contact stays 40 until it is read.
     player.getPacketSender().sendVarbit(VARBIT_FOUND_KALEEF, 1);
+    const owner = {};
     player.getDialogueManager().startDialogues(
       new DialogueChainBuilder()
         .add(new ItemStatementDialogue(0, PARCHMENT_ITEM_ID, BODY_SEARCH_TEXT))
-        .add(new EndDialogue(1))
+        .add(new EndDialogue(1)), owner
     );
+    trackBoxes(player, owner);
   }
 
   // ==========================================================================
@@ -1216,15 +1267,27 @@ module.exports = function registerContactQuest(api) {
       return;
     }
     if (event.itemId !== PARCHMENT_ITEM_ID) return;
-    if (!String(event.option ?? "").toLowerCase().includes("read")) return;
+    if (event.handled || String(event.option ?? "").toLowerCase() !== "read") return;
     event.handled = true;
-    readParchment(event.player);
+    const { player, slot, item } = event;
+    // NetworkBuilder resolves the clicked slot at dispatch. A fresh 10585 in
+    // that slot is indistinguishable from the one present at queue time.
+    const inventory = player.getInventory();
+    if (!Number.isInteger(slot) || slot < 0 || slot >= inventory.capacity() || inventory.get(slot) !== item
+      || item?.getId() !== PARCHMENT_ITEM_ID || item.getAmount() !== 1) return;
+    readParchment(player);
   }
 
   /** contact_scroll_blood (498) holds the letter; reading it is contact 50 (capture 106029 tick 1478). */
   function readParchment(player) {
+    const stage = player.getAttribute(STAGE_ATTRIBUTE);
+    if (!Number.isInteger(stage) || stage < STAGE_JEX_TOLD || stage > STAGE_COMPLETE) return;
+    if (stage === STAGE_JEX_TOLD) {
+      setBit(player, BIT_BODY_SEARCHED);
+      sendVarbit(player, VARBIT_FOUND_KALEEF);
+      quest.setStage(player, STAGE_BODY_SEARCHED);
+    }
     player.getPacketSender().sendInterface(PARCHMENT_INTERFACE);
-    if (quest.getStage(player) === STAGE_JEX_TOLD) quest.setStage(player, STAGE_BODY_SEARCHED);
   }
 
   function handleGroundItemPickup(event) {
@@ -1411,7 +1474,7 @@ module.exports = function registerContactQuest(api) {
   // Registration
   // ==========================================================================
 
-  api.persistAttribute(BITS_ATTRIBUTE);
+  api.persistAttribute(BITS_ATTRIBUTE, 0);
   api.persistAttribute(LAMP_WISHES_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
@@ -1444,6 +1507,7 @@ module.exports = function registerContactQuest(api) {
 
 
   talks.register();
+  api.onInterfaceActionClick(guardReply);
   api.onNpcInteraction("High Priest", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Maisa", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Osman", { "Talk-to": talkToAgent });

@@ -64,7 +64,7 @@ function harness(questFile) {
     emit: (name, event) => (events[name] ?? []).forEach(handler => handler(event)),
     variant: context => hooks.onNpcDialogueVariant[0](context),
     action: (player, npcId, stepId) => { const event = { player, npcId, stepId }; (events['npc-dialogue:action'] ?? []).forEach(handler => handler(event)); return event; },
-    itemAction: (player, itemId, option, slot) => { const event = { player, itemId, option, slot }; (hooks.onItemAction ?? []).forEach(handler => handler(event)); return event; },
+    itemAction: (player, itemId, option, slot) => { const event = { player, itemId, option, slot, item: player.getInventory().get(slot) }; (hooks.onItemAction ?? []).forEach(handler => handler(event)); return event; },
     object: (player, objectId, clickType = 1, definition = null, location = null) => { const event = { player, objectId, clickType, definition, location, handled: false }; (hooks.onObjectInteraction ?? []).forEach(handler => typeof handler === 'function' && handler(event)); return event; },
     button: (player, buttonId) => { const event = { player, buttonId, handled: false }; (hooks.onInterfaceActionButton ?? []).forEach(handler => handler(event)); return event; },
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
@@ -429,7 +429,8 @@ test('Contact: the body gives the parchment in an item box; reading it is contac
   assert.equal(p.varbits.get(13867), 1, 'found_kaleef');
   const box = [...p.lastBuilder.getDialogues().values()][0];
   assert.equal(box.constructor.name, 'ItemStatementDialogue');
-  h.itemAction(p, I.PARCHMENT, 'Read');
+  p.slots[0] = new core.Item(I.PARCHMENT, 1);
+  h.itemAction(p, I.PARCHMENT, 'Read', 0);
   assert.deepEqual(p.interfaces, [498], 'contact_scroll_blood');
   assert.equal(h.quest.getStage(p), 50, 'reading it is contact 50 (capture tick 1478)');
 });

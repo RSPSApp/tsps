@@ -19,7 +19,7 @@ const path = require("path");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const QuestRuntime = require("../quests/QuestRuntime");
-const { maySetOff, tileOf } = require("./LastClick");
+const { isThere, maySetOff, tileOf } = require("./LastClick");
 const { taken } = require("./Landing");
 const { holdSceneClicks } = require("../quests/QuestScenes");
 
@@ -31,7 +31,7 @@ const PREVIOUS_DESTINATION_VARBIT = 9584;
 const MULTINPC_DEST_VARBIT = 9575;
 const MULTINPC_VISIBLE_VARBIT = 9576;
 const BUSY_VARBIT = 12393;
-const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
+const { OVERLAY_ATMOSPHERE_UID } = require("./AtmosphereOverlay");
 const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
 const FADE_MESSAGE = (FADE_OVERLAY << 16) | 4;
@@ -61,6 +61,20 @@ const MAIN_MODAL = (161 << 16) | 16;
 const BANK = 12;
 const trips = new Map();
 const pendingReleases = new Set();
+
+let shutdowns = 0;
+function unavailable(player) {
+  return !player.isRegistered() || player.isLeavingWorld?.() || api.core.Server?.isShuttingDown()
+    || taken(player) || player.getForceMovement();
+}
+
+function movementGeneration(player) {
+  return player.getMovementQueue?.()?.getBlockMovementGeneration?.() ?? 0;
+}
+
+function movementInterrupted(player, generation) {
+  return player.getMovementQueue?.()?.isMovementBlocked?.() || movementGeneration(player) !== generation;
+}
 
 let TaskManager;
 let api;
@@ -119,8 +133,15 @@ class GliderTrip extends Task {
     this.player = player;
     this.elapsed = 0;
     this.landed = false;
+    this.idleMovement = movementGeneration(player);
+    this.force = player.getForceMovementGeneration?.();
     this.rememberPosition();
     const sender = player.getPacketSender();
+    this.busyWrite = sender.getBusyWrites?.();
+    // A map reopened before the previous close's deferred release inherits that claim.
+    for (const old of pendingReleases) {
+      if (old.player === player && old.busyWrite === this.busyWrite) this.busy = true;
+    }
     sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
     sender.sendInterface(GLIDER_MAP);
     this.map = sender.getSubInterfaceAt(MAIN_MODAL);
@@ -140,8 +161,10 @@ class GliderTrip extends Task {
   current() {
     const { player } = this;
     const sender = player.getPacketSender();
-    return (!this.map || this.map.groupId === GLIDER_MAP) && !taken(player) && !player.getForceMovement() && player.isRegistered()
-      && player.getTeleportSerial() === this.serial && this.tile.equals(player.getLocation())
+    return (!this.map || this.map.groupId === GLIDER_MAP) && !unavailable(player)
+      && player.getForceMovementGeneration?.() === this.force
+      && (this.to || !movementInterrupted(player, this.idleMovement))
+      && player.getTeleportSerial() === this.serial && isThere(player, { from: this.tile })
       && player.getInterfaceId() === GLIDER_MAP && player.getInterfaceOpens() === this.interfaceOpens
       && sender.getSubInterfaceAt(MAIN_MODAL) === this.map
       && sender.getInterruptibleInterfaceOpens() === this.opens && !sender.hasInputPrompt()
@@ -155,8 +178,9 @@ class GliderTrip extends Task {
     if (trips.get(player) !== this) return this.stop();
     if (!this.current()) return this.close();
     const sender = player.getPacketSender();
-    if (!this.busy) {
+    if (!this.busy && sender.getBusyWrites?.() === this.busyWrite && !sender.getVarbit?.(BUSY_VARBIT)) {
       sender.sendVarbit(BUSY_VARBIT, 1);
+      this.busyWrite = sender.getBusyWrites?.();
       this.busy = true;
     }
     if (!to) return;
@@ -182,7 +206,7 @@ class GliderTrip extends Task {
     this.stop();
     const { player } = this;
     const sender = player.getPacketSender();
-    if (!trips.has(player) && !sender.isBusyModal() && player.getInterfaceId() !== BANK
+    if (sender.getBusyWrites?.() === this.busyWrite && !trips.has(player) && !sender.isBusyModal() && player.getInterfaceId() !== BANK
         && (!deferred || player.getInterfaceId() !== GLIDER_MAP) && !player.isTeleportingReturn()) {
       sender.sendVarbit(BUSY_VARBIT, 0);
     }
@@ -225,6 +249,7 @@ function leave({ player }) {
 }
 
 function shutdown() {
+  shutdowns++;
   for (const trip of pendingReleases) trip.releaseBusy();
   for (const trip of [...trips.values()]) trip.close();
 }
@@ -243,7 +268,9 @@ function mayLand(player, to) {
 
 function fly(player, from, to, quick) {
   if (player.getAttribute(FLYING_ATTRIBUTE)) return;
-  if (taken(player) || player.getForceMovement() || !mayLand(player, to)) return;
+  if (unavailable(player) || player.getMovementQueue?.()?.isMovementBlocked?.() || !mayLand(player, to)) return;
+  // Never replace a layer (even another fade) that was there before takeoff.
+  if (player.getPacketSender().getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID)) return;
   if (quick) leave({ player });
   player.setAttribute(FLYING_ATTRIBUTE, true);
   player.setAttribute(ORIGIN_ATTRIBUTE, null);
@@ -264,7 +291,7 @@ function openMap(event) {
   const { player, npc, definition } = event;
   const origin = originOf(npc, definition.getName());
   if (!origin) return false;
-  if (claimedByContent(player, npc)) return true;
+  if (unavailable(player) || player.getMovementQueue?.()?.isMovementBlocked?.() || claimedByContent(player, npc)) return true;
   if (!mayFly(player) || player.getAttribute(FLYING_ATTRIBUTE)) return true;
   leave({ player });
   player.setAttribute(ORIGIN_ATTRIBUTE, origin.index);
@@ -292,7 +319,12 @@ function openMapFromDialogue(event) {
   if (!npc || !definition) return;
   event.handled = true;
   const queue = player.getMovementQueue?.();
+  if (unavailable(player) || queue?.isMovementBlocked?.()) return;
   const token = {
+    movement: movementGeneration(player),
+    shutdowns,
+    opens: player.getPacketSender().getInterruptibleInterfaceOpens(),
+    force: player.getForceMovementGeneration?.(),
     tile: tileOf(player),
     serial: player.getTeleportSerial?.(),
     destination: queue?.getDestination?.() ?? null,
@@ -302,7 +334,11 @@ function openMapFromDialogue(event) {
   api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
     if (pendingDialogueOpens.get(player) !== token) return;
     pendingDialogueOpens.delete(player);
-    if (!token.tile?.equals?.(tileOf(player))) return;
+    if (unavailable(player) || shutdowns !== token.shutdowns || !isThere(player, { from: token.tile })
+        || movementInterrupted(player, token.movement)
+        || token.force !== player.getForceMovementGeneration?.()
+        || token.opens !== player.getPacketSender().getInterruptibleInterfaceOpens()
+        || !npc.isRegistered() || !isThere(player, { npc })) return;
     if (token.serial !== undefined && player.getTeleportSerial?.() !== token.serial) return;
     if (player.busy?.()) return;
     const now = player.getMovementQueue?.();
@@ -335,6 +371,8 @@ function chooseDestination(event) {
   if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires, to.minimumStage)) return;
   const trip = trips.get(player);
   if (!trip || trip.to) return;
+  // Both Continue and widget actions carry the mount at enqueue time.
+  if (event.clickedMount !== undefined && event.clickedMount !== (trip.map ?? null)) return;
   if (!trip.current() || !mayFly(player) || !maySetOff(player, { from: trip.tile, menu: GLIDER_MAP })) {
     trip.close();
     return;

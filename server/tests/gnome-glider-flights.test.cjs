@@ -444,3 +444,101 @@ for (const quick of [false, true]) {
     assert.equal(count(f, size), 1);
   });
 }
+
+for (const type of ["widget_action", "dialogue_continue"]) {
+  test(type + " queued on an old map cannot select a destination on the next map", async t => {
+    const f = await dalbur(t), { player } = f, sender = player.getPacketSender();
+    const old = sender.getSubInterfaceAt(MAIN);
+    const click = type === "widget_action" ? widget(138, 4) : { type, widgetId: (138 << 16) | 4, childIndex: -1 };
+    await f.connection.dispatch([click]);
+    const npc = f.npcs[0];
+    h.PM.emitNpcInteraction({ player, npc, definition: npc.getCurrentDefinition(player), clickType: 1, handled: false });
+    assert.notEqual(sender.getSubInterfaceAt(MAIN), old);
+    f.connection.processTurnPackets();
+    h.ticks(f, 5);
+    assert.equal(player.getInterfaceId(), 138);
+    assert.deepEqual(tile(f), [3284, 3211, 0]);
+    await choose(f, 4);
+    h.ticks(f, 5);
+    assert.equal(tile(f)[2], 3);
+  });
+}
+
+for (const type of ["widget_action", "dialogue_continue"]) {
+  for (const active of [true, false]) {
+    test(type + " idle map expires on " + (active ? "active" : "released") + " movement lock", async t => {
+      const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+      const f = await dalbur(t), { player } = f;
+      const click = type === "widget_action" ? widget(138, 4) : { type, widgetId: (138 << 16) | 4, childIndex: -1 };
+      await f.connection.dispatch([click]);
+      const task = runner.run({ player }, [{ wait: 10 }], { busyVarbit: false });
+      assert.ok(player.getMovementQueue().isMovementBlocked());
+      if (active) {
+        // The idle map must expire even before the queued choice is processed.
+        h.core.TaskManager.process();
+        assert.equal(player.getInterfaceId(), -1);
+      } else task.finish(false);
+      f.connection.processTurnPackets();
+      h.ticks(f, 6);
+      assert.deepEqual(tile(f), [3284, 3211, 0]);
+      assert.equal(player.getMovementQueue().isMovementBlocked(), active);
+      if (active) task.finish(false);
+      await h.talk(f, f.npcs[0], 1);
+      assert.equal(player.getInterfaceId(), 138);
+      await send(f, click);
+      h.ticks(f, 6);
+      assert.equal(tile(f)[2], 3);
+    });
+  }
+}
+
+function cancelledForce(player) {
+  player.setForceMovement(new h.core.ForceMovement(player.getLocation().clone(),
+    new h.core.Location(1, 0, 0), 0, 150, 1, 819));
+  player.setForceMovement(null);
+}
+
+for (const quick of [false, true]) {
+  const route = quick ? "Quick" : "Map";
+  for (const [reason, stop] of Object.entries({
+    departure: player => player.setRemovingNow(),
+    "cancelled forced movement": cancelledForce,
+  })) test(route + " cannot outlive " + reason, async t => {
+    for (const step of quick ? [0, 1, 2, 3] : [-1, 0, 1, 2, 3]) {
+      const f = await phase(t, quick, step), at = tile(f);
+      const before = f.player.getAttribute("gnome-gliders:previous");
+      stop(f.player);
+      if (step < 0) await choose(f, 4);
+      h.ticks(f, 5);
+      clear(f, reason);
+      assert.deepEqual(tile(f), at);
+      assert.equal(f.player.getAttribute("gnome-gliders:previous"), before);
+    }
+  });
+
+  test(route + " cannot release a competing busy write, including a deferred close", async t => {
+    for (const step of [0, 1, 2, 3]) for (const deferred of [false, true]) {
+      const f = await phase(t, quick, step), sender = f.player.getPacketSender();
+      if (deferred) sender.sendInterfaceRemoval();
+      sender.sendVarbit(12393, 1);
+      f.packets.length = 0;
+      h.ticks(f, 6);
+      assert.deepEqual(busyPackets(f), []);
+      assert.equal(sender.getVarbit(12393), 1);
+      clear(f, "busy");
+    }
+  });
+
+  test(route + " does not displace an atmosphere layer at takeoff", async t => {
+    const f = await dalbur(t), sender = f.player.getPacketSender();
+    const layer = sender.mountSubInterface(FADE, 174, 1);
+    if (quick) {
+      sender.sendInterfaceRemoval();
+      await send(f, { type: "npc_option", index: f.npcs[0].getIndex(), clickType: 4 });
+    } else await choose(f, 4);
+    h.ticks(f, 6);
+    assert.equal(sender.getSubInterfaceAt(FADE), layer);
+    assert.deepEqual(tile(f), [3284, 3211, 0]);
+    assert.ok(!f.player.getAttribute("gnome-gliders:flying"));
+  });
+}

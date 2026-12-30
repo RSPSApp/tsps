@@ -96,3 +96,42 @@ test("control: before the quest Bleemadge still welcomes the player to Gnome Air
   const lines = await h.converse(f, () => h.talk(f, npc, TALK_TO));
   assert.ok(lines.some((line) => line.includes("Welcome to Gnome Air!")), JSON.stringify(lines));
 });
+
+async function refuseShutdown() {
+  const { Server } = require("../dist/Server");
+  const saves = require("../dist/game/GameConstants").GameConstants.PLAYER_PERSISTENCE;
+  const original = saves.refusedAtShutdown, error = console.error;
+  let calls = 0;
+  saves.refusedAtShutdown = async () => { calls++; throw new Error("test flush failure"); };
+  console.error = (...args) => { if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args); };
+  try { await Server.gracefulShutdown("test"); }
+  finally { saves.refusedAtShutdown = original; console.error = error; }
+  assert.deepEqual([calls, Server.isShuttingDown()], [1, false]);
+}
+
+for (const [reason, interrupt] of Object.entries({
+  "a refused shutdown": refuseShutdown,
+  "departure before logout": player => player.setRemovingNow(),
+  "cancelled forced movement": player => {
+    player.setForceMovement(new h.core.ForceMovement(player.getLocation().clone(),
+      new h.core.Location(1, 0, 0), 0, 150, 1, 819));
+    player.setForceMovement(null);
+  },
+  "a transient prompt": player => {
+    const sender = player.getPacketSender();
+    sender.sendSubInterface((161 << 16) | 16, 94, 0);
+    sender.closeSubInterface((161 << 16) | 16);
+  },
+})) test("the pending pilot map cannot survive " + reason, async t => {
+  const { f, npc } = await toFinalLine(t);
+  await f.connection.dispatch([finalContinue(f)]);
+  f.connection.processTurnPackets();
+  assert.equal(f.player.getInterfaceId(), -1);
+  await interrupt(f.player);
+  h.ticks(f, 4);
+  assert.equal(f.player.getInterfaceId(), -1);
+  if (interrupt === refuseShutdown) {
+    await h.talk(f, npc, 1);
+    assert.equal(f.player.getInterfaceId(), GLIDER_MAP);
+  }
+});

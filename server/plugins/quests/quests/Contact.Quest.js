@@ -89,6 +89,7 @@ module.exports = function registerContactQuest(api) {
 
   const PAGE = "Contact!";
   const JEX_PAGE = "Jex";
+  const cellar = require("../contact/Cellar.Contact")(api);
 
   // ==========================================================================
   // Varps / varbits
@@ -158,7 +159,6 @@ module.exports = function registerContactQuest(api) {
     NpcIdentifiers.SOPHANEM_GUARD_3, // 3883
     NpcIdentifiers.SOPHANEM_GUARD_4, // 3884
   ]);
-  const SOPHANEM_GUARD_CHATHEAD_ID = NpcIdentifiers.SOPHANEM_GUARD; // 3881
   /** Owner-only NPCs this plugin spawns (dedupe + cleanup). */
   const OWNED_NPC_IDS = new Set([
     MAISA_NPC_ID,
@@ -249,10 +249,7 @@ module.exports = function registerContactQuest(api) {
     SPY: "i-spy-with-my-little-eye-cut-scene-2-osman-sneaks-into-sophanem",
     CAVERN: "beetle-battle-cut-scene-3-osman-and-maisa-speak-below-sophanem",
     OSMAN_AFTER: "beetle-battle-talking-to-osman-after-the-battle",
-    GUARD_DOWNSTAIRS: "the-sect-of-scabaras-talking-to-sophanem-guard-when-entering-the-tunnels",
   };
-  /** Our own step after the bank guard's warning: the climb down the trapdoor (capture 106029 tick 1268). */
-  const TRAPDOOR_DESCENT_STEP = { type: "action", id: "contact:trapdoor-descent", text: "" };
   const CLIMB_ANIM = 827; // human_pickupfloor, before each ladder and trapdoor move
   const CLIMB_UP_ANIM = 828; // human_reachforladder, as the bank's own ladder up plays
   const BANK_SHUT = "You need to complete Contact! to use this bank."; // ours: no recording asks before then
@@ -584,7 +581,7 @@ module.exports = function registerContactQuest(api) {
     // null means this group was absent at queue time (e.g. 229 while
     // reading 193). A fresh Continue on the replacement still matches.
     if (clickedMount !== mount && (issued.has(clickedMount) || issued.has(mount)
-      || (owner && clickedMount === null))) {
+      || owner)) {
       event.handled = true;
     }
   }
@@ -592,6 +589,11 @@ module.exports = function registerContactQuest(api) {
   function talkToAgent(event) {
     const { player, npcId, npc } = event;
     const stage = quest.getStage(player);
+    if (npcId === JEX_NPC_ID && stage >= STAGE_JEX_TOLD && stage < STAGE_CAVES) {
+      if (!talks.play(event, selectJexVariant(player))) return false;
+      trackBoxes(player, player.getPacketSender().getChatboxOwner());
+      return true;
+    }
     if (HIGH_PRIEST_NPC_IDS.has(npcId) && stage <= STAGE_STARTED && isQuestComplete(player, ILH_KEY)) {
       return talks.play(event, VARIANTS.OPENING, (steps) => opening(steps, stage), true);
     }
@@ -638,7 +640,7 @@ module.exports = function registerContactQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_ASKED_ABOUT_TUNNELS) return "standard-dialogue";
     if (stage === STAGE_ASKED_ABOUT_TUNNELS) return "the-route-into-menaphos-talking-to-jex";
-    if (stage === STAGE_JEX_TOLD) {
+    if (stage === STAGE_JEX_TOLD && !hasBit(player, BIT_BEEN_DOWNSTAIRS)) {
       return "the-route-into-menaphos-talking-to-jex-again-before-entering-the-cellar";
     }
     if (stage < STAGE_CAVES) {
@@ -939,11 +941,6 @@ module.exports = function registerContactQuest(api) {
         removeTracked(player, "osman");
         osmanLeft(player);
         return;
-      case TRAPDOOR_DESCENT_STEP.id:
-        event.handled = true;
-        event.end = true;
-        climb(player, () => descendTrapdoor(player));
-        return;
       case "Rc_Gnh": // Osman hands over the unclaimed Keris
         if (player.getInventory().isFull()) {
           event.handled = true;
@@ -1009,7 +1006,7 @@ module.exports = function registerContactQuest(api) {
     }
     if (request.objectId === CELLAR_LADDER_ID) {
       request.handled = true;
-      climb(request.player, () => teleport(request.player, TEMPLE_LANDING), CLIMB_UP_ANIM);
+      cellar.start(request.player, CLIMB_UP_ANIM, () => teleport(request.player, TEMPLE_LANDING));
       return;
     }
     if (request.objectId === BOSS_LADDER_ID) {
@@ -1037,7 +1034,8 @@ module.exports = function registerContactQuest(api) {
   function useTempleLadder(player) {
     const complete = quest.isComplete(player);
     if (complete || quest.getStage(player) >= STAGE_JEX_TOLD) {
-      climb(player, () => teleport(player, complete ? BANK_LANDING : CELLAR_LANDING));
+      if (complete) climb(player, () => teleport(player, BANK_LANDING));
+      else cellar.start(player, CLIMB_ANIM, () => teleport(player, CELLAR_LANDING));
       return;
     }
     startTranscript(
@@ -1089,6 +1087,10 @@ module.exports = function registerContactQuest(api) {
       player.sendMessage("You should speak to Jex about these tunnels first.");
       return;
     }
+    if (stage < STAGE_CAVES) {
+      cellar.start(player, CLIMB_ANIM, () => teleport(player, BOSS_LANDING));
+      return;
+    }
     if (stage === STAGE_CAVES) {
       scenes.playCavern(player);
       return;
@@ -1100,26 +1102,11 @@ module.exports = function registerContactQuest(api) {
     });
   }
 
-  /**
-   * The bank guard warns the player before they go down (capture tick 1162): the whole warning the
-   * first time, then only "Be careful down there!" (1932); the climb and the landing follow it.
-   */
   function useCellarTrapdoor(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_JEX_TOLD && !quest.isComplete(player)) {
-      player.sendMessage("You should speak to Jex about these tunnels first.");
-      return;
-    }
-    const first = !hasBit(player, BIT_BEEN_DOWNSTAIRS);
-    const played = startTranscript(
-      api,
-      player,
-      SOPHANEM_GUARD_CHATHEAD_ID,
-      PAGE,
-      VARIANTS.GUARD_DOWNSTAIRS,
-      (steps) => [...(first ? steps : steps.slice(0, 1)), TRAPDOOR_DESCENT_STEP]
-    );
-    if (!played) climb(player, () => descendTrapdoor(player));
+    const stage = player.getAttribute(STAGE_ATTRIBUTE);
+    if (!Number.isInteger(stage) || stage < STAGE_JEX_TOLD || stage > STAGE_COMPLETE) return;
+    const first = stage < STAGE_BODY_SEARCHED && !hasBit(player, BIT_BEEN_DOWNSTAIRS);
+    cellar.start(player, CLIMB_ANIM, () => descendTrapdoor(player), first);
   }
 
   function descendTrapdoor(player) {
@@ -1420,7 +1407,13 @@ module.exports = function registerContactQuest(api) {
         "There was a woman, <col=800000>Maisa</col>, just to the west.",
       ];
     }
-    if (stage === STAGE_JEX_TOLD) {
+    if (stage === STAGE_JEX_TOLD && held(player, PARCHMENT_ITEM_ID)) {
+      return ["I should read the bloody parchment I found on Kaleef's body."];
+    }
+    if (stage === STAGE_JEX_TOLD && hasBit(player, BIT_BODY_SEARCHED)) {
+      return ["I should find the parchment from Kaleef's body and read it."];
+    }
+    if (stage === STAGE_JEX_TOLD && hasBit(player, BIT_BEEN_DOWNSTAIRS)) {
       return [
         "I climbed down the trapdoor into the tunnels beneath Sophanem.",
         "I should look for a way through to Menaphos.",
@@ -1508,6 +1501,8 @@ module.exports = function registerContactQuest(api) {
 
   talks.register();
   api.onInterfaceActionClick(guardReply);
+  cellar.register();
+  api.onNpcInteraction("Jex", { "Talk-to": talkToAgent });
   api.onNpcInteraction("High Priest", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Maisa", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Osman", { "Talk-to": talkToAgent });

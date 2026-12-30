@@ -66,8 +66,14 @@ line together. Head animations, busy timing and the extra exit option at 1639 re
   discussed_menaphos, met_maisa, osman_told, osman_met and told_priest (13866-13871) are set on the
   lines that set them live.
 - **fixed** The temple ladder, the cellar trapdoor and the chasm ladder play the climb (827) a tick
-  before the move (ticks 1162, 2402). The bank guard gives the full warning on the first trip
-  and only "Be careful down there!" after that.
+  before the move. On [world 307](https://rsprox.com/recordings/7539c31931d0430dbba4779a72d1d18c/?from=1194&to=1478#t1227)
+  the guard starts the full warning at 1227. On the
+  [return](https://rsprox.com/recordings/7539c31931d0430dbba4779a72d1d18c/?from=2195&to=2199#t2195)
+  only the first line plays. Both count toward warning 2. The journal and Jex distinguish
+  hearing the directions from actually entering the tunnels.
+- The [Wiki](https://oldschool.runescape.wiki/w/Parchment_(Contact!)) rules out replacing the
+  parchment after reading. As a recovery safeguard, a player at stage 40 can search again
+  if neither the backpack nor the bank holds the unread orders. Read them before Maisa's quiz.
 - **fixed** After the quest the temple ladder lands beside the Sophanem bank, at 2799,5160 (rsprox.net 331,
   rev 230, a normal world, ticks 15010 and 15165), not in the quest's cellar, which has no bank
   (`server/tests/sophanem-temple-ladder.test.cjs`).

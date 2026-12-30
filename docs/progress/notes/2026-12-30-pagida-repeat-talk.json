@@ -1,0 +1,19 @@
+{
+  "item": "Quests/Tale of the Righteous",
+  "note": "2026-12-30, branch fix/g17-quest-uncovered. Pagida, asked again after the prison offer (stage 2 onward), now opens with the recorded line \"I guess you're wanting me to teleport you to the prison again? Be aware that any items left in the prison will be lost.\" (2cb95ba6 t921) and the offer's Yes/No choice, instead of replaying the whole first talk. The first talk at stage 1 is unchanged, and \"Very well, prepare yourself.\" still casts. Verified by server/tests/tale-of-the-righteous-stages.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-dialogues.json",
+    "server/plugins/quests/quests/TaleOfTheRighteous.Quest.js",
+    "server/tests/tale-of-the-righteous-stages.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Recording 2cb95ba6 tick 921 (docs/quests/tale-of-the-righteous/README.md): the repeat line is not in the Wiki transcript. The Yes/No shape after it reuses the first talk's choice."
+      }
+    ]
+  }
+}

@@ -349,6 +349,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       return "another-expedition-talking-to-phileas-talking-to-phileas-again";
     }
     if (npcId === PAGIDA_NPC_ID) {
+      if (stage >= STAGE_PRISON && stage < STAGE_COMPLETE) {
+        // Asked again (2cb95ba6 t921): the offer in a line, not the whole first talk.
+        return "perhaps-the-archives-are-incomplete-talking-to-pagida-again";
+      }
       if (stage >= STAGE_STARTED && stage < STAGE_COMPLETE) {
         return "perhaps-the-archives-are-incomplete-talking-to-pagida";
       }

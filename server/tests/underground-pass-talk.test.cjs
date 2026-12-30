@@ -73,7 +73,7 @@ async function until(f, text, picks = []) {
 
 // ---- King Lathas ------------------------------------------------------------------------------------
 
-test("Lathas starts the quest as the player's answer shows (t34-35), with his own head", async (t) => {
+test("Lathas starts the quest with the player's answer, with his own head", async (t) => {
   const f = actor(t, "lathas", 0);
   await h.talk(f, f.npc);
   assert.equal(h.shown(f).text, "Good day King Lathas.");
@@ -87,6 +87,8 @@ test("Lathas starts the quest as the player's answer shows (t34-35), with his ow
   assert.deepEqual(h.shown(f), { who: "menu", text: "Yes.|No.", title: "Start the Underground Pass quest?" });
   await h.choose(f, "Yes.");
   assert.equal(h.shown(f).text, "There's only one way to find out. Where do I start?");
+  // The recordings start it on this line's Continue, not as it shows (rsprox.com 8034ff95 t432-433, c8df92f4 t2525-2526).
+  await h.continueLine(f);
   assert.equal(h.stage(f), 1);
   for (const b of [BIT.KOFTIK_BRIDGE, BIT.KOFTIK_GRID, BIT.KOFTIK_MAZE, BIT.KOFTIK_TEMPLE, BIT.KOFTIK_END]) assert.ok(bit(f, b));
   assert.ok(!bit(f, BIT.KOFTIK_OUTSIDE));
@@ -152,11 +154,25 @@ test("Koftik outside: stage 2 and the bridge Koftik shown as 'Anyway, head on in
 test("Koftik outside: 'I'll take my chances.' gets 'Very well adventurer' with chatneu3 and stage 2 (243/923505 t619)", async (t) => {
   const f = actor(t, "outside", 1, { bits: (1 << BIT.KOFTIK_BRIDGE) | (1 << BIT.KOFTIK_GRID) });
   await h.talk(f, f.npc);
-  await until(f, "Very well adventurer", ["I'll take my chances."]);
+  await until(f, "I'll take my chances.", ["I'll take my chances."]);
+  assert.equal(expression(f), 562, "chatbored1 (rsprox.com 8034ff95 t616, c8df92f4 t2698)");
+  await h.continueLine(f);
   assert.equal(h.shown(f).text, "Very well adventurer. Head on in when you're ready. You'll soon come to a bridge, I will catch up with you there.");
   assert.equal(expression(f), 590, "chatneu3 (if_setanim)");
   assert.equal(h.stage(f), 2);
   assert.ok(!bit(f, BIT.KOFTIK_BRIDGE));
+});
+
+test("'I'll take my chances.' has its recorded face to Koftik outside alone", (t) => {
+  const f = actor(t, "outside", 1), text = "I'll take my chances.";
+  const face = (id, words = text) => {
+    const line = { player: f.player, npc: { getId: () => id }, playing: { page: "Underground Pass" }, step: { player: words }, text: words };
+    h.PM.emitCustomEvent("npc-dialogue:line", line);
+    return line.expression;
+  };
+  assert.equal(face(4528), 562);
+  assert.equal(face(4528, "I'll take my chances"), undefined, "the full words");
+  for (const id of [4529, 4531, 9228, 4551]) assert.equal(face(id), undefined, `not to ${id}`);
 });
 
 test("Koftik at the bridge: the cloth with its box (t501), the bits on its continue (t503), the diary (t518)", async (t) => {

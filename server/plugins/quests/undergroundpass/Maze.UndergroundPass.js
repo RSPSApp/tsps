@@ -10,7 +10,6 @@
  * none on the Wiki), and the stone bridges' fall chance (one fall captured at t3008, no odds anywhere),
  * so both always succeed here.
  */
-const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 const LOC = Object.freeze({
   CRATE: 3360, // cavefood1
@@ -129,7 +128,7 @@ function chartChance(low, high, level) {
 }
 
 function register(api, common) {
-  const { Location, GameObject, ObjectManager, MapObjects, Item, Skill, StatementDialogue } = api.core;
+  const { Location, GameObject, ObjectManager, MapObjects, Item, Skill } = api.core;
   const { STAGE, BIT, ITEM, SOUND, FADE } = common;
 
   const here = (player) => player.getLocation();
@@ -137,13 +136,20 @@ function register(api, common) {
   const addXp = (player, skill, amount) => player.getSkillManager().addExperiences(skill, amount);
   const level = (player, skill) => player.getSkillManager().getCurrentLevel(skill);
   /** A message box without "Click here to continue", as live shows it while a fade plays. */
-  const holdBox = (player, text) => StatementDialogue.send(player, text, false);
-  const closeFade = (player) => ObstacleRunner.closeFade(player);
+  const holdBox = common.heldBox;
+  /** The box a crossing ends with: busy and the fade stay until it closes (rsprox.com 8034ff95 t1731-1736, t1767-1774). */
+  const endingBox = (player, text, then) => {
+    common.fade(player, FADE.FROM_BLACK);
+    common.mesbox(player, text, then, { busyUp: true, closed: common.closeFade });
+  };
   const ownsAnywhere = (player, itemId) => common.has(player, itemId)
     || (player.getEquipment?.().getItems?.() ?? []).some((item) => item?.getId?.() === itemId)
     || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(itemId) ?? 0) > 0);
-  const runSteps = (player, steps, object, options = {}) => ObstacleRunner.run({ player, object }, steps.filter(Boolean),
-    { busyVarbit: true, keepAnimation: true, ...options });
+  const runSteps = (player, steps, object, options = {}) =>
+    common.runObstacle(player, steps, { object, busyVarbit: true, keepAnimation: true, ...options });
+  /** A scene under a held box that ends with a box, which takes busy over from it. */
+  const runToBox = (player, steps, options = {}) =>
+    runSteps(player, steps, undefined, { busyVarbit: false, toBox: true, scene: true, ...options });
 
   // ---- crate ------------------------------------------------------------------------------
   /** t2415: the food is taken once (Wiki: Crate), as two salmon and two meat pies in an objectbox_double. */
@@ -221,11 +227,21 @@ function register(api, common) {
     const destination = at(player, gateTile) ? otherTile : gateTile;
     const z = location.z ?? 0;
     const openGate = new GameObject(LOC.GATE_OPEN, new Location(otherTile[0], otherTile[1], z), type, (rotation + 1) & 3, null);
-    runSteps(player, [
+    const run = runSteps(player, [
       { msg: TEXT.PICKLOCK },
       { sound: SOUND.lockeddoor },
       { wait: 1 },
       { run: () => {
+        // Ours: a boost gone since the click leaves the shortcut's gate shut.
+        if (object.getId() === LOC.SHORTCUT_GATE && level(player, Skill.THIEVING) < SHORTCUT_THIEVING) {
+          common.message(player, TEXT.SHORTCUT_LEVEL);
+          return run.finish(false);
+        }
+        // On the world's clock: the gate is everyone's, so a logout mid-step must not leave it open.
+        common.worldLater(2, () => {
+          ObjectManager.deregister(openGate, true);
+          ObjectManager.register(new GameObject(object.getId(), new Location(location.x, location.y, z), type, rotation, null), true);
+        });
         ObjectManager.register(new GameObject(LOC.INVISWALL, new Location(location.x, location.y, z), type, rotation, null), true);
         ObjectManager.register(openGate, true);
         addXp(player, Skill.THIEVING, 3);
@@ -234,11 +250,6 @@ function register(api, common) {
       { sound: SOUND.grate_close, delay: 50 },
       { walk: [destination], arrive: true },
     ], object);
-    // On the world's clock: the gate is everyone's, so a logout mid-step must not leave it open.
-    common.worldLater(3, () => {
-      ObjectManager.deregister(openGate, true);
-      ObjectManager.register(new GameObject(object.getId(), new Location(location.x, location.y, z), type, rotation, null), true);
-    });
   }
 
   // ---- mud and cave -------------------------------------------------------------------------
@@ -250,12 +261,14 @@ function register(api, common) {
     runSteps(player, [
       { anim: SEQ.DIG },
       { wait: 1 },
-      { run: () => ObjectManager.deregister(object, true) },
+      { run: () => {
+        ObjectManager.deregister(object, true);
+        common.worldLater(3, () => ObjectManager.register(new GameObject(LOC.MUD, new Location(location.x, location.y, z), type, rotation, null), true));
+      } },
       { wait: 2 },
       { msg: TEXT.MUD },
       { tele: MUD_LANDING },
     ]);
-    common.worldLater(4, () => ObjectManager.register(new GameObject(LOC.MUD, new Location(location.x, location.y, z), type, rotation, null), true));
   }
 
   /**
@@ -333,7 +346,7 @@ function register(api, common) {
         { sound: SOUND.balancing_ledge },
       );
     }
-    ObstacleRunner.run({ player }, steps.filter(Boolean), { busyVarbit: true, keepAnimation: true, agility: true });
+    common.runObstacle(player, steps, { busyVarbit: true, keepAnimation: true, agility: true });
   }
 
   // ---- stone bridges -------------------------------------------------------------------------
@@ -343,7 +356,7 @@ function register(api, common) {
     const px = here(player).getX(), py = here(player).getY();
     const alongX = Math.abs(px - x) >= Math.abs(py - y);
     const far = alongX ? [x + Math.sign(x - px || 1), y] : [x, y + Math.sign(y - py || 1)];
-    ObstacleRunner.run({ player }, [
+    common.runObstacle(player, [
       { msg: TEXT.BRIDGE_START },
       { render: SEQ.LOG_WALK },
       { sound: SOUND.log_balance, loops: 2 },
@@ -401,7 +414,7 @@ function register(api, common) {
       npc?.setAttribute?.("upass.rolling", false);
       if (completed && player.isLoggingOut?.()) pushed();
     };
-    runSteps(player, [
+    runToBox(player, [
       { anim: SEQ.PICKUP },
       { wait: 1 },
       { run: () => roll(1) },
@@ -421,11 +434,8 @@ function register(api, common) {
         npc?.setAttribute?.("upass.rolling", false);
       } },
       { wait: 2 },
-      { run: () => {
-        common.fade(player, FADE.FROM_BLACK);
-        common.mesbox(player, TEXT.BOULDER_CRASH, closeFade);
-      } },
-    ], undefined, { onFinish: settle });
+      { run: () => endingBox(player, TEXT.BOULDER_CRASH) },
+    ], { onFinish: settle });
   }
 
   /**
@@ -439,17 +449,14 @@ function register(api, common) {
     else landing = TUNNEL_NORTH;
     holdBox(player, TEXT.TUNNEL);
     common.fade(player, FADE.TO_BLACK);
-    runSteps(player, [
+    runToBox(player, [
       { anim: SEQ.LONGCRAWL },
       { sound: SOUND.climbing_loop, loops: 3, delay: 4 },
       { wait: 2 },
       { tele: landing },
       { anim: -1 },
       { wait: 1 },
-      { run: () => {
-        common.fade(player, FADE.FROM_BLACK);
-        common.mesbox(player, TEXT.TUNNEL, closeFade);
-      } },
+      { run: () => endingBox(player, TEXT.TUNNEL) },
     ]);
   }
 
@@ -491,11 +498,10 @@ function register(api, common) {
    * t3798-3850: each offering's varbit, an objectbox of it with wolf_death; after the fourth, on its
    * continue, the click from the skull (locked) in a message box.
    */
-  function offer(player, itemId) {
+  function offer(player, itemId, clicked) {
     const badge = ITEM.BADGES.indexOf(itemId);
     const bit = badge >= 0 ? BIT.BADGE[badge] : BIT.CAVE_UNICORN;
-    if (!common.has(player, itemId)) return;
-    player.getInventory().delete(itemId, 1);
+    if (!common.takeFrom(player, common.slotOf(player, itemId, clicked), itemId)) return;
     common.setBit(player, bit);
     common.sound(player, SOUND.wolf_death);
     const then = wellOpen(player) ? (p) => {
@@ -509,19 +515,20 @@ function register(api, common) {
   /**
    * t3756: locked until the well has all four; t3856-3863: a held box and the fade, two ticks on
    * stage 6, scrape and the lair, a tick later the box with its continue and the fade back. Koftik
-   * speaks four ticks after that (t3863), which the Talk unit hears as "underground-pass:entered-lair".
+   * speaks as that is continued (t3862; rsprox.com 8034ff95 t2107-2108), which the Talk unit hears as
+   * "underground-pass:entered-lair".
    * The lair side's doors take the player back to the pass door's tile (old route data).
    */
   function openDoors(player, location) {
     if ((location.z ?? 0) === 1) {
       holdBox(player, TEXT.DOORS);
       common.fade(player, FADE.TO_BLACK);
-      runSteps(player, [
+      runToBox(player, [
         { wait: 2 },
         { sound: SOUND.scrape },
         { tele: [PASS_DOOR_TILE[0], PASS_DOOR_TILE[1], 0] },
         { wait: 1 },
-        { run: () => { common.fade(player, FADE.FROM_BLACK); common.mesbox(player, TEXT.DOORS, closeFade); } },
+        { run: () => endingBox(player, TEXT.DOORS) },
       ]);
       return;
     }
@@ -529,18 +536,16 @@ function register(api, common) {
     const first = common.stage(player) < STAGE.LAIR;
     holdBox(player, TEXT.DOORS);
     common.fade(player, FADE.TO_BLACK);
-    runSteps(player, [
+    runToBox(player, [
       { wait: 2 },
       { run: () => common.advance(player, STAGE.LAIR) },
       { sound: SOUND.scrape },
       { tele: LAIR_LANDING },
       { wait: 1 },
       { run: () => {
-        common.fade(player, FADE.FROM_BLACK);
-        common.mesbox(player, TEXT.DOORS, closeFade);
-        common.later(player, 4, () => api.emitCustomEvent("underground-pass:entered-lair", { player, first }));
+        endingBox(player, TEXT.DOORS, () => api.emitCustomEvent("underground-pass:entered-lair", { player, first }));
       } },
-    ], undefined, { onFinish: (completed) => { if (completed && common.stage(player) < STAGE.LAIR) common.advance(player, STAGE.LAIR); } });
+    ], { onFinish: (completed) => { if (completed && common.stage(player) < STAGE.LAIR) common.advance(player, STAGE.LAIR); } });
   }
 
   const inPaladinCamp = (location) => location && location.x >= 2400 && location.x <= 2440
@@ -607,7 +612,7 @@ function register(api, common) {
       digMud(player, object, event.location);
     } else if (objectId === LOC.WELL && (itemId === ITEM.UNICORN_HORN || ITEM.BADGES.includes(itemId))) {
       event.handled = true;
-      offer(player, itemId);
+      offer(player, itemId, event.itemSlot);
     }
   });
 

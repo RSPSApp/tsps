@@ -239,7 +239,10 @@ test("the blood well: the verse, the four offerings and the skull's click; then 
   assert.deepEqual(H.xy(f.player.getLocation()), [2173, 4725, 1]);
   assert.ok(sounds(f).includes(2410), "scrape");
   settle(f, 5);
-  assert.equal(entered?.first, true);
+  assert.equal(entered, null, "Koftik waits for the box");
+  assert.equal(H.shown(f)?.text, TEXT.DOORS);
+  await H.continueLine(f);
+  assert.equal(entered?.first, true, "and speaks as it is continued (rsprox.com 8034ff95 t2107-2108)");
 });
 
 test("the paladins' camp crates hold nothing (t3686-3699)", async (t) => {

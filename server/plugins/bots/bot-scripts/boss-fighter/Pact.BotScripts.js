@@ -257,7 +257,7 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   const glyphs = locs.filter((loc) => pact.glyphs.elements[loc.id]).map((loc) => ({
     x: loc.x + half, y: loc.y + half, element: pact.glyphs.elements[loc.id], isMajor: pact.glyphs.major.some((at) => at.x + by.x === loc.x && at.y + by.y === loc.y),
   }));
-  watch(pact, known, { tick, body, graphics, glyphs, chat: read.getChat({ limit: CHAT_LINES }) }, skill, random);
+  watch(pact, known, { tick, body, graphics, glyphs, chat: read.getChat({ types: ["game"], limit: CHAT_LINES }) }, skill, random);
   const last = known.trials.size >= 2;
   const { style: own, distance: reach = 1 } = queries.attackReach(read.self());
   fight.pray(sdk, state, { style: prayerFor(pact, known, { tick, last }), fighting: true }, own, skill);

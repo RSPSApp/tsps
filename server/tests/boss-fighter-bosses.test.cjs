@@ -2,6 +2,8 @@
 //
 // Every boss of the boss_fighter script against the bar it has to clear (docs/bot-coverage.json): the kit the default
 // plan gives an expert wins at least 8 of 10 seeded fights with the real boss, in and out alive.
+const path = require("node:path");
+const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { bossScenario, seededFights, teamFights } = require("./helpers/seeded-fights.cjs");
@@ -49,9 +51,7 @@ function freshDream() {
   for (const player of World.getPlayers()) if (player) require("../plugins/bosses/nightmare/Dream.Nightmare").dreamOf(player)?.end();
 }
 
-/** Of ten seeded fights, so many are won. */
-const WINS = 8;
-
+const { bossFight } = require("../plugins/player-sdk/data/DataServer.PlayerSdk").DataServer;
 const FIGHTS = {
   // The first of TzHaar-Ket-Rak's Challenges; all six are in boss-fighter-waves.test.cjs.
   "jaltok-jad": { at: [2544, 5111], passes: [[2545, 5110]] },
@@ -61,8 +61,8 @@ const FIGHTS = {
   "sol-heredit": { at: [1809, 9507], maxTicks: 7000, passes: [[1805, 9508]] },
   // All eight delves of the Doom of Mokhaiotl and what they won, from its lobby.
   "doom-of-mokhaiotl": { at: [1311, 9556], maxTicks: 4000 },
-  // All 69 waves of the Inferno and TzKal-Zuk, from outside it, on one bag. It wins about nine runs in ten, so 8 of 10 would be missed now and then by luck alone.
-  "tzkal-zuk": { at: [2496, 5115], maxTicks: 24000, wins: 6 },
+  // All 69 waves of the Inferno and TzKal-Zuk, from outside it.
+  "tzkal-zuk": { at: [2496, 5115], maxTicks: 24000 },
   vardorvis: { at: [1115, 3428], maxTicks: 1500 },
   "duke-sucellus": { at: [3039, 6430], maxTicks: 1500 },
   leviathan: { at: [2061, 6435], maxTicks: 1500 },
@@ -163,10 +163,10 @@ test("every kit can wear all the gear it carries", async (t) => {
 });
 
 for (const [id, fight] of Object.entries(FIGHTS)) {
-  test(`${id}: ${fight.team ? `a team of ${fight.team} with the expert kit` : "the expert kit"} wins at least ${fight.wins ?? WINS} of 10 seeded fights`, async (t) => {
-    const { kills = 1, wins = WINS, ...setup } = fight;
+  test(`${id}: ${fight.team ? `a team of ${fight.team} with the expert kit` : "the expert kit"} wins at least 8 of 10 seeded fights`, async (t) => {
+    const { kills = 1, ...setup } = fight;
     const { won, lines } = await (fight.team ? teamFights : seededFights)(t, { ...setup, params: { boss: id, kills, party: fight.team ?? 1 } });
-    assert.ok(won >= wins, `won ${won} of 10\n${lines.join("\n")}`);
+    assert.ok(won >= 8, `won ${won} of 10\n${lines.join("\n")}`);
   });
 }
 
@@ -1057,6 +1057,33 @@ test("Zalcano's ore: a golem before anything, some kept for the next one, and he
   assert.equal(at(visit, { bag: { imbued: 5 }, body: { ...her, hitpoints: 30 } }).kind, "throw", "unless they finish her armour");
   assert.equal(at(visit, { dropped: [{ x: 3030, y: 6050, id: 1 }] }).kind, "take");
   assert.deepEqual([at(visit, { bag: { imbued: 9 }, body: { ...her, id: fallen } })].map(({ kind, option }) => [kind, option]), [["chip", "Mine"]]);
+});
+
+/** The lines of the game that tell of a kill or the way to it, as a stranger beside the fighter could type them. */
+const CUES = {
+  nex: ({ coven }) => [coven.phases[1].says, coven.dying.says],
+  "tzkal-zuk": ({ horde }) => [`${horde.over}: 1.`],
+};
+for (const [id, name] of [["nex", "Nex"], ["tzkal-zuk", "TzKal-Zuk"]]) test(`${id}: a stranger who types what the game says at a kill makes none`, async (t) => {
+  const { maxTicks, team, ...setup } = FIGHTS[id];
+  const params = { boss: id, skill: "expert", kills: 1, mistakePercent: 0, party: 1 };
+  const s = await bossScenario(t, { ...setup, seed: 3, params, respawns: false });
+  const lines = CUES[id](bossFight(name));
+  const heard = () => lines.every((line) => s.sdk.client.read.getChat({ types: ["public"] }).some(({ text }) => text === line));
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 150, until: () => {
+    for (const line of lines) s.player.getPacketSender().sendPublicChat(line, "Stranger", 1999);
+    return false;
+  } });
+  assert.ok(heard(), "the player hears them");
+  assert.ok(!run.logs.some((line) => line.startsWith("Kill")), run.logs.join("; "));
+  s.clear();
+});
+
+test("whatever the fighter reads in the chat, it reads of the game's own lines: anyone can type the rest", () => {
+  const root = path.join(__dirname, "../plugins/bots/bot-scripts");
+  const files = [path.join(root, "BossFighter.script.js"), ...fs.readdirSync(path.join(root, "boss-fighter"), { recursive: true }).filter((file) => file.endsWith(".js")).map((file) => path.join(root, "boss-fighter", file))];
+  const open = files.flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes("getChat(") && !/types: \["game"\]/.test(line)).map((line) => `${path.basename(file)}: ${line.trim()}`));
+  assert.deepEqual(open, []);
 });
 
 for (const id of ["vardorvis", "duke-sucellus", "leviathan", "the-whisperer"]) {

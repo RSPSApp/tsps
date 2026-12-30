@@ -253,7 +253,7 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   visit.prayed.set(tick, PROTECTS[read.getActivePrayers().find((name) => PROTECTS[name])]);
   const all = foesOf(sdk, state, boss, me, tick);
   // Over with the last one's death, or when the game says so (`over`).
-  const chat = read.getChat({ limit: 10 });
+  const chat = read.getChat({ types: ["game"], limit: 10 });
   visit.since ??= chat.at(-1)?.serial ?? -1;
   const { over } = boss.horde;
   const beaten = over ? chat.some(({ serial, text }) => serial > visit.since && text.startsWith(over)) : all.some(({ npc, monster }) => monster.last && npc.hitpoints <= 0);

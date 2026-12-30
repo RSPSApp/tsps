@@ -193,3 +193,37 @@ test("Auto Retaliate, which walks it out from behind its cover, is off for the f
   Siege.atEase(sdk, state);
   assert.deepEqual(clicks, [false, true], "one who has it off keeps it off");
 });
+
+test("the next pair is counted by the pair alone: not from a Jad's coming, and again when the last pair still stands", () => {
+  const { sets } = finale;
+  const visit = {};
+  look(visit, [zuk(1200)], 100);
+  const due = visit.finale.setAt;
+  // A Jad comes long before they are due: they come no later for it.
+  look(visit, [zuk(700), foe(N.JALTOK_JAD_2)], due - 40);
+  assert.equal(visit.finale.setAt, due);
+  look(visit, [zuk(700), foe(N.JAL_ZEK_2)], due);
+  assert.equal(visit.finale.setAt, due + sets.every);
+  // One of them stands all along: nobody new comes, and the count starts again.
+  for (let tick = due + 1; tick <= due + sets.every + 1; tick++) look(visit, [zuk(700), foe(N.JAL_ZEK_2)], tick);
+  assert.equal(visit.finale.setAt, due + sets.every * 2);
+});
+
+test("with a pair due it waits before the last part, though a Jad came and died meanwhile", () => {
+  const visit = {};
+  const left = finale.rages + 30;
+  look(visit, [zuk(1200)], 100);
+  look(visit, [zuk(1200), foe(N.JAL_ZEK_2)], visit.finale.setAt);
+  look(visit, [zuk(470), foe(N.JALTOK_JAD_2)], visit.finale.setAt - 150);
+  const boss = zuk(left);
+  look(visit, [boss], visit.finale.setAt - 20);
+  assert.equal(boss.leave, true);
+});
+
+test("the pair TzKal-Zuk calls shoots as far as it does in the fight, and its mage raises nobody", () => {
+  const { RANGES } = require("../plugins/minigames/inferno/Monsters.Inferno");
+  for (const id of [N.JAL_ZEK, N.JAL_XIL]) assert.equal(monsters[id].range, RANGES.LONG_RANGE);
+  for (const id of [N.JAL_ZEK_2, N.JAL_XIL_2]) assert.equal(monsters[id].range, RANGES.ZUK_WAVE_RANGE);
+  assert.equal(monsters[N.JAL_ZEK].raises, true);
+  assert.equal(monsters[N.JAL_ZEK_2].raises, undefined);
+});

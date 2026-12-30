@@ -21,8 +21,8 @@ const AIM_TICKS = 2;
 const REVIVED = { animation: 7611, ticks: 8 };
 const CAME_UP = { animation: 7601, ticks: 9 };
 
-/** How far what shoots does (Monsters.Inferno: LONG_RANGE). */
-const SHOOTS = 14;
+/** How far what shoots does, and how far the pair TzKal-Zuk calls. */
+const { LONG_RANGE: SHOOTS, ZUK_WAVE_RANGE: SHOOTS_FAR } = require("./Monsters.Inferno").RANGES;
 
 function factsOf(core, { bounds, centre, jumpTile, zuk }) {
   const { NpcIdentifiers: N } = core;
@@ -52,15 +52,18 @@ function factsOf(core, { bounds, centre, jumpTile, zuk }) {
         // `splits`: what stands there once it is dead. `reads`: so many ticks before it shoots it sees which protection is up, and uses the other; `aims`: from so many ticks before,
         // nothing keeps it from it.
         ...kind([N.JAL_AK], { order: 6, uses: "magic", range: SHOOTS, reads: 3, aims: AIM_TICKS, blows: [7581, 7582, 7583], splits: { after: SPLIT_AFTER_TICKS, into: [N.JAL_AKREK_MEJ, N.JAL_AKREK_XIL, N.JAL_AKREK_KET] } }),
-        ...kind([N.JAL_ZEK, N.JAL_ZEK_2], { order: 7, uses: "magic", range: SHOOTS, close: "melee", blows: [7610, 7611, 7612], pauses: [REVIVED], raises: true }),
-        ...kind([N.JAL_XIL, N.JAL_XIL_2], { order: 8, uses: "ranged", range: SHOOTS, close: "melee", blows: [7604, 7605] }),
+        ...kind([N.JAL_ZEK], { order: 7, uses: "magic", range: SHOOTS, close: "melee", blows: [7610, 7611, 7612], pauses: [REVIVED], raises: true }),
+        ...kind([N.JAL_XIL], { order: 8, uses: "ranged", range: SHOOTS, close: "melee", blows: [7604, 7605] }),
+        // The pair TzKal-Zuk calls shoots further, and its mage raises nobody.
+        ...kind([N.JAL_ZEK_2], { order: 7, uses: "magic", range: SHOOTS_FAR, close: "melee", blows: [7610, 7612] }),
+        ...kind([N.JAL_XIL_2], { order: 8, uses: "ranged", range: SHOOTS_FAR, close: "melee", blows: [7604, 7605] }),
         ...kind([N.JAL_IMKOT], { order: 9, uses: "melee", blows: [7597], pauses: [CAME_UP] }),
         ...kind([N.YT_HURKOT_2, N.YT_HURKOT_3], { order: 0, uses: "melee", draw: true, blows: [2637] }),
         ...kind([N.JALTOK_JAD, N.JALTOK_JAD_2], { order: 10, uses: "magic", close: "melee", last: true }),
         ...kind([N.TZKAL_ZUK], { order: 20, uses: "magic", ignores: true }),
         ...kind([N.JAL_MEJJAK], { order: 0, uses: "magic", ignores: true, mends: true }),
       },
-      finale: { npc: N.TZKAL_ZUK, ...zuk, shield: { npc: N.COL_00FFFF_ANCESTRAL_GLYPH_COL, ...zuk.shield } },
+      finale: { npc: N.TZKAL_ZUK, ...zuk, sets: { ...zuk.sets, npcs: [N.JAL_XIL_2, N.JAL_ZEK_2] }, shield: { npc: N.COL_00FFFF_ANCESTRAL_GLYPH_COL, ...zuk.shield } },
     },
   };
 }

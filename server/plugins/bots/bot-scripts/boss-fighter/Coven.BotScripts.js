@@ -135,9 +135,10 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   const body = npcs.find((npc) => npc.name === boss.npc) ?? null;
   const mages = npcs.filter((npc) => coven.calls.mages.some(({ id }) => id === npc.id));
   const helpers = npcs.filter((npc) => npc.id === coven.siphon.helper && npc.hitpoints > 0).sort((a, b) => a.distance - b.distance);
-  const heard = listen(coven, visit.heard ??= {}, read.getChat({ limit: CHAT_LINES }));
+  const heard = listen(coven, visit.heard ??= {}, read.getChat({ types: ["game"], limit: CHAT_LINES }));
   const dying = body?.id === coven.dying.form || (!!body && body.hitpoints <= 0);
-  const over = dying || !!heard.done;
+  // Her last line alone is no kill: she has to be down, or gone, too.
+  const over = dying || (!!heard.done && !body);
   if (over && visit.wounded) {
     visit.lootTries.clear();
     state.kills += 1;

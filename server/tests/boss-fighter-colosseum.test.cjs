@@ -5,7 +5,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
-const { chooseModifier, turnOf, volleyOf } = require("../plugins/bots/bot-scripts/boss-fighter/Colosseum.BotScripts");
+const { chooseModifier, finish, turnOf, volleyOf } = require("../plugins/bots/bot-scripts/boss-fighter/Colosseum.BotScripts");
 const { speared, slammed, plan } = require("../plugins/bots/bot-scripts/boss-fighter/SolHeredit.BotScripts");
 const Stand = require("../plugins/bots/bot-scripts/boss-fighter/Stand.BotScripts");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
@@ -98,4 +98,57 @@ test("the graphics on an NPC are a client's to read, each with its slot and tick
   const [seen] = look().graphics;
   assert.equal(seen?.id, 2681);
   assert.ok(Number.isInteger(seen.tick) && Number.isInteger(seen.slot), JSON.stringify(seen));
+});
+
+test("the tiles his swings take are those of the fight, corners of the arena included", () => {
+  const { spear, shield, ARENA } = require("../plugins/minigames/colosseum/SolPatterns.Colosseum");
+  const { sol } = colosseum;
+  const took = (tiles, x, y) => tiles.some((tile) => tile.x === x && tile.y === y);
+  const wrong = [];
+  for (let hx = ARENA.minX; hx <= ARENA.maxX - 4; hx++) for (let hy = ARENA.minY; hy <= ARENA.maxY - 4; hy++) for (const second of [false, true]) {
+    const him = { x: hx, y: hy };
+    const slam = shield(him, second);
+    for (let x = ARENA.minX; x <= ARENA.maxX; x++) for (let y = ARENA.minY; y <= ARENA.maxY; y++) {
+      if (speared(sol, him, x, y, second) !== took(spear(him, { x, y }, second), x, y)) wrong.push(`spear ${second} ${hx},${hy}: ${x},${y}`);
+      if (slammed(sol, him, x, y, second) !== took(slam, x, y)) wrong.push(`shield ${second} ${hx},${hy}: ${x},${y}`);
+    }
+  }
+  assert.deepEqual(wrong.slice(0, 10), [], `${wrong.length} tiles`);
+});
+
+/** Plays the end of a win against a chest whose buttons do what `press` says, for so many ticks. */
+function atTheChest(press, { chat = [], ticks = 40 } = {}) {
+  const { chest, minimus } = colosseum;
+  const world = { open: false, items: [{ id: 1, amount: 3 }, { id: 2, amount: 2 }], clicks: [], tick: 100, chat };
+  const name = (uid) => Object.keys(chest).find((key) => uid === ((chest.interface << 16) | chest[key]));
+  const sdk = { client: {
+    read: {
+      isInterfaceOpen: () => world.open, getWidgetItems: (id) => (id === chest.inventory ? world.items : []), getChat: () => world.chat,
+      getNearbyLocs: () => [{ id: chest.object, x: 1, y: 1 }], getNearbyNpcs: () => [{ id: minimus.npc, index: 7 }],
+    },
+    write: {
+      interactLoc: () => { world.open = true; }, closeModal: () => { world.open = false; },
+      clickComponent: (uid) => { world.clicks.push(name(uid)); press(name(uid), world); }, interactNpc: () => { world.left = world.items.length; },
+    },
+  } };
+  const fight = { DONE: "done", KILLED: "killed", clickDue: (visit, kind, tick) => tick - (visit.clicked[kind] ?? -9) >= 3 && ((visit.clicked[kind] = tick), true) };
+  const visit = { clicked: {} };
+  const ctx = { sdk, state: { kills: 0 }, params: { kills: 1 }, log() {} };
+  for (; world.tick < 100 + ticks && world.left === undefined; world.tick++) finish(ctx, { name: "Sol Heredit", colosseum }, visit, world.tick, fight);
+  return world;
+}
+
+test("it leaves the arena only once the chest shows empty", () => {
+  const paid = atTheChest((_, world) => { world.items = []; });
+  assert.deepEqual([paid.clicks, paid.left], [["bankAll"], 0]);
+  const slowly = atTheChest((_, world) => { world.items = world.items.slice(1); });
+  assert.deepEqual([slowly.clicks, slowly.left], [["bankAll", "bankAll"], 0], "the rest is sent after it");
+  const bag = atTheChest((button, world) => { if (button === "takeAll") world.items = []; });
+  assert.deepEqual([bag.clicks, bag.left], [["bankAll", "takeAll"], 0], "a full bank: into the bag");
+});
+
+test("with no room for the rewards anywhere it stops beside the chest and says so", () => {
+  let left;
+  assert.throws(() => atTheChest((_, world) => { left = world; }), /still in the chest/);
+  assert.deepEqual([left.clicks, left.left, left.items.length], [["bankAll", "takeAll"], undefined, 2]);
 });

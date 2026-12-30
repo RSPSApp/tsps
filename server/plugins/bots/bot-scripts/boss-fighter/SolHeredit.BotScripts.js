@@ -24,8 +24,12 @@ const DIRECTIONS = { N: [0, 1], E: [1, 0], S: [0, -1], W: [-1, 0] };
 const key = (x, y) => x * 16384 + y;
 const outside = (value, from, size) => Math.max(from - value, 0, value - (from + size - 1));
 
+/** The arena's four corner tiles (`corners`), which neither his spear nor his shield takes. */
+const inCorner = ({ arena, corners }, x, y) => corners && (x === arena.minX || x === arena.maxX) && (y === arena.minY || y === arena.maxY);
+
 /** Whether his spear, thrust from where he stands, takes a player on the tile: it goes the way the player is. */
 function speared(sol, him, x, y, second) {
+  if (inCorner(sol, x, y)) return false;
   const { size, line, spear, diagonal } = sol;
   const dx = outside(x, him.x, size) * Math.sign(x - him.x);
   const dy = outside(y, him.y, size) * Math.sign(y - him.y);
@@ -50,6 +54,7 @@ function speared(sol, him, x, y, second) {
 
 /** Whether his shield, slammed down where he stands, takes a player on the tile: everywhere but on one ring round him. */
 function slammed(sol, him, x, y, second) {
+  if (inCorner(sol, x, y)) return false;
   const middle = (sol.size - 1) / 2;
   const ring = Math.max(Math.abs(x - him.x - middle), Math.abs(y - him.y - middle));
   return ring <= sol.shield.reach && ring !== sol.shield.safe[second ? 1 : 0];
@@ -166,7 +171,7 @@ function turn(ctx, boss, skill, fight, me, tick, { him, totem, map, others, hurt
   const { sol, sand: pools } = boss.colosseum;
   const memory = (visit.sol ??= {});
   watch(memory, sol, him, {
-    tick, chat: read.getChat({ limit: 10 }).filter((line) => tick - line.tick <= sol.grapple.window), graphics: read.getGraphics(),
+    tick, chat: read.getChat({ types: ["game"], limit: 10 }).filter((line) => tick - line.tick <= sol.grapple.window), graphics: read.getGraphics(),
     pools: read.getNearbyLocs({ radius: SIGHT }).filter(({ id }) => pools.includes(id)),
   });
   const own = "melee";

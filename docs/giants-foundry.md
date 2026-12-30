@@ -246,7 +246,8 @@ Direct Shop sets busy one tick after opening and clears it on close (a8ee79f5810
   - Op1 on sub `s` selects entry `s / 13 + 1` (varp 3435).
   - On items, op2-op4 buy 1, 5 or 10.
   - The stock is enum 4379's structs: param 1636 item, 1637 mould, 1638 cost.
-- Buy buys the selected entry.
+- Buy buys the selected entry. At ticks 1184-1187 of a8ee79f581054a2ea9b9326e10e70dcf, child 26 selects entry 3 and one Smithing catalyst costs 15 of 53 points.
+  - The shop checks that the entire order fits and requests a save after delivery and payment. It treats malformed balances as unavailable and refuses malformed library unlock flags without correcting them. These are server safeguards.
   - An item: varp 3436 drops, "Kovac hands you your reward." and synth 2114. Purchases log in the collection log.
   - A mould: its unlock varbit is set and the selection clears, then varp 3436 drops, "Kovac hands you a mould, which you add to the library of moulds you already have stored here." and synth 2114.
   - Short of reputation: "You do not have enough Foundry Reputation to buy that.".

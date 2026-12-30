@@ -173,7 +173,7 @@ function open(player, fromTalk = false) {
   const group = Shared.INTERFACE.REWARD_SHOP;
   Shared.set(player, Shared.VARBIT.SHOP_FILTER, 0);
   sender.sendConfig(Shared.VARP.SHOP_SELECTED, 0);
-  sender.sendConfig(Shared.VARP.REPUTATION, Shared.reputation(player));
+  sender.sendConfig(Shared.VARP.REPUTATION, balance(player));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -3]);
   sender.sendInterface(group);
   sender.sendClientScript(SCRIPT_SHOP_INIT);
@@ -212,18 +212,27 @@ function refuse(player, message) {
   player.sendMessage(message);
 }
 
+// setReputation writes non-negative signed integers. Never turn a malformed
+// balance into spending power, or rewrite it just for opening the shop.
+function balance(player) {
+  const value = player.getAttribute(Shared.REPUTATION_ATTRIBUTE);
+  return Number.isInteger(value) && value >= 0 && value <= 0x7fffffff ? value : 0;
+}
+
 function canAfford(player, cost) {
-  if (Shared.reputation(player) >= cost) return true;
+  if (balance(player) >= cost) return true;
   refuse(player, MESSAGE.TOO_POOR);
   return false;
 }
 
 function buyMould(player, entry) {
-  if (Shared.get(player, entry.mould.varbit) !== 0) return;
+  const state = Shared.stateOf(player), vars = state.vars;
+  const key = entry.mould.varbit;
+  if (key == null || Array.isArray(state) || Array.isArray(vars) || (Object.hasOwn(vars, key) && vars[key] !== 0)) return;
   if (!canAfford(player, entry.cost)) return;
   Shared.set(player, entry.mould.varbit, 1);
   player.getPacketSender().sendConfig(Shared.VARP.SHOP_SELECTED, 0);
-  Shared.setReputation(player, Shared.reputation(player) - entry.cost);
+  Shared.setReputation(player, balance(player) - entry.cost);
   Shared.api().emitCustomEvent("persistence:save", { player, reason: "reward-shop" });
   player.sendMessage(MESSAGE.MOULD);
   Shared.sound(player, SOUND_BOUGHT);
@@ -237,7 +246,7 @@ function questComplete(player, key) {
 }
 
 function buyItem(player, entry, quantity) {
-  const { ItemDefinition } = Shared.core();
+  const { Item } = Shared.core();
   if (entry.itemId === DOUBLE_AMMO_MOULD && !questComplete(player, DWARF_CANNON)) {
     refuse(player, MESSAGE.NEEDS_CANNON);
     return;
@@ -245,16 +254,14 @@ function buyItem(player, entry, quantity) {
   const cost = entry.cost * quantity;
   if (!canAfford(player, cost)) return;
   const inventory = player.getInventory();
-  const stackable = ItemDefinition.forId(entry.itemId)?.isStackable?.() === true;
-  const slots = stackable ? (inventory.contains(entry.itemId) ? 0 : 1) : quantity;
-  if (inventory.getFreeSlots() < slots) {
+  const reward = new Item(entry.itemId, quantity);
+  if (inventory.getAddableAmount(reward) !== quantity) {
     refuse(player, MESSAGE.NO_SPACE);
     return;
   }
-  Shared.setReputation(player, Shared.reputation(player) - cost);
+  Shared.setReputation(player, balance(player) - cost);
+  inventory.add(reward);
   Shared.api().emitCustomEvent("persistence:save", { player, reason: "reward-shop" });
-  inventory.adds(entry.itemId, quantity);
-  inventory.refreshItems();
   player.sendMessage(MESSAGE.ITEM);
   Shared.sound(player, SOUND_BOUGHT);
   Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.itemId, amount: quantity });
@@ -262,7 +269,7 @@ function buyItem(player, entry, quantity) {
 
 function buy(player, index, quantity) {
   const entry = entries().get(index);
-  if (!entry) return;
+  if (!entry || entry.cost <= 0 || ![1, 5, 10].includes(quantity)) return;
   if (entry.mould) buyMould(player, entry);
   else if (entry.itemId > 0) buyItem(player, entry, quantity);
 }
@@ -270,27 +277,29 @@ function buy(player, index, quantity) {
 function clickList(event) {
   if (!clicked(event)) return;
   const { player, slot, action } = event;
-  const index = Math.floor(Number(slot) / LIST_PER_ENTRY) + 1;
-  if (!entries().has(index)) return;
-  const quantity = QUANTITY_BY_OP.get(Number(action));
+  if (!Number.isInteger(slot) || slot < 0 || slot % LIST_PER_ENTRY !== 0) return;
+  const index = slot / LIST_PER_ENTRY + 1;
+  const entry = entries().get(index);
+  if (!entry) return;
+  const quantity = QUANTITY_BY_OP.get(action);
   if (quantity) {
-    buy(player, index, quantity);
+    if (!entry.mould || quantity === 1) buy(player, index, quantity);
     return;
   }
-  player.getPacketSender().sendConfig(Shared.VARP.SHOP_SELECTED, index);
+  if (action === 1) player.getPacketSender().sendConfig(Shared.VARP.SHOP_SELECTED, index);
 }
 
 function clickBuy(event) {
   if (!clicked(event)) return;
   const { player } = event;
-  buy(player, selected(player), 1);
+  if (event.action === 1) buy(player, selected(player), 1);
 }
 
 function clickFilter(event) {
   if (!clicked(event)) return;
   const { player, slot } = event;
-  const filter = Math.floor((Number(slot) - 1) / 2);
-  if (filter < 0) return;
+  if (event.action !== 1 || !Number.isInteger(slot) || slot < 1 || slot > DROPDOWN_LAST || slot % 2 !== 1) return;
+  const filter = (slot - 1) / 2;
   Shared.set(player, Shared.VARBIT.SHOP_FILTER, filter);
   player.getPacketSender().sendConfig(Shared.VARP.SHOP_SELECTED, 0);
 }

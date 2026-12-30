@@ -257,3 +257,111 @@ test("Shop cannot open during the tutorial sword", async t => {
   h.ticks(f, 4);
   assert.notEqual(f.player.getInterfaceId(), 753);
 });
+
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+
+test("the catalyst and debit are both visible at the reward save request", async t => {
+  const f = smith(t);
+  await shop(f);
+  const saves = require("../dist/game/GameConstants").GameConstants.PLAYER_PERSISTENCE;
+  const request = saves.requestSave.bind(saves), snapshots = [];
+  t.mock.method(saves, "requestSave", (player, reason, ...args) => {
+    if (player === f.player && reason === "reward-shop") snapshots.push(assets(f));
+    return request(player, reason, ...args);
+  });
+  const session = f.player.getSession(), sendFrame = session.sendClientPacket.bind(session), points = [];
+  t.mock.method(session, "sendClientPacket", frame => {
+    if (frame[0] === 40 && frame.readUInt16BE(1) === 3436) points.push(frame[3]);
+    return sendFrame(frame);
+  });
+  await send(f, catalyst());
+  await send(f, buy());
+  assert.deepEqual(points, [38]);
+  assert.deepEqual(snapshots, [[38, 1]]);
+  assert.ok(f.messages.some(line => line.text === Shop.MESSAGE.ITEM));
+  PlayerSave.fromPlayer(f.player).applyToPlayer(f.player);
+  assert.deepEqual(assets(f), [38, 1]);
+});
+
+test("all 24 list entries select in order and malformed child operations do nothing", async t => {
+  const f = smith(t);
+  await shop(f);
+  for (let index = 1; index <= 24; index++) {
+    await send(f, button(22, (index - 1) * 13));
+    assert.equal(selected(f), index);
+  }
+  await send(f, catalyst());
+  for (const click of [button(22, 1), button(22, 27, 2), button(22, 0, 5), button(25, 2), button(15, -1, 2)]) {
+    await send(f, click);
+    assert.equal(selected(f), 3);
+    assert.deepEqual(assets(f), [53, 0]);
+  }
+});
+
+test("five and ten catalysts need the full price and all slots", async () => {
+  for (const [op, quantity] of [[2, 1], [3, 5], [4, 10]]) await each(async t => {
+    const f = smith(t), inv = f.player.getInventory(), cost = quantity * 15;
+    Shared.setReputation(f.player, cost - 1);
+    await shop(f);
+    const order = () => send(f, button(22, 26, op));
+    await order();
+    assert.deepEqual(assets(f), [cost - 1, 0]);
+    Shared.setReputation(f.player, cost);
+    inv.adds(1511, inv.getFreeSlots() - quantity + 1);
+    await order();
+    assert.deepEqual(assets(f), [cost, 0]);
+    inv.deleteItem(1511, 1);
+    await order();
+    assert.deepEqual(assets(f), [0, quantity]);
+  });
+});
+
+test("a locked double ammo mould and repeat library unlocks cost nothing", async t => {
+  const f = smith(t), entries = [...Shop.entries().values()];
+  const ammo = entries.find(entry => entry.itemId === 27012);
+  Shared.setReputation(f.player, 10000);
+  await shop(f);
+  await send(f, button(22, (ammo.index - 1) * 13, 2));
+  assert.equal(Shared.reputation(f.player), 10000);
+  assert.equal(f.player.getInventory().getAmount(27012), 0);
+  assert.ok(f.messages.some(line => line.text === Shop.MESSAGE.NEEDS_CANNON));
+  f.player.getInventory().adds(1511, 27);
+  for (const entry of entries.filter(entry => entry.mould)) {
+    const before = Shared.reputation(f.player), slot = (entry.index - 1) * 13;
+    await send(f, button(22, slot));
+    await send(f, buy());
+    assert.equal(selected(f), 0);
+    assert.equal(Shared.get(f.player, entry.mould.varbit), 1);
+    await send(f, button(22, slot));
+    await send(f, buy());
+    assert.equal(Shared.reputation(f.player), before - entry.cost);
+  }
+  assert.equal(Shared.reputation(f.player), 4600);
+});
+
+test("malformed saved balances cannot fund a purchase or be rewritten by it", async () => {
+  for (const value of [[53], "53", 53.5, -1, 2147483648, true, { toString: null }]) await each(async t => {
+    const f = smith(t), p = f.player;
+    p.setAttribute(Shared.REPUTATION_ATTRIBUTE, value);
+    PlayerSave.fromPlayer(p).applyToPlayer(p);
+    await shop(f);
+    await send(f, button(22, 26, 2));
+    assert.equal(p.getInventory().getAmount(27017), 0);
+    assert.deepEqual(p.getAttribute(Shared.REPUTATION_ATTRIBUTE), value);
+  });
+});
+
+test("malformed mould flags cannot charge for a library unlock", async t => {
+  const f = smith(t), p = f.player;
+  const entry = [...Shop.entries().values()].find(row => row.mould);
+  Shared.setReputation(p, entry.cost);
+  await shop(f);
+  for (const value of [[], false, -1, 0.5, 2, { toString: null }]) {
+    Shared.stateOf(p).vars[entry.mould.varbit] = value;
+    await send(f, button(22, (entry.index - 1) * 13));
+    assert.equal(selected(f), entry.index);
+    await send(f, buy());
+    assert.equal(Shared.reputation(p), entry.cost);
+    assert.equal(Shared.stateOf(p).vars[entry.mould.varbit], value);
+  }
+});

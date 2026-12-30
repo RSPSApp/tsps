@@ -505,7 +505,7 @@ test("the referee picks the transcript variant from the ball state", () => {
   Pitch.beginGame(p);
   assert.equal(Referee._test.selectVariant({ player: p, npcId: REFEREE }), Referee.variants.WITH_BALL);
   Pitch._test.endSession(p);
-  Pitch._test.sessions.set(p, { goals: 1, won: false, ownBall: true, ticks: 0 });
+  Pitch._test.sessions.set(p, { goals: 1, won: false, broughtBall: true, heldBall: true, ticks: 0 });
   assert.equal(Referee._test.selectVariant({ player: p, npcId: REFEREE }), Referee.variants.OUT_OF_PLAY);
 });
 
@@ -814,4 +814,30 @@ test("a gnome holding one ball cannot take a second player's ball", () => {
   assert.equal(npc.getId(), core.NpcIdentifiers.GNOME_BALLER_2);
   Pitch.endSession(first);
   Pitch.endSession(second);
+});
+
+test("recovering a stolen match ball moves a worn spare safely into the pack", () => {
+  const p = fakePlayer();
+  Pitch.beginGame(p);
+  const npc = baller(2390, 3488, core.NpcIdentifiers.GNOME_BALLER).npc;
+  Pitch._test.sessions.get(p).ballHolder = npc;
+  p.getEquipment().setItem(WEAPON_SLOT, new core.Item(Pitch.GNOMEBALL, 1));
+  Pitch._test.setRandom(() => 0);
+  Pitch._test.tackleBaller({ player: p, npc });
+  assert.equal(p.getInventory().getAmount(Pitch.GNOMEBALL), 1);
+  assert.equal(p.getEquipment().getItems()[WEAPON_SLOT].getMetaValue("gnomeball:in-play"), true);
+  assert.equal(Pitch._test.sessions.get(p).ballHolder, undefined);
+});
+
+test("dropping a displaced match ball leaves the personal ball in its slot", () => {
+  const p = fakePlayer();
+  const personal = new core.Item(Pitch.GNOMEBALL, 1);
+  const issued = new core.Item(Pitch.GNOMEBALL, 1).setMetaValue("gnomeball:in-play", true);
+  const items = [personal, issued];
+  const pack = p.getInventory();
+  pack.getItems = () => items;
+  pack.deleteNumber = id => items.splice(items.findIndex(item => item.getId() === id), 1);
+  pack.deleteAtSlot = slot => items.splice(slot, 1);
+  Pitch._test.dropPolicy({ player: p, itemId: Pitch.GNOMEBALL, item: issued, slot: 1 });
+  assert.deepEqual(items, [personal]);
 });

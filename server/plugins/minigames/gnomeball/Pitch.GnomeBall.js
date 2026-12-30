@@ -110,7 +110,7 @@ let core;
 let ballerHoldingIds;
 let random = Math.random;
 
-/** player -> { goals, won, ownBall, ticks } */
+/** player -> { goals, won, broughtBall, heldBall, ticks } */
 const sessions = new Map();
 // A cancelled stop can discard the game before the winner walks off the pitch.
 const pendingWins = new WeakSet();
@@ -127,7 +127,7 @@ function isCarryingGameBall(player) {
 }
 
 function personalBallSlot(player) {
-  if (sessions.get(player)?.ownBall || player.getAttribute(OWED_BALL_ATTRIBUTE) === true) return -1;
+  if (sessions.get(player)?.broughtBall) return -1;
   return player.getInventory().getItems().findIndex(item =>
     item.getId() === GNOMEBALL && item.getMetaValue(IN_PLAY_BALL_META) !== true);
 }
@@ -193,7 +193,7 @@ function clearNpcBall(session) {
 function sessionFor(player) {
   let session = sessions.get(player);
   if (!session) {
-    session = { goals: 0, won: false, ownBall: false, ticks: 0, shotGrace: 0 };
+    session = { goals: 0, won: false, broughtBall: false, heldBall: false, ticks: 0, shotGrace: 0 };
     sessions.set(player, session);
   }
   return session;
@@ -208,7 +208,7 @@ function gearSlots(player) {
   const equipment = player.getEquipment();
   return [core.Equipment.WEAPON_SLOT, core.Equipment.SHIELD_SLOT].filter((slot) => {
     const id = equipment.getSlot(slot);
-    return id > 0 && id !== GNOMEBALL;
+    return id > 0 && !(slot === core.Equipment.WEAPON_SLOT && isCarryingGameBall(player));
   });
 }
 
@@ -239,7 +239,7 @@ function clearCarriedBall(player) {
 
 /** The referee hands over a ball; a ball the player brought is kept until they leave. */
 function beginGame(player) {
-  if (isCarrying(player)) {
+  if (isCarryingGameBall(player)) {
     player.sendMessage("You already have a ball in play.");
     return false;
   }
@@ -249,11 +249,24 @@ function beginGame(player) {
   clearNpcBall(session);
   const slot = personalBallSlot(player);
   if (slot >= 0) {
-    player.getInventory().deleteAtSlot(slot, 1);
-    session.ownBall = true;
+    // An earlier return can keep this ball in the pack. It still rules out a prize.
+    session.broughtBall = true;
+    if (!owedBalls(player)) {
+      player.getInventory().deleteAtSlot(slot, 1);
+      session.heldBall = true;
+    }
   }
   equipBall(player);
   return true;
+}
+
+// Existing saves use true for one ball. Separate full-pack wins can owe more.
+function owedBalls(player) {
+  return Number(player.getAttribute(OWED_BALL_ATTRIBUTE) ?? 0);
+}
+
+function setOwedBalls(player, count) {
+  player.setAttribute(OWED_BALL_ATTRIBUTE, count === 1 ? true : count || null);
 }
 
 /** Puts a gnomeball in the inventory, or owes it if there is no room (never lose it). */
@@ -262,7 +275,7 @@ function giveBall(player) {
     player.getInventory().addItem(new core.Item(GNOMEBALL, 1));
     return true;
   }
-  player.setAttribute(OWED_BALL_ATTRIBUTE, true);
+  setOwedBalls(player, owedBalls(player) + 1);
   player.sendMessage("You don't have room for a gnome ball; the referee keeps it for you.");
   return false;
 }
@@ -276,15 +289,15 @@ function endSession(player, { reward = false, shutdown = false } = {}) {
     return;
   }
   if (shutdown) {
-    if (session.won && !session.ownBall) pendingWins.add(player);
+    if (session.won && !session.broughtBall) pendingWins.add(player);
     player.getPacketSender().sendVarbit(SCORE_VARBIT, 0);
   }
   clearNpcBall(session);
   sessions.delete(player);
   clearCarriedBall(player);
   reclaimGameBalls(player);
-  if (session.ownBall) giveBall(player);
-  if (reward && (pending || (session.won && !session.ownBall))) giveBall(player);
+  if (session.heldBall) giveBall(player);
+  if (reward && (pending || (session.won && !session.broughtBall))) giveBall(player);
 }
 
 /** A Shoot click on the goal buys the shot a few ticks before ballers may tackle. */
@@ -478,7 +491,7 @@ function tackleBaller(event) {
     player.sendMessage("Talk to the gnome ball referee first.");
     return true;
   }
-  if (holderSession && isCarrying(player)) {
+  if (holderSession && isCarryingGameBall(player)) {
     player.sendMessage("You already have a ball in play.");
     return true;
   }
@@ -540,7 +553,7 @@ function createPitch() {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       const session = sessions.get(player);
-      if (!session || !isCarrying(player)) return;
+      if (!session || !isCarryingGameBall(player)) return;
       // A just-clicked Shoot resolves before any baller may tackle.
       if (session.shotGrace > 0) {
         session.shotGrace--;
@@ -594,7 +607,10 @@ function createPitch() {
 function dropBall(event) {
   if (event.itemId !== GNOMEBALL) return false;
   const { player } = event;
-  player.getInventory().deleteNumber(GNOMEBALL, 1);
+  const pack = player.getInventory();
+  const slot = event.slot ?? pack.getItems().findIndex(item => item.getId() === GNOMEBALL);
+  if (pack.getItems()[slot]?.getId() !== GNOMEBALL) return false;
+  pack.deleteAtSlot(slot, 1);
   player.sendMessage(BALL_RETURNS_MESSAGE);
   return true;
 }
@@ -622,9 +638,11 @@ function login({ player }) {
     if (inPitch(player)) sessionFor(player);
     else clearCarriedBall(player);
   }
-  if (player.getAttribute(OWED_BALL_ATTRIBUTE) === true && player.getInventory().getFreeSlots() > 0) {
-    player.setAttribute(OWED_BALL_ATTRIBUTE, null);
-    giveBall(player);
+  const owed = owedBalls(player);
+  const returned = Math.min(owed, player.getInventory().getFreeSlots());
+  if (returned > 0) {
+    for (let i = 0; i < returned; i++) giveBall(player);
+    setOwedBalls(player, owed - returned);
   }
 }
 
@@ -657,11 +675,12 @@ function attach(pluginApi) {
 module.exports = {
   attach,
   inPitch,
-  personalBallSlot,
+  canHoldPersonalBall: player => !owedBalls(player) && personalBallSlot(player) >= 0,
   unequipWeapon,
   gateSteps,
   scoreGoal,
   isCarrying,
+  isCarryingGameBall,
   isPlaying,
   beginGame,
   endSession,

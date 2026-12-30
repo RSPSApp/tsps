@@ -28,7 +28,7 @@ let core;
 function selectVariant(event) {
   if (!event.player || event.npcId !== core.NpcIdentifiers.GNOME_BALL_REFEREE) return null;
   const { player } = event;
-  if (Pitch.isCarrying(player)) return WITH_BALL;
+  if (Pitch.isCarryingGameBall(player)) return WITH_BALL;
   if (Pitch.isPlaying(player)) return OUT_OF_PLAY;
   if (player.getAttribute(FIRST_TALK_ATTRIBUTE) !== true) {
     // The intro plays once per session; only "I'll have a go" hands over a ball.
@@ -41,7 +41,7 @@ function selectVariant(event) {
 function answerCondition(event) {
   if (!event.player || event.npcId !== core.NpcIdentifiers.GNOME_BALL_REFEREE) return null;
   if (String(event.text ?? "").toLowerCase().includes("gnomeball in their inventory")) {
-    return Pitch.personalBallSlot(event.player) >= 0;
+    return Pitch.canHoldPersonalBall(event.player);
   }
   return null;
 }
@@ -110,7 +110,7 @@ function equipmentChanged({ player }) {
 
 function tickTalk(player, entry) {
   if (checkTalk({ player }) !== entry || entry.phase == null) return;
-  if (entry.phase < 2 && (Pitch.isCarrying(player) || !Pitch.unequipWeapon(player, true))) {
+  if (entry.phase < 2 && (Pitch.isCarryingGameBall(player) || !Pitch.unequipWeapon(player, true))) {
     retire(player);
     return;
   }

@@ -345,3 +345,75 @@ test("two personal balls survive consecutive full-pack exits and login recovery"
   checkBalls(f, 2, 0);
   assert.notEqual(f.player.getAttribute(Pitch.OWED_BALL_ATTRIBUTE), true);
 });
+
+function win(player) {
+  const session = Pitch._test.sessions.get(player);
+  for (let i = 0; i < 5; i++) Pitch.scoreGoal(player, session);
+}
+
+for (const stop of [false, true]) {
+  test("an outstanding return and a personal ball exclude a prize" + (stop ? " after a cancelled stop" : ""), t => {
+    const f = h.actor(t, { at: [2384, 3488, 0], items: [751] });
+    const { player } = f;
+    player.setAttribute(Pitch.OWED_BALL_ATTRIBUTE, true);
+    assert.ok(Pitch.beginGame(player));
+    win(player);
+    if (stop) h.PM.emitServerShutdown({});
+    Pitch._test.createPitch().postLeave(player, false);
+    Pitch._test.login({ player });
+    Pitch._test.login({ player });
+    checkBalls(f, 2, 0);
+  });
+}
+
+test("two full-pack wins pay once each as space opens on login", t => {
+  const f = h.actor(t, { at: [2384, 3488, 0] });
+  const { player } = f;
+  const pack = player.getInventory();
+  for (let n = pack.getFreeSlots(); n > 0; n--) pack.adds(1171, 1);
+  for (let game = 0; game < 2; game++) {
+    assert.ok(Pitch.beginGame(player));
+    win(player);
+    Pitch._test.createPitch().postLeave(player, false);
+  }
+  for (let count = 1; count <= 2; count++) {
+    pack.deleteNumber(1171, 1);
+    Pitch._test.login({ player });
+    checkBalls(f, count, 0);
+  }
+  pack.deleteNumber(1171, 1);
+  Pitch._test.login({ player });
+  checkBalls(f, 2, 0);
+});
+
+test("a worn personal ball moves to the pack on entry and excludes a prize", t => {
+  const f = h.actor(t, { at: [2384, 3488, 0] });
+  const { player } = f;
+  player.getEquipment().setItem(3, new h.core.Item(751, 1));
+  const pitch = Pitch._test.createPitch();
+  pitch.postEnter(player);
+  checkBalls(f, 1, 0);
+  assert.ok(Pitch.beginGame(player));
+  checkBalls(f, 0, 1);
+  win(player);
+  pitch.postLeave(player, false);
+  checkBalls(f, 1, 0);
+});
+
+test("a worn spare allows a replacement without surrendering a second ball", async t => {
+  const f = await open(t, 8, true);
+  h.ticks(f, 2);
+  const { player } = f;
+  await send(f, { type: "object_option", id: 2393, x: 2404, y: 3488, clickType: 1 });
+  h.ticks(f, 8);
+  checkBalls(f, 0, 0);
+  player.getEquipment().setItem(3, new h.core.Item(751, 1));
+  await h.talk(f, f.npc);
+  assert.equal(h.shown(f)?.text, "Have a new ball!");
+  await next(f);
+  h.ticks(f, 3);
+  checkBalls(f, 1, 1);
+  win(player);
+  await crossGate(f, false);
+  checkBalls(f, 2, 0);
+});

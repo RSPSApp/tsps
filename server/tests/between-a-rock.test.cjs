@@ -91,9 +91,15 @@ test("the golden cannonball: used on Dondakan and fired, the golden flight plays
   await H.continueLine(f);
   const t0 = f.tick;
   assert.equal(amount(f, ITEMS.cannonball), 0);
-  assert.equal(H.quest().getStage(f.player), 70);
+  assert.equal(H.quest().getStage(f.player), 60);
+  assert.equal(f.player.getPacketSender().getVarbit(313), 1);
   for (let i = 0; i < 12 && !(H.shown(f)?.text ?? "").startsWith("Did... did..."); i++) H.tick(f);
   assert.equal(f.tick - t0, 9);
+  await H.until(f, "Don't be silly now. It's just a rock");
+  assert.equal(H.quest().getStage(f.player), 60);
+  await H.continueLine(f);
+  assert.equal(H.quest().getStage(f.player), 70);
+  assert.match(H.shown(f).text, /^So you want to/);
   assert.deepEqual(since(f, t0, "sendObject").map(({ at, args }) => [at, objectIdOf(args[0])]), [[4, GOLD_CANNONBALL], [8, ROCK_CANNONBALLS]]);
   assert.deepEqual(since(f, t0, "sendCameraMoveTo").map(({ at, args }) => [at, ...args.slice(0, 3)]), [[0, 2822, 10162, 600], [3, 2822, 10170, 550]]);
   assert.deepEqual(since(f, t0, "sendSound").map(({ at, args }) => [at, args[0]]), [[4, 1408]], "gold_cannonball");

@@ -29,7 +29,7 @@ test("after A Taste of Hope Drezel asks how everything is going", async (t) => {
 
 test("the mausoleum Drezel (9805) also uses the after-ToH talk", async (t) => {
   const f = h.actor(t, { at: [3440, 9894, 0], stage: h.quest().completionValue, items: [2952], done: ["lost_city", "nature_spirit", "priest_in_peril", "darkness_of_hallowvale"] });
-  const npc = h.spawn(f, DREZEL, [3440, 9895, 0]);
+  const npc = h.spawn(f, 9805, [3440, 9895, 0]); // the mausoleum spawn form, resolving to 9636 in the cell branch check by tile
   const lines = await h.converse(f, () => h.talk(f, npc));
   assert.ok(lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
 });

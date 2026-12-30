@@ -86,6 +86,8 @@ Ours, as no public recording shows it: a talk left by a death, a teleport, a for
 
 Every stage and note is kept by itself: a talk broken off right after Blasidar's commission, Thurgo's pie, the book or the statue goes on from there the next time.
 
+Chat heads are the recordings' for the lines they show (`server/plugins/quests/data/giant-dwarf-chatheads.json`), by who says them: only the Blue Opal's and the Yellow Fortune's people are on any recording, so the other five companies' keep the default. The lookup contains 358 speaker and line pairs. Not in any recording, so with the default head: the refusals, the lost items, Hugi and Reldo on the Imcando dwarves, Santiri on a Smithing level of 75 or more, and the random greetings and answers nobody drew.
+
 ## Journal
 
 No recording opens this journal and the OSRS Wiki has no transcript of it. `server/plugins/quests/giantdwarf/Journal.GiantDwarf.js` takes its lines from:

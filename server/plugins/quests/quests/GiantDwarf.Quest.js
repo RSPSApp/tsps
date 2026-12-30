@@ -65,6 +65,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const { createOpening } = require("../giantdwarf/Opening.GiantDwarf");
   const { createTalks } = require("../giantdwarf/Talk.GiantDwarf");
   const createScenes = require("../giantdwarf/Scenes.GiantDwarf");
+  const createSetHead = require("../giantdwarf/ChatHeads.GiantDwarf");
   const createDromund = require("../giantdwarf/Dromund.GiantDwarf");
   const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { aboard, staying } = require("../../world/Landing");
@@ -2526,6 +2527,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   talks.listen("npc-dialogue:menu", rewordSecondThoughts);
   talks.listen("npc-dialogue:choice", handleChoice);
   talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:line", createSetHead(api, PAGE));
   talks.holdAll();
   api.onServerStartup(dromund.start);
   scenes.register();

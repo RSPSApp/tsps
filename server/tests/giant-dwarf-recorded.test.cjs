@@ -1,10 +1,12 @@
 // Run after `yarn build`: node --test tests/giant-dwarf-recorded.test.cjs
 // The Giant Dwarf from Blasidar's commission to the scroll, against rsprox.com 8017ab2242fd47ef8478bff7deebbb86 (rev 243)
-// and 598f5cc8f41148bda65c723b8fa1995b (its last scene).
+// and 598f5cc8f41148bda65c723b8fa1995b (its last scene). The heads are looked up in data/giant-dwarf-recorded-heads.json,
+// taken from the recordings and not from the quest's data.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./between-a-rock-harness.cjs");
 const { NPC, ITEM, BY, CLOTHES_AGAIN, stage, count, attr, held, actor, talkTo, go } = require("./giant-dwarf-harness.cjs");
+const HEADS = require("./data/giant-dwarf-recorded-heads.json");
 
 before(h.boot);
 after(h.shutdown);
@@ -23,7 +25,7 @@ async function deliver(f, npc, ...picks) {
 /** Live's coins for the deliveries, by item: its value, and 10% (ore) or 15% (bars) over it, rounded down. */
 const VALUE = { 434: 1, 436: 3, 438: 3, 440: 17, 442: 75, 444: 150, 447: 162, 453: 45, 2349: 8, 2351: 28, 2353: 100, 2355: 150, 2357: 300, 2359: 300 };
 
-test("from Blasidar's list to the scroll", async (t) => {
+test("from Blasidar's list to the scroll, and every recorded line has its recorded head", async (t) => {
   const f = actor(t, { stage: 10, at: BY.blasidar, items: [[ITEM.COINS, 1000], ITEM.COAL, ITEM.LOGS, ITEM.TINDERBOX, [ITEM.SAPPHIRE, 3], ITEM.IRON_BAR, ITEM.PIE] });
   const { player } = f, move = (to) => { player.moveTo(new h.core.Location(...to)); h.tick(f); };
   await talkTo(f, NPC.BLASIDAR);
@@ -113,4 +115,37 @@ test("from Blasidar's list to the scroll", async (t) => {
   assert.equal(stage(f), 50);
   assert.equal(count(f, ITEM.NOTES), 1);
   assert.equal(held(f), false);
+  // A tick can contain several boxes. Match the actual name, animation and text in packet order.
+  const speakers = new Set();
+  let checked = 0, box;
+  for (const { name, args } of f.calls) {
+    if (name === "sendChatboxInterface") {
+      box = [231, 217].includes(args[0]) ? { group: args[0] } : null;
+      continue;
+    }
+    if (!box) continue;
+    const uid = box.group << 16;
+    if (name === "sendInterfaceAnimation" && args[0] === (uid | 2)) box.animation = args[1];
+    if (name !== "sendString") continue;
+    if (args[1] === (uid | 4)) box.speaker = args[0] === player.getDisplayName() ? "player" : args[0];
+    if (args[1] !== (uid | 6)) continue;
+    assert.ok(box.speaker, "the line has a speaker");
+    assert.ok(Number.isInteger(box.animation), "the line has a head animation");
+    const said = String(args[0]).replace(/<br>/g, " ").replaceAll(player.getDisplayName(), "[player name]");
+    const recorded = HEADS[box.speaker + "|" + said];
+    if (recorded !== undefined) {
+      // Named lines store the recorded animation and row count. A different name can wrap differently.
+      const expected = Array.isArray(recorded)
+        ? recorded[0] - recorded[1] + h.core.ChatTextLayout.wrap(String(args[0]).replace(/<br>/g, " ")).length
+        : recorded;
+      assert.equal(box.animation, expected, box.speaker + " | " + said);
+      speakers.add(box.speaker);
+      checked++;
+    }
+    box = null;
+  }
+  for (const name of ["player", "Blasidar the sculptor", "Vermundi", "Thurgo", "Blue Opal Secretary", "Blue Opal Director"]) {
+    assert.ok(speakers.has(name), name);
+  }
+  assert.ok(checked > 120, `${checked} recorded lines`);
 });

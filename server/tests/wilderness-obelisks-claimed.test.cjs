@@ -136,6 +136,23 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
     connection.processTurnPackets();
   }
   const modal = (161 << 16) | 16;
+  // Dispatch captures the window at click time. Reopen the same group before the turn runs.
+  async function reopen(group, child, open) {
+    const packet = { type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: 1 };
+    const old = sender.getSubInterfaceAt(modal);
+    assert.equal(old.groupId, group);
+    await connection.dispatch([packet]);
+    sender.sendInterfaceRemoval();
+    open();
+    const fresh = sender.getSubInterfaceAt(modal);
+    assert.equal(fresh.groupId, group);
+    assert.notEqual(fresh, old);
+    connection.processTurnPackets();
+    assert.equal(sender.getSubInterfaceAt(modal), fresh, "queued reply must leave the new window open");
+    return packet;
+  }
+  await reopen(187, 3, () => click(p, "Set Destination"));
+  assert.equal(p.getAttribute("wilderness-obelisks:destination"), 1);
   const stale = () => {
     PM.emitInterfaceActionClick({ ...choice, handled: false });
     assert.equal(p.getAttribute("wilderness-obelisks:destination"), 1);
@@ -179,6 +196,13 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
   assert.equal(sender.getVarbit(12393), 0, "the choice ends busy");
   assert.equal(p.getAttribute("wilderness-obelisks:destination"), 2);
   assert.notEqual(p.getInterfaceId(), 187);
+  const openWarning = () => obelisks._test.activateOption({ player: p, objectId: 31554 });
+  openWarning();
+  const enter = await reopen(475, 1, openWarning);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  await send({ ...enter });
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true, "fresh Enter starts the trip");
+  obelisks._test.resetActive();
   click(p, "Teleport to Destination"); assert.equal(obelisks._test.active.size, 1);
   assert.deepEqual(obelisks._test.active.get(0), { to: 1, chosen: true });
   PM.emitServerShutdown({}); started = false;

@@ -455,12 +455,19 @@ function land(player, attempt) {
   }
 }
 
+// A queued reply can outlive a close and reopen of the very same interface.
+function clickedWindow(event, group) {
+  const attempt = current(event.player, group);
+  if (attempt && event.clickedMount !== undefined && event.clickedMount !== attempt.mount) return null;
+  return attempt;
+}
+
 function answerWarning(event) {
   const buttonId = Number(event.buttonId ?? 0);
   if (house === null || (event.groupId ?? (buttonId >>> 16)) !== house.warning) return false;
   if ((event.childId ?? (buttonId & 0xffff)) !== data.house.warning.buttons) return false;
   const { player } = event;
-  const attempt = current(player, house.warning);
+  const attempt = clickedWindow(event, house.warning);
   if (!attempt) return false;
   event.handled = true;
   retire(player);
@@ -473,7 +480,7 @@ function chooseDestination(event) {
   const buttonId = Number(event.buttonId ?? 0);
   if ((event.groupId ?? (buttonId >>> 16)) !== data.menu.interface || (event.childId ?? (buttonId & 0xffff)) !== MENU_CHOICES) return;
   const { player } = event;
-  if (!current(player, data.menu.interface)) return;
+  if (!clickedWindow(event, data.menu.interface)) return;
   const sub = Number(event.action);
   if (!Number.isInteger(sub) || sub < 0 || sub >= data.obelisks.length) return;
   event.handled = true;

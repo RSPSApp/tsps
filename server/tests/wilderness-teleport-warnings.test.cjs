@@ -397,3 +397,81 @@ test("the spells' old warning attribute is cleared at login", (t) => {
   assert.equal(player.getAttribute("spell-teleports:wilderness-warnings"), 0);
   for (const row of [TARGET, ...SPELLS]) assert.equal(varbit(player, row.varbit), 1, `${row.name} on`);
 });
+
+for (const source of ["staff", "pouch", "staff replaced by pouch", "Tele Block"]) {
+  test(`Ghorrock rechecks ${source} on Yes`, async t => {
+    const { player, connection } = createPlayer(t, { spellbook: core.MagicSpellbook.ANCIENT });
+    player.setLocation(new core.Location(3241, 3610, 0));
+    const I = core.ItemIdentifiers, inventory = player.getInventory();
+    const pouch = require("../plugins/items/runepouch/Common.RunePouch");
+    inventory.add(new core.Item(I.LAW_RUNE, 2), false);
+    inventory.add(new core.Item(I.RUNE_POUCH), false);
+    const weapon = core.Equipment.WEAPON_SLOT;
+    if (source.startsWith("staff")) player.getEquipment().setItem(weapon, new core.Item(I.STAFF_OF_WATER));
+    else pouch.store(player, I.WATER_RUNE, 8);
+    await castSpell(connection, "Ghorrock Teleport");
+    assert.equal(MultiChatboxPrompt.getPending(player)?.title, SPELL_PROMPT.title);
+    if (source.startsWith("staff")) player.getEquipment().setItem(weapon, new core.Item(-1, 0));
+    if (source === "staff replaced by pouch") pouch.store(player, I.WATER_RUNE, 8);
+    if (source === "pouch") pouch.take(player, 0, 8);
+    if (source === "Tele Block") core.TeleBlock.apply(player, "an Elder Chaos druid");
+    await connection.dispatch([chooseYes()]);
+    connection.processTurnPackets();
+    const paid = source === "staff replaced by pouch";
+    assert.equal(teleporting(player), paid);
+    assert.equal(inventory.getAmount(I.LAW_RUNE), paid ? 0 : 2);
+    assert.equal(pouch.amountOf(player, I.WATER_RUNE), source === "Tele Block" ? 8 : 0);
+  });
+}
+
+for (const kind of ["Ancient", "tablet", "Configure"]) {
+  for (const exit of ["cancelled force", "logout"]) {
+    test(`${kind} ignores a queued Yes after ${exit}`, async t => {
+      const { player, connection } = createPlayer(t, {
+        spellbook: kind === "Ancient" ? core.MagicSpellbook.ANCIENT : core.MagicSpellbook.NORMAL,
+      });
+      const id = tabletId("Ice plateau teleport");
+      giveRunes(player);
+      player.getInventory().add(new core.Item(id, 1), false);
+      if (kind === "Configure") {
+        const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+        t.mock.method(PluginManager, "emitCustomEvent", (name, request) => {
+          if (name === "diary:is-complete" && request.player === player) request.complete = true;
+          else return emit(name, request);
+        });
+        await castSpell(connection, "Varrock Teleport", 10);
+      } else if (kind === "tablet") breakTablet(player, id);
+      else await castSpell(connection, "Ghorrock Teleport");
+      assert.ok(MultiChatboxPrompt.getPending(player));
+      await connection.dispatch([chooseYes()]);
+      if (exit === "logout") {
+        player.requestLogout();
+        assert.ok(player.isLeavingWorld());
+      } else {
+        new core.ForceMovementTask(player, 3,
+          new core.ForceMovement(player.getLocation().clone(), new core.Location(1, 0, 0), 0, 150, 1, 819)).stop();
+      }
+      connection.processTurnPackets();
+      assert.equal(teleporting(player), false);
+      assert.equal(player.getInventory().getAmount(id), 1);
+      assert.equal(player.getInventory().getAmount(LAW_RUNE), 100);
+      assert.equal(varbit(player, "varrock_ge_teleport"), 0);
+    });
+  }
+}
+
+for (const level of [20, 21]) {
+  test(`Ghorrock checks Wilderness level ${level} before warning or payment`, async t => {
+    const { player, connection } = createPlayer(t, { spellbook: core.MagicSpellbook.ANCIENT });
+    giveRunes(player);
+    const y = level === 20 ? 3679 : 3680;
+    player.setLocation(new core.Location(3241, y, 0));
+    player.setWildernessLevel(core.Wilderness.levelAt(3241, y));
+    assert.equal(player.getWildernessLevel(), level);
+    await castSpell(connection, "Ghorrock Teleport");
+    assert.equal(!!MultiChatboxPrompt.getPending(player), level === 20);
+    if (level === 20) answer(player, 1);
+    assert.equal(teleporting(player), level === 20);
+    assert.equal(player.getInventory().getAmount(LAW_RUNE), level === 20 ? 98 : 100);
+  });
+}

@@ -1981,6 +1981,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, "home-invasion-interrogating-janus-talking-to-captain-vibia-before-leaving-for-cam-torum");
       return true;
     }
+    if (quest.isComplete(player)) {
+      // Her own page's after-quest talk, not the quest page's variants above.
+      return startTranscript(api, player, npcId, "Captain Vibia", "after-the-final-dawn");
+    }
     return false;
   }
 

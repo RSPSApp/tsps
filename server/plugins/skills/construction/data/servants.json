@@ -64,7 +64,8 @@
     "zeroBank": ["Ha ha! I can take 0 of them to the bank without leaving the house, mate!", "chatlaugh2"],
     "zeroFetch": ["Ha ha! I can get you 0 of them without leaving the house, mate!", "chatlaugh2"],
     "banking": ["All right, mate, I think I'll find it. See you later!", "chathap1"],
-    "returned": ["Here you go, mate. Got a bit lost on the way back, sorry 'bout that.", "chathap2"]
+    "returned": ["Here you go, mate. Got a bit lost on the way back, sorry 'bout that.", "chathap2"],
+    "guestAway": ["Sorry mate, the guv'nor ain't here.", "chatneu1"]
   },
   "poh_servant_waiter_woman": {
     "_wiki": ["previousJobs", "levelTooLow", "cannotPay", "whatCanYouDo"],
@@ -97,7 +98,8 @@
     "bankFull": ["I, I don't think there's any room for more items in your bank, {sir}. Very sorry.", "chatsad2"],
     "zeroBank": ["Well, do you want me to take something, or don't you?", "chatcon1"],
     "banking": ["Okay, I'll be back soon, I think.", "chathap1"],
-    "returned": ["Phew! I got back from the bank okay! Here you are, {sir}.", "chathap2"]
+    "returned": ["Phew! I got back from the bank okay! Here you are, {sir}.", "chathap2"],
+    "guestAway": ["Oh! I'm sorry, {sir}, but the owner has left the house.", "chatsad2"]
   },
   "poh_servant_cook_woman": {
     "_wiki": ["previousJobs", "levelTooLow", "cannotPay"],
@@ -132,7 +134,8 @@
     "sawmillCost": ["That would cost {cost} coins, you know!", "chatneu1"],
     "banking": ["One of Gielinor's finest chefs reduced to a courier. All right, I'll be back soon.", "chatbored2"],
     "sawmillStart": ["One of Gielinor's finest chefs reduced to a builder's mate. All right, I'll be back soon.", "chatbored2"],
-    "returned": ["Here you are.", "chatbored1"]
+    "returned": ["Here you are.", "chatbored1"],
+    "guestAway": ["The owner isn't here.", "chatbored1"]
   },
   "poh_servant_maitre_d_man": {
     "_wiki": ["whatCanYouDo", "previousJobs", "levelTooLow", "ready", "rang", "tea", "teaReady", "dinner", "noDiningTable", "noDrinks", "sawmillCost", "sawmillStart", "payDemand", "paid"],
@@ -170,7 +173,8 @@
     "sawmillStart": ["Very good, {sir}.", "chatneu1"],
     "returned": ["Your goods, {sir}.", "chatneu1"],
     "payDemand": ["If you do not pay me I will have to give you my notice, {sir}. My fee is 5000 coins.", "chatneu2"],
-    "paid": ["Thank you {sir}.", "chatneu1"]
+    "paid": ["Thank you {sir}.", "chatneu1"],
+    "guestAway": ["I regret that the owner is not at home, {sir}.", "chatneu2"]
   },
   "poh_servant_demon": {
     "_wiki": ["previousJobs", "levelTooLow", "cannotPay", "paid"],
@@ -215,7 +219,9 @@
     "takeBack": ["<col=000080>Very well, Master.", "chathap1"],
     "payDemand": ["<col=000080>Master, if thou desirest my continued service, thou <col=000080>must render unto me the 10,000 coins that are due <col=000080>me!", "chatneu3"],
     "payDemandMoneyBag": ["<col=000080>Master, if thou desirest my continued service, thou <col=000080>must render unto me the 10,000 coins that are due <col=000080>me! The money bag does not contain enough.", "chatneu3"],
-    "paid": ["<col=000080>Thank you, Master. Thou hast my unfailing service.", "chatneu1"]
+    "paid": ["<col=000080>Thank you, Master. Thou hast my unfailing service.", "chatneu1"],
+    "guestHostLeft": ["<col=000080>It seems that your host has left the house, {sir}.", "chatneu1"],
+    "guestAway": ["<col=000080>I regret that my {Lord} {owner} is currently away from home.", "chatneu1"]
   },
   "chief": {
     "welcome": ["Welcome to the Ardougne Domestic Service Agency!", "chathap1"],

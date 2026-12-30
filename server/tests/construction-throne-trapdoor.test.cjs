@@ -142,3 +142,16 @@ test("a guest on the trapdoor hangs, then falls into the oubliette", (t) => {
   ticks(1);
   assert.equal(house.furnitureObjects.some((object) => object.getId() === pitfall()), false);
 });
+
+test("a guest who falls through the trapdoor is told so (rsprox 2530 tick 1904)", (t) => {
+  const { owner, house, lever, floor } = throneHouse(t);
+  const guest = player(t, "trapguest");
+  house.enter(guest.p);
+  guest.p.moveTo(floor[0].location);
+  guest.p.setNeedsPlacement(false);
+  const typed = [];
+  t.mock.method(guest.p.getPacketSender(), "sendTypedMessage", (type, text) => { typed.push([type, text]); });
+  click(owner, lever);
+  assert.ok(typed.some(([, text]) => text === "You fall through the trapdoor!"), "the falling guest gets the spam line");
+  ticks(10);
+});

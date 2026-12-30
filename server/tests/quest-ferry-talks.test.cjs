@@ -120,15 +120,28 @@ test("a trip that doesn't go leaves the player and the quest where they are", as
       // Haskell's boat and Bentley's own scenes aren't routes of the ferries, so no port is asked for.
       if (state === "closed" && (/Haskell/.test(name) || (talk.scene && /Bentley/.test(name)))) continue;
       const f = await lastClick(t, talk);
+      const menu = state === "moved" ? h.MultiChatboxPrompt.getPending(f.player) : null;
+      if (state === "moved") assert.equal(!!menu, !talk.last, `${name}: expected final click`);
       set(f);
       const at = place(f);
-      if (h.shown(f)) await go(f);
+      if (menu) {
+        // Moving closes an unanswered menu (235/03897 t78). A late answer must do nothing.
+        const childIndex = menu.options.indexOf(talk.picks.at(-1)) + 1;
+        assert.ok(childIndex > 0, name);
+        assert.equal(h.shown(f), null, `${name}: movement closed the menu`);
+        await f.connection.dispatch([{ type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex }]);
+        for (let i = 0; i < 30; i++) {
+          h.tick(f);
+          assert.deepEqual(place(f), at, `${name}: late answer at tick ${i + 1}`);
+        }
+        assert.equal(heard(f, UNREACHED), false, name);
+      } else if (h.shown(f)) await go(f);
       closedTo = null;
       assert.deepEqual(place(f), at, `${name}, ${state}`);
       assert.equal(h.stage(f), talk.stage, `${name}, ${state}`);
       assert.equal(h.shown(f), null, `${name}, ${state}: the talk is over`);
       assert.equal(f.player.getMovementQueue().isMovementBlocked(), state === "held", `${name}, ${state}`);
-      if (state === "moved") assert.ok(heard(f, UNREACHED), name);
+      if (state === "moved" && !menu) assert.ok(heard(f, UNREACHED), name);
       if (state === "stunned") assert.ok(heard(f, "You're stunned!"), name);
     }
   }

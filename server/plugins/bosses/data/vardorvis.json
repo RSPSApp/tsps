@@ -50,6 +50,7 @@
       "maxHit": [30, 37]
     },
     "awakened": {
+      "combatLevel": 1136,
       "hitpoints": 1400,
       "attack": 420,
       "strength": [391, 522],

@@ -1,16 +1,39 @@
-// The offer and the gold shot can both be retried. Only their own chat may advance them.
+// Dondakan's offer, gold shot and reward can be retried. Only their own chat may advance them.
 const { gone } = require("../../world/ScopedTalks");
 const CHAT = (162 << 16) | 568;
+const MESSAGE_BOX = 229;
+const MESSAGE_CONTINUE = (MESSAGE_BOX << 16) | 4;
+const BUSY_VARBIT = 12393;
 const MODAL = new Set([0, 3]);
 
 module.exports = function createDondakan(api, page) {
   const { Task, TaskManager } = api.core;
   const current = new WeakMap();
+  const noticeMounts = new WeakSet();
+
+  // A main window can open and close between turns without mounting a subinterface.
+  function stillHere(player) {
+    const out = player.getPacketSender(), queue = player.getMovementQueue();
+    const opens = out.getInterruptibleInterfaceOpens(), windows = player.getInterfaceOpens();
+    const starts = player.getTeleportStarts(), serial = player.getTeleportSerial();
+    const hold = queue.getBlockMovementGeneration(), busy = out.getBusyWrites();
+    return () => !gone(player) && !player.isLocked() && !queue.isMovementBlocked()
+      && hold === queue.getBlockMovementGeneration() && busy === out.getBusyWrites()
+      && starts === player.getTeleportStarts() && serial === player.getTeleportSerial()
+      && opens === out.getInterruptibleInterfaceOpens() && windows === player.getInterfaceOpens();
+  }
+
+  function available(player) {
+    const out = player.getPacketSender();
+    return !gone(player) && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
+      && !out.getVarbit(BUSY_VARBIT) && !player.isNeedsPlacement() && player.getInterfaceId() < 0 && !out.hasInputPrompt()
+      && out.getChatboxGroupId() < 0 && !out.getOpenSubInterfaces().some(({ type }) => MODAL.has(type));
+  }
 
   function lost(state) {
     const { player, owner, tile } = state;
     const out = player.getPacketSender();
-    return gone(player) || player.isNeedsPlacement() || !tile.equals(player.getLocation())
+    return (state.here && !state.here()) || gone(player) || player.isNeedsPlacement() || !tile.equals(player.getLocation())
       || player.getTeleportSerial() !== state.serial || player.getTeleportStarts() !== state.starts
       || player.getInterfaceOpens() !== state.windows || player.getInterfaceId() > 0 || out.hasInputPrompt()
       || (owner ? out.getChatboxOwner() !== owner : out.getChatboxGroupId() >= 0)
@@ -72,6 +95,39 @@ module.exports = function createDondakan(api, page) {
     if (state.owner) watch(state);
   }
 
+  function notice(player, text, give) {
+    const state = begin(player), out = player.getPacketSender(), manager = player.getDialogueManager();
+    state.owner = {};
+    state.give = give;
+    state.cancel = () => {
+      out.closeChatboxFor(state.owner, state.mount);
+      if (manager.getOwner() === state.owner) manager.reset();
+    };
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)), state.owner);
+    state.mount = out.getSubInterfaceAt(CHAT);
+    if (state.mount) noticeMounts.add(state.mount);
+    state.here = stillHere(player);
+    watch(state);
+  }
+
+  function continueNotice(event) {
+    const { player, clickedMount, buttonId } = event;
+    // The watch can retire the notice before its queued Continue reaches the replacement dialogue.
+    if (buttonId === MESSAGE_CONTINUE && noticeMounts.has(clickedMount)
+        && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHAT)) {
+      event.handled = true;
+      return;
+    }
+    const state = current.get(player);
+    if (!state?.give || event.groupId !== MESSAGE_BOX) return;
+    if (lost(state)) return end(state);
+    event.handled = true;
+    if (buttonId !== MESSAGE_CONTINUE || (clickedMount !== undefined && clickedMount !== state.mount)) return;
+    end(state);
+    state.give();
+  }
+
   function cancelTalk(player) {
     const state = current.get(player);
     if (state?.owner) end(state);
@@ -106,7 +162,8 @@ module.exports = function createDondakan(api, page) {
   function register() {
     api.onCustomEvent("player:input", input);
     api.onCustomEvent("interface:opened", opened);
+    api.onInterfaceActionClick(continueNotice);
     api.onPlayerLogout(logout);
   }
-  return { play, cancelTalk, flight, register };
+  return { play, cancelTalk, flight, register, stillHere, available, notice };
 };

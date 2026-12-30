@@ -90,11 +90,20 @@ test("Continue rejects the offer without a welcome if maximum Smithing fell afte
 test("a second 219 takes the offer's place before selection", async (t) => {
   const f = actor(t, true);
   await offer(f);
-  out(f).sendChatboxInterface(219);
-  await H.choose(f, "Yes.");
+  const prompt = H.MultiChatboxPrompt;
+  const childIndex = prompt.getPending(f.player).options.indexOf("Yes.") + 1;
+  assert.ok(childIndex > 0);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: prompt.OPTIONS_WIDGET_ID, childIndex }]);
+  let answered = false;
+  prompt.showPrompt("test", f.player, "Replacement", ["Next", () => { answered = true; }]);
+  H.tick(f);
   assert.equal(out(f).getChatboxGroupId(), 219);
   assert.equal(stage(f), 0);
-  assert.equal(H.shown(f), null);
+  assert.equal(answered, false);
+  assert.equal(H.shown(f).title, "Replacement");
+  await H.choose(f, "Next");
+  assert.equal(answered, true);
+  assert.equal(stage(f), 0);
 });
 
 for (const held of [true, false]) {
@@ -192,29 +201,12 @@ test("a cancelled stop continues once, and the spare ball resumes the interrupte
   assert.equal(H.callsNamed(f, "sendSound").filter((c) => c.args[0] === 1408).length, 1);
 });
 
-async function logoutAndReload(t, f) {
-  const name = f.player.getUsername();
-  f.player.setAttribute("bot-skip-persistence", false);
-  f.player.requestLogout();
-  H.core.World.process();
-  assert.equal(f.player.isRegistered(), false);
-  const saves = H.core.GameConstants.PLAYER_PERSISTENCE;
-  await saves.flush();
-  const save = saves.load(name);
-  assert.ok(save);
-  const g = H.actor(t);
-  save.applyToPlayer(g.player);
-  g.connection.sendPlayerBootstrap();
-  g.player.setNeedsPlacement(false);
-  return g;
-}
-
 test("stage 50 SQLite reload cannot turn a stale fired flag into a paid shot", async (t) => {
   const f = H.actor(t, { stage: 50 });
   const npc = H.spawn(f, DWARF, H.DONDAKAN_TILE);
   const fired = "quest.between_a_rock.fired-cannonball";
   f.player.setAttribute(fired, true);
-  const g = await logoutAndReload(t, f);
+  const g = await H.logoutAndReload(t, f);
   assert.equal(stage(g), 50);
   assert.equal(count(g), 0);
   const before = out(g).getVarbit(313);
@@ -235,7 +227,7 @@ test("stage 50 SQLite reload cannot turn a stale fired flag into a paid shot", a
 
 test("World logout during flight saves the paid shot and Talk-to resumes without firing", async (t) => {
   const f = await fire(t);
-  const g = await logoutAndReload(t, f);
+  const g = await H.logoutAndReload(t, f);
   assert.equal(out(g).getVarbit(313), 1);
   assert.equal(count(g), 1);
   assert.match(H.quest().buildJournal(g.player, H.quest()).join(" "), /Talk to .*Dondakan/);

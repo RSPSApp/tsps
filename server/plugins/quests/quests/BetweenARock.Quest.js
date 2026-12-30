@@ -70,7 +70,7 @@ module.exports = function registerBetweenARockQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
+  const { afterCompletionScroll, completionScrollKey, registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { formatPlayerText } = require("../../npcs/NpcDialogues.plugin.js");
   const DATA = require("../data/between-a-rock.json");
@@ -176,6 +176,7 @@ module.exports = function registerBetweenARockQuest(api) {
 
   const VARP_DWARFROCK = 433; // "dwarfrock_main"
   const QUEST_SCROLL = 153; // questscroll
+  const HANDOFF_ATTRIBUTE = "between-a-rock:handoff";
   const VARBIT_STAGE = 299; // dwarfrock_quest, bits 0-7
   const VARBIT_GOLD_CANNONBALL = 301; // the gold bar has been shown to Dondakan
   const VARBIT_SCHEMATICS_SOLVED = 305;
@@ -213,8 +214,6 @@ module.exports = function registerBetweenARockQuest(api) {
 
   /** The Arzinian Avatar spawned for one player. */
   const activeAvatars = new WeakMap();
-  /** Players shown "Dondakan gives you a rune pickaxe." as the quest scroll closes (tick 5789). */
-  const pickaxeBox = new WeakSet();
   /** Players watching one of the quest's scenes. */
   const scenePlaying = new WeakSet();
   /** Players whose next mining success may yield Rolad's third page. */
@@ -409,7 +408,11 @@ module.exports = function registerBetweenARockQuest(api) {
   function talkDondakan(event) {
     const { player, npcId } = event;
     if (!DONDAKAN_NPC_IDS.has(npcId)) return false;
-    if (stageOf(player) === 0) {
+    if (owed(player)) {
+      resumeReward(player);
+      return true;
+    }
+    if (stageOf(player) === 0 || (stageOf(player) === STAGE_MINE && avatarKilled(player))) {
       dondakan.play(event, selectDondakanVariant(player));
       return true;
     }
@@ -609,9 +612,9 @@ module.exports = function registerBetweenARockQuest(api) {
         return goldOre(player) >= 5 && goldOre(player) < 15;
       case "FUvWcx":
         return goldOre(player) >= 15;
-      // The full-inventory rune pickaxe message in the epilogue.
+      // Check space and report a drop only at delivery, after the scroll.
       case "naq7ua":
-        return !hasSpace(player);
+        return false;
       // Post-quest granite-boot haggling (the offer amount is an input step).
       case "D2J2yF":
         return !wearingGraniteBoots(player);
@@ -777,11 +780,11 @@ module.exports = function registerBetweenARockQuest(api) {
         return;
       // Quest complete.
       case "5yAnic":
-        if (DONDAKAN_NPC_IDS.has(npcId) && stageOf(player) >= STAGE_MINE && !quest.isComplete(player)) {
+        if (DONDAKAN_NPC_IDS.has(npcId) && stageOf(player) === STAGE_MINE && avatarKilled(player)) {
           event.handled = true;
           event.end = true;
           removeAvatar(player);
-          quest.complete(player);
+          completeAtDondakan(player);
         }
         return;
       // Post-quest: the cannon fires the player straight back in.
@@ -898,10 +901,21 @@ module.exports = function registerBetweenARockQuest(api) {
   }
 
   /** Out of the rock (Mine.leave): the inside flags go. */
-  function leftMine(player, { killed }) {
+  function leftMine(player, { killed, gold }) {
     player.setAttribute(INSIDE_ATTRIBUTE, false);
     player.getPacketSender().sendVarbit(VARBIT_INSIDE_VISITED, 0);
-    if (killed) player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(stageOf(player), player));
+    if (killed) {
+      player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(stageOf(player), player));
+      player.setAttribute(HANDOFF_ATTRIBUTE, gold ? "ore" : "");
+    }
+  }
+
+  function idleNotice(player, killed) {
+    if (killed) {
+      if (stageOf(player) !== STAGE_MINE || player.getAttribute(HANDOFF_ATTRIBUTE) !== "ore") return;
+      player.setAttribute(HANDOFF_ATTRIBUTE, "");
+    }
+    api.core.StatementDialogue.send(player, Mine.GOLD_ABSORBED.replace("<br>", " "));
   }
 
   function nearbyDondakan(player) {
@@ -1500,6 +1514,7 @@ module.exports = function registerBetweenARockQuest(api) {
 
   function buildJournal(player, handle) {
     const stage = handle.getStage(player);
+    if (owed(player)) return ["Talk to <col=800000>Dondakan</col> to collect my rune pickaxe."];
     if (stage >= STAGE_COMPLETE) {
       return [
         "<str>Dondakan asked me to research his impenetrable rock.</str>",
@@ -1582,22 +1597,72 @@ module.exports = function registerBetweenARockQuest(api) {
     ];
   }
 
-  function showPickaxeBox({ player, interfaceId }) {
-    if (interfaceId !== QUEST_SCROLL || !pickaxeBox.has(player)) return;
-    pickaxeBox.delete(player);
-    itemBoxes(player, [[RUNE_PICKAXE_ITEM, "Dondakan gives you a rune pickaxe."]]);
+  // A reward level-up opens with sendInterfaceRemoval. If another window took
+  // the notice's place, let that window finish before releasing the popups.
+  const rewardLevelUps = new WeakSet();
+  function holdRewardLevelUps(event) {
+    const { player } = event;
+    if (!rewardLevelUps.has(player)) return;
+    if (dondakan.available(player)) rewardLevelUps.delete(player);
+    else event.hold = true;
   }
 
-  function grantReward(player) {
+  // Rev 243, worlds 512/307: 153 closes into 229, then Continue opens 193 with item 1275.
+  function completeAtDondakan(player) {
+    const handoff = player.getAttribute(HANDOFF_ATTRIBUTE) === "ore" ? "notice" : "pickaxe";
+    if (!quest.complete(player, { handoff })) return;
+    // QuestRuntime queues the scroll behind the transcript's last box. Take the
+    // snapshot after both the scroll and its optional rating prompt have opened.
+    player.getPacketSender().afterInterfaceRemoval(() => {
+      if (player.getInterfaceId() !== QUEST_SCROLL || completionScrollKey(player) !== quest.key) return;
+      const here = dondakan.stillHere(player);
+      afterCompletionScroll(player, () => {
+        if (here() && completionScrollKey(player) === quest.key) resumeReward(player);
+      });
+    });
+  }
+
+  // Stage 100 alone is always paid. Only the finishing talk can issue a claim.
+  function owed(player) {
+    const claim = player.getAttribute(HANDOFF_ATTRIBUTE);
+    return stageOf(player) === STAGE_COMPLETE && (claim === "notice" || claim === "pickaxe");
+  }
+
+  function resumeReward(player) {
+    if (!owed(player) || !dondakan.available(player)) return;
+    if (player.getAttribute(HANDOFF_ATTRIBUTE) === "notice") {
+      dondakan.notice(player, Mine.GOLD_ABSORBED, () => deliver(player));
+    } else deliver(player);
+  }
+
+  function deliver(player) {
+    if (!owed(player)) return;
+    player.setAttribute(HANDOFF_ATTRIBUTE, "");
+    if (givePickaxe(player)) itemBoxes(player, [[RUNE_PICKAXE_ITEM, "Dondakan gives you a rune pickaxe."]]);
+  }
+
+  function grantReward(player, handle, options) {
     const skills = player.getSkillManager();
-    skills.addExperiences(Skill.DEFENCE, 5000);
-    skills.addExperiences(Skill.MINING, 5000);
-    skills.addExperiences(Skill.SMITHING, 5000);
+    for (const skill of [Skill.DEFENCE, Skill.MINING, Skill.SMITHING]) {
+      const before = skills.getMaxLevel(skill);
+      skills.addExperiences(skill, 5000);
+      if (options?.handoff && skills.getMaxLevel(skill) > before) rewardLevelUps.add(player);
+    }
+    // Completions outside the finishing conversation have no handoff to resume.
+    const claim = options?.handoff;
+    if (claim === "notice" || claim === "pickaxe") player.setAttribute(HANDOFF_ATTRIBUTE, claim);
+    else {
+      player.setAttribute(HANDOFF_ATTRIBUTE, "");
+      givePickaxe(player);
+    }
+  }
+
+  function givePickaxe(player) {
     if (hasSpace(player)) {
       addItem(player, RUNE_PICKAXE_ITEM, 1);
-      pickaxeBox.add(player);
+      return true;
     } else {
-      api.getItemOnGroundManager().registerLocation(player, new Item(RUNE_PICKAXE_ITEM, 1), player.getLocation());
+      api.getItemOnGroundManager().registerLocation(player, new Item(RUNE_PICKAXE_ITEM, 1), player.getLocation().clone());
       player.sendMessage("Dondakan tried to hand you a rune pickaxe, but you dropped it on the ground.");
     }
   }
@@ -1606,6 +1671,7 @@ module.exports = function registerBetweenARockQuest(api) {
   // Registration
   // ==========================================================================
 
+  api.persistAttribute(HANDOFF_ATTRIBUTE, "");
   api.persistAttribute(GOLD_SHOWN_ATTRIBUTE);
   api.persistAttribute(SOLVED_ATTRIBUTE);
   api.persistAttribute(INSIDE_ATTRIBUTE, false);
@@ -1664,7 +1730,7 @@ module.exports = function registerBetweenARockQuest(api) {
     avatarKilled,
     removeAvatar,
     assembleSchematics,
-    left: leftMine,
+    left: leftMine, idleNotice,
     transcriptSteps,
     format: (player, text) => formatPlayerText(String(text ?? ""), player),
     scenePlaying, dondakan,
@@ -1683,7 +1749,7 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("smithing:anvil-smith", smithAtAnvil);
-  api.onCustomEvent("interface:closed", showPickaxeBox);
+  api.onCustomEvent("skill-level-up:hold", holdRewardLevelUps);
   api.onItemAction(handleItemAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);

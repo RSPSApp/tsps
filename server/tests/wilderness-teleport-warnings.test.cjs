@@ -15,6 +15,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const drainStaleReply = require("./helpers/queued-teleport-reply.cjs");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const settingsJson = require("../plugins/interface/data/settings.json").settings;
 
@@ -143,7 +144,7 @@ for (const lunar of [false, true]) {
     await castSpell(second, lunar ? "Tele Group Ice Plateau" : "Ghorrock Teleport");
     const prompt = MultiChatboxPrompt.getPending(player);
     assert.ok(prompt);
-    connection.processTurnPackets();
+    drainStaleReply(t, connection, 219);
     assert.deepEqual(MultiChatboxPrompt.getPending(player), prompt);
     assert.equal(player.getInventory().getAmount(LAW_RUNE), 100);
     await second.dispatch([chooseYes()]);
@@ -239,7 +240,7 @@ test("queued Yes cannot break a replacement Wilderness tablet", async t => {
   await connection.dispatch([chooseYes()]);
   answer(player, 2);
   breakTablet(player, id);
-  connection.processTurnPackets();
+  drainStaleReply(t, connection, 219);
   assert.equal(MultiChatboxPrompt.getPending(player)?.title, DEEP);
   assert.equal(player.getInventory().getAmount(id), 2);
   answer(player, 1);
@@ -259,7 +260,7 @@ test("queued Configure cannot change the replacement Varrock default", async t =
   const second = new ClientConnection(player.getSession().getChannel());
   second.player = player;
   await castSpell(second, "Varrock Teleport", 10);
-  connection.processTurnPackets();
+  drainStaleReply(t, connection, 219);
   assert.equal(varbit(player, "varrock_ge_teleport"), 0);
   assert.equal(MultiChatboxPrompt.getPending(player)?.title, "Spellbook/portal default: Varrock");
   await second.dispatch([chooseYes()]);

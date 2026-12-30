@@ -214,16 +214,17 @@ function checkPit({ player }) {
   return false;
 }
 
-// Dialogue packets reach the shared prompt handler before interface button listeners.
-// Only intercept replies addressed to the pit's own current chatbox.
-function checkPitReply(event) {
+// MultiChatboxPrompt checks both menus. Only the boat statement needs an input check.
+function checkPitStatement(event) {
   const { player, packet, clickedMount } = event;
-  const session = pitSessions.get(player);
-  if (!session || clickedMount === undefined || clickedMount === session.mount) return;
+  if (clickedMount === undefined) return;
   const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
     : packet.type === "widget_action" ? packet.groupId : -1;
+  if (group !== 229) return;
+  const session = pitSessions.get(player);
+  if (session?.group !== group || clickedMount === session.mount) return;
   const sender = player.getPacketSender();
-  if (group === session.group && sender.getChatboxOwner() === session
+  if (sender.getChatboxOwner() === session
       && sender.getSubInterfaceAt(CHATBOX_TARGET) === session.mount) event.handled = true;
 }
 
@@ -363,7 +364,7 @@ module.exports = {
     api.persistAttribute(LAST_MINIGAME_TELEPORT_ATTRIBUTE);
     api.onInterfaceActionClick(castMinigameTeleport);
     api.onInterfaceActionClick(chooseMinigame);
-    api.onCustomEvent("player:input", checkPitReply);
+    api.onCustomEvent("player:input", checkPitStatement);
     api.onCustomEvent("interface:closed", minigamesClosed);
     api.onCustomEvent("interface:opened", checkPit);
     api.onPlayerProcess(processPit);

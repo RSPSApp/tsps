@@ -17,6 +17,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const drainStaleReply = require("./helpers/queued-teleport-reply.cjs");
 
 /** Barbarian Village, 100 tiles from either landing: a tile nobody can walk from, and no case at it walks. */
 const AT = { x: 3109, y: 3424 };
@@ -887,6 +888,21 @@ test("Ice Plateau rejects queued Yes while leaving the world", async t => {
   assert.ok(!f.p.isTeleportingReturn());
 });
 
+test("Ice Plateau rejects a queued Continue on a replacement boat statement", async t => {
+  const f = await icePlateauWarning(t, true);
+  await send(f, pitReply());
+  const queued = new ClientConnection(f.p.getSession().getChannel());
+  queued.player = f.p;
+  await queued.dispatch([{ ...continueBox }]);
+  await boatQuestion(f);
+  await send(f, pitReply(3));
+  await cast(f, "Ice Plateau Teleport");
+  await send(f, pitReply());
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229);
+  drainStaleReply(t, queued, 229);
+  await boatQuestion(f);
+});
+
 test("Ice Plateau keeps the boat warning after the Wilderness answer", async t => {
   const f = await icePlateauWarning(t, true);
   await button(f, (161 << 16) | 62);
@@ -976,7 +992,8 @@ for (const stage of ["list", "choice", "box", "options"]) {
     const replacement = mount();
     assert.notEqual(first, replacement);
     assert.equal(first.groupId, replacement.groupId);
-    queued.processTurnPackets();
+    if (stage === "list") queued.processTurnPackets();
+    else drainStaleReply(t, queued, first.groupId);
     assert.equal(mount(), replacement);
     assert.equal(sender.getVarbit(12393), 1);
     assert.equal(sender.getVarbit(16620), 0);

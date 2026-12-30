@@ -389,14 +389,13 @@ function invalidateQuestions() {
   shutdownGeneration++;
 }
 
-// A new question can use exactly the same component, even on the same turn.
-// Filter before MultiChatboxPrompt consumes its callback, only for our own mounts.
-function checkTeleportReply(event) {
+// MultiChatboxPrompt checks queued options. Only the boat statement needs an input check.
+function checkBoatStatement(event) {
   const { player, packet, clickedMount } = event;
   if (clickedMount === undefined) return;
   const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
     : packet.type === "widget_action" ? packet.groupId : -1;
-  if (group !== 219 && group !== 229) return;
+  if (group !== 229) return;
   const sender = player.getPacketSender();
   const owner = sender.getChatboxOwner();
   if (teleportQuestions.has(owner) && owner.mount?.groupId === group
@@ -724,7 +723,7 @@ module.exports = {
     api.onCustomEvent("magic:teleport-quest-lock", teleportQuestLock);
     api.onCustomEvent("spell:landing-tile", landingTile);
     api.onCustomEvent("spell:teleport-confirm", confirmSpell);
-    api.onCustomEvent("player:input", checkTeleportReply);
+    api.onCustomEvent("player:input", checkBoatStatement);
     api.onServerShutdown?.(invalidateQuestions);
     api.onCustomEvent("settings:setting-clicked", setAllWarnings);
     api.onCustomEvent("teleport-scroll:read", readStoredScroll);

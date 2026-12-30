@@ -2,17 +2,51 @@
 // Runs one double-click file's command. Every module is loaded here, before anything runs: Update replaces
 // these files while it is running, and must not end up with half old and half new code.
 const path = require("node:path");
+const readline = require("node:readline/promises");
+const { backup } = require("./lib/backup.cjs");
+const control = require("./lib/control.cjs");
+const { offerRestore, runScript } = require("./lib/recovery.cjs");
 const { PlayerError, writeHelpReport } = require("./lib/report.cjs");
+const { setup } = require("./lib/setup.cjs");
+
+/** A yes/no question; Enter, or no keyboard at all, gives the preset. */
+async function ask(question, preset) {
+  const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    for (;;) {
+      const closed = new Promise(resolve => prompt.once("close", () => resolve("")));
+      const answer = (await Promise.race([prompt.question(`${question} [${preset ? "Y/n" : "y/N"}] `), closed])).trim().toLowerCase();
+      if (!answer) return preset;
+      if (["y", "yes"].includes(answer)) return true;
+      if (["n", "no"].includes(answer)) return false;
+    }
+  } finally { prompt.close(); }
+}
 
 const root = path.resolve(__dirname, "..", "..");
+
+async function stopGame() {
+  console.log("Saving every character and stopping the game...");
+  const { saved, waiting, backup: folder } = await control.stop(root);
+  if (saved) console.log("Everything is saved. The game is stopped.");
+  else if (!waiting.length) console.log("The game stopped with an error, so the last few minutes may not be saved. The log is .windows\\logs\\game.log.");
+  if (folder) console.log(`Backup: ${folder}`);
+  if (waiting.length) await offerRestore(waiting, { ask, run: runScript(root) });
+}
+
 const COMMANDS = {
-  setup: { help: "Setup: gets everything the game needs, builds it and starts it. Run it again to repair, or to add Quest Helper or RuneLite." },
-  play: { help: "Play: starts the game and opens it in your browser." },
+  setup: { help: "Setup: gets everything the game needs, builds it and starts it. Run it again to repair, or to add Quest Helper or RuneLite.",
+    run: () => setup(root, { ask, parts: { play: () => control.play(root) } }) },
+  play: { help: "Play: starts the game and opens it in your browser.",
+    run: () => control.play(root) },
   "play-runelite": { help: "Play-RuneLite: starts the game for the RuneLite client." },
-  stop: { help: "Stop: saves every character, stops the game and makes a backup." },
+  stop: { help: "Stop: saves every character, stops the game and makes a backup.",
+    run: stopGame },
   update: { help: "Update: gets the newest working version. Your characters and settings stay." },
-  backup: { help: "Backup: copies your characters and settings to .windows\\backups." },
-  "world-settings": { help: "World-Settings: opens the page where you change your world." },
+  backup: { help: "Backup: copies your characters and settings to .windows\\backups.",
+    run: () => console.log(backup(root, { reason: "Backup.cmd" }) ?? "There are no characters to back up yet.") },
+  "world-settings": { help: "World-Settings: opens the page where you change your world.",
+    run: () => control.openWorldSettings(root) },
 };
 
 async function main([name, ...args]) {

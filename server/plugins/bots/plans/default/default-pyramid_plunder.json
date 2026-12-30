@@ -1,0 +1,57 @@
+{
+  "id": "default-pyramid_plunder",
+  "name": "Pyramid Plunder (default setup)",
+  "description": "The levels and supplies of a player who plunders the pyramid's last rooms.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "pyramid_plunder"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "pyramid_plunder",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "thieving": 91,
+          "agility": 70,
+          "hitpoints": 70,
+          "strength": 70,
+          "defence": 60
+        },
+        "equipment": [],
+        "inventory": [
+          "Lockpick",
+          "Superantipoison(4)",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ],
+        "bank": [
+          [
+            "Lockpick",
+            10
+          ],
+          [
+            "Superantipoison(4)",
+            100
+          ],
+          [
+            "Shark",
+            1000
+          ]
+        ]
+      }
+    }
+  ]
+}

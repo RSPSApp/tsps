@@ -1,45 +1,39 @@
 "use strict";
 
-// Pest Control, played as a player plays it, through the SDK only:
-// - at the outpost it walks to its lander's gangplank and crosses it (the game checks its combat
-//   level), then waits on the lander;
-// - on the island it plays its role. `defender` holds a post by the Void Knight and kills the pests
-//   that close in on him. `attacker` takes a portal: one whose shield is down (the portal NPC the
-//   client shows changes when its shield drops) else its squad's, goes out through the fort's
-//   gates (doors on its walk), kills spinners and pests on the way and hits the portal once open;
-// - its game over (back at the outpost), it ends, or boards again with `again`.
-// `lander` is the lander (its team for the game) it boards.
-// When bots log in for a game is a plan's business, never this script's: the pest-control plan and its
-// trigger (pest-control-landers, defined in its plan file in plans). The same script runs on your own player.
+// Pest Control, played as a player plays it: over the gangplank and onto the lander, then on the island a few guard the Void Knight and the
+// rest take the portals together, each as its shield drops, some of them at the spinners that heal it. While no portal is open everyone keeps
+// the pests off the knight. The outpost, the island and the game's screen are `sdk.data`'s (bossFight("Pest Control")).
+// When bots log in for a game is a plan's business, never this script's: the pest-control plan and its trigger (pest-control-landers).
 
-const M = require("./Minigame.BotScripts");
+const Supplies = require("../boss-fighter/Supplies.BotScripts");
+const { SCENE, apart, nearest } = require("./Rounds.BotScripts");
 
-const OUTPOST = [2626, 2632, 2682, 2681];
-const ISLAND = [2616, 2556, 2691, 2624];
-const FORT = [2643, 2585, 2670, 2624];
-const KNIGHT = { x: 2656, y: 2592 };
-const LANDERS = {
-  novice: { deck: { x: 2661, y: 2639, z: 0 }, level: 40, gangplank: 14315, jetty: { x: 2657, y: 2639, z: 0 }, lander: [2660, 2638, 2663, 2643], tier: "novice", band: { min: 40, max: 80 } },
-  intermediate: { deck: { x: 2640, y: 2644, z: 0 }, level: 70, gangplank: 25631, jetty: { x: 2644, y: 2644, z: 0 }, lander: [2638, 2642, 2641, 2647], tier: "intermediate", band: { min: 70, max: 100 } },
-  veteran: { deck: { x: 2634, y: 2653, z: 0 }, level: 100, gangplank: 25632, jetty: { x: 2638, y: 2653, z: 0 }, lander: [2632, 2651, 2635, 2656], tier: "veteran", band: { min: 100, max: 126 } },
-};
-// The portals, west to south-west, and the fort gate nearest each (the Wiki's island map).
-const PORTALS = [
-  { key: "purple", x: 2628, y: 2591, stand: { x: 2632, y: 2592 }, gate: { x: 2643, y: 2592 } },
-  { key: "blue", x: 2680, y: 2588, stand: { x: 2678, y: 2589 }, gate: { x: 2670, y: 2592 } },
-  { key: "yellow", x: 2669, y: 2570, stand: { x: 2669, y: 2574 }, gate: { x: 2656, y: 2585 } },
-  { key: "red", x: 2645, y: 2569, stand: { x: 2646, y: 2573 }, gate: { x: 2656, y: 2585 } },
-];
-const SHIELDED = new Set([1743, 1744, 1745, 1746, 1751, 1752, 1753, 1754]);
-const OPEN = new Set([1739, 1740, 1741, 1742, 1747, 1748, 1749, 1750]);
-const NOT_PESTS = /^(Void Knight|Squire|Portal)$/i;
-const ROLES = ["attacker", "attacker", "attacker", "attacker", "defender"];
-const ENGAGE = 6;
-const SPINNER_ENGAGE = 10;
-const DEFENDER_LEASH = 8;
-const PORTAL_SIGHT = 12;
-const DECIDE_MS = 1200;
-const BOARD_EVERY_MS = 3000;
+const ACTIVITY = "Pest Control";
+const LANDERS = ["novice", "intermediate", "veteran"];
+const TRAVEL_TICKS = 3000;
+/** It walks this long on the island before it looks again. */
+const STRIDE_TICKS = 2;
+const GATE_REACH = 2;
+const BOARD_TICKS = 6;
+/** The Squire's words come this soon after a game. */
+const SQUIRE_TICKS = 6;
+const EAT_AT = 0.5;
+/** One in so many guards the knight; the others go for the portals. */
+const GUARDS = 3;
+/** The attackers of these odds take the spinners first. */
+const SPINNER_HUNTERS = 2;
+/** A pest this near is anyone's business. */
+const NEAR = 5;
+/** The party spreads over this many of the pests nearest the knight. */
+const SHARED = 4;
+/** Still for so long short of where it is going, a pest this near is in its way. */
+const STUCK_TICKS = 3;
+const IN_THE_WAY = 2;
+/** A spinner heals its portal from this near. */
+const SPINNER_REACH = 5;
+const AT_PORTAL = 12;
+/** It clicks the same foe again after so long. */
+const CLICK_AGAIN = 5;
 
 function hash(text) {
   let value = 0;
@@ -47,129 +41,186 @@ function hash(text) {
   return value;
 }
 
-function roleOf(ctx) {
-  if (ctx.params.role === "attacker" || ctx.params.role === "defender") return ctx.params.role;
-  return ROLES[hash(ctx.sdk.client.read.name(ctx.sdk.client.read.self())) % ROLES.length];
+/** The coins it has, with those that fell at its feet for want of room. */
+function purse({ sdk, state }) {
+  const { read } = sdk.client;
+  const me = read.getPlayer();
+  const fallen = read.getGroundItems({ radius: 1 }).filter((item) => apart(item, me) === 0);
+  return [...read.inventory(read.self()), ...fallen].reduce((sum, item) => sum + (item?.id === state.facts.pay ? item.amount : 0), 0);
 }
 
-/** The pests the client shows: attackable NPCs that are not the knight, a squire or a portal. */
-function pests(sdk, radius) {
-  return sdk.client.read.getNearbyNpcs({ radius }).filter((npc) => npc.hitpoints > 0 && !NOT_PESTS.test(npc.name ?? "") && (npc.options ?? []).includes("Attack"));
-}
+const inside = ([minX, minY, maxX, maxY], { x, y }) => x >= minX && x <= maxX && y >= minY && y <= maxY;
+const onIsland = ({ sdk, state }) => inside(state.facts.island, sdk.client.read.getPlayer());
+const isGuard = ({ params, state }) => (params.role === "any" ? state.number % GUARDS === 0 : params.role === "defender");
 
-/** The portal NPC at a portal's tile, as the client shows it (shielded or not), or null. */
-function portalNpc(sdk, portal) {
-  return sdk.client.read.getNearbyNpcs({ radius: 32 }).find((npc) => (SHIELDED.has(npc.id) || OPEN.has(npc.id)) && M.tileDistance(npc, portal) <= 2) ?? null;
-}
+/** The pests in view: what can be attacked and is not the knight's, a squire or a portal. */
+const pests = ({ sdk, state }) => sdk.client.read.getNearbyNpcs({ radius: SCENE })
+  .filter((npc) => npc.hitpoints > 0 && !state.facts.others.includes(npc.name) && (npc.options ?? []).includes("Attack"));
 
-/** Which portal to take: one seen open, else its squad's while it stands, else any standing. */
-function choosePortal(ctx, here) {
-  const { sdk } = ctx;
-  const memo = ctx.minigame.memo;
-  memo.dead ??= new Set();
-  for (const portal of PORTALS) {
-    if (M.tileDistance(here, portal) > PORTAL_SIGHT) continue;
-    const npc = portalNpc(sdk, portal);
-    if (!npc || npc.hitpoints <= 0) memo.dead.add(portal.key);
-    else if (OPEN.has(npc.id)) memo.open = portal.key;
+/** The open portal to take: of those whose shield was told to have dropped, the first with health left on the game's screen. */
+function openPortal({ sdk, state }) {
+  const { read } = sdk.client;
+  const { portals, screen, dropped } = state.facts;
+  for (const { tick, text } of read.getChat({ limit: 40 })) {
+    const portal = tick >= state.since && text.includes(dropped) && portals.find(({ name }) => text.includes(name));
+    if (portal && !state.open.includes(portal)) state.open.push(portal);
   }
-  const standing = PORTALS.filter((portal) => !memo.dead.has(portal.key));
-  if (!standing.length) return null;
-  const open = standing.find((portal) => portal.key === memo.open);
-  if (open) return open;
-  return standing[hash(sdk.client.read.name(sdk.client.read.self())) % standing.length];
+  return state.open.find(({ health }) => Number(read.getWidgetText((screen << 16) | health)) > 0) ?? null;
 }
 
-function nearest(here, list) {
-  return list.sort((a, b) => M.tileDistance(here, a) - M.tileDistance(here, b))[0] ?? null;
-}
-
-function attackOrder(npc) {
-  return { do: "attack", npc: npc.index };
-}
-
-function attacker(ctx, here) {
-  const { sdk } = ctx;
-  const portal = choosePortal(ctx, here);
-  if (!portal) return defender(ctx, here);
-  const near = M.tileDistance(here, portal) <= PORTAL_SIGHT;
-  const npc = near ? portalNpc(sdk, portal) : null;
-  if (npc && OPEN.has(npc.id)) return attackOrder(npc);
-  // Spinners heal their portal: first; then whatever is close.
-  const spinner = near ? nearest(here, pests(sdk, SPINNER_ENGAGE).filter((pest) => /^Spinner$/i.test(pest.name ?? ""))) : null;
-  if (spinner) return attackOrder(spinner);
-  const pest = nearest(here, pests(sdk, ENGAGE));
-  if (pest) return attackOrder(pest);
-  if (near && M.tileDistance(here, portal.stand) <= 3) return { do: "wait" };
-  return { do: "travel", ...portal.stand, z: 0, tolerance: 2 };
-}
-
-function defender(ctx, here) {
-  const { sdk } = ctx;
-  const threat = nearest(here, pests(sdk, DEFENDER_LEASH + ENGAGE).filter((pest) => M.tileDistance(pest, KNIGHT) <= DEFENDER_LEASH));
-  if (threat) return attackOrder(threat);
-  const memo = ctx.minigame.memo;
-  memo.post ??= { x: KNIGHT.x + M.randomInt(-2, 2), y: KNIGHT.y + M.randomInt(1, 3) };
-  if (M.tileDistance(here, memo.post) <= 1) return { do: "wait" };
-  return { do: "walk", ...memo.post, retryMs: 1800 };
-}
-
-function island(ctx, here, nowMs) {
-  const S = ctx.sdk;
-  const memo = ctx.minigame.memo;
-  // Busy hitting something: let the fight run.
-  if (S.client.read.target(S.client.read.self())) return { do: "wait" };
-  if (nowMs < (memo.decideAt ?? 0) && memo.last) return memo.last;
-  memo.decideAt = nowMs + DECIDE_MS;
-  memo.last = roleOf(ctx) === "defender" ? defender(ctx, here) : attacker(ctx, here);
-  return memo.last;
-}
-
-/** The outpost: to the lander's gangplank, across it; then wait on the lander. */
-function outpost(ctx, here, nowMs) {
-  const { sdk } = ctx;
-  const memo = ctx.minigame.memo;
-  const lander = LANDERS[ctx.params.lander] ?? LANDERS.novice;
-  if (M.inBox(here, lander.lander, 0)) return { do: "wait" };
-  M.answerDialog(sdk, []);
-  const plank = sdk.client.read.getNearbyLocs({ radius: 10 }).find((loc) => loc.id === lander.gangplank);
-  if (!plank || M.tileDistance(here, lander.jetty) > 6) return { do: "travel", ...lander.jetty, tolerance: 2 };
-  if (nowMs < (memo.boardAt ?? 0)) return { do: "wait" };
-  memo.boardAt = nowMs + BOARD_EVERY_MS;
-  return { do: "object", id: plank.id, x: plank.x, y: plank.y, z: 0, option: 1 };
-}
-
-function play(ctx, nowMs) {
-  const S = ctx.sdk;
-  const self = S.client.read.self();
-  const memo = ctx.minigame.memo;
-  if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
-  const here = S.client.read.location(self);
-  if (M.inBox(here, ISLAND, 0) && ctx.params.briefing?.instance != null) {
-    if (!memo.played) Object.assign(memo, { played: true, dead: new Set(), open: null, last: null, post: null });
-    return island(ctx, here, nowMs);
+/** One attack click, and again only when nothing else was clicked for a while; through the gates first. */
+async function attack(ctx, npc) {
+  const { sdk, state } = ctx;
+  const { read, write, queries, actions } = sdk.client;
+  if (state.foe !== npc.index || read.tick() - state.clickedAt >= CLICK_AGAIN) {
+    // An attack click opens no gate.
+    if (queries.findPath(npc.x, npc.y).waypoints?.some(({ door }) => door)) return goTo(ctx, npc, 1);
+    write.interactNpc(npc.index, "Attack");
+    Object.assign(state, { foe: npc.index, clickedAt: read.tick() });
   }
-  if (memo.played) {
-    if (ctx.params.again !== true) return "stop";
-    memo.played = false;
-  }
-  return outpost(ctx, here, nowMs);
+  await actions.waitForTicks(1);
 }
 
+/** A stride that way, a gate in the way opened first. Not walkTo: that would click away the Squire's word when the game ends under it. */
+async function goTo(ctx, { x, y }, near) {
+  const { sdk, state } = ctx;
+  const { read, write, queries, actions } = sdk.client;
+  state.foe = null;
+  const me = read.getPlayer();
+  if (apart(me, { x, y }) > near) {
+    const way = queries.findPath(x, y).waypoints ?? [];
+    const at = way.findIndex(({ door }) => door);
+    const gate = at >= 0 && apart(me, way[at]) <= GATE_REACH ? way[at].doors?.[0] : null;
+    const next = at > 0 && !gate ? way[at - 1] : way.at(-1);
+    if (gate) write.interactLoc(gate.x, gate.y, gate.id, gate.option);
+    else if (next) write.walk(next.x, next.y);
+  }
+  await actions.waitForTicks(STRIDE_TICKS);
+}
 
-const pestControl = M.defineMinigameScript({
+/** Its own of these pests: the one it is on already, else one of the few nearest the spot, not the same one for everybody. */
+function share({ state }, spot, some) {
+  const near = some.sort((a, b) => apart(a, spot) - apart(b, spot) || a.index - b.index).slice(0, SHARED);
+  return near.find((pest) => pest.index === state.foe) ?? near[state.number % near.length] ?? null;
+}
+
+/** The pest that stands in its way (nobody walks through a brawler), once it has stood on one tile for a while. */
+function inTheWay(ctx, me) {
+  const { sdk, state } = ctx;
+  const tick = sdk.client.read.tick();
+  if (!state.stood || apart(state.stood, me) > 0) state.stood = { x: me.x, y: me.y, since: tick };
+  return tick - state.stood.since >= STUCK_TICKS ? nearest(me, pests(ctx).filter((pest) => pest.name === state.facts.blocker && apart(pest, me) <= IN_THE_WAY)) : null;
+}
+
+/** By the knight: the pest nearest him, else a place beside him. */
+async function guard(ctx) {
+  const { knight, reach, breakers } = ctx.state.facts;
+  const me = ctx.sdk.client.read.getPlayer();
+  const blocker = apart(me, knight) > reach && inTheWay(ctx, me);
+  if (blocker) return attack(ctx, blocker);
+  const about = pests(ctx).filter((pest) => apart(pest, knight) <= reach);
+  const threats = about.filter(({ name }) => !breakers.includes(name));
+  const threat = share(ctx, knight, threats.length ? threats : about);
+  if (threat) return attack(ctx, threat);
+  return goTo(ctx, knight, 2);
+}
+
+/** At the open portal: the spinners that heal it (some of the party), the portal, and what stands in the way there. */
+async function assault(ctx, portal) {
+  const { sdk, state } = ctx;
+  const { facts } = state;
+  const me = sdk.client.read.getPlayer();
+  const blocker = inTheWay(ctx, me);
+  if (blocker) return attack(ctx, blocker);
+  if (apart(me, portal.stand) > AT_PORTAL) return goTo(ctx, portal.stand, 3);
+  const spinner = nearest(me, pests(ctx).filter((pest) => pest.name === facts.healer && apart(pest, portal) <= SPINNER_REACH));
+  if (spinner && state.number % SPINNER_HUNTERS === 0) return attack(ctx, spinner);
+  const npc = sdk.client.read.getNearbyNpcs({ radius: SCENE }).find(({ id, x, y }) => facts.open.includes(id) && apart({ x, y }, portal) <= 2);
+  if (npc) return attack(ctx, npc);
+  const pest = nearest(me, pests(ctx).filter((one) => apart(one, me) <= NEAR));
+  return pest ? attack(ctx, pest) : goTo(ctx, portal.stand, 3);
+}
+
+const pestControl = {
   id: "pest_control",
   name: "Pest Control",
   description:
-    "Plays Pest Control: crosses its lander's gangplank, then on the island defends the Void Knight or takes a portal " +
-    "(an open one first, spinners first) through the fort's gates. The plan kits it for its lander's level.",
+    "Plays Pest Control: crosses its lander's gangplank, then on the island guards the Void Knight or takes the portals as their shields drop, " +
+    "spinners first for some. The plan kits it for its lander's level.",
   activity: "pest-control",
   params: {
-    lander: { type: "choice", label: "Lander", choices: Object.keys(LANDERS), default: "novice" },
+    lander: { type: "choice", label: "Lander", choices: LANDERS, default: LANDERS[0] },
     role: { type: "choice", label: "Role", choices: ["any", "attacker", "defender"], default: "any" },
     again: { type: "boolean", label: "Board again after a game", default: false },
+    fighter: { type: "json", label: "Kit the plan drew", hidden: true, default: {} },
   },
-  play,
-});
+  onStart({ sdk, params, state }) {
+    const { read } = sdk.client;
+    const facts = sdk.data.server.bossFight(ACTIVITY);
+    Object.assign(state, {
+      facts, lander: facts.landers[params.lander], number: hash(read.name(read.self())), playing: false, since: 0, open: [], foe: null, clickedAt: 0, games: 0, points: 0,
+    });
+  },
+  tasks: [
+    {
+      name: "eat",
+      when: ({ sdk }) => {
+        const { level, baseLevel } = sdk.client.read.getSkill("hitpoints");
+        return level > 0 && level <= baseLevel * EAT_AT && Supplies.eat(sdk);
+      },
+      run: ({ sdk }) => sdk.client.actions.waitForTicks(1),
+    },
+    {
+      name: "play",
+      when: onIsland,
+      async run(ctx) {
+        const { sdk, state } = ctx;
+        if (!state.playing) Object.assign(state, { playing: true, since: sdk.client.read.tick(), open: [], foe: null, coins: purse(ctx) });
+        const { read, write } = sdk.client;
+        if (read.getDialog()) write.continueDialog();
+        if (isGuard(ctx)) return guard(ctx);
+        const portal = openPortal(ctx);
+        return portal ? assault(ctx, portal) : guard(ctx);
+      },
+    },
+    {
+      name: "hear the Squire",
+      when: ({ state }) => state.playing,
+      async run(ctx) {
+        const { sdk, state, params, log } = ctx;
+        const { read, actions } = sdk.client;
+        await actions.waitForCondition(() => read.getDialog()?.text, SQUIRE_TICKS).catch(() => null);
+        const said = read.getDialog()?.text ?? "";
+        // A click of its own can close the Squire's words as they come: the coins that come with the points tell too.
+        const told = Number(new RegExp(`${state.facts.awarded} (\\d+)`).exec(said)?.[1] ?? 0);
+        const points = told || (purse(ctx) > state.coins ? state.lander.points : 0);
+        Object.assign(state, { playing: false, games: state.games + 1, points: state.points + points });
+        log(`Game ${state.games}: ${points ? `won, ${points} commendation points` : said || "lost"}; ${state.points} in all`);
+        return params.again ? undefined : "stop";
+      },
+    },
+    {
+      name: "wait on the lander",
+      when: ({ sdk, state }) => inside(state.lander.deck, sdk.client.read.getPlayer()),
+      run: ({ sdk }) => sdk.client.actions.waitForTicks(1),
+    },
+    {
+      name: "board",
+      async run({ sdk, state }) {
+        const { read, write, actions } = sdk.client;
+        const { gangplank, jetty, deck } = state.lander;
+        if (read.getDialog()) write.continueDialog();
+        if (apart(read.getPlayer(), jetty) > 3) {
+          const walked = await actions.walkTo(jetty.x, jetty.y, 2, { z: 0, teleports: true, charters: true, timeoutTicks: TRAVEL_TICKS });
+          if (!walked.success) throw new Error(`Could not reach the lander: ${walked.message}`);
+        }
+        const plank = read.getNearbyLocs({ radius: SCENE }).find(({ id }) => id === gangplank);
+        if (!plank) return void (await actions.waitForTicks(1));
+        write.interactLoc(plank.x, plank.y, plank.id, plank.options.find(Boolean));
+        await actions.waitForCondition(() => inside(deck, read.getPlayer()) || read.getDialog(), BOARD_TICKS).catch(() => null);
+      },
+    },
+  ],
+};
 
-module.exports = { pestControl, LANDERS, PORTALS, _test: { play, choosePortal, roleOf } };
+module.exports = { pestControl };

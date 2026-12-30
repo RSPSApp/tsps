@@ -1,0 +1,18 @@
+{
+  "id": "mahogany_homes_solo",
+  "name": "Mahogany Homes solo",
+  "description": "One player works for Mahogany Homes in four cities: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "mahogany_homes"
+    ]
+  },
+  "rows": [
+    {
+      "script": "mahogany_homes",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

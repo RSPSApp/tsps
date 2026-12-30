@@ -1,7 +1,7 @@
 {
   "id": "default-soul_wars",
   "name": "Soul Wars (default setup)",
-  "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has, and carries a PvP kit of its tier with no food or potions (the barrier lets none through).",
+  "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has, has trained enough outside combat for the game's total level of 500, and carries a PvP kit of its tier with no food or potions (the barrier lets none through).",
   "category": "minigames",
   "requires": {
     "scripts": [
@@ -17,13 +17,31 @@
         {
           "varbits": {
             "soul_wars_finished_tutorial": 1
+          },
+          "skills": {
+            "agility": 25,
+            "cooking": 25,
+            "crafting": 25,
+            "firemaking": 25,
+            "fishing": 25,
+            "fletching": 25,
+            "herblore": 25,
+            "mining": 25,
+            "runecrafting": 25,
+            "smithing": 25,
+            "thieving": 25,
+            "woodcutting": 25
           }
         },
         {
           "pvpKit": {
             "game": "soul_wars",
             "tier": "$tier"
-          }
+          },
+          "quests": {
+            "all": "complete"
+          },
+          "postQuestEquipment": true
         }
       ]
     }

@@ -47,6 +47,8 @@ const WARNING_TICKS = 100;
 const CHAT_TARGET = (162 << 16) | 568;
 const TOO_LATE = "Your delivery is too late! Go back to Aluft jnr. to get another order. You discard your delivery box as you don't need it any more.";
 
+/** The answer to whether the box shall tell where the customer is. */
+const NO_DETAILS = "No.";
 const ALREADY_LINE = "You already have a delivery on the go. Check your Aluft Aloft box if you've forgotten the details.";
 const REFUSAL_LINE = "I'm afraid you don't have the required cooking experience for this job. If you want to work for me you'll have to train up to level 29 Cooking.";
 const TRAINING_LINE = "First of all you will need some basic Gnome Cooking and Cocktail making training. Go and talk to my Father, Aluft Gianne snr. and Blurberry, if you haven't already, and they'll tell you what you need to do.";
@@ -424,7 +426,7 @@ function checkBox({ player }) {
       ["Yes.", () => {
         if (currentOrder(player, session)) Talk.line(player, new core.StatementDialogue(0, session.hint));
       }],
-      ["No.", () => currentOrder(player, session)],
+      [NO_DETAILS, () => currentOrder(player, session)],
     ]);
   }, { keepWalk: true });
 }
@@ -734,7 +736,8 @@ function attach(pluginApi) {
 
 module.exports = attach;
 Object.assign(module.exports, {
-  UNBUILT_DISHES,
+  GIANNE_NAME, BOX_NAME, NO_DETAILS, MIN_COOKING, TAKE_EASY, TAKE_HARD, DECLINE_OPTION, DECLINE_HARD_OPTION, CONFIRM_REFUSAL,
+  UNBUILT_DISHES, orderable,
   boxId,
   sessionOf,
   expire,

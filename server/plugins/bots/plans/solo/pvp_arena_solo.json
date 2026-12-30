@@ -1,0 +1,18 @@
+{
+  "id": "pvp_arena_solo",
+  "name": "PvP Arena solo",
+  "description": "One bot on ranked duels at the PvP Arena: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "pvp_arena"
+    ]
+  },
+  "rows": [
+    {
+      "script": "pvp_arena",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

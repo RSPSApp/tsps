@@ -1,0 +1,18 @@
+{
+  "id": "impetuous_impulses_solo",
+  "name": "Impetuous Impulses solo",
+  "description": "One player catches implings in Puro-Puro: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "impetuous_impulses"
+    ]
+  },
+  "rows": [
+    {
+      "script": "impetuous_impulses",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

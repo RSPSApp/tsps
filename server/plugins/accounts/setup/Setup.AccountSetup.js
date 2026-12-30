@@ -33,7 +33,8 @@
 //     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
 //     teleport:  [3222, 3218, 0] or { x, y, z }     teleports there with the spellbook animation (no runes)
 //     ensure:    ["Tinderbox", ["Fishing bait", 50]]   tops the inventory up to at least this many
-//     boat:      "raft" | "skiff" | "sloop"   a moored boat with a bronze salvaging hook at The Pandemonium, if the account owns none
+//     boat:      "raft" | "skiff" | "sloop"   a moored boat with a bronze salvaging hook at The Pandemonium, if the account owns none;
+//                or { type, parts: { hull, keel, sails, helm } }, each part's tier (0 the first, 6 rosewood and dragon)
 //     tools:     ["axe", "pickaxe"]   the best axe / pickaxe the account's levels allow on this world, in the inventory
 //                   (a bot holds its tool from its first tick; the script wields it with a click)
 //     remove:    [["Fishing bait", 12], { slot: 3, amount: 1 }]   takes items out of the inventory
@@ -65,6 +66,9 @@ const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "sp
 /** The player attribute `onboarded` sets; the welcome screen and Death's tutorial read it (an account that has met them already). */
 const ONBOARDED_ATTRIBUTE = "account:onboarded";
 const TOOL_KINDS = ["axe", "pickaxe"];
+const BOAT_PARTS = ["hull", "keel", "sails", "helm"];
+/** The last tier a boat's part can be built to. */
+const BEST_PART = 6;
 const POISON_SEVERITY_PER_DAMAGE = 5;
 
 function itemByName(core, name) {
@@ -293,8 +297,12 @@ function planSetup(setup, core) {
     plan.ensure = setup.ensure.map((entry) => resolveItem(core, entry, "ensure"));
   }
   if (setup.boat !== undefined) {
-    if (!["raft", "skiff", "sloop"].includes(setup.boat)) throw new Error("boat is raft, skiff or sloop");
-    plan.boat = setup.boat;
+    const { type, parts = {} } = typeof setup.boat === "string" ? { type: setup.boat } : setup.boat ?? {};
+    if (!["raft", "skiff", "sloop"].includes(type)) throw new Error("boat is raft, skiff or sloop, or { type, parts }");
+    for (const [part, tier] of Object.entries(parts)) {
+      if (!BOAT_PARTS.includes(part) || !Number.isInteger(tier) || tier < 0 || tier > BEST_PART) throw new Error(`boat: parts are ${BOAT_PARTS.join(", ")}, each 0 to ${BEST_PART}`);
+    }
+    plan.boat = { type, parts };
   }
   if (setup.tools !== undefined) {
     if (!Array.isArray(setup.tools) || setup.tools.some((kind) => !TOOL_KINDS.includes(kind))) throw new Error(`tools is a list of ${TOOL_KINDS.join(", ")}`);
@@ -344,7 +352,7 @@ function applySetup(player, setup, core) {
   for (const item of plan.ensure ?? []) {
     if (!Actions.ensureItem(player, item.id, item.amount)) throw new Error(`ensure: no room for item ${item.id}`);
   }
-  if (plan.boat && !Actions.giveBoat(player, plan.boat)) throw new Error(`boat: no ${plan.boat} for this account`);
+  if (plan.boat && !Actions.giveBoat(player, plan.boat.type, plan.boat.parts)) throw new Error(`boat: no ${plan.boat.type} for this account`);
   for (const kind of plan.tools ?? []) if (!Actions.ensureBestTool(player, kind)) throw new Error(`tools: no ${kind} for this account here`);
   for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot, item.meta);
   if (plan.bank) Actions.bank(player, plan.bank);
@@ -392,7 +400,7 @@ function describeSetup(plan) {
   if (plan.kit) parts.push(`kit ${plan.kit.name ?? ""}`.trim());
   if (plan.appearance) parts.push("appearance");
   if (plan.onboarded !== undefined) parts.push(plan.onboarded ? "onboarded" : "not onboarded");
-  if (plan.boat) parts.push(`boat ${plan.boat}`);
+  if (plan.boat) parts.push(`boat ${plan.boat.type}`);
   if (plan.tools?.length) parts.push(`tools ${plan.tools.join(", ")}`);
   for (const key of ["ensure", "remove"]) if (plan[key]) parts.push(`${key} ${plan[key].length} items`);
   for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "postQuestEquipment", "skull"]) if (plan[key] !== undefined) parts.push(key);

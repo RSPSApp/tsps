@@ -513,7 +513,7 @@ module.exports = function registerPlagueCityQuest(api) {
     return "finding-elena-attempting-to-open-the-door-to-bravek-before-the-clerk-lets-you-in";
   }
 
-  function selectVariant({ npcId, player }) {
+  function selectVariant({ npcId, player, npc }) {
     const stage = quest.getStage(player);
     if (npcId === EDMOND_NPC_ID) {
       if (stage === STAGE_TUNNEL_OPEN && player.getAttribute(GRILL_CHECKED_ATTRIBUTE)) return "starting-the-quest-talking-to-edmond-after-trying-to-pull-the-grill";
@@ -550,6 +550,10 @@ module.exports = function registerPlagueCityQuest(api) {
     if (BRAVEK_NPC_IDS.has(npcId)) return bravekVariant(stage, player);
     if (PLAGUE_HOUSE_MOURNER_IDS.has(npcId) && stage === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID) && !inPlagueHouse(player)) {
       return WARRANT_MOURNER_VARIANT;
+    }
+    // The wall mourner (resolved id 8972, e.g. parent 5310 at the gate) warns sight-seers off after the quest.
+    if (stage >= STAGE_COMPLETE && npcId === NpcIdentifiers.MOURNER_7) {
+      return { page: "Mourner (Plague City)", variant: "standard-dialogue-at-the-ardougne-wall-after-completion-of-plague-city" };
     }
     if (ELENA_NPC_IDS.has(npcId)) {
       // Talk-to only reaches her in the open cell: live answers "I can't reach that!" through the door (tick 775).

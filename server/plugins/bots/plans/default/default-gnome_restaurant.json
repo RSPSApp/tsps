@@ -1,0 +1,134 @@
+{
+  "id": "default-gnome_restaurant",
+  "name": "Gnome Restaurant (default setup)",
+  "description": "A gnome cook past the training, with every dish cooked ahead in the bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "gnome_restaurant"
+    ]
+  },
+  "rows": [
+    {
+      "script": "gnome_restaurant",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "cooking": 70,
+          "agility": 60,
+          "magic": 70,
+          "hitpoints": 60,
+          "defence": 50,
+          "attack": 40
+        },
+        "attributes": {
+          "gnome-restaurant:tutorial-aluft": 6,
+          "gnome-restaurant:tutorial-blurberry": 6
+        },
+        "equipment": [
+          "Climbing boots",
+          "Dust battlestaff"
+        ],
+        "inventory": [],
+        "bank": [
+          [
+            "Coins",
+            100000
+          ],
+          [
+            "Law rune",
+            1000
+          ],
+          [
+            "Fire rune",
+            2000
+          ],
+          [
+            "Water rune",
+            2000
+          ],
+          [
+            "Toad crunchies",
+            100
+          ],
+          [
+            "Chocchip crunchies",
+            100
+          ],
+          [
+            "Spicy crunchies",
+            100
+          ],
+          [
+            "Worm crunchies",
+            100
+          ],
+          [
+            "Fruit batta",
+            100
+          ],
+          [
+            "Toad batta",
+            100
+          ],
+          [
+            "Worm batta",
+            100
+          ],
+          [
+            "Cheese+tom batta",
+            100
+          ],
+          [
+            "Vegetable batta",
+            100
+          ],
+          [
+            "Tangled toad's legs",
+            100
+          ],
+          [
+            "Worm hole",
+            100
+          ],
+          [
+            "Veg ball",
+            100
+          ],
+          [
+            "Chocolate bomb",
+            100
+          ],
+          [
+            "Fruit blast",
+            100
+          ],
+          [
+            "Pineapple punch",
+            100
+          ],
+          [
+            "Wizard blizzard",
+            100
+          ],
+          [
+            "Short green guy",
+            100
+          ],
+          [
+            "Drunk dragon",
+            100
+          ],
+          [
+            "Blurberry special",
+            100
+          ]
+        ]
+      }
+    }
+  ]
+}

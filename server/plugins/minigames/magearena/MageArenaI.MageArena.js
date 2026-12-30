@@ -583,6 +583,7 @@ module.exports = function registerMageArenaI(pluginApi) {
 };
 
 Object.assign(module.exports, {
+  PROGRESS_VARP, STAGES: { won: DUEL_WON, chosen: CAPE_CHOSEN, complete: COMPLETE }, REQUIRED_MAGIC, ARENA, BANK_RETURN, FORMS,
   hasUnfinishedDuel, canUseArena, canUseRewardChamber, recordCapeChoice, refuseArena,
   _test: { textWidth, JOURNAL_WIDTH, FORMS, GOD_ATTACKS },
 });

@@ -1,0 +1,18 @@
+{
+  "id": "tai_bwo_wannai_cleanup_solo",
+  "name": "Tai Bwo Wannai Cleanup solo",
+  "description": "One woodcutter hacks the jungle round Tai Bwo Wannai, mends its fence and collects trading sticks: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tai_bwo_wannai_cleanup"
+    ]
+  },
+  "rows": [
+    {
+      "script": "tai_bwo_wannai_cleanup",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

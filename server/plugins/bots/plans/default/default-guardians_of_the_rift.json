@@ -1,0 +1,51 @@
+{
+  "id": "default-guardians_of_the_rift",
+  "name": "Guardians of the Rift (default setup)",
+  "description": "A runecrafter who has done the quests, with a pickaxe, a chisel and the colossal pouch.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "guardians_of_the_rift"
+    ]
+  },
+  "rows": [
+    {
+      "script": "guardians_of_the_rift",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "runecrafting": 85,
+          "mining": 80,
+          "crafting": 80,
+          "agility": 70,
+          "magic": 70,
+          "hitpoints": 70,
+          "defence": 60
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Dragon pickaxe",
+          "Graceful hood",
+          "Graceful cape",
+          "Graceful top",
+          "Graceful legs",
+          "Graceful gloves",
+          "Graceful boots"
+        ],
+        "inventory": [
+          "Chisel",
+          "Colossal pouch"
+        ],
+        "bank": [
+          [
+            "Coins",
+            10000
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-27, branch fix/underground-pass-rsprox-parity: the timed scenes and obstacle runs from the cave entrance to the temple's doors, and Koftik's way out (25 of them), stop when their player dies, casts a teleport or is moved by anything else, and those under a box also when a window or another chatbox comes over it: no pull-back, no later item, stage or line, and movement, busy, box and fade are given back. Another feature's forced movement goes on to its own tile, also when shutdown follows in the same tick during a crossing. A server stop that is called off in the middle of one leaves no box, busy or fade up. The player's clicks do nothing in the middle of one, and the rope, an orb and the blood well's offerings are taken from the slot they were used from. The routes show Koftik's exit (8034ff95 t3737-3748, c8df92f4 t5743-5749). Interruption handling is a local choice. We found no corresponding mid-crossing interruption in the reviewed public windows. Iban's lair (its bridges, the witch's cat, the tomb, the doll, the temple) plays on as before. Checked by server/tests/underground-pass-scene-exits.test.cjs, underground-pass-scene-exits-lower.test.cjs and, from King Lathas's offer to the completion scroll, underground-pass-playthrough.test.cjs.",
+  "implementedIn": [
+    "server/tests/underground-pass-scene-exits.test.cjs",
+    "server/tests/underground-pass-scene-exits-lower.test.cjs",
+    "server/tests/underground-pass-playthrough.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/underground-pass/README.md",
+          "date": "2026-12-27"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:8034ff95a06a4edab1d5749a82a9639f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The whole pass: entrance, rockslides, bridge, rope swing, grid (15 each fall), portcullis, traps, orbs, furnace, well, cells, ledge, stone bridges, unicorn room, blood well, doors, lair bridges, witch, demons, brew and tomb (t3163-3184), Kalrag (t3319), dove (t3473), temple (t3535-3640), doll (t3647-3667) and Koftik's way out (t3737-3748)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=450&to=3748"
+          },
+          {
+            "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same route a second time, with planks (t3149-3279) and falls into the rat pit for 5 (t3562, t3617)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=2700&to=5749"
+          },
+          {
+            "id": "rsprox.com:0854cee583594b4780c42e46a87c517e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 312",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Entrance to the lair's bridges: four falls through the grid (t4778-4869), planks and orbs (t4991-5608) and the furnace (t5480-5512)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=4450&to=6679"
+          },
+          {
+            "id": "rsprox.com:b5ead0dab5ec488cbb70c70ae3a3dbeb",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 333",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Entrance to the log trap, and the orb refused for a full pack (t11802)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/b5ead0dab5ec488cbb70c70ae3a3dbeb/?from=10989&to=11996"
+          },
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The ledge's fall (t4850)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=4845&to=4855"
+          }
+        ],
+        "notes": "A step's level is read as the attempt starts, as its first line shows.",
+        "uncovered": [
+          "Not built: slipping on the rockslides for 3 (8034ff95 t683-685, b5ead0da t11066, bc569379 t6910-6915) and falling from the stone bridges for 5 (bc569379 t3575-3581, 8085242c t1795-1801); both always succeed.",
+          "Not built: spears, flat rocks, the log and failed disarms take 15% of current Hitpoints, rounded down, + 1 in all 37 recorded hits (8034ff95 t1067-1498, c8df92f4 t3129-3492, 0854cee5 t4991-5608, b5ead0da t11779); here a trap walked over rounds up, a failed disarm rolls 3-14 and the log 6-13, and no test holds a failed disarm to a number.",
+          "Not built: a fall in the lair takes 20% of current Hitpoints + 5 and lands under its own end, 2333,9866 in the north (8085242c t5091-5301, c8df92f4 t5362, bc569379 t7549, 0854cee5 t6678); here it is 20% of the maximum and always 2335,9821.",
+          "Not built: one arrow wrapped or lit without a menu (8034ff95 t734-743), and the fade of Koftik's way out going with his last box (8034ff95 t3741-3748, c8df92f4 t5743-5749); here it goes after 7 ticks.",
+          "The lair's timed scenes, cloth prompt and wrap and light menus keep their existing interruption handling. Wrap and light set busy immediately. Only Common boxes and menus use the next-tick rule. Before #11383, answering wrap after a direct moveTo spent a cloth and a steel arrow for an unlit arrow. The engine now closes creation menus on moveTo. A normal teleport or death closed wrap without spending inputs in the review. These probes do not establish the prompt or light outcome.",
+          "What a death, a teleport or a move half-way through any other timed scene or obstacle leaves is our choice: it stops and what it held is given back, and a forced movement of another feature's goes on to its own tile. So is a server stop that is called off: a pending outside forced move cancels the crossing before fast-forward and lands on its own tile.",
+          "The chances of the ledge, swing, traps and gates are the Wiki's charts; the log trap's disarm odds are ours.",
+          "A failed rope swing (damage 1-14, landing), the swamp's damage (11 each time), a missed guide rope and a failed lock: not found in the reviewed public windows.",
+          "The grid's path is made by our own generator, one per player.",
+          "The rounds of Iban's bolts past the first, the refusals at the temple, and the cages without gauntlets follow the Wiki.",
+          "Not sent: 174:4's text, 303:5 hidden and script 2249 with each fade, varp 5991, and the track sent again after it."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

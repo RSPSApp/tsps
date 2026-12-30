@@ -1,0 +1,18 @@
+{
+  "id": "archery_competition_solo",
+  "name": "Archery Competition solo",
+  "description": "One player shoots in the Ranging Guild's Archery Competition: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "archery_competition"
+    ]
+  },
+  "rows": [
+    {
+      "script": "archery_competition",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

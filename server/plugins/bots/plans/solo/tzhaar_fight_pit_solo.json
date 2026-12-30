@@ -1,0 +1,18 @@
+{
+  "id": "tzhaar_fight_pit_solo",
+  "name": "TzHaar Fight Pit solo",
+  "description": "One player waits for others in the TzHaar Fight Pit and fights every round: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tzhaar_fight_pit"
+    ]
+  },
+  "rows": [
+    {
+      "script": "tzhaar_fight_pit",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

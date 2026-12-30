@@ -1,0 +1,18 @@
+{
+  "id": "the_mess_solo",
+  "name": "The Mess solo",
+  "description": "One player cooks for the soldiers in the Mess of Hosidius: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "the_mess"
+    ]
+  },
+  "rows": [
+    {
+      "script": "the_mess",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

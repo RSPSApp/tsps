@@ -15,6 +15,7 @@
  * - Upper: the pass down to the well (stages 1-3): rockslides, the bridge, the grid, the traps, the orbs.
  * - Maze: below the well (stages 4-5): the cells, the ledges and bridges, the unicorn, the paladins' well.
  * - Lair: Iban's lair (stages 6-10): the dwarves' tunnel, the witch, the doll's four elements, the temple.
+ * - Chats: what ends a talk, a box or a menu; Common has the scenes, the holds and the obstacles' runs.
  * - Journal: the quest journal.
  */
 const {

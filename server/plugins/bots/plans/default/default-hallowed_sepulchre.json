@@ -1,0 +1,48 @@
+{
+  "id": "default-hallowed_sepulchre",
+  "name": "Hallowed Sepulchre (default setup)",
+  "description": "An agile runner in graceful clothes with stamina potions, for all five floors.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "hallowed_sepulchre"
+    ]
+  },
+  "rows": [
+    {
+      "script": "hallowed_sepulchre",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "agility": 95,
+          "hitpoints": 80,
+          "thieving": 85,
+          "defence": 70
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Graceful hood",
+          "Graceful cape",
+          "Graceful top",
+          "Graceful legs",
+          "Graceful gloves",
+          "Graceful boots"
+        ],
+        "inventory": [
+          "Stamina potion(4)",
+          "Stamina potion(4)",
+          "Lockpick",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ]
+      }
+    }
+  ]
+}

@@ -49,6 +49,7 @@ async function takeWay({ sdk, log }, way, arrived, { ticks = WAY_TICKS } = {}) {
       if (arrived()) return true;
       const dialog = read.getDialog();
       if (dialog?.options?.length) write.clickDialog(Math.max(0, dialog.options.indexOf(way.confirm)));
+      else if (dialog) write.continueDialog();
     }
   }
   log(`Could not get through the ${way.object}`);
@@ -100,4 +101,51 @@ async function emptyReward({ sdk, log }, { reward, bank }, mine) {
   }
 }
 
-module.exports = { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward };
+/** Ticks for someone to come into view (they may have wandered off, or be back from the dead in a minute), and to begin to speak. */
+const SEEN_TICKS = 100;
+const ANSWER_TICKS = 20;
+
+/** Clicks through whatever is said, giving these answers where it is asked, until `done()`; whether that came true. */
+async function talk(sdk, answers, done, ticks) {
+  const { read, write, actions } = sdk.client;
+  for (let waited = 0; waited < ticks; waited++) {
+    if (done()) return true;
+    const dialog = read.getDialog();
+    if (dialog?.options?.length) write.clickDialog(Math.max(0, dialog.options.findIndex((option) => answers.includes(option))));
+    else if (dialog) write.continueDialog();
+    await actions.waitForTicks(1);
+  }
+  return done();
+}
+
+/** Walks up to someone and talks to them. */
+async function ask(sdk, { npc: name, option }) {
+  const seen = () => sdk.client.read.getNearbyNpcs({ radius: SCENE }).find((one) => one.name === name && one.options.includes(option));
+  // Just arrived, it may not have come into view yet.
+  await sdk.client.actions.waitForCondition(() => Boolean(seen()), SEEN_TICKS).catch(() => null);
+  const npc = seen();
+  if (!npc) throw new Error(`No ${name} in sight`);
+  sdk.client.write.interactNpc(npc.index, option);
+  await sdk.client.actions.waitForCondition(() => sdk.client.read.getDialog() !== null, ANSWER_TICKS).catch(() => null);
+}
+
+/** From the rub to standing where it leads. */
+const RUB_TICKS = 10;
+/** Having moved so far in one tick is a teleport, not a walk. */
+const LEAP = 15;
+
+/** Rubs a carried piece of jewellery (`item` is how its name begins) for one of its places; whether it brought the player away. */
+async function rub(sdk, { item, place }) {
+  const { read, write, actions } = sdk.client;
+  const piece = read.getInventory({ notes: false }).find(({ name }) => name.startsWith(item));
+  if (!piece) return false;
+  const from = read.getPlayer();
+  write.useItemSubOption(piece.slot, "Rub", place);
+  const gone = () => { const me = read.getPlayer(); return me.z !== from.z || apart(me, from) > LEAP; };
+  const went = await actions.waitForCondition(gone, RUB_TICKS).then(() => true, () => false);
+  // It lands with its last motion still going.
+  await actions.waitForTicks(2);
+  return went;
+}
+
+module.exports = { talk, ask, rub, IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward };

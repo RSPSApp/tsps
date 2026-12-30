@@ -1,0 +1,31 @@
+{
+  "id": "default-the_mess",
+  "name": "The Mess (default setup)",
+  "description": "A cook good enough for pineapple pizza, with an empty pack.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "the_mess"
+    ]
+  },
+  "rows": [
+    {
+      "script": "the_mess",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "cooking": 70,
+          "agility": 60
+        },
+        "equipment": [
+          "Chef's hat"
+        ],
+        "inventory": []
+      }
+    }
+  ]
+}

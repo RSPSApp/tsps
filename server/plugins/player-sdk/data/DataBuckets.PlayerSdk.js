@@ -15,7 +15,7 @@ const { DATA_METHODS } = require("../runtime/Reads.PlayerSdk");
 
 /** The flat paths `sdk.data` always had, and the bucket each belongs to (the flat path stays; the bucket path is the new one). */
 const FLAT_ENTRIES = Object.freeze({
-  cache: Object.freeze(["items", "objects"]),
+  cache: Object.freeze(["items", "objects", "isBankNote"]),
   db: Object.freeze(["item"]),
   server: Object.freeze([
     "tickMs", "styles", "prayers", "overheadPrayers", "protectionPrayers", "protectingPrayer", "slots", "combatLevel",

@@ -1,0 +1,18 @@
+{
+  "id": "stealing_artefacts_solo",
+  "name": "Stealing artefacts solo",
+  "description": "One player steals artefacts for Captain Khaled in Port Piscarilius: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "stealing_artefacts"
+    ]
+  },
+  "rows": [
+    {
+      "script": "stealing_artefacts",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

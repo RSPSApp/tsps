@@ -1866,6 +1866,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       if (HIDEOUT_IVAN_IDS.has(npcId) && !bloodMoonOwned) {
         return "standard-dialogue-after-completing-sins-of-the-father";
       }
+      if (npcId === NpcIdentifiers.DREZEL && !bloodMoonOwned) {
+        return { page: "Drezel", variant: "standard-dialogue-after-priest-in-peril-after-sins-of-the-father" };
+      }
       if (npcId === NpcIdentifiers.OLD_MAN_RAL || npcId === NpcIdentifiers.OLD_MAN_RAL_2) {
         return { page: "Old Man Ral", variant: "standard-dialogue-after-sins-of-the-father" };
       }

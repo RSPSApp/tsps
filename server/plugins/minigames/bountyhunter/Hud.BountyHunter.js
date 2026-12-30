@@ -104,4 +104,4 @@ module.exports = function attachHud(api, state) {
   bh = state;
 };
 
-Object.assign(module.exports, { sync, sendLobbyTimer, sendImmunity, _test: { distanceStep } });
+Object.assign(module.exports, { TARGET_NAME_UID, sync, sendLobbyTimer, sendImmunity, _test: { distanceStep } });

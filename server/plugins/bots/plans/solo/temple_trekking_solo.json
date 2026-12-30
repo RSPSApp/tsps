@@ -1,0 +1,18 @@
+{
+  "id": "temple_trekking_solo",
+  "name": "Temple Trekking solo",
+  "description": "One bot escorting people between Burgh de Rott and Paterdomus: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "temple_trekking"
+    ]
+  },
+  "rows": [
+    {
+      "script": "temple_trekking",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

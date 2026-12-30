@@ -60,6 +60,8 @@ function buildData(core) {
     },
     TEAM_VARBIT_DEFAULTS: { [TEAM_VARBIT.DOOR_HEALTH]: 100 },
 
+    // [min x, min y, max x, max y], on every floor. The large and side doors bound the interior.
+    CASTLES: { [TEAM.SARADOMIN]: [2415, 3072, 2432, 3087], [TEAM.ZAMORAK]: [2368, 3120, 2384, 3136] },
     LOBBY_BOUNDS: [box(2435, 2446, 3081, 3098, 0)],
     GAME_BOUNDS: [box(2365, 2404, 9500, 9530, 0), box(2394, 2431, 9474, 9499, 0), box(2405, 2424, 9500, 9509, 0), new PolygonalBoundary([[2377, 3079], [2368, 3079], [2368, 3136], [2416, 3136], [2432, 3120], [2432, 3080], [2432, 3072], [2384, 3072]])],
 

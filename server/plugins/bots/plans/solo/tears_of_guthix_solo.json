@@ -1,0 +1,18 @@
+{
+  "id": "tears_of_guthix_solo",
+  "name": "Tears of Guthix solo",
+  "description": "One player drinks the Tears of Guthix for the week: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tears_of_guthix"
+    ]
+  },
+  "rows": [
+    {
+      "script": "tears_of_guthix",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

@@ -419,6 +419,7 @@ module.exports = {
   name: "TzhaarFightPits",
   description: "Adds the TzHaar Fight Pits: a waiting room, player-versus-player rounds against a champion, spawning monsters, gas and an XP toggle.",
   members: true,
+  WAITING, ARENA, FOES_VARP, MIN_PLAYERS,
   _test: {
     enterArena, leaveArena, ATTACK_OPTION_SLOT, endGame, dropChampionSkull, forfeitFight, restoreFighter,
     championTeleports, championChangesGear, championPrays, championHitByMonster, processPits,

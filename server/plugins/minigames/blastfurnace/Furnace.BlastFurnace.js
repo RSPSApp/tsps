@@ -90,10 +90,19 @@ function init(api) {
   pluginApi = api;
   core = api.core;
   Machinery.init(api);
+  ORES = oresOf(core);
+  BARS = barsOf(core);
+  // Bars needing coal smelt first, so iron ore with coal in the pot becomes steel.
+  // Take offers iron before steel (rev 242 e5f91789 t170), even though steel gets the coal first.
+  TAKE_ORDER = BARS.map((bar) => bar.barId);
+  BARS.sort((a, b) => usesCoal(b) - usesCoal(a));
+}
+
+/** The ores the belt takes. varbit: RuneLite VarbitID.BLAST_FURNACE_*; level: the bar the ore makes. */
+function oresOf(core) {
   const Items = core.ItemIdentifiers;
   const Npcs = core.NpcIdentifiers;
-  // varbit: RuneLite VarbitID.BLAST_FURNACE_*; level: the bar the ore makes.
-  ORES = [
+  return [
     { item: Items.COAL, npc: Npcs.COL_00FFFF_COAL_COL, varbit: 949, level: 30 },
     { item: Items.TIN_ORE, npc: Npcs.COL_00FFFF_TIN_ORE_COL, varbit: 950, level: 1 },
     { item: Items.COPPER_ORE, npc: Npcs.COL_00FFFF_COPPER_ORE_COL, varbit: 959, level: 1, primary: true },
@@ -108,25 +117,27 @@ function init(api) {
     { item: Items.NICKEL_ORE, npc: core.CacheDefinitions.getNpcId("blast_furnace_nickel_ore"),
       varbit: core.CacheDefinitions.getVarbitId("blast_furnace_nickel_ore"), level: 74, primary: true },
   ];
+}
+
+/**
+ * The bars it makes. Half the coal of a furnace, and iron never fails.
+ */
+function barsOf(core) {
+  const Items = core.ItemIdentifiers;
   const barVarbits = new Map([
     [Items.BRONZE_BAR, 941], [Items.IRON_BAR, 942], [Items.STEEL_BAR, 943], [Items.MITHRIL_BAR, 944],
     [Items.ADAMANTITE_BAR, 945], [Items.RUNITE_BAR, 946], [Items.GOLD_BAR, 947], [Items.SILVER_BAR, 948],
     [Items.LEAD_BAR, core.CacheDefinitions.getVarbitId("blast_furnace_lead_bars")],
     [Items.CUPRONICKEL_BAR, core.CacheDefinitions.getVarbitId("blast_furnace_cupronickel_bars")],
   ]);
-  // Half the coal of a furnace, and iron never fails. Bars needing coal smelt first, so iron
-  // ore with coal in the pot becomes steel.
   Smithing.loadData(core);
-  BARS = Smithing.SMELTING_RECIPES
+  return Smithing.SMELTING_RECIPES
     .filter((recipe) => barVarbits.has(recipe.barId))
     .map((recipe) => ({
       ...recipe,
       varbit: barVarbits.get(recipe.barId),
       ingredients: recipe.ingredients.map(([id, amount]) => [id, id === Items.COAL ? amount / 2 : amount]),
     }));
-  // Take offers iron before steel (rev 242 e5f91789 t170), even though steel gets the coal first.
-  TAKE_ORDER = BARS.map((bar) => bar.barId);
-  BARS.sort((a, b) => usesCoal(b) - usesCoal(a));
 }
 
 function usesCoal(bar) {
@@ -983,4 +994,5 @@ function attachFurnace(api) {
 }
 
 module.exports = attachFurnace;
+Object.assign(module.exports, { oresOf, barsOf, COFFER_PER_TICK, FREE_SMITHING_LEVEL, FOREMAN_FEE, PRIMARY_LIMIT, SECONDARY_LIMIT, VARBIT_COFFER, VARBIT_DISPENSER, DISPENSER_COOL, BAR_DISPENSER_TILE });
 module.exports._test = { init, tick, stateOf, putOre, smelt, takeBars, take, fillBucket, foremanCondition, foremanPaid, enterRoom, leaveRoom, logout, coolWithWater, stairs, checkPot, useOreOnBelt, checkDispenser, depositCoins };

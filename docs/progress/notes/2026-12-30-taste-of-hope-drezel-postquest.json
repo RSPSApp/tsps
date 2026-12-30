@@ -1,0 +1,19 @@
+{
+  "item": "Quests/A Taste of Hope",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-a. After the quest, Drezel plays his after-a-taste-of-hope talk about the new weapon instead of the Nature Spirit post-quest talk; Nature Spirit's selector now defers to a completed later Myreque quest. Wiki evidence (Transcript:Drezel); no recording checked. Verified by server/tests/taste-of-hope-drezel-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TasteOfHope.Quest.js",
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/taste-of-hope-drezel-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Drezel (Wiki) has the after-a-taste-of-hope dialogue."
+      }
+    ]
+  }
+}

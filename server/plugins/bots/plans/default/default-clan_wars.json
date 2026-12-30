@@ -1,0 +1,31 @@
+{
+  "id": "default-clan_wars",
+  "name": "Clan Wars (default setup)",
+  "description": "A PvP kit of its tier with its food, and all quests complete. Deaths are safe, so the plan only refills the kit after one (restore).",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "clan_wars"
+    ]
+  },
+  "onDeath": [
+    "restore"
+  ],
+  "rows": [
+    {
+      "script": "clan_wars",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "pvpKit": {
+          "game": "clan_wars",
+          "tier": "$tier"
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "postQuestEquipment": true
+      }
+    }
+  ]
+}

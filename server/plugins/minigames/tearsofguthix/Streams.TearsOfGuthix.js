@@ -126,4 +126,4 @@ function startStreams(core, onChange) {
   return streams;
 }
 
-module.exports = { BLUE, GREEN, NONE, STREAM_TICKS, WALLS, wallAt, createStreams, drawWall, startStreams };
+module.exports = { DECORATIONS, BLUE, GREEN, NONE, STREAM_TICKS, WALLS, wallAt, createStreams, drawWall, startStreams };

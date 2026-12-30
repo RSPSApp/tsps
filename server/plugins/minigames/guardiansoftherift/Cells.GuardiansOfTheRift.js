@@ -358,7 +358,7 @@ function start() {
 }
 
 module.exports = {
-  CELL, TILES, tiles, bestCell, damage, barrierNpcs, tileOfNpc, reset,
+  CELL, TILES, REPAIR_FRAGMENTS, tiles, bestCell, damage, barrierNpcs, tileOfNpc, reset,
   attach(pluginApi) {
     api = pluginApi;
     pluginApi.onServerStartup(start);

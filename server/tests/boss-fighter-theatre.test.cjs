@@ -2,16 +2,22 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { boot } = require("./helpers/scenario.cjs");
+const Theatre = require("../plugins/bots/bot-scripts/boss-fighter/Theatre.BotScripts");
+const Fight = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const Verzik = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Verzik.BotScripts");
 const Xarpus = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Xarpus.BotScripts");
 const { shareOut } = require("../plugins/bots/bot-scripts/boss-fighter/raid/Stage.BotScripts");
 
 let rooms;
+let boss;
 let Room;
+let Shared;
 test.before(async () => {
   const core = await boot();
   Room = require("../plugins/minigames/tob/Xarpus.TheatreOfBlood");
-  ({ rooms } = require("../plugins/minigames/tob/Facts.TheatreOfBlood").bossFight(core).theatre);
+  boss = require("../plugins/minigames/tob/Facts.TheatreOfBlood").bossFight(core);
+  ({ rooms } = boss.theatre);
+  Shared = require("../plugins/minigames/tob/Shared.TheatreOfBlood");
 });
 
 test("Xarpus' quarters are the content's own, tile by tile", () => {
@@ -58,4 +64,39 @@ test("each of the party takes a spot of its own, the nearest first, and all agre
   const party = [{ index: 1, x: 29, y: 10 }, { index: 2, x: 11, y: 10 }, { index: 3, x: 12, y: 10 }];
   const taken = party.map((me) => shareOut(me, party.filter((other) => other !== me), spots));
   assert.deepEqual(taken, [spots[2], spots[0], spots[1]]);
+});
+
+/** One tick of the script for a player on `at`: what it clicked. */
+function clicks({ at, chat = [], locs = [], npcs = [], visit = {} }) {
+  const clicked = [];
+  const read = {
+    tick: () => 500, getPlayer: () => ({ z: 0, hitpoints: 99, maxHitpoints: 99, index: 1, name: "Raider", ...at }), getDialog: () => null, getVarbit: () => 1,
+    getChat: () => chat, getNearbyLocs: () => locs, getNearbyNpcs: () => npcs, getNearbyPlayers: () => [], getInventory: () => [], getEquipment: () => [],
+    getActivePrayers: () => [], getWidgetText: () => "", isInterfaceOpen: () => false, getProjectiles: () => [], getGraphics: () => [], self: () => 1,
+  };
+  const write = new Proxy({}, { get: (_, name) => (...args) => { clicked.push([name, ...args]); } });
+  const state = { visit: { ...Fight.newVisit(), ...visit }, diedAt: 480 };
+  const fight = { ...Fight, pray() {}, clickDue: () => true };
+  Theatre.turn({ sdk: { client: { read, write, queries: { attackReach: () => ({ style: null, distance: 1 }) }, actions: {} }, data: {} }, state, params: { party: 1 }, log() {} }, boss, { eatAtRatio: 0.5 }, fight);
+  return clicked;
+}
+const winOf = (key, tick) => ({ tick, text: `Wave '${Shared.ROOMS[key].name}' (Normal Mode) complete!<br>Duration: 8:25.80` });
+const treasure = () => ({ id: Shared.OBJECT.TREASURE_ROOM, x: rooms.verzik.on.x, y: rooms.verzik.on.y + 2, options: ["Enter"] });
+
+test("whoever died waits in its cell, without a click, until the others have won the room", () => {
+  for (const [name, room] of Object.entries(rooms).filter(([id]) => id !== "rewards")) {
+    assert.equal(room.cells.length, Shared.ROOMS[name.toUpperCase()].jails.length);
+    for (const cell of room.cells) assert.deepEqual(clicks({ at: { ...cell, z: room.box.z } }), [], `${name} ${cell.x},${cell.y}`);
+  }
+  const [first] = clicks({ at: rooms.verzik.cells[0], chat: [winOf("VERZIK", 500)], locs: [treasure()] });
+  assert.ok(first, "and then goes on");
+});
+
+test("a script started in a room that has been won goes on, by the last win told of", () => {
+  const at = Shared.ROOMS.VERZIK.getUp;
+  const onward = (options) => clicks({ at, locs: [treasure()], ...options }).some(([name, , , id]) => name === "interactLoc" && id === Shared.OBJECT.TREASURE_ROOM);
+  assert.equal(onward({ chat: [winOf("XARPUS", 300), winOf("VERZIK", 400)] }), true);
+  assert.equal(onward({ chat: [winOf("VERZIK", 100), winOf("XARPUS", 400)] }), false, "the win of a raid before this one");
+  assert.equal(onward({ chat: [winOf("VERZIK", 400)], npcs: [{ id: rooms.verzik.forms.waiting, index: 5, options: ["Talk-to"], ...rooms.verzik.on }] }), false, "she is still there");
+  assert.equal(onward({ chat: [winOf("VERZIK", 400)], visit: { cameIn: true } }), false, "one that came in itself saw every win");
 });

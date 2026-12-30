@@ -33,7 +33,12 @@ const partyNames = (client, { party }) => Party.namesOf(client, party);
 const goIn = (ctx, boss, fight, lookAfter) => Party.goIn(ctx, boss, { party: boss.theatre.party, says: saysOf(boss.theatre) }, fight, lookAfter);
 
 /** The room has been won, by the line the game writes for it since the player came in. */
-const isWon = (sdk, { won }, since) => Cues.told(sdk, CHAT_LINES).some(({ text, tick }) => tick >= since && plain(text).startsWith(won.starts) && text.includes(won.says));
+const winsTold = (sdk, { won }) => Cues.told(sdk, CHAT_LINES).filter(({ text }) => plain(text).startsWith(won.starts) && text.includes(won.says));
+const isWon = (sdk, theatre, since) => winsTold(sdk, theatre).some(({ tick }) => tick >= since);
+
+/** Whether a room the script was started in had been won before that: the last win told of is this one's, and nothing is left in it. */
+const wasWon = (sdk, theatre, room) => !!winsTold(sdk, theatre).at(-1)?.text.includes(`'${room.wave}'`)
+  && !sdk.client.read.getNearbyNpcs({ radius: SIGHT }).some((npc) => Stage.inside(room.box, npc));
 
 /** Clicks the nearest of these to a tile; true while it is there. */
 function go({ read, write }, visit, fight, ids, at, options, tick) {
@@ -86,7 +91,6 @@ function turn(ctx, boss, skill, fight) {
   if (me.hitpoints <= 0) return;
   // Dead is only until the others have won the room.
   state.diedAt = null;
-  if (read.getVarbit(theatre.slots + read.getVarbit(theatre.mySlot) - 1) === theatre.dead) return;
   const name = Object.keys(theatre.rooms).find((id) => rowsOf(theatre.rooms[id], me) || (theatre.rooms[id].realm && me.z === theatre.rooms[id].realm.z));
   if (!name) return;
   const room = theatre.rooms[name];
@@ -94,9 +98,12 @@ function turn(ctx, boss, skill, fight) {
     collect(ctx, boss, fight, room, tick);
     return;
   }
+  const startedHere = !visit.cameIn && !visit.rooms;
   visit.rooms ??= {};
-  const known = visit.rooms[name] ??= { since: tick };
-  known.won ||= isWon(sdk, theatre, known.since);
+  const known = visit.rooms[name] ??= { since: tick, startedHere };
+  known.won ||= isWon(sdk, theatre, known.since) || (known.startedHere && !known.fought && wasWon(sdk, theatre, room));
+  // In a cell there is nothing to do, and no bag to reach into.
+  if (!known.won && room.cells.some((cell) => cell.x === me.x && cell.y === me.y)) return;
   const within = Stage.inside(room.floor, me) || (room.realm && me.z === room.realm.z);
   if (known.won) {
     if (!known.told) log(`Cleared: ${name}`);

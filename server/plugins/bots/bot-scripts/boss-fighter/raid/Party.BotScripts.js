@@ -120,7 +120,7 @@ async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
     lookAfter(ctx);
     if (state.diedAt !== null) return undefined;
     if (fight.inLair(sdk, boss)) {
-      state.visit = fight.newVisit();
+      state.visit = { ...fight.newVisit(), cameIn: true };
       return undefined;
     }
     if (whole === null && make(ctx, party, memory)) {

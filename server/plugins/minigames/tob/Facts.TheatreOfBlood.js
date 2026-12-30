@@ -30,6 +30,8 @@ const SOTETSEG_FLOOR = { minX: 3272, maxX: 3287, minY: 4307, maxY: 4331 };
 
 const forms = ({ melee, ranged, magic }) => ({ [melee]: "melee", [ranged]: "ranged", [magic]: "magic" });
 
+const ofRoom = ({ name, jails }) => ({ wave: name, cells: jails.map(({ x, y }) => ({ x, y })) });
+
 function bossFight({ CacheDefinitions: cache }) {
   const name = (id) => cache.getObject(id).name;
   const { normal } = Verzik.NPC_BY_MODE;
@@ -50,26 +52,28 @@ function bossFight({ CacheDefinitions: cache }) {
         names: (INTERFACE.PARTY_HUD << 16) | 12, state: VARBIT.PARTY_STATE, inside: 2,
         door: { id: OBJECT.ENTRANCE, tile: [OUTSIDE.x, OUTSIDE.y, 0] }, ready: "Yes, let's go!",
       },
-      slots: VARBIT.SLOT_BASE, mySlot: VARBIT.MY_SLOT, dead: 30,
       barrier: OBJECT.BARRIER, passages: [OBJECT.PASSAGE, OBJECT.XARPUS_DOOR, OBJECT.TREASURE_ROOM],
       supplies: { closed: OBJECT.SUPPLY_CHEST, open: OBJECT.SUPPLY_CHEST_OPEN, interface: INTERFACE.SUPPLIES, points: VARBIT.SUPPLY_POINTS, items: Supplies.ITEMS_UID, buy: Supplies.OPS.BUY_ONE, stock: Supplies.STOCK.map(({ id, cost }, slot) => ({ id, cost, slot })) },
       yes: ["Yes.", "Yes, let's begin."],
       won: { starts: "Wave", says: "complete!" },
-      // Each room: the box it lies in, the tile a party arrives on and the one it goes on from.
+      // Each room: its name in the line of its win, the cells its dead wait in, the box it lies in, the tile a party arrives on and the one it goes on from.
       rooms: {
         maiden: {
+          ...ofRoom(ROOMS.MAIDEN),
           box: { minX: 3136, maxX: 3230, minY: 4416, maxY: 4479, z: 0 }, gate: { x: 3186, y: 4447 }, out: { x: 3184, y: 4447 }, on: { x: 3177, y: 4423 },
           forms: Maiden.NPC.FORMS, dying: Maiden.NPC.DYING, body: { x: Maiden.SPAWN.x, y: Maiden.SPAWN.y, size: Maiden.SIZE }, floor: MAIDEN_FLOOR,
           crabs: Maiden.NPC.MATOMENOS, spawns: Maiden.NPC.BLOOD_SPAWN, trail: Maiden.OBJECT.TRAIL,
           blood: { graphic: Maiden.GRAPHIC.LINGERING, lasts: Maiden.SPLAT_TICKS },
         },
         bloat: {
+          ...ofRoom(ROOMS.BLOAT),
           box: { minX: 3260, maxX: 3330, minY: 4430, maxY: 4465, z: 0 }, gate: { x: 3305, y: 4448 }, out: { x: 3288, y: 4448 }, on: { x: 3270, y: 4448 },
           npc: Bloat.BLOAT, chest: true, corners: Bloat.CORNERS, tank: Bloat.FLOOR.tank, floor: { minX: Bloat.FLOOR.minX, maxX: Bloat.FLOOR.maxX, minY: Bloat.FLOOR.minY, maxY: Bloat.FLOOR.maxY },
           asleep: { animation: Bloat.ANIMATION.ASLEEP, stomps: Bloat.SLEEP.normal.stomp, ticks: Bloat.SLEEP.normal.ticks }, dying: Bloat.ANIMATION.DYING,
           hands: { graphics: Bloat.GRAPHIC.FLESH, lands: Bloat.HANDS.landAfter },
         },
         nylocas: {
+          ...ofRoom(ROOMS.NYLOCAS),
           box: { minX: 3264, maxX: 3327, minY: 4224, maxY: 4290, z: 0 }, gate: { x: 3295, y: 4256 }, out: { x: 3295, y: 4254 }, on: { x: 3303, y: 4274 },
           floor: NYLOCAS_FLOOR, middle: { x: Nylocas.VASILIAS_TILE.x + 1, y: Nylocas.VASILIAS_TILE.y + 1 },
           styles: { ...forms(ids.small), ...forms(ids.big), ...forms(ids.smallAggressive), ...forms(ids.bigAggressive) },
@@ -77,12 +81,14 @@ function bossFight({ CacheDefinitions: cache }) {
           vasilias: { spawning: ids.vasilias.spawning, styles: forms(ids.vasilias) },
         },
         sotetseg: {
+          ...ofRoom(ROOMS.SOTETSEG),
           box: { minX: 3264, maxX: 3300, minY: 4291, maxY: 4340, z: 0 }, gate: { x: 3280, y: 4306 }, out: { x: 3280, y: 4308 }, on: { x: 3279, y: 4294 },
           chest: true, waiting: Sotetseg.NPC.WAITING, fighting: Sotetseg.NPC.FIGHTING, floor: SOTETSEG_FLOOR, stack: SOTETSEG_STACK, wait: SOTETSEG_WAIT,
           balls: { [Sotetseg.GRAPHIC.MAGIC]: "magic", [Sotetseg.GRAPHIC.RANGED]: "ranged" },
           realm: Sotetseg.REALM, portal: Sotetseg.OBJECT.PORTAL, dark: Sotetseg.OBJECT.DARK,
         },
         xarpus: {
+          ...ofRoom(ROOMS.XARPUS),
           box: { minX: 3150, maxX: 3190, minY: 4370, maxY: 4405, z: 1 }, gate: { x: 3170, y: 4378 }, out: { x: 3170, y: 4394 }, on: { x: 3170, y: 4399 },
           feeding: Xarpus.NPC.normal.FEEDING, fighting: Xarpus.NPC.normal.FIGHTING, waiting: Xarpus.NPC.normal.WAITING, floor: Xarpus.ARENA, centre: Xarpus.CENTRE,
           exhumed: Xarpus.OBJECT.EXHUMED, pool: Xarpus.OBJECT.MIASMA, spit: Xarpus.GRAPHIC.SPIT,
@@ -91,6 +97,7 @@ function bossFight({ CacheDefinitions: cache }) {
           stare: { says: "Xarpus begins to stare intently.", first: Xarpus.COUNTER.firstLook, every: Xarpus.COUNTER.turnTicks },
         },
         verzik: {
+          ...ofRoom(ROOMS.VERZIK),
           box: { minX: 3140, maxX: 3200, minY: 4300, maxY: 4335, z: 0 }, on: { x: 3168, y: 4322 },
           forms: { waiting: normal.WAITING, throne: normal.PHASE1, flying: normal.TO_PHASE2, first: normal.PHASE2, turning: normal.TO_PHASE3, spider: normal.PHASE3, dead: normal.DEAD },
           floor: Verzik.ARENA, landing: { x: Verzik.PHASE2_TILE.x, y: Verzik.PHASE2_TILE.y },

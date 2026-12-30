@@ -176,7 +176,15 @@ test("a swipe that began on something other than an item is not a click", () => 
     assert.equal(swipe(GODSWORD), 1);
 });
 
-test("nothing is sent once the slot or its interface is gone", () => {
+test("an emptied inventory slot, which stays but hidden, sends the item pressed", () => {
+    const s = scene();
+    s.down(); s.frame(3);
+    Object.assign(s.item, { itemId: 6512, hidden: true }); // what script 6009 leaves of an empty slot
+    s.frame(); s.up(); s.frame(2);
+    assert.deepEqual(s.sent, WIELD, "as natively; the server refuses it, as the slot no longer holds the item");
+});
+
+test("nothing is sent once the widget or its interface is gone", () => {
     const gone = scene();
     gone.down(); gone.frame(3); gone.remove(); gone.frame(); gone.up(); gone.frame(2);
     assert.deepEqual(gone.sent, []);

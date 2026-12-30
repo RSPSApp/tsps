@@ -75,7 +75,9 @@ function currentWidgetFor(widgetManager: WidgetManager, widget: any): any | null
  * A picked-up widget that is no longer drawn before its drag started (an F-key hid its tab, a
  * script rebuilt it) runs the action saved at the press at once, the button still down or not.
  * Natively handleDrag does so, and finds the widget again by its id and slot: with its interface
- * closed nothing runs. Dropping the press here lost the Wield of a quick Wield, F1 (#11357).
+ * closed nothing runs, while an emptied inventory slot, only hidden, still sends the item pressed
+ * for the server to refuse. It acts even where a release would open the menu (`opensMenu`).
+ * Dropping the press here lost the Wield of a quick Wield, F1 (#11357).
  */
 export function runHiddenPickupAction(
     deps: Pick<WidgetInputControllerDeps, "handleWidgetAction">,
@@ -97,8 +99,8 @@ export function runHiddenPickupAction(
             target,
             source: "primary",
             pressEnded: true,
-            cursorX: widgetInteraction.clickedWidgetX,
-            cursorY: widgetInteraction.clickedWidgetY,
+            cursorX: (widgetInteraction.clickedWidgetX / (held._absScaleX ?? 1)) | 0,
+            cursorY: (widgetInteraction.clickedWidgetY / (held._absScaleY ?? 1)) | 0,
             slot,
             itemId,
             opIndex,

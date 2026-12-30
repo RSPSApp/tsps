@@ -134,6 +134,36 @@ test("an existing bones stack with room tops up in a full pack", async (t) => {
   assert.equal(f.player.getInventory().getAmount(NOTED_BONES), 130);
 });
 
+test("an amulet gone by confirmation refuses the whole swap, on both sides", async (t) => {
+  const { f, npc } = oddMan(t, [[UNCHARGED, 2]]);
+  await useAmulet(f, npc, UNCHARGED);
+  // Advance to the quantity menu, then one amulet leaves the pack before it is answered.
+  for (let i = 0; i < 300 && !f.player.getCreationMenu?.(); i++) {
+    const line = h.shown(f);
+    if (!line || line.who === "ActionDialogue") { h.tick(f); continue; }
+    if (line.who === "menu") break;
+    await h.continueLine(f);
+  }
+  const menu = f.player.getCreationMenu?.();
+  assert.ok(menu, "quantity menu open");
+  f.player.getInventory().deleteNumber(UNCHARGED, 1);
+  menu.execute(menu.getItems()[0], 2);
+  const lines = await play(f, async () => {});
+  assert.ok(!lines.some((line) => line.includes("Here's 60 big bones")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(UNCHARGED), 1, "the remaining amulet is kept");
+  assert.equal(f.player.getInventory().getAmount(NOTED_BONES), 0, "no bones for amulets not handed over");
+});
+
+test("the offered amulet dropped before Yes pays nothing", async (t) => {
+  const { f, npc } = oddMan(t, [[UNCHARGED, 1]]);
+  await useAmulet(f, npc, UNCHARGED);
+  await h.converse(f, async () => {}); // run to the Yes/No menu
+  f.player.getInventory().deleteNumber(UNCHARGED, 1);
+  const lines = await play(f, async () => {}, ["Yes"]);
+  assert.ok(!lines.some((line) => line.includes("Here's 30 big bones")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(NOTED_BONES), 0);
+});
+
 test("control: another item draws no giantsoul talk", async (t) => {
   const { f, npc } = oddMan(t, [[4151, 1]]);
   const lines = await play(f, () => useAmulet(f, npc, 4151));

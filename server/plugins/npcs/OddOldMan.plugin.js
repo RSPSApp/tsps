@@ -13,7 +13,6 @@ const UNCHARGED = 30637;
 const CHARGED = 30638;
 const NOTED_BIG_BONES = 533;
 const BONES_PER_AMULET = 30;
-const MAX_STACK = 2147483647;
 const MET_ATTRIBUTE = "odd-old-man:giantsoul-met";
 const FIRST_BEFORE = "trading-in-giantsoul-amulet-first-time-before-completing-rag-and-bone-man-iii";
 const FIRST_AFTER = "trading-in-giantsoul-amulet-first-time-after-completing-rag-and-bone-man-iii";
@@ -72,39 +71,26 @@ function answerCondition({ player, npcId, text }) {
   return null;
 }
 
-/** Slots the `count` amulets about to be taken occupy: one per amulet, or the stack's slot when it stacks. */
-function freedSlots(inventory, count) {
-  let freed = 0;
-  let left = count;
-  for (const item of inventory.getItems()) {
-    if (!item || left <= 0) continue;
-    const id = item.getId();
-    if (id !== UNCHARGED && id !== CHARGED) continue;
-    const amount = item.getAmount();
-    const taken = Math.min(amount, left);
-    freed += api.core.ItemDefinition.forId(id).isStackable() ? (taken === amount ? 1 : 0) : taken;
-    left -= taken;
-  }
-  return freed;
-}
-
-/** Debit `count` amulets, uncharged first, and pay the noted bones for them, planned as one swap. */
+/**
+ * Debit `count` amulets, uncharged first, and pay the noted bones for them, planned as one
+ * swap on a copy first (the Fenkenstrain brain purchase's pattern): the amulets must still
+ * be there to take, and the whole payout must fit once they are gone — counting slots they
+ * free and room left in a bones stack already carried. Only a complete plan is applied.
+ */
 function exchange(player, count, event) {
   const inventory = player.getInventory();
   if (count <= 0) return;
-  // All or nothing: the whole payout must fit, counting slots the taken amulets free
-  // and the room left in a bones stack already carried, or nothing changes hands.
-  const payout = count * BONES_PER_AMULET;
-  const existing = inventory.getAmount(NOTED_BIG_BONES);
-  const fits = existing > 0
-    ? existing + payout <= MAX_STACK
-    : inventory.getFreeSlots() + freedSlots(inventory, count) > 0;
-  if (!fits) {
+  const refuse = () => {
     event.handled = true;
     event.end = true;
-    return;
-  }
-  const uncharged = Math.min(count, inventory.getAmount(UNCHARGED));
+  };
+  if (totalAmulets(player) < count) return refuse();
+  const plan = new api.core.Inventory(player).setItems(inventory.getCopiedItems());
+  const uncharged = Math.min(count, plan.getAmount(UNCHARGED));
+  plan.deleted(UNCHARGED, uncharged, false);
+  plan.deleted(CHARGED, count - uncharged, false);
+  const payout = count * BONES_PER_AMULET;
+  if (plan.getAddableAmount(new api.core.Item(NOTED_BIG_BONES, payout)) < payout) return refuse();
   inventory.deleteNumber(UNCHARGED, uncharged);
   inventory.deleteNumber(CHARGED, count - uncharged);
   inventory.adds(NOTED_BIG_BONES, payout);

@@ -26,7 +26,11 @@ function checkpoint(player, walking = false, talking = false) {
 function question(player) {
   const current = checkpoint(player, false, true);
   pending.set(player, current);
-  return () => pending.get(player) === current && current();
+  return () => {
+    if (pending.get(player) !== current) return false;
+    pending.delete(player);
+    return current();
+  };
 }
 
 function approach(player) {
@@ -90,10 +94,12 @@ function open({ player }) {
   Common.openMenu(player, MENU);
   const sender = player.getPacketSender(), here = checkpoint(player);
   const mount = sender.getSubInterfaceAt?.(Common.MAIN_MODAL), group = Common.menu(MENU).group;
+  const movement = player.getMovementQueue(), generation = movement.getBlockMovementGeneration?.();
   const map = {
     mount, logical: player.getInterfaceOpens?.(), at: tileOf(player),
     current: () => here() && player.getInterfaceId() === group && sender.getSubInterfaceAt?.(Common.MAIN_MODAL) === mount
-      && !sender.hasModalInterface?.(group),
+      && !sender.hasModalInterface?.(group) && !movement.size?.() && !movement.isMovementBlocked?.()
+      && movement.getBlockMovementGeneration?.() === generation,
   };
   maps.set(player, map);
   const { Task, TaskManager } = Common.core;

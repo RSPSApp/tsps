@@ -44,7 +44,7 @@ const FORTIS_LANDING = { id: 1, x: 1700, y: 3141, z: 0 };
 const askedOn = new WeakMap();
 
 function startFirstTripMenu(player, firstTime) {
-  askedOn.set(player, { at: tileOf(player), current: Boarding.question(player) });
+  askedOn.set(player, { at: tileOf(player), consume: Boarding.question(player) });
   Common.api.emitCustomEvent("npc-dialogue:start", {
     player,
     npcId: REGULUS_VARROCK_ID,
@@ -113,7 +113,7 @@ function acceptFirstTrip(event) {
   if (!talkMaySetOff(event, { from: question?.at })) return;
   event.handled = true;
   event.end = true;
-  if (!question?.current()) return;
+  if (!question?.consume()) return;
   Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, onLand: () => arriveInFortis(event.player) });
 }
 

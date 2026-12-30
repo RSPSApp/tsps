@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodeWidgetOpenSub,
-  encodeVarbit, encodeVarp } = require("../dist/net/protocol/ClientProtocol");
+  encodeSound, encodeVarbit, encodeVarp } = require("../dist/net/protocol/ClientProtocol");
 require("./helpers/clean-hook-log.cjs");
 
 before(async () => {
@@ -289,6 +289,54 @@ test("new busy writers keep their value and harmless windows do not cancel landi
 });
 
 const obstacle = require("../plugins/skills/agility/ObstacleRunner.Agility");
+test("queued step survives a same-turn map pick", async t => {
+  const f = await map(t), q = f.player.getMovementQueue();
+  assert.equal(q.addFirstStep(new h.core.Location(1698, 3140, 0)), true);
+  await pick(f);
+  assert.equal(q.size(), 1);
+  assert.equal(f.s.getSubInterfaceAt(MAIN), undefined);
+  h.ticks(f, 8);
+  assert.deepEqual(at(f), [1698, 3140]);
+  assert.equal(f.s.getVarbit(9950), 0);
+  assert.deepEqual(ticksOf(f, encodeSound(8501, { loops: 3, delay: 55 })), []);
+  assert.deepEqual(ticksOf(f, blank), []);
+  assert.deepEqual(ticksOf(f, encodeWidgetOpenSub(FADE, 174, 1,
+    { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] })), []);
+});
+
+for (const during of [true, false]) {
+  test("map retires on obstacle " + (during ? "before a held click" : "without a click"), async t => {
+    const f = await map(t), { player, s } = f;
+    obstacle.run({ player }, [{ wait: 6 }], { busyVarbit: false });
+    h.ticks(f, 3);
+    if (during) {
+      assert.equal(s.getSubInterfaceAt(MAIN), undefined);
+      await pick(f);
+    }
+    assert.ok(player.getMovementQueue().isMovementBlocked());
+    assert.equal(s.getVarbit(12393), 1);
+    h.ticks(f, 8);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(s.getVarbit(12393), 0);
+    assert.equal(s.getSubInterfaceAt(MAIN), undefined);
+    await pick(f);
+    assert.equal(s.getVarbit(9950), 0);
+    h.PM.emitCustomEvent("quetzal:open", { player });
+    h.tick(f);
+    await pick(f);
+    h.ticks(f, 7);
+    assert.deepEqual(at(f), [1437, 3171]);
+  });
+}
+
+test("map rejects a hold released between ticks", async t => {
+  const f = await map(t);
+  f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+  await pick(f);
+  assert.equal(f.s.getVarbit(9950), 0);
+  assert.equal(f.s.getVarbit(12393), 0);
+});
+
 test("movement-only and busy obstacles keep their hold until completion, including ANCIENT arrival", async t => {
   for (const arrival of [false, true]) for (const busyVarbit of [false, true]) {
     const f = await map(t), { player, s } = f;

@@ -100,6 +100,20 @@ test("it holds off the last part while others are due before it is done, and goe
   assert.equal(after.leave, false, "dead: it goes on");
 });
 
+test("enraged and nearly dead, it is finished before those it has just called are seen to", () => {
+  const from = { x: 2262, y: 5363 };
+  const drawnOff = [{ id: finale.fire.projectile, from, to: { x: 2262, y: 5357 }, tick: 99, target: null }];
+  const last = (hitpoints, projectiles = drawnOff) => {
+    const foes = [zuk(hitpoints), foe(N.JAL_MEJJAK, { npc: from }), foe(N.JAL_ZEK_2), foe(N.JAL_XIL_2)];
+    look({}, foes, 100, { projectiles });
+    return foes;
+  };
+  const [boss, , ...called] = last(90);
+  assert.deepEqual([boss.leave, ...called.map(({ leave }) => leave)], [false, true, true]);
+  assert.equal(last(400)[2].leave, false, "with much of it left, the mage first");
+  assert.equal(last(90, [])[2].leave, false, "still healed, a shot at it is none");
+});
+
 test("a healer whose fire goes to the floor has been drawn off, and is not shot again", () => {
   const from = { x: 2262, y: 5363 };
   const shotAt = (target) => {

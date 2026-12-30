@@ -31,6 +31,8 @@ const bossFight = {
   struggle: { interface: strangle.interface, varp: strangle.sporeVarp, components: strangle.sporeComponents },
   entrance: { object: ROCKS, options: { private: "Climb-over" }, tile: site.outside },
   exit: { object: site.exitLoc, option: "Leave", tile: site.arrival },
+  // With an orb in the bag the way to the fight asks whether to use it up for the awakened form.
+  declines: "awakener's orb",
   teleport: { item: "Ring of shadows", option: "Teleport", pick: TELEPORT.label, tile: TELEPORT.tile },
 };
 

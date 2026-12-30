@@ -285,6 +285,7 @@ async function enter(ctx, boss) {
         state.visit = Fight.newVisit();
         return undefined;
       }
+      if (Fight.turnDown(sdk, boss)) continue;
       if (entrance.menu && pickFrom(sdk, entrance.menu)) continue;
       if (queries.getWarning()?.question) await actions.answerWarning(true);
       const dialog = read.getDialog();

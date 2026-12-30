@@ -1039,3 +1039,19 @@ test("Zalcano's ore: a golem before anything, some kept for the next one, and he
   assert.equal(at(visit, { dropped: [{ x: 3030, y: 6050, id: 1 }] }).kind, "take");
   assert.deepEqual([at(visit, { bag: { imbued: 9 }, body: { ...her, id: fallen } })].map(({ kind, option }) => [kind, option]), [["chip", "Mine"]]);
 });
+
+for (const id of ["vardorvis", "duke-sucellus", "leviathan", "the-whisperer"]) {
+  test(`${id}: with an awakener's orb in its bag, looted before, it still fights the ordinary boss`, async (t) => {
+    const { kills = 1, maxTicks = 1500, ...setup } = FIGHTS[id];
+    const params = { boss: id, skill: "expert", kills, mistakePercent: 0 };
+    const s = await bossScenario(t, { ...setup, seed: 2, params, respawns: false });
+    const orb = s.core.ItemDefinition.forName?.("Awakener's orb")?.getId() ?? 28334;
+    const bag = s.player.getInventory();
+    bag.deleteNumber(s.sdk.client.read.getInventory().find(({ name }) => name === "Shark").id, 1);
+    bag.adds(orb, 1);
+    const run = await s.runScript("boss_fighter", params, { maxTicks });
+    s.clear();
+    assert.ok(run.logs.some((line) => line.startsWith("Kill 1:")), `${run.status} ${run.error ?? ""} ${run.logs.join("; ")}`);
+    assert.equal(bag.getAmount(orb), 1, "the orb is not used up");
+  });
+}

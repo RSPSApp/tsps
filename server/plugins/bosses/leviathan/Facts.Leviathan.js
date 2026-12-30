@@ -65,6 +65,8 @@ function bossFight({ CacheDefinitions: cache }) {
     entrance: { object: "Rowboat", options: { private: "Travel" }, tile: site.campReturn },
     // Its boat takes a player from the arena only once they have killed it.
     exit: { object: loc("boatLeave"), option: "Leave" },
+    // With an orb in the bag the way to the fight asks whether to use it up for the awakened form.
+    declines: "awakener's orb",
     teleport: { item: "Ring of shadows", option: "Teleport", pick: TELEPORT.label, tile: TELEPORT.tile },
   };
 }

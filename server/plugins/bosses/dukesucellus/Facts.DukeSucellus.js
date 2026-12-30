@@ -80,6 +80,8 @@ function bossFight({ CacheDefinitions: cache }) {
     },
     entrance: { object: site.entry, options: { private: "Open" }, tile: site.outside, outer: { object: DOOR, option: "Enter", tile: site.postquestDoor.tile, to: site.postquestDoor.to } },
     exit: { object: site.leave, option: "Leave", tile: site.arrival },
+    // With an orb in the bag the way to the fight asks whether to use it up for the awakened form.
+    declines: "awakener's orb",
     teleport: { item: "Ring of shadows", option: "Teleport", pick: TELEPORT.label, tile: TELEPORT.tile },
   };
 }

@@ -15,6 +15,8 @@ const WORN_RATIO = 0.45;
 /** What one shot may take off the boss, and how long its last part takes: with those it calls due sooner, it waits for them before it enrages it. */
 const SHOT_HITPOINTS = 70;
 const LAST_PART_TICKS = 190;
+/** Enraged and with no more left than this, it is finished: those it calls then shoot at the shield, which stands longer than it does. */
+const FINISH_HITPOINTS = 150;
 /** How far ahead it looks for blows. */
 const AHEAD_TICKS = 16;
 
@@ -92,12 +94,14 @@ function shelter(visit, finale, { foes, tick, npcs, projectiles }) {
   const [first] = called.toSorted((a, b) => Number(b.onMe) - Number(a.onMe) || (both ? a.hits - b.hits : 0) || a.monster.order - b.monster.order || a.npc.hitpoints - b.npc.hitpoints);
   if (boss) countSets(memory, finale, boss.hitpoints, called.length > 0, tick);
   const waits = boss && !memory.enraged && boss.hitpoints <= finale.rages + SHOT_HITPOINTS && (called.length > 0 || memory.setAt - tick < LAST_PART_TICKS);
+  const finishing = !!boss && memory.enraged && !mending && boss.hitpoints <= FINISH_HITPOINTS;
   for (const foe of foes) {
     const { npc, monster, onMe } = foe;
     if (npc === boss) foe.healed = mending;
     else if (!monster.mends) foe.still = !onMe;
-    foe.leave = (npc === boss && waits) || (monster.mends && turned(npc)) || (!worn && called.includes(foe) && foe !== first && !onMe);
-    if (worn && called.includes(foe) && !onMe) foe.order = URGENT_ORDER + monster.order * ORDER_SHARE;
+    foe.leave = (npc === boss && waits) || (monster.mends && turned(npc)) || (called.includes(foe) && !onMe && (finishing || (!worn && foe !== first)));
+    if (finishing && npc === boss) foe.order = URGENT_ORDER * 2;
+    else if (worn && called.includes(foe) && !onMe) foe.order = URGENT_ORDER + monster.order * ORDER_SHARE;
     // Not one that others heal: they are drawn off it first.
     else if (foe === first && !monster.last) foe.order = FIRST_ORDER;
   }

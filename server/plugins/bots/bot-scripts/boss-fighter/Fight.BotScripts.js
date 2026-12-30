@@ -367,6 +367,14 @@ function struggle(sdk, { struggle: { interface: group, varp, components } }, vis
   return true;
 }
 
+/** Turns down what a boss offers for something the player happens to carry (`declines`, part of the question): an awakener's orb it dropped, which makes it far harder. */
+function turnDown({ client: { read, write } }, { declines }) {
+  const dialog = declines ? read.getDialog() : null;
+  const no = dialog?.title?.includes(declines) ? dialog.options?.indexOf("No.") ?? -1 : -1;
+  if (no >= 0) write.clickDialog(no);
+  return no >= 0;
+}
+
 /** Wakes a boss that lies under water until its pools are disturbed: the first of the pools (`wokenBy`, by NPC id) still there; false when none is. */
 function wake(sdk, boss, visit, tick) {
   const pools = sdk.client.read.getNearbyNpcs({ radius: SIGHT });
@@ -626,6 +634,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
     visit.leaving = null;
     return;
   }
+  if (turnDown(sdk, boss)) return;
 
   const around = read.getNearbyNpcs({ radius: SIGHT });
   const bodies = boss.animations || boss.tramples || boss.cover
@@ -911,4 +920,4 @@ function rest(ctx) {
   return Prayers.allOff(ctx.sdk, ctx.state);
 }
 
-module.exports = { leavesBelow, DONE, pray, clickDue, clickExit, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad, LOOT_LANDS_TICKS, loot, placed, STYLE_TICKS, pickTeleport, struggle, walkTowards };
+module.exports = { turnDown, leavesBelow, DONE, pray, clickDue, clickExit, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad, LOOT_LANDS_TICKS, loot, placed, STYLE_TICKS, pickTeleport, struggle, walkTowards };

@@ -81,7 +81,7 @@ class QueriesDataSkilling {
    * player and strikes what it reaches, so many tiles ahead is far enough, `swings` the ticks each of its animations keeps it, and `frozenBy` the spells that hold it still, the strongest first);
    * `spread` is how many tiles players keep between them where what hits one hits its neighbours, `leeches` that its minions drain whoever is beside them, and `wilderness` that the way there crosses the Wilderness;
    * `roomStyle` is the style of what it does to everyone in its room and `minionStyles` each minion's, by name; `bySpell` says that a trip there and
-   * home best starts with a teleport spell; its entrance may name a `key` it takes and what the way there asks to be worn (`wears`); one with `smite` has a shield
+   * home best starts with a teleport spell; `declines` is part of a question to say no to on the way to the fight; its entrance may name a `key` it takes and what the way there asks to be worn (`wears`); one with `smite` has a shield
    * that Smite drains, in the ticks between its attacks (one `every` so many). A form with `lure` is shielded until it has stood over that tile (it
    * `follows` the player to within so many) and the game has `said` it is weakened; one that `alternates` changes style with every attack.
    * One that `rests` is not a fight until it is woken. While one with `guards` is up, those NPCs can be hurt and go first, each at a living `object`;

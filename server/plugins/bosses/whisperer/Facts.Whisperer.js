@@ -52,6 +52,8 @@ const bossFight = {
   // No door: the last step of the way in is the doorway itself.
   entrance: { step: { x: arrivalX, y: data.site.doorway[2] }, options: { private: "Walk in" }, tile: [arrivalX, data.site.doorway[2] + 2, z] },
   exit: { object: "Tentacle", option: "Leave" },
+  // With an orb in the bag the way to the fight asks whether to use it up for the awakened form.
+  declines: "awakener's orb",
   teleport: { item: "Ring of shadows", option: "Teleport", pick: TELEPORT.label, tile: TELEPORT.tile },
 };
 

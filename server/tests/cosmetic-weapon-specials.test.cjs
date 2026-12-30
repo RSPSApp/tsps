@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/cosmetic-weapon-specials.test.cjs
 // A weapon with an ornament kit, a dye or a paint fights as its plain weapon does (Wiki, Ornament kit: cosmetic only).
-// Every worn form in plugins/items/data/ornament-kits.json is compared with its plain item, and the ones without an entry
-// of their own among the specials are used with real clicks on the special attack button, on an NPC and on a player.
+// Every worn form in plugins/items/data/ornament-kits.json is compared with its plain item. The borrowed specials
+// and the directly registered battleaxe also get real clicks on the special attack button.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const World = require("./helpers/boss-world.cjs");
@@ -93,9 +93,12 @@ test("only the cosmetic forms get a special from their plain weapon, and nothing
   assert.deepEqual(stale, []);
   // One step only: an item an alias stands in for is never an alias itself.
   assert.deepEqual(forms().filter(([, base]) => core.ItemAliases.baseOf(base) !== null).map(([id]) => label(id)), []);
+  const rampage = core.CombatSpecial.getForWeaponId(I.DRAGON_BATTLEAXE_CR_);
+  assert.equal(rampage?.getId(), "dragon_battleaxe");
+  assert.ok(rampage.getIdentifiers().includes(I.DRAGON_BATTLEAXE_CR_), "Rampage registers the cosmetic battleaxe directly");
   const names = BORROWED().map(([id]) => core.ItemDefinition.forId(id).getName());
   for (const name of ["Armadyl godsword (or)", "Bandos godsword (or)", "Saradomin godsword (or)", "Zamorak godsword (or)",
-    "Volcanic abyssal whip", "Frozen abyssal whip", "Abyssal whip (or)", "Dragon 2h sword (cr)", "Dragon battleaxe (cr)",
+    "Volcanic abyssal whip", "Frozen abyssal whip", "Abyssal whip (or)", "Dragon 2h sword (cr)",
     "Dragon crossbow (cr)", "Dragon mace (cr)", "Dragon scimitar (cr)", "Dinh's blazing bulwark"]) assert.ok(names.includes(name), name);
 });
 
@@ -134,7 +137,7 @@ test("the special attack button works for every one of them, on an NPC", async (
     return npc;
   };
   const attack = (it, on) => World.send(it, { type: "npc_option", index: on.getIndex(), clickType: 2 });
-  for (const [id, base] of BORROWED()) {
+  for (const [id, base] of [...BORROWED(), [I.DRAGON_BATTLEAXE_CR_, I.DRAGON_BATTLEAXE]]) {
     const plain = await fight(t, base, giant(TILE), [TILE[0] - 1, TILE[1]], attack);
     const form = await fight(t, id, giant(TILE), [TILE[0] - 1, TILE[1]], attack);
     const cost = core.CombatSpecial.getForWeaponId(base).getDrainAmountForWeaponId(base);

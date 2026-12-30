@@ -27,7 +27,21 @@ async function useItem(t, c, itemId) {
   });
 }
 
-for (const c of CASES) {
+test("showing the big banana to Awowogei plays the reaction but keeps the banana (no handover)", async (t) => {
+  const c = CASES[0];
+  const f = h.actor(t, { at: [c.tile[0], c.tile[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, c.npcId, c.tile);
+  f.player.getInventory().add(new h.core.Item(c.itemId, 1));
+  const slot = f.player.getInventory().getSlotForItemId(c.itemId);
+  const lines = await h.converse(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: c.itemId, slot, widgetId: 149 << 16 });
+  });
+  assert.ok(lines.some((line) => line.includes(c.line)), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(c.itemId), 1, "the banana is not handed over");
+  assert.ok(!f.messages.some((m) => m.text.includes("You give the banana")), JSON.stringify(f.messages.map((m) => m.text)));
+});
+
+for (const c of CASES.slice(1)) {
   test(`showing the item to ${c.name} plays their reaction`, async (t) => {
     const lines = await useItem(t, c, c.itemId);
     assert.ok(lines.some((line) => line.includes(c.line)), JSON.stringify(lines));

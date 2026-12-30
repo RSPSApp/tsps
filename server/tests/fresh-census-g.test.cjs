@@ -37,16 +37,46 @@ test("Raulyn speaks plainly through a worn ghostspeak amulet only", async (t) =>
   assert.ok(worn.lines.length > 0, JSON.stringify(worn.lines));
 });
 
-test("cabin boy plays the lens variant only while the player carries an emerald lens", async (t) => {
+test("cabin boy plays the lens variant only while the player carries or banks an emerald lens", async (t) => {
   const withLens = await talk(t, 3856, [2082, 3926, 0], { items: [9066] });
   assert.ok(withLens.lines.some((line) => line.includes("She---has---no---spell---on---me.")), JSON.stringify(withLens.lines));
   const without = await talk(t, 3856, [2082, 3926, 0]);
   assert.ok(!without.lines.some((line) => line.includes("She---has---no---spell---on---me.")), JSON.stringify(without.lines));
+
+  // A banked lens counts as owned too (the transcript's condition).
+  const banked = h.actor(t, { at: [2082, 3925, 0], stage: 0 });
+  banked.player.getBanks()[0] = new h.core.Bank(banked.player).resetItems();
+  banked.player.getBanks()[0].adds(9066, 1);
+  const bankNpc = h.spawn(banked, 3856, [2082, 3926, 0]);
+  const bankLines = await h.converse(banked, () => h.talk(banked, bankNpc));
+  assert.ok(bankLines.some((line) => line.includes("She---has---no---spell---on---me.")), JSON.stringify(bankLines));
+
+  // Mid-Lunar-Diplomacy (symbols stage) the crew route keeps the cabin boy: no lens variant.
+  const lunar = await talk(t, 3856, [2082, 3926, 0], {
+    items: [9066], attributes: { "quest.lunar_diplomacy.stage": 110 },
+  });
+  assert.ok(!lunar.lines.some((line) => line.includes("She---has---no---spell---on---me.")), JSON.stringify(lunar.lines));
 });
 
 test("Sister Senga's first talk branches on normal Nightmare kills, then goes standard", async (t) => {
-  const noKills = await talk(t, 9473, [3811, 9777, 1]);
-  assert.ok(noKills.lines.some((line) => line.includes("do not have the abilities")), JSON.stringify(noKills.lines));
+  const f = h.actor(t, { at: [3811, 9776, 1], stage: 0 });
+  const npc = h.spawn(f, 9473, [3811, 9777, 1]);
+  const { varbits } = require("../plugins/bosses/nightmare/Common.Nightmare").data;
+  const sent = [];
+  const sender = f.player.getPacketSender();
+  const sendVarbit = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value) => { sent.push([id, value]); return sendVarbit(id, value); };
+  let noKills = [];
+  for (let attempt = 0; attempt < 4 && !noKills.length; attempt++) {
+    noKills = await h.converse(f, () => h.talk(f, npc), ["No."]);
+    if (!noKills.length) h.ticks(f, 3);
+  }
+  sender.sendVarbit = sendVarbit;
+  assert.ok(noKills.some((line) => line.includes("do not have the abilities")), JSON.stringify(noKills));
+  // Completing the introduction sets both client intro varbits this session, as login sync would.
+  assert.ok(sent.some(([id, value]) => id === varbits.phosaniSkipIntro && value === 1), JSON.stringify(sent));
+  assert.ok(sent.some(([id, value]) => id === varbits.phosaniIntro && value === 1), JSON.stringify(sent));
+  assert.equal(f.player.getAttribute("nightmare:phosani-intro"), true, "the introduction is saved too");
   const kills = await talk(t, 9473, [3811, 9777, 1], { attributes: { "nightmare:kills": 1 } });
   assert.ok(kills.lines.some((line) => line.includes("Be warned though. If you enter, you enter alone.")), JSON.stringify(kills.lines));
 });

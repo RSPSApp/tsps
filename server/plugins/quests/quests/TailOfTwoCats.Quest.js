@@ -702,6 +702,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (SPHINX_NPC_IDS.has(npcId) && /catspeak amulet is worn/i.test(String(text ?? ""))) {
       return wearingCatspeak(player);
     }
+    // Neite's "Where's Bob?": before/during Bob's Dragon Slayer II trip to Sophanem. The trip runs
+    // from Bob agreeing to meet at the Sphinx (dream progress 1) until Dragon Slayer II is complete.
+    if (NEITE_NPC_IDS.has(npcId) && /Bob's trip to Sophanem in Dragon Slayer II/.test(String(text ?? ""))) {
+      const underway = Number(player.getAttribute("dragon-slayer-ii:dream-progress")) >= 1
+        && !isQuestComplete(player, "dragon_slayer_ii");
+      return String(text).startsWith("During") ? underway : !underway;
+    }
     switch (stepId) {
       // Requirements, cat and catspeak amulet.
       case "pZkgC1":

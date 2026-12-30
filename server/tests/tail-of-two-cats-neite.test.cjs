@@ -53,6 +53,31 @@ test("wearing a catspeak amulet before the quest, Neite talks", async (t) => {
   assert.ok(seen.some((text) => text.includes("I'm Neite.")), seen.join(" | "));
 });
 
+test("\"Where's Bob?\" before Bob's Sophanem trip: the Wilderness answer", async (t) => {
+  const f = await talkToNeite(
+    t,
+    { stage: 70, at: AT, done: ["lost_city", "nature_spirit", "a_tail_of_two_cats"] },
+    h.core.ItemIdentifiers.CATSPEAK_AMULET_E_,
+  );
+  const seen = await follow(f, ["Where's Bob?"]);
+  assert.ok(seen.some((text) => text.includes("hunting noobs in the Wilderness")), seen.join(" | "));
+  assert.ok(!seen.some((text) => text.includes("meant to be with you")), seen.join(" | "));
+});
+
+test("\"Where's Bob?\" during Bob's Sophanem trip: he is meant to be with you", async (t) => {
+  const f = await talkToNeite(
+    t,
+    {
+      stage: 70, at: AT, done: ["lost_city", "nature_spirit", "a_tail_of_two_cats"],
+      attributes: { "dragon-slayer-ii:dream-progress": 1 },
+    },
+    h.core.ItemIdentifiers.CATSPEAK_AMULET_E_,
+  );
+  const seen = await follow(f, ["Where's Bob?"]);
+  assert.ok(seen.some((text) => text.includes("He's meant to be with you")), seen.join(" | "));
+  assert.ok(!seen.some((text) => text.includes("hunting noobs in the Wilderness")), seen.join(" | "));
+});
+
 test("wearing the enchanted amulet after the quest, Neite talks again", async (t) => {
   const f = await talkToNeite(
     t,

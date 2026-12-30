@@ -953,6 +953,7 @@ test('rope crossing uses owner objects, leaves the base rock, and keeps two play
   q.quest.setStage(a, STAGE.started); q.quest.setStage(b, STAGE.started);
   a.give(ID.rope, 1); b.give(ID.rope, 1);
   const rockLocation = new core.Location(2512, 3468, 0);
+  const bareRock = (who) => MapObjects.getPrivateArea(who, ID.rock, rockLocation);
   const beforeRockClip = RegionManager.getClipping(2512, 3468, 0, null);
   const beforeRopeClip = RegionManager.getClipping(2512, 3472, 0, null);
   const beforeCornerClip = RegionManager.getClipping(2513, 3469, 0, null);
@@ -1009,7 +1010,10 @@ test('rope crossing uses owner objects, leaves the base rock, and keeps two play
   assert.equal(ownedA.getOwner(), a);
   assert.equal(ownedB.getOwner(), b);
   assert.notEqual(ownedA, ownedB);
-  assert.ok(MapObjects.getPrivateArea(a, 1996, rockLocation), 'the base rock click remains valid');
+  // The roped rock replaces the same shape for its owner, not for other players.
+  assert.ok(bareRock(a) === null, 'A cannot click the bare rock under the rope');
+  assert.ok(bareRock(b) === null, 'B cannot click the bare rock under the rope');
+  assert.ok(bareRock(player())?.getId() === ID.rock, 'a bystander can still click the bare rock');
   for (let y = 3469; y <= 3475; y++) {
     const ids = ObjectManager.objectsAt(new core.Location(2512, y, 0)).map((o) => o.getId());
     assert.ok(ids.includes(1998), `rope 1998 is registered at 2512,${y}`);
@@ -1046,6 +1050,8 @@ test('rope crossing uses owner objects, leaves the base rock, and keeps two play
   assert.equal(rope(b, 3469), null);
   assert.equal(MapObjects.getPrivateArea(b, 1997, rockLocation), null, 'the rock reverts with the last piece');
   assert.ok(MapObjects.getPrivateArea(a, 1997, rockLocation), 'only B rope went');
+  assert.ok(bareRock(b)?.getId() === ID.rock, 'arrival restores the bare rock for B');
+  assert.ok(bareRock(a) === null, 'B arriving leaves the bare rock hidden for A');
   assert.ok(MapObjects.get(1996, rockLocation, null), 'the base rock stays');
   assert.equal(b.hasFlag('movement:ignore-clipping'), false, 'B arrived, so its flag is gone');
   q.call('onPlayerLogout', { player: b });
@@ -1053,6 +1059,7 @@ test('rope crossing uses owner objects, leaves the base rock, and keeps two play
   q.tick(40); // A never moved on: its 40-tick fallback fires
   assert.equal(a.hasFlag('movement:ignore-clipping'), false, 'A timeout removes the scoped crossing flag');
   assert.equal(MapObjects.getPrivateArea(a, 1997, rockLocation), null, 'A timeout removes A roped rock');
+  assert.ok(bareRock(a)?.getId() === ID.rock, 'timeout restores the bare rock for A');
   assert.ok(MapObjects.get(1996, rockLocation, null), 'A timeout leaves the base rock');
   b.moveTo(new core.Location(2512, 3466, 0));
   q.call('onItemOnObject', itemOnObject(b, ID.deadTree, ID.rope, 2512, 3465));

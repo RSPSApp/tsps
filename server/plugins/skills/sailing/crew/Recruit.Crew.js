@@ -14,6 +14,7 @@ const { fade } = require("../SailingContent.Sailing");
 /** "You recruit X as a crew member." and where they go: to the boat, or the Pandemonium (Ada's names neither). */
 const RECRUITED_PATTERN = /^You recruit (.+?) as a crew member\.(?: (?:He|She) (heads off in search of your boat|departs for the Pandemonium)\.)?$/;
 const HAVE_RECRUITED_PATTERN = /^You have recruited .+ as a crew member\.$/;
+const NEED_SAILING_MESSAGE = "You need a Sailing level of 40 to manage a crew.";
 /** The recruit leaves their spot 3 ticks after the fade starts; it fades back in a tick later (rsprox). */
 const LEAVE_TICKS = 3;
 const FADE_TICKS = 4;
@@ -170,6 +171,9 @@ function onAction(event) {
     return;
   }
   const text = String(event.text ?? "");
+  // The before-40 talks end on the crew-management level message: reaching it is meeting them,
+  // so their next talk is the "-again" variant (no prose condition in those talks sets it).
+  if (event.kind === "message" && text === NEED_SAILING_MESSAGE) common.setMet(event.player, found.crew.id);
   const recruited = RECRUITED_PATTERN.exec(text);
   if (event.kind === "message" && recruited) return recruitFromMessage(event, found.crew, recruited);
   if (event.kind === "message" && HAVE_RECRUITED_PATTERN.test(text)) {

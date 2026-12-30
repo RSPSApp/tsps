@@ -30,6 +30,12 @@ async function useOnNpc(t, { npcId, tile, spot, itemId, stage = 0 }) {
   return { f, lines };
 }
 
+test("using goat dung on Goat Poo gets the one-time joke", async (t) => {
+  const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.GOAT_DUNG });
+  assert.ok(lines.some((line) => line.includes("it were one time. Just once")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.GOAT_DUNG), 1);
+});
+
 test("using a bucket on Goat Poo gets his joke", async (t) => {
   const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.BUCKET });
   assert.ok(lines.some((line) => line.includes("go find goat pen")), JSON.stringify(lines));

@@ -895,6 +895,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const GOAT_POO_NPC_ID = 8452;
   const GOAT_POO_REACTIONS = new Map([
     [ItemIdentifiers.BUCKET, "when-using-a-bucket-on-goat-poo"],
+    [ItemIdentifiers.GOAT_DUNG, "when-using-goat-dung-on-goat-poo"],
   ]);
 
   function itemOnGoatPoo(event) {

@@ -242,6 +242,7 @@ export class Player extends Mobile {
     private runEnergy = GameConstants.RUN_ENERGY_MAX_UNITS;
     private isDying: boolean;
     public forceMovement: ForceMovement;
+    private forceMovementGeneration = 0;
     private skillAnimation: number;
     private renderAnimations: number[] | null = null;
     /** Equipment slot -> item id shown in the appearance instead of the worn item (-1 shows the slot empty). */
@@ -1784,9 +1785,14 @@ export class Player extends Mobile {
         return this.forceMovement;
     }
 
+    public getForceMovementGeneration(): number {
+        return this.forceMovementGeneration;
+    }
+
     public setForceMovement(forceMovement: ForceMovement): Player {
         this.forceMovement = forceMovement;
         if (this.forceMovement != null) {
+            this.forceMovementGeneration++;
             this.getUpdateFlag().flag(Flag.FORCED_MOVEMENT);
         }
         return this;

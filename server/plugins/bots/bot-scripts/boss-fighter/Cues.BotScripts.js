@@ -732,4 +732,7 @@ function stepAside(memory, boss, { tick, me, corner, size, blocked }) {
   return best?.tile ?? null;
 }
 
-module.exports = { overWave, bodyTiles, walkable, lureTile, SMITE, KITE_TILES, cleanStep, kiteTile, runTile, runInto, coverTile, attackTile, shelterNow, stepAside, newMemory, remember, incomingStyle, bystanderStyle, landsOnIn, landsNear, dodgeTile, mustKeepMoving, isImmune, strideTile, wayOut, orbToTake, inReach, distanceTo, LAST_MOMENT_TICKS };
+/** The last lines of the chat that are the game's own, its messages and what an NPC says: a player can type the same, and that tells nothing. */
+const told = (sdk, limit) => sdk.client.read.getChat({ types: ["game", "typed"], limit });
+
+module.exports = { told, overWave, bodyTiles, walkable, lureTile, SMITE, KITE_TILES, cleanStep, kiteTile, runTile, runInto, coverTile, attackTile, shelterNow, stepAside, newMemory, remember, incomingStyle, bystanderStyle, landsOnIn, landsNear, dodgeTile, mustKeepMoving, isImmune, strideTile, wayOut, orbToTake, inReach, distanceTo, LAST_MOMENT_TICKS };

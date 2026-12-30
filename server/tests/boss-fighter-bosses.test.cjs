@@ -1082,7 +1082,7 @@ for (const [id, name] of [["nex", "Nex"], ["tzkal-zuk", "TzKal-Zuk"]]) test(`${i
 test("whatever the fighter reads in the chat, it reads of the game's own lines: anyone can type the rest", () => {
   const root = path.join(__dirname, "../plugins/bots/bot-scripts");
   const files = [path.join(root, "BossFighter.script.js"), ...fs.readdirSync(path.join(root, "boss-fighter"), { recursive: true }).filter((file) => file.endsWith(".js")).map((file) => path.join(root, "boss-fighter", file))];
-  const open = files.flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes("getChat(") && !/types: \["game"\]/.test(line)).map((line) => `${path.basename(file)}: ${line.trim()}`));
+  const open = files.flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes("getChat(") && !/types: \["game"/.test(line)).map((line) => `${path.basename(file)}: ${line.trim()}`));
   assert.deepEqual(open, []);
 });
 

@@ -4,6 +4,7 @@
 // lands: the player reads the wind-up and plans the next ticks tile by tile, to be off every pattern, beam and pool of molten sand when it
 // matters and beside him with a blow ready the rest of the time.
 
+const Cues = require("./Cues.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
 
 const SIGHT = 30;
@@ -171,7 +172,7 @@ function turn(ctx, boss, skill, fight, me, tick, { him, totem, map, others, hurt
   const { sol, sand: pools } = boss.colosseum;
   const memory = (visit.sol ??= {});
   watch(memory, sol, him, {
-    tick, chat: read.getChat({ types: ["game"], limit: 10 }).filter((line) => tick - line.tick <= sol.grapple.window), graphics: read.getGraphics(),
+    tick, chat: Cues.told(sdk, 10).filter((line) => tick - line.tick <= sol.grapple.window), graphics: read.getGraphics(),
     pools: read.getNearbyLocs({ radius: SIGHT }).filter(({ id }) => pools.includes(id)),
   });
   const own = "melee";

@@ -156,7 +156,7 @@ function clickDue(visit, kind, tick, every = CLICK_AGAIN_TICKS) {
 }
 
 /** Whether the game just refused the player's attacks because the boss is someone else's to fight, in single-way combat. */
-const isTaken = (sdk, tick) => sdk.client.read.getChat({ types: ["game"], limit: 10 }).some((line) => line.text === SOMEONE_ELSES && tick - line.tick <= TAKEN_TICKS);
+const isTaken = (sdk, tick) => Cues.told(sdk, 10).some((line) => line.text === SOMEONE_ELSES && tick - line.tick <= TAKEN_TICKS);
 
 /** Which of several bosses in one lair to fight: the one it is on, else one that is on the player, else the first in their order. */
 function nextOfSquad(boss, visit, mains, me) {
@@ -275,7 +275,7 @@ function healAtLair(sdk, boss, visit, me, tick) {
  * holding it is fought first, until it is dead or gone. Null when nothing holds it.
  */
 function holder(sdk, visit, main, attackers) {
-  const refused = sdk.client.read.getChat({ types: ["game"], limit: 10 }).findLast((line) => line.text === UNDER_ATTACK);
+  const refused = Cues.told(sdk, 10).findLast((line) => line.text === UNDER_ATTACK);
   if (refused && refused.serial !== visit.refusal) {
     visit.refusal = refused.serial;
     visit.heldBy = attackers.filter((npc) => npc.index !== main?.index).sort((a, b) => a.distance - b.distance)[0]?.index ?? null;
@@ -340,7 +340,7 @@ function digUp(sdk, { remains }, visit, tick) {
 /** Whether the player is held fast by something that lets go once it has struggled enough (`binds`), as the game last said. */
 function isBound(sdk, visit, { binds }, tick) {
   if (!binds) return false;
-  const said = sdk.client.read.getChat({ types: ["game"], limit: 12 }).findLast((line) => line.text.includes(binds.says) || line.text.includes(binds.freed));
+  const said = Cues.told(sdk, 12).findLast((line) => line.text.includes(binds.says) || line.text.includes(binds.freed));
   if (!said?.text.includes(binds.says)) return false;
   if (visit.bound?.serial !== said.serial) visit.bound = { serial: said.serial, since: tick };
   return tick - visit.bound.since < binds.lasts;
@@ -385,7 +385,7 @@ function wake(sdk, boss, visit, tick) {
 
 /** Whether the game has told the player that the boss came up somewhere in the lair (`rousedBy.says`), and it is not dead or gone since. */
 function isUp(sdk, visit, { rousedBy }, tick) {
-  const said = sdk.client.read.getChat({ types: ["game"], limit: 30 }).findLast((line) => line.text.includes(rousedBy.says));
+  const said = Cues.told(sdk, 30).findLast((line) => line.text.includes(rousedBy.says));
   return !!said && said.tick > visit.killedAt && tick - said.tick < rousedBy.stays;
 }
 
@@ -539,14 +539,14 @@ function attackDue(sdk, visit, me, target, tick, option = "Attack") {
 
 /** Whether the game has said that the form it is in now is weakened. */
 function weakened(sdk, visit, main, { said }) {
-  const line = sdk.client.read.getChat({ types: ["game"], limit: 30 }).findLast((entry) => entry.text === said);
+  const line = Cues.told(sdk, 30).findLast((entry) => entry.text === said);
   if (visit.form?.id !== main.id) visit.form = { id: main.id, serial: line?.serial ?? -1 };
   return (line?.serial ?? -1) !== visit.form.serial;
 }
 
 /** Why the game said this visit that the player gets nowhere with the boss: too low a Slayer level, or no task for it (`refuses`); or null. */
 function refused(sdk, visit, { refuses }) {
-  const said = sdk.client.read.getChat({ types: ["game"], limit: 10 }).findLast((line) => line.text === SLAYER_TOO_LOW || (!!refuses && line.text === refuses));
+  const said = Cues.told(sdk, 10).findLast((line) => line.text === SLAYER_TOO_LOW || (!!refuses && line.text === refuses));
   visit.saidBefore ??= said?.serial ?? -1;
   if (!said || said.serial === visit.saidBefore) return null;
   return said.text === SLAYER_TOO_LOW ? CANNOT_HURT : NOT_ITS_TASK;
@@ -577,7 +577,7 @@ const leavesBelow = ({ params, state }, boss) => Math.max(params.minFood, Math.m
 function stunned(sdk, boss, visit, { main, me, tick, reach, blocked }) {
   const { read, write, queries } = sdk.client;
   const { stun } = boss;
-  const told = read.getChat({ types: ["game"], limit: 10 }).findLast((line) => line.text.includes(stun.says));
+  const told = Cues.told(sdk, 10).findLast((line) => line.text.includes(stun.says));
   if (told && told.tick > (visit.stun?.at ?? -Infinity)) {
     const at = visit.memory.stood.get(told.tick - 1) ?? me;
     visit.stun = { at: told.tick, until: told.tick + stun.lasts, face: Stun.facing(main, at) };
@@ -724,7 +724,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
       return;
     }
   }
-  const special = boss.specials && Whisper.current(visit, boss.specials, read.getChat({ types: ["game"], limit: 30 }), tick, skill, random);
+  const special = boss.specials && Whisper.current(visit, boss.specials, Cues.told(sdk, 30), tick, skill, random);
   if (special && !visit.leaving) {
     // From where it shelters it shoots on, if it can: an attack with no clear line walks out into the open.
     const idle = () => {

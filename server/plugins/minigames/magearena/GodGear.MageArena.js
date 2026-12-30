@@ -41,25 +41,26 @@ function resolveGear() {
   godOfCape = new Map(GOD_GEAR.map((gear) => [Items[gear.cape], gear.god]));
 }
 
-function wornId(player, slot) {
-  return Number(player.getEquipment().getItems()[slot]?.getId?.() ?? -1);
+function wornId(event, slot) {
+  return event.equipmentIds?.[slot] ?? Number(event.player.getEquipment().getItems()[slot]?.getId?.() ?? -1);
 }
 
 /** Refuses a god staff under another god's cape, or a god cape over another god's staff. */
 function refuseOtherGod(event) {
   const { Equipment } = api.core;
   const id = Number(event.item?.getId?.());
+  if (event.equipmentIds && event.equipmentIds[event.slot] !== id) return;
   resolveGear();
   let god;
   let worn;
   let message;
   if (event.slot === Equipment.WEAPON_SLOT && godOfStaff.has(id)) {
     god = godOfStaff.get(id);
-    worn = godOfCape.get(wornId(event.player, Equipment.CAPE_SLOT));
+    worn = godOfCape.get(wornId(event, Equipment.CAPE_SLOT));
     message = STAFF_REFUSAL;
   } else if (event.slot === Equipment.CAPE_SLOT && godOfCape.has(id)) {
     god = godOfCape.get(id);
-    worn = godOfStaff.get(wornId(event.player, Equipment.WEAPON_SLOT));
+    worn = godOfStaff.get(wornId(event, Equipment.WEAPON_SLOT));
     message = CAPE_REFUSAL;
   } else {
     return;

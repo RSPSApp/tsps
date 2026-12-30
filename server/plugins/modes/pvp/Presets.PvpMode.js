@@ -734,12 +734,21 @@ function applyPreset(player, preset, { server = false } = {}) {
     sender.sendMessage(busyText);
     return false;
   }
-  // The gear goes straight into the slots below: each piece must pass what wearing it would (duel rules, minigame
-  // and quest gear, members items). Checked before anything is banked or cleared.
-  for (const item of server ? [] : preset.getEquipment() ?? []) {
+  // The load replaces all slots. Pairing rules need the gear that will remain, while account,
+  // area and quest rules must still see the actual player before anything is banked or cleared.
+  const wearer = presetWearer(preset);
+  const equipment = server ? [] : preset.getEquipment() ?? [];
+  const equipmentIds = new Array(Math.max(...EQUIPMENT_SLOTS) + 1).fill(-1);
+  for (const item of equipment) {
     if (!isValidItem(item)) continue;
     const slot = equipmentSlotOf(item.getId());
-    if (slot >= 0 && PluginManager.emitCanEquip(player, slot, item) === false) {
+    if (slot >= 0 && EquipmentRequirements.meets(wearer, item.getDefinition())) equipmentIds[slot] = item.getId();
+  }
+  Object.freeze(equipmentIds);
+  for (const item of equipment) {
+    if (!isValidItem(item)) continue;
+    const slot = equipmentSlotOf(item.getId());
+    if (slot >= 0 && PluginManager.emitCanEquip(player, slot, item, false, equipmentIds) === false) {
       sender.sendMessage(`You can't wear the ${item.getDefinition().getName()} here.`);
       return false;
     }
@@ -844,7 +853,6 @@ function applyPreset(player, preset, { server = false } = {}) {
     player.getInventory().addItem(next);
   }
 
-  const wearer = presetWearer(preset);
   for (const item of preset.getEquipment() ?? []) {
     const next = spawnTaken(item);
     if (!next) {

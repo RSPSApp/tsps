@@ -599,3 +599,104 @@ test("A teleport owns busy through the handoff and a later health bar stays usab
     assert.equal(sender(f).getVarbit(6099), 77);
   });
 });
+
+const firstOption = () => ({ ...resume(219), childIndex: 1 });
+const amountPacket = (amount) => ({ type: "dialogue_amount", amount });
+
+async function crate(f, option) {
+  h.PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
+  for (let x = 2798; x <= 2816; x++) for (let y = 3346; y <= 3364; y++) {
+    for (const object of h.core.MapObjects.getObjectsAt(new h.core.Location(x, y, 0), null)) {
+      const def = h.core.ObjectDefinition.forPlayer(object.getId(), f.player);
+      if (def?.getName() !== "Log storage") continue;
+      const click = def.getInteractions().indexOf(option) + 1;
+      assert.ok(click);
+      await h.clickObject(f, object.getId(), [x, y], click);
+      return;
+    }
+  }
+  assert.fail("Entrana crate");
+}
+
+test("Store caps mixed noted and unnoted logs at 100 and leaves the excess", async t => {
+  const f = passenger(t), inventory = f.player.getInventory();
+  const noted = h.core.ItemDefinition.forId(LOG).getNoteId();
+  inventory.adds(noted, 110);
+  await crate(f, "Store");
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  assert.equal(inventory.getItems()[0].getId(), LOG);
+  await send(f, widget(161, 62));
+  h.tick(f);
+  await send(f, firstOption());
+  assert.ok(sender(f).hasInputPrompt());
+  await send(f, amountPacket(112));
+  assert.equal(Storage.stored(f.player, "logs"), 100);
+  assert.equal(logs(f), 0);
+  assert.equal(inventory.getAmount(noted), 12);
+});
+
+test("Preferences can be changed after an occupied Inventory click", async t => {
+  const f = passenger(t);
+  await crate(f, "Preferences");
+  assert.equal(sender(f).getChatboxGroupId(), 229);
+  await send(f, resume(229));
+  assert.equal(f.player.getInventory().getItems()[0].getId(), LOG);
+  await send(f, widget(161, 62));
+  h.tick(f);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  await send(f, resume(219));
+  assert.equal(Storage.savedPreference(f.player), "storage");
+});
+
+for (const phase of ["store", "preference", "amount"]) {
+  async function begin(f) {
+    if (phase === "preference") {
+      Storage.preferences(f);
+      await send(f, resume(229));
+    } else Storage.store(f);
+    assert.equal(sender(f).getChatboxGroupId(), 219);
+    if (phase === "amount") {
+      await send(f, firstOption());
+      assert.ok(sender(f).hasInputPrompt());
+    }
+    return phase === "amount" ? amountPacket(1) : firstOption();
+  }
+
+  test(phase + " queued reply cannot answer a new copy", async t => {
+    const f = passenger(t), packet = await begin(f);
+    await f.connection.dispatch([packet]);
+    if (phase === "amount") Storage.storeType(f.player, "logs");
+    else Storage.store(f);
+    f.connection.processTurnPackets();
+    assert.equal(logs(f), 2);
+    assert.equal(Storage.savedPreference(f.player), null);
+    if (phase !== "amount") {
+      assert.equal(sender(f).getChatboxGroupId(), 219);
+      await send(f, firstOption());
+    }
+    assert.ok(sender(f).hasInputPrompt());
+    await send(f, amountPacket(1));
+    assert.equal(logs(f), 1);
+  });
+
+  test(phase + " yields to replacement windows and same-tile moves", async () => {
+    for (const [name, replace] of Object.entries({ ...replacements,
+      menu(f, s) {
+        const mount = s.mountSubInterface(CHAT, 219, 0);
+        return () => assert.equal(s.getSubInterfaceAt(CHAT), mount);
+      },
+      moved(f) { exits.sameTile(f); return () => {}; },
+      transient(f, s) { s.sendInterface(94); s.sendInterfaceRemoval(); return () => {}; },
+    })) await each(async t => {
+      const f = passenger(t), packet = await begin(f);
+      const check = await replace(f, sender(f));
+      h.tick(f);
+      if (!(phase === "amount" && name.startsWith("amount"))) await send(f, packet);
+      await check();
+      assert.equal(logs(f), 2, name);
+      assert.equal(Storage.savedPreference(f.player), null, name);
+      assert.equal(Storage.stored(f.player, "logs"), 0, name);
+      assert.equal(sender(f).hasInputPrompt(), false, name);
+    });
+  });
+}

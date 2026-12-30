@@ -32,17 +32,7 @@ const { taken } = require("../Landing");
 const MAIN_MODAL = (161 << 16) | 16;
 const pendingMaps = new Map();
 
-/** Even a prompt answered between two ticks, or a move back onto this very tile, ends a trip. */
-function checkpoint(player) {
-  const sender = player.getPacketSender();
-  const at = tileOf(player), serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
-  const opens = sender.getInterruptibleInterfaceOpens?.(), interfaces = player.getInterfaceOpens?.();
-  return (logout = false) => (logout || player.isRegistered?.() !== false)
-    && !taken(player) && !player.getForceMovement?.() && at.equals(player.getLocation())
-    && player.getTeleportSerial?.() === serial && player.getTeleportStarts?.() === starts
-    && sender.getInterruptibleInterfaceOpens?.() === opens && player.getInterfaceOpens?.() === interfaces
-    && sender.hasInputPrompt?.() !== true;
-}
+const { question, checkpoint, questions, endQuestion } = require("./Questions.BalloonTransport");
 
 /** The logical map can exist without a client mount. Keep both identities for its whole lifetime. */
 function mapWindow(player) {
@@ -124,58 +114,6 @@ function searchedVarbit() {
 function sendSearched(player) {
   const id = searchedVarbit();
   if (id != null) player.getPacketSender().sendVarbit(id, player.getAttribute?.(SEARCHED_ATTRIBUTE) ? 1 : 0);
-}
-
-const CHAT = (162 << 16) | 568;
-const questions = new Map();
-const covered = new WeakSet();
-
-/** One trip question at a time, including the optional inventory/storage choice. */
-function question(player, show) {
-  const sender = player.getPacketSender(), owner = {};
-  if (!sender.withChatboxOwner) return show(owner);
-  const result = sender.withChatboxOwner(owner, () => show(owner));
-  // A single available source goes straight to the flight, with no question.
-  if (sender.getChatboxOwner() !== owner) return result;
-  const here = checkpoint(player), mount = sender.getSubInterfaceAt(CHAT);
-  const box = { owner, mount, current: () => here() && sender.getChatboxOwner() === owner
-    && sender.getSubInterfaceAt(CHAT) === mount && player.getInterfaceId() < 0 };
-  questions.set(player, box);
-  Common.later(1, () => watchQuestion(player, box));
-  return result;
-}
-
-function endQuestion(player, box) {
-  if (questions.get(player) !== box) return;
-  questions.delete(player);
-  const sender = player.getPacketSender(), manager = player.getDialogueManager();
-  if (sender.getChatboxOwner() === box.owner) {
-    Common.core.MultiChatboxPrompt.forget(player);
-    // A creation menu can take this mount without updating the chatbox owner.
-    if (sender.getSubInterfaceAt(CHAT) === box.mount) sender.closeChatboxFor(box.owner);
-    else covered.add(box.owner);
-  }
-  if (manager.getOwner() === box.owner) manager.reset();
-}
-
-function watchQuestion(player, box) {
-  if (questions.get(player) !== box) return;
-  if (!box.current()) return endQuestion(player, box);
-  Common.later(1, () => watchQuestion(player, box));
-}
-
-function beforeInput(input) {
-  const { player, packet } = input, box = questions.get(player);
-  if (!box && packet?.type !== "dialogue_continue") return;
-  const sender = player.getPacketSender();
-  if (!box || box.current()) {
-    if (packet?.type === "dialogue_continue" && covered.has(sender.getChatboxOwner?.())
-        && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
-    return;
-  }
-  if (packet?.type === "dialogue_continue" && sender.getChatboxOwner() === box.owner
-      && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
-  endQuestion(player, box);
 }
 
 function say(player, npcId, text, then = null) {
@@ -477,7 +415,6 @@ function mapRemoved({ player, previousId, interfaceId }) {
 /** Logging out mid-flight lands the player (the save is at the destination). */
 function logout({ player }) {
   cancelMap({ player });
-  if (questions.has(player)) endQuestion(player, questions.get(player));
   flights.get(player)?.land(true, true);
   landings.get(player)?.();
 }
@@ -485,7 +422,6 @@ function logout({ player }) {
 /** A server stop saves everyone without a logout: the flights land, and the map and the fade go. */
 function landEveryone() {
   pendingMaps.clear();
-  for (const [player, box] of questions) endQuestion(player, box);
   for (const player of openMaps.keys()) cancelMap({ player });
   for (const flight of [...flights.values()]) flight.land(true);
   for (const clear of [...landings.values()]) clear();
@@ -513,7 +449,6 @@ function cancelOffer({ player }) {
 const held = (player) => flights.has(player);
 
 function attach(api) {
-  api.onCustomEvent("player:input", beforeInput);
   holdSceneClicks(api, held);
   api.onCustomEvent("interface:close", cancelOffer);
   api.onCustomEvent("player:world-input", cancelOffer);

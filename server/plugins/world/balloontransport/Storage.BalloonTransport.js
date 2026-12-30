@@ -16,6 +16,8 @@
  */
 const Common = require("./Common.BalloonTransport");
 
+const { question, askAmount } = require("./Questions.BalloonTransport");
+
 const STORED_ATTRIBUTE = "balloon-transport:stored-logs";
 const PREFERENCE_ATTRIBUTE = "balloon-transport:log-preference";
 const STORAGE = "storage";
@@ -133,19 +135,17 @@ function storeType(player, key) {
   const held = carried(player, key);
   if (held <= 0) return;
   if (held === 1) return deposit(player, key, 1);
-  player.setEnteredAmountAction({
-    execute: (amount) => {
-      if (Number.isInteger(amount) && amount > 0) deposit(player, key, amount);
-    },
+  askAmount(player, text("howMany"), (amount) => {
+    if (Number.isInteger(amount) && amount > 0) deposit(player, key, amount);
   });
-  player.getPacketSender().sendEnterAmountPrompt(text("howMany"));
 }
 
 function store({ player }) {
   if (!membersWorld()) return player.sendMessage(text("members"));
   const held = settings().order.filter((key) => carried(player, key) > 0);
   if (held.length === 0) return player.sendMessage(text("none"));
-  Common.api.sendMultiChatboxPrompt(player, text("which"), ...held.flatMap((key) => [settings().names[key], () => storeType(player, key)]));
+  question(player, () => Common.api.sendMultiChatboxPrompt(player, text("which"),
+    ...held.flatMap((key) => [settings().names[key], () => storeType(player, key)])));
 }
 
 /** Logs (noted or not) used on a crate: straight to that type. */
@@ -172,10 +172,10 @@ function preferences({ player }) {
         const current = savedPreference(player);
         const pairs = PREFERENCES.filter((value) => value !== current)
           .flatMap((value) => [text(labels[value]), () => setPreference(player, value)]);
-        Common.api.sendMultiChatboxPrompt(player, text("preferenceTitle"), ...pairs);
+        question(player, () => Common.api.sendMultiChatboxPrompt(player, text("preferenceTitle"), ...pairs));
       },
     }));
-  player.getDialogueManager().startDialogues(chain);
+  question(player, (owner) => player.getDialogueManager().startDialogues(chain, owner));
 }
 
 function check({ player }) {

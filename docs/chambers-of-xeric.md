@@ -140,7 +140,7 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 - Landings on ropes and holes move to the nearest open tile (the player is then walked off them).
 
 **Starting and stages:**
-- Everyone lands in the first room. Its passage stays shut until the leader starts the raid from the party tab ("No-one may join the party after the raid begins."). The first room's bank chest shuts as the raid begins (47420 to 47419).
+- Everyone lands in the first room. Its passage stays shut until the leader starts the raid from the party tab ("No-one may join the party after the raid begins."). Trying the shut passage brings the leader to the party tab with a silent message (2528 t698, Grid Master 3389 t3059 and t3062). The first room's bank chest shuts as the raid begins (47420 to 47419).
 - Reaching plane 2, plane 1 (three-floor layouts) and the Olm's chamber completes the Upper, Middle and Lower levels: "<Level> level complete! Duration: m:ss", and the respawn moves to that floor's start.
 - Durations are ticks since "The raid has begun!" (the CM runs: 7:52.80 is 788 ticks), shown as `m:ss`, or `m:ss.cc` with `option_precise_timing` (11866) on.
 - The raid's announcements (begun, map layout, level complete, completion, special loot, "slain by" drops) are friendschatnotification messages (type 11).

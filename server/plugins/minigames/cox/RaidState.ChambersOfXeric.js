@@ -55,6 +55,8 @@ const STAGE_COMPLETE = 5;
 const DEATH = { personalLoss: 0.4, teamLoss: 0.05, smallShare: 0.05 };
 /** Damage points: 5 per hitpoint dealt, each room capped at 5 x its NPCs' hitpoints + 5%. */
 const POINTS_PER_DAMAGE = 5;
+const SOCIAL_SIDE_BUTTON = 7;
+const BEGIN_BUTTON = (Shared.INTERFACE.PARTY_TAB << 16) | 14;
 const ENTER_SOUND = 1952;
 const LEAVE_SOUND = 1956;
 const FADE_CAPTION = (Shared.FADE_OVERLAY << 16) | 4;
@@ -292,10 +294,11 @@ class EntranceRoom extends Room {
 
   canPass(player) {
     if (this.raid.stage !== STAGE.WAITING) return true;
-    // rsprox captures: the leader is pointed at the side-panel, the rest told to wait.
+    // 2528 t698 and 3389 t3059/3062: open the controls silently before showing the box.
     if (this.raid.party.isLeader(player)) {
+      this.raid.showPartyTab(player);
+      player.getPacketSender().sendTab(SOCIAL_SIDE_BUTTON);
       Shared.statement(player, "Use the controls on the <col=7f0000>side-panel</col><br>when you are ready to begin the raid.");
-      Shared.sound(player, 2277);
     } else {
       Shared.statement(player, `You cannot proceed until ${this.raid.party.leader} has started the raid.`);
     }
@@ -573,17 +576,22 @@ class Raid {
     this.rewards?.delete(username);
   }
 
-  /** The party tab replaces the chat-channel tab, and the points overlay goes up. */
-  showRaidHud(player) {
+  /** The party tab replaces the chat-channel tab. */
+  showPartyTab(player) {
     const sender = player.getPacketSender();
     Shared.api().emitCustomEvent("side-channels:replace-chat-channel", {
       player,
       group: Shared.INTERFACE.PARTY_TAB,
       onMount: () => {
-        sender.sendInterfaceFlagsRange((Shared.INTERFACE.PARTY_TAB << 16) | 14, 0, 0, Shared.EVENT.OP1);
+        sender.sendInterfaceFlagsRange(BEGIN_BUTTON, 0, 0, Shared.EVENT.OP1);
         this.refreshTab(player);
       },
     });
+  }
+
+  showRaidHud(player) {
+    this.showPartyTab(player);
+    const sender = player.getPacketSender();
     sender.sendVarbit(Shared.VARBIT.TAB_ICON, 1).sendVarbit(Shared.VARBIT.TAB_ICON_2, 2);
     this.showPoints(player);
   }

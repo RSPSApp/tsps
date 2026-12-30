@@ -705,3 +705,17 @@ amulet's colour:
 5. Abyssal creatures and the fight.
 6. Rewards: the Rewards Guardian and its tables, the intricate pouch, Felix, Cordelia, the abyssal
    needle.
+
+## The bot
+
+`guardians_of_the_rift` (`plugins/bots/bot-scripts/minigames/GuardiansOfTheRift.BotScripts.js`) plays it with client reads and
+clicks only; the temple and the numbers of the game's screen are `sdk.data.server.bossFight("Guardians of the Rift")`
+(`Facts.GuardiansOfTheRift.js`). `rift-guards` is a team, `guardians_of_the_rift_solo` one player.
+
+- **Lobby:** weak barriers from uncharged cells on up to four tiles; the others stay whole for later, since the surge breaks weak ones.
+- **Opening:** fragments from the large remains, back at the bench with 95 ticks to go, so that a full load is ready as the altars open.
+- **Then:** the altar with the stronger cell, the stones to the Great Guardian, the portal to the great remains whenever it is open.
+- **Cells:** rift guardians up to the limit; a barrier first when none stands, or none is strong after the surge.
+- Teams of four won all 6 trial games, at 655-726 ticks. Alone it won 4 of 9: from about tick 600 the creatures come faster than two rift
+  guardians kill them, so a player alone has to have all 250 stones in by then. More mining at the start (tried: 15 to 75 ticks more) lost nearly
+  every game.

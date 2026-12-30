@@ -80,6 +80,12 @@ const noConsumables = (kit) => {
   });
 };
 
+/** The Fight Pit and Clan Wars are fought in one's own gear, food and all. */
+function ownGear(given) {
+  const chosen = tierKit({ tier: TIERS.includes(given.tier) ? given.tier : pick(TIERS), index: Number.isFinite(given.index) ? given.index : 0 });
+  return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band }, adjust: null };
+}
+
 /** Each game's draw from its script's parameters: `{ draw, adjust }` for Loadout.drawSetup, or null. */
 const GAMES = {
   bounty_hunter(given) {
@@ -93,6 +99,8 @@ const GAMES = {
     const chosen = tierKit({ tier: TIERS.includes(given.tier) ? given.tier : pick(TIERS) });
     return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band, emptySlots: ["cape", "head"] }, adjust: noFood };
   },
+  fight_pit: ownGear,
+  clan_wars: ownGear,
   soul_wars(given) {
     const chosen = tierKit({ tier: TIERS.includes(given.tier) ? given.tier : pick(TIERS) });
     return chosen && { draw: { kit: chosen.kit, profile: chosen.profile, band: chosen.band, emptySlots: ["cape"] }, adjust: noConsumables };

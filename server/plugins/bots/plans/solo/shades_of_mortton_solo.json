@@ -1,0 +1,18 @@
+{
+  "id": "shades_of_mortton_solo",
+  "name": "Shades of Mort'ton solo",
+  "description": "One player burns the shades of Mort'ton and opens the catacombs' chests: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "shades_of_mortton"
+    ]
+  },
+  "rows": [
+    {
+      "script": "shades_of_mortton",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

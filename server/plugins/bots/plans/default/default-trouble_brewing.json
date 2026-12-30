@@ -1,0 +1,43 @@
+{
+  "id": "default-trouble_brewing",
+  "name": "Trouble Brewing (default setup)",
+  "description": "A cook who has done the quests, with an axe in their hands and one dose against the jungle's poison, drunk before setting out: Honest Jimmy takes nobody who carries anything.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "trouble_brewing"
+    ]
+  },
+  "rows": [
+    {
+      "script": "trouble_brewing",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "cooking": 70,
+          "woodcutting": 80,
+          "firemaking": 70,
+          "fletching": 70,
+          "hunter": 60,
+          "agility": 70,
+          "hitpoints": 60,
+          "attack": 60
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Dragon axe"
+        ],
+        "inventory": [
+          [
+            "Superantipoison(1)",
+            1
+          ]
+        ],
+        "bank": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "default-golem_crafting",
+  "name": "Golem crafting (default setup)",
+  "description": "A crafter with a pickaxe on, and furs, tools and the jewellery for the way in the bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "golem_crafting"
+    ]
+  },
+  "rows": [
+    {
+      "script": "golem_crafting",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "crafting": 80,
+          "mining": 80,
+          "agility": 60
+        },
+        "equipment": [
+          "Rune pickaxe"
+        ],
+        "inventory": [],
+        "bank": [
+          [
+            "Chisel",
+            1
+          ],
+          [
+            "Hammer",
+            1
+          ],
+          [
+            "Necklace of passage(5)",
+            20
+          ],
+          [
+            "Ring of dueling(8)",
+            20
+          ],
+          [
+            "Moonlight antelope fur",
+            100
+          ],
+          [
+            "Dark kebbit fur",
+            200
+          ]
+        ]
+      }
+    }
+  ]
+}

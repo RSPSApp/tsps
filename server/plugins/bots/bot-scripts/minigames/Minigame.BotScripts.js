@@ -36,6 +36,8 @@ const Prayers = require("../pvp-fighter/Prayers.BotScripts");
 const { PROFILE_IDS, profileOf } = require("../pvp-fighter/Profiles.BotScripts");
 
 const WALK_RETRY_MS = 600;
+/** The scripts' clock is the game's: a tick is this long. */
+const TICK_MS = 600;
 
 function same(a, b) {
   return !!a && !!b && a.x === b.x && a.y === b.y && (a.z ?? 0) === (b.z ?? 0);
@@ -84,7 +86,7 @@ function travel(ctx, order) {
   if (memo.travel && same(memo.travel.to, tile)) return;
   const trip = { to: tile, done: false };
   memo.travel = trip;
-  Promise.resolve(ctx.sdk.client.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
+  Promise.resolve(ctx.sdk.client.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true, until: () => memo.travel !== trip }))
     .catch(() => null)
     .finally(() => { if (memo.travel === trip) memo.travel = null; });
 }
@@ -103,7 +105,6 @@ function useItem(ctx, order) {
 /** Carries out one order. Returns "stop" when the bot's game is over. */
 function perform(ctx, order, nowMs) {
   const S = ctx.sdk;
-  if (order.do !== "travel") ctx.minigame.travel = null;
   if (order.do !== "walk") ctx.minigame.walkingTo = null;
   switch (order.do) {
     case "wait":
@@ -165,7 +166,7 @@ function defineMinigameScript({ id, name, description, params = {}, play, activi
     id, name, description,
     params: {
       ...params,
-      // What the plan drew for its kit ({ profile, kit }), and its briefing (which players are the plan's bots, which instance).
+      // What the plan drew for its kit ({ profile, kit }), and its briefing (which players are the plan's bots).
       fighter: { type: "json", label: "Kit the plan drew", hidden: true, default: {} },
       briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
     },
@@ -179,7 +180,7 @@ function defineMinigameScript({ id, name, description, params = {}, play, activi
       start?.(ctx);
     },
     tick(ctx) {
-      const nowMs = ctx.nowMs ?? Date.now();
+      const nowMs = ctx.nowMs ?? ctx.sdk.client.read.tick() * TICK_MS;
       ctx.minigame = ctx.state.minigame;
       ctx.minigame.fought = false;
       const S = ctx.sdk;
@@ -189,6 +190,8 @@ function defineMinigameScript({ id, name, description, params = {}, play, activi
       const answer = play(ctx, nowMs);
       if (answer === "stop") return "stop";
       const orders = Array.isArray(answer) ? answer : [answer ?? { do: "wait" }];
+      // Its long walk is called off once it is about something else: it would pull the bot back from there.
+      if (!orders.some((order) => order?.do === "travel")) ctx.minigame.travel = null;
       for (const order of orders) {
         if (perform(ctx, order ?? { do: "wait" }, nowMs) === "stop") return "stop";
       }

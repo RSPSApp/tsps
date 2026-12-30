@@ -47,3 +47,14 @@ test("seaMap draws the open water in a box", async (t) => {
   assert.throws(() => s.sdk.client.queries.seaMap({ minX: 0, maxX: 512, minY: 0, maxY: 1 }), RangeError);
   refusesNotWhole((box) => s.sdk.client.queries.seaMap(box));
 });
+
+test("seaMap draws the open water in a box", async (t) => {
+  const s = await scenario(t, { at: [3069, 2987] });
+  const { seaMap } = s.sdk.client.queries;
+  const { minX, minY, rows } = s.sdk.client.queries.seaMap({ minX: 3050, maxX: 3079, minY: 2980, maxY: 2999 });
+  assert.equal(typeof seaMap, "function");
+  assert.deepEqual([minX, minY, rows.length, rows[0].length], [3050, 2980, 20, 30]);
+  assert.equal(rows[2995 - minY][3075 - minX], "~", "the sea off the landing");
+  assert.deepEqual(seaMap.call(s.sdk.client.queries, { minX: 3222, maxX: 3223, minY: 3218, maxY: 3218 }).rows, ["##"], "Lumbridge");
+  assert.throws(() => s.sdk.client.queries.seaMap({ minX: 0, maxX: 512, minY: 0, maxY: 1 }), RangeError);
+});

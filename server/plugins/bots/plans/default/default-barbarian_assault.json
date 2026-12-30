@@ -1,0 +1,44 @@
+{
+  "id": "default-barbarian_assault",
+  "name": "Barbarian Assault (default setup)",
+  "description": "Any role's kit: a bow for the attacker's called arrows, hides that take the Penance's hits, and room for the arena's supplies.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "barbarian_assault"
+    ]
+  },
+  "rows": [
+    {
+      "script": "barbarian_assault",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "attack": 80,
+          "strength": 80,
+          "defence": 80,
+          "hitpoints": 90,
+          "ranged": 90,
+          "prayer": 70,
+          "agility": 70
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Armadyl helmet",
+          "Armadyl chestplate",
+          "Armadyl chainskirt",
+          "Amulet of fury",
+          "Ava's accumulator",
+          "Barrows gloves",
+          "Pegasian boots",
+          "Magic shortbow (i)"
+        ],
+        "inventory": [],
+        "bank": []
+      }
+    }
+  ]
+}

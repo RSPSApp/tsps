@@ -1,0 +1,39 @@
+{
+  "id": "default-motherlode_mine",
+  "name": "Motherlode Mine (default setup)",
+  "description": "The levels and tools of a player who mines in the Motherlode Mine.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "motherlode_mine"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "motherlode_mine",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "mining": 75,
+          "smithing": 50,
+          "agility": 60,
+          "hitpoints": 50
+        },
+        "equipment": [
+          "Rune pickaxe"
+        ],
+        "inventory": [
+          "Hammer"
+        ]
+      }
+    }
+  ]
+}

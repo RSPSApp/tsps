@@ -1,0 +1,33 @@
+{
+  "id": "forestry-group",
+  "name": "Forestry group",
+  "description": "Woodcutters at the same willows, who take part together in every event that comes out of the trees.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "forestry"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 4,
+      "min": 2,
+      "max": 12
+    }
+  },
+  "rows": [
+    {
+      "script": "forestry",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 3088,
+        "y": 3238,
+        "z": 0
+      },
+      "prefix": "WoodBot"
+    }
+  ]
+}

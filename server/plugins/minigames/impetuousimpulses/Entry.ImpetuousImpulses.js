@@ -138,6 +138,7 @@ Object.assign(module.exports, {
   leaveAtField,
   portalOption,
   ENTRY_ATTRIBUTE,
+  HUNTER_LEVEL,
   DEFAULT_FIELD,
   _test: { init, enterCropCircle, fieldOf, moveToField, leaveAtField, portalOption },
 });

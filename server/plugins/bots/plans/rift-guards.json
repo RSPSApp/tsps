@@ -1,0 +1,33 @@
+{
+  "id": "rift-guards",
+  "name": "Guardians of the Rift team",
+  "description": "A team that guards the rift, game after game, with you when you come through the barrier.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "guardians_of_the_rift"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 4,
+      "min": 2,
+      "max": 12
+    }
+  },
+  "rows": [
+    {
+      "script": "guardians_of_the_rift",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 3615,
+        "y": 9478,
+        "z": 0
+      },
+      "prefix": "RiftBot"
+    }
+  ]
+}

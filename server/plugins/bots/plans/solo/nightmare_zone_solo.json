@@ -1,0 +1,18 @@
+{
+  "id": "nightmare_zone_solo",
+  "name": "Nightmare Zone solo",
+  "description": "One bot in its own dream at the Nightmare Zone: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "nightmare_zone"
+    ]
+  },
+  "rows": [
+    {
+      "script": "nightmare_zone",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

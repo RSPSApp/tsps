@@ -52,6 +52,7 @@ const TOOLS = [
 
 /** Script 6121: each tool's heat zone is centred here, 333 wide, narrowing with difficulty. */
 const ZONE_CENTRE = [832, 499, 166];
+const ZONE_WIDTH = { widest: 333, narrower: 167 / 130 };
 const MAX_TEMPERATURE = 1000;
 const MAX_COMPLETION = 1000;
 const DAMAGE = 5;
@@ -100,7 +101,7 @@ function stageTool(player, stage) {
 
 /** Script 6121: [start, start + range] is the tool's heat zone. */
 function heatZone(tool, difficulty) {
-  const range = 333 - Math.trunc((difficulty * 167) / 130);
+  const range = ZONE_WIDTH.widest - Math.trunc(difficulty * ZONE_WIDTH.narrower);
   const start = ZONE_CENTRE[tool] - Math.trunc(range / 2);
   return { start, end: start + range };
 }
@@ -339,6 +340,6 @@ module.exports = function attachTools(api) {
 };
 
 Object.assign(module.exports, {
-  TOOL, TOOLS, stageCount, stageOf, stageTool, heatZone, inZone, sweetSpotCount, planSweetSpots,
+  ZONE_CENTRE, ZONE_WIDTH, SCRIPT_SWEET_SPOT, SWEET_SPOT, TOOL, TOOLS, stageCount, stageOf, stageTool, heatZone, inZone, sweetSpotCount, planSweetSpots,
   resetPreform, due, MESSAGE, DAMAGE,
 });

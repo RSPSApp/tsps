@@ -74,3 +74,5 @@ function forget({ player }) {
 module.exports = attach;
 module.exports.openSelection = openSelection;
 module.exports.isOpen = (player) => open.has(player);
+module.exports.GROUP = GROUP;
+module.exports.CLICK = CLICK;

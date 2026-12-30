@@ -1,0 +1,18 @@
+{
+  "id": "mage_arena_solo",
+  "name": "Mage Arena solo",
+  "description": "One player plays Mage Arena I for a god cape and staff: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "mage_arena"
+    ]
+  },
+  "rows": [
+    {
+      "script": "mage_arena",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

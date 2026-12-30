@@ -1,0 +1,18 @@
+{
+  "id": "games_room_solo",
+  "name": "Games Room solo",
+  "description": "One player sits in the Runesquares room at Burthorpe and plays whoever comes: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "games_room"
+    ]
+  },
+  "rows": [
+    {
+      "script": "games_room",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

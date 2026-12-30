@@ -77,3 +77,7 @@ These need checking against live OSRS:
 ## Not done
 
 - Keg balancing against live: its rewards, energy and fall chance wait for a recording (above). The fall is rolled every tick from the first keg, about 7.5% a tick at full energy and 11% at 70%. In an agent check on 2026-12-16, a player walking between the kegs at full energy dropped the stack five times in about 70 ticks and never held more than two.
+
+## The bot
+
+The `warriors_guild` script (plan `warriors_guild_solo`) brings its rune set to life for tokens, goes in to the cyclopes with 200 of them, puts each new defender on and goes for the next, then shows Lorelai the rune defender and hunts the dragon defender in the basement (`until` stops it at either). It eats from the guild's bank and leaves outgrown defenders there. The rooms, doors and prices are `sdk.data.server.bossFight("Warriors' Guild")` (`Facts.WarriorsGuild.js`), exported from the content. The dummies, catapult, shot put and kegs are not played.

@@ -20,8 +20,8 @@ test("the briefing is a hidden json parameter the plan can change while the scri
   assert.equal(Scripts.describeParams(script, { briefing: { bots: ["a"] } }), "Default", "a hidden parameter is not listed");
   const ctx = { params: Scripts.resolveParams(script, {}) };
   const execution = { status: "running", live: { script, ctx } };
-  assert.equal(Scripts.applyLiveParams(execution, { briefing: { bots: ["x"], instance: 7 } }), true);
-  assert.deepEqual(ctx.params.briefing, { bots: ["x"], instance: 7 }, "the script reads the new briefing from ctx.params");
+  assert.equal(Scripts.applyLiveParams(execution, { briefing: { bots: ["x"] } }), true);
+  assert.deepEqual(ctx.params.briefing, { bots: ["x"] }, "the script reads the new briefing from ctx.params");
 });
 
 test("a script's client shows another player only on screen, and none of their private state", () => {

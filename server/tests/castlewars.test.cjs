@@ -577,6 +577,16 @@ test('Castle Wars deaths keep gear and supplies, drop flags but no bones; other 
   respawn(settle);
   assert.equal(settle.handled, true, 'and the player stays in the lobby');
 
+  // It ends on the very tick the death does: moved and off the team, with the area not processed yet.
+  const teamOf = island.getTeamId;
+  island.getTeamId = () => null;
+  const lastTick = { getArea: () => island.gameArea };
+  beforeDeath({ player: lastTick });
+  const sameTick = { player: lastTick, handled: false };
+  respawn(sameTick);
+  assert.equal(sameTick.handled, true, 'and stays there when the game ends on the tick of the respawn');
+  island.getTeamId = teamOf;
+
   // The same, through the real death task's tick 0: no bones in the lobby for a death begun in the game.
   const bonesBefore = bones.mock.callCount();
   const { player: midDeath } = victim(false);

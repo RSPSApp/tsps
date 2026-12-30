@@ -129,6 +129,12 @@ function build(coreApi) {
   };
 }
 
+/** His offers in the Exchange's order, each with its slot there and what it takes (null: any one impling) and gives. */
+function offers(coreApi) {
+  build(coreApi);
+  return OFFERS.map((key, index) => ({ slot: index * 3, pay: trades[key].pay ?? null, give: trades[key].give }));
+}
+
 function init(api) {
   core = api.core;
   build(core);
@@ -369,7 +375,7 @@ function registerElnock(api) {
 
 module.exports = registerElnock;
 Object.assign(module.exports, {
-  init, gift, trade, GIFT_ATTRIBUTE,
+  init, gift, trade, offers, GIFT_ATTRIBUTE, ELNOCK_NPC_ID, EXCHANGE_INTERFACE, SHOP_FRAME_UID, CONFIRM_UID, SELECTED_VARBIT,
   wheatCondition, dialogueAction, variant, onChoice,
   _test: {
     init, gift, trade, kitCondition, openExchange, selectOffer, confirmOffer, OFFERS, SELECTED_VARBIT,

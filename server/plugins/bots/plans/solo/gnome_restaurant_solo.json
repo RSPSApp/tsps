@@ -1,0 +1,18 @@
+{
+  "id": "gnome_restaurant_solo",
+  "name": "Gnome Restaurant solo",
+  "description": "One player delivers gnome dishes for Gianne jnr.: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "gnome_restaurant"
+    ]
+  },
+  "rows": [
+    {
+      "script": "gnome_restaurant",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

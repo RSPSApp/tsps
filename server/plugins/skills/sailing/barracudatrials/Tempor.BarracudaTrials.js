@@ -114,3 +114,7 @@ module.exports = attach;
 module.exports.mechanic = mechanic;
 module.exports.collect = collect;
 module.exports.deliver = deliver;
+module.exports.LOC_COLLECT = LOC_COLLECT;
+module.exports.LOC_DELIVER = LOC_DELIVER;
+/** Rum changes hands over so much water (docs/barracuda-trials.md: decks are used from 12 tiles away). */
+module.exports.REACH = 12;

@@ -915,7 +915,20 @@
       "covers": [
         "Minigames/Barbarian Assault"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/barbarian-assault.json",
+        "server/plugins/bots/plans/solo/barbarian_assault_solo.json",
+        "server/plugins/bots/plans/default/default-barbarian_assault.json"
+      ],
+      "tests": [
+        "server/tests/barbarian-assault-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Five bots won nine waves in a row and fought the Penance Queen (the run was ended there to load a later build)."
+      },
+      "notes": "It does not spend its Honour Points. The runner and bait fixes it needs are a content fix for a PR of their own."
     },
     {
       "id": "barrows",
@@ -941,30 +954,79 @@
       "covers": [
         "Minigames/Bounty Hunter"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (bounty-hunter.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless, six of each band: 1 to 6 paid target kills in each of five runs.",
+      "plans": [
+        "server/plugins/bots/plans/bounty-hunter.json",
+        "server/plugins/bots/plans/solo/bounty_hunter_solo.json",
+        "server/plugins/bots/plans/default/default-bounty_hunter.json"
+      ],
+      "tests": [
+        "server/tests/bounty-hunter-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "The group plan's bots in the crater: 44 were paid for a first target, one or two for a fifth."
+      }
     },
     {
       "id": "castle-wars",
       "covers": [
         "Minigames/Castle Wars"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (castle-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless, ten a side: scores up to 6-7 and every bot paid. A plan's bots play again after a game: the host starts a script that ended once more, with a new log.",
+      "plans": [
+        "server/plugins/bots/plans/castle-wars.json",
+        "server/plugins/bots/plans/solo/castle_wars_solo.json",
+        "server/plugins/bots/plans/default/default-castle_wars.json"
+      ],
+      "tests": [
+        "server/tests/castle-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "60 bots played a full twenty-minute game to a tie; those read afterwards held a Castle Wars ticket and queued again."
+      }
     },
     {
       "id": "clan-wars",
       "covers": [
         "Minigames/Clan Wars"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/clan-wars.json",
+        "server/plugins/bots/plans/solo/clan_wars_solo.json",
+        "server/plugins/bots/plans/default/default-clan_wars.json"
+      ],
+      "tests": [
+        "server/tests/clan-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Two teams of five fought six battles in a row, each told who won."
+      },
+      "notes": "Captains accept the terms as they stand (Last Team Standing on Plateau). Clan Wars pays no rewards."
     },
     {
       "id": "emir-s-arena-duel-arena",
       "covers": [
         "Minigames/Emir's Arena (Duel Arena)"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/pvp-arena.json",
+        "server/plugins/bots/plans/solo/pvp_arena_solo.json"
+      ],
+      "tests": [
+        "server/tests/pvp-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Five bots fought 10 to 13 ranked duels each, paid 12 Arena Reward Points for a defeat and 16 to 19 for a victory."
+      },
+      "notes": "Ranked 1v1 duels, which are what the arena pays for. The arena hands out the gear, so there is no kit. Unranked and legacy duels pay nothing and are not played."
     },
     {
       "id": "fortis-colosseum",
@@ -986,45 +1048,115 @@
       "covers": [
         "Minigames/Last Man Standing"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (last-man-standing.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless: casual with 4 and competitive with 24 to the last player; all 23 deaths in the competitive game were kills, 13 were paid points. High Stakes is not run: its entry fee is the players' own.",
+      "plans": [
+        "server/plugins/bots/plans/last-man-standing.json",
+        "server/plugins/bots/plans/solo/last_man_standing_solo.json",
+        "server/plugins/bots/plans/default/default-last_man_standing.json"
+      ],
+      "tests": [
+        "server/tests/last-man-standing-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "24 bots played a competitive game to the last one: the winner earned 8 points, the next two 7 and 4. All 24 then started the next game."
+      }
     },
     {
       "id": "mage-arena",
       "covers": [
         "Minigames/Mage Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mage_arena_solo.json",
+        "server/plugins/bots/plans/default/default-mage_arena.json"
+      ],
+      "tests": [
+        "server/tests/mage-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot beat Kolodion's five forms and took the Saradomin cape."
+      },
+      "notes": "An earlier version died of Kolodion's poison after it had finished; it now cures itself and heals first."
     },
     {
       "id": "nightmare-zone",
       "covers": [
         "Minigames/Nightmare Zone"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/nightmare_zone_solo.json",
+        "server/plugins/bots/plans/default/default-nightmare_zone.json"
+      ],
+      "tests": [
+        "server/tests/nightmare-zone-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge paid for a normal Rumble, fought in it for some 20 minutes, died there (safe) and stopped by Dominic at full health."
+      }
     },
     {
       "id": "pest-control",
       "covers": [
         "Minigames/Pest Control"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (pest-control.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/pest-control.json",
+        "server/plugins/bots/plans/solo/pest_control_solo.json",
+        "server/plugins/bots/plans/default/default-pest_control.json"
+      ],
+      "tests": [
+        "server/tests/pest-control-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "50 bots on the plan's two landers: a bot read afterwards had been paid 4 commendation points for its last win and held 16; one that had done too little got none."
+      },
+      "notes": "Headless, a full lander won 29 of 30 games. Five players, the fewest a lander leaves with, lose."
     },
     {
       "id": "soul-wars",
       "covers": [
         "Minigames/Soul Wars"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (soul-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "The content fix (Attack option, activity refills from captures) is commit dd2f7be34e, to go in its own PR. In three headless matches the inactivity bar put out 5 of 60 bots.",
+      "plans": [
+        "server/plugins/bots/plans/soul-wars.json",
+        "server/plugins/bots/plans/solo/soul_wars_solo.json",
+        "server/plugins/bots/plans/default/default-soul_wars.json"
+      ],
+      "tests": [
+        "server/tests/soul-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "20 bots played a full match to a draw, the one read afterwards was paid 13 Zeal, and they played on into the next."
+      }
     },
     {
       "id": "temple-trekking",
       "covers": [
         "Minigames/Temple Trekking"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/temple_trekking_solo.json",
+        "server/plugins/bots/plans/default/default-temple_trekking.json"
+      ],
+      "tests": [
+        "server/tests/temple-trekking-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot brought Fyiona Fray to the temple, was paid (\"You gain Mining tome x 1\") and set out again."
+      }
     },
     {
       "id": "tzhaar-fight-cave",
@@ -1052,7 +1184,20 @@
       "covers": [
         "Minigames/TzHaar Fight Pit"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tzhaar_fight_pit_solo.json",
+        "server/plugins/bots/plans/tzhaar-fight-pit.json",
+        "server/plugins/bots/plans/default/default-tzhaar_fight_pit.json"
+      ],
+      "tests": [
+        "server/tests/tzhaar-fight-pit-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "The group plan's four bots fought nine rounds, each with a winner."
+      },
+      "notes": "Needs two or more players: the group plan logs in four. Kits are the plan's (pvpKit, game fight_pit)."
     },
     {
       "id": "tzhaar-ket-rak-s-challenges",
@@ -1078,238 +1223,633 @@
       "covers": [
         "Minigames/Archery Competition"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/archery_competition_solo.json",
+        "server/plugins/bots/plans/default/default-archery_competition.json"
+      ],
+      "tests": [
+        "server/tests/archery-competition-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge shot 43 scored rounds in a row."
+      },
+      "notes": "It keeps its tickets; it does not spend them."
     },
     {
       "id": "brimhaven-agility-arena",
       "covers": [
         "Minigames/Brimhaven Agility Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/brimhaven_agility_arena_solo.json",
+        "server/plugins/bots/plans/default/default-brimhaven_agility_arena.json"
+      ],
+      "tests": [
+        "server/tests/brimhaven-agility-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge earned 34 tickets."
+      },
+      "notes": "At the default level it tags nearly every arrow (96 tickets of 98 in a long trace); at level 1 about 3 of 8."
     },
     {
       "id": "fishing-trawler",
       "covers": [
         "Minigames/Fishing Trawler"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/fishing_trawler_solo.json",
+        "server/plugins/bots/plans/default/default-fishing_trawler.json"
+      ],
+      "tests": [
+        "server/tests/fishing-trawler-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge helped for all 255 points and took its share of the catch from the net."
+      }
     },
     {
       "id": "forestry",
       "covers": [
         "Minigames/Forestry"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/forestry_solo.json",
+        "server/plugins/bots/plans/forestry-group.json",
+        "server/plugins/bots/plans/default/default-forestry.json"
+      ],
+      "tests": [
+        "server/tests/forestry-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Four bots at Draynor's willows played at least nine events together (ritual, sapling, pheasant), 305 to 394 Anima-infused bark each for those read."
+      }
     },
     {
       "id": "giants-foundry",
       "covers": [
         "Minigames/Giants' Foundry"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/giants_foundry_solo.json",
+        "server/plugins/bots/plans/default/default-giants_foundry.json"
+      ],
+      "tests": [
+        "server/tests/giants-foundry-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge handed in seven swords of quality 131 to 139."
+      }
     },
     {
       "id": "gnome-ball",
       "covers": [
         "Minigames/Gnome Ball"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gnome_ball_solo.json",
+        "server/plugins/bots/plans/default/default-gnome_ball.json"
+      ],
+      "tests": [
+        "server/tests/gnome-ball-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot won 30 games in a row."
+      }
     },
     {
       "id": "gnome-restaurant",
       "covers": [
         "Minigames/Gnome Restaurant"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gnome_restaurant_solo.json",
+        "server/plugins/bots/plans/default/default-gnome_restaurant.json"
+      ],
+      "tests": [
+        "server/tests/gnome-restaurant-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot made 12 deliveries."
+      }
     },
     {
       "id": "guardians-of-the-rift",
       "covers": [
         "Minigames/Guardians of the Rift"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/rift-guards.json",
+        "server/plugins/bots/plans/solo/guardians_of_the_rift_solo.json",
+        "server/plugins/bots/plans/default/default-guardians_of_the_rift.json"
+      ],
+      "tests": [
+        "server/tests/guardians-of-the-rift-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Four bots (rift-guards) closed the rift four games in a row, 256 to 363 elemental and 327 to 409 catalytic energy each, and took their rewards."
+      },
+      "notes": "Needs the Whisperer doorway fix (fix/whisperer-doorway-teleport): without it a trip to the Earth altar throws the player out. Alone it wins about half its games; the team won every trial."
     },
     {
       "id": "hallowed-sepulchre",
       "covers": [
         "Minigames/Hallowed Sepulchre"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/hallowed_sepulchre_solo.json",
+        "server/plugins/bots/plans/default/default-hallowed_sepulchre.json"
+      ],
+      "tests": [
+        "server/tests/hallowed-sepulchre-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Two plan bots from Lumbridge each cleared all five floors (at best 62, 64, 96, 155 and 277 ticks) and went in again."
+      },
+      "notes": "Needed a content fix: floor 4's north corridor of fire statues had no safe spots; its 40-tick cycle is now the recorded one (local 1000598). The bot does not loot the coffins on the way."
     },
     {
       "id": "impetuous-impulses",
       "covers": [
         "Minigames/Impetuous Impulses"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/impetuous_impulses_solo.json",
+        "server/plugins/bots/plans/default/default-impetuous_impulses.json"
+      ],
+      "tests": [
+        "server/tests/impetuous-impulses-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge banked two trips from Puro-Puro and traded for a jar generator."
+      }
     },
     {
       "id": "mage-training-arena",
       "covers": [
         "Minigames/Mage Training Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mage_training_arena_solo.json",
+        "server/plugins/bots/plans/default/default-mage_training_arena.json"
+      ],
+      "tests": [
+        "server/tests/mage-training-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made eight visits through all four rooms."
+      }
     },
     {
       "id": "mahogany-homes",
       "covers": [
         "Minigames/Mahogany Homes"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mahogany_homes_solo.json",
+        "server/plugins/bots/plans/default/default-mahogany_homes.json"
+      ],
+      "tests": [
+        "server/tests/mahogany-homes-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge finished ten contracts for 50 points."
+      }
     },
     {
       "id": "mastering-mixology",
       "covers": [
         "Minigames/Mastering Mixology"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mastering_mixology_solo.json",
+        "server/plugins/bots/plans/default/default-mastering_mixology.json"
+      ],
+      "tests": [
+        "server/tests/mastering-mixology-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge filled 31 boards of orders."
+      }
     },
     {
       "id": "motherlode-mine",
       "covers": [
         "Minigames/Motherlode Mine"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/motherlode_mine_solo.json",
+        "server/plugins/bots/plans/default/default-motherlode_mine.json"
+      ],
+      "tests": [
+        "server/tests/motherlode-mine-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Plan bots from Lumbridge mended the wheels and emptied the sack twice each."
+      },
+      "notes": "82 to 83 ores in 626 to 803 ticks in the test."
     },
     {
       "id": "pyramid-plunder",
       "covers": [
         "Minigames/Pyramid Plunder"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/pyramid_plunder_solo.json",
+        "server/plugins/bots/plans/default/default-pyramid_plunder.json"
+      ],
+      "tests": [
+        "server/tests/pyramid-plunder-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge played four rounds to room 8, 14 to 17 artefacts each."
+      },
+      "notes": "About one round in twenty ends in room 7 on unlucky locks. Before it restocked it died of poison and wounds within seven rounds (4 of 4 runs); since then no death in more than 50 runs of 15 rounds. Needs the content fix in fix/pyramid-plunder-time-up-crossing: without it a player whose time runs out on the trap can be stranded."
     },
     {
       "id": "rogues-den",
       "covers": [
         "Minigames/Rogues' Den"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/rogues_den_solo.json",
+        "server/plugins/bots/plans/default/default-rogues_den.json"
+      ],
+      "tests": [
+        "server/tests/rogues-den-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge went through the maze five times for three Rogue kits."
+      },
+      "notes": "All 20 runs of the test reach a safe; what the safe gives is its own roll (13 of 20 found something at 80 Thieving). Two runs at the entry levels, 50 and 50, reached it too. The mosaic and gear side rooms are not visited."
     },
     {
       "id": "sorceress-s-garden",
       "covers": [
         "Minigames/Sorceress's Garden"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/sorceress_s_garden_solo.json",
+        "server/plugins/bots/plans/default/default-sorceress_s_garden.json"
+      ],
+      "tests": [
+        "server/tests/sorceress-garden-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made four trips unseen."
+      },
+      "notes": "Every garden is picked unseen in the test; summer gives 15,000 Thieving XP in about 670 ticks on 5 of 5 seeds."
     },
     {
       "id": "stealing-artefacts",
       "covers": [
         "Minigames/Stealing artefacts"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/stealing_artefacts_solo.json",
+        "server/plugins/bots/plans/default/default-stealing_artefacts.json"
+      ],
+      "tests": [
+        "server/tests/stealing-artefacts-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge brought Captain Khaled six artefacts; the guards took about every other one."
+      },
+      "notes": "The guards take about every other artefact: the western houses' only street is a guard's post. A catch costs it another errand."
     },
     {
       "id": "the-gauntlet",
       "covers": [
         "Minigames/The Gauntlet"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gauntlet_solo.json",
+        "server/plugins/bots/plans/default/default-gauntlet.json"
+      ],
+      "tests": [
+        "server/tests/gauntlet-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot prepared (18 fish, armour, bow and staff) and beat the Crystalline Hunllef twice, the second in 11:48."
+      },
+      "notes": "Normal Gauntlet only. The Corrupted Gauntlet was tried and is not offered: 0 of 9 full runs and 1 of 4 fights with full attuned gear were won; it needs perfected weapons."
     },
     {
       "id": "the-mess",
       "covers": [
         "Minigames/The Mess"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/the_mess_solo.json",
+        "server/plugins/bots/plans/default/default-the_mess.json"
+      ],
+      "tests": [
+        "server/tests/the-mess-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot served 149 dishes."
+      }
     },
     {
       "id": "tithe-farm",
       "covers": [
         "Minigames/Tithe Farm"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tithe_farm_solo.json",
+        "server/plugins/bots/plans/default/default-tithe_farm.json"
+      ],
+      "tests": [
+        "server/tests/tithe-farm-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge filled a sack for 35 points."
+      },
+      "notes": "100 fruit in about 3023 ticks, 5 of 5 seeds. An earlier bot whose start tile fell inside Lumbridge Castle ended in the banquet hall of Recipe for Disaster and never got out; not looked into further."
     },
     {
       "id": "trouble-brewing",
       "covers": [
         "Minigames/Trouble Brewing"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/trouble_brewing_solo.json",
+        "server/plugins/bots/plans/trouble-brewing.json",
+        "server/plugins/bots/plans/default/default-trouble_brewing.json"
+      ],
+      "tests": [
+        "server/tests/trouble-brewing-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Four bots walked from Mos Le'Harmless's bank through the jungle. Three played a whole game: 4 to 6 brews poured, as many bottles collected, 84 to 156 pieces of eight. The fourth played the next one."
+      }
     },
     {
       "id": "vale-totems",
       "covers": [
         "Minigames/Vale Totems"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/vale_totems_solo.json",
+        "server/plugins/bots/plans/default/default-vale_totems.json"
+      ],
+      "tests": [
+        "server/tests/vale-totems-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge finished 33 totems."
+      }
     },
     {
       "id": "volcanic-mine",
       "covers": [
         "Minigames/Volcanic Mine"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/volcanic_mine_solo.json",
+        "server/plugins/bots/plans/default/default-volcanic_mine.json"
+      ],
+      "tests": [
+        "server/tests/volcanic-mine-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge played three games alone for 2,261, 1,657 and 1,668 points."
+      },
+      "notes": "Needs the boulder-lane fix (fix/volcanic-mine-boulder-lane): without it the lava beside the boulder cannot be hardened."
     },
     {
       "id": "warriors-guild",
       "covers": [
         "Minigames/Warriors' Guild"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/warriors_guild_solo.json",
+        "server/plugins/bots/plans/default/default-warriors_guild.json"
+      ],
+      "tests": [
+        "server/tests/warriors-guild-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot earned 200 tokens from animated armour, wore the bronze defender and went in again for the iron one."
+      },
+      "notes": "The whole ladder to the rune and dragon defenders is shown by the headless test; live only its first step."
     },
     {
       "id": "intelligence-gathering",
       "covers": [
         "Minigames/Intelligence Gathering"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/intelligence_gathering_solo.json",
+        "server/plugins/bots/plans/default/default-intelligence_gathering.json"
+      ],
+      "tests": [
+        "server/tests/intelligence-gathering-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge read the board, waited in the house by the Blast Mine, beat the gang boss and got a training manual from Captain Ginea for his papers."
+      }
     },
     {
       "id": "golem-crafting",
       "covers": [
         "Minigames/Golem crafting"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/golem_crafting_solo.json",
+        "server/plugins/bots/plans/default/default-golem_crafting.json"
+      ],
+      "tests": [
+        "server/tests/golem-crafting-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made 22 golems."
+      }
     },
     {
       "id": "barracuda-trials",
       "covers": [
         "Minigames/Barracuda Trials"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/barracuda_trials_solo.json",
+        "server/plugins/bots/plans/default/default-barracuda_trials.json"
+      ],
+      "tests": [
+        "server/tests/barracuda-trials-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge paid its fare, sailed the Tempor Tantrum and beat its Swordfish (1:13.80), Shark (2:16.80) and Marlin (3:40.20) ranks."
+      },
+      "notes": "Sails the Tempor Tantrum at every rank. The Jubbly Jive and the Gwenith Glide are not covered: their errands (toads, portals) and boat facilities are still to be added to the facts and the script."
     },
     {
       "id": "burthorpe-games-room",
       "covers": [
         "Minigames/Burthorpe Games Room"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/games_room_solo.json",
+        "server/plugins/bots/plans/games-room.json",
+        "server/plugins/bots/plans/default/default-games_room.json"
+      ],
+      "tests": [
+        "server/tests/games-room-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Two bots played seven full games of Runesquares; both read every result."
+      }
     },
     {
       "id": "rat-pits",
       "covers": [
         "Minigames/Rat Pits"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/rat_pits_solo.json",
+        "server/plugins/bots/plans/rat-pits.json",
+        "server/plugins/bots/plans/default/default-rat_pits.json"
+      ],
+      "tests": [
+        "server/tests/rat-pits-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "The pair plan played 22 matches for 100 coins each."
+      }
     },
     {
       "id": "shades-of-mort-ton",
       "covers": [
         "Minigames/Shades of Mort'ton"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/shades_of_mortton_solo.json",
+        "server/plugins/bots/plans/default/default-shades_of_mortton.json"
+      ],
+      "tests": [
+        "server/tests/shades-of-mortton-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot played five rounds: 45 remains burnt on the pyres and 38 chests opened."
+      },
+      "notes": "It plays the shades of the streets, not those of the catacombs and their better keys."
     },
     {
       "id": "tai-bwo-wannai-cleanup",
       "covers": [
         "Minigames/Tai Bwo Wannai Cleanup"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tai_bwo_wannai_cleanup_solo.json",
+        "server/plugins/bots/plans/default/default-tai_bwo_wannai_cleanup.json"
+      ],
+      "tests": [
+        "server/tests/tai-bwo-wannai-cleanup-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge cleared jungle, mended the fence and was paid nine trading sticks."
+      }
     },
     {
       "id": "tears-of-guthix",
       "covers": [
         "Minigames/Tears of Guthix"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tears_of_guthix_solo.json",
+        "server/plugins/bots/plans/default/default-tears_of_guthix.json"
+      ],
+      "tests": [
+        "server/tests/tears-of-guthix-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot was let in by Juna, collected its tears and was then sent away for the week."
+      },
+      "notes": "Once a week per player, as in the game. The default setup has the rope tied at the swamp's dark hole."
     },
     {
       "id": "blast-furnace",
       "covers": [
         "Minigames/Blast Furnace"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/blast_furnace_solo.json",
+        "server/plugins/bots/plans/default/default-blast_furnace.json"
+      ],
+      "tests": [
+        "server/tests/blast-furnace-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge took out 489 runite bars, banking between loads."
+      }
     },
     {
       "id": "chambers-of-xeric",

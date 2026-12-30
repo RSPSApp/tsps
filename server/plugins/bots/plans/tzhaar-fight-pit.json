@@ -1,0 +1,33 @@
+{
+  "id": "tzhaar-fight-pit",
+  "name": "TzHaar Fight Pit round",
+  "description": "Fighters who keep the TzHaar Fight Pit going: they wait in the waiting room, fight until one is left, and go again. You can join them there.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tzhaar_fight_pit"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 4,
+      "min": 2,
+      "max": 20
+    }
+  },
+  "rows": [
+    {
+      "script": "tzhaar_fight_pit",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 2399,
+        "y": 5178,
+        "z": 0
+      },
+      "prefix": "PitBot"
+    }
+  ]
+}

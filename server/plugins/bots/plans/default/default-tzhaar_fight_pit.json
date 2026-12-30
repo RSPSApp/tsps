@@ -1,0 +1,34 @@
+{
+  "id": "default-tzhaar_fight_pit",
+  "name": "TzHaar Fight Pit (default setup)",
+  "description": "A PvP kit of its tier, with food in the bank for the rounds after.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tzhaar_fight_pit"
+    ]
+  },
+  "rows": [
+    {
+      "script": "tzhaar_fight_pit",
+      "count": 1,
+      "params": {},
+      "setup": [
+        {
+          "pvpKit": {
+            "game": "fight_pit",
+            "tier": "$tier"
+          }
+        },
+        {
+          "bank": [
+            [
+              "Shark",
+              400
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

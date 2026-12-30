@@ -1,0 +1,70 @@
+{
+  "id": "default-warriors_guild",
+  "name": "Warriors' Guild (default setup)",
+  "description": "A fighter with a whip, a rune set to bring to life, and sharks in the bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "warriors_guild"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "warriors_guild",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "attack": 80,
+          "strength": 80,
+          "defence": 75,
+          "hitpoints": 80
+        },
+        "equipment": [
+          "Abyssal whip",
+          "Helm of neitiznot",
+          "Fighter torso",
+          "Rune platelegs",
+          "Dragon boots",
+          "Barrows gloves",
+          "Amulet of glory(4)"
+        ],
+        "inventory": [
+          "Rune full helm",
+          "Rune platebody",
+          "Rune platelegs",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ],
+        "bank": [
+          [
+            "Shark",
+            2000
+          ]
+        ]
+      }
+    }
+  ]
+}

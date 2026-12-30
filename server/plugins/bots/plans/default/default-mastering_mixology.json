@@ -1,0 +1,53 @@
+{
+  "id": "default-mastering_mixology",
+  "name": "Mastering Mixology (default setup)",
+  "description": "A herbalist with herbs for all three pastes in the bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "mastering_mixology"
+    ]
+  },
+  "rows": [
+    {
+      "script": "mastering_mixology",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "herblore": 85,
+          "agility": 60
+        },
+        "equipment": [],
+        "inventory": [
+          [
+            "Coins",
+            10000
+          ]
+        ],
+        "bank": [
+          [
+            "Harralander",
+            1500
+          ],
+          [
+            "Irit leaf",
+            1000
+          ],
+          [
+            "Avantoe",
+            1000
+          ]
+        ],
+        "varbits": {
+          "varlamore_visited": 1,
+          "vmq2_first_travel": 4,
+          "zeah_playerhasvisited": 1
+        }
+      }
+    }
+  ]
+}

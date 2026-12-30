@@ -65,3 +65,10 @@ the Sorceress's house give the empty beer glasses that sq'irkjuice is brewed int
 - Ours: moving away during the search, a teleport included, or a logout ends it with no glass.
 - Ours: with a full backpack the search ends with "You don't have enough inventory space." and
   no glass; neither source covers it.
+
+## Bots
+
+The `sorceress_s_garden` script (plan `sorceress_s_garden_solo`) plays the best garden its Thieving opens (or the one asked for). At the gate it waits until
+`Patrols.BotScripts.js` finds a way on which no elemental ever sees it, tick by tick from where each stands on its round, and follows it: 10 summer
+sq'irks, 5 glasses and 15,000 Thieving XP in about 670 ticks. It drinks stamina, because a player who runs dry half way stands where it did not plan to.
+What it knows is `Facts.SorceresssGarden.js`, read as `sdk.data.server.bossFight("Sorceress's Garden")`.

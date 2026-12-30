@@ -147,6 +147,7 @@ module.exports = function registerStatues(pluginApi) {
 
 Object.assign(module.exports, {
   CAPE_RECEIVED_ATTRIBUTE,
+  STATUES,
   _test: {
     STATUES,
     CAPE_RECEIVED_ATTRIBUTE,

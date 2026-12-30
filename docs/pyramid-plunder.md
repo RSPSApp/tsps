@@ -49,3 +49,10 @@ refusal and the sceptre with a full pack keep the wording in `Common.PyramidPlun
   artefact (https://oldschool.runescape.wiki/w/Sarcophagus_(Pyramid_Plunder)).
 - **Scarab trap damage:** the Grand Gold Chest's trap deals 1-4 damage
   (https://oldschool.runescape.wiki/w/Pyramid_Plunder), not a fixed amount.
+
+## Bots
+
+The `pyramid_plunder` script (plan `pyramid_plunder_solo`) tries the panels until one leads to the guardian mummy, hurries through the low rooms, empties
+the urns and the chest of the best two rooms its Thieving level opens, and banks the artefacts under Sophanem's temple, where it
+takes its supplies again. With 200 ticks left it goes on to the last room, which gives more; about one round in twenty still ends a room short, on unlucky locks. What it knows is
+`Facts.PyramidPlunder.js`, read as `sdk.data.server.bossFight("Pyramid Plunder")`.

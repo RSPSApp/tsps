@@ -184,6 +184,7 @@ function beginFight(sdk, state, foe, nowMs) {
   state.startPotions = [];
   state.biggestHit = 0;
   state.foeProtects = false;
+  state.prayerRefusals = {};
   state.hadFight = true;
 }
 

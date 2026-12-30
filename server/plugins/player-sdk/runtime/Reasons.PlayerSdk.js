@@ -482,6 +482,7 @@ const REASONS = Object.freeze({
   "data.cache.locType": "cache: a loc's type (name, options, size, multi-loc variants) as the client's cache holds it, which a client's Quest Helper hands the bridge",
   "data.cache.emotes": "cache: the emote tab's places, names and sprites, from the enums the tab's own client scripts read; a player picks an emote by its name or picture",
   "data.cache.varbitType": "cache: a varbit's bits in its varp as the client's cache holds them, which a client's Quest Helper hands the bridge",
+  "data.cache.isBankNote": "cache: the item definition marks a note; the bag shows it as one, and it has the name of what it stands for but none of its uses",
   "data.cache.items": "cache: item ids by their identifier name, from the cache dump",
   "data.cache.objects": "cache: map object ids by their identifier name, from the cache dump",
   "data.db.item": "db: an item's definition as the cache and the wiki give it (bonuses, slot, GE value, ranged ammunition, what an antifire or a poison cure does)",

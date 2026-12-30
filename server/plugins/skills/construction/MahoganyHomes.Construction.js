@@ -649,4 +649,4 @@ function attachMahoganyHomes(api) {
   for (const home of HOMES) api.onZoneExit(home.area, leaveHome);
 }
 
-Object.assign(module.exports, { attachMahoganyHomes, finishJob, openHomes, HOMES });
+Object.assign(module.exports, { attachMahoganyHomes, finishJob, openHomes, HOMES, TIERS });

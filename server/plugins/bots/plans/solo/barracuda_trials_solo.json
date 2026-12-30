@@ -1,0 +1,18 @@
+{
+  "id": "barracuda_trials_solo",
+  "name": "Barracuda Trials solo",
+  "description": "One bot sailing the Barracuda Trials: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "barracuda_trials"
+    ]
+  },
+  "rows": [
+    {
+      "script": "barracuda_trials",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

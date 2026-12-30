@@ -1,0 +1,76 @@
+{
+  "id": "default-shades_of_mortton",
+  "name": "Shades of Mort'ton (default setup)",
+  "description": "A fighter with pyre logs, a tinderbox and food, and more of them in the bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "shades_of_mortton"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "shades_of_mortton",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "attack": 75,
+          "strength": 75,
+          "defence": 70,
+          "hitpoints": 75,
+          "firemaking": 60,
+          "prayer": 50,
+          "agility": 60
+        },
+        "equipment": [
+          "Abyssal whip",
+          "Dragon defender",
+          "Helm of neitiznot",
+          "Fighter torso",
+          "Rune platelegs",
+          "Dragon boots",
+          "Barrows gloves",
+          "Amulet of glory(4)"
+        ],
+        "inventory": [
+          "Tinderbox",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Maple pyre logs",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ],
+        "bank": [
+          [
+            "Maple pyre logs",
+            500
+          ],
+          [
+            "Shark",
+            500
+          ]
+        ]
+      }
+    }
+  ]
+}

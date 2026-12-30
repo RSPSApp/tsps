@@ -4,7 +4,7 @@
 // - in the lobby it walks to the waiting-area barrier and clicks Pass (the game checks its total
 //   level, combat, the Nomad's demonstration and what it carries, as for anyone); it waits there;
 // - in the arena (an instance: its map tiles come from the client's region rebuild, getTemplateTile)
-//   its team is the soul_wars_team varbit. It takes bandages from its base's table, passes its
+//   its team is the soul_wars_team varbit. It takes bandages and potions from its base's tables, passes its
 //   base's barrier, and leaves a graveyard's sanctuary through its barrier after a death;
 // - it fights any enemy close by on the PvP engine, heals with bandages, picks up fragments, and
 //   else plays its role: `fragments` hunts Forgotten Souls and sacrifices the fragments at the
@@ -17,43 +17,30 @@
 
 const M = require("./Minigame.BotScripts");
 
-const LOBBY = [2180, 2828, 2230, 2870];
-const ARRIVE = { x: 2206, y: 2858, z: 0 };
-const WAITING = [2190, 2838, 2199, 2846];
-const WAITING_BARRIER = { x: 2199, y: 2842 };
+const ACTIVITY = "Soul Wars";
+/** The soul_wars_team varbit, and the holder ones: which team. */
 const TEAM = { 1: "blue", 2: "red" };
-const ENEMY = { blue: "red", red: "blue" };
 const TEAM_VALUE = { blue: 1, red: 2 };
-// The arena's map (template) tiles, as a player learns them.
-const BASES = {
-  blue: { barrier: [2140, 2911], inside: [2140, 2910], box: [2137, 2899, 2142, 2910] },
-  red: { barrier: [2279, 2919], inside: [2278, 2919], box: [2272, 2914, 2278, 2924] },
-};
-const OBELISK = [2206, 2911];
-const PLACES = [
-  { varbit: "soul_wars_obelisk_holder", zone: [2198, 2903, 2215, 2920] },
-  { varbit: "soul_wars_east_gy_holder", zone: [2246, 2916, 2262, 2934] },
-  { varbit: "soul_wars_west_gy_holder", zone: [2153, 2889, 2170, 2907] },
-];
-const SANCTUARIES = [
-  { respawn: [[2253, 2924], [2253, 2925], [2253, 2926]], barriers: [[2253, 2923], [2253, 2927]] },
-  { respawn: [[2162, 2897], [2162, 2898], [2162, 2899]], barriers: [[2162, 2896], [2162, 2900]] },
-];
-const AVATARS = { blue: /^Avatar of Creation$/i, red: /^Avatar of Destruction$/i };
-const SOULS = new Set([10534, 10535, 10536, 10537]);
-const ITEMS = { fragment: 25201, bandages: 25202 };
+const ENEMY = { blue: "red", red: "blue" };
 const ROLES = ["fragments", "capture", "attack"];
 const ENGAGE = 5;
 const FRAGMENTS_TO_CHARGE = 6;
 const ATTACK_BELOW = 50;
 const HEAL_BELOW = 0.5;
-const BANDAGES = 5;
+/** The activity bar (800 full, 3 less a tick) this low: a fight with a player does not fill it, a dose of its potion, a bandage or a soul does. */
+const ACTIVITY_LOW = 350;
 const DECIDE_MS = 1800;
+/** The walk to a table in its base. */
+const TAKE_MS = 5000;
 const HOLD_MS = 60 * 1000;
 const TALK_EVERY_MS = 3000;
-const GIVE_UP_MS = 20 * 1000;
-const MIN_PLAYERS = 20;
-const MIN_PLAYERS_FLOOR = 2;
+const GIVE_UP_MS = 30 * 1000;
+/** An attack click finds its own way this far; from further it walks there first. */
+const CLICK_REACH = 12;
+const SOUL_ROAMS = 4;
+const RESULT_LINES = 10;
+
+const factsOf = (sdk) => sdk.data.server.bossFight(ACTIVITY);
 
 function varbit(sdk, name) {
   const id = sdk.data.cache.varbit(name);
@@ -82,7 +69,7 @@ function where(ctx, here) {
 function locAt(ctx, tile, name, option) {
   const at = arenaTile(ctx, tile);
   const loc = ctx.sdk.client.read.getNearbyLocs({ radius: 20 })
-    .filter((found) => found.name === name && M.tileDistance(found, at) <= 2)
+    .filter((found) => name.test(found.name) && M.tileDistance(found, at) <= 2)
     .sort((a, b) => M.tileDistance(a, at) - M.tileDistance(b, at))[0];
   return loc ? { do: "object", id: loc.id, x: loc.x, y: loc.y, z: loc.z ?? 0, option } : { do: "travel", ...at, tolerance: 1 };
 }
@@ -98,11 +85,12 @@ function roleOf(ctx) {
 
 function hunt(ctx, here, map, nowMs) {
   const { sdk } = ctx;
+  const { fragment, obelisk, places, souls } = factsOf(sdk);
   const memo = ctx.minigame.memo;
-  const fragments = sdk.client.read.getInventory().filter((item) => item.id === ITEMS.fragment).reduce((sum, item) => sum + (item.count ?? item.amount ?? 1), 0);
+  const fragments = sdk.client.read.getInventory({ notes: false }).filter((item) => item.id === fragment).reduce((sum, item) => sum + (item.count ?? item.amount ?? 1), 0);
   if (fragments >= FRAGMENTS_TO_CHARGE) {
-    if (near(OBELISK, map, 4)) return locAt(ctx, OBELISK, "Soul Obelisk", "Sacrifice-fragments");
-    return { do: "travel", ...arenaTile(ctx, OBELISK), tolerance: 3 };
+    if (near(obelisk, map, 4)) return locAt(ctx, obelisk, /^Soul Obelisk$/, "Sacrifice-fragments");
+    return { do: "travel", ...arenaTile(ctx, obelisk), tolerance: 3 };
   }
   // A soul it cannot get at (across the water) is passed over for a while.
   if (memo.prey && nowMs - memo.prey.since > GIVE_UP_MS) {
@@ -110,32 +98,40 @@ function hunt(ctx, here, map, nowMs) {
     if (!now || now.hitpoints === memo.prey.hp) memo.skip = { index: memo.prey.index, until: nowMs + 2 * GIVE_UP_MS };
     memo.prey = null;
   }
-  const soul = sdk.client.read.getNearbyNpcs({ radius: 40 })
-    .filter((npc) => SOULS.has(npc.id) && npc.hitpoints > 0 && !(memo.skip?.index === npc.index && nowMs < memo.skip.until))
-    .sort((a, b) => M.tileDistance(here, a) - M.tileDistance(here, b))[0];
-  if (!soul) return capture(ctx, map);
-  if (memo.prey?.index !== soul.index) memo.prey = { index: soul.index, hp: soul.hitpoints, since: nowMs };
-  return { do: "attack", npc: soul.index };
+  const about = sdk.client.read.getNearbyNpcs({ radius: 40 })
+    .filter((npc) => souls.includes(npc.id) && npc.hitpoints > 0 && !(memo.skip?.index === npc.index && nowMs < memo.skip.until))
+    .sort((a, b) => M.tileDistance(here, a) - M.tileDistance(here, b));
+  const soul = about.find((npc) => npc.index === memo.prey?.index) ?? about[0];
+  if (!soul) return hold(ctx, map, places[0]);
+  if (memo.prey?.index !== soul.index) memo.prey = { index: soul.index, hp: soul.hitpoints, since: nowMs, x: soul.x, y: soul.y };
+  return M.tileDistance(here, soul) > CLICK_REACH ? { do: "travel", x: memo.prey.x, y: memo.prey.y, z: 0, tolerance: CLICK_REACH - SOUL_ROAMS } : { do: "attack", npc: soul.index };
 }
 
-function capture(ctx, map) {
-  const team = ctx.minigame.memo.team;
-  const place = PLACES.find((found) => varbit(ctx.sdk, found.varbit) !== TEAM_VALUE[team]) ?? PLACES[0];
+/** Stands somewhere in a place, to take it or keep it. */
+function hold(ctx, map, place) {
   const [x0, y0, x1, y1] = place.zone;
   if (map && map.x >= x0 && map.x <= x1 && map.y >= y0 && map.y <= y1) return { do: "wait" };
-  const memo = ctx.minigame.memo;
+  const { memo } = ctx.minigame;
   if (memo.post?.place !== place) memo.post = { place, tile: [M.randomInt(x0 + 2, x1 - 2), M.randomInt(y0 + 2, y1 - 2)] };
   return { do: "travel", ...arenaTile(ctx, memo.post.tile), tolerance: 2 };
 }
 
-function assault(ctx, here, map) {
+/** The first place its team does not hold; with all of them held it hunts, as standing by empties its activity bar. */
+function capture(ctx, here, map, nowMs) {
+  const { places } = factsOf(ctx.sdk);
+  const place = places.find((found) => varbit(ctx.sdk, found.holder) !== TEAM_VALUE[ctx.minigame.memo.team]);
+  return place ? hold(ctx, map, place) : hunt(ctx, here, map, nowMs);
+}
+
+function assault(ctx, here, map, nowMs) {
   const { sdk } = ctx;
   const enemy = ENEMY[ctx.minigame.memo.team];
   const widget = sdk.data.cache.component(`soul_wars_game:${enemy}_strength`);
   const strength = Number.parseInt(widget == null ? "" : sdk.client.read.getWidgetText(widget) ?? "", 10);
-  if (!(strength <= ATTACK_BELOW)) return capture(ctx, map);
-  const avatar = sdk.client.read.findNearbyNpc(AVATARS[enemy], { radius: 40 });
-  if (!avatar) return { do: "travel", ...arenaTile(ctx, BASES[enemy].inside), tolerance: 4 };
+  if (!(strength <= ATTACK_BELOW)) return capture(ctx, here, map, nowMs);
+  const avatar = sdk.client.read.getNearbyNpcs({ radius: 40 }).find((npc) => npc.name === factsOf(sdk).teams[enemy].avatar);
+  if (!avatar) return { do: "travel", ...arenaTile(ctx, factsOf(sdk).teams[enemy].avatarTile), tolerance: 4 };
+  if (M.tileDistance(here, avatar) > CLICK_REACH) return { do: "travel", ...arenaTile(ctx, factsOf(sdk).teams[enemy].avatarTile), tolerance: CLICK_REACH - SOUL_ROAMS };
   return { do: "attack", npc: avatar.index };
 }
 
@@ -148,32 +144,48 @@ function arena(ctx, here, nowMs) {
   if (!map) return { do: "wait" };
   const team = memo.team;
   // A sanctuary after a death: out through its nearest barrier (once the ghost's wait is over).
-  const sanctuary = SANCTUARIES.find((yard) => yard.respawn.some((tile) => same(tile, map)));
+  const { sanctuaries, teams, bandages, potions, supplies, fragment: fragmentId } = factsOf(sdk);
+  const sanctuary = sanctuaries.find((yard) => yard.respawn.some((tile) => same(tile, map)));
   if (sanctuary) {
     const barrier = sanctuary.barriers.reduce((best, tile) => (M.tileDistance(map, { x: tile[0], y: tile[1] }) < M.tileDistance(map, { x: best[0], y: best[1] }) ? tile : best));
     if (nowMs < (memo.passAt ?? 0)) return { do: "wait" };
     memo.passAt = nowMs + TALK_EVERY_MS;
-    return locAt(ctx, barrier, "Neutral Barrier", "Pass");
+    // Its name goes with the team that holds the graveyard.
+    return locAt(ctx, barrier, / Barrier$/, "Pass");
   }
-  const base = BASES[team];
+  const base = teams[team];
   const [x0, y0, x1, y1] = base.box;
   if (map.x >= x0 && map.x <= x1 && map.y >= y0 && map.y <= y1) {
-    // In its base: bandages from the table once a game, then out through its barrier.
-    const held = sdk.client.read.getInventory().filter((item) => item.id === ITEMS.bandages).length;
-    if (!memo.supplied && held < BANDAGES) {
-      const table = sdk.client.read.findNearbyLoc(/^Bandage table$/i, { radius: 12, option: `Take-${BANDAGES}` });
-      memo.supplied = true;
-      if (table) return { do: "object", id: table.id, x: table.x, y: table.y, z: table.z ?? 0, option: `Take-${BANDAGES}` };
+    // In its base: what it has run out of from the tables (asked once a visit), then out through its barrier.
+    memo.asked ??= [];
+    const has = (items) => sdk.client.read.getInventory({ notes: false }).some((item) => items.includes(item.id));
+    // On its way to a table.
+    if (memo.taking && nowMs < memo.taking.until && !has(memo.taking.items)) return { do: "wait" };
+    memo.taking = null;
+    const wanted = supplies.find(({ table, items }) => !memo.asked.includes(table) && !has(items));
+    if (wanted) {
+      memo.asked.push(wanted.table);
+      const option = `Take-${wanted.take}`;
+      const table = sdk.client.read.getNearbyLocs({ radius: 12 }).find((loc) => loc.name === wanted.table && (loc.options ?? []).includes(option));
+      if (!table) return { do: "wait" };
+      memo.taking = { items: wanted.items, until: nowMs + TAKE_MS };
+      return { do: "object", id: table.id, x: table.x, y: table.y, z: table.z ?? 0, option };
     }
     if (!same(base.inside, map)) return { do: "walk", ...arenaTile(ctx, base.inside), retryMs: 1800 };
     if (nowMs < (memo.passAt ?? 0)) return { do: "wait" };
     memo.passAt = nowMs + TALK_EVERY_MS;
-    return locAt(ctx, base.barrier, `${team[0].toUpperCase()}${team.slice(1)} Barrier`, "Pass");
+    return locAt(ctx, base.barrier, / Barrier$/, "Pass");
   }
+  memo.asked = null;
   const orders = [];
   const hp = S.client.read.hitpoints(self);
-  if (hp < S.client.read.maxLevel(self, "hitpoints") * HEAL_BELOW && sdk.client.read.getInventory().some((item) => item.id === ITEMS.bandages)) {
-    orders.push({ do: "item", item: ITEMS.bandages, option: "Heal" });
+  const idle = varbit(sdk, "soul_wars_activity_value") < ACTIVITY_LOW;
+  if (hp < S.client.read.maxLevel(self, "hitpoints") * (idle ? 1 : HEAL_BELOW) && sdk.client.read.getInventory({ notes: false }).some((item) => item.id === bandages)) {
+    orders.push({ do: "item", item: bandages, option: "Heal" });
+  } else if (idle) {
+    const dose = sdk.client.read.getInventory({ notes: false }).find((item) => potions.includes(item.id));
+    if (!dose) return hunt(ctx, here, map, nowMs);
+    orders.push({ do: "item", item: dose.id, option: "Drink" });
   }
   const foe = M.fightingWith(S, self);
   if (foe && S.client.read.isPlayer(foe)) return [...orders, { do: "fight", target: foe, holdMs: HOLD_MS }];
@@ -182,23 +194,25 @@ function arena(ctx, here, nowMs) {
     .sort((a, b) => M.tileDistance(here, S.client.read.location(a)) - M.tileDistance(here, S.client.read.location(b)))[0];
   if (enemy) return [...orders, { do: "fight", target: enemy, holdMs: HOLD_MS }];
   if (foe) return orders.length ? orders : { do: "wait" };
-  const fragment = sdk.client.read.getGroundItems({ radius: 8 }).find((item) => item.id === ITEMS.fragment);
+  const fragment = sdk.client.read.getGroundItems({ radius: 8 }).find((item) => item.id === fragmentId);
   if (fragment && !S.client.read.inventoryFull(self)) return [...orders, { do: "take", x: fragment.x, y: fragment.y, id: fragment.id }];
-  if (nowMs < (memo.decideAt ?? 0) && memo.last) return [...orders, memo.last];
+  const gone = memo.last?.npc != null && !sdk.client.read.getNearbyNpc(memo.last.npc);
+  if (nowMs < (memo.decideAt ?? 0) && memo.last && !gone) return [...orders, memo.last];
   memo.decideAt = nowMs + DECIDE_MS;
   const role = roleOf(ctx);
-  memo.last = role === "fragments" ? hunt(ctx, here, map, nowMs) : role === "attack" ? assault(ctx, here, map) : capture(ctx, map);
+  memo.last = role === "fragments" ? hunt(ctx, here, map, nowMs) : role === "attack" ? assault(ctx, here, map, nowMs) : capture(ctx, here, map, nowMs);
   return [...orders, memo.last];
 }
 
 /** The lobby: to the waiting-area barrier and Pass; then wait in the waiting area. */
 function lobby(ctx, here, nowMs) {
   const memo = ctx.minigame.memo;
-  if (M.inBox(here, WAITING, 0)) return { do: "wait" };
+  const { foyer, arrive, waiting, waitingBarrier: [bx, by] } = factsOf(ctx.sdk);
+  if (M.inBox(here, waiting, 0)) return { do: "wait" };
   if (M.answerDialog(ctx.sdk, ["No."])) return { do: "wait" };
-  if (!M.inBox(here, LOBBY, 0)) return { do: "travel", ...ARRIVE, tolerance: 3 };
-  if (M.tileDistance(here, { x: WAITING_BARRIER.x + 1, y: WAITING_BARRIER.y }) > 1) {
-    return { do: "travel", x: WAITING_BARRIER.x + 1, y: WAITING_BARRIER.y, z: 0, tolerance: 1 };
+  if (!M.inBox(here, foyer, 0)) return { do: "travel", x: arrive[0], y: arrive[1], z: 0, tolerance: 3 };
+  if (M.tileDistance(here, { x: bx + 1, y: by }) > 1) {
+    return { do: "travel", x: bx + 1, y: by, z: 0, tolerance: 1 };
   }
   if (nowMs < (memo.passAt ?? 0)) return { do: "wait" };
   memo.passAt = nowMs + TALK_EVERY_MS;
@@ -213,11 +227,17 @@ function play(ctx, nowMs) {
   if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
   const here = S.client.read.location(self);
   const team = TEAM[varbit(ctx.sdk, "soul_wars_team")];
-  if (team && ctx.params.briefing?.instance != null) {
-    if (!memo.played) Object.assign(memo, { played: true, team, supplied: false, last: null, post: null, prey: null });
+  if (team) {
+    if (!memo.played) Object.assign(memo, { played: true, team, asked: null, taking: null, last: null, post: null, prey: null });
     return arena(ctx, here, nowMs);
   }
   if (memo.played) {
+    const { rewarded, ending, removed } = factsOf(S);
+    const lines = S.client.read.getChat({ types: ["game"], limit: RESULT_LINES }).map(({ text }) => text ?? "");
+    const zeal = lines.filter((text) => text.startsWith(rewarded)).at(-1);
+    const end = lines.filter((text) => text.includes(ending.won) || text.includes(ending.draw) || text === removed).at(-1)?.replace(/<[^>]*>/g, "");
+    memo.games = (memo.games ?? 0) + 1;
+    ctx.log(`Game ${memo.games}, ${memo.team} team: ${end ?? "over"} ${zeal ?? "No Zeal."}`);
     if (ctx.params.again !== true) return "stop";
     memo.played = false;
   }
@@ -244,4 +264,4 @@ const soulWars = M.defineMinigameScript({
   play,
 });
 
-module.exports = { soulWars, WAITING, ARRIVE, MIN_PLAYERS, MIN_PLAYERS_FLOOR, _test: { play, roleOf } };
+module.exports = { soulWars, _test: { play, roleOf } };

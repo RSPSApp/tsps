@@ -1,0 +1,105 @@
+{
+  "id": "default-nightmare_zone",
+  "name": "Nightmare Zone (default setup)",
+  "description": "A melee fighter who has done the quests, with Dominic's fee, potions and food for a long dream, and a bank for the next ones.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "nightmare_zone"
+    ]
+  },
+  "rows": [
+    {
+      "script": "nightmare_zone",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "attack": 99,
+          "strength": 99,
+          "defence": 99,
+          "hitpoints": 99,
+          "prayer": 99
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Neitiznot faceguard",
+          "Amulet of torture",
+          "Bandos chestplate",
+          "Bandos tassets",
+          "Avernic defender",
+          "Primordial boots",
+          "Ferocious gloves",
+          "Ghrazi rapier"
+        ],
+        "inventory": [
+          [
+            "Coins",
+            50000
+          ],
+          "Super combat potion(4)",
+          "Extended super antifire(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Superantipoison(4)",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish",
+          "Anglerfish"
+        ],
+        "bank": [
+          [
+            "Coins",
+            500000
+          ],
+          [
+            "Super combat potion(4)",
+            50
+          ],
+          [
+            "Extended super antifire(4)",
+            50
+          ],
+          [
+            "Prayer potion(4)",
+            200
+          ],
+          [
+            "Superantipoison(4)",
+            20
+          ],
+          [
+            "Anglerfish",
+            1500
+          ]
+        ],
+        "attributes": {
+          "knight-waves:wave": 8
+        },
+        "varbits": {
+          "kr_knightwaves_state": 8
+        }
+      }
+    }
+  ]
+}

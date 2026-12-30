@@ -1,0 +1,18 @@
+{
+  "id": "fishing_trawler_solo",
+  "name": "Fishing Trawler solo",
+  "description": "One player sails on the trawler from Port Khazard: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "fishing_trawler"
+    ]
+  },
+  "rows": [
+    {
+      "script": "fishing_trawler",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

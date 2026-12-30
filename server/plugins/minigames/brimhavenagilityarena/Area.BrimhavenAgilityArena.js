@@ -371,3 +371,5 @@ module.exports.rollTrap = rollTrap;
 module.exports.startBlades = startBlades;
 module.exports.stopBlades = stopBlades;
 module.exports.tickBlades = tickBlades;
+module.exports.SAW = SAW;
+module.exports.SAW_PAIRS = SAW_PAIRS;

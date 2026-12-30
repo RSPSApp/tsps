@@ -36,3 +36,14 @@ test("sdk.data.item says whether an item can be traded", async (t) => {
   for (const id of [items.BURNT_FISH, items.BROKEN_PICKAXE]) assert.deepEqual([item(id).tradeable, item(id).onGrandExchange], [true, false], item(id).name);
   assert.equal(item(items.RUNE_PICKAXE).onGrandExchange, true);
 });
+
+test("the inventory with the bank notes left out: a note has the item's name and none of its uses", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], inventory: [["Spade", 1]] });
+  const { SPADE } = bot.sdk.data.items;
+  const note = bot.core.ItemDefinition.forId(SPADE).getNoteId();
+  bot.player.getInventory().add(new bot.core.Item(note, 5), false);
+  const ids = (options) => bot.sdk.client.read.getInventory(options).map(({ id }) => id);
+  assert.deepEqual(ids(), [SPADE, note]);
+  assert.deepEqual(ids({ notes: false }), [SPADE]);
+  assert.deepEqual([SPADE, note].map(bot.sdk.data.cache.isBankNote), [false, true]);
+});

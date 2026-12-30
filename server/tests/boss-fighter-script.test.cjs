@@ -12,7 +12,7 @@ const Phases = require("../plugins/bots/bot-scripts/boss-fighter/Phases.BotScrip
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
-const { BOSSES, bossTable, script } = require("../plugins/bots/bot-scripts/BossFighter.script");
+const { BOSSES, bossTable, script, teleportThere } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const scurrius = bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "scurrius");
 const Lair = require("../plugins/bosses/scurrius/Common.Scurrius");
@@ -875,4 +875,25 @@ test("a body that comes after the player: it runs on so that none of its swings 
   const to = runTile(newMemory(), boss, { ...chase, me: beside, reach: 10, ticks: 4, kite: 8 });
   assert.equal(runInto(to, { ...chase, me: beside, ticks: 4 }).struck, false, "it is out of its reach by then");
   assert.equal(runInto(beside, { ...chase, tick: 110, me: beside, ticks: 0 }).struck, true, "one overdue may swing on any tick");
+});
+
+test("a teleport whose first click did nothing is used again, one that was used up is not", async () => {
+  const teleport = { item: "Ring", option: "Teleport", pick: "The Scar", tile: { x: 2000, y: 6400 } };
+  const trip = async ({ refuses, usedUp = false }) => {
+    let clicks = 0, menu = false, amount = 2, arrives = Infinity, tick = 0;
+    const read = {
+      getPlayer: () => (tick >= arrives ? { x: 2001, y: 6400, z: 0 } : { x: 3164, y: 3487, z: 0 }),
+      getInventory: () => [{ slot: 4, name: "Ring", amount }],
+      getDialog: () => (menu ? { options: ["Elsewhere", "The Scar"] } : null),
+    };
+    const write = {
+      useItem: () => { if (++clicks <= refuses) return; if (usedUp) { amount--; arrives = tick + 8; } else menu = true; },
+      clickDialog: () => { menu = false; arrives = tick + 8; },
+    };
+    await teleportThere({ sdk: { client: { read, write, actions: { waitForTicks: async () => { tick++; } } } } }, { teleport: usedUp ? { ...teleport, pick: undefined } : teleport });
+    return { clicks, there: tick >= arrives };
+  };
+  assert.deepEqual(await trip({ refuses: 0 }), { clicks: 1, there: true });
+  assert.deepEqual(await trip({ refuses: 1 }), { clicks: 2, there: true });
+  assert.deepEqual(await trip({ refuses: 0, usedUp: true }), { clicks: 1, there: true });
 });

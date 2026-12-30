@@ -95,7 +95,8 @@ const CHEST_SHUTS_TICKS = 10;
 const CHEST_TRIES = 4;
 /** Nearer than this it walks; a teleport takes no longer than so many ticks. */
 const TELEPORT_FROM_TILES = 60;
-const TELEPORT_TICKS = 10;
+const TELEPORT_TICKS = 20;
+const TELEPORT_AGAIN_TICKS = 5;
 /** A bank and a boss can be the whole Wilderness apart. */
 const TRAVEL_TICKS = 2000;
 const WALK_TRIES = 3;
@@ -213,9 +214,12 @@ async function teleportThere({ sdk }, { teleport }) {
   const { read, write, actions } = sdk.client;
   const item = teleport && read.getInventory().find((held) => held.name === teleport.item);
   if (!item || near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES)) return;
-  write.useItem(item.slot, teleport.option);
+  let picked = false;
   for (let waited = 0; waited < TELEPORT_TICKS && !near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES); waited++) {
-    Fight.pickTeleport({ client: { read, write } }, { teleport });
+    // A click right after a login may do nothing. One that did leaves a menu, or uses up what it was on.
+    const [now] = read.getInventory().filter((held) => held.slot === item.slot);
+    if (!picked && waited % TELEPORT_AGAIN_TICKS === 0 && now?.name === item.name && now.amount === item.amount) write.useItem(item.slot, teleport.option);
+    picked = Fight.pickTeleport({ client: { read, write } }, { teleport }) || picked;
     await actions.waitForTicks(1);
   }
 }
@@ -663,4 +667,4 @@ const bossFighter = {
   },
 };
 
-module.exports = { script: bossFighter, BOSSES, bossTable };
+module.exports = { script: bossFighter, BOSSES, bossTable, teleportThere };

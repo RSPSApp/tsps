@@ -10,6 +10,10 @@ const { EquipmentRequirements } = require("../../src/main/typescript/elvarg/game
  * into it; with none worn: "You have nothing in your worn quiver to fill your Dizana's Quiver
  * with."
  *
+ * Live: the slot works while the quiver is worn or only carried. Wielding arrows or bolts with a
+ * blessing (or anything else that is neither) worn puts them into the quiver and leaves it worn;
+ * Swap moves the stored ammo into the ammo slot and the blessing into the backpack.
+ *
  * Cache (scripts 5023-5028 on the equipment tab's component 387:28): the slot shows varp 4142
  * (the item, -1 for none) and varp 4141 (the amount) while a quiver (param 1910) is worn or
  * carried. Empty, it offers Fill; filled, Quiver-Remove, Swap and Examine; the gameframe enables
@@ -31,7 +35,12 @@ const { takeInto } = require("./TakeInto");
 const VARP = { AMOUNT: 4141, ITEM: 4142 };
 const VARBIT_AMMO_SAVE = 9803;
 const PARAM_QUIVER = 1910;
-const SLOT_COMPONENT = { group: 387, child: 28 };
+/** The quiver slot on the equipment tab, the equipment stats screen and the bank's worn-items view (cache script 5023). */
+const SLOT_COMPONENTS = [
+  { group: 387, child: 28 },
+  { group: 84, child: 56 },
+  { group: 12, child: 119 },
+];
 const OP = { REMOVE: 1, FILL_OR_SWAP: 2, EXAMINE: 10 };
 const ATTRIBUTE = "dizanas-quiver";
 const CHARGE_META = "dizanas-quiver:charges";
@@ -55,6 +64,9 @@ const RANGED_STRENGTH = 11;
 const SUNFIRE_ATTACK = 10;
 const SUNFIRE_STRENGTH = 1;
 const COINS = 995;
+const QUIVER_AMMO_SOUND = 2244;
+const BLESS_ANIMATION = 645;
+const BLESS_SOUND = { id: 2655, delay: 15 };
 /** Settings > Gameplay > "Ammo-picking behaviour" (setting 305, `take_ammo_toggle`). */
 const AMMO_PICKUP_VARBIT = 5697;
 
@@ -171,6 +183,14 @@ function store(player, ammo) {
   pluginApi.getBonusManager().update(player);
 }
 
+/**
+ * The equipment screens redraw their stat lines on an equipment change. After a click only: a shot
+ * stores too, and must not announce a change of equipment.
+ */
+function redrawStats(player) {
+  player.getEquipment().refreshItems();
+}
+
 /** The equipment tab draws the slot from these; an empty quiver is -1, not item 0. */
 function sendSlot(player) {
   const ammo = stored(player);
@@ -195,14 +215,26 @@ function wornQuiver(player) {
   return wornQuiverItem(player) != null;
 }
 
+/** The quiver worn, else one in the backpack. */
+function heldQuiverItem(player) {
+  return wornQuiverItem(player)
+    ?? (player.getInventory().getItems?.() ?? []).find((item) => wornStageOf(item?.getId?.()))
+    ?? null;
+}
+
 /**
- * Arrows and bolts only: no javelins, atlatl darts or blessings (Wiki). Only what can be worn
- * in the ammo slot reaches here; whether a weapon can fire it is the weapon's business.
+ * Arrows and bolts only, the mith grapple among them: no javelins, atlatl darts or blessings (Wiki).
+ * Only what can be worn in the ammo slot reaches here; whether a weapon can fire it is the weapon's
+ * business.
  */
 function isArrowOrBolt(itemId) {
-  const name = core().ItemDefinition.forId(itemId)?.getName?.() ?? "";
-  if (/javelin|dart/i.test(name)) return false;
-  return /\barrows?\b|\bbolts?\b|bolt rack|\bbrutal\b/i.test(name);
+  if (isThrownAmmo(itemId)) return false;
+  return /\barrows?\b|\bbolts?\b|bolt rack|\bbrutal\b|\bgrapple\b/i.test(name(itemId));
+}
+
+/** Ammo-slot ammunition the quiver won't take (Wiki). */
+function isThrownAmmo(itemId) {
+  return /javelin|dart/i.test(name(itemId));
 }
 
 /**
@@ -254,76 +286,143 @@ function blessingProgress(item) {
   return Number.isFinite(saved) ? Math.max(0, Math.min(BLESSING_COST, Math.floor(saved))) : 0;
 }
 
+/** The box beside an item, its text also going to the chat (mesbox), as live shows the quiver's charge lines. */
+function itemBox(player, itemId, text, then = null) {
+  const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue, EndDialogue } = core();
+  const chain = new DialogueChainBuilder();
+  chain.add(new ItemStatementDialogue(0, itemId, text));
+  chain.add(then ? new ActionDialogue(1, { execute: then }) : new EndDialogue(1));
+  player.getDialogueManager().startDialogues(chain);
+}
+
+/** A prompt can sit open while the items change: only a quiver still held may be acted on. */
+function stillHeld(player, item) {
+  return [player.getInventory(), player.getEquipment()].some((container) => container.getItems().includes(item));
+}
+
+/** Whether the wearer may use the quiver at all: its own Ranged requirement. */
+function meetsQuiverLevel(player, quiverItem) {
+  return EquipmentRequirements.getUnmet(player, core().ItemDefinition.forId(quiverItem.getId())) == null;
+}
+
 function chargeWithSplinters(event) {
   const quiverItem = [event.usedItem, event.usedWithItem].find((item) => stageOf(item?.getId?.()));
   const other = quiverItem === event.usedItem ? event.usedWithItem : event.usedItem;
   if (!quiverItem || Number(other?.getId?.()) !== itemIdentifiers().SUNFIRE_SPLINTERS) return false;
   const { player } = event;
-  const stage = stageOf(quiverItem.getId());
-  if (stage === "blessed") {
-    player.sendMessage("Dizana's quiver is already fully charged.");
-    event.handled = true;
+  event.handled = true;
+  if (!meetsQuiverLevel(player, quiverItem)) {
+    player.sendMessage("You need 75 Ranged to use Dizana's quiver.");
     return true;
   }
   const left = MAX_CHARGES - itemCharges(quiverItem);
   if (left <= 0) {
-    player.sendMessage("Dizana's quiver is already fully charged.");
-    event.handled = true;
+    itemBox(player, quiverItem.getId(), "Dizana's quiver is already fully charged.");
     return true;
   }
-  const used = Math.min(left, other.getAmount());
-  player.getInventory().deleteNumber(itemIdentifiers().SUNFIRE_SPLINTERS, used);
+  const most = Math.min(left, other.getAmount());
+  player.setEnteredAmountAction({ execute: (count) => addCharges(player, quiverItem, count) });
+  player.getPacketSender().sendEnterAmountPrompt(`How many charges do you wish to add to Dizana's quiver? (0 - ${most.toLocaleString("en-US")})`);
+  return true;
+}
+
+function addCharges(player, quiverItem, wanted) {
+  const stage = stageOf(quiverItem.getId());
+  if (!stage || stage === "blessed" || !stillHeld(player, quiverItem)) return;
+  const splinters = itemIdentifiers().SUNFIRE_SPLINTERS;
+  const used = Math.min(Math.floor(Number(wanted) || 0), MAX_CHARGES - itemCharges(quiverItem), player.getInventory().getAmount(splinters));
+  if (used < 1) return;
+  player.getInventory().deleteNumber(splinters, used);
   setItemCharges(quiverItem, itemCharges(quiverItem) + used);
   quiverItem.setId(idFor("charged", isLocked(quiverItem.getId())));
   quiverItem.setMetaValue(BLESSING_META, Math.min(BLESSING_COST, blessingProgress(quiverItem) + used));
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
-  player.sendMessage(`You use ${used} Sunfire splinter${used === 1 ? "" : "s"} to charge Dizana's quiver. It now has ${itemCharges(quiverItem)} charges.`);
-  event.handled = true;
-  return true;
+  itemBox(player, quiverItem.getId(), `You use ${used.toLocaleString("en-US")} Sunfire splinter${used === 1 ? "" : "s"} to charge Dizana's quiver. It now has <col=ff0000>${itemCharges(quiverItem).toLocaleString("en-US")}</col> charges.`);
+}
+
+function canTakeSplinters(player, amount) {
+  const { Item } = core();
+  return !(amount > 0) || player.getInventory().getAddableAmount(new Item(itemIdentifiers().SUNFIRE_SPLINTERS, amount)) >= amount;
+}
+
+function refuseFullInventory(player) {
+  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core();
+  const chain = new DialogueChainBuilder();
+  chain.add(new StatementDialogue(0, "You don't have enough inventory space to do that."));
+  chain.add(new EndDialogue(1));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function uncharge({ player, item }) {
   if (stageOf(item?.getId?.()) !== "charged") return false;
-  const amount = itemCharges(item);
-  const inventory = player.getInventory();
-  if (amount > 0 && inventory.getAddableAmount(new (core().Item)(itemIdentifiers().SUNFIRE_SPLINTERS, amount)) < amount) {
-    player.sendMessage("You don't have enough inventory space to do that.");
+  if (!canTakeSplinters(player, itemCharges(item))) {
+    refuseFullInventory(player);
     return true;
   }
+  pluginApi.sendMultiChatboxPrompt(player, "Uncharge Dizana's Quiver?", "Yes.", () => removeCharges(player, item), "No.", () => {});
+  return true;
+}
+
+function removeCharges(player, item) {
+  if (stageOf(item.getId()) !== "charged" || !stillHeld(player, item)) return;
+  const amount = itemCharges(item);
+  if (!canTakeSplinters(player, amount)) {
+    refuseFullInventory(player);
+    return;
+  }
+  const inventory = player.getInventory();
   if (amount > 0) inventory.adds(itemIdentifiers().SUNFIRE_SPLINTERS, amount);
   item.setId(idFor("uncharged", isLocked(item.getId())));
   setItemCharges(item, 0);
   item.setMetaValue(BLESSING_META, undefined);
   inventory.refreshItems();
   player.getEquipment().refreshItems();
-  player.sendMessage(`You fully uncharge Dizana's Quiver, regaining ${amount} sunfire splinter${amount === 1 ? "" : "s"} in the process.`);
-  return true;
+  itemBox(player, item.getId(), `You fully uncharge Dizana's Quiver, regaining ${amount.toLocaleString("en-US")} sunfire splinter${amount === 1 ? "" : "s"} in the process.`);
+}
+
+function blessingCost(item) {
+  return Math.max(0, BLESSING_COST - blessingProgress(item));
+}
+
+function hasBlessingSplinters(player, item) {
+  return player.getInventory().getAmount(itemIdentifiers().SUNFIRE_SPLINTERS) >= blessingCost(item);
 }
 
 function blessAtShrine(event) {
   const { player, item } = event;
   if (!stageOf(item?.getId?.())) return false;
+  event.handled = true;
   if (stageOf(item.getId()) === "blessed") {
     player.sendMessage("Dizana's quiver is already blessed.");
-    event.handled = true;
     return true;
   }
-  const cost = Math.max(0, BLESSING_COST - blessingProgress(item));
-  if (player.getInventory().getAmount(itemIdentifiers().SUNFIRE_SPLINTERS) < cost) {
-    player.sendMessage(`You need ${cost.toLocaleString("en-US")} sunfire splinters to bless Dizana's quiver.`);
-    event.handled = true;
+  if (!hasBlessingSplinters(player, item)) {
+    itemBox(player, item.getId(), `The Shrine of Ralos doesn't respond to the ${name(item.getId())}. Sunfire splinters are required to bless Dizana's Quiver.`);
     return true;
   }
-  player.getInventory().deleteNumber(itemIdentifiers().SUNFIRE_SPLINTERS, cost);
-  const wasCharged = stageOf(item.getId()) === "charged";
+  itemBox(player, item.getId(), `Blessing Dizana's Quiver will cost ${blessingCost(item).toLocaleString("en-US")} sunfire splinters. Once blessed it will no longer need to be charged.`, () => askToBless(player, item));
+  return true;
+}
+
+function askToBless(player, item) {
+  pluginApi.sendMultiChatboxPrompt(player, "Bless Dizana's Quiver?<br>You will NOT be able to get your splinters back.",
+    "No.", () => {}, "Yes.", () => bless(player, item));
+}
+
+function bless(player, item) {
+  const stage = stageOf(item.getId());
+  if (!stage || stage === "blessed" || !stillHeld(player, item) || !hasBlessingSplinters(player, item)) return;
+  const { Animation } = core();
+  const before = name(item.getId());
+  player.getInventory().deleteNumber(itemIdentifiers().SUNFIRE_SPLINTERS, blessingCost(item));
   item.setId(idFor("blessed", isLocked(item.getId())));
   item.setMetaValue(BLESSING_META, BLESSING_COST);
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
-  player.sendMessage(`You bless Dizana's quiver${wasCharged ? "" : " (uncharged)"}, allowing it to not need charges.`);
-  event.handled = true;
-  return true;
+  player.performAnimation(new Animation(BLESS_ANIMATION));
+  player.getPacketSender().sendSound(BLESS_SOUND.id, 1, BLESS_SOUND.delay);
+  itemBox(player, item.getId(), `You bless ${before}, allowing it to not need charges.`);
 }
 
 /** The quiver's saving tier: the applied Ava's device, or content's ("dizanas-quiver:ava-recovery" { player, recovery }, a league). */
@@ -362,61 +461,69 @@ function fillCharges(event) {
   event.handled = true;
 }
 
-const QUIVER_AMMO_SOUND = 2244;
 
-function fillFromInventory(event) {
-  const { player } = event;
-  const quiverItem = [event.usedItem, event.usedWithItem].find((item) => wornStageOf(item?.getId?.()));
-  const other = quiverItem === event.usedItem ? event.usedWithItem : event.usedItem;
-  if (!quiverItem || !other || !(other.getId() > 0) || !(other.getAmount() > 0)) return false;
-  const { CacheDefinitions, ChatType, Equipment, Item } = core();
-  if (CacheDefinitions.getItem(other.getId())?.wearPos !== Equipment.AMMUNITION_SLOT) return false;
-  if (!isArrowOrBolt(other.getId())) {
-    player.sendMessage("Dizana's quiver can only hold arrows or bolts.");
-    event.handled = true;
-    return true;
-  }
-  if (restrictedAmmo(player, other)) {
-    event.handled = true;
-    return true;
-  }
+function ammoSound(player) {
+  player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
+}
+
+/**
+ * Moves `amount` of `id` from the backpack into the quiver; different ammo already there comes back out,
+ * into the slot the new ammo left when `fromSlot` names it.
+ */
+function moveIntoQuiver(player, id, amount, fromSlot = -1) {
+  const { ChatType, Item } = core();
   const inventory = player.getInventory();
   const ammo = stored(player);
-  const id = other.getId();
-  const amount = other.getAmount();
   if (ammo && ammo.id !== id) {
-    // Swap stored ammo into inventory, then store the used stack.
     const freesSlot = inventory.getAmount(id) === amount;
     const fits = inventory.contains(ammo.id) || !freesSlot
       ? inventory.getAddableAmount(new Item(ammo.id, ammo.amount)) >= ammo.amount
       : true;
     if (!fits) {
       player.sendMessage("You don't have enough inventory space to do that.");
-      event.handled = true;
-      return true;
+      return;
     }
+    const joins = inventory.contains(ammo.id);
     inventory.deleteNumber(id, amount);
-    inventory.adds(ammo.id, ammo.amount);
+    if (!joins && freesSlot && fromSlot >= 0 && inventory.setItem) inventory.setItem(fromSlot, new Item(ammo.id, ammo.amount));
+    else inventory.adds(ammo.id, ammo.amount);
     inventory.refreshItems();
     store(player, { id, amount });
-    player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
-    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
-    event.handled = true;
-    return true;
+    redrawStats(player);
+    ammoSound(player);
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You swap some ammo into Dizana's Quiver.");
+    return;
   }
-  const room = MAX_AMOUNT - (ammo?.amount ?? 0);
-  const moved = Math.min(amount, room);
+  const moved = Math.min(amount, MAX_AMOUNT - (ammo?.amount ?? 0));
   if (moved <= 0) {
     player.sendMessage("Your quiver cannot hold any more of that ammunition.");
-    event.handled = true;
-    return true;
+    return;
   }
   inventory.deleteNumber(id, moved);
   inventory.refreshItems();
   store(player, { id, amount: (ammo?.amount ?? 0) + moved });
-  player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
+  redrawStats(player);
+  ammoSound(player);
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
+}
+
+function fillFromInventory(event) {
+  const { player } = event;
+  const quiverItem = [event.usedItem, event.usedWithItem].find((item) => wornStageOf(item?.getId?.()));
+  const other = quiverItem === event.usedItem ? event.usedWithItem : event.usedItem;
+  if (!quiverItem || !other || !(other.getId() > 0) || !(other.getAmount() > 0)) return false;
+  const { CacheDefinitions, Equipment } = core();
+  if (CacheDefinitions.getItem(other.getId())?.wearPos !== Equipment.AMMUNITION_SLOT) return false;
   event.handled = true;
+  if (!isArrowOrBolt(other.getId())) {
+    player.sendMessage("Dizana's quiver can only hold arrows or bolts.");
+    return true;
+  }
+  if (!meetsQuiverLevel(player, quiverItem)) {
+    player.sendMessage("You need 75 Ranged to use Dizana's Quiver.");
+    return true;
+  }
+  if (!restrictedAmmo(player, other)) moveIntoQuiver(player, other.getId(), other.getAmount());
   return true;
 }
 
@@ -431,7 +538,7 @@ function checkQuiver({ player, item }) {
   if (!quiver || stageOf(quiver.getId()) !== "charged") return false;
   const charges = itemCharges(quiver);
   const pct = Math.floor((blessingProgress(quiver) * 100) / BLESSING_COST);
-  player.sendMessage(`Dizana's quiver has <col=ff0000>${charges.toLocaleString("en-US")} charges</col> remaining. It has made ${pct}% progress towards being blessed.`);
+  player.sendMessage(`Dizana's quiver has <col=ff3045>${charges.toLocaleString("en-US")} charges</col> remaining. It has made ${pct}% progress towards being blessed.`);
   return true;
 }
 
@@ -461,12 +568,12 @@ function name(itemId) {
 
 function fill(player) {
   const worn = wornAmmo(player);
-  if (!worn) {
-    // rsprox 238/04144.txt:23998, :24037 (and the Wiki): in red.
+  if (!worn || (!isArrowOrBolt(worn.getId()) && !isThrownAmmo(worn.getId()))) {
+    // rsprox 238/04144.txt:23998, :24037 (and the Wiki): in red. The same with a blessing worn.
     player.sendMessage("<col=ff3045>You have nothing in your worn quiver to fill your Dizana's Quiver with.");
     return;
   }
-  if (!isArrowOrBolt(worn.getId())) {
+  if (isThrownAmmo(worn.getId())) {
     player.sendMessage("Dizana's quiver can only hold arrows or bolts.");
     return;
   }
@@ -480,19 +587,24 @@ function fill(player) {
   const left = (ammo?.amount ?? 0) + worn.getAmount() - total;
   setWornAmmo(player, left > 0 ? { id: worn.getId(), amount: left } : null);
   store(player, { id: worn.getId(), amount: total });
+  ammoSound(player);
 }
 
 function swap(player) {
   const ammo = stored(player);
   const worn = wornAmmo(player);
-  if (worn && !isArrowOrBolt(worn.getId())) {
+  if (worn && isThrownAmmo(worn.getId())) {
     player.sendMessage("Dizana's quiver can only hold arrows or bolts.");
     return;
   }
-  if (restrictedAmmo(player, worn)) return;
+  // A blessing can't go into the quiver: it is taken off into the backpack instead.
+  const takenOff = worn != null && !isArrowOrBolt(worn.getId());
+  if (!takenOff && restrictedAmmo(player, worn)) return;
   if (ammo && !canWear(player, ammo)) return;
+  if (takenOff && !core().EquipPacketListener.unequip(player, core().Equipment.AMMUNITION_SLOT)) return;
   setWornAmmo(player, ammo);
-  store(player, worn ? { id: worn.getId(), amount: worn.getAmount() } : null);
+  store(player, worn && !takenOff ? { id: worn.getId(), amount: worn.getAmount() } : null);
+  ammoSound(player);
 }
 
 /**
@@ -527,13 +639,11 @@ function remove(player) {
   inventory.adds(ammo.id, moved);
   inventory.refreshItems();
   store(player, { id: ammo.id, amount: ammo.amount - moved });
+  ammoSound(player);
   return true;
 }
 
-/**
- * The worn slot's Remove: rsprox (238/04144.txt:23330, 237/01156.txt:880383, 234/03299.txt:388259)
- * follows it with this spam line. The item's own Empty isn't recorded, so it stays silent.
- */
+/** Quiver-Remove and the item's Empty: rsprox 238/04144.txt:23330, 237/01156.txt:880383, 234/03299.txt:388259. */
 function removeWorn(player) {
   if (remove(player)) player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, "You remove the ammo from Dizana's Quiver.");
 }
@@ -547,23 +657,28 @@ function slotClicked(event) {
   const op = Number(event.opId ?? event.action);
   if (event.groupId === QUIVER_INTERFACE && event.childId === QUIVER_COMPONENT.AMMO_SLOT) {
     event.handled = true;
-    if (op === OP.REMOVE) removeWorn(event.player);
+    if (op === OP.REMOVE) {
+      removeWorn(event.player);
+      redrawStats(event.player);
+    }
     return;
   }
-  if (event.groupId !== SLOT_COMPONENT.group || event.childId !== SLOT_COMPONENT.child) return;
+  if (!SLOT_COMPONENTS.some(({ group, child }) => event.groupId === group && event.childId === child)) return;
   event.handled = true;
   if (op === OP.REMOVE) removeWorn(event.player);
   else if (op === OP.FILL_OR_SWAP) (stored(event.player) ? swap : fill)(event.player);
-  else if (op === OP.EXAMINE) examine(event.player);
+  else if (op === OP.EXAMINE) return examine(event.player);
+  redrawStats(event.player);
 }
 
 /** The quiver item's "Empty": its ammo to the inventory. */
 function emptyQuiver({ player }) {
   if (!stored(player)) {
-    player.sendMessage("Your quiver is empty.");
+    player.sendMessage("Dizana's quiver is already empty.");
     return true;
   }
-  remove(player);
+  removeWorn(player);
+  redrawStats(player);
   return true;
 }
 
@@ -864,17 +979,28 @@ function pickupIntoQuiver(event) {
 }
 
 /**
- * Wielding arrows or bolts the worn quiver already holds adds them to its stack, unless the
- * ammo slot holds the same item (the equip stacks there), so the worn ammo stays on and the
- * same ammo never sits in both slots. The equip's own level checks have already passed; the
- * other can-equip rules (duels, F2P) are asked before the ammo moves.
+ * Wielding arrows or bolts goes into the quiver instead when:
+ *  - a quiver is held (worn or carried) and the ammo slot holds something that is neither, a blessing say:
+ *    that stays worn (live: rsprox 238/04147.txt:5674, 238/04148.txt:1135 with the quiver only carried);
+ *  - the worn quiver already holds that ammo and the ammo slot doesn't: it joins the stack.
+ * Below the quiver's Ranged level an occupied slot says so and the wield goes ahead (rsprox 237/01156.txt:20533 tick).
+ * The equip's own level checks have already passed; the other can-equip rules (duels, F2P) are asked
+ * before the ammo moves.
  */
 function wieldIntoQuiver(event) {
   const { player, slot, item } = event;
-  if (askingEquipRules || slot !== core().Equipment.AMMUNITION_SLOT || !wornQuiver(player)) return;
-  const ammo = stored(player);
+  if (askingEquipRules || event.unprompted || slot !== core().Equipment.AMMUNITION_SLOT) return;
+  const quiverItem = heldQuiverItem(player);
   const id = item?.getId?.() ?? -1;
-  if (!ammo || ammo.id !== id || wornAmmo(player)?.getId?.() === id) return;
+  const worn = wornAmmo(player);
+  if (!quiverItem || worn?.getId() === id || !isArrowOrBolt(id)) return;
+  const beside = worn != null && !isArrowOrBolt(worn.getId()) && !isThrownAmmo(worn.getId());
+  const joins = wornQuiver(player) && stored(player)?.id === id;
+  if (worn && !meetsQuiverLevel(player, quiverItem)) {
+    player.sendMessage("You need 75 Ranged to use Dizana's Quiver.");
+    return;
+  }
+  if (!beside && !joins) return;
   const plain = (stack) => Object.keys(stack.getMeta?.() ?? {}).length === 0
     && !stack.isPresetItem?.() && !stack.isUntradeable?.() && !stack.isUnbankable?.();
   if (!plain(item)) return;
@@ -890,15 +1016,7 @@ function wieldIntoQuiver(event) {
     askingEquipRules = false;
   }
   event.allow = false;
-  if (!allowed) return;
-  const moved = Math.min(inventory.getItems()[from].getAmount(), MAX_AMOUNT - ammo.amount);
-  if (moved <= 0) {
-    player.sendMessage("Your quiver cannot hold any more of that ammunition.");
-    return;
-  }
-  inventory.deleteAtSlot(from, moved, false);
-  inventory.refreshItems();
-  store(player, { id, amount: ammo.amount + moved });
+  if (allowed) moveIntoQuiver(player, id, item.getAmount(), from);
 }
 
 function login({ player }) {
@@ -958,5 +1076,5 @@ module.exports = {
   stored,
   firedAmmunition,
   slotClicked,
-  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, fillFromInventory, checkQuiver, avaRecovery, hasSunfire, quiverBonuses, spendCharge, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver, isArrowOrBolt, fillCharges },
+  _test: { stageOf, idFor, itemCharges, blessingProgress, chargeWithSplinters, uncharge, blessAtShrine, upgradeWithAva, fillFromInventory, checkQuiver, avaRecovery, hasSunfire, quiverBonuses, spendCharge, deathItemDrop, openQuiver, renderOpen, activeAmmoId, brokenIdFor, pickupIntoQuiver, wieldIntoQuiver, isArrowOrBolt, fillCharges, emptyQuiver },
 };

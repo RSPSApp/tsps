@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-30, branch fix/gaps18-beer-barrel: using a beer glass on the Barbarian Village longhall beer barrel now draws the barrels message and an \"Oi - That's ours!\" overhead, and the longhall's barbarians turn aggressive for a short window (Wiki Transcript:Barbarian); the window length and radius are ours, no recording settles them. Previously silent. Verified by server/tests/gaps18-beer-barrel.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/BarbarianBarrel.plugin.js",
+    "server/tests/gaps18-beer-barrel.test.cjs"
+  ]
+}

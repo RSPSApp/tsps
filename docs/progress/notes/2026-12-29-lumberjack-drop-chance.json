@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Temple Trekking",
-  "note": "2026-12-29: each undead lumberjack killed on the bridge event now has the Wiki's 25% chance to drop a missing lumberjack outfit piece (was a 1/3 roll), still capped at one piece per encounter with no duplicates. The lumberjack aspect is now wiki-verified. Verified by server/tests/temple-trekking.test.cjs through the real npc-drops roll handler (drop at a 24% roll, none at 26%, none once the encounter cap is spent); revert-checked against the old 1/3. Wiki-verified (Lumberjack outfit page); no RSProx capture of the rate.",
-  "implementedIn": [
-    "server/plugins/minigames/templetrekking/Bridge.TempleTrekking.js",
-    "server/tests/temple-trekking.test.cjs"
-  ]
-}

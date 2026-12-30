@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-29, branch fix/witch-warning: the warning shows as a box before the quest is started. Verified by server/tests/low-combat-start-warning.test.cjs; no rendered client was checked. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/low-combat-start-warning.test.cjs"
-  ]
-}

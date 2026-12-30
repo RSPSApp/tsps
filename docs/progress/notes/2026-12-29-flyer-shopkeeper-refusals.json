@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-29, branch fix/flyer-shopkeeper-refusals: showing the Al kharid flyer to Zeke, Louie Legs or Dommik now plays each merchant's expired-voucher refusal from the transcripts (\"So I see! Unfortunately, it seems to have expired yesterday! Nevermind.\"), instead of doing nothing; the flyer is not taken. Verified by server/tests/flyer-shopkeeper-refusals.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/AliLeafletDropper.plugin.js",
-    "server/tests/flyer-shopkeeper-refusals.test.cjs"
-  ]
-}

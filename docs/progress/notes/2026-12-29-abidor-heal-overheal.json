@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Temple Trekking",
-  "note": "2026-12-29: Abidor Crank's blessing now raises Hitpoints by 15 up to 15 above the base level, as the Wiki states (\"raise the player's Hitpoints by 15 (up to 15 levels above base level)\"); it previously capped the heal at base max level, wasting the overheal on a full-health player. The Defence boost (3 + floor(Defence/10), capped at 12) already matched the Wiki. The abidor aspect is now wiki-verified. Verified by server/tests/temple-trekking.test.cjs (full Hitpoints rise to base+15; Defence 60 boosted to 69); revert-checked. Wiki-verified (Abidor Crank page); no RSProx capture of the amounts.",
-  "implementedIn": [
-    "server/plugins/minigames/templetrekking/Samaritan.TempleTrekking.js",
-    "server/tests/temple-trekking.test.cjs"
-  ]
-}

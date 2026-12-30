@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Intelligence Gathering",
-  "note": "2026-12-29: gang meeting info notes (13394) now record the meeting slot they were taken for on the item; Read shows that recorded location with the transcript's \"Information was correct at the time of writing, but will go out of date.\" line, even after the meeting concludes; checking the board again deletes inventory notes that do not match the current meeting (banked notes kept) and hands out a note only when none for the current meeting is left in the pack. Previously there was no Read handler and the board deleted every note regardless. Deleting banked notes when no meeting is listed stays uncovered (this schedule always lists a next meeting). The gang-meeting-note aspect is now wiki-verified. Verified by server/tests/kourend-activities-native.test.cjs (note records its slot, a second Check in the same slot hands out no second note, reads back after the slot advances with the two sentences separated by a blank line, stale note replaced on re-check); revert-checked. Wiki-verified (Gang meeting info behaviour + transcript); no RSProx capture of the reading.",
-  "implementedIn": [
-    "server/plugins/world/IntelligenceGathering.plugin.js",
-    "server/tests/kourend-activities-native.test.cjs"
-  ]
-}

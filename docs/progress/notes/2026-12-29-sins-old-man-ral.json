@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Sins of the Father",
-  "note": "2026-12-29, branch fix/sins-of-the-father-old-man-ral-postquest: after Sins of the Father is complete, Old Man Ral (3772 at (3602, 3209, 0), multinpc form 15774) plays his own page's after-Sins talk (Transcript:Old Man Ral 'standard-dialogue-after-sins-of-the-father': 'Hello again!' / 'Hmph!', and 'Dead! That's what I know about the Myreque.' on the Myreque option) via a branch in Sins' selectVariant, instead of the trapdoor line ('Hey! I didn't say you could go down there!') the generic fallback played at every post-Darkness stage. Before the quest he still guards the trapdoor (control test). The after-Taste-of-Hope variant is selected by TasteOfHope's branch (separate PR); the Blood Moon tome-reclaim variant is not covered. Wiki transcript evidence only; the local capture database was grepped for 'Stupid Myreque' (the after-Taste sibling line) and contains none. One NPC branch only; the implement-dialogue-branches aspect stays unverified.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SinsOfTheFather.Quest.js",
-    "server/tests/sins-old-man-ral-postquest.test.cjs"
-  ]
-}

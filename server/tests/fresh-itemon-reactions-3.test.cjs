@@ -52,6 +52,12 @@ test("control: an unrelated item draws nothing from a Spirit Angler", async (t) 
   assert.ok(!lines.some((line) => line.includes("egg")), JSON.stringify(lines));
 });
 
+test("showing Tarik the Pharaoh's sceptre starts the argument, sceptre kept", async (t) => {
+  const { f, lines } = await useItem(t, 1781, 9050);
+  assert.ok(lines.some((line) => line.includes("What's my share?")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(9050), 1);
+});
+
 test("a damp egg offered to Taiman is politely refused and kept", async (t) => {
   const { f, lines } = await useItem(t, 10614, 25571);
   assert.ok(lines.some((line) => line.includes("Would you care for an egg")), JSON.stringify(lines));

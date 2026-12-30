@@ -136,6 +136,23 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
     connection.processTurnPackets();
   }
   const modal = (161 << 16) | 16;
+  // Dispatch captures the window at click time. Reopen the same group before the turn runs.
+  async function reopen(group, child, open) {
+    const packet = { type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: 1 };
+    const old = sender.getSubInterfaceAt(modal);
+    assert.equal(old.groupId, group);
+    await connection.dispatch([packet]);
+    sender.sendInterfaceRemoval();
+    open();
+    const fresh = sender.getSubInterfaceAt(modal);
+    assert.equal(fresh.groupId, group);
+    assert.notEqual(fresh, old);
+    connection.processTurnPackets();
+    assert.equal(sender.getSubInterfaceAt(modal), fresh, "queued reply must leave the new window open");
+    return packet;
+  }
+  await reopen(187, 3, () => click(p, "Set Destination"));
+  assert.equal(p.getAttribute("wilderness-obelisks:destination"), 1);
   const stale = () => {
     PM.emitInterfaceActionClick({ ...choice, handled: false });
     assert.equal(p.getAttribute("wilderness-obelisks:destination"), 1);
@@ -179,8 +196,109 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
   assert.equal(sender.getVarbit(12393), 0, "the choice ends busy");
   assert.equal(p.getAttribute("wilderness-obelisks:destination"), 2);
   assert.notEqual(p.getInterfaceId(), 187);
+  function cancelForce(player) {
+    const queue = player.getMovementQueue(), hold = queue.getBlockMovementGeneration();
+    const generation = player.getForceMovementGeneration();
+    const task = new core.ForceMovementTask(player, 3,
+      new core.ForceMovement(player.getLocation().clone(), new Location(1, 0, 0), 0, 150, 1, 819));
+    TaskManager.submit(task);
+    task.stop();
+    assert.equal(player.getForceMovement(), null);
+    assert.equal(queue.getBlockMovementGeneration(), hold);
+    assert.equal(player.getForceMovementGeneration(), generation + 1);
+  }
+  for (const type of ["dialogue_continue", "widget_action"]) {
+    const reply = (groupId, childId) => {
+      const widgetId = (groupId << 16) | childId;
+      return type === "dialogue_continue" ? { type, widgetId, childIndex: 1 }
+        : { type, widgetId, groupId, childId, buttonNum: 1, slot: 1 };
+    };
+    await t.test(type + " discards a claimed list choice after a cancelled force", async () => {
+      p.setAttribute("wilderness-obelisks:destination", 1);
+      click(p, "Set Destination");
+      assert.equal(p.getInterfaceId(), 187);
+      await connection.dispatch([reply(187, 3)]);
+      cancelForce(p);
+      connection.processTurnPackets();
+      assert.equal(p.getAttribute("wilderness-obelisks:destination"), 1);
+      click(p, "Set Destination");
+      await send(reply(187, 3));
+      assert.equal(p.getAttribute("wilderness-obelisks:destination"), 2);
+    });
+    for (const timing of ["before", "after"]) {
+      await t.test(type + " cancels house travel on a stopped force " + timing + " Enter", async () => {
+        const guest = actor("obelguest" + players.length), client = new ClientConnection(channel());
+        client.player = guest;
+        const start = guest.getLocation().clone(), queue = guest.getMovementQueue();
+        const warn = () => obelisks._test.activateOption({ player: guest, objectId: 31554 });
+        warn();
+        assert.equal(guest.getInterfaceId(), 475);
+        await client.dispatch([reply(475, 1)]);
+        if (timing === "before") cancelForce(guest);
+        client.processTurnPackets();
+        assert.equal(queue.isMovementBlocked(), timing === "after");
+        if (timing === "after") cancelForce(guest);
+        World.process(); World.process();
+        assert.ok(guest.getLocation().equals(start), "interrupted trip must not land");
+        assert.equal(queue.isMovementBlocked(), false);
+        warn();
+        await client.dispatch([reply(475, 1)]);
+        client.processTurnPackets();
+        assert.equal(queue.isMovementBlocked(), true);
+        World.process(); World.process();
+        assert.ok(!guest.getLocation().equals(start), "fresh trip lands");
+        assert.equal(queue.isMovementBlocked(), false);
+      });
+    }
+  }
+  const openWarning = () => obelisks._test.activateOption({ player: p, objectId: 31554 });
+  openWarning();
+  const enter = await reopen(475, 1, openWarning);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  await send({ ...enter });
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true, "fresh Enter starts the trip");
+  obelisks._test.resetActive();
   click(p, "Teleport to Destination"); assert.equal(obelisks._test.active.size, 1);
   assert.deepEqual(obelisks._test.active.get(0), { to: 1, chosen: true });
+  // World runs due tasks before removing players. Only the departing rider stays behind.
+  const rider = actor("obelrider");
+  const pad = new Location(3156, 3620, 0);
+  rider.setLocation(pad.clone());
+  p.setLocation(pad.clone());
+  for (let i = 0; i < 12; i++) TaskManager.process();
+  assert.equal(rider.getPacketSender().getVarbit(12393), 1);
+  rider.requestLogout();
+  assert.equal(rider.isLeavingWorld(), true);
+  assert.equal(rider.isLoggingOut(), false);
+  World.process();
+  assert.equal(rider.isRegistered(), false);
+  assert.ok(rider.getLocation().equals(pad), "the last tick must not move a departing rider");
+  assert.equal(rider.getPacketSender().getVarbit(12393), 0);
+  assert.ok(p.getLocation().getY() >= 3666 && p.getLocation().getY() <= 3668);
+  // A failed flush cancels the real shutdown after the plugin hooks have run.
+  const { Server } = require("../dist/Server");
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const exit = t.mock.method(process, "exit", () => {});
+  const flush = t.mock.method(GameConstants.PLAYER_PERSISTENCE, "refusedAtShutdown", async () => {
+    throw new Error("obelisk test flush failure");
+  });
+  p.setLocation(pad.clone());
+  assert.equal(obelisks._test.activate(p, 0, 1, true), true);
+  for (let i = 0; i < 11; i++) TaskManager.process();
+  assert.equal(sender.getVarbit(12393), 1);
+  await Server.gracefulShutdown("test");
+  flush.mock.restore();
+  assert.equal(exit.mock.callCount(), 0);
+  assert.equal(Server.isShuttingDown(), false);
+  assert.match(errors.pop(), /^\[shutdown\] Persistence failed.*obelisk test flush failure/);
+  assert.equal(sender.getVarbit(12393), 0);
+  assertStones();
+  assert.equal(obelisks._test.activate(p, 0, 1, true), true);
+  for (let i = 0; i < 13; i++) {
+    assert.ok(p.getLocation().equals(pad), "the previous activation must not land early");
+    TaskManager.process();
+  }
+  assert.ok(p.getLocation().getY() >= 3666 && p.getLocation().getY() <= 3668);
   PM.emitServerShutdown({}); started = false;
   assert.equal(obelisks._test.active.size, 0); assertStones();
 });

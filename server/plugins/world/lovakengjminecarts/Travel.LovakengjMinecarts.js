@@ -176,13 +176,19 @@ function openRideFade(player, out, scope) {
   return mount;
 }
 
-function unavailable(player) {
-  return !player.isRegistered() || player.isLoggingOut?.() || !Common.core.World.isPlayerSessionConnected(player)
-    || player.isDyingReturn?.() || player.getHitpoints() <= 0 || player.isTeleportingReturn() || player.getForceMovement?.();
+function leaving(player) {
+  return !player.isRegistered() || player.isLoggingOut?.() || !Common.core.World.isPlayerSessionConnected(player);
 }
 
-// f50eb361 t10003 pays on selection. Interrupted trips keep that payment (inferred):
-// never debit, refund or move a passenger from a stale callback after logout or death.
+function deadOrMoving(player) {
+  return player.isDyingReturn?.() || player.getHitpoints() <= 0 || player.isTeleportingReturn() || player.getForceMovement?.();
+}
+
+function unavailable(player) {
+  return leaving(player) || deadOrMoving(player);
+}
+
+// f50eb361 t10003 pays on selection. As on charter ships, land before logout or shutdown saves.
 function ride(player, from, to, owner = {}) {
   if (riding.has(player) || unavailable(player)) return false;
   if (from && from.key === to.key) {
@@ -230,21 +236,31 @@ function ride(player, from, to, owner = {}) {
 
   const task = new (class extends Task {
     constructor() { super(1, player, false); this.owner = owner; }
+    interrupted() {
+      return deadOrMoving(player) || starts !== player.getTeleportStarts?.()
+        || serial !== player.getTeleportSerial?.() || !isThere(player, { from: at });
+    }
+    land() {
+      releaseMovement();
+      at = Common.toLocation(to.arrive);
+      player.moveTo(at);
+      serial = player.getTeleportSerial?.();
+    }
+    landNow() {
+      if (tick < Common.data.travelTicks && !this.interrupted()) this.land();
+      this.stop();
+    }
     execute() {
-      if (unavailable(player) || starts !== player.getTeleportStarts?.()
-          || serial !== player.getTeleportSerial?.() || !isThere(player, { from: at })) return this.stop();
+      // A lost connection can leave the passenger in combat until logout is allowed.
+      if (leaving(player)) return this.landNow();
+      if (this.interrupted()) return this.stop();
       tick++;
       if (tick === 1 && holds(player, layers.black()) && sender.getVarbit(MINIMAP_STATE) === 0) {
         sender.sendVarbit(MINIMAP_STATE, MINIMAP_OFF);
         minimapOff = true;
       }
       if (tick === SOUND_TICK) sender.sendSoundEffect(CART_SOUND, 1, CART_DELAY, 127);
-      if (tick === Common.data.travelTicks) {
-        releaseMovement();
-        at = Common.toLocation(to.arrive);
-        player.moveTo(at);
-        serial = player.getTeleportSerial?.();
-      }
+      if (tick === Common.data.travelTicks) this.land();
       if (tick === RETURN_TICK) {
         restore();
         layers.lift(() => openRideFade(player, false, hud), false);
@@ -270,7 +286,7 @@ function ride(player, from, to, owner = {}) {
 
 function leave({ player }) {
   deferredMenus.delete(player);
-  riding.get(player)?.stop();
+  riding.get(player)?.landNow();
   endRefusal(player);
   const pending = pendingMenus.get(player);
   if (pending) retire(player, pending);

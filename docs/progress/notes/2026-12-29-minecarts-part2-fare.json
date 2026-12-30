@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Minecarts",
-  "note": "2026-12-29, Lovakengj takes the 20 coins at selection (rsprox.com f50eb36166894230abe631b280b972ee t10003) and checks the trip each tick. Cancellation keeps the fare by design. Tested in server/tests/lovakengj-minecart-menu.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, Lovakengj takes the 20 coins at selection (rsprox.com f50eb36166894230abe631b280b972ee t10003) and checks the trip each tick. Logout, a lost connection or shutdown lands a living passenger who has set off. Tested in server/tests/lovakengj-minecart-menu.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -36,7 +36,7 @@
       },
       {
         "id": "handle-world-state-edge-cases",
-        "notes": "Interrupted Lovakengj rides release their movement and fade. Before arrival we cancel without refund, after arrival we leave the destination in place. This is a local safety policy, including logout and a failed shutdown flush.",
+        "notes": "As on charter ships, logout, a lost connection or shutdown lands a living passenger once before restoring the screen, even if shutdown is called off. Death, teleportation, forced movement or displacement still interrupts the ride. An unpaid list closes without travel.",
         "removeUncovered": [
           "No qualifying capture used for interrupted menu choices. Pending rides and deferred menus after conductor conversations need their own interruption audit."
         ],

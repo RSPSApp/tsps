@@ -215,7 +215,7 @@ test('the real server startup event spawns all six missing conductors without ho
   assert.ok(spawned.every((npc) => npc.wanderRadius === 0 && npc.z === 0));
 });
 
-test('a closed connection held in combat never arrives after paying', () => {
+test('a paid passenger lands when combat delays logout after the connection closes', () => {
   const channel = new HeadlessBinaryChannel();
   const connection = new ClientConnection(channel);
   const player = new Player(new PlayerSession(channel));
@@ -233,7 +233,7 @@ test('a closed connection held in combat never arrives after paying', () => {
     assert.equal(player.readyToLeaveWorld(), false);
     assert.equal(player.isRegistered(), true);
     flush();
-    assert.deepEqual(at(player), [1519, 3732]);
+    assert.deepEqual(at(player), [1669, 3833]);
     assert.equal(player.getInventory().getAmount(995), 80);
     assert.equal(player.getMovementQueue().isMovementBlocked(), false);
     assert.equal(player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined);

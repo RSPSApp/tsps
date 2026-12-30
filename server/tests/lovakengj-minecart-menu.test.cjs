@@ -197,7 +197,6 @@ test("only the accepted selection pays, using the current fare and inventory", a
 });
 
 const exits = {
-  logout(p) { p.onLogout(); },
   death(p) { p.setHitpoints(0); p.appendDeath(); },
   cancelled(p) { h.core.TaskManager.cancelTasks(p); },
   same(p) { p.moveTo(p.getLocation().clone()); },
@@ -218,7 +217,6 @@ for (const kind of [...Object.keys(exits), "NORMAL", "ANCIENT", "ARCEUUS", "LUNA
       assert.equal(landed(p), offset >= 3);
       if (exits[kind]) exits[kind](p);
       else h.core.TeleportHandler.teleport(p, away(), h.core.TeleportType[kind], false);
-      if (kind === "logout") assert.equal(overlay(p), undefined);
       h.tick(f);
       assert.equal(overlay(p), undefined, "interrupted at +" + offset);
       h.ticks(f, 13);
@@ -234,17 +232,79 @@ for (const kind of [...Object.keys(exits), "NORMAL", "ANCIENT", "ARCEUUS", "LUNA
   });
 }
 
-test("a failed shutdown flush retires unpaid and paid trips at every step", async t => {
-  const { Server } = require("../dist/Server");
-  const saves = h.core.GameConstants.PLAYER_PERSISTENCE;
-  const exit = t.mock.method(process, "exit", () => {});
-  const flush = t.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("write failed"); });
-  for (let offset = -1; offset < 6; offset++) {
+for (const kind of ["logout", "lost connection", "lost connection in combat", "shutdown"]) {
+  for (const offset of [0, 1, 2, 3, 4, 5]) test(kind + " lands the passenger once at +" + offset, async t => {
+    const f = traveller(t, false, start), p = f.player, sender = p.getPacketSender();
+    const attacker = kind === "lost connection in combat" ? traveller(t, false, start).player : null;
+    await board(f);
+    const move = t.mock.method(p, "moveTo");
+    h.ticks(f, offset);
+    if (kind.startsWith("lost")) p.getSession().getChannel().readyState = 3;
+    if (kind === "lost connection in combat") {
+      p.getCombat().setUnderAttack(attacker);
+      assert.ok(p.inLogoutCombat());
+      h.tick(f);
+      assert.ok(landed(p));
+      assert.equal(overlay(p), undefined);
+      p.onLogout();
+    } else if (kind === "shutdown") h.PM.emitServerShutdown({ timestamp: Date.now() });
+    else p.onLogout();
+    assert.ok(landed(p));
+    assert.equal(overlay(p), undefined);
+    assert.equal(sender.getVarbit(6719), 0);
+    assert.equal(sender.getVarbit(BUSY), 0);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    h.ticks(f, 7);
+    assert.equal(move.mock.callCount(), 1);
+    assert.equal(p.getInventory().getAmount(COINS), 20);
+  });
+}
+
+test("shutdown lands before cleanup and leaves a newer fade and busy write alone", async t => {
+  const f = traveller(t, true, start), p = f.player, sender = p.getPacketSender();
+  await board(f);
+  h.tick(f);
+  const mount = sender.mountSubInterface(FADE, 174, 1);
+  sender.sendVarbit(BUSY, 1);
+  const write = sender.getBusyWrites();
+  const move = p.moveTo;
+  t.mock.method(p, "moveTo", function(to) {
+    assert.equal(sender.getVarbit(6719), 2);
+    return move.call(this, to);
+  });
+  h.PM.emitServerShutdown({ timestamp: Date.now() });
+  assert.ok(landed(p));
+  h.ticks(f, 7);
+  assert.equal(sender.getVarbit(6719), 0);
+  assert.equal(sender.getBusyWrites(), write);
+  assert.equal(overlay(p), mount);
+});
+
+for (const kind of ["death", "same", "displaced", "forced", "teleport"]) {
+  test("shutdown cannot resume a ride interrupted by " + kind, async t => {
+    const f = traveller(t, false, start), p = f.player;
+    await board(f);
+    if (kind === "teleport") h.core.TeleportHandler.teleport(p, away(), h.core.TeleportType.NORMAL, false);
+    else exits[kind](p);
+    const at = p.getLocation().clone();
+    h.PM.emitServerShutdown({ timestamp: Date.now() });
+    assert.ok(p.getLocation().equals(at));
+    assert.equal(overlay(p), undefined);
+  });
+}
+
+for (const offset of [-1, 0, 1, 2, 3, 4, 5]) {
+  test("a failed shutdown flush " + (offset < 0 ? "retires the unpaid list" : "lands once at +" + offset), async t => {
+    const { Server } = require("../dist/Server");
+    const saves = h.core.GameConstants.PLAYER_PERSISTENCE;
+    const exit = t.mock.method(process, "exit", () => {});
+    const flush = t.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("write failed"); });
     const f = traveller(t, false, start), p = f.player;
     if (offset < 0) await open(f, cart);
     else { await board(f); h.ticks(f, offset); }
+    const move = t.mock.method(p, "moveTo");
     await Server.gracefulShutdown("test");
-    assert.equal(flush.mock.callCount(), offset + 2);
+    assert.equal(flush.mock.callCount(), 1);
     assert.equal(exit.mock.callCount(), 0);
     assert.equal(Server.isShuttingDown(), false);
     assert.equal(overlay(p), undefined);
@@ -253,15 +313,16 @@ test("a failed shutdown flush retires unpaid and paid trips at every step", asyn
     assert.equal(p.getPacketSender().getVarbit(BUSY), 0);
     await select(f, pick(0));
     h.ticks(f, 7);
-    assert.equal(landed(p), offset >= 3);
+    assert.equal(landed(p), offset >= 0);
+    assert.equal(move.mock.callCount(), Number(offset >= 0 && offset < 3));
     assert.equal(p.getInventory().getAmount(COINS), offset < 0 ? 40 : 20);
     p.moveTo(new h.core.Location(...start));
     h.ticks(f, 2);
     await board(f);
     h.ticks(f, 7);
     assert.ok(landed(p));
-  }
-});
+  });
+}
 
 const fadeFrame = args => protocol.encodeWidgetOpenSub(FADE, 174, 1, { postScripts: [{ scriptId: 948, args }] });
 const clear = protocol.encodeWidgetRunScript(2249, [(303 << 16) | 1]);

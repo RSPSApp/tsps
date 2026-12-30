@@ -464,10 +464,11 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   }
 
   function gatekeeperVariant(stage) {
-    if (stage >= STAGE_COMPLETE) return GATEKEEPER_AFTER_VARIANT;
-    if (stage >= STAGE_TANGLEFOOT_DEFEATED) {
-      return "gatekeeper-near-the-entrance-to-the-tanglefoot-s-lair-attempting-to-enter-the-grove-after-defeating-tanglefoot";
-    }
+    // Talk-to: the market greeting from the defeat on (the completion recording
+    // 232/00424, ticks 18450-18452). The baby-Tanglefootii warning belongs to
+    // entering the grove, which the gap interaction plays instead (its
+    // lost-secateurs recovery is answered below).
+    if (stage >= STAGE_TANGLEFOOT_DEFEATED) return GATEKEEPER_AFTER_VARIANT;
     if (stage >= STAGE_STARTED) return "shady-grove";
     return null;
   }

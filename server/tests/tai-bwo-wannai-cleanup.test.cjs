@@ -1813,3 +1813,29 @@ test('malformed progress and event counters cannot unlock actions or force a rol
     assert.equal(varbit(p, 'eventchance'), 1);
   }
 });
+
+for (const reverse of [false, true]) {
+  test('a full bag must fit the whole skewer recipe, reverse=' + reverse, t => {
+    const { MAX_STACK_AMOUNT } = require('../dist/game/model/container/StackType');
+    const p = villager(t), inv = p.getInventory();
+    const spar = obj('thatching_spar_light'), tool = obj('machette'), sticks = obj('tbw_skewer_stick');
+    const spider = obj('village_spider_carcass');
+    const use = (a, b) => UseItemPacketListener.itemOnItem(p,
+      inv.getSlotForItemId(reverse ? b : a), inv.getSlotForItemId(reverse ? a : b));
+    for (const id of [spar, tool, spider]) inv.add(new Item(id, 1), false);
+    inv.add(new Item(sticks, MAX_STACK_AMOUNT - 4), false);
+    inv.add(new Item(core.ItemIdentifiers.LOGS, inv.getFreeSlots()), false);
+    assert.equal(inv.getFreeSlots(), 0);
+    use(spar, tool);
+    assert.equal(inv.getAmount(spar), 1);
+    assert.equal(inv.getAmount(sticks), MAX_STACK_AMOUNT - 4);
+    assert.ok(!p.messages.includes('You hack the spar into skewers.'));
+    use(sticks, spider);
+    assert.equal(inv.getAmount(obj('tbw_spider_on_stick_raw')), 1);
+    assert.equal(inv.getFreeSlots(), 0);
+    use(spar, tool);
+    assert.equal(inv.getAmount(sticks), MAX_STACK_AMOUNT);
+    assert.equal(inv.getAmount(spar), 0);
+    assert.equal(inv.getAmount(tool), 1);
+  });
+}

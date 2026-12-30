@@ -44,7 +44,7 @@ function recordingSender(calls) {
   const sender = new Proxy({}, {
     get: (_target, name) => (...args) => {
       if (name === "getSubInterfaceAt") return undefined;
-      if (name === "getInterruptibleInterfaceOpens") return 0;
+      if (["getInterruptibleInterfaceOpens", "getVarbit", "getBusyWrites"].includes(name)) return 0;
       calls.push([name, ...args]);
       return sender;
     },
@@ -131,6 +131,10 @@ function fakePlayer({ x = 2390, y = 3488, agility = 1, ranged = 1, items = {}, w
     xp,
     localNpcs: [],
     getLocalNpcs: () => p.localNpcs,
+    getMovementQueue: () => ({ isMovementBlocked: () => false, getBlockMovementGeneration: () => 0 }),
+    getTeleportStarts: () => 0,
+    getAnimationGeneration: () => animations.length,
+    isLeavingWorld: () => false,
     packets,
     animations,
     getPacketSender: () => sender,

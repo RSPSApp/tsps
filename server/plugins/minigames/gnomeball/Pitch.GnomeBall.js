@@ -41,6 +41,7 @@ const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 const BALLER_NAME = "Gnome baller";
 const WINGER_NAME = "Gnome winger";
+const BUSY = 12393;
 const GOAL_NAME = "Gnome goal";
 const GNOMEBALL = 751; // ItemIdentifiers.GNOMEBALL
 const PITCH = { minX: 2383, maxX: 2408, minY: 3481, maxY: 3496, plane: 0 };
@@ -222,7 +223,7 @@ function finishGateStep(player) {
 }
 
 function equipBall(player) {
-  delete sessions.get(player).shot;
+  finishShot(player, sessions.get(player));
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT,
     new core.Item(GNOMEBALL, 1).setMetaValue(IN_PLAY_BALL_META, true));
   player.getEquipment().refreshItems();
@@ -293,6 +294,7 @@ function endSession(player, { reward = false, shutdown = false } = {}) {
     player.getPacketSender().sendVarbit(SCORE_VARBIT, 0);
   }
   clearNpcBall(session);
+  finishShot(player, session);
   sessions.delete(player);
   clearCarriedBall(player);
   reclaimGameBalls(player);
@@ -357,6 +359,35 @@ function throwBall(player, goal, target = null, scored = false) {
   return Math.ceil(flight / 30);
 }
 
+// Both goals and the miss cut to the net on acceptance. Only a goal pans to the stands.
+function startShotCamera(sender, shot, goal) {
+  if (sender.getCameraState().mode !== "follow") return;
+  const snap = { rate: 100, rate2: 100 };
+  sender.sendCameraMoveTo(goal.getX() + 3, goal.getY(), 300, snap)
+    .sendCameraLookAt(goal.getX() - 4, goal.getY(), 250, snap);
+  shot.ownsCamera = sender.watchCamera();
+}
+
+function finishShot(player, session) {
+  const shot = session.shot;
+  delete session.shot;
+  if (shot?.ownsCamera?.()) player.getPacketSender().sendCameraReset();
+}
+
+function showGoal(player, shot) {
+  const pan = { rate: 10, rate2: 20 };
+  const sender = player.getPacketSender();
+  if (shot.ownsCamera?.()) {
+    sender.sendCameraMoveTo(2399, 3490, 300, pan).sendCameraLookAt(2397, 3493, 250, pan);
+    shot.ownsCamera = sender.watchCamera();
+  }
+  for (const npc of player.getLocalNpcs()) {
+    if (npc?.getRealId() === core.NpcIdentifiers.CHEERLEADER && inPitch(npc) && npc.isRegistered()) {
+      npc.forceChat("GOAL");
+    }
+  }
+}
+
 function shootGoal(event) {
   const { player } = event;
   const session = sessions.get(player);
@@ -364,30 +395,49 @@ function shootGoal(event) {
     player.sendMessage(NO_BALL_MESSAGE);
     return true;
   }
-  // The clicked shot wins over the ballers: no stun may swallow the throw.
+  const sender = player.getPacketSender();
+  const movement = player.getMovementQueue();
+  const present = staying(player);
+  if (session.shot || !present() || movement.isMovementBlocked() || sender.getVarbit(BUSY)
+    || player.isLeavingWorld() || player.getForceMovement?.()) return true;
   player.getTimers().cancel(core.TimerKey.STUN);
   const goal = tile(event.location.x, event.location.y, event.location.z);
   const distance = player.getLocation().getDistance(goal);
   const ranged = player.getSkillManager().getCurrentLevel(core.Skill.RANGED);
   const scored = random() < shotChance(distance, ranged);
-  clearCarriedBall(player);
-  const sender = player.getPacketSender();
   const opens = sender.getInterruptibleInterfaceOpens();
-  const present = staying(player);
-  const shot = {};
+  const hold = movement.getBlockMovementGeneration();
+  const starts = player.getTeleportStarts();
+  const busy = sender.getBusyWrites();
+  const animation = player.getAnimationGeneration();
+  const weapon = () => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+  const shot = { ball: weapon() };
   session.shot = shot;
-  // An intervening modal or prompt counts even when answered before our next tick.
-  const current = () => sessions.get(player) === session && session.shot === shot && inPitch(player)
-    && present() && player.isRegistered?.() !== false && player.getForceMovement?.() == null
-    && !player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT)
-    && sender.getInterruptibleInterfaceOpens() === opens;
+  // A prompt or hold can come and go before the next tick.
+  const current = () => {
+    if (sessions.get(player) !== session || session.shot !== shot) return false;
+    if (inPitch(player) && present() && player.isRegistered?.() !== false && !player.isLeavingWorld()
+      && player.getForceMovement?.() == null && !player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT)
+      && player.getTeleportStarts() === starts && movement.getBlockMovementGeneration() === hold
+      && sender.getBusyWrites() === busy && sender.getInterruptibleInterfaceOpens() === opens
+      && (!shot.ball || (shot.ball === weapon() && isCarryingGameBall(player)
+        && player.getAnimationGeneration() === animation))) return true;
+    if (shot.ball && shot.ball === weapon()) clearCarriedBall(player);
+    finishShot(player, session);
+    return false;
+  };
   sender.sendTypedMessage(core.ChatType.SPAM, THROW_MESSAGE);
+  startShotCamera(sender, shot, goal);
   later(1, () => {
+    delete shot.ball;
+    clearCarriedBall(player);
     const travelTicks = throwBall(player, goal, null, scored);
     later(travelTicks, () => {
-      delete session.shot;
-      if (scored) scoreGoal(player, session);
-      else sender.sendTypedMessage(core.ChatType.SPAM, MISS_MESSAGE);
+      if (scored) {
+        showGoal(player, shot);
+        scoreGoal(player, session);
+      } else sender.sendTypedMessage(core.ChatType.SPAM, MISS_MESSAGE);
+      later(4, () => finishShot(player, session), current);
     }, current);
   }, current);
   return true;
@@ -423,6 +473,7 @@ function passToWinger({ player, npc }) {
     player.sendMessage("You need a gnome ball to pass.");
     return true;
   }
+  if (session.shot) return true;
   if (!npc || !inPitch(player) || !inPitch(npc)) return true;
   if (sessionHoldingBall(npc)) {
     player.sendMessage("That gnome winger already has a ball in play.");
@@ -555,6 +606,7 @@ function createPitch() {
       const session = sessions.get(player);
       if (!session || !isCarryingGameBall(player)) return;
       // A just-clicked Shoot resolves before any baller may tackle.
+      if (session.shot?.ball) return;
       if (session.shotGrace > 0) {
         session.shotGrace--;
         return;

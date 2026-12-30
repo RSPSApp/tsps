@@ -191,6 +191,12 @@ export class PacketSender {
   // Last server-requested mode, not the client's unreported yaw/pitch or an
   // in-flight cinematic position. Controlled scenes cannot be suspended safely.
   private cameraState: CameraState = { mode: "follow" };
+  /** Every base camera write replaces the state, even between two controlled scenes. */
+  watchCamera(): () => boolean {
+    const current = this.cameraState;
+    return () => this.cameraState === current;
+  }
+
   getCameraState(): CameraState {
     return this.cameraState.mode === "target"
       ? { mode: "target", target: { ...this.cameraState.target } } : { ...this.cameraState };

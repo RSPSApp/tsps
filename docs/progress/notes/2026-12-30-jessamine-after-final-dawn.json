@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-30, branch fix/g17-after-talks-iz: Jessamine (12862) now plays her one-time after-completing talk (the strange pair poking around Cam Torum) once after The Final Dawn, tracked by quest.the_final_dawn.jessamine-met; generic selection played her standard talk instead. Wiki evidence (Transcript:Jessamine). Verified by server/tests/g17-after-talks-iz.test.cjs through real Talk-to dispatch (fresh standard talk, first post-quest talk is the one-time variant, second is standard again). Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/TheFinalDawn.Quest.js", "server/tests/g17-after-talks-iz.test.cjs"]
+}

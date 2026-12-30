@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-30, branch fix/g17-after-talks-iz: Jethick (town form 5312 -> 8974, West Ardougne) now greets the player as a friend (\"Good to see you friend.\") once he is back in town after the insurrection chapters; his town form is hidden during chapters 4-6, his Rehnison basement form (3983) keeps the resistance talks throughout, and the resistance talk plays before that. Wiki evidence (Transcript:Jethick). Verified by server/tests/g17-after-talks-iz.test.cjs through real Talk-to dispatch at chapter 2 (no mourners-gone talk), chapter 8 and completion (mourners-gone talk). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SongOfTheElves.Quest.js",
+    "server/tests/g17-after-talks-iz.test.cjs"
+  ]
+}

@@ -860,6 +860,13 @@ function pickpocket(event) {
   }
   const missing = requirementMessage(player, target);
   if (missing) {
+    // A quest-gated target with its own refusal (Wiki, every Fremennik citizen before the
+    // Trials): the overhead first, then the suspicious message, never the attempt.
+    if (target.questRefusal) {
+      npc.forceChat(target.questRefusal.line);
+      player.sendMessage(target.questRefusal.message);
+      return;
+    }
     player.sendMessage(missing);
     return;
   }

@@ -1,0 +1,469 @@
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodeWidgetOpenSub,
+  encodeSound, encodeVarbit, encodeVarp } = require("../dist/net/protocol/ClientProtocol");
+require("./helpers/clean-hook-log.cjs");
+
+before(async () => {
+  h.key = "twilights_promise";
+  await h.setup([[1696, 3141], [1437, 3171], [3281, 3413]], { definitions: true });
+});
+after(() => h.teardown());
+
+const FADE = (161 << 16) | 1, MAIN = (161 << 16) | 16;
+const widget = (groupId, childId, slot = -1) => ({ type: "widget_action", groupId, childId,
+  widgetId: (groupId << 16) | childId, buttonNum: 1, opId: 1, slot });
+async function send(f, packet) {
+  await f.connection.dispatch([packet]);
+  f.connection.processTurnPackets();
+}
+const pick = f => send(f, widget(874, 12, 1));
+const at = f => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+const ticksOf = (f, packet) => f.packets.filter(([, bytes]) => bytes.equals(packet)).map(([tick]) => tick - f.start);
+
+async function map(t, logical = false, distance = 1, approachOnly = false) {
+  const f = h.actor(t, { at: [1697, 3141 - distance, 0], items: [995], done: ["children_of_the_sun", "twilights_promise"] });
+  const { player } = f;
+  h.PM.emitCustomEvent("quetzal:unlock", { player });
+  const bird = h.spawn(f, 13355, [1696, 3141, 0]);
+  bird.getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 2);
+  if (logical) player.setPlayerBot(true);
+  f.s = player.getPacketSender();
+  const session = player.getSession(), post = session.sendClientPacket.bind(session);
+  f.packets = [];
+  session.sendClientPacket = packet => {
+    f.packets.push([f.tick, packet]);
+    return post(packet);
+  };
+  const clickType = bird.getCurrentDefinition(player).getActions().indexOf("Travel") + 1;
+  assert.ok(clickType);
+  await f.connection.dispatch([{ type: "npc_option", index: bird.getIndex(), clickType }]);
+  if (approachOnly) { f.connection.processTurnPackets(); return f; }
+  for (let i = 0; i < 12 && player.getInterfaceId() !== 874; i++) h.tick(f);
+  assert.equal(player.getInterfaceId(), 874);
+  h.tick(f);
+  assert.equal(f.s.getVarbit(12393), 1);
+  f.start = f.tick;
+  return f;
+}
+
+const blank = encodeWidgetSetText((174 << 16) | 4, "");
+const hide = encodeWidgetSetHidden((303 << 16) | 5, true);
+const clear = encodeWidgetRunScript(2249, [(303 << 16) | 1]);
+
+test("Renu sends the recorded message, fade and health display packets in order", async t => {
+  const f = await map(t);
+  await pick(f);
+  h.ticks(f, 7);
+  assert.deepEqual(at(f), [1437, 3171]);
+  for (const packet of [blank, hide, clear]) assert.deepEqual(ticksOf(f, packet), [0, 5]);
+  for (const packet of [encodeVarp(1683, -1), ...[6099, 6100, 12401].map(id => encodeVarbit(id, 0))]) {
+    assert.deepEqual(ticksOf(f, packet), [0]);
+  }
+  for (const [tick, from, to] of [[0, 255, 0], [5, 0, 255]]) {
+    const fade = encodeWidgetOpenSub(FADE, 174, 1, { postScripts: [{ scriptId: 948, args: [0, from, 0, to, 50] }] });
+    const order = [blank, fade, hide, clear].map(packet => f.packets.findIndex(([when, bytes]) => when === tick + f.start && bytes.equals(packet)));
+    assert.ok(order[0] >= 0 && order.slice(1).every((index, i) => index > order[i]));
+  }
+  assert.equal(f.s.getSubInterfaceAt(FADE) == null, true);
+});
+
+test("prior and replacement fades and boss bars keep their owners", async t => {
+  for (const step of [-1, 0, 3, 5]) for (const bar of [false, true]) {
+    const f = await map(t);
+    const { player, s } = f;
+    if (step >= 0) { await pick(f); h.ticks(f, step); }
+    let mount;
+    if (bar) h.PM.emitCustomEvent("boss-hud:show", { player, npcId: 123, current: 88, maximum: 99 });
+    else mount = s.mountSubInterface(FADE, 174, 1);
+    f.packets.length = 0;
+    if (step < 0) await pick(f);
+    h.ticks(f, 8);
+    if (bar) {
+      assert.deepEqual(ticksOf(f, hide), []);
+      assert.deepEqual(ticksOf(f, clear), []);
+      h.PM.emitCustomEvent("boss-hud:update", { player, current: 77 });
+      assert.equal(s.getVarbit(6099), 77);
+    } else {
+      assert.equal(s.getSubInterfaceAt(FADE), mount);
+      assert.deepEqual(ticksOf(f, blank), []);
+    }
+  }
+});
+
+const { Server } = require("../dist/Server");
+const { GameConstants } = require("../dist/game/GameConstants");
+const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
+async function stopCalledOff() {
+  const saves = GameConstants.PLAYER_PERSISTENCE, { refusedAtShutdown } = saves, { error } = console;
+  let refused = 0;
+  saves.refusedAtShutdown = async () => { refused++; throw new Error("test flush failure"); };
+  console.error = (...args) => { if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args); };
+  try { await Server.gracefulShutdown("test"); }
+  finally { saves.refusedAtShutdown = refusedAtShutdown; console.error = error; }
+  assert.deepEqual([refused, Server.isShuttingDown()], [1, false]);
+}
+
+const away = () => new h.core.Location(3222, 3218, 0);
+function exits() {
+  const cases = {
+    death: ({ player }) => { player.setHitpoints(0); player.appendDeath(); },
+    logout: ({ player }) => player.onLogout(),
+    sameTile: ({ player }) => player.moveTo(player.getLocation().clone()),
+    moved: ({ player }) => player.moveTo(away()),
+    forced: ({ player }) => h.core.TaskManager.submit(new h.core.ForceMovementTask(player, 5,
+      new h.core.ForceMovement(player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819))),
+    shutdown: stopCalledOff,
+  };
+  for (const [key, type] of Object.entries(h.core.TeleportType)) {
+    if (type instanceof h.core.TeleportType) cases[key] = ({ player }) => h.core.TeleportHandler.teleport(player, away(), type, false);
+  }
+  assert.ok(cases.ANCIENT && cases.PURO_PURO);
+  return cases;
+}
+
+function interruptions() {
+  const orb = h.core.CacheDefinitions.getComponentId("orbs:prayerbutton");
+  const actions = {
+    walk: f => send(f, { type: "move", worldX: 1698, worldY: 3140, modifierFlags: 0 }),
+    same: f => send(f, { type: "move", worldX: 1697, worldY: 3140, modifierFlags: 0 }),
+    escape: f => send(f, { type: "interface_close" }),
+    prayer: f => send(f, widget(541, 9)),
+    quick: f => send(f, widget(orb >>> 16, orb & 65535)),
+    emote: f => send(f, { type: "emote", index: 0 }),
+    bank: ({ player }) => { player.getBank(0).open(); return () => player.getInterfaceId() === 12; },
+    modal: ({ s }) => { s.sendSubInterface(MAIN, 94, 0); return () => s.isSubInterfaceOpen(94); },
+    creation: ({ s }) => {
+      s.sendCreationMenu(new CreationMenu("Make?", [882], { execute() {} }));
+      return () => s.getSubInterfaceAt((162 << 16) | 568)?.groupId === 270;
+    },
+  };
+  for (const amount of [false, true]) for (const answer of [false, true]) {
+    actions[(amount ? "amount" : "text") + (answer ? " answered" : " held")] = async f => {
+      let count = 0;
+      const action = { execute() { count++; } };
+      if (amount) { f.player.setEnteredAmountAction(action); f.s.sendEnterAmountPrompt("How many?"); }
+      else { f.player.setEnteredSyntaxAction(action); f.s.sendEnterInputPrompt("Name?"); }
+      if (answer) await send(f, amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "oak" });
+      return () => answer ? count === 1 : f.s.hasInputPrompt();
+    };
+  }
+  return actions;
+}
+
+test("a covered or interrupted map rejects even a same-turn stale destination", async t => {
+  for (const [name, interrupt] of Object.entries({ ...interruptions(), ...exits() })) {
+    const f = await map(t);
+    const kept = await interrupt(f);
+    await pick(f);
+    h.ticks(f, 14);
+    assert.equal(f.s.getVarbit(9950), 0, name);
+    assert.notEqual(f.player.getInterfaceId(), 874, name);
+    if (typeof kept === "function") assert.ok(kept(), name);
+    if (name !== "bank") assert.equal(f.s.getVarbit(12393), 0, name);
+  }
+});
+
+test("logical and mounted maps keep occupied Inventory usable and reject replacement maps", async t => {
+  for (const logical of [false, true]) for (const replace of [false, true]) {
+    const f = await map(t, logical, 3);
+    assert.equal(f.player.getInventory().get(0).getId(), 995);
+    await send(f, widget(161, 62, 0));
+    h.tick(f);
+    assert.equal(f.player.getInterfaceId(), 874);
+    if (replace) {
+      f.player.setInterfaceId(-1).setInterfaceId(874);
+      if (!logical) f.s.sendSubInterface(MAIN, 874, 0);
+    }
+    await pick(f);
+    h.ticks(f, 8);
+    assert.equal(f.s.getVarbit(9950), replace ? 0 : 2);
+    assert.equal(f.player.getInterfaceId(), replace ? 874 : -1);
+  }
+});
+
+for (const scenario of ["Travel with map open", "Travel with map closed", "reopen before processing"]) {
+  test("queued map pick cannot use a replacement after " + scenario, async t => {
+    const f = await map(t), { player, s, connection } = f;
+    const original = s.getSubInterfaceAt(MAIN);
+    assert.equal(original.groupId, 874);
+    const click = widget(874, 12, 1);
+    if (scenario === "reopen before processing") {
+      await connection.dispatch([click]);
+      h.PM.emitCustomEvent("quetzal:open", { player });
+    } else {
+      if (scenario === "Travel with map closed") {
+        await send(f, { type: "interface_close" });
+        assert.equal(s.getSubInterfaceAt(MAIN), undefined);
+      }
+      const bird = f.npcs[0];
+      const clickType = bird.getCurrentDefinition(player).getActions().indexOf("Travel") + 1;
+      assert.ok(clickType);
+      await connection.dispatch([{ type: "npc_option", index: bird.getIndex(), clickType }, click]);
+    }
+    connection.processTurnPackets();
+    assert.equal(s.getVarbit(9950), 0);
+    const replacement = s.getSubInterfaceAt(MAIN);
+    assert.equal(replacement.groupId, 874);
+    assert.notEqual(replacement, original);
+    h.ticks(f, 8);
+    assert.equal(s.getSubInterfaceAt(MAIN), replacement);
+    assert.equal(s.getVarbit(9950), 0);
+    assert.deepEqual(at(f), [1697, 3140]);
+    const wings = encodeSound(8501, { loops: 3, delay: 55 });
+    assert.deepEqual(ticksOf(f, wings), []);
+    assert.deepEqual(ticksOf(f, blank), []);
+    assert.deepEqual(ticksOf(f, encodeWidgetOpenSub(FADE, 174, 1,
+      { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] })), []);
+    await pick(f);
+    h.ticks(f, 8);
+    assert.equal(s.getVarbit(9950), 2);
+    assert.deepEqual(at(f), [1437, 3171]);
+    assert.deepEqual(ticksOf(f, wings), [8]);
+    assert.deepEqual(ticksOf(f, blank), [8, 13]);
+  });
+}
+
+test("the approach to Renu cannot open a map after an interruption", async t => {
+  for (const [name, interrupt] of Object.entries({ ...interruptions(), ...exits() })) {
+    const f = await map(t, false, 5, true);
+    await interrupt(f);
+    h.ticks(f, 16);
+    assert.notEqual(f.player.getInterfaceId(), 874, name);
+    assert.equal(f.s.isSubInterfaceOpen(874), false, name);
+  }
+});
+
+async function primio(t, distance) {
+  const f = h.actor(t, { at: [3277, 3411 - distance, 0], done: ["children_of_the_sun"] });
+  f.s = f.player.getPacketSender();
+  for (const [name, value] of [["vmq2_first_travel", 4], ["varlamore_visited", 1]]) {
+    f.s.sendVarbit(h.core.CacheDefinitions.getVarbitId(name), value);
+  }
+  const bird = h.spawn(f, 13371, [3277, 3411, 0]);
+  bird.getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 2);
+  assert.equal(bird.getCurrentDefinition(f.player).getActions()[0], "Travel");
+  await send(f, { type: "npc_option", index: bird.getIndex(), clickType: 1 });
+  return f;
+}
+
+test("interrupted approaches to Primio cannot start direct flights", async t => {
+  for (const [name, interrupt] of Object.entries({ ...interruptions(), ...exits() })) {
+    const f = await primio(t, 5);
+    await interrupt(f);
+    h.ticks(f, 16);
+    assert.notDeepEqual(at(f), [1700, 3141], name);
+    assert.equal(f.calls.some(call => call.name === "sendSoundEffect" && call.args[0] === 8501), false, name);
+  }
+});
+
+test("Regulus cannot depart from a stale final line", async t => {
+  for (const [name, interrupt] of Object.entries({ ...interruptions(), ...exits() })) {
+    const f = h.actor(t, { at: [3281, 3412, 0], done: ["children_of_the_sun"] });
+    f.s = f.player.getPacketSender();
+    f.s.sendVarbit(h.core.CacheDefinitions.getVarbitId("vmq2_first_travel"), 4);
+    f.s.sendVarbit(h.core.CacheDefinitions.getVarbitId("varlamore_visited"), 1);
+    await h.talk(f, h.spawn(f, 13370, [3281, 3413, 0]));
+    await h.continueLine(f);
+    await h.choose(f, "Yes please.");
+    await h.continueLine(f);
+    assert.equal(h.shown(f)?.text, "Then we will depart at once.");
+    await interrupt(f);
+    await send(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+    h.ticks(f, 16);
+    assert.notDeepEqual(at(f), [1700, 3141], name);
+    assert.equal(f.calls.some(call => call.name === "sendSoundEffect" && call.args[0] === 8501), false, name);
+  }
+});
+
+for (let step = 0; step <= 6; step++) {
+  test("flight interruption at +" + step + " never replays a timed step", async t => {
+    for (const [name, interrupt] of Object.entries(exits())) {
+      const f = await map(t);
+      await pick(f);
+      h.ticks(f, step);
+      assert.deepEqual(at(f), step < 4 ? [1697, 3140] : [1437, 3171]);
+      await interrupt(f);
+      const mount = f.s.mountSubInterface(FADE, 174, 1);
+      f.packets.length = 0;
+      h.tick(f);
+      assert.equal(f.s.getSubInterfaceAt(FADE), mount, name);
+      h.ticks(f, 15);
+      assert.deepEqual(ticksOf(f, blank), [], name);
+      assert.equal(f.s.getVarbit(6719), 0, name);
+      assert.equal(f.s.getVarbit(12393), 0, name);
+      if (step < 4) assert.notDeepEqual(at(f), [1437, 3171], name);
+      if (h.core.TeleportType[name]) assert.deepEqual(at(f), [3222, 3218], name);
+      if (name === "shutdown") {
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+        h.PM.emitCustomEvent("quetzal:open", { player: f.player });
+        assert.equal(f.player.getInterfaceId(), 874);
+      }
+    }
+  });
+}
+
+test("new busy writers keep their value and harmless windows do not cancel landing", async t => {
+  for (const owner of ["bank", "modal", "settings", "packed", "varbit"]) {
+    const f = await map(t), { s, player } = f;
+    await pick(f);
+    h.ticks(f, 2);
+    if (owner === "bank") player.getBank(0).open();
+    if (owner === "modal") s.sendSubInterface(MAIN, 84, 0).setBusyModal(true);
+    if (owner === "settings") h.PM.emitCustomEvent("settings:setting-clicked", { player, settingId: 389, handled: false });
+    if (owner === "packed") s.sendConfig(3077, s.getVarp(3077));
+    if (owner === "varbit") s.sendVarbit(12393, 1);
+    f.packets.length = 0;
+    h.ticks(f, 7);
+    assert.deepEqual(at(f), [1437, 3171], owner);
+    assert.equal(s.getVarbit(12393), 1, owner);
+    assert.deepEqual(ticksOf(f, encodeVarbit(12393, 0)), [], owner);
+    if (owner === "bank") assert.equal(player.getInterfaceId(), 12);
+    if (owner === "modal") assert.ok(s.isSubInterfaceOpen(84));
+    if (owner === "settings") {
+      await send(f, { type: "dialogue_amount", amount: 37 });
+      assert.equal(s.getVarbit(11031), 37);
+    }
+  }
+});
+
+const obstacle = require("../plugins/skills/agility/ObstacleRunner.Agility");
+test("queued step survives a same-turn map pick", async t => {
+  const f = await map(t), q = f.player.getMovementQueue();
+  assert.equal(q.addFirstStep(new h.core.Location(1698, 3140, 0)), true);
+  await pick(f);
+  assert.equal(q.size(), 1);
+  assert.equal(f.s.getSubInterfaceAt(MAIN), undefined);
+  h.ticks(f, 8);
+  assert.deepEqual(at(f), [1698, 3140]);
+  assert.equal(f.s.getVarbit(9950), 0);
+  assert.deepEqual(ticksOf(f, encodeSound(8501, { loops: 3, delay: 55 })), []);
+  assert.deepEqual(ticksOf(f, blank), []);
+  assert.deepEqual(ticksOf(f, encodeWidgetOpenSub(FADE, 174, 1,
+    { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] })), []);
+});
+
+for (const during of [true, false]) {
+  test("map retires on obstacle " + (during ? "before a held click" : "without a click"), async t => {
+    const f = await map(t), { player, s } = f;
+    obstacle.run({ player }, [{ wait: 6 }], { busyVarbit: false });
+    h.ticks(f, 3);
+    if (during) {
+      assert.equal(s.getSubInterfaceAt(MAIN), undefined);
+      await pick(f);
+    }
+    assert.ok(player.getMovementQueue().isMovementBlocked());
+    assert.equal(s.getVarbit(12393), 1);
+    h.ticks(f, 8);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(s.getVarbit(12393), 0);
+    assert.equal(s.getSubInterfaceAt(MAIN), undefined);
+    await pick(f);
+    assert.equal(s.getVarbit(9950), 0);
+    h.PM.emitCustomEvent("quetzal:open", { player });
+    h.tick(f);
+    await pick(f);
+    h.ticks(f, 7);
+    assert.deepEqual(at(f), [1437, 3171]);
+  });
+}
+
+test("map rejects a hold released between ticks", async t => {
+  const f = await map(t);
+  f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+  await pick(f);
+  assert.equal(f.s.getVarbit(9950), 0);
+  assert.equal(f.s.getVarbit(12393), 0);
+});
+
+test("movement-only and busy obstacles keep their hold until completion, including ANCIENT arrival", async t => {
+  for (const arrival of [false, true]) for (const busyVarbit of [false, true]) {
+    const f = await map(t), { player, s } = f;
+    await pick(f);
+    h.tick(f);
+    f.packets.length = 0;
+    const start = () => obstacle.run({ player }, [{ wait: 10 }], { busyVarbit });
+    if (arrival) h.core.TeleportHandler.teleport(player, away(), h.core.TeleportType.ANCIENT, false, start);
+    else start();
+    h.ticks(f, 8);
+    assert.ok(obstacle.isBusy(player));
+    assert.ok(player.getMovementQueue().isMovementBlocked());
+    assert.equal(s.getVarbit(12393), 1);
+    assert.deepEqual(ticksOf(f, encodeVarbit(12393, 0)), []);
+    h.ticks(f, 12);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(s.getVarbit(12393), 0);
+    assert.equal(ticksOf(f, encodeVarbit(12393, 0)).length, 1);
+  }
+});
+
+test("minimap write count includes repeated hides and whole varps", async t => {
+  const { s } = await map(t);
+  const base = h.core.CacheDefinitions.getVarbit(6719).baseVar;
+  const before = s.getMinimapStateWrites();
+  s.sendVarbit(6719, 2).sendVarbit(6719, 2);
+  assert.equal(s.getMinimapStateWrites(), before + 2);
+  s.sendConfig(base, s.getVarp(base));
+  s.sendVarbit(12393, 1).sendConfig(3077, s.getVarp(3077));
+  assert.equal(s.getMinimapStateWrites(), before + 3);
+});
+
+for (const step of [1, 3, 4]) {
+  test("Darkness keeps its minimap hide after flight interruption at +" + step, async t => {
+    const Darkness = require("../plugins/world/Darkness.plugin");
+    const f = await map(t), { player, s } = f;
+    await pick(f);
+    h.ticks(f, step);
+    assert.equal(s.getVarbit(6719), 2);
+    player.moveTo(new h.core.Location(1750, 5200, 0));
+    Darkness.processDarknessAt(player);
+    assert.equal(s.getVarbit(278), 3);
+    h.ticks(f, 2);
+    Darkness.processDarknessAt(player);
+    assert.equal(s.getSubInterfaceAt(FADE)?.groupId, 96);
+    assert.equal(s.getVarbit(278), 3);
+    assert.equal(s.getVarbit(6719), 2);
+    assert.deepEqual(ticksOf(f, encodeVarbit(6719, 0)), []);
+  });
+}
+
+test("packed minimap hide survives normal flight cleanup", async t => {
+  const f = await map(t), { s } = f;
+  await pick(f);
+  h.tick(f);
+  const base = h.core.CacheDefinitions.getVarbit(6719).baseVar;
+  s.sendConfig(base, s.getVarp(base));
+  h.ticks(f, 7);
+  assert.deepEqual(at(f), [1437, 3171]);
+  assert.equal(s.getVarbit(6719), 2);
+});
+
+test("minimap restoration respects earlier and later states", async t => {
+  for (const previous of [true, false]) {
+    const f = await map(t);
+    if (previous) f.s.sendVarbit(6719, 5);
+    await pick(f);
+    h.tick(f);
+    assert.equal(f.s.getVarbit(6719), previous ? 5 : 2);
+    if (!previous) f.s.sendVarbit(6719, 3);
+    h.ticks(f, 7);
+    assert.equal(f.s.getVarbit(6719), previous ? 5 : 3);
+  }
+});
+
+test("direct Primio trip takes busy at +1, lands at +4 and releases at +5", async t => {
+  const f = await primio(t, 1);
+  for (let i = 0; i < 5 && !f.s.getSubInterfaceAt(FADE); i++) h.tick(f);
+  assert.equal(f.s.getSubInterfaceAt(FADE)?.groupId, 174);
+  const departure = at(f);
+  for (let step = 0; step <= 5; step++) {
+    const held = step > 0 && step < 5;
+    assert.equal(f.s.getVarbit(12393), Number(held), "busy at +" + step);
+    assert.equal(f.s.getVarbit(6719), held ? 2 : 0);
+    assert.deepEqual(at(f), step < 4 ? departure : [1700, 3141]);
+    h.tick(f);
+  }
+});

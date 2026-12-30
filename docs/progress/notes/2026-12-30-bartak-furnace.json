@@ -1,0 +1,18 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-30, branch fix/g17-fresh-census-f. Using a smithing ore on Bartak's furnace in Dorgesh-Kaan (loc 22721) now plays his warning talk and does not smelt; glassmaking there keeps its normal molten-glass menu. The loc offers no Smelt action in the cache, so no Smelt-click route is claimed. Wiki evidence (Transcript:Bartak); no recording checked. Verified by server/tests/fresh-census-f.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/smithing/Smelting.Smithing.js",
+    "server/tests/fresh-census-f.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Bartak (Wiki) has the when-trying-to-smelt-ores-at-the-furnace-near-bartak talk."
+      }
+    ]
+  }
+}

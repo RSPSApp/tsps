@@ -1,0 +1,18 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-30, branch fix/g17-fresh-rz2-bookrecords. Veos's collar hunt is now tracked: accepting it in the wolf-bones story switches later bones talks to the hunt branch, and handing him Copper's crimson collar consumes it, marks the collar returned and restores the story branch. Wiki evidence (Transcript:Veos); no recording checked. Verified by server/tests/fresh-itemon-reactions-4.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Veos.plugin.js",
+    "server/tests/fresh-itemon-reactions-4.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Veos (Wiki) has the wolf-bones-before-returning-the-collar and collar handover talks; TSPS previously did not track the hunt, so the plain story always played."
+      }
+    ]
+  }
+}

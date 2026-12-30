@@ -1,0 +1,5 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2026-12-30, branch fix/deferred-skill-talks: Talk-to on the cove hosts (Captain Pudi, Captain Dudi, First Mate Deri, First Mate Peri) now plays their cove transcripts, and after a win their after-subduing talks, whose leave choices sail home as the Leave option does; generic selection previously played the ruins talk at the cove and the leave actions did nothing. Wiki evidence (Transcript:Captain Pudi, Captain Dudi, First Mate Deri, First Mate Peri); no recording checked. Verified by server/tests/tempoross-captain-talks.test.cjs against a real Cove and Fight. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/minigames/tempoross/Hosts.Tempoross.js", "server/tests/tempoross-captain-talks.test.cjs"]
+}

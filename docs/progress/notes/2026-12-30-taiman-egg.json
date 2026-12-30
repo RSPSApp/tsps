@@ -1,0 +1,18 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2026-12-30, branch fix/g17-fresh-rz1. Offering a damp egg to Taiman now plays his polite refusal talk instead of nothing happening; the egg stays with the player. Wiki/dump evidence (Taiman's damp-egg variant); no recording checked. Verified by server/tests/fresh-itemon-reactions-3.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Taiman.plugin.js",
+    "server/tests/fresh-itemon-reactions-3.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "The dump's Taiman damp-egg variant (player offers, random polite refusal) is the evidence."
+      }
+    ]
+  }
+}

@@ -7,8 +7,9 @@ const { test } = require("node:test");
 const { NpcIdentifiers: N } = require("../dist/util/NpcIdentifiers");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const { shelter, pathOf } = require("../plugins/bots/bot-scripts/boss-fighter/Shelter.BotScripts");
-const { siphon, sparing } = require("../plugins/bots/bot-scripts/boss-fighter/Siphon.BotScripts");
+const { hasten, siphon, sparing } = require("../plugins/bots/bot-scripts/boss-fighter/Siphon.BotScripts");
 const Siege = require("../plugins/bots/bot-scripts/boss-fighter/Siege.BotScripts");
+const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const Stand = require("../plugins/bots/bot-scripts/boss-fighter/Stand.BotScripts");
 const { remembered } = require("../plugins/bots/bot-scripts/boss-fighter/Waves.BotScripts");
 
@@ -132,6 +133,40 @@ test("a healer whose fire goes to the floor has been drawn off, and is not shot 
   assert.equal(drawn.boss.healed, false);
 });
 
+/** TzKal-Zuk's healers at their four places, by their x. */
+const healers = () => [2262, 2266, 2276, 2280].map((x, index) => foe(N.JAL_MEJJAK, { npc: { x, y: 5363, index: 50 + index } }));
+const EAST = finale.shield.walls[1];
+
+test("it brings the healers out only as the shield comes to a wall, from where it passes all four in one go", () => {
+  const visit = {};
+  const middle = (WEST + EAST) >> 1;
+  const tick = 100;
+  const left = finale.rages + 30;
+  look(visit, [zuk(1200)], tick, { x: middle - 1 });
+  const midway = zuk(left);
+  look(visit, [midway], tick + 1, { x: middle });
+  assert.equal(midway.leave, true, "half of them would be behind it");
+  look(visit, [zuk(left)], tick + 2, { x: EAST - 3 });
+  const near = zuk(left);
+  look(visit, [near], tick + 3, { x: EAST - 2 });
+  assert.equal(near.leave, false);
+});
+
+test("of the healers it goes for one at a time, in the order the shield passes them, and one shot at counts as drawn off at once", () => {
+  const goesFor = (from, to, fired) => {
+    const visit = { finale: undefined, fired };
+    look(visit, [zuk(200)], 100, { x: from });
+    const four = healers();
+    look(visit, [zuk(200), ...four], 101, { x: to });
+    return four.filter(({ leave }) => !leave).map(({ npc }) => npc.x);
+  };
+  assert.deepEqual(goesFor(WEST + 1, WEST + 2), [2262], "on its way east");
+  assert.deepEqual(goesFor(EAST - 4, EAST - 5), [2280], "on its way west");
+  assert.deepEqual(goesFor(EAST - 2, EAST - 1), [2280], "about to turn");
+  assert.deepEqual(goesFor(WEST + 1, WEST + 2, new Map([[50, 99]])), [2266], "the first has been shot at");
+  assert.deepEqual(goesFor(WEST + 1, WEST + 2, new Map([[50, 60]])), [2262], "long ago and it still heals: again");
+});
+
 test("what a monster had left is remembered once its health bar is gone, for that one only", () => {
   const visit = {};
   const npc = { index: 4, id: N.JAL_XIL, hitpoints: 125 };
@@ -163,6 +198,27 @@ test("a hurt player draws the weapon whose special heals, but not when it must s
   assert.equal(siphon(armed(100).sdk, {}, { ...how, bad: (x, y, ahead) => (ahead === 12 ? 80 : 0) }).shot, true, "that is time enough");
   assert.equal(siphon(armed(20).sdk, {}, how).shot, false, "not enough energy");
   assert.equal(siphon(armed(100).sdk, {}, { ...how, me: { ...hurt, hitpoints: 97 } }).shot, false, "not hurt");
+});
+
+test("for the healers it takes the quicker weapon in hand, and its own again after", () => {
+  const speeds = { [BOW]: 6, [BLOWPIPE]: 3 };
+  const quicker = (bySpeed) => {
+    const { sdk, clicks } = armed(0);
+    sdk.data.db.item = (id) => ({ ranged: { distance: 5 }, attackSpeed: bySpeed[id] });
+    return { sdk, clicks, visit: {} };
+  };
+  const { sdk, clicks, visit } = quicker(speeds);
+  assert.equal(hasten(sdk, visit, false, 10), null);
+  assert.equal(clicks.length, 0, "nothing to hurry for");
+  assert.deepEqual(hasten(sdk, visit, true, 10), { distance: 5, every: 2 });
+  assert.equal(clicks.length, 1);
+  assert.deepEqual(hasten(sdk, visit, true, 10), { distance: 5, every: 2 });
+  assert.equal(clicks.length, 1, "it is in hand");
+  assert.deepEqual(hasten(sdk, visit, false, 10), { distance: 10, every: 5 }, "its own reach once more");
+  assert.equal(clicks.length, 2);
+  const slow = quicker({ [BOW]: 3, [BLOWPIPE]: 3 });
+  assert.equal(hasten(slow.sdk, slow.visit, true, 10), null, "no quicker: it keeps its own");
+  assert.equal(slow.clicks.length, 0);
 });
 
 test("the last one left is spared to heal on, unless it raises others or is alone no longer", () => {
@@ -240,6 +296,39 @@ test("leaving all of them alone makes it no more eager: after a long wait it sta
   // The first of the pair stands just out of reach, two ticks before the next blow.
   step(400, [boss, { npc: { index: 2, hitpoints: 220 }, body: body({ x: 2266, y: 5351, size: 4, order: 1, hitpoints: 220 }) }], 402);
   assert.deepEqual(clicks, []);
+});
+
+test("one it leaves alone it stops shooting at: once clicked, a player goes on by itself", () => {
+  const walks = [];
+  const read = { self: () => 1, autoRetaliate: () => false, getInventory: () => [], equipment: () => [] };
+  const sdk = { data: DATA_WITHOUT_SPECIALS, client: { read, queries: { attackDelay: () => 3 }, write: { walk: (x, y) => walks.push([x, y]), interactNpc() {} } } };
+  const fight = { pray() {}, clickDue: () => true, attackDue: () => true };
+  const boss = (leave) => ({ npc: { index: 7, hitpoints: 270 }, body: { x: 2268, y: 5364, size: 7, order: 20, hitpoints: 270, uses: "magic", hits: 0, waits: 99, every: 10, still: true, leave } });
+  const step = (leave, targetIndex) => {
+    walks.length = 0;
+    Siege.siege({ sdk, state: { visit: {} } }, { flicks: true }, fight, { x: 2270, y: 5356, hitpoints: 99, maxHitpoints: 99, targetIndex }, 100, { map: open, foes: [boss(leave)], own: "ranged", distance: 10, every: 5, shot: 25, worth: 7, share: 0.3 });
+    return walks.map((tile) => tile.join());
+  };
+  assert.deepEqual(step(true, 7), ["2270,5356"], "a click on its own tile");
+  assert.deepEqual(step(true, -1), [], "it was not shooting");
+});
+
+test("what lifts its level is saved for TzKal-Zuk: in the waves before him it drinks no further than two potions", () => {
+  const drinks = (potions, keeps) => {
+    const clicks = [];
+    const read = {
+      self: () => 1, level: () => 99, maxLevel: () => 99, inventory: () => potions.map((id) => ({ id, amount: 1 })),
+      getInventory: () => potions.map((id, slot) => ({ id, slot })), getPlayer: () => ({ prayerPoints: 99, maxPrayerPoints: 99 }),
+    };
+    const write = new Proxy({}, { get: (_, name) => (...args) => clicks.push([name, ...args]) });
+    const names = { 2444: "Ranging potion(4)", 169: "Ranging potion(3)" };
+    const sdk = { client: { read, write, queries: { onCooldown: () => false } }, data: { server: { potionName: (id) => names[id].replace(/\(\d\)$/, "") }, db: { item: (id) => ({ name: names[id] }) } } };
+    Supplies.sustain(sdk, "ranged", false, false, 28, keeps);
+    return clicks.length;
+  };
+  assert.equal(drinks([2444, 2444, 169], 8), 1);
+  assert.equal(drinks([2444, 2444], 8), 0, "the last two are for him");
+  assert.equal(drinks([2444, 2444], 0), 1, "and he is here");
 });
 
 test("the pair TzKal-Zuk calls shoots as far as it does in the fight, and its mage raises nobody", () => {

@@ -29,13 +29,13 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
 
 | Value | Set when (tick) |
 | --- | --- |
-| 10 | "Sure, sounds interesting!" (376); dwarfrock_lookingforinfo at the end of the talk (396) |
+| 10 | Continue after "Sure, sounds interesting!" opens "Welcome aboard then!" (rev 243 worlds 512/307, ticks 854/1793). The older capture reports dwarfrock_lookingforinfo at 396. Neither rev 243 start sets it. |
 | 20 | the Dwarven Engineer's "Great, thanks a lot!" (597) |
 | 30 | Rolad's "Okay, thanks, I'll go and look for the pages then." (1047) |
 | 40 | Rolad hands the book over (1221), in the joined pages' slot |
 | 50 | the book is opened (1247) |
 | 60 | Dondakan's "Well, we're not very much closer to a solution then, are we?" (1542), before his menu |
-| 70 | the golden cannonball is fired (2041; the capture sets 70 at the end of that talk, 2064) |
+| 70 | The choice about firing the player opens (2064, rev 243 ticks 2386/3186). Firing the ball sets only bit 313 (2041, rev 243 ticks 2331/3123). Talk-to resumes the explanation after an interruption. |
 | 80 | Dondakan's schematic is handed over (2138) |
 | 90 | the first landing in the rock (3295) |
 | 100 | the Avatar is killed: the player is out the next tick (5751) |

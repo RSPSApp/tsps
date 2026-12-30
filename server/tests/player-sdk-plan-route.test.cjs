@@ -3,6 +3,7 @@
 // (live 2026-12-17: a bot proving 81 non-routes at about 2 s each froze a server for 172 s). And planTravel's maxExpansions.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+process.env.SCENARIO_CLOCK = "machine"; // it measures how long the search itself takes
 const { scenario } = require("./helpers/scenario.cjs");
 
 // Lumbridge Castle's roof to a floor-2 tile in the desert with no way up: no route, proven by a long search.

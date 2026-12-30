@@ -30,9 +30,23 @@ const idsAt = (x, y, z = 0) => (MapObjects.mapObjects.get(MapObjects.getHash(x, 
 
 function player() {
   const log = [];
-  const sender = new Proxy({}, {
-    get: (target, key) => (...args) => (log.push(`${key} ${args.filter((a) => typeof a !== "object").join(",")}`), sender),
-  });
+  let mount;
+  const sender = {
+    sendSound: (...args) => log.push("sendSound " + args.join(",")),
+    sendVarbit: (...args) => log.push("sendVarbit " + args.join(",")),
+    getSubInterfaceAt: () => mount,
+    isSubInterfaceOpen: group => mount?.groupId === group,
+    mountSubInterface(targetUid, groupId, type) {
+      log.push(`mountSubInterface ${targetUid},${groupId},${type}`);
+      mount = { targetUid, groupId };
+      return mount;
+    },
+    closeSubInterfaceMount(owned) {
+      assert.equal(owned, mount);
+      mount = undefined;
+      log.push("closeSubInterfaceMount");
+    },
+  };
   return { log, getPacketSender: () => sender };
 }
 
@@ -81,7 +95,7 @@ test("the basement is dark: varbit 278 and the darkness overlay (97) while insid
   const p = player();
   T.showDarkness(p, true);
   assert.ok(p.log.includes("sendVarbit 278,1"));
-  assert.ok(p.log.includes(`sendSubInterface ${(161 << 16) | 1},97,1`));
+  assert.ok(p.log.includes(`mountSubInterface ${(161 << 16) | 1},97,1`));
   T.showDarkness(p, false);
   assert.ok(p.log.includes("sendVarbit 278,0") && p.log.some((l) => l.startsWith("closeSubInterface")));
   const area = T.basementArea();

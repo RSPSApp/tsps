@@ -155,7 +155,8 @@ function buildHarness({ cacheObjects, objectManager: suppliedObjectManager, real
 test('shared wall-door reach masks cover every operation and preserve other object routing', () => {
   const h = buildHarness();
   try {
-    assert.equal(h.routes.length, 1, 'the shared reach hook is installed on startup');
+    assert.deepEqual(h.routes.map(handler => handler.name), ['routeWallDoor', 'routeTreegate'],
+      'startup installs the shared reach hook once, before the treegate route');
     const route = ({ name = 'Door', shape = 0, face = 0, clickType = 1, blockAccessFlags = 0, destination = null } = {}) => {
       const event = {
         player: { getPrivateArea: () => null },

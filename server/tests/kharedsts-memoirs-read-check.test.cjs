@@ -173,6 +173,21 @@ test("Read plays human_readbook and opens the book on its first spread", (t) => 
   }
 });
 
+test("the secret page attaches to the memoirs and its chapter reads in full", (t) => {
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  const { player } = actor(t);
+  const inventory = player.getInventory();
+  inventory.setItem(0, new core.Item(MEMOIRS, 1));
+  const before = Travel._test.bookSpreads(player, inventory.getItems()[0]);
+  assert.ok(!before.some((spread) => Object.values(spread).some((text) => String(text).includes("Tread Carefully"))), "no Tread chapter before attachment");
+  inventory.setItem(1, new core.Item(core.ItemIdentifiers.SECRET_PAGE, 1));
+  UseItemPacketListener.itemOnItem(player, 1, 0);
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.SECRET_PAGE), 0, "the secret page goes in");
+  assert.equal(player.getAttribute("kharedst-memoirs:added-pages")?.tread, true);
+  const after = Travel._test.bookSpreads(player, inventory.getItems()[0]);
+  assert.ok(after.some((spread) => Object.values(spread).some((text) => String(text).includes("Tread Carefully"))), "the Tread chapter reads once attached");
+});
+
 test("memoirs with no page attached read as live's three spreads (rsprox 20261111T231757-5ab63b4)", (t) => {
   const { player } = actor(t);
   const spreads = Travel._test.bookSpreads(player, new core.Item(MEMOIRS, 1));

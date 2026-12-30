@@ -1,0 +1,34 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-27: the quest's talks are played with an owner and end when their player is taken out of them: moved, teleported, dead or logged out, or with another chat, a window, a creation menu or a prompt over them, which stays. A line, box or menu continued after that changes nothing. The normal dialogue route is recorded (rsprox.com 8017ab22 t746-t3992). Rejecting stale replies on these exits is a local safeguard. Verified by server/tests/giant-dwarf-exits.test.cjs with real packets. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/giantdwarf/Talk.GiantDwarf.js",
+    "server/tests/giant-dwarf-exits.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8017ab2242fd47ef8478bff7deebbb86",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The words of every talk of one way through the quest after The Knight's Sword, from Blasidar's commission to the skipped meeting, and the menus up to the companies."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8017ab2242fd47ef8478bff7deebbb86/?from=746&to=3992"
+          }
+        ],
+        "uncovered": [
+          "Rejecting stale replies after displacement, death, logout or another window is a local safeguard. The recordings show interrupted hand-overs, not these exits."
+        ],
+        "notes": "Talks end on displacement or interruption while replacement windows keep their own replies."
+      }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "item": "Quests/Between a Rock...",
+  "note": "2026-12-29, branch fix/between-a-rock-part2-rsprox-parity. Dondakan starts the quest on Continue into Welcome aboard without deriving bit 300 from stage. A paid shot keeps stage 60 until the choice about firing the player opens. Talk-to resumes the explanation without spending a second ball. Tested in server/tests/between-a-rock-dondakan.test.cjs and server/tests/between-a-rock.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/betweenarock/Dondakan.BetweenARock.js",
+    "server/tests/between-a-rock-dondakan.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 512",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Player reply at t850, stage 10 with Welcome aboard at t854, then bit 311 at t910. No bit 300 change."
+            ]
+          },
+          {
+            "id": "rsprox.com:899ba6a316784982b8fd5f07b66d29cf",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Player reply at t1790, stage 10 with Welcome aboard at t1793, then bit 311 at t1856. No bit 300 change."
+            ]
+          }
+        ],
+        "notes": "The next change to varp 433 after acceptance is ferry bit 311 in each sample. The older capture reports bit 300 later in the talk.",
+        "uncovered": [
+          "Refusals, failed requirements and interrupted offers lack live coverage here."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 512",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bit 313 at t2331, surprised reply at t2340, then stage 70 with the two choices at t2386."
+            ]
+          },
+          {
+            "id": "rsprox.com:899ba6a316784982b8fd5f07b66d29cf",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bit 313 at t3123, surprised reply at t3132, then stage 70 with the two choices at t3186."
+            ]
+          }
+        ],
+        "notes": "The saved fired flag allows Talk-to to resume from the surprised reply. This recovery is a local inference.",
+        "uncovered": [
+          "No interruption or relog during the shot in either sample. Other branches remain unverified."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

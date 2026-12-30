@@ -3,7 +3,7 @@
 // One tick of shooting several enemies from where the look-ahead (Stand.BotScripts) says the least of what they do gets past one prayer:
 // the Fortis Colosseum's waves and the Inferno's. Who they are and when each strikes is the caller's to say.
 
-const { siphon, sparing, toolOf } = require("./Siphon.BotScripts");
+const { hasten, siphon, sparing, toolOf } = require("./Siphon.BotScripts");
 const Stand = require("./Stand.BotScripts");
 
 /** Without a shot for this long it grows impatient: each tick more a shot is worth this much more, and it looks for a place this much further off. */
@@ -35,13 +35,18 @@ function atEase({ client: { write } }, state) {
  * Prays, then shoots or walks. `foes`: `{ npc, body }`, the body as Stand.choose takes it; `coming`: bodies without an NPC yet;
  * `style`: what to pray against; `own` and `distance`: the player's weapon's; `worth`, `every`, `shot`, `share`, `bad`, `covers` and `within` as Stand.choose has them.
  */
-function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [], style, own, distance: reach, worth, within = Stand.WITHIN_TILES, ...how }) {
+function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [], style, own, distance: reach, worth, within = Stand.WITHIN_TILES, quick = false, ...how }) {
   const { read, write, queries } = sdk.client;
   const { visit } = state;
   standFirm(sdk, state);
   const loads = queries.attackDelay(read.self());
+  // Whom it has shot at: it shows on the shooter's own weapon first.
+  visit.fired ??= new Map();
+  if (loads > (visit.loaded ?? 0) && visit.aimedAt != null) visit.fired.set(visit.aimedAt, tick);
+  visit.loaded = loads;
+  const fast = hasten(sdk, visit, quick, reach);
   // What heals it goes between two shots, and is no reason to stand elsewhere.
-  const { shot: healing, distance: main } = siphon(sdk, visit, { map, foes, me, loads, tick, distance: reach, bad: how.bad });
+  const { shot: healing, distance: main } = fast ? { shot: false, distance: fast.distance } : siphon(sdk, visit, { map, foes, me, loads, tick, distance: reach, bad: how.bad });
   // The last one is kept to heal on, from where that weapon reaches it.
   const spares = !coming.length && sparing(sdk, me, foes);
   const distance = spares ? toolOf(sdk).distance : main;
@@ -50,7 +55,7 @@ function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [],
   const idle = Math.max(0, tick - visit.shotAt - PATIENCE_TICKS);
   const held = visit.stand && (visit.stand.x !== me.x || visit.stand.y !== me.y) ? visit.stand : null;
   visit.stand = Stand.choose(map, me, [...foes.map(({ body }) => body), ...coming], {
-    ...how, reach: distance, waits: loads, held, worth: worth + idle * IMPATIENCE, within: within + (idle ? FURTHER_TILES : 0),
+    ...how, ...(fast ? { every: fast.every } : {}), reach: distance, waits: loads, held, worth: worth + idle * IMPATIENCE, within: within + (idle ? FURTHER_TILES : 0),
   });
   const [target] = spares ? [] : inShotOf(map, foes, me, distance);
   // One who flicks has the prayer for its own shots on only as one goes out.
@@ -67,8 +72,13 @@ function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [],
     return;
   }
   visit.walkedTo = null;
-  if (!target) return;
+  if (!target) {
+    // Once clicked it goes on shooting by itself: at one to be left alone it has to be stopped.
+    if (foes.some(({ npc, body }) => body.leave && npc.index === me.targetIndex)) write.walk(me.x, me.y, true);
+    return;
+  }
   visit.healed = target.body.healed;
+  visit.aimedAt = target.npc.index;
   if (fight.attackDue(sdk, visit, me, target.npc, tick)) write.interactNpc(target.npc.index, "Attack");
 }
 

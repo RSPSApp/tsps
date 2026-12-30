@@ -27,6 +27,8 @@ const SPARE_HITPOINTS = 5;
 const HARDEST_SHARE = 0.9;
 /** Its levels may be this far down in the waves before it drinks for them: what a dose gives back, so that none of it is in vain. */
 const WAVES_DRAINED_LEVELS = 28;
+/** Doses of what lifts its level that it saves for the last wave's boss, whose end is a race: two potions. */
+const FINALE_DOSES = 8;
 const DRAWN_ORDER = 100;
 const BESIDE_COST = 40;
 const HEALS_WITHIN = 8;
@@ -223,7 +225,7 @@ function fromCover(ctx, boss, skill, fight, me, tick, { foes, dying, cue }) {
   const { style: own, distance = 1 } = queries.attackReach(read.self());
   const hardest = Math.max(0, ...foes.map(({ hits }) => hits));
   Supplies.sustain(sdk, own, me.hitpoints <= Math.min(me.maxHitpoints * MEND_RATIO, Math.max(boss.safeHitpoints, hardest * HARDEST_SHARE + SPARE_HITPOINTS)), me.hitpoints <= Math.min(me.maxHitpoints * DIRE_RATIO, hardest),
-    foes.some(({ npc }) => npc.id === boss.horde.finale?.npc) ? undefined : WAVES_DRAINED_LEVELS);
+    ...(foes.some(({ npc }) => npc.id === boss.horde.finale?.npc) ? [] : [WAVES_DRAINED_LEVELS, boss.horde.finale ? FINALE_DOSES : 0]));
   Supplies.dropVial(sdk);
   if (foes.length && fight.clickDue(visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, foes[0].npc.id);
   // Shooting one gets it nowhere while another still heals it.
@@ -236,7 +238,7 @@ function fromCover(ctx, boss, skill, fight, me, tick, { foes, dying, cue }) {
   followAims(visit, visit.map, foes, me, tick);
   siege(ctx, skill, fight, me, tick, {
     map: visit.map, foes: foes.map((foe) => ({ npc: foe.npc, body: bodyOf(foe) })), coming: dying, style: guardOf(visit, visit.map, foes, me, cue), own, distance,
-    covers: visit.map.covers, every: SHOT_EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: open && beside ? (x, y, ahead) => open(x, y, ahead) + beside(x, y) : open ?? beside, ...(open ? { within: SHELTER_TILES } : {}),
+    covers: visit.map.covers, every: SHOT_EVERY, shot: SHOT, worth: SHOT_WORTH, share: HIT_SHARE, bad: open && beside ? (x, y, ahead) => open(x, y, ahead) + beside(x, y) : open ?? beside, ...(open ? { within: SHELTER_TILES, quick: visit.finale.quick } : {}),
   });
 }
 

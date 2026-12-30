@@ -15,13 +15,16 @@ const added = require("../scripts/shortest-path-corrections.json").corrections
 
 /** The caves that turn away whoever wears nothing over their face. */
 const MASKED = [30176];
+/** The quest whose stage each varbit keeps that a way asks for. */
+const QUEST_OF_VARBIT = { 16663: "The Final Dawn" };
+const questFor = ({ quests, varbits }) => quests ?? QUEST_OF_VARBIT[parseInt(varbits, 10)];
 const ROPE = "Shadows of Custodia";
 
 test("the ladders added to the routes take the player where they lead", async (t) => {
   assert.ok(added.length > 150, `${added.length} rows`); // those the source lacks: a row it takes over leaves the corrections
   const stuck = [];
   for (const { from, to, menu, id, added: needs } of added) {
-    const bot = await scenario(t, { at: from, equipment: MASKED.includes(id) ? ["Facemask"] : [], ...(needs.quests ? { quests: { [needs.quests]: "complete" } } : {}) });
+    const bot = await scenario(t, { at: from, equipment: MASKED.includes(id) ? ["Facemask"] : [], ...(questFor(needs) ? { quests: { [questFor(needs)]: "complete" } } : {}) });
     const { result, why } = await bot.run(async (sdk) => {
       const walked = await sdk.client.actions.walkTo(to[0], to[1], 0, { z: to[2], timeoutTicks: 40 });
       const me = sdk.client.read.getPlayer();

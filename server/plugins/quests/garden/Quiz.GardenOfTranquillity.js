@@ -85,7 +85,7 @@ function shuffled(count, random) {
   return order;
 }
 
-module.exports = function createQuiz(api, { onFinish, random = Math.random } = {}) {
+module.exports = function createQuiz(api, { talks, eligible, onFinish, random = Math.random } = {}) {
   /** player -> { question, order, right, resume } while the test is open. */
   const attempts = new WeakMap();
 
@@ -97,7 +97,7 @@ module.exports = function createQuiz(api, { onFinish, random = Math.random } = {
     sender.sendString(question.title[0], uid(TITLE_1));
     sender.sendString(question.title[1], uid(TITLE_2));
     attempt.order.forEach((answer, button) => sender.sendString(question.answers[answer], uid(BUTTONS[button])));
-    sender.sendChatboxInterface(GROUP);
+    attempt.hold.show(GROUP);
   }
 
   function next(player, attempt) {
@@ -108,6 +108,13 @@ module.exports = function createQuiz(api, { onFinish, random = Math.random } = {
   /** Opens the test; `resume` carries the conversation on to the verdict once it is answered. */
   function start(player, resume) {
     const attempt = { question: 0, order: [], right: 0, resume };
+    attempt.hold = talks.hold(player, () => {
+      if (attempts.get(player) === attempt) attempts.delete(player);
+    });
+    if (!attempt.hold) {
+      player.getDialogueManager().reset();
+      return;
+    }
     attempts.set(player, attempt);
     next(player, attempt);
   }
@@ -115,9 +122,15 @@ module.exports = function createQuiz(api, { onFinish, random = Math.random } = {
   function answer(event) {
     const { player } = event;
     const attempt = attempts.get(player);
-    if (!attempt || player.getPacketSender().getChatboxGroupId?.() !== GROUP) return false;
+    if (!attempt || !attempt.hold.valid()) return false;
+    if (attempt.hold.stale(event.clickedMount)) return true;
     const button = BUTTONS.indexOf(Number(event.childId ?? (event.buttonId & 0xffff)));
-    if (button < 0) return false;
+    if (button < 0 || attempt.answeredAt === api.core.World.processCycle) return false;
+    attempt.answeredAt = api.core.World.processCycle;
+    if (!eligible(player) || !attempt.hold.closeQuestion()) {
+      talks.stop(player);
+      return false;
+    }
     if (attempt.order[button] === 0) attempt.right++;
     attempt.question++;
     if (attempt.question < QUESTIONS.length) {
@@ -125,16 +138,14 @@ module.exports = function createQuiz(api, { onFinish, random = Math.random } = {
       return true;
     }
     attempts.delete(player);
-    onFinish(player, attempt.right >= PASS_MARK, attempt.right);
+    const passed = attempt.right >= PASS_MARK;
+    onFinish(player, passed, attempt.right);
     attempt.resume();
+    if (passed) attempt.hold.pinVerdict();
     return true;
-  }
-
-  function forget(player) {
-    attempts.delete(player);
   }
 
   api.onInterfaceActionButton(BUTTONS.map((child) => (GROUP << 16) | child), answer);
 
-  return { start, forget, QUESTIONS, GROUP, PASS_MARK };
+  return { start, QUESTIONS, GROUP, PASS_MARK };
 };

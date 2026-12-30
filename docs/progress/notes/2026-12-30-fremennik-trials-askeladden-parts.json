@@ -1,0 +1,18 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-b. After the Trials, using an animal part on Askeladden on Waterbirth now plays his using-animal-parts trade talk and swaps the used part for a cooked lobster on YES (the NO branch keeps the part); before completion he does not offer it. Wiki evidence (Transcript:Askeladden); no recording checked. Verified by server/tests/fremennik-trials-askeladden-parts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Townsfolk.FremennikTrials.js",
+    "server/tests/fremennik-trials-askeladden-parts.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Askeladden (Wiki) has the after-completing-the-fremennik-trials-waterbirth-island-using-animal-parts-on-him dialogue."
+      }
+    ]
+  }
+}

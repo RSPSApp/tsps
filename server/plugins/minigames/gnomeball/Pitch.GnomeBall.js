@@ -90,6 +90,9 @@ const WINGER_THROW_ANIMATION = 201; // cache: gnome_throw
 const WINGER_RETURN_TICKS = 5;
 /** The Gnome Ball HUD, in the toplevel's overlay slot (as Corp's). */
 const HUD_INTERFACE = 139;
+const GATE_SOUND = 62;
+const gateSteps = new WeakSet();
+const hudMounts = new WeakMap();
 const SCORE_VARBIT = 8387; // HUD scripts 574/882 read this; 2533 watches its backing varp 143.
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const DIARY = Object.freeze({ diary: "western", task: "score-a-goal-in-a-gnomeball-match" });
@@ -107,8 +110,10 @@ let core;
 let ballerHoldingIds;
 let random = Math.random;
 
-/** player -> { goals, won, ownBall, ticks } */
+/** player -> { goals, won, broughtBall, heldBall, ticks } */
 const sessions = new Map();
+// A cancelled stop can discard the game before the winner walks off the pitch.
+const pendingWins = new WeakSet();
 
 const tile = (x, y, z) => new core.Location(x, y, z);
 
@@ -119,6 +124,22 @@ function isCarrying(player) {
 function isCarryingGameBall(player) {
   return isCarrying(player)
     && player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getMetaValue(IN_PLAY_BALL_META) === true;
+}
+
+function personalBallSlot(player) {
+  if (sessions.get(player)?.broughtBall) return -1;
+  return player.getInventory().getItems().findIndex(item =>
+    item.getId() === GNOMEBALL && item.getMetaValue(IN_PLAY_BALL_META) !== true);
+}
+
+// Wielding another weapon puts the displaced game ball in the clicked inventory slot.
+function reclaimGameBalls(player) {
+  const pack = player.getInventory();
+  pack.getItems().forEach((item, slot) => {
+    if (item.getId() === GNOMEBALL && item.getMetaValue(IN_PLAY_BALL_META) === true) {
+      pack.deleteAtSlot(slot, 1);
+    }
+  });
 }
 
 function isPlaying(player) {
@@ -162,6 +183,7 @@ function sessionHoldingBall(npc) {
 }
 
 function clearNpcBall(session) {
+  delete session.pass;
   session.passTask?.stop();
   delete session.passTask;
   session.ballHolder?.setNpcTransformationId(-1);
@@ -171,7 +193,7 @@ function clearNpcBall(session) {
 function sessionFor(player) {
   let session = sessions.get(player);
   if (!session) {
-    session = { goals: 0, won: false, ownBall: false, ticks: 0, shotGrace: 0 };
+    session = { goals: 0, won: false, broughtBall: false, heldBall: false, ticks: 0, shotGrace: 0 };
     sessions.set(player, session);
   }
   return session;
@@ -182,21 +204,21 @@ function flagAppearance(player) {
 }
 
 /** Wiki: weapons are automatically unequipped; the capture moves the shield too. */
-function unequipWeapon(player) {
+function gearSlots(player) {
   const equipment = player.getEquipment();
-  for (const slot of [core.Equipment.WEAPON_SLOT, core.Equipment.SHIELD_SLOT]) {
-    const item = equipment.getItems()[slot];
-    if (!item || item.getId() <= 0 || item.getId() === GNOMEBALL) continue;
-    if (player.getInventory().getFreeSlots() <= 0) {
-      player.sendMessage("You need a free inventory slot to unequip your weapon.");
-      return false;
-    }
-    equipment.setItem(slot, new core.Item(-1, 0));
-    player.getInventory().addItem(item);
-  }
-  equipment.refreshItems();
-  flagAppearance(player);
-  return true;
+  return [core.Equipment.WEAPON_SLOT, core.Equipment.SHIELD_SLOT].filter((slot) => {
+    const id = equipment.getSlot(slot);
+    return id > 0 && !(slot === core.Equipment.WEAPON_SLOT && isCarryingGameBall(player));
+  });
+}
+
+function unequipWeapon(player, checkOnly = false) {
+  const slots = gearSlots(player);
+  return !slots.length || core.EquipPacketListener.unequipSlots(player, slots, checkOnly);
+}
+
+function finishGateStep(player) {
+  if (gateSteps.delete(player)) player.getPacketSender().sendSoundEffect(GATE_SOUND, 1, 0);
 }
 
 function equipBall(player) {
@@ -217,19 +239,34 @@ function clearCarriedBall(player) {
 
 /** The referee hands over a ball; a ball the player brought is kept until they leave. */
 function beginGame(player) {
-  if (isCarrying(player)) {
+  if (isCarryingGameBall(player)) {
     player.sendMessage("You already have a ball in play.");
     return false;
   }
-  const session = sessionFor(player);
+  reclaimGameBalls(player);
   if (!unequipWeapon(player)) return false;
+  const session = sessionFor(player);
   clearNpcBall(session);
-  if (player.getInventory().getAmount(GNOMEBALL) > 0) {
-    player.getInventory().deleteNumber(GNOMEBALL, 1);
-    session.ownBall = true;
+  const slot = personalBallSlot(player);
+  if (slot >= 0) {
+    // An earlier return can keep this ball in the pack. It still rules out a prize.
+    session.broughtBall = true;
+    if (!owedBalls(player)) {
+      player.getInventory().deleteAtSlot(slot, 1);
+      session.heldBall = true;
+    }
   }
   equipBall(player);
   return true;
+}
+
+// Existing saves use true for one ball. Separate full-pack wins can owe more.
+function owedBalls(player) {
+  return Number(player.getAttribute(OWED_BALL_ATTRIBUTE) ?? 0);
+}
+
+function setOwedBalls(player, count) {
+  player.setAttribute(OWED_BALL_ATTRIBUTE, count === 1 ? true : count || null);
 }
 
 /** Puts a gnomeball in the inventory, or owes it if there is no room (never lose it). */
@@ -238,20 +275,29 @@ function giveBall(player) {
     player.getInventory().addItem(new core.Item(GNOMEBALL, 1));
     return true;
   }
-  player.setAttribute(OWED_BALL_ATTRIBUTE, true);
+  setOwedBalls(player, owedBalls(player) + 1);
   player.sendMessage("You don't have room for a gnome ball; the referee keeps it for you.");
   return false;
 }
 
 /** Ends the session: the carried ball goes back to the referee. */
-function endSession(player, { reward = false } = {}) {
+function endSession(player, { reward = false, shutdown = false } = {}) {
   const session = sessions.get(player);
-  if (!session) return;
+  const pending = !shutdown && pendingWins.delete(player);
+  if (!session) {
+    if (reward && pending) giveBall(player);
+    return;
+  }
+  if (shutdown) {
+    if (session.won && !session.broughtBall) pendingWins.add(player);
+    player.getPacketSender().sendVarbit(SCORE_VARBIT, 0);
+  }
   clearNpcBall(session);
   sessions.delete(player);
   clearCarriedBall(player);
-  if (session.ownBall) giveBall(player);
-  else if (reward && session.won) giveBall(player);
+  reclaimGameBalls(player);
+  if (session.heldBall) giveBall(player);
+  if (reward && (pending || (session.won && !session.broughtBall))) giveBall(player);
 }
 
 /** A Shoot click on the goal buys the shot a few ticks before ballers may tackle. */
@@ -373,7 +419,7 @@ function passToWinger({ player, npc }) {
     player.sendMessage("Talk to the gnome ball referee first.");
     return true;
   }
-  if (!isCarrying(player)) {
+  if (!isCarryingGameBall(player)) {
     player.sendMessage("You need a gnome ball to pass.");
     return true;
   }
@@ -388,20 +434,22 @@ function passToWinger({ player, npc }) {
   clearCarriedBall(player);
   player.sendMessage("You pass the ball to the gnome winger.");
   const travelTicks = throwBall(player, npc.getLocation(), npc);
-  const canReturn = () => sessions.get(player) === session && !isCarrying(player) && inPitch(player);
+  const present = staying(player);
+  const canReturn = () => {
+    if (sessions.get(player) !== session || session.pass !== pass) return false;
+    if (present() && player.isRegistered?.() !== false && inPitch(player)
+      && player.getForceMovement?.() == null && !player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT)
+      && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) < 0) return true;
+    clearNpcBall(session);
+    return false;
+  };
+  const pass = {};
+  session.pass = pass;
   session.passTask = later(travelTicks, () => {
-    if (!canReturn()) {
-      clearNpcBall(session);
-      return;
-    }
     npc.setNpcTransformationId(core.NpcIdentifiers.GNOME_WINGER_2);
     npc.setPositionToFace(player.getLocation());
     npc.performAnimation(new core.Animation(WINGER_CATCH_ANIMATION));
     session.passTask = later(WINGER_RETURN_TICKS, () => {
-      if (!canReturn()) {
-        clearNpcBall(session);
-        return;
-      }
       const from = npc.getLocation();
       const to = player.getLocation();
       const flight = 41 + 5 * Math.max(1, from.getDistance(to));
@@ -411,15 +459,22 @@ function passToWinger({ player, npc }) {
       delete session.ballHolder;
       player.getPacketSender().sendProjectile(from, to, 0, flight, BALL_PROJECTILE, BALL_THROW_HEIGHT, BALL_THROW_HEIGHT, player, 41, 15, 11);
       session.passTask = later(Math.ceil(flight / 30), () => {
-        if (!canReturn()) return;
         delete session.passTask;
+        delete session.pass;
         player.performAnimation(new core.Animation(PLAYER.CATCH));
         equipBall(player);
         player.sendMessage("The gnome winger passes the ball back to you.");
-      });
-    });
-  });
+      }, canReturn);
+    }, canReturn);
+  }, canReturn);
   return true;
+}
+
+function checkEquipment({ player }) {
+  const session = sessions.get(player);
+  if (!session) return;
+  reclaimGameBalls(player);
+  if (session.pass && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) >= 0) clearNpcBall(session);
 }
 
 /** Tackle knocks a baller down; a held ball changes hands, with no XP or score. */
@@ -436,7 +491,7 @@ function tackleBaller(event) {
     player.sendMessage("Talk to the gnome ball referee first.");
     return true;
   }
-  if (holderSession && isCarrying(player)) {
+  if (holderSession && isCarryingGameBall(player)) {
     player.sendMessage("You already have a ball in play.");
     return true;
   }
@@ -498,7 +553,7 @@ function createPitch() {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       const session = sessions.get(player);
-      if (!session || !isCarrying(player)) return;
+      if (!session || !isCarryingGameBall(player)) return;
       // A just-clicked Shoot resolves before any baller may tackle.
       if (session.shotGrace > 0) {
         session.shotGrace--;
@@ -523,16 +578,24 @@ function createPitch() {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       unequipWeapon(player);
-      player.getPacketSender()
-        .sendVarbit(SCORE_VARBIT, sessions.get(player)?.goals ?? 0)
-        .sendSubInterface(OVERLAY_HUD_UID, HUD_INTERFACE, 1);
+      const sender = player.getPacketSender();
+      if (!sender.getSubInterfaceAt(OVERLAY_HUD_UID)) {
+        sender.sendVarbit(SCORE_VARBIT, sessions.get(player)?.goals ?? 0);
+        hudMounts.set(player, sender.mountSubInterface(OVERLAY_HUD_UID, HUD_INTERFACE, 1));
+      }
+      finishGateStep(player);
     }
 
     postLeave(mobile, logout) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
-      if (!logout) player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
-      if (!sessions.has(player)) return;
+      const mount = hudMounts.get(player);
+      hudMounts.delete(player);
+      if (!logout) {
+        player.getPacketSender().sendVarbit(SCORE_VARBIT, 0);
+        if (mount) player.getPacketSender().closeSubInterfaceMount(mount);
+        finishGateStep(player);
+      } else gateSteps.delete(player);
       // A win pays out only when the player walks off the pitch, not on logout.
       endSession(player, { reward: !logout });
     }
@@ -544,7 +607,10 @@ function createPitch() {
 function dropBall(event) {
   if (event.itemId !== GNOMEBALL) return false;
   const { player } = event;
-  player.getInventory().deleteNumber(GNOMEBALL, 1);
+  const pack = player.getInventory();
+  const slot = event.slot ?? pack.getItems().findIndex(item => item.getId() === GNOMEBALL);
+  if (pack.getItems()[slot]?.getId() !== GNOMEBALL) return false;
+  pack.deleteAtSlot(slot, 1);
   player.sendMessage(BALL_RETURNS_MESSAGE);
   return true;
 }
@@ -566,14 +632,17 @@ function endOnDeath({ player }) {
 
 function login({ player }) {
   if (!player) return;
+  reclaimGameBalls(player);
   // Recover only marked game balls; an equipped reward belongs to the player.
   if (isCarryingGameBall(player)) {
     if (inPitch(player)) sessionFor(player);
     else clearCarriedBall(player);
   }
-  if (player.getAttribute(OWED_BALL_ATTRIBUTE) === true && player.getInventory().getFreeSlots() > 0) {
-    player.setAttribute(OWED_BALL_ATTRIBUTE, null);
-    giveBall(player);
+  const owed = owedBalls(player);
+  const returned = Math.min(owed, player.getInventory().getFreeSlots());
+  if (returned > 0) {
+    for (let i = 0; i < returned; i++) giveBall(player);
+    setOwedBalls(player, owed - returned);
   }
 }
 
@@ -597,21 +666,21 @@ function attach(pluginApi) {
   api.onItemDropPolicy(dropPolicy);
   api.onPlayerLogout(endOnLogout);
   api.onPlayerDisconnect(endOnLogout);
-  // A game with the player's own ball ends, or the next login would take it for the referee's.
-  settleAtShutdown(api, (player) => {
-    const session = sessions.get(player);
-    if (!session) return;
-    delete session.shot;
-    if (session.ownBall) endSession(player);
-  });
+  api.onCustomEvent("equipment:changed", checkEquipment);
+  settleAtShutdown(api, player => endSession(player, { shutdown: true }));
   api.onPlayerDeath(endOnDeath);
   api.onPlayerLogin(login);
 }
 
 module.exports = {
   attach,
+  inPitch,
+  canHoldPersonalBall: player => !owedBalls(player) && personalBallSlot(player) >= 0,
+  unequipWeapon,
+  gateSteps,
   scoreGoal,
   isCarrying,
+  isCarryingGameBall,
   isPlaying,
   beginGame,
   endSession,

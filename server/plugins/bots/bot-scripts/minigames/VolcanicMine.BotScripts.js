@@ -6,7 +6,7 @@
 // (bossFight("Volcanic Mine")), the lava is the cache's map.
 
 const Supplies = require("../boss-fighter/Supplies.BotScripts");
-const { SCENE, apart, talk } = require("./Rounds.BotScripts");
+const { SCENE, apart, talk, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Volcanic Mine";
 const PROTECTION = "Protect from Missiles";
@@ -279,7 +279,7 @@ function mindTheMine(ctx) {
   const stability = varOf(ctx, "stability");
   if (stability !== state.stability) Object.assign(state, { fall: Math.max(0, state.stability - stability), stability });
   if (state.leaving || read.tick() % ANSWER_TICKS) return;
-  if (read.getChat({ limit: 30 }).some((line) => line.tick >= state.since && line.text === vortex)) state.leaving = "the boulder is in the vortex";
+  if (told(sdk, 30).some((line) => line.tick >= state.since && line.text === vortex)) state.leaving = "the boulder is in the vortex";
   const home = wayTo(ctx, new Set([key(stairs.foot[0], stairs.foot[1])])) ?? [];
   const lava = moltenOn(ctx, home);
   const trip = home.length + lava * 3;
@@ -437,7 +437,7 @@ const volcanicMine = {
         const since = read.tick();
         click(way.down);
         const down = await until(sdk, () => apart(from, read.getPlayer()) > MAP_SIDE || read.getDialog() !== null, ANSWER_TICKS);
-        state.unpaid = !down && read.getChat({ limit: 10 }).some((line) => line.tick >= since && line.text === fee.unpaid);
+        state.unpaid = !down && told(sdk, 10).some((line) => line.tick >= since && line.text === fee.unpaid);
         // A game under way: Pete says so, and it waits for the next.
         if (!down || read.getDialog()) return void (await talk(sdk, [], () => !read.getDialog(), TALK_TICKS), await actions.waitForTicks(ANSWER_TICKS));
         const at = read.getPlayer();

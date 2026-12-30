@@ -50,6 +50,7 @@ const NPC = {
   MINIMUS_ARENA: 12808,
   SOL_SEATED: 12827,
   SOL_HEREDIT: 12821,
+  HARMINIA: 12766,
 };
 
 const OBJECT = {
@@ -182,6 +183,8 @@ const WAVES_BEFORE_SOL = 11;
 
 const ATTR = {
   INTRO: "colosseum:intro",
+  /** Harminia's one-time Champion greeting has been finished. */
+  HARMINIA_GREETED: "colosseum:harminia-greeted",
   GLORY: "colosseum:glory",
   NO_WARNING: "colosseum:skip-warning",
   /** The last Sol Heredit kill's run time in ticks (varbit 9812 is read from it at every entry). */

@@ -89,8 +89,9 @@ function restorePrayer(sdk, ratio = RESTORE_AT_RATIO) {
 const brew = (sdk) => drink(sdk, BREWS);
 const weakenParasite = (sdk) => drink(sdk, PARASITE_CURES);
 const brewsLeft = (sdk) => bag(sdk).filter((entry) => entry && BREWS.includes(sdk.data.server.potionName(entry.id))).length;
-const brewDoses = (sdk) => bag(sdk).filter((entry) => entry && BREWS.includes(sdk.data.server.potionName(entry.id)))
+const dosesOf = (sdk, potions) => bag(sdk).filter((entry) => entry && potions.includes(sdk.data.server.potionName(entry.id)))
   .reduce((doses, { id }) => doses + Number(sdk.data.db.item(id)?.name.match(/\((\d)\)$/)?.[1] ?? 0), 0);
+const brewDoses = (sdk) => dosesOf(sdk, BREWS);
 
 /** Drinks for the levels it fights with once they are well under its own; true when it clicked. */
 function restoreLevels(sdk, style, drained = DRAINED_LEVELS) {
@@ -101,12 +102,13 @@ function restoreLevels(sdk, style, drained = DRAINED_LEVELS) {
 
 /**
  * A tick's food and potion of a fight that never lets up: a brew while it is `hurt`, food beside it once `dire`, or what the levels and the prayer
- * need. With no prayer left to protect it a brew heals less than the next blow takes, so that goes first.
+ * need. With no prayer left to protect it a brew heals less than the next blow takes, so that goes first. `keeps`: doses of what lifts its
+ * level that it saves for later.
  */
-function sustain(sdk, style, hurt, dire, drained) {
+function sustain(sdk, style, hurt, dire, drained, keeps = 0) {
   if (dire) eat(sdk);
   const drank = restorePrayer(sdk, SPENT_RATIO) || (hurt && brew(sdk)) || restoreLevels(sdk, style, drained) || restorePrayer(sdk);
-  if (!drank) boost(sdk, style);
+  if (!drank && (keeps === 0 || dosesOf(sdk, BOOSTS[style]?.potions ?? []) > keeps)) boost(sdk, style);
 }
 
 /** Has its run on while there is energy for it, and drinks for more once that is below `tired`; true when it drank. */

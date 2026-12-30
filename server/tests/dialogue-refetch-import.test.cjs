@@ -210,9 +210,11 @@ test("Monkey Madness II, Glough's lab: the device, the onyx and the incubators f
 test("Monkey Madness II: Garkor's renumbered chapter III talks and the platform's own investigate lines", async (t) => {
   const s = await world(t, { at: [2802, 2705, 0] });
   const quest = mm2(s, 100);
+  const errors = t.mock.method(console, "error");
   const garkor = () => {
     const npc = { getId: () => GARKOR, getCurrentDefinition: () => null, getLocation: () => s.player.getLocation() };
-    PluginManager.emitNpcInteraction({ player: s.player, npc, npcId: GARKOR, clickType: 1, definition: { getActions: () => ["Talk-to"] }, handled: false });
+    PluginManager.emitNpcInteraction({ player: s.player, npc, npcId: GARKOR, clickType: 1, definition: { getName: () => "Garkor", getActions: () => ["Talk-to"] }, handled: false });
+    assert.equal(errors.mock.calls.filter(({ arguments: args }) => args.some((arg) => String(arg).includes("getName"))).length, 0);
     return read(s);
   };
   assert.ok(texts(await garkor()).some((text) => text.startsWith("I've taken care of Glough's secret weapon")));

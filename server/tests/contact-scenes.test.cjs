@@ -32,6 +32,7 @@ function fakeScenes(log) {
     fade: (player, out, cycles, alpha) => log.push(["fade", out ? "out" : "in", alpha]),
     controls: (player, active, cutscene) => log.push(["controls", active, cutscene === true]),
     hold: () => log.push(["hold"]),
+    adopt: noop,
     face: noop,
     camera: (player, move, look) => log.push(["camera", move, look]),
     open: (player, name, bounds, rules, { instance, at, exit }) => {
@@ -48,7 +49,7 @@ function fakeScenes(log) {
         id, removed: false, scene, getId: () => id, isRegistered: () => !npc.removed, getLocation: () => at,
         setPositionToFace: noop, performAnimation: (anim) => log.push(["anim", id, anim.getId?.() ?? anim.id]),
         performGraphic: noop, setFlag: noop, getHitpoints: () => npc.hp ?? 100, getCombat: () => ({ attack: noop, reset: noop }),
-        getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
+        getMovementQueue: () => ({ getBlockMovementGeneration: () => 0, reset() { return this; }, setBlockMovement() { return this; } }),
         moveTo: (value) => { at = value; },
       };
       scene.actors.push(npc);
@@ -104,6 +105,7 @@ function harness() {
   };
   const calls = [];
   const ctx = {
+    takeBusy: noop, releaseBusy: noop,
     PAGE: "Contact!",
     VARIANTS: {
       BRIDGE: "bridge", SPY: "spy", CAVERN: "cavern", OSMAN_AFTER: "osman-after",
@@ -140,17 +142,19 @@ function player() {
     sendVarbit: (id, value) => { sent.varbits.set(id, value); return packet; },
     sendSoundEffect: (id) => { sent.sounds.push(id); return packet; },
     sendGraphic: (graphic, at) => { sent.graphics.push([graphic.id, at.getX(), at.getY()]); return packet; },
-    sendJingle: (id) => { sent.jingles.push(id); return packet; },
-    getChatboxGroupId: () => -1,
+    sendJingle: (id, length) => { sent.jingles.push([id, length]); return packet; },
+    getChatboxGroupId: () => 231,
+    getOpenSubInterfaces: () => [], getSubInterfaceAt: () => undefined, hasInputPrompt: () => false,
     getVarp: () => 0,
   }, { get: (target, key) => target[key] ?? (() => packet) });
   const p = {
     sent,
     getPacketSender: () => packet,
     getLocation: () => location,
+    getTeleportSerial: () => 0, isQueuedToLeave: () => false, getInterfaceId: () => -1, getInterfaceOpens: () => 0,
     moveTo: (value) => { location = value; },
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
-    getDialogueManager: () => ({ reset: noop, isActive: () => false }),
+    getMovementQueue: () => ({ getBlockMovementGeneration: () => 0, reset() { return this; }, setBlockMovement() { return this; } }),
+    getDialogueManager: () => ({ getOwner: noop, reset: noop, isActive: () => false }),
     getSession: () => ({}),
     performAnimation: noop,
     setPositionToFace: noop,
@@ -198,7 +202,7 @@ test("cut scene 1: the bridge copy, the archers' four volleys and the High Pries
     assert.equal(typeof request.before, "function", "Fire! starts the volleys as it shows");
     const fire = h.log.now;
     request.before();
-    assert.deepEqual([at(h.log, "song"), p.sent.jingles], [[["song", 147]], [88]], "989: the contact intro jingle, over silence");
+    assert.deepEqual([at(h.log, "song"), p.sent.jingles], [[["song", 147]], [[88, 13500]]], "989: the contact intro jingle, over silence");
     h.tick(8);
     assert.equal(p.sent.projectiles.length, 16, "991-997: four volleys of four arrows");
     assert.deepEqual(p.sent.projectiles.slice(0, 4), [[3267, 2784, 3277, 2784], [3267, 2785, 3277, 2785], [3267, 2786, 3277, 2786], [3267, 2783, 3277, 2783]]);

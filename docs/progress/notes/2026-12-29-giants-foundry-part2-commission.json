@@ -1,0 +1,36 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-29, branch fix/giants-foundry-part2-rsprox-parity: Use the recorded map head and next-tick busy flag for direct Commission with or without an existing commission. Tested in server/tests/giants-foundry-kovac.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "rsprox": [
+          {
+            "id": "rsprox.com:a8ee79f581054a2ea9b9326e10e70dcf",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-14",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2710-2712: option 4 with an existing commission uses head 11560, animation 589, busy on the next tick and clear on Continue."
+            ]
+          },
+          {
+            "id": "rsprox.com:dae8615054c64a9598c9a2cf6f075aa2",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-15",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t30-33: Commission sets Light Flat immediately with head 11560 and animation 588. Busy rises at t31 and falls at t33."
+            ]
+          }
+        ],
+        "notes": "Use the recorded map head and next-tick busy flag for direct Commission with or without an existing commission."
+      }
+    ]
+  }
+}

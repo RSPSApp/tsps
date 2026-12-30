@@ -19,6 +19,8 @@ export type WidgetActionEvent = {
     opIndex?: number;
     /** 1-based submenu entry index when invoked from an op submenu */
     opSubIndex?: number;
+    /** The press this came from is over, though the button may still be down (its widget went away). */
+    pressEnded?: boolean;
 };
 
 export function isCombatSkillWidgetAction(payload: WidgetActionClientPayload): boolean {

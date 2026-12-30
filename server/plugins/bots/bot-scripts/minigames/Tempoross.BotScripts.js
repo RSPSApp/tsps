@@ -5,7 +5,7 @@
 // away from a cannon about to be struck, and harpoons the spirit pool while he is under. Between fights it empties the reward pool into
 // the bank. Where things are and what the HUD's numbers mean is `sdk.data`'s (bossFight("Tempoross")).
 
-const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward } = require("./Rounds.BotScripts");
+const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Tempoross";
 /** What it takes from the crates aboard when it is without: the crate, and how it is searched. */
@@ -146,7 +146,7 @@ const spotsOf = (npcs, { npcs: ids }, fires, sites) => npcs.filter((npc) => site
 /** What the next lines of the chat box tell: a wave, a torrent, how the fight ended. */
 function listen({ sdk, state, log }, { points }) {
   const tick = sdk.client.read.tick();
-  const lines = sdk.client.read.getChat({ limit: 30 }).filter((line) => line.serial > state.heard).sort((a, b) => a.serial - b.serial);
+  const lines = told(sdk, 30).filter((line) => line.serial > state.heard).sort((a, b) => a.serial - b.serial);
   for (const { serial, text } of lines) {
     state.heard = serial;
     if (/colossal wave closes in/.test(text)) state.waveAt = tick;
@@ -317,7 +317,7 @@ const tempoross = {
     collectAt: { type: "number", label: "Empty the reward pool once so many permits are held", default: 10, min: 1, max: 1000 },
   },
   onStart({ sdk, state }) {
-    const heard = sdk.client.read.getChat({ limit: 1 })[0]?.serial ?? -1;
+    const heard = told(sdk, 1)[0]?.serial ?? -1;
     Object.assign(state, { fights: 0, heard, island: null, phase: "fish", waveAt: null, waveOver: -Infinity, torrentAt: -Infinity, berthed: null, sailed: false, over: false, pool: null, stocked: false, errand: null, ...NO_JOB });
     state.facts = sdk.data.server.bossFight(ACTIVITY);
   },

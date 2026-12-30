@@ -115,8 +115,23 @@ function play(player, npc, definition, steps) {
 
 /** Talk-to on a gardener: its menu. */
 function talk(player, npc, definition, questions) {
-    play(player, npc, definition, menu(definition?.getName?.() ?? npc.getDefinition()?.getName?.() ?? "", questions));
+    const name = definition?.getName?.() ?? npc.getDefinition()?.getName?.() ?? "";
+    // Harminia greets a Colosseum Champion by title instead of opening her menu
+    // (Transcript:Harminia); the Colosseum lobby answers her rank branches.
+    if (name === "Harminia" && player.getAttribute("colosseum:harminia-greeted") !== true) {
+        const rank = { player, rank: "Champion", reached: false };
+        api.emitCustomEvent("colosseum:has-rank", rank);
+        const steps = rank.reached ? QuestRuntime.loadTranscripts(api)?.["Harminia"]?.variants?.[HARMINIA_CHAMPION_VARIANT] : null;
+        if (steps) {
+            play(player, npc, definition, steps);
+            return;
+        }
+    }
+    play(player, npc, definition, menu(name, questions));
 }
+
+const HARMINIA_CHAMPION_VARIANT =
+    "standard-dialogue-initial-dialogue-after-achieving-champion-rank-or-higher-in-the-fortis-colosseum";
 
 function attach(pluginApi) {
     api = pluginApi;

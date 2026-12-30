@@ -12,6 +12,7 @@
 // trigger (lms-waiting, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
+const { told } = require("./Rounds.BotScripts");
 
 const GAME = "Last Man Standing";
 const HOLD_MS = 2 * 60 * 1000;
@@ -112,7 +113,7 @@ function lobby(ctx, here, nowMs) {
 /** What the game said as it ended, from the chat box: whether it won, and its points (the casual mode has none). */
 function resultOf(sdk) {
   const { won, earned, none } = factsOf(sdk).ending;
-  const lines = sdk.client.read.getChat({ limit: 12 }).map((line) => line.text.replace(/<[^>]+>/g, ""));
+  const lines = told(sdk, 12).map((line) => line.text.replace(/<[^>]+>/g, ""));
   return { won: lines.find((text) => text === won), points: lines.find((text) => text.startsWith(earned) || text.startsWith(none)) };
 }
 

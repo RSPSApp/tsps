@@ -1672,9 +1672,23 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   // Items
   // ==========================================================================
 
+  /** The banana reaction, cut before the handover line and the "Here you go." that claims it. */
+  function bananaReactionSteps(steps) {
+    const handover = steps.findIndex((step) => step.text === "You give the banana to King Awowogei.");
+    return handover > 0 ? steps.slice(0, handover - 1) : steps;
+  }
+
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
-    if (event.handled || !exchanges.owns(event)) return;
+    if (event.handled) return;
+    // Showing Awowogei the big banana earns his fascinated tale (Transcript:Awowogei).
+    // Reaction only: the transcript ends with him taking the banana (a Tombs of
+    // Amascut exchange), which this does not do, so the talk stops before the handover.
+    if ((npcId === NpcIdentifiers.AWOWOGEI || npcId === AWOWOGEI_CHATHEAD_ID) && itemId === ItemIdentifiers.BIG_BANANA) {
+      event.handled = startTranscript(api, player, npcId, "Awowogei", "using-a-big-banana-on-him", bananaReactionSteps, event.target) !== false;
+      return;
+    }
+    if (!exchanges.owns(event)) return;
     if (exchanges.item(event)) return;
     if (!flag(player, GARKOR_ASKED_ATTRIBUTE)) return;
     const part = AMULET_PARTS.get(itemId);
@@ -1706,6 +1720,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
+    // The throne object is how Awowogei is talked to here; showing the big banana works on it too.
+    if (objectId === AWOWOGEI_OBJECT_ID && itemId === ItemIdentifiers.BIG_BANANA) {
+      event.handled = startTranscript(api, player, AWOWOGEI_CHATHEAD_ID, "Awowogei", "using-a-big-banana-on-him", bananaReactionSteps, null) !== false;
+      return;
+    }
     if (itemId !== ENCHANTED_BAR_ITEM || !WALL_OF_FLAME_IDS.has(objectId)) return;
     event.handled = true;
     if (!hasItem(player, ENCHANTED_BAR_ITEM)) return;

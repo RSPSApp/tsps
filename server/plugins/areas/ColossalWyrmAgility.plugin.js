@@ -41,6 +41,8 @@
 const { Loc } = require("../skills/agility/courses/ColossalWyrmSteps.Agility");
 
 const TERMITE_MARKER_ATTRIBUTE = "colossal-wyrm-agility:termite-marker";
+const WORM_TONGUE_MET_ATTRIBUTE = "colossal-wyrm-agility:worm-tongue-met";
+const WORM_TONGUE = 13982;
 const TERMITE_MARKER_VARBIT = "varlamore_wyrm_agility_termite_obstacle";
 
 const COURSE = Object.freeze({ BASIC: "wyrm-basic", ADVANCED: "wyrm-advanced" });
@@ -245,6 +247,44 @@ function purchase(request) {
   inventory.refreshItems();
 }
 
+/**
+ * Worm Tongue's talks (Wiki: Transcript:Worm Tongue): the first Talk-to is the long
+ * introduction to the preservation mission; every later one is the short menu. Generic
+ * selection played the course-entry variant ("You there! Over here!") on every talk.
+ */
+function selectWormTongueVariant({ player, npcId }) {
+  if (!player || npcId !== WORM_TONGUE) return null;
+  if (player.getAttribute(WORM_TONGUE_MET_ATTRIBUTE) === true) {
+    return { page: "Worm Tongue", variant: "standard-dialogue-talking-to-worm-tongue-after-the-introduction" };
+  }
+  player.setAttribute(WORM_TONGUE_MET_ATTRIBUTE, true);
+  return { page: "Worm Tongue", variant: "standard-dialogue-talking-to-worm-tongue-for-the-first-time" };
+}
+
+/** Lap counts from the agility plugin's `agility:lap-count` event, by course key. */
+function lapsOf(player, course) {
+  const request = { player, course, laps: 0 };
+  api.emitCustomEvent("agility:lap-count", request);
+  return request.laps | 0;
+}
+
+/**
+ * Worm Tongue's "How am I doing so far?" answers. The dump's lines are the zero-lap wording
+ * with literal X global figures (whole-world counts TSPS does not keep); answer with the
+ * player's own laps for the chosen route and leave the globals out.
+ */
+function wormLapChoice(choice) {
+  if (choice?.npcId !== WORM_TONGUE) return;
+  const route = choice.option === "Colossal Wyrm Basic Course." ? "wyrm-basic"
+    : choice.option === "Colossal Wyrm Advanced Course." ? "wyrm-advanced" : null;
+  if (!route) return;
+  const laps = lapsOf(choice.player, route);
+  const line = laps === 0
+    ? `You haven't completed any laps of the ${route === "wyrm-basic" ? "basic" : "advanced"} agility course yet.`
+    : `You've completed ${laps} lap${laps === 1 ? "" : "s"} of the ${route === "wyrm-basic" ? "basic" : "advanced"} agility course so far.`;
+  choice.steps = [{ npc: line }];
+}
+
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -257,11 +297,14 @@ module.exports = {
   register(pluginApi) {
     init(pluginApi);
     pluginApi.persistAttribute(TERMITE_MARKER_ATTRIBUTE, 0);
+    pluginApi.persistAttribute(WORM_TONGUE_MET_ATTRIBUTE, false);
+    pluginApi.onNpcDialogueVariant?.(selectWormTongueVariant);
     pluginApi.onPlayerLogin(syncMarker);
     pluginApi.onCustomEvent("agility:lap", spawnTermites);
     pluginApi.onCustomEvent("agility:obstacle", scoopTermites);
     pluginApi.onNpcInteraction("Worm Tongue", { Shop: openShop });
     pluginApi.onCustomEvent("npc-dialogue:action", openFromDialogue);
+    pluginApi.onCustomEvent("npc-dialogue:choice", wormLapChoice);
     pluginApi.onCustomEvent("omnishop:describe", describe);
     pluginApi.onCustomEvent("omnishop:purchase", purchase);
   },

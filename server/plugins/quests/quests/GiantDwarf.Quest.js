@@ -16,8 +16,8 @@
  * support at the meeting, 50 complete.
  *
  * Sibling varbits of varp 482, from cache 571-584/2781-2782: 576 model_state bits
- * 11-14 (Riki's model: 1 clothes, 2 boots, 4 axe - the spawn 3197 transforms on
- * it), 577 original_company / 578 current_company bits 15-22 (company ids 1-8 per
+ * 11-14 (Riki's model: 1 boots, 2 clothes, 4 axe - the spawn 3197 transforms on
+ * it; the saved attribute has 1 clothes, 2 boots), 577 original_company / 578 current_company bits 15-22 (company ids 1-8 per
  * RuneLite quest helper), 580 pie_given, 584 vermundi_givenbook, 2781 had the axe
  * fully fixed, 2782 got the boot pair.
  *
@@ -60,10 +60,12 @@
  */
 module.exports = function registerGiantDwarfQuest(api) {
   const { Item, ItemIdentifiers, Location, MagicSpellbook, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, giveReward } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createOpening } = require("../giantdwarf/Opening.GiantDwarf");
+  const { createTalks } = require("../giantdwarf/Talk.GiantDwarf");
   const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
-  const { aboard } = require("../../world/Landing");
+  const { aboard, staying } = require("../../world/Landing");
   const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
@@ -356,6 +358,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const MODEL_CLOTHES = 1;
   const MODEL_BOOTS = 2;
   const MODEL_AXE = 4;
+  /** What Riki is handed, in live's order, and the all-items transcript's step for each. */
+  const RIKI_ITEMS = [
+    { item: EXQUISITE_BOOTS_ITEM, bit: MODEL_BOOTS, give: "LnIhkv" },
+    { item: CLOTHES_ITEM, bit: MODEL_CLOTHES, give: "vjghj9" },
+    { item: AXE_RESTORED_ITEM, bit: MODEL_AXE, give: "RPHNH1" },
+  ];
   const MODEL_ALL = MODEL_CLOTHES | MODEL_BOOTS | MODEL_AXE;
   const SECRETARY_TASK_POINTS = 20;
   const DIRECTOR_TASK_POINTS = 12;
@@ -398,15 +406,23 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const MINUTE_MS = 60_000;
 
   const BLACK_GUARD_HQ_TILE = new Location(2827, 10214, 0);
-  const BLASIDAR_HOUSE_TILE = new Location(2907, 10206, 0);
+  const BLASIDAR_HOUSE_TILE = new Location(2906, 10202, 0); // 8017ab22 t1879
+  const THE_CONSORTIUM_TRACK = 405;
+  const NO_ROOM_MESSAGE = "You don't have enough inventory space.";
+  const PAIR_BOX_STEP = "giant-dwarf:pair-box";
 
   const BETWEEN_A_ROCK = "between_a_rock";
   const KNIGHTS_SWORD = "the_knights_sword";
+  const PRYING_TIMES = "prying_times";
 
   /** Transient, never persisted. */
   const watchState = new WeakMap(); // player -> Dromund is looking
   const bootCase = new WeakMap(); // player -> "inside" | "los" | "clear"
   const lightingState = new WeakMap(); // player -> lighting succeeded
+  // keldagrim_crafting_sapphires_blunt (8017ab22 t1638) and _sharp.
+  const SAPPHIRES_BLUNT_SEQ = 2144;
+  const SAPPHIRES_SHARP_SEQ = 2145;
+  const SAPPHIRES_SOUND = 2586;
   const LIGHT_SOUND = 2594; // strike_and_light
   const LIGHT_SEQ = 2143; // keldagrim_ignite_machine
   const BUSY_VARBIT = 12393;
@@ -482,6 +498,19 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     onHeadquarters: veldabanOffers,
   });
 
+  const talks = createTalks(api, PAGE);
+
+  /** Plays one of the page's talks, which ends when its player is taken out of it. One of chat lines alone opens nothing. */
+  function play(player, npcId, variant, select = null, npc = null) {
+    const steps = select ? null : loadTranscripts(api)[PAGE]?.variants?.[variant];
+    if (steps?.length && steps.every((step) => step.type === "message")) {
+      for (const { text } of steps) player.sendMessage(text);
+      return true;
+    }
+    return talks.play(player, npcId, variant, select, npc)
+      || startTranscript(api, player, npcId, PAGE, variant, select, npc, { scoped: true });
+  }
+
   // ==========================================================================
   // Small state helpers
   // ==========================================================================
@@ -556,9 +585,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     player.setAttribute(CLOTHES_ATTRIBUTE, value | 0);
   }
 
-  /** The clothes were made and are no longer carried, and Riki has not been given them. */
+  /** The clothes were made and the player has them nowhere, and Riki has not been given them. */
   function lostClothes(player) {
-    return clothesState(player) >= CLOTHES_DONE && !hasItem(player, CLOTHES_ITEM) && !hasModelBit(player, MODEL_CLOTHES);
+    return clothesState(player) >= CLOTHES_DONE && !ownsAnywhere(api, player, CLOTHES_ITEM) && !hasModelBit(player, MODEL_CLOTHES);
   }
 
   function machineState(player) {
@@ -581,6 +610,14 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return numberAttribute(player, MODEL_ATTRIBUTE);
   }
 
+  /**
+   * The varbit Riki's looks follow counts the boots as 1 and the clothes as 2 (8017ab22 t1891-t1903; the cache gives his
+   * form 1 other legs, form 2 another torso). Saves have the two the other way round.
+   */
+  function modelVarbit(state) {
+    return (state & MODEL_BOOTS ? 1 : 0) | (state & MODEL_CLOTHES ? 2 : 0) | (state & MODEL_AXE);
+  }
+
   function hasModelBit(player, bit) {
     return (modelState(player) & bit) !== 0;
   }
@@ -588,12 +625,15 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   function setModelBit(player, bit) {
     const next = modelState(player) | bit;
     player.setAttribute(MODEL_ATTRIBUTE, next);
-    player.getPacketSender().sendVarbit(VARBIT_MODEL_STATE, next);
+    player.getPacketSender().sendVarbit(VARBIT_MODEL_STATE, modelVarbit(next));
   }
 
   function axeStarted(player) {
     return flag(player, AXE_STARTED_ATTRIBUTE);
   }
+
+  /** King Alvis' axe is still the player's, wherever it is: nobody hands out a second. */
+  const ownsAxe = (player) => [...AXE_ITEM_IDS].some((itemId) => ownsAnywhere(api, player, itemId));
 
   function hasAnyAxe(player) {
     for (const itemId of AXE_ITEM_IDS) if (hasItem(player, itemId)) return true;
@@ -611,7 +651,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
 
   /** Lost after the repair: Santiri sends the player back to Thurgo, who has found it on the beach. */
   function lostRepairedAxe(player) {
-    return axeRepaired(player) && !hasAnyAxe(player) && !hasModelBit(player, MODEL_AXE);
+    return axeRepaired(player) && !ownsAxe(player) && !hasModelBit(player, MODEL_AXE);
   }
 
   function companyId(player) {
@@ -738,7 +778,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     sender.sendVarbit(VARBIT_STATUE_INVIS, stage >= STAGE_STARTED && stage < STAGE_CONSORTIUM ? 1 : 0);
     sender.sendVarbit(VARBIT_RED_TRADERS_GONE, complete ? 1 : 0);
     sender.sendVarbit(VARBIT_RED_AXE_GONE, complete ? 1 : 0);
-    sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelState(player));
+    sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelVarbit(modelState(player)));
     sender.sendVarbit(VARBIT_ORIGINAL_COMPANY, stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0);
     // The company counts from joining it, not from running errands for it: Quest Helper takes any company here as joined
     // and sent the player to the director after the secretary's first task.
@@ -884,19 +924,40 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (missing.length) notice.options = [...options, ...missing];
   }
 
+  /** What the player has for Riki, in the order he is handed it: the model bits. */
+  function broughtForRiki(player) {
+    return RIKI_ITEMS.filter(({ item, bit }) => hasItem(player, item) && !hasModelBit(player, bit)).map(({ bit }) => bit);
+  }
+
   function rikiItemVariant(player) {
-    const clothes = hasItem(player, CLOTHES_ITEM) && !hasModelBit(player, MODEL_CLOTHES);
-    const boots = hasItem(player, EXQUISITE_BOOTS_ITEM) && !hasModelBit(player, MODEL_BOOTS);
-    const axe = hasItem(player, AXE_RESTORED_ITEM) && !hasModelBit(player, MODEL_AXE);
-    const count = [clothes, boots, axe].filter(Boolean).length;
-    if (count === 3) return RIKI_ALL_VARIANT;
-    if (count === 2) return RIKI_TWO_VARIANT;
-    if (count === 1) {
-      if (clothes) return RIKI_CLOTHES_VARIANT;
-      if (axe) return RIKI_AXE_VARIANT;
-      return RIKI_ONE_VARIANT;
-    }
-    return RIKI_NOTHING_VARIANT;
+    const brought = broughtForRiki(player);
+    if (!brought.length) return RIKI_NOTHING_VARIANT;
+    if (brought.length === 1 && brought[0] === MODEL_CLOTHES) return RIKI_CLOTHES_VARIANT;
+    if (brought.length === 1 && brought[0] === MODEL_AXE) return RIKI_AXE_VARIANT;
+    return RIKI_ALL_VARIANT;
+  }
+
+  /**
+   * Riki takes each item the player has, then hears how many are still to come. The transcript's "with two items left" and
+   * "with one item left" have only that last line. Ours: the words for the boots alone or for two items are those for all three.
+   */
+  function rikiSteps(player, variant) {
+    const brought = broughtForRiki(player);
+    const left = RIKI_ITEMS.filter(({ bit }) => !hasModelBit(player, bit)).length - brought.length;
+    const closing = brought.length && loadTranscripts(api)[PAGE]?.variants?.[{ 1: RIKI_ONE_VARIANT, 2: RIKI_TWO_VARIANT }[left]];
+    return (steps) => {
+      if (variant !== RIKI_ALL_VARIANT) return [...steps, ...(closing || [])];
+      const parts = [];
+      let part = [];
+      for (const step of steps) {
+        part.push(step);
+        const given = RIKI_ITEMS.find(({ give }) => give === step.id);
+        if (!given) continue;
+        if (brought.includes(given.bit)) parts.push(...part);
+        part = [];
+      }
+      return [...parts, ...(closing || [])];
+    };
   }
 
   // ==========================================================================
@@ -925,13 +986,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
 
       // Clothes fit for a king.
       case "ttjvy8":
-        return !flag(player, LIBRARIAN_ATTRIBUTE) && !hasItem(player, BOOK_ITEM);
+        return !flag(player, LIBRARIAN_ATTRIBUTE) && !ownsAnywhere(api, player, BOOK_ITEM);
       case "QaXKTZ":
-        return !hasItem(player, BOOK_ITEM) && player.getCarriedWeightGrams() > UNDER_WEIGHT_LIMIT;
+        return !ownsAnywhere(api, player, BOOK_ITEM) && player.getCarriedWeightGrams() > UNDER_WEIGHT_LIMIT;
       case "QoVouj":
-        return !hasItem(player, BOOK_ITEM) && player.getCarriedWeightGrams() <= UNDER_WEIGHT_LIMIT;
+        return !ownsAnywhere(api, player, BOOK_ITEM) && player.getCarriedWeightGrams() <= UNDER_WEIGHT_LIMIT;
       case "4DpV4g":
-        return hasItem(player, BOOK_ITEM);
+        return ownsAnywhere(api, player, BOOK_ITEM);
       case "1rEz3k":
         return !flag(player, LIBRARIAN_ATTRIBUTE);
       case "IBBd2G":
@@ -997,9 +1058,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       case "0m9UNv":
         return questComplete(player, KNIGHTS_SWORD);
       case "sQb13v":
-        return hasAnyAxe(player);
+        return ownsAxe(player);
       case "qL1UIV":
-        return axeStarted(player) && !hasAnyAxe(player) && !axeRepaired(player);
+        return axeStarted(player) && !ownsAxe(player) && !axeRepaired(player);
       case "qFX6T8":
       case "gugFNR":
         return lostRepairedAxe(player);
@@ -1184,35 +1245,84 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       event.skip = true;
       return;
     }
+    if (npcId === VERMUNDI_NPC_ID && text.startsWith("Oh yes, did you get those designs") && flag(player, BOOK_GIVEN_ATTRIBUTE)) vermundiRemembers(event);
     applyLineEffects(player, npcId, text);
+    const onContinue = continueEffect(npcId, text);
+    if (onContinue) {
+      const after = event.after;
+      event.after = () => {
+        onContinue(player);
+        after?.();
+      };
+    }
     const speaker = event.step?.speaker;
     if (speaker?.includes("[company name]")) event.speakerName = fillPlaceholders(player, npcId, speaker);
     const filled = fillPlaceholders(player, npcId, text);
     if (filled !== text) event.text = filled;
   }
 
+  /** What a line gives or notes as the player continues it, not before. Santiri's axe: 8017ab22 t1635. */
+  function continueEffect(npcId, text) {
+    if (npcId === SANTIRI_NPC_ID && (text === "Thank you. I will not disappoint you." || text.startsWith("Be careful with it this time"))) return giveAxe;
+    if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) return giveBackAxe;
+    if (npcId === DROMUND_NPC_ID && text.startsWith("Get out you pesky human!")) return askedDromund;
+    if (npcId === VERMUNDI_NPC_ID && text.startsWith("I only have one small problem")) return askedForFuel;
+    return null;
+  }
+
+  /** She has the book and says what the machine needs. Until then she is asked again, and remembers the book. */
+  function askedForFuel(player) {
+    if (flag(player, BOOK_GIVEN_ATTRIBUTE)) setClothesState(player, Math.max(clothesState(player), CLOTHES_BOOK));
+  }
+
+  /**
+   * The talk broken off after she got the book (598f5cc8 t6843-t6848): the next one goes on from it (t6856-t6887). The
+   * transcript doesn't have it.
+   */
+  function vermundiRemembers(event) {
+    const answers = loadTranscripts(api)[PAGE]?.variants?.[VERMUNDI_RETURN_VARIANT];
+    event.steps = [
+      { player: "Yes, I gave you that book, remember?" },
+      { type: "line", speaker: event.step?.speaker, text: "Oh, and so you did! Yes, I can definitely help you with that!" },
+      ...stepsFrom(answers, "I only have one small problem"),
+    ];
+  }
+
+  /** The steps from the line that starts with `words` on, wherever it is in the tree. */
+  function stepsFrom(steps, words) {
+    for (const [index, step] of (steps ?? []).entries()) {
+      if ((step.text ?? step.npc)?.startsWith?.(words)) return steps.slice(index);
+      for (const branch of [step.steps, ...(step.options ?? []).map((option) => option.steps)]) {
+        const found = branch && stepsFrom(branch, words);
+        if (found?.length) return found;
+      }
+    }
+    return [];
+  }
+
+  function askedDromund(player) {
+    setBootsState(player, Math.max(bootsState(player), BOOTS_DROMUND));
+  }
+
+  /**
+   * The OSRS Wiki's "The Giant Dwarf" page: Thurgo supplies another axe if lost, but the three sapphires have to be set
+   * again. Even after a full restoration it is the sharpened axe he gives back.
+   */
+  function giveBackAxe(player) {
+    if (lostRepairedAxe(player)) giveItem(player, AXE_SHARPENED_ITEM);
+  }
+
+  /** One of the quest's items, if there is room for it. */
+  function giveItem(player, itemId) {
+    if (player.getInventory().getFreeSlots() < 1) {
+      player.sendMessage(NO_ROOM_MESSAGE);
+      return false;
+    }
+    player.getInventory().adds(itemId, 1);
+    return true;
+  }
+
   function applyLineEffects(player, npcId, text) {
-    if (npcId === SANTIRI_NPC_ID) {
-      if (
-        text.startsWith("I will entrust you with King Alvis' battleaxe") ||
-        text.startsWith("I found it, actually")
-      ) {
-        giveAxe(player);
-      }
-      return;
-    }
-    if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
-      if (lostRepairedAxe(player)) {
-        // The OSRS Wiki's "The Giant Dwarf" page: Thurgo supplies another axe if lost, but the three sapphires
-        // have to be set again. Even after a full restoration it is the sharpened axe he gives back.
-        player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
-      }
-      return;
-    }
-    if (npcId === DROMUND_NPC_ID && text.startsWith("Get out you pesky human!")) {
-      setBootsState(player, BOOTS_DROMUND);
-      return;
-    }
     if (npcId === VERMUNDI_NPC_ID && text.startsWith("Great, thanks a lot, I'll check out the library!")) {
       setClothesState(player, CLOTHES_TOLD);
       return;
@@ -1258,8 +1368,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   }
 
   function giveAxe(player) {
-    if (hasAnyAxe(player)) return;
-    player.getInventory().adds(AXE_ITEM, 1);
+    if (ownsAxe(player) || axeRepaired(player) || hasModelBit(player, MODEL_AXE) || !giveItem(player, AXE_ITEM)) return;
     player.setAttribute(AXE_STARTED_ATTRIBUTE, true);
   }
 
@@ -1357,20 +1466,101 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return transcriptTailAfter(steps, "TWPrRb");
   }
 
-  function repairAxe(player) {
-    if (!hasItem(player, IRON_BAR_ITEM)) return;
-    player.getInventory().deleteNumber(IRON_BAR_ITEM, 1);
-    if (hasItem(player, AXE_SAPPHIRES_ITEM)) {
-      player.getInventory().deleteNumber(AXE_SAPPHIRES_ITEM, 1);
-      player.getInventory().adds(AXE_RESTORED_ITEM, 1);
-      player.setAttribute(FIXED_AXE_ATTRIBUTE, true);
+  // A later Continue must not substitute another copy for the one the player offered.
+  const offers = new WeakMap();
+  function rememberOffer({ player, startedOn, npcId }) {
+    if (!startedOn || offers.has(startedOn)) return;
+    const ids = npcId === THURGO_NPC_ID ? [REDBERRY_PIE_ITEM, IRON_BAR_ITEM, AXE_ITEM, AXE_SAPPHIRES_ITEM]
+      : npcId === VERMUNDI_NPC_ID ? [COINS_ITEM, BOOK_ITEM]
+        : RIKI_NPC_IDS.has(npcId) ? [CLOTHES_ITEM, EXQUISITE_BOOTS_ITEM, AXE_RESTORED_ITEM] : [];
+    if (ids.length) offers.set(startedOn, new Map(ids.map((id) => [id, player.getInventory().getSlotForItemId(id)])));
+  }
+
+  function stillThere(player, slot, id, amount = 1) {
+    const item = player.getInventory().getItems()[slot];
+    return item?.getId() === id && item.getAmount() >= amount;
+  }
+
+  function takeOffer({ player, startedOn }, ...inputs) {
+    const slots = offers.get(startedOn);
+    if (!slots || !inputs.every(([id, amount]) => stillThere(player, slots.get(id), id, amount))) return false;
+    for (const [id, amount] of inputs) player.getInventory().deleteAtSlot(slots.get(id), amount);
+    return true;
+  }
+
+  function thurgoRepairs(event) {
+    const { player } = event;
+    event.handled = true;
+    const set = offers.get(event.startedOn)?.get(AXE_SAPPHIRES_ITEM) >= 0;
+    if (!flag(player, PIE_ATTRIBUTE) || !takeOffer(event, [IRON_BAR_ITEM], [set ? AXE_SAPPHIRES_ITEM : AXE_ITEM])) {
+      event.end = true;
       return;
     }
-    if (hasItem(player, AXE_ITEM)) {
-      player.getInventory().deleteNumber(AXE_ITEM, 1);
-      player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
-      player.setAttribute(AXE_REPAIRED_ATTRIBUTE, true);
+    player.getInventory().adds(set ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
+    player.setAttribute(set ? FIXED_AXE_ATTRIBUTE : AXE_REPAIRED_ATTRIBUTE, true);
+    syncVarbits(player);
+  }
+
+  function givePie(event) {
+    if (!takeOffer(event, [REDBERRY_PIE_ITEM])) {
+      event.end = true;
+      return;
     }
+    event.player.setAttribute(PIE_ATTRIBUTE, true);
+    syncVarbits(event.player);
+  }
+
+  function giveMinutes(player) {
+    if (!hasItem(player, MEETING_NOTES_ITEM)) giveReward(player, MEETING_NOTES_ITEM);
+  }
+
+  function finishQuest(player) {
+    if (!quest.isComplete(player) && stageOf(player) >= STAGE_VELDABAN) {
+      quest.complete(player);
+      api.emitCustomEvent("music:unlock-track", { player, trackId: THE_CONSORTIUM_TRACK });
+    }
+    syncVarbits(player);
+  }
+
+  const canPay = (player) => hasItem(player, COINS_ITEM, CLOTHES_PRICE);
+  /** Spending exactly the fee empties the coins' slot for the clothes. */
+  const hasRoomForClothes = (player) => player.getInventory().getFreeSlots() > 0 || player.getInventory().getAmount(COINS_ITEM) === CLOTHES_PRICE;
+
+  /** Whether Vermundi can be paid and the clothes carried; the player is told why not. */
+  function mayBuyClothes(player) {
+    if (canPay(player) && hasRoomForClothes(player)) return true;
+    player.sendMessage(canPay(player) ? "You couldn't hold all those items." : `You need ${CLOTHES_PRICE} coins to pay Vermundi.`);
+    return false;
+  }
+
+  /** The clothes change hands as her next line is continued, not before (8017ab22 t1264-t1267). */
+  function mayStartSpinning(event) {
+    if (mayBuyClothes(event.player)) return;
+    event.handled = true;
+    event.end = true;
+  }
+
+  function buyClothes(event) {
+    const { player } = event;
+    event.handled = true;
+    if (hasModelBit(player, MODEL_CLOTHES) || ownsAnywhere(api, player, CLOTHES_ITEM) ||
+        !mayBuyClothes(player) || !takeOffer(event, [COINS_ITEM, CLOTHES_PRICE])) {
+      event.end = true;
+      return;
+    }
+    player.getInventory().adds(CLOTHES_ITEM, 1);
+    setClothesState(player, CLOTHES_DONE);
+  }
+
+  /** Riki takes an item the player still has; otherwise the talk ends there. */
+  function giveRiki(event, itemId, bit) {
+    const { player } = event;
+    event.handled = true;
+    if (hasModelBit(player, bit) || !takeOffer(event, [itemId])) {
+      event.end = true;
+      return;
+    }
+    setModelBit(player, bit);
   }
 
   function fade(player, out) {
@@ -1393,7 +1583,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   function veldabanOffers(player) {
     const remainder = veldabanOfferRemainder();
     if (!remainder || player.getDialogueManager().isActive() || player.getPacketSender().getChatboxGroupId() >= 0) return;
-    startTranscript(api, player, BOAT_VELDABAN_ID, PAGE, BOATMAN_START_VARIANT, () => remainder);
+    play(player, BOAT_VELDABAN_ID, BOATMAN_START_VARIANT, () => remainder);
   }
 
   function handleAction(event) {
@@ -1410,6 +1600,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         if (stageOf(player) !== STAGE_STARTED) { event.end = true; return; }
         if (!talkMaySetOff(event)) return;
         player.moveTo(BLACK_GUARD_HQ_TILE.clone());
+        talks.carried(event);
         const remainder = veldabanOfferRemainder();
         if (remainder) event.steps = remainder;
         return;
@@ -1424,52 +1615,44 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         if (remainder) event.steps = remainder;
         return;
       }
+      // Boxes in the recordings (8017ab22 t1040, t1780, t1868), not chat lines.
       case "3nitJs":
-        // message step: keep the prose, just hand over the book
-        if (!hasItem(player, BOOK_ITEM)) player.getInventory().adds(BOOK_ITEM, 1);
+      case "NLR5CC":
+      case "WUkGdF":
+      case "ioAm7x":
+        event.box = { statement: true };
+        return;
+      case PAIR_BOX_STEP: // 8017ab22 t1493
+        event.box = { items: [EXQUISITE_BOOTS_ITEM] };
         return;
       case "pJyVnt":
         event.handled = true;
-        if (hasItem(player, BOOK_ITEM)) player.getInventory().deleteNumber(BOOK_ITEM, 1);
+        if (!takeOffer(event, [BOOK_ITEM])) {
+          event.end = true;
+          return;
+        }
         player.setAttribute(BOOK_GIVEN_ATTRIBUTE, true);
-        setClothesState(player, CLOTHES_BOOK);
         syncVarbits(player);
         return;
       case "23dies":
         // message step: keep the prose, just mark the machine lit
         setMachineState(player, MACHINE_LIT);
         return;
+      case "JjmVg0":
+        mayStartSpinning(event);
+        return;
       case "xcf363":
-        event.handled = true;
-        if (!hasItem(player, COINS_ITEM, CLOTHES_PRICE)) {
-          player.sendMessage(`You need ${CLOTHES_PRICE} coins to pay Vermundi.`);
-          return;
-        }
-        // Spending exactly the fee empties the coin slot; a larger stack keeps
-        // the bag full and the clothes would be lost after payment.
-        if (!hasItem(player, CLOTHES_ITEM) && player.getInventory().getFreeSlots() < 1 &&
-            player.getInventory().getAmount(COINS_ITEM) > CLOTHES_PRICE) {
-          player.sendMessage("You couldn't hold all those items.");
-          return;
-        }
-        player.getInventory().deleteNumber(COINS_ITEM, CLOTHES_PRICE);
-        if (!hasItem(player, CLOTHES_ITEM)) player.getInventory().adds(CLOTHES_ITEM, 1);
-        setClothesState(player, CLOTHES_DONE);
+        buyClothes(event);
         return;
       case "TtgU-I":
         event.handled = true;
         pairBoots(player);
         return;
       case "zNGGt4":
-        event.handled = true;
-        repairAxe(player);
-        syncVarbits(player);
+        thurgoRepairs(event);
         return;
       case "e14etm":
-        // message step: keep the prose, just take the pie
-        if (hasItem(player, REDBERRY_PIE_ITEM)) player.getInventory().deleteNumber(REDBERRY_PIE_ITEM, 1);
-        player.setAttribute(PIE_ATTRIBUTE, true);
-        syncVarbits(player);
+        givePie(event);
         return;
       case "e1zjyh": // "Return to Keldagrim immediately.": the fade to Blasidar's house
         event.handled = true;
@@ -1478,7 +1661,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
           skipReturnState.delete(player);
           return;
         }
-        if (talkMaySetOff(event)) player.moveTo(BLASIDAR_HOUSE_TILE);
+        if (talkMaySetOff(event)) player.moveTo(BLASIDAR_HOUSE_TILE.clone());
         return;
       case "hd3pA-":
         event.handled = true;
@@ -1500,32 +1683,25 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         event.handled = true;
         event.end = true;
         meetingCompany.delete(player);
-        if (!quest.isComplete(player)) quest.complete(player);
-        syncVarbits(player);
+        finishQuest(player);
         return;
       case "IZ752f":
         event.handled = true;
-        if (!hasItem(player, MEETING_NOTES_ITEM)) player.getInventory().adds(MEETING_NOTES_ITEM, 1);
+        event.end = true;
         meetingCompany.delete(player);
-        if (!quest.isComplete(player) && stageOf(player) >= STAGE_VELDABAN) quest.complete(player);
-        syncVarbits(player);
+        giveMinutes(player);
+        finishQuest(player);
         return;
       case "n9xSMg":
       case "vjghj9":
-        event.handled = true;
-        if (hasItem(player, CLOTHES_ITEM)) player.getInventory().deleteNumber(CLOTHES_ITEM, 1);
-        setModelBit(player, MODEL_CLOTHES);
+        giveRiki(event, CLOTHES_ITEM, MODEL_CLOTHES);
         return;
       case "LnIhkv":
-        event.handled = true;
-        if (hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().deleteNumber(EXQUISITE_BOOTS_ITEM, 1);
-        setModelBit(player, MODEL_BOOTS);
+        giveRiki(event, EXQUISITE_BOOTS_ITEM, MODEL_BOOTS);
         return;
       case "JeBfp-":
       case "RPHNH1":
-        event.handled = true;
-        if (hasItem(player, AXE_RESTORED_ITEM)) player.getInventory().deleteNumber(AXE_RESTORED_ITEM, 1);
-        setModelBit(player, MODEL_AXE);
+        giveRiki(event, AXE_RESTORED_ITEM, MODEL_AXE);
         return;
       default:
         return;
@@ -1566,13 +1742,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (stage < STAGE_CONSORTIUM || stage >= STAGE_VELDABAN) return false;
     const offer = findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[SECRETARY_VARIANT], "Is there anything I can help you with?");
     if (!offer?.length) return false;
-    // Replace the ending turn-in chain; the option's own player line is repeated below.
-    event.end = true;
     const body = typeof offer[0]?.player === "string" ? offer.slice(1) : offer;
-    startTranscript(api, player, npcId, PAGE, SECRETARY_VARIANT, () => [
-      { player: "Do you have another task for me?" },
-      ...body,
-    ]);
+    event.steps = [{ player: "Do you have another task for me?" }, ...body];
     return true;
   }
 
@@ -1734,15 +1905,37 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return boatmanJourney(player, npcId);
   }
 
+  /** Whom the quest's own Talk-to is hooked to. Reldo still goes through the shared variant selector. */
+  const OWN_TALKS = [
+    "Dwarven Boatman", "Blasidar the sculptor", "Riki the sculptor's model", "Vermundi", "Librarian",
+    "Saro", "Dromund", "Santiri", "Thurgo", "Reldo",
+  ];
+
+  /** One of the quest's talks, played with an owner so that it ends when its player is taken out of it. */
+  function talkTo(event) {
+    const { player, npc, npcId } = event;
+    if (npcOption(event) !== "Talk-to" || typeof selectVariant(event) !== "string") return false;
+    // Prying Times hooks Thurgo as well, and comes first as long as he is making something for it.
+    if (npcId === THURGO_NPC_ID && questStarted(player, PRYING_TIMES) && !questComplete(player, PRYING_TIMES)) return false;
+    if (RELDO_NPC_IDS.has(npcId)) {
+      // Let the shared selector choose first. Decline other quests' transcripts without opening them.
+      const imcando = loadTranscripts(api)[PAGE]?.variants?.[RELDO_IMCANDO_VARIANT];
+      return talks.start({ player, npc, npcId, select: (steps) =>
+        imcando && JSON.stringify(steps) === JSON.stringify(imcando) ? steps : null });
+    }
+    const select = RIKI_NPC_IDS.has(npcId) && stageOf(player) === STAGE_ITEMS ? rikiSteps(player, selectVariant(event)) : null;
+    return talks.start({ player, npc, npcId, select });
+  }
+
   /** A declined task leaves stage 5 with no transcript hook; offer it again. */
   function talkToVeldaban(event) {
     const { player } = event;
     if (!player || npcOption(event) !== "Talk-to") return false;
-    if (stageOf(player) !== STAGE_STARTED) return false;
+    if (stageOf(player) !== STAGE_STARTED) return talkTo(event);
     const remainder = veldabanOfferRemainder();
     if (!remainder) return false;
     event.handled = true;
-    startTranscript(api, player, event.npcId, PAGE, BOATMAN_START_VARIANT, () => remainder);
+    play(player, event.npcId, BOATMAN_START_VARIANT, () => remainder);
     return true;
   }
 
@@ -1769,7 +1962,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     const member = own && joined(player);
     if (!member && quest.isComplete(player)) return false;
     const supporter = own && stageOf(player) >= STAGE_VELDABAN;
-    startTranscript(api, player, npcId, PAGE, DIRECTOR_VARIANT, directorSteps(member ? "ry23iY" : supporter ? "pMsir8" : "nhMUz4"));
+    play(player, npcId, DIRECTOR_VARIANT, directorSteps(member ? "ry23iY" : supporter ? "pMsir8" : "nhMUz4"));
     return true;
   }
 
@@ -1797,12 +1990,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     expireTask(player);
     if (npcId === RED_AXE_SECRETARY_NPC_ID) {
       event.handled = true;
-      startTranscript(api, player, npcId, PAGE, RED_AXE_SECRETARY_VARIANT);
+      play(player, npcId, RED_AXE_SECRETARY_VARIANT);
       return;
     }
     if (npcId === RED_AXE_DIRECTOR_NPC_ID) {
       event.handled = true;
-      startTranscript(api, player, npcId, PAGE, RED_AXE_DIRECTOR_VARIANT);
+      play(player, npcId, RED_AXE_DIRECTOR_VARIANT);
       return;
     }
     if (SECRETARY_NPC_IDS.has(npcId)) {
@@ -1813,7 +2006,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         taskActive(player) && taskKind(player) === "ore" && hasTaskItems(player)
           ? SECRETARY_TURN_IN_VARIANT
           : SECRETARY_VARIANT;
-      startTranscript(api, player, npcId, PAGE, variant);
+      play(player, npcId, variant);
       return;
     }
     if (DIRECTOR_NPC_IDS.has(npcId)) {
@@ -1824,7 +2017,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         taskActive(player) && taskKind(player) === "bar" && hasTaskItems(player)
           ? DIRECTOR_TURN_IN_VARIANT
           : DIRECTOR_VARIANT;
-      startTranscript(api, player, npcId, PAGE, variant);
+      play(player, npcId, variant);
     }
   }
 
@@ -1859,7 +2052,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       if (stageOf(player) < STAGE_ITEMS || clothesState(player) < CLOTHES_BOOK) return;
       if (machineState(player) >= MACHINE_LIT) {
         event.handled = true;
-        startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, LIGHT_AGAIN_VARIANT);
+        play(player, VERMUNDI_NPC_ID, LIGHT_AGAIN_VARIANT);
         return;
       }
       if (machineState(player) !== MACHINE_LOADED) {
@@ -1876,6 +2069,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = new Set([usedItemId, usedWithItemId]);
+    if (pair.has(LEFT_BOOT_ITEM) && pair.has(RIGHT_BOOT_ITEM)) {
+      event.handled = true;
+      // Recovery after an interrupted pickup, in either direction.
+      joinBoots(player, event);
+      return;
+    }
     if (!pair.has(SAPPHIRE_ITEM)) return;
     const axeId = usedItemId === SAPPHIRE_ITEM ? usedWithItemId : usedItemId;
     if (!AXE_ITEM_IDS.has(axeId)) return;
@@ -1890,18 +2089,24 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       player.sendMessage(`You need ${SAPPHIRES_REQUIRED} cut sapphires.`);
       return;
     }
-    player.getInventory().deleteNumber(SAPPHIRE_ITEM, SAPPHIRES_REQUIRED);
+    // Local safeguard when more than three are carried: include the gem the player clicked.
+    const gemSlot = usedItemId === SAPPHIRE_ITEM ? event.usedItemSlot : event.usedWithItemSlot;
+    const axeSlot = usedItemId === axeId ? event.usedItemSlot : event.usedWithItemSlot;
+    if (!stillThere(player, gemSlot, SAPPHIRE_ITEM) || !stillThere(player, axeSlot, axeId)) return;
+    player.getInventory().deleteAtSlot(gemSlot);
+    player.getInventory().deleteNumber(SAPPHIRE_ITEM, SAPPHIRES_REQUIRED - 1);
+    player.getInventory().deleteAtSlot(axeSlot);
+    player.performAnimation(new api.core.Animation(axeId === AXE_ITEM ? SAPPHIRES_BLUNT_SEQ : SAPPHIRES_SHARP_SEQ, 30));
+    player.getPacketSender().sendSound(SAPPHIRES_SOUND, 1, 0);
     if (axeId === AXE_ITEM) {
-      player.getInventory().deleteNumber(AXE_ITEM, 1);
       player.getInventory().adds(AXE_SAPPHIRES_ITEM, 1);
-      startTranscript(api, player, SANTIRI_NPC_ID, PAGE, SANTIRI_SAPPHIRES_BEFORE_VARIANT);
+      play(player, SANTIRI_NPC_ID, SANTIRI_SAPPHIRES_BEFORE_VARIANT);
       return;
     }
-    player.getInventory().deleteNumber(AXE_SHARPENED_ITEM, 1);
     player.getInventory().adds(AXE_RESTORED_ITEM, 1);
     player.setAttribute(FIXED_AXE_ATTRIBUTE, true);
     syncVarbits(player);
-    startTranscript(api, player, SANTIRI_NPC_ID, PAGE, SANTIRI_SAPPHIRES_AFTER_VARIANT);
+    play(player, SANTIRI_NPC_ID, SANTIRI_SAPPHIRES_AFTER_VARIANT);
   }
 
   function handleItemAction(event) {
@@ -1909,26 +2114,26 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (itemId === LEFT_BOOT_ITEM || itemId === RIGHT_BOOT_ITEM) {
       if (event.option === "Wear") {
         event.handled = true;
-        startTranscript(api, player, DROMUND_NPC_ID, PAGE, WEARING_BOOTS_VARIANT);
+        play(player, DROMUND_NPC_ID, WEARING_BOOTS_VARIANT);
         return;
       }
       if (event.option === "Drop") {
         if (hasItem(player, LEFT_BOOT_ITEM) && hasItem(player, RIGHT_BOOT_ITEM)) {
           player.getInventory().deleteNumber(itemId === LEFT_BOOT_ITEM ? RIGHT_BOOT_ITEM : LEFT_BOOT_ITEM, 1);
         }
-        startTranscript(api, player, DROMUND_NPC_ID, PAGE, DROPPING_BOOTS_VARIANT);
+        play(player, DROMUND_NPC_ID, DROPPING_BOOTS_VARIANT);
         return;
       }
       return;
     }
     if (itemId === CLOTHES_ITEM && event.option === "Wear") {
       event.handled = true;
-      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, WEARING_CLOTHES_VARIANT);
+      play(player, VERMUNDI_NPC_ID, WEARING_CLOTHES_VARIANT);
       return;
     }
     if (itemId === AXE_RESTORED_ITEM && event.option === "Wield") {
       event.handled = true;
-      startTranscript(api, player, SANTIRI_NPC_ID, PAGE, WIELD_RESTORED_AXE_VARIANT);
+      play(player, SANTIRI_NPC_ID, WIELD_RESTORED_AXE_VARIANT);
     }
   }
 
@@ -1942,12 +2147,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     // again while a set is carried) and the axe (any of the four, while one is carried).
     if (groundItemId === CLOTHES_ITEM && hasItem(player, CLOTHES_ITEM)) {
       event.handled = true;
-      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, CLOTHES_PICKUP_VARIANT);
+      play(player, VERMUNDI_NPC_ID, CLOTHES_PICKUP_VARIANT);
       return;
     }
     if (AXE_ITEM_IDS.has(groundItemId) && [...AXE_ITEM_IDS].some((id) => hasItem(player, id))) {
       event.handled = true;
-      startTranscript(api, player, SANTIRI_NPC_ID, PAGE, AXE_PICKUP_VARIANT);
+      play(player, SANTIRI_NPC_ID, AXE_PICKUP_VARIANT);
       return;
     }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
@@ -1961,17 +2166,17 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     }
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
       event.handled = true;
-      startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOTS_DONE_VARIANT);
+      play(player, DROMUND_NPC_ID, BOOTS_DONE_VARIANT);
       return;
     }
     if (stageOf(player) < STAGE_ITEMS || bootsState(player) < BOOTS_SARO) {
       event.handled = true;
-      startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOT_BEFORE_VARIANT);
+      play(player, DROMUND_NPC_ID, BOOT_BEFORE_VARIANT);
       return;
     }
     if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) {
       event.handled = true;
-      startTranscript(api, player, DROMUND_NPC_ID, PAGE, SIMILAR_BOOT_VARIANT);
+      play(player, DROMUND_NPC_ID, SIMILAR_BOOT_VARIANT);
       return;
     }
     if (event.casting) return;
@@ -1984,7 +2189,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       const watching = Math.random() < 0.5;
       watchState.set(player, watching);
       if (watching) event.handled = true;
-      startTranscript(api, player, DROMUND_NPC_ID, PAGE, LEFT_BOOT_VARIANT);
+      play(player, DROMUND_NPC_ID, LEFT_BOOT_VARIANT);
       watchState.delete(player);
       if (!watching) joinBootsAfterPickup(player);
       return;
@@ -1992,29 +2197,60 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     // The right boot never comes by hand: the cat guards it, only Telekinetic Grab through the window gets it.
     event.handled = true;
     bootCase.set(player, "inside");
-    startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
+    play(player, DROMUND_NPC_ID, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
   }
 
-  function pairBoots(player) {
-    player.getInventory().deleteNumber(LEFT_BOOT_ITEM, 1);
-    player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
+  function pairBoots(player, use) {
+    if (hasModelBit(player, MODEL_BOOTS) || ownsAnywhere(api, player, EXQUISITE_BOOTS_ITEM)
+        || !hasItem(player, LEFT_BOOT_ITEM) || !hasItem(player, RIGHT_BOOT_ITEM)) return false;
+    const inventory = player.getInventory();
+    if (use) {
+      const { usedItemSlot, usedItemId, usedItem, usedWithItemSlot, usedWithItemId, usedWithItem } = use;
+      const items = inventory.getItems();
+      if (items[usedItemSlot] !== usedItem || items[usedWithItemSlot] !== usedWithItem
+          || !stillThere(player, usedItemSlot, usedItemId) || !stillThere(player, usedWithItemSlot, usedWithItemId)) return false;
+      inventory.deleteAtSlot(usedItemSlot);
+      inventory.deleteAtSlot(usedWithItemSlot);
+    } else {
+      inventory.deleteNumber(LEFT_BOOT_ITEM, 1);
+      inventory.deleteNumber(RIGHT_BOOT_ITEM, 1);
+    }
     if (!hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().adds(EXQUISITE_BOOTS_ITEM, 1);
     player.setAttribute(PAIR_ATTRIBUTE, true);
     syncVarbits(player);
+    return true;
   }
 
   /** "After obtaining both boots, they automatically turn into exquisite boots" (Wiki: Left boot). */
-  function joinBoots(player) {
-    if (!hasItem(player, LEFT_BOOT_ITEM) || !hasItem(player, RIGHT_BOOT_ITEM)) return;
-    pairBoots(player);
-    player.sendMessage("You now have the perfect pair of boots to bring to the sculptor's model!");
+  function joinBoots(player, use) {
+    if (!pairBoots(player, use)) return;
+    const words = "You now have the perfect pair of boots to bring to the sculptor's model!";
+    if (player.getPacketSender().getChatboxGroupId() >= 0 || !play(player, DROMUND_NPC_ID, WEARING_BOOTS_VARIANT, () => [
+      { type: "message", id: PAIR_BOX_STEP, text: words },
+    ])) player.sendMessage(words);
+  }
+
+  // A failed shutdown save can resume ticks with the old countdown still queued.
+  let bootGeneration = 0;
+  function cancelBootPairings() {
+    bootGeneration++;
   }
 
   /** The pickup itself comes after this event, with its own sound and reach: the pair is made on the next tick. */
   function joinBootsAfterPickup(player) {
+    const generation = bootGeneration;
     const { TaskManager, CountdownTask } = api.core;
-    TaskManager.submit(new CountdownTask({}, 1, () => joinBoots(player)));
+    const here = aboard(player), alive = staying(player), sender = player.getPacketSender();
+    const opens = sender.getInterruptibleInterfaceOpens(), inventory = player.getInventory(), index = player.getIndex();
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (generation !== bootGeneration || !player.isRegistered() || api.core.World.getPlayers().get(index) !== player) return;
+      if (!here() || !alive() || player.getForceMovement() || player.getInventory() !== inventory) return;
+      if (sender.getInterruptibleInterfaceOpens() !== opens || sender.hasInputPrompt() || player.getInterfaceId() > 0
+          || sender.getChatboxGroupId() >= 0 || player.getDialogueManager().isActive()
+          || sender.getOpenSubInterfaces().some(({ type }) => type === 0 || type === 3)) return;
+      joinBoots(player);
+    }));
   }
 
   /** Return a boot the telekinetic grab should not have awarded. */
@@ -2037,7 +2273,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       if (hasItem(player, RIGHT_BOOT_ITEM)) player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
       restoreRightBoot(player);
       if (message) player.sendMessage(message);
-      startTranscript(api, player, DROMUND_NPC_ID, PAGE, variant);
+      play(player, DROMUND_NPC_ID, variant);
       bootCase.delete(player);
     };
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
@@ -2055,9 +2291,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (watching) {
       return reject(RIGHT_BOOT_VARIANT, "Dromund spots you and snatches the boot back.");
     }
-    startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
-    joinBoots(player);
+    joinBootsAfterPickup(player);
   }
 
   // ==========================================================================
@@ -2070,7 +2305,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     const stage = stageOf(player);
     if (stage < STAGE_BLASIDAR || stage >= STAGE_CONSORTIUM) return;
     event.handled = true;
-    startTranscript(api, player, LIBRARIAN_NPC_ID, PAGE, BOOK_VARIANT);
+    const finds = flag(player, LIBRARIAN_ATTRIBUTE) && !ownsAnywhere(api, player, BOOK_ITEM) && player.getCarriedWeightGrams() <= UNDER_WEIGHT_LIMIT;
+    if (!finds) play(player, LIBRARIAN_NPC_ID, BOOK_VARIANT);
+    else if (giveItem(player, BOOK_ITEM)) play(player, LIBRARIAN_NPC_ID, BOOK_VARIANT, (steps) => steps.find((step) => step.id === "QoVouj")?.steps);
   }
 
   // ==========================================================================
@@ -2107,7 +2344,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (hasItem(player, CLOTHES_ITEM)) return "made";
     // Lost clothes: Vermundi makes them again, so the journal is back at "ask Vermundi for the clothes".
     if (state >= CLOTHES_DONE) return "lit";
-    if (state >= CLOTHES_BOOK) {
+    if (state >= CLOTHES_BOOK || flag(player, BOOK_GIVEN_ATTRIBUTE)) {
       return machineState(player) >= MACHINE_LIT ? "lit" : machineState(player) >= MACHINE_LOADED ? "loaded" : "book-given";
     }
     if (hasItem(player, BOOK_ITEM)) return "book";
@@ -2200,21 +2437,33 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   });
 
   api.onNpcDialogueVariant(selectVariant);
+  // Showing Thurgo Imcandoria's Fall earns his verdict on the new-made text.
+  api.onItemOnNpc((event) => {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || npcId !== THURGO_NPC_ID || itemId !== ItemIdentifiers.IMCANDORIAS_FALL) return;
+    event.handled = startTranscript(api, player, npcId, "Thurgo", "standard-dialogue-using-imcandoria-s-fall-on-thurgo", null, event.target ?? event.npc ?? null) !== false;
+  });
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
-  api.onCustomEvent("npc-dialogue:menu", fillCompanyOptions);
-  api.onCustomEvent("npc-dialogue:menu", hideCompanyWork);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:line", rememberOffer);
+  talks.listen("npc-dialogue:menu", rememberOffer);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:menu", addLibrarianQuestion);
+  talks.listen("npc-dialogue:menu", fillCompanyOptions);
+  talks.listen("npc-dialogue:menu", hideCompanyWork);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.holdAll();
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onNpcsInteraction(SECRETARY_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcsInteraction(DIRECTOR_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcInteraction("Commander Veldaban", { "Talk-to": talkToVeldaban });
+  api.onNpcsInteraction(OWN_TALKS, { "Talk-to": talkTo });
   api.onNpcInteraction("Dwarven Boatman", { Travel: travelWithBoatman });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction(handleItemAction);
+  api.onServerShutdown(cancelBootPairings);
   api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onCustomEvent("magic:telekinetic-grab", handleTelekineticGrab);
   api.onObjectInteraction(handleObjectInteraction);

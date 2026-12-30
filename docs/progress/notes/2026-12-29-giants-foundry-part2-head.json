@@ -1,0 +1,25 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-29, branch fix/giants-foundry-part2-rsprox-parity: Send the multi-NPC head on the finished hand-in and its accepted follow-up commission. Tested in server/tests/giants-foundry-kovac.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "rsprox": [
+          {
+            "id": "rsprox.com:a8ee79f581054a2ea9b9326e10e70dcf",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-14",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1153, t1161 and t3298 set 231:2 to NPC 11560 with animation 588 and display Kovac as the speaker."
+            ]
+          }
+        ],
+        "notes": "Send the multi-NPC head on the finished hand-in and its accepted follow-up commission."
+      }
+    ]
+  }
+}

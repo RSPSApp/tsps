@@ -17,23 +17,26 @@ const path = require("node:path");
 /**
  * The test world's clock goes by its ticks, not by the machine's: what the world and a script do by the time (a timer of so many seconds, a budget
  * of so many milliseconds) comes out the same however fast the ticks are stepped. It starts at this minute of the hour, as what happens in the
- * first five (the gang's meeting) rolls the same dice as the scenarios.
+ * first five (the gang's meeting) rolls the same dice as the scenarios. A file that measures how long the code itself takes sets
+ * SCENARIO_CLOCK to "machine" before it requires this one.
  */
 const START_MINUTE = 6;
 const TICK_MS = 600;
 const RealDate = Date;
 const startsAt = new RealDate().setUTCMinutes(START_MINUTE, 0, 0);
+const bootedAt = RealDate.now();
 let elapsed = 0;
+const now = process.env.SCENARIO_CLOCK === "machine" ? () => startsAt + RealDate.now() - bootedAt : () => startsAt + elapsed;
 globalThis.Date = class Date extends RealDate {
   constructor(...args) {
     if (args.length) super(...args);
-    else super(startsAt + elapsed);
+    else super(now());
   }
   static now() {
-    return startsAt + elapsed;
+    return now();
   }
 };
-performance.now = () => elapsed;
+if (process.env.SCENARIO_CLOCK !== "machine") performance.now = () => elapsed;
 
 if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("scenario");
 process.env.DISABLE_PLAYER_BOTS ??= "1";

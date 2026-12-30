@@ -270,7 +270,9 @@ const pendingPartTrade = new WeakMap();
 function tradeOnePart(player) {
   const itemId = pendingPartTrade.get(player);
   pendingPartTrade.delete(player);
-  if (!itemId || !inventory(player).contains(itemId, 1)) return false;
+  // The existing trade takes unnoted parts only; recheck at the commit, as at the offer.
+  const held = inventory(player).getItems().some((item) => item && item.getId() === itemId && unnoted(item));
+  if (!itemId || !held) return false;
   inventory(player).deleteNumber(itemId, 1);
   QuestRuntime.giveReward(player, core.ItemIdentifiers.LOBSTER, 1);
   return true;
@@ -477,9 +479,12 @@ module.exports = function registerFremennikTrialsTownsfolk(pluginApi) {
     const { player, itemId } = event;
     const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
     const askeladdenIds = [core.NpcIdentifiers.ASKELADDEN, core.NpcIdentifiers.ASKELADDEN_2, core.NpcIdentifiers.ASKELADDEN_3, core.NpcIdentifiers.ASKELADDEN_4];
-    if (!player || !askeladdenIds.includes(npcId) || !questComplete(player)) return;
+    if (!player || !askeladdenIds.includes(npcId) || !questComplete(player) || !onWaterbirth(player)) return;
     const name = String(core.ItemDefinition.forId(itemId)?.getName?.() ?? "").toLowerCase();
     if (!ALL_PARTS.includes(name)) return;
+    // Same eligibility as the Talk-to trade (tradeParts): an unnoted part of the named kinds.
+    const held = inventory(player).getItems().some((item) => item && item.getId() === itemId && unnoted(item));
+    if (!held) return;
     pendingPartTrade.set(player, itemId);
     event.handled = QuestRuntime.startTranscript(api, player, npcId, "Askeladden",
       "after-completing-the-fremennik-trials-waterbirth-island-using-animal-parts-on-him", null, event.target ?? event.npc ?? null) !== false;

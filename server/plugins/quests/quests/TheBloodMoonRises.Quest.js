@@ -4045,6 +4045,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   // fresh start conversation from another quest at stage 0, so they are left
   // to their canonical index/default selection.
   const IVAN_POST_QUEST_VARIANT = "post-quest-dialogue-ivan";
+  // After Ivan leaves the hideout (Wiki, Transcript:Old Man Ral): the same talk now offers his
+  // supplies shop, the tomes Ivan left with him and another Drakan's medallion. He resolves to
+  // form 15775 once this quest is complete, which no earlier Myreque selector claims, so generic
+  // selection played his trapdoor line instead.
+  const RAL_BMR_VARIANT = "standard-dialogue-after-ivan-leaves-the-myreque-hideout-in-the-blood-moon-rises";
   const IVAN_SHARED_QUEST_KEYS = Object.freeze([
     "in_search_of_the_myreque", "in_aid_of_the_myreque",
     "darkness_of_hallowvale", "sins_of_the_father", "a_night_at_the_theatre",
@@ -4078,6 +4083,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         if (!efaritayPage?.variants?.includes(TOME_RECLAIM_VARIANT)) return null;
         return !hasTome(player) && tomeUses(player) < 6
           ? { page: TOME_RECLAIM_PAGE, variant: TOME_RECLAIM_VARIANT } : null;
+      }
+      if (npcName === "drezel") {
+        const drezelPage = event.pages?.find((entry) => entry.page === "Drezel");
+        return drezelPage?.variants?.includes("standard-dialogue-after-priest-in-peril-after-the-blood-moon-rises")
+          ? { page: "Drezel", variant: "standard-dialogue-after-priest-in-peril-after-the-blood-moon-rises" } : null;
+      }
+      if (npcName === "old man ral") {
+        const ralPage = event.pages?.find((entry) => entry.page === "Old Man Ral");
+        return ralPage?.variants?.includes(RAL_BMR_VARIANT)
+          ? { page: "Old Man Ral", variant: RAL_BMR_VARIANT } : null;
       }
       if (npcName !== "ivan strom" || ivanSharedQuestActive(player)) return null;
       const page = event.pages?.find((entry) => entry.page === PAGE);
@@ -6395,6 +6410,21 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       event.box = { statement: true };
     }
     if (quest.isComplete(player)) {
+      if (event.stepId === "AQ2vIe") {
+        // Ral's Drakan's medallion reclaim (Wiki): one at a time, as Ivan's post-Sins reclaim.
+        event.handled = true;
+        ralMedallions.delete(player);
+        if (hasItem(player, ItemIdentifiers.DRAKANS_MEDALLION)) {
+          player.sendMessage("You already have a Drakan's medallion.");
+          return;
+        }
+        if ((player.getInventory().getFreeSlots?.() ?? 0) < 1) {
+          player.sendMessage("You need an empty inventory slot to reclaim a Drakan's medallion.");
+          return;
+        }
+        if (player.getInventory().adds(ItemIdentifiers.DRAKANS_MEDALLION, 1) !== false) ralMedallions.set(player, 1);
+        return;
+      }
       if (event.stepId === "zysH8P") {
         // Canonical post-quest Efaritay recovery for a lost/destroyed tome.
         // The shared completion add cannot place it in a full inventory, so
@@ -7829,6 +7859,47 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   // owned so the reclaim can never duplicate it. A bank placeholder is not a copy.
   function hasTome(player) {
     return api.core.Bank.owns(player, TOME_ID);
+  }
+
+  /** A lost tome with chapters left: Efaritay reclaims it, and Ral holds the one Ivan left him (Wiki). */
+  function tomeToReclaim(player) {
+    return !hasTome(player) && tomeUses(player) < 6;
+  }
+
+  /** Medallions Ral has handed over in the talk now open, keyed by player: his reclaim lines name the count. */
+  const ralMedallions = new WeakMap();
+
+  /**
+   * Old Man Ral's post-quest prose conditions (Transcript:Old Man Ral, "After Ivan leaves...").
+   * TSPS holds at most one tome and reclaims one medallion at a time, as Ivan does after Sins of
+   * the Father, so his multiple-tomes and multiple-medallions branches never play here.
+   */
+  function answerRalCondition({ player, stepId }) {
+    if (!player) return null;
+    if (stepId === "yDEL10") return !tomeToReclaim(player);
+    if (stepId === "jqpKa5") return tomeToReclaim(player);
+    if (stepId === "HnNQop") return false;
+    if (stepId === "LfsVfX") return (player.getInventory().getFreeSlots?.() ?? 0) < 1;
+    if (stepId === "AFfUvB") return (ralMedallions.get(player) ?? 0) === 1;
+    if (stepId === "_B39WW") return (ralMedallions.get(player) ?? 0) > 1;
+    return null;
+  }
+
+  /** As Ral's tome line shows, Ivan's deposited tome changes hands (Wiki: "Take them with you..."). */
+  function handleRalTomeLine(event) {
+    const { player, text } = event ?? {};
+    if (!player || typeof text !== "string" || !quest.isComplete(player)) return;
+    if (!text.startsWith("Oh, it's you. That lad left a tome here for you")) return;
+    if (!tomeToReclaim(player)) return;
+    const previous = event.before;
+    event.before = () => {
+      previous?.();
+      if (!tomeToReclaim(player)) return;
+      const inventory = player.getInventory();
+      if ((inventory.getFreeSlots?.() ?? 0) < 1 || inventory.adds(TOME_ID, 1) === false) {
+        player.sendMessage("You need an empty inventory slot to reclaim the tome of experience.");
+      }
+    };
   }
 
   function giveInventoryItem(player, itemId, fullMessage = "Make room in your inventory before taking that item.") {
@@ -9709,6 +9780,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCustomEvent("world:object-examine", inspectHideoutShrine);
   // The shipped loc 61177 exposes Inspect (not Examine): use the named object hook.
   api.onObjectInteraction("Makeshift shrine", { Inspect: inspectHideoutShrine });
+  api.onNpcDialogueCondition(answerRalCondition);
+  api.onCustomEvent("npc-dialogue:line", handleRalTomeLine);
   api.onNpcDialogueCondition(handleSlepeJournalCondition);
   api.onNpcDialogueCondition(answerHideoutCondition);
   api.onNpcDialogueCondition(answerPreparationStakesCondition);

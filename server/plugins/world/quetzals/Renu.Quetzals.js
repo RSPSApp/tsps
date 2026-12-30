@@ -19,13 +19,23 @@
  *   sound or dialogue.
  */
 const Common = require("./Common.Quetzals");
-const { maySetOff, tileOf } = require("../LastClick");
+const Boarding = require("./Boarding.Quetzals");
+const { taken } = require("../Landing");
+const { maySetOff, isThere, tileOf } = require("../LastClick");
+
+const { sceneLayers } = require("../AtmosphereOverlay");
 
 const MENU = "quetzal_menu";
 const FLIGHT_SOUND = 8501;
 const FLIGHT_SOUND_LOOPS = 3;
 const FLIGHT_SOUND_DELAY = 55;
+const FADE_MESSAGE = (174 << 16) | 4;
+const FADE_OVERLAY = 174;
+const FADE_SCRIPT = 948;
+const HUD_NPC = 1683;
+const HUD_EXTRA = 5991;
 const FADE_CYCLES = 50;
+const MINIMAP_OFF = 2;
 const MINIMAP_TICKS = 1;
 const LAND_TICKS = 4;
 const FADE_IN_TICKS = 5;
@@ -40,10 +50,8 @@ const PET_SEQUENCES = { player: "human_quetzal_headpat", renu: "npc_quetzal_head
 const PET_ANIMATE_TICKS = 2;
 const PET_HOLD_TICKS = 5;
 
-const flights = new WeakSet();
+const flights = new Map();
 const petting = new WeakSet();
-/** The tile each player opened the map on. */
-const openedOn = new WeakMap();
 
 /** Regulus hands over the feed: the Fortis quetzal becomes Renu, waiting to be fed. */
 function introduce({ player }) {
@@ -82,17 +90,29 @@ function unlockOnLogin({ player }) {
   if (Object.keys(values).length > 0) Common.setVarbits(player, values);
 }
 
-function openMap({ player }) {
-  openedOn.set(player, tileOf(player));
-  Common.openMenu(player, MENU);
-  Common.later(player, 1, () => {
-    if (player.getInterfaceId() === Common.menu(MENU).group) Common.busy(player, true);
-  });
-}
+const openMap = Boarding.open;
 
 /** Renu flies to the sites the system has (client script 5015), once she is the player's. */
 function canFly(player, site) {
   return Common.renuUnlocked(player) && Common.siteUsable(player, site);
+}
+
+/** Both fades blank the message and clear the empty health container. Leave a live bar alone. */
+function flightDisplay(player, fromMap) {
+  const sender = player.getPacketSender(), layers = sceneLayers(player), scope = {};
+  function fade(out) {
+    const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+    sender.sendString("", FADE_MESSAGE);
+    const mount = sender.mountSubInterface(Common.OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
+      postScripts: [{ scriptId: FADE_SCRIPT, args }],
+    });
+    if (sender.getVarp(HUD_NPC) <= 0 && sender.getVarp(HUD_EXTRA) <= 0) {
+      Common.api.emitCustomEvent("boss-hud:reset", { player, scope, clearValues: out && fromMap });
+    }
+    return mount;
+  }
+  layers.darken(() => fade(true));
+  return { lift: () => layers.lift(() => fade(false), false), close: layers.close };
 }
 
 /**
@@ -101,57 +121,96 @@ function canFly(player, site) {
  * one carries on with Regulus on landing.
  */
 function fly(player, site, { recordDestination = true, onLand } = {}) {
-  if (flights.has(player)) return;
-  flights.add(player);
-  const sender = player.getPacketSender();
+  if (flights.has(player) || !player.isRegistered() || player.isLoggingOut?.() || taken(player) || player.getForceMovement?.()) return;
+  const { Task, TaskManager, Location } = Common.core;
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  const fromMap = !!Boarding.mapFor(player);
   if (recordDestination) Common.setVarbits(player, { [Common.LAST_DESTINATION]: site.id });
-  Common.closeMenu(player);
+  let releaseBusy = Boarding.close(player, true);
+  const initialWrite = sender.getBusyWrites?.();
   sender.sendSoundEffect(FLIGHT_SOUND, FLIGHT_SOUND_LOOPS, FLIGHT_SOUND_DELAY, 255);
-  Common.fade(player, true, FADE_CYCLES);
-  Common.timeline(player, {
-    [MINIMAP_TICKS]: () => Common.minimap(player, true),
-    [LAND_TICKS]: () => {
-      player.moveTo(new Common.core.Location(site.x, site.y, site.z));
-      // `quetzals:flown` { player, site }: a landing by quetzal, Renu's or Primio's (a league's quetzal travel task).
-      Common.api.emitCustomEvent("quetzals:flown", { player, site: site.name });
-      onLand?.();
-    },
-    [FADE_IN_TICKS]: () => {
-      Common.minimap(player, false);
-      Common.busy(player, false);
-      player.getMovementQueue().setBlockMovement(false);
-      Common.fade(player, false, FADE_CYCLES);
-    },
-    [CLOSE_OVERLAY_TICKS]: () => sender.closeSubInterface(Common.OVERLAY_ATMOSPHERE_UID),
-  }, {
-    onCancel: () => {
-      Common.minimap(player, false);
-      Common.busy(player, false);
-      sender.closeSubInterface(Common.OVERLAY_ATMOSPHERE_UID);
-    },
-    onEnd: () => flights.delete(player),
-  });
+  const display = flightDisplay(player, fromMap);
+  movement.setBlockMovement(true).reset();
+  const generation = movement.getBlockMovementGeneration?.();
+  const starts = player.getTeleportStarts?.();
+  let serial = player.getTeleportSerial?.(), at = tileOf(player);
+  let tick = 0, minimapWrite = null, released = false;
+
+  function release() {
+    if (released) return;
+    released = true;
+    if (minimapWrite !== null && minimapWrite === sender.getMinimapStateWrites?.()
+        && Common.varbit(player, "minimap_state") === MINIMAP_OFF) Common.minimap(player, false);
+    if (movement.getBlockMovementGeneration?.() === generation) movement.setBlockMovement(false);
+    releaseBusy?.();
+  }
+
+  const flight = new (class extends Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      if (!player.isRegistered() || player.isLoggingOut?.() || taken(player) || player.getForceMovement?.()
+          || (!released && generation !== movement.getBlockMovementGeneration?.() && movement.isMovementBlocked())
+          || starts !== player.getTeleportStarts?.() || serial !== player.getTeleportSerial?.()
+          || !isThere(player, { from: at })) return this.stop();
+      tick++;
+      if (tick === MINIMAP_TICKS) {
+        if (!Common.varbit(player, "minimap_state")) {
+          Common.minimap(player, true);
+          minimapWrite = sender.getMinimapStateWrites?.();
+        }
+        if (!releaseBusy && initialWrite === sender.getBusyWrites?.()) releaseBusy = Boarding.keepBusy(player);
+      } else if (tick === LAND_TICKS) {
+        player.moveTo(new Location(site.x, site.y, site.z));
+        serial = player.getTeleportSerial?.();
+        at = tileOf(player);
+        Common.api.emitCustomEvent("quetzals:flown", { player, site: site.name });
+        onLand?.();
+      } else if (tick === FADE_IN_TICKS) {
+        release();
+        display.lift();
+      } else if (tick === CLOSE_OVERLAY_TICKS) this.stop();
+    }
+    stop() {
+      super.stop();
+      if (flights.get(player) !== this) return;
+      flights.delete(player);
+      release();
+      display.close();
+    }
+  })();
+  flights.set(player, flight);
+  TaskManager.submit(flight);
+}
+
+function leave({ player }) {
+  flights.get(player)?.stop();
+}
+
+function shutdown() {
+  for (const flight of flights.values()) flight.stop();
 }
 
 function chooseSite(event) {
   const site = Common.clickedSite(event, MENU);
   if (site === undefined) return;
-  if (!site || flights.has(event.player) || !canFly(event.player, site)) return;
-  if (!maySetOff(event.player, { from: openedOn.get(event.player), menu: Common.menu(MENU).group })) {
-    Common.closeMenu(event.player);
+  const { player } = event, map = Boarding.mapFor(player);
+  if (!map) return;
+  if (map.mount && "clickedMount" in event && event.clickedMount !== map.mount) return;
+  if (!map.current() || !maySetOff(player, { from: map.at, menu: Common.menu(MENU).group })) {
+    Boarding.close(player);
     return;
   }
-  fly(event.player, site);
+  if (site && !flights.has(player) && canFly(player, site)) fly(player, site);
 }
 
 function travel({ player }) {
-  if (petting.has(player)) return true;
+  if (!Boarding.reached(player) || petting.has(player) || flights.has(player)) return true;
   openMap({ player });
   return true;
 }
 
 function travelToLastDestination({ player }) {
-  if (petting.has(player)) return true;
+  if (!Boarding.reached(player) || petting.has(player) || flights.has(player)) return true;
   const site = Common.siteById(Common.varbit(player, Common.LAST_DESTINATION));
   if (!site || !canFly(player, site)) {
     openMap({ player });
@@ -205,17 +264,14 @@ function pet({ player, npc }) {
   return true;
 }
 
-function mapClosed({ player, interfaceId }) {
-  if (interfaceId !== Common.menu(MENU).group) return;
-  player.setInterfaceId(-1);
-  if (!flights.has(player)) Common.busy(player, false);
-}
-
 function attach(api) {
   api.onPlayerLogin(unlockOnLogin);
   api.onNpcInteraction("Renu", { Travel: travel, "Last-destination": travelToLastDestination, Pet: pet });
   api.onInterfaceActionClick(chooseSite);
-  api.onCustomEvent("interface:closed", mapClosed);
+  Boarding.attach(api);
+  api.onPlayerDeath(leave);
+  api.onPlayerLogout(leave);
+  api.onServerShutdown(shutdown);
   api.onCustomEvent("quetzal:introduce", introduce);
   api.onCustomEvent("quetzal:unlock", unlock);
   api.onCustomEvent("quetzal:open", openMap);

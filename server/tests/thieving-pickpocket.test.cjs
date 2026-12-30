@@ -66,6 +66,12 @@ let runePouchAnswer = null;
 /** The client loot tracker entries content asked for ("loot-tracker:add-npc"). */
 const tracked = [];
 const failures = [];
+/** The real Fremennik Trials name lookup, for a player whose Trials are done. */
+const nameHandlers = new Map();
+require('../plugins/quests/fremenniktrials/Name.FremennikTrials')({
+    core: PluginManager.getCoreApi(), persistAttribute() {}, onNpcDialogueCondition() {},
+    onCustomEvent: (name, handler) => nameHandlers.set(name, handler),
+}, { quest: { isComplete: () => true }, readAttribute: (who, key) => who.getAttribute(key) });
 Thieving.register({
     core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); if (!task.clickMarker) submitted.push(task); } } },
     onCustomEvent: () => {},
@@ -77,6 +83,7 @@ Thieving.register({
     onBeforeObjectInteraction: () => {},
     onItemAction: () => {},
     emitCustomEvent: (name, request) => {
+        nameHandlers.get(name)?.(request);
         if (name === 'thieving:success') log.push(name);
         if (name === 'thieving:failure') failures.push(request);
         if (name === 'loot-tracker:add-npc') tracked.push({ npcId: request.npcId, items: request.items, at: log.length });
@@ -441,6 +448,13 @@ test("the Varlamore and Kastori Master Farmers shout the default catch line; the
     assert.equal(next[1], `npc: ${farmer.catchLine}`);
 });
 
+test('a failed Fremennik pickpocket shouts a heritage line with the player\'s Fremennik name', (t) => {
+    // The quest saves the name as a 1-based index into its prefixes and suffixes: 20 is Bar + kal.
+    const who = player({ attributes: { 'quest.fremennik_trials.stage': 2, 'quest.fremennik_trials.name': 20 } });
+    const { next } = attempt(t, { name: 'Borrokar', npcId: 3939, random: 0.99, who });
+    assert.equal(next[1], "npc: Why would you try to steal from me, Barkal?");
+});
+
 test('Master Farmer loot also follows the success message', (t) => {
     const { next } = attempt(t, { name: 'Master Farmer', who: player() });
     assert.equal(next[1], "spam: You pick the Master Farmer's pocket.");
@@ -553,7 +567,8 @@ test('a stun blocks pickpocketing for 8 of its 9 ticks', (t) => {
 
 test('a quest requirement blocks the target until the quest is complete', (t) => {
     const blocked = attempt(t, { name: 'Agnar', who: player() });
-    assert.deepEqual([blocked.click, blocked.next], [['You need to complete The Fremennik Trials before you can do that.'], []]);
+    // Wiki (every citizen before the Trials): the overhead, then the suspicious message.
+    assert.deepEqual([blocked.click, blocked.next], [['npc: You stay away from me outerlander!', 'They are too suspicious of you for you to get close enough to steal from them.'], []]);
     const done = attempt(t, { name: 'Agnar', who: player({ attributes: { 'quest.fremennik_trials.stage': 2 } }) });
     assert.deepEqual(done.click, ["spam: You attempt to pick Agnar's pocket."], 'a named citizen keeps its name');
     const elf = attempt(t, { name: 'Arvel', who: player() });

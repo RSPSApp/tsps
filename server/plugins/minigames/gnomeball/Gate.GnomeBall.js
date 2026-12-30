@@ -1,19 +1,13 @@
 "use strict";
 
-/**
- * The gate into the Gnome Ball pitch (GATE_52, 2394).
- *
- * It works like the Al Kharid toll gate: clicking it swings the panel open for everyone in
- * view, force-walks the player one tile past the gate line with the agility runner, and
- * swings the panel shut again once the crossing finishes. Server clipping is left to the
- * closed panel, so only the player who opened it crosses; anyone else clicks it themselves.
- *
- * The panel swings the same way Doors.plugin.js rotates a self-opening door: the open face
- * is face + 1 and the panel moves one tile in the closed face's direction.
- */
+// The panels are visual only. Only the player who clicked steps through the closed clipping.
+const { staying } = require("../../world/Landing");
+const Pitch = require("./Pitch.GnomeBall");
 
-const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
-
+const BUSY = 12393;
+const OPEN_GATE = 2395;
+const HINGE = 38848;
+const pending = new Map();
 /** The panel stays open this long after the last crossing player arrives. */
 const GATE_CLOSE_DELAY_TICKS = 2;
 /** From the closed panel's face to the tile its open hinge swings onto. */
@@ -53,68 +47,116 @@ function panelAt(id, x, y, z, face) {
 
 /** Swings the panel for everyone with the gate in view; the server keeps the closed clipping. */
 function swingGate(closed, open, opening) {
-  const from = opening ? closed : open;
-  const to = opening ? open : closed;
+  const at = closed.getLocation();
+  const hinge = panelAt(HINGE, at.getX(), at.getY(), at.getZ(), closed.getFace());
   core.World.forEachNetworkPlayer((viewer) => {
     const area = viewer.getPrivateArea?.();
     if (area && !area.countsAsMainWorld?.()) return;
     const location = closed.getLocation();
     if (!viewer.getSession().isTileInScene(location.getX(), location.getY(), location.getZ())) return;
     const sender = viewer.getPacketSender();
-    sender.sendObjectRemoval(from);
-    sender.sendObject(to);
+    sender.sendObject(opening ? hinge : closed);
+    if (opening) sender.sendObject(open);
+    else sender.sendObjectRemoval(open);
   });
 }
 
-function closeGateLater(gate, closed, open) {
+function release(player) {
+  const entry = pending.get(player);
+  if (!entry) return;
+  pending.delete(player);
+  const movement = player.getMovementQueue();
+  if (movement.getBlockMovementGeneration() === entry.hold) movement.setBlockMovement(false);
+}
+
+function stopCrossings() {
+  for (const player of pending.keys()) release(player);
+  for (const entry of crossings.values()) swingGate(entry.closed, entry.open, false);
+  crossings.clear();
+}
+
+function showGate(gate, face, player) {
+  const closed = panelAt(core.ObjectIdentifiers.GATE_52, gate.x, gate.y, gate.z, face);
+  const pose = openPanelPose(gate.x, gate.y, face);
+  const open = panelAt(OPEN_GATE, pose.x, pose.y, gate.z, pose.face);
+  const key = gateKey(gate);
+  const players = crossings.get(key)?.players ?? new Set();
+  players.add(player);
+  const entry = { closed, open, players };
+  if (!crossings.has(key)) swingGate(closed, open, true);
+  crossings.set(key, entry);
   const task = new core.Task(GATE_CLOSE_DELAY_TICKS, false);
   task.execute = () => {
     task.stop();
-    const key = gateKey(gate);
-    const count = (crossings.get(key) ?? 1) - 1;
-    if (count > 0) {
-      crossings.set(key, count);
-      return;
-    }
+    if (crossings.get(key) !== entry) return;
     crossings.delete(key);
     swingGate(closed, open, false);
   };
   TaskManager.submit(task);
 }
 
-/** Opens the gate for viewers and force-walks the player one tile past the gate line. */
 function crossGate(player, clicked) {
   const location = clicked.getLocation();
-  const face = Number(clicked.getFace?.() ?? clicked.face ?? 0) & 0x3;
+  const face = clicked.getFace();
   const gate = { x: location.getX(), y: location.getY(), z: location.getZ() };
-  const from = player.getLocation();
-  if (!atGate(from, gate) || ObstacleRunner.isBusy(player)) return false;
-  const closed = panelAt(clicked.getId(), gate.x, gate.y, gate.z, face);
-  const pose = openPanelPose(gate.x, gate.y, face);
-  const open = panelAt(clicked.getId(), pose.x, pose.y, gate.z, pose.face);
-  const key = gateKey(gate);
-  const count = crossings.get(key) ?? 0;
-  crossings.set(key, count + 1);
-  if (count === 0) swingGate(closed, open, true);
+  const from = player.getLocation().clone();
+  const movement = player.getMovementQueue();
+  const sender = player.getPacketSender();
+  const present = staying(player);
   const to = destinationFor(from, gate, face);
-  // The leading wait keeps it to one tile per tick, as the Al Kharid gate does.
-  ObstacleRunner.run({ player }, [{ wait: 1 }, { walk: [[to.x, to.y]] }], {
-    onFinish: () => closeGateLater(gate, closed, open),
-  });
+  if (!atGate(from, gate) || crossings.get(gateKey(gate))?.players.has(player)
+    || pending.has(player) || movement.isMovementBlocked()
+    || sender.getVarbit(BUSY) || !present() || player.getForceMovement()) return false;
+  movement.reset();
+  movement.setBlockMovement(true);
+  const entry = { hold: movement.getBlockMovementGeneration(), write: sender.getBusyWrites() };
+  pending.set(player, entry);
+  const task = new core.Task(1, false);
+  task.execute = () => {
+    task.stop();
+    if (pending.get(player) !== entry) return;
+    const allowed = player.isRegistered() && present() && from.equals(player.getLocation())
+      && !player.getForceMovement() && !player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT)
+      && movement.getBlockMovementGeneration() === entry.hold && sender.getBusyWrites() === entry.write;
+    release(player);
+    if (!allowed || (to.x === gate.x && !Pitch.unequipWeapon(player))) return;
+    showGate(gate, face, player);
+    Pitch.gateSteps.add(player);
+    player.setLocation(new core.Location(to.x, to.y, to.z));
+    player.setWalkingDirection(core.Direction.fromDeltas(to.x - from.getX(), to.y - from.getY()));
+    movement.handleRegionChange();
+  };
+  TaskManager.submit(task);
   return true;
+}
+
+// A click can reach the door handler a tick later, after the panels have closed.
+function ignoreRepeat(event) {
+  const { player, packet } = event;
+  if (packet?.type !== "object_option" || packet.id !== core.ObjectIdentifiers.GATE_52) return;
+  const key = gateKey({ x: packet.x, z: player.getLocation().getZ() });
+  if (crossings.get(key)?.players.has(player)) event.handled = true;
+}
+
+function leave({ player }) {
+  release(player);
 }
 
 /** `door:toggle` is emitted by Doors.plugin.js before it swings a gate. */
 function interceptGate(event) {
   if (event.handled || !event.player || !event.object) return;
   if (event.objectId !== core.ObjectIdentifiers.GATE_52) return;
-  if (crossGate(event.player, event.object)) event.handled = true;
+  event.handled = true;
+  crossGate(event.player, event.object);
 }
 
 module.exports = function registerGate(registry) {
   core = registry.core;
   TaskManager = core.TaskManager;
-  ObstacleRunner.init(registry);
+  registry.onServerShutdown(stopCrossings);
+  registry.onPlayerLogout(leave);
+  registry.onPlayerDisconnect(leave);
+  registry.onCustomEvent("player:input", ignoreRepeat);
   registry.onCustomEvent("door:toggle", interceptGate);
 };
 

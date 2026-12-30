@@ -299,7 +299,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     11122, // world: the shack (post-funeral)
     11123, // world: Xeric's Lookout
   ]);
-  const TOMAS_IDS = new Set([7904, NpcIdentifiers.TOMAS_LAWRY_2, NpcIdentifiers.TOMAS_LAWRY_3, 10930]);
+  const TOMAS_IDS = new Set([7904, NpcIdentifiers.TOMAS_LAWRY_2, NpcIdentifiers.TOMAS_LAWRY_3, 10930, 7926, 7927]);
   const FUGGY_ID = NpcIdentifiers.FUGGY; // 7090
   const HERBERT_IDS = new Set([
     NpcIdentifiers.CABIN_BOY_HERBERT, // 10932
@@ -887,6 +887,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (MARTIN_STORY_IDS.has(npcId)) return martinVariant(player);
     if (FULLORE_STORY_IDS.has(npcId)) return fulloreVariant(player, npcId);
     if (TOMAS_IDS.has(npcId)) {
+      // After the quest he is back at the castle ruined (Transcript:Tomas Lawry,
+      // "After completing A Kingdom Divided"); before it, The Queen of Thieves
+      // selector plays his castle talk. The escape talk is the house stage's.
+      if (stageOf(player) >= STAGE_COMPLETE) {
+        return { page: "Tomas Lawry", variant: "after-completing-a-kingdom-divided" };
+      }
       return stageOf(player) === STAGE_HOUSE
         ? "the-disgraced-councillor-s-escape-talking-to-tomas-lawry"
         : null;

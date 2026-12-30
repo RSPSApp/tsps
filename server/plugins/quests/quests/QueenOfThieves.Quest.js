@@ -342,8 +342,17 @@ module.exports = function registerQueenOfThievesQuest(api) {
   /** Which transcript variant each quest NPC plays, by stage. */
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
-    if (npcId === TOMAS_LAWRY_NPC_ID) {
-      if (quest.isComplete(player) || stage >= STAGE_LETTER_GIVEN) return TOMAS_AFTER_VARIANT;
+    if (npcId === TOMAS_LAWRY_NPC_ID || npcId === 7926 || npcId === 7927) {
+      if (quest.isComplete(player)) {
+        // At the castle now: his own page's after-quest talk (Transcript:Tomas Lawry), not the
+        // bank farewell. Once A Kingdom Divided is done his ruined talk there is that quest's.
+        const akd = { player, key: "a_kingdom_divided", complete: null };
+        api.emitCustomEvent("quest:is-complete", akd);
+        if (akd.complete === true) return null;
+        return { page: "Tomas Lawry", variant: "after-the-queen-of-thieves-and-before-a-kingdom-divided" };
+      }
+      if (npcId !== TOMAS_LAWRY_NPC_ID) return null;
+      if (stage >= STAGE_LETTER_GIVEN) return TOMAS_AFTER_VARIANT;
       if (stage >= STAGE_LETTER_FOUND && hasLetter(player)) return TOMAS_LETTER_VARIANT;
       if (stage >= STAGE_STARTED) return TOMAS_DURING_VARIANT;
       return TOMAS_START_VARIANT;

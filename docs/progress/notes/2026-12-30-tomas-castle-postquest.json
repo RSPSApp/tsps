@@ -1,0 +1,5 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-30, branch fix/deferred-quest-talks: Tomas Lawry at Kourend Castle now plays his own page's talks: after The Queen of Thieves the castle credit talk (Queen of Thieves selector yields to A Kingdom Divided once that quest completes), and after A Kingdom Divided his ruined talk. Both selectors previously returned the Queen of Thieves bank farewell at the castle in every state. Wiki evidence (Transcript:Tomas Lawry); no recording checked. Verified by server/tests/a-kingdom-divided-tomas-postquest.test.cjs through real Talk-to dispatch. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/AKingdomDivided.Quest.js", "server/plugins/quests/quests/QueenOfThieves.Quest.js", "server/tests/a-kingdom-divided-tomas-postquest.test.cjs"]
+}

@@ -437,7 +437,20 @@
       "wiki": "https://oldschool.runescape.wiki/w/Fremennik_citizen",
       "npcs": ["Agnar", "Borrokar", "Freidir", "Inga", "Jennella", "Lanzig", "Lensa", "Pontak", "Sassilik"],
       "properNames": true,
-      "quest": {"key": "fremennik_trials", "name": "The Fremennik Trials"},
+      "catchLine": [
+        "You shame us, [Fremennik name]!",
+        "How can you steal from me, [Fremennik name]?",
+        "You have betrayed your heritage, [Fremennik name]!",
+        "Why would you try to steal from me, [Fremennik name]?"
+      ],
+    "quest": {
+      "key": "fremennik_trials",
+      "name": "The Fremennik Trials"
+    },
+    "questRefusal": {
+      "line": "You stay away from me outerlander!",
+      "message": "They are too suspicious of you for you to get close enough to steal from them."
+    },
       "level": 45,
       "xp": 65,
       "stunDamage": 2,

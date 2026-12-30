@@ -46,6 +46,12 @@ module.exports = {
   },
   members: true,
   register(api) {
+    // Wiki (Imp-in-a-box): the imp refuses to bank during Soul Wars.
+    api.onCanBank((event) => {
+      if (event.source !== "imp-in-a-box" || !Match.gameOf(event.player)) return;
+      event.player.sendMessage("Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.");
+      event.allow = false;
+    });
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     Common.init(api);
     Stats.attachStats(api);

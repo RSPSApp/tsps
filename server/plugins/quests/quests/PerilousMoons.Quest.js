@@ -280,6 +280,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const ECLIPSE_SEEN_ATTRIBUTE = "perilous-moons:eclipse-cutscene";
   // The gate builders' "after Zuma departs" talk plays once, then their "again" one (not saved).
   const GATE_BUILDERS_ATTRIBUTE = "perilous-moons:gate-builders-talked";
+  const BUILDERS_FINAL_DAWN_ATTRIBUTE = "perilous-moons:builders-final-dawn-talked";
   // 0 = legacy save, 2 = this build. Old completed saves used stage 31; newer
   // saves reserve 31 for the finishing line and complete at 36.
   const STAGE_SCHEMA_ATTRIBUTE = "perilous-moons:stage-schema";
@@ -523,6 +524,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
   const V_KILLED_NAGUA = "ruins-in-cam-torum-killing-the-sulphur-nagua";
   const V_RETURN_ATTALA = "ruins-in-cam-torum-returning-to-attala";
   const V_GATE_BUILDERS_AFTER = "ruins-in-cam-torum-talking-to-the-builders-after-zuma-departs";
+  /** The builders' own page carries their post-quest talks (the index maps 12876/12877 there). */
+  const BUILDERS_PAGE = "Builder (Perilous Moons)";
+  const V_BUILDERS_AFTER = "after-perilous-moons";
+  const V_BUILDERS_ONE_TIME_FINAL_DAWN = "one-time-after-the-final-dawn";
   const V_GATE_BUILDERS_AGAIN = "ruins-in-cam-torum-talking-to-the-builders-after-zuma-departs-talking-to-the-builders-again";
   const V_JEER_GUARD = "ruins-in-cam-torum-walking-through-cam-torum-dialogue-2";
   // In rec 1693's order: "Every day they let more of your kind in." (tick 1165), "Hmph!" (1193).
@@ -1137,7 +1142,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player) return null;
-    if (quest.isComplete(player)) return selectPostQuestVariant(npcId);
+    if (quest.isComplete(player)) return selectPostQuestVariant(npcId, player);
     if (ATTALA_NPC_IDS.has(npcId)) return selectAttalaVariant(player);
     if (ZUMA_NPC_IDS.has(npcId)) return selectZumaVariant(player);
     if (JESSAMINE_NPC_IDS.has(npcId)) return selectJessamineVariant(player);
@@ -1147,10 +1152,17 @@ module.exports = function registerPerilousMoonsQuest(api) {
     return null;
   }
 
-  function selectPostQuestVariant(npcId) {
+  function selectPostQuestVariant(npcId, player) {
     if (ATTALA_NPC_IDS.has(npcId)) return V_POST_ATTALA;
     if (ZUMA_NPC_IDS.has(npcId)) return V_POST_ZUMA;
-    if (JESSAMINE_NPC_IDS.has(npcId)) return V_POST_JESS;
+    if (JESSAMINE_NPC_IDS.has(npcId)) {
+      // The Final Dawn (which requires this quest) has a one-time Jessamine greeting that
+      // must play before this ordinary post-quest talk; its plugin answers whether it is due.
+      const request = { player, outstanding: false };
+      api.emitCustomEvent("final-dawn:jessamine-outstanding", request);
+      if (request.outstanding) return null;
+      return V_POST_JESS;
+    }
     if (EYATLALLI_NPC_IDS.has(npcId)) return V_POST_EYAT;
     return null;
   }
@@ -1374,10 +1386,22 @@ module.exports = function registerPerilousMoonsQuest(api) {
    */
   function talkBuilder({ player, npcId, npc }) {
     if (!player) return false;
-    const variant = npcId === GATE_BUILDERS_NPC_ID ? gateBuildersVariant(player)
-      : npcId === NEY_BUILDERS_NPC_ID ? neypotzliBuildersVariant(player) : null;
+    if (npcId !== GATE_BUILDERS_NPC_ID && npcId !== NEY_BUILDERS_NPC_ID) return false;
+    const variant = quest.isComplete(player) ? postQuestBuildersVariant(player)
+      : npcId === GATE_BUILDERS_NPC_ID ? gateBuildersVariant(player) : neypotzliBuildersVariant(player);
     if (!variant) return false;
-    return startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
+    const page = typeof variant === "object" ? variant.page : PAGE;
+    const slug = typeof variant === "object" ? variant.variant : variant;
+    return startTranscript(api, player, npcId, page, slug, undefined, npc);
+  }
+
+  /** After Perilous Moons the builders use their own page; the first talk after The Final Dawn is the one-time commotion variant. */
+  function postQuestBuildersVariant(player) {
+    if (isQuestComplete(player, "the_final_dawn") && player.getAttribute(BUILDERS_FINAL_DAWN_ATTRIBUTE) !== true) {
+      player.setAttribute(BUILDERS_FINAL_DAWN_ATTRIBUTE, true);
+      return { page: BUILDERS_PAGE, variant: V_BUILDERS_ONE_TIME_FINAL_DAWN };
+    }
+    return { page: BUILDERS_PAGE, variant: V_BUILDERS_AFTER };
   }
 
   /**
@@ -2962,6 +2986,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.persistAttribute(MOONS_ATTRIBUTE);
   api.persistAttribute(TRIO_ATTRIBUTE);
   api.persistAttribute(ECLIPSE_SEEN_ATTRIBUTE);
+  api.persistAttribute(BUILDERS_FINAL_DAWN_ATTRIBUTE, false);
   api.persistAttribute(STAGE_SCHEMA_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {

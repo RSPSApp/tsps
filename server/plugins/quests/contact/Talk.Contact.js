@@ -1,82 +1,121 @@
 /**
- * The quiz and persuasion use the ordinary Talk-to route. Keep the transcript's cancel
+ * The High Priest, quiz and persuasion use the ordinary Talk-to route. Keep the transcript's cancel
  * handle through the change from a line to a menu and back. The recording shows the
  * uninterrupted route only. On interruption we keep progress already shown.
  */
 const { gone } = require("../../world/ScopedTalks");
 
+const BUSY = 12393;
+const OPTIONS = 219;
 const CHATBOX = (162 << 16) | 568;
 const MODAL = new Set([0, 3]);
 
 module.exports = function createContactTalks(api) {
-  const { Task, TaskManager, DialogueChainBuilder, ActionDialogue, MultiChatboxPrompt } = api.core;
+  const { Task, TaskManager, MultiChatboxPrompt } = api.core;
   const current = new WeakMap();
-  const coveredOwners = new WeakSet();
+  const priests = new Set();
 
-  function covered(sender) {
+  function covered(sender, talk) {
     const mount = sender.getSubInterfaceAt(CHATBOX);
-    return mount && mount.groupId !== sender.getChatboxGroupId();
+    return mount && (mount.groupId !== sender.getChatboxGroupId()
+      || (mount.groupId === OPTIONS && talk?.menuOpens != null && sender.getInterruptibleInterfaceOpens() !== talk.menuOpens));
   }
 
   function lost(talk) {
     const { player, owner, serial, tile } = talk;
     const sender = player.getPacketSender();
-    return gone(player) || player.getTeleportSerial() !== serial || !tile.equals(player.getLocation())
-      || sender.getChatboxOwner() !== owner || covered(sender)
-      || player.getInterfaceId() > 0 || sender.hasInputPrompt()
+    return gone(player) || player.isQueuedToLeave()
+      || player.getMovementQueue().getBlockMovementGeneration() !== talk.hold
+      || player.getTeleportSerial() !== serial || !tile.equals(player.getLocation())
+      || sender.getChatboxOwner() !== owner || covered(sender, talk)
+      || player.getInterfaceOpens() !== talk.opens || player.getInterfaceId() > 0 || sender.hasInputPrompt()
       || sender.getOpenSubInterfaces().some(({ groupId, type }) =>
         groupId !== sender.getChatboxGroupId() && MODAL.has(type));
+  }
+
+  function release(player, writes) {
+    const sender = player.getPacketSender();
+    if (writes != null && sender.getBusyWrites() === writes) sender.sendVarbit(BUSY, 0);
+  }
+
+  function takeBusy(player) {
+    const talk = current.get(player);
+    if (!talk) return;
+    const writes = talk.writes;
+    talk.writes = undefined;
+    priests.delete(talk);
+    current.delete(player);
+    return writes;
   }
 
   function end(talk) {
     const { player, owner } = talk;
     if (current.get(player) !== talk) return;
+    priests.delete(talk);
     current.delete(player);
+    release(player, talk.writes);
     const sender = player.getPacketSender();
-    if (sender.getChatboxOwner() === owner && covered(sender)) {
-      // Group 270 took the same mount. Forget the old menu without closing its replacement.
-      const manager = player.getDialogueManager();
-      const drop = { execute() { MultiChatboxPrompt.getPending(player); manager.reset(); } };
-      manager.startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, drop)), owner);
-      coveredOwners.add(owner);
-    } else {
-      talk.cancel();
+    if (sender.getChatboxOwner() === owner && covered(sender, talk)) {
+      // The logical chatbox still belongs to this talk but its mount has
+      // been replaced. Retire only its callback and logical ownership.
+      if (sender.getChatboxGroupId() === OPTIONS) MultiChatboxPrompt.forget(player);
+      sender.closeChatboxFor(owner, talk.mount);
     }
+    talk.cancel();
   }
 
   function watch(talk) {
-    const { player, owner } = talk;
+    const { player } = talk;
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, talk, false); }
       execute() {
         if (current.get(player) === talk) {
-          if (!lost(talk)) return;
+          if (!lost(talk)) {
+            talk.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+            if (talk.claim) {
+              talk.claim = false;
+              const sender = player.getPacketSender();
+              if (!sender.getVarbit(BUSY) && sender.getBusyWrites() === talk.initialWrites) {
+                sender.sendVarbit(BUSY, 1);
+                talk.writes = sender.getBusyWrites();
+              }
+            }
+            return;
+          }
           end(talk);
-        }
-        if (coveredOwners.has(owner)) {
-          const sender = player.getPacketSender();
-          if (player.isRegistered() && sender.getChatboxOwner() === owner && covered(sender)) return;
-          coveredOwners.delete(owner);
-          talk.cancel();
         }
         this.stop();
       }
     })());
   }
 
-  function play({ player, npc, npcId }, variant) {
+  function play({ player, npc, npcId }, variant, select = (steps) => steps, priest = false, writes) {
     if (!variant || gone(player)) return false;
-    const talk = { player, serial: player.getTeleportSerial(), tile: player.getLocation().clone() };
+    const talk = { player, opens: player.getInterfaceOpens(), serial: player.getTeleportSerial(), tile: player.getLocation().clone() };
+    talk.hold = player.getMovementQueue().getBlockMovementGeneration();
     const finish = { type: "play", play: () => { end(talk); return []; } };
     const request = {
       player, npc, npcId, variant: { page: "Contact!", variant }, exact: true,
-      select: (steps) => [...steps, finish],
+      select: (steps) => [...select(steps), finish],
+      beforeSelect() {
+        if (current.get(player) === talk && !lost(talk)) return true;
+        end(talk);
+        return false;
+      },
     };
     api.emitCustomEvent("npc-dialogue:start", request);
     if (!request.handled) return false;
-    player.getMovementQueue().reset();
     talk.owner = player.getPacketSender().getChatboxOwner();
+    talk.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
     talk.cancel = request.cancel;
+    const previous = current.get(player);
+    if (previous) end(previous);
+    if (priest) {
+      priests.add(talk);
+      talk.writes = writes;
+      talk.claim = writes == null;
+      talk.initialWrites = player.getPacketSender().getBusyWrites();
+    }
     current.set(player, talk);
     watch(talk);
     return true;
@@ -93,15 +132,18 @@ module.exports = function createContactTalks(api) {
     }
     if (packet?.type !== "dialogue_continue") return;
     const sender = player.getPacketSender();
-    if (coveredOwners.has(sender.getChatboxOwner()) && covered(sender) && packet.widgetId >>> 16 === sender.getChatboxGroupId()) {
-      input.handled = true;
-      return;
-    }
     if (!talk || !lost(talk)) return;
     if (sender.getChatboxOwner() === talk.owner && packet.widgetId >>> 16 === sender.getChatboxGroupId()) {
       input.handled = true;
     }
     end(talk);
+  }
+
+  // The prompt itself is the next interruptible mount. A fresh 219 at the
+  // same target must not inherit its callbacks, even before the next tick.
+  function menu({ player }) {
+    const talk = current.get(player);
+    if (talk) talk.menuOpens = player.getPacketSender().getInterruptibleInterfaceOpens() + 1;
   }
 
   function windowOpened({ player, type }) {
@@ -119,11 +161,18 @@ module.exports = function createContactTalks(api) {
     if (talk) end(talk);
   }
 
+  function settlePriests() {
+    for (const talk of priests) end(talk);
+  }
+
   function register() {
+    api.onCustomEvent("npc-dialogue:menu", menu);
     api.onCustomEvent("player:input", beforeReply);
     api.onCustomEvent("interface:opened", windowOpened);
     api.onCustomEvent("npc-dialogue:action", explicitEnd);
     api.onPlayerLogout(logout);
+    api.onPlayerDisconnect(logout);
+    api.onServerShutdown(settlePriests);
   }
-  return { play, register };
+  return { play, register, takeBusy, release };
 };

@@ -1,0 +1,18 @@
+{
+  "item": "Bosses/Yama",
+  "note": "2026-12-30, branch fix/g17-fresh-rz1. Showing Yama a pizza now plays its talk instead of nothing happening: plain, meat, anchovy and pineapple pizzas are handed over on Yes (and taken on No, per the contract line) leaving the half pizza, a burnt pizza is incinerated, and half pizzas draw his scorn. Meat and anchovy borrow the plain pizza's Yes/No steps, as their dump variants jump above to them. The 100-noted-pizzas fight offer and the walking-away/teleporting after-showing variants are not wired. Wiki evidence (Transcript:Yama); no recording checked. Verified by server/tests/fresh-itemon-reactions-3.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/Yama.plugin.js",
+    "server/tests/fresh-itemon-reactions-3.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Yama (Wiki) has the plain/meat/anchovy/pineapple/burnt/half pizza talks. The 100-noted variant's fight trigger and the after-showing variants need the encounter flow and are left documented on the PR."
+      }
+    ]
+  }
+}

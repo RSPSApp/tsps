@@ -116,7 +116,7 @@ const SCENES = [
     quests: ["contact"], start: (f) => talk(require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands").NPC.MAISA_CAMP, [3378, 2792, 0])(f), pick: "Let's go." },
   { name: "Beneath Cursed Sands, the champion", key: "beneath_cursed_sands", at: [3412, 2848, 0], stage: BCS.UPPER_DOOR, done: BCS.CHAMPION, held: 6,
     quests: ["contact"], attributes: { [STATE_ATTRIBUTE]: 0 }, start: championDoor },
-  { name: "Contact!, the bridge", key: "contact", at: [3281, 2772, 0], stage: 0, done: 20, held: 11, start: action(4206, "DFAYNr") },
+  { name: "Contact!, the bridge", key: "contact", at: [3281, 2772, 0], stage: 10, done: 20, held: 11, start: action(4206, "DFAYNr") },
   { name: "Contact!, Osman and Jex", key: "contact", at: [3281, 2772, 0], stage: 70, done: 90, held: 2, start: action(4206, "CtRXdK") },
   { name: "Darkness of Hallowvale, the werewolves", ...hallowvale(DOH.DREZEL_TALKED, { [DOH_VARBIT.BUSH]: 1 }), at: [3391, 3480, 0], done: DOH.WEREWOLVES_SEEN,
     held: 5, start: click(17989, "Search", [3391, 3481, 0]) },

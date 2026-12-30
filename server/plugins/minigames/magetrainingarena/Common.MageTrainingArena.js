@@ -253,7 +253,7 @@ function attach(api) {
 }
 
 module.exports = {
-  init, later, attach, registerRoom, message, formatNumber, mesbox, spam, boxOpen, runeList, giveRunes, gainMagicXp, carriesClue, refuseClues,
+  init, later, attach, registerRoom, roomAt, message, formatNumber, mesbox, spam, boxOpen, runeList, giveRunes, gainMagicXp, carriesClue, refuseClues,
   toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, closeOverlay,
   POINT_TYPES, POINTS_ATTRIBUTE, HAT_GIVEN_ATTRIBUTE, PEACHES_UNLOCKED_ATTRIBUTE,
   get api() { return api; },

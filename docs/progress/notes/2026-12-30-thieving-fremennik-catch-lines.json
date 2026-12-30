@@ -1,0 +1,19 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-30, branch fix/g17-skills-talks. A failed pickpocket on a Fremennik citizen (${name} lines) now shouts one of the four heritage overhead lines with the player's Fremennik name substituted, instead of the generic catch line. Wiki evidence (Transcript:Fremennik citizens overhead-dialogue-failed-pickpocket-attempt); no recording checked. Verified by server/tests/thieving-pickpocket.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/pickpocketing.json",
+    "server/plugins/skills/thieving/Pickpocket.Thieving.js",
+    "server/tests/thieving-pickpocket.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "The Fremennik citizens' failed-pickpocket overhead variants in npc-dialogues.json (Wiki transcripts)."
+      }
+    ]
+  }
+}

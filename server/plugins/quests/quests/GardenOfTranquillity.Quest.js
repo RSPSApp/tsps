@@ -10,7 +10,7 @@
  * Stages (varbit 961 "garden_quest", varp 553 bits 0-5; `lookup-gameval varbit
  * garden` and the cache shortcut checker script 7856 that tests >= 60):
  *   0 not started, 10 sent to the Wise Old Man, 20 told to bring the Ring of
- *   Charos, 30 failed the diplomacy test (retake), 40 building the garden,
+ *   Charos, 30 took the diplomacy test, 40 building the garden,
  *   50 garden finished, fetch King Roald, 60 complete. The stage values follow
  *   the RuneLite quest-helper step map (0/10/20/30/40/50) and the >= 60
  *   completion check in cache script 7856 (Varrock palace trellis shortcut).
@@ -103,7 +103,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   const STAGE_SENT_TO_WOM = 10;
   const STAGE_RING_WANTED = 20;
-  const STAGE_TEST_FAILED = 30;
+  const STAGE_TEST_TAKEN = 30;
   const STAGE_BUILDING = 40;
   const STAGE_FETCH_ROALD = 50;
   const STAGE_COMPLETE = 60;
@@ -413,7 +413,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const RETAKE_LINE = "Well, if you think it will do any good ... here goes then-";
   const WISE_OLD_MAN_VARIANT = "talking-to-the-wise-old-man";
   const RING_STORY_LINE = "Charos rose to power under the rule of Lord Drakan";
-  const ACTIVATION_SOUND = 200; // teleport_all, an area sound on the player (capture tick 579)
+  const CALM = 589, NEAR_TEARS = 598, DEFAULT_EXPRESSION = 591, DISTRESSED = 596;
+  const ASK_VERDICT = 555, EVIL = 592, CONGRATULATIONS = 568;
 
   // ==========================================================================
   // Persisted state
@@ -424,14 +425,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const interaction = new WeakMap();
   const trolleys = new WeakMap();
 
-  const jsonObject = (value) => (value && typeof value === "object" ? value : {});
+  const jsonObject = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
 
   function stateOf(player) {
     let state = stateCache.get(player);
     if (state) return state;
     let parsed;
     try {
-      parsed = JSON.parse(player.getAttribute(STATE_ATTRIBUTE) || "{}");
+      parsed = jsonObject(JSON.parse(player.getAttribute(STATE_ATTRIBUTE) || "{}"));
     } catch {
       parsed = {};
     }
@@ -503,6 +504,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   let quest;
   let quiz;
+  // A saved result is never authority to enchant a ring. Only this live verdict can do it.
+  const passed = new WeakMap();
   let patches;
   let statues;
   let well;
@@ -931,7 +934,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     // Both lose their way back to the test ("jump above"); handleDialogueLine carries them on:
     // the retake's "here goes then-" into the test, the returned ring's story into the rest of it.
-    if (current >= STAGE_TEST_FAILED) {
+    if (current >= STAGE_TEST_TAKEN) {
       return "talking-to-the-wise-old-man-talking-to-the-wise-old-man-again-after-attempting-the-diplomacy-test";
     }
     if (current >= STAGE_RING_WANTED) {
@@ -1128,8 +1131,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "aNbCRo": return !hasCharosAnywhere(player);
       case "dz2FuV": return hasCharosAnywhere(player);
       case "INprox": return wearingCharosA(player);
-      case "uBaVsz": return state.f.quiz !== "pass";
-      case "p6_fVN": return state.f.quiz === "pass";
+      case "uBaVsz": return !passed.has(player);
+      case "p6_fVN": return passed.has(player);
 
       // Elstan.
       case "PJG3SE": return !wearingCharosA(player);
@@ -1278,7 +1281,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     const current = stage(player);
     switch (stepId) {
       // Without the ring at hand he sends the player for it (stage 20); with it the story and the
-      // test follow at once, and live goes from 10 to 30 or 40 (capture tick 438).
+      // test follow at once, and live goes from 10 to 30 (world 550 tick 953).
       case "vIsD1i": case "vNPoP6":
         if (current === STAGE_SENT_TO_WOM) quest.setStage(player, STAGE_RING_WANTED);
         return;
@@ -1449,10 +1452,21 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (!WISE_OLD_MAN_NPC_IDS.has(event.npcId)) return;
     const { player, npcId, npc } = event;
+    // Worlds 550 and 325, the story leading into interface 133 and the three verdict lines.
+    if (event.text.startsWith("Fenkenstrain probably found the ring")) event.expression = CALM;
+    else if (event.text.startsWith("So what you are telling me is that nobody")) event.expression = NEAR_TEARS;
+    else if (event.text.startsWith("...he would naturally") || event.text.startsWith("I could activate the power")) event.expression = DEFAULT_EXPRESSION;
+    else if (event.text.startsWith("Still - it doesn't inspire") || event.text === "Okay, go ahead...") event.expression = DISTRESSED;
+    else if (event.text === "Okay, I've answered your questions - what's the verdict?") {
+      event.expression = ASK_VERDICT;
+      event.boxes = [event.text.replace("the verdict?", "the<br>verdict?")];
+    } else if (event.text === "Mmmm, it was close but..") event.expression = EVIL;
+    else if (event.text.startsWith("... Congratulations! You have clearly")) event.expression = CONGRATULATIONS;
+
     if (event.text === RETAKE_LINE) {
-      event.after = () => startTranscript(api, player, npcId, PAGE, WISE_OLD_MAN_VARIANT, testSteps, npc);
+      event.after = () => talks.play(player, npcId, WISE_OLD_MAN_VARIANT, npc, { select: testSteps, diplomacy: true });
     } else if (stage(player) === STAGE_RING_WANTED && String(event.text).startsWith(RING_STORY_LINE)) {
-      event.after = () => startTranscript(api, player, npcId, PAGE, WISE_OLD_MAN_VARIANT, storyAfterRing, npc);
+      event.after = () => talks.play(player, npcId, WISE_OLD_MAN_VARIANT, npc, { select: storyAfterRing, diplomacy: true });
     }
   }
 
@@ -1490,23 +1504,54 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     return find(steps) ?? steps;
   }
 
-  /** The last answer: a failed first test moves the quest to 30 at once (capture tick 438). */
-  function finishTest(player, passed) {
-    stateOf(player).f.quiz = passed ? "pass" : "fail";
-    saveState(player);
-    if (!passed && stage(player) < STAGE_TEST_FAILED) quest.setStage(player, STAGE_TEST_FAILED);
+  /** The last answer: both outcomes reach 30 before the verdict (worlds 550 and 325, ticks 953 and 837). */
+  function finishTest(player, success) {
+    if (success) passed.set(player, player.getDialogueManager().getOwner());
+    else passed.delete(player);
+    if (Object.hasOwn(stateOf(player).f, "quiz")) {
+      delete stateOf(player).f.quiz;
+      saveState(player);
+    }
+    if (stage(player) < STAGE_TEST_TAKEN) quest.setStage(player, STAGE_TEST_TAKEN);
+  }
+
+  // Wiki, Enchanting the Ring of Charos. Only the test consumes spare unenchanted
+  // rings. Completion and later recovery use activateRing without this cleanup.
+  function removeSpareRings(player) {
+    const inventory = player.getInventory();
+    const heldCount = inventory.getAmount(RING_OF_CHAROS);
+    if (heldCount > 0) inventory.deleteNumber(RING_OF_CHAROS, heldCount);
+    // Refresh only once, since reconfiguring a bank can renumber later tabs.
+    let changed = false;
+    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+      if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
+      const bank = player.getBank(tab);
+      const count = bank.getAmount(RING_OF_CHAROS);
+      if (count > 0) {
+        bank.deleted(RING_OF_CHAROS, count, false);
+        changed = true;
+      }
+    }
+    if (changed) player.getBank(0).refreshItems();
   }
 
   /** The Wise Old Man passes his hand over the ring: it turns into the activated ring and the quest moves on. */
   function activateForPass(event) {
     const { player } = event;
+    const owner = passed.get(player);
+    passed.delete(player);
+    if (!owner || player.getDialogueManager().getOwner() !== owner || !talks.consumeVerdict(player, owner)
+      || stage(player) !== STAGE_TEST_TAKEN || !hasRingEquippedOrHeld(player)) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
     event.box = { items: [RING_OF_CHAROS_A] };
+    const worn = wearing(player, RING_OF_CHAROS);
+    quest.setStage(player, STAGE_BUILDING);
     activateRing(player);
-    const at = player.getLocation();
-    player.getPacketSender().sendAreaSound(ACTIVATION_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, 10);
-    if (stage(player) < STAGE_BUILDING) quest.setStage(player, STAGE_BUILDING);
-    delete stateOf(player).f.quiz;
-    saveState(player);
+    removeSpareRings(player);
+    if (worn) player.getEquipment().refreshItems();
   }
 
   // ==========================================================================
@@ -1524,8 +1569,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (stepId === TEST_STEP_ID) {
       event.handled = true;
-      delete stateOf(player).f.quiz;
-      event.wait = (resume) => quiz.start(player, resume);
+      passed.delete(player);
+      if (!eligibleForTest(player)) event.end = true;
+      else event.wait = (resume) => quiz.start(player, resume);
       return;
     }
     if (ACTIVATION_MESSAGE_IDS.has(stepId)) {
@@ -1659,6 +1705,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
+
+    if (option === "talk-to" && WISE_OLD_MAN_NPC_IDS.has(npcId) && stage(player) < STAGE_BUILDING) {
+      const variant = selectVariant(event);
+      if (variant && talks.play(player, npcId, variant, npc, { diplomacy: true })) event.handled = true;
+      return;
+    }
 
     if (option === "talk-to" && ELLAMARIA_NPC_IDS.has(npcId) && stage(player) === 0) {
       const variant = selectVariant(event);
@@ -2072,6 +2124,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleLogout({ player }) {
+    passed.delete(player);
+    talks.stop(player);
     removeTrolley(player);
     statues.stop(player);
     well.stop(player);
@@ -2084,6 +2138,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleDisconnect({ player }) {
+    passed.delete(player);
+    talks.stop(player);
     stopWhiteTreeFruitTask(player);
     patches.stop(player);
   }
@@ -2164,11 +2220,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       }
       return lines;
     }
-    if (current >= STAGE_TEST_FAILED) {
+    if (current >= STAGE_TEST_TAKEN) {
       return [
         "<str>Queen Ellamaria sent me to the Wise Old Man to learn persuasion.</str>",
         "",
-        "I failed his diplomacy test. I should talk to him again to retake it.",
+        "I took his diplomacy test. I should speak to the Wise Old Man.",
       ];
     }
     if (current >= STAGE_RING_WANTED) {
@@ -2219,7 +2275,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   api.persistAttribute(STATE_ATTRIBUTE);
 
-  quiz = createQuiz(api, { onFinish: finishTest });
+  function eligibleForTest(player) {
+    return [STAGE_SENT_TO_WOM, STAGE_RING_WANTED, STAGE_TEST_TAKEN].includes(stage(player)) && hasRingEquippedOrHeld(player);
+  }
+
+  quiz = createQuiz(api, { talks, eligible: eligibleForTest, onFinish: finishTest });
   createList(api, { isDone: listLineDone });
   falador = createFaladorScene(api, {
     onSeen: (player) => vset(player, VARBIT_CUTSCENE_SEEN, 1),

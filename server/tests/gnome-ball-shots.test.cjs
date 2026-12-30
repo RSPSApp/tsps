@@ -3,7 +3,7 @@ const { test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const { bossVisit } = require("./helpers/boss-visit.cjs");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
-const { encodeChatMessage, encodePlayJingle, encodeProjectiles, encodeSound } = require("../dist/net/protocol/ClientProtocol");
+const { encodeCameraLookAt, encodeCameraMoveTo, encodeCameraReset, encodeChatMessage, encodePlayJingle, encodeProjectiles, encodeSound } = require("../dist/net/protocol/ClientProtocol");
 const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
 const Pitch = require("../plugins/minigames/gnomeball/Pitch.GnomeBall");
 
@@ -30,7 +30,7 @@ async function fixture(t, roll = 0) {
   assert.ok(Pitch.beginGame(player));
   const before = xp();
   await send(shot);
-  v.until(() => !Pitch.isCarrying(player), 3, "Shoot accepted from four tiles away");
+  v.until(() => spam("You throw the ball at the goal...").length > 0, 3, "Shoot accepted from four tiles away");
   return { ...v, send, frames, times, spam, xp, before, start: core.World.getProcessCycle() };
 }
 
@@ -67,7 +67,10 @@ const exits = {
   "leaving the field": ({ player, core }) => player.moveTo(new core.Location(2380, 3488, 0)),
   "forced movement": ({ player, core }) => player.setForceMovement(
     new core.ForceMovement(player.getLocation().clone(), new core.Location(1, 0, 0), 0, 150, 1, 819)),
-  "a fresh ball": ({ player }) => assert.ok(Pitch.beginGame(player)),
+  "a fresh ball": ({ player, core }) => {
+    if (Pitch.isCarryingGameBall(player)) player.getEquipment().setItem(3, new core.Item(-1, 0));
+    assert.ok(Pitch.beginGame(player));
+  },
   "a replacement modal": ({ player }) => {
     const sender = player.getPacketSender();
     sender.sendSubInterface((161 << 16) | 16, 94, 3);
@@ -193,4 +196,119 @@ test("one player's interruption leaves another player's shot alone", async (t) =
   first.ticks(6);
   assert.equal(first.times(jingle).length, 1);
   assert.deepEqual(second.xp(), second.before);
+});
+
+const snap = { rate: 100, rate2: 100 };
+const pan = { rate: 10, rate2: 20 };
+for (const scored of [true, false]) {
+  test(`the ${scored ? "goal" : "miss"} camera follows release and resets four ticks after landing`, async t => {
+    const f = await fixture(t, scored ? 0 : 0.99);
+    assert.ok(Pitch.isCarryingGameBall(f.player));
+    f.ticks(1);
+    assert.equal(Pitch.isCarrying(f.player), false);
+    f.ticks(8);
+    assert.deepEqual(f.times(encodeCameraMoveTo(2407, 3488, 300, snap)), [f.start]);
+    assert.deepEqual(f.times(encodeCameraLookAt(2400, 3488, 250, snap)), [f.start]);
+    assert.deepEqual(f.times(encodeCameraMoveTo(2399, 3490, 300, pan)), scored ? [f.start + 4] : []);
+    assert.deepEqual(f.times(encodeCameraLookAt(2397, 3493, 250, pan)), scored ? [f.start + 4] : []);
+    assert.deepEqual(f.times(encodeCameraReset()), [f.start + 8]);
+  });
+}
+
+test("a new controlled camera survives the goal pan and reset", async t => {
+  for (const delay of [1, 5]) {
+    const f = await fixture(t);
+    f.ticks(delay);
+    const sender = f.player.getPacketSender();
+    sender.sendCameraMoveTo(2403, 3488, 400);
+    f.ticks(9);
+    assert.deepEqual(f.times(encodeCameraReset()), []);
+    assert.deepEqual(f.times(encodeCameraMoveTo(2399, 3490, 300, pan)), delay === 1 ? [] : [f.start + 4]);
+    assert.equal(sender.getCameraState().mode, "controlled");
+  }
+});
+
+test("a movement hold between ticks retires the shot without clearing another hold", async t => {
+  for (const held of [false, true]) {
+    const f = await fixture(t);
+    f.ticks(1);
+    const movement = f.player.getMovementQueue();
+    movement.setBlockMovement(true);
+    if (!held) movement.setBlockMovement(false);
+    f.ticks(8);
+    assert.equal(movement.isMovementBlocked(), held);
+    assert.deepEqual(f.xp(), f.before);
+    assert.equal(f.player.getPacketSender().getCameraState().mode, "follow");
+  }
+});
+
+test("View equipment stats keeps modal 84 and interrupts the shot", async t => {
+  const f = await fixture(t);
+  f.ticks(1);
+  await f.send(widget(387, 1));
+  const sender = f.player.getPacketSender();
+  const modal = sender.getSubInterfaceAt((161 << 16) | 16);
+  assert.equal(modal?.groupId, 84);
+  f.ticks(8);
+  assert.equal(sender.getSubInterfaceAt((161 << 16) | 16), modal);
+  assert.deepEqual(f.xp(), f.before);
+  assert.equal(sender.getCameraState().mode, "follow");
+});
+
+test("logout through the world removal queue ends a shot", async t => {
+  const f = await fixture(t);
+  f.ticks(3);
+  f.player.requestLogout();
+  f.ticks(6);
+  assert.equal(f.player.isRegistered(), false);
+  assert.equal(Pitch.isPlaying(f.player), false);
+  assert.deepEqual(f.xp(), f.before);
+});
+
+test("each non-busy teleport takes over an airborne shot", async t => {
+  const { core } = await fixture(t);
+  for (const [name, type] of Object.entries(core.TeleportType)) {
+    const f = await fixture(t);
+    f.ticks(2);
+    const starts = f.player.getTeleportStarts();
+    core.TeleportHandler.teleport(f.player, new core.Location(3222, 3218, 0), type, false);
+    assert.ok(f.player.getTeleportStarts() > starts, name);
+    f.ticks(10);
+    assert.deepEqual(f.xp(), f.before, name);
+    assert.equal(f.player.getLocation().getX(), 3222, name);
+  }
+});
+
+test("only goals prompt both pitch cheerleaders to shout on landing", async t => {
+  for (const roll of [0, 0.99]) {
+    const f = await fixture(t, roll);
+    const shouts = [];
+    for (const [id, x] of [[3158, 2395], [3158, 2397], [3157, 2396]]) {
+      const npc = f.core.NPC.create(id, new f.core.Location(x, 3495, 0));
+      f.core.World.getNpcs().add(npc);
+      f.player.getLocalNpcs().push(npc);
+      t.after(() => f.core.World.getNpcs().remove(npc));
+      const say = npc.forceChat.bind(npc);
+      npc.forceChat = text => {
+        shouts.push([f.core.World.getProcessCycle() - f.start, x, text]);
+        return say(text);
+      };
+    }
+    f.ticks(9);
+    assert.deepEqual(shouts.sort(), roll ? [] : [[4, 2395, "GOAL"], [4, 2397, "GOAL"]]);
+  }
+});
+
+test("an obstacle owns its hold and animation through the release tick", async t => {
+  const f = await fixture(t);
+  const Obstacle = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  Obstacle.run(f, [{ wait: 4 }]);
+  f.player.performAnimation(new f.core.Animation(819));
+  const generation = f.player.getAnimationGeneration();
+  f.ticks(1);
+  assert.equal(f.player.getAnimationGeneration(), generation);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  f.ticks(8);
+  assert.deepEqual(f.xp(), f.before);
+  assert.equal(f.player.getPacketSender().getCameraState().mode, "follow");
 });

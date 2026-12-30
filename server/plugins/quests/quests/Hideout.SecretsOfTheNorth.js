@@ -4,6 +4,7 @@
  * sewer, and Big Fish and Dead Wolf (Hazeel and Khazard as trolls) outside Weiss.
  */
 const { STAGE, QUESTION, ATTRIBUTE } = require("./Stages.SecretsOfTheNorth");
+const { convertAllToNoted } = require("../QuestRuntime");
 
 const DUSTY_SCROLL = 27595;
 const BASALT = 22603;
@@ -169,11 +170,12 @@ module.exports = function createHideout(ctx) {
 
   /** "Snowflake converts your [item/items] to [a banknote/banknotes].": the mined basalt, noted. */
   function noteBasalt(event) {
-    const inventory = event.player.getInventory();
-    const amount = inventory.getAmount(BASALT);
-    if (amount <= 0) return;
-    inventory.deleteNumber(BASALT, amount);
-    inventory.adds(ctx.core.ItemDefinition.forId(BASALT).getNoteId(), amount);
+    const amount = convertAllToNoted(api, event.player, BASALT);
+    if (amount <= 0) {
+      // Nothing converted (a full pack): say so instead of the conversion line.
+      if (event.player.getInventory().getAmount(BASALT) > 0) event.text = "Not enough space in your inventory.";
+      return;
+    }
     event.text = amount === 1
       ? "Snowflake converts your item to a banknote."
       : "Snowflake converts your items to banknotes.";

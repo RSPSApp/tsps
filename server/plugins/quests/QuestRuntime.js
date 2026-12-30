@@ -1385,6 +1385,33 @@ function questStartMessage(player, name, kind = "quest") {
   return `You've started a new ${kind}: ${questLink(player, name)}`;
 }
 
+/**
+ * Note every carried copy of an item (Snowflake's basalt service, in Making
+ * Friends With My Arm and Secrets of the North), reserving the notes against a
+ * copy of the inventory with the input removed first — as the Tool Leprechaun's
+ * noting does — so a full pack loses nothing: returns the amount converted, or
+ * 0 when there is nothing to convert, the item has no noted form, or the notes
+ * would not fit (the input is then preserved untouched).
+ */
+function convertAllToNoted(api, player, itemId) {
+  const inventory = player.getInventory();
+  const amount = inventory.getAmount(itemId);
+  if (amount <= 0) return 0;
+  const noteId = api.core.ItemDefinition.forId(itemId)?.getNoteId?.();
+  if (!Number.isInteger(noteId) || noteId < 0) return 0;
+  const planned = new inventory.constructor(player);
+  planned.setItems(inventory.getCopiedItems());
+  for (let slot = 0; slot < planned.capacity(); slot++) {
+    const item = planned.forSlot(slot);
+    if (item?.getId?.() === itemId) planned.deleteAtSlot(slot, item.getAmount(), false);
+  }
+  const noted = new api.core.Item(noteId, amount);
+  if (planned.getAddableAmount(noted) < amount) return 0;
+  inventory.deleteNumber(itemId, amount);
+  inventory.addItem(noted);
+  return amount;
+}
+
 /** `quest:defence-waived` { player, waived }: a game mode may drop quests' Defence requirements (permanent Deadman). */
 function questDefenceWaived(api, player) {
   const request = { player, waived: false };
@@ -1393,6 +1420,7 @@ function questDefenceWaived(api, player) {
 }
 
 module.exports = {
+  convertAllToNoted,
   questLink,
   questStartMessage,
   questDefenceWaived,

@@ -99,7 +99,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     TaskManager,
   } = api.core;
   const Scenes = createQuestScenes(api);
-  const { loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { convertAllToNoted, loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
   const { tileOf } = require("../../world/LastClick");
 
   // ==========================================================================
@@ -915,11 +915,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     }
     if (itemId !== BASALT_ITEM_ID) return;
     const inventory = player.getInventory();
-    const amount = inventory.getAmount(itemId);
-    if (amount <= 0) return;
+    if (inventory.getAmount(itemId) <= 0) return;
     event.handled = true;
-    inventory.deleteNumber(itemId, amount);
-    inventory.adds(api.core.ItemDefinition.forId(itemId).getNoteId(), amount);
+    const amount = convertAllToNoted(api, player, itemId);
+    if (amount <= 0) { inventory.full(); return; }
     const text = amount === 1
       ? "Snowflake converts your item to a banknote."
       : "Snowflake converts your items to banknotes.";

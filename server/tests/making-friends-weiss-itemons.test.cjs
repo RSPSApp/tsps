@@ -72,6 +72,28 @@ test("using goat dung on Snowflake after the quest is refused", async (t) => {
   assert.equal(f.player.getInventory().getAmount(I.GOAT_DUNG), 1);
 });
 
+test("Snowflake noting a full pack that cannot fit the notes preserves the basalt", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const stage = h.quest().completionValue;
+  const f = h.actor(t, { at: SNOWFLAKE_SPOT, stage, done: ["lost_city", "nature_spirit", "fremennik_trials", "giant_dwarf"] });
+  const npc = h.spawn(f, SNOWFLAKE, SNOWFLAKE_TILE);
+  const inv = f.player.getInventory();
+  const fillers = [];
+  for (let id = 4000; fillers.length < 26 && id < 6000; id++) {
+    if (h.core.ItemDefinition.forId(id)) fillers.push(id);
+  }
+  // Two max-size Basalt stacks plus 26 fillers: a full pack whose notes
+  // (one stack, capped at the maximum stack amount) cannot all fit, so the
+  // whole conversion must be refused rather than losing basalt.
+  inv.setItems([new h.core.Item(I.BASALT, 2147483647), new h.core.Item(I.BASALT, 2147483647), ...fillers.map((id) => new h.core.Item(id, 1))]);
+  const slot = inv.getSlotForItemId(I.BASALT);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: I.BASALT, slot, widgetId: 149 << 16 });
+  h.ticks(f, 5);
+  assert.equal(inv.getAmount(I.BASALT), 4294967294);
+  assert.equal(inv.getAmount(22604), 0);
+  assert.ok(f.messages.some((m) => m.text.includes("Not enough space in your inventory.")), JSON.stringify(f.messages.slice(-3)));
+});
+
 test("using a bucket on Goat Poo gets his joke", async (t) => {
   const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.BUCKET });
   assert.ok(lines.some((line) => line.includes("go find goat pen")), JSON.stringify(lines));

@@ -965,9 +965,9 @@ async function castWith(t, rolls, { full = false, banked = false, finish = false
   const forceChat = f.p.forceChat.bind(f.p);
   t.mock.method(f.p, 'forceChat', (line) => { sung.push([f.tick(), line]); return forceChat(line); });
   const original = g.well().fish;
-  t.mock.method(g.well(), 'fish', (player) => original(player, () => queue.shift() ?? 0.99));
+  t.mock.method(g.well(), 'fish', (player, slot, id) => original(player, slot, id, () => queue.shift() ?? 0.99));
   await f.useOnLoc(307, 884, 3084, 3502);
-  let cast;
+  let cast = f.log.find(e => e[1] === 'anim' && e[2] === 622)?.[0];
   for (let i = 0; i < 4 && cast === undefined; i++) { f.step(); cast = f.log.find((e) => e[1] === 'anim' && e[2] === 622)?.[0]; }
   return { f, cast, sung };
 }
@@ -2215,6 +2215,56 @@ test('the vine treatment owns busy from the next tick to the vial swap', async t
   assert.equal(f.amount(229), 1);
 });
 
+async function startThrow(t) {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 977, 1);
+  f.p.getInventory().adds(6465, 1);
+  await f.useOnLoc(6465, 884, 3084, 3502);
+  for (let i = 0; i < 4 && !f.log.some(e => e[1] === 'anim' && e[2] === 832); i++) f.step();
+  assert.ok(f.log.some(e => e[1] === 'anim' && e[2] === 832));
+  return f;
+}
+
+for (const [name, interrupt] of Object.entries(gardenExits)) {
+  test('well recovery stops on ' + name, async t => {
+    const { f, cast } = await castWith(t, [0]);
+    assert.ok(cast !== undefined);
+    await interrupt(f);
+    f.step(9);
+    assert.equal(garden().vget(f.p, 966), 1);
+    assert.equal(f.amount(6465), 0);
+  });
+}
+
+for (const elapsed of [0, 1, 2, 3]) {
+  for (const name of ['world logout', 'stopCalledOff', 'interface']) {
+    test('well throw interrupted by ' + name + ' after ' + elapsed, async t => {
+      const f = await startThrow(t);
+      f.step(elapsed);
+      await gardenExits[name](f);
+      f.step(5);
+      assert.equal(f.amount(6465), elapsed ? 0 : 1);
+      assert.equal(garden().vget(f.p, 966), elapsed ? 1 : 0);
+      assert.ok(!f.messages(0).includes('You hear a splash from far below.'));
+    });
+  }
+}
+
+test('a replacement ring cannot be thrown and a replacement rod cannot catch', async t => {
+  const f = await startThrow(t);
+  f.p.getInventory().setItem(0, new core.Item(6465, 1));
+  f.step(6);
+  assert.equal(f.amount(6465), 1);
+  assert.equal(garden().vget(f.p, 966), 0);
+  const { f: angler } = await castWith(t, [0]);
+  angler.step(5);
+  angler.p.getInventory().setItem(0, new core.Item(307, 1));
+  angler.step(5);
+  assert.equal(angler.varbit(966), 1);
+  assert.equal(angler.amount(6465), 0);
+});
+
 function cancelForcedMove(f, ticks) {
   const move = new core.ForceMovementTask(f.p, 6,
     new core.ForceMovement(f.p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
@@ -2235,5 +2285,57 @@ for (const [elapsed, ticks] of [[0, 1], [1, 1], [0, 0], [2, 0]]) {
     assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
     await treatVines(f, 6036);
     assert.equal(f.amount(229), 1);
+  });
+
+  test('cancelled force stops a winning cast' + when, async t => {
+    const { f, cast } = await castWith(t, [0]);
+    assert.equal(cast, f.tick());
+    f.step(elapsed);
+    cancelForcedMove(f, ticks);
+    f.step(9);
+    assert.equal(f.amount(6465), 0);
+    assert.equal(garden().vget(f.p, 966), 1);
+    await f.useOnLoc(307, 884, 3084, 3502);
+    f.step(12);
+    assert.equal(f.amount(6465), 1);
+  });
+
+  test('cancelled force stops the splash' + when, async t => {
+    const f = await startThrow(t);
+    f.step(elapsed);
+    cancelForcedMove(f, ticks);
+    f.step(6);
+    assert.equal(f.amount(6465), elapsed ? 0 : 1);
+    assert.equal(garden().vget(f.p, 966), elapsed ? 1 : 0);
+    assert.ok(!f.log.some(e => e[1] === 'sendSound' && e[2] === 1658));
+  });
+}
+
+test('cancelled force between fishing rolls prevents a later catch', async t => {
+  const { f } = await castWith(t, [0.99, 0]);
+  f.step(8);
+  cancelForcedMove(f, 1);
+  f.step(5);
+  assert.equal(f.amount(6465), 0);
+  assert.equal(garden().vget(f.p, 966), 1);
+});
+
+for (const [bit, item] of [[977, 6465], [966, 307]]) {
+  test('malformed well step ' + bit + ' refuses use without a hook error or dialogue', async t => {
+    const errors = t.mock.method(console, 'error', () => {});
+    for (const value of [{ toString: null }, '1', [1], true, -1, 1.5, 999]) {
+      const f = fixture(t, [3083, 3503, 0]);
+      const saved = JSON.stringify({ v: { 977: 1, [bit]: value } });
+      f.p.setAttribute(STATE, saved);
+      setStage(f, 40);
+      f.p.getInventory().adds(item, 1);
+      await f.useOnLoc(item, 884, 3084, 3502);
+      f.step(10);
+      assert.equal(errors.mock.callCount(), 0);
+      assert.equal(f.p.getAttribute(STATE), saved);
+      assert.equal(f.amount(item), 1);
+      assert.ok(!f.log.some(e => e[1] === 'sendChatboxInterface'));
+      assert.equal(f.read(), null);
+    }
   });
 }

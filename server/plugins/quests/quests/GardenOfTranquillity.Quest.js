@@ -1281,11 +1281,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "HszfnZ": return ctx.kind === "althric-talk";
       case "fmSO5r": return ctx.kind === "althric-pick" && carriesRing(player);
       case "Ks4RFG": return ctx.kind === "althric-pick" && !carriesRing(player);
-      case "mALSSB": return ctx.kind === "althric-well" && ctx.use === "ring" && vget(player, VARBIT_ALTHRIC) < 1;
-      case "N0eqXG": return ctx.kind === "althric-well" && ctx.use === "ring" && vget(player, VARBIT_ALTHRIC) >= 1 && vget(player, VARBIT_RING_IN_WELL) !== 1;
-      case "96Yxsb": return ctx.kind === "althric-well" && ctx.use === "rod" && (vget(player, VARBIT_ALTHRIC) < 1 || vget(player, VARBIT_RING_IN_WELL) !== 1);
+      case "mALSSB": return ctx.kind === "althric-well" && ctx.use === "ring" && ctx.althric < 1;
+      case "N0eqXG": return ctx.kind === "althric-well" && ctx.use === "ring" && ctx.althric >= 1 && ctx.inWell !== 1;
+      case "96Yxsb": return ctx.kind === "althric-well" && ctx.use === "rod" && (ctx.althric < 1 || ctx.inWell !== 1);
       case "L-9bWw": return ctx.kind === "althric-well" && ctx.use === "oily";
-      case "-T8hZe": return ctx.kind === "althric-well" && ctx.use === "rod" && vget(player, VARBIT_RING_IN_WELL) === 1;
+      case "-T8hZe": return ctx.kind === "althric-well" && ctx.use === "rod" && ctx.inWell === 1;
       case "82BstK": return ctx.kind === "althric-well" && ctx.cast === true;
       case "r7-V0a": return ctx.kind === "althric-well" && ctx.cast === false;
       case "HAhsGB": return ctx.kind === "althric-pick" && ctx.bush === "red";
@@ -1971,21 +1971,16 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   /** The ring down the well and fishing it back play as recorded (Well unit); the refusals stay the Wiki's lines. */
   function useItemOnWell(event) {
     const { player, itemId } = event;
-    const ringInWell = vget(player, VARBIT_RING_IN_WELL) === 1;
-    if (itemId === RING_OF_CHAROS || itemId === RING_OF_CHAROS_A) {
-      event.handled = true;
-      if (vget(player, VARBIT_ALTHRIC) >= 1 && !ringInWell) return well.throwRing(player, itemId);
-      setCtx(player, { kind: "althric-well", use: "ring" });
-    } else if (FISHING_RODS.has(itemId)) {
-      event.handled = true;
-      if (ringInWell && vget(player, VARBIT_ALTHRIC) >= 1) return well.fish(player);
-      setCtx(player, { kind: "althric-well", use: "rod" });
-    } else if (itemId === OILY_FISHING_ROD) {
-      event.handled = true;
-      setCtx(player, { kind: "althric-well", use: "oily" });
-    } else {
-      return;
-    }
+    const ring = itemId === RING_OF_CHAROS || itemId === RING_OF_CHAROS_A;
+    if (!ring && !FISHING_RODS.has(itemId) && itemId !== OILY_FISHING_ROD) return;
+    event.handled = true;
+    const inWell = gardenStep(player, VARBIT_RING_IN_WELL, 1);
+    const althric = gardenStep(player, VARBIT_ALTHRIC, 2);
+    if (inWell === undefined || althric === undefined) return;
+    const use = ring ? "ring" : itemId === OILY_FISHING_ROD ? "oily" : "rod";
+    if (althric >= 1 && use === "ring" && !inWell) return well.throwRing(player, itemId, event.itemSlot);
+    if (althric >= 1 && use === "rod" && inWell) return well.fish(player, event.itemSlot, itemId);
+    setCtx(player, { kind: "althric-well", use, inWell, althric });
     startTranscript(api, player, BROTHER_ALTHRIC_NPC_ID, PAGE, "talking-to-brother-althric-the-edgeville-well");
   }
 
@@ -2233,6 +2228,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleDisconnect({ player }) {
+    well.stop(player);
     cancelAttempt({ player });
     passed.delete(player);
     talks.stop(player);
@@ -2394,7 +2390,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       RUNE_SHARDS, RUNE_DUST,
     },
   });
-  well = createWell(api, { vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
+  well = createWell(api, { beginAttempt, gardenStep, VARBIT_ALTHRIC, vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
   statues = createStatues(api, {
     sites: { saradomin: STATUE_SARADOMIN, king: STATUE_KING, byCargo: (cargo) => STATUE_BY_VARBIT.get(cargo) },
     vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
@@ -2409,7 +2405,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("player:input", closeAttempt);
   api.onServerShutdown(stopAttempts);
   api.onCustomEvent("player:world-input", patches.cancelRake);
-  api.onCustomEvent("player:world-input", (event) => well.cancel(event));
+  api.onCustomEvent("player:world-input", well.cancel);
+  api.onCustomEvent("player:interaction-cleared", well.cancel);
   api.onCustomEvent("player:interaction-cleared", patches.cancelRake);
 
   quest = registerQuest(api, {

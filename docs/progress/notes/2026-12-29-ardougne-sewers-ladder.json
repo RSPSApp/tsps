@@ -1,0 +1,37 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/ardougne-sewers-ladder: the ladder out of the Ardougne Sewers (17385 at 2632,9694) climbs to East Ardougne whether the manhole above it is open or closed; closed, it did nothing. The route planner has Shortest Path's row for it back. No recording climbs it: the landings follow Shortest Path's row, and rsprox 1625 (tick 1668) shows only the way down. Verified by server/tests/dead-exits.test.cjs and server/tests/recorded-ladder-routes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/loc-teleports.json",
+    "server/scripts/shortest-path-corrections.json",
+    "docs/loc-teleports.md",
+    "server/tests/dead-exits.test.cjs",
+    "server/tests/recorded-ladder-routes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1625",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The open manhole (882) above the Ardougne Sewers: Climb-down from 2631,3294 lands on 2631,9694 (t1668)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1625"
+          }
+        ],
+        "notes": "The ladder back up lands on the player's own tile 6400 to the south, as Shortest Path has it from the north and as the way down does the other way.",
+        "uncovered": [
+          "The climb up the ladder (17385 at 2632,9694): no recording found; its landings, animation and ticks are inferred."
+        ]
+      }
+    ]
+  }
+}

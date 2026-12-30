@@ -50,7 +50,8 @@ const xy = (location) => [location.getX(), location.getY()];
 
 function fakePlayer({ coins = 1000, free = 27, ring = false } = {}) {
   const items = new Map([[COINS, coins]]);
-  let freeSlots = free;
+  let freeSlots = free, mount, force = null, generation = 0;
+  const varbits = new Map();
   let tile = loc(2909, 10174);
   const equipment = Array.from({ length: 14 }, (_, slot) => new core.Item(slot === 3 ? core.ItemIdentifiers.ABYSSAL_WHIP : -1, slot === 3 ? 1 : 0));
   if (ring) equipment[core.Equipment.RING_SLOT] = new core.Item(Common.ids.objs.ringOfCharosA, 1);
@@ -60,6 +61,9 @@ function fakePlayer({ coins = 1000, free = 27, ring = false } = {}) {
     getLocation: () => tile,
     moveTo: (to) => { tile = to; player.moves.push(xy(to)); },
     isRegistered: () => player.registered,
+    getSession: () => ({ getChannel: () => ({ readyState: 1 }) }),
+    getInterfaceId: () => -1,
+    getForceMovement: () => force,
     isDyingReturn: () => player.dying,
     getHitpoints: () => 99,
     sendMessage: (m) => player.messages.push(m),
@@ -77,15 +81,24 @@ function fakePlayer({ coins = 1000, free = 27, ring = false } = {}) {
     setRenderAnimations: (value) => player.stances.push(value),
     setDisplayedKits: (value) => player.kits.push(value),
     getAppearance: () => ({ isMale: () => true }),
-    setForceMovement: (movement) => { if (movement) player.glides.push(movement); },
-    getMovementQueue: () => ({ setBlockMovement(value) { player.blocked = value; return this; }, reset() { return this; } }),
+    setForceMovement: (movement) => { force = movement; if (movement) player.glides.push(movement); },
+    getMovementQueue: () => ({ getBlockMovementGeneration: () => generation, isMovementBlocked: () => player.blocked, setBlockMovement(value) { generation++; player.blocked = value; return this; }, reset() { return this; } }),
     getDialogueManager: () => ({
       startDialogues: (chain) => player.statements.push(chain),
       getCurrent: () => player.talking,
     }),
     getPacketSender: () => ({
-      sendSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(postScripts?.[0]?.args?.[1] === 255 ? 'out' : 'in'),
+      getVarbit: id => varbits.get(id) ?? 0, sendVarbit: (id, value) => varbits.set(id, value),
+      getVarp: () => 0, getBusyWrites: () => 1, isBusyModal: () => false,
+      sendString() {}, sendSoundEffect() {},
+      sendSubInterface: (uid, id, type, { postScripts }) => player.fades.push(postScripts[0].args[1] === 255 ? 'out' : 'in'),
       closeSubInterface: () => player.fades.push('closed'),
+      getSubInterfaceAt: () => mount,
+      mountSubInterface(uid, id, type, { postScripts }) {
+        player.fades.push(postScripts[0].args[1] === 255 ? 'out' : 'in');
+        return mount = { groupId: id };
+      },
+      closeSubInterfaceMount(current) { if (current === mount) { mount = undefined; player.fades.push('closed'); } },
       sendObject: (object) => player.objects.push(['add', object.getId(), xy(object.getLocation())]),
       sendObjectRemoval: (object) => player.objects.push(['del', object.getId(), xy(object.getLocation())]),
       sendInventory: (id, size, list) => player.worn.push(list.map((entry) => entry?.id ?? -1)),

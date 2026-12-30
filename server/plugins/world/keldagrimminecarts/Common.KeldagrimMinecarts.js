@@ -6,8 +6,11 @@
 const fs = require("fs");
 const path = require("path");
 
-const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
+const { OVERLAY_ATMOSPHERE_UID, sceneLayers } = require("../AtmosphereOverlay");
+const BUSY = 12393, MINIMAP_STATE = 6719, MINIMAP_OFF = 2;
+const BOSS_BAR = 12401, HEALTH_MAXIMUM = 6100, EXTRA_BAR = 5991;
 const FADE_OVERLAY = 174;
+const FADE_MESSAGE = (FADE_OVERLAY << 16) | 4;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 
@@ -54,14 +57,52 @@ function later(ticks, action) {
   })());
 }
 
-/** The screen fading to black (`out`) or back (fade_overlay, script 948, 50 cycles), as recorded. */
-function fade(player, out) {
-  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
-  player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+/** A later busy write owns the flag. A movement-only obstacle just postpones release. */
+function holdBusy(player) {
+  const sender = player.getPacketSender();
+  if (sender.getVarbit(BUSY)) return;
+  sender.sendVarbit(BUSY, 1);
+  const write = sender.getBusyWrites();
+  function release() {
+    if (sender.getBusyWrites() !== write) return;
+    if (player.isTeleportingReturn() || player.getMovementQueue().isMovementBlocked()) {
+      if (player.isRegistered()) later(1, release);
+      return;
+    }
+    if (!sender.isBusyModal() && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID) sender.sendVarbit(BUSY, 0);
+  }
+  return release;
 }
 
-function closeFade(player) {
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+/** The ride owns only its own layers, HUD reset and minimap write. */
+function display(player) {
+  const sender = player.getPacketSender(), layers = sceneLayers(player), scope = {};
+  const release = holdBusy(player);
+  let minimapWrite = null;
+  function fade(out) {
+    const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+    sender.sendString("", FADE_MESSAGE);
+    const mount = sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+    if (!sender.getVarbit(BOSS_BAR) && !sender.getVarbit(HEALTH_MAXIMUM) && sender.getVarp(EXTRA_BAR) !== 1) {
+      api.emitCustomEvent("boss-hud:reset", { player, scope });
+    }
+    return mount;
+  }
+  function restoreMap() {
+    if (minimapWrite !== null && minimapWrite === sender.getMinimapStateWrites()
+        && sender.getVarbit(MINIMAP_STATE) === MINIMAP_OFF) sender.sendVarbit(MINIMAP_STATE, 0);
+    minimapWrite = null;
+  }
+  return {
+    darken() { layers.darken(() => fade(true)); },
+    tunnel() {
+      if (sender.getVarbit(MINIMAP_STATE)) return;
+      sender.sendVarbit(MINIMAP_STATE, MINIMAP_OFF);
+      minimapWrite = sender.getMinimapStateWrites();
+    },
+    lift() { restoreMap(); layers.lift(() => fade(false), false); },
+    close() { restoreMap(); release?.(); layers.close(); },
+  };
 }
 
 function statement(player, text) {
@@ -86,7 +127,7 @@ function wearingCharos(player) {
 }
 
 module.exports = {
-  init, later, fade, closeFade, statement, questStarted, questComplete, wearingCharos,
+  init, later, display, statement, questStarted, questComplete, wearingCharos,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

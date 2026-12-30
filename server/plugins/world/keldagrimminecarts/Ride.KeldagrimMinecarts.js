@@ -24,6 +24,7 @@
 const Common = require("./Common.KeldagrimMinecarts");
 const { maySetOff, tileOf } = require("../LastClick");
 
+const CART_AWAY = 1602, CART_DELAY = 30, CART_TURN = 1113, CART_MOVE = 1112;
 const CART_SHAPE = 10;
 /** ForceMovement directions 0-3 are compass indices (PlayerSession): a raw angle 0 is index 2. */
 const ANGLE_ZERO_INDEX = 2;
@@ -49,6 +50,11 @@ let placedCarts = [];
 
 function riding(player) {
   return rides.has(player);
+}
+
+function canBoard(player) {
+  return !riding(player) && player.isRegistered() && !player.isLeavingWorld?.() && !player.isLoggingOut?.() && !dying(player)
+    && !player.isTeleportingReturn() && !player.getForceMovement() && !player.getMovementQueue().isMovementBlocked();
 }
 
 function tile([x, y]) {
@@ -150,30 +156,42 @@ function run(player, steps, { last, land, cleanup }) {
   const movement = player.getMovementQueue?.();
   movement?.setBlockMovement?.(true);
   movement?.reset?.();
-  const ride = { tick: 0, done: false };
+  const generation = movement.getBlockMovementGeneration();
+  const starts = player.getTeleportStarts?.();
+  const ride = { tick: 0, done: false, display: Common.display(player) };
+  const ownHold = () => generation === movement.getBlockMovementGeneration();
+  const interrupted = () => dying(player) || player.isTeleportingReturn() || starts !== player.getTeleportStarts?.()
+    || (player.getForceMovement() && player.getForceMovement() !== ride.glide);
   rides.set(player, ride);
-  const finish = () => {
+  const finish = (completed) => {
     if (ride.done) return;
     ride.done = true;
     rides.delete(player);
     glidingTo.delete(player);
-    player.setForceMovement?.(null);
+    if (player.getForceMovement() === ride.glide) player.setForceMovement(null);
+    if (!completed && !dying(player)) {
+      // A bare task cancellation must not strand a rider on an enclosed rail.
+      const beside = onRails.get(player);
+      if (beside && ownHold() && !interrupted() && ride.at.equals(player.getLocation())) player.moveTo(beside);
+      onRails.delete(player);
+    }
     hideWorn(player, false);
-    movement?.setBlockMovement?.(false);
-    cleanup?.();
+    if (ownHold()) movement.setBlockMovement(false);
+    ride.display.close();
+    cleanup?.(completed);
   };
-  ride.fastForward = () => {
+  ride.fastForward = (leaving = false) => {
+    ride.leaving = leaving;
     if (ride.done) return;
-    if (dying(player)) return ride.abort();
+    if (interrupted()) return finish(false);
     land();
-    Common.closeFade(player);
-    finish();
+    finish(true);
   };
-  ride.abort = () => {
-    Common.closeFade(player);
-    finish();
-  };
-  const play = (tick) => (steps.get(tick) ?? []).forEach((step) => step());
+  function play(tick) {
+    for (const step of steps.get(tick) ?? []) step(ride.display);
+    ride.glide = player.getForceMovement();
+    ride.at = player.getLocation().clone();
+  }
   play(0);
   TaskManager.submit(new (class extends Task {
     constructor() {
@@ -181,23 +199,28 @@ function run(player, steps, { last, land, cleanup }) {
     }
     execute() {
       if (ride.done) return this.stop();
-      if (player.isRegistered?.() === false) {
-        ride.fastForward();
+      if (!player.isRegistered() || player.isLoggingOut?.() || !Common.core.World.isPlayerSessionConnected(player)) {
+        ride.fastForward(true);
         return this.stop();
       }
-      if (dying(player)) {
-        ride.abort();
-        return this.stop();
-      }
+      if (interrupted() || !ownHold()) return this.stop();
       ride.tick++;
       play(ride.tick);
       if (ride.tick >= last) {
-        finish();
+        finish(true);
         this.stop();
       }
     }
+    stop() {
+      super.stop();
+      if (!ride.done) finish(false);
+    }
   })());
   return ride;
+}
+
+function cartSound(player, sound, delay = 0) {
+  player.getPacketSender().sendSoundEffect(sound, 1, delay, 127);
 }
 
 function addStep(steps, tick, action) {
@@ -207,39 +230,36 @@ function addStep(steps, tick, action) {
 
 /** Into Keldagrim from an outstation or the trapdoor: from the fade to stepping off. */
 function arrive(player, ticket = null) {
-  if (riding(player)) return false;
+  if (!canBoard(player)) return false;
   const { arrival } = Common.data;
   const steps = new Map();
-  let taken = ticket === null;
-  addStep(steps, 0, () => {
-    taken = takeTicket(player, ticket) || taken;
-    Common.fade(player, true);
-  });
+  if (!takeTicket(player, ticket)) return false;
+  addStep(steps, 0, (display) => display.darken());
   addStep(steps, arrival.landTick, () => {
     onRails.set(player, tile(arrival.off));
     player.moveTo(tile(arrival.land));
   });
   addStep(steps, arrival.blankTick, () => hideWorn(player, true));
-  addStep(steps, arrival.fadeInTick, () => Common.fade(player, false));
+  const first = arrival.fadeInTick;
+  addStep(steps, first, () => cartSound(player, CART_AWAY, CART_DELAY));
+  addStep(steps, first, (display) => display.lift());
+  // Both ends of each bend sound, including two on the shared middle tick.
+  for (const offset of [0, 1, 1, 2]) addStep(steps, first + offset, () => cartSound(player, CART_TURN));
   for (const step of arrival.steps) addStep(steps, step[0], () => glide(player, step));
   addStep(steps, arrival.offTick, () => {
     place(player, arrival.off);
-    Common.closeFade(player);
     player.getPacketSender().sendObject?.(cartAt(arrival.unridable, Common.ids.locs.unridable));
   });
   run(player, steps, {
     last: arrival.offTick,
-    land: () => {
-      if (!taken) takeTicket(player, ticket);
-      place(player, arrival.off);
-    },
+    land: () => place(player, arrival.off),
   });
   return true;
 }
 
 /** Out of the station on `track`, its ticket taken as the player boards. */
 function depart(player, track, entry = null) {
-  if (riding(player)) return false;
+  if (!canBoard(player)) return false;
   if (!takeTicket(player, track.ticket)) return false;
   const front = cartAt(track.front);
   const land = () => {
@@ -262,22 +282,25 @@ function depart(player, track, entry = null) {
     cartGone = true;
   });
   for (const step of track.steps) addStep(steps, step[0], () => glide(player, step));
-  addStep(steps, track.fadeTick, () => Common.fade(player, true));
+  addStep(steps, track.steps[0][0], () => cartSound(player, CART_AWAY, CART_DELAY));
+  for (const tick of track.turnSounds ?? []) addStep(steps, tick, () => cartSound(player, CART_TURN));
+  if (track.moveSound) addStep(steps, track.fadeTick, () => cartSound(player, CART_MOVE));
+  addStep(steps, track.fadeTick, (display) => display.darken());
   addStep(steps, track.cartBackTick, cartBack);
-  addStep(steps, track.landTick, () => {
+  addStep(steps, track.landTick, (display) => {
+    if (entry) display.tunnel();
     land();
     hideWorn(player, false);
   });
-  addStep(steps, track.fadeInTick, () => Common.fade(player, false));
-  addStep(steps, track.closeTick, () => Common.closeFade(player));
+  addStep(steps, track.fadeInTick, (display) => display.lift());
   const ride = run(player, steps, {
     last: track.closeTick,
     // Logged out after landing, the player is where the ride left them already.
     land: () => { if (!entry || ride.tick < track.landTick) land(); },
-    cleanup: () => {
+    cleanup: (completed) => {
       cartBack();
       // Not for one who left or died on the way; a rider landed by a server stop hears it in case the stop is called off.
-      if (entry && !dying(player) && player.isLoggingOut?.() !== true && player.isRegistered?.() !== false) entry.arrived();
+      if (completed && entry && !ride.leaving && !dying(player) && player.isLoggingOut?.() !== true && player.isRegistered?.() !== false) entry.arrived();
     },
   });
   return true;
@@ -396,7 +419,7 @@ function placeCarts() {
 
 function logout({ player }) {
   trapdoorAsked.delete(player);
-  rides.get(player)?.fastForward();
+  rides.get(player)?.fastForward(true);
 }
 
 /** A server stop saves the riders without a logout: they finish the ride first, free to play on if it is called off. */
@@ -422,6 +445,8 @@ function attach(api) {
   api.onObjectInteraction("Train cart", { Ride: rideCart });
   api.onObjectInteraction("Trapdoor", { Inspect: inspectTrapdoor, Travel: travelTrapdoor });
   api.onCustomEvent("npc-dialogue:choice", onChoice);
+  // World announces removal before other disconnect hooks can tear down the display.
+  api.onCustomEvent("player:leaving-world", logout);
   api.onPlayerLogout(logout);
 }
 

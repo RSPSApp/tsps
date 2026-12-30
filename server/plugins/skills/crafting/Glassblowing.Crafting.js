@@ -75,6 +75,20 @@ function blowGlass(event) {
   });
 }
 
+const DISCUSSED_ATTRIBUTE = "glassblowing:fritz-discussed";
+
 module.exports = function attach(api) {
   api.onItemOnItem(blowGlass, { noted: false });
+  api.persistAttribute(DISCUSSED_ATTRIBUTE);
+  const FRITZ_NPC_ID = Shared.getCore().NpcIdentifiers.FRITZ_THE_GLASSBLOWER;
+  // Once Fritz has talked the player through glassblowing, his Talk-to is the
+  // subsequent dialogue (sell him molten glass) instead of the introduction.
+  api.onNpcDialogueVariant(({ npcId, player }) => (npcId === FRITZ_NPC_ID && player?.getAttribute(DISCUSSED_ATTRIBUTE)
+    ? { page: "Fritz the Glassblower", variant: "subsequent-dialogue-after-discussing-glassmaking" } : null));
+  api.onCustomEvent("npc-dialogue:line", (event) => {
+    if (event.playing?.page === "Fritz the Glassblower"
+      && String(event.text ?? "").includes("I'm extremely pleased to hear that!")) {
+      event.player?.setAttribute(DISCUSSED_ATTRIBUTE, true);
+    }
+  });
 };

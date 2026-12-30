@@ -1,0 +1,18 @@
+{
+  "item": "Skills/Crafting",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-b. After Fritz the Glassblower has talked the player through glassblowing once, his Talk-to plays the subsequent-dialogue-after-discussing-glassmaking talk (selling molten glass) instead of repeating his introduction; the discussed flag is set when his explanation line plays and persists on the player. Wiki evidence (Transcript:Fritz the Glassblower); no recording checked. Verified by server/tests/fritz-glassblower-subsequent.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/crafting/Glassblowing.Crafting.js",
+    "server/tests/fritz-glassblower-subsequent.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Fritz the Glassblower (Wiki) has the subsequent-dialogue-after-discussing-glassmaking dialogue."
+      }
+    ]
+  }
+}

@@ -45,8 +45,8 @@ function siege({ sdk, state }, skill, fight, me, tick, { map, foes, coming = [],
   // The last one is kept to heal on, from where that weapon reaches it.
   const spares = !coming.length && sparing(sdk, me, foes);
   const distance = spares ? toolOf(sdk).distance : main;
-  // A shot at one who is healed again gets it nowhere.
-  if (visit.shotAt == null || spares || (loads > 0 && !visit.healed)) visit.shotAt = tick;
+  // A shot at one who is healed again gets it nowhere; with all of them better left alone it does not wait for one.
+  if (visit.shotAt == null || spares || foes.every(({ body }) => body.leave) || (loads > 0 && !visit.healed)) visit.shotAt = tick;
   const idle = Math.max(0, tick - visit.shotAt - PATIENCE_TICKS);
   const held = visit.stand && (visit.stand.x !== me.x || visit.stand.y !== me.y) ? visit.stand : null;
   visit.stand = Stand.choose(map, me, [...foes.map(({ body }) => body), ...coming], {

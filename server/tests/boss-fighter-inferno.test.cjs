@@ -14,6 +14,8 @@ const { remembered } = require("../plugins/bots/bot-scripts/boss-fighter/Waves.B
 
 const facts = DataServer.bossFight("TzKal-Zuk");
 const { finale, monsters } = facts.horde;
+/** Nothing it carries heals by its special. */
+const DATA_WITHOUT_SPECIALS = { server: { special: () => null, slots: { weapon: 3 } }, db: { item: () => null } };
 const BLOWPIPE = 12926;
 const BOW = 20997;
 const WEST = finale.shield.walls[0];
@@ -218,6 +220,26 @@ test("with a pair due it waits before the last part, though a Jad came and died 
   const boss = zuk(left);
   look(visit, [boss], visit.finale.setAt - 20);
   assert.equal(boss.leave, true);
+});
+
+test("leaving all of them alone makes it no more eager: after a long wait it stays behind the shield for the first of the pair", () => {
+  const me = { x: 2282, y: 5356, hitpoints: 99, maxHitpoints: 99, targetIndex: -1 };
+  const clicks = [];
+  const read = { self: () => 1, autoRetaliate: () => false, getInventory: () => [], equipment: () => [] };
+  const sdk = { data: DATA_WITHOUT_SPECIALS, client: { read, queries: { attackDelay: () => 0 }, write: { walk: (x) => clicks.push(x), interactNpc() {} } } };
+  const fight = { pray() {}, clickDue: () => true, attackDue: () => true };
+  const state = { visit: {} };
+  const blow = finale.hits * 0.6;
+  const step = (tick, foes, blowAt) => Siege.siege({ sdk, state }, { flicks: true }, fight, me, tick, {
+    map: open, foes, own: "ranged", distance: 10, every: 5, shot: 25, worth: 7, share: 0.3,
+    bad: (x, _y, ahead) => (x < 2281 && (tick + ahead === blowAt || tick + ahead + 1 === blowAt) ? blow : 0),
+  });
+  const body = (more) => ({ x: 2268, y: 5364, size: 7, order: 20, hitpoints: 270, uses: "magic", hits: 0, waits: 99, every: 10, still: true, ...more });
+  const boss = { npc: { index: 1, hitpoints: 270 }, body: body({ leave: true }) };
+  for (let tick = 100; tick < 400; tick++) step(tick, [boss], Infinity);
+  // The first of the pair stands just out of reach, two ticks before the next blow.
+  step(400, [boss, { npc: { index: 2, hitpoints: 220 }, body: body({ x: 2266, y: 5351, size: 4, order: 1, hitpoints: 220 }) }], 402);
+  assert.deepEqual(clicks, []);
 });
 
 test("the pair TzKal-Zuk calls shoots as far as it does in the fight, and its mage raises nobody", () => {

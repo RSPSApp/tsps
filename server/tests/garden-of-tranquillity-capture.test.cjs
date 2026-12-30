@@ -1815,12 +1815,12 @@ const interruptions = {
     await f.send({ type: 'inventory_action', itemId: I().VARROCK_TELEPORT, slot: f.slot(I().VARROCK_TELEPORT), widgetId: 149 << 16, option: 'Break' });
     assert.ok(f.p.isTeleportingReturn());
   },
-  spell: async f => {
+  spell: async (f, blocked = false) => {
     f.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99);
     for (const name of ['LAW_RUNE', 'FIRE_RUNE', 'AIR_RUNE']) f.p.getInventory().add(new core.Item(I()[name], 3));
     const { widgetId } = core.CacheDefinitions.getSpellByName('Varrock Teleport');
     await f.send({ type: 'widget_action', widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot: -1, buttonNum: 1 });
-    assert.ok(f.p.isTeleportingReturn());
+    assert.equal(f.p.isTeleportingReturn(), !blocked);
   },
 };
 for (const [name, interrupt] of Object.entries(interruptions)) {
@@ -2138,5 +2138,102 @@ for (const group of [219, QUIZ]) {
     assert.equal(f.sender.getSubInterfaceAt(target), replacement);
     assert.equal(quest.getStage(f.p), 30);
     assert.equal(f.current(), undefined);
+  });
+}
+
+const gardenExits = {
+  ...quizExits,
+  minimap: f => f.sender.sendVarbit(6719, 2),
+  interface: f => f.p.interactionCleared('interface'),
+  stopCalledOff: () => PM.emitServerShutdown({ timestamp: Date.now() }),
+  'world logout': f => {
+    f.p.requestLogout();
+    f.worldStep(2);
+    assert.equal(f.p.isRegistered(), false);
+  },
+};
+delete gardenExits['missing ring'];
+// The movement hold prevents casting a spell. Direct teleport starts are covered separately.
+delete gardenExits.spell;
+
+test('the vine hold prevents a spell teleport from starting', async t => {
+  const f = await beginTreatment(t);
+  await interruptions.spell(f, true);
+  f.step(7);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+async function beginTreatment(t, id = 6036) {
+  const f = atVines(t, id === 6036 ? 1 : 3, [id]);
+  await f.useOnLoc(id, 9254, 2915, 3534);
+  for (let i = 0; i < 4 && !f.log.some(e => e[1] === 'anim' && e[2] === 2288); i++) f.step();
+  assert.ok(f.log.some(e => e[1] === 'anim' && e[2] === 2288));
+  return f;
+}
+
+for (const [name, interrupt] of Object.entries(gardenExits)) {
+  test('vine treatment stops on ' + name, async t => {
+    const f = await beginTreatment(t);
+    await interrupt(f);
+    f.step(7);
+    assert.equal(f.amount(229), 0);
+    assert.equal(garden().vget(f.p, 988), 1);
+  });
+}
+
+for (const id of [6036, 6468]) {
+  test('vine treatment leaves a replacement bottle alone ' + id, async t => {
+    const f = await beginTreatment(t, id);
+    const replacement = new core.Item(id, 1);
+    f.p.getInventory().setItem(0, replacement);
+    f.step(7);
+    assert.equal(f.p.getInventory().getItems()[0], replacement);
+    assert.equal(f.amount(229), 0);
+    assert.ok(await treatVines(f, id) !== undefined);
+    assert.equal(f.amount(229), 1);
+  });
+}
+
+test('a malformed saved vine step cannot spend plant cure', async t => {
+  const f = fixture(t, [2915, 3533, 0]);
+  f.p.setAttribute('quest.garden_of_tranquillity.state', JSON.stringify({ v: { 988: [1] } }));
+  setStage(f, 40);
+  f.p.getInventory().adds(6036, 1);
+  await f.useOnLoc(6036, 9254, 2915, 3534);
+  f.step(10);
+  assert.equal(f.amount(6036), 1);
+});
+
+test('the vine treatment owns busy from the next tick to the vial swap', async t => {
+  const f = await beginTreatment(t);
+  assert.ok(f.p.getMovementQueue().isMovementBlocked());
+  f.step(1);
+  assert.equal(f.varbit(12393), 1);
+  f.step(5);
+  assert.equal(f.varbit(12393), 0);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.amount(229), 1);
+});
+
+function cancelForcedMove(f, ticks) {
+  const move = new core.ForceMovementTask(f.p, 6,
+    new core.ForceMovement(f.p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+  core.TaskManager.submit(move);
+  f.step(ticks);
+  move.stop();
+}
+
+for (const [elapsed, ticks] of [[0, 1], [1, 1], [0, 0], [2, 0]]) {
+  const when = ' at +' + elapsed + ' for ' + ticks + ' ticks';
+  test('cancelled force stops treatment and allows retry' + when, async t => {
+    const f = await beginTreatment(t);
+    f.step(elapsed);
+    cancelForcedMove(f, ticks);
+    f.step(7);
+    assert.equal(f.amount(6036), 1);
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    await treatVines(f, 6036);
+    assert.equal(f.amount(229), 1);
   });
 }

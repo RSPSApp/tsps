@@ -86,6 +86,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const createList = require("../garden/List.GardenOfTranquillity");
   const createPatches = require("../garden/Patches.GardenOfTranquillity");
   const createStatues = require("../garden/Statues.GardenOfTranquillity");
+  const { gone } = require("../../world/ScopedTalks");
   const createWell = require("../garden/Well.GardenOfTranquillity");
   const createCures = require("../garden/Cures.GardenOfTranquillity");
   const createFaladorScene = require("../garden/Falador.GardenOfTranquillity");
@@ -524,6 +525,99 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const orchidSeedsLacking = (player) => [[ORCHID_PINK_SEED, VARBIT_ORCHID_PINK], [ORCHID_YELLOW_SEED, VARBIT_ORCHID_YELLOW]]
     .filter(([seed, varbit]) => seedsLost(player, seed, varbit)).map(([seed]) => seed);
   const roomForOrchidSeeds = (player) => player.getInventory().getFreeSlots() >= orchidSeedsLacking(player).length;
+
+  // Missing entries are the initial state. Never coerce a malformed saved value
+  // into permission to consume an item or award a quest object.
+  function gardenStep(player, id, max) {
+    const values = stateOf(player).v;
+    const value = Object.hasOwn(values, id) ? values[id] : 0;
+    return Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
+  }
+
+  const BUSY_VARBIT = 12393;
+  const attempts = new WeakMap();
+  const holds = new Map();
+  let shutdown = 0;
+
+  function cancelAttempt({ player }) {
+    holds.get(player)?.();
+    attempts.delete(player);
+  }
+
+  function closeAttempt({ player, packet }) {
+    if (packet.type === "interface_close") cancelAttempt({ player });
+  }
+
+  function stopAttempts() {
+    shutdown++;
+    for (const release of holds.values()) release();
+  }
+
+  // Keep the exact non-stackable object used, even when another of the same
+  // kind is put back in the slot before the result.
+  function beginAttempt(player, slot, id, delay, removed = () => false, onLoss) {
+    cancelAttempt({ player });
+    const item = player.getInventory().getItems()[slot];
+    const current = stage(player);
+    if (!item || item.getId() !== id || item.getAmount() !== 1
+      || ![STAGE_BUILDING, STAGE_FETCH_ROALD, STAGE_COMPLETE].includes(current)) return;
+    const tile = player.getLocation().clone(), sender = player.getPacketSender();
+    const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
+    const modals = player.getInterfaceOpens(), opens = sender.getInterruptibleInterfaceOpens();
+    let busy = sender.getBusyWrites();
+    const map = sender.getMinimapStateWrites();
+    const movement = player.getMovementQueue(), epoch = shutdown;
+    const forced = player.getForceMovementGeneration?.();
+    if (movement.isMovementBlocked() || sender.getVarbit(BUSY_VARBIT)) return;
+    let blocks = movement.getBlockMovementGeneration();
+    const valid = () => attempts.get(player) === valid && epoch === shutdown
+      && !player.isLeavingWorld?.() && player.getForceMovementGeneration?.() === forced
+      && !gone(player) && !player.isLoggingOut() && !api.core.World.getRemovePlayerQueue().includes(player) && stage(player) === current
+      && tile.equals(player.getLocation()) && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
+      && player.getInterfaceOpens() === modals && sender.getInterruptibleInterfaceOpens() === opens
+      && !sender.hasInputPrompt() && sender.getBusyWrites() === busy && sender.getMinimapStateWrites() === map
+      && player.getMovementQueue().getBlockMovementGeneration() === blocks
+      && (removed() || (player.getInventory().getItems()[slot] === item && item.getId() === id && item.getAmount() === 1));
+    attempts.set(player, valid);
+    if (!valid()) {
+      attempts.delete(player);
+      return;
+    }
+    movement.setBlockMovement(true);
+    blocks = movement.getBlockMovementGeneration();
+    let claimed = false;
+    function release(completed = false) {
+      if (holds.get(player) !== release) return;
+      holds.delete(player);
+      if (movement.getBlockMovementGeneration() === blocks) {
+        movement.setBlockMovement(false);
+        blocks = movement.getBlockMovementGeneration();
+      }
+      if (claimed && sender.getBusyWrites() === busy) {
+        sender.sendVarbit(BUSY_VARBIT, 0);
+        busy = sender.getBusyWrites();
+      }
+      if (!completed && attempts.get(player) === valid) {
+        attempts.delete(player);
+        onLoss?.();
+      }
+    }
+    holds.set(player, release);
+    // A lost hold cannot become valid again when the interrupt ends.
+    for (let tick = 1; tick <= delay; tick++) {
+      TaskManager.submit(new CountdownTask(player, tick, () => {
+        if (holds.get(player) !== release) return;
+        if (!valid()) return release();
+        if (tick === 1) {
+          sender.sendVarbit(BUSY_VARBIT, 1);
+          busy = sender.getBusyWrites();
+          claimed = true;
+        }
+        if (tick === delay) release(true);
+      }));
+    }
+    return valid;
+  }
 
   function stage(player) {
     return quest.getStage(player);
@@ -1850,13 +1944,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function useItemOnVines(event) {
     const { player, itemId } = event;
-    const value = vget(player, VARBIT_BERNALD);
+    const value = gardenStep(player, VARBIT_BERNALD, 5);
     if (itemId === PLANT_CURE && value === 1) {
       event.handled = true;
       cures.treat(player, event.itemSlot ?? -1, false);
       return;
     }
-    if (itemId === STRONG_PLANT_CURE && value >= 3 && value < 5) {
+    if (itemId === STRONG_PLANT_CURE && value === 3) {
       event.handled = true;
       cures.treat(player, event.itemSlot ?? -1, true);
     }
@@ -2128,6 +2222,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     talks.stop(player);
     removeTrolley(player);
     statues.stop(player);
+    cancelAttempt({ player });
     well.stop(player);
     stopWhiteTreeFruitTask(player);
     patches.stop(player);
@@ -2138,6 +2233,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleDisconnect({ player }) {
+    cancelAttempt({ player });
     passed.delete(player);
     talks.stop(player);
     stopWhiteTreeFruitTask(player);
@@ -2292,7 +2388,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   });
   finale = createFinaleScene(api, {});
   cures = createCures(api, {
-    vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
+    beginAttempt, gardenStep, vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
     items: {
       PLANT_CURE, STRONG_PLANT_CURE, VIAL: ItemIdentifiers.VIAL, RUNE_ESSENCE, PURE_ESSENCE, HAMMER, PESTLE_AND_MORTAR,
       RUNE_SHARDS, RUNE_DUST,
@@ -2308,6 +2404,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     patches: GARDEN_PATCHES, stateOf, saveState, vget, vset, patchTimer, setPatchTimer, refreshPatchObjects, held,
     onGrowth: refreshGrowth,
   });
+  api.onCustomEvent("player:world-input", cancelAttempt);
+  api.onCustomEvent("player:interaction-cleared", cancelAttempt);
+  api.onCustomEvent("player:input", closeAttempt);
+  api.onServerShutdown(stopAttempts);
   api.onCustomEvent("player:world-input", patches.cancelRake);
   api.onCustomEvent("player:world-input", (event) => well.cancel(event));
   api.onCustomEvent("player:interaction-cleared", patches.cancelRake);

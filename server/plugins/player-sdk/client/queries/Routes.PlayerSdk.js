@@ -123,6 +123,7 @@ class SdkQueriesRoutes {
    * tiles `{ x, y }` one step away, walls and corners counted. A box is `{ minX, maxX, minY, maxY }`, at most 64 tiles a side; tiles nobody can stand on are left out.
    */
   walkMap({ minX, maxX, minY, maxY }) {
+    if (![minX, maxX, minY, maxY].every(Number.isSafeInteger)) throw new RangeError("walkMap takes a box of whole tiles");
     if (maxX - minX >= WALK_MAP_SIDE || maxY - minY >= WALK_MAP_SIDE) throw new RangeError(`walkMap takes a box of at most ${WALK_MAP_SIDE} tiles a side`);
     const { stepsFrom, BLOCKED } = require("../../../agent/mcp/TravelRoutes.AgentMcp");
     const { z } = this._here();
@@ -190,6 +191,7 @@ class SdkQueriesRoutes {
    * `minY` up, "~" where a hull may lie and "#" where it may not. A box is `{ minX, maxX, minY, maxY }`, at most 512 tiles a side.
    */
   seaMap({ minX, maxX, minY, maxY }) {
+    if (![minX, maxX, minY, maxY].every(Number.isSafeInteger)) throw new RangeError("seaMap takes a box of whole tiles");
     if (maxX - minX >= SEA_MAP_SIDE || maxY - minY >= SEA_MAP_SIDE) throw new RangeError(`seaMap takes a box of at most ${SEA_MAP_SIDE} tiles a side`);
     const { BoatManager } = this.core;
     const row = (y) => Array.from({ length: maxX - minX + 1 }, (_, i) => (BoatManager.isSailable(minX + i, y, 0) ? "~" : "#")).join("");

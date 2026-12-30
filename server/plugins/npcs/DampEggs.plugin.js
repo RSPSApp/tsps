@@ -54,6 +54,7 @@ module.exports = {
         return;
       }
       event.player.getInventory().deleteNumber(offered.id, 1);
+      event.box = { items: [offered.id] };
     });
   },
 };

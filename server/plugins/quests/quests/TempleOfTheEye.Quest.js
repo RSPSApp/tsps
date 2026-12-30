@@ -1870,6 +1870,13 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     gOiPkU: (player) => !has(player, GUARDIAN_FRAGMENTS_ITEM_ID),
     ISndPO: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
     ZaSvlD: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    // The same conversation state on the Sedridor page (his tower topic asks
+    // whether the player spoke to the Mage about the incantation/Z.M.I.) and
+    // the Mage of Zamorak page (its incantation topic's first/not-first split):
+    fhNh4z: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    df82K2: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    cgNsoN: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    fCO4b_: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
     // The Mage of Zamorak page's "About that incantation..." (offered after Enter the Abyss).
     wTIyaP: (player) => stageOf(player) >= STAGE_COMPLETE,
     // "After Temple of the Eye:" (the Z.M.I. rifts line), on both the Mage of Zamorak and quest pages.

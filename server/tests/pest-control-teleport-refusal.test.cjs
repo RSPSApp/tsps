@@ -82,11 +82,11 @@ test("a teleport attempt in a match is refused with the Void Knight message box 
     const event = { player, allow: true };
     canTeleport(event);
     assert.equal(event.allow, false, "the teleport is refused");
-    assert.deepEqual(
-      sent.filter(([name]) => name === "sendTypedMessage"),
-      [["sendTypedMessage", ChatType.MESBOX, "The Void Knight's magic seems to block your teleport!"]],
-      "the refusal is the captured message box, not a game message",
-    );
+    const dialogue = player.getDialogueManager().getCurrent();
+    assert.equal(dialogue?.constructor?.name, "StatementDialogue", "a message box opens (229:3 text, 229:4 Continue), not just a chat line");
+    assert.equal(dialogue.getText(), "The Void Knight's magic seems to block your teleport!");
+    player.getDialogueManager().advance();
+    assert.equal(player.getDialogueManager().getCurrent(), undefined, "Continue dismisses the box");
   } finally {
     if (!match.ended) match.finish(false, "test over");
   }
@@ -99,5 +99,5 @@ test("a player outside a match may teleport", () => {
   const event = { player, allow: true };
   canTeleport(event);
   assert.equal(event.allow, true);
-  assert.deepEqual(sent.filter(([name]) => name === "sendTypedMessage"), []);
+  assert.equal(player.getDialogueManager().getCurrent(), undefined, "no box opens outside a match");
 });

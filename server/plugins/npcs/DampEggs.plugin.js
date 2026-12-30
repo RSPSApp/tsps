@@ -1,7 +1,8 @@
 /**
- * Damp eggs offered to the Tempoross cove's cooks: Koanee happily takes one
- * for her collection, Lauretta declines, and Marla is scandalised (Wiki
- * transcripts). Only Koanee's egg changes hands.
+ * Damp eggs offered to Koanee and Lauretta at the Ruins of Unkah and to Marla
+ * at the Darkfrost camp: Koanee happily takes one for her collection,
+ * Lauretta declines, and Marla is scandalised (Wiki transcripts). Only
+ * Koanee's egg changes hands.
  */
 const { startTranscript } = require("../quests/QuestRuntime");
 
@@ -16,7 +17,7 @@ const TRADES = new Map([
 const GIVE_ACTION = "Zrx8UF";
 
 let core = null;
-/** player -> the damp egg form they used on Koanee, consumed by her give step. */
+/** player -> the exact damp egg offered in their current Koanee dialogue. */
 const givenEgg = new WeakMap();
 
 function dampEggIds() {
@@ -32,17 +33,27 @@ module.exports = {
     api.onItemOnNpc((event) => {
       const trade = TRADES.get(event.npcId);
       if (!trade || !event.player || !dampEggIds().has(event.itemId)) return;
-      if (startTranscript(api, event.player, event.npcId, trade[0], trade[1], null, event.target ?? event.npc) === false) return;
+      if (event.npcId === core.NpcIdentifiers.KOANEE) givenEgg.set(event.player, { item: event.item, id: event.itemId });
+      if (startTranscript(api, event.player, event.npcId, trade[0], trade[1], null, event.target ?? event.npc) === false) {
+        givenEgg.delete(event.player);
+        return;
+      }
       event.handled = true;
-      if (event.npcId === core.NpcIdentifiers.KOANEE) givenEgg.set(event.player, event.itemId);
     });
     api.onCustomEvent("npc-dialogue:action", (event) => {
       if (event.stepId !== GIVE_ACTION || event.playing?.page !== "Koanee") return;
-      const egg = givenEgg.get(event.player);
-      if (egg === undefined) return;
+      const offered = givenEgg.get(event.player);
+      if (offered === undefined) return;
       givenEgg.delete(event.player);
       event.handled = true;
-      event.player.getInventory().deleteNumber(egg, 1);
+      // Only the offered egg itself is accepted: if it is no longer held (a spent stack
+      // can linger at amount 0), the talk ends here without the success lines. The debit
+      // lands before they play.
+      if (!event.player.getInventory().getItems().some((item) => item === offered.item && item.getAmount() > 0)) {
+        event.end = true;
+        return;
+      }
+      event.player.getInventory().deleteNumber(offered.id, 1);
     });
   },
 };

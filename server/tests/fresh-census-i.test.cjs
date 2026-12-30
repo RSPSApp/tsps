@@ -28,13 +28,19 @@ async function useItemOn(f, npc, itemId) {
   return lines;
 }
 
-test("showing Lutwidge the moonfly scroll plays his talk about the poem", async (t) => {
+/** Did an item box showing `itemId` reach the player? */
+function boxShown(f, itemId) {
+  return f.calls.some((call) => call.name === "sendItemOnInterfaces" && call.args.includes(itemId));
+}
+
+test("showing Lutwidge the moonfly scroll plays his talk about the poem, scroll boxed", async (t) => {
   const f = h.actor(t, { at: [LUTWIDGE_TILE[0] + 1, LUTWIDGE_TILE[1], 1], stage: 0, items: [MOONFLY] });
   const npc = h.spawn(f, LUTWIDGE, LUTWIDGE_TILE);
   const lines = await useItemOn(f, npc, MOONFLY);
   const said = [...lines, ...f.messages.map((m) => m.text)];
   assert.ok(said.some((line) => line.includes("You show Lutwidge the scroll.")), JSON.stringify(said));
   assert.ok(lines.some((line) => line.includes("Did you really cover your sword in sheep blood?")), JSON.stringify(lines));
+  assert.ok(boxShown(f, MOONFLY), "the scroll is shown in an item box");
   assert.equal(f.player.getInventory().getAmount(MOONFLY), 1, "the scroll stays with the player");
 });
 
@@ -43,14 +49,32 @@ test("Koanee takes the damp egg for her collection", async (t) => {
   const npc = h.spawn(f, KOANEE, KOANEE_TILE);
   const lines = await useItemOn(f, npc, DAMP_EGG);
   assert.ok(lines.some((line) => line.includes("Thank ye kindly!")), JSON.stringify(lines));
+  assert.ok(boxShown(f, DAMP_EGG), "the egg is shown in an item box on handover");
   assert.equal(f.player.getInventory().getAmount(DAMP_EGG), 0, "the egg changed hands");
+});
+
+test("Koanee refuses the handover when the offered egg is no longer held", async (t) => {
+  const f = h.actor(t, { at: [KOANEE_TILE[0] + 1, KOANEE_TILE[1], 0], stage: 0, items: [DAMP_EGG] });
+  const npc = h.spawn(f, KOANEE, KOANEE_TILE);
+  const slot = f.player.getInventory().getSlotForItemId(DAMP_EGG);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: DAMP_EGG, slot, widgetId: 149 << 16 });
+  // Play up to her asking for the egg, then the offered egg leaves the pack.
+  for (let i = 0; i < 40 && !h.shown(f)?.text?.includes("Just pass me the egg"); i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  f.player.getInventory().deleteNumber(DAMP_EGG, 1);
+  const rest = await h.converse(f, async () => {});
+  assert.ok(!rest.some((line) => line.includes("Thank ye kindly!")), JSON.stringify(rest));
+  assert.ok(!f.said.some((s) => s.text.includes("Thank ye kindly!")), "no success lines without the offered egg");
+  assert.equal(f.player.getInventory().getAmount(DAMP_EGG), 0, "no other egg is debited");
 });
 
 test("Lauretta declines the damp egg and keeps it refused", async (t) => {
   const f = h.actor(t, { at: [LAURETTA_TILE[0] + 1, LAURETTA_TILE[1], 0], stage: 0, items: [DAMP_EGG] });
   const npc = h.spawn(f, LAURETTA, LAURETTA_TILE);
   const lines = await useItemOn(f, npc, DAMP_EGG);
-  assert.ok(lines.some((line) => /don't want your damp egg|No thanks|A damp egg\? No thanks/.test(line)), JSON.stringify(lines));
+  assert.ok(lines.some((line) => /rather not|No thanks|don't want your damp egg|A damp egg\? No thanks/.test(line)), JSON.stringify(lines));
   assert.equal(f.player.getInventory().getAmount(DAMP_EGG), 1, "the egg stays with the player");
 });
 

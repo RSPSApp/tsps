@@ -94,6 +94,31 @@ test("Snowflake noting a full pack that cannot fit the notes preserves the basal
   assert.ok(f.messages.some((m) => m.text.includes("Not enough space in your inventory.")), JSON.stringify(f.messages.slice(-3)));
 });
 
+test("Snowflake's note option in Secrets of the North refuses a full pack without losing basalt", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  h.key = "secrets_of_the_north";
+  try {
+    const f = h.actor(t, {
+      at: SNOWFLAKE_SPOT, stage: 54,
+      done: ["lost_city", "nature_spirit", "fremennik_trials", "giant_dwarf", "making_friends_with_my_arm"],
+    });
+    const inv = f.player.getInventory();
+    const fillers = [];
+    for (let id = 4000; fillers.length < 26 && id < 6000; id++) {
+      if (h.core.ItemDefinition.forId(id)) fillers.push(id);
+    }
+    inv.setItems([new h.core.Item(I.BASALT, 2147483647), new h.core.Item(I.BASALT, 2147483647), ...fillers.map((id) => new h.core.Item(id, 1))]);
+    const npc = h.spawn(f, 8431, SNOWFLAKE_TILE);
+    const lines = await h.converse(f, () => h.talk(f, npc), ["Can you note this basalt for me?"]);
+    assert.ok(lines.some((line) => line.includes("Not enough space in your inventory.")), JSON.stringify(lines));
+    assert.ok(!lines.some((line) => line.includes("converts your")), JSON.stringify(lines));
+    assert.equal(inv.getAmount(I.BASALT), 4294967294);
+    assert.equal(inv.getAmount(22604), 0);
+  } finally {
+    h.key = "making_friends_with_my_arm";
+  }
+});
+
 test("using a bucket on Goat Poo gets his joke", async (t) => {
   const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.BUCKET });
   assert.ok(lines.some((line) => line.includes("go find goat pen")), JSON.stringify(lines));

@@ -173,7 +173,12 @@ module.exports = function createHideout(ctx) {
     const amount = convertAllToNoted(api, event.player, BASALT);
     if (amount <= 0) {
       // Nothing converted (a full pack): say so instead of the conversion line.
-      if (event.player.getInventory().getAmount(BASALT) > 0) event.text = "Not enough space in your inventory.";
+      // The statement box is what makes the runner display the rewritten text;
+      // without it the step falls back to the transcript's original words.
+      if (event.player.getInventory().getAmount(BASALT) > 0) {
+        event.text = "Not enough space in your inventory.";
+        event.box = { statement: true };
+      }
       return;
     }
     event.text = amount === 1

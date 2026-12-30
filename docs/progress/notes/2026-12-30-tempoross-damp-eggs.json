@@ -1,6 +1,6 @@
 {
   "item": "Bosses/Tempoross",
-  "note": "2026-12-30, branch fix/g17-fresh-census-i. Offering a damp egg at the Tempoross cove now plays its talk per cook: Koanee takes it for her collection, Lauretta declines, and Marla is scandalised; only Koanee's egg changes hands. Wiki evidence (Transcript:Koanee, Lauretta and Marla (Wiki)); no recording checked. Verified by server/tests/fresh-census-i.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-30, branch fix/g17-fresh-census-i. Offering a damp egg to Koanee and Lauretta at the Ruins of Unkah and to Marla at the Darkfrost camp now plays its talk per cook: Koanee takes it for her collection, Lauretta declines, and Marla is scandalised; only Koanee's egg changes hands. Wiki evidence (Transcript:Koanee, Lauretta and Marla (Wiki)); no recording checked. Verified by server/tests/fresh-census-i.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/DampEggs.plugin.js",
     "server/tests/fresh-census-i.test.cjs"

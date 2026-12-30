@@ -1137,7 +1137,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player) return null;
-    if (quest.isComplete(player)) return selectPostQuestVariant(npcId);
+    if (quest.isComplete(player)) return selectPostQuestVariant(npcId, player);
     if (ATTALA_NPC_IDS.has(npcId)) return selectAttalaVariant(player);
     if (ZUMA_NPC_IDS.has(npcId)) return selectZumaVariant(player);
     if (JESSAMINE_NPC_IDS.has(npcId)) return selectJessamineVariant(player);
@@ -1147,10 +1147,17 @@ module.exports = function registerPerilousMoonsQuest(api) {
     return null;
   }
 
-  function selectPostQuestVariant(npcId) {
+  function selectPostQuestVariant(npcId, player) {
     if (ATTALA_NPC_IDS.has(npcId)) return V_POST_ATTALA;
     if (ZUMA_NPC_IDS.has(npcId)) return V_POST_ZUMA;
-    if (JESSAMINE_NPC_IDS.has(npcId)) return V_POST_JESS;
+    if (JESSAMINE_NPC_IDS.has(npcId)) {
+      // The Final Dawn (which requires this quest) has a one-time Jessamine greeting that
+      // must play before this ordinary post-quest talk; its plugin answers whether it is due.
+      const request = { player, outstanding: false };
+      api.emitCustomEvent("final-dawn:jessamine-outstanding", request);
+      if (request.outstanding) return null;
+      return V_POST_JESS;
+    }
     if (EYATLALLI_NPC_IDS.has(npcId)) return V_POST_EYAT;
     return null;
   }

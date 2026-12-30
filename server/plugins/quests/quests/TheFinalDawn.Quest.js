@@ -4368,6 +4368,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onNpcInteraction("Captain Vibia", { "Talk-to": talkVibia });
   api.onNpcDialogueVariant(selectEmissaryVariant);
   api.onNpcDialogueVariant(selectJessamineVariant);
+  // Perilous Moons' selector runs first; it yields while this one-time greeting is due.
+  api.onCustomEvent("final-dawn:jessamine-outstanding", (request) => {
+    if (request?.player && quest.isComplete(request.player)
+      && request.player.getAttribute(JESSAMINE_MET_ATTRIBUTE) !== true) {
+      request.outstanding = true;
+    }
+  });
   api.onNpcInteraction("Eyatlalli", { "Talk-to": talkEyatlalli });
   api.onNpcInteraction("Highlord Katlo", { "Talk-to": talkKatlo });
   api.onNpcInteraction("Forebearer Janus", { "Talk-to": talkJanus, Search: searchJanus });

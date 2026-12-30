@@ -93,14 +93,14 @@ function tick(n = 1) {
 const at = ([x, y, z]) => new Location(x, y, z);
 
 /** A real player by the jungle, past Jungle Potion and told of the cleanup, with a red topaz machete. */
-function villager(t, { told = true, machete = 'machette_redtopaz', woodcutting = 99, events = false } = {}) {
+function villager(t, { told = true, machete = 'machette_redtopaz', woodcutting = 99, events = false, session = null } = {}) {
   // Most tests fix Math.random, which would also roll jungle events: those are tested on their own.
   if (!events && !Events.roll.mock) t.mock.method(Events, 'roll', () => false);
-  const p = new Player(null);
+  const p = new Player(session);
   p.setIndex(index++);
   p.setUsername(`tbwc${p.getIndex()}`);
   p.setRegistered(true);
-  p.getSession = () => ({ getChannel: () => null, sendClientPacket: () => true, write: () => true });
+  if (!session) p.getSession = () => ({ getChannel: () => null, sendClientPacket: () => true, write: () => true });
   p.messages = [];
   t.mock.method(p, 'sendMessage', (text) => p.messages.push(text));
   const sender = p.getPacketSender();
@@ -1382,10 +1382,8 @@ for (const [woodcutting, interval] of [[10, 16], [55, 12], [71, 10], [89, 9], [9
     t.mock.method(Events, 'roll', () => { rolls.push(cycle - start); return false; });
     t.mock.method(p.getPacketSender(), 'sendGlobalGraphic', () => chips.push(cycle - start));
     hackPacket(p, LIGHT);
-    hackPacket(p, LIGHT);
     const first = interval - 3;
     for (let i = 1; i <= first + interval; i++) {
-      if (i === 3) click(p, LIGHT, 'Hack');
       const before = xp(p);
       tick();
       if (xp(p) !== before) results.push(i);
@@ -1397,6 +1395,164 @@ for (const [woodcutting, interval] of [[10, 16], [55, 12], [71, 10], [89, 9], [9
     assert.deepEqual(busy, [first + 1, first + 2]);
   });
 }
+
+function connectedVillager(t, options) {
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = villager(t, { ...options, session: new PlayerSession(channel) });
+  const connection = new ClientConnection(channel);
+  connection.player = p;
+  p.needsPlacement = false;
+  async function send(packet) {
+    await connection.dispatch([packet]);
+    connection.processTurnPackets();
+    core.TaskManager.processWalkTo(p.getIndex());
+  }
+  return { p, send };
+}
+
+function hackOption(tile) {
+  return { type: 'object_option', id: locAt(tile), x: tile[0], y: tile[1], clickType: 4 };
+}
+
+for (const offset of [5, 6, 7]) {
+  test('Hack switches bushes during the result pause at tick ' + offset, async (t) => {
+    const { p, send } = connectedVillager(t);
+    mockRandom(t, () => 0.999);
+    const first = [2767, 3056, 0];
+    p.setLocation(at([2766, 3056, 0]));
+    const before = xp(p);
+    await send(hackOption(first));
+    tick(offset);
+    const original = Jungle._sessions.get(p);
+    assert.ok(original.location.equals(at(first)));
+    assert.equal(xp(p) - before, 1);
+    await send(hackOption(first));
+    assert.equal(Jungle._sessions.get(p), original);
+    await send(hackOption(MEDIUM));
+    tick(4);
+    assert.ok(Jungle._sessions.get(p).location.equals(at(MEDIUM)));
+    assert.equal(p.getPacketSender().getVarbit(id('Varbit', 'busy')), 0);
+    tick();
+    assert.equal(xp(p) - before, 2);
+  });
+}
+
+test('same-bush Hack clicks at 9221-9223 keep the level-71 result at 9227', async (t) => {
+  const { p, send } = connectedVillager(t, { woodcutting: 71 });
+  mockRandom(t, () => 0.999);
+  p.setLocation(at([2771, 3061, 0]));
+  const before = xp(p);
+  for (let turn = 9221; turn <= 9227; turn++) {
+    if (turn <= 9223) await send(hackOption(LIGHT));
+    tick();
+    assert.equal(xp(p) - before, turn === 9227 ? 1 : 0);
+  }
+});
+
+function beforeSettlement(p, kind) {
+  if (kind === 'event') {
+    p.setAttribute(Events.COUNTER, 7);
+    click(p, MEDIUM, 'Hack');
+    tick(2);
+    assert.equal(varbit(p, 'eventchance'), 0);
+    assert.ok(!Jungle._sessions.has(p));
+  } else if (kind === 'cut') {
+    click(p, LIGHT, 'Hack');
+    tick(4);
+    assert.ok(Jungle._sessions.has(p));
+  } else if (kind === 'repair') {
+    p.getInventory().add(new Item(obj('thatching_spar_light'), 1));
+    click(p, FENCE, 'Repair');
+    tick(9);
+    assert.ok(Fence._sessions.has(p));
+  } else {
+    startMining(p);
+    tick(GemRock._sessions.get(p).pickaxe.attemptIntervalTicks - 1);
+  }
+  const inventory = p.getInventory();
+  const woodcutting = xp(p);
+  const mining = p.getSkillManager().getExperience(core.Skill.MINING);
+  return function assertUnpaid() {
+    assert.equal(locAt(MEDIUM), 9015);
+    assert.equal(Events._spawned.size, 0);
+    assert.ok(Locs.find([kind === 'mine' ? 9030 : 9010], at(LIGHT)));
+    assert.equal(locAt(FENCE), loc('village_fence_rotten'));
+    assert.equal(inventory.getAmount(obj('thatching_spar_light')), kind === 'repair' ? 1 : 0);
+    assert.equal(inventory.getAmount(obj('uncut_opal')), 0);
+    assert.equal(xp(p), woodcutting);
+    assert.equal(p.getSkillManager().getExperience(core.Skill.MINING), mining);
+    for (const action of [Jungle, Fence, GemRock]) assert.equal(action._sessions.has(p), false);
+  };
+}
+
+function joinWorld(p) {
+  p.setAttribute('bot-skip-persistence', true);
+  p.setRegistered(false);
+  assert.ok(core.World.getPlayers().add(p));
+}
+
+test('a revealed snake does not attack a player queued for removal', (t) => {
+  const { p } = connectedVillager(t);
+  joinWorld(p);
+  const snake = entry('snake');
+  const npc = Events.spawn(p, snake, at(LIGHT));
+  const attack = t.mock.method(npc.getCombat(), 'attack', () => {});
+  tick(snake.turnAfter - 1);
+  assert.ok(npc.isRegistered());
+  p.requestLogout();
+  cycle++;
+  core.World.process();
+  assert.equal(p.isRegistered(), false);
+  assert.equal(attack.mock.callCount(), 0);
+});
+
+for (const kind of ['event', 'cut', 'repair', 'mine']) {
+  test('queued logout prevents ' + kind + ' before World removal', (t) => {
+    const { p } = connectedVillager(t, { events: kind === 'event' });
+    joinWorld(p);
+    mockRandom(t, () => 0);
+    const assertUnpaid = beforeSettlement(p, kind);
+    p.requestLogout();
+    assert.ok(p.isRegistered() && p.isQueuedToLeave());
+    cycle++;
+    core.World.process();
+    assert.equal(p.isRegistered(), false);
+    assertUnpaid();
+  });
+
+  for (const bot of [false, true]) for (const close of [false, true]) {
+    test('equipment stats stop ' + kind + (bot ? ' for unwatched bot' : ' for player') +
+        (close ? ' even when closed immediately' : ' while retaining busy'), async (t) => {
+      const { p, send } = connectedVillager(t, { events: kind === 'event' });
+      p.setPlayerBot(bot);
+      assert.equal(p.isUnwatchedBot(), bot);
+      mockRandom(t, () => 0);
+      const assertUnpaid = beforeSettlement(p, kind);
+      const sender = p.getPacketSender();
+      await send({ type: 'widget_action', widgetId: (387 << 16) | 1, groupId: 387, childId: 1, buttonNum: 1, slot: 0 });
+      assert.equal(p.getInterfaceId(), 84);
+      if (close) await send({ type: 'interface_close' });
+      const writes = sender.getBusyWrites();
+      tick(2);
+      assert.equal(p.getInterfaceId() === 84, !close);
+      assert.equal(sender.getBusyWrites(), writes);
+      if (!close) assert.ok(sender.isBusyModal());
+      assertUnpaid();
+    });
+  }
+}
+
+test('Inventory side tab leaves a pending cut running', async (t) => {
+  const { p, send } = connectedVillager(t);
+  mockRandom(t, () => 0);
+  beforeSettlement(p, 'cut');
+  await send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1, slot: 0 });
+  tick();
+  assert.equal(locAt(LIGHT), 9011);
+});
 
 for (const after of [0, 1]) {
   test('another busy writer owns the pulse at result +' + after, (t) => {

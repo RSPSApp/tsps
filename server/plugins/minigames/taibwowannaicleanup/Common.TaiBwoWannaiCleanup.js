@@ -25,6 +25,7 @@ let data = null;
 
 function init(pluginApi) {
   api = pluginApi;
+  api.onCustomEvent("player:interaction-cleared", stopForInterface);
   core = pluginApi.core;
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "tai-bwo-wannai-cleanup.json"), "utf8"));
 }
@@ -43,7 +44,7 @@ function later(player, ticks, action) {
     }
     execute() {
       this.stop();
-      if (player.isRegistered()) action();
+      if (present(player)) action();
     }
   })());
 }
@@ -114,6 +115,10 @@ function onStop(stop) {
   stops.push(stop);
 }
 
+function stopForInterface({ player, reason }) {
+  if (reason === "interface") stopActions(player);
+}
+
 function stopActions(player) {
   for (const stop of stops) stop(player);
 }
@@ -145,9 +150,14 @@ function action(player, object) {
   };
 }
 
+// World processes tasks before removing queued players and running logout hooks.
+function present(player) {
+  return player.isRegistered() && !player.isQueuedToLeave();
+}
+
 function interrupted(player, session) {
   const queue = player.getMovementQueue();
-  return !player.isRegistered() || player.isLoggingOut() || player.isDyingReturn() || player.getHitpoints() <= 0 ||
+  return !present(player) || player.isDyingReturn() || player.getHitpoints() <= 0 ||
     player.isTeleportingReturn() || player.getForceMovement() != null ||
     player.getTeleportSerial() !== session.teleportSerial || player.getTeleportStarts() !== session.teleportStarts ||
     queue.isMovementBlocked() || queue.getBlockMovementGeneration() !== session.movement || queue.size() > 0 ||
@@ -183,7 +193,7 @@ function advance(player, stage) {
 }
 
 module.exports = {
-  init, ATTR, later, afterTicks, varbit, animate, sound, message, spam, statement, level, xp, locId, objId, seqId,
+  init, ATTR, present, later, afterTicks, varbit, animate, sound, message, spam, statement, level, xp, locId, objId, seqId,
   wieldedMachete, questComplete, progress, advance, onStop, stopActions, pauseOnLevelUp, action, interrupted, play, end,
   get api() { return api; },
   get core() { return core; },

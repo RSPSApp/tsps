@@ -106,7 +106,7 @@ function hack(event) {
   const active = sessions.get(player);
   if (active && !active.paused && active.machete === machete && active.location.equals(object.getLocation()) &&
       !Common.interrupted(player, active)) return true;
-  if (pulses.has(player)) return true;
+  if (pulses.get(player)?.session.location.equals(action.location)) return true;
   Common.stopActions(player);
   sessions.set(player, { ...action, jungle, machete, tick: 1 });
   return true;

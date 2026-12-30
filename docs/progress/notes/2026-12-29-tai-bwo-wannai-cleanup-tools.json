@@ -21,7 +21,7 @@
         ],
         "notes": "The recording metadata date is used as supplied. The displayed skill levels in this recording are unreliable. Cleanup Wiki revision 15443231 gives 40 Mining and a pickaxe. Mid-action rechecks and cancellation are safeguards inferred from the requirements.",
         "uncovered": [
-          "Fence timing and failure rolls differ from the fixed server cycle (world 330 t6453 and world 621 t1002). Tool swaps, interruptions, gem probabilities and exact event ownership still need broader comparison."
+          "Fence timing and failure rolls differ from the fixed server cycle (world 330 t6453). Tool swaps, interruptions, gem probabilities and exact event ownership still need broader comparison."
         ]
       }
     ]

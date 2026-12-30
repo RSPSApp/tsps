@@ -154,7 +154,7 @@ function spawn(player, entry, location) {
       // Its health is the attacking form's (a Broodoo victim's hidden form has 10, its own 100).
       npc.setHitpoints(npc.getMaxHitpoints());
     }
-    if (player.isRegistered() && !player.isLoggingOut() && !player.isDyingReturn() && player.getHitpoints() > 0 &&
+    if (Common.present(player) && !player.isDyingReturn() && player.getHitpoints() > 0 &&
         !player.isTeleportingReturn() && player.getTeleportStarts() === starts &&
         player.getLocation().isWithinInteractionDistance(location)) npc.getCombat().attack(player);
   });

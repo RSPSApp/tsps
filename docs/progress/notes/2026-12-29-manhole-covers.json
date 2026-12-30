@@ -1,5 +1,25 @@
 {
   "item": "World, NPCs & transport/Doors, ladders & stairs",
   "note": "2026-12-29, branch fix/manhole-covers: closing Varrock's manhole (3237, 3458) now sends the spam \"You place the cover back over the manhole.\" as the closed cover (881) replaces the open manhole (882), matching rsprox-1625-rev226 ticks 43-44; the handler previously swapped silently. Open already sent its line and sound 54. Verified by server/tests/manhole-covers.test.cjs with a real player opening and closing the placed manhole. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/areas/Misthalin.plugin.js", "server/tests/manhole-covers.test.cjs"]
+  "implementedIn": ["server/plugins/areas/Misthalin.plugin.js", "server/tests/manhole-covers.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "rsprox": [
+          {
+            "id": "1625",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-18",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Close click at tick 43, then the spam \"You place the cover back over the manhole.\" with the closed cover back over Varrock's manhole (3237, 3458) at tick 44 (t43-44)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -7,10 +7,10 @@
  * its slot was also the first free one, so keeping the slot is our reading).
  * Dismantle warns (rsprox 1000310, rev 227, t4528), asks the same and returns the dragon defender in place,
  * destroying the hilt; its last box is the Wiki's (14829468). Inspect on the hilt gives the Wiki's line.
- * Preset (untradeable, unbankable) copies never convert: they are refused at the prompt and only an
- * unrestricted instance is consumed at Yes, so a free preset item cannot become a plain one.
- * The cache has two items named "Dragon defender": the real one and the copy that lent kits use (#11707).
- * The prompt opens for either, so Yes takes the one it was opened for. Ours: no source covers the copy.
+ * Only the ordinary dragon defender takes the hilt: the copy lent kits use and the bank placeholders share its
+ * name, so the name hook matches them too, and they are left to "Nothing interesting happens." (#11707).
+ * Preset (untradeable, unbankable) copies never convert: they are refused at the prompt. Yes takes the very items
+ * the warning was opened for, wherever they were moved to, and nothing if one is gone or no longer qualifies.
  */
 const INSPECT_LINE = "You raise the hilt, inspecting each section carefully. It looks as though it could combine with a powerful parrying dagger.";
 const COMBINE_WARNING = "WARNING: You will not be able to re-obtain the Avernic hilt after<br>combining it with a dragon defender.";
@@ -32,16 +32,9 @@ function restricted(item) {
     || item.getMetaValue?.(Item.UNBANKABLE_META) === true);
 }
 
-/** The slot of an unrestricted copy of the item, the clicked one if it is still there: the instance that is consumed. */
-function plainSlot(player, itemId, clicked) {
-  const items = player.getInventory().getItems();
-  const matches = (item) => item && item.getId() === itemId && !restricted(item);
-  return matches(items[clicked]) ? clicked : items.findIndex(matches);
-}
-
-/** A bank placeholder has its item's name, so the name hook matches it too. */
-function isPlaceholder(item) {
-  return core.CacheDefinitions.getItem(item.getId())?.placeholderTemplate > 0;
+/** Where the inventory holds this very item, -1 once it is gone, changed or restricted. */
+function heldSlot(player, item, itemId) {
+  return item.getId() === itemId && !restricted(item) ? player.getInventory().getItems().indexOf(item) : -1;
 }
 
 /** The warning box, then "Proceed regardless?". */
@@ -52,29 +45,27 @@ function warn(player, warning, proceed) {
     .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, QUESTION, "Yes.", proceed, "No.", () => {}) })));
 }
 
-function combine({ player, usedItem, usedItemSlot, usedWithItem, usedWithItemSlot }) {
+function combine({ player, usedItem, usedWithItem }) {
   const I = core.ItemIdentifiers;
-  if (isPlaceholder(usedItem) || isPlaceholder(usedWithItem)) return false;
-  if (restricted(usedItem) || restricted(usedWithItem)) {
+  const [hilt, defender] = usedItem.getId() === I.AVERNIC_DEFENDER_HILT ? [usedItem, usedWithItem] : [usedWithItem, usedItem];
+  if (hilt.getId() !== I.AVERNIC_DEFENDER_HILT || defender.getId() !== I.DRAGON_DEFENDER) return false;
+  if (restricted(hilt) || restricted(defender)) {
     player.sendMessage(PRESET_TEXT);
     return true;
   }
-  const hiltFirst = usedItem.getId() === I.AVERNIC_DEFENDER_HILT;
-  const [hiltAt, defenderAt] = hiltFirst ? [usedItemSlot, usedWithItemSlot] : [usedWithItemSlot, usedItemSlot];
-  const defenderId = (hiltFirst ? usedWithItem : usedItem).getId();
   warn(player, COMBINE_WARNING, () => {
     const inventory = player.getInventory();
-    const hilt = plainSlot(player, I.AVERNIC_DEFENDER_HILT, hiltAt);
-    const defender = plainSlot(player, defenderId, defenderAt);
-    if (hilt < 0 || defender < 0) return;
-    inventory.setItem(hilt, new core.Item(-1, 0));
-    inventory.setItem(defender, new core.Item(I.AVERNIC_DEFENDER, 1));
+    const hiltSlot = heldSlot(player, hilt, I.AVERNIC_DEFENDER_HILT);
+    const defenderSlot = heldSlot(player, defender, I.DRAGON_DEFENDER);
+    if (hiltSlot < 0 || defenderSlot < 0) return;
+    inventory.setItem(hiltSlot, new core.Item(-1, 0));
+    inventory.setItem(defenderSlot, new core.Item(I.AVERNIC_DEFENDER, 1));
     inventory.refreshItems();
   });
   return true;
 }
 
-function dismantle({ player, item, slot }) {
+function dismantle({ player, item }) {
   const I = core.ItemIdentifiers;
   if (restricted(item)) {
     player.sendMessage(PRESET_TEXT);
@@ -82,9 +73,9 @@ function dismantle({ player, item, slot }) {
   }
   warn(player, DISMANTLE_WARNING, () => {
     const inventory = player.getInventory();
-    const defender = plainSlot(player, I.AVERNIC_DEFENDER, slot);
-    if (defender < 0) return;
-    inventory.setItem(defender, new core.Item(I.DRAGON_DEFENDER, 1));
+    const slot = heldSlot(player, item, I.AVERNIC_DEFENDER);
+    if (slot < 0) return;
+    inventory.setItem(slot, new core.Item(I.DRAGON_DEFENDER, 1));
     inventory.refreshItems();
     player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
       .add(new core.StatementDialogue(0, DISMANTLED_TEXT))

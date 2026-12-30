@@ -12,6 +12,8 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
 
 const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
 
@@ -293,70 +295,105 @@ test("ordinary items still combine and dismantle", (t) => {
   assert.deepEqual(ids(player), [I.DRAGON_DEFENDER]);
 });
 
-/** The copy that lent kits use: another item with the real one's name, which the item spawner lists too (#11707). */
-const lentDefender = () => core.CacheDefinitions.getObjId("br_dragon_parryingdagger");
 const slots = (player) => player.getInventory().getItems().flatMap((item, slot) => item?.getId() > 0 ? [[slot, item.getId()]] : []);
 
-test("every item named Dragon defender that opens the warning is combined at Yes, in its own slot and without a message", (t) => {
-  assert.notEqual(lentDefender(), I.DRAGON_DEFENDER);
-  assert.equal(real(lentDefender()).getDefinition().getName(), real(I.DRAGON_DEFENDER).getDefinition().getName());
-  for (const id of [I.DRAGON_DEFENDER, lentDefender()]) {
-    for (const hiltFirst of [true, false]) {
-      const { player, messages } = actor(t);
-      const defender = real(id);
-      const hilt = real(I.AVERNIC_DEFENDER_HILT);
-      give(player, hilt, real(I.COINS), defender);
-      if (hiltFirst) itemOnItem(player, hilt, defender);
-      else itemOnItem(player, defender, hilt);
-      assert.equal(warning(player), "WARNING: You will not be able to re-obtain the Avernic hilt after combining it with a dragon defender.");
-      assert.equal(pending(player), null, "nothing is asked before the warning is read");
-      readOn(player);
-      assert.deepEqual(pending(player), { title: "Proceed regardless?", options: ["Yes.", "No."] });
-      messages.length = 0; // the box's own chat line
-      yes(player);
-      assert.deepEqual(slots(player), [[1, I.COINS], [2, I.AVERNIC_DEFENDER]], `item ${id} makes the defender`);
-      assert.deepEqual(messages, []);
+/** A player whose clicks come in as the client's decoded messages, holding the ids by slot. */
+function client(t, held) {
+  const { player, messages } = actor(t);
+  const connection = new ClientConnection(player.getSession().getChannel());
+  connection.player = player;
+  held.forEach((id, slot) => id && player.getInventory().setItem(slot, real(id)));
+  const send = async (packet) => {
+    await connection.dispatch([packet]);
+    connection.processTurnPackets();
+  };
+  const at = (slot) => player.getInventory().getItems()[slot].getId();
+  return {
+    player, messages,
+    use: (from, to) => send({ type: "inventory_use_on", slot: from, itemId: at(from), target: { kind: "inventory", slot: to, itemId: at(to) } }),
+    dismantle: (slot) => send({
+      type: "widget_action", widgetId: core.Inventory.INTERFACE_ID, groupId: 149, childId: 0, slot, itemId: at(slot),
+      buttonNum: [2, 3, 4, 6, 7].find((op) => ItemActionPacketListener.resolveInventoryWidgetAction(at(slot), op)?.option === "Dismantle"),
+    }),
+    move: (from, to) => send({ type: "inventory_move", from, to, widgetId: 3214 }),
+    readOn: () => send({ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }),
+    answer: (option) => send({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: option }),
+  };
+}
+
+test("the hilt and the dragon defender, used either way round: the warning, the question, and Yes makes the defender without a message", (t) => {
+  for (const hiltFirst of [true, false]) {
+    const { player, messages } = actor(t);
+    const defender = real(I.DRAGON_DEFENDER);
+    const hilt = real(I.AVERNIC_DEFENDER_HILT);
+    give(player, hilt, real(I.COINS), defender);
+    if (hiltFirst) itemOnItem(player, hilt, defender);
+    else itemOnItem(player, defender, hilt);
+    assert.equal(warning(player), "WARNING: You will not be able to re-obtain the Avernic hilt after combining it with a dragon defender.");
+    assert.equal(pending(player), null, "nothing is asked before the warning is read");
+    readOn(player);
+    assert.deepEqual(pending(player), { title: "Proceed regardless?", options: ["Yes.", "No."] });
+    messages.length = 0; // the box's own chat line
+    yes(player);
+    assert.deepEqual(slots(player), [[1, I.COINS], [2, I.AVERNIC_DEFENDER]]);
+    assert.deepEqual(messages, []);
+  }
+});
+
+test("another item with the hilt's or the defender's name is not combined, and the player is told", async (t) => {
+  const lent = core.CacheDefinitions.getObjId("br_dragon_parryingdagger");
+  for (const [hilt, defender] of [[I.AVERNIC_DEFENDER_HILT, lent], [I.AVERNIC_DEFENDER_HILT, I.DRAGON_DEFENDER_4], [I.AVERNIC_DEFENDER_HILT_3, I.DRAGON_DEFENDER]]) {
+    assert.equal(real(defender).getDefinition().getName(), "Dragon defender");
+    assert.equal(real(hilt).getDefinition().getName(), "Avernic defender hilt");
+    for (const [from, to] of [[0, 1], [1, 0]]) {
+      const { player, messages, use } = client(t, [hilt, defender]);
+      await use(from, to);
+      assert.equal(warning(player), null);
+      assert.equal(pending(player), null);
+      assert.deepEqual(slots(player), [[0, hilt], [1, defender]]);
+      assert.deepEqual(messages, ["Nothing interesting happens."]);
     }
   }
 });
 
-test("Yes takes the Dragon defender the warning was opened for and leaves the others", (t) => {
-  for (const [used, kept] of [[I.DRAGON_DEFENDER, lentDefender()], [lentDefender(), I.DRAGON_DEFENDER]]) {
-    const { player } = actor(t);
-    const defender = real(used);
-    const hilt = real(I.AVERNIC_DEFENDER_HILT);
-    give(player, real(kept), defender, hilt);
-    itemOnItem(player, hilt, defender);
-    readOn(player);
-    yes(player);
-    assert.deepEqual(slots(player), [[0, kept], [1, I.AVERNIC_DEFENDER]]);
-  }
+test("Yes takes the very hilt and defender that were used, after the inventory is rearranged under the question", async (t) => {
+  const { player, use, readOn: next, move, answer } = client(t, [I.AVERNIC_DEFENDER_HILT, I.DRAGON_DEFENDER, I.AVERNIC_DEFENDER_HILT, I.DRAGON_DEFENDER]);
+  const [, , otherHilt, otherDefender] = player.getInventory().getItems();
+  await use(0, 1);
+  await next();
+  await move(0, 2); // each used item changes places with its twin
+  await move(1, 3);
+  assert.ok(pending(player), "the question is still open");
+  await answer(1);
+  assert.deepEqual(slots(player), [[0, I.AVERNIC_DEFENDER_HILT], [1, I.DRAGON_DEFENDER], [3, I.AVERNIC_DEFENDER]]);
+  assert.equal(player.getInventory().getItems()[0], otherHilt);
+  assert.equal(player.getInventory().getItems()[1], otherDefender);
 });
 
-test("a defender dropped before Yes costs nothing, whichever one it was", (t) => {
-  for (const id of [I.DRAGON_DEFENDER, lentDefender()]) {
-    const { player } = actor(t);
-    const defender = real(id);
-    const hilt = real(I.AVERNIC_DEFENDER_HILT);
-    give(player, defender, hilt);
-    itemOnItem(player, hilt, defender);
-    readOn(player);
-    player.getInventory().deleteAtSlot(slotOf(player, defender), 1, false);
-    yes(player);
-    assert.deepEqual(ids(player), [I.AVERNIC_DEFENDER_HILT]);
-  }
+test("Dismantle takes the very defender that was clicked, after it changes places with another", async (t) => {
+  const { player, dismantle: click, readOn: next, move, answer } = client(t, [I.AVERNIC_DEFENDER, 0, I.AVERNIC_DEFENDER]);
+  await click(2);
+  await next();
+  await move(2, 0);
+  assert.ok(pending(player), "the question is still open");
+  await answer(1);
+  assert.deepEqual(slots(player), [[0, I.DRAGON_DEFENDER], [2, I.AVERNIC_DEFENDER]]);
 });
 
-test("a bank placeholder with the hilt's or the defender's name is not combined", (t) => {
-  for (const [hiltId, defenderId] of [[I.AVERNIC_DEFENDER_HILT_3, I.DRAGON_DEFENDER], [I.AVERNIC_DEFENDER_HILT, I.DRAGON_DEFENDER_4]]) {
-    const { player } = actor(t);
-    const defender = real(defenderId);
-    const hilt = real(hiltId);
-    give(player, defender, hilt);
-    itemOnItem(player, hilt, defender);
-    assert.equal(warning(player), null);
-    assert.equal(pending(player), null);
-    assert.deepEqual(ids(player), sortedIds([defenderId, hiltId]));
+test("with the used item gone before Yes, another of the same kind is not taken in its place", (t) => {
+  const cases = [
+    [[I.AVERNIC_DEFENDER_HILT, I.DRAGON_DEFENDER, I.DRAGON_DEFENDER], 1],
+    [[I.AVERNIC_DEFENDER_HILT, I.DRAGON_DEFENDER, I.AVERNIC_DEFENDER_HILT], 0],
+    [[I.AVERNIC_DEFENDER, I.AVERNIC_DEFENDER], 0],
+  ];
+  for (const [held, lost] of cases) {
+    const { player } = client(t, held);
+    if (held[0] === I.AVERNIC_DEFENDER) dismantle(player, real(I.AVERNIC_DEFENDER));
+    else itemOnItem(player, real(I.AVERNIC_DEFENDER_HILT), real(I.DRAGON_DEFENDER));
+    readOn(player);
+    player.getInventory().deleteAtSlot(lost, 1, false);
+    yes(player);
+    assert.deepEqual(slots(player), held.flatMap((id, slot) => slot === lost ? [] : [[slot, id]]));
   }
 });
 

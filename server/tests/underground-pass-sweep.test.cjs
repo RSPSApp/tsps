@@ -62,6 +62,87 @@ function relog(t, f) {
 
 // ---- interruption ---------------------------------------------------------------------------------------------------
 
+const exits = require("./underground-pass-exits-harness.cjs")(() => core);
+const obstacle = (f) => f.player.getAttribute("agility.obstacle");
+const agility = (f) => f.player.getSkillManager().getExperience(core.Skill.AGILITY);
+
+function reload(t, f) {
+  const g = H.actor(t);
+  PlayerSave.fromPlayer(f.player).applyToPlayer(g.player);
+  return g;
+}
+
+async function doors(t) {
+  const bits = (1 << BIT.CAVE_UNICORN) | BIT.BADGE.reduce((all, b) => all | (1 << b), 0);
+  const f = player(t, { stage: STAGE.BOULDER, at: [2370, 9719, 0], bits });
+  await H.objectOption(f, 3221, [2368, 9719]);
+  assert.ok(obstacle(f));
+  return f;
+}
+
+for (const [name, [open, up]] of Object.entries({ ...exits.WINDOWS, "another chat": [exits.otherBox, exits.otherUp] })) {
+  for (const exit of ["shutdown", "logout"]) {
+    test(`crossing: ${name} before ${exit} cancels the lair doors across a reload`, async (t) => {
+      const f = await doors(t);
+      open(f);
+      assert.ok(up(f));
+      if (exit === "logout") f.player.onLogout();
+      else H.PM.emitServerShutdown({});
+      const g = reload(t, f);
+      assert.equal(stage(g), STAGE.BOULDER);
+      assert.deepEqual(xy(g), [2370, 9719, 0]);
+      assert.ok(!obstacle(f));
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+      if (exit === "shutdown") assert.ok(up(f), "replacement stays open");
+    });
+  }
+}
+
+for (const exit of ["normal completion", "shutdown", "logout"]) {
+  test(`crossing: uninterrupted lair doors save the landing and stage on ${exit}`, async (t) => {
+    const f = await doors(t);
+    if (exit === "shutdown") H.PM.emitServerShutdown({});
+    else if (exit === "logout") f.player.onLogout();
+    else H.ticks(f, 5);
+    const g = reload(t, f);
+    assert.equal(stage(g), STAGE.LAIR);
+    assert.deepEqual(xy(g), [2173, 4725, 1]);
+    assert.ok(!obstacle(f));
+  });
+}
+
+for (const [name, leave] of Object.entries(exits.LEAVE)) {
+  test(`crossing: ${name} before fast-forward saves no pipe landing or XP`, async (t) => {
+    const f = player(t, { stage: STAGE.BRIDGE, at: [2451, 9688, 0] });
+    await H.objectOption(f, Upper.LOC.PIPE, [2451, 9689]);
+    H.tick(f);
+    await H.continueLine(f);
+    await H.choose(f, "Yes.");
+    const task = obstacle(f);
+    assert.ok(task);
+    leave(f);
+    const tile = xy(f), xp = agility(f), moving = f.player.getForceMovement();
+    task.fastForward();
+    const g = reload(t, f);
+    assert.equal(agility(g), xp);
+    assert.deepEqual(xy(g), tile);
+    assert.ok(!obstacle(f));
+    if (moving) assert.equal(f.player.getForceMovement(), moving);
+  });
+}
+
+test("crossing: a teleport before logout leaves the untied rope in the saved pack", async (t) => {
+  const f = player(t, { stage: STAGE.BRIDGE, at: [2459, 9699, 0], items: [ITEM.ROPE] });
+  await use(f, ITEM.ROPE, Upper.LOC.ROCK_NO_ROPE, [2460, 9699]);
+  H.tick(f);
+  assert.ok(obstacle(f));
+  exits.LEAVE["a teleport's cast"](f);
+  const g = relog(t, f);
+  assert.equal(count(g, ITEM.ROPE), 1);
+  assert.deepEqual(xy(g), [2459, 9699, 0]);
+});
+
+
 test("interruption: logging out while the doll falls settles the ending (stage 10, the staff, the cave) after a reload", async (t) => {
   const f = player(t, { stage: STAGE.TEMPLE, bits: ALL_ELEMENTS, at: [2138, 4647, 1], items: [ITEM.DOLL] });
   await use(f, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);

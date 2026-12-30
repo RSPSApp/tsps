@@ -592,13 +592,19 @@ function createCommon(api) {
    * (Agility's shutdown hook), and may be called off: what they had up goes then too.
    */
   function runObstacle(player, steps, { object, onFinish, busyVarbit = false, toBox = false, scene: underBox = false, ...options } = {}) {
-    if (player.getForceMovement?.()) {
+    const sender = player.getPacketSender();
+    // Logout closes windows before the obstacle hook. Remember replacements even after they close.
+    const opens = underBox && sender.getInterruptibleInterfaceOpens();
+    const interrupted = () => player.isRegistered?.() === false || taken(player)
+      || (underBox && (chats.foreign(player, HELD) || chats.covered(player)
+        || sender.getInterruptibleInterfaceOpens() !== opens));
+    if (player.getForceMovement?.() || interrupted()) {
       letGo(player);
       onFinish?.(false);
       return null;
     }
     // `gliding`: the run's own forced move, its last.
-    let over = false, played = false, task = null, gliding = null;
+    let played = false, gliding = null;
     const own = steps.filter(Boolean).flatMap((step) => {
       if (step.run) return { ...step, run: (...args) => inStep(player, () => step.run(...args)) };
       if (step.varbit?.[0] === BUSY_VARBIT && step.varbit[1] === 0) return { run: () => free(player) };
@@ -611,26 +617,7 @@ function createCommon(api) {
     sceneHeld.add(player);
     clicksHeld.add(player);
     if (busyVarbit || toBox) busy(player, true);
-    function yieldToOutsideMove() {
-      const moving = player.getForceMovement?.();
-      if (!moving || moving === gliding) return false;
-      // The runner clears forced movement on release. Give the outside task its move back.
-      task.finish(false);
-      player.setForceMovement(moving);
-      return true;
-    }
-    TaskManager.submit(new (class extends Task {
-      constructor() { super(1, { player, unit: "underground-pass:run" }, false); }
-      execute() {
-        if (over || !task) return this.stop();
-        if (yieldToOutsideMove()) return this.stop();
-        if (!taken(player) && !(underBox && (chats.foreign(player, HELD) || chats.covered(player)))) return;
-        this.stop();
-        task.finish(false);
-      }
-    })());
-    task = ObstacleRunner.run({ player, object }, own, { ...options, onFinish: (completed) => {
-      over = true;
+    const task = ObstacleRunner.run({ player, object }, own, { ...options, onFinish: (completed) => {
       sceneHeld.delete(player);
       clicksHeld.delete(player);
       if (!completed || !played) letGo(player);
@@ -638,11 +625,21 @@ function createCommon(api) {
       else if (toBox && !(chats.current(player)?.box && !chats.current(player).over)) free(player);
       onFinish?.(completed);
     } });
-    // Shutdown can land this run before the next watcher tick. Guard only this instance.
-    const fastForward = task.fastForward.bind(task);
-    task.fastForward = () => {
-      if (!over && !yieldToOutsideMove()) fastForward();
-    };
+    // submit runs the first tick synchronously. Guard subsequent ticks and logout/shutdown
+    // before the runner can land, award XP or call onFinish(true).
+    function guard(action) {
+      return () => {
+        if (task.finished) return;
+        const moving = player.getForceMovement?.();
+        const outside = moving && moving !== gliding;
+        if (!outside && !task.movedElsewhere() && !interrupted()) return action.call(task);
+        task.finish(false);
+        // The runner clears forced movement on release. Give the outside task its move back.
+        if (outside) player.setForceMovement(moving);
+      };
+    }
+    task.execute = guard(task.execute);
+    task.fastForward = guard(task.fastForward);
     return task;
   }
   /** Damage the pass deals the player, with their own hurt sound (human_hit_1-4, delay 20). */

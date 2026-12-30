@@ -196,6 +196,61 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
   assert.equal(sender.getVarbit(12393), 0, "the choice ends busy");
   assert.equal(p.getAttribute("wilderness-obelisks:destination"), 2);
   assert.notEqual(p.getInterfaceId(), 187);
+  function cancelForce(player) {
+    const queue = player.getMovementQueue(), hold = queue.getBlockMovementGeneration();
+    const generation = player.getForceMovementGeneration();
+    const task = new core.ForceMovementTask(player, 3,
+      new core.ForceMovement(player.getLocation().clone(), new Location(1, 0, 0), 0, 150, 1, 819));
+    TaskManager.submit(task);
+    task.stop();
+    assert.equal(player.getForceMovement(), null);
+    assert.equal(queue.getBlockMovementGeneration(), hold);
+    assert.equal(player.getForceMovementGeneration(), generation + 1);
+  }
+  for (const type of ["dialogue_continue", "widget_action"]) {
+    const reply = (groupId, childId) => {
+      const widgetId = (groupId << 16) | childId;
+      return type === "dialogue_continue" ? { type, widgetId, childIndex: 1 }
+        : { type, widgetId, groupId, childId, buttonNum: 1, slot: 1 };
+    };
+    await t.test(type + " discards a claimed list choice after a cancelled force", async () => {
+      p.setAttribute("wilderness-obelisks:destination", 1);
+      click(p, "Set Destination");
+      assert.equal(p.getInterfaceId(), 187);
+      await connection.dispatch([reply(187, 3)]);
+      cancelForce(p);
+      connection.processTurnPackets();
+      assert.equal(p.getAttribute("wilderness-obelisks:destination"), 1);
+      click(p, "Set Destination");
+      await send(reply(187, 3));
+      assert.equal(p.getAttribute("wilderness-obelisks:destination"), 2);
+    });
+    for (const timing of ["before", "after"]) {
+      await t.test(type + " cancels house travel on a stopped force " + timing + " Enter", async () => {
+        const guest = actor("obelguest" + players.length), client = new ClientConnection(channel());
+        client.player = guest;
+        const start = guest.getLocation().clone(), queue = guest.getMovementQueue();
+        const warn = () => obelisks._test.activateOption({ player: guest, objectId: 31554 });
+        warn();
+        assert.equal(guest.getInterfaceId(), 475);
+        await client.dispatch([reply(475, 1)]);
+        if (timing === "before") cancelForce(guest);
+        client.processTurnPackets();
+        assert.equal(queue.isMovementBlocked(), timing === "after");
+        if (timing === "after") cancelForce(guest);
+        World.process(); World.process();
+        assert.ok(guest.getLocation().equals(start), "interrupted trip must not land");
+        assert.equal(queue.isMovementBlocked(), false);
+        warn();
+        await client.dispatch([reply(475, 1)]);
+        client.processTurnPackets();
+        assert.equal(queue.isMovementBlocked(), true);
+        World.process(); World.process();
+        assert.ok(!guest.getLocation().equals(start), "fresh trip lands");
+        assert.equal(queue.isMovementBlocked(), false);
+      });
+    }
+  }
   const openWarning = () => obelisks._test.activateOption({ player: p, objectId: 31554 });
   openWarning();
   const enter = await reopen(475, 1, openWarning);

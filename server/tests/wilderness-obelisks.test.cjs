@@ -273,6 +273,22 @@ for (const [window, uid, group] of [["level-up", (162 << 16) | 568, 233], ["main
   });
 }
 
+test("a crossing started during the portal keeps its hold and its rider", () => {
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  runner.init({ core, getTaskManager: () => core.TaskManager });
+  const first = rider(), crossing = rider();
+  T.activate(first, 0, 1, true);
+  tick(11);
+  runner.run({ player: crossing }, [{ wait: 5 }]);
+  tick(2);
+  assert.equal(crossing.getLocation().getY(), 3620);
+  assert.equal(runner.isBusy(crossing), true);
+  assert.equal(crossing.getMovementQueue().isMovementBlocked(), true);
+  assert.ok(first.getLocation().getY() >= 3666);
+  tick(5);
+  assert.equal(crossing.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("the portal animates each traveller at 11 and clears only its own effects at 13", () => {
   const stays = rider(), stepsOff = rider(), blocked = rider(), moved = rider();
   const covered = rider(), returned = rider();

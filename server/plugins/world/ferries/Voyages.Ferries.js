@@ -11,9 +11,9 @@
  *   song 147 and jingle 171 on the Waterbirth and Miscellania ships only; no message box.
  * - galleon (Captain Bentley to Lunar Isle, 229/2710): quest_lunar_galleon (431) with its sail
  *   animation and jingle 171 while the player waits on deck, then Lunar Isle 11 ticks later.
- * - deck (Barnaby to Rimmington, rsprox.com 93016b8ba75f4a3390e0351f3ffc9e04 t2010-16): busy from
+ * - deck (Barnaby and Kourend, including Rimmington, rsprox.com 93016b8ba75f4a3390e0351f3ffc9e04 t2010-16): busy from
  *   +1 until fade-in. Fade-in varies (+4 here, +5 in ba7ba008e2e84947a5ee401cb30b2ea4 t5316-23),
- *   so keep the existing +4 and close two ticks later in both cases.
+ *   so keep fade-in at +4. Close at +6 for trips to Rimmington and +7 for the six Barnaby and Kourend directions.
  * - fade (Veos's ship 224/1434, Lokar and Bentley's return 231/3024, Torfinn 238/4136, the
  *   barge's Quick-Travel 239/4263, Andras's Slepe boat 231/372, the Morytania boats 231/392):
  *   fade_overlay out, the move a few ticks later (facing the route's `face` tile, if it has one),
@@ -312,7 +312,7 @@ function deckTrip(player, trip) {
     landed = true;
     player.moveTo(Common.toLocation(trip.to));
     Common.arrived(player, trip.routeName);
-    message(player, trip.message);
+    message(player, trip.message.text ?? trip.message);
   }
 
   // A later write (even another 1) takes ownership. A movement-only hold
@@ -582,6 +582,11 @@ function travel(player, routeName, boxText = null) {
   const trip = { ...route, routeName };
   if (boxText != null) trip.box = { ...route.box, text: boxText };
   const from = player.getLocation().clone();
+  // A destination may be shared with a different departure (notably Land's End).
+  // Only use the recorded deck sequence in the listed docks' map squares.
+  if (trip.deckFrom?.some(([x, y]) => (x >> 6) === (from.getX() >> 6) && (y >> 6) === (from.getY() >> 6))) {
+    trip.style = "deck";
+  }
   STYLES[trip.style](player, trip);
   Common.api.emitCustomEvent("ferries:departed", { player, route: routeName, from });
   return true;

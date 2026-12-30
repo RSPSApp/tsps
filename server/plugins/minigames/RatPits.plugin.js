@@ -92,16 +92,16 @@ function gamerVariant(api, player, npcId) {
   return { page: "Gamer", variant: GAMER_APPEARANCES.get(npcId) };
 }
 
-/** The non-leather appearances end with "(Regular gamer dialogue)": the shared tale follows. */
+/** The non-leather appearances end with "(Regular gamer dialogue)": the pit explanation follows
+ * (the leather-body man's dead-cat story is his alone; the Wiki transcripts separate them). */
 function gamerContinuation(event) {
   if (String(event.step?.text ?? "").trim() !== "(Regular gamer dialogue)") return;
-  const tale = loadTranscripts(apiRef)?.["Gamer"]?.variants?.["standard-dialogue-man-in-leather-body"];
-  if (!tale) return;
-  event.steps = tale;
+  const rules = loadTranscripts(apiRef)?.["Gamer"]?.variants?.[GAMER_AFTER_VARIANT];
+  if (!rules) return;
+  event.steps = rules;
   event.handled = true;
 }
 
-/** The tale is heard once its closing aside has played. */
 function gamerHeard(event) {
   const npcId = event.npcId ?? event.playing?.npcId;
   if (!event.player || !GAMER_APPEARANCES.has(npcId)) return;

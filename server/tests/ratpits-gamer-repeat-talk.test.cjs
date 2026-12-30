@@ -18,16 +18,28 @@ const AFTER_LINE = "So how do these rat pits work?";
 before(() => h.setup([[2905, 5094]], { definitions: true }));
 after(() => h.teardown());
 
-test("pink-beret gamer (1017): her intro, the shared tale, then the pits talk", async (t) => {
+test("pink-beret gamer (1017): her intro goes straight to the pit rules, no dead-cat tale", async (t) => {
   const f = h.actor(t, { at: PLAYER, stage: 0 });
   const npc = h.spawn(f, 1017, TILE);
-  const first = await h.converse(f, () => h.talk(f, npc));
+  const first = await h.converse(f, () => h.talk(f, npc), ["That sounds vile and cruel.", "Thanks for your help."]);
   assert.ok(first.some((line) => line.includes(PINK_LINE)), JSON.stringify(first));
-  assert.ok(first.some((line) => line.includes(TALE_LINE)), JSON.stringify(first));
+  assert.ok(first.some((line) => line.includes(AFTER_LINE)), JSON.stringify(first));
+  assert.ok(first.some((line) => line.includes("whichever kills 7 rats first wins")), JSON.stringify(first));
+  assert.ok(!first.some((line) => line.includes(TALE_LINE)), JSON.stringify(first));
   const second = await h.converse(f, () => h.talk(f, npc));
   assert.ok(second.some((line) => line.includes(AFTER_LINE)), JSON.stringify(second));
-  assert.ok(second.some((line) => line.includes("whichever kills 7 rats first wins")), JSON.stringify(second));
   assert.ok(!second.some((line) => line.includes(PINK_LINE)), JSON.stringify(second));
+});
+
+test("top-hat gamer (1011): his intro reaches the pit rules directly, no tale restart", async (t) => {
+  const f = h.actor(t, { at: PLAYER, stage: 0 });
+  const npc = h.spawn(f, 1011, TILE);
+  const first = await h.converse(f, () => h.talk(f, npc), ["That sounds vile and cruel.", "Thanks for your help."]);
+  assert.ok(first.some((line) => line.includes("What am I doing down here in these pits")), JSON.stringify(first));
+  assert.ok(first.some((line) => line.includes(AFTER_LINE)), JSON.stringify(first));
+  assert.ok(first.some((line) => line.includes("whichever kills 7 rats first wins")), JSON.stringify(first));
+  assert.ok(!first.some((line) => line.includes(TALE_LINE)), JSON.stringify(first));
+  assert.ok(!first.some((line) => line.includes("What's so good about it?")), JSON.stringify(first));
 });
 
 test("leather-body gamer (1018): the tale itself, then the pits talk", async (t) => {
@@ -51,7 +63,8 @@ test("closing the tale early does not count as heard, across a relogin", async (
 
   const relogged = h.actor(t, { at: PLAYER, stage: 0, attributes: { "ratpits:gamers-heard": heard ?? "" } });
   const npc2 = h.spawn(relogged, 1017, TILE);
-  const lines = await h.converse(relogged, () => h.talk(relogged, npc2));
+  const lines = await h.converse(relogged, () => h.talk(relogged, npc2), ["That sounds vile and cruel.", "Thanks for your help."]);
+  // The replay starts from her introduction again (the after talk would open with the pits question).
   assert.ok(lines.some((line) => line.includes(PINK_LINE)), JSON.stringify(lines));
-  assert.ok(!lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
+  assert.ok(lines[0]?.includes("Hello!"), JSON.stringify(lines));
 });

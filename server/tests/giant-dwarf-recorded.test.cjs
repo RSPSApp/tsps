@@ -115,6 +115,13 @@ test("from Blasidar's list to the scroll, and every recorded line has its record
   assert.equal(stage(f), 50);
   assert.equal(count(f, ITEM.NOTES), 1);
   assert.equal(held(f), false);
+  // The scroll (598f5cc8 t9076).
+  const last = (name) => h.callsNamed(f, name).at(-1).args;
+  assert.deepEqual(last("sendJingle"), [152, 6325]);
+  assert.deepEqual(last("sendInterfacePosition"), [(153 << 16) | 5, 74, 128]);
+  const lines = h.callsNamed(f, "sendString").filter(({ args: [, uid] }) => uid >>> 16 === 153 && (uid & 0xffff) >= 9).map(({ args }) => args[0]);
+  assert.deepEqual(lines.filter(Boolean), ["2 Quest Points", "2,500 Mining XP", "2,500 Smithing XP", "2,500 Crafting XP", "1,500 Magic XP", "1,500 Thieving XP", "1,500 Firemaking XP"]);
+
   // A tick can contain several boxes. Match the actual name, animation and text in packet order.
   const speakers = new Set();
   let checked = 0, box;

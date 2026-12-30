@@ -1587,7 +1587,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   }
 
   function giveMinutes(player) {
-    if (!hasItem(player, MEETING_NOTES_ITEM)) giveReward(player, MEETING_NOTES_ITEM);
+    if (!ownsAnywhere(api, player, MEETING_NOTES_ITEM)) giveReward(player, MEETING_NOTES_ITEM);
   }
 
   function finishQuest(player) {
@@ -2501,7 +2501,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       amount: reward.amount,
       label: reward.label,
     })),
-    otherRewards: ["Ability to do more delivery tasks for the company you joined"],
+    // 598f5cc8 t9076: the scroll has no line for the director's tasks.
+    scrollItemId: ItemIdentifiers.DWARF,
+    scrollItemZoom: 400,
+    scrollItemPosition: [74, 128],
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

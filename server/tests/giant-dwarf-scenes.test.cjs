@@ -316,3 +316,36 @@ for (const tick of [0, 1, 7]) {
     assert.equal(count(f, ITEM.BOOK), 1);
   });
 }
+
+for (const place of ["ground", "bank", "carried", "lost"]) {
+  test(`interrupted skip with minutes ${place} finishes once`, async (t) => {
+    const f = actor(t, SCENES.meeting.setup), bag = f.player.getInventory();
+    if (place === "ground") while (bag.getFreeSlots()) bag.adds(1205, 1);
+    const piles = () => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername())
+      .filter(item => item.getItem().getId() === ITEM.NOTES && !item.isPendingRemoval());
+    t.after(() => {
+      for (const pile of piles()) h.core.ItemOnGroundManager.deregister(pile);
+      h.core.ItemOnGroundManager.process();
+    });
+    const skip = async () => {
+      f.calls.length = 0;
+      await SCENES.meeting.start(f);
+      const start = h.callsNamed(f, "mountSubInterface").find(({ args }) => args[1] === 174).tick;
+      h.ticks(f, start + 4 - f.tick);
+      assert.equal(stage(f), 40);
+    };
+    await skip();
+    assert.equal(piles().length + count(f, ITEM.NOTES), 1);
+    f.player.moveTo(f.player.getLocation().clone());
+    h.ticks(f, 6);
+    assert.equal(stage(f), 40);
+    if (place === "bank" || place === "lost") bag.deleteNumber(ITEM.NOTES, 1);
+    if (place === "bank") f.player.getBank(0).adds(ITEM.NOTES, 1);
+    await skip();
+    h.ticks(f, 8);
+    assert.equal(stage(f), 50);
+    assert.equal(h.callsNamed(f, "sendJingle").filter(({ args }) => args[0] === 152).length, 1);
+    assert.deepEqual([piles().length, f.player.getBank(0).getAmount(ITEM.NOTES), count(f, ITEM.NOTES)],
+      [Number(place === "ground"), Number(place === "bank"), Number(place === "carried" || place === "lost")]);
+  });
+}

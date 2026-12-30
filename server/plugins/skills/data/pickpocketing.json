@@ -443,7 +443,14 @@
         "You have betrayed your heritage, [Fremennik name]!",
         "Why would you try to steal from me, [Fremennik name]?"
       ],
-      "quest": {"key": "fremennik_trials", "name": "The Fremennik Trials"},
+    "quest": {
+      "key": "fremennik_trials",
+      "name": "The Fremennik Trials"
+    },
+    "questRefusal": {
+      "line": "You stay away from me outerlander!",
+      "message": "They are too suspicious of you for you to get close enough to steal from them."
+    },
       "level": 45,
       "xp": 65,
       "stunDamage": 2,

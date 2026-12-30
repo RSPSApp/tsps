@@ -804,6 +804,17 @@ module.exports = function registerFishingContestQuest(api) {
     }
   }
 
+  // Austri after the contest accepts an additional trophy (Wiki,
+  // Transcript:Austri): he takes it with thanks.
+  function itemOnAustriWithTrophy(event) {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || itemId !== FISHING_TROPHY_ITEM_ID || npcId !== NpcIdentifiers.AUSTRI || !quest.isComplete(player)) return;
+    event.handled = true;
+    player.getInventory().deleteNumber(FISHING_TROPHY_ITEM_ID, 1);
+    startTranscript(api, player, npcId, AUSTRI_PAGE, "using-additional-fishing-trophies-on-him");
+  }
+
   function awardManualTrophy(player) {
     const state = round(player);
     saveRound(player, { ...state, closed: true, generation: state.generation + 1 });
@@ -1409,6 +1420,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onObjectInteraction("Wall Pipe", { Search: searchWallPipe });
   api.onItemOnObject(useItemOnWallPipe);
   api.onObjectRoute(routeWallPipe);
+  api.onItemOnNpc(itemOnAustriWithTrophy);
   api.onCustomEvent("door:toggle", handleHemensterGateToggle);
   api.onCustomEvent("ladders:climb", blockTunnelClimb);
 };

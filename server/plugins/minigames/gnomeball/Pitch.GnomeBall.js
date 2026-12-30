@@ -266,11 +266,14 @@ function beginGame(player) {
 
 // Existing saves use true for one ball. Separate full-pack wins can owe more.
 function owedBalls(player) {
-  return Number(player.getAttribute(OWED_BALL_ATTRIBUTE) ?? 0);
+  const raw = player.getAttribute(OWED_BALL_ATTRIBUTE);
+  if (raw === true) return 1;
+  if (typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0) return raw;
+  return 0;
 }
 
 function setOwedBalls(player, count) {
-  player.setAttribute(OWED_BALL_ATTRIBUTE, count === 1 ? true : count || null);
+  player.setAttribute(OWED_BALL_ATTRIBUTE, count === 1 ? true : count);
 }
 
 /** Puts a gnomeball in the inventory, or owes it if there is no room (never lose it). */
@@ -279,7 +282,8 @@ function giveBall(player) {
     player.getInventory().addItem(new core.Item(GNOMEBALL, 1));
     return true;
   }
-  setOwedBalls(player, owedBalls(player) + 1);
+  const owed = owedBalls(player);
+  if (owed < Number.MAX_SAFE_INTEGER) setOwedBalls(player, owed + 1);
   player.sendMessage("You don't have room for a gnome ball; the referee keeps it for you.");
   return false;
 }
@@ -728,6 +732,10 @@ function dropPolicy(event) {
   event.dropToGround = false;
 }
 
+function endOnShutdown(player) {
+  endSession(player, { shutdown: true });
+}
+
 function endOnLogout({ player }) {
   if (player) endSession(player);
 }
@@ -744,7 +752,9 @@ function login({ player }) {
     if (inPitch(player)) sessionFor(player);
     else clearCarriedBall(player);
   }
+  // Clear legacy null and malformed balances even when the pack is full.
   const owed = owedBalls(player);
+  if (owed === 0) setOwedBalls(player, 0);
   const returned = Math.min(owed, player.getInventory().getFreeSlots());
   if (returned > 0) {
     for (let i = 0; i < returned; i++) giveBall(player);
@@ -771,7 +781,7 @@ function attach(pluginApi) {
     [N.GNOME_BALLER_5, N.GNOME_BALLER_7],
     [N.GNOME_BALLER_9, N.GNOME_BALLER_11],
   ]);
-  api.persistAttribute(OWED_BALL_ATTRIBUTE);
+  api.persistAttribute(OWED_BALL_ATTRIBUTE, 0);
   api.registerArea(createPitch());
   api.onObjectInteraction(GOAL_NAME, { Shoot: shootGoal });
   api.onObjectRoute(routeShot);
@@ -783,7 +793,7 @@ function attach(pluginApi) {
   api.onPlayerLogout(endOnLogout);
   api.onPlayerDisconnect(endOnLogout);
   api.onCustomEvent("equipment:changed", checkEquipment);
-  settleAtShutdown(api, player => endSession(player, { shutdown: true }));
+  settleAtShutdown(api, endOnShutdown);
   api.onPlayerDeath(endOnDeath);
   api.onPlayerLogin(login);
 }

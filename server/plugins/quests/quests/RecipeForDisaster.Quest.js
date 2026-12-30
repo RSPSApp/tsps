@@ -1229,21 +1229,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return hasCookAssistant(player) && level(player, Skill.COOKING) >= 10;
   }
 
-  /** Demon Slayer's lamp claim on Varrock Aris still outstanding (its selector's decision, mirrored). */
-  function demonSlayerLampsOutstanding(player) {
-    const request = { player, key: "demon_slayer", complete: false };
-    api.emitCustomEvent("quest:is-complete", request);
-    if (request.complete !== true) return true;
-    const ds = require("../QuestRuntime").getRegisteredQuests().find((entry) => entry.key === "demon_slayer");
-    if (ds?.experienceWithheld?.(player)) return false;
-    const used = Math.max(0, Math.min(2, Math.floor(Number(player.getAttribute("demon-slayer:lamps-used")) || 0)));
-    if (used >= 2) return false;
-    const lampId = require("../../items/QuestRewardLamps.plugin").LAMP_IDS.DEMON_SLAYER;
-    const banked = player.getBanks().reduce((count, bank, index) =>
-      count + (index === api.core.Bank.BANK_SEARCH_TAB_INDEX ? 0 : (bank?.getAmount(lampId) ?? 0)), 0);
-    return 2 - used - player.getInventory().getAmount(lampId) - banked > 0;
-  }
-
   function selectVariant({ npcId, player, pages }) {
     if (!player || !pages?.length) return null;
     const page = pages.find((entry) => entry.page === PAGE);
@@ -1273,11 +1258,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return { page: PAGE, variant: player.getAttribute(FEAST_PENDING_ATTRIBUTE)
           ? "d-j-vu-talking-to-the-cook-again" : "recipe-for-success" };
       }
-    }
-    // After the feast Varrock's Aris tells of the culinaromancer instead of her usual greeting,
-    // unless Demon Slayer's lamp claim still stands between her and the player.
-    if (npcId === NpcIdentifiers.ARIS && quest.isComplete(player) && pages.some((entry) => entry.page === "Aris")) {
-      return demonSlayerLampsOutstanding(player) ? null : { page: "Aris", variant: "after-recipe-for-disater" };
     }
     if (BANQUET_ARIS_IDS.has(npcId)) {
       // RFD-Finish tick 96: with all eight freed, Aris in the dining room (hundred_aris2) hurries the player on.

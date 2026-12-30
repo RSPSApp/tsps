@@ -541,8 +541,13 @@ module.exports = function registerDemonSlayerQuest(api) {
     const stage = quest.getStage(player);
 
     if (npcId === ARIS_NPC_ID || npcId === ARIS_LEGACY_NPC_ID) {
-      if (stage >= STAGE_COMPLETE) return { page: "Aris", variant: missingLamps(player) > 0
-        ? LAMP_CLAIM_VARIANT : "after-demon-slayer" };
+      if (stage >= STAGE_COMPLETE) {
+        if (missingLamps(player) > 0) return { page: "Aris", variant: LAMP_CLAIM_VARIANT };
+        // Once Recipe for Disaster is done, her post-feast greeting is the ordinary branch.
+        const rfd = { player, key: "recipe_for_disaster", complete: false };
+        api.emitCustomEvent("quest:is-complete", rfd);
+        return { page: "Aris", variant: rfd.complete === true ? "after-recipe-for-disater" : "after-demon-slayer" };
+      }
       if (stage >= STAGE_SILVERLIGHT) {
         return { page: "Demon Slayer", variant: "getting-the-key-from-traiborn-aris-after-acquiring-the-sword" };
       }

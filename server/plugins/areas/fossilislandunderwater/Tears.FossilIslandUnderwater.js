@@ -255,6 +255,7 @@ const CATCH_RESPAWN_TICKS = 100;
 
 function catchPufferfish({ player, npc }) {
   if (!shared.isDiving(player)) return false;
+  if (!npc.isVisible()) return true;
   const { ChatType, Item, ItemIdentifiers: I } = core;
   if (player.getInventory().getAddableAmount(new Item(I.PUFFERFISH, 1)) <= 0) {
     player.sendMessage(FULL_MESSAGE);

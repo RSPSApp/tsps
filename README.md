@@ -16,6 +16,17 @@ Content inventory, delivery evidence and agent update instructions:
 - [`client/`](client/) — browser client (Forked from [xRSPS](https://github.com/xrsps/xrsps-typescript))
 - [`server/`](server/) — game server (Official continuation of our [Elvarg](https://github.com/RSPSApp/elvarg-rsps) fork - Ported to TypeScript)
 
+## Play on Windows
+
+Just want to play on Windows? You don't need any of the developer steps below.
+
+1. Clone this repository, or choose **Code > Download ZIP** and unpack it.
+2. Double-click `windows\Setup.cmd`. It gets everything it needs (about 5 GB of free space), builds the
+   game and opens it in your browser. It can add Quest Helper and RuneLite too.
+
+After that, use `Play.cmd`, `Stop.cmd` and `Update.cmd` in the same folder.
+[windows/README.txt](windows/README.txt) explains each file, backups and removing it.
+
 ## Quick start
 
 Install [Node.js 22.16 or later](https://nodejs.org/en/download) first, then Yarn 4.12.0, which the `yarn` commands need:

@@ -11,7 +11,7 @@ test("a normal Windows 11 PC passes", () => {
 for (const [name, change, expected] of [
   ["Windows older than 10 22H2", { build: 19044 }, /Windows 10/],
   ["an ARM processor", { arch: "arm64" }, /Intel or AMD/],
-  ["too little free space", { freeBytes: 9 * 2 ** 30 }, /10 GB/],
+  ["too little free space", { freeBytes: 4 * 2 ** 30 }, /5 GB/],
 ]) test(`${name} stops Setup`, () => {
   const { errors } = checkPc({ ...good, ...change });
   assert.equal(errors.length, 1);

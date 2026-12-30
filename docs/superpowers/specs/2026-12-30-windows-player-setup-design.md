@@ -227,7 +227,7 @@ Backups contain private data and are never part of a help report.
 ### When something fails
 
 - Every step logs to `.windows\logs\`. The window stays open with the step, a plain reason and what to try.
-- Known causes get their own message: no internet, a blocked download, under 10 GB free, port in use,
+- Known causes get their own message: no internet, a blocked download, under 5 GB free, port in use,
   a hash mismatch, an antivirus lock, and a folder inside OneDrive or with characters the tools can't handle.
 - Failures write `.windows\logs\help-report.txt` for Discord: Windows version, tsps version, tool versions, the
   failed step and its last log lines. Tokens, `.env` values, the Windows user name and player names are removed.
@@ -258,7 +258,7 @@ Sandbox isn't enabled on the user's PC today):
 5. Update from an older version with a character, a setting and an imported plugin present.
 6. A standard (non-administrator) account, and a user name with a space.
 
-Record the real first-run time and disk use, and put them in the README. The 10 GB figure is a
+Record the real first-run time and disk use, and put them in the README. The 5 GB figure is a
 placeholder until then.
 
 ## Rollout

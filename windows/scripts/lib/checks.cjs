@@ -1,6 +1,6 @@
 "use strict";
 // What must be true of the PC and folder before Setup downloads anything.
-const FREE_GB = 10;
+const FREE_GB = 5; // A full install with both extras measured 3.5 GB.
 
 function checkPc({ platform, arch, build, freeBytes, root }) {
   const errors = [];

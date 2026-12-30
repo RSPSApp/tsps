@@ -4,6 +4,17 @@ Get TSPS running locally.
 
 The repository contains **`client/`**, **`server/`**, and **`docs/`** packages. The root commands install and run the server and client for you.
 
+## Play on Windows
+
+Just want to play on Windows? You don't need any of the developer steps below.
+
+1. Clone this repository, or choose **Code > Download ZIP** and unpack it.
+2. Double-click `windows\Setup.cmd`. It gets everything it needs (about 5 GB of free space), builds the
+   game and opens it in your browser. It can add Quest Helper and RuneLite too.
+
+After that, use `Play.cmd`, `Stop.cmd` and `Update.cmd` in the same folder.
+[windows/README.txt](https://github.com/RSPSApp/tsps/blob/main/windows/README.txt) explains each file, backups and removing it.
+
 ## Prerequisites
 
 | Tool                                                | Version      | Why                                |

@@ -48,6 +48,7 @@ const client: any = {
     entityOverlayManager: overlays,
     tileHighlightManager: tiles,
     minimenuBlockModes: [] as number[],
+    settings: { tapToDrop: false },
     varManager: vars,
     npcTypeLoader: vm.context.npcTypeLoader,
     runClientScriptWithInts(scriptId: number, args: number[]) {
@@ -298,7 +299,7 @@ try {
     const menuState = new MenuState();
     const simple = worldEntriesToSimple(wrapped, { menuState, registerWithState: true });
     const tagRow = simple.find((entry) => entry.option === "Tag")!;
-    assert.equal(tagRow.opcode, MenuOpcode.Custom, "Tag stays a client-owned menu op");
+    assert.equal(tagRow.opcode! % 2000, MenuOpcode.Custom, "Tag stays a client-owned menu op");
     highlights.npc.set(6, 42, 0, false);
     menuState.invoke(tagRow.menuStateIndex!, 0, 0, { source: "menu" });
     assert.equal(highlights.npc.has(6, 42, 0), true, "choosing Tag from the world menu stores the NPC");

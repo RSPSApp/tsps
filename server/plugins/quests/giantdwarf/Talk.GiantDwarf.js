@@ -21,7 +21,9 @@ function dispatchIfActive(ours, ended, handler, event) {
 function createTalks(api, page, scenes) {
   function staying(player) {
     const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
-    return () => !scenes.interrupted(player) && player.getTeleportSerial?.() === serial && player.getTeleportStarts?.() === starts;
+    const forced = player.getForceMovementGeneration?.();
+    return () => !scenes.interrupted(player) && player.getTeleportSerial?.() === serial
+      && player.getTeleportStarts?.() === starts && player.getForceMovementGeneration?.() === forced;
   }
 
   const { ActionDialogue, DialogueChainBuilder, MultiChatboxPrompt, Task, TaskManager } = api.core;

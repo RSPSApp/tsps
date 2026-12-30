@@ -43,7 +43,7 @@ function harness(name) {
   const api = new Proxy({
     core: {
       ...core,
-      World: { ...core.World, getNpcsNear: () => npcs },
+      World: { ...core.World, getNpcsNear: () => npcs, getNpcs: () => npcs },
       TaskManager: {
         submit(task) { task.setRunning(true); tasks.push(task); },
         cancelTasks(key) { tasks.filter(task => task.key === key).forEach(task => task.stop()); },
@@ -362,22 +362,17 @@ test('Giant Dwarf boots need Thieving, support Telekinetic Grab and combine once
   h.emit('npc-dialogue:choice', { player: p, npcId: N.SARO, option: "Yes, I'm looking for a pair of special boots." });
   h.api.core.World.getPlayers = () => new Map([[p.getIndex(), p]]);
   p.getInterfaceId = () => -1;
-  const pickup = id => { const event = { player: p, groundItemId: id, handled: false }; (h.hooks.onGroundItemPickup ?? []).forEach(fn => fn(event)); return event; };
+  const pickup = id => { const event = { player: p, groundItemId: id, location: { x: 2838, y: 10220, z: 0 }, handled: false }; (h.hooks.onGroundItemPickup ?? []).forEach(fn => fn(event)); return event; };
   p.levels.set(core.Skill.THIEVING.getIndex(), 13);
   const blocked = pickup(I.LEFT_BOOT);
   assert.equal(blocked.handled, true);
   assert.ok(p.messages.some(message => message.includes('Thieving level of 14')));
   p.levels.set(core.Skill.THIEVING.getIndex(), 14);
-  const originalRandom = Math.random;
-  Math.random = () => 0.9;
-  try {
-    assert.equal(pickup(I.LEFT_BOOT).handled, false);
-    p.items.set(I.LEFT_BOOT, 1);
-    p.items.set(I.RIGHT_BOOT, 1);
-    const grab = { player: p, itemId: I.RIGHT_BOOT };
-    h.emit('magic:telekinetic-grab', grab);
-    h.tick(1); // the pair is made on the tick after the grab
-  } finally { Math.random = originalRandom; }
+  assert.equal(pickup(I.LEFT_BOOT).handled, false);
+  p.items.set(I.LEFT_BOOT, 1);
+  p.items.set(I.RIGHT_BOOT, 1);
+  h.emit('magic:telekinetic-grab', { player: p, itemId: I.RIGHT_BOOT });
+  h.tick(1); // the pair is made on the tick after the grab
   // Wiki (Left boot): with both boots they turn into the pair by themselves.
   assert.equal(p.items.get(I.LEFT_BOOT), 0);
   assert.equal(p.items.get(I.RIGHT_BOOT), 0);
@@ -410,20 +405,20 @@ test('Giant Dwarf telegrab hands back early, duplicate and spotted grabs so the 
   assert.equal(h.ground.length, 1, 'the pre-quest boot is put back on the ground');
   h.quest.setStage(p, 20);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.SARO, option: "Yes, I'm looking for a pair of special boots." });
-  const originalRandom = Math.random;
-  try {
-    Math.random = () => 0;
+  // He starts his round looking north, towards the boot's table from here.
+  const dromund = h.api.spawnNpc({ id: N.DROMUND, x: 2835, y: 10225, z: 0 });
+  {
     grab();
     assert.equal(p.items.get(I.RIGHT_BOOT), 0, 'Dromund takes a spotted boot back');
     assert.equal(h.ground.length, 2, 'a spotted grab restores the ground item');
-    Math.random = () => 0.9;
+    dromund.moveTo(new core.Location(2840, 10227, 0)); // past it
     grab();
     assert.equal(p.items.get(I.RIGHT_BOOT), 1, 'an unseen grab keeps one boot');
     assert.equal(h.ground.length, 2, 'a successful grab does not duplicate the ground item');
     grab();
     assert.equal(p.items.get(I.RIGHT_BOOT), 1, 'a second grab cannot duplicate the boot');
     assert.equal(h.ground.length, 3, 'the duplicate is restored to the ground');
-  } finally { Math.random = originalRandom; }
+  }
 });
 
 test('Giant Dwarf axe needs sapphires, iron and the full model hand-in', () => {

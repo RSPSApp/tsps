@@ -6,8 +6,7 @@ const { before, after, test } = require("node:test");
 const h = require("./between-a-rock-harness.cjs");
 const { NPC, ITEM, BY, CLOTHES_AGAIN, held, actor, go, sender, at, kept, LEAVES, OPENS, CLICKS } = require("./giant-dwarf-harness.cjs");
 
-before(h.boot);
-after(h.shutdown);
+h.checkWorld(before, after);
 
 const ATMOSPHERE = (161 << 16) | 1, FAR = [3222, 3218, 0];
 const SKIP = ["I'm ready.", "I do NOT want to attend, I don't have time to waste.", "I just have a lot of smithing to do today, I can't attend."];
@@ -18,8 +17,7 @@ async function open(f, id) {
   const [x, y, z] = at(f), npcs = h.core.World.getNpcs();
   if (person) npcs.remove(person);
   npcs.releaseHeldSlots();
-  person = h.core.NPC.create(id, new h.core.Location(x + 1, y, z));
-  npcs.add(person);
+  person = h.spawn(f, id, [x + 1, y, z]);
   await h.talk(f, person);
 }
 

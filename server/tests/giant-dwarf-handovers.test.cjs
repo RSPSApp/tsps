@@ -6,8 +6,7 @@ const { before, after, test } = require("node:test");
 const h = require("./between-a-rock-harness.cjs");
 const { NPC, ITEM, BY, CLOTHES_AGAIN, quest, stage, count, attr, shows, actor, talkTo, go, LEAVES: WAYS } = require("./giant-dwarf-harness.cjs");
 
-before(h.boot);
-after(h.shutdown);
+h.checkWorld(before, after);
 
 const AXE_TALK = ["Yes, I'm looking for a particular battleaxe.", "Blasidar the sculptor needs it for his statue.", "Perhaps I can repair the axe?"];
 const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
@@ -64,8 +63,7 @@ test("the recorded boxes: the book, Thurgo's eyes, the way back, the pair of boo
 
   const boots = actor(t, { at: [2838, 10220, 0], items: [ITEM.LEFT_BOOT], attributes: { boots: 1 } });
   t.mock.method(Math, "random", () => 0.9);
-  const pile = h.core.ItemOnGroundManager.registers(boots.player, new h.core.Item(ITEM.RIGHT_BOOT, 1));
-  t.after(() => { if (!pile.isPendingRemoval()) h.core.ItemOnGroundManager.deregister(pile); });
+  h.core.ItemOnGroundManager.registers(boots.player, new h.core.Item(ITEM.RIGHT_BOOT, 1));
   await boots.connection.dispatch([{ type: "ground_item_action", itemId: ITEM.RIGHT_BOOT, x: 2838, y: 10220, option: "Take" }]);
   await h.until(boots, "You now have the perfect pair of boots");
   assert.deepEqual([chatbox(boots), count(boots, ITEM.BOOTS)], [ITEM_BOX, 1], "t1493");
@@ -365,8 +363,7 @@ async function pickUpRightBoot(t, spell) {
   const x = spell ? 2836 : 2838, y = spell ? 10226 : 10220;
   const f = actor(t, { at: [x, spell ? y + 2 : y, 0], items: [ITEM.LEFT_BOOT, [556, 5], [563, 5]], attributes: { boots: 1 } });
   f.player.setSpellbook(h.core.MagicSpellbook.NORMAL);
-  const pile = h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new h.core.Location(x, y, 0));
-  t.after(() => { if (!pile.isPendingRemoval()) h.core.ItemOnGroundManager.deregister(pile); });
+  h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new h.core.Location(x, y, 0));
   const grab = h.core.CacheDefinitions.getSpellByName("Telekinetic Grab");
   await f.connection.dispatch([spell
     ? { type: "spell_on_ground", spellWidget: grab.widgetId, spellChild: -1, spellItemId: grab.itemId, groundItemId: ITEM.RIGHT_BOOT, x, y }

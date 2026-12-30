@@ -42,9 +42,7 @@
  * A declined Veldaban task can be re-offered.
  *
  * Gaps / approximations:
- *  - Dromund is static, so both boot pickups use a 50% "he is not looking" roll.
- *    The probability is an inference: the transcript and Quest Helper show both
- *    outcomes but no capture establishes the chance. The right boot supports the
+ *  - What Dromund sees as he walks his round is ours (../giantdwarf/Dromund.GiantDwarf.js). The right boot supports the
  *    real Telekinetic Grab event; rejected grabs restore the ground item so it
  *    stays reclaimable. Picking it up by hand plays the cat branch (6GAow8).
  *  - The consortium loop tracks one task at a time; +20 per ore delivery, +12 per bar
@@ -67,6 +65,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const { createOpening } = require("../giantdwarf/Opening.GiantDwarf");
   const { createTalks } = require("../giantdwarf/Talk.GiantDwarf");
   const createScenes = require("../giantdwarf/Scenes.GiantDwarf");
+  const createDromund = require("../giantdwarf/Dromund.GiantDwarf");
   const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { aboard, staying } = require("../../world/Landing");
   const { journal } = require("../giantdwarf/Journal.GiantDwarf");
@@ -491,6 +490,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
 
   const scenes = createScenes(api);
   const talks = createTalks(api, PAGE, scenes);
+  const dromund = createDromund(api);
 
   /** Plays one of the page's talks, which ends when its player is taken out of it. One of chat lines alone opens nothing. */
   function play(player, npcId, variant, select = null, npc = null) {
@@ -2158,6 +2158,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return;
     }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    if (scenes.interrupted(player)) {
+      event.handled = true;
+      return;
+    }
     // The spell on the right boot is handleTelekineticGrab's.
     if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
@@ -2188,7 +2192,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         player.sendMessage(`You need a Thieving level of ${BOOT_THIEVING_LEVEL} to steal this boot.`);
         return;
       }
-      const watching = Math.random() < 0.5;
+      const watching = dromund.sees(at);
       watchState.set(player, watching);
       if (watching) event.handled = true;
       play(player, DROMUND_NPC_ID, LEFT_BOOT_VARIANT);
@@ -2241,7 +2245,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
 
   /** The pickup itself comes after this event, with its own sound and reach: the pair is made on the next tick. */
   function joinBootsAfterPickup(player) {
-    const generation = bootGeneration, starts = player.getTeleportStarts();
+    const generation = bootGeneration, starts = player.getTeleportStarts?.(), forced = player.getForceMovementGeneration?.();
     const hold = player.getMovementQueue().getBlockMovementGeneration();
     const { TaskManager, CountdownTask } = api.core;
     const here = aboard(player), alive = staying(player), sender = player.getPacketSender();
@@ -2249,7 +2253,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     TaskManager.submit(new CountdownTask({}, 1, () => {
       if (generation !== bootGeneration || !player.isRegistered() || api.core.World.getPlayers().get(index) !== player) return;
       if (!here() || !alive() || scenes.interrupted(player) || player.getInventory() !== inventory
-          || starts !== player.getTeleportStarts() || hold !== player.getMovementQueue().getBlockMovementGeneration()) return;
+          || starts !== player.getTeleportStarts?.() || forced !== player.getForceMovementGeneration?.()
+          || hold !== player.getMovementQueue().getBlockMovementGeneration()) return;
       if (sender.getInterruptibleInterfaceOpens() !== opens || sender.hasInputPrompt() || player.getInterfaceId() > 0
           || sender.getChatboxGroupId() >= 0 || player.getDialogueManager().isActive()
           || sender.getOpenSubInterfaces().some(({ type }) => type === 0 || type === 3)) return;
@@ -2267,12 +2272,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
    * Telekinetic Grab deregisters the ground item and awards it before this
    * event fires. A grab that is too early, duplicated or spotted by Dromund
    * must hand the boot back and restore the ground item so it stays retryable.
-   * The 50% "spotted" roll is an inference: the capture and Quest Helper show
-   * the two outcomes but do not expose the probability.
    */
   function handleTelekineticGrab(event) {
     const { player, itemId } = event;
-    if (!player || itemId !== RIGHT_BOOT_ITEM) return;
+    if (!player || itemId !== RIGHT_BOOT_ITEM || scenes.interrupted(player)) return;
     const reject = (variant, message) => {
       if (hasItem(player, RIGHT_BOOT_ITEM)) player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
       restoreRightBoot(player);
@@ -2290,7 +2293,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (player.getInventory().getAmount(RIGHT_BOOT_ITEM) > 1) {
       return reject(SIMILAR_BOOT_VARIANT);
     }
-    const watching = Math.random() < 0.5;
+    const watching = dromund.sees({ x: RIGHT_BOOT_TILE.getX(), y: RIGHT_BOOT_TILE.getY() });
     bootCase.set(player, watching ? "los" : "clear");
     if (watching) {
       return reject(RIGHT_BOOT_VARIANT, "Dromund spots you and snatches the boot back.");
@@ -2464,6 +2467,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   talks.listen("npc-dialogue:choice", handleChoice);
   talks.listen("npc-dialogue:line", handleLine);
   talks.holdAll();
+  api.onServerStartup(dromund.start);
   scenes.register();
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onNpcsInteraction(SECRETARY_NAMES, { "Talk-to": handleConsortiumNpc });

@@ -1,8 +1,8 @@
 /**
  * The beer barrel in the Barbarian Village longhall (loc 11590 at 3081,3436):
  * using a beer glass on it gets "The barbarians probably don't like people
- * messing with their barrels.", an "Oi - That's ours!" overhead from a nearby
- * barbarian, and the barbarians turn aggressive (Wiki, Transcript:Barbarian,
+ * messing with their barrels.", simultaneous "Oi - that's ours!" overheads
+ * from the barbarians beside the player, and the barbarians turn aggressive (Wiki, Transcript:Barbarian,
  * "Using a beer glass on their beer barrel"; rsprox 3211 rev 232: use at tick
  * 2368 on the Village barrel, message and two shouts at 2370, first hit taken
  * at 2371). The same barrel loc also stands at the Barbarian Outpost
@@ -12,11 +12,15 @@
  * precedent for a short, labelled window.
  */
 const MESSAGE = "The barbarians probably don't like people messing with their barrels.";
-const OVERHEAD = "Oi - That's ours!";
+const OVERHEAD = "Oi - that's ours!";
 /** How long the longhall's barbarians stay on an offending player, in ticks. Ours. */
 const OFFENCE_TICKS = 100;
-/** Overhead shout range from the player, in tiles. Ours. */
-const SHOUT_RANGE = 8;
+/**
+ * Overhead shout range from the player, in tiles. Ours: in rsprox 3211 the
+ * two shouters stand 1 and 2 tiles from the player (ticks 2368-2370) while
+ * the next barbarians, 7+ tiles away, stay silent.
+ */
+const SHOUT_RANGE = 3;
 /** The Village longhall bounds: the Outpost barrels and other villages don't care. */
 const HALL = { minX: 3070, maxX: 3096, minY: 3422, maxY: 3452 };
 
@@ -47,14 +51,11 @@ function useBeerGlass(event) {
   event.handled = true;
   offended.set(player, core.World.getProcessCycle() + OFFENCE_TICKS);
   player.sendMessage(MESSAGE);
-  let nearest = null;
-  let nearestDistance = SHOUT_RANGE + 1;
   for (const npc of core.World.getNpcs()) {
     if (!isHallBarbarian(npc)) continue;
     const distance = Math.max(Math.abs(npc.getLocation().getX() - player.getLocation().getX()), Math.abs(npc.getLocation().getY() - player.getLocation().getY()));
-    if (distance < nearestDistance) { nearest = npc; nearestDistance = distance; }
+    if (distance <= SHOUT_RANGE) npc.forceChat?.(OVERHEAD);
   }
-  nearest?.forceChat?.(OVERHEAD);
 }
 
 function createHallArea() {

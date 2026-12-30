@@ -17,13 +17,15 @@ const BARREL = 11590; // fai_barbarian_barrel_tap
 const BEER_GLASS = 1919;
 const said = [];
 
-async function useOnBarrel(t, { at, barrelAt, barbarian }) {
+async function useOnBarrel(t, { at, barrelAt, barbarian, extraBarbarians = [] }) {
   const f = h.actor(t, { at });
   const npc = barbarian ? h.spawn(f, barbarian.id, barbarian.at) : null;
-  if (npc) {
-    const realChat = npc.forceChat.bind(npc);
-    npc.forceChat = (words) => { said.push(words); return realChat(words); };
-  }
+  const watch = (n) => {
+    const realChat = n.forceChat.bind(n);
+    n.forceChat = (words) => { said.push(words); return realChat(words); };
+  };
+  if (npc) watch(npc);
+  for (const extra of extraBarbarians) watch(h.spawn(f, extra.id, extra.at));
   f.player.getInventory().add(new h.core.Item(BEER_GLASS, 1));
   const slot = f.player.getInventory().getSlotForItemId(BEER_GLASS);
   await h.dispatch(f, { type: "item_on_object", widgetId: 149 << 16, objectId: BARREL, itemId: BEER_GLASS, slot, x: barrelAt[0], y: barrelAt[1] });
@@ -35,10 +37,14 @@ test("the Village barrel draws the message and puts its barbarians on the player
   said.length = 0;
   const { f, npc } = await useOnBarrel(t, {
     at: [3081, 3437, 0], barrelAt: [3081, 3436],
-    barbarian: { id: 3062, at: [3080, 3437, 0] }, // fai_barbarian_8, a recording shouter
+    barbarian: { id: 3062, at: [3080, 3437, 0] }, // fai_barbarian_8, a recording shouter (1 tile)
+    extraBarbarians: [
+      { id: 3059, at: [3079, 3437, 0] }, // fai_barbarian_5, the second recording shouter (2 tiles)
+      { id: 3055, at: [3084, 3444, 0] }, // fai_barbarian_1, 7 tiles off: silent in the recording
+    ],
   });
   assert.ok(f.messages.some((m) => m.text.includes("probably don't like people messing with their barrels")), JSON.stringify(f.messages.map((m) => m.text)));
-  assert.ok(said.some((line) => line.includes("ours!")), JSON.stringify(said));
+  assert.deepEqual(said, ["Oi - that's ours!", "Oi - that's ours!"]);
   const plugin = require("../plugins/areas/BarbarianBarrel.plugin.js");
   assert.equal(plugin._test.offenceActive(f.player), true);
   assert.equal(plugin._test.aggressive(f.player, npc), true);

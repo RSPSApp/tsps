@@ -128,12 +128,40 @@ test("the swamp always pulls the player below: Gulp!, 11 damage, Aargh! at (2485
 });
 
 test("a rockslide puts the player on its far side, mirrored through the rocks (t260-262)", async (t) => {
+  withRandom(t, 0);
   const f = player(t, { at: [2458, 9713, 0] });
   await click(f, LOC.ROCKSLIDE, [2458, 9712]);
   ticks(f, 3);
   assert.deepEqual(at(f), [2458, 9711, 0]);
   assert.ok(texts(f).includes(TEXT.ROCKSLIDE));
   assert.ok(anims(f).includes(839));
+});
+
+test("a rockslide failed: the stumble, then 3 damage where they stand (rsprox.com 8034ff95 t683-685, bc569379 t6910-6915)", async (t) => {
+  withRandom(t, 0.999);
+  const f = player(t, { at: [2458, 9713, 0] });
+  await click(f, LOC.ROCKSLIDE, [2458, 9712]);
+  for (let i = 0; i < 3 && !anims(f).includes(846); i++) step(f);
+  assert.ok(anims(f).includes(846));
+  assert.deepEqual(f.sounds.find((s) => s.id === 2493)?.rest.slice(0, 1), [5], "stumble_loop, five loops");
+  assert.ok(!texts(f).includes(TEXT.ROCKSLIDE_SLIP));
+  step(f);
+  assert.equal(texts(f).at(-1), "You slip and hurt yourself.");
+  assert.equal(f.says.at(-1)?.text, "Ouch!");
+  step(f);
+  assert.equal(hp(f), 67);
+  assert.ok(soundIds(f).some((id) => id >= 518 && id <= 521));
+  ticks(f, 2);
+  assert.deepEqual(at(f), [2458, 9713, 0]);
+  assert.ok(!texts(f).includes(TEXT.ROCKSLIDE));
+  // Sent away mid-stumble, they are not hurt after all.
+  const g = player(t, { at: [2458, 9713, 0] });
+  await click(g, LOC.ROCKSLIDE, [2458, 9712]);
+  for (let i = 0; i < 3 && !anims(g).includes(846); i++) step(g);
+  g.player.moveTo(new core.Location(2451, 9716, 0));
+  ticks(g, 4);
+  assert.equal(hp(g), 70);
+  assert.ok(!texts(g).includes(TEXT.ROCKSLIDE_SLIP));
 });
 
 test("the pile of rocks climbs back to the swamp's edge; the narrow cave refuses (t328-338)", async (t) => {

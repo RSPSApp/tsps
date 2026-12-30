@@ -13,6 +13,7 @@ takeThroughExits({
   "the way out of the cave": { box: true, stage: STAGE.KOFTIK, at: [2494, 9716, 0], start: click(LOC.CAVE_EXIT, [2496, 9713]) },
   "the swamp": { stage: STAGE.KOFTIK, at: [2474, 9716, 0], start: click(LOC.SWAMP, [2473, 9716]) },
   "a rockslide": { stage: STAGE.KOFTIK, at: [2458, 9713, 0], random: 0, start: click(LOC.ROCKSLIDE, [2458, 9712]) },
+  "a rockslide slipped on": { stage: STAGE.KOFTIK, at: [2458, 9713, 0], random: 0.999, start: click(LOC.ROCKSLIDE, [2458, 9712]) },
   "the rock pile": { box: true, stage: STAGE.KOFTIK, at: [2443, 9652, 0], start: click(LOC.ROCK_PILE, [2443, 9651]) },
   "the fire arrow at the guide rope": { oneAtATime: true, stage: STAGE.KOFTIK, at: [2446, 9721, 0], worn: [841], arrows: true, random: 0, start: click(LOC.GUIDE_ROPE, [2443, 9718]) },
   "the fire arrow's miss": { stage: STAGE.KOFTIK, at: [2446, 9721, 0], worn: [841], arrows: true, random: 0.999, start: click(LOC.GUIDE_ROPE, [2443, 9718]) },

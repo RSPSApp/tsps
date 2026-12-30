@@ -51,6 +51,9 @@ osrsreboxed-db#192 and #194.
   guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
   The plank on a flat rock (3231, shape 22) lies along the corridor whichever way it is crossed: rotation 0 on (2416,9689),
   (2418,9681) and (2418,9685), 1 on the other seven (t1902-3737 and seven more rev 243 recordings, 87 crossings; #8322).
+  A rockslide can be slipped on (chart low 160, high 300; Wiki: Rockslide (Underground Pass)): 3 damage, no step taken
+  (rsprox.com 8034ff95 t683-685, bc569379 t6910-6915).
+  One arrow to wrap or light needs no menu (8034ff95 t734-743, c8df92f4 t2818-2827).
   Fire arrows (Wiki: Fire arrows): every metal to dragon and amethyst (broad arrows can't be used); lit on the tinderbox or any
   fire, in the pass or out of it. Busy (varbit 12393) stays up while the wrap or light menu is open and clears
   as it is answered, closed

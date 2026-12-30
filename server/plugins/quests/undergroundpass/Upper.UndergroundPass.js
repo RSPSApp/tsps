@@ -65,7 +65,7 @@ const LOC = Object.freeze({
 });
 
 const SEQ = Object.freeze({
-  LONGCRAWL: 2796, WALK_STYLE: 839, REACH: 828, GETUP: 534, STUMBLE: 764, BOW: 426, THROW_ROPE: 775,
+  LONGCRAWL: 2796, WALK_STYLE: 839, REACH: 828, GETUP: 534, STUMBLE: 764, SLIP: 846, BOW: 426, THROW_ROPE: 775,
   ROPESWING: 751, PICKPOCKET: 881, PICKUP_FLOOR: 827, PICKUP_TABLE: 832, BLOWN: 734, STUNNED: 848, FURNACE: 899,
   // Loc animations
   PORTCULLIS_OPEN: 455, PORTCULLIS_CLOSE: 454, SPEAR_RELEASE: 459, SPRING_RELEASE: 462, SPRING_RESET: 463,
@@ -146,6 +146,7 @@ const TEXT = Object.freeze({
   LEAVE: "You leave the Underground Pass...",
   SWAMP: ["You try to cross the swamp...", "...but you are pulled below."],
   ROCKSLIDE: "You climb over the rocks.",
+  ROCKSLIDE_SLIP: "You slip and hurt yourself.",
   ROCK_PILE: ["You climb up the rocks and into a dark tunnel...", "...you surface by the swamp, covered in muck."],
   NARROW_CAVE: "It looks dark and narrow in there. It's probably best if you don't go in.",
   CLOTH_PROMPT: (free) => `You find some cloth. How much would you like to take? (0 - ${free})`,
@@ -422,8 +423,22 @@ function createHandlers(api, common) {
     ]);
   }
 
-  /** Over to the tile mirrored through the rocks, in one exact move (t260-262). */
+  /**
+   * Over to the tile mirrored through the rocks, in one exact move (t260-262). Wiki (Rockslide (Underground Pass)): the
+   * Agility chart 160-300. A slip (rsprox.com 8034ff95 t683-685; bc569379 t6910-6915): the stumble, and next tick 3 damage
+   * where they stand.
+   */
   function climbRockslide(player, object) {
+    if (Math.random() >= chartChance(level(player, Skill.AGILITY), 160, 300)) {
+      return run(player, [
+        { anim: SEQ.SLIP },
+        { sound: SFX.STUMBLE, loops: 5 },
+        { wait: 1 },
+        { msg: TEXT.ROCKSLIDE_SLIP },
+        { say: TEXT.OUCH },
+        { run: () => hurt(player, 3) },
+      ]);
+    }
     const at = object.getLocation();
     const to = mirror(player, [at.getX(), at.getY()]);
     run(player, [

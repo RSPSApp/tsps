@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Giant Dwarf",
-  "note": "2026-12-27, branch fix/giant-dwarf-rsprox-parity: the talks have the recorded chat heads for the lines the nine recordings show, by speaker, words and rows; of the companies only the Blue Opal's and the Yellow Fortune's are recorded. Verified by server/tests/giant-dwarf-recorded.test.cjs against a list of its own. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/plugins/quests/giantdwarf/ChatHeads.GiantDwarf.js"
-  ]
-}

@@ -1,0 +1,51 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-30, The Giant Dwarf: the completion scroll has the dwarf at zoom 400 on 74,128, the seven recorded lines and jingle 152 for 6,325 ms (rsprox.com 598f5cc8 t9076). Verified by server/tests/giant-dwarf-recorded.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GiantDwarf.Quest.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-30"
+        },
+        "notes": "Taking the minutes precedes completion by one tick. The dwarf, reward lines and jingle follow 598f5cc8 t9076.",
+        "removeUncovered": [
+          "Not built: the scroll's item (the dwarf, 5054, at zoom 400 on 74,128), its seven lines, and jingle 152 for 6,325 ms in place of ours (598f5cc8 t9076).",
+          "Not built: the fade before the minutes and the tick between them and the scroll (t9071-t9076)."
+        ],
+        "uncovered": [],
+        "rsprox": [
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The minutes (t9075), and a tick later the experience, The Consortium unlocked, jingle 152 for 6,325 ms and the scroll: the dwarf (5054) at zoom 400 on 74,128 and its seven lines (t9076)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=9060&to=9085"
+          },
+          {
+            "id": "rsprox.com:8017ab2242fd47ef8478bff7deebbb86",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same ending (t3992-t3997) with the short completion box."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8017ab2242fd47ef8478bff7deebbb86/?from=3985&to=4005"
+          }
+        ]
+      }
+    ]
+  }
+}

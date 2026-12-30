@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Giant Dwarf",
-  "note": "2026-12-27, branch fix/giant-dwarf-rsprox-parity: the completion scroll has the dwarf at zoom 400 on 74,128, the seven recorded lines and jingle 152 for 6,325 ms (rsprox.com 598f5cc8 t9076). Verified by server/tests/giant-dwarf-recorded.test.cjs. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/plugins/quests/quests/GiantDwarf.Quest.js"
-  ]
-}

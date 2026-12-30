@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Giant Dwarf",
-  "note": "2026-12-27, branch fix/giant-dwarf-rsprox-parity: Dromund walks round his tables in 22 ticks, as in all nine recordings (rsprox.com 8017ab22 t1394-t1493), and a boot is taken while he does not see it, in place of an even chance. What he sees is inferred from nineteen recorded attempts, one of them spotted (7328ec50 t12757). Verified by server/tests/giant-dwarf-dromund.test.cjs. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/plugins/quests/giantdwarf/Dromund.GiantDwarf.js",
-    "server/tests/giant-dwarf-dromund.test.cjs"
-  ]
-}

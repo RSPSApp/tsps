@@ -723,6 +723,7 @@ export class ClientConnection {
   /** Packets received since this player's last turn (see IMMEDIATE_PACKETS). */
   private turnPackets: ClientMessages = [];
   private readonly queuedQuestions = new WeakMap<ClientMessages[number], { serial: number; plainItem: boolean }>();
+  private readonly queuedAmounts = new WeakMap<ClientMessages[number], ReturnType<Player["getEnteredAmountAction"]>>();
   /** The mount a queued interface click was made on: by its turn, the same group can be open anew. */
   private readonly queuedMounts = new WeakMap<ClientMessages[number], SubInterfaceMount | null>();
   /**
@@ -1011,6 +1012,7 @@ export class ClientConnection {
           const mounts = this.player.getPacketSender().getOpenSubInterfaces();
           this.queuedMounts.set(packet, mounts.find((mount) => mount.groupId === group) ?? null);
         }
+        if (packet.type === "dialogue_amount") this.queuedAmounts.set(packet, this.player.getEnteredAmountAction());
         this.turnPackets.push(packet);
         continue;
       }
@@ -1029,8 +1031,9 @@ export class ClientConnection {
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
-        // "player:input" { player, packet, clickedMount, handled }: every packet of a player in the world, before anything acts on it.
-        const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet), handled: false };
+        // "player:input" carries the original window or amount action before a queued reply is consumed.
+        const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet),
+          clickedAmount: this.queuedAmounts.get(packet), handled: false };
         PluginManager.emitCustomEvent("player:input", input);
         if (input.handled) continue;
       }

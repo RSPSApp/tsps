@@ -67,6 +67,24 @@ test("Giant Dwarf active with the rusty axe: Thurgo is yielded to the repair tal
   assert.ok(!lines.some((line) => line.includes("THAT was good pie")), JSON.stringify(lines));
 });
 
+test("restored axe owned on the ground: the sword request still resumes", async (t) => {
+  const f = h.actor(t, {
+    at: [TILE[0], TILE[1] - 1, 0], stage: 0,
+    attributes: {
+      "quest.the_knights_sword.stage": GAVE_PIE_STAGE,
+      "quest.giant_dwarf.stage": 20,
+      "quest.giant_dwarf.pie": 0,
+      "quest.giant_dwarf.axe-repaired": true,
+    },
+  });
+  const npc = h.spawn(f, THURGO, TILE);
+  f.player.getInventory().add(new h.core.Item(5059, 1), false);
+  await h.dispatch(f, { type: "inventory_action", widgetId: 149 << 16, itemId: 5059, slot: f.player.getInventory().getSlotForItemId(5059), option: "Drop", optionIndex: 5 });
+  assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === 5059).length, 1, "axe owned on the ground");
+  const lines = await h.converse(f, () => h.talk(f, npc));
+  assert.ok(lines.some((line) => line.includes("THAT was good pie")), JSON.stringify(lines));
+});
+
 test("control: Giant Dwarf not done sends the player to Reldo", async (t) => {
   const { f } = await startQuest(t, {});
   assert.equal(f.player.getAttribute("quest.the_knights_sword.stage"), FIND_RELDO);

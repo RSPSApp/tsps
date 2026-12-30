@@ -2,6 +2,7 @@
 module.exports = function registerKnightsSwordQuest(api) {
   const { Skill, Equipment, Location, GameObject, ObjectManager, Animation, CountdownTask, TaskManager, World, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, NpcDialogue, Item, ItemOnGroundManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const SQUIRE_NPC_ID = NpcIdentifiers.SQUIRE_14;
   const THURGO_NPC_ID = NpcIdentifiers.THURGO;
@@ -389,7 +390,7 @@ module.exports = function registerKnightsSwordQuest(api) {
     const repaired = player.getAttribute("quest.giant_dwarf.axe-repaired") === true
       || player.getAttribute("quest.giant_dwarf.fixed-axe") === true;
     if (!repaired) return false;
-    const ownsAxe = [...GIANT_DWARF_AXE_ITEM_IDS].some((itemId) => api.core.Bank.owns(player, itemId));
+    const ownsAxe = [...GIANT_DWARF_AXE_ITEM_IDS].some((itemId) => ownsAnywhere(api, player, itemId));
     const modelBit = (Number(player.getAttribute("quest.giant_dwarf.model")) || 0) & 4;
     return !ownsAxe && !modelBit;
   }

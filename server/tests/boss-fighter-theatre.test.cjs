@@ -162,6 +162,44 @@ test("a member goes in after its leader only when the raid is of the mode it joi
   }
 });
 
+test("started in a party that is there already, it goes by its own leader's raid, not by what the chat still tells of others", async (t) => {
+  const [Parties, Raid, Lobby] = ["Parties", "RaidState", "Lobby"].map((file) => require(`../plugins/minigames/tob/${file}.TheatreOfBlood`));
+  for (const mode of ["normal", "entry"]) {
+    const [stranger, leader, other] = [await scenario(t, { at: BOARD }), await scenario(t, { at: BOARD }), await scenario(t, { at: BOARD })];
+    const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });
+    const say = (who, of) => bot.player.sendMessage(`${Shared.partyDisplayName(who.player)} has entered the Theatre of Blood ${Shared.MODES[of].tag}. Step inside to join him...`);
+    const party = Parties.create(leader.player);
+    // The client keeps what it is sent from its first look on.
+    bot.sdk.client.read.getChat();
+    bot.sdk.client.read.getWidgetText(boss.theatre.party.names);
+    for (const { player } of [other, bot]) {
+      party.apply(player);
+      party.accept(player);
+    }
+    for (const { player } of [leader, other, bot]) Lobby.refreshHud(player);
+    // What the raids before this one said, its leader's own and another's, each of the mode this one is not.
+    for (const who of [leader, stranger]) say(who, mode === "normal" ? "entry" : "normal");
+    party.mode = mode;
+    await bot.ticks(20);
+    let raid = null;
+    let ticks = 0;
+    const run = await bot.runScript("boss_fighter", fighter(3), { maxTicks: 120, until: () => {
+      if (++ticks === 20) {
+        assert.equal(Shared.inTheatre(bot.player.getLocation()), false, "nobody goes ahead of the leader");
+        raid = Raid.begin(leader.player);
+        raid.enter(leader.player);
+      }
+      return Shared.inTheatre(bot.player.getLocation());
+    } });
+    assert.ok(raid, `it waits for its leader: ${run.logs.join(", ")}`);
+    const wentIn = Shared.inTheatre(bot.player.getLocation());
+    raid.dispose();
+    for (const s of [stranger, leader, other, bot]) s.leaveWorld();
+    assert.equal(wentIn, mode === "normal", mode);
+    if (!wentIn) assert.ok(run.logs.some((line) => line.includes("another mode")), run.logs.join(", "));
+  }
+});
+
 /** A player at the end of a raid with this in their chest, `full` when neither bank nor bag takes any. */
 async function inVault(t, { full }) {
   const [Raid, Parties, Rewards] = ["RaidState", "Parties", "Rewards"].map((file) => require(`../plugins/minigames/tob/${file}.TheatreOfBlood`));

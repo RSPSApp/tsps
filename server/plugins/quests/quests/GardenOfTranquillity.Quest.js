@@ -413,6 +413,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const RETAKE_LINE = "Well, if you think it will do any good ... here goes then-";
   const WISE_OLD_MAN_VARIANT = "talking-to-the-wise-old-man";
   const RING_STORY_LINE = "Charos rose to power under the rule of Lord Drakan";
+  // Heads on the recorded gardener routes. Use a line prefix so leaving and
+  // re-entering a menu cannot advance an expression counter.
+  const QUESTION = 554, HAPPY = 567, PLEASED = 569, SURPRISED = 574;
+  const NEUTRAL = 588, THOUGHTFUL = 590, SAD = 612, TEARFUL = 613, ANGRY = 614, FURIOUS = 617;
   const CALM = 589, NEAR_TEARS = 598, DEFAULT_EXPRESSION = 591, DISTRESSED = 596;
   const ASK_VERDICT = 555, EVIL = 592, CONGRATULATIONS = 568;
 
@@ -1411,7 +1415,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       const own = Gardeners.menu(name)[0].options.find((entry) => entry.text === option);
       if (!own) return;
       // The advice returns to the menu, as the Farming talk does: here the quest's menu, with its own options.
-      const variant = option === Gardeners.ADVICE ? choice.pages.find((entry) => entry?.page === PAGE)?.variants?.[0] : null;
+      const variant = option === Gardeners.ADVICE ? gardenerTalkVariant(player, npcId) : null;
       if (variant && startTranscript(api, player, npcId, PAGE, variant, (raw) => {
         const menu = (variant === ELSTAN_LATER ? elstanLaterMenu(raw) : raw).find((step) => (step?.options ?? []).some((entry) => entry?.text === Gardeners.ADVICE));
         // The tip ends with a jump to the gardener page's first menu; here that menu is the quest's.
@@ -1431,10 +1435,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (npcId === BERNALD_NPC_ID && text.includes("i accept the deal")) {
       if (vget(player, VARBIT_BERNALD) === 0) vset(player, VARBIT_BERNALD, 1);
-      return;
-    }
-    if (npcId === ALAIN_NPC_ID && text.includes("nothing you can suggest")) {
-      if (vget(player, VARBIT_BERNALD) === 2) vset(player, VARBIT_BERNALD, 3);
       return;
     }
     if (npcId === ELSTAN_NPC_ID && text.includes("grow you some marigolds")) {
@@ -1518,8 +1518,50 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   /** Roald's last line of the Charm branch: its continue starts the finale (recording tick 7831). */
   const ROALD_LEAD_ON = "Now that's a different matter. Lead on, peasant";
 
+  const gardenHeads = new Map([
+    [LYRA_NPC_ID, [
+      ["That's a deal - I'll grow", NEUTRAL], ["Speak to me when they are fully grown", THOUGHTFUL],
+    ]],
+    [KRAGEN_NPC_ID, [
+      ["Do you have any snowdrop", QUESTION], ["No I don't, as it happens", ANGRY],
+      ["You seem to be a little", NEUTRAL], ["Oh, you think so", ANGRY],
+      ["I don't like to see", NEUTRAL], ["I must say, you don't", CALM],
+      ["So what ails you", NEUTRAL], ["All these people", SAD],
+      ["Well, is there anything", NEUTRAL], ["Oh, that's very kind", PLEASED],
+      ["So what can I do", NEUTRAL], ["I'd like just for once", THOUGHTFUL],
+      ["How about some potatoes", NEUTRAL], ["Nah, there's a whole", THOUGHTFUL],
+      ["Cabbages? Sounds good", CALM], ["Oh, in one of these", THOUGHTFUL],
+      ["That's a deal - I'll let", CONGRATULATIONS],
+    ]],
+    [DANTAERA_NPC_ID, [
+      ["Do so with my blessing", THOUGHTFUL], ["Here is the shoot", SAD],
+    ]],
+    [BROTHER_ALTHRIC_NPC_ID, [
+      ["Nonsense, you reek", FURIOUS], ["Are you messing about", ANGRY],
+      ["Er ... no", EVIL], ["Ah, I sense", DEFAULT_EXPRESSION],
+      ["I threw it down", NEUTRAL], ["That is good", DEFAULT_EXPRESSION],
+      ["I hope I haven't", NEUTRAL], ["Oh no, I definitely", EVIL],
+    ]],
+    [BERNALD_NPC_ID, [
+      ["I accept the deal", NEUTRAL], ["Oh thank you", CONGRATULATIONS],
+      ["My vines are cured", PLEASED], ["Yes, here you go", NEUTRAL],
+    ]],
+    [ALAIN_NPC_ID, [
+      ["I need to ask you about strong", NEUTRAL], ["Well, you have come", THOUGHTFUL],
+      ["Bernald up in Burthorpe", THOUGHTFUL], ["Ah, so is this", QUESTION],
+      ["The very one", NEUTRAL], ["I'm afraid that my researches", TEARFUL],
+      ["Er, I did have", EVIL], ["I see. Well, if it involves", THOUGHTFUL],
+      ["Are you sure there's nothing", NEUTRAL], ["Well...", NEUTRAL],
+      ["There is one thing", DEFAULT_EXPRESSION], ["Do you mean the rune", NEUTRAL],
+      ["You know of that?!?", SURPRISED], ["Thank you Alain", HAPPY],
+    ]],
+  ]);
+
   function handleDialogueLine(event) {
     event.text = fillPlaceholders(event.player, event.text);
+    if (event.npcId === LYRA_NPC_ID) event.text = event.text.replace(" \u2013 ", " - ");
+    const head = gardenHeads.get(event.npcId)?.find(([prefix]) => event.text.startsWith(prefix));
+    if (head) event.expression = head[1];
     // The Wiki writes some of her lines as "Ellamaria:"; live's name label is always "Queen Ellamaria" (e.g. tick 6880).
     if (event.step?.speaker === "Ellamaria") event.speakerName = "Queen Ellamaria";
     // The Wiki writes the Queen's "One suggests you learn a little patience" outside its conditions; live says it only
@@ -1528,6 +1570,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (String(event.text).startsWith(PATIENCE_LINE) && unfinishedPatches(event.player).length === 0 && statuesPlaced(event.player)) {
       event.skip = true;
       return;
+    }
+    if (event.npcId === ALAIN_NPC_ID && event.text.startsWith("You know of that?!?")) {
+      event.before = () => {
+        if (!event.player.isLeavingWorld?.() && gardenStep(event.player, VARBIT_BERNALD, 5) === 2) vset(event.player, VARBIT_BERNALD, 3);
+      };
     }
     // The permission changes on Dantaera's blessing, after the player asks again.
     if (event.npcId === DANTAERA_NPC_ID && event.text.startsWith("Do so with my blessing")) {
@@ -1800,6 +1847,19 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
 
+    if (option === "talk-to" && npcId === BERNALD_NPC_ID && stage(player) >= STAGE_BUILDING) {
+      if (player.isLeavingWorld?.()) {
+        event.handled = true;
+        return;
+      }
+      const variant = selectVariant(event);
+      if (variant) {
+        event.handled = true;
+        talks.play(player, npcId, variant, npc, { garden: true });
+      }
+      return;
+    }
+
     if (option === "talk-to" && WISE_OLD_MAN_NPC_IDS.has(npcId) && stage(player) < STAGE_BUILDING) {
       const variant = selectVariant(event);
       if (variant && talks.play(player, npcId, variant, npc, { diplomacy: true })) event.handled = true;
@@ -1841,7 +1901,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     event.handled = true;
     interaction.delete(player);
     refreshGrowth(player);
-    if (npcId === DANTAERA_NPC_ID) {
+    if (npcId !== ELSTAN_NPC_ID) {
       talks.play(player, npcId, variant, npc, { garden: true });
       return;
     }

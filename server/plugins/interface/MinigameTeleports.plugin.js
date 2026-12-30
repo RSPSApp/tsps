@@ -16,6 +16,7 @@ const { startHomeTeleport, dateMinutes, BUSY_VARBIT } = require("../combat/HomeT
 
 const SPELL_NAME = "minigame teleport";
 const MINIGAMES_INTERFACE = 951;
+const MAIN_MODAL = (161 << 16) | 16;
 const GROUPING_INTERFACE = 76;
 const GROUPING_TELEPORT_CHILD = 32;
 const GROUPING_ACTIVITY_ENUM = 848;
@@ -193,8 +194,8 @@ function abandonAllPits() {
   for (const player of pitSessions.keys()) abandonPit({ player });
 }
 
-function warningMovementUnchanged(player, session) {
-  if (session.blockGeneration === undefined) return true;
+// The first choice and both boat warnings belong to the same attempt.
+function pitMovementUnchanged(player, session) {
   const movement = player.getMovementQueue();
   return player.getForceMovement() == null && !player.isLocked() && !movement.isMovementBlocked()
     && movement.getBlockMovementGeneration() === session.blockGeneration;
@@ -208,9 +209,22 @@ function checkPit({ player }) {
       && sender.getInterruptibleInterfaceOpens() === session.opens
       && sender.getSubInterfaceAt(CHATBOX_TARGET) === session.mount
       && player.getTeleportSerial() === session.serial && player.getHitpoints() > 0
-      && ownsBusy(player, session) && warningMovementUnchanged(player, session)) return true;
+      && ownsBusy(player, session) && pitMovementUnchanged(player, session)) return true;
   abandonPit({ player });
   return false;
+}
+
+// Dialogue packets reach the shared prompt handler before interface button listeners.
+// Only intercept replies addressed to the pit's own current chatbox.
+function checkPitReply(event) {
+  const { player, packet, clickedMount } = event;
+  const session = pitSessions.get(player);
+  if (!session || clickedMount === undefined || clickedMount === session.mount) return;
+  const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
+    : packet.type === "widget_action" ? packet.groupId : -1;
+  const sender = player.getPacketSender();
+  if (group === session.group && sender.getChatboxOwner() === session
+      && sender.getSubInterfaceAt(CHATBOX_TARGET) === session.mount) event.handled = true;
 }
 
 function trackPit(player, session) {
@@ -233,7 +247,7 @@ function takePit(player, session) {
 function choosePit(player, minigame) {
   const sender = player.getPacketSender();
   sender.sendVarbit(BUSY_VARBIT, 1);
-  const session = { writes: sender.getBusyWrites() };
+  const session = { writes: sender.getBusyWrites(), blockGeneration: player.getMovementQueue().getBlockMovementGeneration() };
   pitSessions.set(player, session);
   const options = minigame.choices.flatMap(choice => [
     choice.option,
@@ -271,11 +285,7 @@ function teleportTo(player, x, y, { minigameName, session }) {
   };
   const guard = session && {
     owner: session,
-    shown: () => {
-      // A movement-only hold can start and finish between warning replies.
-      session.blockGeneration ??= player.getMovementQueue().getBlockMovementGeneration();
-      trackPit(player, session);
-    },
+    shown: () => trackPit(player, session),
     beforeAnswer: () => takePit(player, session),
   };
   core.TeleportHandler.confirm(player, destination, () => {
@@ -307,6 +317,8 @@ function chooseMinigame(event) {
   const { player } = event;
   // The list is picked from while it is open. Its own window counts as busy, so it closes before the checks.
   if (!grouping && player.getInterfaceId() !== MINIGAMES_INTERFACE) return;
+  if (!grouping && event.clickedMount !== undefined
+      && event.clickedMount !== (player.getPacketSender().getSubInterfaceAt(MAIN_MODAL) ?? null)) return;
   if (grouping && !canStartTeleport(player)) return;
   player.getPacketSender().sendInterfaceRemoval();
   if (!grouping && !canStartTeleport(player)) return;
@@ -351,6 +363,7 @@ module.exports = {
     api.persistAttribute(LAST_MINIGAME_TELEPORT_ATTRIBUTE);
     api.onInterfaceActionClick(castMinigameTeleport);
     api.onInterfaceActionClick(chooseMinigame);
+    api.onCustomEvent("player:input", checkPitReply);
     api.onCustomEvent("interface:closed", minigamesClosed);
     api.onCustomEvent("interface:opened", checkPit);
     api.onPlayerProcess(processPit);

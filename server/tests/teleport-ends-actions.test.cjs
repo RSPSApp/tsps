@@ -785,6 +785,68 @@ async function pitWarning(t, { grouping, box, bot } = {}) {
 }
 
 const continueBox = { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 };
+
+for (const stage of ["list", "choice", "box", "options"]) {
+  test(`Rat Pits queued reply cannot use a reopened ${stage}`, async t => {
+    const f = await openPit(t, { atSea: true }), sender = f.p.getPacketSender();
+    const list = { type: "widget_action", widgetId: (951 << 16) | 11, groupId: 951, childId: 11, buttonNum: 1 };
+    async function reopen() {
+      sender.sendInterfaceRemoval();
+      await cast(f, "Minigame Teleport");
+      if (stage === "list") return;
+      await send(f, { ...list });
+      if (stage === "choice") return;
+      await send(f, pitReply());
+      if (stage === "options") await boatQuestion(f);
+    }
+    const mount = () => sender.getSubInterfaceAt(stage === "list" ? (161 << 16) | 16 : (162 << 16) | 568);
+    const reply = () => stage === "list" ? { ...list } : stage === "box" ? { ...continueBox } : pitReply();
+    await reopen();
+    const first = mount();
+    assert.equal(first.groupId, stage === "list" ? 951 : stage === "box" ? 229 : 219);
+    const queued = new ClientConnection(f.p.getSession().getChannel());
+    queued.player = f.p;
+    await queued.dispatch([reply()]);
+    await reopen();
+    const replacement = mount();
+    assert.notEqual(first, replacement);
+    assert.equal(first.groupId, replacement.groupId);
+    queued.processTurnPackets();
+    assert.equal(mount(), replacement);
+    assert.equal(sender.getVarbit(12393), 1);
+    assert.equal(sender.getVarbit(16620), 0);
+    if (stage === "list") await send(f, { ...list });
+    if (stage === "list" || stage === "choice") await send(f, pitReply());
+    if (stage !== "options") await boatQuestion(f);
+    await send(f, pitReply());
+    for (let i = 0; i < 27; i++) tick();
+    assert.equal(f.p.getLocation().getX(), 2565);
+    assert.ok(f.p.getAttribute("minigame-teleport:last-minute"));
+  });
+}
+
+test("Rat Pits choice expires during an obstacle without a busy write", async t => {
+  const f = await openPit(t);
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  runner.run({ player: f.p }, [{ wait: 6 }], { busyVarbit: false });
+  for (let i = 0; i < 6; i++) {
+    assert.ok(f.p.getMovementQueue().isMovementBlocked());
+    tick();
+  }
+  assert.ok(!runner.isBusy(f.p));
+  await send(f, pitReply());
+  noPitCast(f);
+  assert.equal(f.p.getPacketSender().getVarbit(12393), 0);
+});
+
+test("Rat Pits retires the choice on a processed logout", async t => {
+  const f = await openPit(t);
+  f.p.requestLogout();
+  tick();
+  assert.ok(!f.p.isRegistered());
+  assert.equal(f.p.getPacketSender().getVarbit(12393), 0);
+});
+
 for (const grouping of [false, true]) for (const box of [true, false]) {
   for (const exit of ["Escape", "walk"]) {
     test(`Rat Pits at sea via ${grouping ? "Grouping" : "list"}: ${exit} on ${box ? "box" : "options"}`, async t => {

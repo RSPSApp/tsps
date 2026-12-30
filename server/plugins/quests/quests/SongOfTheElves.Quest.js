@@ -286,6 +286,7 @@ module.exports = function registerSongOfTheElves(api) {
     "Martha Rehnison": ["Martha Rehnison", "standard-dialogue-after-song-of-the-elves"],
     "Ted Rehnison": ["Ted Rehnison", "standard-dialogue-after-song-of-the-elves"],
     "Milli Rehnison": ["Milli Rehnison", "standard-dialogue-after-song-of-the-elves"],
+    Jethick: ["Jethick", "standard-dialogue-after-getting-rid-of-the-mourners-during-song-of-the-elves"],
   };
   const PLAGUE_CITY_KEY = "plague_city";
   const REQUIRED_QUESTS = [
@@ -789,19 +790,24 @@ module.exports = function registerSongOfTheElves(api) {
     const record = event.pages?.find((candidate) => candidate.page === page);
     return record?.variants?.includes(variant) ? { page, variant } : null;
   }
+  /** Jethick's town-square form in West Ardougne (5312 resolves to it while he is in town);
+   * the Rehnison basement spawn (3983 -> 8806) keeps the resistance talks. */
+  const JETHICK_TOWN_FORM = 8974;
+  const JETHICK_MOURNERS_VARIANT = "standard-dialogue-after-getting-rid-of-the-mourners-during-song-of-the-elves";
+
   /**
-   * Jethick (Lletya), back after the insurrection chapters when the mourners have been
-   * driven out, greets the player as a friend (Wiki: Transcript:Jethick). His resolved pages do not
-   * carry his own page at those chapters, so Talk-to starts it exactly; before that,
-   * Plague City's and this quest's resistance talks own him.
+   * Jethick back in West Ardougne after the insurrection chapters, when the mourners have
+   * been driven out, greets the player as a friend (Wiki: Transcript:Jethick). Plague City's
+   * selector answers before this quest's for him, so Talk-to in town starts his variant
+   * exactly; the basement form and earlier chapters keep their own talks.
    */
   function talkJethick(event) {
     const { player, npc, npcId } = event;
-    if (!player || currentChapter(player) < 4) return false;
+    if (!player || npcId !== JETHICK_TOWN_FORM || currentChapter(player) < 4) return false;
     event.handled = true;
     const request = {
       player, npc, npcId,
-      variant: { page: "Jethick", variant: "standard-dialogue-after-getting-rid-of-the-mourners-during-song-of-the-elves" },
+      variant: { page: "Jethick", variant: JETHICK_MOURNERS_VARIANT },
       exact: true, handled: false,
     };
     api.emitCustomEvent("npc-dialogue:start", request);
@@ -812,6 +818,12 @@ module.exports = function registerSongOfTheElves(api) {
     const player = event?.player;
     if (!player) return null;
     if (quest.isComplete(player)) return postQuestVariant(event);
+    // Jethick back in West Ardougne after the insurrection chapters (his town form is
+    // hidden while he is with the resistance): the mourners-gone greeting.
+    if (event.npcId === JETHICK_TOWN_FORM && currentChapter(player) >= 4) {
+      const record = event.pages?.find((entry) => entry.page === "Jethick");
+      if (record?.variants?.includes(JETHICK_MOURNERS_VARIANT)) return { page: "Jethick", variant: JETHICK_MOURNERS_VARIANT };
+    }
     const page = event.pages?.find((entry) => entry.page === PAGE);
     if (!page) return null;
     const value = quest.getStage(player);

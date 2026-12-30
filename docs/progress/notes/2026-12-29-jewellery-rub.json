@@ -1,0 +1,168 @@
+{
+  "item": "World, NPCs & transport/Jewellery teleports",
+  "note": "2026-12-29, branch fix/jewellery-teleports-part2-rsprox-parity: Filter Rub for the Games necklace, dueling ring, Skills necklace, Combat bracelet, Burning amulet and Necklace of passage. Restore the Skills and worn Burning lines. See server/tests/jewellery-rub.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e5579b81dc9c42dcace916ba2d46b71b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-18",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t134 Games necklace: Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:6fc84458df884a7280e476c905a52600",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-12",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1090 Ring of dueling: Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:a79a51ca2e3140cba24fc316d0111fa0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 488",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3574 Combat bracelet: Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:68af9cfd89fc42c7ba5ec91a8eedd215",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-16",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5661 Skills necklace: Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:b63de824bdba4e69aa92d65753388aa8",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-16",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2523 Necklace of passage: Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:0cffd1b3362e477d906fe8059a8d80c9",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-19",
+            "worldActivity": "normal world 360",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t583 Worn Burning amulet: Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:2accb152c3ca4aa790b0de6fe549beb4",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-17",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t11959 Amulet of glory: Rub on game."
+            ]
+          },
+          {
+            "id": "rsprox.com:02646c005d254b3ba650b375fdf91414",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t816-817 Burning amulet inventory Rub on spam twice."
+            ]
+          },
+          {
+            "id": "rsprox.com:20701bc428934ee7a66c98e274392245",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-03",
+            "worldActivity": "normal world 517",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t10885 Combat bracelet Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:93b45650154d459f83979ef3dd482ad3",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-23",
+            "worldActivity": "normal world 504",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t9003 Games necklace Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:8b566fbda2a64ab680d86e137882d87a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t13125 Necklace of passage Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:7191545859fa4dacba9085addaf61e26",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 489",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12477 Ring of dueling Rub on spam."
+            ]
+          },
+          {
+            "id": "rsprox.com:af6f022e600e45218f7a71cc749a6640",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-04",
+            "worldActivity": "normal world 518",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t11828 Amulet of glory Rub on game."
+            ]
+          },
+          {
+            "id": "rsprox.com:8a54f86615a24bcf81fb50b5c166d7af",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-13",
+            "worldActivity": "normal world 441",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t23036 Skills necklace inventory Rub on spam."
+            ]
+          }
+        ],
+        "notes": "Inventory submenu Rub is filtered for six families, as is worn Burning. Glory stays on game. Applying the same channel on plain Rub is inferred."
+      }
+    ]
+  }
+}

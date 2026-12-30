@@ -711,7 +711,7 @@
   },
   "queries_tileBlocked": {
     "signature": "sdk.client.queries.tileBlocked(handle, tile)",
-    "description": "Whether a tile is blocked for the player (walls, objects; its instance's own map).",
+    "description": "Whether a tile is blocked for the player (walls, objects; its scene's map with the objects it was sent).",
     "section": "queries"
   },
   "queries_unmetRequirements": {
@@ -1011,7 +1011,7 @@
   },
   "read_getNearbyNpcs": {
     "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS, ships = false } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's).",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one), animation and graphics (the last few drawn on it: id, tick, slot). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's).",
     "section": "read"
   },
   "read_getNearbyPlayers": {

@@ -23,16 +23,16 @@ function factsOf({ core, bounds, exit, entrance, wait }) {
     animations: { 2652: { style: "ranged", landsAfter: JAD_TELL_TICKS, watched: true, flick: true }, 2656: { style: "magic", landsAfter: JAD_TELL_TICKS, watched: true, flick: true } },
     horde: {
       // In the order to kill them: what drains prayer, then what shoots, what heals, and the slow one everybody prays against. `close`: what
-      // it does to a player beside it instead. `blows`: the animations of its turns, `every` so many ticks.
+      // it does to a player beside it instead. `blows`: the animations of its turns.
       monsters: {
-        ...kind([N.TZ_KIH_3, N.TZ_KIH_4], { order: 1, uses: "melee", blows: [2621], every: 4 }),
-        ...kind([N.TZ_KEK_3, N.TZ_KEK_4], { order: 2, uses: "melee", blows: [2625], every: 4 }),
-        ...kind([N.TZ_KEK_5], { order: 2, uses: "melee", blows: [2625], every: 4 }),
-        ...kind([N.TOK_XIL_4, N.TOK_XIL_5], { order: 3, uses: "ranged", close: "melee", blows: [2628, 2633], every: 4 }),
-        ...kind([N.YT_MEJKOT, N.YT_MEJKOT_2], { order: 4, uses: "melee", blows: [2637, 2639], every: 4 }),
-        ...kind([N.KET_ZEK, N.KET_ZEK_2], { order: 5, uses: "magic", close: "melee", blows: [2644, 2647], every: 4 }),
+        ...kind([N.TZ_KIH_3, N.TZ_KIH_4], { order: 1, uses: "melee", blows: [2621] }),
+        ...kind([N.TZ_KEK_3, N.TZ_KEK_4], { order: 2, uses: "melee", blows: [2625] }),
+        ...kind([N.TZ_KEK_5], { order: 2, uses: "melee", blows: [2625] }),
+        ...kind([N.TOK_XIL_4, N.TOK_XIL_5], { order: 3, uses: "ranged", close: "melee", blows: [2628, 2633] }),
+        ...kind([N.YT_MEJKOT, N.YT_MEJKOT_2], { order: 4, uses: "melee", blows: [2637, 2639] }),
+        ...kind([N.KET_ZEK, N.KET_ZEK_2], { order: 5, uses: "magic", close: "melee", blows: [2644, 2647] }),
         // His healers: one blow each draws them off him.
-        ...kind([N.YT_HURKOT], { order: 0, uses: "melee", draw: true, blows: [2637, 2639], every: 4 }),
+        ...kind([N.YT_HURKOT], { order: 0, uses: "melee", draw: true, blows: [2637, 2639] }),
         ...kind([N.TZTOK_JAD], { order: 6, uses: "magic", close: "melee", last: true }),
       },
     },

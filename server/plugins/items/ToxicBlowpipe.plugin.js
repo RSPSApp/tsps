@@ -772,6 +772,11 @@ function maybeConsumeScale(player, blowpipeItem) {
   return false;
 }
 
+/** How much of its special's damage heals the shooter: the special's own record (ToxicBlowpipe.SpecialAttack.js). */
+function healRatio(player) {
+  return Number(player.getCombatSpecial?.()?.getMetadata?.()?.healRatio ?? 0.5);
+}
+
 function combatMethod(special) {
   if (methods.has(special))
     return methods.get(special);
@@ -865,7 +870,7 @@ function combatMethod(special) {
       if (!this.special) {
         return;
       }
-      const heal = Math.floor(totalDamage * 0.5);
+      const heal = Math.floor(totalDamage * healRatio(player));
       if (heal <= 0) {
         return;
       }

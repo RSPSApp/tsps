@@ -59,6 +59,8 @@ const COLUMNS = ["from", "to", "menu", "id", ...Object.values(FIELDS)];
 const PLAYER_HOUSE = "[1858,7051,0]";
 const throughHouse = (from, to) => [from, to].some((end) => JSON.stringify(end) === PLAYER_HOUSE);
 const VARBIT_NEEDS = /^\d+[=&<>]\d+(;\d+[=&<>]\d+)*$/;
+const SKILL = "(Attack|Strength|Defence|Ranged|Prayer|Magic|Runecraft|Hitpoints|Crafting|Mining|Smithing|Fishing|Cooking|Firemaking|Woodcutting|Agility|Herblore|Thieving|Fletching|Slayer|Farming|Construction|Hunter|Sailing)";
+const SKILL_NEEDS = new RegExp(`^[1-9]\\d? ${SKILL}(;[1-9]\\d? ${SKILL})*$`);
 
 // Teleports that start anywhere and are cast, not clicked on the map: the standard, Ancient, Lunar and Arceuus spells and the home
 // teleports. Each row is a destination with what the cast needs (runes, level, quests, the spellbook's varbit) and the highest
@@ -277,7 +279,8 @@ function addedRow(transports, correction, seen, validTile, itemGroups) {
       || typeof correction.menu !== "string" || !correction.menu.trim()
       || !Number.isInteger(correction.id)
       || !Number.isInteger(added?.ticks) || added.ticks < 1
-      || !names.every((name) => name === "ticks" || (["items", "quests", "varbits", "varps", "info"].includes(name) && typeof added[name] === "string" && added[name].trim()))
+      || !names.every((name) => name === "ticks" || (["skills", "items", "quests", "varbits", "varps", "info"].includes(name) && typeof added[name] === "string" && added[name].trim()))
+      || (added.skills !== undefined && !SKILL_NEEDS.test(added.skills))
       || [added.varbits, added.varps].some((need) => need !== undefined && !VARBIT_NEEDS.test(need))) {
     throw new Error("Malformed transport correction");
   }

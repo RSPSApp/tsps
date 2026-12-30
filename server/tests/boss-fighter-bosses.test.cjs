@@ -2,6 +2,8 @@
 //
 // Every boss of the boss_fighter script against the bar it has to clear (docs/bot-coverage.json): the kit the default
 // plan gives an expert wins at least 8 of 10 seeded fights with the real boss, in and out alive.
+const path = require("node:path");
+const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { bossScenario, seededFights, teamFights } = require("./helpers/seeded-fights.cjs");
@@ -36,11 +38,41 @@ function freshCaves() {
 /** Where the revenants of the caves stand. */
 const REVENANTS = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) => /^Revenant /.test(name) && x >= 3136 && x <= 3271 && y >= 10036 && y <= 10249).map(({ x, y }) => [x, y]);
 
+/** Nobody in Nex's chamber, and none of her fight left over. */
+function freshPrison() {
+  const chamber = require("../plugins/bosses/nex/Chamber.Nex").state;
+  chamber.fight?.end(false);
+  Object.assign(chamber, { fight: null, spawnAt: null });
+}
+
+/** The dream is shared: a fight left half done would keep the next team out. */
+function freshDream() {
+  const { World } = require("../plugins/bosses/nightmare/Common.Nightmare").core;
+  for (const player of World.getPlayers()) if (player) require("../plugins/bosses/nightmare/Dream.Nightmare").dreamOf(player)?.end();
+}
+
+const { bossFight } = require("../plugins/player-sdk/data/DataServer.PlayerSdk").DataServer;
 const FIGHTS = {
   // The first of TzHaar-Ket-Rak's Challenges; all six are in boss-fighter-waves.test.cjs.
   "jaltok-jad": { at: [2544, 5111], passes: [[2545, 5110]] },
   // All 63 waves of the Fight Cave, from outside it.
   "tztok-jad": { at: [2440, 5170], maxTicks: 6500 },
+  // All 12 waves of the Fortis Colosseum, with a modifier chosen before each, from its lobby.
+  "sol-heredit": { at: [1809, 9507], maxTicks: 7000, passes: [[1805, 9508]] },
+  // All eight delves of the Doom of Mokhaiotl and what they won, from its lobby.
+  "doom-of-mokhaiotl": { at: [1311, 9556], maxTicks: 4000 },
+  // All 69 waves of the Inferno and TzKal-Zuk, from outside it.
+  "tzkal-zuk": { at: [2496, 5115], maxTicks: 24000 },
+  vardorvis: { at: [1115, 3428], maxTicks: 1500 },
+  "duke-sucellus": { at: [3039, 6430], maxTicks: 1500 },
+  leviathan: { at: [2061, 6435], maxTicks: 1500 },
+  "the-whisperer": { at: [2656, 6386], maxTicks: 1500 },
+  // From her safe room, through the barrier and all five phases.
+  nex: { at: [2906, 5203], maxTicks: 1500, team: 8, world: freshPrison },
+  // From beside her sleeping body: three shields, twelve totems and three waves of sleepwalkers.
+  "the-nightmare": { at: [3808, 9757, 1], boss: 9460, maxTicks: 2000, team: 5, world: freshDream },
+  // From the Voice in the Chasm of Fire: his throne, three phases and the Judge twice.
+  yama: { at: [1439, 10077], boss: 7668, maxTicks: 2000 },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },
@@ -107,6 +139,15 @@ test("what a kit opens for its player is still open once it has logged in", asyn
   }
 });
 
+test("the doors into Mor Ul Rek's inner city let a player through who has a kit for a fight behind them", async (t) => {
+  for (const boss of ["tzkal-zuk", "jaltok-jad"]) for (const skill of ["learner", "average", "expert"]) {
+    const s = await bossScenario(t, { at: [2474, 5140], seed: 1, params: { boss, skill } });
+    const { status, result, error } = await s.run("return sdk.client.actions.walkTo(2496, 5115, 2, { z: 0 })", { maxTicks: 200 });
+    assert.ok(result?.success, `${boss}, ${skill}: ${status} ${error ?? result?.message}`);
+    s.clear();
+  }
+});
+
 test("every kit can wear all the gear it carries", async (t) => {
   const cannot = [];
   for (const id of Object.keys(BOSSES)) for (const skill of ["learner", "average", "expert"]) {
@@ -144,6 +185,8 @@ async function twoTrips(t, id, options) {
 
 /** How far apart a team may be as the first of it goes in: at the way in, or just through it. */
 const TOGETHER_TILES = 16;
+/** A team is kept above this in its lair: the way there and back is tested, and one that falls in the fight has the rest wait for it. */
+const STANDS_AT = 60;
 const nameOf = (scene) => scene.player.getUsername().toLowerCase();
 
 async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip = () => {}, onTick = () => {} }) {
@@ -156,6 +199,8 @@ async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip 
   const briefed = (scene) => ({ ...params, briefing: { team: scenes.filter((other) => other !== scene).map(nameOf) } });
   for (const mate of scenes.slice(1)) team.push(mate.startScript("boss_fighter", briefed(mate)));
   const table = bossTable(s.sdk.data, id);
+  const { tile } = table.entrance;
+  const door = tile ? new s.core.Location(tile.x, tile.y, tile.z ?? 0) : s.player.getLocation();
   const food = [];
   let inside = false;
   // A step out of the lair and back is no new trip: each starts at a bank.
@@ -167,12 +212,13 @@ async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip 
     until: (sdk) => {
       onTick(sdk);
       const now = inLair(sdk, table);
-      if (!now) packed = Math.max(packed, sdk.client.read.countInventoryItems(/^(shark|swordfish)$/i));
+      if (players > 1) for (const { player, sdk: own } of scenes) if (player.getHitpoints() > 0 && player.getHitpoints() < STANDS_AT && inLair(own, table)) player.setHitpoints(STANDS_AT);
+      if (!now) packed = Math.max(packed, sdk.client.read.countInventoryItems(/^(shark|swordfish|anglerfish)$/i));
       if (sdk.client.read.isBankOpen()) banked = true;
       if (now && !inside && banked) {
         banked = false;
         const here = sdk.client.read.getPlayer();
-        for (const mate of scenes) assert.ok(mate.player.getLocation().getDistance(s.player.getLocation()) <= TOGETHER_TILES, `${nameOf(mate)} is with it as it goes in at ${here.x}, ${here.y}`);
+        for (const mate of scenes) assert.ok([s.player.getLocation(), door].some((place) => mate.player.getLocation().getDistance(place) <= TOGETHER_TILES), `${nameOf(mate)} is with it as it goes in at ${here.x}, ${here.y}`);
         food.push(packed);
         packed = 0;
         // A trip on which nobody has to eat needs no bank: this one has eaten something.
@@ -205,6 +251,32 @@ for (const [id, name] of [["general-graardor", "General Graardor"], ["kree-arra"
     assert.equal(food[1], food[0], "it packed the trip it set out with again");
   });
 }
+
+test("Nex: with what a death left there still in the chest, it goes in with its team all the same", async (t) => {
+  const params = { boss: "nex", skill: "expert", party: 1 };
+  const s = await bossScenario(t, { ...FIGHTS.nex, seed: 1, params });
+  s.player.setAttribute(require("../plugins/bosses/nex/Common.Nex").RECLAIM_ATTRIBUTE, [[SHARK, 1]]);
+  const table = bossTable(s.sdk.data, "nex");
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 60, until: (sdk) => inLair(sdk, table) });
+  s.clear();
+  assert.equal(run.reached, true, run.why);
+});
+
+test("a whole trip: a team from Falador by Trollheim and through the Ancient Prison to Nex, back in by a key each to the bank at her door", async (t) => {
+  const food = await twoTrips(t, "nex", { at: [2946, 3368], minFood: 4, maxTicks: 4000, passes: [[2904, 5205]] });
+  // Home hurt, it takes out a meal first, more than it packs.
+  assert.ok(food[1] >= food[0], `it packed the trip it set out with again: ${food}`);
+});
+
+test("a whole trip: a team from Darkmeyer over its wall and under Slepe to The Nightmare, and back", async (t) => {
+  const food = await twoTrips(t, "the-nightmare", { at: [3604, 3366], minFood: 16, maxTicks: 5000, passes: [[3808, 9757, 1]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("a whole trip: from Shayzien down the Chasm of Fire to Yama, out past his flames, and back", async (t) => {
+  const food = await twoTrips(t, "yama", { at: [1488, 3592], minFood: 18, maxTicks: 5000, passes: [[1439, 10077]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
 
 test("a whole trip: a team from Ferox Enclave to the Corporeal Beast, out through the Wilderness and back", async (t) => {
   const food = await twoTrips(t, "corporeal-beast", { at: [3130, 3631], minFood: 22, maxTicks: 6000, passes: [[3130, 3631]] });
@@ -458,6 +530,42 @@ test("the Mad Angel's balls: each mark comes with the ball thrown at it, calm an
 test("the Mad Angel: from Seers' Village by scroll to the cathedral, home by spell, packed again and back", async (t) => {
   const food = await twoTrips(t, "mad-angel", { at: [2725, 3493], minFood: 19, maxTicks: 4000, passes: [[2725, 3493], [2543, 2216]] });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("Vardorvis: from Seers' Village by ring to the Stranglewood, home by spell, packed again and back", async (t) => {
+  const food = await twoTrips(t, "vardorvis", { at: [2725, 3493], minFood: 19, maxTicks: 4000, passes: [[2725, 3493]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("Duke Sucellus: from Seers' Village by ring and past the prison, home by spell, packed again and back", async (t) => {
+  const food = await twoTrips(t, "duke-sucellus", { at: [2725, 3493], minFood: 11, maxTicks: 4000, passes: [[2725, 3493]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("the Whisperer: from Edgeville by ring and on foot through Lassar, home by an ancient teleport, packed again and back", async (t) => {
+  const food = await twoTrips(t, "the-whisperer", { at: [3094, 3492], minFood: 15, maxTicks: 5000, passes: [[3094, 3492]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("the Leviathan: from Edgeville by ring and boat, home by an ancient teleport, packed again and back", async (t) => {
+  const food = await twoTrips(t, "leviathan", { at: [3094, 3492], minFood: 15, maxTicks: 5000, passes: [[3094, 3492]] });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+});
+
+test("the Doom of Mokhaiotl: from Tal Teklan's bank by lift and through the crypt and the ruins, a delve down, and to the bank between two", async (t) => {
+  const params = { boss: "doom-of-mokhaiotl", skill: "expert", delves: 1, kills: 2, minFood: 4, mistakePercent: 0 };
+  const s = await bossScenario(t, { at: [1244, 3120], seed: 3, params });
+  let banked = 0, away = false;
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 2500, until: (sdk) => {
+    const me = sdk.client.read.getPlayer();
+    const near = Math.max(Math.abs(me.x - 1244), Math.abs(me.y - 3120)) <= 3;
+    if (near && away) banked += 1;
+    away = !near;
+    return false;
+  } });
+  assert.equal(run.status, "finished", run.error);
+  assert.deepEqual(run.logs.map(String), ["Delve 1 done", "Kill 1: the Doom of Mokhaiotl", "Delve 1 done", "Kill 2: the Doom of Mokhaiotl"]);
+  assert.equal(banked, 1, "packed again before the second");
 });
 
 test("the Moons of Peril: from Cam Torum's bank through the three arenas to the Lunar Chest, all of it to the bank, and round again", async (t) => {
@@ -950,3 +1058,46 @@ test("Zalcano's ore: a golem before anything, some kept for the next one, and he
   assert.equal(at(visit, { dropped: [{ x: 3030, y: 6050, id: 1 }] }).kind, "take");
   assert.deepEqual([at(visit, { bag: { imbued: 9 }, body: { ...her, id: fallen } })].map(({ kind, option }) => [kind, option]), [["chip", "Mine"]]);
 });
+
+/** The lines of the game that tell of a kill or the way to it, as a stranger beside the fighter could type them. */
+const CUES = {
+  nex: ({ coven }) => [coven.phases[1].says, coven.dying.says],
+  "tzkal-zuk": ({ horde }) => [`${horde.over}: 1.`],
+};
+for (const [id, name] of [["nex", "Nex"], ["tzkal-zuk", "TzKal-Zuk"]]) test(`${id}: a stranger who types what the game says at a kill makes none`, async (t) => {
+  const { maxTicks, team, ...setup } = FIGHTS[id];
+  const params = { boss: id, skill: "expert", kills: 1, mistakePercent: 0, party: 1 };
+  const s = await bossScenario(t, { ...setup, seed: 3, params, respawns: false });
+  const lines = CUES[id](bossFight(name));
+  const heard = () => lines.every((line) => s.sdk.client.read.getChat({ types: ["public"] }).some(({ text }) => text === line));
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 150, until: () => {
+    for (const line of lines) s.player.getPacketSender().sendPublicChat(line, "Stranger", 1999);
+    return false;
+  } });
+  assert.ok(heard(), "the player hears them");
+  assert.ok(!run.logs.some((line) => line.startsWith("Kill")), run.logs.join("; "));
+  s.clear();
+});
+
+test("whatever the fighter reads in the chat, it reads of the game's own lines: anyone can type the rest", () => {
+  const root = path.join(__dirname, "../plugins/bots/bot-scripts");
+  const files = [path.join(root, "BossFighter.script.js"), ...fs.readdirSync(path.join(root, "boss-fighter"), { recursive: true }).filter((file) => file.endsWith(".js")).map((file) => path.join(root, "boss-fighter", file))];
+  const open = files.flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes("getChat(") && !/types: \["game"/.test(line)).map((line) => `${path.basename(file)}: ${line.trim()}`));
+  assert.deepEqual(open, []);
+});
+
+for (const id of ["vardorvis", "duke-sucellus", "leviathan", "the-whisperer"]) {
+  test(`${id}: with an awakener's orb in its bag, looted before, it still fights the ordinary boss`, async (t) => {
+    const { kills = 1, maxTicks = 1500, ...setup } = FIGHTS[id];
+    const params = { boss: id, skill: "expert", kills, mistakePercent: 0 };
+    const s = await bossScenario(t, { ...setup, seed: 2, params, respawns: false });
+    const orb = s.core.ItemDefinition.forName?.("Awakener's orb")?.getId() ?? 28334;
+    const bag = s.player.getInventory();
+    bag.deleteNumber(s.sdk.client.read.getInventory().find(({ name }) => name === "Shark").id, 1);
+    bag.adds(orb, 1);
+    const run = await s.runScript("boss_fighter", params, { maxTicks });
+    s.clear();
+    assert.ok(run.logs.some((line) => line.startsWith("Kill 1:")), `${run.status} ${run.error ?? ""} ${run.logs.join("; ")}`);
+    assert.ok(bag.getAmount(orb) >= 1, "the orb is not used up"); // more if the boss dropped one
+  });
+}

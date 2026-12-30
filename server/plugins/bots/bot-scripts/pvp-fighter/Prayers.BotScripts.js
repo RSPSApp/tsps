@@ -49,7 +49,7 @@ function set(sdk, state, id, on) {
     if (refused[id] && tick - refused[id].at >= REFUSED_TICKS) delete refused[id];
     if (refused[id]?.clicks >= REFUSALS) return;
     refused[id] = { clicks: (refused[id]?.clicks ?? 0) + 1, at: tick };
-  }
+  } else delete refused[id]; // on and switched off again, it was not refused: flicked for a tick, it is never seen on twice
   if (state.prayerClicks?.tick !== tick) state.prayerClicks = { tick, on: {} };
   sdk.client.write.togglePrayer(id);
   state.prayerClicks.on[id] = on;

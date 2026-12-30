@@ -408,7 +408,9 @@ test('an added row goes in once with its needs; one the source has by now, a rep
   assert.throws(() => applyCorrections({}, { ...addInput, corrections: [veos, clone(veos)] }), /Duplicate/);
   for (const mutate of [
     (c) => { c.added.varbits = '4897'; },
-    (c) => { c.added.skills = '50 Magic'; },
+    (c) => { c.added.skills = '50 Magik'; },
+    (c) => { c.added.skills = 'Magic'; },
+    (c) => { c.added.level = '50 Magic'; },
     (c) => { delete c.added.ticks; },
     (c) => { c.added = null; },
     (c) => { c.quest = 'A quest'; },
@@ -420,6 +422,10 @@ test('an added row goes in once with its needs; one the source has by now, a rep
     assert.throws(() => applyCorrections(rows, invalid), /Malformed/);
     assert.deepEqual(rows, {});
   }
+  const jump = { ...clone(veos), added: { skills: '75 Agility', ticks: 2 } };
+  const jumped = {};
+  applyCorrections(jumped, { ...addInput, corrections: [jump] });
+  assert.deepEqual(jumped.ships, [[veos.from, veos.to, 'Talk-to Veos', 8630, '75 Agility', null, null, null, null, 2]]);
   const needsGroup = { ...addInput, corrections: [{ ...clone(veos), added: { items: 'NO_SUCH_GROUP=1', ticks: 1 } }] };
   assert.throws(() => applyCorrections({}, needsGroup, { COINS: [995] }), /unknown item requirement/);
 });

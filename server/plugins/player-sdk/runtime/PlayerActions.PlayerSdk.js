@@ -133,6 +133,8 @@ const PICK_LOCK = /^pick[- ]?lock$/i;
 const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
+/** How long a door is waited for that swings shut behind somebody. */
+const SWINGS_SHUT_TICKS = 5;
 const TRANSPORT_WAIT_TICKS = 30;
 // A hop of so few tiles is clicked again once the player has stood idle where it starts this long: the crossing before it still held the player and
 // the click was dropped (Isafdar's thickets), or it was tried and failed (its traps).
@@ -899,6 +901,11 @@ class PlayerActions {
     }, CARPET_LANDING_TICKS);
   }
 
+  /** What a click on a planned transport would be now (`error`: there is nothing to click). */
+  _resolvedClick(transport) {
+    return require("./Sdk.PlayerSdk").shared.travelFor(this.sdk.core).resolveClick(this.sdk.player(), transport);
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
@@ -935,6 +942,8 @@ class PlayerActions {
         if (!budget()) return outOfTime({ id: transport.id, option: "Rope", name: transport.menu });
         clicked = this.sdk.client.actions.clickTransport(transport);
       }
+      // A door that stands open for a moment behind somebody else is not there to click: it is back when it has swung shut.
+      if (clicked.error && !clicked.down && !reach && await this._waitUntil(() => !this._resolvedClick(transport).error, Math.min(SWINGS_SHUT_TICKS, budget()))) clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
       last = clicked;
       // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
@@ -943,7 +952,7 @@ class PlayerActions {
       // What the first click opened (a shut trapdoor, a wall pushed over): the way in shows now, so the next click need not wait.
       const opened = () => {
         if (!clicked.opensFirst) return false;
-        const way = require("./Sdk.PlayerSdk").shared.travelFor(this.sdk.core).resolveClick(this.sdk.player(), transport);
+        const way = this._resolvedClick(transport);
         return !way.error && !way.opensFirst && (way.option !== clicked.option || way.thing.x !== clicked.x || way.thing.y !== clicked.y);
       };
       const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks() || opened();

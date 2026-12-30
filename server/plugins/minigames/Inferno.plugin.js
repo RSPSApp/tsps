@@ -16,6 +16,7 @@ const entry = require("./inferno/Entry.Inferno");
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 
 module.exports = {
+  bossFight: (core) => require("./inferno/Facts.Inferno").factsOf(core, { bounds: run.BOUNDS, centre: run.CENTRE, jumpTile: entry.JUMP_TILE, zuk: zuk.FACTS }),
   name: "Inferno",
   description: "Adds the Inferno: entry through the cave, the wave run, Zuk and the supports, saved progress, and a developer ::infernowave command.",
   members: true,

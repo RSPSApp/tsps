@@ -224,6 +224,19 @@ Her kill count goes through `combat-achievements:kill` (Nex Veteran and Nex Mast
 | `::nexhp <n>` | Her hitpoints. |
 | `::nexend` | Ends the fight without a kill. |
 
+## Bots
+
+`boss_fighter` plays her with a team (`nex-team`, eight players): its facts are `Facts.Nex.js` (`sdk.data.server.bossFight("Nex")`), its turns `Coven.BotScripts.js`.
+
+- They shoot from 7 to 10 tiles, beside the aisles and two tiles apart, from tiles with a clear line to her: out of her melee, the drag, the dash, the icicles and Wrath, and far enough for a sacrifice.
+- Protect from Magic throughout, from Missiles in the shadow phase; a step off a shadow; no shot while she kneels for the siphon (the reavers instead).
+- The mage she calls is killed at once. The chamber is wider than a client sees, so one that is out of sight is gone to at its corner.
+- In the ice phase they stay above 75 hitpoints: that is the most her prison hits for. Nobody breaks a teammate out of it (they carry bows, and only a stab or crush weapon breaks a stalagmite): the player its projectile flies at eats and drinks before it closes.
+- With a shot ready they shoot first and make room for a teammate after it.
+- A brew takes the ranging boost away, so while one lasts they eat; the last three fish are for a bite and a brew at once. With four bites and doses left they go, and drink those on the way out.
+- Eight with the expert kit brought her down in 15 of 15 fights, one player lost in all of them; six only sometimes. The average and learner kits run out of food in her ice phase, so the plan has no such choice.
+- After a kill: out by the altar, back through the inner door for an ecumenical key and to Ashuelot Reis's bank, so each packs two keys.
+
 ## Not done
 
 - The scoreboard's interface (ours is a message box).

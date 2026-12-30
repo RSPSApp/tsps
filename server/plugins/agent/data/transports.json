@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "da9def5fe1665260bcaae97f1da99667890ac7ff97542bc62715ff51e7c958c4"
+      "sha256": "50c96386b5e6d42fb2473e8cb186afcc13936c1b7b82c76e7e50f934df8671f5"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -7888,6 +7888,9 @@
       [[1694,9492,0],[1692,3087,0],"Climb-up Staircase",50860,null,null,null,null,null,4],
       [[1692,3087,0],[1694,9492,0],"Climb-down Staircase",50859,null,null,null,null,null,4],
       [[1311,9474,1],[1311,9467,2],"Pass-through Entrance",56645,null,null,null,null,null,4],
+      [[1311,9467,2],[1311,9474,1],"Pass-through Door",56642,null,null,null,"16663>60",null,4],
+      [[1311,9531,1],[1311,9540,0],"Pass-through Entrance",56616,null,null,null,"16663=68",null,4],
+      [[1311,9540,0],[1311,9531,1],"Pass-through Exit",56618,null,null,null,null,null,4],
       [[1312,9346,2],[1306,3036,0],"Exit Passageway",56637,null,null,null,null,null,4],
       [[1305,9410,0],[1302,9410,1],"Climb Rope",56715,null,null,null,null,null,3],
       [[1302,9410,1],[1305,9410,0],"Climb Rope",56716,null,null,null,null,null,3],
@@ -8010,7 +8013,13 @@
       [[1790,3722,1],[1790,3722,0],"Climb Ladder",27636,null,null,null,null,null,2],
       [[1806,3738,0],[1806,3738,1],"Climb Ladder",27634,null,null,null,null,null,2],
       [[1806,3738,1],[1806,3738,0],"Climb Ladder",27635,null,null,null,null,null,2],
-      [[1867,5347,0],[3214,3221,0],"Open Large door",1524,null,null,null,null,null,1]
+      [[1867,5347,0],[3214,3221,0],"Open Large door",1524,null,null,null,null,null,1],
+      [[2883,5280,2],[2856,5227,0],"Open Frozen Door",42841,null,null,"The Frozen Door",null,null,4],
+      [[2856,5227,0],[2883,5280,2],"Open Frozen Door",42932,null,null,null,null,null,4],
+      [[2861,5219,0],[2863,5219,0],"Open Door",42933,null,null,"The Frozen Door",null,null,3],
+      [[2863,5219,0],[2861,5219,0],"Open Door",42933,null,null,null,null,null,3],
+      [[2898,5203,0],[2900,5203,0],"Open Door",42934,null,"11942=1",null,null,null,3],
+      [[2900,5203,0],[2898,5203,0],"Open Door",42934,null,null,null,null,null,3]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],
@@ -8910,6 +8919,8 @@
       [[1852,4406,3],[1862,4406,1],"Squeeze-Through Crevice",53258,"81 Agility"],
       [[3066,10149,3],[3066,10147,3],"Pass Jutting wall",26768,"60 Agility"],
       [[3066,10147,3],[3066,10149,3],"Pass Jutting wall",26768,"60 Agility"],
+      [[1311,9506,1],[1311,9509,1],"Jump-to Pillar",56608,"75 Agility",null,null,null,null,2],
+      [[1311,9509,1],[1311,9506,1],"Jump-to Pillar",56609,"75 Agility",null,null,null,null,2],
       [[2872,5279,2],[2872,5269,2],"Grapple Pillar",26380,null,"WORN_CROSSBOW=1&WORN_MITH_GRAPPLE=1",null,null,null,9],
       [[2872,5269,2],[2872,5279,2],"Grapple Pillar",26380,null,"WORN_CROSSBOW=1&WORN_MITH_GRAPPLE=1",null,null,null,9]
     ],

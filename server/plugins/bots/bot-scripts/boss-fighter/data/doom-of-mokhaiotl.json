@@ -1,0 +1,8 @@
+{
+  "id": "doom-of-mokhaiotl",
+  "name": "the Doom of Mokhaiotl",
+  "npc": "Doom of Mokhaiotl",
+  "safeHitpoints": 70,
+  "delves": { "learner": 1, "average": 4, "expert": 8 },
+  "alwaysLoot": []
+}

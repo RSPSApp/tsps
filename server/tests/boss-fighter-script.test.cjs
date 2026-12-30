@@ -12,7 +12,7 @@ const Phases = require("../plugins/bots/bot-scripts/boss-fighter/Phases.BotScrip
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
-const { BOSSES, bossTable, script } = require("../plugins/bots/bot-scripts/BossFighter.script");
+const { BOSSES, bossTable, script, teleportThere } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const scurrius = bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "scurrius");
 const Lair = require("../plugins/bosses/scurrius/Common.Scurrius");
@@ -37,7 +37,7 @@ test("the boss table names the game's own ids, tiles and minions", () => {
 });
 
 test("a boss's own file holds only the player's choices: what the boss does is sdk.data's", () => {
-  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves", "keepFood"]);
+  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves", "keepFood", "delves"]);
   for (const boss of Object.values(BOSSES)) {
     assert.deepEqual(Object.keys(boss).filter((key) => !choices.has(key)), [], boss.id);
     const fight = DataServer.bossFight(boss.npc);
@@ -453,7 +453,7 @@ test("fighting from: the nearest tile in reach of the target that no pool lies o
   assert.deepEqual([spot.x, Math.abs(spot.y - 10)], [7, 1]);
 });
 
-test("the attack style: the one the boss defends worst against, and of two alike the strength one", () => {
+test("the attack style: the one the boss defends worst against, and of two alike the strength one; rapid for what shoots", () => {
   const style = (slot, attack, stance) => ({ slot, attack, stance });
   const halberd = [style(0, "stab", "controlled"), style(1, "slash", "aggressive"), style(3, "stab", "defensive")];
   const picked = (slot, styles, defence, bonuses) => {
@@ -467,7 +467,7 @@ test("the attack style: the one the boss defends worst against, and of two alike
   assert.deepEqual(picked(0, halberd, { stab: 80, slash: 20, crush: 0 }, [80, 80, 0]), [1]);
   assert.equal(picked(1, halberd, { stab: 80, slash: 20, crush: 0 }, [80, 80, 0]), false, "chosen already");
   assert.deepEqual(picked(0, [style(0, "crush", "accurate"), style(1, "crush", "aggressive")], { stab: 0, slash: 0, crush: 15 }, [0, 0, 90]), [1]);
-  assert.equal(picked(0, [style(0, "ranged", "accurate"), style(1, "ranged", "aggressive")], { stab: 0, slash: 0, crush: 0 }, [0, 0, 0]), false, "not a melee weapon");
+  assert.deepEqual(picked(0, [style(0, "ranged", "accurate"), style(1, "ranged", "aggressive")], { stab: 0, slash: 0, crush: 0 }, [0, 0, 0]), [1], "what shoots goes to rapid");
 });
 
 test("cues: a volley after its wind-up: never standing still, never into a pool, and noticed late at worst", () => {
@@ -520,6 +520,9 @@ test("attacking: another target at once; the one it faces again only when no blo
   delay = 0;
   assert.deepEqual([109, 110, 111].map((tick) => due(tick)), [false, false, false]);
   assert.equal(due(112), true);
+  // The Whisperer's Attack goes from her menu for a moment as she changes form: no click then, on whatever the player faces.
+  assert.equal(attackDue(sdk, visit, { targetIndex: null }, { ...boss, options: [] }, 200), false);
+  assert.equal(attackDue(sdk, visit, { targetIndex: null }, { ...boss, options: ["Attack"] }, 200), true);
 });
 
 test("a boss someone else is fighting: its death is not the player's kill", () => {
@@ -872,4 +875,25 @@ test("a body that comes after the player: it runs on so that none of its swings 
   const to = runTile(newMemory(), boss, { ...chase, me: beside, reach: 10, ticks: 4, kite: 8 });
   assert.equal(runInto(to, { ...chase, me: beside, ticks: 4 }).struck, false, "it is out of its reach by then");
   assert.equal(runInto(beside, { ...chase, tick: 110, me: beside, ticks: 0 }).struck, true, "one overdue may swing on any tick");
+});
+
+test("a teleport whose first click did nothing is used again, one that was used up is not", async () => {
+  const teleport = { item: "Ring", option: "Teleport", pick: "The Scar", tile: { x: 2000, y: 6400 } };
+  const trip = async ({ refuses, usedUp = false }) => {
+    let clicks = 0, menu = false, amount = 2, arrives = Infinity, tick = 0;
+    const read = {
+      getPlayer: () => (tick >= arrives ? { x: 2001, y: 6400, z: 0 } : { x: 3164, y: 3487, z: 0 }),
+      getInventory: () => [{ slot: 4, name: "Ring", amount }],
+      getDialog: () => (menu ? { options: ["Elsewhere", "The Scar"] } : null),
+    };
+    const write = {
+      useItem: () => { if (++clicks <= refuses) return; if (usedUp) { amount--; arrives = tick + 8; } else menu = true; },
+      clickDialog: () => { menu = false; arrives = tick + 8; },
+    };
+    await teleportThere({ sdk: { client: { read, write, actions: { waitForTicks: async () => { tick++; } } } } }, { teleport: usedUp ? { ...teleport, pick: undefined } : teleport });
+    return { clicks, there: tick >= arrives };
+  };
+  assert.deepEqual(await trip({ refuses: 0 }), { clicks: 1, there: true });
+  assert.deepEqual(await trip({ refuses: 1 }), { clicks: 2, there: true });
+  assert.deepEqual(await trip({ refuses: 0, usedUp: true }), { clicks: 1, there: true });
 });

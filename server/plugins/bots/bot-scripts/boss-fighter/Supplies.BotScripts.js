@@ -13,6 +13,14 @@ const BOOSTS = Object.freeze({
   magic: { skill: "magic", potions: ["Battlemage potion", "Super magic potion", "Magic potion"] },
 });
 const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
+const HEARTS = Object.freeze(["Saturated heart", "Imbued heart"]);
+/** What a brew takes off its own attacks, these give back. */
+const REVIVES = Object.freeze(["Super restore", "Sanfew serum"]);
+const BREWS = Object.freeze(["Saradomin brew"]);
+/** What weakens a parasite (The Nightmare's) before it bursts out. */
+const PARASITE_CURES = Object.freeze(["Relicym's balm", "Sanfew serum"]);
+/** Levels under its own from which it drinks for them. */
+const DRAINED_LEVELS = 8;
 const ENERGY = Object.freeze(["Stamina potion", "Super energy potion", "Energy potion"]);
 /** Run energy (percent) below which it drinks for more, and from which running is worth switching on again. */
 const TIRED_ENERGY = 20;
@@ -23,6 +31,7 @@ const BOOST_LEFT = 3;
 const SPARED_CURE = "Sanfew serum";
 const ANTIFIRE_MARGIN = 10;
 const RESTORE_AT_RATIO = 0.3;
+const SPENT_RATIO = 0.12;
 /** It goes for more ammunition with less than this much of what it set out with. */
 const AMMO_LEFT_RATIO = 0.2;
 /** Eats at the bank below this share of its hitpoints: food of the bank's, so the trip starts with all of its own. */
@@ -76,6 +85,32 @@ function restorePrayer(sdk, ratio = RESTORE_AT_RATIO) {
   return prayerPoints <= Math.floor(maxPrayerPoints * ratio) && drink(sdk, RESTORES);
 }
 
+/** Drinks a dose of what heals like food does and beside it, for some of its other levels; true when it clicked. */
+const brew = (sdk) => drink(sdk, BREWS);
+const weakenParasite = (sdk) => drink(sdk, PARASITE_CURES);
+const brewsLeft = (sdk) => bag(sdk).filter((entry) => entry && BREWS.includes(sdk.data.server.potionName(entry.id))).length;
+const dosesOf = (sdk, potions) => bag(sdk).filter((entry) => entry && potions.includes(sdk.data.server.potionName(entry.id)))
+  .reduce((doses, { id }) => doses + Number(sdk.data.db.item(id)?.name.match(/\((\d)\)$/)?.[1] ?? 0), 0);
+const brewDoses = (sdk) => dosesOf(sdk, BREWS);
+
+/** Drinks for the levels it fights with once they are well under its own; true when it clicked. */
+function restoreLevels(sdk, style, drained = DRAINED_LEVELS) {
+  const { read } = sdk.client;
+  const skill = BOOSTS[style]?.skill;
+  return !!skill && read.level(self(sdk), skill) <= read.maxLevel(self(sdk), skill) - drained && drink(sdk, REVIVES);
+}
+
+/**
+ * A tick's food and potion of a fight that never lets up: a brew while it is `hurt`, food beside it once `dire`, or what the levels and the prayer
+ * need. With no prayer left to protect it a brew heals less than the next blow takes, so that goes first. `keeps`: doses of what lifts its
+ * level that it saves for later.
+ */
+function sustain(sdk, style, hurt, dire, drained, keeps = 0) {
+  if (dire) eat(sdk);
+  const drank = restorePrayer(sdk, SPENT_RATIO) || (hurt && brew(sdk)) || restoreLevels(sdk, style, drained) || restorePrayer(sdk);
+  if (!drank && (keeps === 0 || dosesOf(sdk, BOOSTS[style]?.potions ?? []) > keeps)) boost(sdk, style);
+}
+
 /** Has its run on while there is energy for it, and drinks for more once that is below `tired`; true when it drank. */
 function keepRunning(sdk, tired = TIRED_ENERGY) {
   const { read, write } = sdk.client;
@@ -84,12 +119,25 @@ function keepRunning(sdk, tired = TIRED_ENERGY) {
   return energy < tired && drink(sdk, ENERGY);
 }
 
+/** Whether what it drank for its own style still lifts it. */
+function boosted(sdk, style) {
+  const skill = BOOSTS[style]?.skill;
+  const { read } = sdk.client;
+  return !!skill && read.level(self(sdk), skill) > read.maxLevel(self(sdk), skill) + BOOST_LEFT;
+}
+
 function boost(sdk, style) {
   const wanted = BOOSTS[style];
   if (!wanted) return false;
-  const read = sdk.client.read;
-  if (read.level(self(sdk), wanted.skill) > read.maxLevel(self(sdk), wanted.skill) + BOOST_LEFT) return false;
-  return drink(sdk, wanted.potions);
+  if (boosted(sdk, style)) return false;
+  return (style === "magic" && invigorate(sdk)) || drink(sdk, wanted.potions);
+}
+
+/** Uses the heart it carries once that has its power back, as its timer tells the client; true when it clicked. */
+function invigorate(sdk) {
+  const { read } = sdk.client;
+  if (read.getVarbit(sdk.data.cache.varbit("imbued_heart_timer")) > 0) return false;
+  return use(sdk, bag(sdk).findIndex((entry) => entry && HEARTS.includes(sdk.data.db.item(entry.id)?.name)));
 }
 
 /**
@@ -144,9 +192,15 @@ function dressFor(sdk, style) {
 const STANCES = Object.freeze(["aggressive", "accurate", "controlled", "defensive"]);
 const ATTACK_TYPES = Object.freeze(["stab", "slash", "crush"]);
 
-/** Sets a melee weapon to the style the boss (by name or id) defends worst against, by its wiki page and the player's own bonuses; true when it clicked. */
+/** Sets a melee weapon to the style the boss (by name or id) defends worst against, by its wiki page and the player's own bonuses, and what shoots to rapid; true when it clicked. */
 function pickStyle(sdk, npc) {
   const { slot, styles } = sdk.client.queries.getCombatStyle();
+  // What shoots, shoots fastest with its rapid (aggressive) style.
+  const rapid = styles.every(({ attack }) => attack === "ranged") && styles.find(({ stance }) => stance === "aggressive");
+  if (rapid) {
+    if (rapid.slot !== slot) sdk.client.write.setCombatStyle(rapid.slot);
+    return rapid.slot !== slot;
+  }
   const melee = styles.filter((style) => ATTACK_TYPES.includes(style.attack));
   const defence = sdk.data.db.monsters({ npc })[0]?.bonuses?.defence;
   if (!defence || melee.length < styles.length || melee.length < 2) return false;
@@ -296,4 +350,4 @@ async function fetchFood(sdk, { x, y, z }, { spare = 0, first = null } = {}) {
   return Boolean(food);
 }
 
-module.exports = { fetchFood, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName };
+module.exports = { fetchFood, sustain, brew, restoreLevels, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName, brewsLeft, brewDoses, boosted, weakenParasite };

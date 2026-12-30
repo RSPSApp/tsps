@@ -52,8 +52,8 @@ class QueriesDataSkilling {
    * `tephra` is a boss no weapon hurts (Zalcano): the names of its ore as it is mined, `refined` and `imbued`, the objects for each (`rock`, `furnace`, `altar`,
    * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
    * `horde` is a fight against waves of mixed monsters (npc "TzTok-Jad", the Fight Cave): the `monsters` by id, each with the `order` to kill
-   * them in, the style it `uses` and what it does to a player `close` to it, the animations of its `blows` and how many ticks lie between
-   * them (`every`), whether one blow is to `draw` it off the boss and which is the `last`; `over` is how the game says it is won, where
+   * them in, the style it `uses` and what it does to a player `close` to it, the animations of its `blows`, the `range` of one that
+   * shoots less far than most, how many ticks before a shot it `reads` which protection is up (it uses the other), whether one blow is to `draw` it off the boss and which is the `last`; `over` is how the game says it is won, where
    * that is not the last one's death. An entrance may be an `npc` to ask, with a `menu` of what there is to go into. An animation that is
    * `watched` is one nobody misses.
    * `reward` is what pays for the rounds of an activity: the object, its option, the varbit of what is owed and the tool it is searched with. `cove` is
@@ -81,7 +81,7 @@ class QueriesDataSkilling {
    * player and strikes what it reaches, so many tiles ahead is far enough, `swings` the ticks each of its animations keeps it, and `frozenBy` the spells that hold it still, the strongest first);
    * `spread` is how many tiles players keep between them where what hits one hits its neighbours, `leeches` that its minions drain whoever is beside them, and `wilderness` that the way there crosses the Wilderness;
    * `roomStyle` is the style of what it does to everyone in its room and `minionStyles` each minion's, by name; `bySpell` says that a trip there and
-   * home best starts with a teleport spell; its entrance may name a `key` it takes and what the way there asks to be worn (`wears`); one with `smite` has a shield
+   * home best starts with a teleport spell; `declines` is part of a question to say no to on the way to the fight; its entrance may name a `key` it takes and what the way there asks to be worn (`wears`); one with `smite` has a shield
    * that Smite drains, in the ticks between its attacks (one `every` so many). A form with `lure` is shielded until it has stood over that tile (it
    * `follows` the player to within so many) and the game has `said` it is weakened; one that `alternates` changes style with every attack.
    * One that `rests` is not a fight until it is woken. While one with `guards` is up, those NPCs can be hurt and go first, each at a living `object`;
@@ -93,9 +93,37 @@ class QueriesDataSkilling {
    * lands on, its south-west one, as a pool object does with `poolTiles`; `poolsMild`: a pool hurts less than what else comes down.
    * `phases`: it comes up in one of a few set `orders`, after the `opening` and before the `closing` one: each phase the `form`, where it is (`at`),
    * the south-west corners of the `clouds` it throws (`cloudTiles` wide) and the style it `turns` begin with; `rises` and `dives` are its animations.
-   * `teleport`: the player's own `item` that leads to the lair (its `option`, and the `tile` it lands on), and out of it while there is no exit.
+   * `teleport`: the player's own `item` that leads to the lair (its `option`, what to `pick` on its menu if it goes to several places, and the `tile` it lands on), and out of it while there is no exit.
+   * `sweeps`: by NPC id, helpers that throw a blade over the middle of the floor `landsAfter` ticks after they come up: it starts `inset` tiles in, is `size` wide and moves on by `steps`.
+   * `brew`: it sleeps (`asleep`) until it is fed `doses` of a `potion`: the `tools` lying there, the `parts` it is made of (`amount` of each; where each is found, what it
+   * is ground from and how much one gives from which level on), the `vat` and what comes up out of the floor meanwhile (`marks` by NPC id, `fallingGraphics`), on its own `floor`.
+   * A `cover` with `spots` lists the tiles it cannot see.
+   * A `cover` with `rain` counts only what came down since that `animation` began: the last of it is thrown `over` ticks after, the blast `landsAfter` it.
+   * `keepOff`: whoever stands within so many tiles of it is struck. A falling graphic that is `delayed` lands `landsAfter` ticks after it shows with that delay, sooner
+   * or later with another. A `keepMoving` animation that `pauses` leaves time for a shot between two steps. An `arena` that comes `first` is climbed into before the boss is there.
+   * `stun`: once its attacks fly no longer than `flies` ticks, and `above` that share of its hitpoints, one of the `spells` stuns it, which the game `says`, for as long as it `lasts`: only a blow
+   * from behind it hurts it then, so far `back` from its middle and no more than so far `aside`. `aura`: near this NPC (`reach` tiles from its middle) prayers hold again; its middle walks `round` that rectangle.
+   * `realm`: a second lair under the first, tile for tile (`offset` along x, its `varbit` at 1 while there), crossed to with an `item`'s `option` while the player holds that id of it.
+   * `rays`: an NPC that strikes the `length` tiles from its middle through where the player stood as it came up, `landsAfter` ticks later. `grasp`: in this `form` it holds the player fast and
+   * comes to blows (`style`) unless one of the `spells` hits it. An entrance with a `step` is a tile to walk onto.
+   * `specials`: attacks the game `says` are coming, each `over` so many ticks later: `leeches` (the `light` ones to tread on, the `dark` ones not, both told apart in the realm), a `screech` to stand
+   * behind `columns` for (`blasts`: on which ticks; each takes `wear` of what a column has, which its `bar` shows in the realm; `until` when the item works), `souls` to silence by `sets`, known by what each `says`.
+   * `struggle`: an `interface` over the game that holds the player while bits of its `varp` are set: a click on the component of each frees them.
    * `waves` are graphics that roll over the floor, each tile's delay the moment it gets there, to step over as they come; `fallen` the NPC ids a boss that is beaten without dying lies there as until it comes round.
    * An exit that is `shut` opens only once the boss is dead.
+   * A projectile that is `foretold` follows a wind-up (`animation`) `within` so many ticks: whoever saw that is waiting for it.
+   * `coven`: a boss who tells aloud what comes and has mages at her back (Nex): the `forms` she can be hit in and how she dies (`dying`: the form and
+   * what she `says`), how far her spells reach (`range`) and how near nobody should `keep`, the `lanes` she charges down, each of her `phases` by the
+   * line that starts it with the style of its spell, the mages she `calls` (each by name, NPC id and tile), the scenery that `erupts` under a
+   * player, the `siphon` during which a hit heals her and the `helper` that comes with it, how far players `spread`, and her ice `prison`
+   * (its scenery and how to break it, how long it `lasts`, the most it hits for and its phase).
+   * `dream`: a boss whose shield is beaten down phase by phase (The Nightmare): her `forms`, the `weak` ones that only the `totems` can hurt (where they stand, their
+   * NPC ids `ready` and `charged`) and the one that gathers a `blast` from the `walkers` that reach her; the style of each of her `blows` by its animation, the `rifts` that open under a graphic, the `husks`
+   * that hold a player by the style each uses, the `flowers`' cross and which are `safe`, the lines of her `curse` and which prayer then `answers` which style, the `parasite`'s lines, the `spores`, and the
+   * `surge` down one of her `lanes` so many ticks after she `appears` there.
+   * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
+   * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
+   * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.
    * `burster`: the helper (`npc`) that stops `near` the player and bursts `landsAfter` ticks later, `length` tiles round it.
    * `row`: helpers (`styles` by NPC id) that attack once each from west to east, the `first` so many ticks after they stand up, then `every` so many.
    * `rooms`: the lairs of a boss that has several alike, each `{ lair, floor, centre, entrance: { tile }, exit: { tile } }`; the first is the one above.
@@ -106,7 +134,7 @@ class QueriesDataSkilling {
    * `blocks`, `focus` which one holds the weapon, `frozen` while one does), `storms` and the `braziers` they put `out`, `clones` to turn to before
    * they strike `strikesAfter` ticks up, and the `shield` to stand behind, outside its `ring`.
    * A wind-up of shape `half` covers half the floor, on the hand (`side`) it swings from; one with `strikes` lands on each of those ticks, and with `flick` the
-   * prayer blocks all of it only when it goes up just as it lands. A falling graphic with a `beat` comes again within that many ticks, so
+   * prayer blocks all of it only when it goes up just as it lands. A falling graphic or wind-up with a `beat` comes again within that many ticks, so
    * it is no surprise after the first. One that is `unprayed` hurts only whoever has a protection prayer up. An orb that `stays` is a mark to stand on until what was thrown gets there.
    * `lair.except` are bounds inside a lair that are not part of it.
    * `retrieval` is the object that keeps what a death in the lair lost, and shuts the lair until it is empty.

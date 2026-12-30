@@ -12,5 +12,7 @@ module.exports = function registerToxicBlowpipeSpecialAttack(api) {
     strengthMultiplier: 1.5,
     accuracyMultiplier: 2.0,
     combatMethod: new RangedCombatMethod(),
+    // Toxic Siphon: the wielder heals this much of the damage (ToxicBlowpipe.plugin.js).
+    metadata: { healRatio: 0.5 },
   });
 };

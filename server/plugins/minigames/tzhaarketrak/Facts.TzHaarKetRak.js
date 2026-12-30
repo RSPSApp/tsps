@@ -29,7 +29,7 @@ function factsOf(core, data) {
     horde: {
       over: "Challenge duration: ",
       monsters: {
-        [npc("healer")]: { order: 0, uses: "melee", draw: true, blows: [2637], every: 4 },
+        [npc("healer")]: { order: 0, uses: "melee", draw: true, blows: [2637] },
         [npc("jad")]: { order: 1, uses: "magic", close: "melee", last: true },
       },
     },

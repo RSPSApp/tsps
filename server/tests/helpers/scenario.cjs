@@ -15,22 +15,28 @@
 const path = require("node:path");
 
 /**
- * Every test world starts at this minute of the hour (the clock runs on from there): what the world does by the clock, as the gang's
- * meeting in its first five minutes, rolls the same dice as the scenarios.
+ * The test world's clock goes by its ticks, not by the machine's: what the world and a script do by the time (a timer of so many seconds, a budget
+ * of so many milliseconds) comes out the same however fast the ticks are stepped. It starts at this minute of the hour, as what happens in the
+ * first five (the gang's meeting) rolls the same dice as the scenarios. A file that measures how long the code itself takes sets
+ * SCENARIO_CLOCK to "machine" before it requires this one.
  */
 const START_MINUTE = 6;
+const TICK_MS = 600;
 const RealDate = Date;
-const MINUTE_MS = 60_000;
-const shift = (START_MINUTE - new RealDate().getUTCMinutes()) * MINUTE_MS;
+const startsAt = new RealDate().setUTCMinutes(START_MINUTE, 0, 0);
+const bootedAt = RealDate.now();
+let elapsed = 0;
+const now = process.env.SCENARIO_CLOCK === "machine" ? () => startsAt + RealDate.now() - bootedAt : () => startsAt + elapsed;
 globalThis.Date = class Date extends RealDate {
   constructor(...args) {
     if (args.length) super(...args);
-    else super(RealDate.now() + shift);
+    else super(now());
   }
   static now() {
-    return RealDate.now() + shift;
+    return now();
   }
 };
+if (process.env.SCENARIO_CLOCK !== "machine") performance.now = () => elapsed;
 
 if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("scenario");
 process.env.DISABLE_PLAYER_BOTS ??= "1";
@@ -60,13 +66,18 @@ const loadedRegions = new Set();
 /** Loads the cache and every plugin once per test file, on the same draws each time: what the plugins roll as they start (when a shoal leaves, a catapult fires) shares the world's dice with the scenarios. */
 function boot() {
   booted ??= (async () => {
-    const random = Math.random;
     Math.random = seeded(BOOT_SEED);
     await CachePipeline.initialize(ROOT);
     PM.loadFromDirectory(path.join(ROOT, "plugins"));
     PM.emitServerStartup({});
     RegionManager.init();
-    Math.random = random;
+    const { World } = PM.getCoreApi();
+    const step = World.process;
+    World.process = function (...args) {
+      elapsed += TICK_MS;
+      return step.apply(this, args);
+    };
+    // And so they stay: setting a player up and clearing away between two fights roll as well, and what that leaves is the next one's world.
     return PM.getCoreApi();
   })();
   return booted;
@@ -157,17 +168,19 @@ async function scenario(t, setup = {}) {
   /**
    * Steps the world until the execution ends, `until(sdk)` holds (the run is then stopped), or
    * `maxTicks` pass. Returns the run's summary with `reached` (until held, or the run finished
-   * when there is no until), `ticks` and, when not reached, `why`.
+   * when there is no until), `ticks` and, when not reached, `why`. A `team` stops with the execution, or with
+   * `together` plays on until the last of them is done.
    */
-  async function drive(execution, { until, maxTicks = DEFAULT_MAX_TICKS, team = [] } = {}) {
+  async function drive(execution, { until, maxTicks = DEFAULT_MAX_TICKS, team = [], together = false } = {}) {
     const random = Math.random;
     if (seed !== undefined) Math.random = seeded(seed);
     PlayerSDK.nextTick = nextTick;
     let ticks = 0;
     let held = false;
+    const going = () => execution.status === "running" || (together && team.some((other) => other.status === "running"));
     try {
       await settle();
-      while (ticks < maxTicks && execution.status === "running") {
+      while (ticks < maxTicks && going()) {
         core.World.process();
         ticks += 1;
         const parked = waiting;

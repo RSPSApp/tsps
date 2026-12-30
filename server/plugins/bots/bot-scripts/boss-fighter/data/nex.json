@@ -1,0 +1,15 @@
+{
+  "id": "nex",
+  "name": "Nex",
+  "npc": "Nex",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Torva full helm (damaged)",
+    "Torva platebody (damaged)",
+    "Torva platelegs (damaged)",
+    "Nihil horn",
+    "Zaryte vambraces",
+    "Ancient hilt",
+    "Nihil shard"
+  ]
+}

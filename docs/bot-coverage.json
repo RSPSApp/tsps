@@ -252,7 +252,20 @@
       "covers": [
         "Bosses/Doom of Mokhaiotl"
       ],
-      "status": "todo"
+      "status": "done",
+      "notes": "Seeded fights won: expert 10 of 10, average 10 of 10, learner 9 of 10.",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-delve.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "One expert bot walked from Tal Teklan down the lift and cleared all eight delves on its first try, in about 25 minutes"
+      }
     },
     {
       "id": "elvarg",
@@ -278,7 +291,20 @@
       "covers": [
         "Bosses/The Forgotten Four"
       ],
-      "status": "todo"
+      "status": "done",
+      "notes": "The row covers all four. Expert kits over ten seeds: Vardorvis, Duke Sucellus and the Whisperer 10 of 10, the Leviathan 9 of 10.",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-forgotten-four.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Four expert bots, one a boss, in one and a half hours: Vardorvis killed 13 times and Duke Sucellus 10 times without a death, the Leviathan at least 7 times (one death, after 4 kills) and the Whisperer 10 times (one death, after the tenth). All of them left for supplies, packed again and went back"
+      }
     },
     {
       "id": "gemstone-crab",
@@ -493,14 +519,40 @@
       "covers": [
         "Bosses/Nex"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/nex-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-coven.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "The plan nex-team (8 bots) walked to the Ancient Prison, killed Nex up to seven times per bot, restocking in between, and went back in after a death"
+      },
+      "notes": "Needs a team: 8 by default (6 to 10). Expert kit only: an average team wipes in the ice phase."
     },
     {
       "id": "the-nightmare",
       "covers": [
         "Bosses/The Nightmare"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/nightmare-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-dream.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "nightmare-team (five expert bots) walked from Darkmeyer into the dream and killed The Nightmare on the first try with nobody dead."
+      },
+      "notes": "A team of five. Expert only: an average team runs out of food about half the time and a learner team does not win. Phosani's Nightmare is not played."
     },
     {
       "id": "obor",
@@ -776,7 +828,20 @@
       "covers": [
         "Bosses/Yama"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-pact.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "notes": "Expert kit 10 of 10 seeds, average 4 of 6, learner none. No contracts and no pairs.",
+      "live": {
+        "date": "2026-12-30",
+        "result": "An expert bot travelled to the lair, killed Yama, left when its food ran out, packed again and went back in"
+      }
     },
     {
       "id": "zalcano",
@@ -1033,7 +1098,20 @@
       "covers": [
         "Minigames/Fortis Colosseum"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-colosseum.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "An expert bot cleared all 12 waves and Sol Heredit on its first try and went back in"
+      },
+      "notes": "boss_fighter with boss sol-heredit; the expert kit clears waves 1 to 12 in 10 of 10 seeds."
     },
     {
       "id": "inferno",
@@ -1041,7 +1119,21 @@
         "Minigames/Inferno",
         "Bosses/TzKal-Zuk"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-inferno.test.cjs",
+        "server/tests/boss-fighter-waves.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Seven of eight bots cleared all 69 waves and TzKal-Zuk from wave 1 without a developer command; one died to him. With the fixes made after that, eight bots started at wave 66 with the developer command and all eight won"
+      },
+      "notes": "boss_fighter with boss tzkal-zuk, from outside the Inferno; the expert kit meets the shared bar of 8 of 10 seeds."
     },
     {
       "id": "last-man-standing",

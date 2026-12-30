@@ -7,6 +7,12 @@
 
 const Fight = require("./boss-fighter/Fight.BotScripts");
 const Moons = require("./boss-fighter/Moons.BotScripts");
+const Colosseum = require("./boss-fighter/Colosseum.BotScripts");
+const Coven = require("./boss-fighter/Coven.BotScripts");
+const Delve = require("./boss-fighter/Delve.BotScripts");
+const Dream = require("./boss-fighter/Dream.BotScripts");
+const Pact = require("./boss-fighter/Pact.BotScripts");
+const Brew = require("./boss-fighter/Brew.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
 const Waves = require("./boss-fighter/Waves.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
@@ -63,12 +69,24 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/zalcano.json"),
   require("./boss-fighter/data/tztok-jad.json"),
   require("./boss-fighter/data/jaltok-jad.json"),
+  require("./boss-fighter/data/tzkal-zuk.json"),
+  require("./boss-fighter/data/sol-heredit.json"),
+  require("./boss-fighter/data/doom-of-mokhaiotl.json"),
+  require("./boss-fighter/data/vardorvis.json"),
+  require("./boss-fighter/data/duke-sucellus.json"),
+  require("./boss-fighter/data/leviathan.json"),
+  require("./boss-fighter/data/the-whisperer.json"),
+  require("./boss-fighter/data/nex.json"),
+  require("./boss-fighter/data/the-nightmare.json"),
+  require("./boss-fighter/data/yama.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
 const OUTER_REACH = 100;
 const OUTER_TICKS = 20;
 const ENTER_TRIES = 8;
+const MEET_TICKS = 100;
+const MEET_AGAIN_TICKS = 10;
 const PRIZE_TICKS = 3;
 /** From the click on a reward chest to its lid being up. */
 const CHEST_TICKS = 5;
@@ -77,7 +95,8 @@ const CHEST_SHUTS_TICKS = 10;
 const CHEST_TRIES = 4;
 /** Nearer than this it walks; a teleport takes no longer than so many ticks. */
 const TELEPORT_FROM_TILES = 60;
-const TELEPORT_TICKS = 10;
+const TELEPORT_TICKS = 20;
+const TELEPORT_AGAIN_TICKS = 5;
 /** A bank and a boss can be the whole Wilderness apart. */
 const TRAVEL_TICKS = 2000;
 const WALK_TRIES = 3;
@@ -93,6 +112,12 @@ const GATHER_TICKS = 500;
 const GATHER_TILES = 8;
 /** So many such waits before it gives the team up. */
 const GATHER_WAITS = 3;
+/** Whoever it saw by the way in so lately is still about, or has gone in. */
+const SEEN_TICKS = 40;
+/** A lair no farther than this from its way in is one whose players it can see from there. */
+const LAIR_SEEN_TILES = 100;
+/** How long it waits for a fight that others are at. */
+const BUSY_TICKS = 2000;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
 const REGEAR_TICKS = 60;
 /** A plan that gears its bot again after a death starts the script anew within this many ticks. */
@@ -125,6 +150,7 @@ const justDied = (state, tick) => Number.isInteger(state.lastDeath) && tick - st
 function lookAfter(ctx) {
   const { sdk, params } = ctx;
   const me = sdk.client.read.getPlayer();
+  if (params.party > 1 && near(me, bossOf(ctx).entrance.tile, GATHER_TILES * 2)) teamHere(ctx); // who goes in ahead of it is seen going
   if (me.hitpoints <= 0) noteDeath(ctx);
   else if (!Supplies.curePoison(sdk) && me.hitpoints <= me.maxHitpoints * skillOf(params).eatAtRatio) Supplies.eat(sdk);
 }
@@ -188,8 +214,14 @@ async function teleportThere({ sdk }, { teleport }) {
   const { read, write, actions } = sdk.client;
   const item = teleport && read.getInventory().find((held) => held.name === teleport.item);
   if (!item || near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES)) return;
-  write.useItem(item.slot, teleport.option);
-  for (let waited = 0; waited < TELEPORT_TICKS && !near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES); waited++) await actions.waitForTicks(1);
+  let picked = false;
+  for (let waited = 0; waited < TELEPORT_TICKS && !near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES); waited++) {
+    // A click right after a login may do nothing. One that did leaves a menu, or uses up what it was on.
+    const [now] = read.getInventory().filter((held) => held.slot === item.slot);
+    if (!picked && waited % TELEPORT_AGAIN_TICKS === 0 && now?.name === item.name && now.amount === item.amount) write.useItem(item.slot, teleport.option);
+    picked = Fight.pickTeleport({ client: { read, write } }, { teleport }) || picked;
+    await actions.waitForTicks(1);
+  }
 }
 
 /** Asks whoever lets people in; one it has not met yet only talks at first (`greeting`). */
@@ -208,12 +240,22 @@ function pickFrom({ client: { read, write } }, menu) {
   return true;
 }
 
+/** Has the talk whoever is by the way in wants first (`host`): until its varbit says they have met, the way is shut. */
+async function meet({ sdk }, { npc, option, met }) {
+  const { read, write, actions } = sdk.client;
+  for (let tick = 0; tick < MEET_TICKS && !read.getVarbit(met); tick++) {
+    if (read.getDialog()) write.continueDialog();
+    else if (tick % MEET_AGAIN_TICKS === 0) askIn(sdk, { npc, greeting: option }, option);
+    await actions.waitForTicks(1);
+  }
+}
+
 /** Goes in by the lair's entrance, answering its question; to a boss in the open it just walks up. */
 async function enter(ctx, boss) {
   const { sdk, params, state, log } = ctx;
   const { read, write, queries, actions } = sdk.client;
   const { entrance } = boss;
-  if (!entrance.object && !entrance.item && !entrance.npc) {
+  if (!entrance.object && !entrance.item && !entrance.npc && !entrance.step) {
     await walkTo(ctx, entrance.inside, 1, boss.name);
     return undefined;
   }
@@ -223,12 +265,14 @@ async function enter(ctx, boss) {
   if (together !== true) return together;
   await makeReady(ctx);
   await Supplies.readySpell(sdk, Object.values(boss.forms ?? {}).flatMap((form) => form.frozenBy ?? []));
+  if (entrance.host) await meet(ctx, entrance.host);
   if (entrance.item) await walkTo(ctx, entrance.tile, 0, `the way in to ${boss.name}`);
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
     // An entrance used with an item is used where the player stands: a spade on a mole hill.
     const item = entrance.item && read.getInventory().find((held) => held.name === entrance.item);
     const way = entrance.object && read.findNearbyLoc(entrance.object, entrance.item ? {} : { option });
     if (entrance.npc) askIn(sdk, entrance, option);
+    else if (entrance.step) write.walk(entrance.step.x, entrance.step.y, false);
     else if (item && way) write.useItemOnLoc(item.slot, way.x, way.y, way.id);
     else if (item) write.useItem(item.slot, option);
     // A lever someone just pulled has no options until it is up again.
@@ -241,6 +285,7 @@ async function enter(ctx, boss) {
         state.visit = Fight.newVisit();
         return undefined;
       }
+      if (Fight.turnDown(sdk, boss)) continue;
       if (entrance.menu && pickFrom(sdk, entrance.menu)) continue;
       if (queries.getWarning()?.question) await actions.answerWarning(true);
       const dialog = read.getDialog();
@@ -277,10 +322,17 @@ function teamHere({ sdk, params, state }) {
   const team = params.briefing?.team;
   const inside = (at) => (boss.lairs ?? [boss.lair]).some((lair) => at.x >= lair.minX && at.x <= lair.maxX && at.y >= lair.minY && at.y <= lair.maxY && at.z === lair.z);
   const me = read.getPlayer();
-  return read.getNearbyPlayers().filter((other) => {
+  const present = read.getNearbyPlayers().filter((other) => {
     if (team && !team.includes(other.name.toLowerCase())) return false;
     return inside(other) ? !!team : near(me, other, GATHER_TILES);
-  }).length;
+  });
+  const lair = boss.lair ?? boss.lairs[0];
+  if (near(me, { x: lair.minX, y: lair.minY }, LAIR_SEEN_TILES)) return present.length;
+  // A lair out of sight of its way in: who stood here a moment ago has gone in ahead.
+  const tick = read.tick();
+  state.seen ??= new Map();
+  for (const { index } of present) state.seen.set(index, tick);
+  return [...state.seen.values()].filter((at) => tick - at <= SEEN_TICKS).length;
 }
 
 /**
@@ -289,13 +341,21 @@ function teamHere({ sdk, params, state }) {
  */
 async function gather(ctx) {
   const { state, params, sdk, log } = ctx;
+  const { actions, read } = sdk.client;
+  // Shut while others are at it (`entrance.busy`): there is no going in until they are done.
+  const { busy } = bossOf(ctx).entrance;
+  for (let waited = 0; waited < BUSY_TICKS && busy && state.diedAt === null && read.getNearbyLocs({ radius: GATHER_TILES }).some((loc) => loc.id === busy); waited++) {
+    await actions.waitForTicks(1);
+    lookAfter(ctx);
+  }
+  if (state.diedAt !== null) return undefined;
   if (params.party <= 1) return true;
   for (let waited = 0; waited < GATHER_TICKS; waited++) {
     if (teamHere(ctx) >= params.party - 1) {
       state.waits = 0;
       return true;
     }
-    await sdk.client.actions.waitForTicks(1);
+    await actions.waitForTicks(1);
     lookAfter(ctx);
     if (state.diedAt !== null) return undefined;
   }
@@ -396,6 +456,7 @@ const bossFighter = {
     reactionTicks: { type: "number", label: "Slowest reaction in ticks; empty for the skill's", min: 0, max: 10 },
     mistakePercent: { type: "number", label: "Chance (percent) it misses a cue; empty for the skill's", min: 0, max: 100 },
     kills: { type: "number", label: "Kills to get (0 = forever)", default: 0, min: 0 },
+    delves: { type: "number", label: "How deep to go where a boss waits level after level (0 = as deep as the skill level can)", default: 0, min: 0, max: 8 },
     minFood: { type: "number", label: "Leave between kills with less food than this", default: 4, min: 1, max: 28 },
     party: { type: "number", label: "Go in together with so many players (1 = alone)", default: 1, min: 1, max: 40 },
     lootValue: { type: "number", label: "Least value (coins) of loot to pick up", default: 1000, min: 0 },
@@ -455,9 +516,18 @@ const bossFighter = {
         ctx.state.partUsed = true;
         const boss = bossOf(ctx);
         if (boss.moon) Moons.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.colosseum) Colosseum.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.delve) Delve.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.horde) Waves.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.coven) Coven.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.dream) Dream.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.pact) Pact.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
-        else Fight.turn(ctx, boss, skillOf(ctx.params));
+        else if (Brew.sleeperOf(ctx.sdk, boss)) Brew.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else {
+          if (boss.brew) Brew.over(ctx.state.visit);
+          Fight.turn(ctx, boss, skillOf(ctx.params));
+        }
         await ctx.sdk.client.actions.waitForTicks(1);
       },
     },
@@ -476,11 +546,14 @@ const bossFighter = {
         if (leaving === Fight.KILLED && takesEachOnce(ctx)) ctx.state.room = Math.max(0, roomToDo(ctx));
         if (leaving === Fight.DONE && allBeaten(ctx)) await openChest(ctx, bossOf(ctx));
         if (leaving === Fight.DONE || [Fight.CANNOT_HURT, Fight.NO_HARM, Fight.NOT_ITS_TASK].includes(leaving) || !ctx.params.restock) return "stop";
-        // Its one kill made, it goes straight back in while it has the food and the thing that lets it in; before waves it packs all of it again.
+        // Its one kill made, it goes straight back in while it has the food and the thing that lets it in; wave after wave or level after level it packs all of it again.
         const { sdk, params } = ctx;
-        const { horde, entrance: { item, key = item } } = bossOf(ctx);
-        const ready = !horde && Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
-        ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready;
+        const { item, key = item } = bossOf(ctx).entrance;
+        const ready = Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
+        // Wave after wave or level after level is a whole trip: what is left of it, food or not, does not last another.
+        // A bank right by the way in (`coven`) is passed anyway, and what lets the player in is not had again without it.
+        const { colosseum, delve, horde, coven } = bossOf(ctx);
+        ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready || !!(colosseum || delve || horde || coven);
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
       },
@@ -562,6 +635,8 @@ const bossFighter = {
         await walkTo(ctx, bankOf(ctx), 1, "the bank");
         if (state.diedAt !== null) return undefined;
         await mend(ctx);
+        // What it changed into for the last of the fight goes back into the bag, to be packed again.
+        for (let piece = 0; piece < state.worn.length && Supplies.wearAgain(sdk, state.worn); piece += 1) await sdk.client.actions.waitForTicks(1);
         const short = await Supplies.restock(sdk, state.packed, state.ammo);
         if (short.length) log(`The bank ran short of ${short.join(", ")}`);
         if (Supplies.foodCount(sdk) < ctx.params.minFood) {
@@ -593,4 +668,4 @@ const bossFighter = {
   },
 };
 
-module.exports = { script: bossFighter, BOSSES, bossTable };
+module.exports = { script: bossFighter, BOSSES, bossTable, teleportThere };

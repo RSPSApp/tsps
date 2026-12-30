@@ -122,6 +122,7 @@ const SUMMONS_ATTACK_DELAY = 8;
 // it gains 1m45s and is held until Zuk drops below 480. Live's first set lands 80 ticks after Zuk
 // appears, and the countdown runs from the wave's message (spawn + 8 on live): 72.
 const FIRST_SET_TICKS = 72;
+const INTRO_BEFORE_TIMER_TICKS = 8;
 const NEXT_SET_TICKS = 350;
 const SET_DELAY_AT_600_TICKS = 175;
 const TIMER_HOLD = { min: 480, max: 600 };
@@ -632,4 +633,20 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.TZKAL_ZUK, N.JAL_XIL_2, N.JAL_ZEK_2, N.JALTOK_JAD_2, N.JAL_MEJJAK]) npcIds.add(id);
 }
 
-module.exports = { init, begin, tend, provoke, closeHud, claimZukDrops, describeEncounters };
+/**
+ * The fight as a player who has seen it knows it, for the bots' facts: when his blows fall and what they do, where the glyph goes and what it covers, and
+ * the fire his healers drop. Ticks: `first` and `setsOff` from his appearing, `rests` from the glyph's reaching a wall.
+ */
+const FACTS = Object.freeze({
+  animation: ZUK_ATTACK_ANIM, hits: ZUK_PROJECTILE_MAX, first: FIRST_ATTACK_AFTER_SPAWN_TICKS, every: ATTACK_TICKS, enraged: { every: ENRAGED_ATTACK_TICKS },
+  shield: {
+    size: GLYPH_SIZE, reach: SHIELD_REACH, rows: [SHIELD_ROWS.minY, SHIELD_ROWS.maxY], walls: [GLYPH_WEST.x, GLYPH_EAST.x],
+    setsOff: 9, rests: GLYPH_END_PAUSE_TICKS + 2,
+  },
+  // What he calls: a first time so long after he appears, then again and again, later by `late.by` once he is down to `late.below` and not while he is above `late.until`.
+  sets: { first: FIRST_SET_TICKS + INTRO_BEFORE_TIMER_TICKS, every: NEXT_SET_TICKS, late: { below: TIMER_HOLD.max, until: TIMER_HOLD.min, by: SET_DELAY_AT_600_TICKS } },
+  rages: HEALERS_AT,
+  fire: { projectile: HEALER_PROJECTILE, landsAfter: HEALER_FLIGHT_TICKS, area: 1, hits: HEALER_BLAST.max },
+});
+
+module.exports = { FACTS, init, begin, tend, provoke, closeHud, claimZukDrops, describeEncounters };

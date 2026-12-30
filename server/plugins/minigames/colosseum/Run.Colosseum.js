@@ -901,4 +901,4 @@ function start(player, options) {
   return run;
 }
 
-module.exports = { ATTR_RUN, ColosseumRun, runOf, start };
+module.exports = { ATTR_RUN, OFFER_VARPS, ColosseumRun, runOf, start };

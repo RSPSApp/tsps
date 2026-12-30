@@ -172,6 +172,13 @@ The captures are Leagues V and VI worlds.
 - The hitpoints-orb Cure action uses a carried Relicym's balm before Sanfew serum for an active parasite; only a committed dose weakens it. Relicym's disease treatment is not modelled. Lunar potion-sharing effects on parasites and the exact no-remedy wording are not established here.
 - The pet's drop rate doesn't fall with team size.
 
+## Bots
+
+`boss_fighter` plays her with a team (`nightmare-team`, five players by default): its facts are `Facts.Nightmare.js` (`sdk.data.server.bossFight("The Nightmare")`), its turns
+`Dream.BotScripts.js`. With the expert kit five players win all ten seeded fights, each in five to six minutes; three win most. A team with the average kit runs out of food in about half
+of its fights, and one player alone does in the second phase, so the plan offers the expert kit only. The bots' setup has both ropes on Darkmeyer's wall, the walk from the nearest bank.
+They do not play Phosani's Nightmare.
+
 ## Developer commands
 
 `::nightmare` (to the sanctuary), `::nmskip` (she wakes now), `::nmshield` (her shield fails), `::nmtotems` (the totems charge), `::nmspecial <claws|husks|flowers|curse|parasite|spores|surge>`.

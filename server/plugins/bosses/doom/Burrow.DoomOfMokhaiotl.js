@@ -404,4 +404,4 @@ class BurrowPhase {
   }
 }
 
-module.exports = { BurrowPhase, BURROW, BOUNDS, between, octant, trample, speed, inBounds };
+module.exports = { BurrowPhase, BURROW, ANIM, GFX, BOUNDS, between, octant, trample, speed, inBounds };

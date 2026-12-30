@@ -7,7 +7,7 @@
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
 
 function newMemory() {
-  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, marked: false, begun: null, turns: [], styles: [], stood: new Map(), unprayed: null, beats: new Map() };
+  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, marked: false, begun: null, turns: [], styles: [], stood: new Map(), unprayed: null, beats: new Map(), standing: new Set(), rain: null };
 }
 
 /** For how many ticks a player remembers where it stood. */
@@ -21,6 +21,11 @@ function noticedAt(tick, skill, random) {
   const delay = randomBetween(skill.reactionTicks, random);
   return random() * 100 < skill.mistakePercent ? Infinity : tick + delay;
 }
+
+/** What is awaited, not only seen: it may be missed, but it is not noticed late. */
+const awaited = (skill) => ({ ...skill, reactionTicks: [0, 0] });
+/** Whether the wind-up that tells of an attack was seen a moment ago. */
+const foretold = (memory, { foretold: sign }, tick) => !!sign && tick - (memory.wound?.get(sign.animation) ?? -Infinity) <= sign.within;
 
 const aimedAt = (projectile, myIndex) => projectile.target?.index === undefined || projectile.target.index === myIndex;
 
@@ -113,7 +118,7 @@ const SHAPES = {
 };
 
 /** Adds what the client shows now to the memory and forgets what has landed. `me` and `bodies` (the boss) are for its wind-ups, `pools` the objects that hurt whoever stands on them, `bursters` the living helpers that burst by the player, `callers` the row that attacks one after another. */
-function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [], pools = [], bursters = [], callers = [], shelter = null, covers = [], otherSign = false, blocked = () => false }, skill, random = Math.random) {
+function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = null, bodies = [], pools = [], bursters = [], callers = [], sweepers = [], markers = [], strikers = [], shelter = null, covers = [], otherSign = false, blocked = () => false }, skill, random = Math.random) {
   memory.pools = new Set(pools.map(({ x, y }) => `${x},${y}`));
   const firstSight = (key) => {
     if (memory.seen.has(key)) return false;
@@ -135,6 +140,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     }
     for (const tile of tiles) showers.get(key).tiles.add(tile);
   };
+  for (const body of bodies) (memory.wound ??= new Map()).set(body.animation, body.animationTick);
   for (const projectile of projectiles) {
     const attack = boss.projectiles[projectile.id];
     // It bursts where it lands (`area`: how far): step out of it. Else it follows a player: protect from it.
@@ -154,8 +160,8 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     if (attack?.immuneFor && aimedAt(projectile, myIndex) && firstSight(`i${projectile.id}@${projectile.tick}`)) {
       memory.immune = { from: tick + randomBetween(skill.reactionTicks, random), until: projectile.tick + attack.immuneFor };
     }
-    if (!attack?.style || !aimedAt(projectile, myIndex) || !firstSight(`p${projectile.id}@${projectile.tick}`)) continue;
-    memory.attacks.push({ style: attack.style, hits: attack.hits, begunAt: projectile.tick, landsAt: projectile.tick + flightTicks(projectile, attack), noticedAt: noticedAt(tick, skill, random) });
+    if (!attack?.style || !aimedAt(projectile, myIndex) || !firstSight(`p${projectile.id}@${projectile.tick}+${flightTicks(projectile, attack)}`)) continue;
+    memory.attacks.push({ style: attack.style, hits: attack.hits, begunAt: projectile.tick, landsAt: projectile.tick + flightTicks(projectile, attack), noticedAt: noticedAt(tick, foretold(memory, attack, tick) ? awaited(skill) : skill, random) });
   }
   for (const graphic of graphics) {
     const orb = boss.orbs?.[graphic.id];
@@ -168,11 +174,9 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     }
     const fall = boss.fallingGraphics[graphic.id];
     if (!fall || !firstSight(`g${graphic.id}@${graphic.tick}:${graphic.x},${graphic.y}`)) continue;
-    // What comes in a steady beat is waited for from the second on.
-    const before = memory.beats.get(graphic.id) ?? [];
-    const last = before.find((at) => at < graphic.tick);
-    if (fall.beat && before[0] !== graphic.tick) memory.beats.set(graphic.id, [graphic.tick, ...before].slice(0, 2));
-    falls(graphic.tick, fall.landsAfter, tilesAround(graphic, fall.area ?? 0), fall.lasts, !!fall.beat && graphic.tick - last <= fall.beat);
+    // Of a shower that comes down over a while each graphic starts as late as its own delay says.
+    const later = fall.delayed === undefined ? 0 : Math.round(((graphic.delay ?? 0) - fall.delayed) / CYCLES_PER_TICK);
+    falls(graphic.tick, fall.landsAfter + later, tilesAround(graphic, fall.area ?? 0), fall.lasts, inBeat(memory, `g${graphic.id}`, graphic.tick, fall.beat));
   }
   // Its mark is up for one blast: gone, the next may be on the same tile.
   if (!shelter) memory.marked = false;
@@ -187,7 +191,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     if (!windUp || tick - body.animationTick > windUp.landsAfter || !firstSight(`a${body.index}:${body.animation}@${body.animationTick}`)) continue;
     if (windUp.keepMoving) {
       // Nobody misses a volley: at worst it is noticed late.
-      memory.moving = { from: tick + randomBetween(skill.reactionTicks, random), until: body.animationTick + windUp.keepMoving };
+      memory.moving = { from: tick + randomBetween(skill.reactionTicks, random), until: body.animationTick + windUp.keepMoving, pauses: windUp.pauses };
     } else if (windUp.unprayed) {
       memory.unprayed = { from: noticedAt(tick, skill, random), until: body.animationTick + windUp.landsAfter };
       if (windUp.switches) memory.turns.push({ noticedAt: noticedAt(tick, skill, random) });
@@ -200,7 +204,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
         memory.attacks.push({ style: windUp.style, begunAt: body.animationTick, landsAt: body.animationTick + after, noticedAt: noticed, flick: windUp.flick && skill.flicks });
       }
     } else {
-      falls(body.animationTick, windUp.landsAfter, SHAPES[windUp.shape]({ corner: body, size: body.size ?? boss.size, target: memory.stood.get(body.animationTick - 1) ?? me, length: windUp.length, side: windUp.side }));
+      falls(body.animationTick, windUp.landsAfter, SHAPES[windUp.shape]({ corner: body, size: body.size ?? boss.size, target: memory.stood.get(body.animationTick - 1) ?? me, length: windUp.length, side: windUp.side }), 0, inBeat(memory, `a${body.animation}`, body.animationTick, windUp.beat));
     }
   }
   // A blast over the whole room: behind something that stands in its way.
@@ -215,6 +219,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     const behind = coverTile(boss, { me, covers, blocked, tiles: (until - tick - COVER_SPARE_TICKS) * 2 });
     if (behind) memory.shelter = { ...behind, from: tick + randomBetween(skill.reactionTicks, random), until };
   }
+  rainOn(memory, boss, { tick, me, bodies, covers, blocked }, skill, random);
   // A row that attacks one after another: the prayer that counts is the one up as each attacks, so the next is up the tick before.
   const row = callers.filter((npc) => firstSight(`r${npc.index}`)).sort((a, b) => a.x - b.x);
   row.forEach((npc, place) => {
@@ -225,6 +230,27 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     if (!me || distanceTo(me, npc, npc.size ?? 1).tiles > boss.burster.near || !firstSight(`b${npc.index}`)) continue;
     falls(tick, boss.burster.landsAfter, SHAPES.around({ corner: npc, size: npc.size ?? 1, length: boss.burster.length }));
   }
+  // One that throws a blade over the floor: every tile of its lane from when the blade gets there.
+  // They come and go so fast that the next one can go by the number of the last: new is one that was not there the tick before.
+  // One that stands still where it comes up is known by its place too.
+  const nameOf = (npc) => `${npc.index}:${npc.id}${strikers.includes(npc) ? `@${npc.x},${npc.y}` : ""}`;
+  const comesUp = (npc) => !memory.standing.has(nameOf(npc));
+  for (const npc of sweepers.filter(comesUp)) {
+    const sweep = boss.sweeps[npc.id];
+    for (const { tiles, after } of lane(boss, npc, sweep)) falls(tick, sweep.landsAfter + after, tiles, 1);
+  }
+  // One that shows where something is about to come up: all of its tiles, or a cone from its tip towards the middle of the floor.
+  for (const npc of markers.filter(comesUp)) {
+    const mark = boss.marks[npc.id];
+    falls(tick, mark.landsAfter, mark.cone ? coneTiles(boss, npc, mark.cone) : bodyTiles(npc, npc.size ?? 1), mark.lasts, inBeat(memory, `m${npc.id}@${npc.x},${npc.y}`, tick, mark.beat));
+  }
+  // One that strikes along a line, from the middle of its body through where the player stood as it came up.
+  for (const npc of me ? strikers.filter(comesUp) : []) {
+    const middle = { x: npc.x + ((npc.size ?? 1) - 1) / 2, y: npc.y + ((npc.size ?? 1) - 1) / 2 };
+    const [dx, dy] = [Math.sign(me.x - middle.x), Math.sign(me.y - middle.y)];
+    falls(tick, boss.rays.landsAfter, Array.from({ length: boss.rays.length }, (_, step) => `${middle.x + dx * (step + 1)},${middle.y + dy * (step + 1)}`));
+  }
+  memory.standing = new Set([...sweepers, ...markers, ...strikers].map(nameOf));
   memory.falling.push(...showers.values());
   for (const attack of memory.attacks) {
     if (attack.counted || attack.noticedAt > tick) continue;
@@ -244,6 +270,36 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   // What steps after the player is on a tile beside its last one next.
   if (boss.stalkers) for (const graphic of graphics) if (boss.stalkers[graphic.id] && tick - graphic.tick <= 1) for (const tile of tilesAround(graphic, 1)) memory.pools.add(tile);
   for (const [key, at] of memory.seen) if (tick - at > 30) memory.seen.delete(key);
+}
+
+/** Where a blade thrown over the middle of the floor (`sweeps`) is on each tick from the throw, `inset` tiles in from whoever throws it. */
+function lane({ floor }, npc, { size, inset, steps }) {
+  const middle = (size - 1) / 2;
+  const dx = Math.sign((floor.minX + floor.maxX) / 2 - npc.x - middle);
+  const dy = Math.sign((floor.minY + floor.maxY) / 2 - npc.y - middle);
+  let gone = inset;
+  return [0, ...steps].map((step, after) => {
+    gone += step;
+    return { after, tiles: bodyTiles({ x: npc.x + dx * gone, y: npc.y + dy * gone }, size) };
+  });
+}
+
+/** The tiles of a cone (`from`: its tip, from the south-west tile of what shows it; `length`), a tile wider each way with every one towards the middle of the floor. */
+function coneTiles({ floor }, npc, { from: [dx, dy], length }) {
+  const tip = { x: npc.x + dx, y: npc.y + dy };
+  const way = Math.sign((floor.minX + floor.maxX) / 2 - tip.x);
+  const tiles = [];
+  for (let depth = 0; depth < length; depth++) for (let aside = -depth; aside <= depth; aside++) tiles.push(`${tip.x + way * depth},${tip.y + aside}`);
+  return tiles;
+}
+
+/** Whether something that comes in a steady `beat` was here a beat ago: from the second on it is waited for. */
+function inBeat(memory, key, at, beat) {
+  if (!beat) return false;
+  const before = memory.beats.get(key) ?? [];
+  const last = before.find((tick) => tick < at);
+  if (before[0] !== at) memory.beats.set(key, [at, ...before].slice(0, 2));
+  return at - last <= beat;
 }
 
 /** A cell that went up round the player (`cage`: the graphic on each of its walls): where it is open, and until when it stands. */
@@ -284,9 +340,31 @@ function covered(from, to, covers) {
   return false;
 }
 
+/** Rocks rain on the player before a blast (`cover.rain`), and only those shelter from it: once the last is thrown, behind one of them. */
+function rainOn(memory, boss, { tick, me, bodies, covers, blocked }, skill, random) {
+  const rain = boss.cover?.rain;
+  if (!rain || !me) return;
+  const starts = bodies.find((body) => body.animation === rain.animation && body.animationTick !== memory.rain?.at);
+  if (starts) memory.rain = { at: starts.animationTick, before: new Set(covers.map(({ x, y }) => `${x},${y}`)), from: starts.animationTick + rain.over + randomBetween(skill.reactionTicks, random) };
+  const until = memory.rain?.at + rain.landsAfter;
+  if (!memory.rain || tick < memory.rain.from || tick >= until) return;
+  const fresh = covers.filter(({ x, y }) => !memory.rain.before.has(`${x},${y}`));
+  if (memory.shelter?.until === until && !blocked(memory.shelter)) return;
+  const behind = coverTile(boss, { me, covers: fresh, blocked, tiles: Math.max(1, until - tick - 1) * 2 });
+  if (behind) memory.shelter = { ...behind, from: tick, until };
+}
+
+/** Of the tiles known to be out of sight, the nearest open one that far or nearer; or null. */
+function nearestSpot(spots, me, tiles, blocked) {
+  const away = ({ x, y }) => Math.max(Math.abs(x - me.x), Math.abs(y - me.y)) + (Math.abs(x - me.x) + Math.abs(y - me.y)) / 10;
+  const [spot] = spots.filter((tile) => away(tile) < tiles + 1 && !blocked({ ...tile, z: me.z })).sort((a, b) => away(a) - away(b));
+  return spot ? { x: spot.x, y: spot.y, z: me.z } : null;
+}
+
 /** The nearest open tile within so many with a cover between it and where the blast comes from, or null. */
 function coverTile(boss, { me, covers, blocked, tiles }) {
-  const { from } = boss.cover;
+  const { from, spots } = boss.cover;
+  if (spots) return nearestSpot(spots, me, tiles, blocked);
   const { minX, maxX, minY, maxY } = boss.floor;
   let best = null;
   for (let x = Math.max(minX, me.x - tiles); x <= Math.min(maxX, me.x + tiles); x++) {
@@ -654,4 +732,7 @@ function stepAside(memory, boss, { tick, me, corner, size, blocked }) {
   return best?.tile ?? null;
 }
 
-module.exports = { overWave, bodyTiles, walkable, lureTile, SMITE, KITE_TILES, cleanStep, kiteTile, runTile, runInto, coverTile, attackTile, shelterNow, stepAside, newMemory, remember, incomingStyle, bystanderStyle, landsOnIn, landsNear, dodgeTile, mustKeepMoving, isImmune, strideTile, wayOut, orbToTake, inReach, distanceTo, LAST_MOMENT_TICKS };
+/** The last lines of the chat that are the game's own, its messages and what an NPC says: a player can type the same, and that tells nothing. */
+const told = (sdk, limit) => sdk.client.read.getChat({ types: ["game", "typed"], limit });
+
+module.exports = { told, overWave, bodyTiles, walkable, lureTile, SMITE, KITE_TILES, cleanStep, kiteTile, runTile, runInto, coverTile, attackTile, shelterNow, stepAside, newMemory, remember, incomingStyle, bystanderStyle, landsOnIn, landsNear, dodgeTile, mustKeepMoving, isImmune, strideTile, wayOut, orbToTake, inReach, distanceTo, LAST_MOMENT_TICKS };

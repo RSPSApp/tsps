@@ -14,6 +14,11 @@ const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
 /** The boss plugins that describe their fight (`bossFight`, one or a list): sdk.data.server.bossFight. */
 const BOSS_FIGHTS = [
+  "bosses/Vardorvis.plugin",
+  "bosses/DukeSucellus.plugin",
+  "bosses/Leviathan.plugin",
+  "bosses/Whisperer.plugin",
+  "bosses/DoomOfMokhaiotl.plugin",
   "minigames/Barrows.plugin",
   "minigames/TzhaarFightCaves.plugin",
   "minigames/TzHaarKetRak.plugin",
@@ -63,6 +68,8 @@ const BOSS_FIGHTS = [
   "minigames/magetrainingarena/Facts.MageTrainingArena",
   "minigames/Facts.TzhaarFightPits",
   "minigames/brimhavenagilityarena/Facts.BrimhavenAgilityArena",
+  "minigames/Inferno.plugin",
+  "minigames/colosseum/Facts.Colosseum",
   "minigames/wintertodt/Facts.Wintertodt",
   "minigames/tempoross/Facts.Tempoross",
   "bosses/zalcano/Facts.Zalcano",
@@ -73,6 +80,7 @@ const BOSS_FIGHTS = [
   "bosses/moonsofperil/Facts.MoonsOfPeril",
   "bosses/hueycoatl/Facts.Hueycoatl",
   "bosses/godwars/Facts.GodWars",
+  "bosses/nex/Facts.Nex", "bosses/nightmare/Facts.Nightmare", "bosses/yama/Facts.Yama",
   "bosses/corporealbeast/Facts.CorporealBeast",
   "bosses/wildernessbosses/Facts.WildernessBosses",
   "bosses/Zulrah.plugin.js",

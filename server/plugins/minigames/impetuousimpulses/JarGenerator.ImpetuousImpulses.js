@@ -44,11 +44,15 @@ function check({ player, item, slot }) {
 function owned(player) {
   const containers = [player.getInventory(), player.getEquipment(),
     ...player.getBanks().filter((bank, tab) => bank && tab !== core.Bank.BANK_SEARCH_TAB_INDEX)];
+  let found = null;
   for (const container of containers) {
-    const item = container.getItems().find((item) => item?.getId() === core.ItemIdentifiers.JAR_GENERATOR && item.getAmount() > 0);
-    if (item) return { container, item };
+    for (const [slot, item] of container.getItems().entries()) {
+      if (item?.getId() !== core.ItemIdentifiers.JAR_GENERATOR || item.getAmount() <= 0) continue;
+      if (found || item.getAmount() !== 1) return { duplicate: true };
+      found = { container, slot, item };
+    }
   }
-  return null;
+  return found;
 }
 function neverKept(event) {
   if (event.item.getId() === core.ItemIdentifiers.JAR_GENERATOR) event.keep = false;

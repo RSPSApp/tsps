@@ -957,6 +957,7 @@ function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
   const { startTranscript } = require("../plugins/quests/QuestRuntime");
   const items = new Map([[ItemIds.COINS, coins], [ItemIds.BABY_IMPLING_JAR, filled]]);
   const attributes = new Map(), menus = [], prompts = [], lines = [], messages = [];
+  const stack = new core.Item(ItemIds.COINS, coins);
   let amountAction = null;
   const sender = new Proxy({
     getChatboxGroupId: () => -1,
@@ -969,6 +970,12 @@ function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
     setEnteredAmountAction: (action) => { amountAction = action; },
     getEquipment: () => ({ getItems: () => [] }), getLocation: () => FIELD,
     getInventory: () => ({
+      getItems: () => [stack],
+      deleteAtSlot(slot, cost) {
+        assert.equal(slot, 0);
+        stack.setAmount(stack.getAmount() - cost);
+        items.set(ItemIds.COINS, stack.getAmount());
+      },
       getAmount: (id) => items.get(id) ?? 0,
       contains: (id) => (items.get(id) ?? 0) > 0,
       containsNumber: (id) => (items.get(id) ?? 0) > 0,

@@ -12,7 +12,7 @@ h.key = "the_final_dawn";
 
 const EMISSARY = 13732, STAGE_SAFEHOUSE = 11, STAGE_COMPLETE = 68;
 const TILE = [1658, 3220, 0], PLAYER = [1658, 3219, 0];
-const AFTER_LINES = ["Augur may be gone", "Ennius and Furia weren't actually", "can't believe the Augur is gon"];
+const AFTER_LINES = ["Augur may be gone", "Ennius and Furia weren't actually", "can't believe the Augur is gon", "Another group left earlier"];
 before(() => h.setup([[1658, 3220]], { definitions: true }));
 after(() => h.teardown());
 

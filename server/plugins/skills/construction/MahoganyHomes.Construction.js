@@ -1,7 +1,7 @@
 "use strict";
 
 const {
-  api, Animation, CacheDefinitions, DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue, ItemDefinition, Skill,
+  api, Animation, CacheDefinitions, DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue, OptionDialogue, ItemDefinition, Skill,
   ItemIdentifiers: Items, ChatType, resolveChatHighlights,
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
@@ -543,18 +543,24 @@ function talkToClient(event) {
   const home = HOMES.find(entry => entry.client === npcId || entry.client === event.npc.getId());
   if (!home) return false;
   const contract = contractOf(player);
-  // Ours: not captured.
-  if (contract?.home !== home.key) return say(player, npcId, ["Hello there. Mahogany Homes looks after my house, you know."]), true;
+  // Wiki (every client's no-contract variant): not your contract, so they are busy.
+  if (contract?.home !== home.key) return say(player, npcId, ["Please excuse me, I'm rather busy."]), true;
   const left = remaining(contract);
   if (left) return describeWork(player, npcId, home, contract), true;
   // rsprox captures: the reward lands as the player's line is continued, the tea as theirs is.
-  chat(player, npcId, [
-    { player: "I've finished with the work you wanted." },
-    { run: () => reward(player, contract) },
-    { npc: "Thank you so much! Would you like a cup of tea before you go?", anim: HAPPY2 },
-    { player: "Yes, I'd love a cuppa." },
-    { run: () => drinkTea(player) },
-  ]);
+  // The tea offer is a choice (Wiki, every client's after-completing variant): declining skips it.
+  const dialogue = player.getDialogueManager();
+  const chain = new DialogueChainBuilder();
+  chain.add(new PlayerDialogue(0, "I've finished with the work you wanted.", HAPPY1));
+  chain.add(new ActionDialogue(1, { execute: () => { reward(player, contract); dialogue.advance(); } }));
+  chain.add(new NpcDialogue(2, npcId, "Thank you so much! Would you like a cup of tea before you go?", undefined, HAPPY2));
+  chain.add(new OptionDialogue(3, {
+    executeOption(option) {
+      if (Number(option) === 1) chat(player, npcId, [{ player: "Yes, I'd love a cuppa." }, { run: () => drinkTea(player) }]);
+      else chat(player, npcId, [{ player: "No thanks, I better be off." }]);
+    },
+  }, "Yes, I'd love a cuppa.", "No thanks."));
+  dialogue.startDialogues(chain);
   return true;
 }
 

@@ -94,6 +94,11 @@ function drain(p) {
   for (let count = 0; dm.isActive(); count++) {
     assert.ok(count < 25, "dialogue terminates");
     const current = dm.getCurrent();
+    if (current instanceof core.OptionDialogue) {
+      // A choice (the tea offer): take the first option, as a player accepting it would.
+      assert.equal(dm.handleResume((219 << 16) | 1, 1), true, "native option accepts displayed chatbox");
+      continue;
+    }
     if (typeof current.getText === "function") lines.push(current.getText());
     const group = current instanceof core.PlayerDialogue ? 217 : 231;
     assert.equal(dm.handleResume((group << 16) | 5, -1), true, "native continue accepts displayed chatbox");
@@ -151,7 +156,7 @@ test("every client answers Talk-to with or without a contract, Larry included", 
   for (const home of Mahogany.HOMES) {
     const { p } = actor(t);
     npcClick(p, home.client, "Talk-to");
-    assert.deepEqual(drain(p), ["Hello there. Mahogany Homes looks after my house, you know."], `${name(home)} without a contract`);
+    assert.deepEqual(drain(p), ["Please excuse me, I'm rather busy."], `${name(home)} without a contract`);
   }
   // rsprox captures (local 1001580, 1001693, 1001931, 1001943, 1001955, 1002048): Larry's hand-in.
   const { p } = actor(t), larry = homeFor("Larry");
@@ -731,6 +736,8 @@ test("the client pays on the player's line, then the tea restores run energy", (
   assert.equal(xp() - before, 500);
   assert.equal(p.getRunEnergy(), 40, "the tea comes after");
   dm.handleResume((231 << 16) | 5, -1);
+  assert.deepEqual(dm.getCurrent().getOptions(), ["Yes, I'd love a cuppa.", "No thanks."], "the tea offer is a choice (Wiki)");
+  assert.equal(dm.handleResume((219 << 16) | 1, 1), true, "choosing the tea");
   assert.equal(dm.getCurrent().getText(), "Yes, I'd love a cuppa.");
   dm.handleResume((217 << 16) | 5, -1);
   assert.equal(dm.isActive(), false);
@@ -745,6 +752,26 @@ test("the client pays on the player's line, then the tea restores run energy", (
   standIn(p, jeff);
   assert.equal(display(p, 3), 0);
   void saved;
+});
+
+// Wiki (every client's after-completing variant): declining the tea still pays, with no drink.
+test("declining the client's tea pays without restoring run energy", (t) => {
+  const { p } = actor(t), jeff = homeFor("Jeff");
+  const log = chatLog(t, p);
+  seedContract(p, { home: jeff.key, tier: 0, states: { 3: 5 } });
+  p.setRunEnergy(40);
+  npcClick(p, jeff.client, "Talk-to");
+  const dm = p.getDialogueManager();
+  dm.handleResume((217 << 16) | 5, -1);
+  assert.equal(dm.getCurrent().getText(), "Thank you so much! Would you like a cup of tea before you go?");
+  dm.handleResume((231 << 16) | 5, -1);
+  assert.equal(dm.handleResume((219 << 16) | 1, 2), true, "choosing no tea");
+  assert.equal(dm.getCurrent().getText(), "No thanks, I better be off.");
+  dm.handleResume((217 << 16) | 5, -1);
+  assert.equal(dm.isActive(), false);
+  assert.equal(p.getAttribute("construction:contract"), null, "the contract is still handed in");
+  assert.equal(p.getRunEnergy(), 40, "no tea, no energy");
+  assert.deepEqual(log.spam.filter(line => line.includes("cuppa") || line.includes("energized")), []);
 });
 
 // Recording 20261111T195440 t1024-1039: Sarah's Novice worklist.
@@ -852,6 +879,7 @@ test("a level gained from the contract waits for the conversation to end", (t) =
   core.TaskManager.process();
   assert.ok(!log.messages.some(line => line.includes("just advanced")), "no level-up while talking");
   dm.handleResume((231 << 16) | 5, -1);
+  assert.equal(dm.handleResume((219 << 16) | 1, 1), true, "choosing the tea");
   dm.handleResume((217 << 16) | 5, -1);
   assert.equal(dm.isActive(), false);
   core.TaskManager.process();

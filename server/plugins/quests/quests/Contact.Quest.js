@@ -80,7 +80,7 @@ module.exports = function registerContactQuest(api) {
     Skill,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questStartMessage, startTranscript } = require("../QuestRuntime");
   const { createContactScenes } = require("../contact/Scenes.Contact");
 
   // ==========================================================================
@@ -101,6 +101,7 @@ module.exports = function registerContactQuest(api) {
   const VARBIT_CONTACT_BEEN_DOWNSTAIRS = 3279; // "contact_been_downstairs" bit 13
   const VARBIT_CONTACT_OSMAN_VIS = 3280; // "contact_osman_vis" bits 14-15: the cave's Osman (11568)
   const VARBIT_CONTACT_MAISA_INVIS = 3284; // "contact_maisa_invis"
+  const VARBIT_NEVER_HAD_KERIS = 3286;
   const VARBIT_CONTACT_LAMP = 3287; // contact lamp wishes used (0..2)
   const VARBIT_DISCUSSED_MENAPHOS = 13866;
   const VARBIT_FOUND_KALEEF = 13867;
@@ -239,7 +240,9 @@ module.exports = function registerContactQuest(api) {
   const ILH_KEY = "ictlharins_little_helper";
   const PAR_KEY = "prince_ali_rescue";
 
+  const START_PROMPT = "Start the Contact! quest?";
   const VARIANTS = {
+    OPENING: "starting-out-talking-to-the-high-priest",
     BRIDGE: "starting-out-cut-scene-1-sophanem-and-menaphos-meet",
     AFTER_BRIDGE: "starting-out-talking-to-high-priest-after-the-cutscene",
     SPY: "i-spy-with-my-little-eye-cut-scene-2-osman-sneaks-into-sophanem",
@@ -303,6 +306,7 @@ module.exports = function registerContactQuest(api) {
 
   function setBit(player, bit) {
     player.setAttribute(BITS_ATTRIBUTE, bits(player) | bit);
+    if (bit === BIT_KERIS_TAKEN) player.getPacketSender().sendVarbit(VARBIT_NEVER_HAD_KERIS, 0);
   }
 
   const held = (player, itemId, amount = 1) =>
@@ -514,9 +518,27 @@ module.exports = function registerContactQuest(api) {
 
   const talks = require("../contact/Talk.Contact")(api);
 
+  // A separate Talk-to after Little Helper uses the returning greeting (t887).
+  // On retry, replay the explanation without offering an already accepted quest.
+  function opening(steps, stage) {
+    const choice = steps.find((step) => step.type === "choice");
+    if (stage === STAGE_STARTED) return choice.options.find((option) => option.text === "Yes.").steps.slice(1);
+    return steps.flatMap((step) => {
+      if (step.id === "qOPORa") return [];
+      if (step.id === "al2pYK") return step.steps;
+      if (step === choice) return { ...step, prompt: START_PROMPT };
+      if (step.text?.startsWith("When the plague first")) return { ...step, text: step.text.replace("plague", "plagues") };
+      if (step.text?.startsWith("You'd think so")) return { ...step, text: step.text.replace("believe that", "believe") };
+      return step;
+    });
+  }
+
   function talkToAgent(event) {
     const { player, npcId, npc } = event;
     const stage = quest.getStage(player);
+    if (HIGH_PRIEST_NPC_IDS.has(npcId) && stage <= STAGE_STARTED && isQuestComplete(player, ILH_KEY)) {
+      return talks.play(event, VARIANTS.OPENING, (steps) => opening(steps, stage), true);
+    }
     if (MAISA_NPC_IDS.has(npcId) && (stage === STAGE_JEX_TOLD || stage === STAGE_BODY_SEARCHED)) {
       return talks.play(event, selectMaisaVariant(player, npc));
     }
@@ -539,7 +561,7 @@ module.exports = function registerContactQuest(api) {
   function selectHighPriestVariant(player) {
     if (!isQuestComplete(player, ILH_KEY)) return null;
     const stage = quest.getStage(player);
-    if (stage === STAGE_NOT_STARTED) return "starting-out-talking-to-the-high-priest";
+    if (stage <= STAGE_STARTED) return VARIANTS.OPENING;
     if (stage <= STAGE_CUTSCENE_1_DONE) {
       return hasBit(player, BIT_HP_MENU_SEEN)
         ? "starting-out-talking-to-high-priest-after-the-cutscene-talking-to-the-high-priest-again-before-asking-if-there-is-a-way-in-from-below"
@@ -699,7 +721,15 @@ module.exports = function registerContactQuest(api) {
     if (HIGH_PRIEST_NPC_IDS.has(npcId)) {
       // The after-the-cut-scene menu, not the opening's "Yes." (stage 0), makes the next talk "Hello again".
       const stage = quest.getStage(player);
-      if (stage >= STAGE_STARTED && stage <= STAGE_CUTSCENE_1_DONE) setBit(player, BIT_HP_MENU_SEEN);
+      if (event.prompt === START_PROMPT && value === "yes") {
+        if (stage !== STAGE_NOT_STARTED || !meetsRequirements(player)) {
+          event.end = true;
+          return;
+        }
+        quest.setStage(player, STAGE_STARTED);
+        sendVarbit(player, VARBIT_NEVER_HAD_KERIS);
+        player.sendMessage(questStartMessage(player, PAGE));
+      } else if (stage === STAGE_CUTSCENE_1_DONE) setBit(player, BIT_HP_MENU_SEEN);
       return;
     }
     if (SOPHANEM_GUARD_NPC_IDS.has(npcId)) {
@@ -773,7 +803,7 @@ module.exports = function registerContactQuest(api) {
   /** Moves contact on to `stage` only from the stage just before it (a replayed line moves nothing). */
   function advance(player, stage) {
     const previous = {
-      [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_STARTED, STAGE_CUTSCENE_1_DONE],
+      [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_CUTSCENE_1_DONE],
       [STAGE_JEX_TOLD]: [STAGE_ASKED_ABOUT_TUNNELS],
       [STAGE_MAISA_CONVINCED]: [STAGE_JEX_TOLD, STAGE_BODY_SEARCHED],
       [STAGE_OSMAN_AGREED]: [STAGE_MAISA_CONVINCED],
@@ -807,13 +837,12 @@ module.exports = function registerContactQuest(api) {
       // Starting out.
       case "DFAYNr": // cut scene 1 begins
         event.handled = true;
-        if (quest.getStage(player) === STAGE_NOT_STARTED) quest.setStage(player, STAGE_STARTED);
-        scenes.playBridge(player);
+        event.end = true;
+        if (quest.getStage(player) === STAGE_STARTED) scenes.playBridge(player);
         return;
       case "tEWAER": // end of cut scene 1: the scene sets contact 20 itself, eight ticks after "Fire!"
         event.handled = true;
         event.end = true;
-        if (!scenes.isPlaying(player)) bridgeFinished(player);
         return;
 
       // Guard purchases.
@@ -1221,6 +1250,7 @@ module.exports = function registerContactQuest(api) {
   function syncContactProgress(player) {
     const stage = quest.getStage(player);
     const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_NEVER_HAD_KERIS, stage >= STAGE_STARTED && !hasKeris(player) ? 1 : 0);
     const downstairs = hasBit(player, BIT_BEEN_DOWNSTAIRS) || stage >= STAGE_BODY_SEARCHED;
     sender.sendVarbit(VARBIT_CONTACT_BEEN_DOWNSTAIRS, downstairs ? 1 : 0);
     sender.sendVarbit(VARBIT_DISCUSSED_MENAPHOS, stage >= STAGE_ASKED_ABOUT_TUNNELS ? 1 : 0);
@@ -1343,7 +1373,10 @@ module.exports = function registerContactQuest(api) {
         "north east corner of Sophanem.",
       ];
     }
-    if (stage >= STAGE_STARTED) {
+    if (stage === STAGE_STARTED) {
+      return ["I should continue speaking with the <col=800000>High Priest</col> of Icthlarin."];
+    }
+    if (stage >= STAGE_CUTSCENE_1_DONE) {
       return [
         "The High Priest wants to free the citizens of Sophanem trapped in",
         "Menaphos. I agreed to help, and saw the Menaphites fire on his",
@@ -1405,6 +1438,7 @@ module.exports = function registerContactQuest(api) {
 
 
   talks.register();
+  api.onNpcInteraction("High Priest", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Maisa", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Osman", { "Talk-to": talkToAgent });
   api.onNpcDialogueVariant(selectVariant);

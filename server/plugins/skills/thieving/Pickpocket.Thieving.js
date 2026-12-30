@@ -526,7 +526,10 @@ function fail(player, npc, target, name, npcId) {
   let line = target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE;
   if (Array.isArray(line)) line = line[Math.floor(Math.random() * line.length)];
   if (typeof line === "string" && line.includes("[Fremennik name]")) {
-    line = line.replace("[Fremennik name]", player.getAttribute("quest.fremennik_trials.name") ?? player.getUsername?.() ?? "traveller");
+    // The saved name is an index; the Trials plugin resolves it.
+    const request = { player };
+    pluginApi.emitCustomEvent("fremennik-trials:name", request);
+    line = line.replace("[Fremennik name]", request.name ?? player.getUsername?.() ?? "traveller");
   }
   // `catchLine` false: nobody says anything (Movario: no source gives a line).
   if (line !== false) striker.forceChat(line);

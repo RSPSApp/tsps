@@ -2,8 +2,8 @@
 // Moons of Peril (post-quest boss trio): after a Moon is subdued and the player lands
 // at a camp, Eyatlalli's voice lines arrive two ticks later — her echo line, then that
 // Moon's "sufficiently distracted" line, or the return-to-me line when all three are
-// down (PerilousMoons.Quest.js, rec 1693 ticks 2814/3046/3350). During the quest the
-// quest plugin sends them; after it, the boss plugin must. Real engine: every plugin
+// down (Wiki: Transcript:Eyatlalli). During the quest the
+// quest plugin sends its own wording; after it, the boss plugin must send the post-quest one. Real engine: every plugin
 // loaded, a real Player in a real arena fight.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -33,7 +33,8 @@ after(() => PM.emitServerShutdown({}));
 const VOICE = "Eyatlalli's voice echoes through the surrounding earth...";
 const SAYS = {
   blood: "Thank you, iknil. The Blood Moon of Peril is sufficiently distracted. You should now proceed on to the next one.",
-  done: "Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.",
+  eclipse: "Thank you, iknil. The Eclipse Moon of Peril is sufficiently distracted. You should now proceed on to the next one.",
+  done: "Thank you, iknil. The Moons are sufficiently distracted. Return to me for your reward.",
 };
 
 function enter(t, moon, alreadyDead = []) {
@@ -60,7 +61,7 @@ function enter(t, moon, alreadyDead = []) {
 function subdue(fight, typed) {
   Kill.kill(fight);
   for (let i = 0; i < 30; i++) core.TaskManager.process();
-  return typed.filter(([, text]) => text === VOICE || SAYS.blood === text || SAYS.done === text).map(([, text]) => text);
+  return typed.filter(([, text]) => text === VOICE || String(text).startsWith("Thank you, iknil.")).map(([, text]) => text);
 }
 
 test("post-quest, the first Moon down brings Eyatlalli's voice and that Moon's line", (t) => {
@@ -72,4 +73,9 @@ test("post-quest, the last Moon down brings the return-to-me line", (t) => {
   const { fight, typed } = enter(t, "eclipse", ["blood", "blue"]);
   const lines = subdue(fight, typed);
   assert.deepEqual(lines, [VOICE, SAYS.done]);
+});
+
+test("post-quest, an Eclipse Moon down midway names The Eclipse Moon", (t) => {
+  const { fight, typed } = enter(t, "eclipse", ["blood"]);
+  assert.deepEqual(subdue(fight, typed), [VOICE, SAYS.eclipse]);
 });

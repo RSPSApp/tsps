@@ -57,6 +57,23 @@ const HEARD_ROBBERY_ATTRIBUTE = "draynor-bank-robbery:heard";
 /** Cache varbit wom_bankjob: 1 once the bank guard has told the player about the robbery. */
 const BANK_JOB_VARBIT = "wom_bankjob";
 const BANK_GUARD_ROBBERY_LINE = "Someone smashed the wall when they were robbing the bank.";
+/** Set when the player has watched the bank robbery recording (persisted). */
+const WATCHED_ATTRIBUTE = "draynor-bank-robbery:watched";
+/** Set when the player has accused the Wise Old Man over the robbery (persisted). */
+const CONFRONTED_ATTRIBUTE = "draynor-bank-robbery:confronted-wom";
+/** The Bank guard page's three states (npc-dialogues.json): before knowing, before watching, after watching. */
+const GUARD_BEFORE_KNOWING = "standard-dialogue-after-watching-the-recording-before-knowing-about-the-bank-robbery";
+const GUARD_BEFORE_WATCHING = "standard-dialogue-after-watching-the-recording-before-watching-the-recording";
+const GUARD_AFTER_WATCHING = "standard-dialogue-after-watching-the-recording-after-watching-the-recording";
+const RECORDING_INTRO_LINE =
+  "Alright... The bank's magical playback device will feed the recorded images into your mind. Just shut your eyes.";
+const REWATCH_PAY_LINES = new Set(["Ok, here's 50 gp.", "Ok, you can take 50 gp from my bank account."]);
+const REWATCH_FEE = 50;
+/** The player's accusation lines in the Wise Old Man's hat topic, with and without the recording. */
+const ACCUSATION_LINES = new Set([
+  "Did you steal it from the bank?",
+  "You stole it off that woman in the bank! You stole all this valuable stuff too!",
+]);
 /** Non-saved: the guard is eating the player's stew until the bowl drops. */
 const EATING_ATTRIBUTE = "draynor-guard-tree:eating";
 /** Non-saved: the swing in progress, so a second click doesn't queue a second complaint. */
@@ -108,6 +125,71 @@ const action = (run) => (index) => new core.ActionDialogue(index, { execute: run
 
 function heardAboutRobbery(player) {
   return player.getAttribute(HEARD_ROBBERY_ATTRIBUTE) === true;
+}
+
+function watchedRecording(player) {
+  return player.getAttribute(WATCHED_ATTRIBUTE) === true;
+}
+
+function confrontedWom(player) {
+  return player.getAttribute(CONFRONTED_ATTRIBUTE) === true;
+}
+
+function wiseOldManIds() {
+  return [core.NpcIdentifiers.WISE_OLD_MAN, core.NpcIdentifiers.WISE_OLD_MAN_2].filter(Number.isInteger);
+}
+
+function coinsInBank(player, amount) {
+  return (player.getBank?.()?.getAmount?.(core.CacheDefinitions.getObjId(COINS)) ?? 0) >= amount;
+}
+
+/** The bank-door guard's talk follows what the player has heard and seen. */
+function selectGuardVariant(event) {
+  if (event?.npcId !== guardId()) return null;
+  if (watchedRecording(event.player)) return GUARD_AFTER_WATCHING;
+  return heardAboutRobbery(event.player) ? GUARD_BEFORE_WATCHING : GUARD_BEFORE_KNOWING;
+}
+
+/** The recording page's conditions: the rewatch fee in pocket or bank, and the Wise Old Man confrontation. */
+function answerRecordingCondition({ npcId, player, text }) {
+  const words = String(text ?? "");
+  if (npcId === guardId()) {
+    const coins = core.CacheDefinitions.getObjId(COINS);
+    if (/does not have at least 50 coins in their inventory/.test(words)) return player.getInventory().getAmount(coins) < REWATCH_FEE;
+    if (/has at least 50 coins in their inventory/.test(words)) return player.getInventory().getAmount(coins) >= REWATCH_FEE;
+    if (/does not have at least 50 coins in their bank/.test(words)) return !coinsInBank(player, REWATCH_FEE);
+    if (/has at least 50 coins in their bank/.test(words)) return coinsInBank(player, REWATCH_FEE);
+    if (/has not yet confronted the Wise Old Man/.test(words)) return !confrontedWom(player);
+    if (/has confronted the Wise Old Man/.test(words)) return confrontedWom(player);
+    return null;
+  }
+  if (wiseOldManIds().includes(npcId)) {
+    if (/has not yet seen the recording/.test(words)) return !watchedRecording(player);
+    if (/has seen the recording/.test(words)) return watchedRecording(player);
+  }
+  return null;
+}
+
+/**
+ * The recording itself is a wiki "unavailable" marker, so playback stops before its action step:
+ * mark watched on the guard's intro line instead, and take the rewatch fee on the player's pay line.
+ */
+function recordingLine({ player, npcId, text }) {
+  if (npcId !== guardId() || !player) return;
+  if (text === RECORDING_INTRO_LINE) {
+    if (!watchedRecording(player)) player.setAttribute(WATCHED_ATTRIBUTE, true);
+    return;
+  }
+  if (!REWATCH_PAY_LINES.has(text)) return;
+  const coins = core.CacheDefinitions.getObjId(COINS);
+  if (player.getInventory().getAmount(coins) >= REWATCH_FEE) player.getInventory().deleteNumber(coins, REWATCH_FEE);
+  else if (coinsInBank(player, REWATCH_FEE)) player.getBank().deleteNumber(coins, REWATCH_FEE);
+}
+
+/** Accusing the Wise Old Man over the robbery (either hat-topic branch) marks the confrontation. */
+function confrontedLine({ player, npcId, text }) {
+  if (!player || !wiseOldManIds().includes(npcId) || !ACCUSATION_LINES.has(text)) return;
+  if (!confrontedWom(player)) player.setAttribute(CONFRONTED_ATTRIBUTE, true);
 }
 
 function hasStew(player) {
@@ -307,11 +389,17 @@ module.exports = {
   register(pluginApi) {
     initialize(pluginApi);
     pluginApi.persistAttribute(HEARD_ROBBERY_ATTRIBUTE, false);
+    pluginApi.persistAttribute(WATCHED_ATTRIBUTE, false);
+    pluginApi.persistAttribute(CONFRONTED_ATTRIBUTE, false);
+    pluginApi.onNpcDialogueVariant(selectGuardVariant);
+    pluginApi.onNpcDialogueCondition(answerRecordingCondition);
+    pluginApi.onCustomEvent("npc-dialogue:line", recordingLine);
+    pluginApi.onCustomEvent("npc-dialogue:line", confrontedLine);
     pluginApi.onObjectFirstClick(treeId(), chopDown);
     pluginApi.onObjectSecondClick(treeId(), talkTo);
     pluginApi.onItemOnObject(useItemOnTree);
     pluginApi.onCustomEvent("npc-dialogue:line", bankGuardLine);
     pluginApi.onPlayerLogin(sendBankJob);
   },
-  _test: { CHOP_LINES, HEARD_ROBBERY_ATTRIBUTE, EATING_ATTRIBUTE, EATING_TICKS, CHOP_TICKS, BOWL_TILES, STEW_REWARD },
+  _test: { CHOP_LINES, HEARD_ROBBERY_ATTRIBUTE, WATCHED_ATTRIBUTE, CONFRONTED_ATTRIBUTE, EATING_ATTRIBUTE, EATING_TICKS, CHOP_TICKS, BOWL_TILES, STEW_REWARD },
 };

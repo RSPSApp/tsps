@@ -186,10 +186,11 @@ function stateOf(player) {
       }
     }
     state.bars = counts(state.bars, new Set(BARS.map(bar => String(bar.barId))), BAR_LIMIT);
+    if (!Number.isSafeInteger(state.permitUntil) || state.permitUntil < 0 ||
+        state.permitUntil > Date.now() + FOREMAN_PERMIT_MS) state.permitUntil = 0;
     checkedStates.add(state);
   }
   if (!Number.isSafeInteger(state.coffer) || state.coffer < 0) state.coffer = 0;
-  if (!Number.isSafeInteger(state.permitUntil) || state.permitUntil < 0) state.permitUntil = 0;
   return state;
 }
 
@@ -635,7 +636,7 @@ function putOre(player, onlyItemId = null, mode = "direct") {
     coinsStatement(player, "You must put money in the coffer to pay the workers.");
     return;
   }
-  if (!freeSmithing(player) && Date.now() > state.permitUntil) {
+  if (!freeSmithing(player) && Date.now() >= state.permitUntil) {
     statement(player, "You must ask the foreman's permission before using the blast furnace.");
     return;
   }

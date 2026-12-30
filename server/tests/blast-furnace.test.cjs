@@ -1220,3 +1220,34 @@ for (const [name, item, limit] of [
     assert.deepEqual(stateOf(p).conveyor, [first, last, other]);
   });
 }
+
+for (const invalid of ["one millisecond too long", "maximum safe integer"]) {
+  test("restore rejects a permit that is " + invalid + " but keeps a large coffer", t => {
+    const now = 1_800_000_000_000;
+    t.mock.method(Date, "now", () => now);
+    const limit = now + 600_000;
+    for (const deadline of [limit, invalid === "maximum safe integer" ? Number.MAX_SAFE_INTEGER : limit + 1]) {
+      const p = player({ smithing: 45, items: { [ItemIds.COAL]: 1 } });
+      p.setAttribute("blast-furnace", { permitUntil: deadline, coffer: 2 ** 32 });
+      putOre(p);
+      assert.equal(stateOf(p).permitUntil, deadline === limit ? deadline : 0);
+      assert.equal(stateOf(p).coffer, 2 ** 32);
+      assert.equal(p.inventory.get(ItemIds.COAL), deadline === limit ? 0 : 1);
+    }
+  });
+}
+
+test("a partially elapsed permit stops working at the exact deadline", t => {
+  const deadline = 1_800_000_000_000;
+  let now = deadline - 300_000;
+  t.mock.method(Date, "now", () => now);
+  const p = player({ smithing: 45, items: { [ItemIds.COAL]: 3 } });
+  p.setAttribute("blast-furnace", { permitUntil: deadline, coffer: 900 });
+  assert.equal(stateOf(p).permitUntil, deadline);
+  for (const offset of [-1, 0, 1]) {
+    now = deadline + offset;
+    putOre(p, ItemIds.COAL);
+    assert.equal(p.inventory.get(ItemIds.COAL), offset < 0 ? 0 : 1);
+    p.inventory.set(ItemIds.COAL, 1);
+  }
+});

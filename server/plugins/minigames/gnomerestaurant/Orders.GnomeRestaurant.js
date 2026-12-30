@@ -146,15 +146,28 @@ function ensureToken(player) {
 
 function lockoutsOf(player) {
   const stored = player.getAttribute(LOCKOUTS_ATTRIBUTE);
+  if (stored === undefined) return {};
+  const now = Date.now();
   const valid = {};
   if (stored && typeof stored === "object" && !Array.isArray(stored)) {
     for (const tier of [TIER_EASY, TIER_HARD]) {
+      if (!Object.hasOwn(stored, tier)) continue;
       const until = stored[tier];
       const duration = tier === TIER_HARD ? HARD_LOCKOUT_MS : EASY_LOCKOUT_MS;
-      if (Number.isSafeInteger(until) && until > 0 && until <= Date.now() + duration) valid[tier] = until;
+      if (Number.isSafeInteger(until) && until > now && until <= now + duration) valid[tier] = until;
     }
   }
+  // A rejected deadline could otherwise enter the allowed window as time passes.
+  saveLockouts(player, valid);
   return valid;
+}
+
+function saveLockouts(player, deadlines) {
+  player.setAttribute(LOCKOUTS_ATTRIBUTE, Object.keys(deadlines).length ? deadlines : undefined);
+}
+
+function validateLockouts({ player }) {
+  lockoutsOf(player);
 }
 
 function lockedUntil(player, tier) {
@@ -683,7 +696,7 @@ function completeDelivery(player, session) {
   // Wiki: after refusing a hard job, "They can wait this out, or take and do an easy job", then come back for a hard one.
   if (session.tier === TIER_EASY && isLocked(player, TIER_HARD)) {
     const { [TIER_HARD]: _ended, ...rest } = lockoutsOf(player);
-    player.setAttribute(LOCKOUTS_ATTRIBUTE, rest);
+    saveLockouts(player, rest);
   }
   const tier = DATA.tiers[session.tier];
   player.getSkillManager().addExperiences(core.Skill.COOKING, tier.xp);
@@ -740,6 +753,7 @@ function attach(pluginApi) {
   api.onNpcInteraction(GIANNE_NAME, { "Talk-to": talkTo, "Get job (easy)": getEasyJob, "Get job (hard)": getHardJob });
   api.onItemAction(BOX_NAME, { Check: checkBox });
   api.onItemAction("Reward token", { Check: checkRewardToken, Activate: activateToken });
+  api.onPlayerLogin(validateLockouts);
   api.onPlayerLogout(abandon);
   api.onPlayerDisconnect(abandon);
   api.onPlayerDeath(abandonOnDeath);

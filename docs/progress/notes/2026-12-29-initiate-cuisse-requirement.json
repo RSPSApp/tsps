@@ -1,0 +1,5 @@
+{
+  "item": "Armour & jewellery/Prayer armour",
+  "note": "2026-12-29, branch fix/armour-requirement-values: the initiate cuisse (5576) now requires 20 Defence and 10 Prayer to equip instead of 10 Defence only, matching its set-mates and the Wiki item page, which states both levels plus Recruitment Drive completion (quest-equipment's gate, unchanged). Verified by server/tests/armour-requirement-values.test.cjs with native equip below and at each level. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/armour-requirement-values.test.cjs"]
+}

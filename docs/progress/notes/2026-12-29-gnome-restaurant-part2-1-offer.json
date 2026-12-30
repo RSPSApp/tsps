@@ -1,0 +1,57 @@
+{
+  "item": "Minigames/Gnome Restaurant",
+  "note": "2026-12-29, branch fix/gnome-restaurant-part2-rsprox-parity: Gianne assigns the job and box together. Check replaces the choice with the order and a location question at t9470-9485. (rsprox.com 6f37459388a94c658b8aebe41fa1d8a2). Verified by server/tests/gnome-restaurant-orders.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-order-rules",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Gianne introduces the service and offers easy, hard or a reminder at t9427-9466. The returning worker asks for another order at t10172."
+            ]
+          }
+        ],
+        "notes": "The first explanation uses the existing transcript. The played flag is session-only, with credits or a prior refusal also identifying returning workers.",
+        "uncovered": [
+          "Other easy cocktails, roll probabilities, reminder branches, hard orders, refusal and capped retries need further live evidence."
+        ],
+        "removeUncovered": [
+          "Other easy cocktails and order probabilities are unconfirmed. The introductory conversation, reminder option, chat heads and early box issue differ. Hard orders, refusal and capped token rerolls need further evidence."
+        ]
+      },
+      {
+        "id": "order-state-machine",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Box and order at t9470, t10184, t11087 and t12028. Check at t9479, t10193, t11097 and t12038 leads to the location question."
+            ]
+          }
+        ],
+        "notes": "Assignment precedes confirmation. Check uses message box 229 and a separate location choice. Only known customer and food indices are sent.",
+        "uncovered": [
+          "Other order indices, hint acceptance, full inventory and interrupted orders need further live evidence."
+        ],
+        "removeUncovered": [
+          "The server starts on acceptance instead of the offer. The box uses chat lines instead of the recorded message box. Order varbits, countdown messages, busy delays and exact expiry timing remain open."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/minigames/gnomerestaurant/Talk.GnomeRestaurant.js"
+  ]
+}

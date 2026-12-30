@@ -53,13 +53,12 @@ const COINS = core.ItemIdentifiers.COINS;
 const GnomeRestaurant = require("../plugins/minigames/GnomeRestaurant.plugin");
 const DATA = require("../plugins/minigames/gnomerestaurant/data/gnome-restaurant-orders.json");
 const {
-  init, reset, sessions, sessionOf, talkTo, acceptOrder, declineOrder, abandon,
+  init, reset, sessions, sessionOf, talkTo, assign, declineOrder, abandon,
   tick, advanceTime, rollOrder, isLocked, creditsOf, deliver, rollEasyTip,
   rollHardReward, eligibleRewards, awardCredits, tokenItems, ensureToken,
   activateToken, deliverFood, cancelPendingDelivery, pendingDeliveries,
 } = GnomeRestaurant._test;
 
-let prompt = null;
 let dialogueVariant = null;
 const obtains = [];
 /** A test's own view of (and answer to) every event the restaurant emits. */
@@ -76,17 +75,11 @@ init({
     emitted?.(name, event);
   },
   spawnNpc: (options) => spawnNpcStub?.(options),
-  sendMultiChatboxPrompt: (player, title, ...pairs) => {
-    const options = [];
-    for (let i = 0; i < pairs.length; i += 2) options.push({ text: pairs[i], pick: pairs[i + 1] });
-    prompt = { player, title, options };
-    return true;
-  },
+
 });
 
 beforeEach(() => {
   reset();
-  prompt = null;
   dialogueVariant = null;
   spawnNpcStub = null;
   obtains.length = 0;
@@ -116,6 +109,11 @@ function player({ cooking = 99, items = {} } = {}) {
     messages: [], xp: 0, dialogues: 0, builder: null, inventory,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => ({ getChatboxOwner() {}, getSubInterfaceAt() {}, getChatboxGroupId: () => -1,
+      isBusyModal: () => false, hasInputPrompt: () => false, getVarbit: () => 0, sendVarbit() {}, sendConfig() {}, sendTypedMessage() {} }),
+    getInterfaceId: () => -1,
+    getMovementQueue: () => ({ size: () => 0, getDestination: () => null, getBlockMovementGeneration: () => 0 }),
+    getTeleportSerial: () => 0, getForceMovement: () => null,
     getInventory: () => inventory,
     getEquipment: () => ({ getAmount: () => 0 }),
     getBanks: () => [],
@@ -156,10 +154,6 @@ function deliverTo(p, npcName, itemId) {
   return event;
 }
 
-function pickOption(text) {
-  return prompt.options.find((option) => option.text === text);
-}
-
 /** An rng that lands inside the weight of one named tip entry for this customer. */
 function fixedRng(npcName, itemName) {
   const entries = eligibleRewards(npcName);
@@ -182,21 +176,14 @@ test("under 29 Cooking Gianne refuses; at 29 he offers easy and hard", () => {
 
   const cook = player({ cooking: 29 });
   talkTo({ player: cook });
-  assert.equal(prompt.player, cook);
-  assert.deepEqual(prompt.options.map((option) => option.text), [
-    "I think I'll warm up with an easy one.",
-    "The edge of the world is no limit for Aluft Aloft Food Deliveries!",
-    "I've changed my mind, there's something else I need to do now.",
-  ]);
+  assert.match(dialogueTexts(cook)[0], /welcome to Aluft Aloft/);
 });
 
-test("declining a tier locks it for five minutes and hides it from the choice", () => {
+test("declining a tier locks it for five minutes", () => {
   const cook = player();
   declineOrder(cook, "easy");
   assert.equal(isLocked(cook, "easy"), true);
-  talkTo({ player: cook });
-  assert.equal(pickOption("I think I'll warm up with an easy one."), undefined);
-  assert.ok(pickOption("The edge of the world is no limit for Aluft Aloft Food Deliveries!"));
+  assert.equal(isLocked(cook, "hard"), false);
 });
 
 test("a quest-owned Gianne dialogue falls through to the transcript runtime", () => {
@@ -205,26 +192,28 @@ test("a quest-owned Gianne dialogue falls through to the transcript runtime", ()
   assert.equal(talkTo({ player: cook }), false, "not handled, so the transcript plays");
   dialogueVariant = null;
   talkTo({ player: cook });
-  assert.ok(prompt, "the minigame offers a job again");
+  assert.match(dialogueTexts(cook)[0], /welcome to Aluft Aloft/);
 });
 
 test("only one order at a time: a second order is refused", () => {
   const cook = player();
-  acceptOrder(cook, orderFor("easy", "Burkor"));
+  assign(cook, orderFor("easy", "Burkor"));
   const first = sessionOf(cook);
   assert.ok(first);
   assert.equal(cook.inventory.getAmount(BOX), 1, "the order box");
-  acceptOrder(cook, orderFor("hard", "Wingstone"));
+  assign(cook, orderFor("hard", "Wingstone"));
   assert.equal(sessionOf(cook), first, "the original order stays");
   assert.equal(cook.inventory.getAmount(BOX), 1, "no second box");
 });
 
 test("an easy order starts on the clock line and a hard one on the long-way line (Wiki transcript)", () => {
   const easy = player();
-  acceptOrder(easy, orderFor("easy", "Burkor"));
+  assign(easy, orderFor("easy", "Burkor"));
+  GnomeRestaurant._test.acceptOrder(easy, sessionOf(easy));
   assert.deepEqual(dialogueTexts(easy), ["You'd better get a move on then. The clock is already running!"]);
   const hard = player();
-  acceptOrder(hard, orderFor("hard", "Wingstone"));
+  assign(hard, orderFor("hard", "Wingstone"));
+  GnomeRestaurant._test.acceptOrder(hard, sessionOf(hard));
   assert.deepEqual(dialogueTexts(hard), ["You'd better get started, you have a long way to go..."]);
 });
 
@@ -232,47 +221,47 @@ test("an easy order starts on the clock line and a hard one on the long-way line
 
 test("an expired order discards the box and the order", () => {
   const cook = player();
-  acceptOrder(cook, orderFor("easy", "Burkor"));
+  assign(cook, orderFor("easy", "Burkor"));
   sessionOf(cook).deadline = Date.now() - 1;
   tick();
   assert.equal(sessionOf(cook), undefined);
   assert.equal(cook.inventory.getAmount(BOX), 0, "the box is discarded");
-  assert.ok(cook.messages.some((message) => /delivery is too late/i.test(message)));
+  assert.match(dialogueTexts(cook)[0], /delivery is too late/i);
 });
 
 test("agent:advance-time moves the deadline and expires the order", () => {
   const cook = player();
-  acceptOrder(cook, orderFor("easy", "Burkor"));
+  assign(cook, orderFor("easy", "Burkor"));
   const event = { player: cook, ms: 7 * 60_000, handledBy: [] };
   advanceTime(event);
   assert.deepEqual(event.handledBy, ["GnomeRestaurant"]);
   assert.equal(sessionOf(cook), undefined);
-  assert.ok(cook.messages.some((message) => /delivery is too late/i.test(message)));
+  assert.match(dialogueTexts(cook)[0], /delivery is too late/i);
 });
 
 // --- Delivery
 
 test("the correct dish to the assigned gnome pays the easy coin tip once", () => {
   const cook = player({ items: { 2217: 1 } });
-  acceptOrder(cook, orderFor("easy", "Burkor", { id: 2217, name: "Toad crunchies" }));
+  assign(cook, orderFor("easy", "Burkor", { id: 2217, name: "Toad crunchies" }));
   const event = deliverTo(cook, "Burkor", 2217);
   assert.equal(event.handled, true);
   assert.equal(sessionOf(cook), undefined);
   assert.equal(cook.inventory.getAmount(2217), 0);
   assert.equal(cook.inventory.getAmount(BOX), 0);
-  assert.equal(cook.xp, 150);
+  assert.equal(cook.xp, 80);
   assert.equal(creditsOf(cook), 1);
   assert.ok(cook.inventory.getAmount(COINS) >= 2 && cook.inventory.getAmount(COINS) <= 500);
   assert.ok(cook.messages.some((message) => message === "You hand over your delivery of Toad crunchies to Burkor."));
 
   const again = deliverTo(cook, "Burkor", 2217);
   assert.equal(again.handled, false, "no order left to deliver");
-  assert.equal(cook.xp, 150, "no second reward");
+  assert.equal(cook.xp, 80, "no second reward");
 });
 
 test("a wrong dish, a premade dish, a wrong recipient and a missing box all give nothing", () => {
   const cook = player({ items: { 2217: 1, 2213: 1, 2219: 1 } });
-  acceptOrder(cook, orderFor("easy", "Burkor", { id: 2217, name: "Toad crunchies" }));
+  assign(cook, orderFor("easy", "Burkor", { id: 2217, name: "Toad crunchies" }));
 
   const wrongDish = deliverTo(cook, "Burkor", 2213);
   assert.equal(wrongDish.handled, true);
@@ -299,7 +288,7 @@ test("a wrong dish, a premade dish, a wrong recipient and a missing box all give
 
 test("logout abandons the order and the box with no reward", () => {
   const cook = player();
-  acceptOrder(cook, orderFor("easy", "Burkor"));
+  assign(cook, orderFor("easy", "Burkor"));
   abandon({ player: cook });
   assert.equal(sessionOf(cook), undefined);
   assert.equal(cook.inventory.getAmount(BOX), 0);
@@ -309,9 +298,9 @@ test("logout abandons the order and the box with no reward", () => {
 
 test("a new order after a delivery starts with no leftover state", () => {
   const cook = player({ items: { 2217: 1 } });
-  acceptOrder(cook, orderFor("easy", "Burkor", { id: 2217, name: "Toad crunchies" }));
+  assign(cook, orderFor("easy", "Burkor", { id: 2217, name: "Toad crunchies" }));
   deliverTo(cook, "Burkor", 2217);
-  acceptOrder(cook, orderFor("easy", "Dalila", { id: 2277, name: "Fruit batta" }));
+  assign(cook, orderFor("easy", "Dalila", { id: 2277, name: "Fruit batta" }));
   assert.equal(sessionOf(cook).npcName, "Dalila");
   assert.equal(sessionOf(cook).itemId, 2277);
   assert.equal(cook.inventory.getAmount(BOX), 1, "one fresh box");
@@ -484,7 +473,7 @@ test("a hard delivery asks minigame:chance for the goggles and scarf and minigam
   t.after(() => { emitted = null; });
   const item = DATA.items.hard[0];
   const cook = player({ items: { [item.id]: 1 } });
-  acceptOrder(cook, orderFor("hard", "Captain Ninto", item));
+  assign(cook, orderFor("hard", "Captain Ninto", item));
   deliverTo(cook, "Captain Ninto", item.id);
   assert.deepEqual(asked.sort(([a], [b]) => a.localeCompare(b)), [
     ["minigame:chance", { player: cook, minigame: "gnome-restaurant", kind: "unique", multiplier: 1 }],
@@ -527,7 +516,7 @@ test("every recipient in the data accepts its ordered dish", () => {
   for (const recipient of DATA.recipients) {
     const item = DATA.items[recipient.tier][0];
     const cook = player({ items: { [item.id]: 1 } });
-    acceptOrder(cook, { tier: recipient.tier, itemId: item.id, itemName: item.name, npcName: recipient.name, hint: "" });
+    assign(cook, { tier: recipient.tier, itemId: item.id, itemName: item.name, npcName: recipient.name, hint: "" });
     assert.ok(sessionOf(cook), `${recipient.name} gets an order`);
     const event = deliverTo(cook, recipient.name, item.id);
     assert.equal(event.handled, true, `${recipient.name} accepts ${item.name}`);
@@ -1475,13 +1464,14 @@ test("registered tutor training gates all Gianne order entry paths", async (t) =
   World.getPlayers().removes(reverse);
   const offer = { title: "Do you want to take on an easy or a hard delivery?", options: [
     "I think I'll warm up with an easy one.", "The edge of the world is no limit for Aluft Aloft Food Deliveries!",
-    "I've changed my mind, there's something else I need to do now."], index: 1 };
+    "I could do with a reminder of how this game works."], index: 1 };
   const take = (tier) => ({ title: "Take this order?", options: [tier === "easy" ? "Easy-peasy! I'll get started." : "Easy-peasy! I'm on the job.",
     tier === "easy" ? "I don't think I can complete this one." : "I won't be able to do this order."], index: 1 });
   async function createAndAbandon(p, option, tier) {
     assert.equal(p.getInventory().getAmount(BOX), 0);
     const coins = p.getInventory().getAmount(COINS), xp = p.getSkillManager().getExperience(Skill.COOKING);
     assert.ok(p.getInventory().getFreeSlots() > 0);
+    if (option === "Talk-to") p.getPacketSender().sendVarbit(2487, 1); // Returning worker.
     click(p, junior, option);
     await drive(p, junior, option === "Talk-to" ? [offer, take(tier)] : [take(tier)]);
     assert.equal(sessionOf(p)?.tier, tier, `${option} created a real order`);

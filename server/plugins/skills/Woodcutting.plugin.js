@@ -1822,7 +1822,8 @@ function requestedAxe(event) {
   // Free worlds: a members axe answers no request (canoes, vines), as it chops no tree there.
   event.axe = event.itemId == null
     ? findBestUsableAxe(event.player, choppingAxeEligible)
-    : candidate && choppingAxeEligible(candidate) && canUseAxe(event.player, candidate) ? candidate : null;
+    : candidate && choppingAxeEligible(candidate) && canUseAxe(event.player, candidate)
+      && questUsable(event.player, new Item(candidate.id, 1)) ? candidate : null;
 }
 
 function countRequestedLog({ player }) {

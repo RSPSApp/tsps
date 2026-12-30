@@ -1,0 +1,49 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-29, Lovakengj takes the 20 coins at selection (rsprox.com f50eb36166894230abe631b280b972ee t10003) and checks the trip each tick. Logout, a lost connection or shutdown lands a living passenger who has set off. Tested in server/tests/lovakengj-minecart-menu.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f50eb36166894230abe631b280b972ee",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t10003 selection of Mount Quidamortem, 20 coins lost and inventory updated, t10006 arrival."
+            ]
+          },
+          {
+            "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 490",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t44 Free list, t49 selection of Shayzien East and t52 arrival without a debit."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Exact landing distribution, insufficient funds and Keldagrim routing need separate evidence."
+        ]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "As on charter ships, logout, a lost connection or shutdown lands a living passenger once before restoring the screen, even if shutdown is called off. Death, teleportation, forced movement or displacement still interrupts the ride. An unpaid list closes without travel.",
+        "removeUncovered": [
+          "No qualifying capture used for interrupted menu choices. Pending rides and deferred menus after conductor conversations need their own interruption audit."
+        ],
+        "uncovered": [
+          "Other interrupted choices, rides, refunds and deferred conductor menus remain unverified against live play."
+        ]
+      }
+    ]
+  }
+}

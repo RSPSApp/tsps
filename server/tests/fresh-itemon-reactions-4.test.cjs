@@ -97,6 +97,21 @@ test("Watson exchanges a master scroll book for 10-20 Watson teleports, stored c
   assert.deepEqual(f.player.getAttribute("master-scroll-book:scrolls"), counts);
 });
 
+test("Watson exchanges only the book that was offered", async (t) => {
+  const watsonScroll = h.core.CacheDefinitions.getObjId("teleportscroll_watson");
+  const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, 7303, TILE);
+  f.player.getInventory().add(new h.core.Item(21389, 1), false);
+  f.player.getInventory().add(new h.core.Item(21387, 1), false);
+  const slot = f.player.getInventory().getSlotForItemId(21389);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: 21389, slot, widgetId: 149 << 16 });
+  f.player.getInventory().deleteAtSlot(slot, 1);
+  await h.converse(f, async () => {}, ["Exchange the book for teleport scrolls"]);
+  assert.equal(f.player.getInventory().getAmount(21387), 1);
+  assert.equal(f.player.getInventory().getAmount(watsonScroll), 0, "no scrolls without the book");
+  assert.ok(!f.messages.some((m) => /Watson exchanges your book/.test(m.text ?? "")), "no success report");
+});
+
 test("showing the Record Keeper a Living Record earns his praise, record kept", async (t) => {
   const { f, lines } = await useItem(t, 16692, 34667);
   assert.ok(lines.some((line) => line.includes("Your Living Record!")), JSON.stringify(lines));

@@ -23,6 +23,7 @@ const BOOK_ITEM_IDS = new Set([21387, 21388, 21389, 21390]);
 const WATSON_EXCHANGE_MESSAGE = "Watson exchanges your book for [amount] scrolls.";
 const EXCHANGE_MIN = 10;
 const EXCHANGE_MAX = 20;
+const MAX_STACK = 2147483647;
 /** The book shown to Watson, taken only if the exchange choice is picked. */
 const pendingExchanges = new WeakMap();
 
@@ -336,7 +337,10 @@ function useBookOnWatson(event) {
   const { player, itemId } = event;
   const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
   if (!player || event.handled || !WATSON_NPC_IDS.has(npcId) || !BOOK_ITEM_IDS.has(itemId)) return;
-  pendingExchanges.set(player, itemId);
+  // Bind the exchange to the book offered, in the slot used.
+  const book = player.getInventory().getItems()[event.slot];
+  if (book?.getId() !== itemId) return;
+  pendingExchanges.set(player, { book, itemId });
   event.handled = startTranscript(api, player, npcId, "Watson",
     "using-a-master-scroll-book-on-watson", null, event.target ?? event.npc ?? null) !== false;
   if (!event.handled) pendingExchanges.delete(player);
@@ -348,14 +352,27 @@ function useBookOnWatson(event) {
  */
 function watsonExchangeMessage(event) {
   if (event?.kind !== "message" || event.text !== WATSON_EXCHANGE_MESSAGE || !WATSON_NPC_IDS.has(event.npcId)) return;
-  const bookId = pendingExchanges.get(event.player);
-  if (!bookId) return;
+  const offer = pendingExchanges.get(event.player);
   pendingExchanges.delete(event.player);
   const entry = scrollTable().find((scroll) => scroll.key === "watson");
   const inventory = event.player.getInventory();
   const amount = EXCHANGE_MIN + Math.floor(Math.random() * (EXCHANGE_MAX - EXCHANGE_MIN + 1));
-  inventory.deleteNumber(bookId, 1);
-  inventory.add(new core.Item(entry.itemId, amount), false);
+  const at = offer ? inventory.getItems().indexOf(offer.book) : -1;
+  // The book goes and the scrolls arrive together: check both halves before either.
+  if (at < 0 || offer.book.getId() !== offer.itemId || inventory.getAmount(entry.itemId) > MAX_STACK - amount) {
+    event.handled = true;
+    event.end = true;
+    event.player.getDialogueManager().reset();
+    event.player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
+  if (inventory.getAmount(entry.itemId) > 0) {
+    inventory.deleteAtSlot(at, 1);
+    inventory.adds(entry.itemId, amount);
+  } else {
+    inventory.setItem(at, new core.Item(entry.itemId, amount));
+    inventory.refreshItems();
+  }
   event.text = `Watson exchanges your book for ${amount} scrolls.`;
   event.handled = true;
   event.player.sendMessage(event.text);

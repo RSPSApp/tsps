@@ -3,6 +3,8 @@
 const { taken } = require("../../world/Landing");
 const CHAT = (162 << 16) | 568;
 const PRAYER = 541, EMOTES = 216, RUN = 173;
+const BUSY = 12393;
+const waiting = new Map();
 const active = new Map();
 let core;
 
@@ -34,17 +36,71 @@ function onRoute(player, movement, entry) {
   return destination ? destination === entry.destination : player.getLocation().equals(entry.tile);
 }
 
+// A delay never owns movement or busy. A later writer invalidates it even
+// if it released the player again before the next task pass.
+function available(player) {
+  return player.isRegistered() && !player.isQueuedToLeave() && !taken(player) &&
+    !player.getForceMovement() && !player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT) &&
+    !player.getMovementQueue().isMovementBlocked() && !player.getPacketSender().getVarbit(BUSY);
+}
+
+function checkpoint(player) {
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  return { serial: player.getTeleportSerial(), generation: movement.getBlockMovementGeneration(),
+    writes: sender.getBusyWrites(), opens: sender.getInterruptibleInterfaceOpens(), main: player.getInterfaceOpens(),
+    tile: player.getLocation().clone(), destination: movement.getDestination() };
+}
+
+function unchanged(player, entry) {
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  return available(player) && entry.serial === player.getTeleportSerial() &&
+    movement.getBlockMovementGeneration() === entry.generation && sender.getBusyWrites() === entry.writes &&
+    sender.getInterruptibleInterfaceOpens() === entry.opens && player.getInterfaceOpens() === entry.main &&
+    !sender.hasInputPrompt() && onRoute(player, movement, entry);
+}
+
+function cancel(player) {
+  const entry = waiting.get(player);
+  if (!entry) return;
+  waiting.delete(player);
+  entry.cancelled?.();
+}
+
+function delay(player, ticks, finish, cancelled) {
+  const entry = checkpoint(player);
+  entry.cancelled = cancelled;
+  waiting.set(player, entry);
+  const task = new core.Task(1, false);
+  task.execute = () => {
+    if (waiting.get(player) !== entry) return task.stop();
+    if (!unchanged(player, entry) || player.getPacketSender().getSubInterfaceAt(CHAT) ||
+        player.getInterfaceId() !== -1 || player.getPacketSender().isBusyModal()) {
+      task.stop();
+      return cancel(player);
+    }
+    if (--ticks > 0) return;
+    task.stop();
+    waiting.delete(player);
+    finish();
+  };
+  core.TaskManager.submit(task);
+}
+
+function staleReply(event) {
+  const entry = active.get(event.player);
+  if (entry && event.groupId === entry.mount?.groupId && event.clickedMount !== undefined &&
+      event.clickedMount !== entry.mount && event.player.getPacketSender().getChatboxOwner() === entry) {
+    event.handled = true;
+  }
+}
+
 function check({ player, packet }) {
+  if (waiting.has(player) && (action(player, packet) || !unchanged(player, waiting.get(player)))) cancel(player);
   const entry = active.get(player);
   if (!entry) return;
-  const sender = player.getPacketSender(), movement = player.getMovementQueue();
-  if (taken(player) || !player.isRegistered() || player.getForceMovement() ||
-      player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT) ||
-      player.getTeleportSerial() !== entry.serial || !onRoute(player, movement, entry) ||
-      movement.getBlockMovementGeneration() !== entry.generation ||
-      sender.getChatboxOwner() !== entry || sender.getSubInterfaceAt(CHAT) !== entry.mount ||
-      sender.getInterruptibleInterfaceOpens() !== entry.opens || player.getInterfaceOpens() !== entry.main ||
-      sender.hasInputPrompt() || action(player, packet)) close(player);
+  const sender = player.getPacketSender();
+  if (!unchanged(player, entry) || sender.getChatboxOwner() !== entry ||
+      sender.getSubInterfaceAt(CHAT) !== entry.mount || action(player, packet)) close(player);
 }
 
 // One visible entry per owner. Recheck immediately before either native callback,
@@ -64,6 +120,7 @@ function show(player, present, keepWalk) {
   present(entry, current);
   if (sender.getChatboxOwner() !== entry) return;
   entry.mount = sender.getSubInterfaceAt(CHAT);
+  entry.writes = sender.getBusyWrites();
   entry.opens = sender.getInterruptibleInterfaceOpens();
   entry.main = player.getInterfaceOpens();
   active.set(player, entry);
@@ -99,12 +156,15 @@ function tick() {
 }
 
 function stop() {
+  for (const player of waiting.keys()) cancel(player);
   for (const player of active.keys()) close(player);
 }
 
-function leave({ player }) { close(player); }
+function leave({ player }) { cancel(player); close(player); }
 function init(api) { core = api.core; }
 function attach(api) {
+  api.onInterfaceActionClick(staleReply);
+  api.onCustomEvent("belongings:put-aside", leave);
   api.onCustomEvent("player:input", check);
   api.onCustomEvent("interface:opened", check);
   api.onPlayerLogout(leave);
@@ -113,4 +173,4 @@ function attach(api) {
   api.onServerShutdown(stop);
 }
 
-module.exports = { init, attach, tick, line, menu, close };
+module.exports = { init, attach, tick, line, menu, close, delay, available, waiting };

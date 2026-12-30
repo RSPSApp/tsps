@@ -109,7 +109,7 @@ function player({ cooking = 99, items = {} } = {}) {
     messages: [], xp: 0, dialogues: 0, builder: null, inventory,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
-    getPacketSender: () => ({ getChatboxOwner() {}, getSubInterfaceAt() {}, getChatboxGroupId: () => -1,
+    getPacketSender: () => ({ getBusyWrites: () => 0, getChatboxOwner() {}, getSubInterfaceAt() {}, getChatboxGroupId: () => -1,
       isBusyModal: () => false, hasInputPrompt: () => false, getVarbit: () => 0, sendVarbit() {}, sendConfig() {}, sendTypedMessage() {} }),
     getInterfaceId: () => -1,
     getMovementQueue: () => ({ size: () => 0, getDestination: () => null, getBlockMovementGeneration: () => 0 }),

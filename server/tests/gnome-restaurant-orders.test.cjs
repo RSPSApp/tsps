@@ -445,6 +445,11 @@ test("Froono payout follows Continue once, with XP, tip, loot scripts, counters 
   assert.equal(inventory(f).getAmount(box()), 1);
   const rng = t.mock.method(Math, "random", () => 0);
   await reply(f, 229);
+  assert.equal(inventory(f).getAmount(dish), 1);
+  assert.equal(inventory(f).getAmount(box()), 1);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  assert.equal(xp(), initial);
+  h.tick(f);
   rng.mock.restore();
   assert.equal(h.shown(f)?.text, "Hee Hee Hee. It worked! Thanks mister.");
   assert.equal(inventory(f).getAmount(dish), 0);
@@ -500,6 +505,7 @@ test("handover retry after called-off shutdown pays once", async t => {
   assert.equal(Orders.creditsOf(f.player), 0);
   await h.talk(f, f.customer);
   await reply(f, 229);
+  h.tick(f);
   assert.equal(Orders.creditsOf(f.player), 1);
   exits.stopCalledOff();
   await reply(f, 231);
@@ -535,6 +541,7 @@ test("handover from three tiles walks up and another player cannot collect", asy
   assert.equal(Orders.creditsOf(other.player), 0);
   assert.equal(Orders.creditsOf(f.player), 0);
   await reply(f, 229);
+  h.tick(f);
   assert.equal(Orders.creditsOf(f.player), 1);
 });
 
@@ -549,4 +556,72 @@ test("handover past the deadline cancels without consuming the dish or rewarding
   assert.equal(inventory(f).getAmount(box()), 0);
   assert.equal(Orders.creditsOf(f.player), 0);
   assert.match(h.shown(f)?.text, /delivery is too late/);
+});
+
+async function startHandoff(f) {
+  await handover(f);
+  await reply(f, 229);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  assert.ok(session(f));
+}
+
+guardTests("payment window", startHandoff, f => h.tick(f), (f, label) => {
+  assert.equal(Orders.creditsOf(f.player), 0, label);
+  assert.equal(inventory(f).getAmount(995), 0, label);
+});
+
+test("payment window rechecks custody, deadline, distance and transient holds", async () => {
+  const changes = {
+    dish: f => inventory(f).setItem(inventory(f).getSlotForItemId(session(f).itemId), new h.core.Item(session(f).itemId, 1)),
+    box: f => inventory(f).swap(inventory(f).getSlotForItemId(box()), 17),
+    customer: f => f.customer.setLocation(new h.core.Location(2430, 3501, 1)),
+    time: f => { session(f).deadline = Date.now() - 1; },
+    busy: f => { sender(f).sendVarbit(12393, 1); sender(f).sendVarbit(12393, 0); },
+    movement: f => { f.player.getMovementQueue().setBlockMovement(true); f.player.getMovementQueue().setBlockMovement(false); },
+  };
+  for (const [label, change] of Object.entries(changes)) await each(async t => {
+    const f = cook(t);
+    await startHandoff(f);
+    const job = session(f);
+    change(f);
+    h.ticks(f, 2);
+    assert.equal(inventory(f).getAmount(job.itemId), 1, label);
+    assert.equal(inventory(f).getAmount(box()), label === "time" ? 0 : 1, label);
+    assert.equal(Orders.creditsOf(f.player), 0, label);
+  });
+});
+
+test("payment window survives a called-off stop for a clean retry", async t => {
+  const f = cook(t);
+  await startHandoff(f);
+  exits.stopCalledOff();
+  h.tick(f);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  await h.talk(f, f.customer);
+  await reply(f, 229);
+  await reply(f, 229);
+  h.ticks(f, 2);
+  assert.equal(Orders.creditsOf(f.player), 1);
+});
+
+test("payment window rejects a Continue queued on a replaced 229", async t => {
+  const f = cook(t);
+  await handover(f);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  Orders._test.checkBox({ player: f.player, itemId: box() });
+  f.connection.processTurnPackets();
+  assert.match(h.shown(f).text, /current customer/);
+  await reply(f, 229);
+  assert.match(h.shown(f).title, /where to find/);
+});
+
+test("payment window leaves the dish on a real World.process removal", async t => {
+  const f = cook(t);
+  await startHandoff(f);
+  const dish = session(f).itemId;
+  f.player.requestLogout();
+  h.core.World.process();
+  assert.equal(f.player.isRegistered(), false);
+  assert.equal(inventory(f).getAmount(dish), 1);
+  assert.equal(Orders.creditsOf(f.player), 0);
 });

@@ -54,6 +54,8 @@ const NEAR_JUNA_TILES = 4;
 const COOLDOWN_DAYS = 7;
 const XP_SINCE_LAST_VISIT = 100000;
 
+const TFA_TALKED_ATTRIBUTE = "tears-of-guthix:juna-tfa-talked";
+const TFA_VARIANT = "standard-dialogue-talking-to-juna-for-the-first-time-after-completing-the-fractured-archive-miniquest";
 const STANDARD = "standard-dialogue";
 const IN_CAVE = "standard-dialogue-talking-to-juna-while-collecting-tears";
 const STORY_IN_CAVE = "right-click-story-option-story-option-while-collecting-tears";
@@ -113,11 +115,23 @@ function emptyHands(player) {
 
 // --- Variant and conditions
 
+function fracturedArchiveDone(player) {
+  const request = { player, key: "the_fractured_archive", complete: false };
+  api.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
 function selectVariant({ npcId, player }) {
   if (npcId !== junaNpcId) return null;
   // Death to the Dorgeshuun's own collecting run has its own words for Juna.
   if (Cave.isQuestRun(player)) return null;
-  return Cave.isPlaying(player) ? IN_CAVE : null;
+  if (Cave.isPlaying(player)) return IN_CAVE;
+  // After the Fractured Archive, her first talk turns to Ocellus and the blade.
+  if (fracturedArchiveDone(player) && player.getAttribute(TFA_TALKED_ATTRIBUTE) !== true) {
+    player.setAttribute(TFA_TALKED_ATTRIBUTE, true);
+    return { page: "Juna", variant: TFA_VARIANT };
+  }
+  return null;
 }
 
 function answerCondition({ npcId, player, text, stepId }) {
@@ -290,6 +304,7 @@ module.exports = function registerJuna(pluginApi) {
   api.persistAttribute(INTRO_ATTRIBUTE, false);
   api.persistAttribute(REMINDERS_OFF_ATTRIBUTE, false);
   api.persistAttribute(LAST_REMINDER_ATTRIBUTE);
+  api.persistAttribute(TFA_TALKED_ATTRIBUTE, false);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", onChoice);

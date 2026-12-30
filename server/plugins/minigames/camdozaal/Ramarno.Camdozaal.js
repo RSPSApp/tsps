@@ -203,7 +203,7 @@ function questDone(player, key) {
 function selectVariant({ player, npcId }) {
   if (!player || !RAMARNO_IDS.has(npcId) || !S.unlocked(player)) return null;
   if (questDone(player, "desert_treasure_ii")) return { page: PAGE, variant: AFTER_DT2 };
-  const metThurgo = questDone(player, "the_giant_dwarf") || Boolean(player.getAttribute("quest.giant_dwarf.pie"));
+  const metThurgo = questDone(player, "giant_dwarf") || Boolean(player.getAttribute("quest.giant_dwarf.pie"));
   return { page: PAGE, variant: metThurgo ? SUBSEQUENT_MET_THURGO : SUBSEQUENT_NOT_MET_THURGO };
 }
 

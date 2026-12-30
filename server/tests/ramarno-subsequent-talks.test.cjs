@@ -32,6 +32,13 @@ test("met Ramarno, Thurgo met (the Giant Dwarf's pie): the met-Thurgo subsequent
   assert.ok(lines.some((line) => line.includes("isn't the city it once was")), JSON.stringify(lines));
 });
 
+test("met Ramarno, Giant Dwarf complete (registered key): the met-Thurgo talk", async (t) => {
+  // Pie cleared: completing Giant Dwarf in the harness sets it, which would mask a wrong quest key.
+  const lines = await talk(t, { done: ["below_ice_mountain", "giant_dwarf"], attributes: { ...MET.attributes, "quest.giant_dwarf.pie": 0 } });
+  assert.ok(lines.some((line) => line.includes("What happened to the other Imcando Dwarves?")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("make me a knight's sword")), JSON.stringify(lines));
+});
+
 test("after Desert Treasure II: the Imcando option appears", async (t) => {
   const lines = await talk(t, { ...MET, done: ["below_ice_mountain", "desert_treasure_ii"] });
   assert.ok(lines.some((line) => line.includes("It's about another dwarf")), JSON.stringify(lines));

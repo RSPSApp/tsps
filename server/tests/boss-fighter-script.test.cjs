@@ -10,7 +10,7 @@ const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Phases = require("../plugins/bots/bot-scripts/boss-fighter/Phases.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
-const { attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
+const { DONE, attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
 const { BOSSES, bossTable, script, teleportThere } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
@@ -191,6 +191,19 @@ test("started again right after a death with the same gear on, it throws away wh
   assert.equal(start({ lastDeath: 100, worn: ["Whip"] }, 1000), null, "long ago: those may be the player's own things");
   assert.equal(start({ lastDeath: 100, worn: ["Whip", "Helm"] }, 130), null, "without its gear nothing is thrown away");
   assert.equal(start({}, 130), null);
+});
+
+test("a death in a raid that was gone on from is not counted again outside", async () => {
+  const task = (name) => script.tasks.find((each) => each.name === name);
+  const chat = [{ type: "game", text: "Oh dear, you are dead!", serial: 7 }];
+  const client = { read: { getChat: () => chat, getActivePrayers: () => [], getEquipment: () => [], getInventory: () => [], self: () => 1, tick: () => 100 }, queries: {}, actions: { waitForTicks: async () => {} }, write: {} };
+  const state = { boss: {}, visit: { ...newVisit(), leaving: DONE }, diedAt: null, deathSeen: 0 };
+  const ctx = { sdk: { client, data: { server: { prayers: {}, overheadPrayers: [] } } }, state, params: { boss: "theatre-of-blood" }, log() {} };
+  await task("come out").run(ctx);
+  assert.equal(state.visit, null);
+  assert.equal(task("died on the way").when(ctx), false);
+  chat.push({ ...chat[0], serial: 9 });
+  assert.equal(task("died on the way").when(ctx), true, "one after it is");
 });
 
 test("cues: a blast round the boss is left, and so is the ground under it", () => {

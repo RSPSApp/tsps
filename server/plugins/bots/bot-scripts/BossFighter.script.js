@@ -14,6 +14,7 @@ const Dream = require("./boss-fighter/Dream.BotScripts");
 const Pact = require("./boss-fighter/Pact.BotScripts");
 const Brew = require("./boss-fighter/Brew.BotScripts");
 const Tephra = require("./boss-fighter/Tephra.BotScripts");
+const Theatre = require("./boss-fighter/Theatre.BotScripts");
 const Waves = require("./boss-fighter/Waves.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
 const Belongings = require("./boss-fighter/Belongings.BotScripts");
@@ -79,6 +80,7 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/nex.json"),
   require("./boss-fighter/data/the-nightmare.json"),
   require("./boss-fighter/data/yama.json"),
+  require("./boss-fighter/data/theatre-of-blood.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -266,6 +268,7 @@ async function enter(ctx, boss) {
   await makeReady(ctx);
   await Supplies.readySpell(sdk, Object.values(boss.forms ?? {}).flatMap((form) => form.frozenBy ?? []));
   if (entrance.host) await meet(ctx, entrance.host);
+  if (boss.theatre) return Theatre.goIn(ctx, boss, Fight, lookAfter);
   if (entrance.item) await walkTo(ctx, entrance.tile, 0, `the way in to ${boss.name}`);
   for (let attempt = 0; attempt < ENTER_TRIES; attempt++) {
     // An entrance used with an item is used where the player stands: a spade on a mole hill.
@@ -522,6 +525,7 @@ const bossFighter = {
         else if (boss.coven) Coven.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.dream) Dream.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.pact) Pact.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.theatre) Theatre.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
         else if (Brew.sleeperOf(ctx.sdk, boss)) Brew.turn(ctx, boss, skillOf(ctx.params), Fight);
         else {
@@ -541,6 +545,8 @@ const bossFighter = {
         // A lair with a way out is only left by it or by dying; in the open the player can also stray.
         if (!leaving && bossOf(ctx).exit) noteDeath(ctx);
         if (!leaving || ctx.state.diedAt !== null) return undefined;
+        // Whoever fell in there and was up again for the end of it has nothing left to see to.
+        ctx.state.deathSeen = lastDeath(ctx.sdk);
         if (killedAt > -Infinity) await takePrize(ctx, bossOf(ctx));
         if (leaving === Fight.TAKEN) ctx.state.room += 1;
         if (leaving === Fight.KILLED && takesEachOnce(ctx)) ctx.state.room = Math.max(0, roomToDo(ctx));
@@ -552,8 +558,8 @@ const bossFighter = {
         const ready = Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
         // Wave after wave or level after level is a whole trip: what is left of it, food or not, does not last another.
         // A bank right by the way in (`coven`) is passed anyway, and what lets the player in is not had again without it.
-        const { colosseum, delve, horde, coven } = bossOf(ctx);
-        ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready || !!(colosseum || delve || horde || coven);
+        const { colosseum, delve, horde, coven, theatre } = bossOf(ctx);
+        ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready || !!(colosseum || delve || horde || coven || theatre);
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
       },

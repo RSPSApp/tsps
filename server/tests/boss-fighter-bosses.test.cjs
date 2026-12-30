@@ -73,6 +73,8 @@ const FIGHTS = {
   "the-nightmare": { at: [3808, 9757, 1], boss: 9460, maxTicks: 2000, team: 5, world: freshDream },
   // From the Voice in the Chasm of Fire: his throne, three phases and the Judge twice.
   yama: { at: [1439, 10077], boss: 7668, maxTicks: 2000 },
+  // Ver Sinhaza's notice board to the vault: every room of the raid.
+  "theatre-of-blood": { at: [3662, 3217], maxTicks: 3500, team: 5, raid: true },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },

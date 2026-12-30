@@ -4,6 +4,7 @@
 // last (SolHeredit.BotScripts). It keeps each enemy's turn, prays against what comes next tick, and stands where the look-ahead
 // (Stand.BotScripts) says the least gets past one prayer.
 
+const Chest = require("./raid/Chest.BotScripts");
 const Stand = require("./Stand.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
 const { siege, rest } = require("./Siege.BotScripts");
@@ -194,27 +195,6 @@ function badAt(sdk, facts, sky, tick) {
     + driftAt(drifting, x, y, ahead);
 }
 
-/**
- * With the chest open: everything in it to the bank, or into the bag once the bank takes no more. It is done when the chest shows empty, never before:
- * what is left in it when the player leaves is lost.
- */
-function empty(sdk, chest, visit, tick, fight) {
-  const { read, write } = sdk.client;
-  const left = read.getWidgetItems(chest.inventory).reduce((sum, { amount }) => sum + amount, 0);
-  if (left === 0) {
-    visit.emptied = true;
-    write.closeModal();
-    return;
-  }
-  if (!fight.clickDue(visit, "empty", tick)) return;
-  const last = visit.emptying;
-  const moved = !last || left < last.left;
-  if (!moved && last.into === "takeAll") throw new Error("The bank and the bag are full: the rest of the Colosseum's rewards are still in the chest.");
-  const into = moved ? last?.into ?? "bankAll" : "takeAll";
-  visit.emptying = { into, left };
-  write.clickComponent(component(chest.interface, chest[into]));
-}
-
 /** He is beaten: counts it, sends what is in the chest to the bank and has Minimus let the player out. */
 function finish({ sdk, state, params, log }, boss, visit, tick, fight) {
   const { read, write } = sdk.client;
@@ -226,10 +206,10 @@ function finish({ sdk, state, params, log }, boss, visit, tick, fight) {
     log(`Kill ${state.kills}: ${boss.name}`);
   }
   if (read.isInterfaceOpen(chest.interface)) {
-    empty(sdk, chest, visit, tick, fight);
+    Chest.empty(sdk, chest, visit, tick, fight, "the Colosseum's");
     return;
   }
-  visit.emptied ||= read.getChat({ types: ["game"], limit: 10 }).some((line) => line.text === chest.empty && line.tick > visit.killedAt);
+  visit.emptied ||= Chest.saysEmpty(sdk, chest, visit.killedAt);
   const box = !visit.emptied && read.getNearbyLocs({ radius: SIGHT }).find(({ id }) => id === chest.object);
   if (box) {
     if (fight.clickDue(visit, "chest", tick)) write.interactLoc(box.x, box.y, box.id, chest.option);

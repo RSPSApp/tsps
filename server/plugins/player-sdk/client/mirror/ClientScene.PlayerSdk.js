@@ -119,6 +119,7 @@ function entryOf(core, record, now, clock) {
     Object.assign(entry, {
       typeId: record.typeId, name: record.custom?.name ?? null,
       headIcon: record.headIcons?.length ? record.headIcons[0].spriteId : -1,
+      faceTile: record.faceTile ?? null,
       enabledOps: record.enabledOps ?? null, // the NPC_INFO enabled-ops byte, or null when none was sent (Scene.opShown)
     });
   }

@@ -9,7 +9,7 @@ const { ClientQueries, handles, players } = require("../../runtime/Queries.Playe
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkReadScene {
-  /** NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one), animation and graphics (the last few drawn on it: id, tick, slot). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's). */
+  /** NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one), animation and graphics (the last few drawn on it: id, tick, slot), and the tile it was last turned to look at (`facing`). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's). */
   getNearbyNpcs({ radius = DEFAULT_RADIUS, ships = false } = {}) {
     const p = this.player();
     return this._withDistance(p, clientWorld(this.core, p, radius, { ships }).npcs);

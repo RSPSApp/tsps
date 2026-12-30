@@ -38,6 +38,11 @@ const FADE_CYCLES = 50;
 const MINIMAP_OFF = 2;
 const MINIMAP_TICKS = 1;
 const LAND_TICKS = 4;
+const FIRST_WINGS_TICKS = 2;
+const FIRST_WINGS_DELAY = 25;
+const FIRST_LAND_TICKS = 6;
+const FIRST_RETURN_TICKS = 7;
+const FIRST_WELCOME_TICKS = 9;
 const FADE_IN_TICKS = 5;
 const CLOSE_OVERLAY_TICKS = 7;
 const TWILIGHTS_PROMISE = "twilights_promise";
@@ -117,10 +122,10 @@ function flightDisplay(player, fromMap) {
 
 /**
  * The captured flight: fade out on the click, land four ticks later, fade back in a tick after.
- * Primio's trips (Primio.Quetzals.js) fly the same way without a last destination, and the first
- * one carries on with Regulus on landing.
+ * Primio's first trip has a longer fade. Regulus starts speaking two ticks after
+ * the return fade, unless the player has moved on or another window intervened.
  */
-function fly(player, site, { recordDestination = true, onLand } = {}) {
+function fly(player, site, { recordDestination = true, firstTrip } = {}) {
   if (flights.has(player) || !player.isRegistered() || player.isLeavingWorld?.() || taken(player) || Common.forced(player)) return;
   const { Task, TaskManager, Location } = Common.core;
   const sender = player.getPacketSender(), movement = player.getMovementQueue();
@@ -128,7 +133,8 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
   if (recordDestination) Common.setVarbits(player, { [Common.LAST_DESTINATION]: site.id });
   let releaseBusy = Boarding.close(player, true);
   const initialWrite = sender.getBusyWrites?.();
-  sender.sendSoundEffect(FLIGHT_SOUND, FLIGHT_SOUND_LOOPS, FLIGHT_SOUND_DELAY, 255);
+  const opens = sender.getInterruptibleInterfaceOpens?.(), logical = player.getInterfaceOpens?.();
+  if (!firstTrip) sender.sendSoundEffect(FLIGHT_SOUND, FLIGHT_SOUND_LOOPS, FLIGHT_SOUND_DELAY, 255);
   const display = flightDisplay(player, fromMap);
   movement.setBlockMovement(true).reset();
   const generation = movement.getBlockMovementGeneration?.();
@@ -136,13 +142,17 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
   let serial = player.getTeleportSerial?.(), at = tileOf(player);
   let tick = 0, minimapWrite = null, released = false;
 
+  let landed = false, welcomed = false, releasedAt;
   function release() {
     if (released) return;
     released = true;
     if (minimapWrite !== null && minimapWrite === sender.getMinimapStateWrites?.()
         && Common.varbit(player, "minimap_state") === MINIMAP_OFF) Common.minimap(player, false);
     if (movement.getBlockMovementGeneration?.() === generation) movement.setBlockMovement(false);
+    releasedAt = movement.getBlockMovementGeneration?.();
     releaseBusy?.();
+    // Even a disconnect between landing and the return fade must retain the visit.
+    if (landed) firstTrip?.arrive(player);
   }
 
   const flight = new (class extends Task {
@@ -159,23 +169,37 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
           minimapWrite = sender.getMinimapStateWrites?.();
         }
         if (!releaseBusy && initialWrite === sender.getBusyWrites?.()) releaseBusy = Boarding.keepBusy(player);
-      } else if (tick === LAND_TICKS) {
+      } else if (firstTrip && tick === FIRST_WINGS_TICKS) {
+        sender.sendSoundEffect(FLIGHT_SOUND, FLIGHT_SOUND_LOOPS, FIRST_WINGS_DELAY, 255);
+      } else if (tick === (firstTrip ? FIRST_LAND_TICKS : LAND_TICKS)) {
+        landed = true;
         player.moveTo(new Location(site.x, site.y, site.z));
         serial = player.getTeleportSerial?.();
         at = tileOf(player);
         Common.api.emitCustomEvent("quetzals:flown", { player, site: site.name });
-        onLand?.();
-      } else if (tick === FADE_IN_TICKS) {
+      } else if (tick === (firstTrip ? FIRST_RETURN_TICKS : FADE_IN_TICKS)) {
         release();
         display.lift();
-      } else if (tick === CLOSE_OVERLAY_TICKS) this.stop();
+      } else if (tick === (firstTrip ? FIRST_WELCOME_TICKS : CLOSE_OVERLAY_TICKS)) {
+        if (firstTrip && releasedAt === movement.getBlockMovementGeneration?.()
+            && opens === sender.getInterruptibleInterfaceOpens?.() && logical === player.getInterfaceOpens?.()
+            && !sender.hasInputPrompt?.() && !movement.size?.() && !movement.isMovementBlocked?.()) {
+          const talk = firstTrip.welcome(player);
+          if (talk) {
+            // The recorded overlay closes when the player leaves the welcome.
+            talk.onEnd = display.close;
+            welcomed = true;
+          }
+        }
+        this.stop();
+      }
     }
     stop() {
       super.stop();
       if (flights.get(player) !== this) return;
       flights.delete(player);
       release();
-      display.close();
+      if (!welcomed) display.close();
     }
   })();
   flights.set(player, flight);

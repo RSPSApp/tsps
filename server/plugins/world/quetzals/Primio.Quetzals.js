@@ -7,7 +7,7 @@
  * at 2 (rec 1695). The first trip goes through Regulus's transcript: Talk-to plays it, "Sounds
  * good." moves 1 to 2 (rec 1695 tick 450), and the shorter retry menu follows once it has been
  * seen; Travel at 2 opens that retry menu. Its "Kectpl" action flies,
- * and landing records varlamore_visited, sets vmq2_first_travel 3 and resumes the transcript after
+ * and the return fade records varlamore_visited and sets vmq2_first_travel 3. The welcome resumes after
  * Kectpl with Regulus in Fortis. Its last welcome line sets vmq2_first_travel 4, and so does starting
  * Twilight's Promise after landing without hearing it (3 -> 4 as the quest starts, rev 242 capture tick 1117).
  *
@@ -66,12 +66,15 @@ function firstTripArrivalTail(steps) {
 }
 
 function arriveInFortis(player) {
-  Common.setVarbits(player, { [VARLAMORE_VISITED]: 1, [FIRST_TRIP_STATE]: 3 });
-  welcome(player);
+  const stage = Common.varbit(player, FIRST_TRIP_STATE);
+  Common.setVarbits(player, { [VARLAMORE_VISITED]: 1, [FIRST_TRIP_STATE]: Math.max(stage, 3) });
 }
 
+const FIRST_TRIP = { arrive: arriveInFortis, welcome };
+
 function welcome(player) {
-  Replies.start({
+  if (Common.varbit(player, FIRST_TRIP_STATE) !== 3) return;
+  return Replies.start({
     player,
     npcId: REGULUS_FORTIS_ID,
     variant: FIRST_TRIP_VARIANT,
@@ -103,7 +106,7 @@ function travel(event) {
     startFirstTripMenu(player, firstTripState < 2);
     return true;
   }
-  Renu.fly(player, destination.site, { recordDestination: false, onLand: firstTime ? () => arriveInFortis(player) : undefined });
+  Renu.fly(player, destination.site, { recordDestination: false, firstTrip: firstTime ? FIRST_TRIP : undefined });
   return true;
 }
 
@@ -115,7 +118,7 @@ function acceptFirstTrip(event) {
   event.handled = true;
   event.end = true;
   if (!question?.consume()) return;
-  Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, onLand: () => arriveInFortis(event.player) });
+  Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, firstTrip: FIRST_TRIP });
 }
 
 /** Regulus in Fortis outside the quests that have their own talk with him (their hooks load first): the way back. */
@@ -136,7 +139,8 @@ function talkToRegulus(event) {
     // Preserve the quest variant selected by the transcript runner.
     const request = { player, npc: event.npc, npcId };
     Replies.start(request);
-    return event.handled = !!request.handled;
+    event.handled = !!request.handled;
+    return event.handled;
   }
   if (npcId !== REGULUS_VARROCK_FIRST_ID && npcId !== REGULUS_VARROCK_ID) return false;
   event.handled = true;

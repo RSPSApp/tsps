@@ -578,11 +578,16 @@ test("whistle queued picks and equal replacements cannot borrow a new map or ite
   assert.deepEqual(at(f), [1697, 3140]);
 });
 
-function builder(t) {
-  const f = h.actor(t, { at: [1697, 3140, 0], stage: h.quest().completionValue });
+function materialsForBuild(t, at) {
+  const f = h.actor(t, { at, stage: h.quest().completionValue });
   f.s = f.player.getPacketSender();
   const inv = f.player.getInventory();
   for (const [name, n] of Object.entries(Common.data.landingSite.materials)) inv.add(new h.core.Item(Common.obj(name), n), false);
+  return f;
+}
+
+function builder(t) {
+  const f = materialsForBuild(t, [1697, 3140, 0]);
   const objectId = h.core.CacheDefinitions.getLocId("quetzal_landing_site_camtorum");
   Sites.build({ player: f.player, objectId });
   assert.ok(f.player.getMovementQueue().isMovementBlocked());
@@ -822,4 +827,86 @@ test("Regulus replies respect prompts and covering windows but keep occupied Inv
     assert.notEqual(f.s.getSubInterfaceAt(CHAT)?.groupId, 217, name);
     assert.notEqual(f.s.getSubInterfaceAt(CHAT)?.groupId, 219, name);
   }
+});
+
+async function firstTrip(t) {
+  const f = h.actor(t, { at: [3281, 3412, 0], done: ["children_of_the_sun"] });
+  f.s = f.player.getPacketSender();
+  f.s.sendVarbit(9652, 2).sendVarbit(9650, 0);
+  await h.talk(f, h.spawn(f, 13370, [3281, 3413, 0]));
+  for (let i = 0; i < 10 && !f.s.getSubInterfaceAt(FADE); i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, "Let's do it!");
+    else await h.continueLine(f);
+  }
+  assert.equal(f.s.getSubInterfaceAt(FADE)?.groupId, 174);
+  f.start = f.tick;
+  return f;
+}
+
+test("first flight sounds at +2, lands at +6 and welcomes at +9", async t => {
+  const f = await firstTrip(t);
+  h.ticks(f, 5);
+  assert.deepEqual(at(f), [3281, 3412]);
+  assert.deepEqual(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 8501)
+    .map(c => [c.tick - f.start, ...c.args.slice(1, 3)]), [[2, 3, 25]]);
+  assert.equal(f.s.getVarbit(6719), 2);
+  h.tick(f);
+  assert.deepEqual(at(f), [1700, 3141]);
+  assert.equal(f.s.getVarbit(9650), 0);
+  h.tick(f);
+  assert.equal(f.s.getVarbit(9650), 1);
+  assert.equal(f.s.getVarbit(9652), 3);
+  assert.equal(f.s.getVarbit(6719), 0);
+  h.tick(f);
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  assert.equal(h.shown(f)?.text, "Well, here we are! Welcome to Fortis!");
+  assert.equal(f.s.getSubInterfaceAt(FADE)?.groupId, 174);
+  await send(f, { type: "move", worldX: 1699, worldY: 3141, modifierFlags: 0 });
+  assert.equal(f.s.getSubInterfaceAt(FADE), undefined);
+});
+
+test("first flight cannot replace a new window with the delayed welcome", async t => {
+  for (const step of [5, 6, 7, 8]) {
+    const f = await firstTrip(t);
+    h.ticks(f, step);
+    const mount = f.s.mountSubInterface(MAIN, 84, 0);
+    h.ticks(f, 10);
+    assert.equal(f.s.getSubInterfaceAt(MAIN), mount);
+    assert.equal(h.shown(f), null);
+    assert.equal(f.s.getVarbit(9652), 3);
+    assert.equal(f.s.getSubInterfaceAt(FADE), undefined);
+  }
+});
+
+test("first flight retains a landed visit through logout but never welcomes after leaving", async t => {
+  for (const step of [5, 6, 8]) {
+    const f = await firstTrip(t);
+    h.ticks(f, step);
+    f.player.requestLogout();
+    h.core.World.process();
+    assert.equal(f.player.isRegistered(), false);
+    assert.equal(f.s.getVarbit(9650), Number(step >= 6));
+    assert.equal(h.shown(f), null);
+  }
+});
+
+test("Build at the actual Cam Torum site consumes the materials once", async t => {
+  const { CacheDefinitions, RegionManager } = h.core;
+  const npc = [...CacheDefinitions.getNpcNames()].find(([, name]) => name === "quetzal_camtorum")[0];
+  const { x, y, level } = require("../data/definitions/npc-spawns.json").find(row => row.id === npc);
+  RegionManager.loadMapFiles(x, y);
+  const f = materialsForBuild(t, [x + 1, y - 1, level]);
+  const id = CacheDefinitions.getLocId("quetzal_landing_site_camtorum");
+  h.ticks(f, 2);
+  const click = { type: "object_option", id, x, y, clickType: 1 };
+  await f.connection.dispatch([click, { ...click }]);
+  for (let i = 0; i < 10 && !f.player.getMovementQueue().isMovementBlocked(); i++) h.tick(f);
+  assert.ok(f.player.getMovementQueue().isMovementBlocked());
+  h.ticks(f, 5);
+  assert.equal(f.player.getInventory().getAmount(Common.obj("softclay")), 4);
+  h.tick(f);
+  assert.equal(f.player.getInventory().getAmount(Common.obj("softclay")), 0);
+  assert.equal(Common.siteBuilt(f.player, Common.siteById(5)), true);
+  assert.equal(h.shown(f)?.text, "You build a quetzal landing site.");
 });

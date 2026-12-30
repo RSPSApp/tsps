@@ -12,15 +12,16 @@ function remember(mount) {
   else retired.add(mount);
 }
 
-function retire({ player }) {
+function retire({ player, targetUid }) {
   const talk = talks.get(player);
   if (!talk) return;
   talks.delete(player);
   remember(talk.mount);
+  talk.onEnd?.();
   const sender = player.getPacketSender();
   if (sender.getChatboxOwner() === talk.owner) {
     const mount = sender.getSubInterfaceAt(CHAT);
-    if (mount && mount.groupId === sender.getChatboxGroupId()) {
+    if (targetUid !== CHAT && mount && mount.groupId === sender.getChatboxGroupId()) {
       remember(mount);
       talk.mount = mount;
     }
@@ -66,6 +67,7 @@ function start(request) {
   request.beforeSelect = () => !!talk && current(talk);
   Common.api.emitCustomEvent("npc-dialogue:start", request);
   if (request.handled) talk = watch(request.player);
+  return talk;
 }
 
 function input(event) {
@@ -98,7 +100,7 @@ function nativeOption(event) {
 }
 
 function cover({ player, targetUid, type }) {
-  if (targetUid === CHAT || type === 0 || type === 3) retire({ player });
+  if (targetUid === CHAT || type === 0 || type === 3) retire({ player, targetUid });
 }
 
 function shutdown() {

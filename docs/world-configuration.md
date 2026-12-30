@@ -1118,6 +1118,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CivilianCats` | CivilianCats | npcs | yes | West Ardougne civilians buy adult, overgrown, wily, lazy and hell cats for 100 Death runes (200 after the Ardougne easy diary) when the cat is used on them; Talk-to offers the price. (members only) |
 | `CustodianStalkers` | CustodianStalkers | npcs | yes | Custodian stalkers stomp spores at 20% health: a magic attack that hits for 5 and makes the player bleed. (members only) |
 | `DarkmeyerFrank` | DarkmeyerFrank | npcs | yes | Lets players pet Frank, the bloodveld of Darkmeyer. (members only) |
+| `DarkmeyerWerewolves` | DarkmeyerWerewolves | npcs | yes | Darkmeyer's werewolves: the meat-shop and Crypt talks, and Lord Myrmel's guard who sells garlic cocktails after The Blood Moon Rises. (members only) |
 | `DemonicGorillas` | DemonicGorillas | npcs | yes | Adds the Crash Site Cavern's demonic and tortured gorillas: style changes after misses, protection prayers, boulders and anti-safespot rules. (members only) |
 | `DialogueHandouts` | DialogueHandouts | npcs | yes | NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it. |
 | `DorgeshKaanMarket` | DorgeshKaanMarket | npcs | yes | Dorgesh-Kaan market trading: councillor permission, Lurgon's price estimates, and the gourmets buying surface food. (members only) |
@@ -1213,6 +1214,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Tramp` | Tramp | npcs | yes | The Varrock Tramp shouts about the last player who turned him down, and names them to the next. |
 | `Tutors` | Tutors | npcs | yes | Lumbridge combat and skill tutors: hands out training weapons, runes, tools and other starter gear, with a shared 30-minute claim for ranged and magic. |
 | `Tyss` | Tyss | npcs | yes | Tyss at the Dark Altar toggles the Arceuus spellbook from his Spellbook option and two dialogue choices. (members only) |
+| `Ulizius` | Ulizius | npcs | yes | Ulizius at the Mort Myre Swamp gate: refuses passage before Nature Spirit, lets a questing player through, and waves them through after it. (members only) |
 | `UndeadDruids` | UndeadDruids | npcs | yes | Undead Druids use melee at melee range and magic from range, matching the Wiki and RSProx 2966. (members only) |
 | `VampyreJuveniles` | VampyreJuveniles | npcs | yes | Lets the Retainer special attack hold vampyre juveniles and juvinates for 50 ticks, turns the roaming ones into mist that escapes at a quarter of their hitpoints or less and lets Guthix balance kill, cure or anger a held one. (members only) |
 | `VikingShouters` | VikingShouters | npcs | yes | The Jatizso and Neitiznot watchtower guards chant their islands' names, and Watch-shouting shows their recorded insult round with its camera. (members only) |

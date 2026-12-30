@@ -6,6 +6,8 @@
  * the Wiki's line. No capture makes one: the confirmation's words are ours.
  * Preset (untradeable, unbankable) copies never convert: they are refused at the prompt and only an
  * unrestricted instance is consumed at Yes, so a free preset item cannot become a plain one.
+ * The cache has two items named "Dragon defender": the real one and Last Man Standing's copy (#11707).
+ * The prompt opens for either, so Yes takes the one it was opened for. Ours: no source covers the copy.
  */
 const INSPECT_LINE = "You raise the hilt, inspecting each section carefully. It looks as though it could combine with a powerful parrying dagger.";
 
@@ -34,11 +36,12 @@ function combine({ player, usedItem, usedWithItem }) {
     player.sendMessage(PRESET_TEXT);
     return;
   }
+  const defenderId = (usedItem.getId() === I.AVERNIC_DEFENDER_HILT ? usedWithItem : usedItem).getId();
   api.sendMultiChatboxPrompt(player, "Combine the hilt with your dragon defender?",
     "Yes, make an Avernic defender.", () => {
       const inventory = player.getInventory();
       const hilt = plainSlot(player, I.AVERNIC_DEFENDER_HILT);
-      const defender = plainSlot(player, I.DRAGON_DEFENDER);
+      const defender = plainSlot(player, defenderId);
       if (hilt < 0 || defender < 0) return;
       inventory.deleteAtSlot(hilt, 1);
       inventory.deleteAtSlot(defender, 1);

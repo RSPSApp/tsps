@@ -270,3 +270,50 @@ test("ordinary items still combine and dismantle", (t) => {
   yes(player);
   assert.deepEqual(ids(player), [I.DRAGON_DEFENDER]);
 });
+
+/** Last Man Standing's copy: another item with the real one's name, which the item spawner lists too (#11707). */
+const lentDefender = () => core.CacheDefinitions.getObjId("br_dragon_parryingdagger");
+
+test("every item named Dragon defender that opens the prompt is combined at Yes, used either way round", (t) => {
+  assert.notEqual(lentDefender(), I.DRAGON_DEFENDER);
+  assert.equal(real(lentDefender()).getDefinition().getName(), real(I.DRAGON_DEFENDER).getDefinition().getName());
+  for (const id of [I.DRAGON_DEFENDER, lentDefender()]) {
+    for (const hiltFirst of [true, false]) {
+      const { player, messages } = actor(t);
+      const defender = real(id);
+      const hilt = real(I.AVERNIC_DEFENDER_HILT);
+      give(player, defender, hilt);
+      if (hiltFirst) itemOnItem(player, hilt, defender);
+      else itemOnItem(player, defender, hilt);
+      assert.ok(pending(player), `item ${id} opens the confirmation`);
+      yes(player);
+      assert.deepEqual(ids(player), [I.AVERNIC_DEFENDER], `item ${id} makes the defender`);
+      assert.deepEqual(messages, ["You combine the hilt with the dragon defender to make an Avernic defender."]);
+    }
+  }
+});
+
+test("Yes takes the Dragon defender the prompt was opened for and leaves the other one", (t) => {
+  for (const [used, kept] of [[I.DRAGON_DEFENDER, lentDefender()], [lentDefender(), I.DRAGON_DEFENDER]]) {
+    const { player } = actor(t);
+    const defender = real(used);
+    const hilt = real(I.AVERNIC_DEFENDER_HILT);
+    give(player, real(kept), defender, hilt);
+    itemOnItem(player, hilt, defender);
+    yes(player);
+    assert.deepEqual(ids(player), sortedIds([kept, I.AVERNIC_DEFENDER]));
+  }
+});
+
+test("a defender dropped before Yes costs nothing, whichever one it was", (t) => {
+  for (const id of [I.DRAGON_DEFENDER, lentDefender()]) {
+    const { player } = actor(t);
+    const defender = real(id);
+    const hilt = real(I.AVERNIC_DEFENDER_HILT);
+    give(player, defender, hilt);
+    itemOnItem(player, hilt, defender);
+    player.getInventory().deleteAtSlot(slotOf(player, defender), 1, false);
+    yes(player);
+    assert.deepEqual(ids(player), [I.AVERNIC_DEFENDER_HILT]);
+  }
+});

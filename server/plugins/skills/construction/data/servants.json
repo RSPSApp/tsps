@@ -203,6 +203,8 @@
     "sawmill": ["<col=000080>Give me some logs and I will bound to the sawmill in <col=000080>mighty demonic strides!", "chatneu2"],
     "greet": ["<col=000080>Yes, Master. I shall spread the aura of thy hospitality to <col=000080>all visitors!", "chathap2"],
     "guest": ["<col=000080>May the great powers smile upon you, honoured guest!", "chathap1"],
+    "guestHere": ["<col=000080>Greetings. My {Lord} {owner} is in {his} {room}. Shall I take thee to {him}?", "chatneu1"],
+    "guestAlone": ["<col=000080>May the dark gods speed you on your noble quest!", "chatneu1"],
     "guestOut": ["<col=000080>I shall use my demonic powers to transport thee to the <col=000080>edge of this realm.", "chatneu2"],
     "bones": ["<col=000080>Bones are a tool of prayer, and demonic magic <col=000080>prevents me from touching them, my lord.", "chatsad2"],
     "askNote": ["<col=000080>Dost thou wish me to exchange that certificate for the <col=000080>item that it represents?", "chatquiz2"],

@@ -85,8 +85,12 @@ function fightTiles(house) {
 }
 
 function fightTileOf(house, player) {
-  const at = player.getLocation();
-  return fightTiles(house).get(tileKey(at.getX(), at.getY(), at.getZ())) ?? null;
+  return fightTileAt(house, player.getLocation());
+}
+
+/** The ring or beam on this tile, or null. A guest landing skips these tiles. */
+function fightTileAt(house, location) {
+  return fightTiles(house).get(tileKey(location.getX(), location.getY(), location.getZ())) ?? null;
 }
 
 function sameFight(a, b) {
@@ -545,4 +549,4 @@ function attachCombatRings(api) {
   api.onCanTeleport(canTeleport);
 }
 
-Object.assign(module.exports, { attachCombatRings, canFight, leftCombatRoom, processOccupant, inRing });
+Object.assign(module.exports, { attachCombatRings, canFight, leftCombatRoom, processOccupant, inRing, fightTileAt });

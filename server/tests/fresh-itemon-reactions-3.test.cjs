@@ -31,6 +31,7 @@ test("a raw salmon baffles Timallus and stays in the pack", async (t) => {
 
 test("a cooked salmon is given to Timallus and eaten", async (t) => {
   const { f, lines } = await useItem(t, 10616, 329);
+  assert.ok(f.messages.some((m) => (m.text ?? "").includes("You give the salmon to Timallus")), JSON.stringify(f.messages.map((m) => m.text)));
   assert.ok(lines.some((line) => line.includes("Thanks a lot, landlubber")), JSON.stringify(lines));
   assert.equal(f.player.getInventory().getAmount(329), 0);
 });
@@ -52,7 +53,10 @@ test("Timallus is only offered the salmon in the slot used, and takes no other",
   const offeredSlot = f.player.getInventory().getSlotForItemId(329);
   await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: 329, slot: offeredSlot, widgetId: 149 << 16 });
   f.player.getInventory().deleteAtSlot(offeredSlot, 1);
-  await h.converse(f, async () => {});
+  const interrupted = await h.converse(f, async () => {});
+  assert.ok(!interrupted.some((line) => line.includes("You give the salmon")), JSON.stringify(interrupted));
+  assert.ok(!f.messages.some((m) => (m.text ?? "").includes("You give the salmon")), JSON.stringify(f.messages.map((m) => m.text)));
+  assert.ok(!interrupted.some((line) => line.includes("Thanks a lot, landlubber")), JSON.stringify(interrupted));
   assert.equal(f.player.getInventory().getAmount(329), 1, "the second salmon is untouched");
 });
 

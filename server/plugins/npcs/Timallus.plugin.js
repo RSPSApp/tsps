@@ -48,10 +48,17 @@ module.exports = {
       if (event.playing && event.playing.page !== "Timallus") return;
       const offered = offers.get(event.player);
       offers.delete(event.player);
-      if (!offered) return;
       const inventory = event.player.getInventory();
-      const at = inventory.getItems().indexOf(offered);
-      if (at >= 0) inventory.deleteAtSlot(at, 1);
+      const at = offered ? inventory.getItems().indexOf(offered) : -1;
+      if (at < 0 || offered.getId() !== SALMON) {
+        // No valid handover: neither the giving line nor his thanks may play.
+        event.handled = true;
+        event.end = true;
+        event.player.getDialogueManager().reset();
+        event.player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
+      inventory.deleteAtSlot(at, 1);
     });
   },
 };

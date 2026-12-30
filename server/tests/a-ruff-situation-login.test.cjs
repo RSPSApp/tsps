@@ -406,3 +406,35 @@ for (const amount of [true, false]) test(`Chase yields to a held or same-turn ${
     assert.equal(f.player.getInterfaceId(), 227);
   });
 });
+
+test("shared Chase pauses a queued walk from the player's first line until adoption", async (t) => {
+  const f = actor(t, { at: [3037, 3456, 0] });
+  h.quest().complete(f.player);
+  tick(f, 2);
+  const chase = X.seen(f).find(([id]) => id === 16489)[3];
+  const start = chase.getLocation().clone();
+  // Keep the queued destination deterministic. Shared NPCs take their own turn outside tick(f).
+  chase.setScriptedMovement(true);
+  t.after(() => {
+    chase.getMovementQueue().reset();
+    chase.moveTo(start);
+    chase.setScriptedMovement(false);
+  });
+  chase.getMovementQueue().addCheckpoint(start.clone().add(-2, 0));
+  await click(f, chase);
+  assert.equal(text(f), "Hello there, Chase. Could I adopt a puppy?");
+  for (let i = 0; i < 2; i++) {
+    tick(f);
+    chase.process();
+  }
+  assert.ok(chase.getLocation().equals(start), "Chase waits while the player asks");
+  await X.goOn(f);
+  chase.process();
+  assert.equal(text(f), "If you want to.");
+  assert.ok(chase.getLocation().equals(start), "Chase stays for the reply");
+  await X.goOn(f);
+  chase.process();
+  tick(f);
+  assert.equal(f.player.getInterfaceId(), 227);
+  assert.equal(chase.getLocation().getX(), start.getX() - 1, "Chase resumes the queued walk");
+});

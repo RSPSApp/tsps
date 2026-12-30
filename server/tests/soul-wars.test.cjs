@@ -780,7 +780,13 @@ test('the waiting area is the walled room: exactly the tiles walkable from the b
 });
 
 const zealTokens = (p) => Common.getVarp(p, 'zeal_tokens');
-const button = (name) => hooks.buttons.get(Common.component(`soul_wars_rewards:${name}`));
+const button = (name) => event => {
+  if (!event.player.shopOpened && !event.player.shopClosed) {
+    Rewards.open(event.player);
+    event.player.shopOpened = true;
+  }
+  return hooks.buttons.get(Common.component(`soul_wars_rewards:${name}`))(event);
+};
 
 test("the Nomad's Trade opens interface 442 in place of the generic shop, with the recorded set-up", () => {
   const p = fakePlayer();

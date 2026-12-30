@@ -13,6 +13,7 @@
  * His Trade option shows once the player has seen his demonstration (varbit
  * soul_wars_finished_tutorial; Tutorial.SoulWars).
  */
+const Sessions = require("./Sessions.SoulWars");
 const Common = require("./Common.SoulWars");
 
 const SHOP_ID = 1464;
@@ -33,6 +34,8 @@ const OTHER_X = 4;
 
 /** What each player has chosen that the client doesn't send with the confirm: X amounts. */
 const choices = new WeakMap();
+const shops = new Map();
+const mainModal = () => Common.component("toplevel_osrs_stretch:mainmodal");
 let nomadFound = false;
 
 const rewards = () => Common.data.rewards;
@@ -68,21 +71,51 @@ function refuse(player, line) {
  */
 const clientRefused = () => true;
 
+function close({ player }) {
+  const shop = shops.get(player);
+  if (!shop) return;
+  shops.delete(player);
+  choices.delete(player);
+  if (shop.action && player.getEnteredAmountAction?.() === shop.action) player.setEnteredAmountAction(null);
+  if (shop.mount) player.getPacketSender().closeSubInterfaceMount(shop.mount);
+}
+
+function shutdown() {
+  for (const player of shops.keys()) close({ player });
+}
+
+function checkShop({ player }) {
+  const shop = shops.get(player);
+  if (!shop) return false;
+  const sender = player.getPacketSender();
+  if (Sessions.current(shop) && sender.getSubInterfaceAt?.(mainModal()) === shop.mount
+      && sender.isSubInterfaceOpen(Common.core.CacheDefinitions.getInterfaceId(rewards().interface))
+      && (!sender.hasInputPrompt?.() || (shop.action && player.getEnteredAmountAction() === shop.action
+        && !player.getEnteredSyntaxAction()))) return true;
+  close({ player });
+  return false;
+}
+
 function open(player) {
+  close({ player });
+  if (!Sessions.available(player)) return;
   const sender = player.getPacketSender();
   const { openScript, modalScript, interface: name } = rewards();
   sender.sendInterfaceRemoval?.();
   sender.sendConfig(Common.varpId("soul_wars_zeal"), Common.getVarp(player, "zeal"));
   sender.sendConfig(Common.varpId("soul_wars_zeal_tokens"), tokens(player));
   sender.sendInterfaceScript(modalScript, [-1, -1]);
-  sender.sendSubInterface(Common.component("toplevel_osrs_stretch:mainmodal"), Common.core.CacheDefinitions.getInterfaceId(name), 0);
+  sender.sendSubInterface(mainModal(), Common.core.CacheDefinitions.getInterfaceId(name), 0);
   sender.sendInterfaceScript(openScript, [0, ...COMPONENTS.map(uid)]);
   sender.sendInterfaceFlagsRange(uid("xp_rewards"), 0, 162, OP1);
   sender.sendInterfaceFlagsRange(uid("confirm_xp"), 0, 27, OP1);
   sender.sendInterfaceFlagsRange(uid("confirm_imbue"), 0, enumOf("imbueCost").size - 1, OP1);
   sender.sendInterfaceFlagsRange(uid("confirm_other"), 0, 12, OP1);
   sender.sendInterfaceFlagsRange(uid("other_rewards"), 0, 64, OP1 | OP5);
-  choiceOf(player).quantity = 1;
+  shops.set(player, { ...Sessions.snapshot(player), mount: sender.getSubInterfaceAt?.(mainModal()) });
+  choices.set(player, { xpTokens: 0, quantity: 1 });
+  sender.sendConfig(rewards().xpAmountVarp, 0);
+  sender.sendConfig(rewards().quantityVarp, 1);
 }
 
 /** The generic shop bound to the Nomad gives way to the recorded one. */
@@ -97,8 +130,18 @@ function canShop(event) {
 }
 
 function amountPrompt(player, text, max, done) {
-  player.setEnteredAmountAction?.({ execute: (amount) => done(Math.min(max, Math.max(0, Math.floor(Number(amount) || 0)))) });
+  const shop = shops.get(player);
+  const action = {
+    execute(amount) {
+      if (!shop || shops.get(player) !== shop || shop.action !== action || !checkShop({ player })) return;
+      shop.action = null;
+      if (Number.isSafeInteger(amount) && amount > 0) done(Math.min(max, amount));
+    },
+  };
+  shop.action = action;
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(text);
+  shop.opens = player.getPacketSender().getInterruptibleInterfaceOpens?.();
 }
 
 // ---------------------------------------------------------------- experience
@@ -115,8 +158,9 @@ function xpPerToken(player, row) {
  */
 function whileOpen(handler) {
   return function openShopOnly(event) {
-    const group = Common.core.CacheDefinitions.getInterfaceId(rewards().interface);
-    if (!event?.player?.getPacketSender?.()?.isSubInterfaceOpen?.(group)) return true;
+    const shop = shops.get(event.player);
+    if (event.clickedMount !== undefined && event.clickedMount !== shop?.mount) return true;
+    if (!checkShop(event) || event.player.getPacketSender().hasInputPrompt?.()) return true;
     return handler(event);
   };
 }
@@ -143,6 +187,7 @@ function buyXp({ player, slot }) {
   const spend = { player, max: Infinity };
   Common.api.emitCustomEvent("soul-wars:spend-cap", spend);
   cost = Math.min(cost, spend.max);
+  if (!Number.isSafeInteger(cost) || cost <= 0) return true;
   const per = xpPerToken(player, row);
   if (per <= 0 || tokens(player) < cost) return clientRefused();
   // "minigame:xp-reward": a world mode may refuse the minigame's bought experience.
@@ -269,6 +314,7 @@ function buyOther({ player, slot }) {
   if ((prayer && Common.maxLevel(player, "PRAYER") < prayer) || tokens(player) < cost) return clientRefused();
   const count = quantity * (enumOf("otherBatch").get(item) ?? 1);
   const inventory = player.getInventory();
+  if (!Number.isSafeInteger(count) || count > 2147483647) return refuse(player, message("noRoom"));
   const stackable = Common.core.ItemDefinition.forId(item)?.isStackable?.() === true;
   const room = stackable
     ? (inventory.contains(item) ? inventory.getAddableAmount(new Common.core.Item(item, count)) >= count : inventory.getFreeSlots() > 0)
@@ -324,6 +370,10 @@ function attachRewards(api) {
   api.onCustomEvent("openable-items:rolled", spoilsRolled);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
   api.onCanShop(canShop);
+  api.onPlayerProcess?.(checkShop);
+  api.onPlayerLogout(close);
+  api.onPlayerDeath(close);
+  api.onServerShutdown?.(shutdown);
   api.onInterfaceActionButton(uid("xp_rewards"), whileOpen(xpList));
   api.onInterfaceActionButton(uid("confirm_xp"), whileOpen(buyXp));
   api.onInterfaceActionButton(uid("confirm_imbue"), whileOpen(imbue));

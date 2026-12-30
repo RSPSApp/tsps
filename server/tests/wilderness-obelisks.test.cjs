@@ -161,6 +161,8 @@ test("Activate may send the players back to the same obelisk (Wiki)", (t) => {
   const player = fakePlayer([3156, 3620]);
   handlers.Obelisk.Activate({ player, objectId: LEVEL_13 });
   tick(13);
+  assert.ok(player.log.includes("move 3155,3619"), "same-site travel still lands on a pad tile");
+  assert.ok(player.log.includes("spam Ancient magic teleports you somewhere in the Wilderness!"));
   const at = player.getLocation();
   assert.ok(at.getX() >= 3155 && at.getX() <= 3157 && at.getY() >= 3619 && at.getY() <= 3621);
 });

@@ -275,6 +275,30 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
   assert.ok(rider.getLocation().equals(pad), "the last tick must not move a departing rider");
   assert.equal(rider.getPacketSender().getVarbit(12393), 0);
   assert.ok(p.getLocation().getY() >= 3666 && p.getLocation().getY() <= 3668);
+  // A failed flush cancels the real shutdown after the plugin hooks have run.
+  const { Server } = require("../dist/Server");
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const exit = t.mock.method(process, "exit", () => {});
+  const flush = t.mock.method(GameConstants.PLAYER_PERSISTENCE, "refusedAtShutdown", async () => {
+    throw new Error("obelisk test flush failure");
+  });
+  p.setLocation(pad.clone());
+  assert.equal(obelisks._test.activate(p, 0, 1, true), true);
+  for (let i = 0; i < 11; i++) TaskManager.process();
+  assert.equal(sender.getVarbit(12393), 1);
+  await Server.gracefulShutdown("test");
+  flush.mock.restore();
+  assert.equal(exit.mock.callCount(), 0);
+  assert.equal(Server.isShuttingDown(), false);
+  assert.match(errors.pop(), /^\[shutdown\] Persistence failed.*obelisk test flush failure/);
+  assert.equal(sender.getVarbit(12393), 0);
+  assertStones();
+  assert.equal(obelisks._test.activate(p, 0, 1, true), true);
+  for (let i = 0; i < 13; i++) {
+    assert.ok(p.getLocation().equals(pad), "the previous activation must not land early");
+    TaskManager.process();
+  }
+  assert.ok(p.getLocation().getY() >= 3666 && p.getLocation().getY() <= 3668);
   PM.emitServerShutdown({}); started = false;
   assert.equal(obelisks._test.active.size, 0); assertStones();
 });

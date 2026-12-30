@@ -75,6 +75,9 @@ const MAINMODAL_BACKGROUND_SCRIPT = 917;
 const MAINMODAL_BACKGROUND = [0, 0];
 const MOVE_SOUND = 3246;
 const FLIGHT_SONG = 206;
+const GNOME_VILLAGE_2 = 101;
+const BUSY = "busy";
+const landingMusic = new WeakSet();
 const START = { sandbags: 8, logs: 10 };
 const ROWS = 13;
 const OBSTACLE_ROWS = 11;
@@ -252,6 +255,7 @@ function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
   flight.minimap = sender.getMinimapStateWrites?.();
   for (const name of CUTSCENE_VARBITS) setVarbit(player, name, 1);
   hold(player, flight);
+  if (opensRoute) beginBusy(player, flight);
   flight.serial = player.getTeleportSerial?.();
   tickLoop(player, flight);
   return true;
@@ -326,6 +330,43 @@ function judge(player, flight) {
   if (lastScreen && flight.dist > LAST_COLUMN) crash(player, flight);
 }
 
+// cec4b21f t1713-1721: busy ends with the controls, then returns from unlock to overlay close.
+// Never clear or reclaim a later write, even if it wrote the same value.
+function beginBusy(player, flight) {
+  const sender = player.getPacketSender();
+  if (sender.getBusyWrites?.() !== flight.busyWrite && flight.busyWrite !== undefined) return;
+  if (sender.getVarbit?.(cache().getVarbitId(BUSY))) return;
+  setVarbit(player, BUSY, 1);
+  flight.busyWrite = sender.getBusyWrites?.();
+  flight.busy = true;
+}
+
+function endBusy(player, flight, closingControls = false) {
+  if (!flight.busy) return;
+  flight.busy = false;
+  const sender = player.getPacketSender(), write = flight.busyWrite;
+  function clear() {
+    if (sender.getBusyWrites?.() !== write) return;
+    // A teleport or obstacle can take movement without ever writing busy.
+    if (!closingControls && player.isRegistered() &&
+        (player.isTeleportingReturn?.() || player.getMovementQueue().isMovementBlocked?.())) {
+      return Common.later(1, clear);
+    }
+    setVarbit(player, BUSY, 0);
+    flight.busyWrite = sender.getBusyWrites?.();
+  }
+  clear();
+}
+
+// Repeat only the recorded track if area music actually selects it on this tick.
+// The area picker remains responsible for alternate songs, Shuffle and Single.
+function landingSong({ player, trackId }) {
+  if (!landingMusic.delete(player) || trackId !== GNOME_VILLAGE_2) return;
+  const { Music } = Common.core;
+  if ((player.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE) === Music.AREA_MODE
+      && player.getSession().getCurrentMusicTrack() === trackId) player.getPacketSender().sendSong(trackId);
+}
+
 function closeControls(player, flight) {
   const sender = player.getPacketSender();
   const main = sender.getSubInterfaceAt?.(MAIN_MODAL);
@@ -344,12 +385,15 @@ function comeDown(player, flight, steps) {
   flight.done = true;
   flight.age = 0;
   flight.steps = steps;
+  endBusy(player, flight, true);
   closeControls(player, flight);
   fade(player, flight, BLACK_OUT);
 }
 
 /** The flight's fade, remembered so that only this one is ever closed: a later trip's own is left alone. */
 function fade(player, flight, args) {
+  // interface:opened runs inside the mount. Retire the old fade before replacing it ourselves.
+  flight.overlay = null;
   flight.overlay = Common.fade(player, args);
 }
 
@@ -419,6 +463,16 @@ function holdMusic(player, held) {
   player.setAttribute(Common.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
 }
 
+// Release at mount time, before the next scene can claim music after mounting its fade.
+// A later tick cannot distinguish two writes of true to the shared attribute.
+function overlayOpened({ player, targetUid }) {
+  if (targetUid !== Common.OVERLAY_ATMOSPHERE_UID) return;
+  const flight = flights.get(player);
+  if (!flight?.music || !flight.overlay) return;
+  flight.music = false;
+  holdMusic(player, false);
+}
+
 /** Something else has the player: the flight lets go of them on this tick. What a landing has given stays given. */
 function callOff(player, flight, logout = false) {
   finish(player, flight);
@@ -426,6 +480,7 @@ function callOff(player, flight, logout = false) {
   else closeOverlay(player, flight.overlay);
   restoreScreen(player, flight, logout);
   release(player, flight);
+  endBusy(player, flight);
   if (flight.music) holdMusic(player, false);
 }
 
@@ -447,6 +502,7 @@ function land(player, flight) {
     if (flight.opened) return;
     flight.opened = true;
     restoreScreen(player, flight, logout);
+    if (flight.opensRoute && !logout) beginBusy(player, flight);
     give(player, flight);
   };
   flight.arrive = (logout = false) => {
@@ -466,6 +522,11 @@ function land(player, flight) {
       holdMusic(player, false);
       closeOverlay(player, flight.overlay);
       release(player, flight);
+      endBusy(player, flight);
+      if (station.key === "gnome") {
+        landingMusic.add(player);
+        Common.later(1, () => landingMusic.delete(player));
+      }
       finish(player, flight);
     },
   });
@@ -645,6 +706,8 @@ function leaveBailBox({ player }) {
 
 function attach(api) {
   holdSceneClicks(api, isHeld);
+  api.onCustomEvent("interface:opened", overlayOpened);
+  api.onCustomEvent("audio:play-song", landingSong);
   api.onCustomEvent("player:widget-action", holdTabs);
   api.onCustomEvent("interface:close", leaveBailBox);
   api.onCustomEvent("player:world-input", leaveBailBox);

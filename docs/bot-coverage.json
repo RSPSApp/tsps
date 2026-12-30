@@ -530,7 +530,7 @@
       ],
       "live": {
         "date": "2026-12-30",
-        "result": "The plan nex-team (8 bots) walked to the Ancient Prison and killed Nex twice, restocking in between; two bots died in the second fight and on the way out"
+        "result": "The plan nex-team (8 bots) walked to the Ancient Prison, killed Nex up to seven times per bot, restocking in between, and went back in after a death"
       },
       "notes": "Needs a team: 8 by default (6 to 10). Expert kit only: an average team wipes in the ice phase."
     },
@@ -1119,7 +1119,21 @@
         "Minigames/Inferno",
         "Bosses/TzKal-Zuk"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-inferno.test.cjs",
+        "server/tests/boss-fighter-waves.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Ten bots started at wave 66 with the developer command: of their first ten fights with TzKal-Zuk they won eight and died in two. One bot played waves 1 to 68 without it and died to Zuk near his end"
+      },
+      "notes": "boss_fighter with boss tzkal-zuk, from outside the Inferno."
     },
     {
       "id": "last-man-standing",

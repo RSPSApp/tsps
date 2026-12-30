@@ -170,10 +170,10 @@ async function inVault(t, { full }) {
   const raid = Raid.begin(s.player);
   raid.enterRoom(s.player, "MAIN_HALL", { leaderOnly: true });
   await s.ticks(8);
-  Loot.setLoot(s.player, [{ id: 560, amount: 500 }]);
-  raid.chestSlots = new Map([[s.player, 0]]);
   raid.enterRoom(s.player, "REWARD");
   await s.ticks(8);
+  // Instead of what the room rolled.
+  Loot.setLoot(s.player, [{ id: 560, amount: 500 }]);
   if (full) t.mock.method(core.Bank, "takesDeliveries", () => false);
   const run = await s.runScript("boss_fighter", fighter(1), { maxTicks: 200 });
   return { run, left: Loot.lootOf(s.player).map(({ id, amount }) => ({ id, amount })), inside: Shared.inTombs(s.player.getLocation()), counted: run.logs.some((line) => line.startsWith("Kill 1:")) };

@@ -157,6 +157,8 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 - Only raiders there at the start earn points.
 - Personal points aren't capped during the raid (Wiki); the team total's varbit shows up to 131,071.
 
+**Leaving by the steps** (rsprox.net 2528 t943-948): choosing Leave starts the fade on the points overlay (1512) and plays 1956 together. One tick later the player is back at (1246, 3558) and the tab counts and timer clear. On the next tick overlay 174 fades back in (948 over 50 client cycles). It closes two ticks later. A new overlay takes precedence. Other ways out keep their own timing.
+
 **Deaths are safe** (Wiki):
 - 40% of the player's points are lost; if they had under 5% of the team's total, the team loses 5% instead.
 - Raid-only items drop where they fell, and they wake at the floor's respawn.

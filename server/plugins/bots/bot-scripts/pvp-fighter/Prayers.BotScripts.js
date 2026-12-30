@@ -10,7 +10,7 @@ const Gear = require("./Gear.BotScripts");
 const VALUABLE_GEAR_VALUE = 3_000_000;
 /** Clicks on a prayer that never came on, after which it is left alone for so many ticks: a minigame may shut it for good, a special only for a while. */
 const REFUSALS = 2;
-const REFUSED_TICKS = 20;
+const REFUSED_TICKS = 5;
 const STYLES = new Set(["melee", "ranged", "magic"]);
 const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 

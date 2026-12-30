@@ -24,6 +24,11 @@ test("Ulizius refuses before Nature Spirit and waves the player through after it
   const freshLines = await talkLines(fresh, h.spawn(fresh, 947, [3444, 3459, 0]));
   assert.ok(has(freshLines, "Absolutely not!"), JSON.stringify(freshLines));
 
+  const mid = h.actor(t, { at: [3444, 3460, 0], stage: 5 });
+  const midLines = await talkLines(mid, h.spawn(mid, 947, [3444, 3459, 0]));
+  assert.ok(has(midLines, "But I'm doing a quest for Drezel!"), JSON.stringify(midLines));
+  assert.ok(has(midLines, "Ok, on your way then!"), JSON.stringify(midLines));
+
   const done = h.actor(t, { at: [3444, 3460, 0], stage: h.quest("nature_spirit").completionValue });
   const doneLines = await talkLines(done, h.spawn(done, 947, [3444, 3459, 0]));
   assert.ok(has(doneLines, "Yes of course my friend"), JSON.stringify(doneLines));

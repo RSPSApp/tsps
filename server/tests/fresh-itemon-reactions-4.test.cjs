@@ -65,8 +65,21 @@ test("Veos: accepting the collar hunt changes the bones talk until the collar is
   assert.equal(f.player.getInventory().getAmount(21263), 0);
   f.player.getDialogueManager().reset();
 
-  const after = await show(2859, ["Would you feel comfortable sharing your story?"]);
-  assert.ok(after.some((line) => line.includes("These remind me of a pet I once had")), JSON.stringify(after));
+  const after = await show(2859);
+  assert.ok(after.some((line) => line.includes("I can't thank you enough")), JSON.stringify(after));
+  assert.ok(!after.some((line) => line.includes("These remind me of a pet I once had")), JSON.stringify(after));
+});
+
+test("Veos: a collar that is gone at the handover completes nothing", async (t) => {
+  const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, 1063, TILE);
+  f.player.getInventory().add(new h.core.Item(21263, 1), false);
+  const slot = f.player.getInventory().getSlotForItemId(21263);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: 21263, slot, widgetId: 149 << 16 });
+  f.player.getInventory().deleteAtSlot(slot, 1);
+  const lines = await h.converse(f, async () => {});
+  assert.ok(!lines.some((line) => line.includes("I can't thank you enough")), JSON.stringify(lines));
+  assert.notEqual(f.player.getAttribute("veos:collar-returned"), true);
 });
 
 test("control: an unrelated item draws nothing from Veos", async (t) => {

@@ -26,7 +26,11 @@ async function npm(root, args, { log, failure, fix, env: extra, timeoutMs = 30 *
 }
 
 const again = "Run Setup.cmd again. If it fails at the same place, ask in the Discord.";
-const installDependencies = root => npm(root, ["run", "setup"], { log: "dependencies.log", failure: "The game's parts could not be downloaded.", fix: again });
+// package.json's "setup", one command at a time: npm runs a script in a shell, which breaks in a folder like "tsps-main (1)".
+const INSTALLS = [[], ["--cwd", "server"], ["--cwd", "client"]].map(where => [...YARN, ...where, "install", "--immutable"]);
+async function installDependencies(root) {
+  for (const args of INSTALLS) await npm(root, args, { log: "dependencies.log", failure: "The game's parts could not be downloaded.", fix: again });
+}
 const buildServer = root => npm(root, [...YARN, "--cwd", "server", "build"], { log: "build-server.log", failure: "The server didn't build.", fix: again });
 const ensureCache = root => npm(root, [...YARN, "--cwd", "server", "ensure-cache"], { log: "cache.log", failure: "The game's map and models could not be downloaded.", fix: "They come from archive.openrs2.org, which may be down. Try again later." });
 // The website serves the game from the root; without this the page looks for its files under /play.
@@ -55,4 +59,4 @@ function refuseIfRunning(root, what) {
   if (serverInUse(root)) throw new PlayerError(`The game is running, so ${what} can't start.`, { fix: "Use Stop.cmd first. If you started it with yarn start, press Ctrl+C in that window." });
 }
 
-module.exports = { installDependencies, buildServer, ensureCache, buildClient, isBuilt, writeDefaultEnv, serverInUse, refuseIfRunning };
+module.exports = { INSTALLS, installDependencies, buildServer, ensureCache, buildClient, isBuilt, writeDefaultEnv, serverInUse, refuseIfRunning };

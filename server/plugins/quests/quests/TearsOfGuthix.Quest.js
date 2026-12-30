@@ -347,6 +347,11 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     if (npcId !== JUNA_NPC_ID) return null;
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return null; // post-quest minigame words are not on the page
+    // After the Fractured Archive her first talk is the post-archive one, which the minigame's
+    // Juna selector answers (minigames/tearsofguthix/Juna.TearsOfGuthix); yield to it once.
+    const archive = { player, key: "the_fractured_archive", complete: false };
+    api.emitCustomEvent("quest:is-complete", archive);
+    if (archive.complete === true && player.getAttribute("tears-of-guthix:juna-tfa-talked") !== true) return null;
     if (stage >= STAGE_STONE_BOWL) {
       return hasBowl(player)
         ? "returning-with-a-stone-bowl"

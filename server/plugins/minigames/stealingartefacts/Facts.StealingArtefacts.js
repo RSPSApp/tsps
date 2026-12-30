@@ -40,7 +40,7 @@ function bossFight(core) {
     drawers: { option: "Pick-lock" },
     ladder: { object: "Ladder", option: "Climb" },
     artefacts: [Items.STOLEN_PENDANT, Items.STOLEN_GARNET_RING, Items.STOLEN_CIRCLET, Items.STOLEN_FAMILY_HEIRLOOM, Items.STOLEN_JEWELRY_BOX].map(itemName),
-    // Idle bounds include the full circuit or shuttle, both stationary posts and the southern wanderers.
+    // Idle bounds include the full circuit or shuttle, both stationary posts and the south-west wanderer.
     guards: { names: ["Patrolman", "Patrolwoman"], sight: Common.SIGHT_RADIUS, stroll: STROLL, patrols, posts },
     // The streets the guards walk, and where on the way back they are left behind.
     streets: { minX: 1737, maxX: 1800, minY: 3718, maxY: 3781, z: 0 },

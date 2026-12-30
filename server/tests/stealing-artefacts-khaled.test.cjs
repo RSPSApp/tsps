@@ -475,3 +475,51 @@ test("busy, movement holds, transient bot modals and shutdown retire only the ol
     }
   }
 });
+
+function queueRemoval(t, player) {
+  const queue = core.World.getRemovePlayerQueue();
+  queue.push(player);
+  t.after(() => {
+    const index = queue.indexOf(player);
+    if (index >= 0) queue.splice(index, 1);
+  });
+  assert.equal(player.isLeavingWorld(), true);
+}
+
+test("a queued logout prevents a native drawer click from spending the assignment", async t => {
+  const f = actor(t, { base: 60 }), before = xp(f);
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  f.inv.addItem(1523);
+  f.player.setLocation(new core.Location(1767, 3749, 0));
+  queueRemoval(t, f.player);
+  await walkUp(f, { type: "object_option", id: 27771, x: 1767, y: 3750, clickType: 1 });
+  assert.equal(xp(f), before);
+  assert.equal(activity.carriedArtefactId(f.player), 0);
+  await f.player.onLogout();
+  assert.equal(f.task().house, activity.HOUSES[0].name);
+});
+
+test("Khaled cannot pay on queued replies after removal becomes due", async t => {
+  const f = carrying(t), before = xp(f);
+  f.open();
+  assert.ok(f.player.getDialogueManager().isActive());
+  queueRemoval(t, f.player);
+  await f.menu();
+  assert.equal(f.inv.getAmount(COINS), 0);
+  assert.equal(xp(f), before);
+  assert.equal(f.inv.getAmount(f.id), 1);
+  await f.player.onLogout();
+  assert.equal(f.inv.getAmount(f.id), 0);
+  assert.equal(activity.failedOf(f.player), true);
+});
+
+test("a late Task click cannot consume Khaled's failure line on logout", async t => {
+  const f = actor(t, { base: 60, id: KHALED_WITH_TASK });
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  activity.endRun(f.player);
+  assert.equal(activity.failedOf(f.player), true);
+  queueRemoval(t, f.player);
+  await walkUp(f, { type: "npc_option", index: f.npc.getIndex(), clickType: 3 });
+  assert.equal(activity.failedOf(f.player), true);
+  assert.equal(f.player.getDialogueManager().isActive(), false);
+});

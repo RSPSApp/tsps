@@ -1139,6 +1139,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `FactoryWorkers` | FactoryWorkers | npcs | yes | Gives each of the four Factory Workers at Keldagrim's blast furnace his own conversation. (members only) |
 | `FeroxWeaponUpgraders` | FeroxWeaponUpgraders | npcs | yes | Andros Mai, Derse Venator and Phabelle Bile in the Ferox Enclave pub upgrade a revenant weapon with a Wilderness boss's drop for 500,000 coins. (members only) |
 | `ForgottenFourRewards` | ForgottenFourRewards | npcs | yes | Saves each player's Forgotten Four reward state, using combat-achievement kill counts, for the ordered boss drop tables. (members only) |
+| `Freja` | Freja | npcs | yes | Freja reacts to being shown Imcandoria's Fall. |
 | `GeDecanters` | GeDecanters | npcs | yes | Adds the Grand Exchange decanting service, which swaps potion doses between vials in a player's inventory for a fee. (members only) |
 | `GelatinnothMother` | GelatinnothMother | npcs | yes | The Gelatinnoth Mother (Recipe for Disaster, Nightmare Zone): her 18-second colour cycle, damage only from the colour's weakness, and her paired ranged and magic attack. (members only) |
 | `Gertrude` | Gertrude | npcs | yes | Lets players buy another kitten from Gertrude after her quest for 100 coins, of a random colour, or of their choice while wearing an activated Ring of Charos. (members only) |

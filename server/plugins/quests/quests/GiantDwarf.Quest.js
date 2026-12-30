@@ -2200,6 +2200,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   });
 
   api.onNpcDialogueVariant(selectVariant);
+  // Showing Thurgo Imcandoria's Fall earns his verdict on the new-made text.
+  api.onItemOnNpc((event) => {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || npcId !== THURGO_NPC_ID || itemId !== ItemIdentifiers.IMCANDORIAS_FALL) return;
+    event.handled = startTranscript(api, player, npcId, "Thurgo", "standard-dialogue-using-imcandoria-s-fall-on-thurgo", null, event.target ?? event.npc ?? null) !== false;
+  });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);

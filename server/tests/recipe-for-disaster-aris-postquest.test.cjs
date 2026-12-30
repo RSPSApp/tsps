@@ -21,9 +21,15 @@ async function talk(f) {
 }
 
 test("after Recipe for Disaster Aris talks about the culinaromancer", async (t) => {
-  const f = h.actor(t, { at: PLAYER, stage: STAGE_COMPLETE });
+  const f = h.actor(t, { at: PLAYER, stage: STAGE_COMPLETE, done: ["lost_city", "nature_spirit", "demon_slayer"], attributes: { "demon-slayer:lamps-used": 2 } });
   const lines = await talk(f);
   assert.ok(lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
+});
+
+test("with Demon Slayer lamps outstanding she gives the lamp dialogue instead", async (t) => {
+  const f = h.actor(t, { at: PLAYER, stage: STAGE_COMPLETE, done: ["lost_city", "nature_spirit", "demon_slayer"] });
+  const lines = await talk(f);
+  assert.ok(!lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
 });
 
 test("control: before the quest she does not use the after line", async (t) => {

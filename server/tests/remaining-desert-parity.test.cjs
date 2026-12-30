@@ -125,6 +125,7 @@ function player() {
     setAttribute: (key, value) => attributes.set(key, value),
     setEnteredAmountAction: action => { p.amountAction = action; },
     getInventory: () => inventory,
+    getEquipment: () => ({ getAmount: () => 0 }),
     getBanks: () => [],
     getPacketSender: () => packet,
     getDialogueManager: () => ({ startDialogues: builder => { lastBuilder = builder; }, reset: noop, isActive: () => false }),

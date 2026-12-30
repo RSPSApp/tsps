@@ -1128,8 +1128,7 @@ module.exports = function registerContactQuest(api) {
     // before that point if the original is gone, including from the bank.
     if (player.getAttribute(STAGE_ATTRIBUTE) !== STAGE_JEX_TOLD) return;
     const inventory = player.getInventory();
-    if (inventory.isFull() || held(player, PARCHMENT_ITEM_ID)
-      || player.getBanks().some((bank) => bank?.getAmount(PARCHMENT_ITEM_ID) > 0)) return;
+    if (inventory.isFull() || api.core.Bank.owns(player, PARCHMENT_ITEM_ID)) return;
     inventory.adds(PARCHMENT_ITEM_ID, 1);
     if (!held(player, PARCHMENT_ITEM_ID)) return;
     setBit(player, BIT_BODY_SEARCHED);

@@ -42,12 +42,32 @@ test("a lost unread parchment can be recovered once, then read directly from the
   assert.equal(p.getInventory().getAmount(SCROLL), 0);
 });
 
-for (const where of ["inventory", "bank", "full", "before Jex", "after reading"]) {
+for (const staleSearch of [true, false]) {
+  const entry = staleSearch ? "stale bank search result" : "zero-count bank placeholder";
+  test("a " + entry + " does not block parchment recovery", async t => {
+    const f = actor(t, 40, 24);
+    const bank = f.player.getBank(staleSearch ? h.core.Bank.BANK_SEARCH_TAB_INDEX : 0);
+    bank.setItem(0, new h.core.Item(SCROLL, staleSearch ? 1 : 0));
+    assert.equal(bank.get(0).getId(), SCROLL);
+    assert.equal(bank.getAmount(SCROLL), staleSearch ? 1 : 0);
+    await search(f);
+    assert.equal(f.player.getInventory().getAmount(SCROLL), 1);
+    assert.equal(h.stage(f), 40);
+  });
+}
+
+for (const where of ["inventory", "bank", "later bank tab", "full", "before Jex", "after reading"]) {
   test("no parchment or extra message for " + where, async (t) => {
     const f = actor(t, where === "before Jex" ? 30 : where === "after reading" ? 50 : 40, 0,
       where === "full" ? Array(28).fill(590) : where === "inventory" ? [SCROLL] : []);
     const p = f.player;
     if (where === "bank") p.getBank(0).adds(SCROLL, 1);
+    if (where === "later bank tab") {
+      p.getBank(0).adds(590, 1);
+      p.getBank(1).adds(995, 1);
+      p.getBank(2).adds(SCROLL, 1);
+      assert.equal(p.getBank(2).getAmount(SCROLL), 1);
+    }
     if (where === "full") assert.ok(p.getInventory().isFull());
     const count = p.getInventory().getAmount(SCROLL);
     const from = f.messages.length;

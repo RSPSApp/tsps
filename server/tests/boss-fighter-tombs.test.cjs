@@ -60,6 +60,41 @@ test("the light goes the way it works out, by the room's own beam", () => {
   assert.ok(solved >= 40, `only ${solved} of 60 floors had a way`);
 });
 
+/** A raider on `at` (its number in a team of three) with a mirror in hand or not, and what it clicks of a way of these mirrors. */
+function atTheMirrors({ slot = 0, at, things = [], holds = false, way }) {
+  const clicked = [];
+  const known = {};
+  const me = { ...at, z: 0 };
+  const room = { ...rooms.het, raiders: [0, 1, 2], slot };
+  const locs = things.map((thing) => ({ options: ["Pick-up", "Rotate-clockwise", "Rotate-anticlockwise"], ...thing }));
+  const write = { walk: (x, y) => clicked.push(["walk", x, y]), interactLoc: (x, y, _id, option) => clicked.push([option, x, y]), useItem: () => clicked.push(["Place"]) };
+  // Against a wall there is no step that brings it nearer.
+  const queries = { tileBlocked: () => true, canStep: () => false, attackDelay: () => 0 };
+  const stage = { room, me, known, locs, own: null, npcs: [], graphics: [], players: [], write, queries, tick: 100, read: { self: () => 1, specialActive: () => false, getInventory: () => (holds ? [{ id: rooms.het.mirrors.item, slot: 3 }] : []) } };
+  const floor = { things: new Map(things.map((thing) => [`${thing.x},${thing.y}`, { kind: "loose", ...thing }])) };
+  return { tick() { Het.work(stage, floor, { mirrors: [], breaks: [], cleans: [], takes: [], ...way }); stage.tick += 1; }, clicked, me };
+}
+
+test("a mirror that stands the wrong way is turned by one of the party, not by all at once", () => {
+  const things = [{ id: 1, x: 3675, y: 5280, rotation: 1 }, { id: 1, x: 3682, y: 5288, rotation: 1 }];
+  const way = { mirrors: [{ x: 3675, y: 5280, rotation: 0 }, { x: 3682, y: 5288, rotation: 2 }] };
+  const turned = [0, 1, 2].map((slot) => {
+    const raider = atTheMirrors({ slot, at: { x: 3676, y: 5280 }, things, way });
+    raider.tick();
+    return raider.clicked;
+  });
+  assert.deepEqual(turned, [[["Rotate-anticlockwise", 3675, 5280]], [["Rotate-clockwise", 3682, 5288]], []]);
+});
+
+test("with a mirror in hand and a wall in between it clicks the tile it goes to, which leads around", () => {
+  const raider = atTheMirrors({ at: { x: 3673, y: 5282 }, holds: true, way: { mirrors: [{ x: 3675, y: 5280, rotation: 1 }] } });
+  for (let n = 0; n < 12; n++) raider.tick();
+  assert.deepEqual(raider.clicked.filter(([, x, y]) => x === 3675 && y === 5280)[0], ["walk", 3675, 5280]);
+  Object.assign(raider.me, { x: 3675, y: 5280 });
+  raider.tick();
+  assert.deepEqual(raider.clicked.at(-1), ["Place"]);
+});
+
 test("Akkha's quadrants are the room's", () => {
   const { AkkhaRoom } = require("../plugins/minigames/toa/Akkha.TombsOfAmascut")._test;
   for (const [x, y] of [[3681, 5408], [3680, 5408], [3681, 5407], [3680, 5407], [3690, 5400], [3672, 5415]]) {

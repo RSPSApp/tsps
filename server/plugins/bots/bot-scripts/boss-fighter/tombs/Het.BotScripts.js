@@ -18,6 +18,8 @@ const TILE_COST = 1;
 const TRIES = 12;
 const SWING_TICKS = 4;
 const CLICK_TICKS = 3;
+/** No nearer for so long, a wall is in between. */
+const HELD_UP_TICKS = 4;
 const ORB_COST = 25;
 const BEAM_COST = 12;
 
@@ -94,17 +96,17 @@ function wayOf(stage, floor) {
   return null;
 }
 
-/** What is still to be done of it: each `{ at, option?, place? }`. */
+/** What is still to be done of it: each `{ at, option?, place? }`, a turn with which of the mirrors it is (`nth`). */
 function jobs({ things }, way) {
   const at = ({ x, y }) => things.get(key(x, y));
   const targets = new Map(way.mirrors.map((one) => [key(one.x, one.y), one]));
   const spare = [...things.values()].filter(({ kind, x, y }) => kind === "loose" && !targets.has(key(x, y)));
   const turns = [];
   const places = [];
-  for (const one of way.mirrors) {
+  for (const [nth, one] of way.mirrors.entries()) {
     const thing = at(one);
     if (thing?.kind !== "loose") places.push(one);
-    else if (thing.rotation !== one.rotation) turns.push({ at: thing, option: ((one.rotation - thing.rotation) & 3) === 3 ? "Rotate-anticlockwise" : "Rotate-clockwise" });
+    else if (thing.rotation !== one.rotation) turns.push({ nth, at: thing, option: ((one.rotation - thing.rotation) & 3) === 3 ? "Rotate-anticlockwise" : "Rotate-clockwise" });
   }
   const chores = [
     ...way.breaks.filter((one) => at(one)?.kind === "breakable").map((one) => ({ at: one, option: "Break" })),
@@ -140,6 +142,22 @@ function wait(stage, goal, near = 0, lights = BEAM_COST) {
   });
 }
 
+/** With a mirror to where it goes: past the orbs step by step, or with a click on the tile itself once a wall holds that up, which leads around it. */
+function carry(stage, place) {
+  const { me, write, known, tick } = stage;
+  const id = key(place.x, place.y);
+  const left = gap(me, place);
+  if (known.carry?.id !== id) known.carry = { id, left, tick, around: false };
+  const { carry: way } = known;
+  if (left < way.left) Object.assign(way, { left, tick });
+  way.around ||= tick - way.tick >= HELD_UP_TICKS;
+  if (!way.around) wait(stage, place, 0, 0);
+  else if (way.walked === undefined || tick - way.walked >= CLICK_TICKS) {
+    way.walked = tick;
+    write.walk(place.x, place.y);
+  }
+}
+
 /** The player's own work on the way; false with none left. */
 function work(stage, floor, way) {
   const { room, me, read, write, known, tick } = stage;
@@ -151,15 +169,16 @@ function work(stage, floor, way) {
   // Whoever has one in hand puts it down first; the first few of the team are the ones who fetch.
   const place = held ? places[mine % Math.max(1, places.length)] ?? nearest(places) : null;
   if (place) {
-    if (me.x !== place.x || me.y !== place.y) wait(stage, place, 0, 0);
+    if (me.x !== place.x || me.y !== place.y) carry(stage, place);
     else if (known.placed === undefined || tick - known.placed > CLICK_TICKS) {
       known.placed = tick;
       write.useItem(held.slot, "Place");
     }
     return true;
   }
+  // One raider turns a mirror: two at it at once turn it past where it should stand, and back again.
   const fetches = places.length > 0 && mine < places.length && spare.length > 0;
-  const chore = fetches ? null : nearest(turns) ?? chores.filter((_, i) => i % raiders.length === mine)[0] ?? nearest(chores) ?? (takes.length ? { at: nearest(takes), option: "Pick-up" } : null);
+  const chore = fetches ? null : nearest(turns.filter(({ nth }) => nth % raiders.length === mine)) ?? chores.filter((_, i) => i % raiders.length === mine)[0] ?? nearest(chores) ?? (takes.length ? { at: nearest(takes), option: "Pick-up" } : null);
   if (fetches && !held) click(stage, [...spare].sort((a, b) => gap(a, me) - gap(b, me) || a.x - b.x)[Math.min(mine, spare.length - 1)], "Pick-up");
   else if (chore) click(stage, chore.at, chore.option);
   else return false;
@@ -190,4 +209,4 @@ function turn(stage) {
   if (!known.way || !work(stage, floor, known.way)) wait(stage, me.y > room.beam.y ? room.seal.north : room.seal.side, 1);
 }
 
-module.exports = { MIRRORS, solve, turn, wayOf };
+module.exports = { MIRRORS, solve, turn, wayOf, work };

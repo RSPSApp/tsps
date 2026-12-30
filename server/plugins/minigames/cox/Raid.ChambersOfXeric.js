@@ -443,6 +443,7 @@ module.exports = function registerCoxRaid(api) {
   api.onCustomEvent("npc-drops:location", publicDrops);
 };
 
+module.exports.TAB = TAB;
 module.exports.enterPassage = enterPassage;
 module.exports.enterHole = enterHole;
 module.exports.climbRope = climbRope;

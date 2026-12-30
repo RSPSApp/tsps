@@ -38,6 +38,7 @@ const ATTR_VIEWING = "cox:viewing-party";
 const ADVERTS_PER_DAY = 15;
 
 const uid = (group, component) => (group << 16) | component;
+const NO_PARTY_LINE = "You need to make a raid party first.";
 
 /** The slot clicked: a pause button's comes as the packet's child index (event.action). */
 function slotOf(event) {
@@ -355,7 +356,7 @@ function enterChambers(event) {
   }
   const party = Parties.partyForChannel(channel.key);
   if (!party) {
-    player.sendMessage("You need to make a raid party first.");
+    player.sendMessage(NO_PARTY_LINE);
     return true;
   }
   party.raid ??= new Raid(party);
@@ -406,6 +407,9 @@ module.exports = function registerCoxLobby(api) {
   api.onCustomEvent("friends-chat:left", leftChannel);
 };
 
+module.exports.BOARD = BOARD;
+module.exports.NO_PARTY_LINE = NO_PARTY_LINE;
+module.exports.BOARD_BUTTON = BOARD_BUTTON;
 module.exports.openBoard = openBoard;
 module.exports.openParty = openParty;
 module.exports.enterChambers = enterChambers;

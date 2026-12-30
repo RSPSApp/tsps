@@ -8,7 +8,7 @@
 const Gear = require("./Gear.BotScripts");
 
 const VALUABLE_GEAR_VALUE = 3_000_000;
-/** Clicks on a prayer that never came on, after which it is left alone for so many ticks: a minigame may shut it for good, a special only for a while. */
+/** Clicks on a prayer that never came on, after which it is left alone for so many ticks: a minigame may shut it for good, a special only for a while. Whoever knows it is short sets `state.prayerRetryTicks`. */
 const REFUSALS = 2;
 const REFUSED_TICKS = 20;
 const STYLES = new Set(["melee", "ranged", "magic"]);
@@ -46,7 +46,7 @@ function set(sdk, state, id, on) {
   if (isOn(sdk, state, id) === on) return;
   const tick = sdk.client.read.tick();
   if (on) {
-    if (refused[id] && tick - refused[id].at >= REFUSED_TICKS) delete refused[id];
+    if (refused[id] && tick - refused[id].at >= (state.prayerRetryTicks ?? REFUSED_TICKS)) delete refused[id];
     if (refused[id]?.clicks >= REFUSALS) return;
     refused[id] = { clicks: (refused[id]?.clicks ?? 0) + 1, at: tick };
   } else delete refused[id]; // on and switched off again, it was not refused: flicked for a tick, it is never seen on twice

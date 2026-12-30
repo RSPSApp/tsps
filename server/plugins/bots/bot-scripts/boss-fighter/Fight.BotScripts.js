@@ -88,7 +88,10 @@ function within(bounds, at) {
 const lairOf = (boss, params) => (boss.entrance.options?.[params.lair] ? params.lair : Object.keys(boss.entrance.options ?? {})[0] ?? "public");
 
 /** The map tile the player stands on: in a lair that is a copy of the map (an instance), the tile it copies. */
-const mapTile = (sdk) => sdk.client.read.getTemplateTile() ?? sdk.client.read.getPlayer();
+const mapTile = (sdk) => {
+  const me = sdk.client.read.getPlayer();
+  return sdk.client.read.getTemplateTile(me.x, me.y, me.z, { turned: true }) ?? me;
+};
 
 /** The same for a boss with a second lair under the first (`realm`), tile for tile: the one of the first it lies under. */
 function lairTile(sdk, { realm, delve, lair }) {

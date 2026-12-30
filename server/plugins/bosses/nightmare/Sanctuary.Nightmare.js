@@ -123,12 +123,45 @@ function enteredDream(player, phosani) {
   player.setAttribute(phosani ? PHOSANI_FIRST_ENTRY_ATTRIBUTE : FIRST_ENTRY_ATTRIBUTE, true);
 }
 
+const SENGA_FIRST_VARIANT = "standard-dialogue-first-time-talking-to-her-after-phosani-s-nightmare-update";
+const SENGA_NO_KILLS = "If the player does not have at least one normal Nightmare kill:";
+const SENGA_HAS_KILLS = "If the player have at least one normal Nightmare kill:";
+
+/** Talk-to Senga before her introduction: the first-time talk (the pool intro is separate).
+ * Her shown forms are 9471-9473 by state; the talked-to content id is 9471. */
+function sengaVariant({ player, npcId }) {
+  if (![9471, 9472, SENGA].includes(npcId) || !player || player.getAttribute(Common.PHOSANI_INTRO_ATTRIBUTE) === true) return null;
+  return { page: "Sister Senga", variant: SENGA_FIRST_VARIANT };
+}
+
+function sengaCondition({ player, text }) {
+  if (!player) return null;
+  const kills = Common.count(player, Common.KILLS_ATTRIBUTE);
+  if (text === SENGA_NO_KILLS) return kills < 1;
+  if (text === SENGA_HAS_KILLS) return kills >= 1;
+  return null;
+}
+
+/** Her introduction counts as heard once the first-time talk's closing line is delivered. */
+function sengaHeard(event) {
+  if (!event.player || event.playing?.variant !== SENGA_FIRST_VARIANT) return;
+  if (!String(event.text ?? "").startsWith("Indeed. Good luck, traveller.")) return;
+  const prior = event.before;
+  event.before = () => {
+    prior?.();
+    event.player.setAttribute(Common.PHOSANI_INTRO_ATTRIBUTE, true);
+  };
+}
+
 function attachSanctuary(api) {
   api.persistAttribute(FIRST_ENTRY_ATTRIBUTE);
   api.persistAttribute(PHOSANI_FIRST_ENTRY_ATTRIBUTE);
   api.persistAttribute(Common.PHOSANI_INTRO_ATTRIBUTE);
   api.persistAttribute(Common.SHURA_INTRO_ATTRIBUTE);
   api.onNpcDialogueVariant(shuraVariant);
+  api.onNpcDialogueVariant(sengaVariant);
+  api.onNpcDialogueCondition?.(sengaCondition);
+  api.onCustomEvent("npc-dialogue:line", sengaHeard);
   api.onPlayerLogin(syncVarbits);
   api.onObjectInteraction("Pool of Nightmares", { "Drink-from": drinkFrom });
 }

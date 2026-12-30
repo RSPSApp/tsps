@@ -48,12 +48,13 @@ module.exports = {
       event.handled = true;
       // Only the offered egg itself is accepted: if it is no longer held (a spent stack
       // can linger at amount 0), the talk ends here without the success lines. The debit
-      // lands before they play.
-      if (!event.player.getInventory().getItems().some((item) => item === offered.item && item.getAmount() > 0)) {
+      // removes that exact item from its slot, before the success lines play.
+      const slot = event.player.getInventory().getItems().findIndex((item) => item === offered.item && item.getAmount() > 0);
+      if (slot < 0) {
         event.end = true;
         return;
       }
-      event.player.getInventory().deleteNumber(offered.id, 1);
+      event.player.getInventory().deleteAtSlot(slot, 1);
       event.box = { items: [offered.id] };
     });
   },

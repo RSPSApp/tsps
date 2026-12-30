@@ -717,9 +717,10 @@ function turn(ctx, onMap, skill, random = Math.random) {
   }
   const special = boss.specials && Whisper.current(visit, boss.specials, read.getChat({ limit: 30 }), tick, skill, random);
   if (special && !visit.leaving) {
-    // From where it shelters it shoots on.
+    // From where it shelters it shoots on, if it can: an attack with no clear line walks out into the open.
     const idle = () => {
-      if (main && Cues.inReach(me, main, boss.size, reach) && attackDue(sdk, visit, me, main, tick)) write.interactNpc(main.index, "Attack");
+      const inSight = main && queries.projectileClear(read.self(), me, { x: Math.min(Math.max(me.x, main.x), main.x + boss.size - 1), y: Math.min(Math.max(me.y, main.y), main.y + boss.size - 1), z: me.z });
+      if (inSight && Cues.inReach(me, main, boss.size, reach) && attackDue(sdk, visit, me, main, tick)) write.interactNpc(main.index, "Attack");
       return true;
     };
     if (Whisper.play({ sdk, boss, visit, special, me, tick, around, blocked, clickDue, idle })) return;

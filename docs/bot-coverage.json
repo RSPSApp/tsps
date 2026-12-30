@@ -529,8 +529,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "The plan nex-team (8 bots) walked from Falador to the Ancient Prison and killed Nex on their first try; nobody died, and all restocked at the bank there and went back in"
+        "date": "2026-12-30",
+        "result": "The plan nex-team (8 bots) walked to the Ancient Prison and killed Nex twice, restocking in between; two bots died in the second fight and on the way out"
       },
       "notes": "Needs a team: 8 by default (6 to 10). Expert kit only: an average team wipes in the ice phase."
     },
@@ -828,7 +828,20 @@
       "covers": [
         "Bosses/Yama"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-pact.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "notes": "Expert kit 10 of 10 seeds, average 4 of 6, learner none. No contracts and no pairs.",
+      "live": {
+        "date": "2026-12-30",
+        "result": "An expert bot travelled to the lair, killed Yama, left when its food ran out, packed again and went back in"
+      }
     },
     {
       "id": "zalcano",
@@ -1095,8 +1108,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "Two expert bots each cleared all 12 waves and Sol Heredit, banked the chest, packed again and went back in"
+        "date": "2026-12-30",
+        "result": "An expert bot cleared all 12 waves and Sol Heredit on its first try and went back in"
       },
       "notes": "boss_fighter with boss sol-heredit; the expert kit clears waves 1 to 12 in 10 of 10 seeds."
     },

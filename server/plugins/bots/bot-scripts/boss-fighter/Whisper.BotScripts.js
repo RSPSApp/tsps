@@ -4,15 +4,11 @@
 // dark ones, screeches to stand behind columns for, which wear out and show only over there how much they stand, and souls to silence a set at
 // a time. The planning is pure functions over plain data, like the cues; `play` makes this tick's click.
 
-const Cues = require("./Cues.BotScripts");
-
 /** Tiles a tick of running covers. */
 const RUN_TILES = 2;
 /** Between two clicks on the fragment, and between two clicks on the same soul. */
 const SWITCH_TICKS = 2;
 const SHOT_TICKS = 3;
-/** Swaps tried on an order of leeches before it is good enough. */
-const ORDER_ROUNDS = 4;
 
 const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
@@ -28,43 +24,78 @@ function current(visit, specials, lines, tick, skill, random) {
   return special && tick >= special.noticedAt && tick - special.at <= specials[special.kind].over ? special : null;
 }
 
-/** An order to tread on them all in, short enough: always the nearest next, then turned round wherever that is shorter. */
-function treadOrder(me, tiles) {
-  const left = [...tiles];
-  const order = [];
-  for (let at = me; left.length;) {
-    left.sort((a, b) => apart(at, a) - apart(at, b) || Math.abs(at.x - a.x) + Math.abs(at.y - a.y) - Math.abs(at.x - b.x) - Math.abs(at.y - b.y));
-    at = left.shift();
-    order.push(at);
-  }
-  // A tick covers two tiles, but stops on each leech.
-  const ticks = (a, b) => (b ? Math.ceil(apart(a, b) / RUN_TILES) : 0);
-  const length = (route) => route.reduce((sum, tile, at) => sum + ticks(at ? route[at - 1] : me, tile), 0);
-  let best = order;
-  for (let round = 0; round < ORDER_ROUNDS; round++) {
-    const before = length(best);
-    for (let from = 0; from < best.length - 1; from++) for (let to = from + 1; to < best.length; to++) {
-      const turned = [...best.slice(0, from), ...best.slice(from, to + 1).reverse(), ...best.slice(to + 1)];
-      if (length(turned) < length(best)) best = turned;
+/** What one tick's run can do: where it ends, and the tiles it may cross on the way (the server picks which of two). */
+const STRIDES = [];
+for (let dx = -RUN_TILES; dx <= RUN_TILES; dx++) for (let dy = -RUN_TILES; dy <= RUN_TILES; dy++) {
+  if (!dx && !dy) continue;
+  const over = [];
+  if (Math.max(Math.abs(dx), Math.abs(dy)) === RUN_TILES) for (const x of new Set([Math.floor(dx / 2), Math.ceil(dx / 2)])) for (const y of new Set([Math.floor(dy / 2), Math.ceil(dy / 2)])) over.push([x, y]);
+  STRIDES.push({ dx, dy, over });
+}
+const keyOf = ({ x, y }) => `${x},${y}`;
+/** How far from the leeches a way round the dark ones may lead. */
+const DETOUR_TILES = 4;
+
+/** The runs of one tick that tread on nothing that hurts, from a tile. */
+function cleanStrides(from, { dark, blocked, z }) {
+  const clean = (x, y) => !dark.has(`${x},${y}`) && !blocked({ x, y, z });
+  return STRIDES.filter(({ dx, dy, over }) => clean(from.x + dx, from.y + dy) && over.every(([x, y]) => clean(from.x + x, from.y + y)))
+    .map(({ dx, dy, over }) => ({ x: from.x + dx, y: from.y + dy, z, over: over.length === 1 ? `${from.x + over[0][0]},${from.y + over[0][1]}` : null }));
+}
+
+/** Ticks of clean running from a tile to every other near the leeches. */
+function ticksFrom(from, tiles, ground) {
+  const xs = [from, ...tiles].map(({ x }) => x), ys = [from, ...tiles].map(({ y }) => y);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs) - DETOUR_TILES, Math.max(...xs) + DETOUR_TILES, Math.min(...ys) - DETOUR_TILES, Math.max(...ys) + DETOUR_TILES];
+  const ticks = new Map([[keyOf(from), 0]]);
+  for (let edge = [from]; edge.length;) {
+    const next = [];
+    for (const at of edge) for (const to of cleanStrides(at, ground)) {
+      if (to.x < minX || to.x > maxX || to.y < minY || to.y > maxY || ticks.has(keyOf(to))) continue;
+      ticks.set(keyOf(to), ticks.get(keyOf(at)) + 1);
+      next.push(to);
     }
-    if (length(best) === before) break;
+    edge = next;
+  }
+  return ticks;
+}
+
+/**
+ * An order to tread on them all in, short enough: always the nearest next, then a stretch turned round or one leech moved wherever that is
+ * shorter. Counted in ticks of clean running, stopping on each.
+ */
+function treadOrder(me, tiles, ground) {
+  const from = new Map([me, ...tiles].map((tile) => [tile, ticksFrom(tile, tiles, ground)]));
+  const ticks = (a, b) => from.get(a).get(keyOf(b)) ?? 99;
+  const length = (route) => route.reduce((sum, tile, at) => sum + ticks(at ? route[at - 1] : me, tile), 0);
+  const left = [...tiles];
+  let best = [];
+  for (let at = me; left.length;) {
+    left.sort((a, b) => ticks(at, a) - ticks(at, b) || Math.abs(at.x - a.x) + Math.abs(at.y - a.y) - Math.abs(at.x - b.x) - Math.abs(at.y - b.y));
+    at = left.shift();
+    best.push(at);
+  }
+  for (let before = Infinity; length(best) < before;) {
+    before = length(best);
+    for (let a = 0; a < best.length; a++) for (let b = 0; b < best.length; b++) {
+      const without = best.filter((_, at) => at !== a);
+      const moved = [...without.slice(0, b), best[a], ...without.slice(b)];
+      const turned = a < b ? [...best.slice(0, a), ...best.slice(a, b + 1).reverse(), ...best.slice(b + 1)] : best;
+      for (const route of [moved, turned]) if (length(route) < length(best)) best = route;
+    }
   }
   return best;
 }
 
-/** Where to click on the way to a tile so that the run treads on nothing that hurts: two tiles on only when every way there is clean. */
-function carefulStep(memory, { me, to, blocked }) {
-  const next = Cues.cleanStep(memory, { me, to, blocked });
-  if (apart(me, next) < RUN_TILES) return next;
-  const between = [];
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-    const tile = { x: me.x + dx, y: me.y + dy, z: me.z };
-    if ((dx || dy) && apart(tile, next) === 1) between.push(tile);
-  }
-  const clean = between.filter((tile) => !memory.pools.has(`${tile.x},${tile.y}`));
-  if (clean.length === between.length && apart(me, next) === RUN_TILES) return next;
-  const straight = (tile) => Math.abs(tile.x - next.x) + Math.abs(tile.y - next.y);
-  return clean.filter((tile) => !blocked(tile)).sort((a, b) => straight(a) - straight(b))[0] ?? next;
+/** This tick's run towards the first of the order, or over it when it lies on the way to the second; null when no clean way leads there. */
+function treadStep(me, [first, second], tiles, ground) {
+  const toFirst = ticksFrom(first, [me, ...tiles], ground);
+  const toSecond = second && ticksFrom(second, [me, ...tiles], ground);
+  const strides = cleanStrides(me, ground);
+  const onIt = strides.filter((to) => keyOf(to) === keyOf(first) || to.over === keyOf(first));
+  const ticks = onIt.length ? (to) => toSecond?.get(keyOf(to)) ?? 0 : (to) => toFirst.get(keyOf(to)) ?? 99;
+  const [best] = (onIt.length ? onIt : strides).sort((a, b) => ticks(a) - ticks(b));
+  return best && ticks(best) < 99 ? { x: best.x, y: best.y, z: me.z } : null;
 }
 
 /**
@@ -93,12 +124,21 @@ function leeOf(column, size, me, blocked) {
   return tiles.filter((tile) => !blocked(tile)).sort((a, b) => apart(me, a) - apart(me, b))[0] ?? null;
 }
 
-/** Which soul to silence: of a set that is begun, else of the smallest; null until one has said whose it is. */
-function soulToSilence(souls, sets, told, current) {
-  const setOf = (soul) => sets.find((set) => set.says === told.get(soul.index));
-  const left = (set) => souls.filter((soul) => setOf(soul) === set).length;
-  const known = souls.filter((soul) => setOf(soul));
-  return known.sort((a, b) => (b.index === current) - (a.index === current) || left(setOf(a)) - left(setOf(b)) || a.distance - b.distance)[0] ?? null;
+/**
+ * Which soul to silence: the one it is on, else of the set that needs the fewest more; null until one has said whose it is. `silenced` are those
+ * it has done, by index. Null too, with `elsewhere`, while the rest of a begun set is out of sight.
+ */
+function soulToSilence(souls, sets, told, current, silenced = new Set()) {
+  const setOf = (index) => sets.find((set) => set.says === told.get(index));
+  const done = (set) => [...silenced].filter((index) => setOf(index) === set).length;
+  // By what a set is, not by what is in sight: from one end the far ones are not.
+  const left = (set) => set.size - done(set);
+  const known = souls.filter((soul) => setOf(soul.index));
+  if (!known.length) return { soul: null, elsewhere: false };
+  const begun = sets.filter((set) => done(set) > 0 && left(set) > 0).sort((a, b) => left(a) - left(b))[0];
+  const [soul] = known.sort((a, b) => (b.index === current) - (a.index === current) || left(setOf(a.index)) - left(setOf(b.index)) || a.distance - b.distance);
+  const elsewhere = !!begun && soul.index !== current && left(setOf(soul.index)) > left(begun);
+  return { soul: elsewhere ? null : soul, elsewhere };
 }
 
 /** This tick's click for the special that is on; false when there is none to make and the fight goes on as ever. */
@@ -115,13 +155,16 @@ function play({ sdk, boss, visit, special, me, tick, around, blocked, clickDue, 
   };
   if (special.kind === "leeches") {
     if (!over) return stone ? cross() : false;
-    const light = read.getNearbyLocs({ radius: 25 }).filter((loc) => loc.id === facts.light);
+    const leeches = read.getNearbyLocs({ radius: 25 });
+    const light = leeches.filter((loc) => loc.id === facts.light);
     if (!light.length) return false;
-    const keyOf = ({ x, y }) => `${x},${y}`;
     const there = new Set(light.map(keyOf));
+    const tiles = light.map(({ x, y }) => ({ x, y, z: me.z }));
+    // She holds still meanwhile: under her is as good as anywhere, and some lie there.
+    const ground = { dark: new Set(leeches.filter((loc) => loc.id === facts.dark).map(keyOf)), blocked, z: me.z };
     special.order = special.order?.filter((tile) => there.has(keyOf(tile))) ?? [];
-    if (!special.order.length) special.order = treadOrder(me, light.map(({ x, y }) => ({ x, y, z: me.z })));
-    const next = carefulStep(visit.memory, { me, to: special.order[0], blocked });
+    if (!special.order.length) special.order = treadOrder(me, tiles, ground);
+    const next = treadStep(me, special.order, tiles, ground) ?? special.order[0];
     write.walk(next.x, next.y, true);
     return true;
   }
@@ -148,11 +191,14 @@ function play({ sdk, boss, visit, special, me, tick, around, blocked, clickDue, 
   if (!over) return stone ? cross() : false;
   special.told ??= new Map();
   for (const soul of souls) if (soul.chat) special.told.set(soul.index, soul.chat);
-  const soul = soulToSilence(souls, facts.sets, special.told, special.soul);
+  special.silenced ??= new Set();
+  for (const npc of around) if (special.told.has(npc.index) && npc.hitpoints <= 0) special.silenced.add(npc.index);
+  const { soul, elsewhere } = soulToSilence(souls, facts.sets, special.told, special.soul, special.silenced);
+  if (elsewhere) write.walk(boss.centre.x, boss.centre.y, true);
   if (!soul) return souls.length > 0;
   special.soul = soul.index;
   if (me.targetIndex !== soul.index || clickDue(visit, `soul ${soul.index}`, tick, SHOT_TICKS)) write.interactNpc(soul.index, "Attack");
   return true;
 }
 
-module.exports = { current, treadOrder, carefulStep, columnPlan, leeOf, soulToSilence, play };
+module.exports = { current, treadOrder, treadStep, columnPlan, leeOf, soulToSilence, play };

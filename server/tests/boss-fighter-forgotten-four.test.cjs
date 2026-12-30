@@ -4,6 +4,7 @@
 // boss-fighter-bosses.test.cjs.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { seedLayout } = require("../plugins/bosses/whisperer/Specials.Whisperer");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Fight = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
@@ -233,26 +234,29 @@ test("a column that wears out is kept for the screech it still stands at", () =>
   assert.ok(unseen[0], "one it never saw the strength of is good for one screech");
 });
 
-test("it runs past a dark leech, not over it, and treads on every light one", () => {
-  const dark = new Set(["1,0", "1,1", "3,2"]);
-  const memory = { ...Cues.newMemory(), pools: dark };
-  const light = [{ x: 2, y: 0 }, { x: 4, y: 2 }, { x: 2, y: 3 }].map((tile) => ({ ...tile, z: 0 }));
-  let me = { x: 0, y: 0, z: 0 };
-  const left = new Set(light.map(({ x, y }) => `${x},${y}`));
-  for (let tick = 0; tick < 20 && left.size; tick++) {
-    const order = Whisper.treadOrder(me, light.filter(({ x, y }) => left.has(`${x},${y}`)));
-    const next = Whisper.carefulStep(memory, { me, to: order[0], blocked: open });
-    const far = Math.max(Math.abs(next.x - me.x), Math.abs(next.y - me.y));
-    assert.ok(far <= 2 && !dark.has(`${next.x},${next.y}`));
-    // Every tile the server might run it over on the way is clean.
-    if (far === 2) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const [x, y] = [me.x + dx, me.y + dy];
-      if ((dx || dy) && Math.max(Math.abs(next.x - x), Math.abs(next.y - y)) === 1) assert.ok(!dark.has(`${x},${y}`), `over ${x},${y}`);
+test("it treads on every light leech of each of her patterns in time, and on no dark one", () => {
+  // It has 40 ticks from when they appear; crossing over, a slow reaction and the walk there come off that.
+  const IN_TIME = 22;
+  for (let pattern = 0; pattern < 4; pattern++) for (const [x, y] of [[-7, -7], [7, 7], [-7, 3], [0, 7], [2, -7]]) {
+    const seeds = seedLayout(pattern);
+    const dark = new Set(seeds.filter((seed) => !seed.light).map(({ dx, dy }) => `${dx},${dy}`));
+    const left = new Map(seeds.filter((seed) => seed.light).map(({ dx, dy }) => [`${dx},${dy}`, { x: dx, y: dy, z: 0 }]));
+    const ground = { dark, blocked: open, z: 0 };
+    let me = { x, y, z: 0 }, order = Whisper.treadOrder(me, [...left.values()], ground), ticks = 0;
+    for (; left.size && ticks <= IN_TIME; ticks++) {
+      order = order.filter((tile) => left.has(`${tile.x},${tile.y}`));
+      const next = Whisper.treadStep(me, order, [...left.values()], ground);
+      assert.ok(Math.max(Math.abs(next.x - me.x), Math.abs(next.y - me.y)) <= 2, "a tick's run");
+      // Every tile the server might run it over on the way is clean; one it runs over for certain counts.
+      const far = Math.max(Math.abs(next.x - me.x), Math.abs(next.y - me.y)) === 2;
+      const over = !far ? [] : [Math.floor, Math.ceil].flatMap((round) => [Math.floor, Math.ceil].map((other) => `${round((me.x + next.x) / 2)},${other((me.y + next.y) / 2)}`));
+      for (const tile of [...over, `${next.x},${next.y}`]) assert.ok(!dark.has(tile), `pattern ${pattern}: over ${tile}`);
+      if (new Set(over).size === 1) left.delete(over[0]);
+      left.delete(`${next.x},${next.y}`);
+      me = next;
     }
-    me = next;
-    left.delete(`${me.x},${me.y}`);
+    assert.equal(left.size, 0, `pattern ${pattern} from ${x},${y}: ${left.size} left after ${ticks} ticks`);
   }
-  assert.equal(left.size, 0);
 });
 
 test("souls are silenced a set at a time, the smallest first", () => {
@@ -260,9 +264,18 @@ test("souls are silenced a set at a time, the smallest first", () => {
   const chants = ["Mors!", "Vita!", "Mors!", "Vita!", "Mors!"];
   const souls = chants.map((_, index) => ({ index, distance: index }));
   const told = new Map(chants.map((chant, index) => [index, chant]));
-  assert.equal(Whisper.soulToSilence(souls, sets, new Map(), null), null, "none has said whose it is");
-  assert.equal(chants[Whisper.soulToSilence(souls, sets, told, null).index], "Vita!");
-  assert.equal(Whisper.soulToSilence(souls, sets, told, 2).index, 2, "the one it is on");
+  assert.equal(Whisper.soulToSilence(souls, sets, new Map(), null).soul, null, "none has said whose it is");
+  assert.equal(chants[Whisper.soulToSilence(souls, sets, told, null).soul.index], "Vita!");
+  assert.equal(Whisper.soulToSilence(souls, sets, told, 2).soul.index, 2, "the one it is on");
+});
+
+test("a set is as large as she makes it, also when part of it is out of sight", () => {
+  const { sets } = whisperer.specials.souls;
+  const told = new Map([[0, "Oratio!"], [1, "Mors!"], [2, "Vita!"], [3, "Vita!"]]);
+  const inSight = (...indexes) => indexes.map((index) => ({ index, distance: index }));
+  assert.equal(Whisper.soulToSilence(inSight(0, 1, 2), sets, told, null).soul.index, 2, "one of three in sight is no small set");
+  assert.deepEqual(Whisper.soulToSilence(inSight(0, 1), sets, told, null, new Set([2])), { soul: null, elsewhere: true }, "to where the other is, not on to a new set");
+  assert.equal(Whisper.soulToSilence(inSight(0, 1, 3), sets, told, null, new Set([2])).soul.index, 3);
 });
 
 test("a tentacle strikes through where the player stood, also one that comes up under a number seen before", () => {

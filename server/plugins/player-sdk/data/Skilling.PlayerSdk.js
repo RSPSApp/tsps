@@ -126,6 +126,12 @@ class QueriesDataSkilling {
    * name in that line (`wave`), the `cells` its dead wait in, its `box`, where a party arrives (`gate`), goes `out` and `on`, the `floor`, its boss's NPC ids (`forms`, or by name) and what it shows before it hits: Maiden's `blood`, Bloat's `corners` and
    * falling `hands`, the Nylocas' `styles`, Sotetseg's `balls` and `realm`, Xarpus' `spits` and `stare`, Verzik's `blast` with the `pillars` to hide behind and the `clock` from each animation
    * to her next attack. `rewards`: the vault's `chests`, what empties one (`loot`) and the `crystal` out.
+   * `archive`: a raid through a hub (the Fractured Archive). `party`, `yes` and `won` as of the theatre; `slots` the varbits that show who is alive or `dead`, `mySlot` which of them is the player's; `weakens` is the special that wears a boss's Defence down (`hits` of it are enough) and
+   * `supplies` what the `seller` in the hub has for the `points` of each boss, a list (`stocks`) for each shop the varp `shop` names. `rooms`: each its `title`, `box`, `floor` and where a party gathers (`landing`), what
+   * begins it (`start`) and leads `on`: the Guardian's `battery` to take its beam, its `mushroom`s and `vine`s; the `doors` of the `nexus`; Ezekiel's flying `sword`s, his `star` and the `pen` of his end with the
+   * `rows` each light strikes; the Dreadnoth's `volley`, `jump` and `burning` floor; Xarth's `corpse`s, `heaps`, `shower` and `blast`; and Ocellus': the `crack`s to stand on before what is in them `flows` back,
+   * what he then `spends`, the `portals` that fire while the `blade` is struck and the way `out`, his `slash`, `wave` and `cog` (prayers down between its turns), the `vine` that holds a raider, the `flares`,
+   * the `slam` to be beside him for, the `crossings` over the stones when a quarter `falls`, and at the `last` which head icon `deflects` which style and the `orb` each has to fetch. `vault`: the `chests`, by the player's number, and the `loot` window of an open one.
    * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
    * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
    * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.

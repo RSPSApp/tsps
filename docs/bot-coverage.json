@@ -1981,7 +1981,19 @@
       "covers": [
         "Raids/The Fractured Archive"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/the-fractured-archive-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-archive.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan cleared all five rooms on the worktree server (two fell on the way and came back for the next room), emptied their chests, packed again, entered a second raid by themselves and cleared its first room."
+      }
     }
   ]
 }

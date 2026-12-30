@@ -680,4 +680,4 @@ module.exports = function registerEzekiel(api) {
   // A click mid-roll chains the next roll at once (user: no delay between them).
 };
 
-Object.assign(module.exports, { EzekielRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, SWORD_BLEED, DODGE_ENERGY });
+Object.assign(module.exports, { EzekielRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, SWORD_BLEED, DODGE_ENERGY, FINALE_SWORDS, IMPACT_DELAYS });

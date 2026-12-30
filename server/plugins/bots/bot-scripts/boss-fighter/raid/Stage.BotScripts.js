@@ -41,11 +41,12 @@ function stage(ctx, room, known, { skill, fight, safeHitpoints }) {
   };
 }
 
-/** Prays, eats and drinks for a tick of the fight; `style` is what it fights with here and `target` (an NPC id) whom. `boost`: with the prayer that adds to its blows, too. `above`: one blow here takes this much, so it stays over that. */
-function keepUp({ sdk, state, me, fight, skill, hurt, own, tick }, { protect, style = own, target = null, boost = true, above = 0 }) {
-  const low = hurt || me.hitpoints <= Math.min(above, me.maxHitpoints * 0.75);
+/** Prays, eats and drinks for a tick of the fight; `style` is what it fights with here and `target` (an NPC id) whom. `boost`: with the prayer that adds to its blows, too. `above`: one blow here takes this much, so it stays over that. `full`: something is about to take this much, so it eats and drinks its way over that, whatever it costs. */
+function keepUp({ sdk, state, me, fight, skill, hurt, own, tick }, { protect, style = own, target = null, boost = true, above = 0, full = 0 }) {
+  const short = me.hitpoints <= full;
+  const low = hurt || short || me.hitpoints <= Math.min(above, me.maxHitpoints * 0.75);
   fight.pray(sdk, state, { style: protect, fighting: boost }, own, skill);
-  if (!Supplies.curePoison(sdk)) Supplies.sustain(sdk, style, low, low && me.hitpoints <= me.maxHitpoints * DIRE_RATIO);
+  if (!Supplies.curePoison(sdk)) Supplies.sustain(sdk, style, low, short || (low && me.hitpoints <= me.maxHitpoints * DIRE_RATIO));
   Supplies.keepRunning(sdk);
   Supplies.dropVial(sdk);
   if (skill.picksStyle && target && fight.clickDue(state.visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, target);
@@ -62,13 +63,34 @@ function arm({ sdk, read, own }, style, fast) {
   return own === style;
 }
 
+/** How long the first few have the weakening to themselves before anybody with the energy joins in, and how many more than it takes go for it. */
+const WEAKEN_TICKS = 20;
+const SPARE_HANDS = 1;
+
+/**
+ * Whether the player now goes for `target` with the special that wears its Defence down (`weakens`: the weapon, what a hit shows, how many of
+ * them it takes and the energy each is): as many of the team as it needs and one more, and whoever has the energy when that was not enough.
+ */
+function weakening({ me, players, known, read, sdk, tick }, target, { weapon, graphic, hits, energy }) {
+  const all = known.weakened ??= new Map();
+  const seen = all.get(target.id) ?? { since: tick, ticks: new Set() };
+  all.set(target.id, seen);
+  for (const shown of target.graphics) if (shown.id === graphic && shown.tick >= seen.since) seen.ticks.add(shown.tick);
+  const left = hits - seen.ticks.size;
+  if (left <= 0 || read.specialEnergy(read.self()) < energy) return false;
+  if (rank({ me, players }) >= left + SPARE_HANDS && tick - seen.since < WEAKEN_TICKS) return false;
+  return Gear.weaponsFor(sdk, "melee").some(({ name }) => name === weapon) || read.getEquipment().some(({ name }) => name === weapon);
+}
+
 /**
  * Makes this tick's move: against `target` with `style`, on the tile of `floor` that costs least (`cost(ahead, x, y)`, judged as the tick after
- * that one begins). Without a target it only keeps out of the way; `far` draws it somewhere. `chase`: nothing to keep out of, so it just goes for its target.
+ * that one begins). Without a target it only keeps out of the way; `far` draws it somewhere. `chase`: nothing to keep out of, so it just goes for its target. `special`: the weapon whose special the blow is to be.
  */
-function act(stage, { target = null, style = stage.own, floor, cost = () => 0, blocked = () => false, hits, far, worth = SWING_WORTH, every = SWING_TICKS, fast = false, chase = false }) {
+function act(stage, { target = null, style = stage.own, floor, cost = () => 0, blocked = () => false, hits, far, worth = SWING_WORTH, every = SWING_TICKS, fast = false, chase = false, special = null }) {
   const { sdk, read, write, queries, visit, fight, tick, me, own, reach } = stage;
   const armed = own !== null && arm(stage, style, fast);
+  const strikesSpecial = special !== null && read.getEquipment().some(({ name }) => name === special);
+  if (special === null ? read.specialActive(read.self()) : strikesSpecial && !read.specialActive(read.self())) write.specialAttack();
   if (chase && target && armed) {
     if (fight.attackDue(sdk, visit, me, target, tick)) write.interactNpc(target.index, "Attack");
     return;
@@ -124,4 +146,4 @@ function shareOut(me, players, spots) {
   return null;
 }
 
-module.exports = { pace, side, shareOut, stage, keepUp, act, rank, key, gap, inside, from, landing, CYCLES_PER_TICK, SWING_WORTH };
+module.exports = { weakening, pace, side, shareOut, stage, keepUp, act, rank, key, gap, inside, from, landing, CYCLES_PER_TICK, SWING_WORTH };

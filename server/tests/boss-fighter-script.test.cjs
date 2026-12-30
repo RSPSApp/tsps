@@ -674,6 +674,18 @@ test("home hurt, it eats from the bank before it packs, so the trip starts well 
   assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 5);
 });
 
+test("a trip that set out with less food than asked for, living on brews, is packed again and gone on with", async (t) => {
+  const restock = script.tasks.find(({ name }) => name === "restock");
+  for (const [stock, goesOn] of [[20, true], [2, false]]) {
+    const s = await scenario(t, { at: [3254, 3420], inventory: [], bank: [["Shark", stock]] });
+    const state = { boss: { bank: { x: 3254, y: 3420, z: 0 } }, diedAt: null, needsRestock: true, worn: [], ammo: [], packed: [{ name: "Shark", amount: 3 }], packedFood: 3 };
+    const run = await s.run((sdk) => restock.run({ sdk, state, params: { minFood: 4 }, log() {} }), { maxTicks: 100 });
+    assert.equal(run.status, "finished", run.why);
+    assert.equal(run.result, goesOn ? undefined : "stop", `${stock} in the bank`);
+    assert.equal(state.needsRestock, !goesOn);
+  }
+});
+
 test("an arrow Ava's device draws in while it packs goes back in the bank, and the last of the food comes along", async (t) => {
   const s = await scenario(t, { at: [3254, 3420], inventory: [], bank: [["Prayer potion(4)", 7], ["Shark", 50]] });
   let drawn = false;

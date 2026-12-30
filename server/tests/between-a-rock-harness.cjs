@@ -223,7 +223,25 @@ async function objectOption(f, id, [x, y], clickType = 1) {
 const callsNamed = (f, name, from = 0) => f.calls.filter((call) => call.name === name && call.tick >= from);
 const xy = (location) => [location.getX(), location.getY(), location.getZ()];
 
+async function logoutAndReload(t, f) {
+  const name = f.player.getUsername();
+  f.player.setAttribute("bot-skip-persistence", false);
+  f.player.requestLogout();
+  core.World.process();
+  assert.equal(f.player.isRegistered(), false);
+  const saves = core.GameConstants.PLAYER_PERSISTENCE;
+  await saves.flush();
+  const save = saves.load(name);
+  assert.ok(save);
+  const g = actor(t);
+  save.applyToPlayer(g.player);
+  g.connection.sendPlayerBootstrap();
+  g.player.setNeedsPlacement(false);
+  return g;
+}
+
 module.exports = {
+  logoutAndReload,
   boot, shutdown, quest, actor, spawn, tick, ticks, shown, talk, continueLine, choose, until, finishChat, button,
   itemOption, useOnNpc, useOnObject, objectOption, callsNamed, xy, DONDAKAN_TILE, get core() { return core; }, PM, MultiChatboxPrompt,
 };

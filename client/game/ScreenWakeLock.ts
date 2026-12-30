@@ -71,6 +71,8 @@ export function installScreenWakeLock(
     let wanting = true;
     let requestSerial = 0;
     let pending: Promise<void> | null = null;
+    let pendingSerial = 0;
+    let retryAfterPending = false;
     let gestureArmed = false;
     let releasing = false;
 
@@ -105,8 +107,14 @@ export function installScreenWakeLock(
 
     const acquire = (): Promise<void> => {
         if (!wanting || !pageIsVisible(doc) || sentinel) return Promise.resolve();
-        if (pending) return pending;
+        if (pending) {
+            // The page left and came back before this request settled. Its result will be
+            // discarded, so ask again once it settles.
+            if (pendingSerial !== requestSerial) retryAfterPending = true;
+            return pending;
+        }
         const serial = requestSerial;
+        pendingSerial = serial;
         pending = (async () => {
             try {
                 const lock = await wakeLock.request("screen");
@@ -128,9 +136,13 @@ export function installScreenWakeLock(
             } catch {
                 // Some browsers require a user gesture, and a request fails while hidden
                 // or while the battery saver blocks the lock. Retry on the next tap.
-                if (wanting && pageIsVisible(doc)) armGestureRetry();
+                if (!retryAfterPending && wanting && pageIsVisible(doc)) armGestureRetry();
             } finally {
                 pending = null;
+                if (retryAfterPending) {
+                    retryAfterPending = false;
+                    void acquire();
+                }
             }
         })();
         return pending;
@@ -138,6 +150,7 @@ export function installScreenWakeLock(
 
     const drop = () => {
         requestSerial++;
+        retryAfterPending = false;
         void releaseHeld();
     };
 
@@ -162,6 +175,7 @@ export function installScreenWakeLock(
     return () => {
         wanting = false;
         requestSerial++;
+        retryAfterPending = false;
         doc.removeEventListener("visibilitychange", onVisibility);
         win.removeEventListener("pagehide", onPageHide);
         win.removeEventListener("pageshow", onPageShow);

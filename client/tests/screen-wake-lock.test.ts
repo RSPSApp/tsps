@@ -22,13 +22,20 @@ type Sentinel = {
     dispatchRelease: () => void;
 };
 
-function createWakeLock(options?: { rejectOnce?: boolean }) {
+function createWakeLock(options?: { rejectOnce?: boolean; deferFirst?: boolean }) {
     const requests: string[] = [];
     const sentinels: Sentinel[] = [];
     let rejectOnce = options?.rejectOnce === true;
+    let settleFirst = () => {};
+    const firstGate = options?.deferFirst
+        ? new Promise<void>((resolve) => {
+              settleFirst = resolve;
+          })
+        : null;
     const wakeLock = {
         request: async (type: "screen") => {
             requests.push(type);
+            if (firstGate && requests.length === 1) await firstGate;
             if (rejectOnce) {
                 rejectOnce = false;
                 throw new DOMException("gesture required", "NotAllowedError");
@@ -53,7 +60,7 @@ function createWakeLock(options?: { rejectOnce?: boolean }) {
             return sentinel;
         },
     };
-    return { wakeLock, requests, sentinels };
+    return { wakeLock, requests, sentinels, settleFirst };
 }
 
 function setVisibility(state: "visible" | "hidden") {
@@ -218,6 +225,102 @@ const { installScreenWakeLock } = await import("../game/ScreenWakeLock");
     assert.equal(fake.requests.length, 2, "pageshow asks for the lock again");
     assert.equal(fake.sentinels[1]?.released, false);
     stop();
+}
+
+const fire = (target: EventTarget, type: string) => {
+    target.dispatchEvent(new dom.window.Event(type));
+};
+const transitions = [
+    {
+        name: "hide/show",
+        leave: () => setVisibility("hidden"),
+        back: () => setVisibility("visible"),
+    },
+    {
+        name: "freeze/resume",
+        leave: () => fire(document, "freeze"),
+        back: () => fire(document, "resume"),
+    },
+    {
+        name: "pagehide/pageshow",
+        leave: () => fire(window, "pagehide"),
+        back: () => fire(window, "pageshow"),
+    },
+];
+
+function installDeferred(rejectOnce = false) {
+    const fake = createWakeLock({ rejectOnce, deferFirst: true });
+    setVisibility("visible");
+    const stop = installScreenWakeLock({
+        enabled: true,
+        document,
+        window,
+        wakeLock: fake.wakeLock,
+    });
+    return { ...fake, stop };
+}
+
+// Returning before the first request settles still ends with a held lock.
+for (const { name, leave, back } of transitions) {
+    {
+        const fake = installDeferred();
+        leave();
+        back();
+        back();
+        fake.settleFirst();
+        await flush();
+        assert.equal(fake.sentinels[0]?.released, true, `${name}: the stale lock is released`);
+        assert.equal(fake.requests.length, 2, `${name}: one replacement is requested`);
+        assert.equal(fake.sentinels[1]?.released, false, `${name}: the replacement is held`);
+        fake.stop();
+    }
+
+    // A request refused because the page left is retried the same way.
+    {
+        const fake = installDeferred(true);
+        leave();
+        back();
+        fake.settleFirst();
+        await flush();
+        assert.equal(fake.requests.length, 2, `${name}: a refused stale request is retried`);
+        assert.equal(fake.sentinels[0]?.released, false, `${name}: the replacement is held`);
+        fake.stop();
+    }
+
+    // Leaving again before the stale request settles cancels the replacement.
+    {
+        const fake = installDeferred();
+        leave();
+        back();
+        leave();
+        fake.settleFirst();
+        await flush();
+        assert.equal(fake.sentinels[0]?.released, true);
+        assert.equal(fake.requests.length, 1, `${name}: no replacement after leaving again`);
+        fake.stop();
+    }
+
+    // Teardown before the stale request settles cancels the replacement.
+    {
+        const fake = installDeferred();
+        leave();
+        back();
+        fake.stop();
+        fake.settleFirst();
+        await flush();
+        assert.equal(fake.sentinels[0]?.released, true);
+        assert.equal(fake.requests.length, 1, `${name}: no replacement after teardown`);
+    }
+}
+
+// The pageshow of a normal load shares the pending request, and a refusal waits for a tap.
+{
+    const fake = installDeferred(true);
+    fire(window, "pageshow");
+    fake.settleFirst();
+    await flush();
+    assert.equal(fake.requests.length, 1, "a current request is not retried on its own");
+    fake.stop();
 }
 
 console.log("screen-wake-lock: ok");

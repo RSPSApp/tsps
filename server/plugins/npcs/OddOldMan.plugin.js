@@ -13,6 +13,7 @@ const UNCHARGED = 30637;
 const CHARGED = 30638;
 const NOTED_BIG_BONES = 533;
 const BONES_PER_AMULET = 30;
+const MAX_STACK = 2147483647;
 const MET_ATTRIBUTE = "odd-old-man:giantsoul-met";
 const FIRST_BEFORE = "trading-in-giantsoul-amulet-first-time-before-completing-rag-and-bone-man-iii";
 const FIRST_AFTER = "trading-in-giantsoul-amulet-first-time-after-completing-rag-and-bone-man-iii";
@@ -91,8 +92,14 @@ function freedSlots(inventory, count) {
 function exchange(player, count, event) {
   const inventory = player.getInventory();
   if (count <= 0) return;
-  // The amulets taken free their slots for the bones stack, so a full pack still trades.
-  if (inventory.getFreeSlots() + freedSlots(inventory, count) <= 0 && inventory.getAmount(NOTED_BIG_BONES) === 0) {
+  // All or nothing: the whole payout must fit, counting slots the taken amulets free
+  // and the room left in a bones stack already carried, or nothing changes hands.
+  const payout = count * BONES_PER_AMULET;
+  const existing = inventory.getAmount(NOTED_BIG_BONES);
+  const fits = existing > 0
+    ? existing + payout <= MAX_STACK
+    : inventory.getFreeSlots() + freedSlots(inventory, count) > 0;
+  if (!fits) {
     event.handled = true;
     event.end = true;
     return;
@@ -100,7 +107,7 @@ function exchange(player, count, event) {
   const uncharged = Math.min(count, inventory.getAmount(UNCHARGED));
   inventory.deleteNumber(UNCHARGED, uncharged);
   inventory.deleteNumber(CHARGED, count - uncharged);
-  inventory.adds(NOTED_BIG_BONES, count * BONES_PER_AMULET);
+  inventory.adds(NOTED_BIG_BONES, payout);
   event.box = { items: [NOTED_BIG_BONES] };
 }
 

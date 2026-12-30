@@ -1335,7 +1335,8 @@ function createPestControl(api) {
 
   api.onCanTeleport((event) => {
     if (!(event.player.getAttribute?.("pest-control:match") instanceof PestControlMatch)) return;
-    event.player.sendMessage("You cannot teleport out of Pest Control.");
+    // rsprox 4031: a teleport attempt in a match is refused with this message box.
+    event.player.getPacketSender().sendTypedMessage(api.core.ChatType.MESBOX, "The Void Knight's magic seems to block your teleport!");
     event.allow = false;
   });
 

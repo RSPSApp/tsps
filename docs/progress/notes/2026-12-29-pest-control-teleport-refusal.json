@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Pest Control",
+  "note": "2026-12-29, branch fix/captured-action-messages: a teleport attempt during a match is now refused with the message box \"The Void Knight's magic seems to block your teleport!\" (rsprox 4031, the Ardougne cape teleport clicked mid-match), instead of the game message \"You cannot teleport out of Pest Control.\". Verified by server/tests/pest-control-teleport-refusal.test.cjs with a real match player; players outside a match are untouched. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/minigames/PestControl.plugin.js", "server/tests/pest-control-teleport-refusal.test.cjs"]
+}

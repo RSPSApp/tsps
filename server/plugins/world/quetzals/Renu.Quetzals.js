@@ -195,6 +195,7 @@ function chooseSite(event) {
   if (site === undefined) return;
   const { player } = event, map = Boarding.mapFor(player);
   if (!map) return;
+  if (map.mount && "clickedMount" in event && event.clickedMount !== map.mount) return;
   if (!map.current() || !maySetOff(player, { from: map.at, menu: Common.menu(MENU).group })) {
     Boarding.close(player);
     return;

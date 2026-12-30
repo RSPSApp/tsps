@@ -184,6 +184,48 @@ test("logical and mounted maps keep occupied Inventory usable and reject replace
   }
 });
 
+for (const scenario of ["Travel with map open", "Travel with map closed", "reopen before processing"]) {
+  test("queued map pick cannot use a replacement after " + scenario, async t => {
+    const f = await map(t), { player, s, connection } = f;
+    const original = s.getSubInterfaceAt(MAIN);
+    assert.equal(original.groupId, 874);
+    const click = widget(874, 12, 1);
+    if (scenario === "reopen before processing") {
+      await connection.dispatch([click]);
+      h.PM.emitCustomEvent("quetzal:open", { player });
+    } else {
+      if (scenario === "Travel with map closed") {
+        await send(f, { type: "interface_close" });
+        assert.equal(s.getSubInterfaceAt(MAIN), undefined);
+      }
+      const bird = f.npcs[0];
+      const clickType = bird.getCurrentDefinition(player).getActions().indexOf("Travel") + 1;
+      assert.ok(clickType);
+      await connection.dispatch([{ type: "npc_option", index: bird.getIndex(), clickType }, click]);
+    }
+    connection.processTurnPackets();
+    assert.equal(s.getVarbit(9950), 0);
+    const replacement = s.getSubInterfaceAt(MAIN);
+    assert.equal(replacement.groupId, 874);
+    assert.notEqual(replacement, original);
+    h.ticks(f, 8);
+    assert.equal(s.getSubInterfaceAt(MAIN), replacement);
+    assert.equal(s.getVarbit(9950), 0);
+    assert.deepEqual(at(f), [1697, 3140]);
+    const wings = encodeSound(8501, { loops: 3, delay: 55 });
+    assert.deepEqual(ticksOf(f, wings), []);
+    assert.deepEqual(ticksOf(f, blank), []);
+    assert.deepEqual(ticksOf(f, encodeWidgetOpenSub(FADE, 174, 1,
+      { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] })), []);
+    await pick(f);
+    h.ticks(f, 8);
+    assert.equal(s.getVarbit(9950), 2);
+    assert.deepEqual(at(f), [1437, 3171]);
+    assert.deepEqual(ticksOf(f, wings), [8]);
+    assert.deepEqual(ticksOf(f, blank), [8, 13]);
+  });
+}
+
 test("the approach to Renu cannot open a map after an interruption", async t => {
   for (const [name, interrupt] of Object.entries({ ...interruptions(), ...exits() })) {
     const f = await map(t, false, 5, true);

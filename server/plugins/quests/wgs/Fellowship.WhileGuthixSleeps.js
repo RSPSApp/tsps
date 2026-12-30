@@ -151,7 +151,7 @@ function ambush(p){
  function replaceLost(player,id){if(!api.core.Bank.owns(player,id))give(player,id);}
  function talk({player,npcId}){
   const s=stage(player);
-  if(npcId===WOOD_IDRIA&&s===210){play(player,npcId,PREFIX+'talking-to-idria');return true;}
+  if(npcId===WOOD_IDRIA&&s===210){play(player,npcId,PREFIX+'first-recruitment-talking-to-idria-after-planting-the-seed');return true;}
   if([SPY,OUTSIDER].includes(npcId)&&s===230){player.setAttribute(SPY_ALERT_ATTRIBUTE,World.getProcessCycle()+SPY_ALERT_TICKS);play(player,npcId,PREFIX+'capturing-a-spy-talking-to-a-'+(npcId===SPY?'shady-stranger':'suspicious-outsider'));return true;}
   if(npcId===CAPTIVE&&s>=250&&s<=310){
    if(s<300){play(player,npcId,PREFIX+'capturing-a-spy-talking-to-the-shady-stranger-after-the-truth-serum-breaks');return true;}

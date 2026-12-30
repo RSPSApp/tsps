@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-30, branch fix/g17-after-quest-talks-c. After the quest, the mourners at the Ardougne wall gate now warn sight-seers off about the plague outbreak, instead of the during-quest outfit talk. Wiki evidence (Transcript:Mourner (Plague City)); no recording checked. Verified by server/tests/plague-city-wall-mourner-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PlagueCity.Quest.js",
+    "server/tests/plague-city-wall-mourner-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Mourner (Plague City) (Wiki) has the standard-dialogue-at-the-ardougne-wall-after-completion-of-plague-city variant."
+      }
+    ]
+  }
+}

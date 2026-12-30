@@ -46,8 +46,11 @@ function rollGem() {
 }
 
 function stop(player) {
-  if (!sessions.delete(player)) return;
-  player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+  Common.end(player, sessions);
+}
+
+function shutdown() {
+  for (const player of sessions.keys()) stop(player);
 }
 
 function mine(event) {
@@ -67,8 +70,10 @@ function mine(event) {
     player.sendMessage(gem().full);
     return true;
   }
+  const action = Common.action(player, object);
+  if (Common.interrupted(player, action)) return true;
   Common.stopActions(player);
-  sessions.set(player, { location: object.getLocation().clone(), pickaxe, tick: 0 });
+  sessions.set(player, { ...action, pickaxe, tick: 0 });
   player.setPositionToFace(object.getLocation());
   player.sendMessage(gem().swing);
   return true;
@@ -78,7 +83,7 @@ function step(player, session) {
   const rock = Locs.find(rockIds(), session.location);
   if (!rock) return stop(player);
   const interval = Math.max(1, session.pickaxe.attemptIntervalTicks ?? 4);
-  if (session.tick++ % interval === 0) player.performAnimation(session.pickaxe.animation);
+  if (session.tick++ % interval === 0) Common.play(player, session, session.pickaxe.animation);
   if (session.tick % interval !== 0 || Math.random() >= chance(player)) return;
   const [item, , name] = rollGem();
   const gemItem = new Common.core.Item(Common.objId(item), 1);
@@ -110,11 +115,19 @@ function step(player, session) {
 
 function process() {
   for (const [player, session] of [...sessions]) {
-    if (session.paused) continue;
-    if (Common.interrupted(player, session.location)) {
+    if (Common.interrupted(player, session) || Common.level(player, "MINING") < gem().level) {
       stop(player);
       continue;
     }
+    if (session.paused) continue;
+    const pickaxe = bestPickaxe(player);
+    if (!pickaxe) {
+      stop(player);
+      continue;
+    }
+    // A replacement tool starts its own interval, never inherits a nearly finished roll.
+    if (pickaxe.id !== session.pickaxe.id || pickaxe.attemptIntervalTicks !== session.pickaxe.attemptIntervalTicks) session.tick = 0;
+    session.pickaxe = pickaxe;
     step(player, session);
   }
 }
@@ -132,6 +145,7 @@ function attachGemRock(api) {
   api.onObjectInteraction(CacheDefinitions.getObject(rockIds()[0]).name, { Mine: mine });
   Common.onStop(stop);
   api.onPlayerLogout(forget);
+  api.onServerShutdown(shutdown);
   api.onCustomEvent("level-up:popup-opened", pause);
   TaskManager.submit(new (class extends Task {
     constructor() {

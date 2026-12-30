@@ -100,7 +100,7 @@ function villager(t, { told = true, machete = 'machette_redtopaz', woodcutting =
   p.setIndex(index++);
   p.setUsername(`tbwc${p.getIndex()}`);
   p.setRegistered(true);
-  p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
+  p.getSession = () => ({ getChannel: () => null, sendClientPacket: () => true, write: () => true });
   p.messages = [];
   t.mock.method(p, 'sendMessage', (text) => p.messages.push(text));
   const sender = p.getPacketSender();
@@ -472,7 +472,9 @@ test('no spars, or no machete, and the fence is left alone', (t) => {
   const q = villager(t, { machete: null });
   q.getInventory().add(new Item(obj('thatching_spar_light'), 1));
   click(q, FENCE, 'Repair');
-  assert.deepEqual(q.messages, ['You need a machete to repair this fence.']);
+  const warning = q.getDialogueManager().getCurrent();
+  assert.equal(warning.getItemId(), obj('machette'));
+  assert.equal(warning.getText(), 'You need to be holding a machete in order to cut the<br>thatching spars to length when fixing the fence.');
   assert.equal(Fence._sessions.size, 0);
 });
 
@@ -1410,3 +1412,142 @@ for (const after of [0, 1]) {
     assert.equal(varbit(p, 'busy'), 1);
   });
 }
+
+function startMining(p) {
+  p.getSkillManager().setMaxLevel(core.Skill.MINING, 60).setCurrentLevel(core.Skill.MINING, 60);
+  p.getInventory().add(new Item(obj('rune_pickaxe'), 1));
+  Events.revealGemRock(p, Common.data.jungle[0], Locs.find([9010], at(LIGHT)));
+  const object = Locs.find([9030], at(LIGHT));
+  PluginManager.emitObjectInteraction({ player: p, object, objectId: object.getId(),
+    definition: ObjectDefinition.forPlayer(object.getId(), p), clickType: 1,
+    location: { x: LIGHT[0], y: LIGHT[1], z: 0 }, handled: false });
+  assert.ok(GemRock._sessions.has(p));
+}
+
+for (const change of ['loss', 'drain', 'replacement']) {
+  test('gem roll rechecks the usable pickaxe and Mining on ' + change, (t) => {
+    const p = villager(t);
+    mockRandom(t, () => 0);
+    startMining(p);
+    tick(GemRock._sessions.get(p).pickaxe.attemptIntervalTicks - 1);
+    if (change === 'drain') p.getSkillManager().setCurrentLevel(core.Skill.MINING, 39);
+    else p.getInventory().delete(obj('rune_pickaxe'), 1);
+    if (change === 'replacement') p.getInventory().add(new Item(obj('bronze_pickaxe'), 1));
+    tick();
+    assert.ok(Locs.find([9030], at(LIGHT)));
+    assert.equal(p.getInventory().getAmount(obj('uncut_opal')), 0);
+    assert.equal(GemRock._sessions.has(p), change === 'replacement');
+    if (change === 'replacement') {
+      assert.equal(GemRock._sessions.get(p).pickaxe.id, obj('bronze_pickaxe'));
+      tick(10);
+      assert.ok(p.getInventory().contains(obj('uncut_opal')));
+    }
+  });
+}
+
+test('unequipping cancels repair, the warning survives Inventory and wielding permits retry', async (t) => {
+  const p = villager(t);
+  p.getInventory().add(new Item(obj('thatching_spar_light'), 1));
+  click(p, FENCE, 'Repair');
+  tick(9);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));
+  tick();
+  assert.equal(Fence._sessions.has(p), false);
+  assert.equal(locAt(FENCE), loc('village_fence_rotten'));
+  assert.equal(p.getInventory().getAmount(obj('thatching_spar_light')), 1);
+  p.getInventory().add(new Item(obj('machette'), 1));
+  click(p, FENCE, 'Repair');
+  assert.equal(Fence._sessions.has(p), false);
+  const warning = p.getDialogueManager().getCurrent();
+  assert.equal(warning.getItemId(), obj('machette'));
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const c = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  c.player = p;
+  p.needsPlacement = false;
+  assert.equal(p.getInventory().getItems()[0].getId(), obj('thatching_spar_light'));
+  await c.dispatch([{ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1, slot: 0 }]);
+  c.processTurnPackets();
+  tick();
+  assert.equal(p.getDialogueManager().getCurrent(), warning);
+  await c.dispatch([{ type: 'dialogue_continue', widgetId: 193 << 16, childIndex: 0 }]);
+  c.processTurnPackets();
+  assert.equal(p.getDialogueManager().isActive(), false);
+  p.getInventory().delete(obj('machette'), 1);
+  p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(obj('machette'), 1));
+  click(p, FENCE, 'Repair');
+  tick(10);
+  assert.equal(locAt(FENCE), loc('village_fence_fixed1'));
+});
+
+async function stopCalledOff(t) {
+  const saves = require('../dist/game/GameConstants').GameConstants.PLAYER_PERSISTENCE;
+  const refused = t.mock.method(saves, 'refusedAtShutdown', async () => { throw new Error('write failed'); });
+  const error = console.error;
+  const log = t.mock.method(console, 'error', (...args) => {
+    if (!String(args[0]).startsWith('[shutdown] Persistence failed')) error(...args);
+  });
+  try {
+    await Server.gracefulShutdown('test');
+    assert.equal(refused.mock.callCount(), 1);
+    assert.equal(Server.isShuttingDown(), false);
+  } finally {
+    log.mock.restore();
+    refused.mock.restore();
+  }
+}
+
+for (const kind of ['walk', 'adjacent tile', 'moveTo', 'obstacle', 'death', 'shutdown', 'logout',
+  'ANCIENT', 'LUNAR', 'ARCEUUS', 'LEVER', 'LADDER_UP', 'PURO_PURO']) {
+  test('pending event, fence and gem rock yield on ' + kind, async (t) => {
+    const event = villager(t, { events: true });
+    const miner = villager(t, { events: true });
+    const builder = villager(t, { events: true });
+    mockRandom(t, () => 0);
+    builder.getInventory().add(new Item(obj('thatching_spar_light'), 1));
+    click(builder, FENCE, 'Repair');
+    startMining(miner);
+    event.setAttribute(Events.COUNTER, 7);
+    click(event, MEDIUM, 'Hack');
+    tick(2);
+    assert.equal(varbit(event, 'eventchance'), 0);
+    const players = [event, builder, miner];
+    const runner = require('../plugins/skills/agility/ObstacleRunner.Agility');
+    for (const p of players) {
+      const here = p.getLocation();
+      const next = new Location(here.getX(), here.getY() + 1, here.getZ());
+      if (kind === 'walk') p.getMovementQueue().addSteps(next);
+      else if (kind === 'adjacent tile') p.setLocation(next);
+      else if (kind === 'moveTo') p.moveTo(here.clone());
+      else if (kind === 'obstacle') runner.run({ player: p }, [{ wait: 10 }], { busyVarbit: false });
+      else if (kind === 'death') p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0);
+      else if (kind === 'logout') {
+        p.setAttribute('bot-skip-persistence', true);
+        p.onLogout();
+      } else if (kind !== 'shutdown') core.TeleportHandler.teleport(p, new Location(3222, 3218, 0), core.TeleportType[kind], false);
+    }
+    if (kind === 'shutdown') await stopCalledOff(t);
+    tick();
+    assert.equal(GemRock._sessions.has(miner), false);
+    assert.equal(Fence._sessions.has(builder), false);
+    assert.equal(locAt(MEDIUM), 9015);
+    assert.equal(Events._spawned.size, 0);
+    if (kind === 'walk') assert.ok(event.getMovementQueue().size() > 0);
+    if (kind === 'obstacle') assert.ok(players.every(p => p.getMovementQueue().isMovementBlocked()));
+    tick(15);
+    assert.ok(Locs.find([9030], at(LIGHT)));
+    assert.equal(locAt(FENCE), loc('village_fence_rotten'));
+    assert.equal(builder.getInventory().getAmount(obj('thatching_spar_light')), 1);
+  });
+}
+
+test('malformed progress and event counters cannot unlock actions or force a roll', (t) => {
+  const p = villager(t, { events: true });
+  for (const value of [Infinity, -1, 1.5, [5], '5', 999]) {
+    p.setAttribute(Common.ATTR.PROGRESS, value);
+    p.setAttribute(Events.COUNTER, value);
+    assert.equal(Common.progress(p), 0);
+    Events.counted(p);
+    assert.equal(varbit(p, 'eventchance'), 1);
+  }
+});

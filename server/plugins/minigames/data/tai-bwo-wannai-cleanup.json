@@ -69,7 +69,7 @@
     "favourFull": "Your Favour total is now full, you cannot gain any more.<br>Talk to the villagers to get favour converted to trading sticks.",
     "notToldFence": "Perhaps you should check with the local villagers before you start repairing the village fence?",
     "noSpars": "You need some thatching spars in order to repair this fence.",
-    "noFenceMachete": "You need a machete to repair this fence.",
+    "noFenceMachete": "You need to be holding a machete in order to cut the<br>thatching spars to length when fixing the fence.",
     "skewers": "You hack the spar into skewers.",
     "firstClaim": "Great, I saw you were fixing the fence earlier, it looks like you've got the hang of this now! Let me give you something for your effort!",
     "claim": "Hey, I've seen you working around the village. You've been doing a lot of good work around here for us. Let me give you something for your trouble.",

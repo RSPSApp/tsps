@@ -48,7 +48,7 @@ function release(player) {
 function processPulses() {
   for (const [player, pulse] of pulses) {
     const sender = player.getPacketSender();
-    if (!player.isRegistered() || sender.getBusyWrites() !== pulse.writes ||
+    if (Common.interrupted(player, pulse.session) || sender.getBusyWrites() !== pulse.writes ||
         ++pulse.age >= Common.data.hack.pause) {
       release(player);
     } else if (!pulse.active) {
@@ -65,12 +65,7 @@ function processPulses() {
 
 function stop(player) {
   release(player);
-  const session = sessions.get(player);
-  if (!session) return;
-  sessions.delete(player);
-  if (session.animationGeneration === player.getAnimationGeneration()) {
-    player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
-  }
+  Common.end(player, sessions);
 }
 
 function shutdown() {
@@ -80,10 +75,7 @@ function shutdown() {
 
 // A higher priority animation can reject the swing. Only claim an accepted update.
 function animate(player, session, name, delay) {
-  const before = player.getAnimationGeneration();
-  Common.animate(player, name, delay);
-  const after = player.getAnimationGeneration();
-  if (after !== before) session.animationGeneration = after;
+  Common.play(player, session, new Common.core.Animation(Common.seqId(name), delay ?? 0));
 }
 
 function hack(event) {
@@ -109,15 +101,14 @@ function hack(event) {
     player.sendMessage(Common.message("fullInventory"));
     return true;
   }
+  const action = Common.action(player, object);
+  if (Common.interrupted(player, action)) return true;
   const active = sessions.get(player);
   if (active && !active.paused && active.machete === machete && active.location.equals(object.getLocation()) &&
-      active.teleportSerial === player.getTeleportSerial() && active.teleportStarts === player.getTeleportStarts()) return true;
+      !Common.interrupted(player, active)) return true;
   if (pulses.has(player)) return true;
   Common.stopActions(player);
-  sessions.set(player, {
-    jungle, location: object.getLocation().clone(), machete, tick: 1,
-    teleportSerial: player.getTeleportSerial(), teleportStarts: player.getTeleportStarts(),
-  });
+  sessions.set(player, { ...action, jungle, machete, tick: 1 });
   return true;
 }
 
@@ -138,7 +129,7 @@ function trackSpar(player, current, next, spar) {
 
 function result(player, session, current) {
   const { jungle } = session;
-  pulses.set(player, { age: 0, writes: player.getPacketSender().getBusyWrites() });
+  pulses.set(player, { session, age: 0, writes: player.getPacketSender().getBusyWrites() });
   Events.counted(player);
   const found = jungleOf(current.getId());
   if (Math.random() >= successChance(jungle, Common.level(player, "WOODCUTTING"), session.machete)) {
@@ -205,18 +196,12 @@ function step(player, session) {
 function process() {
   processPulses();
   for (const [player, session] of [...sessions]) {
-    if (player.isTeleportingReturn() || player.getForceMovement() != null ||
-        player.getTeleportSerial() !== session.teleportSerial || player.getTeleportStarts() !== session.teleportStarts) {
-      stop(player);
-      continue;
-    }
-    if (session.paused) continue;
-    if (Common.interrupted(player, session.location) || Common.wieldedMachete(player) !== session.machete ||
+    if (Common.interrupted(player, session) || Common.wieldedMachete(player) !== session.machete ||
         Common.level(player, "WOODCUTTING") < session.jungle.level) {
       stop(player);
       continue;
     }
-    step(player, session);
+    if (!session.paused) step(player, session);
   }
 }
 

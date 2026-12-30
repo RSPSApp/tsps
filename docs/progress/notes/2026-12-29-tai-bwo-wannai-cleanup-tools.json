@@ -1,0 +1,29 @@
+{
+  "item": "Minigames/Tai Bwo Wannai Cleanup",
+  "note": "2026-12-29, branch fix/tai-bwo-wannai-cleanup-part2-rsprox-parity: Fence requires a wielded machete (rsprox.com 29c42fecf9e141ac9cfedad730f56934 t6409-6441). Pending jungle events, repairs and mining yield to movement, death, logout and shutdown. Gem rocks recheck Mining and the usable pickaxe. Verified by server/tests/tai-bwo-wannai-cleanup.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-match-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:29c42fecf9e141ac9cfedad730f56934",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Machete in inventory t6409, Repair t6424, item box 193 with machete 975 t6425, wield t6430, preparation t6431 and first repair t6441. Gem rock changes to 9031 and 9032 with 65 XP each at t7772 and t7823."
+            ]
+          }
+        ],
+        "notes": "The recording metadata date is used as supplied. The displayed skill levels in this recording are unreliable. Cleanup Wiki revision 15443231 gives 40 Mining and a pickaxe. Mid-action rechecks and cancellation are safeguards inferred from the requirements.",
+        "uncovered": [
+          "Fence timing and failure rolls differ from the fixed server cycle (world 330 t6453 and world 621 t1002). Tool swaps, interruptions, gem probabilities and exact event ownership still need broader comparison."
+        ]
+      }
+    ]
+  }
+}

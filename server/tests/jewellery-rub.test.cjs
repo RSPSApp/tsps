@@ -375,3 +375,45 @@ for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_P
     assert.equal(sender.getBusyWrites(), writes + 1);
   });
 }
+
+function chatFrames(player, fragment) {
+  const frames = [], session = player.getSession(), sendFrame = session.sendClientPacket.bind(session);
+  session.sendClientPacket = frame => {
+    if (frame.includes(fragment)) frames.push(frame);
+    return sendFrame(frame);
+  };
+  return frames;
+}
+
+test("Digsite Rub filters the necklace line and reports four uses on arrival", async t => {
+  const f = actor(t, 11194), p = f.player;
+  const frames = chatFrames(p, "You rub");
+  const charges = chatFrames(p, "Your Digsite");
+  await h.dispatch(f, { ...rub(11194), subOpId: 1 });
+  assert.deepEqual(frames, [encodeChatMessage("game", "You rub the necklace...", "", "", -1, ChatType.SPAM)]);
+  assert.deepEqual(charges, []);
+  h.ticks(f, 7);
+  assert.deepEqual(charges, [encodeChatMessage("game", "<col=7f007f>Your Digsite Pendant has four uses left.</col>")]);
+  assert.equal(p.getInventory().getItems()[0].getId(), 11193);
+});
+
+for (const worn of [false, true]) {
+  test(`Skills necklace last charge and empty feedback (${worn ? "worn" : "inventory"})`, async t => {
+    const f = actor(t, 11111, worn), p = f.player;
+    p.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("zeah_playerhasvisited"), 1);
+    const frames = chatFrames(p, "skills necklace");
+    const click = id => worn ? button(387, 17, 6) : { ...rub(id), subOpId: 6 };
+    await h.dispatch(f, click(11111));
+    assert.deepEqual(frames, []);
+    h.ticks(f, 7);
+    const held = worn ? p.getEquipment().get(2) : p.getInventory().getItems()[0];
+    assert.equal(held.getId(), 11113);
+    const last = encodeChatMessage("game", "<col=7f007f>You use your skills necklace's last charge.</col>");
+    assert.deepEqual(frames, [last]);
+    const starts = p.getTeleportStarts();
+    await h.dispatch(f, click(11113));
+    assert.deepEqual(frames, [last, encodeChatMessage("game", "You will need to recharge your skills necklace before you can use it again.")]);
+    assert.equal(p.getTeleportStarts(), starts);
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  });
+}

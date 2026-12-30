@@ -541,6 +541,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `AncientPyramidMummies` | Ancient Pyramid Mummies | areas | yes | Ancient Pyramid mummy transformations: fire spells and lit fire arrows set them alight, water spells douse them. (members only) |
 | `AuburnValleyGuide` | AuburnValleyGuide | areas | yes | The Mountain Guide's free walk between Quetzacalli Gorge and Nemus Retreat. (members only) |
 | `BabaYagasHouse` | BabaYagasHouse | areas | yes | Baba Yaga's walking house on Lunar Isle: Go-inside, its camera shake, and the door back out beside wherever the house has walked. (members only) |
+| `BarbarianBarrel` | BarbarianBarrel | areas | yes | Using a beer glass on the longhall beer barrel offends the Barbarian Village barbarians. |
 | `BlastMine` | BlastMine | areas | yes | Blast mining in Lovakengj: excavate, load, light, deposit and collect. (members only) |
 | `BrimhavenDungeon` | BrimhavenDungeon | areas | yes | Brimhaven Dungeon access: Saniboch's entry fee, the dungeon entrance, Banisoch's back entrance to the bronze dragons and the vines that need an axe to go deeper. (members only) |
 | `Burthorpe` | Burthorpe | areas | yes | Animates the soldiers drilling, sparring and eating in Burthorpe's square, as captured. (members only) |
@@ -1142,6 +1143,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `FactoryWorkers` | FactoryWorkers | npcs | yes | Gives each of the four Factory Workers at Keldagrim's blast furnace his own conversation. (members only) |
 | `FeroxWeaponUpgraders` | FeroxWeaponUpgraders | npcs | yes | Andros Mai, Derse Venator and Phabelle Bile in the Ferox Enclave pub upgrade a revenant weapon with a Wilderness boss's drop for 500,000 coins. (members only) |
 | `ForgottenFourRewards` | ForgottenFourRewards | npcs | yes | Saves each player's Forgotten Four reward state, using combat-achievement kill counts, for the ordered boss drop tables. (members only) |
+| `Fortunato` | Fortunato | npcs | yes | Fortunato buys empty wine bottles back for 2 coins each. |
 | `Freja` | Freja | npcs | yes | Freja reacts to being shown Imcandoria's Fall. |
 | `GeDecanters` | GeDecanters | npcs | yes | Adds the Grand Exchange decanting service, which swaps potion doses between vials in a player's inventory for a fee. (members only) |
 | `GelatinnothMother` | GelatinnothMother | npcs | yes | The Gelatinnoth Mother (Recipe for Disaster, Nightmare Zone): her 18-second colour cycle, damage only from the colour's weakness, and her paired ranged and magic attack. (members only) |
@@ -1208,6 +1210,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ShadowSpiders` | ShadowSpiders | npcs | yes | Shadow spiders drain half the player's Prayer (rounded down, never the last point) with their first attack of a fight, halved by a spectral spirit shield. (members only) |
 | `Shopkeepers` | Shopkeepers | npcs | yes | Opens shops from NPC Trade options using the shop data, with default and custom NPC-to-shop bindings. |
 | `SilkMerchant` | SilkMerchant | npcs | yes | Silk merchant in Ardougne: haggling dialogue buys every un-noted silk in the inventory at the agreed price. (members only) |
+| `SinisterStranger` | SinisterStranger | npcs | yes | The Sinister Stranger cannot stand the smell of garlic. |
 | `SirRenitee` | SirRenitee | npcs | yes | Sir Renitee, Falador's herald: reports a player's family crest and repaints it for a fee. (members only) |
 | `SirVyvin` | SirVyvin | npcs | yes | Sir Vyvin and White Knight ranks: counts kills towards the rank score and opens each rank's White Knight Armoury. (members only) |
 | `Slagilith` | Slagilith | npcs | yes | The Slagilith (One Small Favour and the Nightmare Zone) takes a third of the damage of a player's hits and recoil unless the player wields a pickaxe. (members only) |
@@ -1230,6 +1233,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Tutors` | Tutors | npcs | yes | Lumbridge combat and skill tutors: hands out training weapons, runes, tools and other starter gear, with a shared 30-minute claim for ranged and magic. |
 | `Tyss` | Tyss | npcs | yes | Tyss at the Dark Altar toggles the Arceuus spellbook from his Spellbook option and two dialogue choices. (members only) |
 | `Ulizius` | Ulizius | npcs | yes | Ulizius at the Mort Myre Swamp gate: refuses passage before Nature Spirit, lets a questing player through, and waves them through after it. (members only) |
+| `UndeadCow` | UndeadCow | npcs | yes | Undead cows refuse to be milked, udders having fallen off. |
 | `UndeadDruids` | UndeadDruids | npcs | yes | Undead Druids use melee at melee range and magic from range, matching the Wiki and RSProx 2966. (members only) |
 | `VampyreJuveniles` | VampyreJuveniles | npcs | yes | Lets the Retainer special attack hold vampyre juveniles and juvinates for 50 ticks, turns the roaming ones into mist that escapes at a quarter of their hitpoints or less and lets Guthix balance kill, cure or anger a held one. (members only) |
 | `Veos` | Veos | npcs | yes | Veos tells his wolf story when shown wolf bones. |

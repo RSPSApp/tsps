@@ -38,6 +38,9 @@ const MISSING_MESSAGE = "You haven't got the required items.";
 const STRENGTH_POTION_MADE_EVENT = "apothecary:strength-potion-made";
 /** The conversations' action for "Can you make potions for me?" (a shop name in the export). */
 const DIALOGUE_TARGET = "Apothecary's Potions";
+const { startTranscript } = require("../quests/QuestRuntime");
+/** After Romeo & Juliet he turns cadava berries away (Transcript:Apothecary). */
+const CADAVA_AFTER = "using-cadava-berries-on-him-after-romeo-and-juliet";
 const PAGE = "Apothecary";
 const POTION = 195;
 const POTION_CHANCE = 0.5;
@@ -210,6 +213,24 @@ function freePotion(event) {
   event.before = () => inventory.forceAdd(event.player, new core.Item(POTION, 1));
 }
 
+function questComplete(player, key) {
+  const request = { player, key, complete: null };
+  api.emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
+/**
+ * Cadava berries used on him after Romeo & Juliet: "I don't need those any
+ * more." Gated on completion so the during-quest flows are untouched.
+ */
+function cadavaAfter(event) {
+  const { player, itemId } = event;
+  const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+  if (!player || event.handled || npcId !== core.NpcIdentifiers.APOTHECARY || itemId !== CADAVA_BERRIES) return;
+  if (!questComplete(player, "romeo_and_juliet")) return;
+  event.handled = startTranscript(api, player, npcId, PAGE, CADAVA_AFTER, null, event.target ?? event.npc ?? null) !== false;
+}
+
 function start(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -221,6 +242,7 @@ module.exports = {
   register(pluginApi) {
     start(pluginApi);
     pluginApi.onNpcInteraction("Apothecary", { Potions: potionsOption });
+    pluginApi.onItemOnNpc(cadavaAfter);
     pluginApi.onCustomEvent("npc-dialogue:action", dialogueOpen);
     pluginApi.onCustomEvent("npc-dialogue:line", freePotion);
     for (const potion of POTIONS) pluginApi.onInterfaceActionButton(component(potion.key), buy.bind(null, potion));

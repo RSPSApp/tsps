@@ -12,7 +12,7 @@
 const Common = require("./Common.StealingArtefacts");
 
 function pickLock({ player, objectId }) {
-  if (player.getHitpoints() <= 0 || player.isTeleportingReturn() || player.getMovementQueue().isMovementBlocked()) return;
+  if (Common.unavailable(player) || player.getMovementQueue().isMovementBlocked()) return;
   const task = Common.taskOf(player);
   const house = task ? Common.houseByName(task.house) : null;
   if (!house || house.drawer !== objectId || Common.carriedArtefactId(player)) {

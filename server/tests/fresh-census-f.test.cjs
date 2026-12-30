@@ -47,6 +47,52 @@ test("Murphy's instanced-copy form 5609 still takes the deck talk", async (t) =>
   await assertDeckTalk(t, MURPHY_COPY, COPY_TILE, COPY_PLAYER);
 });
 
+test("Murphy's deck No suppresses the start panel at arrival (HUD kept); Yes restores it", async (t) => {
+  const Sea = require("../plugins/minigames/fishingtrawler/Sea.FishingTrawler");
+  const Shared = require("../plugins/minigames/fishingtrawler/Shared.FishingTrawler");
+  const startId = Shared.ids().interfaces.start;
+  const hudId = Shared.ids().interfaces.overlay;
+
+  async function deckPick(pick) {
+    const f = h.actor(t, { at: MURPHY_PLAYER, stage: 0 });
+    const npc = h.spawn(f, MURPHY_DECK, MURPHY_TILE);
+    let lines = [];
+    for (let attempt = 0; attempt < 4 && !lines.some((line) => line.includes("Info interface on?")); attempt++) {
+      lines = await h.converse(f, () => h.talk(f, npc), [pick]);
+      if (!lines.length) h.ticks(f, 3);
+    }
+    assert.ok(lines.some((line) => line.includes("Info interface on?")), JSON.stringify(lines));
+    return f;
+  }
+
+  /** Sails a voyage with `f` aboard and returns the interfaces its arrival opened. */
+  async function arriveSent(f) {
+    const sent = { interfaces: [], subInterfaces: [] };
+    const sender = f.player.getPacketSender();
+    const sendInterface = sender.sendInterface.bind(sender);
+    const sendSubInterface = sender.sendSubInterface.bind(sender);
+    sender.sendInterface = (id) => { sent.interfaces.push(id); return sendInterface(id); };
+    sender.sendSubInterface = (uid, id, layer) => { sent.subInterfaces.push(id); return sendSubInterface(uid, id, layer); };
+    const voyage = Sea.launch([f.player]);
+    assert.ok(voyage, "the voyage launches");
+    h.ticks(f, Shared.DATA.timing.sailTicks + 3);
+    sender.sendInterface = sendInterface;
+    sender.sendSubInterface = sendSubInterface;
+    voyage.end("sunk");
+    h.ticks(f, 3);
+    assert.equal(Sea.sea.voyage, null, "the voyage finishes before the next launch");
+    return sent;
+  }
+
+  const noPanel = await arriveSent(await deckPick("No"));
+  assert.ok(!noPanel.interfaces.includes(startId), "No: the start panel does not open");
+  assert.ok(noPanel.subInterfaces.includes(hudId), "No: the voyage HUD still opens");
+
+  const yesPanel = await arriveSent(await deckPick("Yes"));
+  assert.ok(yesPanel.interfaces.includes(startId), "Yes: the start panel opens");
+  assert.ok(yesPanel.subInterfaces.includes(hudId), "Yes: the voyage HUD opens");
+});
+
 /** Bartak's warning lines delivered to this actor so far. */
 function bartakTexts(f) {
   return [...f.said.map((s) => s.text), ...f.messages.map((m) => m.text)];

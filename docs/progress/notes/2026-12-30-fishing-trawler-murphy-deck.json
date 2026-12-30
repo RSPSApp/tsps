@@ -1,8 +1,10 @@
 {
   "item": "Minigames/Fishing Trawler",
-  "note": "2026-12-30, branch fix/g17-fresh-census-f. Murphy's deck copies now play the on-the-trawler-s-deck talk while the trawler is in port: the first deck talk offers the reminder, later ones ask again (tracked in a persisted marker set when the first-time line is delivered). Wiki evidence (Transcript:Murphy); no recording checked. Verified by server/tests/fresh-census-f.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-30, branch fix/g17-fresh-census-f. Murphy's deck copies now play the on-the-trawler-s-deck talk while the trawler is in port: the first deck talk offers the reminder, later ones ask again (tracked in a persisted marker set when the first-time line is delivered). The Yes/No answer to \"Info interface on?\" is persisted and decides whether the start (How to play) panel opens at voyage arrival; the voyage HUD opens either way. Wiki evidence (Transcript:Murphy); no recording checked. Verified by server/tests/fresh-census-f.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/minigames/fishingtrawler/Murphy.FishingTrawler.js",
+    "server/plugins/minigames/fishingtrawler/Sea.FishingTrawler.js",
+    "server/plugins/minigames/fishingtrawler/Shared.FishingTrawler.js",
     "server/tests/fresh-census-f.test.cjs"
   ],
   "parity": {

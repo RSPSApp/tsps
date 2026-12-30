@@ -60,10 +60,11 @@ function answerCondition(event) {
 }
 
 /**
- * The first-time deck branch counts as talked once its reminder line is delivered. The
- * transcript's Yes/No choice after it ("Info interface on?") is recorded dialogue only: it
- * controls nothing here (the voyage always opens the information interface), and the marker
- * above is what later deck branches read.
+ * The first-time deck branch counts as talked once its reminder line is delivered; the marker
+ * is what later deck branches read. The Yes/No choice after it ("Info interface on?") records
+ * whether the start (How to play) panel opens at the next voyage's arrival (Sea.arrive):
+ * Yes keeps it, No suppresses it for later voyages until Murphy is asked again. The voyage
+ * HUD opens either way.
  */
 function deckTalked(event) {
   if (!event.player || event.playing?.page !== PAGE) return;
@@ -111,11 +112,21 @@ function contacted(event) {
   return { variant: CONTACT_VARIANT };
 }
 
+/** "Info interface on?": Yes keeps the start panel at the next arrival, No suppresses it. */
+function deckChoice(choice) {
+  if (choice.playing?.page !== PAGE || choice.playing?.variant !== DECK_VARIANT) return;
+  if (choice.prompt !== "Info interface on?") return;
+  if (!choice.player || (choice.option !== "Yes" && choice.option !== "No")) return;
+  choice.player.setAttribute(Shared.START_PANEL_ATTRIBUTE, choice.option === "Yes");
+}
+
 function attachMurphy(api) {
   Shared.bind(api);
   api.persistAttribute(DECK_TALKED_ATTRIBUTE, false);
+  api.persistAttribute(Shared.START_PANEL_ATTRIBUTE, true);
   api.onNpcDialogueVariant(selectVariant);
   api.onCustomEvent("npc-dialogue:line", deckTalked);
+  api.onCustomEvent("npc-dialogue:choice", deckChoice);
   api.onCustomEvent("npc-dialogue:action", wreck);
   api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.MURPHY, contacted));
   api.onNpcDialogueCondition(answerCondition);

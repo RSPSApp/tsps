@@ -1259,6 +1259,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
           ? "d-j-vu-talking-to-the-cook-again" : "recipe-for-success" };
       }
     }
+    // After the feast Varrock's Aris tells of the culinaromancer instead of her usual greeting.
+    if (npcId === NpcIdentifiers.ARIS && quest.isComplete(player) && pages.some((entry) => entry.page === "Aris")) {
+      return { page: "Aris", variant: "after-recipe-for-disater" };
+    }
     if (BANQUET_ARIS_IDS.has(npcId)) {
       // RFD-Finish tick 96: with all eight freed, Aris in the dining room (hundred_aris2) hurries the player on.
       if (stage(player) >= STAGE_OPENING_COMPLETE && flags(player) === ALL_RESCUES && !quest.isComplete(player)) {

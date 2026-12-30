@@ -16,6 +16,8 @@ module.exports = Object.freeze({
   FALADOR_WEST: [2946, 3368, 0],
   FEROX_ENCLAVE: [3130, 3631, 0],
   FOSSIL_ISLAND: [3766, 3899, 0],
+  /** The chest in the lobby of the raid itself. */
+  FRACTURED_ARCHIVE: [4122, 5552, 0],
   GREAT_CONCH: [3182, 2418, 0],
   HOSIDIUS: [1749, 3599, 0],
   HOSIDIUS_KITCHEN: [1676, 3616, 0],

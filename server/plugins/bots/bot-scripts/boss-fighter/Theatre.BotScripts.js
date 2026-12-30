@@ -6,6 +6,7 @@
 
 const Cues = require("./Cues.BotScripts");
 const Party = require("./raid/Party.BotScripts");
+const Shop = require("./raid/Shop.BotScripts");
 const Stage = require("./raid/Stage.BotScripts");
 const Supplies = require("./Supplies.BotScripts");
 
@@ -18,9 +19,6 @@ const LAST_TICKS = 100;
 const TALK_TICKS = 6;
 const CHAT_LINES = 60;
 const GATHER_TILES = 3;
-const BAG_SLOTS = 28;
-const SHOP_TICKS = 60;
-const LEAST_RESTORES = 9;
 
 const { PASS_TICKS, SIGHT, plain } = Party;
 const rowsOf = ({ box }, at) => at.z === box.z && Stage.inside(box, at);
@@ -80,6 +78,13 @@ function collect(ctx, boss, fight, room, tick) {
   go(sdk.client, visit, fight, [room.crystal], room.on, ["Use"], tick);
 }
 
+/** Opens the chest of supplies, or looks into it: false with none in sight. */
+function openChest({ read, write }, visit, fight, { open, closed }, tick) {
+  const chest = read.getNearbyLocs({ radius: SIGHT }).find(({ id }) => id === open || id === closed);
+  if (chest && fight.clickDue(visit, "chest", tick, PASS_TICKS)) write.interactLoc(chest.x, chest.y, chest.id, chest.id === open ? "Search" : "Open");
+  return !!chest;
+}
+
 /** One tick inside the theatre. */
 function turn(ctx, boss, skill, fight) {
   const { sdk, state, log } = ctx;
@@ -110,7 +115,7 @@ function turn(ctx, boss, skill, fight) {
     known.told = true;
     fight.pray(sdk, state, { style: null, fighting: false }, "melee", skill);
     if (Party.answer(sdk.client, saysOf(theatre))) return;
-    if (room.chest && !within && !known.shopped && buys(ctx, fight, theatre.supplies, known, tick)) return;
+    if (room.chest && !within && Shop.buys(ctx, theatre.supplies, known, tick, () => openChest(sdk.client, visit, fight, theatre.supplies, tick))) return;
     if (within && room.gate) go(sdk.client, visit, fight, [theatre.barrier], room.out, ["Pass"], tick);
     else go(sdk.client, visit, fight, theatre.passages, room.on, ["Quick-Enter", "Quick-enter", "Enter"], tick);
     return;
@@ -141,35 +146,6 @@ function turn(ctx, boss, skill, fight) {
     const host = stage.npcs.find(({ id }) => id === room.forms.waiting);
     if (host) write.interactNpc(host.index, "Talk-to");
   }
-}
-
-/** What to spend the points of the chest on: what is running out first, then what heals. */
-function wish({ data: { server }, client: { read } }, stock, points) {
-  const has = (kind) => read.getInventory().filter(({ id }) => server.potionName(id) === kind).length;
-  const affordable = stock.filter(({ cost }) => cost <= points);
-  const potion = (kind) => affordable.find(({ id }) => server.potionName(id) === kind);
-  const wanted = has("Super restore") < LEAST_RESTORES ? ["Super restore", "Saradomin brew"] : ["Saradomin brew", "Super restore"];
-  return potion(wanted[0]) ?? potion(wanted[1]) ?? affordable.filter(({ id }) => server.isFood(id)).sort((a, b) => b.cost - a.cost)[0] ?? null;
-}
-
-/** Spends the party's points at the open chest, as far as the bag has room; true while it is at that. */
-function buys({ sdk, state: { visit } }, fight, supplies, known, tick) {
-  const { read, write } = sdk.client;
-  const points = read.getVarbit(supplies.points);
-  const item = read.getInventory().length < BAG_SLOTS ? wish(sdk, supplies.stock, points) : null;
-  known.shops ??= tick;
-  if (!item || tick - known.shops > SHOP_TICKS) {
-    known.shopped = true;
-    if (read.isInterfaceOpen(supplies.interface)) write.closeModal();
-    return false;
-  }
-  if (read.isInterfaceOpen(supplies.interface)) write.clickComponentWithOption(supplies.items, supplies.buy, item.slot, item.id);
-  else {
-    const chest = read.getNearbyLocs({ radius: SIGHT }).find(({ id }) => id === supplies.open || id === supplies.closed);
-    if (!chest) return false;
-    if (fight.clickDue(visit, "chest", tick, PASS_TICKS)) write.interactLoc(chest.x, chest.y, chest.id, chest.id === supplies.open ? "Search" : "Open");
-  }
-  return true;
 }
 
 module.exports = { goIn, turn };

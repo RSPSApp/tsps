@@ -451,4 +451,4 @@ module.exports = function registerDreadnoth(api) {
   api.onCombatHitResolved(jellyLanded);
 };
 
-Object.assign(module.exports, { DreadnothRoom, LAYOUT, HITPOINTS, WAVES, TIME, DAMAGE, MELEE_THROUGH_PRAYER });
+Object.assign(module.exports, { DreadnothRoom, LAYOUT, HITPOINTS, WAVES, TIME, DAMAGE, MELEE_THROUGH_PRAYER, PROJ01 });

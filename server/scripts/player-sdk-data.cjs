@@ -70,7 +70,7 @@ const BOSS_FIGHTS = [
   "minigames/brimhavenagilityarena/Facts.BrimhavenAgilityArena",
   "minigames/Inferno.plugin",
   "minigames/colosseum/Facts.Colosseum",
-  "minigames/tob/Facts.TheatreOfBlood",
+  "minigames/tob/Facts.TheatreOfBlood", "minigames/tfa/Facts.FracturedArchive",
   "minigames/wintertodt/Facts.Wintertodt",
   "minigames/tempoross/Facts.Tempoross",
   "bosses/zalcano/Facts.Zalcano",

@@ -816,4 +816,4 @@ module.exports = function registerGuardian(api) {
   api.onCustomEvent("combat:npc-poison", attackPoison);
 };
 
-Object.assign(module.exports, { GuardianRoom, LAYOUT, TIME, DAMAGE, PHASE, SHIELD, HEALTH, BATTERY });
+Object.assign(module.exports, { GuardianRoom, LAYOUT, TIME, DAMAGE, PHASE, SHIELD, HEALTH, BATTERY, BATTERY_REACH });

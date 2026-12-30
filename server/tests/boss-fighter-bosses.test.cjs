@@ -75,6 +75,8 @@ const FIGHTS = {
   yama: { at: [1439, 10077], boss: 7668, maxTicks: 2000 },
   // Ver Sinhaza's notice board to the vault: every room of the raid.
   "theatre-of-blood": { at: [3662, 3217], maxTicks: 3500, team: 5, raid: true },
+  // From the Grouping Board: the Guardian, a boss of each section, Ocellus and the chest in his vault.
+  "the-fractured-archive": { at: [4130, 5550], maxTicks: 5000, team: 5, raid: true },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },

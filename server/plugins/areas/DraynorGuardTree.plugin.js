@@ -57,7 +57,11 @@ const HEARD_ROBBERY_ATTRIBUTE = "draynor-bank-robbery:heard";
 /** Cache varbit wom_bankjob: 1 once the bank guard has told the player about the robbery. */
 const BANK_JOB_VARBIT = "wom_bankjob";
 const BANK_GUARD_ROBBERY_LINE = "Someone smashed the wall when they were robbing the bank.";
-/** Set when the player has watched the bank robbery recording (persisted). */
+/**
+ * Set when the player has watched the bank robbery recording (persisted). Nothing sets it yet:
+ * the recording's playback is a wiki "unavailable" marker with no scene behind it, so accepting
+ * a viewing neither marks watched nor takes the rewatch fee until playback exists.
+ */
 const WATCHED_ATTRIBUTE = "draynor-bank-robbery:watched";
 /** Set when the player has accused the Wise Old Man over the robbery (persisted). */
 const CONFRONTED_ATTRIBUTE = "draynor-bank-robbery:confronted-wom";
@@ -65,9 +69,6 @@ const CONFRONTED_ATTRIBUTE = "draynor-bank-robbery:confronted-wom";
 const GUARD_BEFORE_KNOWING = "standard-dialogue-after-watching-the-recording-before-knowing-about-the-bank-robbery";
 const GUARD_BEFORE_WATCHING = "standard-dialogue-after-watching-the-recording-before-watching-the-recording";
 const GUARD_AFTER_WATCHING = "standard-dialogue-after-watching-the-recording-after-watching-the-recording";
-const RECORDING_INTRO_LINE =
-  "Alright... The bank's magical playback device will feed the recorded images into your mind. Just shut your eyes.";
-const REWATCH_PAY_LINES = new Set(["Ok, here's 50 gp.", "Ok, you can take 50 gp from my bank account."]);
 const REWATCH_FEE = 50;
 /** The player's accusation lines in the Wise Old Man's hat topic, with and without the recording. */
 const ACCUSATION_LINES = new Set([
@@ -168,22 +169,6 @@ function answerRecordingCondition({ npcId, player, text }) {
     if (/has seen the recording/.test(words)) return watchedRecording(player);
   }
   return null;
-}
-
-/**
- * The recording itself is a wiki "unavailable" marker, so playback stops before its action step:
- * mark watched on the guard's intro line instead, and take the rewatch fee on the player's pay line.
- */
-function recordingLine({ player, npcId, text }) {
-  if (npcId !== guardId() || !player) return;
-  if (text === RECORDING_INTRO_LINE) {
-    if (!watchedRecording(player)) player.setAttribute(WATCHED_ATTRIBUTE, true);
-    return;
-  }
-  if (!REWATCH_PAY_LINES.has(text)) return;
-  const coins = core.CacheDefinitions.getObjId(COINS);
-  if (player.getInventory().getAmount(coins) >= REWATCH_FEE) player.getInventory().deleteNumber(coins, REWATCH_FEE);
-  else if (coinsInBank(player, REWATCH_FEE)) player.getBank().deleteNumber(coins, REWATCH_FEE);
 }
 
 /** Accusing the Wise Old Man over the robbery (either hat-topic branch) marks the confrontation. */
@@ -393,7 +378,6 @@ module.exports = {
     pluginApi.persistAttribute(CONFRONTED_ATTRIBUTE, false);
     pluginApi.onNpcDialogueVariant(selectGuardVariant);
     pluginApi.onNpcDialogueCondition(answerRecordingCondition);
-    pluginApi.onCustomEvent("npc-dialogue:line", recordingLine);
     pluginApi.onCustomEvent("npc-dialogue:line", confrontedLine);
     pluginApi.onObjectFirstClick(treeId(), chopDown);
     pluginApi.onObjectSecondClick(treeId(), talkTo);

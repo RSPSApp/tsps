@@ -48,12 +48,13 @@ test("before knowing: the wall topic tells of the robbery and marks it heard", a
   assert.equal(f.player.getAttribute(HEARD), true);
 });
 
-test("after hearing: the guard talks about the recording, and watching it marks watched", async (t) => {
+test("after hearing: accepting a viewing plays nothing yet and marks nothing watched", async (t) => {
   const { f, npc } = guardPlayer(t, { [HEARD]: true });
   const seen = await drive(f, npc, ["Can I see the recording?", "That's ok, show me the recording."]);
   assert.ok(seen.includes("Do you have any idea who robbed the bank yet?"), seen.join(" | "));
   assert.ok(seen.includes("Yes. Our insurers insisted that we install a magical scrying orb."), seen.join(" | "));
-  assert.equal(f.player.getAttribute(WATCHED), true);
+  // The recording's playback is an unavailable marker: no scene plays, so nothing is marked watched.
+  assert.notEqual(f.player.getAttribute(WATCHED), true);
 });
 
 test("after watching: the familiar robber, not yet confronted", async (t) => {
@@ -77,20 +78,20 @@ test("after watching and confronting: the guard knows he admitted it", async (t)
   assert.ok(seen.includes("Yes, and he's admitted that he did the robbery!"), seen.join(" | "));
 });
 
-test("rewatching from pocket money takes 50 gp", async (t) => {
+test("rewatching from pocket money takes nothing while playback is unavailable", async (t) => {
   const { f, npc } = guardPlayer(t, { [HEARD]: true, [WATCHED]: true });
   f.player.getInventory().add(new h.core.Item(COINS(), 100), false);
   const seen = await drive(f, npc, ["Can I see that recording again, please?", "Ok, here's 50 gp."]);
   assert.ok(seen.includes("I'd like you to pay me 50 gp first."), seen.join(" | "));
-  assert.equal(f.player.getInventory().getAmount(COINS()), 50);
+  assert.equal(f.player.getInventory().getAmount(COINS()), 100);
 });
 
-test("rewatching from the bank takes 50 gp from the bank", async (t) => {
+test("rewatching from the bank takes nothing while playback is unavailable", async (t) => {
   const { f, npc } = guardPlayer(t, { [HEARD]: true, [WATCHED]: true });
   f.player.getBank().add(new h.core.Item(COINS(), 100), false);
   const seen = await drive(f, npc, ["Can I see that recording again, please?", "Ok, you can take 50 gp from my bank account."]);
   assert.ok(seen.includes("As a bank employee, I suppose I could take the money directly from your bank account."), seen.join(" | "));
-  assert.equal(f.player.getBank().getAmount(COINS()), 50);
+  assert.equal(f.player.getBank().getAmount(COINS()), 100);
   assert.equal(f.player.getInventory().getAmount(COINS()), 0);
 });
 

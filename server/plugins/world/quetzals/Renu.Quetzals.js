@@ -134,12 +134,13 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
   const generation = movement.getBlockMovementGeneration?.();
   const starts = player.getTeleportStarts?.();
   let serial = player.getTeleportSerial?.(), at = tileOf(player);
-  let tick = 0, hidden = false, released = false;
+  let tick = 0, minimapWrite = null, released = false;
 
   function release() {
     if (released) return;
     released = true;
-    if (hidden && Common.varbit(player, "minimap_state") === MINIMAP_OFF) Common.minimap(player, false);
+    if (minimapWrite !== null && minimapWrite === sender.getMinimapStateWrites?.()
+        && Common.varbit(player, "minimap_state") === MINIMAP_OFF) Common.minimap(player, false);
     if (movement.getBlockMovementGeneration?.() === generation) movement.setBlockMovement(false);
     releaseBusy?.();
   }
@@ -155,7 +156,7 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
       if (tick === MINIMAP_TICKS) {
         if (!Common.varbit(player, "minimap_state")) {
           Common.minimap(player, true);
-          hidden = true;
+          minimapWrite = sender.getMinimapStateWrites?.();
         }
         if (!releaseBusy && initialWrite === sender.getBusyWrites?.()) releaseBusy = Boarding.keepBusy(player);
       } else if (tick === LAND_TICKS) {

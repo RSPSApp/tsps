@@ -369,6 +369,36 @@ test("minimap write count includes repeated hides and whole varps", async t => {
   assert.equal(s.getMinimapStateWrites(), before + 3);
 });
 
+for (const step of [1, 3, 4]) {
+  test("Darkness keeps its minimap hide after flight interruption at +" + step, async t => {
+    const Darkness = require("../plugins/world/Darkness.plugin");
+    const f = await map(t), { player, s } = f;
+    await pick(f);
+    h.ticks(f, step);
+    assert.equal(s.getVarbit(6719), 2);
+    player.moveTo(new h.core.Location(1750, 5200, 0));
+    Darkness.processDarknessAt(player);
+    assert.equal(s.getVarbit(278), 3);
+    h.ticks(f, 2);
+    Darkness.processDarknessAt(player);
+    assert.equal(s.getSubInterfaceAt(FADE)?.groupId, 96);
+    assert.equal(s.getVarbit(278), 3);
+    assert.equal(s.getVarbit(6719), 2);
+    assert.deepEqual(ticksOf(f, encodeVarbit(6719, 0)), []);
+  });
+}
+
+test("packed minimap hide survives normal flight cleanup", async t => {
+  const f = await map(t), { s } = f;
+  await pick(f);
+  h.tick(f);
+  const base = h.core.CacheDefinitions.getVarbit(6719).baseVar;
+  s.sendConfig(base, s.getVarp(base));
+  h.ticks(f, 7);
+  assert.deepEqual(at(f), [1437, 3171]);
+  assert.equal(s.getVarbit(6719), 2);
+});
+
 test("minimap restoration respects earlier and later states", async t => {
   for (const previous of [true, false]) {
     const f = await map(t);

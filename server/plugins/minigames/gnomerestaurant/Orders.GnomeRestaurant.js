@@ -731,7 +731,7 @@ function abandonOnDeath(event) {
 function attach(pluginApi) {
   init(pluginApi);
   Talk.attach(pluginApi);
-  api.persistAttribute(CREDITS_ATTRIBUTE);
+  api.persistAttribute(CREDITS_ATTRIBUTE, 0);
   api.persistAttribute(LOCKOUTS_ATTRIBUTE);
   api.persistAttribute(DELIVERIES_ATTRIBUTE[TIER_EASY], 0);
   api.persistAttribute(DELIVERIES_ATTRIBUTE[TIER_HARD], 0);

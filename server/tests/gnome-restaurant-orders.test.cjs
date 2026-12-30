@@ -782,3 +782,17 @@ test("training voucher sets 2493 with the 100 noted dough, once and only with ro
   grant();
   assert.equal(inv.getAmount(2172), 100);
 });
+
+test("exact 12-credit spend omits the default and reloads as zero", async t => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const f = tokenCook(t, 12);
+  assert.equal(PlayerSave.fromPlayer(f.player).attributes[balance], 12);
+  await tokenClick(f);
+  h.ticks(f, 3);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  const save = PlayerSave.fromPlayer(f.player);
+  assert.equal(Object.hasOwn(save.attributes, balance), false);
+  const back = cook(t);
+  save.applyToPlayer(back.player);
+  assert.equal(Orders.creditsOf(back.player), 0);
+});

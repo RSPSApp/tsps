@@ -1,0 +1,37 @@
+// Run after `yarn build`: node --test tests/making-friends-weiss-itemons.test.cjs
+// Item-on reactions on Weiss (Wiki transcripts only; no recording checked):
+// Goat Poo (8452 at 2876,3927) jokes off a bucket, goat dung and ugthanki
+// dung; Snowflake (8433 at 2872,3934, her post-quest form) notes basalt and
+// refuses goat dung. Before this every one of these did nothing.
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+h.key = "making_friends_with_my_arm";
+
+const GOAT_POO = 8452, GOAT_POO_TILE = [2876, 3927, 0], GOAT_POO_SPOT = [2876, 3926, 0];
+before(() => h.setup([[2876, 3927]], { definitions: true }));
+after(() => h.teardown());
+
+async function useOnNpc(t, { npcId, tile, spot, itemId, stage = 0 }) {
+  const f = h.actor(t, { at: spot, stage, done: stage ? ["lost_city", "nature_spirit", "fremennik_trials", "the_giant_dwarf"] : [] });
+  const npc = h.spawn(f, npcId, tile);
+  f.player.getInventory().add(new h.core.Item(itemId, 1));
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: 149 << 16 });
+  const lines = [];
+  for (let idle = 0, i = 0; i < 300 && idle < 4; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.who === "menu") break;
+    lines.push(`${line.who}: ${line.text}`);
+    await h.continueLine(f);
+  }
+  return { f, lines };
+}
+
+test("using a bucket on Goat Poo gets his joke", async (t) => {
+  const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.BUCKET });
+  assert.ok(lines.some((line) => line.includes("go find goat pen")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.BUCKET), 1);
+});

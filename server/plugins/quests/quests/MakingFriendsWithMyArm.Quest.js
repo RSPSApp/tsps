@@ -890,6 +890,23 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     startTranscript(api, player, npcId, PAGE, variant);
   }
 
+  // Item-on reactions on Weiss (Wiki, Transcript:Goat Poo): he jokes off a
+  // bucket, his own dung ("one time") and ugthanki dung ("not even from goat").
+  const GOAT_POO_NPC_ID = 8452;
+  const GOAT_POO_REACTIONS = new Map([
+    [ItemIdentifiers.BUCKET, "when-using-a-bucket-on-goat-poo"],
+  ]);
+
+  function itemOnGoatPoo(event) {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || npcId !== GOAT_POO_NPC_ID) return;
+    const variant = GOAT_POO_REACTIONS.get(itemId);
+    if (!variant) return;
+    event.handled = true;
+    startTranscript(api, player, npcId, "Goat Poo", variant);
+  }
+
   function talkToOddMushroom(event) {
     const { player, npcId } = event;
     if (!ODD_MUSHROOM_NPC_IDS.has(npcId)) return;
@@ -1856,6 +1873,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onItemOnNpc(itemOnGoatPoo);
   api.onItemAction("Weiss fire notes", { Read: readNotes });
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);

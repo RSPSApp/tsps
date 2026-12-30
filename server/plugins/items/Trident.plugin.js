@@ -428,7 +428,9 @@ function enhancements(I) {
   ]);
 }
 
-/** Showing Lieve tentacles without a trident: her hold-onto-them variants, by how many are shown. */
+/** Showing Lieve tentacles without a trident: her hold-onto-them variants, by how many are shown.
+ * Reaction only: storage is not kept (see enhance's ponytail), so the talk stops before the
+ * handover offer rather than claiming tentacles she never takes. */
 function tentacleShow(event) {
   const { player, npcId, itemId } = event;
   if (event.handled || npcId !== LIEVE) return;
@@ -439,12 +441,17 @@ function tentacleShow(event) {
   const variant = total <= 1
     ? "using-items-on-lieve-mccracken-one-kraken-tentacle"
     : "using-items-on-lieve-mccracken-multiple-kraken-tentacles";
-  event.handled = startTranscript(api, player, npcId, "Lieve McCracken", variant, null, event.target) !== false;
+  event.handled = startTranscript(api, player, npcId, "Lieve McCracken", variant,
+    (steps) => steps.slice(0, steps.findIndex((step) => step.type === "choice")), event.target) !== false;
 }
 
-/** Tentacle storage is not kept (see enhance's ponytail), so hers is always the nothing-stored branch. */
+/** Tentacle storage is not kept (see enhance's ponytail): the nothing-stored branch always
+ * applies, the would-have-stored branches never do (the talk stops before the offer). */
 function tentacleCondition({ text }) {
-  return text === "If the player does not have any kraken tentacles stored with Lieve McCracken:" ? true : null;
+  if (text === "If the player does not have any kraken tentacles stored with Lieve McCracken:") return true;
+  if (text === "If the player has kraken tentacles stored with Lieve McCracken:") return false;
+  if (/would now have/.test(String(text ?? "")) && /kraken tentacle/.test(String(text ?? ""))) return false;
+  return null;
 }
 
 function tentacleCountFill(event) {

@@ -65,6 +65,23 @@ test("Lieve offers to hold one tentacle; many names the count", async (t) => {
   assert.ok(many.some((line) => line.includes("I see ya got 4 tentacles there")), JSON.stringify(many));
 });
 
+test("Lieve with mixed plain and noted tentacles: one branch only, nothing taken, no handover offer", async (t) => {
+  const notes = await useItem(t, { npcId: 7412, tile: [2280, 3609, 0], itemId: 12005, amount: 3 });
+  assert.ok(notes.some((line) => line.includes("I see ya got 3 tentacles there")), JSON.stringify(notes));
+
+  const f = h.actor(t, { at: [2280, 3608, 0], stage: 0, items: [12004, 12005, 12005, 12005] });
+  const npc = h.spawn(f, 7412, [2280, 3609, 0]);
+  const slot = f.player.getInventory().getSlotForItemId(12004);
+  const lines = await h.converse(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: 12004, slot, widgetId: 149 << 16 });
+  });
+  assert.ok(lines.some((line) => line.includes("I see ya got 4 tentacles there")), JSON.stringify(lines));
+  assert.ok(lines.some((line) => line.includes("Once ya gives me a tentacle, I keep it.")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("Ya already")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("stored for ya now")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(12004) + f.player.getInventory().getAmount(12005), 4, "no tentacle was taken");
+});
+
 test("Record Keeper marvels at the Archivist's folio", async (t) => {
   // Spawned on a reachable tile: his archive tile is unreachable for walkToEntity in the harness map.
   const lines = await useItem(t, { npcId: 16692, tile: [1584, 3100, 0], itemId: 34723 });

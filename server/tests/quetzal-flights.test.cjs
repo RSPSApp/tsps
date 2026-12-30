@@ -331,6 +331,47 @@ test("new busy writers keep their value and harmless windows do not cancel landi
 });
 
 const obstacle = require("../plugins/skills/agility/ObstacleRunner.Agility");
+function petRenu(t) {
+  const f = h.actor(t, { at: [1697, 3140, 0], done: ["children_of_the_sun", "twilights_promise"] });
+  const { player } = f;
+  h.PM.emitCustomEvent("quetzal:unlock", { player });
+  const npc = h.spawn(f, 13355, [1696, 3141, 0]);
+  npc.getMovementQueue().setBlockMovement(true);
+  Renu.pet({ player, npc });
+  f.s = player.getPacketSender();
+  return f;
+}
+
+for (const busyVarbit of [true, false]) {
+  test("Pet interrupted by an obstacle with busyVarbit " + busyVarbit, t => {
+    const f = petRenu(t), { player, s } = f;
+    h.tick(f);
+    assert.equal(s.getVarbit(12393), 1);
+    const writes = s.getBusyWrites();
+    obstacle.run({ player }, [{ wait: 10 }], { busyVarbit });
+    h.tick(f);
+    assert.ok(player.getMovementQueue().isMovementBlocked());
+    assert.equal(s.getBusyWrites(), writes + 1);
+    assert.equal(s.getVarbit(12393), Number(busyVarbit));
+    h.ticks(f, 11);
+    assert.equal(s.getVarbit(12393), 0);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+test("Pet preserves a newer busy write before acquisition and at normal completion", t => {
+  for (const early of [true, false]) {
+    const f = petRenu(t), { player, s } = f;
+    if (early) player.getMovementQueue().setBlockMovement(true);
+    else h.tick(f);
+    s.sendVarbit(12393, 1);
+    const writes = s.getBusyWrites();
+    h.ticks(f, 6);
+    assert.equal(s.getBusyWrites(), writes);
+    assert.equal(s.getVarbit(12393), 1);
+  }
+});
+
 test("queued step survives a same-turn map pick", async t => {
   const f = await map(t), q = f.player.getMovementQueue();
   assert.equal(q.addFirstStep(new h.core.Location(1698, 3140, 0)), true);
@@ -466,4 +507,208 @@ test("direct Primio trip takes busy at +1, lands at +4 and releases at +5", asyn
     assert.deepEqual(at(f), step < 4 ? departure : [1700, 3141]);
     h.tick(f);
   }
+});
+
+const { Common, Whistle, Sites, Renu } = require("../plugins/world/Quetzals.plugin")._test;
+const whistlePick = () => widget(949, 12, 1);
+async function signal(t, depart = true) {
+  const id = Common.obj("hg_quetzalwhistle_basic");
+  const f = h.actor(t, { at: [1697, 3140, 0], items: [id] });
+  f.s = f.player.getPacketSender();
+  f.whistle = Whistle.whistleOf(id);
+  f.charges = () => Whistle.chargesOf(f.player, f.whistle);
+  Whistle.setCharges(f.player, f.whistle, 4);
+  f.s.sendVarbit(Common.varbitId("settings_quetzalwhistle_default_tp"), 0);
+  f.signal = () => send(f, { type: "inventory_action", itemId: id, slot: 0, widgetId: 3214, option: "Signal" });
+  h.ticks(f, 2);
+  await f.signal();
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 949);
+  if (depart) {
+    await send(f, whistlePick());
+    assert.equal(f.animations.at(-1)?.id, h.core.CacheDefinitions.getSeqId("human_quetzal_whistle"));
+  }
+  return f;
+}
+
+test("whistle consumes exactly one charge on +8 and keeps newer display writes", async t => {
+  for (const packed of [true, false]) {
+    const f = await signal(t), { player, s } = f;
+    h.ticks(f, 7);
+    assert.equal(f.charges(), 4);
+    assert.equal(s.getVarbit(6719), 2);
+    assert.equal(s.getSubInterfaceAt(FADE)?.groupId, 174);
+    const mount = s.mountSubInterface(FADE, 174, 1);
+    h.PM.emitCustomEvent("boss-hud:show", { player, npcId: 123, current: 88, maximum: 99 });
+    if (packed) {
+      const base = h.core.CacheDefinitions.getVarbit(6719).baseVar;
+      s.sendConfig(base, s.getVarp(base));
+      s.sendConfig(3077, s.getVarp(3077));
+    } else s.sendVarbit(6719, 2).sendVarbit(12393, 1);
+    h.tick(f);
+    assert.equal(f.charges(), 3);
+    assert.deepEqual(at(f), [1437, 3171]);
+    h.ticks(f, 5);
+    assert.equal(s.getVarbit(9950), 2);
+    assert.equal(s.getVarbit(6719), 2);
+    assert.equal(s.getVarbit(12393), 1);
+    assert.equal(s.getSubInterfaceAt(FADE), mount);
+    assert.equal(s.getVarbit(6099), 88);
+  }
+});
+
+test("whistle queued picks and equal replacements cannot borrow a new map or item", async t => {
+  const f = await signal(t, false);
+  await f.connection.dispatch([whistlePick()]);
+  Whistle.signal({ player: f.player, itemId: f.whistle.id, slot: 0 });
+  const mount = f.s.getSubInterfaceAt(MAIN);
+  f.connection.processTurnPackets();
+  assert.equal(f.s.getSubInterfaceAt(MAIN), mount);
+  await send(f, widget(161, 62, 0));
+  h.tick(f);
+  assert.equal(f.s.getSubInterfaceAt(MAIN), mount);
+  await send(f, whistlePick());
+  h.ticks(f, 7);
+  assert.equal(f.s.getVarbit(6719), 2);
+  f.player.getInventory().setItem(0, new h.core.Item(f.whistle.id, 1));
+  h.ticks(f, 6);
+  assert.equal(f.charges(), 4);
+  assert.equal(f.s.getVarbit(6719), 0);
+  assert.equal(f.s.getSubInterfaceAt(FADE), undefined);
+  assert.deepEqual(at(f), [1697, 3140]);
+});
+
+function builder(t) {
+  const f = h.actor(t, { at: [1697, 3140, 0], stage: h.quest().completionValue });
+  f.s = f.player.getPacketSender();
+  const inv = f.player.getInventory();
+  for (const [name, n] of Object.entries(Common.data.landingSite.materials)) inv.add(new h.core.Item(Common.obj(name), n), false);
+  const objectId = h.core.CacheDefinitions.getLocId("quetzal_landing_site_camtorum");
+  Sites.build({ player: f.player, objectId });
+  assert.ok(f.player.getMovementQueue().isMovementBlocked());
+  f.complete = () => Common.siteBuilt(f.player, Common.siteById(5));
+  return f;
+}
+
+test("Build requires the original materials for all six ticks", t => {
+  for (const replace of [false, true]) {
+    const f = builder(t), inv = f.player.getInventory();
+    h.ticks(f, 5);
+    assert.equal(f.complete(), false);
+    const clay = Common.obj("softclay");
+    if (replace) inv.setItem(inv.getSlotForItemId(clay), new h.core.Item(clay, 1));
+    h.tick(f);
+    assert.equal(f.complete(), !replace);
+    assert.equal(inv.getAmount(clay), replace ? 4 : 0);
+    assert.equal(inv.getAmount(Common.obj("hg_seedsack")), replace ? 10 : 0);
+  }
+});
+
+test("leaving the world before the spend tick keeps charges and materials", async t => {
+  for (const build of [true, false]) {
+    const f = build ? builder(t) : await signal(t);
+    h.ticks(f, build ? 5 : 7);
+    f.player.requestLogout();
+    assert.equal(f.player.isLeavingWorld(), true);
+    h.core.World.process();
+    assert.equal(f.player.isRegistered(), false);
+    if (build) assert.equal(f.player.getInventory().getAmount(Common.obj("softclay")), 4);
+    else assert.equal(f.charges(), 4);
+  }
+});
+
+test("whistle and Build stop on death, shutdown, teleports, forced moves and new holds", async t => {
+  const cases = { ...exits() };
+  for (const busyVarbit of [false, true]) cases["hold " + busyVarbit] = ({ player }) =>
+    obstacle.run({ player }, [{ wait: 10 }], { busyVarbit });
+  cases.cancelled = ({ player }) => {
+    const task = new h.core.ForceMovementTask(player, 5,
+      new h.core.ForceMovement(player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819));
+    h.core.TaskManager.submit(task);
+    task.stop();
+  };
+  for (const build of [true, false]) for (const [name, interrupt] of Object.entries(cases)) {
+    const f = build ? builder(t) : await signal(t);
+    h.ticks(f, build ? 5 : 7);
+    await interrupt(f);
+    h.tick(f);
+    if (name.startsWith("hold")) assert.ok(f.player.getMovementQueue().isMovementBlocked(), name);
+    h.ticks(f, 15);
+    if (build) assert.equal(f.complete(), false, name);
+    else {
+      assert.equal(f.charges(), 4, name);
+      assert.equal(f.s.getVarbit(6719), 0, name);
+      assert.equal(f.s.getVarbit(12393), 0, name);
+      assert.equal(f.s.getSubInterfaceAt(FADE), undefined, name);
+    }
+  }
+});
+
+test("whistle maps preserve covering interfaces and instant answers", async t => {
+  const covers = { ...interruptions(),
+    equipment: async f => {
+      await send(f, widget(387, 1));
+      return () => f.s.isSubInterfaceOpen(84);
+    },
+    trade: f => { f.s.sendSubInterface(MAIN, 335, 0); return () => f.s.isSubInterfaceOpen(335); },
+  };
+  for (const [name, cover] of Object.entries(covers)) {
+    const f = await signal(t, false);
+    const kept = await cover(f);
+    await send(f, whistlePick());
+    h.ticks(f, 12);
+    if (typeof kept === "function") assert.ok(kept(), name);
+    assert.equal(f.charges(), 4, name);
+    assert.notEqual(f.player.getInterfaceId(), 949, name);
+  }
+});
+
+test("malformed saved charges and destinations cannot grant travel or write unrelated varps", t => {
+  const { player } = h.actor(t, { at: [1697, 3140, 0] });
+  for (const whistle of Whistle.whistles().filter(w => w.charges !== null)) {
+    for (const bad of [-1, 1.5, "4", true, whistle.charges + 1, {}, null]) {
+      player.setAttribute(Whistle.CHARGES_ATTRIBUTE, { [whistle.tier]: bad });
+      assert.equal(Whistle.chargesOf(player, whistle), 0);
+    }
+  }
+  const { Imbue } = require("../plugins/world/Quetzals.plugin")._test;
+  const id = Common.obj("hg_quetzalwhistle_perfected");
+  player.getInventory().add(new h.core.Item(id, 1), false);
+  player.setAttribute(Imbue.FED_ATTRIBUTE, "10000");
+  Imbue.upgrade(player);
+  assert.ok(player.getInventory().contains(id));
+  const s = player.getPacketSender(), { baseVar, startBit } = h.core.CacheDefinitions.getVarbit(9950);
+  s.sendVarbit(9950, 15);
+  player.setAttribute(Common.VARPS_ATTRIBUTE, { [baseVar]: 15 << startBit, 3077: -1 });
+  Common.restore({ player });
+  assert.equal(s.getVarbit(9950), 0);
+  assert.equal(s.getVarbit(12393), 0);
+});
+
+test("Last-destination flies to the Hunter Guild without rewriting the destination", async t => {
+  const f = await map(t);
+  await send(f, { type: "interface_close" });
+  f.s.sendVarbit(9950, 4);
+  f.packets.length = 0;
+  const bird = f.npcs[0];
+  const clickType = bird.getCurrentDefinition(f.player).getActions().indexOf("Last-destination") + 1;
+  assert.equal(clickType, 3);
+  f.start = f.tick;
+  await send(f, { type: "npc_option", index: bird.getIndex(), clickType });
+  for (let i = 0; i < 4 && !f.s.getSubInterfaceAt(FADE); i++) h.tick(f);
+  f.start = f.tick;
+  assert.deepEqual(ticksOf(f, encodeSound(8501, { loops: 3, delay: 55 })), [0]);
+  h.tick(f);
+  assert.equal(f.s.getVarbit(12393), 1);
+  assert.equal(f.s.getVarbit(6719), 2);
+  h.ticks(f, 3);
+  assert.deepEqual(at(f), [1585, 3053]);
+  h.tick(f);
+  assert.equal(f.s.getVarbit(12393), 0);
+  assert.equal(f.s.getVarbit(6719), 0);
+  assert.deepEqual(ticksOf(f, blank), [0, 5]);
+  h.ticks(f, 2);
+  assert.equal(f.s.getSubInterfaceAt(FADE), undefined);
+  assert.deepEqual(ticksOf(f, encodeVarbit(9950, 4)), []);
+  assert.equal(f.calls.filter(c => c.name === "sendVarbit" && c.args[0] === 9950).length, 1);
 });

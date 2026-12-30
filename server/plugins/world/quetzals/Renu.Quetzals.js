@@ -121,7 +121,7 @@ function flightDisplay(player, fromMap) {
  * one carries on with Regulus on landing.
  */
 function fly(player, site, { recordDestination = true, onLand } = {}) {
-  if (flights.has(player) || !player.isRegistered() || player.isLoggingOut?.() || taken(player) || player.getForceMovement?.()) return;
+  if (flights.has(player) || !player.isRegistered() || player.isLeavingWorld?.() || taken(player) || Common.forced(player)) return;
   const { Task, TaskManager, Location } = Common.core;
   const sender = player.getPacketSender(), movement = player.getMovementQueue();
   const fromMap = !!Boarding.mapFor(player);
@@ -148,7 +148,7 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
   const flight = new (class extends Task {
     constructor() { super(1, player, false); }
     execute() {
-      if (!player.isRegistered() || player.isLoggingOut?.() || taken(player) || player.getForceMovement?.()
+      if (!player.isRegistered() || player.isLeavingWorld?.() || taken(player) || Common.forced(player)
           || (!released && generation !== movement.getBlockMovementGeneration?.() && movement.isMovementBlocked())
           || starts !== player.getTeleportStarts?.() || serial !== player.getTeleportSerial?.()
           || !isThere(player, { from: at })) return this.stop();
@@ -194,7 +194,7 @@ function chooseSite(event) {
   const site = Common.clickedSite(event, MENU);
   if (site === undefined) return;
   const { player } = event, map = Boarding.mapFor(player);
-  if (!map) return;
+  if (!map || map.whistle) return;
   if (map.mount && "clickedMount" in event && event.clickedMount !== map.mount) return;
   if (!map.current() || !maySetOff(player, { from: map.at, menu: Common.menu(MENU).group })) {
     Boarding.close(player);
@@ -216,7 +216,7 @@ function travelToLastDestination({ player }) {
     openMap({ player });
     return true;
   }
-  fly(player, site);
+  fly(player, site, { recordDestination: false });
   return true;
 }
 
@@ -252,13 +252,22 @@ function pet({ player, npc }) {
   };
   petting.add(player);
   const aligned = distance === 0;
+  let releaseBusy;
+  function acquireBusy() {
+    const sender = player.getPacketSender();
+    Common.busy(player, true);
+    const write = sender.getBusyWrites?.();
+    releaseBusy = () => {
+      if (sender.getBusyWrites?.() === write) Common.busy(player, false);
+    };
+  }
   if (aligned) headpat();
-  else Common.busy(player, true);
-  const steps = aligned ? { 1: () => Common.busy(player, true) } : { [PET_ANIMATE_TICKS]: headpat };
-  steps[(aligned ? 0 : PET_ANIMATE_TICKS) + PET_HOLD_TICKS] = () => Common.busy(player, false);
+  else acquireBusy();
+  const steps = aligned ? { 1: acquireBusy } : { [PET_ANIMATE_TICKS]: headpat };
+  steps[(aligned ? 0 : PET_ANIMATE_TICKS) + PET_HOLD_TICKS] = () => releaseBusy?.();
   Common.timeline(player, steps, {
     initialStep: aligned ? undefined : tile,
-    onCancel: () => Common.busy(player, false),
+    onCancel: () => releaseBusy?.(),
     onEnd: () => petting.delete(player),
   });
   return true;

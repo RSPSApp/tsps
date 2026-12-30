@@ -126,6 +126,12 @@ function createPlayer({ at = new Location(1584, 3053, 0), items = [], varbits = 
     getItems: () => slots,
     getAmount: amountOf,
     contains: (id) => amountOf(id) > 0,
+    deletedItem: (item, slot) => {
+      const held = slots[slot];
+      assert.equal(held.getId(), item.getId());
+      held.setAmount(held.getAmount() - item.getAmount());
+      if (!held.getAmount()) held.setId(-1);
+    },
     delete: (id, amount) => {
       for (let i = 0; i < slots.length && amount > 0; i++) {
         const item = slots[i];
@@ -156,7 +162,7 @@ function createPlayer({ at = new Location(1584, 3053, 0), items = [], varbits = 
       return sender.mount = { uid, groupId: id };
     },
     getSubInterfaceAt: uid => sender.mount?.uid === uid ? sender.mount : null,
-    closeSubInterfaceMount: mount => { if (sender.mount === mount) sender.mount = null; },
+    closeSubInterfaceMount: mount => { if (sender.mount === mount) { sent.closed.push(mount.uid); sender.mount = null; } },
     sendSubInterface: (uid, id, type, options) => { sent.subs.push({ uid, id, type, options }); return sender; },
     closeSubInterface: (uid) => { sent.closed.push(uid); return sender; },
     sendInterfaceFlagsRange: (uid, from, to, flags) => { sent.flags.push([uid, from, to, flags]); return sender; },

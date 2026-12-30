@@ -36,7 +36,10 @@ const DONE_LINE = "Thanks for all the food, I'll be glad to give you a whistle w
 const BOUGHT_LINE = "Here you go, one Perfected quetzal whistle with unlimited charges.";
 
 const isPitri = (definition) => definition?.getName?.() === PITRI;
-const fed = (player) => Math.max(0, Number(player.getAttribute(FED_ATTRIBUTE)) || 0);
+function fed(player) {
+  const amount = player.getAttribute(FED_ATTRIBUTE);
+  return Number.isInteger(amount) && amount >= 0 && amount <= NEEDED ? amount : 0;
+}
 const remaining = (player) => Math.max(0, NEEDED - fed(player));
 const received = (player) => player.getAttribute(RECEIVED_ATTRIBUTE) === true;
 const perfectedSlot = (player) => player.getInventory().getItems().findIndex((item) => item?.getId?.() === Common.obj(PERFECTED));
@@ -56,6 +59,7 @@ function meatForms() {
 
 /** Takes meat until the 10,000 are in (a last piece may go over); true when any was taken. */
 function feed(player) {
+  if (player.isLeavingWorld?.()) return false;
   const inventory = player.getInventory();
   let left = remaining(player);
   let given = 0;
@@ -81,6 +85,7 @@ function countCharging(player, charges) {
 
 /** The perfected whistle becomes the imbued one in its slot (the first one is free). */
 function upgrade(player) {
+  if (player.isLeavingWorld?.()) return;
   if (received(player) || remaining(player) > 0) return;
   const slot = perfectedSlot(player);
   if (slot < 0) return;
@@ -149,6 +154,7 @@ function line(request) {
 
 /** 50,000 coins for another imbued whistle, checked again as the line shows. */
 function buy(player) {
+  if (player.isLeavingWorld?.()) return;
   const inventory = player.getInventory();
   const { COINS } = Common.core.ItemIdentifiers;
   const whistle = new Common.core.Item(Common.obj(IMBUED), 1);

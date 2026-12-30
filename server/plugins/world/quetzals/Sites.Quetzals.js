@@ -10,6 +10,7 @@
  * Without the materials: the mesbox rsprox 238/1205 captured. Before the quest, and once built:
  * the transcript's lines.
  */
+const Boarding = require("./Boarding.Quetzals");
 const Common = require("./Common.Quetzals");
 
 const LOC_PREFIX = "quetzal_landing_site_";
@@ -58,7 +59,7 @@ function appearance(player) {
 function build(event) {
   const { player } = event;
   const site = siteOf(event);
-  if (!site || site.autoUnlocked || building.has(player)) return true;
+  if (!site || site.autoUnlocked || building.has(player) || player.isLeavingWorld?.() || player.getMovementQueue().isMovementBlocked?.()) return true;
   if (!Common.questComplete(player, TWILIGHTS_PROMISE)) {
     Common.box(player, Common.message("buildNotReady"));
     return true;
@@ -68,17 +69,37 @@ function build(event) {
     Common.box(player, Common.message("buildNeeds"));
     return true;
   }
+  // An equal replacement in the same slot is not the material offered at Build.
+  const slots = player.getInventory().getItems();
+  const selected = [];
+  for (const { id, amount } of materials()) {
+    let left = amount;
+    for (const [slot, item] of slots.entries()) {
+      if (item?.getId() !== id) continue;
+      const take = Math.min(left, item.getAmount());
+      selected.push({ slot, item, id, take });
+      left -= take;
+      if (!left) break;
+    }
+  }
+  const here = Boarding.checkpoint(player);
+  function valid() {
+    const now = player.getInventory().getItems();
+    return here() && selected.every(({ slot, item, id, take }) =>
+      now[slot] === item && item.getId() === id && item.getAmount() >= take);
+  }
+  if (!valid()) return true;
   building.add(player);
   Common.timeline(player, {
-    [Common.data.landingSite.ticks]: () => finish(player, site),
-  }, { onEnd: () => building.delete(player) });
+    [Common.data.landingSite.ticks]: () => finish(player, site, selected),
+  }, { valid, onEnd: () => building.delete(player) });
   return true;
 }
 
-function finish(player, site) {
-  if (Common.siteBuilt(player, site) || !hasMaterials(player)) return;
+function finish(player, site, selected) {
+  if (!Common.questComplete(player, TWILIGHTS_PROMISE) || Common.siteBuilt(player, site) || !hasMaterials(player)) return;
   const inventory = player.getInventory();
-  for (const { id, amount } of materials()) inventory.delete(id, amount);
+  for (const { slot, id, take } of selected) inventory.deletedItem(new Common.core.Item(id, take), slot, false);
   inventory.refreshItems?.();
   Common.markBuilt(player, site);
   // `quetzals:site-built` { player, site, all }: all is every site that has to be built now built ("Build all").

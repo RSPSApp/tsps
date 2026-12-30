@@ -3,6 +3,7 @@
  * plugins/world/data/quetzals.json with its gameval names resolved, the quetzal varps (saved as
  * one snapshot and sent again on login), which sites a player can fly to, fades and timers.
  */
+const { taken } = require("../Landing");
 const fs = require("fs");
 const path = require("path");
 
@@ -131,10 +132,17 @@ function setVarbits(player, values) {
 function restore({ player }) {
   if (!player) return;
   const snapshot = player.getAttribute(VARPS_ATTRIBUTE);
-  if (!snapshot || typeof snapshot !== "object") return;
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return;
   const sender = player.getPacketSender();
-  for (const [id, value] of Object.entries(snapshot)) {
-    if (Number.isInteger(value)) sender.sendConfig(Number(id), value);
+  const { baseVar, startBit, endBit } = core.CacheDefinitions.getVarbit(varbitId(LAST_DESTINATION));
+  const mask = (1 << (endBit - startBit + 1)) - 1;
+  for (const name of PERSISTED_VARPS) {
+    const id = core.CacheDefinitions.getVarpId(name);
+    let value = snapshot[id];
+    if (id == null || !Number.isInteger(value) || (value | 0) !== value) continue;
+    // Clear an unknown destination before sending the packed word, preserving its other fields.
+    if (id === baseVar && !siteById((value >>> startBit) & mask)) value &= ~(mask << startBit);
+    sender.sendConfig(id, value);
   }
   for (const name of PERSISTED_VARBITS) {
     const id = varbitId(name);
@@ -169,7 +177,7 @@ function renuUnlocked(player) {
 
 function fade(player, out, cycles) {
   const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
-  player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
 function minimap(player, off) {
@@ -201,7 +209,11 @@ function later(player, ticks, action) {
 }
 
 /** Each player's running timeline. Only it may hold or release the player's movement. */
-const timelines = new WeakMap();
+const timelines = new Map();
+
+function forced(player) {
+  return player.getForceMovement?.() || player.getUpdateFlag?.().flagged?.(core.Flag.FORCED_MOVEMENT);
+}
 
 function tileOf(player) {
   const location = player.getLocation();
@@ -215,11 +227,17 @@ function tileOf(player) {
  * then undoes what it holds, but only while it is still the player's timeline. `onEnd` runs
  * however it ends.
  */
-function timeline(player, steps, { onEnd, onCancel, initialStep } = {}) {
+function timeline(player, steps, { onEnd, onCancel, initialStep, valid } = {}) {
   const { Task, TaskManager } = core;
   const last = Math.max(...Object.keys(steps).map(Number));
   const movement = player.getMovementQueue();
-  let anchor = tileOf(player);
+  let anchor = tileOf(player), serial = player.getTeleportSerial?.();
+  const starts = player.getTeleportStarts?.();
+  let generation, held = true;
+  function release() {
+    if (held && generation === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
+    held = false;
+  }
   let expected = initialStep && [initialStep.getX(), initialStep.getY(), initialStep.getZ()];
   let tick = 0;
   const task = new (class extends Task {
@@ -230,8 +248,11 @@ function timeline(player, steps, { onEnd, onCancel, initialStep } = {}) {
     }
 
     execute() {
-      if (timelines.get(player) !== this || !player.isRegistered()) {
-        this.stop();
+      if (timelines.get(player) !== this || !player.isRegistered() || player.isLeavingWorld?.()
+          || taken(player) || forced(player) || starts !== player.getTeleportStarts?.()
+          || serial !== player.getTeleportSerial?.() || (held && generation !== movement.getBlockMovementGeneration?.())
+          || (valid && !valid())) {
+        this.cancel();
         return;
       }
       const current = tileOf(player);
@@ -244,8 +265,9 @@ function timeline(player, steps, { onEnd, onCancel, initialStep } = {}) {
       }
       if (stepped) expected = null;
       tick++;
-      steps[tick]?.();
+      steps[tick]?.(release);
       anchor = tileOf(player);
+      serial = player.getTeleportSerial?.();
       if (tick >= last) this.stop();
     }
 
@@ -260,7 +282,7 @@ function timeline(player, steps, { onEnd, onCancel, initialStep } = {}) {
         if (timelines.get(player) === this) {
           timelines.delete(player);
           if (expected) movement.reset();
-          movement.setBlockMovement(false);
+          release();
           if (this.cancelled) onCancel?.();
         }
         onEnd?.();
@@ -272,11 +294,16 @@ function timeline(player, steps, { onEnd, onCancel, initialStep } = {}) {
   timelines.set(player, task);
   previous?.stop();
   movement.setBlockMovement(true).reset();
+  generation = movement.getBlockMovementGeneration?.();
   if (expected) movement.stepWhileHeld(expected[0] - anchor[0], expected[1] - anchor[1]);
   TaskManager.submit(task);
 }
 
 /** Ends the player's running timeline, as a death does (onPlayerDeath, before the respawn). */
+function shutdown() {
+  for (const task of timelines.values()) task.cancel();
+}
+
 function endTimeline({ player }) {
   timelines.get(player)?.cancel();
 }
@@ -337,8 +364,8 @@ function questComplete(player, key) {
 }
 
 module.exports = {
-  init, varbitId, varbit, varp, obj, landingSites, siteById, save, setVarbits, setVarbit, restore,
-  siteBuilt, markBuilt, siteUsable, renuUnlocked, fade, minimap, busy, later, timeline, endTimeline, box, message,
+  init, forced, varbitId, varbit, varp, obj, landingSites, siteById, save, setVarbits, setVarbit, restore,
+  siteBuilt, markBuilt, siteUsable, renuUnlocked, fade, minimap, busy, later, timeline, endTimeline, shutdown, box, message,
   questComplete, menu, openMenu, clickedSite, closeMenu,
   VARPS_ATTRIBUTE, SITE_VARBITS, BASE_APPEARANCE, LAST_DESTINATION, MAIN_MODAL, OVERLAY_ATMOSPHERE_UID,
   VARLAMORE_VISITED, FIRST_TRIP_STATE,

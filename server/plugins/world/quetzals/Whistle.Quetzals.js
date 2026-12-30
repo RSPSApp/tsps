@@ -17,6 +17,8 @@
  */
 const Common = require("./Common.Quetzals");
 
+const Boarding = require("./Boarding.Quetzals");
+const { sceneLayers } = require("../AtmosphereOverlay");
 const MENU = "quetzalwhistle_menu";
 const CHARGES_ATTRIBUTE = "quetzals:whistle-charges";
 const DEFAULT_TP_VARBIT = "settings_quetzalwhistle_default_tp";
@@ -32,8 +34,7 @@ const FADE_OUT_CYCLES = 15;
 const FADE_IN_CYCLES = 50;
 
 const flights = new WeakSet();
-/** The whistle each player is choosing a site for. */
-const signalling = new WeakMap();
+const MINIMAP_OFF = 2;
 
 /** The whistle tiers by item id: { id, obj, tier, charges }. */
 function whistles() {
@@ -46,14 +47,18 @@ function whistleOf(itemId) {
 
 function chargesOf(player, whistle) {
   if (whistle.charges == null) return Infinity;
-  const charges = Number(player.getAttribute(CHARGES_ATTRIBUTE)?.[whistle.tier] ?? 0);
-  return Number.isFinite(charges) ? charges : 0;
+  const charges = player.getAttribute(CHARGES_ATTRIBUTE)?.[whistle.tier];
+  return Number.isInteger(charges) && charges >= 0 && charges <= whistle.charges ? charges : 0;
 }
 
 function setCharges(player, whistle, charges) {
   if (whistle.charges == null) return;
-  const stored = { ...(player.getAttribute(CHARGES_ATTRIBUTE) ?? {}) };
-  stored[whistle.tier] = Number.isFinite(charges) ? Math.max(0, Math.min(whistle.charges, charges)) : 0;
+  const stored = {};
+  for (const tier of whistles()) {
+    const current = chargesOf(player, tier);
+    if (tier.charges != null && current) stored[tier.tier] = current;
+  }
+  stored[whistle.tier] = Number.isInteger(charges) ? Math.max(0, Math.min(whistle.charges, charges)) : 0;
   player.setAttribute(CHARGES_ATTRIBUTE, stored);
 }
 
@@ -81,18 +86,27 @@ function charged(player, whistle) {
   return false;
 }
 
+function carriedWhistle({ player, itemId, slot }) {
+  if (player.isLeavingWorld?.() || player.getMovementQueue().isMovementBlocked?.()) return null;
+  const whistle = whistleOf(itemId);
+  const items = player.getInventory().getItems();
+  const index = slot ?? items.findIndex(item => item?.getId() === itemId);
+  const item = items[index];
+  if (!whistle || item?.getId() !== itemId) return null;
+  return { ...whistle, carried: () => player.getInventory().getItems()[index] === item
+    && item.getId() === itemId && item.getAmount() > 0 };
+}
+
 function signal(event) {
   const { player } = event;
-  const whistle = whistleOf(event.itemId);
+  const whistle = carriedWhistle(event);
   if (!whistle || flights.has(player) || tooDeep(player) || !charged(player, whistle)) return true;
   if (Common.varbit(player, DEFAULT_TP_VARBIT) === 1) {
     const guild = Common.siteById(HUNTER_GUILD_SITE);
     if (guild && mayTeleport(player, guild)) confirmFlight(player, whistle, guild);
     return true;
   }
-  signalling.set(player, whistle);
-  Common.busy(player, true);
-  Common.openMenu(player, MENU);
+  Boarding.open({ player }, whistle);
   return true;
 }
 
@@ -104,7 +118,7 @@ function check(event) {
 
 function lastDestination(event) {
   const { player } = event;
-  const whistle = whistleOf(event.itemId);
+  const whistle = carriedWhistle(event);
   if (!whistle || flights.has(player) || !charged(player, whistle)) return true;
   const site = Common.siteById(Common.varbit(player, Common.LAST_DESTINATION));
   if (!Common.siteUsable(player, site)) return signal(event);
@@ -116,77 +130,86 @@ function chooseSite(event) {
   const site = Common.clickedSite(event, MENU);
   if (site === undefined) return;
   const { player } = event;
-  const whistle = signalling.get(player);
-  if (!site || !whistle || flights.has(player) || !Common.siteUsable(player, site)) return;
-  if (!player.getInventory().contains(whistle.id) || !charged(player, whistle)) return;
-  Common.closeMenu(player);
-  if (!mayTeleport(player, site)) {
-    Common.busy(player, false);
-    return;
-  }
-  confirmFlight(player, whistle, site);
+  const map = Boarding.mapFor(player);
+  if (!map?.whistle || (map.mount && "clickedMount" in event && event.clickedMount !== map.mount)) return;
+  if (!map.current()) return Boarding.close(player);
+  if (!Common.siteUsable(player, site) || flights.has(player)) return;
+  const { whistle } = map;
+  const release = Boarding.close(player, true);
+  if (charged(player, whistle) && mayTeleport(player, site)) confirmFlight(player, whistle, site, release);
+  else release?.();
 }
 
 /** The flight once content has had its say (TeleportHandler.confirm: the boat-at-sea warning). */
-function confirmFlight(player, whistle, site) {
+function confirmFlight(player, whistle, site, release) {
   const at = new Common.core.Location(site.x, site.y, site.z);
-  Common.core.TeleportHandler.confirm(player, at, () => fly(player, whistle, site), WILDERNESS_LIMIT,
-    { item: whistle.id, refused: () => Common.busy(player, false) });
+  const here = Boarding.checkpoint(player, false, true);
+  Common.core.TeleportHandler.confirm(player, at, () => {
+    if (!here() || !whistle.carried() || !charged(player, whistle) || !Common.siteUsable(player, site)) return;
+    fly(player, whistle, site, release);
+    release = null;
+  }, WILDERNESS_LIMIT, { item: whistle.id });
+  // A deferred boat warning owns its own interface until the player answers.
+  release?.();
+  release = null;
 }
 
 /** The captured whistle flight; the charge goes as the player lands. */
-function fly(player, whistle, site) {
+function fly(player, whistle, site, release) {
   if (flights.has(player)) return;
   flights.add(player);
-  signalling.delete(player);
+
   const { core } = Common;
   const sender = player.getPacketSender();
-  if (player.getInterfaceId() === Common.menu(MENU).group) Common.closeMenu(player);
-  Common.busy(player, true);
+  const releaseBusy = release ?? Boarding.keepBusy(player);
   const seq = core.CacheDefinitions.getSeqId(WHISTLE_SEQ);
   const spotanim = core.CacheDefinitions.getSpotanimId(WHISTLE_SPOTANIM);
   if (seq != null) player.performAnimation(new core.Animation(seq));
   if (spotanim != null) player.performGraphic(new core.Graphic(spotanim));
-  let faded = false;
+  const layers = sceneLayers(player);
+  const here = Boarding.checkpoint(player);
+  let landed = false, minimapWrite = null, released = false;
+  function restoreMap() {
+    if (minimapWrite !== null && minimapWrite === sender.getMinimapStateWrites?.()
+        && Common.varbit(player, "minimap_state") === MINIMAP_OFF) Common.minimap(player, false);
+    minimapWrite = null;
+  }
   Common.timeline(player, {
     [FADE_OUT_TICKS]: () => {
-      faded = true;
-      Common.minimap(player, true);
-      Common.fade(player, true, FADE_OUT_CYCLES);
+      if (!Common.varbit(player, "minimap_state")) {
+        Common.minimap(player, true);
+        minimapWrite = sender.getMinimapStateWrites?.();
+      }
+      layers.darken(() => Common.fade(player, true, FADE_OUT_CYCLES));
     },
     [LAND_TICKS]: () => {
-      Common.minimap(player, false);
+      restoreMap();
       // Content may keep the charge ("quetzals:whistle-charge" { player, itemId, kept }, a league relic).
       const charge = { player, itemId: whistle.id, kept: false };
       Common.api?.emitCustomEvent("quetzals:whistle-charge", charge);
+      if (player.isLeavingWorld?.() || !whistle.carried() || !charged(player, whistle)) return Common.endTimeline({ player });
+      landed = true;
       if (!charge.kept) setCharges(player, whistle, chargesOf(player, whistle) - 1);
       player.moveTo(new core.Location(site.x, site.y, site.z));
     },
-    [ARRIVE_TICKS]: () => {
+    [ARRIVE_TICKS]: release => {
       if (whistle.charges != null) tellCharges(player, whistle);
       Common.setVarbits(player, { [Common.LAST_DESTINATION]: site.id });
-      Common.busy(player, false);
-      player.getMovementQueue().setBlockMovement(false);
-      Common.fade(player, false, FADE_IN_CYCLES);
+      release();
+      released = true;
+      releaseBusy?.();
+      layers.lift(() => Common.fade(player, false, FADE_IN_CYCLES), false);
     },
-    [CLOSE_OVERLAY_TICKS]: () => sender.closeSubInterface(Common.OVERLAY_ATMOSPHERE_UID),
+    [CLOSE_OVERLAY_TICKS]: layers.close,
   }, {
-    // Ended before landing (a death, another move): no charge goes, and the flight lets go.
-    onCancel: () => {
-      Common.busy(player, false);
-      if (!faded) return;
-      Common.minimap(player, false);
-      sender.closeSubInterface(Common.OVERLAY_ATMOSPHERE_UID);
+    valid: () => landed || (here() && whistle.carried() && chargesOf(player, whistle) > 0 && Common.siteUsable(player, site)),
+    onEnd() {
+      flights.delete(player);
+      restoreMap();
+      if (!released) releaseBusy?.();
+      layers.close();
     },
-    onEnd: () => flights.delete(player),
   });
-}
-
-function menuClosed({ player, interfaceId }) {
-  if (interfaceId !== Common.menu(MENU).group) return;
-  player.setInterfaceId(-1);
-  signalling.delete(player);
-  if (!flights.has(player)) Common.busy(player, false);
 }
 
 /** The blueprints by item id, with their logs, the whistle they upgrade and the one they make. */
@@ -208,7 +231,7 @@ function article(name) {
 function craft(event) {
   const { player } = event;
   const blueprint = blueprintOf(event.itemId);
-  if (!blueprint) return true;
+  if (!blueprint || player.isLeavingWorld?.()) return true;
   const inventory = player.getInventory();
   const [knife, logs] = [Common.obj("knife"), Common.obj(blueprint.logs)];
   if (!inventory.contains(knife) || !inventory.contains(logs)) {
@@ -243,7 +266,6 @@ function attach(api) {
   for (const { name } of Common.data.whistles) api.onItemAction(name, { Signal: signal, Check: check, "Last-destination": lastDestination });
   for (const { name } of Common.data.blueprints) api.onItemAction(name, { Check: checkBlueprint, Craft: craft });
   api.onInterfaceActionClick(chooseSite);
-  api.onCustomEvent("interface:closed", menuClosed);
 }
 
 module.exports = {

@@ -18,17 +18,18 @@ const LAST_POUR = 3;
 
 const held = ({ read }, id) => read.getInventory().find((item) => item.id === id);
 
-/** What is wrong and since when, by what the player is shown or a teammate says; null when it is mended or over. */
+/** What is wrong and since when, by what the game shows the player or a raider says aloud (in the tombs only the party is in view); null when it is mended or over. */
 function trouble({ read, room, known, me, players, tick }) {
-  for (const line of read.getChat({ limit: LINES })) {
+  for (const line of read.getChat({ types: ["game", "typed", "public"], limit: LINES })) {
     if (line.serial <= (known.heard ?? -1) || line.tick < known.since) continue;
     known.heard = line.serial;
     const text = plain(line.text);
-    const seen = !line.from && room.hazards.find(({ shown }) => text.includes(shown));
-    const told = room.hazards.find(({ says }) => text === says);
+    const aloud = line.type === "public";
+    const seen = !aloud && room.hazards.find(({ shown }) => text.includes(shown));
+    const told = aloud && players.some(({ name }) => name === line.from) && room.hazards.find(({ says }) => text === says);
     if (seen) known.trouble = { ...seen, tick: line.tick, mine: true, tell: true };
-    else if (told && line.from && line.from !== me.name && !(known.trouble && tick - known.trouble.tick < room.judged)) known.trouble = { ...told, tick: line.tick, mine: false, by: line.from };
-    else if (!line.from && known.trouble && [known.trouble.mended, known.trouble.repeat].some((words) => words && text.includes(words))) known.trouble.done = true;
+    else if (told && !(known.trouble && tick - known.trouble.tick < room.judged)) known.trouble = { ...told, tick: line.tick, mine: false, by: line.from };
+    else if (!aloud && known.trouble && [known.trouble.mended, known.trouble.repeat].some((words) => words && text.includes(words))) known.trouble.done = true;
   }
   const now = known.trouble;
   if (!now || now.done || tick - now.tick >= room.judged) return null;

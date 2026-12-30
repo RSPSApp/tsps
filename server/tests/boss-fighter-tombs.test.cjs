@@ -8,6 +8,7 @@ const Apmeken = require("../plugins/bots/bot-scripts/boss-fighter/tombs/Apmeken.
 const BaBa = require("../plugins/bots/bot-scripts/boss-fighter/tombs/BaBa.BotScripts");
 const Het = require("../plugins/bots/bot-scripts/boss-fighter/tombs/Het.BotScripts");
 const Scabaras = require("../plugins/bots/bot-scripts/boss-fighter/tombs/Scabaras.BotScripts");
+const Volleys = require("../plugins/bots/bot-scripts/boss-fighter/tombs/Volleys.BotScripts");
 
 let core;
 let rooms;
@@ -112,11 +113,17 @@ test("cover from Ba-Ba's rock is beside a body, never at its corner", () => {
 
 test("a fault in Apmeken's room is known by what the seer is shown or says, until it is mended or judged", () => {
   const chat = [];
-  const say = (tick, text, from = "") => chat.push({ serial: chat.length, tick, text, from });
+  const say = (tick, text, from = "", type = from ? "public" : "game") => chat.push({ serial: chat.length, tick, text, from, type });
   const known = { since: 0 };
-  const stage = (tick) => ({ read: { getChat: () => chat }, room: rooms.apmeken, known, me: { name: "One" }, players: [{ name: "Two" }], tick });
+  const stage = (tick) => ({ read: { getChat: ({ types }) => chat.filter(({ type }) => types.includes(type)) }, room: rooms.apmeken, known, me: { name: "One" }, players: [{ name: "Two" }], tick });
   const { hazards, judged } = rooms.apmeken;
   assert.equal(Apmeken.trouble(stage(1)), null);
+  say(2, hazards[1].says, "Two", "clan");
+  say(2, hazards[1].says, "Two", "private");
+  say(2, hazards[1].says, "Someone");
+  say(2, `You sense ${hazards[1].shown}.`, "Two");
+  say(3, "What a room", "Two");
+  assert.equal(Apmeken.trouble(stage(4)), null, "only a call aloud, by someone of the party");
   say(5, hazards[0].says, "Two");
   assert.deepEqual([Apmeken.trouble(stage(6)).kind, Apmeken.trouble(stage(6)).seer.name], [hazards[0].kind, "Two"]);
   say(8, `<col=229628>${hazards[0].mended} coming from the hole.`);
@@ -192,6 +199,53 @@ test("a member goes in after its leader only when the raid is still without invo
     assert.equal(wentIn, !invoked);
     if (!wentIn) assert.deepEqual([run.status, run.logs.some((line) => line.includes("another mode"))], ["finished", true], run.why);
   }
+});
+
+/** A bot in this room of its own raid, whose client has been there from the start of it. */
+async function inRoom(t, key) {
+  const [Raid, Parties] = content("RaidState", "Parties");
+  const s = await bossScenario(t, { at: BOARD, params: fighter(1) });
+  s.sdk.client.read.getChat();
+  Parties.createParty(s.player);
+  const raid = Raid.begin(s.player);
+  raid.enterRoom(s.player, "MAIN_HALL", { leaderOnly: true });
+  await s.ticks(8);
+  raid.enterRoom(s.player, key, { leaderOnly: false });
+  await s.ticks(8);
+  return { s, raid, room: raid.roomFor(s.player) };
+}
+
+test("Zebak's volleys are prayed against by their own flight", () => {
+  const { volleys } = rooms.zebak;
+  const { VOLLEY_FLIGHT, PROJECTILE } = require("../plugins/minigames/toa/Zebak.TombsOfAmascut");
+  assert.equal(volleys.lands, VOLLEY_FLIGHT.splitTicks + VOLLEY_FLIGHT.hitTicks);
+  const stage = { room: rooms.zebak, known: { volley: "magic" }, tick: 100, projectiles: [{ id: PROJECTILE.RANGED, tick: 99 }] };
+  assert.equal(Volleys.style(stage), "ranged");
+  const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
+  assert.equal(DataServer.bossFight("Tumeken's Warden").tombs.rooms.zebak.volleys.lands, volleys.lands, "and so it is exported");
+});
+
+test("started in the middle of the Wardens' fight it strikes the obelisk, with the start in its chat or long out of it", async (t) => {
+  for (const heard of [true, false]) {
+    const { s, room } = await inRoom(t, "WARDENS_P1");
+    if (heard) room.begin();
+    else room.start();
+    await s.ticks(16);
+    const full = room.obelisk.getHitpoints();
+    await s.runScript("boss_fighter", fighter(1), { maxTicks: 40 });
+    assert.ok(room.obelisk.getHitpoints() < full, `heard: ${heard}`);
+  }
+});
+
+test("started in a room that is won it goes on to the next", async (t) => {
+  const { s, raid, room } = await inRoom(t, "CRONDIS_PUZZLE");
+  room.start();
+  for (const player of raid.players) player.sendMessage(`Challenge started: ${room.challengeName()}.`);
+  await s.ticks(4);
+  room.complete();
+  await s.ticks(20);
+  await s.runScript("boss_fighter", fighter(1), { maxTicks: 150, until: () => raid.roomFor(s.player)?.key === "CRONDIS_BOSS" });
+  assert.equal(raid.roomFor(s.player)?.key, "CRONDIS_BOSS");
 });
 
 /** A raider in the burial chamber with this in their chest, `full` when neither bank nor bag takes any. */

@@ -33,10 +33,10 @@ const goIn = (ctx, boss, fight, lookAfter) => Party.goIn(ctx, boss, { party: bos
 
 const said = (sdk, since, words) => Cues.told(sdk, CHAT_LINES).some((line) => line.tick >= since && plain(line.text).startsWith(words));
 
-/** Whether a room the script was started in had been won before that: of all it has heard of rooms begun and won, the last is this one's win. */
-function wasWon(sdk, { began, won }, { title }) {
-  const last = Cues.told(sdk, CHAT_LINES).findLast(({ text }) => [began, won].some((words) => plain(text).startsWith(words)));
-  return !!last && plain(last.text).startsWith(`${won} ${title}`);
+/** Of a room the script was started in: the tick it was won (`words`: `won`) or begun (`began`) before that, if that is the last the game has said of any room. */
+function wasSo(sdk, { began, won, lost }, words, { title }) {
+  const last = Cues.told(sdk, CHAT_LINES).findLast(({ text }) => [began, won, lost].some((start) => plain(text).startsWith(start)));
+  return last && plain(last.text).startsWith(`${words} ${title}`) ? last.tick : undefined;
 }
 
 /** On to the next room: the first of the party goes when all are here, the others once it has gone. */
@@ -106,7 +106,7 @@ function turn(ctx, boss, skill, fight) {
     return;
   }
   if (read.getVarbit(tombs.slots[read.getVarbit(tombs.mySlot) - 1]) === tombs.dead) return;
-  known.won ||= said(sdk, known.since, `${tombs.won} ${room.title}`) || (known.startedHere && wasWon(sdk, tombs, room));
+  known.won ||= said(sdk, known.since, `${tombs.won} ${room.title}`) || (known.startedHere && wasSo(sdk, tombs, tombs.won, room) !== undefined);
   if (known.won) {
     if (!known.told) log(`Cleared: ${name}`);
     known.told = true;
@@ -120,9 +120,9 @@ function turn(ctx, boss, skill, fight) {
   const raiders = orbs.flatMap((orb, slot) => (orb > 0 && orb !== tombs.dead ? [slot] : []));
   const slot = read.getVarbit(tombs.mySlot) - 1;
   const start = room.sides ? { ...room.start, at: room.sides[Math.max(0, raiders.indexOf(slot)) % room.sides.length] } : room.start;
-  known.began ??= Cues.told(sdk, CHAT_LINES).find((line) => line.tick >= known.since - FADE_TICKS && plain(line.text).startsWith(tombs.began))?.tick;
+  known.began ??= Cues.told(sdk, CHAT_LINES).find((line) => line.tick >= known.since - FADE_TICKS && plain(line.text).startsWith(tombs.began))?.tick ?? (known.startedHere ? wasSo(sdk, tombs, tombs.began, room) : undefined);
   if (Stage.inside(room.floor, me)) {
-    ROOMS[name].turn(Stage.stage(ctx, { ...room, weakens: tombs.weakens, raiders, slot }, known, { skill, fight, safeHitpoints: boss.safeHitpoints }));
+    ROOMS[name].turn(Stage.stage(ctx, { ...room, raiders, slot }, known, { skill, fight, safeHitpoints: boss.safeHitpoints }));
     return;
   }
   // Where each raider says it is ready, nobody has to go first.

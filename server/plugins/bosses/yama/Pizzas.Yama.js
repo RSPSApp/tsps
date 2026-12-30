@@ -1,11 +1,15 @@
 /**
  * Showing pizzas to Yama on his throne (Wiki: Transcript:Yama). He eats half of a full one, on
- * "Yes." or, by the contract, on "No."; a burnt pizza is incinerated. Halves are scorned. The handover is bound to the pizza that
+ * "Yes." or, by the contract, on "No."; a refusal is remembered, and only then does a burnt
+ * pizza get taken and incinerated. Halves are scorned. The handover is bound to the pizza that
  * was offered. The 100-noted-pizzas fight offer and the after-showing variants are not wired.
  */
 const { startTranscript, loadTranscripts } = require("../../quests/QuestRuntime");
 const Common = require("./Common.Yama");
 const Domain = require("./Domain.Yama");
+
+/** Set once the player has said "No." to handing Yama a pizza. */
+const REFUSED_ATTRIBUTE = "yama:pizza-refused";
 
 const PLAIN_SLUG = "using-items-on-yama-plain-pizza";
 /** Unnoted pizzas only: a note is not a pizza he can be handed. */
@@ -23,9 +27,12 @@ const BURNT_PIZZA = 2305;
 const BORROWED = new Map([
   ["using-items-on-yama-meat-pizza", ["Yes.", "No."]],
   ["using-items-on-yama-anchovy-pizza", ["Yes.", "No."]],
+  ["using-items-on-yama-pineapple-pizza", ["No."]],
 ]);
+const PIZZA_PROMPT = "Hand Yama the pizza?";
 const EATS_ACTION = "Yama eats half of the pizza.";
 const INCINERATES_MESSAGE = "Yama begrudgingly takes the pizza and incinerates it.";
+const HISTORY_CONDITION = /has (not )?previously tried to deny Yama a pizza/;
 
 /** The pizza each player has offered in their current talk: { item, id }. */
 const offers = new WeakMap();
@@ -59,6 +66,7 @@ function breakOff(player) {
 }
 
 function attachPizzas(api) {
+  api.persistAttribute(REFUSED_ATTRIBUTE, false);
   api.onItemOnNpc((event) => {
     const { player, itemId, slot } = event;
     const npc = event.target ?? event.npc ?? null;
@@ -72,6 +80,16 @@ function attachPizzas(api) {
     const borrowed = BORROWED.get(variant);
     event.handled = startTranscript(api, player, npcId, "Yama", variant,
       borrowed ? (steps) => borrowPlainOptions(api, steps, borrowed) : null, npc) !== false;
+  });
+  api.onCustomEvent("npc-dialogue:choice", (event) => {
+    if (!isSeatedYama(event?.npcId) || event.prompt !== PIZZA_PROMPT || event.option !== "No.") return;
+    event.player.setAttribute(REFUSED_ATTRIBUTE, true);
+  });
+  api.onNpcDialogueCondition(({ player, text }) => {
+    const match = HISTORY_CONDITION.exec(String(text ?? ""));
+    if (!match) return null;
+    const refused = player.getAttribute(REFUSED_ATTRIBUTE) === true;
+    return match[1] ? !refused : refused;
   });
   api.onCustomEvent("npc-dialogue:action", (event) => {
     if (!event?.player || !isSeatedYama(event.npcId)) return;
@@ -94,4 +112,4 @@ function attachPizzas(api) {
   });
 }
 
-module.exports = { attachPizzas };
+module.exports = { attachPizzas, REFUSED_ATTRIBUTE };

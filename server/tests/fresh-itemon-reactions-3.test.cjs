@@ -109,9 +109,27 @@ test("Yama takes no other pizza when the offered one is gone", async (t) => {
   assert.deepEqual(slots(f), [2289]);
 });
 
-test("a burnt pizza is taken", async (t) => {
+test("declining a pineapple pizza gets the contract's refusal, not the contract talk, and half is eaten", async (t) => {
+  const { f, throne } = await inDomain(t, [2301]);
+  const lines = await show(f, throne, 2301, ["No."]);
+  assert.ok(lines.some((line) => line.includes("Double check the fine print")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("Sign right here")), JSON.stringify(lines));
+  assert.deepEqual(slots(f), [2303]);
+});
+
+test("a burnt pizza is only incinerated after a refusal", async (t) => {
   const { f, throne } = await inDomain(t, [2305]);
-  await show(f, throne, 2305);
+  const first = await show(f, throne, 2305);
+  assert.ok(first.some((line) => line.includes("lackluster cooking") || line.includes("pathetic lack")), JSON.stringify(first));
+  assert.ok(!first.some((line) => line.includes("Do not test me")), JSON.stringify(first));
+  assert.deepEqual(slots(f), [2305]);
+
+  f.player.getDialogueManager().reset();
+  f.player.getInventory().add(new h.core.Item(2289, 1), false);
+  await show(f, throne, 2289, ["No."]);
+  f.player.getDialogueManager().reset();
+  const second = await show(f, throne, 2305);
+  assert.ok(second.some((line) => line.includes("Do not test me")), JSON.stringify(second));
   assert.ok(!slots(f).includes(2305), JSON.stringify(slots(f)));
 });
 

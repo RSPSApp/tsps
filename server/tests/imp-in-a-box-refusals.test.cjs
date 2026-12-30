@@ -39,11 +39,15 @@ async function useOnBox(t, itemId, { at = [3222, 3218, 0], prepare = () => {} } 
   return { banked: p.getInventory().getAmount(itemId) === 0, messages };
 }
 
-test("the Wiki's Stick and Icthlarin's Little Helper unholy symbol are refused", async (t) => {
-  for (const id of [core.ItemIdentifiers.STICK, core.ItemIdentifiers.UNHOLY_SYMBOL_3]) {
-    const { banked, messages } = await useOnBox(t, id);
+test("the Wiki's Stick and Icthlarin's Little Helper unholy symbol are refused, each with its own line", async (t) => {
+  const lines = {
+    [core.ItemIdentifiers.STICK]: "It's a flipping stick; why bother banking that? You humans are crazy sometimes.",
+    [core.ItemIdentifiers.UNHOLY_SYMBOL_3]: "Sorry, I'm not going to risk upsetting someone by bundling random holy symbols I don't recognise into bank vaults.",
+  };
+  for (const [id, line] of Object.entries(lines)) {
+    const { banked, messages } = await useOnBox(t, Number(id));
     assert.equal(banked, false, `item ${id}`);
-    assert.ok(messages.includes('The imp refuses to bank that.'), messages.join(' | '));
+    assert.ok(messages.includes(line), messages.join(' | '));
   }
 });
 
@@ -57,7 +61,7 @@ test('other items of the same names are banked', async (t) => {
 test("the Wiki's Lamp (2528) is refused; a Tombs of Amascut item is refused by the raid's bank rule", async (t) => {
   const lamp = await useOnBox(t, core.ItemIdentifiers.LAMP);
   assert.equal(lamp.banked, false);
-  assert.ok(lamp.messages.includes('The imp refuses to bank that.'), lamp.messages.join(' | '));
+  assert.ok(lamp.messages.includes("I know what lamps like that contain; I'm not touching it. I might get hurt."), lamp.messages.join(' | '));
   const nectar = await useOnBox(t, core.ItemIdentifiers.NECTAR_4_);
   assert.equal(nectar.banked, false, nectar.messages.join(' | '));
 });
@@ -67,12 +71,17 @@ test("the Wiki's kinds are refused: light sources, house drinks, Dorgesh-Kaan Ag
   const obj = (name) => core.CacheDefinitions.getObjId(name);
   const course = [10975, 10983, 10984, 10985, 10986, 10987, 10988, 10989, 10990, 10991, 10992, 10993, 10994];
   for (const id of course) assert.match(core.CacheDefinitions.getItem(id).name, /^(Spanner|Cog|Fuse|Meter|Capacitor|Lever|Powerbox)$/);
-  for (const id of [I.LIT_CANDLE, I.BULLSEYE_LANTERN_3, I.MINING_HELMET, I.GUTHIXIAN_ROOT, I.CUP_OF_TEA_9, I.CHEFS_DELIGHT_3, ...course,
-    I.KETTLE, I.FULL_KETTLE, I.HOT_KETTLE, I.TEA_LEAVES, I.TEAPOT, I.TEAPOT_WITH_LEAVES_3, I.POT_OF_TEA_1__5,
-    I.FIREMAKING_CAPE, I.FIREMAKING_CAPE_T_, I.MAX_CAPE, I.JAR_OF_LIGHT, I.CLUE_COMPASS]) {
+  const byKind = [
+    ...[I.LIT_CANDLE, I.BULLSEYE_LANTERN_3, I.MINING_HELMET, I.JAR_OF_LIGHT, I.FIREMAKING_CAPE, I.FIREMAKING_CAPE_T_, I.MAX_CAPE, I.CLUE_COMPASS].map((id) => [id, "Ow! That's hot! Put it in yer bank yerself!"]),
+    ...[I.CUP_OF_TEA_9, I.CHEFS_DELIGHT_3, I.KETTLE, I.FULL_KETTLE, I.HOT_KETTLE, I.TEA_LEAVES, I.TEAPOT, I.TEAPOT_WITH_LEAVES_3, I.POT_OF_TEA_1__5]
+      .map((id) => [id, "What use would that be in a bank? You'd be better off leaving it in yer house."]),
+    ...[I.GUTHIXIAN_ROOT, ...course]
+      .map((id) => [id, 'The imp refuses to bank that.']),
+  ];
+  for (const [id, line] of byKind) {
     const { banked, messages } = await useOnBox(t, id);
     assert.equal(banked, false, `item ${id}`);
-    assert.ok(messages.includes('The imp refuses to bank that.'), `item ${id}: ${messages.join(' | ')}`);
+    assert.ok(messages.includes(line), `item ${id}: ${messages.join(' | ')}`);
   }
   // Not on the Wiki's Light sources table: unlit lights and the combined max capes.
   for (const id of [I.CANDLE, I.BULLSEYE_LANTERN, I.INFERNAL_MAX_CAPE, obj('blankrune')]) {

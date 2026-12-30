@@ -66,6 +66,12 @@ let runePouchAnswer = null;
 /** The client loot tracker entries content asked for ("loot-tracker:add-npc"). */
 const tracked = [];
 const failures = [];
+/** The real Fremennik Trials name lookup, for a player whose Trials are done. */
+const nameHandlers = new Map();
+require('../plugins/quests/fremenniktrials/Name.FremennikTrials')({
+    core: PluginManager.getCoreApi(), persistAttribute() {}, onNpcDialogueCondition() {},
+    onCustomEvent: (name, handler) => nameHandlers.set(name, handler),
+}, { quest: { isComplete: () => true }, readAttribute: (who, key) => who.getAttribute(key) });
 Thieving.register({
     core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); if (!task.clickMarker) submitted.push(task); } } },
     onCustomEvent: () => {},
@@ -77,6 +83,7 @@ Thieving.register({
     onBeforeObjectInteraction: () => {},
     onItemAction: () => {},
     emitCustomEvent: (name, request) => {
+        nameHandlers.get(name)?.(request);
         if (name === 'thieving:success') log.push(name);
         if (name === 'thieving:failure') failures.push(request);
         if (name === 'loot-tracker:add-npc') tracked.push({ npcId: request.npcId, items: request.items, at: log.length });
@@ -439,6 +446,13 @@ test("the Varlamore and Kastori Master Farmers shout the default catch line; the
     }
     const { next } = attempt(t, { name: 'Master Farmer', npcId: N.MASTER_FARMER, random: 0.99, who: player() });
     assert.equal(next[1], `npc: ${farmer.catchLine}`);
+});
+
+test('a failed Fremennik pickpocket shouts a heritage line with the player\'s Fremennik name', (t) => {
+    // The quest saves the name as a 1-based index into its prefixes and suffixes: 20 is Bar + kal.
+    const who = player({ attributes: { 'quest.fremennik_trials.stage': 2, 'quest.fremennik_trials.name': 20 } });
+    const { next } = attempt(t, { name: 'Borrokar', npcId: 3939, random: 0.99, who });
+    assert.equal(next[1], "npc: Why would you try to steal from me, Barkal?");
 });
 
 test('Master Farmer loot also follows the success message', (t) => {

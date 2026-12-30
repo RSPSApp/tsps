@@ -241,7 +241,7 @@ function noTeleporting(event) {
  */
 function refuseImp(event) {
   if (event.source !== "imp-in-a-box" || !(Raid.raidOf(event.player) || Raid.leaving.has(event.player))) return;
-  event.player.sendMessage("The imp refuses to bank from the Chambers of Xeric.");
+  event.player.sendMessage("Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.");
   event.allow = false;
 }
 

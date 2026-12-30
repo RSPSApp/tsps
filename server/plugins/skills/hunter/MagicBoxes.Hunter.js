@@ -26,6 +26,26 @@ const REFUSED = new Set(["looting bag", "karamjan rum", "bloated toad", "glowing
  * refused by the raid's own can-bank rule, which the imp's deposit goes through.
  */
 const REFUSED_IDS = ["STICK", "UNHOLY_SYMBOL_3", "LAMP"];
+/** The imp's own line for each listed item (Transcript:Imp-in-a-box, attempting-to-bank-unbankable-items). */
+const REFUSED_LINES = {
+  "looting bag": "No way, I can't bank your looting bag.",
+  "bloated toad": "Nope, between me and you, that toad doesn't look stable.",
+  "book of knowledge": "What good is banking that book? Just read it or throw it away!",
+  "glowing fungus": "I'm no expert, but when a mushroom glows that much, I'm guessing it's dangerous. Keep it away from me.",
+  "gnomeball": "I'm not touching a gnomeball; that's a vicious game! I might die!",
+  "karamjan rum": "Don't you know? You can get into trouble for giving alcohol to minors, and I'm pretty small, it has to be said.",
+  "skeletal gorilla bones": "There's something weird about those bones; I ain't touching them.",
+  "ana in a barrel": "Hey, if she wants to use the bank, why can't she use her own two legs? Besides, she's too big.",
+  "plague sample": "Eww, keep that thing away from me; I don't wanna get infected.",
+  "book of arcane knowledge": "Nope, that book's a bit too magical for my likes. If you don't want to carry it, maybe give it to someone else.",
+};
+const REFUSED_ID_LINES = {
+  STICK: "It's a flipping stick; why bother banking that? You humans are crazy sometimes.",
+  UNHOLY_SYMBOL_3: "Sorry, I'm not going to risk upsetting someone by bundling random holy symbols I don't recognise into bank vaults.",
+  LAMP: "I know what lamps like that contain; I'm not touching it. I might get hurt.",
+};
+const LIGHT_LINE = "Ow! That's hot! Put it in yer bank yerself!";
+const HOUSE_LINE = "What use would that be in a bank? You'd be better off leaving it in yer house.";
 
 function isBox(id) {
   const I = H.core.ItemIdentifiers;
@@ -58,7 +78,7 @@ function inVampyrium(player) {
 /** The imp's refusals that do not depend on the item. The lines for combat and Vampyrium are ours. */
 function blocked(player) {
   const { CombatFactory, Wilderness } = H.core;
-  if (H.core.TeleBlock.isBlocked(player)) player.sendMessage("The imp refuses to bank while you are teleblocked.");
+  if (H.core.TeleBlock.isBlocked(player)) player.sendMessage("Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.");
   else if (player.getWildernessLevel() > 30) player.sendMessage("The imp refuses to bank from this deep in the Wilderness.");
   else if (Wilderness.isPvpArea(player.getLocation()) && CombatFactory.inCombat(player)) player.sendMessage("The imp refuses to bank while you are in combat.");
   else if (inVampyrium(player)) player.sendMessage("The imp refuses to bank from Vampyrium.");
@@ -69,11 +89,31 @@ function blocked(player) {
 function refuses(player, itemId) {
   const I = H.core.ItemIdentifiers;
   const name = H.core.ItemDefinition.forId(itemId)?.getName?.()?.toLowerCase();
-  if ([I.MAGIC_BOX, I.IMP_IN_A_BOX_2_, I.IMP_IN_A_BOX_1_, ...REFUSED_IDS.map(key => I[key])].includes(itemId)
-    || REFUSED.has(name) || refusedKind(itemId)) {
-    player.sendMessage(name === "gnomeball" ? "I'm not touching a gnomeball; that's a vicious game! I might die!"
-      : name === "karamjan rum" ? "Don't you know? You can get into trouble for giving alcohol to minors, and I'm pretty small, it has to be said."
-        : "The imp refuses to bank that.");
+  const byId = REFUSED_IDS.find((key) => I[key] === itemId);
+  if (byId) {
+    player.sendMessage(REFUSED_ID_LINES[byId]);
+    return true;
+  }
+  if (REFUSED.has(name)) {
+    player.sendMessage(REFUSED_LINES[name] ?? "The imp refuses to bank that.");
+    return true;
+  }
+  if ([I.MAGIC_BOX, I.IMP_IN_A_BOX_2_, I.IMP_IN_A_BOX_1_].includes(itemId)) {
+    player.sendMessage("The imp refuses to bank that.");
+    return true;
+  }
+  if (Darkness.isLightSource(itemId)) {
+    player.sendMessage(LIGHT_LINE);
+    return true;
+  }
+  const stays = { itemId, stays: false };
+  H.api.emitCustomEvent("construction:stays-in-house", stays);
+  if (stays.stays === true) {
+    player.sendMessage(HOUSE_LINE);
+    return true;
+  }
+  if (refusedKind(itemId)) {
+    player.sendMessage("The imp refuses to bank that.");
     return true;
   }
   return blocked(player);

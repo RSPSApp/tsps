@@ -56,7 +56,8 @@ plugin.register(api);
 Pitch._test.setApi(api);
 // The packet suite exercises the real equipment listener with full player state.
 Pitch._test.setCore({ ...core, EquipPacketListener: {
-  unequipSlots(player, slots) {
+  unequipSlots(player, slots, checkOnly) {
+    if (checkOnly) return true;
     for (const slot of slots) {
       player.getInventory().addItem(player.getEquipment().getItems()[slot]);
       player.getEquipment().setItem(slot, null);
@@ -135,6 +136,7 @@ function fakePlayer({ x = 2390, y = 3488, agility = 1, ranged = 1, items = {}, w
     getTeleportStarts: () => 0,
     getAnimationGeneration: () => animations.length,
     isLeavingWorld: () => false,
+    isRegistered: () => true,
     packets,
     animations,
     getPacketSender: () => sender,
@@ -172,6 +174,9 @@ function baller(x, y, id = core.NpcIdentifiers.GNOME_BALLER) {
     animations: [],
     stuns: [],
     transformations: [],
+    isRegistered: () => true,
+    getAnimationGeneration: () => npc.animations.length,
+    getNpcTransformationId: () => npc.transformations.at(-1) ?? -1,
     setNpcTransformationId: (id) => npc.transformations.push(id),
     getRealId: () => id,
     getLocation: () => new core.Location(x, y, 0),
@@ -824,6 +829,7 @@ test("recovering a stolen match ball moves a worn spare safely into the pack", (
   const p = fakePlayer();
   Pitch.beginGame(p);
   const npc = baller(2390, 3488, core.NpcIdentifiers.GNOME_BALLER).npc;
+  npc.setNpcTransformationId(core.NpcIdentifiers.GNOME_BALLER_2);
   Pitch._test.sessions.get(p).ballHolder = npc;
   p.getEquipment().setItem(WEAPON_SLOT, new core.Item(Pitch.GNOMEBALL, 1));
   Pitch._test.setRandom(() => 0);

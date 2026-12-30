@@ -109,6 +109,8 @@ const BEING_TACKLED_MESSAGE = "That gnome is being tackled.";
 let api;
 let core;
 let ballerHoldingIds;
+let missedForms;
+let downForms;
 let random = Math.random;
 
 /** player -> { goals, won, broughtBall, heldBall, ticks } */
@@ -189,6 +191,7 @@ function clearNpcBall(session) {
   delete session.passTask;
   session.ballHolder?.setNpcTransformationId(-1);
   delete session.ballHolder;
+  delete session.possession;
 }
 
 function sessionFor(player) {
@@ -528,11 +531,59 @@ function checkEquipment({ player }) {
   if (session.pass && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) >= 0) clearNpcBall(session);
 }
 
+// Eight missed lunges across all three teams last six ticks (36efc1fd t1971,
+// 1986; 2371751f t1271, 1309, 1311, 1341, 1347, 1348). The five recovered
+// orange carriers instead stay down for eleven ticks after changing form.
+const stoodUp = new WeakMap();
+function fall(npc, form, ticks, rise) {
+  npc.setNpcTransformationId(form);
+  const animation = npc.getAnimationGeneration();
+  later(ticks, () => {
+    if (!npc.isRegistered() || npc.getNpcTransformationId() !== form) return;
+    npc.setNpcTransformationId(-1);
+    stoodUp.set(npc, core.World.getProcessCycle());
+    if (npc.getAnimationGeneration() === animation) npc.performAnimation(new core.Animation(rise));
+  });
+}
+
+// Keep possession on the carrier until the delayed tackle animation connects.
+// A replacement game, equipment change or new movement owner wins the race.
+function recoverBall(player, session, holder, npc) {
+  const sender = player.getPacketSender();
+  const movement = player.getMovementQueue();
+  const hold = movement.getBlockMovementGeneration();
+  const starts = player.getTeleportStarts();
+  const busy = sender.getBusyWrites();
+  const opens = sender.getInterruptibleInterfaceOpens();
+  const present = staying(player);
+  const weapon = () => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+  const original = weapon();
+  const animation = npc.getAnimationGeneration();
+  const shield = player.getEquipment().getItems()[core.Equipment.SHIELD_SLOT];
+  const ball = holder.possession;
+  later(1, () => {
+    if (sessions.get(player) !== session || holder.ballHolder !== npc || holder.possession !== ball
+      || !npc.isRegistered() || npc.getId() !== ballerHoldingIds.get(npc.getRealId())
+      || npc.getAnimationGeneration() !== animation || !inPitch(npc) || !inPitch(player)
+      || !present() || player.isLeavingWorld() || !player.isRegistered() || player.getForceMovement?.()
+      || player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT) || movement.isMovementBlocked()
+      || movement.getBlockMovementGeneration() !== hold || player.getTeleportStarts() !== starts
+      || sender.getBusyWrites() !== busy || sender.getInterruptibleInterfaceOpens() !== opens
+      || player.getEquipment().getItems()[core.Equipment.SHIELD_SLOT] !== shield
+      || weapon() !== original || isCarryingGameBall(player) || !unequipWeapon(player)) return;
+    clearNpcBall(holder);
+    if (session !== holder) clearNpcBall(session);
+    equipBall(player);
+    fall(npc, downForms.get(npc.getRealId()), 11, 206);
+  });
+}
+
 /** Tackle knocks a baller down; a held ball changes hands, with no XP or score. */
 function tackleBaller(event) {
   const { player, npc } = event;
   if (!npc) return true;
-  if (npc.getTimers().has(core.TimerKey.STUN)) {
+  if (npc.getTimers().has(core.TimerKey.STUN) || npc.getId() === missedForms.get(npc.getRealId())
+    || npc.getId() === downForms.get(npc.getRealId())) {
     player.sendMessage(BEING_TACKLED_MESSAGE);
     return true;
   }
@@ -553,16 +604,12 @@ function tackleBaller(event) {
   const carrierBonus = holderSession !== null
     && (team === core.NpcIdentifiers.GNOME_BALLER || team === core.NpcIdentifiers.GNOME_BALLER_5);
   if (random() < tackleChance(agility, carrierBonus)) {
-    if (holderSession) {
-      if (!unequipWeapon(player)) return true;
-      clearNpcBall(holderSession);
-      if (playerSession !== holderSession) clearNpcBall(playerSession);
-      equipBall(player);
-    }
+    if (holderSession && !unequipWeapon(player, true)) return true;
     player.performAnimation(new core.Animation(PLAYER.TACKLE, 33));
     player.getPacketSender().sendSoundEffect(SOUND.TACKLE, 1, 0);
     npc.performAnimation(new core.Animation(BALLER_DOWN_ANIMATION, 30));
     npc.getTimers().registers(core.TimerKey.STUN, TACKLE_KNOCKOUT_TICKS);
+    if (holderSession) recoverBall(player, playerSession, holderSession, npc);
   } else {
     player.performAnimation(new core.Animation(PLAYER.TACKLE_FAIL, 33));
     player.getPacketSender().sendSoundEffect(SOUND.TACKLE_FAIL, 1, 0);
@@ -584,7 +631,12 @@ function stepToward(npc, target) {
 function ballerTackle(player, ballers) {
   const agility = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
   const baller = ballers[Math.floor(random() * ballers.length)];
-  if (random() >= ballerTackleChance(agility)) return;
+  if (random() >= ballerTackleChance(agility)) {
+    baller.setPositionToFace(null);
+    baller.performAnimation(new core.Animation(207));
+    fall(baller, missedForms.get(baller.getRealId()), 6, 209);
+    return;
+  }
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(BALLER_TACKLE_DAMAGE, core.HitMask.RED)]);
   player.getTimers().registers(core.TimerKey.STUN, BALLER_HIT_STUN_TICKS);
   baller.performAnimation(new core.Animation(BALLER_TACKLE_ANIMATION));
@@ -592,6 +644,7 @@ function ballerTackle(player, ballers) {
   player.getPacketSender().sendSoundEffect(SOUND.TACKLED, 1, 0).sendSoundEffect(SOUND.TACKLED_THUD, 1, 20);
   clearCarriedBall(player);
   sessions.get(player).ballHolder = baller;
+  sessions.get(player).possession = {};
   baller.setNpcTransformationId(ballerHoldingIds.get(baller.getRealId()));
 }
 
@@ -618,6 +671,7 @@ function createPitch() {
         if (!npc || !npc.getHitpoints || npc.getHitpoints() <= 0) return false;
         if (npc.getDefinition?.()?.getName?.() !== BALLER_NAME) return false;
         if (npc.getTimers?.().has?.(core.TimerKey.STUN)) return false;
+        if (npc.getId() !== npc.getRealId() || stoodUp.get(npc) === core.World.getProcessCycle()) return false;
         if (!ballerHoldingIds.has(npc.getRealId()) || sessionHoldingBall(npc)) return false;
         return inPitch(npc);
       });
@@ -706,6 +760,16 @@ function attach(pluginApi) {
     [N.GNOME_BALLER, N.GNOME_BALLER_2],
     [N.GNOME_BALLER_5, N.GNOME_BALLER_6],
     [N.GNOME_BALLER_9, N.GNOME_BALLER_10],
+  ]);
+  missedForms = new Map([
+    [N.GNOME_BALLER, N.GNOME_BALLER_4],
+    [N.GNOME_BALLER_5, N.GNOME_BALLER_8],
+    [N.GNOME_BALLER_9, N.GNOME_BALLER_12],
+  ]);
+  downForms = new Map([
+    [N.GNOME_BALLER, N.GNOME_BALLER_3],
+    [N.GNOME_BALLER_5, N.GNOME_BALLER_7],
+    [N.GNOME_BALLER_9, N.GNOME_BALLER_11],
   ]);
   api.persistAttribute(OWED_BALL_ATTRIBUTE);
   api.registerArea(createPitch());

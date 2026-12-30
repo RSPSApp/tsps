@@ -476,3 +476,15 @@ test("manual worlds refuse deposits but let a smith withdraw", async t => {
   await amount(f, 100);
   assert.deepEqual(assets(f), before);
 });
+
+test("two replies queued on the pot menu cannot confirm destruction on its replacement", async t => {
+  const f = actor(t, "pot");
+  await open(f, "pot");
+  const replies = [2, 1].map(childIndex => ({ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex }));
+  await f.connection.dispatch(replies);
+  f.connection.processTurnPackets();
+  assert.equal(f.state.ores[453], 10);
+  assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
+  await choose(f, 1);
+  assert.deepEqual(f.state.ores, {});
+});

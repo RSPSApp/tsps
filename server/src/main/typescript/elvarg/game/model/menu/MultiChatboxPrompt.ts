@@ -154,6 +154,14 @@ export class MultiChatboxPrompt {
       return false;
     }
 
+    // A callback can open another question on 219 in the same turn. Leave
+    // that question pending when a second reply was queued on the old mount.
+    if (event.clickedMount !== undefined) {
+      const mounts = event.player.getPacketSender().getOpenSubInterfaces();
+      const current = mounts.find(mount => mount.groupId === MultiChatboxPrompt.INTERFACE_ID) ?? null;
+      if (event.clickedMount !== current) return true;
+    }
+
     const optionNumber = typeof event.slot === "number" && Number.isInteger(event.slot)
       ? event.slot
       : event.action;

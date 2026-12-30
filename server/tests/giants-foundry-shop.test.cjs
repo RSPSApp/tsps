@@ -365,3 +365,154 @@ test("malformed mould flags cannot charge for a library unlock", async t => {
     assert.equal(Shared.stateOf(p).vars[entry.mould.varbit], value);
   }
 });
+
+const lastReply = () => ({ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+
+for (const packed of [false, true]) for (const value of [0, 1]) {
+  test(`Talk-to yields to a ${packed ? "packed" : "direct"} busy write of ${value} and can retry`, async t => {
+    const f = smith(t), out = sender(f);
+    await offer(f);
+    await send(f, lastReply());
+    if (packed) {
+      const { startBit } = h.core.CacheDefinitions.getVarbit(12393);
+      out.sendConfig(3077, (out.getVarp(3077) & ~(1 << startBit)) | (value << startBit));
+    } else out.sendVarbit(12393, value);
+    const writes = out.getBusyWrites();
+    h.ticks(f, 2);
+    await send(f, button(22, 26, 2));
+    assert.deepEqual([f.player.getInterfaceId(), busy(f), out.getBusyWrites(), ...assets(f)], [-1, value, writes, 53, 0]);
+    out.sendVarbit(12393, 0);
+    await offer(f);
+    await h.continueLine(f);
+    await send(f, button(22, 26, 2));
+    assert.deepEqual(assets(f), [38, 1]);
+  });
+}
+
+for (const packet of [lastReply(), widget(231, 5)]) {
+  test(`Kovac's queued final ${packet.type} cannot advance a replacement NPC`, async t => {
+    const f = smith(t);
+    await offer(f);
+    await f.connection.dispatch([packet]);
+    sender(f).sendInterfaceRemoval();
+    const chain = new h.core.DialogueChainBuilder();
+    for (const [i, text] of ["First", "Second", "Third"].entries()) chain.add(new h.core.NpcDialogue(i, 7968, text, "Colin"));
+    f.player.getDialogueManager().startDialogues(chain);
+    f.connection.processTurnPackets();
+    assert.equal(h.shown(f).text, "First");
+    await send(f, lastReply());
+    assert.equal(h.shown(f).text, "Second");
+  });
+}
+
+async function requestShop(f, talk) {
+  if (talk) {
+    await offer(f);
+    await h.continueLine(f);
+  } else {
+    await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType: 5 }]);
+    for (let i = 0; i < 12 && f.player.getInterfaceId() < 0; i++) h.tick(f);
+  }
+}
+
+function lock(f) {
+  const pin = require("../plugins/interface/bankpin/Common.BankPin");
+  pin.set(f.player, "settings", 1);
+  pin.set(f.player, "hash", pin.hash(f.player, "1234"));
+  assert.ok(pin.hasPin(f.player) && !pin.isUnlocked(f.player));
+  return pin;
+}
+
+for (const talk of [false, true]) {
+  const route = talk ? "Talk-to" : "Shop";
+  for (const raw of [{ toString: null }, "4", [4], true, -1, 6, 1.25]) {
+    test(`${route} resets invalid saved filter ${JSON.stringify(raw)}`, async t => {
+      const f = smith(t);
+      Shared.stateOf(f.player).vars[13915] = raw;
+      const errors = t.mock.method(console, "error");
+      await requestShop(f, talk);
+      assert.equal(errors.mock.callCount(), 0);
+      assert.equal(f.player.getInterfaceId(), 753);
+      assert.equal(sender(f).getVarbit(13915), 0);
+      assert.equal(Shared.get(f.player, 13915), 0);
+    });
+  }
+
+  test(`${route} respects PIN cancellation, correct entry and an unlocked session`, async t => {
+    const f = smith(t), pin = lock(f);
+    await requestShop(f, talk);
+    assert.equal(f.player.getInterfaceId(), 213);
+    await send(f, button(22, 26, 2));
+    assert.deepEqual(assets(f), [53, 0]);
+    await send(f, { type: "interface_close" });
+    h.ticks(f, 2);
+    assert.equal(f.player.getInterfaceId(), -1);
+    assert.ok(!pin.isUnlocked(f.player));
+    await requestShop(f, talk);
+    assert.equal(f.player.getInterfaceId(), 213);
+    await send(f, { type: "dialogue_amount", amount: 1234 });
+    h.ticks(f, 2);
+    assert.ok(pin.isUnlocked(f.player));
+    assert.equal(f.player.getInterfaceId(), 753);
+    await send(f, { type: "interface_close" });
+    await requestShop(f, talk);
+    assert.equal(f.player.getInterfaceId(), 753);
+    await send(f, button(22, 26, 2));
+    assert.deepEqual(assets(f), [38, 1]);
+  });
+
+  test(`${route} cannot resume a displaced PIN request`, async () => {
+    for (const interrupt of [f => f.player.moveTo(f.player.getLocation().clone()),
+      f => sender(f).sendVarbit(12393, 1), f => sender(f).sendInterface(84),
+      f => f.player.interactionCleared("interface"), () => h.PM.emitServerShutdown({})]) await each(async t => {
+      const f = smith(t);
+      const pin = lock(f);
+      await requestShop(f, talk);
+      assert.equal(f.player.getInterfaceId(), 213);
+      await send(f, { type: "dialogue_amount", amount: 1234 });
+      assert.ok(pin.isUnlocked(f.player));
+      interrupt(f);
+      h.ticks(f, 2);
+      assert.notEqual(f.player.getInterfaceId(), 753);
+    });
+  });
+}
+
+test("reopening keeps filter 4 until the dropdown resets it", async t => {
+  const f = smith(t);
+  await shop(f);
+  await send(f, button(25, 9));
+  assert.equal(sender(f).getVarbit(13915), 4);
+  await send(f, { type: "interface_close" });
+  await shop(f);
+  assert.equal(sender(f).getVarbit(13915), 4);
+  await send(f, button(25, 1));
+  assert.equal(sender(f).getVarbit(13915), 0);
+});
+
+for (const delivered of [0, 2, 5]) {
+  test(`five catalysts with ${delivered} delivered settle only a complete order`, async t => {
+    const f = smith(t), inventory = f.player.getInventory(), api = Shared.api();
+    Shared.setReputation(f.player, 100);
+    await shop(f);
+    await send(f, button(22, 26, 2));
+    assert.deepEqual(assets(f), [85, 1]);
+    const add = inventory.add.bind(inventory), emit = api.emitCustomEvent.bind(api);
+    const events = [], start = f.messages.length;
+    t.mock.method(api, "emitCustomEvent", (name, event, ...args) => {
+      if (event?.player === f.player && (name === "collection-log:obtain" ||
+          (name === "persistence:save" && event.reason === "reward-shop"))) events.push(name);
+      return emit(name, event, ...args);
+    });
+    const attempt = t.mock.method(inventory, "add", item => {
+      if (delivered === 5) return add(item);
+      return delivered ? add(new h.core.Item(27017, delivered)) : inventory;
+    });
+    await send(f, button(22, 26, 3));
+    assert.equal(attempt.mock.callCount(), 1);
+    const complete = delivered === 5;
+    assert.deepEqual(assets(f), complete ? [10, 6] : [85, 1]);
+    assert.deepEqual(events, complete ? ["persistence:save", "collection-log:obtain"] : []);
+    assert.equal(f.messages.slice(start).some(line => line.text === Shop.MESSAGE.ITEM), complete);
+  });
+}

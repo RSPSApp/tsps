@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Giants' Foundry",
-  "note": "2026-12-30, branch fix/giants-foundry-part3-rsprox-parity: Set busy on the tick after Shop, switch from Talk-to on the last Continue and accept clicks only for the current reward shop. Interruption and stale-click checks are server safeguards. Tested in server/tests/giants-foundry-shop.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-30, branch fix/giants-foundry-part3-rsprox-parity: Set busy on the tick after Shop, switch from Talk-to on the last Continue and check the current shop for list, dropdown and Buy actions. Both routes use the Bank PIN guard. Interruption and stale-click checks are server safeguards. Tested in server/tests/giants-foundry-shop.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -14,7 +14,7 @@
             "worldActivity": "normal world 662",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t1172-1174 and t1188-1189: Shop opens 753, runs 6082 before list and dropdown flags, raises busy the following tick and clears it on close."
+              "t1172-1174 and t1188-1189: Shop opens 753, runs 6082 before list and dropdown flags, raises busy the following tick and clears it on close. The filter stays at 4 until the dropdown sets it to 0 at t1178."
             ]
           },
           {

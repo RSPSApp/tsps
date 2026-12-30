@@ -84,6 +84,9 @@ const MAIN = (161 << 16) | 16;
 const BUSY = 12393;
 const SPELLBOOK = 218, EMOTES = 216;
 const shops = new Map();
+const CHATBOX = (162 << 16) | 568;
+const offers = new WeakSet();
+let keypads = new WeakMap();
 
 // A dialogue finishes closing after open_shop. Keep that request only until the
 // Foundry processes this turn, so it cannot open over a replacement window.
@@ -104,11 +107,13 @@ function present(player, shop) {
     && player.getTeleportSerial() === shop.serial && player.getTeleportStarts() === shop.starts
     && shop.tile.equals(player.getLocation()) && Shared.inRoom(shop.tile)
     && player.getInterfaceOpens() === shop.opens && sender.getInterruptibleInterfaceOpens() === shop.windows
-    && !sender.hasInputPrompt() && sender.getChatboxGroupId() < 0 && !player.getDialogueManager().isActive()
+    && sender.getBusyWrites() === shop.writes && !sender.hasInputPrompt()
+    && sender.getChatboxGroupId() < 0 && !player.getDialogueManager().isActive()
     && questComplete(player, Shared.QUEST_KEY);
 }
 
 function retire({ player }) {
+  keypads.delete(player);
   const shop = shops.get(player);
   if (!shop) return;
   shops.delete(player);
@@ -125,6 +130,7 @@ function closed({ player, interfaceId }) {
 }
 
 function shutdown() {
+  keypads = new WeakMap();
   for (const player of shops.keys()) retire({ player });
 }
 
@@ -133,7 +139,7 @@ function current(player) {
   if (!shop || shop.pending) return false;
   const sender = player.getPacketSender();
   if (!present(player, shop) || player.getInterfaceId() !== Shared.INTERFACE.REWARD_SHOP
-      || sender.getSubInterfaceAt(MAIN) !== shop.mount || sender.getBusyWrites() !== shop.writes) {
+      || sender.getSubInterfaceAt(MAIN) !== shop.mount) {
     retire({ player });
     return false;
   }
@@ -146,14 +152,35 @@ function current(player) {
   return true;
 }
 
+// Record only the final shop offer shown in the room. A queued Continue
+// carries this mount even after a different NPC takes over the chatbox.
+function rememberOffer(player) {
+  const sender = player.getPacketSender();
+  if (sender.getChatboxGroupId() !== 231) return;
+  const line = player.getDialogueManager().getCurrent();
+  if (line?.getText?.() !== "Here's what Kovac have."
+      || ![Shared.NPC.KOVAC, Shared.NPC.KOVAC_MULTI].includes(line.getNpcId?.())) return;
+  const mount = sender.getSubInterfaceAt(CHATBOX);
+  if (mount) offers.add(mount);
+}
+
 function tick(player) {
+  rememberOffer(player);
   const shop = shops.get(player);
   if (!shop?.pending) return current(player);
   shops.delete(player);
-  if (present(player, shop) && player.getInterfaceId() < 0) open(player, true);
+  if (present(player, shop) && player.getInterfaceId() < 0) guardedOpen(player, true);
 }
 
-function input({ player, packet }) {
+function input(event) {
+  const { player, packet, clickedMount } = event;
+  const finalReply = (packet.type === "dialogue_continue" && packet.widgetId === ((231 << 16) | 5))
+    || (packet.type === "widget_action" && packet.groupId === 231 && packet.childId === 5);
+  if (finalReply
+      && offers.has(clickedMount) && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX)) {
+    event.handled = true;
+    return;
+  }
   if (!shops.has(player)) return;
   if (["move", "emote", "inventory_action", "dialogue_amount", "dialogue_input", "interface_close"].includes(packet.type)
       || (packet.type === "widget_action" && [SPELLBOOK, EMOTES].includes(packet.groupId))
@@ -171,7 +198,11 @@ function open(player, fromTalk = false) {
   retire({ player });
   const sender = player.getPacketSender();
   const group = Shared.INTERFACE.REWARD_SHOP;
-  Shared.set(player, Shared.VARBIT.SHOP_FILTER, 0);
+  const vars = Shared.stateOf(player).vars;
+  const raw = vars[Shared.VARBIT.SHOP_FILTER];
+  const valid = typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 5;
+  if (!valid) delete vars[Shared.VARBIT.SHOP_FILTER]; // Shared.set converts the previous value to a number.
+  Shared.set(player, Shared.VARBIT.SHOP_FILTER, valid ? raw : 0);
   sender.sendConfig(Shared.VARP.SHOP_SELECTED, 0);
   sender.sendConfig(Shared.VARP.REPUTATION, balance(player));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -3]);
@@ -184,9 +215,26 @@ function open(player, fromTalk = false) {
   sender.sendInterfaceFlagsRange((group << 16) | COMPONENT.DROPDOWN, 0, DROPDOWN_LAST, IF_EVENT_OP1);
 }
 
+function guardedOpen(player, fromTalk) {
+  retire({ player });
+  const pin = { player, feature: "giants-foundry", resume };
+  Shared.api().emitCustomEvent("bank-pin:guard", pin);
+  if (!pin.locked) return open(player, fromTalk);
+
+  // The keypad itself counts as an opening. Its close must leave the same
+  // player, location and generations in place until the PIN callback runs.
+  const keypad = snapshot(player);
+  keypads.set(player, keypad);
+  function resume() {
+    if (keypads.get(player) !== keypad) return;
+    keypads.delete(player);
+    if (player.getInterfaceId() < 0 && present(player, keypad)) open(player, fromTalk);
+  }
+}
+
 function openShop({ player }) {
   if (!present(player, snapshot(player))) return false;
-  open(player);
+  guardedOpen(player, false);
   return true;
 }
 
@@ -259,8 +307,15 @@ function buyItem(player, entry, quantity) {
     refuse(player, MESSAGE.NO_SPACE);
     return;
   }
-  Shared.setReputation(player, balance(player) - cost);
+  const points = balance(player), before = inventory.getAmount(entry.itemId);
+  Shared.setReputation(player, points - cost);
   inventory.add(reward);
+  const received = inventory.getAmount(entry.itemId) - before;
+  if (received !== quantity) {
+    if (received > 0) inventory.delete(entry.itemId, received);
+    Shared.setReputation(player, points);
+    return;
+  }
   Shared.api().emitCustomEvent("persistence:save", { player, reason: "reward-shop" });
   player.sendMessage(MESSAGE.ITEM);
   Shared.sound(player, SOUND_BOUGHT);

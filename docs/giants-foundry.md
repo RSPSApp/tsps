@@ -236,7 +236,9 @@ The client draws everything from varbits; the server keeps them right.
 
 **Reward shop** (recording 96 and normal world 662, revision 241)
 
-Direct Shop sets busy one tick after opening and clears it on close (a8ee79f581054a2ea9b9326e10e70dcf, ticks 1172-1174 and 1188-1189, and abe1d53a86db4e51a35670b2036b509b, ticks 4732-4737). In the latter recording the last Talk-to Continue opens the shop at tick 4875 with busy already set. The server checks that the player is still present and that each click belongs to this opening of the shop. These interruption checks are local safeguards.
+Direct Shop sets busy one tick after opening and clears it on close (a8ee79f581054a2ea9b9326e10e70dcf, ticks 1172-1174 and 1188-1189, and abe1d53a86db4e51a35670b2036b509b, ticks 4732-4737). In the latter recording the last Talk-to Continue opens the shop at tick 4875 with busy already set. Both routes use the Bank PIN guard and check presence and busy ownership before resuming. The saved filter survives reopening until another dropdown choice (a8ee79f581054a2ea9b9326e10e70dcf, ticks 1173-1178). Selection starts clear.
+
+List, dropdown and Buy actions belong to the current shop mount. The Foundry also rejects queued 231:5 Continues from a displaced final Kovac offer observed on its room tick. Shared dispatch can still apply an old `interface_close` to a replacement window or a generic 229:4 Continue to a replacement statement. These interruption checks are local safeguards.
 
 - Shop (op5), and Talk-to's "I'd like to buy something.":
   - opens 753 after `toplevel_mainmodal_open`;

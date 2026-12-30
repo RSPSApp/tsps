@@ -1,0 +1,18 @@
+{
+  "item": "Minigames/Rogue Trader",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-c. Using the Al Kharid flyer on Ali Morrisane after all three Rogue Trader errands are done now plays his expired-voucher talk instead of nothing happening; before the errands are done the flyer still does nothing. Wiki evidence (Transcript:Ali Morrisane); no recording checked. Verified by server/tests/rogue-trader-ali-flyer.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/RogueTrader.plugin.js",
+    "server/tests/rogue-trader-ali-flyer.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Ali Morrisane (Wiki) has the after-completing-rogue-trader flyer talk."
+      }
+    ]
+  }
+}

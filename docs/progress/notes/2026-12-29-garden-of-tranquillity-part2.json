@@ -114,7 +114,7 @@
             ]
           }
         ],
-        "notes": "Worlds 550 and 325 replace the worn ring in slot 12. World 330 shows held activation without sound 200. The older private capture reports area sound 200 at tick 579. Its trigger is unknown, so activation no longer sends it unconditionally. The Garden of Tranquillity Wiki describes extra rings disappearing.",
+        "notes": "Worlds 550 and 325 replace the worn ring in slot 12. World 330 updates inventory slot 25. Sound 200 was absent during these three activations. The Garden of Tranquillity Wiki describes extra rings disappearing.",
         "uncovered": [
           "No live spare-ring, charge or bank example in these windows. Cleanup of inactive copies at the box is inferred. Gardeners, statues and other objectives remain outside this check."
         ],

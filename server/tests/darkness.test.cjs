@@ -218,11 +218,14 @@ test('Rimmington still turns one butterfly jar into an impling jar for each repe
  const hooks={},slots=Array(28).fill(null),attrs=new Map(),messages=[];
  const inv={getItems:()=>slots,contains:id=>slots.some(i=>i?.getId()===id),deleteAtSlot:(slot,n)=>{assert.equal(n,1);slots[slot]=null;},deleteNumber:(id,n)=>{const slot=slots.findIndex(i=>i?.getId()===id);assert(slot>=0);inv.deleteAtSlot(slot,n);},refreshItems(){}};
  const sender={sendVarbit(){return sender;}};
- const player={getInventory:()=>inv,getPacketSender:()=>sender,getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),sendMessage:m=>messages.push(m)};
+ let leaving=true;
+ const player={isLeavingWorld:()=>leaving,getInventory:()=>inv,getPacketSender:()=>sender,getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),sendMessage:m=>messages.push(m)};
  const api={core:{...core,ObjectDefinition:{forPlayer:()=>({getName:()=> 'Lamp oil still'})}},persistAttribute(){},onPlayerLogin(){},onItemOnItem(){},onItemOnObject:h=>hooks.fuel=h,onItemAction(){}};
  require('../plugins/items/OilLights.plugin').register(api);
  const use=(slot,x=2937,y=3210)=>{const item=slots[slot],event={player,item,itemId:item.getId(),itemSlot:slot,object:{getId:()=>5908,getLocation:()=>new core.Location(x,y,0)}};hooks.fuel(event);return event;};
  slots[0]=new core.Item(I.IMP_REPELLENT,1);slots[1]=new core.Item(I.BUTTERFLY_JAR,1);slots[2]=new core.Item(I.BUTTERFLY_JAR,1);
+ use(0);assert.equal(slots[0].getId(),I.IMP_REPELLENT);
+ leaving=false;
  assert.equal(use(0,2800,5000).handled,undefined);assert.equal(slots[0].getId(),I.IMP_REPELLENT);
  assert.equal(use(1).handled,true);assert.equal(slots[1].getId(),I.BUTTERFLY_JAR);
  use(0);assert.equal(slots[0],null);

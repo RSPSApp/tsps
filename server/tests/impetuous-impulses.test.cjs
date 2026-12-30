@@ -558,6 +558,8 @@ test("Puro-Puro roaming implings start invisible, show after two minutes and are
     // Unit API supplies the entity-added callback; native cases below use World.add.
     roaming.configureFlight({ npc }); spawns.push(npc); return npc; }, removeNpc: (npc) => removed.push(npc) });
   roaming.start();
+  roaming.shutdown({ stopCalledOff: true });
+  assert.equal(roaming.live.size, 24);
   t.after(() => roaming.shutdown());
   assert.equal(spawns.length, 24, "Wiki embedded map: 10 low, 12 mid and 2 high points");
   assert.ok(spawns.every(n => n.flags.get("movement:ignore-clipping") === true));

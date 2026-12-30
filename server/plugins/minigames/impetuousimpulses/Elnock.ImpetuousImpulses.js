@@ -164,6 +164,7 @@ function paymentFor(player, recipe) {
 
 /** Preflight the whole exchange, then consume and give; never a partial trade. */
 function trade(player, key, recharge = null) {
+  if (player.isLeavingWorld?.()) return false;
   const recipe = trades[key];
   if (!recipe) return false;
   const payment = paymentFor(player, recipe);
@@ -224,7 +225,7 @@ const hasRoomForKit = (player) =>
  * room nothing is given or claimed, and the player is told why (the same message as his trades).
  */
 function gift(player) {
-  if (claimed(player)) return false;
+  if (player.isLeavingWorld?.() || claimed(player)) return false;
   if (!hasRoomForKit(player)) {
     player.sendMessage("You don't have enough inventory space.");
     return false;

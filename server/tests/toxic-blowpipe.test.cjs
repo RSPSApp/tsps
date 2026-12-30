@@ -270,8 +270,11 @@ test("only the pipe's cache options are hooked, so right-click Wield cannot unlo
   assert.deepEqual([...hooks.actionsByItem.keys()].sort(), [
     "Blazing blowpipe",
     "Blazing blowpipe (empty)",
+    "Camphor blowpipe",
     "Drygore blowpipe",
+    "Ironwood blowpipe",
     "Magic fang",
+    "Rosewood blowpipe",
     "Serpentine helm (uncharged)",
     "Serpentine visage",
     "Tanzanite fang",
@@ -280,10 +283,10 @@ test("only the pipe's cache options are hooked, so right-click Wield cannot unlo
   ]);
   for (const [name, actions] of hooks.actionsByItem) {
     // The empty toxic pipe's cache options are Dismantle and Drop; the Blazing one's Dismantle is the kit's.
-    // The Drygore blowpipe holds no scales: its cache options are Check and Unload.
+    // The Drygore and wooden blowpipes hold no scales: their cache options are Check and Unload.
     // The Zulrah uniques' cache options are Dismantle and Drop (issue 8073).
     const expected = name === "Toxic blowpipe (empty)" ? ["Check", "Dismantle", "Uncharge", "Unload"]
-      : name === "Drygore blowpipe" ? ["Check", "Unload"]
+      : /^(Drygore|Camphor|Ironwood|Rosewood) blowpipe$/.test(name) ? ["Check", "Unload"]
       : ZULRAH_UNIQUES.includes(name) ? ["Dismantle"] : ["Check", "Uncharge", "Unload"];
     assert.deepEqual(Object.keys(actions).sort(), expected);
   }

@@ -2,21 +2,43 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
 const spawns = require("../data/definitions/npc-spawns.json");
 const activity = require("../plugins/minigames/StealingArtefacts.plugin")._test;
 if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\artefacts-" + process.pid;
 
-before(() => h.setup([[1764, 3750], [1766, 3773], [1748, 3766], [1780, 3731]]));
+before(() => h.setup([[1764, 3750], [1766, 3773], [1748, 3766], [1780, 3731], [1744, 3727]]));
 after(() => h.teardown());
 
 const at = npc => [npc.getLocation().getX(), npc.getLocation().getY()];
 function patrol(t, id, x) {
   const spawn = spawns.find(row => row.id === id && (!x || row.x === x));
   const f = h.actor(t, { at: [spawn.x + 1, spawn.y + 1, 0] });
-  const npc = h.spawn(f, id, [spawn.x, spawn.y, 0]);
+  const { World, Location, RegionManager } = h.core;
+  const loader = new NpcSpawnDefinitionLoader();
+  loader.applyToWorld([loader.toDefinition(spawn, "npc-spawns.json")]);
+  const from = new Location(spawn.x, spawn.y, spawn.level);
+  NpcSpawnDefinitionLoader.activateNear(from);
+  const npc = [...World.getNpcs()].find(n => n?.getId() === id && n.getLocation().equals(from));
+  assert.ok(npc);
+  f.npcs.push(npc);
   t.after(() => npc.getArea()?.leave(npc, false));
-  h.core.World.refreshActiveRegions();
-  npc.process();
+  World.refreshActiveRegions();
+  assert.ok(World.isLocationActive(from));
+  const home = [spawn.x, spawn.y];
+  const [dx, dy] = [[0,1], [1,0], [0,-1], [-1,0]].find(([x,y]) =>
+    RegionManager.canMovestart(from, from.transform(x, y), 1, 1, null));
+  // Win the ordinary wander roll and pick an open neighbour at the default radius of five.
+  const rolls = [0, 0.5 + dx / 10, 0.5 + dy / 10];
+  const random = t.mock.method(Math, "random", () => rolls.shift() ?? 0.5);
+  try {
+    npc.process();
+  } finally {
+    random.mock.restore();
+  }
+  const scripted = id !== 6978 && id !== 6979;
+  assert.deepEqual(at(npc), scripted ? home : [spawn.x + dx, spawn.y + dy], "activation tick");
+  assert.equal(npc.isScriptedMovement(), scripted);
   assert.ok(npc.getArea());
   function ticks(count) {
     const path = [];
@@ -26,8 +48,13 @@ function patrol(t, id, x) {
     }
     return path;
   }
-  return { f, npc, ticks };
+  return { f, npc, ticks, home };
 }
+
+for (const id of [6978, 6979]) test("southern guard " + id + " wanders on activation", t => {
+  const { npc } = patrol(t, id);
+  assert.equal(npc.getMovementCoordinator().getRadius(), 5);
+});
 
 test("north house: every step from 1775,3754 through 1764,3751 and back round", t => {
   const { ticks } = patrol(t, 6975);
@@ -84,9 +111,7 @@ test("Patrolwoman 6976 turns at the pier, walks south then east and returns", t 
 });
 
 for (const x of [1777,1780]) test("bridge " + x + " stays put and returns after pursuit", t => {
-  const { f, npc, ticks } = patrol(t, 6980, x);
-  const home = at(npc);
-  assert.equal(npc.isScriptedMovement(), true);
+  const { f, npc, ticks, home } = patrol(t, 6980, x);
   assert.deepEqual(ticks(20), Array.from({ length: 20 }, () => home));
   const p = f.player;
   // Take an open approach, avoiding the pillar on the south-east bridge.

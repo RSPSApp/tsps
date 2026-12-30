@@ -1,10 +1,10 @@
 /**
  * Tai Bwo Wannai Cleanup: hacking the light, medium and dense jungle (Hack) with a wielded machete.
  * The Wiki gives the Woodcutting levels (10, 20, 35), the XP (32, 55, 80; 1 for a miss) and the
- * favour (0.3%, 0.5%, 1%). rsprox 227/01858 gives the swing: the machete's hack animation every
- * tick, tbw_chippings on the jungle every 2 ticks, the result on the 6th, then 3 ticks before the
- * next swing (9 a hack). Every tick before the result may instead disturb something (Events),
- * which ends the hack. A success takes the jungle one stage down in place and gives its spar;
+ * favour (0.3%, 0.5%, 1%). The Jungle pages give 16 to 8 ticks per cycle.
+ * Rev 243 eb4e4080 at level 71: first slash 9159, result 9165, restart 9168, result 9175.
+ * A repeat shows the slash one tick before the new cycle. Chips precede the result by 4 and 2.
+ * An event after the start delay and before the skill tick ends the hack. A success takes the jungle one stage down in place and gives its spar;
  * the favour follows 3 ticks later. Stage 5 has no Hack; the jungle grows back (Locs).
  *
  * The success chance is ours: the recordings (red topaz machete, Woodcutting 88 and 72) only bound
@@ -33,7 +33,38 @@ function successChance(jungle, level, machete) {
   return Math.max(0, Math.min(1, (lerp / 256) * machete.chance));
 }
 
+// A result pulses busy even on depletion. A later writer owns even an identical value.
+const pulses = new Map();
+const busyId = () => Common.core.CacheDefinitions.getVarbitId("busy");
+
+function release(player) {
+  const pulse = pulses.get(player);
+  if (!pulse) return;
+  pulses.delete(player);
+  const sender = player.getPacketSender();
+  if (pulse.active && sender.getBusyWrites() === pulse.writes) sender.sendVarbit(busyId(), 0);
+}
+
+function processPulses() {
+  for (const [player, pulse] of pulses) {
+    const sender = player.getPacketSender();
+    if (!player.isRegistered() || sender.getBusyWrites() !== pulse.writes ||
+        ++pulse.age >= Common.data.hack.pause) {
+      release(player);
+    } else if (!pulse.active) {
+      if (sender.getVarbit(busyId()) || sender.isBusyModal()) {
+        pulses.delete(player);
+        continue;
+      }
+      sender.sendVarbit(busyId(), 1);
+      pulse.active = true;
+      pulse.writes = sender.getBusyWrites();
+    }
+  }
+}
+
 function stop(player) {
+  release(player);
   const session = sessions.get(player);
   if (!session) return;
   sessions.delete(player);
@@ -44,6 +75,7 @@ function stop(player) {
 
 function shutdown() {
   for (const player of sessions.keys()) stop(player);
+  for (const player of pulses.keys()) release(player);
 }
 
 // A higher priority animation can reject the swing. Only claim an accepted update.
@@ -77,9 +109,13 @@ function hack(event) {
     player.sendMessage(Common.message("fullInventory"));
     return true;
   }
+  const active = sessions.get(player);
+  if (active && !active.paused && active.machete === machete && active.location.equals(object.getLocation()) &&
+      active.teleportSerial === player.getTeleportSerial() && active.teleportStarts === player.getTeleportStarts()) return true;
+  if (pulses.has(player)) return true;
   Common.stopActions(player);
   sessions.set(player, {
-    jungle, location: object.getLocation().clone(), machete, tick: 0,
+    jungle, location: object.getLocation().clone(), machete, tick: 1,
     teleportSerial: player.getTeleportSerial(), teleportStarts: player.getTeleportStarts(),
   });
   return true;
@@ -102,6 +138,7 @@ function trackSpar(player, current, next, spar) {
 
 function result(player, session, current) {
   const { jungle } = session;
+  pulses.set(player, { age: 0, writes: player.getPacketSender().getBusyWrites() });
   Events.counted(player);
   const found = jungleOf(current.getId());
   if (Math.random() >= successChance(jungle, Common.level(player, "WOODCUTTING"), session.machete)) {
@@ -126,35 +163,39 @@ function result(player, session, current) {
   Favour.earn(player, jungle.points, Common.data.hack.favourDelay);
   if (found.stage + 1 >= 4) {
     Common.api.emitCustomEvent("tai-bwo-wannai-cleanup:jungle-cleared", { player, jungle: jungle.type });
-    stop(player);
+    sessions.delete(player);
     Common.later(player, Common.data.hack.pause, () => player.sendMessage(Common.message("cutBack")));
   } else if (player.getInventory().getFreeSlots() <= 0) {
-    stop(player);
+    sessions.delete(player);
     Common.later(player, Common.data.hack.pause, () => player.sendMessage(Common.message("fullInventory")));
   }
 }
 
-/** One tick of a player's swing: 0 swings, chips every 2, the result at 6, the next swing at 9. */
 function step(player, session) {
   const { hack: timing } = Common.data;
-  const cycle = timing.resultAt + timing.pause;
-  const at = session.tick % cycle;
-  session.tick++;
+  const at = session.tick++;
+  if (at < 0) return;
+  const start = session.resultAt == null;
+  if (start) {
+    const bands = Math.floor(Common.level(player, "WOODCUTTING") / 10) - 1;
+    session.resultAt = Math.max(timing.fastest, timing.slowest - bands) - timing.pause;
+  }
   const current = Locs.find(session.jungle.locs.slice(0, 4).map(Common.locId), session.location);
   if (!current) return stop(player);
-  if (at > timing.resultAt) return;
   // An event takes the swing's place (its stall is the animation) and ends the hack.
-  if (at < timing.resultAt && Events.roll(player, session.jungle, current)) {
+  if (at > 1 && at < session.resultAt && Events.roll(player, session.jungle, current)) {
     sessions.delete(player);
     return;
   }
   animate(player, session, session.machete.hack);
-  if (at === 0) {
+  if (start) {
     player.setPositionToFace(session.location);
     Common.sound(player, Common.data.sounds.swing, 30);
-  } else if (at === timing.resultAt) {
+  } else if (at === session.resultAt) {
+    session.tick = 1 - timing.pause;
+    session.resultAt = null;
     result(player, session, current);
-  } else if (at % timing.chipEvery === 0) {
+  } else if (session.resultAt - at === 4 || session.resultAt - at === 2) {
     const { Graphic } = Common.core;
     player.getPacketSender().sendGlobalGraphic(new Graphic(Common.core.CacheDefinitions.getSpotanimId(Common.data.spotanims.chippings)), session.location);
     Common.sound(player, Common.data.sounds.chip);
@@ -162,6 +203,7 @@ function step(player, session) {
 }
 
 function process() {
+  processPulses();
   for (const [player, session] of [...sessions]) {
     if (player.isTeleportingReturn() || player.getForceMovement() != null ||
         player.getTeleportSerial() !== session.teleportSerial || player.getTeleportStarts() !== session.teleportStarts) {
@@ -183,6 +225,7 @@ function pause(event) {
 }
 
 function forget({ player }) {
+  release(player);
   sessions.delete(player);
 }
 

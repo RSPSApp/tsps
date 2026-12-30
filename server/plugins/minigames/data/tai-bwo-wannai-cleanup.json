@@ -24,7 +24,7 @@
     { "type": "dense", "locs": ["tai_bwo_jungle_vegetation_hard_1", "tai_bwo_jungle_vegetation_hard_2", "tai_bwo_jungle_vegetation_hard_3", "tai_bwo_jungle_vegetation_hard_4", "tai_bwo_jungle_vegetation_hard_5"], "level": 35, "xp": 80, "points": 10, "spar": "thatching_spar_dense", "low": 8, "high": 90 }
   ],
   "failXp": 1,
-  "hack": { "chipEvery": 2, "resultAt": 6, "pause": 3, "favourDelay": 3, "regrowTicks": 149 },
+  "hack": { "slowest": 16, "fastest": 8, "pause": 3, "favourDelay": 3, "regrowTicks": 149 },
   "spars": [
     { "item": "thatching_spar_light", "xp": 28.1, "points": 1 },
     { "item": "thatching_spar_med", "xp": 42.1, "points": 3 },

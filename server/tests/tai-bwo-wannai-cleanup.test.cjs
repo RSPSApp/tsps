@@ -192,11 +192,11 @@ for (const [name, tile, first, spar] of [['light', LIGHT, 9010, 6281], ['medium'
     mockRandom(t, () => draw);
     hackPacket(p, tile);
     hackPacket(p, tile);
-    tick(7);
+    tick(5);
     assert.deepEqual(cuts, [], 'a miss consumes no key');
     draw = 0;
     for (let stage = 0; stage < 4; stage++) {
-      tick(9);
+      tick(8);
       assert.equal(p.getInventory().getAmount(spar), stage + 1);
       assert.deepEqual(cuts.splice(0), [
         [7193, 4, first + stage, stage + 1, 10, -1], 1287,
@@ -221,7 +221,7 @@ test('an interrupted Hack sends no spar or loot entry', (t) => {
     p.setAttribute('bot-skip-persistence', true);
     const cuts = captureCuts(p);
     hackPacket(p, LIGHT);
-    tick(6);
+    tick(4);
     interrupt(p);
     tick(4);
     assert.equal(Jungle._sessions.has(p), false);
@@ -236,7 +236,7 @@ function pendingCut(t, woodcutting = 10) {
   const cuts = captureCuts(p);
   p.setAttribute('loot-tracker:next-key', 38);
   hackPacket(p, LIGHT);
-  tick(6);
+  tick(12);
   p.resetUpdating();
   function assertCancelled() {
     assert.equal(Jungle._sessions.has(p), false);
@@ -321,7 +321,7 @@ for (const [tile, level, tool] of [[LIGHT, 10, 'machette'], [MEDIUM, 20, 'machet
     const initialXp = xp(p);
     mockRandom(t, () => 0);
     hackPacket(p, tile);
-    tick(6);
+    tick(13 - Math.floor(level / 10));
     p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, level - 1);
     tick(1);
     assert.equal(Jungle._sessions.has(p), false);
@@ -333,13 +333,13 @@ for (const [tile, level, tool] of [[LIGHT, 10, 'machette'], [MEDIUM, 20, 'machet
     assert.equal(p.getAttribute(Events.COUNTER) ?? 0, 0);
     assert.deepEqual(cuts, []);
     hackPacket(p, tile);
-    tick(7);
+    tick(14 - Math.floor(level / 10));
     assert.equal(cuts.length, 4, 'a fresh cut works');
   });
 }
 
-test('a hack: the result 7 ticks after the click (01858), the jungle one stage down in place, its spar, XP, then favour 3 ticks on', (t) => {
-  const p = villager(t);
+test('a hack: the result on tick 7 at level 71, the jungle one stage down in place, its spar, XP, then favour 3 ticks on', (t) => {
+  const p = villager(t, { woodcutting: 71 });
   mockRandom(t, () => 0);
   const before = xp(p);
   const original = MapObjects.get(loc('tai_bwo_jungle_vegetation_easy_1'), at(LIGHT), null);
@@ -358,8 +358,8 @@ test('a hack: the result 7 ticks after the click (01858), the jungle one stage d
   assert.equal(varbit(p, 'vill_comm_points'), 3);
   assert.equal(varbit(p, 'favour_percentage'), 0);
   assert.equal(varbit(p, 'tbw_overlayopen'), 1, 'the overlay is up in the village');
-  tick(6);
-  assert.equal(locAt(LIGHT), loc('tai_bwo_jungle_vegetation_easy_3'), 'the next result, 9 ticks after the first');
+  tick(7);
+  assert.equal(locAt(LIGHT), loc('tai_bwo_jungle_vegetation_easy_3'), 'the next result, 10 ticks after the first');
 });
 
 test('a miss gives 1 XP and leaves the jungle', (t) => {
@@ -378,12 +378,16 @@ test('cut to the ground: stage 5 ends the hack with the message, and the jungle 
   mockRandom(t, () => 0);
   const emit = t.mock.method(Common.api, 'emitCustomEvent');
   click(p, DENSE, 'Hack');
-  tick(9 * 3 + 7);
+  tick(8 * 3 + 5);
   assert.deepEqual(emit.mock.calls.map((call) => call.arguments).filter(([name]) => name === 'tai-bwo-wannai-cleanup:jungle-cleared')
     .map(([, { jungle }]) => jungle), ['dense'], 'the league deed');
   assert.equal(locAt(DENSE), loc('tai_bwo_jungle_vegetation_hard_5'));
   assert.equal(Jungle._sessions.has(p), false);
-  tick(3);
+  assert.equal(p.getAnimation().getId(), Common.seqId('success'));
+  tick();
+  assert.equal(varbit(p, 'busy'), 1);
+  tick(2);
+  assert.equal(varbit(p, 'busy'), 0);
   assert.ok(p.messages.includes('This jungle has been cut back to the ground.'));
   assert.equal(p.getInventory().getAmount(obj('thatching_spar_dense')), 4);
   tick(149 - 4);
@@ -809,7 +813,7 @@ test('an event takes the swing: the stall, then the message, the step back and t
   randoms(t, [0, 0.99, 50 / 99]);
   const before = MapObjects.get(loc('tai_bwo_jungle_vegetation_easy_1'), at(LIGHT), null);
   click(p, LIGHT, 'Hack');
-  tick(1);
+  tick(2);
   assert.equal(Jungle._sessions.has(p), false, 'the hack ends');
   assert.equal(varbit(p, 'eventchance'), 0);
   tick(1);
@@ -846,7 +850,7 @@ test("a gout tuber: the plant, the finder's to dig with a spade, two digs, the t
   finder.setAttribute(Events.COUNTER, 7);
   randoms(t, [0, 0]); // the roll, then the gout tuber
   click(finder, LIGHT, 'Hack');
-  tick(2);
+  tick(3);
   assert.equal(locAt(LIGHT) ?? MapObjects.get(loc('village_gout_tuber'), at(LIGHT), null)?.getId(), loc('village_gout_tuber'));
   assert.ok(finder.messages.includes('You hack away at the remaining bush to reveal an unusual plant.'));
   const plant = MapObjects.get(loc('village_gout_tuber'), at(LIGHT), null);
@@ -1021,7 +1025,7 @@ test('a pickup that fills the last slot during a swing: the result cuts nothing 
   p.getInventory().add(new Item(obj('bones'), 27));
   const xpBefore = xp(p);
   click(p, LIGHT, 'Hack');
-  tick(5);
+  tick(4);
   // A shark on the player's own tile, taken through the pickup packet's own handler.
   const { ItemOnGroundManager } = core;
   const { PickupItemPacketListener } = require('../dist/net/packet/impl/PickupItemPacketListener');
@@ -1361,8 +1365,48 @@ for (const paused of [false, true]) {
     tick(10);
     assertCancelled();
     hackPacket(p, LIGHT);
-    tick(7);
+    tick(13);
     assert.equal(p.getInventory().getAmount(6281), 1);
     assert.equal(cuts.length, 4);
+  });
+}
+
+for (const [woodcutting, interval] of [[10, 16], [55, 12], [71, 10], [89, 9], [90, 8], [99, 8]]) {
+  test('Hack opening, repeat, chip and event ticks at ' + woodcutting, (t) => {
+    const p = villager(t, { woodcutting, events: true });
+    mockRandom(t, () => 0.999);
+    const chips = [], rolls = [], results = [], busy = [];
+    const start = cycle;
+    t.mock.method(Events, 'roll', () => { rolls.push(cycle - start); return false; });
+    t.mock.method(p.getPacketSender(), 'sendGlobalGraphic', () => chips.push(cycle - start));
+    hackPacket(p, LIGHT);
+    hackPacket(p, LIGHT);
+    const first = interval - 3;
+    for (let i = 1; i <= first + interval; i++) {
+      if (i === 3) click(p, LIGHT, 'Hack');
+      const before = xp(p);
+      tick();
+      if (xp(p) !== before) results.push(i);
+      if (varbit(p, 'busy')) busy.push(i);
+    }
+    assert.deepEqual(results, [first, first + interval]);
+    assert.deepEqual(chips, results.flatMap(n => [n - 4, n - 2]).filter(n => n !== 1));
+    assert.deepEqual(rolls, results.flatMap(n => Array.from({ length: first - 2 }, (_, j) => n - first + 2 + j)));
+    assert.deepEqual(busy, [first + 1, first + 2]);
+  });
+}
+
+for (const after of [0, 1]) {
+  test('another busy writer owns the pulse at result +' + after, (t) => {
+    const p = villager(t);
+    mockRandom(t, () => 0.999);
+    click(p, LIGHT, 'Hack');
+    tick(5 + after);
+    const sender = p.getPacketSender();
+    sender.sendVarbit(id('Varbit', 'busy'), 1);
+    const writes = sender.getBusyWrites();
+    tick(4);
+    assert.equal(sender.getBusyWrites(), writes);
+    assert.equal(varbit(p, 'busy'), 1);
   });
 }

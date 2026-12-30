@@ -801,17 +801,19 @@ function createHandlers(api, common) {
   const markingAt = (x, y) => SPEAR_TRAPS.find(([mx, my]) => x === mx && (y === my || y === my + 1)) ?? null;
   const springAt = (x, y) => SPRING_TRAPS.find(([[rx, ry]]) => x === rx && y === ry) ?? null;
 
-  /** Ours: walking past an armed trap takes 15% of current Hitpoints, rounded up - the Wiki's "percentage
-   * of their current health", fitted to the capture's three hits (t1697: 11 of 69, t1705: 9 of 59,
-   * t1913: 11 of 67). */
-  const walkPastDamage = (player) => Math.ceil(player.getHitpoints() * 0.15);
+  /**
+   * A trap, walked over or badly disarmed, takes 15% of current Hitpoints, rounded down, + 1 (the Wiki's "percentage of their
+   * current health"): as in the trap hits in rsprox.com 8034ff95, c8df92f4, 0854cee5 and b5ead0da, from 5 of 30 to
+   * 12 of 76 (60 takes 10).
+   */
+  const trapDamage = (player) => Math.floor((player.getHitpoints() * 15) / 100) + 1;
 
   function springSpear(player, marking) {
     common.later(player, 1, () => {
       player.forceChat(TEXT.OUCH);
       locAnim(LOC.SPEAR_TRAP, marking, SEQ.SPEAR_RELEASE);
       areaSound(SFX.SPEARTRAP, marking, 5);
-      common.later(player, 1, () => hurt(player, walkPastDamage(player)));
+      common.later(player, 1, () => hurt(player, trapDamage(player)));
     });
   }
 
@@ -821,14 +823,14 @@ function createHandlers(api, common) {
       locAnim(LOC.STALAGMITES, stalagmites, SEQ.SPRING_RELEASE);
       areaSound(SFX.SPRING, stalagmites, 5);
       common.later(player, 1, () => {
-        hurt(player, walkPastDamage(player));
+        hurt(player, trapDamage(player));
         common.later(player, 1, () => locAnim(LOC.STALAGMITES, stalagmites, SEQ.SPRING_RESET));
       });
     });
     return rock;
   }
 
-  /** Wiki: the Thieving chart low 160, high 300 from level 1; a failed disarm hits 3-14. */
+  /** Wiki: the Thieving chart low 160, high 300 from level 1. A failed disarm hits as the trap does (8034ff95 t1067, t1100). */
   function searchSpearTrap(player, object) {
     const at = object.getLocation();
     const marking = [at.getX(), at.getY()];
@@ -848,7 +850,7 @@ function createHandlers(api, common) {
             { varbit: [BUSY, 0] },
             { say: TEXT.OUCH },
             { run: () => {
-              hurt(player, randomInt(3, 14));
+              hurt(player, trapDamage(player));
               locAnim(LOC.SPEAR_TRAP, marking, SEQ.SPEAR_RELEASE);
               common.sound(player, SFX.SPEARTRAP);
             } },
@@ -909,7 +911,7 @@ function createHandlers(api, common) {
 
   /**
    * The log trap (t2160-2171, t2186-2191): to the east side of the rock, then the log swings the player
-   * five tiles east. Wiki: 6-13 damage. Ours: the walk round the rock from the west, as captured.
+   * five tiles east, for a trap's damage (b5ead0da t11779: 12 of 76). Ours: the walk round the rock from the west, as captured.
    */
   function logTrap(player, searched) {
     run(player, logTrapSteps(player, searched), { keepAnimation: true });
@@ -934,7 +936,7 @@ function createHandlers(api, common) {
       { sound: SFX.STUNNED },
       { wait: 1 },
       { varbit: [BUSY, 0] },
-      { run: () => hurt(player, randomInt(6, 13)) },
+      { run: () => hurt(player, trapDamage(player)) },
     );
     return steps;
   }

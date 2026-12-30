@@ -423,7 +423,20 @@ test("running over a spear trap: Ouch!, the spears, then 15% of current Hitpoint
   assert.equal(hp(f), 58); // 11 of 69, as captured
 });
 
-test("disarming a spear trap: success walks past, failure hurts (t1711-1737)", async (t) => {
+test("a trap takes 15% of the Hitpoints left, rounded down, + 1 (rsprox.com 8034ff95 t1491-1498, c8df92f4 t3129, b5ead0da t11779)", async (t) => {
+  for (const [before, after] of [[60, 50], [76, 64], [30, 25]]) {
+    const over = player(t, { at: [2444, 9677, 0], stage: STAGE.BRIDGE, hitpoints: before });
+    await moveTo(over, [2442, 9677, 0]);
+    ticks(over, 3);
+    assert.equal(hp(over), after, `a spear trap walked over at ${before}`);
+    const log = player(t, { at: [2383, 9668, 0], stage: STAGE.BRIDGE, hitpoints: before });
+    await click(log, LOC.ORBS[0], [2382, 9668]);
+    ticks(log, 8);
+    assert.equal(hp(log), after, `the log trap at ${before}`);
+  }
+});
+
+test("disarming a spear trap: success walks past, failure hits as the trap does (t1711-1737; rsprox.com 8034ff95 t1067)", async (t) => {
   withRandom(t, 0);
   const f = player(t, { at: [2444, 9677, 0], stage: STAGE.BRIDGE });
   await click(f, LOC.SPEAR_TRAP, [2443, 9677]);
@@ -445,7 +458,7 @@ test("disarming a spear trap: success walks past, failure hurts (t1711-1737)", a
   await choose(g, TEXT.DISARM_YES);
   ticks(g, 4);
   assert.ok(texts(g).includes(TEXT.SPEAR_FAIL));
-  assert.ok(hp(g) < 70, "it hurts"); // How much is open: see docs/progress/osrs-progress.json.
+  assert.equal(hp(g), 70 - 11);
   assert.deepEqual(at(g), [2444, 9677, 0]);
 });
 
@@ -510,7 +523,7 @@ test("taking an orb of light; a second is refused (t1926-1933; Wiki)", async (t)
   assert.equal(count(f, ITEM.ORBS[3]), 1);
 });
 
-test("the log trap: taking the orb swings the log; a disarm takes it (t2160-2204; Wiki 6-13 damage)", async (t) => {
+test("the log trap: taking the orb swings the log; a disarm takes it (t2160-2204)", async (t) => {
   const f = player(t, { at: [2383, 9668, 0], stage: STAGE.BRIDGE });
   await click(f, LOC.ORBS[0], [2382, 9668]);
   ticks(f, 8);
@@ -518,7 +531,7 @@ test("the log trap: taking the orb swings the log; a disarm takes it (t2160-2204
   assert.ok(anims(f).includes(734) && anims(f).includes(848));
   assert.ok(f.locAnims.some((a) => a.anim === 458));
   assert.ok(soundIds(f).includes(2471) && soundIds(f).includes(2727));
-  assert.ok(hp(f) <= 64 && hp(f) >= 57);
+  assert.equal(hp(f), 59);
   assert.equal(count(f, ITEM.ORBS[0]), 0);
 
   withRandom(t, 0);

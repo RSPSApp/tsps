@@ -44,8 +44,8 @@ osrsreboxed-db#192 and #194.
   through.", "No.", and the post-quest menu's other options (Wiki). Before Biohazard he says his own
   page's "Leave me citizen. I'm far too busy to talk." (Wiki: Transcript:King Lathas).
 - **Upper pass (entrance to the well):** capture t197-2410. Wiki: the swamp always fails, the rope swing
-  chart (low 100, high 300) and its failure, the grid's rules and 15 damage, spear-trap disarm odds and
-  3-14 damage, log trap 6-13, the pipe's "Yes", tablets 1 and 4, the cave exit's line. The guide rope:
+  chart (low 100, high 300) and its failure, the grid's rules and 15 damage, spear-trap disarm odds,
+  the pipe's "Yes", tablets 1 and 4, the cave exit's line. The guide rope:
   the Ranged chart (low 120, high 300; Wiki: Guide rope), and crystal and Craw's bows refused (Wiki:
   Underground Pass, Underground Pass (dungeon)). The refusals the Wiki transcript marks `{{tbox}}` (the
   guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
@@ -53,13 +53,14 @@ osrsreboxed-db#192 and #194.
   (2418,9681) and (2418,9685), 1 on the other seven (t1902-3737 and seven more rev 243 recordings, 87 crossings; #8322).
   A rockslide can be slipped on (chart low 160, high 300; Wiki: Rockslide (Underground Pass)): 3 damage, no step taken
   (rsprox.com 8034ff95 t683-685, bc569379 t6910-6915).
+  A trap walked over or badly disarmed, the log trap too, takes 15% of current Hitpoints, rounded down, + 1 (rsprox.com
+  8034ff95, c8df92f4, 0854cee5 and b5ead0da).
   One arrow to wrap or light needs no menu (8034ff95 t734-743, c8df92f4 t2818-2827).
   Fire arrows (Wiki: Fire arrows): every metal to dragon and amethyst (broad arrows can't be used); lit on the tinderbox or any
   fire, in the pass or out of it. Busy (varbit 12393) stays up while the wrap or light menu is open and clears
   as it is answered, closed
   or replaced (the menu's `onClose`), before the next owner sets its own. The orbs of light can't be banked (Wiki: Orb of light); Ours: the refusal line.
-  Ours: swamp damage 11 every time (one captured value), damage for walking over an armed spear trap
-  (ceil of 15% of current Hitpoints, fitted to three captured hits), the log trap's disarm odds, the
+  Ours: swamp damage 11 every time (one captured value), the log trap's disarm odds, the
   grid path generator, the cave exit's fade and landing, the bridge lever's timing, the guide rope miss's
   line, and refusing the bow of faerdhinen and webweaver bow with the arrowless bows.
 - **Below the well:** capture t2410-3858. Wiki: the ledge chart (200-260) and its fall (the cell and the

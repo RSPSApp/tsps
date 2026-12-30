@@ -1,6 +1,6 @@
 {
   "item": "Armour & jewellery/Dizana's quiver",
-  "note": "2026-12-30, branch fix/dizanas-quiver-live: wielding arrows or bolts with a blessing worn now puts them into a held quiver and leaves the blessing on; Swap with a blessing wears the stored ammo and takes the blessing off; the slot also works on the equipment stats and bank worn-items screens; Uncharge and the Shrine of Ralos ask first, charging asks how many, and the refusals match the recordings (docs/dizanas-quiver.md; rsprox.net 238/04147, 238/04148, 238/04144, 237/01156, Leagues VI). Verified by server/tests/dizanas-quiver.test.cjs. Task statuses unchanged. Limits: no normal-world recording; Ghommal's lucky penny charge saving is not implemented.",
+  "note": "2026-12-30, https://github.com/RSPSApp/tsps/pull/11805: wielding arrows or bolts with a blessing worn now puts them into a held quiver and leaves the blessing on; Swap with a blessing wears the stored ammo and takes the blessing off; the slot also works on the equipment stats and bank worn-items screens; Uncharge and the Shrine of Ralos ask first, charging asks how many, and the refusals match the recordings (docs/dizanas-quiver.md; rsprox.net 238/04147, 238/04148, 238/04144, 237/01156, Leagues VI). Verified by server/tests/dizanas-quiver.test.cjs. Task statuses unchanged. Limits: no normal-world recording; Ghommal's lucky penny charge saving is not implemented.",
   "implementedIn": [
     "docs/dizanas-quiver.md"
   ],

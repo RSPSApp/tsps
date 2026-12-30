@@ -55,3 +55,13 @@ test("a queued answer cannot select the next prompt, which can still be answered
   assert.equal(f.current(), replacement);
   assert.deepEqual(f.choices, ["Next"]);
 });
+
+test("a click queued without a mount cannot answer a later prompt, but a direct reply can", () => {
+  const f = chatbox();
+  const current = f.show("Current");
+  assert.equal(f.reply(null), true);
+  assert.equal(f.current(), current);
+  assert.deepEqual(f.choices, []);
+  assert.equal(f.reply(undefined), true);
+  assert.deepEqual(f.choices, ["Current"]);
+});

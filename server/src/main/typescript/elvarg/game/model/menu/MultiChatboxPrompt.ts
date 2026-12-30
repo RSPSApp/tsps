@@ -162,7 +162,8 @@ export class MultiChatboxPrompt {
     }
 
     // A previous answer in this batch may already have opened the next page.
-    if ("clickedMount" in event && pending.mount && event.clickedMount !== pending.mount) return true;
+    // Direct dispatch has no queued metadata. A queued click with no mount carries null.
+    if (event.clickedMount !== undefined && pending.mount && event.clickedMount !== pending.mount) return true;
 
     const optionNumber = typeof event.slot === "number" && Number.isInteger(event.slot)
       ? event.slot

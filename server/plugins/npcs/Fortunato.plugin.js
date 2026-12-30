@@ -5,6 +5,7 @@
  */
 const LINE = "Ah! I buy wine bottles back if you want to hand them all over.";
 const COINS_PER_BOTTLE = 2;
+const { MAX_STACK_AMOUNT } = require("../../src/main/typescript/elvarg/game/model/container/StackType");
 
 let api = null;
 
@@ -21,9 +22,20 @@ module.exports = {
       const inventory = player.getInventory();
       const count = inventory.getAmount(ItemIdentifiers.EMPTY_WINE_BOTTLE);
       if (!count) return;
+      // The whole payout must fit after the bottles leave, checked before
+      // anything is deleted (the silk merchant sale's rule): if the coins
+      // cannot all land, the bottles stay put.
+      const payout = count * COINS_PER_BOTTLE;
+      const addable = inventory.getAddableAmount(new api.core.Item(ItemIdentifiers.COINS, payout));
+      const freedSlots = inventory.getItems().filter((item) => item?.getId?.() === ItemIdentifiers.EMPTY_WINE_BOTTLE).length;
+      if (addable < payout && (inventory.getAmount(ItemIdentifiers.COINS) > 0
+        || inventory.getFreeSlots() + freedSlots < 1 || payout > MAX_STACK_AMOUNT)) {
+        event.handled = true;
+        return;
+      }
       event.handled = true;
       inventory.deleteNumber(ItemIdentifiers.EMPTY_WINE_BOTTLE, count);
-      inventory.adds(ItemIdentifiers.COINS, count * COINS_PER_BOTTLE);
+      inventory.adds(ItemIdentifiers.COINS, payout);
       const chain = new api.core.DialogueChainBuilder();
       chain.add(new api.core.NpcDialogue(0, npcId, LINE));
       chain.add(new api.core.EndDialogue(1));

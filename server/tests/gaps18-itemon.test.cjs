@@ -64,3 +64,18 @@ test("Fortunato buys empty wine bottles at 2 coins each", async (t) => {
   assert.equal(f.player.getInventory().getAmount(7921), 0);
   assert.equal(f.player.getInventory().getAmount(995), 6);
 });
+
+test("Fortunato keeps the bottles when the coin payout cannot fit", async (t) => {
+  const f = h.actor(t, { at: [3085, 3252, 0] });
+  const npc = h.spawn(f, 1260, [3085, 3251, 0]);
+  const inventory = f.player.getInventory();
+  inventory.add(new h.core.Item(995, 2147483647)); // a maxed coin stack: no payout can land on it
+  for (let i = 0; i < 24; i++) inventory.add(new h.core.Item(1965, 1)); // fill the rest of the pack
+  inventory.add(new h.core.Item(7921, 3));
+  const slot = inventory.getSlotForItemId(7921);
+  await h.converse(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: 7921, slot, widgetId: 149 << 16 });
+  });
+  assert.equal(inventory.getAmount(7921), 3);
+  assert.equal(inventory.getAmount(995), 2147483647);
+});

@@ -59,7 +59,12 @@ function answerCondition(event) {
   return null;
 }
 
-/** The first-time deck branch counts as talked once its reminder line is delivered. */
+/**
+ * The first-time deck branch counts as talked once its reminder line is delivered. The
+ * transcript's Yes/No choice after it ("Info interface on?") is recorded dialogue only: it
+ * controls nothing here (the voyage always opens the information interface), and the marker
+ * above is what later deck branches read.
+ */
 function deckTalked(event) {
   if (!event.player || event.playing?.page !== PAGE) return;
   if (!String(event.text ?? "").startsWith(FIRST_DECK_LINE)) return;
@@ -87,8 +92,11 @@ function aboard(player) {
 
 function selectVariant({ npcId, player }) {
   if (npcId === seaMurphyId() && aboard(player)) return { page: PAGE, variant: AT_SEA_VARIANT };
-  const { MURPHY_3, MURPHY_4 } = Shared.core().NpcIdentifiers;
-  if (npcId === MURPHY_3 || npcId === MURPHY_4) return { page: PAGE, variant: DECK_VARIANT };
+  const { MURPHY_3, MURPHY_4, MURPHY_5 } = Shared.core().NpcIdentifiers;
+  // MURPHY_5 (10707) is the playable docked trawler's Murphy at his configured deck spawn
+  // (2671,3172): he never transforms into 5609/5610, so without this he falls through to the
+  // generic port introduction. MURPHY_3/4 are the forms the instanced copies show.
+  if (npcId === MURPHY_3 || npcId === MURPHY_4 || npcId === MURPHY_5) return { page: PAGE, variant: DECK_VARIANT };
   return null;
 }
 

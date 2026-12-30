@@ -23,6 +23,8 @@ const AREA_SCENERY = { drawDistance: 64, detailDistance: 64 };
 
 /** Tiles: the follow camera stands this far from who it follows, so beside the area it still looks at it. */
 const AREA_MARGIN = 20;
+/** Up is negative: an area opens from this high, wider than the follow camera sees. */
+const AREA_CAMERA_Y = -26;
 /** Zoom of the follow camera without an interface, whose own scripts do it otherwise: its factor per wheel notch and its limits. */
 const ZOOM_NOTCH = 1.12;
 const ZOOM_NOTCH_DELTA = 100;
@@ -78,6 +80,8 @@ export class ReplayPlayer {
     private noticeTimer?: ReturnType<typeof setTimeout>;
     /** Where the free camera last stood in the area. */
     private areaCamera?: CameraPose;
+    /** The free camera is on its way to the area, with the follow camera: loose before that, the map would wait for it elsewhere. */
+    private arriving = false;
     /** Whether the camera was taken from the recording. */
     private moved = false;
     /** The map, the view distance and the sounds follow the free camera, paused or not. */
@@ -123,6 +127,7 @@ export class ReplayPlayer {
         this.client.clientPlugins.add(this.hooks);
         this.replay = replay;
         this.areaCamera = undefined;
+        this.arriving = false;
         this.lastFollowed = undefined;
         this.flown = false;
         this.notice = undefined;
@@ -136,9 +141,8 @@ export class ReplayPlayer {
         await this.seek(0);
         if (this.replay !== replay) return;
         if (this.inOverview) {
-            // From above the middle of the area, where the camera stands now.
             this.following = undefined;
-            this.applyView();
+            this.arrive();
         } else this.lastFollowed = this.following;
         this.onChange();
     }
@@ -156,7 +160,8 @@ export class ReplayPlayer {
     async follow(target: ReplayTarget, notice?: string): Promise<void> {
         const { replay } = this;
         if (!replay || ("place" in target && !replay.info.players[target.place])) return;
-        if (!this.following && this.inOverview) this.areaCamera = this.cameraPose();
+        if (!this.following && this.inOverview && !this.arriving) this.areaCamera = this.cameraPose();
+        this.arriving = false;
         const stream = "place" in target ? target.place : this.inArea(this.positionOf(target)) ? replay.overview! : this.watched;
         this.following = this.lastFollowed = target;
         this.flown = false;
@@ -172,8 +177,10 @@ export class ReplayPlayer {
         this.following = undefined;
         this.flown = false;
         this.setNotice(notice);
-        const from = replay.overview === undefined || this.inArea(here, AREA_MARGIN) ? here : this.areaCamera ?? here;
-        if (await this.show(replay.overview ?? this.watched)) this.setCameraPose(from);
+        const from = replay.overview === undefined || this.inArea(here, AREA_MARGIN) ? here : this.areaCamera;
+        if (!await this.show(replay.overview ?? this.watched)) return;
+        if (from) this.setCameraPose(from);
+        else this.arrive();
     }
 
     /** Away from who is followed; `center` returns to them. */
@@ -300,6 +307,25 @@ export class ReplayPlayer {
             }
         }
         return this.free(ended);
+    }
+
+    /** To above the middle of the area, where its observer stands; the camera is free from there. */
+    private arrive(): void {
+        const run = this.viewRun;
+        this.arriving = true;
+        this.applyView();
+        const check = () => {
+            if (!this.arriving || run !== this.viewRun) return;
+            if (this.client.gameState !== GameState.LOGGED_IN || !this.inArea(this.cameraPose(), AREA_MARGIN)) {
+                setTimeout(check, 50);
+                return;
+            }
+            this.arriving = false;
+            const { camera } = this.client;
+            camera.snapToPosition(undefined, Math.min(camera.getPosY(), AREA_CAMERA_Y), undefined);
+            this.applyView();
+        };
+        check();
     }
 
     private setNotice(notice: string | undefined): void {
@@ -441,7 +467,7 @@ export class ReplayPlayer {
     private applyView(): void {
         const { client, following } = this;
         const loose = !following || this.flown;
-        if (!loose && "place" in following) {
+        if (this.arriving || (!loose && "place" in following)) {
             if (this.moved) {
                 client.cameraTarget = undefined;
                 client.followPlayerCamera = true;

@@ -39,3 +39,15 @@ test("control: an unrelated item draws nothing from Timallus", async (t) => {
   const { lines } = await useItem(t, 10616, 4151);
   assert.ok(!lines.some((line) => line.includes("salmon")), JSON.stringify(lines));
 });
+
+test("a damp egg offered to a Spirit Angler is politely refused and kept", async (t) => {
+  const { f, lines } = await useItem(t, 10606, 25571);
+  assert.ok(lines.some((line) => line.includes("Would you care for an egg")), JSON.stringify(lines));
+  assert.ok(lines.some((line) => /don't want your damp egg|A damp egg\? No thanks|I'd rather not/.test(line)), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(25571), 1);
+});
+
+test("control: an unrelated item draws nothing from a Spirit Angler", async (t) => {
+  const { lines } = await useItem(t, 10606, 4151);
+  assert.ok(!lines.some((line) => line.includes("egg")), JSON.stringify(lines));
+});

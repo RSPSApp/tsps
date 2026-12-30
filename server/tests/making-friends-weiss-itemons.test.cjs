@@ -9,11 +9,12 @@ const h = require("./quest-capture-harness.cjs");
 h.key = "making_friends_with_my_arm";
 
 const GOAT_POO = 8452, GOAT_POO_TILE = [2876, 3927, 0], GOAT_POO_SPOT = [2876, 3926, 0];
-before(() => h.setup([[2876, 3927]], { definitions: true }));
+const SNOWFLAKE = 8433, SNOWFLAKE_TILE = [2872, 3934, 0], SNOWFLAKE_SPOT = [2872, 3933, 0];
+before(() => h.setup([[2876, 3927], [2872, 3934]], { definitions: true }));
 after(() => h.teardown());
 
 async function useOnNpc(t, { npcId, tile, spot, itemId, stage = 0 }) {
-  const f = h.actor(t, { at: spot, stage, done: stage ? ["lost_city", "nature_spirit", "fremennik_trials", "the_giant_dwarf"] : [] });
+  const f = h.actor(t, { at: spot, stage, done: stage ? ["lost_city", "nature_spirit", "fremennik_trials", "giant_dwarf"] : [] });
   const npc = h.spawn(f, npcId, tile);
   f.player.getInventory().add(new h.core.Item(itemId, 1));
   const slot = f.player.getInventory().getSlotForItemId(itemId);
@@ -40,6 +41,21 @@ test("using ugthanki dung on Goat Poo gets the not-from-a-goat line", async (t) 
   const { f, lines } = await useOnNpc(t, { npcId: GOAT_POO, tile: GOAT_POO_TILE, spot: GOAT_POO_SPOT, itemId: h.core.ItemIdentifiers.UGTHANKI_DUNG });
   assert.ok(lines.some((line) => line.includes("It not even from goat!")), JSON.stringify(lines));
   assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.UGTHANKI_DUNG), 1);
+});
+
+test("using Basalt on Snowflake after the quest notes it all", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const stage = h.quest().completionValue;
+  const f = h.actor(t, { at: SNOWFLAKE_SPOT, stage, done: ["lost_city", "nature_spirit", "fremennik_trials", "giant_dwarf"] });
+  const npc = h.spawn(f, SNOWFLAKE, SNOWFLAKE_TILE);
+  f.player.getInventory().add(new h.core.Item(I.BASALT, 2));
+  const slot = f.player.getInventory().getSlotForItemId(I.BASALT);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: I.BASALT, slot, widgetId: 149 << 16 });
+  h.ticks(f, 5);
+  const shownText = f.messages.map((m) => m.text).join(" | ");
+  assert.ok(shownText.includes("Snowflake converts your items to banknotes."), shownText);
+  assert.equal(f.player.getInventory().getAmount(I.BASALT), 0);
+  assert.equal(f.player.getInventory().getAmount(22604), 2);
 });
 
 test("using a bucket on Goat Poo gets his joke", async (t) => {

@@ -899,6 +899,28 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     [ItemIdentifiers.UGTHANKI_DUNG, "when-using-ugthanki-dung-on-goat-poo"],
   ]);
 
+  const BASALT_ITEM_ID = 22603; // Basalt: the only basalt with a noted form (22604)
+
+  // Snowflake after the quest notes Basalt used on her (all of it, as her
+  // talk option does in Secrets of the North) and refuses goat dung.
+  function itemOnSnowflake(event) {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || !SNOWFLAKE_NPC_IDS.has(npcId) || !quest.isComplete(player)) return;
+    if (itemId !== BASALT_ITEM_ID) return;
+    const inventory = player.getInventory();
+    const amount = inventory.getAmount(itemId);
+    if (amount <= 0) return;
+    event.handled = true;
+    inventory.deleteNumber(itemId, amount);
+    inventory.adds(api.core.ItemDefinition.forId(itemId).getNoteId(), amount);
+    const text = amount === 1
+      ? "Snowflake converts your item to a banknote."
+      : "Snowflake converts your items to banknotes.";
+    startTranscript(api, player, npcId, "Snowflake", "when-using-basalt-on-her",
+      (steps) => steps.map((step) => step.type === "message" ? { ...step, text, box: { statement: true } } : step));
+  }
+
   function itemOnGoatPoo(event) {
     const { player, itemId } = event;
     const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
@@ -1876,6 +1898,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(itemOnGoatPoo);
+  api.onItemOnNpc(itemOnSnowflake);
   api.onItemAction("Weiss fire notes", { Read: readNotes });
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);

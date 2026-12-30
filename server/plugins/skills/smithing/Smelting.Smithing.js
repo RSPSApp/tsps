@@ -20,6 +20,17 @@ const Data = require("./Data.Smithing");
 const Sessions = require("./Sessions.Smithing");
 const Common = require("./Common.Smithing");
 const { actionExperience } = require("../SkillActions");
+const { startTranscript } = require("../../quests/QuestRuntime");
+
+let api = null;
+/** Bartak's furnace in Dorgesh-Kaan (dorgesh_blacksmith_furnace_combine at 2710,5277): smelting there earns his warning instead. */
+const BARTOK_FURNACE_ID = 22721;
+const BARTOK_NPC_ID = 2294;
+const BARTOK_VARIANT = "when-trying-to-smelt-ores-at-the-furnace-near-bartak";
+
+function bartakWarning(player) {
+  startTranscript(api, player, BARTOK_NPC_ID, "Bartak", BARTOK_VARIANT, null, null);
+}
 const { animation, spam } = Common;
 
 // Wiki: goldsmith gauntlets (or the Smithing or max cape) raise gold bar XP from 22.5 to 56.2.
@@ -255,6 +266,7 @@ function recipeEntries(player, recipes, furnaceId) {
 
 /** "Smelt" on a furnace: the menu lists every bar; with nothing to smelt, a message box instead. */
 function smelt({ player, objectId }) {
+  if (objectId === BARTOK_FURNACE_ID) return bartakWarning(player);
   const hasOre = Data.SMELTING_RECIPES.some((recipe) => !recipe.skill && !recipe.furnace && recipe.ingredients.some(([id]) => id !== Core.ItemIdentifiers.COAL && available(player, id) > 0));
   const extras = extraEntries(player, objectId ?? -1);
   if (!hasOre && extras.length === 0) {
@@ -294,6 +306,7 @@ function perfectGoldRecipe() {
  * which aren't on it, open a menu of their own product.
  */
 function useOnFurnace(event) {
+  if (furnaceIdOf(event) === BARTOK_FURNACE_ID) return void (event.handled = true, bartakWarning(event.player));
   const furnace = (event.definition ?? event.object.getDefinition()).getName();
   if (furnace === LOVAKITE_FURNACE) return smeltLovakite(event);
   const recipes = Data.SMELTING_RECIPES.filter((recipe) => !recipe.furnace
@@ -357,7 +370,8 @@ function answerBarForOre(request) {
   request.xp = recipe.xp;
 }
 
-module.exports = function attach(api) {
+module.exports = function attach(pluginApi) {
+  api = pluginApi;
   api.onServerStartup(fillFurnaceIds);
   api.onCustomEvent("smithing:bar-for-ore", answerBarForOre);
   // Some furnaces (e.g. Tutorial Island 10082) only offer "Use".

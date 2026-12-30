@@ -1,0 +1,18 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-30, branch fix/g17-fresh-census-f. Trying to smelt at Bartak's furnace in Dorgesh-Kaan (loc 22721) now plays his warning talk and does not smelt, on both the Smelt click and use-ore-on-furnace paths. Wiki evidence (Transcript:Bartak); no recording checked. Verified by server/tests/fresh-census-f.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/smithing/Smelting.Smithing.js",
+    "server/tests/fresh-census-f.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Bartak (Wiki) has the when-trying-to-smelt-ores-at-the-furnace-near-bartak talk."
+      }
+    ]
+  }
+}

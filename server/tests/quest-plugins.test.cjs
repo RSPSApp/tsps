@@ -17390,7 +17390,7 @@ test('Dragon Slayer II Torfinn runs the cache quest dragons, checkpoints the wav
     battleArea.process(player);
     assert.equal(attributes.get('dragon-slayer-ii:instance-boss').getNpcTransformationId(), -1,
       'Galvek does not process arena attacks while the player remains on the remote fleet deck');
-    at = new core.Location(1631, 5735, 2);
+    at = new core.Location(1631, 5730, 2);
     for (let tick = 0; tick < 7; tick++) battleArea.process(player);
     const galvek = attributes.get('dragon-slayer-ii:instance-boss');
     assert.equal(galvek.getNpcTransformationId(), core.NpcIdentifiers.GALVEK_2, 'phase one uses the fire form');
@@ -17400,7 +17400,7 @@ test('Dragon Slayer II Torfinn runs the cache quest dragons, checkpoints the wav
     assert.equal(pendingHits.length, 0, 'moving two tiles avoids Galvek’s lethal fireball');
     for (const [hitpoints, expected] of [[899, core.NpcIdentifiers.GALVEK_4], [599, core.NpcIdentifiers.GALVEK_3], [299, core.NpcIdentifiers.GALVEK_5]]) {
       galvek.setHitpoints(hitpoints);
-      battleArea.process(player);
+      for (let tick = 0; tick < 4; tick++) battleArea.process(player); // he leaves, then arrives in the new form
       assert.equal(galvek.getNpcTransformationId(), expected, `Galvek changes phase at ${hitpoints} hitpoints`);
     }
     deaths[0]({ killer: player, npc: galvek });
@@ -17936,7 +17936,7 @@ test('Dragon Slayer II assault dragons retain ordinary NPC combat while Galvek s
     assert.equal(area.galvekTick, undefined,
       'Galvek does not process attacks against a player still on the distant Rune-dragon deck');
     assert.equal(area.galvekPhase, undefined, 'his arena phase does not start before the player boards his deck');
-    playerLocation = new api.core.Location(1633, 5735, 2);
+    playerLocation = new api.core.Location(1631, 5730, 2);
     area.process(player);
     assert.equal(area.galvekTick, 1, 'Galvek begins processing after the player reaches his deck');
     assert.equal(area.galvekPhase, 0, 'the fire phase starts only inside the arena');
@@ -17951,7 +17951,7 @@ test('Dragon Slayer II assault dragons retain ordinary NPC combat while Galvek s
     assert.equal(created.length, before, 'not before the quest is done');
     attrs.set('quest.dragon_slayer_ii.stage', 14);
     pool();
-    assert.deepEqual([playerLocation.getX(), playerLocation.getY(), playerLocation.getZ()], [1633, 5734, 2]);
+    assert.deepEqual([playerLocation.getX(), playerLocation.getY(), playerLocation.getZ()], [1631, 5730, 2]);
     const drop = { player, shouldDrop: true };
     register._test.keepRematchItems(drop);
     assert.equal(drop.shouldDrop, false, 'a rematch death keeps every item');

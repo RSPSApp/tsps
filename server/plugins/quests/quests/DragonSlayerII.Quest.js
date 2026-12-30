@@ -38,7 +38,7 @@ function restoreSphinxGeneralTopic(steps, general) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, Graphic, TimerKey, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const { tileOf } = require("../../world/LastClick");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -194,17 +194,35 @@ module.exports = function registerDragonSlayerII(api) {
     { object: [1645, 5701, 0], from: [1651, 5701, 0], landing: [1640, 5706, 0] },
     { object: [1638, 5706, 0], from: [1640, 5706, 0], landing: [1637, 5706, 0] },
   ];
-  const FLEET_BOSS = new Location(1631, 5735, 2);
+  // The deck the player can walk is the pen x 1626-1636, y 5711-5732 (cache terrain blocks rows 5710 and 5733), and
+  // the Wiki has him in melee range at the bow, so his 7x7 stands against its north row, centred on 1631.
+  const FLEET_BOSS = new Location(1628, 5733, 2);
   const FLEET_RESUME = new Location(1637, 5706, 0);
   function isAssaultShipStage(player) {
     return stage(player) === S.FLEET || stage(player) === S.GALVEK;
   }
   const GALVEK_PHASES = [N.GALVEK_2, N.GALVEK_4, N.GALVEK_3, N.GALVEK_5];
+  // Wiki "Galvek": the bow (fire), the west side (air), the east side (water), the middle of the ship (earth). Ours: the
+  // tiles, south-west corner of his 7x7; over the sides he hovers against the rail, in reach of melee.
+  const GALVEK_TILES = [FLEET_BOSS, new Location(1619, 5718, 2), new Location(1637, 5718, 2), new Location(1628, 5718, 2)];
+  // galvek_grounded_disappear / galvek_flight_disappear, then galvek_flight_reappear / galvek_grounded_land, for the
+  // whole ticks each leaving sequence lasts.
+  const GALVEK_LEAVE = Object.freeze({ grounded: { seq: 7909, ticks: 3 }, flying: { seq: 7906, ticks: 2 } });
+  const GALVEK_ARRIVE = Object.freeze({ grounded: 7908, flying: 7907 });
+  const GALVEK_ARRIVE_TICKS = 3;
+  // The deck he fights over (Wiki "Tsunami": the ship's x 1625-1637, y 5703-5741).
+  const GALVEK_DECK = new Boundary(1625, 1637, 5703, 5741, 2);
   // Cache gamevals: galvek_area_travel is his lobbed bomb (Vorkath's is vorkath_area_travel), galvek_wind_proj the
   // hurricane, galvek_grounded_launch_special / galvek_flight_launch_special launch them (npc-animations.json lists
   // the first for his fire and earth forms, the second for air and water).
   const GALVEK_BOMB_PROJECTILE = 1491;
   const GALVEK_WIND_PROJECTILE = 1496;
+  const GALVEK_EARTH_PROJECTILE = 1493;
+  const GALVEK_EARTH_IMPACT = 1494;
+  const GALVEK_EARTH_BIND_TICKS = 8; // ours: the Wiki says "several seconds"
+  // Phase I's fire bombs: the loc is cache 32378 "Fire trap" (galvek_prox_idle), thrown with galvek_fire_proj, going up
+  // with galvek_boom. Eight in set places (Wiki); the tiles are read off its picture (docs/galvek.md). Ours: the fuse.
+  const GALVEK_TRAPS = Object.freeze({ loc: 32378, projectile: 1495, boom: 1467, fuse: 20, columns: [1627, 1633], rows: [5730, 5726, 5722, 5718] });
   const GALVEK_GROUNDED_LAUNCH = 7910;
   const GALVEK_FLIGHT_LAUNCH = 7911;
   // Both land where the player stood when he launched them, this many ticks later (the fight's existing timing).
@@ -249,7 +267,7 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_REMATCH = "dragon-slayer-ii:galvek-rematch";
   // Wiki "Pool of Dreams": Reminisce fights Galvek again after the quest, a death there being safe.
   const POOL_OF_DREAMS = 31825;
-  const REMATCH_START = new Location(1633, 5734, 2);
+  const REMATCH_START = new Location(1631, 5730, 2);
   const REMATCH_RETURN = new Location(2466, 2845, 0);
   const ATTR_ASSAULT_INDEX = "dragon-slayer-ii:assault-index";
   const ATTR_ASSAULT_CHECKPOINT = "dragon-slayer-ii:assault-checkpoint";
@@ -425,15 +443,9 @@ module.exports = function registerDragonSlayerII(api) {
           // still be on a distant wreckage deck (or may have logged back in at
           // Torfinn). His arena attacks must only advance once the player has
           // actually reached the same deck.
-          if (!playerLocation || !bossLocation || playerLocation.getZ() !== bossLocation.getZ()
-            || Math.abs(playerLocation.getX() - bossLocation.getX()) > 12
-            || Math.abs(playerLocation.getY() - bossLocation.getY()) > 12) {
-            this.galvekHazard = null;
-            clearGalvekTsunami(this);
-            return;
-          }
+          if (!playerLocation || !bossLocation || !GALVEK_DECK.inside(playerLocation)) return clearGalvekSpecials(this);
           // His death animation still ticks here; a dead Galvek launches and lands nothing.
-          if ((boss.getHitpoints?.() ?? 1) <= 0) { this.galvekHazard = null; clearGalvekTsunami(this); return; }
+          if ((boss.getHitpoints?.() ?? 1) <= 0) return clearGalvekSpecials(this);
           boss.getCombat().getLastAttack().reset();
           boss.setScriptedMovement(true);
           processGalvek(this, player, boss);
@@ -2162,14 +2174,14 @@ module.exports = function registerDragonSlayerII(api) {
   function processGalvek(area, player, boss) {
     const hp = boss.getHitpoints();
     const phase = hp > 900 ? 0 : hp > 600 ? 1 : hp > 300 ? 2 : 3;
-    if (area.galvekPhase !== phase) {
-      area.galvekPhase = phase;
-      boss.setNpcTransformationId?.(GALVEK_PHASES[phase]);
-      const names = ["fire", "air", "water", "earth"];
-      player.sendMessage(`Galvek draws on the power of ${names[phase]}. Change your protection and watch for the special attack.`);
-    }
     area.galvekTick = (area.galvekTick || 0) + 1;
+    if (area.galvekPhase !== phase && area.galvekArrivesAt == null) {
+      if (area.galvekPhase == null) takeGalvekForm(area, player, boss, phase);
+      else leaveGalvekTile(area, player, boss);
+    }
     advanceGalvekTsunami(area, player);
+    advanceGalvekTraps(area, player);
+    if (area.galvekArrivesAt != null && area.galvekTick >= area.galvekArrivesAt) arriveGalvek(area, player, boss, phase);
     const pending = area.galvekHazard;
     if (pending && area.galvekTick >= pending.impactAt) {
       area.galvekHazard = null;
@@ -2182,19 +2194,16 @@ module.exports = function registerDragonSlayerII(api) {
       } else if (pending.kind === "hurricane") {
         if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
-        if (Math.max(dx, dy) <= 1) {
-          player.sendMessage("Galvek's earth attack entombs you in stone.");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(30, HitMask.RED).markAttack()]);
-        } else player.sendMessage("The earth projectile smashes into the deck beside you.");
+        if (Math.max(dx, dy) === 0) entombPlayer(player);
       }
     }
-    if (area.galvekHazard || area.galvekTick < (area.galvekNextSpecial || 7)) return;
+    if (area.galvekArrivesAt != null || area.galvekHazard || area.galvekTick < (area.galvekNextSpecial || 7)) return;
     const here = player.getLocation();
     const x = here.getX(); const y = here.getY();
     const count = area.galvekSpecialCount || 0;
-    let kind = count % 2 === 0 ? "fireball" : ["fireball", "hurricane", "tsunami", "earth"][phase];
-    // One wall at a time: while a tsunami still crosses the deck, the fireball comes instead.
-    if (kind === "tsunami" && area.galvekWave) kind = "fireball";
+    let kind = count % 2 === 0 ? "fireball" : ["traps", "hurricane", "tsunami", "earth"][phase];
+    // One wall and one set of bombs at a time: while they last, the fireball comes instead.
+    if ((kind === "tsunami" && area.galvekWave) || (kind === "traps" && area.galvekTraps)) kind = "fireball";
     area.galvekSpecialCount = count + 1;
     area.galvekNextSpecial = area.galvekTick + 9;
     if (count > 0 && count % 4 === 0) {
@@ -2210,10 +2219,87 @@ module.exports = function registerDragonSlayerII(api) {
     } else if (kind === "tsunami") {
       launchGalvekAnimation(boss);
       startGalvekTsunami(area, player, boss);
+    } else if (kind === "traps") {
+      throwGalvekTraps(area, boss);
     } else {
-      player.sendMessage("Galvek hurls a rock at you. Move aside before it entombs you!");
-      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + 3 };
+      launchGalvekProjectile(area, boss, x, y, GALVEK_EARTH_PROJECTILE);
+      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + GALVEK_LOB_TICKS };
     }
+  }
+  function takeGalvekForm(area, player, boss, phase) {
+    area.galvekPhase = phase;
+    boss.setNpcTransformationId?.(GALVEK_PHASES[phase]);
+    const names = ["fire", "air", "water", "earth"];
+    player.sendMessage(`Galvek draws on the power of ${names[phase]}. Change your protection and watch for the special attack.`);
+  }
+  /** A phase ends: his bombs go up (Wiki), and he leaves in the form he had. What is in the air still lands. */
+  function leaveGalvekTile(area, player, boss) {
+    explodeGalvekTraps(area, player, area.galvekTraps?.tiles ?? []);
+    const leave = GALVEK_LEAVE[galvekFlies(boss) ? "flying" : "grounded"];
+    boss.performAnimation?.(new Animation(leave.seq));
+    area.galvekArrivesAt = area.galvekTick + leave.ticks;
+  }
+  function arriveGalvek(area, player, boss, phase) {
+    area.galvekArrivesAt = null;
+    takeGalvekForm(area, player, boss, phase);
+    boss.moveTo(GALVEK_TILES[phase].clone());
+    boss.performAnimation?.(new Animation(GALVEK_ARRIVE[galvekFlies(boss) ? "flying" : "grounded"]));
+    area.galvekNextSpecial = Math.max(area.galvekNextSpecial || 0, area.galvekTick + GALVEK_ARRIVE_TICKS);
+  }
+  /** Wiki "Galvek": caught by the earth, the player is "bound for several seconds", with "no actual damage". */
+  function entombPlayer(player) {
+    player.performGraphic(new Graphic(GALVEK_EARTH_IMPACT));
+    player.getTimers().extendOrRegister(TimerKey.FREEZE, GALVEK_EARTH_BIND_TICKS);
+    player.getMovementQueue().reset();
+  }
+  function throwGalvekTraps(area, boss) {
+    launchGalvekAnimation(boss);
+    const z = boss.getLocation().getZ();
+    const tiles = GALVEK_TRAPS.rows.flatMap((y) => GALVEK_TRAPS.columns.map((x) => new Location(x, y, z)));
+    for (const tile of tiles) lobGalvekProjectile(area, boss, tile.getX(), tile.getY(), GALVEK_TRAPS.projectile);
+    area.galvekTraps = { tiles, objects: null, landsAt: area.galvekTick + GALVEK_LOB_TICKS };
+  }
+  function advanceGalvekTraps(area, player) {
+    const traps = area.galvekTraps;
+    if (!traps || area.galvekTick < traps.landsAt) return;
+    if (!traps.objects) {
+      traps.objects = new Map(traps.tiles.map((tile) => [tile, new GameObject(GALVEK_TRAPS.loc, tile, 10, 0, area)]));
+      for (const object of traps.objects.values()) { ObjectManager.register(object, true); area.add(object); }
+    }
+    const spent = area.galvekTick >= traps.landsAt + GALVEK_TRAPS.fuse;
+    explodeGalvekTraps(area, player, spent ? traps.tiles : traps.tiles.filter((tile) => trapCatches(tile, player)));
+  }
+  const trapCatches = (tile, player) => {
+    const here = player.getLocation();
+    return here.getZ() === tile.getZ() && Math.max(Math.abs(here.getX() - tile.getX()), Math.abs(here.getY() - tile.getY())) <= 1;
+  };
+  /** Wiki "Dragon Slayer II": a bomb deals "up to your max health in damage in a 3x3 area"; ours is always that much. */
+  function explodeGalvekTraps(area, player, tiles) {
+    const traps = area.galvekTraps;
+    if (!traps?.objects) { if (tiles.length) area.galvekTraps = null; return; } // still in the air: gone with the phase
+    for (const tile of tiles) {
+      player.getPacketSender().sendGraphic(new Graphic(GALVEK_TRAPS.boom), tile);
+      if (trapCatches(tile, player)) {
+        const damage = player.getSkillManager().getMaxLevel(Skill.HITPOINTS);
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
+      }
+    }
+    removeGalvekTraps(area, tiles);
+  }
+  function removeGalvekTraps(area, tiles) {
+    const traps = area.galvekTraps;
+    for (const tile of tiles) {
+      const object = traps.objects?.get(tile);
+      if (object) { ObjectManager.deregister(object, true); area.remove(object); }
+    }
+    traps.tiles = traps.tiles.filter((tile) => !tiles.includes(tile));
+    if (traps.tiles.length === 0) area.galvekTraps = null;
+  }
+  /** Nothing of his stays on the deck once he is dead or the player is off it. */
+  function clearGalvekSpecials(area) {
+    area.galvekHazard = null;
+    clearGalvekTsunami(area);
+    if (area.galvekTraps) removeGalvekTraps(area, area.galvekTraps.tiles);
   }
   /** Wiki "Galvek": the bomb kills on its tile, and "standing next to it will deal 50% as much damage". */
   function galvekFireballDamage(hitpoints, distance) {
@@ -2233,12 +2319,17 @@ module.exports = function registerDragonSlayerII(api) {
   }
   /** His launch: the grounded forms (fire, earth) list 7910, the flying ones (air, water) 7911. */
   function launchGalvekAnimation(boss) {
+    boss.performAnimation?.(new Animation(galvekFlies(boss) ? GALVEK_FLIGHT_LAUNCH : GALVEK_GROUNDED_LAUNCH));
+  }
+  function galvekFlies(boss) {
     const form = boss.getNpcTransformationId?.();
-    const flying = form === N.GALVEK_4 || form === N.GALVEK_3;
-    boss.performAnimation?.(new Animation(flying ? GALVEK_FLIGHT_LAUNCH : GALVEK_GROUNDED_LAUNCH));
+    return form === N.GALVEK_4 || form === N.GALVEK_3;
   }
   function launchGalvekProjectile(area, boss, x, y, projectileId) {
     launchGalvekAnimation(boss);
+    lobGalvekProjectile(area, boss, x, y, projectileId);
+  }
+  function lobGalvekProjectile(area, boss, x, y, projectileId) {
     const flight = GALVEK_LOB_FLIGHT;
     new Projectile(Projectile.centreOf(boss), new Location(x, y, boss.getLocation().getZ()), null, projectileId,
       flight.delay, flight.duration, flight.startHeight, flight.endHeight, area)
@@ -3526,7 +3617,8 @@ module.exports = function registerDragonSlayerII(api) {
   module.exports._test.spawnAssaultDragon = spawnAssaultDragon;
   module.exports._test.spawnGalvek = spawnGalvek;
   module.exports._test.robertSpecial = robertSpecial;
-  module.exports._test.galvek = { processGalvek, tsunami: GALVEK_TSUNAMI, bombProjectile: GALVEK_BOMB_PROJECTILE, windProjectile: GALVEK_WIND_PROJECTILE };
+  module.exports._test.galvek = { processGalvek, tsunami: GALVEK_TSUNAMI, bombProjectile: GALVEK_BOMB_PROJECTILE, windProjectile: GALVEK_WIND_PROJECTILE,
+    earthProjectile: GALVEK_EARTH_PROJECTILE, bindTicks: GALVEK_EARTH_BIND_TICKS, traps: GALVEK_TRAPS, tiles: GALVEK_TILES, rematchStart: REMATCH_START };
   Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath, keepRematchItems });
   module.exports._test.assaultDragons = ASSAULT_DRAGONS.map((dragon) => ({ ...dragon }));
 };

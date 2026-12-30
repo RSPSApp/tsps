@@ -675,7 +675,7 @@ test("the DS2 fleet rope ladder reaches the cache-backed upper wreckage route", 
 test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   const entry = data.locs.find((loc) => loc.name === "ds2_fleet_lift_to_galvek");
   assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.option, entry.to],
-    [4942, 1631, 5735, 0, "Go-up", [1630, 5735, 2]]);
+    [4942, 1631, 5735, 0, "Go-up", [1631, 5730, 2]]);
   assert.equal(CacheDefinitions.getObject(entry.id).actions[entry.op - 1], entry.option);
   const galvek = CacheDefinitions.getNpc(8095);
   assert.equal(galvek.size, 7, "the arrival must sit outside Galvek's 7x7 footprint");
@@ -683,7 +683,7 @@ test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   assert.equal(core.RegionManager.canMove(entry.to[0], entry.to[1], entry.to[0], entry.to[1], entry.to[2], 1, 1, null), true,
     "the inferred upper landing is a clear cache tile");
   assert.equal(core.RegionManager.canProjectileAttackBounds(new core.Location(...entry.to),
-    new core.Location(1631, 5735, 2), 1, 1, galvek.size, galvek.size, null), true,
+    new core.Location(1628, 5733, 2), 1, 1, galvek.size, galvek.size, null), true,
   "the landing can reach Galvek's real cache footprint");
 
   const visit = explorer([1631, 5735, 0]);
@@ -733,7 +733,7 @@ test("the DS2 main-ship ladder reaches the cache-backed upper deck", () => {
 test("the west-return cache rope climbs onto Galvek's main deck", () => {
   const entry = data.locs.find((loc) => loc.name === "ds2_fleet_main_deck_rope");
   assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.option, entry.to],
-    [32324, 1637, 5706, 0, "Climb-up", [1630, 5735, 2]]);
+    [32324, 1637, 5706, 0, "Climb-up", [1631, 5730, 2]]);
   assert.equal(CacheDefinitions.getObject(entry.id).actions[entry.op - 1], entry.option);
   core.RegionManager.loadMapFiles(entry.x, entry.y);
   assert.equal(core.RegionManager.canMove(entry.to[0], entry.to[1], entry.to[0], entry.to[1], entry.to[2], 1, 1, null), true,
@@ -741,7 +741,7 @@ test("the west-return cache rope climbs onto Galvek's main deck", () => {
   const galvek = CacheDefinitions.getNpc(8095);
   const approach = new core.Location(...entry.to);
   assert.equal(core.RegionManager.canProjectileAttackBounds(approach,
-    new core.Location(1631, 5735, 2), 1, 1, galvek.size, galvek.size, null), true,
+    new core.Location(1628, 5733, 2), 1, 1, galvek.size, galvek.size, null), true,
   "the main-deck route reaches Galvek's real footprint");
 
   const visit = explorer([entry.x, entry.y, entry.z]);

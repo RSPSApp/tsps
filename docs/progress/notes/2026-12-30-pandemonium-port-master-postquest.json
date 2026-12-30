@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-30, branch fix/g17-after-quest-talks-b. The Pandemonium port master now offers the port-task rewards menu after the quest, and the before-completing talk before it, instead of playing the after-quest menu at every stage. Wiki evidence (Transcript:Port master); no recording checked. Verified by server/tests/pandemonium-port-master-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Pandemonium.Quest.js",
+    "server/tests/pandemonium-port-master-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Port master (Wiki) has the talking-to-the-port-master-after/before-completing-pandemonium variants."
+      }
+    ]
+  }
+}

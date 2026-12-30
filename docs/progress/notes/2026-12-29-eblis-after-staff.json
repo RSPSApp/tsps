@@ -1,0 +1,19 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-29, branch fix/eblis-after-staff: after Desert Treasure I and buying his ancient staff, Eblis (688) now gives his standard talk (show him the ancient icon and he offers to combine staff and icon into an Ancient sceptre, irreversibly) instead of the quest page's two-line greeting forever. Before the purchase his post-quest talk is unchanged. Verified by server/tests/eblis-after-staff.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureI.Quest.js",
+    "server/tests/eblis-after-staff.test.cjs",
+    "server/tests/desert-treasure-i-parity.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Eblis-specific evidence only (broad aspect state unchanged): Wiki transcript (Transcript:Eblis, \"after-buying-the-ancient-staff\") and capture rsprox-821-rev234 tick 1633, where Eblis offers to combine the Ancient staff with the icon into an Ancient sceptre. The combine consumes staff + icon and gives the sceptre (item 27624); without the icon the offer is not made."
+      }
+    ]
+  }
+}

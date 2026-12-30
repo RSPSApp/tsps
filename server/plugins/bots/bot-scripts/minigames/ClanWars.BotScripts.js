@@ -21,6 +21,8 @@ const PATIENCE_MS = 3 * 60 * 1000;
 const NEAR = 20;
 /** This near a place on its round, it goes on to the next. */
 const ARRIVED = 6;
+/** What is said to one who cannot join a channel. */
+const SHUT_OUT = /^The channel you tried to join does not exist|^You are temporarily banned from this chat-channel|^This chat-channel is currently full/;
 const CALL = /^clan wars team (\d): join my chat-channel/i;
 
 const factsOf = (sdk) => sdk.data.server.bossFight("Clan Wars");
@@ -48,16 +50,20 @@ function listen(ctx, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
   const { challenge, agreed } = factsOf(sdk);
-  memo.calls ??= {};
+  memo.calls ??= {}; // by captain: the team, and when they last called
   for (const line of sdk.client.read.getNewChat()) {
     const text = plain(line.text);
     const call = line.type === "public" && CALL.exec(text);
-    if (call) memo.calls[line.from] = Number(call[1]);
+    if (call) memo.calls[line.from] = { team: Number(call[1]), atMs: nowMs };
     else if (line.type === "public") continue;
     else if (text.includes(agreed)) memo.agreed = true;
     else if (text.includes(challenge.received)) memo.challenger = { name: text.slice(0, text.indexOf(challenge.received)).trim(), untilMs: nowMs + PATIENCE_MS };
     else if (/^Your chat-channel has now been enabled/.test(text)) Object.assign(memo, { noChannel: false, named: false });
-    else if (/^The channel you tried to join does not exist/.test(text)) memo.noChannel = true;
+    else if (SHUT_OUT.test(text)) {
+      memo.noChannel = true;
+      // That captain is gone until they call again.
+      delete memo.calls[memo.joining];
+    }
   }
 }
 
@@ -90,7 +96,7 @@ function rival(ctx, self, nowMs) {
   const around = M.playersAround(sdk, self);
   const named = (name) => around.find((other) => sameName(sdk.client.read.name(other), name));
   if (memo.challenger && nowMs < memo.challenger.untilMs) return named(memo.challenger.name) ?? null;
-  return Object.keys(memo.calls).filter((name) => memo.calls[name] !== ctx.params.team).map(named).find(Boolean) ?? null;
+  return Object.keys(memo.calls).filter((name) => memo.calls[name].team !== ctx.params.team).map(named).find(Boolean) ?? null;
 }
 
 function lead(ctx, self, nowMs) {
@@ -124,8 +130,11 @@ function enlist(ctx, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
   if (sdk.client.read.getChatChannel()) return { do: "wait" };
-  const captain = Object.keys(memo.calls).find((name) => ctx.params.team === 0 || memo.calls[name] === ctx.params.team);
-  if (captain && due(memo, "join", nowMs)) sdk.client.write.friendsChatAction({ action: "join", name: captain });
+  // Whoever called last is there still.
+  const [captain] = Object.keys(memo.calls).filter((name) => ctx.params.team === 0 || memo.calls[name].team === ctx.params.team).sort((a, b) => memo.calls[b].atMs - memo.calls[a].atMs);
+  if (!captain || !due(memo, "join", nowMs)) return { do: "wait" };
+  memo.joining = captain;
+  sdk.client.write.friendsChatAction({ action: "join", name: captain });
   return { do: "wait" };
 }
 
@@ -223,4 +232,4 @@ const clanWars = M.defineMinigameScript({
   play,
 });
 
-module.exports = { clanWars, _test: { play } };
+module.exports = { clanWars, _test: { play, listen, enlist } };

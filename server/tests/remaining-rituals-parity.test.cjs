@@ -164,6 +164,7 @@ function setup(pluginPath) {
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
       contains: (id) => (inventory.get(id) ?? 0) > 0,
+      getItems: () => [...inventory].filter(([, amount]) => amount > 0).map(([id, amount]) => ({ getId: () => id, getAmount: () => amount })),
       deleteNumber(id, count) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)); },
       adds(id, count) { inventory.set(id, (inventory.get(id) ?? 0) + count); },
       addItem(entry) { inventory.set(entry.getId(), (inventory.get(entry.getId()) ?? 0) + entry.getAmount()); },

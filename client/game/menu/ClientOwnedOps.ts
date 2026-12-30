@@ -3,9 +3,11 @@
  * The click sets the current target, then runs the cache script that reads npc_uid / tile_coord.
  */
 import { MenuOpcode } from "../../ui/menu/MenuState";
+import { MINIMENU_BLOCK_WALK } from "../../ui/menu/minimenuFilters";
 import { MenuTargetType, type OsrsMenuEntry } from "../../rs/MenuEntry";
 import { packWorldMapCoord } from "../../rs/map/WorldMapArea";
 import type { NpcType } from "../../rs/config/npctype/NpcType";
+import { ClientState } from "../ClientState";
 import { getNpcMenuActions } from "./WorldMenuBuilder";
 
 export type ClientOpKind = "npc" | "loc" | "obj" | "player" | "tile";
@@ -86,6 +88,8 @@ type ClientOpHost = {
         runClientScriptWithInts?(scriptId: number, args: number[]): void;
         runClientScriptWhenReady?(scriptId: number, args: number[], done?: () => void): void;
         closeMenu?(): void;
+        settings?: { tapToDrop?: boolean };
+        minimenuBlockModes?: number[];
         varManager?: {
             getVarbit?(id: number): number;
             setVarbit?(id: number, value: number): void;
@@ -128,12 +132,24 @@ export function toggleNpcHighlights(host: ClientOpHost): void {
     runClientOpScript(host, SCRIPT_HOTKEY_SLOT_REFRESH, [HOTKEY_ACTION_NPC_TAGS]);
 }
 
+/**
+ * These ops are in the menu while Shift is held ("hold shift and right-click", All Settings rows
+ * 112 and 416). The mobile layout has no Shift: script 7431 simulates it (settings.tapToDrop)
+ * while tagging or tile highlighting is on.
+ */
+function clientOpsShown(host: ClientOpHost): boolean {
+    return ClientState.isShiftPressed() || host.osrsClient.settings?.tapToDrop === true;
+}
+
 export function appendTileClientOps(
     menuEntries: OsrsMenuEntry[],
     tile: { tileX: number; tileY: number; plane?: number } | undefined,
     host: ClientOpHost,
 ): void {
+    if (!clientOpsShown(host)) return;
     if (!tile || !(tile.tileX > 0) || !(tile.tileY > 0)) return;
+    // The left click only while the mobile mode blocks Walk here (script 7587); else a right-click option.
+    const deprioritized = host.osrsClient.minimenuBlockModes?.[MINIMENU_BLOCK_WALK] !== 0;
     const packed = packWorldMapCoord({
         x: tile.tileX | 0,
         y: tile.tileY | 0,
@@ -148,6 +164,7 @@ export function appendTileClientOps(
             targetName: "",
             targetLevel: -1,
             opcode: MenuOpcode.Custom,
+            deprioritized,
             tile: { tileX: tile.tileX | 0, tileY: tile.tileY | 0, plane: tile.plane },
             onClick: () => {
                 const target = { packed };
@@ -176,6 +193,7 @@ export function appendNpcClientOps(
     },
     host: ClientOpHost,
 ): void {
+    if (!clientOpsShown(host)) return;
     for (const op of clientOwnedOps.list("npc")) {
         if (!op.label) continue;
         menuEntries.push({
@@ -188,6 +206,8 @@ export function appendNpcClientOps(
             mapX: npc.localX,
             mapY: npc.localY,
             opcode: MenuOpcode.Custom,
+            // A right-click or long-press option, never the click on an NPC without options of its own.
+            deprioritized: true,
             tile: { tileX: npc.tileX, tileY: npc.tileY, plane: npc.plane },
             onClick: () => {
                 const target = {

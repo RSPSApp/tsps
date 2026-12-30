@@ -96,3 +96,27 @@ test("a setup's boat may name the tiers of its parts, and refuses parts and tier
   assert.throws(() => applySetup(s.player, { boat: { type: "skiff", parts: { helm: 7 } } }, s.core), /0 to 6/);
   assert.throws(() => applySetup(s.player, { boat: { type: "skiff", parts: { mast: 1 } } }, s.core), /parts are/);
 });
+
+test("aground right beside the stop it would sail clear to, it still lets the ticks go by", async () => {
+  const { sailRound } = require("../plugins/bots/bot-scripts/minigames/BarracudaTrials.BotScripts")._test;
+  const FINE = 128;
+  let tick = 0;
+  let sails = 0;
+  const sdk = {
+    client: {
+      read: {
+        tick: () => tick, getChat: () => [], getVarbit: () => 1, getNearbyLocs: () => [],
+      },
+      queries: { getWorldEntities: () => [{ aboard: true, fineX: 20 * FINE, fineY: 20 * FINE, angle: 0, heading: 0, moveMode: 0 }] },
+      write: { setHeading() {} },
+      actions: {
+        waitForTicks: async (ticks) => { tick += ticks; },
+        sailTo: async () => { if (++sails > 20) throw new Error("it sails on without a tick between"); },
+      },
+    },
+  };
+  const course = { name: "Shut in", handed: "never said", ranks: [{ round: [{ at: [20, 20], by: [20, 20] }] }] };
+  const state = { facts: { pickup: 0, crates: [] }, chart: { name: course.name, far: new Map(), sea: { open: () => false, distances: () => () => 0 } } };
+  await sailRound({ sdk, state }, course, 0, () => tick < 10);
+  assert.equal(tick, 10);
+});

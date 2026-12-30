@@ -478,6 +478,20 @@ test('Sins escort → boat → mausoleum advances through native myq5 checkpoint
   assert.equal(p.varbits.get(7255), 52, 'the solve is native myq5=52; 54 comes in the cutscene (next test)');
 });
 
+test('the open Mausoleum door leads into the tomb and back out', () => {
+  const h = harness('SinsOfTheFather'), p = player();
+  h.quest.setStage(p, 54); // the lock solved and the scene seen
+  const open = h.namedObjects.get('Mausoleum door').Open;
+  p.moveTo(new core.Location(3704, 3189, 0));
+  open({ player: p, objectId: 38071 });
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3704, 3191], 'in');
+  open({ player: p, objectId: 38071 });
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3704, 3189], 'out again');
+  p.moveTo(new core.Location(3704, 3190, 0)); // the doorway itself is inside the door
+  open({ player: p, objectId: 38071 });
+  assert.equal(p.getLocation().getY(), 3189);
+});
+
 test('Sins tomb lock follows the client tile cycle: blank, marked, flagged, blank (issue 6855)', () => {
   const h = harness('SinsOfTheFather'), p = player();
   h.quest.setStage(p, 50); // the briefing heard

@@ -199,8 +199,14 @@ const amount = (f, id) => f.player.getInventory().getAmount(id);
 const ownMenu = (f) => f.player.getDialogueManager().getCurrent() instanceof h.core.OptionDialogue;
 const showing = (f) => h.shown(f) || f.player.getInterfaceId() > 0 || ownMenu(f);
 
+/**
+ * Puts the player on a tile with their menu still up, so the click itself has to refuse them: `moveTo` counts as a
+ * teleport, which closes an unanswered question (question-ends-on-a-move.test.cjs).
+ */
+const stand = (f, x, y, z) => f.player.setLocation(new h.core.Location(x, y, z));
+
 const STATES = {
-  "not beside": (f) => { const [x, y, z] = place(f); f.player.moveTo(new h.core.Location(x + 6, y, z)); h.ticks(f, 2); },
+  "not beside": (f) => { const [x, y, z] = place(f); stand(f, x + 6, y, z); h.ticks(f, 2); },
   busy: (f) => f.player.getMovementQueue().setBlockMovement(true),
   refused: (f) => f.player.getTimers().registers(h.core.TimerKey.STUN, 200),
 };
@@ -301,7 +307,7 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       let stood;
       await click(f, trip, (n) => {
         if (stood) return false;
-        if (n === clicks - 1) { set(f); if (state === "not beside" && trip.movesMidTalk) { const [x, y, z] = place(f); f.player.moveTo(new h.core.Location(x + 6, y, z)); h.ticks(f, 2); } stood = place(f); }
+        if (n === clicks - 1) { set(f); if (state === "not beside" && trip.movesMidTalk) { const [x, y, z] = place(f); stand(f, x + 6, y, z); h.ticks(f, 2); } stood = place(f); }
       });
       h.ticks(f, trip.ticks ?? 30);
       assert.deepEqual(place(f), stood, state);
@@ -470,7 +476,7 @@ for (const name of ["Mosol Rei", "Abyss, Mage of Zamorak", "Dwarven Ferryman", "
       while (h.shown(f).who !== "menu") await h.continueLine(f);
       walkOff(f);
       const [x, y, z] = place(f), stood = [x + dx, y + dy, z + dz];
-      if (dx || dy || dz) f.player.moveTo(new h.core.Location(...stood));
+      if (dx || dy || dz) stand(f, ...stood);
       for (let line = h.shown(f); line && place(f).join() === stood.join(); line = h.shown(f)) {
         if (line.who !== "menu") { await h.continueLine(f); continue; }
         const wanted = picks.shift();

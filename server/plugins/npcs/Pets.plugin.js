@@ -34,7 +34,9 @@ const Phoenix = require("./pets/Phoenix.Pets");
 const CatInteract = require("./pets/CatInteract.Pets");
 const CatTalk = require("./pets/CatTalk.Pets");
 const Chase = require("./pets/Chase.Pets");
-const { CAT_STAGES } = require("./pets/CatStages.Pets");
+const { catStages } = require("./pets/CatStages.Pets");
+
+const CAT_STAGES = catStages({ NpcIdentifiers, ItemIdentifiers });
 const { chaseVermin } = Chase;
 
 const CURRENT_PET_ATTRIBUTE = "pets:current";

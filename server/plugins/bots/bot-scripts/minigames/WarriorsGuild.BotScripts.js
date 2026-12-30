@@ -16,7 +16,6 @@ const DOOR_TRIES = 4;
 const EAT_AT = 0.5;
 /** Fewer bites than this and it goes to the bank before the next fight. */
 const FOOD_WANTED = 5;
-const PACK_SLOTS = 28;
 /** Pack slots it leaves empty: for tokens and a new defender. */
 const SPARE_SLOTS = 2;
 /** Ticks without a blow or a step before it clicks its foe again. */
@@ -193,18 +192,11 @@ const warriorsGuild = {
       async run({ sdk, state, log }) {
         const { read, actions } = sdk.client;
         const { bank, defenders } = state.facts;
-        const walked = await actions.walkTo(bank.x, bank.y, 3, { z: bank.z, timeoutTicks: TRAVEL_TICKS });
-        if (!walked.success) throw new Error(`Could not reach the guild's bank: ${walked.message}`);
-        const opened = await actions.openBank();
-        if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
-        // The defenders it has outgrown stay here.
         const best = defenders[bestOwned(sdk, state.facts)];
-        for (const { name } of read.getInventory({ notes: false }).filter((item) => defenders.includes(item.name) && item.name !== best)) await actions.depositItem(name, -1);
-        const heal = ({ id }) => Number(sdk.data.server.foodBite(id)?.food?.heal ?? 0);
-        const [food] = read.getBankItems().filter(({ id }) => sdk.data.server.isFood(id)).sort((a, b) => heal(b) - heal(a));
-        const room = PACK_SLOTS - SPARE_SLOTS - read.getInventory().length;
-        if (food && room > 0) await actions.withdrawItem(food.name, Math.min(room, food.count));
-        await actions.closeBank();
+        await Supplies.fetchFood(sdk, bank, { spare: SPARE_SLOTS, first: async () => {
+          // The defenders it has outgrown stay here.
+          for (const { name } of read.getInventory({ notes: false }).filter((item) => defenders.includes(item.name) && item.name !== best)) await actions.depositItem(name, -1);
+        } });
         state.outOfFood = Supplies.foodCount(sdk) < FOOD_WANTED;
         if (state.outOfFood) log("Its bank is out of food: it goes on with what it has");
       },

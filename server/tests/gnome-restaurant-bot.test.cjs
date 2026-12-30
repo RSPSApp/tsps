@@ -6,6 +6,7 @@ const { scenario, boot } = require("./helpers/scenario.cjs");
 const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
+const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
 const { orderIn, spread } = require("../plugins/bots/bot-scripts/minigames/GnomeRestaurant.BotScripts");
 const spawns = require("../data/definitions/npc-spawns.json");
 const { recipients } = require("../plugins/minigames/gnomerestaurant/data/gnome-restaurant-orders.json");
@@ -75,4 +76,24 @@ test("the box is read, and the bag filled evenly", () => {
   assert.deepEqual(orderIn("Your delivery box says: Captain Errdo wants a Toad batta.", { customers }), { dish: "Toad batta", customer: customers[1] });
   assert.equal(orderIn("You have a minute left to deliver it.", { customers }), null);
   assert.deepEqual([...spread(["Worm batta", "Fruit batta"], new Map([["Worm batta", 1], ["Fruit batta", 9]]), 4)], [["Worm batta", 1], ["Fruit batta", 3]]);
+});
+
+test("started with a delivery box in its bag, it delivers that and goes on", async (t) => {
+  const s = await scenario(t, { at: RESTAURANT, seed: 1 });
+  for (const part of Plan.expandSetup({ script: SCRIPT, params: {} })) applySetup(s.player, part, s.core);
+  applySetup(s.player, { quests: { all: "complete" } }, s.core);
+  const { box, tiers: { easy } } = require("../plugins/player-sdk/data/server.json").bossFights["Gnome Restaurant"];
+  let order = null;
+  const boxed = await s.runScript(SCRIPT, {}, { maxTicks: 600, until: ({ client: { read } }) => {
+    order = read.getInventory().some(({ name }) => name === box.item) ? read.getChat({ limit: 10 }).map(({ text }) => orderIn(text, easy)).find(Boolean) : null;
+    return Boolean(order);
+  } });
+  assert.equal(boxed.reached, true, boxed.why);
+  // The other dishes are not in the bag, and it has not looked in the bank yet.
+  for (const { id, name, amount } of s.sdk.client.read.getInventory()) if (easy.dishes.includes(name) && name !== order.dish) s.player.getInventory().deleteNumber(id, amount);
+  // As one newly started: a player's scripts keep their state from run to run.
+  Runner.forget(s.username);
+  const run = await s.runScript(SCRIPT, { deliveries: 2 }, { maxTicks: 4000 });
+  assert.equal(run.status, "finished", run.error);
+  assert.equal(run.logs.filter((line) => line.startsWith("Delivery ")).length, 2, run.logs.join("; "));
 });

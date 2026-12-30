@@ -5,6 +5,7 @@
 // are, and which cats may fight there, is `sdk.data`'s (bossFight("Rat Pits")).
 
 const { inBox, nearest, talk } = require("./Rounds.BotScripts");
+const { randomInt } = require("./Minigame.BotScripts");
 
 const ACTIVITY = "Rat Pits";
 const TRAVEL_TICKS = 3000;
@@ -19,7 +20,6 @@ const FOLLOW_TICKS = 25;
 /** So long on the betting screen without agreeing, and it calls the match off. */
 const BETTING_TICKS = 150;
 
-const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const number = (text) => Number(String(text ?? "").replace(/\D/g, "")) || 0;
 const purse = (sdk) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === "Coins").reduce((sum, item) => sum + item.amount, 0);
@@ -45,7 +45,7 @@ const ratPits = {
       when: ({ sdk, state }) => sdk.client.read.isInterfaceOpen(state.facts.betting.group),
       async run({ sdk, params, state }) {
         const { read, write, actions } = sdk.client;
-        const { bet, betting, confirm, match } = state.facts;
+        const { bet, betting, confirm } = state.facts;
         state.bettingSince ??= read.tick();
         const [own, theirs] = [betting.own, betting.theirs].map((one) => number(read.getWidgetText(one)));
         const affords = (coins) => Math.min(coins, purse(sdk)) - (Math.min(coins, purse(sdk)) % bet.step);
@@ -63,7 +63,6 @@ const ratPits = {
           return;
         }
         if (state.agreed && own !== state.agreed) state.agreed = null;
-        if (read.isInterfaceOpen(match.group)) return;
         await actions.waitForTicks(1);
       },
     },
@@ -102,6 +101,7 @@ const ratPits = {
       async run({ sdk, state }) {
         const { read } = sdk.client;
         const { challenge, tactic } = state.facts;
+        state.bettingSince = null;
         await talk(sdk, [challenge.accept, tactic], () => !read.getDialog(), TALK_TICKS);
         state.askedUntil = Math.max(state.askedUntil, read.tick() + ANSWER_TICKS);
       },
@@ -127,11 +127,13 @@ const ratPits = {
       name: "challenge someone",
       async run({ sdk, state }) {
         const { read, write, actions } = sdk.client;
+        // With no betting screen up, the next one is a new one.
+        state.bettingSince = null;
         if (purse(sdk) < state.facts.bet.least) throw new Error("No coins left to bet");
         const tick = read.tick();
         const other = nearest(read.getPlayer(), read.getNearbyPlayers({ radius: ROOM_RADIUS }).filter((player) => inBox(player, state.facts.room)));
         if (!other) state.askAt = null;
-        else state.askAt ??= tick + between(PATIENCE);
+        else state.askAt ??= tick + randomInt(...PATIENCE);
         if (!other || tick < Math.max(state.askAt, state.askedUntil)) return void (await actions.waitForTicks(1));
         state.askAt = null;
         write.interactPlayer(other.index, state.facts.challenge.slot);

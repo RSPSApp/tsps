@@ -432,6 +432,8 @@ for (const which of Object.keys(SCENES)) {
     f.player.moveTo(new core.Location(...scene.start));
     ticks(f, 4);
     f.packets.length = 0;
+    // A logged-in player has the journal's page up (Character Summary); restoring the side tabs mounts it again.
+    PM.emitCustomEvent("gameframe:tab-mounted", { player: f.player, group: 629 });
     const mountedBefore = [...f.player.getPacketSender().subInterfaceTargets.keys()];
 
     recordSender(f);

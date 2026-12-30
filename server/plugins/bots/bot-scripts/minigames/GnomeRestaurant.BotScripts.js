@@ -118,7 +118,7 @@ const gnomeRestaurant = {
   },
   onStart({ sdk, state, params, log }) {
     const facts = sdk.data.server.bossFight(ACTIVITY);
-    Object.assign(state, { facts, log, wanted: facts.tiers[params.orders], tier: facts.tiers[params.orders], reach: new Map(), order: null, made: 0, failed: 0, refusedUntil: 0, missing: null, answer: null, stocked: false });
+    Object.assign(state, { facts, log, wanted: facts.tiers[params.orders], tier: facts.tiers[params.orders], reach: new Map(), order: null, made: 0, failed: 0, refusedUntil: 0, missing: null, answer: null, stocked: false, none: new Set() });
   },
   tasks: [
     {

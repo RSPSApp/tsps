@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Sins of the Father",
+  "note": "2026-12-30, branch fix/sotf-mausoleum-exit: the open Mausoleum door now also lets a player out of the tomb; it only led in. Verified by server/tests/remaining-morytania-parity.test.cjs; no rendered client or recording was checked. Task statuses unchanged.",
+  "implementedIn": ["server/tests/remaining-morytania-parity.test.cjs"]
+}

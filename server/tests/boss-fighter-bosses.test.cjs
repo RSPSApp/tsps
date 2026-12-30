@@ -194,6 +194,8 @@ async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip 
   const briefed = (scene) => ({ ...params, briefing: { team: scenes.filter((other) => other !== scene).map(nameOf) } });
   for (const mate of scenes.slice(1)) team.push(mate.startScript("boss_fighter", briefed(mate)));
   const table = bossTable(s.sdk.data, id);
+  const { tile } = table.entrance;
+  const door = tile ? new s.core.Location(tile.x, tile.y, tile.z ?? 0) : s.player.getLocation();
   const food = [];
   let inside = false;
   // A step out of the lair and back is no new trip: each starts at a bank.
@@ -210,7 +212,7 @@ async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip 
       if (now && !inside && banked) {
         banked = false;
         const here = sdk.client.read.getPlayer();
-        for (const mate of scenes) assert.ok(mate.player.getLocation().getDistance(s.player.getLocation()) <= TOGETHER_TILES, `${nameOf(mate)} is with it as it goes in at ${here.x}, ${here.y}`);
+        for (const mate of scenes) assert.ok([s.player.getLocation(), door].some((place) => mate.player.getLocation().getDistance(place) <= TOGETHER_TILES), `${nameOf(mate)} is with it as it goes in at ${here.x}, ${here.y}`);
         food.push(packed);
         packed = 0;
         // A trip on which nobody has to eat needs no bank: this one has eaten something.

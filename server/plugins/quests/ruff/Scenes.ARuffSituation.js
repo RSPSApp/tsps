@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * A Ruff Situation's scenes: the first puppy, the outlaws and the third puppy, and the dark the goblins leave in.
+ * A Ruff Situation's scenes: the first puppy, the outlaws, the third puppy and the shelter, and the dark the goblins leave in.
  * The ticks, tiles, camera, sounds and animations are the two recordings' (docs/quests/a-ruff-situation/README.md).
  *
  * A scene holds its player until it lets them go. A death, a teleport, any other move, a logout, or another chatbox or window
@@ -46,19 +46,24 @@ const SCENES = {
   rescue: { bounds: [[3115, 3155, 3455, 3490, 0]], at: [3136, 3475, 0], out: [3136, 3475, 0], onTo: [3136, 3476], moved: 2, placed: 2, camera: 2, light: 2, talk: 3,
     variant: "looking-for-the-third-puppy-after-killing-the-outlaws", view: [[3131, 3476, 500], [3137, 3476, 600]],
     cast: { dog: [ACTOR.DOG, [3136, 3477], [3137, 3476]], puppy: [ACTOR.PUPPIES[2], [3137, 3476], [3136, 3476]] } },
+  shelter: { bounds: [[3020, 3055, 3440, 3475, 0]], at: [3041, 3458, 0], moved: 2, placed: 2, camera: 3, light: 5, talk: 7,
+    variant: "looking-for-the-third-puppy-back-at-the-shelter", view: [[3044, 3461, 500], [3038, 3458, 350]],
+    cast: { dog: [ACTOR.DOG, [3043, 3457], [3043, 3456]], chase: [ACTOR.CHASE, [3037, 3457], [3038, 3458]], talia: [ACTOR.TALIA, [3037, 3458], [3038, 3458]] } },
 };
 /** Fixed fallback. Both map reports are at +2. Light is +2 in A and +3 in B, for an unknown reason. */
-const RETURN_TO_LIGHT = 2;
+const RETURN_TO_LIGHT = 2, LIGHT_TO_SCROLL = 2;
 const GOBLINS_GONE = 4, GOBLINS_TALK = 6;
 const FIGHT_FADE_CYCLES = 15;
 /** The goblins' leaving: a dark with no place of its own. */
 const GOBLINS = "goblins";
+const PUPPY_CRIES = [["Yip!", SYNTH.YIP, [3039, 3460]], ["Yop!", SYNTH.YOP, [3038, 3460]], ["Yap yap!", SYNTH.YAP, [3037, 3460]]];
 
 /**
  * `talk`: the quest's talks. `on`: what the quest does at the scenes' own moments: `placed(player, name)` once the actors are there,
  * `broken(player, name, logout)` when it has lost its player, `takePuppy(player, index)` (false without room), `rescued(player, name)` with
- * the puppy in the pack, `outOf(player)` back on the real map, `next(player, name, there)` for the talk after (`there`: whether the player is
- * still in its place), `fight(player)`, `goblinsGone(player)`; and `steps(variant, steps)`, a variant's steps as recorded.
+ * the puppy in the pack, `outOf(player)` back on the real map, `next(player, name, there)` for the talk after (`there`: whether the player is still in its place), `fight(player)`,
+ * `putDown(player, index)`, `finished(player)` at the last word, `complete(player)`, `goblinsGone(player)`; and
+ * `steps(variant, steps)`, a variant's steps as recorded.
  */
 module.exports = function createScenes(api, talk, on) {
   const { ActionDialogue, Animation, Bank, DialogueChainBuilder, Location, NpcDialogue, StatementDialogue, Task, TaskManager } = api.core;
@@ -105,9 +110,22 @@ module.exports = function createScenes(api, talk, on) {
     scene.hold = player.getMovementQueue().getBlockMovementGeneration();
   }
 
-  function notBusy(player, sender) {
+  // Some teleports never write busy. Keep the hold through the cast and release it at landing.
+  const awaitingLanding = new WeakMap();
+  function landed({ player }) {
+    const writes = awaitingLanding.get(player);
+    if (awaitingLanding.delete(player) && !held.has(player)) notBusy(player, writes);
+  }
+
+  function notBusy(player, writes) {
+    const sender = player.getPacketSender();
+    if (sender.getBusyWrites() !== writes) return;
+    if (player.isTeleportingReturn()) {
+      awaitingLanding.set(player, writes);
+      return;
+    }
     // A bank sets its interface before it opens and writes busy after.
-    if (!sender.isBusyModal() && !player.isTeleportingReturn() && player.getInterfaceId() !== Bank.MAIN_INTERFACE_ID) sender.sendVarbit(BUSY_VARBIT, 0);
+    if (!sender.isBusyModal() && player.getInterfaceId() !== Bank.MAIN_INTERFACE_ID && sender.getVarbit(BUSY_VARBIT)) sender.sendVarbit(BUSY_VARBIT, 0);
   }
 
   function setView(player, on, roofs = 2) {
@@ -132,7 +150,7 @@ module.exports = function createScenes(api, talk, on) {
     if (Quest.get(player)) close(player);
     else Quest.controls(player, false);
     if (!own && untargetable) player.setUntargetable(true);
-    notBusy(player, player.getPacketSender());
+    notBusy(player, scene.busyWrites);
   }
 
   function breakOff(player, logout = false) {
@@ -166,7 +184,9 @@ module.exports = function createScenes(api, talk, on) {
     held.set(player, scene);
     player.getMovementQueue().reset();
     claim(player, scene);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    scene.busyWrites = sender.getBusyWrites();
     fade(player, scene, true);
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, scene, false); }
@@ -204,6 +224,7 @@ module.exports = function createScenes(api, talk, on) {
     const plan = SCENES[name], scene = hold(player, name);
     later(scene, plan.moved, () => {
       moveTo(player, scene, plan.at);
+      if (name === "shelter") player.forcePositionToFace(new Location(3040, 3458, 0));
       if (name === "first") player.forcePositionToFace(new Location(3147, 3455, 0));
       if (name === "rescue") face(player, 3137, 3476);
       if (name === "outlaws") player.forcePositionToFace(new Location(3135, 3465, 0));
@@ -219,7 +240,9 @@ module.exports = function createScenes(api, talk, on) {
     later(scene, plan.camera, () => {
       if (plan.unlock) player.getPacketSender().sendCameraUnlock(false);
       camera(player, ...plan.view, RECORDED_RATES);
+      if (name === "shelter") steps(actor(scene, "dog"), [3038, 3457]);
     });
+    if (name === "shelter") later(scene, 4, () => stroll(player, scene, [3038, 3458]));
     later(scene, plan.light, () => fade(player, scene, false));
     later(scene, plan.talk, () => say(player, scene, plan.variant));
     return true;
@@ -341,6 +364,29 @@ module.exports = function createScenes(api, talk, on) {
       for (const key of ["outlaw", "second", "puppy"]) face(actor(scene, key), 3136, 3465);
       stroll(player, scene, [3136, 3471], true);
     }],
+    // "The player places the three stray puppies down on the ground."
+    "9JXyoS": ({ player }, scene) => [7, () => {
+      camera(player, [3044, 3455, 480], [3038, 3459, 330], RECORDED_RATES);
+      later(scene, 1, () => stroll(player, scene, [3038, 3459]));
+      PUPPY_CRIES.forEach(([cry, id, tile], index) => {
+        later(scene, 1 + index * 2, () => animate(player, ANIMATION.PICK_UP));
+        later(scene, 2 + index * 2, () => {
+          on.putDown(player, index);
+          add(scene, player, `puppy-${index}`, [ACTOR.PUPPIES[index], tile, [3038, 3459]]);
+        });
+        later(scene, index === 2 ? 6 : 3 + index * 2, () => {
+          actor(scene, `puppy-${index}`)?.forceChat(cry);
+          synth(player, id);
+        });
+      });
+    }],
+    // "The stray dog begins to leave."
+    Darl0H: (_, scene) => [4, () => steps(actor(scene, "dog"), [3041, 3457])],
+    // "The guard who the stray dog was barking at earlier walks in."
+    XTGJ4B: ({ player }, scene) => [3, () => {
+      const guard = add(scene, player, "guard", [ACTOR.GUARD, [3045, 3454], [3044, 3455]]);
+      later(scene, 1, () => steps(guard, [3042, 3457]));
+    }],
   };
   const PICK_UPS = { sZmmAX: 0, "61xr7U": 2 };
 
@@ -385,6 +431,16 @@ module.exports = function createScenes(api, talk, on) {
     rescue: {
       "Are you okay, little guy? Did they hurt you?": { pause: 2, then: ({ player }, scene) => yip(player, actor(scene, "puppy"), false) },
     },
+    shelter: {
+      "Arf!": { with: ({ player }) => synth(player, SYNTH.ARF) },
+      "Wonderful, you will all be happy and safe here!": { pause: 1, then: ({ player }) => camera(player, [3034, 3450, 400], [3039, 3458, 350], RECORDED_RATES) },
+      "Arf arf.": { with: ({ player }, scene) => { animate(actor(scene, "dog"), ANIMATION.SNIFF); synth(player, SYNTH.ARF_LOW); } },
+      "Woof!": { with: ({ player }, scene) => { animate(actor(scene, "dog"), ANIMATION.SNIFF); synth(player, SYNTH.WOOF); } },
+      "Whine.": { with: ({ player }) => synth(player, SYNTH.WHINE) },
+      "I don't think you'll be able to convince her, she's quite stubborn.": { with: (_, scene) => animate(actor(scene, "dog"), ANIMATION.SNIFF) },
+      "Arf arf!": { with: ({ player }) => synth(player, SYNTH.WOOF_WOOF) },
+      "Business is business.": { then: ({ player }, scene) => finish(player, scene) },
+    },
   };
 
   function yip(player, puppy, hop) {
@@ -405,6 +461,25 @@ module.exports = function createScenes(api, talk, on) {
       letGo(player, scene);
       player.forcePositionToFace(new Location(3136, 3472, 0));
       on.fight(player);
+    });
+  }
+
+  /** Chase's last word: the client has the stage as it goes dark, the real shelter two ticks on, then light, and the scroll two ticks later. */
+  function finish(player, scene) {
+    const home = 2;
+    fade(player, scene, true);
+    blank(player, scene);
+    on.finished(player);
+    later(scene, home, () => {
+      returnTo(player, scene, [3039, 3458, 0]);
+      player.forcePositionToFace(new Location(3038, 3458, 0));
+    });
+    later(scene, home + RETURN_TO_LIGHT, () => fade(player, scene, false));
+    later(scene, home + RETURN_TO_LIGHT + LIGHT_TO_SCROLL, () => {
+      closeBlank(player, scene);
+      if (scene.fade) player.getPacketSender().closeSubInterfaceMount(scene.fade);
+      letGo(player, scene);
+      on.complete(player);
     });
   }
 
@@ -481,13 +556,24 @@ module.exports = function createScenes(api, talk, on) {
     first: [[3148, 3455], [3149, 3455], [3148, 3456]],
     outlaws: [[3136, 3465], [3136, 3466], [3136, 3467], [3136, 3469], [3136, 3471]],
     rescue: [[3136, 3475]],
+    shelter: [[3038, 3455], [3041, 3458], [3040, 3458], [3039, 3458], [3038, 3458], [3038, 3459], [3136, 3475], [3136, 3476]],
   };
   function stranded(player, name) {
     return recoveryTiles[name].some(([x, y]) => player.getLocation().equals(new Location(x, y, 0)));
   }
 
+  function interrupt(player) {
+    breakOff(player);
+  }
+
+  function settleRuffScenes() {
+    for (const player of api.core.World.getPlayers()) if (player && held.has(player)) interrupt(player);
+  }
+
   function register() {
-    holdSceneClicks(api, holding, (player) => breakOff(player));
+    holdSceneClicks(api, holding, interrupt);
+    api.onServerShutdown(settleRuffScenes);
+    api.onCustomEvent("teleport:landed", landed);
     api.onCustomEvent("interface:opened", check);
     api.onCustomEvent("player:input", check);
     api.onCustomEvent("skill-level-up:hold", holdLevelUp);

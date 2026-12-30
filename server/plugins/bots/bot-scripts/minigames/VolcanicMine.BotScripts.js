@@ -18,6 +18,8 @@ const EAT_AT = 0.6;
 const NO_FOOD_AT = 0.45;
 /** Food it wants to go down with. */
 const LEAST_FOOD = 8;
+/** Trips it fetches the fee for at once. */
+const TRIPS_PAID = 10;
 /** What a tile of lava costs on a way, in steps: a throw and a wait. Ticks the way home may take over its reckoning. */
 const LAVA_STEPS = 6;
 const HOME_SPARE = 30;
@@ -295,7 +297,7 @@ const volcanicMine = {
     games: { type: "number", label: "Games (0 = until stopped)", default: 0, min: 0 },
   },
   onStart({ sdk, state }) {
-    Object.assign(state, { facts: sdk.data.server.bossFight(ACTIVITY), games: 0, shift: null, packed: Supplies.packed(sdk) });
+    Object.assign(state, { facts: sdk.data.server.bossFight(ACTIVITY), games: 0, shift: null, unpaid: false, packed: Supplies.packed(sdk) });
   },
   onStop({ sdk }) {
     if (sdk.client.read.isPrayerActive(PROTECTION)) sdk.client.write.togglePrayer(PROTECTION);
@@ -378,6 +380,36 @@ const volcanicMine = {
       run: () => "stop",
     },
     {
+      name: "not let in",
+      when: ({ sdk, state }) => sdk.client.read.getSkill("mining").level < state.facts.mining,
+      run({ state, log }) {
+        log(`The mine asks for ${state.facts.mining} Mining`);
+        return "stop";
+      },
+    },
+    {
+      name: "fetch the fee",
+      when: ({ state }) => state.unpaid,
+      async run({ sdk, state, log }) {
+        const { read, actions } = sdk.client;
+        const { bank: { x, y, z }, fee: { item, amount } } = state.facts;
+        const held = () => read.getInventory().filter(({ name }) => name === item).reduce((sum, { count }) => sum + count, 0);
+        if (held() < amount) {
+          const walked = await actions.walkTo(x, y, 1, { z, teleports: true, timeoutTicks: TRAVEL_TICKS });
+          if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
+          const opened = await actions.openBank();
+          if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
+          const banked = read.getBankItems().find(({ name }) => name === item)?.count ?? 0;
+          if (banked > 0) await actions.withdrawItem(item, Math.min(banked, amount * TRIPS_PAID));
+          await actions.closeBank();
+        }
+        state.unpaid = false;
+        if (held() >= amount) return undefined;
+        log(`It has not the ${amount} ${item} Pete asks`);
+        return "stop";
+      },
+    },
+    {
       name: "restock",
       when: ({ sdk }) => Supplies.foodCount(sdk) < LEAST_FOOD,
       async run({ sdk, state }) {
@@ -392,7 +424,7 @@ const volcanicMine = {
       name: "go down",
       async run({ sdk, state }) {
         const { read, write, actions } = sdk.client;
-        const { way, start, outside: [x, y, z] } = state.facts;
+        const { way, start, fee, outside: [x, y, z] } = state.facts;
         if (apart(read.getPlayer(), { x, y }) > ANSWER_TICKS || read.getPlayer().z !== z) {
           const walked = await actions.walkTo(x, y, 2, { z, teleports: true, timeoutTicks: TRAVEL_TICKS });
           if (!walked.success) throw new Error(`Could not reach the mine: ${walked.message}`);
@@ -402,8 +434,10 @@ const volcanicMine = {
         await until(sdk, () => read.getDialog() !== null, ANSWER_TICKS);
         await talk(sdk, [way.answer], () => !read.getDialog(), TALK_TICKS);
         const from = read.getPlayer();
+        const since = read.tick();
         click(way.down);
         const down = await until(sdk, () => apart(from, read.getPlayer()) > MAP_SIDE || read.getDialog() !== null, ANSWER_TICKS);
+        state.unpaid = !down && read.getChat({ limit: 10 }).some((line) => line.tick >= since && line.text === fee.unpaid);
         // A game under way: Pete says so, and it waits for the next.
         if (!down || read.getDialog()) return void (await talk(sdk, [], () => !read.getDialog(), TALK_TICKS), await actions.waitForTicks(ANSWER_TICKS));
         const at = read.getPlayer();

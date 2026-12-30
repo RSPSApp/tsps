@@ -38,6 +38,9 @@ const AMMO_LEFT_RATIO = 0.2;
 const WELL_RATIO = 0.8;
 const MEAL = 8;
 const MEAL_TICKS = 40;
+const PACK_SLOTS = 28;
+const BANK_REACH = 3;
+const BANK_WALK_TICKS = 3000;
 
 const self = (sdk) => sdk.client.read.self();
 const bag = (sdk) => sdk.client.read.inventory(self(sdk));
@@ -326,4 +329,23 @@ async function restock(sdk, list, ammo = []) {
   return short;
 }
 
-module.exports = { sustain, brew, restoreLevels, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName, brewsLeft, brewDoses, boosted, weakenParasite };
+/**
+ * Walks to a bank and takes out the most filling food it holds, as much as the pack has room for but `spare` slots. `first`: what to do
+ * with the bank open before that. Returns whether there was any.
+ */
+async function fetchFood(sdk, { x, y, z }, { spare = 0, first = null } = {}) {
+  const { read, actions } = sdk.client;
+  const walked = await actions.walkTo(x, y, BANK_REACH, { z, timeoutTicks: BANK_WALK_TICKS });
+  if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
+  const opened = await actions.openBank();
+  if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
+  await first?.();
+  const heal = ({ id }) => Number(sdk.data.server.foodBite(id)?.food?.heal ?? 0);
+  const [food] = read.getBankItems().filter(({ id }) => sdk.data.server.isFood(id)).sort((a, b) => heal(b) - heal(a));
+  const room = PACK_SLOTS - spare - read.getInventory().length;
+  if (food && room > 0) await actions.withdrawItem(food.name, Math.min(room, food.count));
+  await actions.closeBank();
+  return Boolean(food);
+}
+
+module.exports = { fetchFood, sustain, brew, restoreLevels, readySpell, runesOut, keepRunning, foodCount, foodIsFrom, eat, curePoison, antifire, wearAgain, dressFor, pickStyle, dropVial, restorePrayer, boost, packed, wornAmmo, ammoLow, restock, bankName, brewsLeft, brewDoses, boosted, weakenParasite };

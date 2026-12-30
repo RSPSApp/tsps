@@ -5,6 +5,7 @@
 // the fewest. The board is read from what the client is sent, and where that is, is `sdk.data`'s (bossFight("Burthorpe Games Room")).
 
 const { inBox, nearest, talk } = require("./Rounds.BotScripts");
+const { randomInt } = require("./Minigame.BotScripts");
 
 const ACTIVITY = "Burthorpe Games Room";
 const TRAVEL_TICKS = 3000;
@@ -16,7 +17,6 @@ const UNANSWERED_TICKS = 50;
 /** As one thinks: a moment, not at once. */
 const THINK = [1, 3];
 
-const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 
 /** The edges round each square, and which squares each edge borders. The board's rim is drawn from the start. */
@@ -89,7 +89,7 @@ const gamesRoom = {
         const { board, playing } = state.facts;
         state.askAt = null;
         if (!myTurn(sdk, state.facts)) return void (await actions.waitForTicks(1));
-        await actions.waitForTicks(between(THINK));
+        await actions.waitForTicks(randomInt(...THINK));
         if (read.getVarbit(playing) === 0 || !myTurn(sdk, state.facts)) return;
         const drawn = drawnOn(sdk, board);
         const edge = choose(state.grid, drawn);
@@ -152,7 +152,7 @@ const gamesRoom = {
         const tick = read.tick();
         const other = nearest(read.getPlayer(), read.getNearbyPlayers({ radius: ROOM_RADIUS }).filter((player) => inBox(player, state.facts.room)));
         if (!other) state.askAt = null;
-        else state.askAt ??= tick + between(PATIENCE);
+        else state.askAt ??= tick + randomInt(...PATIENCE);
         if (!other || tick < Math.max(state.askAt, state.askedUntil)) return void (await actions.waitForTicks(1));
         state.askAt = null;
         write.interactPlayer(other.index, state.facts.challenge.slot);

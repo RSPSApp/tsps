@@ -67,6 +67,7 @@ let core;
 let BOX_ID;
 let TOKEN_ID;
 /** Cache script 2735 reads these two varbits for the Gnome Restaurant page, not the generic counts. */
+const MAX_DISPLAY_DELIVERIES = 65535;
 const HARD_DELIVERIES_VARBIT = 11961; // collection_aluft_hard_deliveries, varp 838 bits 16-31
 const EASY_DELIVERIES_VARBIT = 11960; // collection_aluft_easy_deliveries, varp 838 bits 0-15
 
@@ -493,9 +494,14 @@ function advanceTime(event) {
 
 // --- Completing an order
 
-/** +150 Cooking XP (the wiki's hard figure, used for both) and the tier's credits. */
 function deliveries(player, tier) {
-  return Math.max(0, Number(player.getAttribute(DELIVERIES_ATTRIBUTE[tier])) || 0);
+  const raw = player.getAttribute(DELIVERIES_ATTRIBUTE[tier]);
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 ? raw : 0;
+}
+
+function sendDeliveryCount(player, tier) {
+  const counter = tier === TIER_EASY ? EASY_DELIVERIES_VARBIT : HARD_DELIVERIES_VARBIT;
+  player?.getPacketSender?.()?.sendVarbit(counter, Math.min(deliveries(player, tier), MAX_DISPLAY_DELIVERIES));
 }
 
 /** The collection log's Gnome Restaurant page: hard deliveries, then easy deliveries. */
@@ -507,19 +513,21 @@ function collectionLogCount(request) {
 
 /** Cache script 2735's Gnome branch reads its own two varbits instead of the generic counts. */
 function sendDeliveries(player) {
-  const sender = player?.getPacketSender?.();
-  if (!sender) return;
-  sender.sendVarbit(HARD_DELIVERIES_VARBIT, deliveries(player, TIER_HARD));
-  sender.sendVarbit(EASY_DELIVERIES_VARBIT, deliveries(player, TIER_EASY));
+  sendDeliveryCount(player, TIER_HARD);
+  sendDeliveryCount(player, TIER_EASY);
 }
 
 function categoryShown(event) {
   if (event?.category === "Gnome Restaurant") sendDeliveries(event.player);
 }
 
+/** +150 Cooking XP (the wiki's hard figure, used for both) and the tier's credits. */
 function completeDelivery(player, session) {
   sessions.delete(player);
-  player.setAttribute(DELIVERIES_ATTRIBUTE[session.tier], deliveries(player, session.tier) + 1);
+  const count = Math.min(deliveries(player, session.tier) + 1, Number.MAX_SAFE_INTEGER);
+  player.setAttribute(DELIVERIES_ATTRIBUTE[session.tier], count);
+  // The client gets the completed tier immediately, before the collection log opens.
+  sendDeliveryCount(player, session.tier);
   // Wiki: after refusing a hard job, "They can wait this out, or take and do an easy job", then come back for a hard one.
   if (session.tier === TIER_EASY && isLocked(player, TIER_HARD)) {
     const { [TIER_HARD]: _ended, ...rest } = lockoutsOf(player);

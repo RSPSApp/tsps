@@ -61,3 +61,10 @@ test("without coins or without ore it says so and stops", async (t) => {
   const empty = await smelt(t, { kit: false, setup: { skills: { smithing: 60 }, bank: [["Coins", 50000]] } });
   assert.deepEqual(empty.run.logs, ["It has no ore it can smelt"]);
 });
+
+test("a last bar on its own, which goes to the pack without being asked for, is counted too", async (t) => {
+  const { run } = await smelt(t, { kit: false, params: { bar: "Iron bar" }, setup: { skills: { smithing: 60 }, bank: [["Iron ore", 29], ["Coins", 50000]] } });
+  assert.equal(run.status, "finished", run.error);
+  assert.ok(run.logs.includes("Took 1 iron bar, 29 bars in all"), run.logs.join("; "));
+  assert.equal(run.logs.at(-1), "Out of ore after 29 bars");
+});

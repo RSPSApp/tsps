@@ -2,13 +2,12 @@
 
 /** What a player knows of Pest Control (the outpost, the island, its portals), for sdk.data.server.bossFight("Pest Control"). */
 
-const { ItemIdentifiers } = require("../../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { places } = require("../PestControl.plugin");
 
 const box = (boundary) => [boundary.getX(), boundary.getY(), boundary.getX2(), boundary.getY2()];
 const tile = (location) => ({ x: location.getX(), y: location.getY() });
 
-function bossFight() {
+function bossFight({ ItemIdentifiers }) {
   const { BOATS, PORTALS, GAME_BOUNDS, KNIGHT_LOCATION, MIN_PLAYERS, GAME_OVERLAY, PORTAL_HEALTH_LINE, TORCHER_REACH } = places();
   return {
     npc: "Pest Control",

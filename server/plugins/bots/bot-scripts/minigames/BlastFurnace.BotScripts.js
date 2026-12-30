@@ -133,8 +133,9 @@ const blastFurnace = {
         state.coming = false;
         // The pot kept the ore: it waits for coal, or for the dwarves to be paid.
         if (!cool || !bar) return undefined;
-        await click(sdk, { object: dispenser.object, option: "Take" }, () => read.getCreationMenu());
         const before = held(sdk, bar.name);
+        // A single bar goes to the pack without the question how many.
+        await click(sdk, { object: dispenser.object, option: "Take" }, () => read.getCreationMenu() || held(sdk, bar.name) > before);
         if (read.getCreationMenu()) write.makeItem(new RegExp(`^${bar.name}$`, "i"), Math.min(shows(sdk, bar), PACK_SLOTS));
         await actions.waitForCondition(() => held(sdk, bar.name) > before, WALK_TICKS).catch(() => null);
         const got = held(sdk, bar.name) - before;
@@ -143,7 +144,7 @@ const blastFurnace = {
           return undefined;
         }
         Object.assign(state, { taken: state.taken + got, failed: 0 });
-        log(`Took ${got} ${bar.name.toLowerCase()}s, ${state.taken} bars in all`);
+        log(`Took ${got} ${bar.name.toLowerCase()}${got === 1 ? "" : "s"}, ${state.taken} bars in all`);
         return undefined;
       },
     },

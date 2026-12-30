@@ -97,8 +97,11 @@ function shipLocs(core, decoded, boat) {
 /**
  * The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery).
  * `at`: only those on this tile, none when it is no pair of whole numbers. `ships`: those on the decks of the other ships in view too.
+ * Every read of the map objects comes through here: `radius` is a number of tiles, and no more than a scene is wide is looked through.
  */
 function sceneObjects(core, p, radius, at = null, ships = false) {
+  if (!(Number.isFinite(radius) && radius >= 0)) throw new RangeError("A radius is a number of tiles, 0 or more");
+  radius = Math.min(radius, Scene.SCENE_TILES);
   if (at && !(Number.isInteger(at.x) && Number.isInteger(at.y))) return [];
   const scene = clientScene(core, p);
   const here = scene.self;

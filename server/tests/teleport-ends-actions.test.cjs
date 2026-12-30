@@ -434,9 +434,10 @@ const afterRefusal = {
 
 const pitReply = (childIndex = 1) => ({ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex });
 
-async function openPit(t, { grouping = false, bot = false } = {}) {
+async function openPit(t, { grouping = false, bot = false, atSea = false } = {}) {
   const f = actor(t, [I.RUNE_AXE, ...runes()], { x: 3213, y: 3424 });
   if (bot) f.p.setPlayerBot(true);
+  if (atSea) sail(t, f);
   const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find(q => q.key === "ratcatchers");
   quest.setStage(f.p, quest.completionValue);
   if (grouping) await button(f, (76 << 16) | 32, 1, 18);
@@ -695,3 +696,272 @@ test("a moving bot's refused click leaves busy alone and a called-off stop allow
   for (let i = 0; i < 26; i++) tick();
   assert.ok(f.p.getLocation().equals(new core.Location(3222, 3218, 0)));
 });
+
+function sail(t, f) {
+  core.RegionManager.loadMapFiles(3035, 2915);
+  core.Sailing.giveBoat(f.p, "sloop", "the_pandemonium");
+  assert.equal(core.Sailing.board(f.p, "the_pandemonium"), null);
+  const boat = core.Sailing.instanceAboard(f.p);
+  assert.ok(boat);
+  core.BoatManager.teleport(boat, { fineX: 3035 * 128, fineY: 2915 * 128 });
+  f.p.needsPlacement = false;
+  t.after(() => { if (!f.p.isLoggingOut()) f.p.onLogout(); });
+}
+
+async function boatQuestion(f) {
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229);
+  await send(f, { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 });
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p)?.title, "Accept that your boat will be lost at sea?");
+}
+
+function respawnCaster(t) {
+  const f = actor(t, [I.SOUL_RUNE, I.LAW_RUNE]);
+  f.p.setSpellbook(core.MagicSpellbook.ARCEUUS);
+  f.p.setAttribute("respawn-point:point", "falador");
+  return f;
+}
+
+// Wiki: Respawn Teleport. Several spell centres differ from the corresponding death tiles.
+for (const [point, tile] of Object.entries({
+  falador: [2971, 3338], camelot: [2758, 3480], edgeville: [3095, 3470], ferox: [3150, 3635],
+  prifddinas: [3264, 6076], kourend: [1629, 3673], fortis: [1681, 3134], lumbridge: null, unknown: null,
+})) {
+  test(`Respawn Teleport lands at the selected point: ${point}`, async t => {
+    const f = respawnCaster(t);
+    f.p.setAttribute("respawn-point:point", point === "lumbridge" ? null : point);
+    const spawn = core.GameConstants.DEFAULT_LOCATION;
+    await cast(f, "Respawn Teleport");
+    for (let i = 0; i < 6; i++) tick();
+    const loc = f.p.getLocation();
+    assert.deepEqual([loc.getX(), loc.getY(), loc.getZ()], [...(tile ?? [spawn.getX(), spawn.getY()]), 0], f.messages.join(" | "));
+    for (const id of [I.SOUL_RUNE, I.LAW_RUNE]) assert.equal(f.p.getInventory().getAmount(id), 0);
+  });
+}
+
+for (const reason of ["level", "runes", "deep", "teleblock", "No", "lost rune"]) {
+  test(`Respawn Teleport spends nothing on refusal: ${reason}`, async t => {
+    const f = respawnCaster(t);
+    if (reason === "level") f.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 33, false);
+    if (reason === "runes") f.p.getInventory().delete(I.SOUL_RUNE, 1);
+    if (reason === "deep") {
+      f.p.setLocation(new core.Location(3093, 3740));
+      f.p.setWildernessLevel(28);
+    }
+    if (reason === "teleblock") {
+      f.p.setLocation(new core.Location(3100, 3530));
+      f.p.getCombat().getTeleblockTimer().start(100);
+    }
+    const aboard = reason === "No" || reason === "lost rune";
+    if (aboard) sail(t, f);
+    await cast(f, "Respawn Teleport");
+    if (aboard) {
+      await boatQuestion(f);
+      if (reason === "lost rune") f.p.getInventory().delete(I.SOUL_RUNE, 1);
+      await send(f, pitReply(reason === "No" ? 3 : 1));
+    }
+    assert.equal(f.p.isTeleportingReturn(), false);
+    assert.equal(f.p.getInventory().getAmount(I.LAW_RUNE), 1);
+    assert.equal(f.p.getInventory().getAmount(I.SOUL_RUNE), reason.includes("rune") ? 0 : 1);
+  });
+}
+
+test("Respawn Teleport uses the current point on boat confirmation", async t => {
+  const f = respawnCaster(t);
+  sail(t, f);
+  await cast(f, "Respawn Teleport");
+  await boatQuestion(f);
+  f.p.setAttribute("respawn-point:point", "edgeville");
+  await send(f, pitReply());
+  for (let i = 0; i < 6; i++) tick();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3095, 3470]);
+});
+
+async function pitWarning(t, { grouping, box, bot } = {}) {
+  const f = await openPit(t, { grouping, bot, atSea: true });
+  await send(f, pitReply());
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229);
+  if (!box) await boatQuestion(f);
+  return f;
+}
+
+const continueBox = { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 };
+for (const grouping of [false, true]) for (const box of [true, false]) {
+  for (const exit of ["Escape", "walk"]) {
+    test(`Rat Pits at sea via ${grouping ? "Grouping" : "list"}: ${exit} on ${box ? "box" : "options"}`, async t => {
+      const f = await pitWarning(t, { grouping, box }), sender = f.p.getPacketSender();
+      if (exit === "Escape") await closeWindow(f);
+      else {
+        const loc = f.p.getLocation();
+        await send(f, { type: "move", worldX: loc.getX() + 1, worldY: loc.getY(), modifierFlags: 0 });
+      }
+      const samples = [];
+      for (let i = 1; i <= 30; i++) {
+        tick();
+        if (i === 2 || i === 30) samples.push([sender.getVarbit(12393), sender.getChatboxGroupId()]);
+      }
+      assert.deepEqual(samples, [[0, -1], [0, -1]]);
+      assert.ok(!f.animations.includes(CHALK_CIRCLE));
+      assert.equal(f.p.getAttribute("minigame-teleport:last-minute"), undefined);
+    });
+  }
+}
+
+for (const box of [true, false]) {
+  for (const forced of [true, false]) for (const delay of forced ? [0, 1] : [0, 1, 8]) {
+    test(`Rat Pits at sea: stale ${forced ? "forced movement" : "runner"} answer at +${delay} on ${box ? "box" : "options"}`, async t => {
+      const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+      const f = await pitWarning(t, { box }), p = f.p, sender = p.getPacketSender();
+      if (forced) afterRefusal.forced(p);
+      else runner.run({ player: p }, [{ wait: 6 }], { busyVarbit: false });
+      for (let i = 0; i < delay; i++) tick();
+      if (box) await send(f, continueBox);
+      await send(f, pitReply(delay === 8 ? 1 : 2));
+      assert.equal(sender.getVarbit(16620), 0);
+      assert.equal(sender.getChatboxGroupId(), -1);
+      assert.equal(sender.getVarbit(12393), 0);
+      if (forced) p.setForceMovement(null);
+      else {
+        for (let i = delay; i < 6; i++) {
+          assert.ok(runner.isBusy(p));
+          assert.ok(p.getMovementQueue().isMovementBlocked());
+          tick();
+        }
+        assert.ok(!runner.isBusy(p));
+        assert.ok(!p.getMovementQueue().isMovementBlocked());
+      }
+      noPitCast(f);
+      await button(f, (76 << 16) | 32, 1, 18);
+      await send(f, pitReply());
+      await boatQuestion(f);
+      await send(f, pitReply());
+      for (let i = 0; i < 27; i++) tick();
+      assert.equal(p.getLocation().getX(), 2565);
+      assert.ok(p.getAttribute("minigame-teleport:last-minute"));
+    });
+  }
+
+  for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LADDER_DOWN", "LADDER_UP", "LEVER", "PURO_PURO"]) {
+    test(`Rat Pits at sea: ${type} leaves no busy flag after replacing ${box ? "box" : "options"}`, async t => {
+      const f = await pitWarning(t, { box });
+      core.TeleportHandler.teleport(f.p, new core.Location(3222, 3218), core.TeleportType[type], false);
+      noPitCast(f);
+      assert.equal(f.p.getLocation().getX(), 3222);
+      assert.equal(f.p.getPacketSender().getVarbit(12393), 0);
+    });
+  }
+
+  for (const exit of ["death", "logout", "shutdown", "same", "bank", "window", "bot window", "creation", "replacement", "busy", "packed", "teleport"]) {
+    test(`Rat Pits at sea: ${exit} replaces ${box ? "box" : "options"}`, async t => {
+      const bot = exit === "bot window";
+      const f = await pitWarning(t, { box, bot }), p = f.p, sender = p.getPacketSender();
+      const target = (162 << 16) | 568;
+      const replies = [];
+      if (exit === "logout") { p.onLogout(); remove(f); }
+      else if (exit === "shutdown") PM.emitServerShutdown({});
+      else if (exit === "busy") sender.sendVarbit(12393, 1);
+      else if (exit === "packed") {
+        const { baseVar, startBit } = core.CacheDefinitions.getVarbit(12393);
+        sender.sendConfig(baseVar, sender.getVarp(baseVar) | (1 << startBit));
+      } else if (exit === "teleport") core.TeleportHandler.teleport(p, new core.Location(3222, 3218), core.TeleportType.NORMAL, false);
+      else if (exit === "replacement") core.MultiChatboxPrompt.showPrompt("test", p, "New?", ["Yes", () => replies.push(true)]);
+      else if (exit === "creation") sender.sendCreationMenu(new core.CreationMenu("Make?", [I.LOGS], { execute: id => replies.push(id) }));
+      else await afterRefusal[bot ? "window" : exit](p, f);
+      const mount = sender.getSubInterfaceAt(target);
+      const writes = sender.getBusyWrites();
+      if (exit === "death") for (let i = 0; i < 5; i++) tick();
+      if (exit !== "logout" && (box || exit !== "replacement")) await send(f, box ? continueBox : pitReply());
+      if (exit === "bank") assert.equal(p.getInterfaceId(), core.Bank.MAIN_INTERFACE_ID);
+      if (exit.endsWith("window")) assert.equal(p.getInterfaceId(), 392);
+      if (exit === "creation" || exit === "replacement") {
+        assert.equal(mount?.groupId, exit === "creation" ? 270 : 219);
+        assert.equal(sender.getSubInterfaceAt(target), mount);
+        await send(f, exit === "creation" ? { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 } : pitReply());
+        assert.deepEqual(replies, [exit === "creation" ? I.LOGS : true]);
+      }
+      if (exit === "busy" || exit === "packed" || exit === "teleport" || exit === "bank") {
+        assert.equal(sender.getBusyWrites(), writes);
+        assert.equal(sender.getVarbit(12393), 1);
+      } else assert.equal(sender.getVarbit(12393), 0);
+      noPitCast(f);
+      if (exit === "shutdown") {
+        await button(f, (76 << 16) | 32, 1, 18);
+        assert.equal(sender.getChatboxGroupId(), 219);
+        await send(f, pitReply(5));
+        assert.equal(sender.getVarbit(12393), 0);
+      }
+    });
+  }
+
+  for (const amount of [true, false]) for (const answered of [true, false]) {
+    test(`Rat Pits at sea: ${answered ? "answered" : "held"} ${amount ? "amount" : "text"} covers ${box ? "box" : "options"}`, async t => {
+      const f = await pitWarning(t, { box }), sender = f.p.getPacketSender(), answers = [];
+      const action = { execute: value => answers.push(value) };
+      if (amount) {
+        f.p.setEnteredAmountAction(action);
+        sender.sendEnterAmountPrompt("How many?");
+      } else {
+        f.p.setEnteredSyntaxAction(action);
+        sender.sendEnterInputPrompt("Who?");
+      }
+      const reply = amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "abc" };
+      if (answered) await send(f, reply);
+      else tick();
+      if (box) await send(f, continueBox);
+      await send(f, pitReply());
+      if (!answered) await send(f, reply);
+      assert.deepEqual(answers, [amount ? 5 : "abc"]);
+      assert.equal(sender.getVarbit(12393), 0);
+      noPitCast(f);
+      await button(f, (76 << 16) | 32, 1, 18);
+      await send(f, pitReply());
+      await boatQuestion(f);
+      await send(f, pitReply(3));
+      assert.equal(sender.getVarbit(12393), 0);
+    });
+  }
+
+  for (const exit of ["Escape", "walk", "held modal"]) {
+    test(`Rat Pits at sea: later busy survives ${exit} on ${box ? "box" : "options"}`, async t => {
+      const f = await pitWarning(t, { box }), sender = f.p.getPacketSender();
+      if (exit === "held modal") sender.setBusyModal(true);
+      else sender.sendVarbit(12393, 1);
+      const writes = sender.getBusyWrites();
+      if (exit === "held modal") {
+        await f.c.dispatch([box ? continueBox : pitReply(2)]);
+        sender.holdBusyModal(() => f.c.processTurnPackets());
+        assert.ok(sender.isBusyModal());
+        assert.equal(sender.getVarbit(16620), 0);
+      } else if (exit === "Escape") await closeWindow(f);
+      else {
+        const loc = f.p.getLocation();
+        await send(f, { type: "move", worldX: loc.getX() + 1, worldY: loc.getY(), modifierFlags: 0 });
+      }
+      noPitCast(f);
+      assert.equal(sender.getBusyWrites(), writes);
+      assert.equal(sender.getVarbit(12393), 1);
+      if (exit === "held modal") sender.setBusyModal(false);
+    });
+  }
+}
+
+for (const option of [1, 2, 3]) {
+  test(`Rat Pits at sea: occupied Inventory keeps the warning usable for option ${option}`, async t => {
+    const f = await pitWarning(t, { box: true }), sender = f.p.getPacketSender();
+    assert.equal(itemIn(f, 0), I.RUNE_AXE);
+    await button(f, (161 << 16) | 62);
+    tick();
+    await boatQuestion(f);
+    await button(f, (161 << 16) | 62);
+    tick();
+    assert.equal(sender.getChatboxGroupId(), 219);
+    await send(f, pitReply(option));
+    if (option === 3) noPitCast(f);
+    else {
+      for (let i = 0; i < 27; i++) tick();
+      assert.equal(f.p.getLocation().getX(), 2565);
+      assert.ok(f.p.getAttribute("minigame-teleport:last-minute"));
+    }
+    assert.equal(sender.getVarbit(12393), 0);
+    assert.equal(sender.getVarbit(16620), option === 2 ? 1 : 0);
+  });
+}

@@ -17,6 +17,8 @@ const QUEST_KEY = "underground_pass";
 const DARK_MAGE_PAGE = "Dark Mage";
 const POST_QUEST_VARIANT = "standard-dialogue-post-quest-dialogue";
 const STAVES_VARIANT = "staves-dialogue";
+const BROKEN_STAFF_ITEMON_VARIANT = "using-a-broken-iban-s-staff-on-dark-mage";
+const STAFF_ITEMON_VARIANT = "using-an-iban-s-staff-on-dark-mage";
 // The same question in his talk and in his "Staves" option.
 const NO_STAVES_CONDITION_ID = "Se9Rip";
 const NO_STAVES_CONDITION_IDS = [NO_STAVES_CONDITION_ID, "J-bj3o"];
@@ -62,10 +64,13 @@ function hasRechargeableIbanStaff(inventory, core) {
   return [ids.IBANS_STAFF, ids.IBANS_STAFF_U_, ids.IBANS_STAFF_O_, ids.IBANS_STAFF_U_O_].some((id) => inventory.contains(id));
 }
 
+const ITEMON_NOT_COMPLETED_CONDITION_ID = "ol6YCU"; // whole-staff item-on variant's "not fully completed" guard
+
 function conditionAnswer({ player, npcId, pages, stepId }, registry) {
   if (!isDarkMage(npcId, registry.core) || !isActivePlayer(player)
-    || !pages?.some((page) => page.page === DARK_MAGE_PAGE)
-    || !hasCompletedUndergroundPass(player, registry)) return null;
+    || !pages?.some((page) => page.page === DARK_MAGE_PAGE)) return null;
+  if (stepId === ITEMON_NOT_COMPLETED_CONDITION_ID) return !hasCompletedUndergroundPass(player, registry);
+  if (!hasCompletedUndergroundPass(player, registry)) return null;
 
   const inventory = player.getInventory();
   if (NO_STAVES_CONDITION_IDS.includes(stepId)) return !hasIbanStaff(inventory);
@@ -212,6 +217,33 @@ function equippedUpgradedStaff({ player } = {}, registry) {
   registry.emitCustomEvent("diary:task", { player, diary: DIARY, task: TASK });
 }
 
+/**
+ * Using an Iban's staff (or the broken one) on him: his page's item-on variants. Any staff his
+ * talk recharges counts, upgraded and ornamented included. The broken staff's ends in a jump
+ * above that only the talk's services can continue, so the Staves steps are spliced in where
+ * the jump was (as openStaves does for his option); it needs Underground Pass done, while a
+ * whole staff is shown before that too and the variant's own condition refuses him.
+ */
+function useStaffOnMage(registry, event) {
+  const { player, itemId } = event;
+  const npcId = event.npcId ?? event.target?.getId?.();
+  if (!isDarkMage(npcId, registry.core) || !isActivePlayer(player)) return;
+  const ids = registry.core.ItemIdentifiers;
+  const broken = itemId === ids.IBANS_STAFF_2;
+  const rechargeable = [ids.IBANS_STAFF, ids.IBANS_STAFF_U_, ids.IBANS_STAFF_O_, ids.IBANS_STAFF_U_O_].includes(itemId);
+  if (!broken && !rechargeable) return;
+  if (broken && !hasCompletedUndergroundPass(player, registry)) return;
+  const staves = broken ? loadTranscripts(registry)[DARK_MAGE_PAGE].variants[STAVES_VARIANT] : [];
+  const request = {
+    player, npc: event.npc ?? event.target, npcId,
+    variant: { page: DARK_MAGE_PAGE, variant: broken ? BROKEN_STAFF_ITEMON_VARIANT : STAFF_ITEMON_VARIANT },
+    exact: true,
+    select: (steps) => stavesMenu(registry, [...steps.filter((step) => step.type !== "jump"), ...staves]),
+  };
+  registry.emitCustomEvent("npc-dialogue:start", request);
+  if (request.handled === true) event.handled = true;
+}
+
 function onNpcDialogueVariant(registry, event) {
   return selectVariant(event, registry);
 }
@@ -232,6 +264,7 @@ module.exports = {
   dependsOn: ["Quests"],
   register(registry) {
     registry.onNpcInteraction("Dark Mage", { Staves: openStaves.bind(null, registry) });
+    registry.onItemOnNpc?.(useStaffOnMage.bind(null, registry), { noted: false });
     registry.onNpcDialogueVariant(onNpcDialogueVariant.bind(null, registry));
     registry.onNpcDialogueCondition(onNpcDialogueCondition.bind(null, registry));
     registry.onCustomEvent("npc-dialogue:action", onDialogueAction.bind(null, registry));

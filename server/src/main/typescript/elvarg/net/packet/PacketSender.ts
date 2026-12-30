@@ -1065,16 +1065,20 @@ export class PacketSender {
    * tick 10898, 235/03897 tick 78, 234/03276 tick 6520). A line of a talk stays: a scene moves the player under it.
    */
   public closeChatboxQuestion(): this {
+    if (this.player.getCreationMenu?.()) {
+      // A make menu may cover a line that is still counted as up: the mounted menu goes, and the line under it, which is no
+      // longer on screen. A newer line may instead have covered the menu, which then only loses the selection.
+      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) {
+        if (this.chatboxGroupId >= 0) this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+        this.closeCreationMenu();
+        return this.closeCurrentChatbox();
+      }
+      this.player.setCreationMenu?.(null);
+    }
     if (this.chatboxGroupId >= 0) {
-      // A newer line can cover a make menu without clearing the pending selection.
-      if (this.player.getCreationMenu?.()) this.player.setCreationMenu(null);
       if (!MultiChatboxPrompt.getPending(this.player) && !this.player.getDialogueManager?.()?.isAwaitingAnswer?.()) return this;
       this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
       return this.closeCurrentChatbox();
-    }
-    if (this.player.getCreationMenu?.()) {
-      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) return this.closeCreationMenu();
-      this.player.setCreationMenu?.(null);
     }
     return this;
   }

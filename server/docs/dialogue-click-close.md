@@ -29,8 +29,8 @@ spell's menu) is the one left showing. Only the chatbox closes; a main modal fol
 
 An option menu still waiting for its answer closes on the tick the player is moved (a teleport, stairs): 237/01149
 tick 10898, 235/03897 tick 78, 234/03276 tick 6520; no recording keeps one open over a move. `Mobile.moveTo` does it through
-`PacketSender.closeChatboxQuestion`. Ours: a make-X menu too, which no recording has. A message box stays, as scenes move the
-player under it, and an answer may move the player and go on with its own chain; but a message or item box that leads
+`PacketSender.closeChatboxQuestion`. Ours (inferred): a make-X menu too, together with any line it covers. No recording we checked
+moves the player while one is up, so none shows it closing or staying. A message box stays, as scenes move the player under it, and an answer may move the player and go on with its own chain; but a message or item box that leads
 straight to a menu doesn't open that menu once the player has been moved (`DialogueManager.advance`).
 
 In two seasonal recordings, answering an option opens an NPC line with Continue (group 231). A knock-back closes that

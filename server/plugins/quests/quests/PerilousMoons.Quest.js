@@ -803,6 +803,22 @@ module.exports = function registerPerilousMoonsQuest(api) {
     return player.getInventory().getAmount(itemId) >= amount;
   }
 
+  /** Carried, worn or banked: only a talisman the player no longer has is replaced. */
+  function owns(player, itemId) {
+    return api.core.Bank.owns(player, itemId);
+  }
+
+  /** All the talismans a hand-over line names, or none: without room the talk ends before the line says so. */
+  function replaceTalismans(event, ids) {
+    const { player } = event;
+    const missing = ids.filter((id) => !owns(player, id));
+    if (player.getInventory().getFreeSlots() < missing.length) {
+      event.end = true;
+      return;
+    }
+    for (const id of missing) player.getInventory().adds(id, 1);
+  }
+
   function isQuestComplete(player, key) {
     const request = { player, key, complete: null };
     api.emitCustomEvent("quest:is-complete", request);
@@ -1211,6 +1227,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE_TALISMANS) return null;
     if (stage === STAGE_TALISMANS) return V_NAHTA;
+    if (stage === STAGE_ENCHANTED && lostEnchantedCount(player) > 0) return V_NAHTA_RECLAIM;
     if (stage < STAGE_COMPLETE) return V_NAHTA_ITEM_AGAIN;
     return null;
   }
@@ -1219,6 +1236,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const stage = stageOf(player);
     if (stage < STAGE_ENCHANTED) return null;
     if (stage === STAGE_ENCHANTED) return V_BLACKSMITH;
+    if (stage >= STAGE_INFUSED && stage < STAGE_EYAT_FOUND && lostInfusedCount(player) > 0) return V_BLACKSMITH_RECLAIM;
     if (stage === STAGE_INFUSED) return V_BLACKSMITH_ITEM_AGAIN;
     return null;
   }
@@ -1288,14 +1306,15 @@ module.exports = function registerPerilousMoonsQuest(api) {
       case CONDITION_LOST_ONE:
         return lostEnchantedCount(player) === 1;
       case CONDITION_LOST_ONE_NO_SPACE:
-      case CONDITION_LOST_BOTH_NO_SPACE:
       case CONDITION_SMITH_LOST_ONE_NO_SPACE:
-      case CONDITION_SMITH_LOST_BOTH_NO_SPACE:
         return player.getInventory().getFreeSlots() === 0;
+      case CONDITION_LOST_BOTH_NO_SPACE:
+      case CONDITION_SMITH_LOST_BOTH_NO_SPACE:
+        return player.getInventory().getFreeSlots() < 2;
       case CONDITION_LOST_EARTH:
-        return !held(player, ENCHANTED_EARTH_TALISMAN_ITEM_ID);
+        return !owns(player, ENCHANTED_EARTH_TALISMAN_ITEM_ID);
       case CONDITION_LOST_WATER:
-        return !held(player, ENCHANTED_WATER_TALISMAN_ITEM_ID);
+        return !owns(player, ENCHANTED_WATER_TALISMAN_ITEM_ID);
       case CONDITION_LOST_BOTH:
         return lostEnchantedCount(player) === 2;
       case CONDITION_SMITH_NO_TALISMANS:
@@ -1303,9 +1322,9 @@ module.exports = function registerPerilousMoonsQuest(api) {
       case CONDITION_SMITH_LOST_ONE:
         return lostInfusedCount(player) === 1;
       case CONDITION_SMITH_LOST_EARTH:
-        return !held(player, INFUSED_EARTH_TALISMAN_ITEM_ID);
+        return !owns(player, INFUSED_EARTH_TALISMAN_ITEM_ID);
       case CONDITION_SMITH_LOST_WATER:
-        return !held(player, INFUSED_WATER_TALISMAN_ITEM_ID);
+        return !owns(player, INFUSED_WATER_TALISMAN_ITEM_ID);
       case CONDITION_SMITH_LOST_BOTH:
         return lostInfusedCount(player) === 2;
       case CONDITION_ONE_SMALL_FAVOUR:
@@ -1325,15 +1344,15 @@ module.exports = function registerPerilousMoonsQuest(api) {
 
   function lostEnchantedCount(player) {
     let lost = 0;
-    if (!held(player, ENCHANTED_WATER_TALISMAN_ITEM_ID)) lost++;
-    if (!held(player, ENCHANTED_EARTH_TALISMAN_ITEM_ID)) lost++;
+    if (!owns(player, ENCHANTED_WATER_TALISMAN_ITEM_ID)) lost++;
+    if (!owns(player, ENCHANTED_EARTH_TALISMAN_ITEM_ID)) lost++;
     return lost;
   }
 
   function lostInfusedCount(player) {
     let lost = 0;
-    if (!held(player, INFUSED_WATER_TALISMAN_ITEM_ID)) lost++;
-    if (!held(player, INFUSED_EARTH_TALISMAN_ITEM_ID)) lost++;
+    if (!owns(player, INFUSED_WATER_TALISMAN_ITEM_ID)) lost++;
+    if (!owns(player, INFUSED_EARTH_TALISMAN_ITEM_ID)) lost++;
     return lost;
   }
 
@@ -1519,23 +1538,11 @@ module.exports = function registerPerilousMoonsQuest(api) {
         }
         return;
       case MESSAGE_NAHTA_EARTH:
-        if (!held(player, ENCHANTED_EARTH_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(ENCHANTED_EARTH_TALISMAN_ITEM_ID, 1);
-        }
-        return;
+        return replaceTalismans(event, [ENCHANTED_EARTH_TALISMAN_ITEM_ID]);
       case MESSAGE_NAHTA_WATER:
-        if (!held(player, ENCHANTED_WATER_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(ENCHANTED_WATER_TALISMAN_ITEM_ID, 1);
-        }
-        return;
+        return replaceTalismans(event, [ENCHANTED_WATER_TALISMAN_ITEM_ID]);
       case MESSAGE_NAHTA_BOTH:
-        if (!held(player, ENCHANTED_EARTH_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(ENCHANTED_EARTH_TALISMAN_ITEM_ID, 1);
-        }
-        if (!held(player, ENCHANTED_WATER_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(ENCHANTED_WATER_TALISMAN_ITEM_ID, 1);
-        }
-        return;
+        return replaceTalismans(event, [ENCHANTED_EARTH_TALISMAN_ITEM_ID, ENCHANTED_WATER_TALISMAN_ITEM_ID]);
       case MESSAGE_SMITH_BACK:
         if (stageOf(player) === STAGE_ENCHANTED) {
           player.getInventory().deleteNumber(ENCHANTED_WATER_TALISMAN_ITEM_ID, 1);
@@ -1548,23 +1555,11 @@ module.exports = function registerPerilousMoonsQuest(api) {
         }
         return;
       case MESSAGE_SMITH_EARTH:
-        if (!held(player, INFUSED_EARTH_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(INFUSED_EARTH_TALISMAN_ITEM_ID, 1);
-        }
-        return;
+        return replaceTalismans(event, [INFUSED_EARTH_TALISMAN_ITEM_ID]);
       case MESSAGE_SMITH_WATER:
-        if (!held(player, INFUSED_WATER_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(INFUSED_WATER_TALISMAN_ITEM_ID, 1);
-        }
-        return;
+        return replaceTalismans(event, [INFUSED_WATER_TALISMAN_ITEM_ID]);
       case MESSAGE_SMITH_BOTH:
-        if (!held(player, INFUSED_EARTH_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(INFUSED_EARTH_TALISMAN_ITEM_ID, 1);
-        }
-        if (!held(player, INFUSED_WATER_TALISMAN_ITEM_ID)) {
-          player.getInventory().adds(INFUSED_WATER_TALISMAN_ITEM_ID, 1);
-        }
-        return;
+        return replaceTalismans(event, [INFUSED_EARTH_TALISMAN_ITEM_ID, INFUSED_WATER_TALISMAN_ITEM_ID]);
       case MESSAGE_PLACE_SCALES:
         placeRitualItem(event, STAGE_GATHER, BREAM_SCALES_ITEM_ID);
         return;

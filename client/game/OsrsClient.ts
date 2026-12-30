@@ -93,6 +93,7 @@ import {
     VARP_SETTINGS_MOBILE_4,
     VARP_NPC_HIGHLIGHT_SETTINGS,
     VARP_TILE_HIGHLIGHT_SETTINGS,
+    VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS,
     VARBIT_CAMERA_ZOOM_MOUSE_DISABLED,
     VARBIT_MINIMENU_LONG_PRESS,
     VARBIT_MOUSECAM_DISABLED,
@@ -549,8 +550,12 @@ const SCRIPT_LOGIN_BOOTSTRAP = 876;
 const SCRIPT_MOBILE_TAP_TO_DROP_REFRESH = 2359;
 /** Script 7583 flips tagging varbit 11518 and redraws the slot; it does not install Tag. 7581 does. */
 const SCRIPT_NPC_TAGGING_REFRESH = 7581;
-/** Script 7587 installs or removes Mark tile from varbit 16112. */
+/** Script 7587 installs or removes Mark tile from varbit 16112. It returns at once on desktop. */
 const SCRIPT_TILE_HIGHLIGHT_REFRESH = 7587;
+/** Script 6681 does the same on desktop, from varbit 12342 (All Settings row 112). */
+const SCRIPT_DESKTOP_TILE_HIGHLIGHT_REFRESH = 6681;
+/** Script 7468 sets the minimenu block modes from the player's own filters, as at login. */
+const SCRIPT_MINIMENU_SETTINGS = 7468;
 /** Script 6684 rebuilds NPC highlight colour and flags from varbit 14168. */
 const SCRIPT_NPC_HIGHLIGHT_STYLE = 6684;
 const VARC_CHATBOX_SELECTED_TAB = 41;
@@ -3154,6 +3159,12 @@ export class OsrsClient {
                     this.triggerInitialVarTransmitForGroup(payload.groupId);
                     // Mark widgets loaded for transmit processing optimization
                     markWidgetsLoaded();
+                    // Changing between the mobile and a desktop layout: Mark tile and the blocked
+                    // Walk here belong to the layout that set them.
+                    if (transfers && (previousRoot === MOBILE_ROOT_INTERFACE_ID) !==
+                        (payload.groupId === MOBILE_ROOT_INTERFACE_ID)) {
+                        this.scheduleMobileHotkeyFeatureRefresh();
+                    }
 
                     // notification_display (660) is mounted into the toplevel
                     // "notifications" component (toplevel_*:notifications), and its visibility
@@ -4953,7 +4964,8 @@ export class OsrsClient {
      * NPC highlight style from varbit 14168. The tagging hotkey (7583) only flips varbit
      * 11518; login 876 already invokes 7581/7587, but a later toggle or a restored varp
      * would otherwise leave the world menu without those ops, and 6687's login pass with
-     * 14168 off leaves tagged NPCs without an outline.
+     * 14168 off leaves tagged NPCs without an outline. On desktop 7587 does nothing, so Mark
+     * tile comes from 6681 there, after 7468 has put back the Walk here that 7587 blocks on mobile.
      */
     private scheduleMobileHotkeyFeatureRefresh(): void {
         if (this.mobileHotkeyFeatureRefreshQueued) return;
@@ -4966,11 +4978,19 @@ export class OsrsClient {
                 this.scheduleMobileHotkeyFeatureRefresh();
                 return;
             }
-            this.runClientScriptWhenReady(SCRIPT_NPC_TAGGING_REFRESH, [], () => {
-                this.runClientScriptWhenReady(SCRIPT_TILE_HIGHLIGHT_REFRESH, [], () => {
-                    this.runClientScriptWhenReady(SCRIPT_NPC_HIGHLIGHT_STYLE, []);
-                });
-            });
+            const mobile = isMobileClient(widgets.rootInterface) || this.varManager?.getVarbit(6352) === 1;
+            const scripts = [
+                SCRIPT_NPC_TAGGING_REFRESH,
+                ...(mobile
+                    ? [SCRIPT_TILE_HIGHLIGHT_REFRESH]
+                    : [SCRIPT_MINIMENU_SETTINGS, SCRIPT_DESKTOP_TILE_HIGHLIGHT_REFRESH]),
+                SCRIPT_NPC_HIGHLIGHT_STYLE,
+            ];
+            const runNext = () => {
+                const scriptId = scripts.shift();
+                if (scriptId !== undefined) this.runClientScriptWhenReady(scriptId, [], runNext);
+            };
+            runNext();
         }, 0);
     }
 
@@ -7821,7 +7841,9 @@ export class OsrsClient {
                 // server-sent varbit 16111 would otherwise leave tap-to-drop stale.
                 if (varpId === VARP_SETTINGS_MOBILE_4) this.scheduleMobileTapToDropRefresh();
                 // 7583 flips 11518 without invoking 7581, so Tag never appears unless we reinstall.
-                if (varpId === VARP_NPC_HIGHLIGHT_SETTINGS || varpId === VARP_TILE_HIGHLIGHT_SETTINGS) {
+                // Row 112 likewise only flips varbit 12342.
+                if (varpId === VARP_NPC_HIGHLIGHT_SETTINGS || varpId === VARP_TILE_HIGHLIGHT_SETTINGS ||
+                    varpId === VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS) {
                     this.scheduleMobileHotkeyFeatureRefresh();
                 }
                 this.renderer?.onVarpChange(varpId);

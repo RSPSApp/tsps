@@ -609,6 +609,31 @@ function attachNexus(api) {
   });
 }
 
+/**
+ * Portals.useHousePortal hands a directed frame's place-named ops here (Varrock and Grand Exchange,
+ * Camelot and Seers' Village, Watchtower and Yanille). The alternate needs the same diary reward as
+ * from the nexus.
+ */
+function framePortalOption(event, furniture, option) {
+  const { player } = event;
+  const directed = furniture.destinations?.[0];
+  const base = [...destinations().values()].find(data => data.spellName === directed);
+  const destination = [base, destinations().get(base?.alternate)].find(data => data?.name.toLowerCase() === option);
+  if (!destination) return false;
+  if (!available(player, destination.id, [base.id])) {
+    // SpellTeleports' diary refusal, as captured for the Varrock alternate.
+    const [diary, tiers] = ALTERNATE_DIARIES.get(destination.id);
+    const named = `${tiers.slice(0, -1).join(", ")} or ${tiers.at(-1)}`;
+    player.sendMessage(`You must complete the ${named} tier of the ${diary[0].toUpperCase()}${diary.slice(1)} achievement diary to use this feature.`);
+    return true;
+  }
+  const landing = destination.alternateOf
+    ? Portals.landingTile(destination.alternateOf, destination.tile, true)
+    : Portals.landingTile(destination.spellName, destination.tile);
+  Portals.travelThroughPortal(player, player.getPrivateArea(), furniture, directed, destination.spellName, destination.tile, landing);
+  return true;
+}
+
 /** Portals.useHousePortal hands the nexus's ops here. */
 function nexusOption(event, action) {
   if (action === "teleport") return teleport(event);
@@ -617,4 +642,4 @@ function nexusOption(event, action) {
   return false;
 }
 
-Object.assign(module.exports, { attachNexus, nexusOption, applyLeftClickOp, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });
+Object.assign(module.exports, { attachNexus, nexusOption, framePortalOption, applyLeftClickOp, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });

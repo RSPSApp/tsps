@@ -647,6 +647,9 @@ const NEEDS_FALLBACK = new Set([
   "5/equip-a-rune-weapon:Rune hasta",
   "5/equip-an-adamant-weapon:Adamant hasta",
   "5/equip-a-dragon-weapon:Dragon hasta",
+  // Song of the Elves, which unlocking Tirannwn completes: worn by the real click in the test below.
+  "5/equip-a-crystal-tool:Crystal axe",
+  "5/equip-a-crystal-tool:Crystal pickaxe",
 ]);
 
 for (const league of LEAGUES) test(`harness: every plain equip task of ${league.name} completes when each of its items is worn by the real wear click`, async (t) => {
@@ -690,6 +693,27 @@ for (const league of LEAGUES) test(`harness: every plain equip task of ${league.
   for (const id of mine) if (!fell.has(id)) failures.push(`${id}: in NEEDS_FALLBACK but the wear click now completes it`);
   assert.ok(driven > 0, failures.slice(0, 3).join(" / "));
   assert.deepEqual(failures, [], `${driven} equip tasks driven`);
+});
+
+// The crystal axe and pickaxe need Song of the Elves (quest-equipment.json), which Raging Echoes completes with Tirannwn.
+test("harness: the Raging Echoes crystal tool task completes by the real wear click once Tirannwn is unlocked", async (t) => {
+  const Areas = require("../plugins/modes/leagueareas/Unlock.LeagueAreaUnlocks");
+  for (const name of ["Crystal axe", "Crystal pickaxe"]) {
+    const f = leagueCharacter(t, 5);
+    f.player.setAttribute("league:areas", []);
+    const skills = f.player.getSkillManager();
+    for (const skill of [core.Skill.ATTACK, core.Skill.AGILITY, core.Skill.MINING, core.Skill.WOODCUTTING]) {
+      skills.setMaxLevel(skill, 99);
+      skills.setCurrentLevel(skill, 99);
+    }
+    const id = itemNamed(name);
+    f.player.getInventory().add(new core.Item(id, 1), true);
+    await wearByClick(f, id);
+    assert.ok(!f.player.getEquipment().contains(id), `${name} is refused without Song of the Elves`);
+    Areas.unlockAll(f.player);
+    await wearByClick(f, id);
+    assert.ok(completed(f).includes("equip-a-crystal-tool"), name);
+  }
 });
 
 for (const league of LEAGUES) {

@@ -70,8 +70,11 @@ The Wiki (Fairy ring, citing Mod Ash, 24 February 2021) gives seven special ring
 of bringing a creature through with the player when teleporting away from them: AJS a penguin,
 AKQ a grey chinchompa, BIQ and DLQ a jackal, DIP an unattackable Abyssal Sire spawn, CLR an
 unattackable small ninja monkey, DLR a badger and DIQ a servant. The chance is rolled even for
-the same destination or an invalid code, and for a locked code (or DIQ with no ring) refused
-back onto the ring the player stands at (the same teleport-back; ours, not recorded).
+the same destination or an invalid code from a world ring, and for a locked code (or DIQ with
+no ring) refused back onto the ring the player stands at (the same teleport-back; ours, not
+recorded). An invalid code at the player's own-house DIQ ring returns "The fairy ring
+combination is not a valid destination." without rolling or spawning a creature (pre-existing
+path, not recorded).
 
 - **Recorded (rsprox.com `d53c688b`, rev 242, normal world 547):** DLR to AJS lands at tick 3650
   and badger 2126 is added on the landing tile at 3651, facing south. It walks away on 3652-3654
@@ -88,8 +91,10 @@ back onto the ring the player stands at (the same teleport-back; ours, not recor
   instance for a DIQ destination, and the world (no private area) when leaving an own-house ring
   for a world ring. It walks three tiles away over the next three
   ticks (diagonal, then vertical, then horizontal, respecting collision), faces the player through
-  tick 7, stops facing then, and is removed on tick 10; from tick 8 it may wander within 3 tiles as
-  the recorded badger's east step shows. A cancelled trip or dead/logged-out player does not spawn.
+  tick 6, stops facing on tick 7, and is removed on tick 10; from tick 8 it may wander within 3 tiles
+  as the recorded badger's east step shows. A cancelled trip or dead/logged-out player does not
+  spawn. The DIQ servant copy is marked as a stowaway and Talk-to on it opens no dialogue, so it
+  cannot greet or be hired as a Servants' Guild servant (ours, not recorded).
 - **Evidence gaps / our choices:** no public recording shows the creatures of AKQ, BIQ, DLQ, DIP,
   CLR or DIQ. Their cache ids are 2910 (`hunting_chinchompa`, grey chinchompa), 4185 for both
   BIQ and DLQ (jackal; 11583 is its duplicate), 5917 (`abyssalsire_spawn_dying`, the unattackable Spawn without options),

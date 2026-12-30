@@ -326,3 +326,34 @@ test("DIQ with no ring in the player's house is refused back onto DLR and still 
   assert.deepEqual(frames[spawn].npcs.find((n) => n.id === 2126).at, DLR.tile);
   assert.equal(frames[spawn + 10].npcs.length, 0, "gone ten ticks after appearing");
 });
+
+test("a DIQ servant stowaway cannot be talked to or hired like a guild servant", async (t) => {
+  const s = await ringPlayer(t, DLR.north, 0);
+  const { House, ring } = await inOwnHouse(t, s, 227); // Butler, 5,000 coins
+  await openHouseDials(s, ring);
+  await setCode(s, "AJS");
+  send(s.player, widget(DIALS, CONFIRM));
+  let npc;
+  for (let i = 0; i < 20 && !npc; i++) {
+    await s.ticks(1);
+    npc = [...s.core.World.getNpcs()].find((n) => (n.getRealId?.() ?? n.getId?.()) === 227);
+  }
+  assert.ok(npc, "the butler stowaway came through");
+
+  // Stand in for a player with no servant, two bedrooms, level 99 and 6,000 coins.
+  const save = s.player.getAttribute("construction:house");
+  delete save.servant;
+  save.rooms[1][0][0] = { roomKey: "BEDROOM", rotation: 0, furniture: { a: "WOODEN_BED" } };
+  save.rooms[1][1][0] = { roomKey: "BEDROOM", rotation: 0, furniture: { a: "WOODEN_BED" } };
+  s.player.getSkillManager().setMaxLevel(s.core.Skill.CONSTRUCTION, 99);
+  s.player.getInventory().add(new s.core.Item(s.core.ItemIdentifiers.COINS, 6000));
+
+  const actions = s.core.CacheDefinitions.getNpc(227).actions;
+  const talkClick = actions.indexOf("Talk-to") + 1;
+  assert.ok(talkClick > 0, "the butler has Talk-to");
+  send(s.player, { type: "npc_option", index: npc.getIndex(), clickType: talkClick });
+  await s.ticks(2);
+  assert.equal(s.player.getDialogueManager().isActive(), false, "the stowaway copy opens no dialogue");
+  assert.equal(House.houseStateFor(s.player).servant, undefined, "no servant is hired");
+  assert.equal(s.player.getInventory().getAmount(s.core.ItemIdentifiers.COINS), 6000, "no coins are taken");
+});

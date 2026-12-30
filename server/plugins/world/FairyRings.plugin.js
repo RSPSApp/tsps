@@ -102,6 +102,8 @@ const STOWAWAY_CREATURES = new Map([
 ]);
 /** POH servants: only the player's hired one comes through (no recording, and no default when none is hired). */
 const SERVANT_IDS = new Set([221, 223, 225, 227, 229]);
+/** Marks a spawned stowaway so Servants treats its copy as scenery, not a guild servant to hire or talk to. */
+const STOWAWAY_FLAG = "fairy-rings:stowaway";
 
 const LAST_CODE_ATTRIBUTE = "fairy-rings:last";
 const USED_CODES_ATTRIBUTE = "fairy-rings:used";
@@ -595,6 +597,7 @@ function spawnStowaway(player, id, tile, privateArea) {
   });
   if (!npc) return;
   npc.__skipDefaultRespawn = true;
+  npc.setFlag?.(STOWAWAY_FLAG, true);
   if (privateArea?.enter) privateArea.enter(npc);
   npc.setScriptedMovement?.(true);
   const KEEP_FACING_FLAG = "interaction:keep";

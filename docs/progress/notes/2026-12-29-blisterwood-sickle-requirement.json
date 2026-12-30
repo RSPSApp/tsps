@@ -1,0 +1,5 @@
+{
+  "item": "Weapons & equipment/Sickles",
+  "note": "2026-12-29, branch fix/weapon-requirement-values: the blisterwood sickle (24697) now requires 50 Attack to equip; the entry had no requirements. The Wiki item page states the level. Verified by server/tests/weapon-requirement-values.test.cjs with native equip at 49 and 50 Attack. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/weapon-requirement-values.test.cjs"]
+}

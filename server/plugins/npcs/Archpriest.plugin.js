@@ -17,6 +17,13 @@ module.exports = {
       [ItemIdentifiers.RING_OF_ENDURANCE, "charged"],
       [ItemIdentifiers.RING_OF_ENDURANCE_2, "charged"],
     ]);
+    // The transcript's charge branches: the handler above already kept only the shown
+    // ring's branch, so the surviving condition answers true.
+    api.onNpcDialogueCondition?.(({ text }) => {
+      if (text === "If the ring of endurance is uncharged:") return true;
+      if (text === "If the ring of endurance is charged:") return true;
+      return null;
+    });
     api.onItemOnNpc((event) => {
       const { player, itemId } = event;
       const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();

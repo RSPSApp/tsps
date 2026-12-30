@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
+if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\mushtrees-" + process.pid;
+
 const INTERFACE = 608;
 const NAME_UIDS = [5, 9, 13, 17].map((c) => (INTERFACE << 16) | c);
 const BUTTON_CHILDS = [4, 8, 12, 16];
@@ -765,4 +767,128 @@ test("called-off server shutdown at menu open and every tick of the crawl leaves
     h.ticks(f, 7);
     assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()], TREES[toIdx].stand, `stopAfter=${stopAfter}: completes next trip`);
   }
+});
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+
+const { Server } = require("../dist/Server");
+const { GameConstants } = require("../dist/game/GameConstants");
+
+async function stopCalledOff() {
+  const saves = GameConstants.PLAYER_PERSISTENCE, { refusedAtShutdown } = saves, { error } = console;
+  let refused = 0;
+  saves.refusedAtShutdown = () => { refused++; return Promise.reject(new Error("write failed")); };
+  console.error = (...args) => { if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args); };
+  try {
+    await Server.gracefulShutdown("test");
+  } finally {
+    saves.refusedAtShutdown = refusedAtShutdown;
+    console.error = error;
+  }
+  assert.deepEqual([refused, Server.isShuttingDown()], [1, false]);
+}
+
+async function ready(t, crawl = false) {
+  const f = makeActor(t, TREES[3].stand, { [DISCOVERED_ATTRIBUTE]: 10 });
+  await useTree(f, TREES[3]);
+  h.tick(f);
+  assert.equal(f.player.getPacketSender().getVarbit(BUSY_VARBIT), 1);
+  if (crawl) {
+    await f.connection.dispatch([buttonPacket(8)]);
+    h.tick(f);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  }
+  return f;
+}
+
+test("a queued 608 click cannot choose from a replacement map", async t => {
+  const f = await ready(t);
+  const sender = f.player.getPacketSender();
+  const first = sender.getSubInterfaceAt(MAIN_MODAL);
+  await f.connection.dispatch([buttonPacket(8)]);
+  sender.sendInterfaceRemoval();
+  const object = new h.core.GameObject(TREES[3].loc, new h.core.Location(...TREES[3].obj), 10, 0, null);
+  require("../plugins/world/MagicMushtrees.plugin")._test.useMushtree({ player: f.player, object });
+  const second = sender.getSubInterfaceAt(MAIN_MODAL);
+  assert.equal(second.groupId, INTERFACE);
+  assert.notEqual(first, second);
+  h.tick(f);
+  assert.equal(sender.getSubInterfaceAt(MAIN_MODAL), second);
+  assert.ok(!f.animations.some(a => a.id === 844));
+  await f.connection.dispatch([buttonPacket(8)]);
+  h.ticks(f, 7);
+  assert.equal(f.player.getLocation().getX(), 3760);
+});
+
+for (const crawl of [false, true]) {
+  const phase = crawl ? "crawl" : "menu";
+  for (const change of ["force", "block", "movement-only obstacle", "busy obstacle"]) {
+    test(`${phase} retires after ${change} without taking the next movement or busy hold`, async t => {
+      const f = await ready(t, crawl);
+      const { player } = f, movement = player.getMovementQueue();
+      const obstacle = change.endsWith("obstacle");
+      if (obstacle) runner.run({ player }, [{ wait: 10 }], { busyVarbit: change === "busy obstacle" });
+      else if (change === "force") {
+        player.setForceMovement(new h.core.ForceMovement(player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, 0));
+        player.setForceMovement(null);
+      } else movement.setBlockMovement(true).setBlockMovement(false);
+      if (!crawl) await f.connection.dispatch([buttonPacket(8)]);
+      h.ticks(f, 5);
+      assert.equal(player.getLocation().getX(), 3676);
+      assert.equal(player.getInterfaceId(), -1);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID), undefined);
+      assert.equal(movement.isMovementBlocked(), obstacle);
+      assert.equal(player.getPacketSender().getVarbit(BUSY_VARBIT), Number(change === "busy obstacle"));
+      if (obstacle) {
+        assert.ok(runner.isBusy(player));
+        h.ticks(f, 10);
+        assert.equal(movement.isMovementBlocked(), false);
+        assert.equal(player.getPacketSender().getVarbit(BUSY_VARBIT), 0);
+      }
+    });
+  }
+
+  test(`${phase} stops before world removal on requestLogout`, async t => {
+    const f = await ready(t, crawl);
+    if (crawl) h.ticks(f, 2);
+    else await f.connection.dispatch([buttonPacket(8)]);
+    f.player.requestLogout();
+    assert.ok(f.player.isLeavingWorld());
+    h.tick(f);
+    assert.equal(f.player.getLocation().getX(), 3676);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.player.getPacketSender().getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID), undefined);
+    h.core.World.process();
+    assert.equal(f.player.isRegistered(), false);
+  });
+
+  for (const exit of ["finish", "interrupt", "shutdown"]) {
+    test(`${phase} preserves a later busy write on ${exit}`, async t => {
+      const f = await ready(t, crawl);
+      const sender = f.player.getPacketSender();
+      sender.sendVarbit(BUSY_VARBIT, 1);
+      const write = sender.getBusyWrites();
+      if (exit === "shutdown") await stopCalledOff();
+      else if (exit === "interrupt") f.player.moveTo(new h.core.Location(3682, 3871, 0));
+      if (!crawl && exit !== "shutdown") sender.sendInterfaceRemoval();
+      h.ticks(f, 8);
+      assert.equal(sender.getBusyWrites(), write);
+      assert.equal(sender.getVarbit(BUSY_VARBIT), 1);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID), undefined);
+      assert.equal(f.player.getInterfaceId(), -1);
+    });
+  }
+}
+
+test("optional movement and logout probes may be absent", async t => {
+  const f = makeActor(t, TREES[3].stand, { [DISCOVERED_ATTRIBUTE]: 10 });
+  const player = f.player;
+  player.getForceMovementGeneration = player.isLeavingWorld = undefined;
+  player.getMovementQueue().getBlockMovementGeneration = undefined;
+  await useTree(f, TREES[3]);
+  await f.connection.dispatch([buttonPacket(8)]);
+  h.ticks(f, 8);
+  assert.equal(player.getLocation().getX(), 3760);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
 });

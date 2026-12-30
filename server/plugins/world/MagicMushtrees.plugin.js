@@ -62,8 +62,8 @@ const openMenus = new WeakMap();
 const openMenuPlayers = new Set();
 /** Active crawls keyed by player: { task }. */
 const activeCrawls = new Map();
-/** Players whose busy varbit (12393) is currently held by this plugin. */
-const busyHeld = new WeakSet();
+/** The write that claimed busy (12393). Even another write of 1 transfers ownership. */
+const busyHeld = new WeakMap();
 /** A close can precede TeleportHandler claiming busy in the same call stack. */
 const pendingReleases = new Map();
 /** Watch the menu for prompts even after the initial busy write. */
@@ -108,17 +108,20 @@ function deferRelease(player) {
 
 function setBusy(player) {
   pendingReleases.delete(player);
-  if (busyHeld.has(player)) return;
-  busyHeld.add(player);
-  if (!anotherBusyHolder(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+  if (busyHeld.has(player) || anotherBusyHolder(player)) return;
+  const sender = player.getPacketSender();
+  sender.sendVarbit(BUSY_VARBIT, 1);
+  busyHeld.set(player, sender.getBusyWrites?.());
 }
 
 function clearBusy(player) {
   pendingReleases.delete(player);
   if (!busyHeld.has(player)) return;
+  const write = busyHeld.get(player);
   busyHeld.delete(player);
   if (!player.isRegistered?.() || anotherBusyHolder(player)) return;
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  const sender = player.getPacketSender();
+  if (sender.getBusyWrites?.() === write) sender.sendVarbit(BUSY_VARBIT, 0);
 }
 
 function cancelMenuBusyTask(player) {
@@ -136,8 +139,16 @@ function dropMenu(player, { keepBusy = false } = {}) {
   if (!keepBusy) clearBusy(player);
 }
 
+// A short forced step or movement hold can begin and end between two packets.
+const forceGeneration = player => player.getForceMovementGeneration?.() ?? 0;
+const blockGeneration = player => player.getMovementQueue?.()?.getBlockMovementGeneration?.() ?? 0;
+const unavailable = player => player.isLeavingWorld?.() || player.isForceMoving?.()
+  || player.getForceMovement?.() != null;
+const blocked = player => unavailable(player) || player.getMovementQueue?.()?.isMovementBlocked?.();
+
 function menuStillActive(player, session) {
   if (!session || openMenus.get(player) !== session) return false;
+  if (blocked(player) || session.force !== forceGeneration(player) || session.block !== blockGeneration(player)) return false;
   if (player.getInterfaceId?.() !== INTERFACE) return false;
   const sender = player.getPacketSender?.();
   if (sender?.getInterruptibleInterfaceOpens?.() !== session.opens) return false;
@@ -201,7 +212,7 @@ function discover(player, index) {
 
 function useMushtree(event) {
   const { player, object } = event;
-  if (activeCrawls.has(player)) return;
+  if (activeCrawls.has(player) || blocked(player)) return;
   if (died(player) || (player.getHitpoints?.() ?? 1) <= 0 || player.isTeleportingReturn?.() === true) return;
   const sender = player.getPacketSender();
   const here = mushtreeAt(object.getLocation());
@@ -215,7 +226,10 @@ function useMushtree(event) {
   sender.sendSubInterface(MAIN_MODAL, INTERFACE, 0);
   const mount = sender.getSubInterfaceAt?.(MAIN_MODAL) ?? null;
   pendingReleases.delete(player);
-  const session = { from: here, fromTile, mount, opens: sender.getInterruptibleInterfaceOpens?.() };
+  const session = {
+    from: here, fromTile, mount, opens: sender.getInterruptibleInterfaceOpens?.(),
+    force: forceGeneration(player), block: blockGeneration(player),
+  };
   openMenus.set(player, session);
   openMenuPlayers.add(player);
   mushtrees.forEach(({ name }, index) => {
@@ -238,9 +252,10 @@ function crawlTo(player, fromTree, landing) {
   layers.darken(() => fade(player, true));
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
-  const holdGeneration = movement.getBlockMovementGeneration?.();
+  const force = forceGeneration(player);
+  const holdGeneration = blockGeneration(player);
   const releaseHold = () => {
-    if (holdGeneration === undefined || movement.getBlockMovementGeneration?.() === holdGeneration) {
+    if (blockGeneration(player) === holdGeneration) {
       movement.setBlockMovement(false);
     }
   };
@@ -257,7 +272,9 @@ function crawlTo(player, fromTree, landing) {
     || died(player)
     || (player.getHitpoints?.() ?? 1) <= 0
     || player.isTeleportingReturn?.() === true
-    || player.getForceMovement?.() != null;
+    || unavailable(player)
+    || forceGeneration(player) !== force
+    || (tick <= FADE_IN_TICKS && blockGeneration(player) !== holdGeneration);
 
   const interruptedBeforeLanding = () => takenAway()
     || (player.getPrivateArea?.() ?? null) !== startArea
@@ -327,12 +344,13 @@ function chooseMushtree(event) {
   const from = session?.from ?? player.getAttribute(MENU_ATTRIBUTE);
   if (index < 0 || from === null || from === undefined) return;
   event.handled = true;
+  if (session?.mount && event.clickedMount !== undefined && event.clickedMount !== session.mount) return;
   if (activeCrawls.has(player)) return;
   if (!menuStillActive(player, session)) {
     closeOwnMenu(player, session, { restoreInput: false });
     return;
   }
-  if (player.getForceMovement?.() != null || !maySetOff(player, { from: session.fromTile, menu: INTERFACE })) {
+  if (!maySetOff(player, { from: session.fromTile, menu: INTERFACE })) {
     closeOwnMenu(player, session);
     return;
   }
@@ -348,7 +366,7 @@ function chooseMushtree(event) {
   const allowed = core.TeleportHandler?.destinationAllowed
     ? core.TeleportHandler.destinationAllowed(player, new core.Location(target[0], target[1], target[2]))
     : true;
-  if (!allowed) {
+  if (!allowed || !menuStillActive(player, session)) {
     closeOwnMenu(player, session);
     return;
   }

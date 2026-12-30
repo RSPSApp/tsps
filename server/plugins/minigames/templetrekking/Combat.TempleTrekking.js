@@ -74,18 +74,12 @@ function spawnBox(trek, room) {
   return Array.isArray(spawn) ? spawn : spawn[trek.direction];
 }
 
-/** Monsters in a combat event: easy 3, medium 4, hard 5 or 6 (Wiki). */
-function monsterCount(trek) {
-  const base = trek.difficulty.monsters;
-  return trek.difficulty.index === 2 && Math.random() < 0.5 ? base + 1 : base;
-}
-
 /** Starts a combat event: the monsters in the room's spawn box. */
 function startCombat(trek, room) {
   const event = Common.data.events[room.key];
   const tier = tierIndex(trek);
   const id = event.npcs[tier];
-  const count = monsterCount(trek);
+  const count = trek.difficulty.monsters;
   const size = Common.core.NpcDefinition.forId(id)?.getSize?.() ?? 1;
   const tiles = spawnTiles(trek, spawnBox(trek, room), size);
   room.total = count;
@@ -461,4 +455,4 @@ function attachCombat(api) {
   api.onNpcInteraction("Swamp snake", { Skin: skinSnake });
 }
 
-module.exports = { attachCombat, eventRoom, monsterCount, monsterDied, pickTarget, spawnTiles, tickCombat, sanfewDose, sanfewOnNailBeast };
+module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat, sanfewDose, sanfewOnNailBeast };

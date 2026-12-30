@@ -378,3 +378,100 @@ test("a blocked or dead player cannot take the drawer reward", t => {
     assert.equal(xp(f), before);
   }
 });
+
+const choice = index => ({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index });
+const chat = (162 << 16) | 568;
+
+test("batched replies cannot answer Khaled's unseen menu or skip the next NPC line", async t => {
+  const f = actor(t, { base: 60 });
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  f.open();
+  const sender = f.player.getPacketSender();
+  const nextLine = () => ({ type: "dialogue_continue", widgetId: (sender.getChatboxGroupId() << 16) | 5, childIndex: -1 });
+  async function batch(...packets) {
+    await f.connection.dispatch(packets);
+    for (let i = 0; i < 4; i++) f.connection.processTurnPackets();
+  }
+  await batch(nextLine(), choice(1));
+  assert.ok(core.MultiChatboxPrompt.getPending(f.player));
+  await f.send(choice(1));
+  await f.send(nextLine());
+  assert.match(f.player.getDialogueManager().getCurrent().getText(), /recover an artefact/);
+  await batch(nextLine(), nextLine());
+  assert.match(f.player.getDialogueManager().getCurrent().getText(), /Watch yourself/);
+  assert.equal(await f.menu(), null);
+});
+
+test("remounting group 219 cannot resume Khaled or close the replacement", async t => {
+  const f = actor(t, { base: 60 }), sender = f.player.getPacketSender();
+  await f.talk();
+  sender.sendSubInterface(chat, 219, 0);
+  const replacement = sender.getSubInterfaceAt(chat);
+  await f.send(choice(2));
+  assert.ok(replacement);
+  assert.equal(sender.getSubInterfaceAt(chat), replacement);
+  assert.equal(f.player.getDialogueManager().isActive(), false);
+  assert.equal(core.MultiChatboxPrompt.getPending(f.player), null);
+});
+
+test("an occupied Inventory tab leaves Khaled usable", async t => {
+  const f = actor(t, { base: 60 });
+  f.inv.addItem(1523);
+  await f.talk();
+  await f.send({ type: "widget_action", groupId: 161, childId: 62, widgetId: (161 << 16) | 62,
+    buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
+  PM.emitPlayerProcess(f);
+  assert.equal(f.inv.getItems()[0].getId(), 1523);
+  assert.deepEqual(await f.choose("Looking for any help?"), ["I have what it takes.", "I'm not sure I have the time right now."]);
+});
+
+test("instant and held prompts take their own answer and retire the handover", async t => {
+  for (const instant of [true, false]) for (const amount of [true, false]) {
+    const f = carrying(t), p = f.player, sender = p.getPacketSender(), replies = [];
+    f.open();
+    const group = sender.getChatboxGroupId(), action = { execute: value => replies.push(value) };
+    if (amount) {
+      p.setEnteredAmountAction(action);
+      sender.sendEnterAmountPrompt("How many?");
+    } else {
+      p.setEnteredSyntaxAction(action);
+      sender.sendEnterInputPrompt("Who?");
+    }
+    if (!instant) PM.emitPlayerProcess(f);
+    await f.send(amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "abc" });
+    assert.deepEqual(replies, [amount ? 7 : "abc"]);
+    await f.send({ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 });
+    assert.equal(f.inv.getAmount(f.id), 1);
+    assert.equal(f.inv.getAmount(COINS), 0);
+    await f.talk();
+    assert.ok(f.inv.getAmount(COINS) >= 500);
+  }
+});
+
+test("busy, movement holds, transient bot modals and shutdown retire only the old talk", async t => {
+  for (const cause of ["busy", "packed", "blocked", "bot", "stop", "moved"]) {
+    const f = carrying(t), p = f.player, sender = p.getPacketSender();
+    if (cause === "bot") p.setPlayerBot(true);
+    f.open();
+    const group = sender.getChatboxGroupId();
+    if (cause === "busy") sender.sendVarbit(12393, 1);
+    if (cause === "packed") {
+      const { baseVar, startBit } = core.CacheDefinitions.getVarbit(12393);
+      assert.equal(baseVar, 3077);
+      sender.sendConfig(baseVar, sender.getVarp(baseVar) | (1 << startBit));
+    }
+    if (cause === "blocked") p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+    if (cause === "bot") { sender.sendInterface(392); p.setInterfaceId(-1); }
+    if (cause === "stop") PM.emitServerShutdown({ timestamp: Date.now() });
+    if (cause === "moved") p.moveTo(new core.Location(3200, 3200, 0));
+    await f.send({ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 });
+    assert.equal(f.inv.getAmount(f.id), 1, cause);
+    assert.equal(f.inv.getAmount(COINS), 0, cause);
+    assert.equal(p.getDialogueManager().isActive(), false, cause);
+    if (cause === "busy" || cause === "packed") assert.equal(sender.getVarbit(12393), 1);
+    if (cause === "stop") {
+      await f.talk();
+      assert.ok(f.inv.getAmount(COINS) >= 500);
+    }
+  }
+});

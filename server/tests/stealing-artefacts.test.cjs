@@ -141,10 +141,7 @@ test("handing the artefact in pays 500-1,000 coins and 40 x level exactly once",
   const q = player({ thieving: 60 });
   T.assignTask(q, T.HOUSES[1]);
   T.giveArtefact(q, ARTEFACTS[0]);
-  const routed = { player: q, npcId: KHALED, stepId: T.DELIVER_STEP, handled: false };
-  T.talk({ player: q, npcId: KHALED });
-  T.onDialogueAction(routed);
-  assert.equal(routed.handled, true);
+  assert.ok(T.handIn(q, T.offerOf(q)) > 0);
   assert.equal(artefactsHeld(q), 0);
   assert.ok(q.inventory.get(995) >= 500 && q.inventory.get(995) <= 1000);
 

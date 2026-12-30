@@ -765,3 +765,20 @@ test("token redemption and training reject malformed saved numbers without coerc
     assert.equal(inventory(f).getAmount(TOKEN), 1);
   }
 });
+
+test("training voucher sets 2493 with the 100 noted dough, once and only with room", t => {
+  const f = cook(t), inv = inventory(f);
+  const grant = () => h.PM.emitCustomEvent("npc-dialogue:action", {
+    player: f.player, definition: { getName: () => "Aluft Gianne snr." }, stepId: "HhGEdw",
+  });
+  inv.adds(952, 28);
+  grant();
+  assert.equal(sender(f).getVarbit(2493), 0);
+  assert.equal(inv.getAmount(2172), 0);
+  inv.deleteNumber(952, 1);
+  grant();
+  assert.equal(sender(f).getVarbit(2493), 1);
+  assert.equal(inv.getAmount(2172), 100);
+  grant();
+  assert.equal(inv.getAmount(2172), 100);
+});

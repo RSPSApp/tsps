@@ -6,6 +6,8 @@ const ALUFT_ATTRIBUTE = "gnome-restaurant:tutorial-aluft";
 const BLURBERRY_ATTRIBUTE = "gnome-restaurant:tutorial-blurberry";
 const AWARDS_ATTRIBUTE = "gnome-restaurant:tutorial-awards";
 const COMPLETE = 6;
+const TRAINING_REWARD = 2493;
+const DOUGH_VOUCHER = "HhGEdw";
 
 const TUTORS = {
   "Aluft Gianne snr.": {
@@ -46,11 +48,11 @@ const GRANTS = {
   SXr54y: [BLURBERRY_ATTRIBUTE, 3, 3, [["pineapple", 3], ["orange", 2], ["lemon", 1], ["lime", 1]]],
   BxpU82: [BLURBERRY_ATTRIBUTE, 4, 4, [["vodka", 2], ["gin", 1], ["lemon", 1], ["pineapple", 1], ["lime", 2], ["orange", 1]]],
   pQSldM: [BLURBERRY_ATTRIBUTE, 5, 5, [["vodka", 1], ["lime", 4], ["equa_leaves", 1]]],
-  HhGEdw: [ALUFT_ATTRIBUTE, 6, 6, [["cert_gianne_dough", 100]]],
+  [DOUGH_VOUCHER]: [ALUFT_ATTRIBUTE, 6, 6, [["cert_gianne_dough", 100]]],
 };
 // Stable persisted bits: never derive them from the order of a future object.
 const GRANT_BITS = { H4Ocf4: 1, Cnwtxg: 2, "31MVvm": 4, AMbVk6: 8, hwbvze: 16,
-  aKMNsT: 32, z_7vVa: 64, SXr54y: 128, BxpU82: 256, pQSldM: 512, HhGEdw: 1024 };
+  aKMNsT: 32, z_7vVa: 64, SXr54y: 128, BxpU82: 256, pQSldM: 512, [DOUGH_VOUCHER]: 1024 };
 
 const CONDITIONS = {
   ydCQPC: ["missing", "toad_crunchies"], DnIaI0: ["premade", "premade_toad_crunchies", "toad_crunchies"],
@@ -198,6 +200,7 @@ function tutorAction(event) {
   grant(player, planned);
   player.setAttribute(AWARDS_ATTRIBUTE, flags | bit);
   player.setAttribute(key, next);
+  if (stepId === DOUGH_VOUCHER) player.getPacketSender().sendVarbit(TRAINING_REWARD, 1);
   event.handled = true;
 }
 

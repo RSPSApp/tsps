@@ -1131,9 +1131,9 @@
       ],
       "live": {
         "date": "2026-12-30",
-        "result": "Ten bots started at wave 66 with the developer command: of their first ten fights with TzKal-Zuk they won eight and died in two. One bot played waves 1 to 68 without it and died to Zuk near his end"
+        "result": "Seven of eight bots cleared all 69 waves and TzKal-Zuk from wave 1 without a developer command; one died to him. With the fixes made after that, eight bots started at wave 66 with the developer command and all eight won"
       },
-      "notes": "boss_fighter with boss tzkal-zuk, from outside the Inferno."
+      "notes": "boss_fighter with boss tzkal-zuk, from outside the Inferno; the expert kit meets the shared bar of 8 of 10 seeds."
     },
     {
       "id": "last-man-standing",

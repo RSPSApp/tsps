@@ -45,7 +45,7 @@ for (const [port, at, crew, skip] of [
     if (!skip) {
       assert.equal(player.getInventory().getAmount(COINS), 1000);
       assert.ok(!music().some((packet) => packet[0] === encodePlayJingle(0)[0]));
-      await h.choose(f, "Yes.");
+      await acceptFare(f);
     }
     assert.equal(player.getInventory().getAmount(COINS), 600);
     const packets = music();
@@ -82,6 +82,12 @@ async function open(f) {
   assert.equal(f.player.getInterfaceId(), 72);
 }
 
+async function acceptFare(f) {
+  assert.equal(f.player.getDialogueManager().getCurrent().getOptions()[0], "Yes.");
+  await f.connection.dispatch([{ ...YES }]);
+  h.tick(f);
+}
+
 async function passenger(t, phase) {
   const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
   f.player.getInventory().adds(COINS, 1000);
@@ -91,14 +97,80 @@ async function passenger(t, phase) {
   if (phase !== "map") {
     await f.connection.dispatch([KHAZARD]);
     h.tick(f);
-    assert.match(h.MultiChatboxPrompt.getPending(f.player)?.title, /Khazard/);
+    assert.match(f.player.getDialogueManager().getCurrent()?.getTitle(), /Khazard/);
   }
   if (phase === "paid") {
-    await h.choose(f, "Yes.");
+    await acceptFare(f);
     assert.equal(f.player.getInventory().getAmount(COINS), 600);
   }
   return f;
 }
+
+// Hold only delivery. ClientConnection records the mount when the packet enters the queue.
+for (const source of ["marker", "side list", "fare"]) {
+  test("queued " + source + " cannot select a replacement charter window", async (t) => {
+    const fare = source === "fare";
+    const f = await passenger(t, "map");
+    const { player, connection } = f, sender = player.getPacketSender();
+    if (fare) {
+      await connection.dispatch([{ ...KHAZARD }]);
+      h.tick(f);
+    }
+    const widgetId = h.core.CacheDefinitions.getComponentId("chartering_menu_side:list_content");
+    const packet = fare ? YES : source === "marker" ? KHAZARD
+      : { ...KHAZARD, widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot: 10 };
+    const target = fare ? CHAT : source === "marker" ? MAIN : (161 << 16) | 74;
+    const original = sender.getSubInterfaceAt(target);
+    assert.ok(original);
+    await connection.dispatch([{ ...packet }]);
+    const held = connection.turnPackets.splice(0);
+    assert.equal(held.length, 1);
+    sender.sendInterfaceRemoval();
+    await open(f);
+    if (fare) {
+      await connection.dispatch([{ ...KHAZARD }]);
+      h.tick(f);
+    }
+    const replacement = sender.getSubInterfaceAt(target);
+    assert.ok(replacement && replacement !== original);
+    connection.turnPackets.push(...held);
+    h.tick(f);
+    assert.equal(player.getInventory().getAmount(COINS), 1000);
+    assert.equal(sender.getSubInterfaceAt(target), replacement);
+    await connection.dispatch([{ ...packet }]);
+    h.tick(f);
+    if (!fare) {
+      assert.equal(player.getInventory().getAmount(COINS), 1000);
+      await connection.dispatch([{ ...YES }]);
+      h.tick(f);
+    }
+    assert.equal(player.getInventory().getAmount(COINS), 600);
+  });
+}
+
+test("a fare reply queued without a chatbox cannot answer the next question", async (t) => {
+  const f = await passenger(t, "map");
+  await f.connection.dispatch([{ ...KHAZARD }, { ...YES }]);
+  h.tick(f);
+  assert.equal(f.player.getInventory().getAmount(COINS), 1000);
+  await acceptFare(f);
+  assert.equal(f.player.getInventory().getAmount(COINS), 600);
+});
+
+test("a replacement group 219 owner receives its own reply", async (t) => {
+  const f = await passenger(t, "map");
+  const { player, connection } = f;
+  await connection.dispatch([{ ...KHAZARD }]);
+  h.tick(f);
+  assert.ok(player.getPacketSender().getSubInterfaceAt(CHAT));
+  let answers = 0;
+  const question = new h.core.OptionDialogue(0, { executeOption() { answers++; } }, "Yes", "No");
+  player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(question), {});
+  await connection.dispatch([{ ...YES }]);
+  connection.processTurnPackets();
+  assert.equal(answers, 1);
+  assert.equal(player.getInventory().getAmount(COINS), 1000);
+});
 
 function force(p) {
   h.core.TaskManager.submit(new h.core.ForceMovementTask(p, 5,
@@ -131,9 +203,11 @@ for (const phase of ["map", "fare"]) {
       const mount = out.getSubInterfaceAt(target);
       if (target) assert.ok(mount);
       await f.connection.dispatch([click]);
+      // Deliver while the original choice is still pending, before its cleanup task runs.
+      if (cover === "replacement") f.connection.processTurnPackets();
       h.tick(f);
       assert.equal(p.getInventory().getAmount(COINS), 1000);
-      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
       if (target) assert.equal(out.getSubInterfaceAt(target), mount);
       if (cover === "creation") assert.ok(p.getCreationMenu());
     });
@@ -155,12 +229,12 @@ for (const phase of ["map", "fare"]) {
       f.connection.processTurnPackets(); // Answer and stale click before another guard tick.
       assert.equal(replies.length, 1);
       assert.ok(replies[0].includes(amount ? 4 : "oak"));
-      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
       assert.equal(p.getInventory().getAmount(COINS), 1000);
       await open(f);
       await f.connection.dispatch([KHAZARD]);
       h.tick(f);
-      await h.choose(f, "Yes.");
+      await acceptFare(f);
       assert.equal(p.getInventory().getAmount(COINS), 600);
     });
   }
@@ -171,7 +245,7 @@ for (const phase of ["map", "fare"]) {
     h.tick(f);
     assert.equal(f.player.getInventory().get(0).getId(), COINS);
     if (phase === "map") { await f.connection.dispatch([KHAZARD]); h.tick(f); }
-    await h.choose(f, "Yes.");
+    await acceptFare(f);
     assert.equal(f.player.getInventory().getAmount(COINS), 600);
   });
 }

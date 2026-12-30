@@ -385,7 +385,12 @@ function retireChoice(player) {
   if (!choice) return;
   choices.delete(player);
   const sender = player.getPacketSender();
-  if (!choice.side) return sender.closeChatboxFor(choice, choice.chat);
+  if (!choice.side) {
+    // A covering interface can replace the mount without ending the native dialogue.
+    const manager = player.getDialogueManager();
+    if (manager.getOwner() === choice) manager.reset();
+    return sender.closeChatboxFor(choice, choice.chat);
+  }
   sender.closeSubInterfaceMount(choice.side);
   const main = sender.getSubInterfaceAt(MAIN_MODAL);
   if (main === choice.main && (!main || main.groupId === mapInterface()) && player.getInterfaceOpens() === choice.mainOpens) {
@@ -596,25 +601,28 @@ function offerFare(player, destination, fare, reask = false) {
   const cancel = () => {};
   function ask(title, ...options) {
     const choice = {};
-    const sender = player.getPacketSender();
-    function beforeSelect() {
-      if (!currentChoice(player, choice)) {
-        if (choices.get(player) === choice) retireChoice(player);
-        return false;
-      }
-      choices.delete(player);
-      return true;
-    }
-    if (sender.withChatboxOwner(choice, () =>
-      core.MultiChatboxPrompt.showPrompt(module.exports.name, player, title, options, beforeSelect))) {
-      rememberChoice(player, choice);
-    }
+    // Native options reach interface hooks before resume. MultiChatboxPrompt consumes
+    // the option before those hooks can compare the mount recorded at enqueue time.
+    const manager = player.getDialogueManager();
+    const question = new core.OptionDialogue(0, {
+      executeOption(index) {
+        if (!currentChoice(player, choice)) {
+          if (choices.get(player) === choice) retireChoice(player);
+          return;
+        }
+        choices.delete(player);
+        player.getPacketSender().sendInterfaceRemoval();
+        options[index - 1][1]();
+      },
+    }, ...options.map(([label]) => label)).setTitle(title);
+    manager.startDialogues(new core.DialogueChainBuilder().add(question), choice);
+    if (manager.getOwner() === choice) rememberChoice(player, choice);
   }
   const chooseAgain = () => openMap(player);
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) < fare) {
     ask(`Sailing to ${destination.name} costs ${formatCoins(fare)} coins.`,
-      "Choose again", chooseAgain,
-      "Cancel", cancel);
+      ["Choose again", chooseAgain],
+      ["Cancel", cancel]);
     return;
   }
   if (!reask && skipConfirmation(player)) {
@@ -630,10 +638,10 @@ function offerFare(player, destination, fare, reask = false) {
     sail(player, destination, fare, dontAskAgain);
   };
   ask(`Sail to ${destination.name} for ${formatCoins(fare)} coins?`,
-    "Yes.", () => answer(false),
-    "Choose again.", chooseAgain,
-    "Yes, and don't ask again.", () => answer(true),
-    "Cancel.", cancel);
+    ["Yes.", () => answer(false)],
+    ["Choose again.", chooseAgain],
+    ["Yes, and don't ask again.", () => answer(true)],
+    ["Cancel.", cancel]);
 }
 
 /** The port the player is chartering from: their own tile's, else the trader's they spoke to. */
@@ -698,9 +706,25 @@ function chooseOnMap(event) {
   const { player } = event;
   const choice = choices.get(player);
   if (!choice?.side) return;
+  const mount = component === markers ? choice.main : choice.side;
+  if (mount && "clickedMount" in event && event.clickedMount !== mount) return;
   if (!currentChoice(player, choice)) return retireChoice(player);
   const destination = destinations()[Math.floor(Number(event.slot ?? -1) / SLOTS_PER_ROW)];
   choose(player, destination);
+}
+
+function answerFare(event) {
+  if (event.buttonId !== core.OptionDialogue.OPTIONS_WIDGET_ID) return;
+  const { player } = event;
+  const choice = choices.get(player);
+  if (!choice || choice.side) return;
+  const sender = player.getPacketSender();
+  if (sender.getChatboxOwner() !== choice || sender.getSubInterfaceAt(CHATBOX) !== choice.chat) return;
+  const manager = player.getDialogueManager();
+  if (manager.getOwner() !== choice) return;
+  event.handled = true;
+  if (choice.chat && "clickedMount" in event && event.clickedMount !== choice.chat) return;
+  manager.handleResume(event.buttonId, event.slot ?? event.action);
 }
 
 /** Closing the map closes its list and frees the player. */
@@ -810,6 +834,7 @@ module.exports = {
     api.onNpcInteraction(charterToLast);
     api.onCustomEvent("player:input", beforeReply);
     api.onInterfaceActionClick(chooseOnMap);
+    api.onInterfaceActionClick(answerFare);
     api.onCustomEvent("interface:closed", mapClosed);
     api.onCustomEvent("npc-dialogue:action", transcriptOpensMap);
     api.onNpcDialogueCondition(answerTranscriptCondition);

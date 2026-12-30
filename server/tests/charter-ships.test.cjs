@@ -50,7 +50,8 @@ function emitCustomEvent(name, request) {
 const api = {
   core: {
     Bank: { MAIN_INTERFACE_ID: 12 },
-    MultiChatboxPrompt: { getPending: () => null, showPrompt: (_, player, title, options) => api.sendMultiChatboxPrompt(player, title, ...options) },
+    ...require("../dist/game/model/dialogues/builders/DialogueChainBuilder"),
+    ...require("../dist/game/model/dialogues/entries/impl/OptionDialogue"),
     CacheDefinitions,
     Location,
     ItemIdentifiers,
@@ -74,10 +75,6 @@ const api = {
   onNpcDialogueCondition: (handler) => hooks.conditions.push(handler),
   registerDefinitionSource: () => {},
   onCanShop: () => {},
-  sendMultiChatboxPrompt: (player, title, ...options) => {
-    prompt = { title, labels: options.filter((o) => typeof o === "string"), options };
-    return true;
-  },
   emitCustomEvent,
   log() {},
 };
@@ -94,7 +91,7 @@ function runTasks() {
 }
 
 function choosePrompt(label) {
-  prompt.options[prompt.options.indexOf(label) + 1]();
+  prompt.execute(prompt.getOptions().indexOf(label) + 1);
 }
 
 function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, varps = {} } = {}) {
@@ -111,12 +108,12 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
   let dying = false;
   const moves = [];
   const mounts = new Map();
-  let writes = 0;
+  let writes = 0, owner;
   const sender = {
     hasModalInterface: () => false,
     getBusyWrites: () => writes, isBusyModal: () => false,
     getInterruptibleInterfaceOpens: () => 0, hasInputPrompt: () => false, getChatboxGroupId: () => -1,
-    withChatboxOwner: (_, show) => show(), closeChatboxFor() {},
+    getChatboxOwner: () => owner, closeChatboxFor() {},
     mountSubInterface(uid, id, type, options) {
       const mount = { targetUid: uid, groupId: id, type };
       mounts.set(uid, mount);
@@ -172,7 +169,12 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     isDyingReturn: () => dying,
     getInterfaceId: () => interfaceId, setInterfaceId: id => { interfaceId = id; },
     getTeleportSerial: () => 0, getTeleportStarts: () => 0, getInterfaceOpens: () => 0,
-    getDialogueManager: () => ({ isAwaitingAnswer: () => false }),
+    getDialogueManager: () => ({
+      isAwaitingAnswer: () => false,
+      startDialogues(chain, choice) { owner = choice; prompt = chain.getDialogues().get(0); },
+      getOwner: () => owner,
+      reset() { owner = undefined; },
+    }),
     getForceMovement: () => null, getCreationMenu: () => null,
     isRegistered: () => true,
     getAttribute: (key) => attributes.get(key),
@@ -302,8 +304,8 @@ test("a picked port asks first, then pays and lands on the deck on the captured 
   CharterShips._test.openMap(player);
   runTasks();
   click(player, MAP_COMPONENT(), row("catherby").index * 2 + 1);
-  assert.equal(prompt.title, "Sail to Catherby for 1,000 coins?");
-  assert.deepEqual(prompt.labels, ["Yes.", "Choose again.", "Yes, and don't ask again.", "Cancel."]);
+  assert.equal(prompt.getTitle(), "Sail to Catherby for 1,000 coins?");
+  assert.deepEqual(prompt.getOptions(), ["Yes.", "Choose again.", "Yes, and don't ask again.", "Cancel."]);
   assert.equal(player.balance, 10000, "nothing paid before Yes");
 
   choosePrompt("Cancel.");
@@ -355,8 +357,8 @@ test("without the fare the crew say what it costs and offer only Choose again / 
   const player = createPlayer({ at: CATHERBY_DOCK, coins: 499 });
   CharterShips._test.openMap(player);
   click(player, MAP_COMPONENT(), row("corsaircove").index * 2 + 1);
-  assert.equal(prompt.title, "Sailing to Corsair Cove costs 1,000 coins.");
-  assert.deepEqual(prompt.labels, ["Choose again", "Cancel"]);
+  assert.equal(prompt.getTitle(), "Sailing to Corsair Cove costs 1,000 coins.");
+  assert.deepEqual(prompt.getOptions(), ["Choose again", "Cancel"]);
   choosePrompt("Choose again");
   assert.equal(player.getInterfaceId(), CacheDefinitions.getInterfaceId("sailing_menu"));
   assert.equal(player.balance, 499);

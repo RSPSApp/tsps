@@ -124,7 +124,7 @@ async function selectCatherby({ connection }) {
 async function askFare(client) {
   await openCharterMap(client);
   await selectCatherby(client);
-  assert.match(MultiChatboxPrompt.getPending(client.player)?.title ?? "", /^Sail to Catherby for 1,000 coins\?$/);
+  assert.match(client.player.getDialogueManager().getCurrent()?.getTitle() ?? "", /^Sail to Catherby for 1,000 coins\?$/);
 }
 
 const catherby = () => Charter.destinations().find((row) => row.slug === "catherby");
@@ -237,7 +237,7 @@ for (const stage of ["map", "fare"]) {
     await ticks(7);
     assert.equal(count(player, COINS), PURSE);
     assert.deepEqual(where(player), origin);
-    assert.equal(MultiChatboxPrompt.getPending(player), null);
+    assert.equal(player.getDialogueManager().isAwaitingAnswer(), false);
     await askFare(client);
     await answer(client);
     await ticks(7);

@@ -55,7 +55,7 @@ const charterTo = (slug) => () => onComponent(h.core.CacheDefinitions.getCompone
 const TRIPS = {
   "carpet, menu": { npc: [17, 3311, 3109, 0], at: [3311, 3108, 0], op: "Travel", picks: ["Uzer"], cost: 200, to: [3470, 3113, 0], ticks: 80 },
   "carpet, talk": { npc: [17, 3311, 3109, 0], at: [3311, 3108, 0], op: "Talk-to", picks: ["Yes please.", /Bedabin/], cost: 200, ticks: 80 },
-  "charter ship": { npc: [1331, 2954, 3157, 0], at: [2954, 3156, 0], op: "Charter", picks: [charterTo("portkhazard"), "Yes."], cost: 200, to: [2674, 3141, 1] },
+  "charter ship": { npc: [1331, 2954, 3157, 0], at: [2954, 3156, 0], op: "Charter", picks: [charterTo("portkhazard"), () => pause(219, 1, 1)], cost: 200, to: [2674, 3141, 1] },
   "glider": { npc: [6089, 3284, 3212, 0], at: [3284, 3211, 0], op: "Glider", picks: [() => button(138, Gliders.DESTINATIONS.find((to) => to.name === "Ta Quir Priw").button)], to: [2465, 3500, 3] },
   "Lady of the Waves": { npc: [5364, 2763, 2961, 0], at: [2763, 2960, 0], op: "Talk-to", items: [SHIP_TICKET], picks: [/./, /./, /./, /./], item: [SHIP_TICKET, 1] },
   "Lake Molch": { obj: [33614, 1405, 3611], at: [1407, 3611, 0], picks: ["Molch"], to: [1341, 3645, 0] },

@@ -405,6 +405,7 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   });
   const manifest = {
     format: 1, id: "welcome", name: "Welcome", version: "1.0.0", description: "Greets players",
+    resources: { points: "skill", window: "interface", trade: "shop", journal: "quest" },
     requiredClientPlugins: ["real-weather", "hd"],
     cache: { models: { key: "models/key.dat" }, animations: { walk: "animations/walk" } },
     config: { "Welcome:message": { type: "string", label: "Message", help: "Shown at login.", default: "Welcome!" } },
@@ -466,6 +467,7 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   const plain = { ...manifest };
   delete plain.cache;
   delete plain.requiredClientPlugins;
+  delete plain.resources;
   const oldZip = new AdmZip();
   oldZip.addFile("plugin.json", Buffer.from(JSON.stringify(plain)));
   oldZip.addFile("Welcome.plugin.js", Buffer.from("module.exports = { register() {} };"));

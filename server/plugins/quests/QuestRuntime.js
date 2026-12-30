@@ -1119,6 +1119,7 @@ function registerQuest(api, def) {
   // The scroll reads xpRewards/rewardItemLabel/otherRewards/rewardText; a quest once passed an unread `rewardLines` and showed only its points.
   if (def.rewardLines !== undefined) throw new Error(`${def.key}: registerQuest has no rewardLines; use otherRewards or rewardText`);
   if (def.list) {
+    api.core?.Item?.pluginAliases?.assertOwner("quest", def.list.rowId);
     // The same quest once more is the one that is there; a second handle would count its completion twice.
     const known = quests.find(quest => quest.key === def.key);
     if (known && sameListing(known, def)) return known;

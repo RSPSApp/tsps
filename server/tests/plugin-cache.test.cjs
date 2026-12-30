@@ -201,3 +201,41 @@ test("a full Death's Office keeps the returning item pending until a slot opens"
   assert.equal(office[9].id, 995);
   assert.equal(attributes["plugin-cache:unavailable"], undefined);
 });
+
+test("resource aliases are deterministic, skip occupied IDs and need no cache folder", t => {
+  const root = temporary(t);
+  const resources = { points: "skill", guide: "interface", store: "shop", story: "quest" };
+  const bundles = ["zulu", "bad", "alpha"].map(namespace => {
+    const directory = path.join(root, namespace);
+    write(directory, "plugin.json", { id: namespace, name: namespace.toUpperCase(), resources: namespace === "bad" ? { aaa: "skill", broken: "unknown" } : resources });
+    return { namespace, directory };
+  });
+  let collect, resolve;
+  const core = {
+    CacheDefinitions: { getCustomItems: () => [], getCustomModels: () => [] },
+    Skill: { values: () => [{ getClientId: () => 24 }] },
+    CustomInterfaceRegistry: { get: id => id === 31000 }, ShopManager: { hasShop: id => id === 70000 },
+    ShopDefinition: { forId: () => undefined }, Item: require("../dist/game/model/Item").Item,
+  };
+  PluginCache.register({
+    root, core, onCustomEvent: (_, hook) => { collect = hook; },
+    emitCustomEvent(name, event) {
+      if (name === "cache:collect") event.bundles.push(...bundles);
+      if (name === "cache:ready") resolve = event.idOf;
+    },
+  });
+  const errors = t.mock.method(console, "error", () => {});
+  for (let i = 0; i < 2; i++) {
+    bundles.reverse();
+    collect();
+    assert.equal(resolve("alpha:points", "skill"), 25);
+    assert.equal(resolve("zulu:points"), 26);
+    assert.equal(resolve("alpha:guide", "interface"), 31001);
+    assert.equal(resolve("alpha:store", "shop"), 70001);
+    assert.equal(core.Item.pluginAliases.owner("shop", 70001), "ALPHA");
+    assert.throws(() => require("../dist/game/model/container/shop/ShopManager").ShopManager.registerShop({ getId: () => 70001 }), /70001.*ALPHA/);
+    assert.equal(resolve("zulu:story", "quest"), 70001);
+    assert.throws(() => resolve("bad:aaa"), /Unknown/);
+  }
+  assert.match(errors.mock.calls[0].arguments[0], /bad: Invalid resource/);
+});

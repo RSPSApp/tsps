@@ -1,10 +1,12 @@
+import { pluginAliases } from "../cache/PluginAliases";
+
 /** A skill that a plugin adds: see {@link Skill.register}. */
 export interface PluginSkillDefinition {
     /** As the game's own are named, "SUMMONING": `Skill.SUMMONING` is the skill from then on, and saves know it by this key. */
     key: string;
     /** What players see. */
     name: string;
-    /** The stat's number in the client, from 24 (the game's own end at 23). It must stay the same. */
+    /** The stat's number in the client, from 24 (the game's own end at 23). Only the save key must stay the same. */
     clientId: number;
     /** false: a lowered level doesn't come back by itself. */
     regenerates?: boolean;
@@ -171,7 +173,7 @@ export class Skill {
     }
 
     /**
-     * Adds a plugin's skill. Call it from the plugin's `register`, before anyone logs in. A save keeps the skill under
+     * Adds a plugin's skill. Register it once its cache aliases resolve, before anyone logs in. A save keeps the skill under
      * its key, so it stays when the plugin is off for a while, and no other skill gets its experience.
      */
     public static register(definition: PluginSkillDefinition): Skill {
@@ -179,13 +181,8 @@ export class Skill {
         if (!/^[A-Z][A-Z0-9_]*$/.test(key ?? "") || !name || !Number.isInteger(clientId) || clientId < 24 || clientId > 63) {
             throw new Error(`Skill.register needs a KEY, a name and a clientId from 24 to 63: ${JSON.stringify(definition)}`);
         }
+        pluginAliases.assertOwner("skill", clientId);
         const own = Skill as unknown as Record<string, unknown>;
-        for (const [skill, other] of Skill.REGISTERED) {
-            if (other.key === key && other.clientId === clientId) {
-                Skill.REGISTERED.set(skill, definition);
-                return skill;
-            }
-        }
         const taken = Skill.VALUES.find((skill) => skill.getName() === name || skill.getClientId() === clientId);
         if (own[key] !== undefined || taken) throw new Error(`Skill.register: ${key} (${name}, ${clientId}) is taken`);
         const skill = new Skill(-1, -1, clientId);

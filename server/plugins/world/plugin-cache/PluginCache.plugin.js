@@ -8,7 +8,9 @@ const Assets = require("../../tools/cache-editor/Assets.CacheEditor.cjs");
 const Fields = require("../../tools/cache-editor/Fields.CacheEditor");
 const Document = require("../../tools/cache-editor/Document.CacheEditor.cjs");
 
+const resourceRanges = { skill: [24, 63], quest: [70000, 99999], shop: [70000, 99999], interface: [31000, 32767] };
 const ranges = {
+  ...resourceRanges,
   item: [55000, 65022], npc: [55000, 65534], loc: [64400, 65534],
   model: [5000000, 5999999], sprite: [2500000, 2599999],
   animation: [60000, 65534], graphic: [60000, 65534],
@@ -25,24 +27,38 @@ const isMap = value => value && typeof value === "object" && !Array.isArray(valu
 function readBundle({ namespace, directory }, ownerOf, next) {
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, "plugin.json"), "utf8"));
   if (typeof namespace !== "string" || manifest.id !== namespace || !/^[a-z][a-z0-9-]*$/.test(namespace)) throw new Error("Expected the plugin.json id as namespace");
-  if (!isMap(manifest.cache)) throw new Error("Expected plugin.json cache maps");
-  const files = Files.readFolder(path.join(directory, "cache"));
+  if (manifest.cache === undefined && manifest.resources === undefined) throw new Error("Expected plugin.json cache or resources");
+  for (const field of ["cache", "resources"]) {
+    if (manifest[field] !== undefined && !isMap(manifest[field])) throw new Error(`Expected plugin.json ${field} map`);
+  }
+  const files = fs.existsSync(path.join(directory, "cache")) ? Files.readFolder(path.join(directory, "cache")) : new Map();
   const rows = [], assets = [], ids = new Map();
-  for (const [group, declarations] of Object.entries(manifest.cache)) {
+  function allocate(kind, name) {
+    const [first, last] = ranges[kind];
+    let id = next[kind] ?? first;
+    while (id <= last && ownerOf(kind, id)) id++;
+    if (id > last) throw new Error(`No free ${kind} IDs for ${name}`);
+    next[kind] = id + 1;
+    ids.set(`${cacheKind(kind)}:${name}`, id);
+    return id;
+  }
+  for (const alias of Object.keys(manifest.resources ?? {}).sort()) {
+    const kind = manifest.resources[alias];
+    if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias) || typeof kind !== "string" || !Object.hasOwn(resourceRanges, kind)) {
+      throw new Error(`Invalid resource ${alias}: ${kind}`);
+    }
+    allocate(kind, `${namespace}:${alias}`);
+  }
+  for (const [group, declarations] of Object.entries(manifest.cache ?? {})) {
     if (!Object.hasOwn(groups, group) || !isMap(declarations)) throw new Error(`Invalid cache group: ${group}`);
     const kind = groups[group];
-    const [first, last] = ranges[kind];
     for (const alias of Object.keys(declarations).sort()) {
       const file = declarations[alias];
       if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias) || typeof file !== "string" || !file || file.split("/").some(part => !part || part.startsWith("."))) {
         throw new Error(`Invalid cache declaration: ${group}.${alias}`);
       }
       const name = `${namespace}:${alias}`;
-      let id = next[kind] ?? first;
-      while (id <= last && ownerOf(kind, id)) id++;
-      if (id > last) throw new Error(`No free ${kind} IDs for ${name}`);
-      next[kind] = id + 1;
-      ids.set(`${cacheKind(kind)}:${name}`, id);
+      const id = allocate(kind, name);
       if (kind === "animation" || kind === "graphic") {
         const parts = new Map();
         for (const [key, bytes] of files) {
@@ -76,7 +92,7 @@ function readBundle({ namespace, directory }, ownerOf, next) {
     }
   }
   for (const file of files.keys()) if (!file.split("/").some(part => part.startsWith("."))) throw new Error(`Undeclared cache/${file}`);
-  return { namespace, rows, assets, ids };
+  return { namespace, owner: manifest.name, rows, assets, ids };
 }
 
 function existingOwners(api, sprites) {
@@ -89,6 +105,10 @@ function existingOwners(api, sprites) {
   for (const model of cache.getCustomModels()) owners.set(`model:${model.id}`, "custom-items.json");
   const indexes = new Map();
   function ownerOf(kind, id) {
+    if (kind === "interface") return api.core.CustomInterfaceRegistry.get(id);
+    if (kind === "skill") return api.core.Skill.values().some(skill => skill.getClientId() === id);
+    if (kind === "shop") return api.core.ShopManager.hasShop(id) || api.core.ShopDefinition.forId(id);
+    if (kind === "quest") return require("../../quests/QuestList.QuestRuntime").listedQuests(cache).some(row => row.rowId === id);
     const owner = owners.get(`${kind}:${id}`) ?? cache.getCustomDefinitionOwner(kind, id);
     if (owner) return owner;
     if (kind === "sprite" && sprites.has(id)) return "world sprites";
@@ -174,22 +194,23 @@ function collect(api) {
   const providers = {};
   api.emitCustomEvent("cache:providers", providers);
   const ownerOf = existingOwners(api, providers.sprites);
-  const ids = new Map(), animations = [], next = {};
+  const ids = new Map(), packages = new Map(), animations = [], next = {};
   bundles.sort((a, b) => a?.namespace < b?.namespace ? -1 : a?.namespace > b?.namespace ? 1 : 0);
   for (const bundle of bundles) {
     try {
       if (bundles.filter(other => other?.namespace === bundle?.namespace).length > 1) throw new Error("Duplicate namespace");
       const candidate = { ...next };
       const source = readBundle(bundle, ownerOf, candidate);
-      load(api, source, providers, animations);
+      if (source.rows.length || source.assets.length) load(api, source, providers, animations);
       Object.assign(next, candidate);
+      packages.set(source.namespace, source.owner);
       for (const [name, id] of source.ids) ids.set(name, id);
     } catch (error) {
       console.error(`[plugin-cache] ${bundle?.namespace}: ${error.message}`);
     }
   }
   const aliases = api.core.Item.pluginAliases;
-  aliases.install(ids);
+  aliases.install(ids, packages);
   if (ids.size) api.emitCustomEvent("cache:ready", { idOf: (name, kind) => aliases.resolve(cacheKind(kind), name) });
 }
 

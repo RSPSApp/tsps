@@ -12,7 +12,9 @@ const PACKAGE_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 const RELEASES = "https://github.com/RSPSApp/tsps-plugins/releases/download";
 
 function parseManifest(text) {
-  const { format, id, name, version, description, config, category, cache, requiredClientPlugins } = JSON.parse(text);
+  const { format, id, name, version, description, config, category, cache, resources, requiredClientPlugins } = JSON.parse(text);
+  if (resources !== undefined && (!resources || typeof resources !== "object" || Array.isArray(resources) ||
+    !Object.entries(resources).every(([key, kind]) => /^[a-z0-9][a-z0-9_-]*$/.test(key) && ["skill", "quest", "shop", "interface"].includes(kind)))) throw new Error("Invalid plugin resources");
   if (requiredClientPlugins !== undefined) validateClientPlugins(requiredClientPlugins);
   if (format !== 1 || typeof id !== "string" || !PACKAGE_ID.test(id) ||
       typeof name !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(name) ||
@@ -23,7 +25,7 @@ function parseManifest(text) {
   if (cache !== undefined && (!cache || typeof cache !== "object" || Array.isArray(cache) ||
       !Object.values(cache).every(group => group && typeof group === "object" && !Array.isArray(group) && Object.values(group).every(file => typeof file === "string")))) throw new Error("Invalid cache paths");
   const schema = config && typeof config === "object" && !Array.isArray(config) ? config : undefined;
-  return { format, id, name, version, description, ...(requiredClientPlugins && { requiredClientPlugins }), ...(cache && { cache }), ...(schema && { config: schema }), ...(typeof category === "string" && category.trim() && category.length <= 80 && { category: category.trim() }) };
+  return { format, id, name, version, description, ...(resources && { resources }), ...(requiredClientPlugins && { requiredClientPlugins }), ...(cache && { cache }), ...(schema && { config: schema }), ...(typeof category === "string" && category.trim() && category.length <= 80 && { category: category.trim() }) };
 }
 
 function readEntry(entry) {

@@ -297,6 +297,13 @@ test("Charter opens the map and its list with op1 on every marker and row", () =
   assert.equal(player.varbit("busy"), 1);
 });
 
+test("a lightweight player without isLeavingWorld can open the charter map", () => {
+  const player = createPlayer({ at: SARIM_DOCK });
+  assert.equal(player.isLeavingWorld, undefined);
+  CharterShips._test.openMap(player);
+  assert.equal(player.getInterfaceId(), 72);
+});
+
 test("a picked port asks first, then pays and lands on the deck on the captured ticks", () => {
   completeQuests = new Set();
   prompt = null;

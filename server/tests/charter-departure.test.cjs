@@ -177,12 +177,69 @@ test("a replacement group 219 owner receives its own reply", async (t) => {
 });
 
 function force(p) {
-  h.core.TaskManager.submit(new h.core.ForceMovementTask(p, 5,
-    new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819)));
+  const task = new h.core.ForceMovementTask(p, 5,
+    new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819));
+  h.core.TaskManager.submit(task);
+  return task;
+}
+
+test("direct Charter-to does not restore chat for a map covered by an amount prompt", async (t) => {
+  const f = await passenger(t, "map"), player = f.player;
+  const charter = require("../plugins/world/CharterShips.plugin")._test;
+  player.setAttribute(charter.PREVIOUS_DESTINATION_ATTRIBUTE, charter.destinations()[5].id);
+  player.setEnteredAmountAction({ execute() {} });
+  const out = player.getPacketSender();
+  out.sendEnterAmountPrompt("How many?");
+  const scripts = t.mock.method(out, "sendClientScript");
+  const definition = { getName: () => "Trader Crewmember", getActions: () => ["Charter-to Port Khazard"] };
+  const event = { player, npc: f.npcs[0], definition, clickType: 1 };
+  charter.charterToLast(event);
+  assert.ok(event.handled);
+  assert.match(player.getDialogueManager().getCurrent()?.getTitle(), /Khazard/);
+  assert.ok(!scripts.mock.calls.some((call) => call.arguments[0] === 2158));
+});
+
+for (const phase of ["map", "fare", "paid"]) {
+  test(phase + " during world removal keeps the original payment state", async (t) => {
+    const f = await passenger(t, phase), p = f.player;
+    if (phase !== "paid") await f.connection.dispatch([phase === "map" ? KHAZARD : YES]);
+    p.requestLogout();
+    assert.ok(p.isLeavingWorld());
+    f.connection.processTurnPackets();
+    assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
+    h.core.World.process();
+    assert.ok(!p.isRegistered());
+    assert.equal(p.getInventory().getAmount(COINS), phase === "paid" ? 600 : 1000);
+    if (phase === "paid") assert.ok(p.getLocation().equals(deck()));
+  });
 }
 
 for (const phase of ["map", "fare"]) {
   const click = phase === "map" ? KHAZARD : YES;
+  for (const interruption of ["stopped force", "movement-only obstacle", "stopped obstacle"]) {
+    test(phase + " rejects queued input after a " + interruption + " and allows a fresh trip", async (t) => {
+      const f = await passenger(t, phase), p = f.player;
+      const scripts = t.mock.method(p.getPacketSender(), "sendClientScript");
+      await f.connection.dispatch([click]);
+      if (interruption === "stopped force") force(p).stop();
+      else {
+        const task = runner.run({ player: p }, [{ wait: 10 }], { busyVarbit: false });
+        if (interruption === "stopped obstacle") task.stop();
+        assert.equal(p.getMovementQueue().isMovementBlocked(), interruption === "movement-only obstacle");
+      }
+      f.connection.processTurnPackets();
+      assert.ok(!scripts.mock.calls.some((call) => call.arguments[0] === 2158));
+      assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
+      assert.equal(p.getInventory().getAmount(COINS), 1000);
+      h.ticks(f, 12);
+      await open(f);
+      await f.connection.dispatch([KHAZARD]);
+      h.tick(f);
+      await acceptFare(f);
+      assert.equal(p.getInventory().getAmount(COINS), 600);
+    });
+  }
+
   for (const cover of ["same tile", "away", "force", "death", "logout", "teleport", "bank", "creation", "submodal", "replacement", "statement"]) {
     test(phase + " ignores the old selection after " + cover, async (t) => {
       const f = await passenger(t, phase), p = f.player, out = p.getPacketSender();

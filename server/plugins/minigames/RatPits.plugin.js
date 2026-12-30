@@ -33,6 +33,9 @@ module.exports = {
     const hooks = { onLeave: leave };
 
     Area.attach(api, hooks);
+    api.persistAttribute(GAMERS_HEARD_ATTRIBUTE, "");
+    api.onNpcDialogueVariant(({ player, npcId }) => gamerVariant(api, player, npcId));
+    api.onNpcDialogueCondition(pitCondition);
     api.onCustomEvent("player:option-route", routeChallenge);
     api.onPlayerOption(handlePlayerOption);
     api.onPlayerLogout(({ player }) => leave(player, true));
@@ -52,6 +55,30 @@ module.exports = {
     Betting: require("./ratpits/Betting.RatPits"),
   },
 };
+
+const GAMERS_HEARD_ATTRIBUTE = "ratpits:gamers-heard";
+const GAMER_AFTER_VARIANT = "standard-dialogue-after-the-specific-gamer-s-dialogue";
+
+/**
+ * A gamer's first Talk-to is their appearance-specific tale of woe; every later
+ * one (Transcript:Gamer) asks how the pits work instead. Heard gamers are kept
+ * per player by NPC id.
+ */
+function gamerVariant(api, player, npcId) {
+  if (!player || api.core.NpcDefinition.forId(npcId)?.getName?.() !== "Gamer") return null;
+  const heard = String(player.getAttribute(GAMERS_HEARD_ATTRIBUTE) ?? "").split(",").filter(Boolean);
+  if (heard.includes(String(npcId))) return GAMER_AFTER_VARIANT;
+  player.setAttribute(GAMERS_HEARD_ATTRIBUTE, [...heard, String(npcId)].join(","));
+  return null;
+}
+
+/** The after-specific talk's pit branches, by the pit the player stands in. */
+function pitCondition({ player, text }) {
+  const match = /^If in the (.+) rat pit:$/.exec(String(text ?? ""));
+  const pit = match && Common.PITS.find((entry) => entry.name === match[1]);
+  if (!pit || !player) return null;
+  return Common.playerPit(player)?.key === pit.key;
+}
 
 function routeChallenge(event) {
   if (!event || event.handled || event.option !== Common.CHALLENGE_OPTION_SLOT) return;

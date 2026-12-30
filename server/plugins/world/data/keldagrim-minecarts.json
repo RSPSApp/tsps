@@ -141,6 +141,7 @@
     "wrongTicket": "You don't have an appropriate ticket for these carts.",
     "noTicket": "You must purchase a ticket to Keldagrim before you can ride the mine cart.",
     "closed": "That tunnel is inaccessible.",
+    "wolfQuests": "You need to complete Fishing Contest and The Giant Dwarf to use the White Wolf Mountain route.",
     "giantDwarf": "You need to start The Giant Dwarf to enter Keldagrim.",
     "_giantDwarf": "Calibrated: Keldagrim.plugin.js's line for the city's gate; no recording shows a ride refused for the quest."
   }

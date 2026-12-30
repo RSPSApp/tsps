@@ -158,7 +158,8 @@ test("the conductors' conditions: coins for what is being bought, space, Fishing
 
 test("a sale on the conductor's line: the fare taken, the ticket given; none without the coins or space", () => {
   const sale = (who, text, player) => Tickets.onLine({ player, ...who, step: { npc: text }, text });
-  const player = fakePlayer({ coins: 1000 });
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
+  const player = fakePlayer({ coins: 1000, ring: true });
   sale(hubConductor, 'Thanks, carts to Ice Mountain depart from track 1.', player);
   assert.equal(held(player, 'keldaIce'), 1);
   assert.equal(player.items.get(COINS), 850);
@@ -196,6 +197,8 @@ test('the Tickets option: its menu (halved with the ring), the pick is the sale 
   tick();
   assert.equal(held(player, 'keldaIce'), 1);
   assert.equal(player.items.get(COINS), 850);
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
+  player.getEquipment().getItems()[core.Equipment.RING_SLOT] = new core.Item(Common.ids.objs.ringOfCharosA, 1);
   Tickets.onChoice({ player, ...wolf(), option: 'Keldagrim (50 coins)' });
   tick();
   assert.equal(held(player, 'wolfKelda'), 1);
@@ -285,6 +288,7 @@ test('track 1 to Ice Mountain: the ticket taken boarding, the recorded run east,
 test('track 4 to White Wolf Mountain: the captured run east then south, the fade, White Wolf Mountain; sat in a cart throughout', () => {
   // The user's rsprox capture BetweenARock (rev 242.1), ticks 725-753.
   const player = fakePlayer();
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
   player.items.set(ticket('keldaWolf'), 1);
   Ride.rideCart({ player, objectId: Common.ids.locs.hubCart, location: { x: 2919, y: 10169, z: 0 } });
   assert.equal(Ride.riding(player), true);
@@ -406,6 +410,7 @@ test('logging out mid-ride finishes it (saved at the destination); dying ends it
   assert.equal(player.blocked, false);
 
   const dying = fakePlayer();
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
   dying.items.set(ticket('wolfKelda'), 1);
   Ride.rideCart({ player: dying, objectId: Common.ids.locs.wolfCart, location: { x: 2875, y: 9868, z: 0 } });
   tick(2);

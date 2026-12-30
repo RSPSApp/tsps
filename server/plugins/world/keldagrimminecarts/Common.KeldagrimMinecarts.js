@@ -4,6 +4,7 @@
  * message boxes and the quest checks.
  */
 const fs = require("fs");
+const QuestRuntime = require("../../quests/QuestRuntime");
 const path = require("path");
 
 const { OVERLAY_ATMOSPHERE_UID, sceneLayers } = require("../AtmosphereOverlay");
@@ -109,16 +110,34 @@ function statement(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
 
+// QuestRuntime coerces saved stages to signed integers. A malformed value
+// must not unlock a journey. Leave the save itself to the owning quest.
+function validStage(player, key) {
+  const raw = player.getAttribute?.(QuestRuntime.stageAttribute(key));
+  if (raw === undefined) return true;
+  const quest = QuestRuntime.getRegisteredQuests().find(entry => entry.key === key);
+  return Number.isInteger(raw) && raw >= 0 && raw <= quest?.completionValue;
+}
+
 function questStarted(player, key) {
+  if (!validStage(player, key)) return false;
   const request = { player, key, started: false };
   api.emitCustomEvent("quest:is-started", request);
   return request.started === true;
 }
 
 function questComplete(player, key) {
+  if (!validStage(player, key)) return false;
   const request = { player, key, complete: null };
   api.emitCustomEvent("quest:is-complete", request);
   return request.complete === true;
+}
+
+function routeAvailable(player, ticket) {
+  if (ticket === "keldaWolf" || ticket === "wolfKelda") {
+    return questComplete(player, "fishing_contest") && questComplete(player, "giant_dwarf");
+  }
+  return questStarted(player, "giant_dwarf");
 }
 
 function wearingCharos(player) {
@@ -139,7 +158,7 @@ function retiredReply({ player, clickedMount }) {
 
 module.exports = {
   rememberChat, retiredReply,
-  init, later, holdBusy, display, statement, questStarted, questComplete, wearingCharos,
+  init, later, holdBusy, display, statement, questStarted, questComplete, routeAvailable, wearingCharos,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

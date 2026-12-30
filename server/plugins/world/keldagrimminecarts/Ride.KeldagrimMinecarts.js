@@ -336,7 +336,13 @@ function rideHubCart(player, location) {
     return true;
   }
   if (!startedGiantDwarf(player)) return true;
+  if (track.ticket && !Common.routeAvailable(player, track.ticket)) return unavailableRoute(player);
   depart(player, track, asked.entry);
+  return true;
+}
+
+function unavailableRoute(player) {
+  player.sendMessage(Common.data.messages.wolfQuests);
   return true;
 }
 
@@ -346,6 +352,7 @@ function rideOutstation(player, outstation) {
     return;
   }
   if (!startedGiantDwarf(player)) return;
+  if (!Common.routeAvailable(player, outstation.ticket)) return unavailableRoute(player);
   arrive(player, outstation.ticket);
 }
 

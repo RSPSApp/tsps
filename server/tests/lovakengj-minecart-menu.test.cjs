@@ -680,6 +680,19 @@ test("an interface stop cancels unpaid Travel and its queued reply", async t => 
   await retry(f);
 });
 
+test("malformed Forsaken Tower stages never grant a waiver or rewrite the save", async t => {
+  for (const value of ["11", 11.5, 12, [11]]) {
+    const f = traveller(t, false, start), p = f.player;
+    p.setAttribute("quest.the_forsaken_tower.stage", value);
+    await open(f, cart);
+    menu(f, "Minecart rides: 20 coins");
+    await select(f, pick(0));
+    h.ticks(f, 6);
+    assert.equal(p.getInventory().getAmount(COINS), 20);
+    assert.deepEqual(p.getAttribute("quest.the_forsaken_tower.stage"), value);
+  }
+});
+
 test("a retired refusal cannot continue another NPC", async t => {
   const f = traveller(t, false, start), p = f.player;
   await open(f, cart);

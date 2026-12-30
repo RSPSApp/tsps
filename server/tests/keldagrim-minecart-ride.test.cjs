@@ -217,6 +217,65 @@ for (const amount of [true, false]) for (const held of [true, false]) {
   });
 }
 
+for (const direction of ["outbound", "inbound"]) {
+  test("White Wolf Mountain " + direction + " rechecks both completions before taking the ticket", async t => {
+    const outward = direction === "outbound";
+    const f = passenger(t, outward ? [2919, 10170, 0] : [2876, 9869, 0]), p = f.player;
+    const ticket = outward ? 5022 : 5023;
+    p.getInventory().adds(ticket, 1);
+    const packet = outward ? { type: "object_option", id: 7028, x: 2919, y: 10169, clickType: 1 }
+      : { type: "object_option", id: 7030, x: 2875, y: 9868, clickType: 1 };
+    for (const [key, value] of [["giant_dwarf", 5], ["fishing_contest", 0], ["giant_dwarf", "50"], ["fishing_contest", 5.5]]) {
+      p.setAttribute("quest." + key + ".stage", value);
+      await h.dispatch(f, { ...packet });
+      h.ticks(f, 3);
+      assert.equal(ride.riding(p), false);
+      assert.equal(p.getInventory().getAmount(ticket), 1);
+      assert.equal(p.getAttribute("quest." + key + ".stage"), value);
+      h.quest(key).setStage(p, h.quest(key).completionValue);
+    }
+    await board(f, packet);
+    assert.equal(p.getInventory().getAmount(ticket), 0);
+  });
+}
+
+for (const reason of ["none", "interface", "move", "prompt", "shutdown", "lost coins", "ring removed"]) {
+  test("Tickets rechecks the delayed sale after " + reason, async t => {
+    const f = passenger(t, [2925, 10179, 0]), p = f.player;
+    const npc = h.spawn(f, 2388, [2926, 10179, 0]);
+    const ring = reason === "ring removed";
+    if (ring) p.getEquipment().set(h.core.Equipment.RING_SLOT, new h.core.Item(6465, 1));
+    const option = npc.getDefinition().getActions().indexOf("Tickets") + 1;
+    assert.ok(option);
+    await h.talk(f, npc, option);
+    await h.choose(f, ring ? "Ice Mountain (75 coins)" : "Ice Mountain (150 coins)");
+    if (reason === "interface") p.interactionCleared("interface");
+    if (reason === "move") p.getMovementQueue().addFirstStep(new h.core.Location(2924, 10179, 0));
+    if (reason === "prompt") p.getPacketSender().sendEnterAmountPrompt("How many?");
+    if (reason === "shutdown") h.PM.emitServerShutdown({ timestamp: Date.now() });
+    if (reason === "lost coins") p.getInventory().delete(995, 450);
+    if (ring) p.getEquipment().set(h.core.Equipment.RING_SLOT, new h.core.Item(-1, 0));
+    h.ticks(f, 2);
+    assert.equal(p.getInventory().getAmount(5020), Number(reason === "none"));
+    assert.equal(p.getInventory().getAmount(995), reason === "none" ? 350 : reason === "lost coins" ? 50 : 500);
+  });
+}
+
+test("a queued Tickets choice cannot buy from a replacement offer", async t => {
+  const f = passenger(t, [2925, 10179, 0]), p = f.player;
+  const npc = h.spawn(f, 2388, [2926, 10179, 0]);
+  const ticket = require("../plugins/world/keldagrimminecarts/Tickets.KeldagrimMinecarts");
+  await h.talk(f, npc, npc.getDefinition().getActions().indexOf("Tickets") + 1);
+  assert.match(h.shown(f)?.text ?? "", /Ice Mountain/);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 2 }]);
+  ticket.ticketsOption({ player: p, npc });
+  h.ticks(f, 2);
+  assert.equal(p.getInventory().getAmount(995), 500);
+  await h.choose(f, "Ice Mountain (150 coins)");
+  h.ticks(f, 2);
+  assert.equal(p.getInventory().getAmount(995), 350);
+});
+
 test("White Wolf departure turns at +9 and +10 and fades once at +16", async t => {
   const f = passenger(t, [2919, 10170, 0]);
   f.player.getInventory().adds(5022, 1);
@@ -321,3 +380,153 @@ test("departing during Inspect cannot board on Continue", async t => {
   assert.equal(p.isRegistered(), false);
   assert.ok(p.getLocation().equals(new h.core.Location(...start)));
 });
+
+async function conductor(t, stage = "Tickets") {
+  const f = passenger(t, [2925, 10179, 0]);
+  const npc = h.spawn(f, 2388, [2926, 10179, 0]);
+  await h.talk(f, npc, stage === "Tickets" ? npc.getDefinition().getActions().indexOf("Tickets") + 1 : 1);
+  async function menu() {
+    for (let i = 0; i < 6 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+    assert.equal(h.shown(f)?.who, "menu");
+  }
+  await menu();
+  if (stage === "destination" || stage === "Buy") {
+    await h.choose(f, "I'd like to buy a ticket.");
+    await menu();
+  }
+  if (stage === "Buy") {
+    await h.choose(f, "To Ice Mountain.");
+    await menu();
+    assert.match(h.shown(f).text, /Buy/);
+  }
+  return f;
+}
+
+for (const stage of ["Tickets", "Talk-to", "destination", "Buy"]) {
+  for (const kind of ["options", "prompt"]) test(stage + " cannot answer replacement " + kind, async t => {
+    const f = await conductor(t, stage);
+    await replaceAndAnswer(f, 219, kind, stage === "Tickets" ? 2 : 1);
+  });
+}
+
+test("World removal precedes payment for a pending Ice Mountain ticket", async t => {
+  const f = await conductor(t), p = f.player;
+  await h.choose(f, "Ice Mountain (150 coins)");
+  p.requestLogout();
+  h.core.World.process();
+  assert.equal(p.isRegistered(), false);
+  assert.equal(p.getInventory().getAmount(995), 500);
+  assert.equal(p.getInventory().getAmount(5020), 0);
+});
+
+test("Tickets retires after one tick of a cancelled force", async t => {
+  const f = await conductor(t), p = f.player;
+  const { TaskManager, ForceMovementTask, ForceMovement, Location } = h.core;
+  const force = new ForceMovementTask(p, 4, new ForceMovement(p.getLocation().clone(), new Location(1, 0, 0), 0, 30, 0, -1));
+  TaskManager.submit(force);
+  h.tick(f);
+  force.stop();
+  await f.connection.dispatch([reply(219, 2)]);
+  h.ticks(f, 3);
+  assert.equal(p.getInventory().getAmount(995), 500);
+  assert.equal(p.getInventory().getAmount(5020), 0);
+});
+
+test("a departing player cannot pay on the Talk-to Buy line", async t => {
+  const f = await conductor(t, "Buy"), p = f.player;
+  await f.connection.dispatch([reply(219, 1)]);
+  p.requestLogout();
+  assert.ok(p.isLeavingWorld());
+  f.connection.processTurnPackets();
+  assert.equal(p.getInventory().getAmount(995), 500);
+  assert.equal(p.getInventory().getAmount(5020), 0);
+});
+
+async function advanceToMenu(f, option, replace) {
+  const index = h.MultiChatboxPrompt.getPending(f.player).options.indexOf(option);
+  assert.ok(index >= 0);
+  await f.connection.dispatch([reply(219, index + 1)]);
+  f.connection.processTurnPackets();
+  for (let i = 0; i < 6 && h.shown(f)?.who !== "menu"; i++) {
+    await f.connection.dispatch([reply(f.player.getPacketSender().getChatboxGroupId())]);
+    f.connection.processTurnPackets();
+  }
+  assert.equal(h.shown(f)?.who, "menu");
+  return replace();
+}
+
+for (const timing of ["same stack", "after yield"]) {
+  for (const stage of ["destination", "Buy"]) test(stage + " replacement " + timing, async t => {
+    const f = await conductor(t, stage === "Buy" ? "destination" : "Talk-to");
+    await advanceToMenu(f, stage === "Buy" ? "To Ice Mountain." : "I'd like to buy a ticket.", async () => {
+      if (timing === "after yield") await Promise.resolve();
+      await replaceAndAnswer(f, 219, "options", 1);
+    });
+  });
+}
+
+for (const passes of [1, 2]) for (const pending of [false, true]) {
+  test((pending ? "Pending sale" : "Tickets") + " refuses a late cancelled force across " + passes + " world passes", async t => {
+    const f = await conductor(t), p = f.player;
+    if (pending) await f.connection.dispatch([reply(219, 2)]);
+    require("./minecart-force.cjs")(p, passes, pending ? () => f.connection.processTurnPackets() : undefined);
+    if (!pending) {
+      await f.connection.dispatch([reply(219, 2)]);
+      f.connection.processTurnPackets();
+    }
+    h.ticks(f, 2);
+    assert.equal(p.getInventory().getAmount(995), 500);
+    assert.equal(p.getInventory().getAmount(5020), 0);
+    const npc = h.spawn(f, 2388, [2925, 10178, 0]);
+    await h.talk(f, npc, npc.getDefinition().getActions().indexOf("Tickets") + 1);
+    await h.choose(f, "Ice Mountain (150 coins)");
+    h.ticks(f, 2);
+    assert.equal(p.getInventory().getAmount(995), 350);
+    assert.equal(p.getInventory().getAmount(5020), 1);
+  });
+}
+
+for (const inspect of [false, true]) for (const widget of [false, true]) {
+  for (const other of ["prompt", "native"]) for (const reverse of [false, true]) {
+    const stage = inspect ? "Inspect" : "Tickets";
+    const direction = reverse ? other + " to " + stage : stage + " to " + other;
+    if (widget && !reverse && other === "native") continue; // Native options resume on dialogue_continue.
+    test(direction + (widget ? " widget_action" : " dialogue_continue"), async t => {
+      const f = inspect ? passenger(t) : passenger(t, [2925, 10179, 0]), p = f.player;
+      const npc = !inspect && h.spawn(f, 2388, [2926, 10179, 0]);
+      const index = inspect ? 1 : 2;
+      const click = () => widget ? { type: "widget_action", groupId: 219, childId: 1,
+        widgetId: (219 << 16) | 1, buttonNum: 1, slot: index } : reply(219, index);
+      let actions = 0;
+      const count = () => { actions++; };
+      function unrelated() {
+        if (other === "prompt") h.MultiChatboxPrompt.showPrompt("test", p, "Other?", ["One", count, "Two", count]);
+        else p.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder()
+          .add(new h.core.OptionDialogue(0, { executeOption: count }, "One", "Two")));
+      }
+      function cart() {
+        if (inspect) {
+          ride.inspectTrapdoor({ player: p, objectId: 16168 });
+          assert.ok(p.getDialogueManager().handleResume(reply(231).widgetId, -1));
+        } else require("../plugins/world/keldagrimminecarts/Tickets.KeldagrimMinecarts").ticketsOption({ player: p, npc });
+        assert.ok(h.MultiChatboxPrompt.getPending(p));
+      }
+      const handler = t.mock.method(h.MultiChatboxPrompt, "handleInterfaceActionClick");
+      if (reverse) unrelated(); else cart();
+      await f.connection.dispatch([click()]);
+      if (reverse) cart(); else unrelated();
+      const mount = p.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+      f.connection.processTurnPackets();
+      assert.equal(handler.mock.callCount(), 1);
+      assert.equal(actions, 0);
+      assert.equal(p.getPacketSender().getSubInterfaceAt((162 << 16) | 568), mount);
+      await f.connection.dispatch([click()]);
+      f.connection.processTurnPackets();
+      assert.equal(handler.mock.callCount(), 2);
+      if (reverse && inspect) assert.equal(h.shown(f)?.text, "Yes please.");
+      h.ticks(f, 2);
+      assert.equal(actions, reverse ? 0 : 1);
+      assert.equal(p.getInventory().getAmount(5020), Number(reverse && !inspect));
+    });
+  }
+}

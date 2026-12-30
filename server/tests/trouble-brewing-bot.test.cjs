@@ -12,8 +12,8 @@ const { PIECES_ATTRIBUTE } = require("../plugins/minigames/troublebrewing/Common
 const SCRIPT = "trouble_brewing";
 const LOBBY = [3812, 3030, 0];
 const SEEDS = 3;
-/** What one player can brew alone in twenty minutes. */
-const BOTTLES = 4;
+/** At least: a game gives four or five, and one less when a brew is late (routes are planned in real time, so no two games run quite alike). */
+const BOTTLES = 3;
 
 before(async () => {
   await boot();

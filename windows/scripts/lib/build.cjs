@@ -11,10 +11,11 @@ const MINUTE = 60 * 1000;
 const YARN = ["exec", "--yes", "--package", "@yarnpkg/cli-dist@4.12.0", "--", "yarn"];
 
 /** npm is run as a script: Node refuses to start npm.cmd without a shell, and a shell breaks on odd folder names. */
-async function npm(root, args, { log, failure, fix, timeoutMs = 30 * MINUTE }) {
+async function npm(root, args, { log, failure, fix, env: extra, timeoutMs = 30 * MINUTE }) {
   const logFile = path.join(layout(root).logs, log);
   const env = toolEnv(root);
   delete env.CI; // With CI set, the client build fails on warnings.
+  Object.assign(env, extra);
   const { code, output } = await exec(process.execPath, [path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"), ...args], { cwd: root, env, log: logFile, timeoutMs });
   if (code === 0) return;
   const offline = /ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENETUNREACH/.test(output);
@@ -28,7 +29,8 @@ const again = "Run Setup.cmd again. If it fails at the same place, ask in the Di
 const installDependencies = root => npm(root, ["run", "setup"], { log: "dependencies.log", failure: "The game's parts could not be downloaded.", fix: again });
 const buildServer = root => npm(root, [...YARN, "--cwd", "server", "build"], { log: "build-server.log", failure: "The server didn't build.", fix: again });
 const ensureCache = root => npm(root, [...YARN, "--cwd", "server", "ensure-cache"], { log: "cache.log", failure: "The game's map and models could not be downloaded.", fix: "They come from archive.openrs2.org, which may be down. Try again later." });
-const buildClient = root => npm(root, [...YARN, "--cwd", "client", "build"], { log: "build-client.log", failure: "The browser game didn't build.", fix: again });
+// The website serves the game from the root; without this the page looks for its files under /play.
+const buildClient = root => npm(root, [...YARN, "--cwd", "client", "build"], { log: "build-client.log", failure: "The browser game didn't build.", fix: again, env: { PUBLIC_URL: "/" } });
 
 const isBuilt = root => ["server/dist/Server.js", "client/build/index.html"].every(file => fs.existsSync(path.join(root, file)));
 

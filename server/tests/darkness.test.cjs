@@ -48,9 +48,9 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   Darkness.register({
     registerArea: () => {},
     onItemDropPolicy: () => {},
-    onCanAttack: () => {},
+    onCustomEvent() {}, onCanAttack: () => {},
     log: () => {},
-    core: { Area: class {} },
+    core: require("../dist/plugins/PluginManager").PluginManager.getCoreApi(),
     emitCustomEvent(name, request) {
       if (name !== "skillcape:has-perk" || request.skill !== "FIREMAKING") return;
       const held = [...request.player.getInventory().getItems(), ...request.player.getEquipment().getItems()];
@@ -122,7 +122,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
     core,
     registerArea: (registered) => { areas.push(registered); },
     onItemDropPolicy: () => {},
-    onCanAttack: () => {},
+    onCustomEvent() {}, onCanAttack: () => {},
     log: () => {},
     emitCustomEvent: () => {},
   });
@@ -245,7 +245,7 @@ test("the Mole Hole is dark until its Fire of Eternal Light is built", async () 
   const core = PluginManager.getCoreApi();
   const areas = [];
   let attackHook;
-  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, onCanAttack: (fn) => { attackHook = fn; }, log: () => {}, emitCustomEvent: () => {} });
+  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, onCustomEvent() {}, onCanAttack: (fn) => { attackHook = fn; }, log: () => {}, emitCustomEvent: () => {} });
   const attack = (attacker, target) => { const event = { attacker, target, allow: null }; attackHook(event); return event.allow; };
   const moleHole = areas.find((registered) => registered.getName() === "Mole Hole");
   assert.ok(moleHole, "Mole Hole registered");
@@ -283,7 +283,7 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [], dropHooks = [];
   let attackHook;
-  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), onCustomEvent() {}, onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
   const attack = attacker => { const event = { attacker, target: {}, allow: null }; attackHook(event); return event.allow; };
   const cave = areas.find(area => area.getName() === "Mos Le'Harmless Cave");
   assert.ok(cave, "the Cave Horrors dungeon is registered as dark");
@@ -352,7 +352,7 @@ test("the dark shows on the screen by the light's brightness, and goes as the pl
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
-  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
   const caves = areas.find((area) => area.getName() === "Lumbridge Swamp Caves");
   const I = core.ItemIdentifiers;
   const display = screen(), attributes = new Map(), inventory = [], equipment = [];
@@ -412,7 +412,7 @@ test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not on
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
   let attackHook;
-  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
   const attack = attacker => { const event = { attacker, target: {}, allow: null }; attackHook(event); return event.allow; };
   // Wiki, Dorgesh-Kaan South Dungeon: "The dungeon is dark and requires the player to have a light source".
   const dungeon = areas.find(area => area.getName() === "Dorgesh-Kaan South Dungeon");
@@ -454,7 +454,7 @@ test("the Sophanem Dungeon is dark (rsprox 3015/3016), and the bank above it is 
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
-  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
   const dungeon = areas.find((area) => area.getName() === "Sophanem Dungeon");
   assert.ok(dungeon, "the dungeon is registered as dark");
   // The maze the bank's ladder lands in (2166,4409), the giant scarab's cavern it links to, and the level below.
@@ -493,7 +493,7 @@ test("combined max capes retain the shared Firemaking perk without providing lig
   const Capes = require("../plugins/items/skillcapes/Common.SkillCapes");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
-  const api = { core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {},
+  const api = { core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack() {}, log() {},
     emitCustomEvent(name, request) { if (name === "skillcape:has-perk") Capes.answerPerk(request); } };
   Capes.init(api);
   Darkness.register(api);

@@ -156,7 +156,7 @@ const TRIPS = {
   "Auburnvale, Antos": { npc: [14209, 1337, 9753, 0], at: [1336, 9753, 0], op: "Talk-to", stages: { shadows_of_custodia: 20 }, attributes: { "quest.shadows_of_custodia.flags": 1 << 11 }, picks: [] },
   "Koftik leads out": { npc: [4532, 2012, 4713, 0], at: [2012, 4712, 0], op: "Talk-to", stages: { underground_pass: 10 }, picks: [] },
   "Akrisae's cell": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 620 }, with: robed, picks: [/ready/], to: [4136, 4849, 2] },
-  "Ice Mountain": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 400 }, picks: [/./], to: [3006, 3499, 0] },
+  "Ice Mountain": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 400 }, picks: [/./], to: [3019, 3486, 0] },
   "Draynor, for the spy": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 220 }, picks: [/^Yes/], once: true, to: [3093, 3248, 0] },
   "Port Sarim from Falador": { npc: [13511, 2990, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 240 }, picks: [/Port Sarim/], once: true, to: [3013, 3258, 0], movesMidTalk: true },
   "the graveyard with Safalaan": { npc: [8216, 3700, 3190, 0], at: [3700, 3189, 0], op: "Talk-to", stages: { sins_of_the_father: 122 }, picks: [], to: [3706, 3187, 0] },

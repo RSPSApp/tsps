@@ -63,11 +63,17 @@ test("withdraw quotes the remaining coffer balance when selected", async t => {
   assert.equal(f.state.coffer, balance - 100);
 });
 
-const paths = ["coffer", "deposit", "withdraw", "pot", "destroy", "pay"];
+const paths = ["belt", "coffer", "deposit", "withdraw", "pot", "destroy", "pay"];
 const target = (162 << 16) | 568;
 
 async function open(f, path) {
-  if (path === "pay") {
+  if (path === "belt") {
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 45, false);
+    f.state.permitUntil = Date.now() + 60000;
+    if (!f.player.getInventory().getAmount(453)) f.player.getInventory().adds(453, 1);
+    await h.clickObject(f, 9100, [1943, 4967]);
+    assert.equal(h.shown(f)?.title, "Add all your ore to the furnace?");
+  } else if (path === "pay") {
     f.foreman ??= h.spawn(f, 2923, [1944, 4957, 0]);
     await h.talk(f, f.foreman, 3);
     assert.equal(h.shown(f)?.text, "Yes|No");
@@ -88,10 +94,10 @@ async function open(f, path) {
   }
 }
 
-const actor = (t, path) => smith(t, 30000, ["destroy", "pot"].includes(path) ? [1941, 4963, 0] : undefined);
+const actor = (t, path) => smith(t, 30000, path === "belt" ? [1942, 4967, 0] : ["destroy", "pot"].includes(path) ? [1941, 4963, 0] : undefined);
 const numeric = path => ["deposit", "withdraw"].includes(path);
 const reply = (f, path) => numeric(path) ? amount(f, 100) : choose(f, path === "pot" ? 2 : 1);
-const assets = f => [coins(f), f.state.coffer, f.state.ores[453], f.state.permitUntil];
+const assets = f => [coins(f), f.state.coffer, f.state.ores[453], f.state.permitUntil, f.player.getInventory().getAmount(453)];
 
 async function stale(f, path, label) {
   const before = assets(f);
@@ -170,6 +176,7 @@ for (const path of paths) {
       assert.ok(f.state.permitUntil > Date.now());
       assert.equal(coins(f), 674098);
     }
+    if (path === "belt") assert.equal(f.player.getInventory().getAmount(453), 0);
     if (path === "destroy") assert.deepEqual(f.state.ores, {});
     if (path === "pot") assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
     if (path === "coffer") assert.ok(f.player.getEnteredAmountAction());
@@ -310,3 +317,63 @@ for (const path of paths) {
     });
   }
 }
+
+test("belt No keeps ore, Yes asks again, and option two remembers only a successful load", async t => {
+  const f = actor(t, "belt");
+  await open(f, "belt");
+  await choose(f, 3);
+  assert.equal(f.player.getInventory().getAmount(453), 1);
+  assert.equal(sender(f).getVarbit(12393), 0);
+  await open(f, "belt");
+  f.state.permitUntil = 0;
+  await choose(f, 2);
+  assert.equal(f.player.getInventory().getAmount(453), 1);
+  await h.continueLine(f);
+  await open(f, "belt");
+  await choose(f, 1);
+  assert.equal(f.player.getInventory().getAmount(453), 0);
+  await open(f, "belt");
+  await choose(f, 2);
+  f.player.getInventory().adds(453, 1);
+  await h.clickObject(f, 9100, [1943, 4967]);
+  assert.equal(f.player.getInventory().getAmount(453), 0);
+  assert.equal(f.state.conveyor.reduce((n, load) => n + load.count, 0) + f.state.ores[453], 13);
+});
+
+test("belt rejects superseded busy and movement holds and leaves their owners alone", async () => {
+  for (const replace of [
+    f => sender(f).sendVarbit(12393, 1),
+    f => sender(f).sendConfig(3077, 1 << 16),
+    f => f.player.getMovementQueue().setBlockMovement(true),
+  ]) await each(async t => {
+    const f = actor(t, "belt");
+    await open(f, "belt");
+    replace(f);
+    const movement = f.player.getMovementQueue().isMovementBlocked();
+    await stale(f, "belt", "replaced");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), movement);
+    if (!movement) assert.equal(sender(f).getVarbit(12393), 1);
+  });
+});
+
+test("belt releases busy after non-busy teleports and movement-only obstacles", async () => {
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  for (const name of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO", "obstacle"]) {
+    await each(async t => {
+      const f = actor(t, "belt"), p = f.player;
+      await open(f, "belt");
+      if (name === "obstacle") runner.run({ player: p }, [{ wait: 5 }], { busyVarbit: false });
+      else h.core.TeleportHandler.teleport(p, new h.core.Location(3222, 3218, 0), h.core.TeleportType[name], false);
+      const held = () => p.isTeleportingReturn() || p.getMovementQueue().isMovementBlocked();
+      assert.ok(held(), name);
+      await stale(f, "belt", name);
+      for (let i = 0; i < 20 && held(); i++) {
+        assert.equal(sender(f).getVarbit(12393), 1, name);
+        h.tick(f);
+      }
+      h.tick(f);
+      assert.equal(sender(f).getVarbit(12393), 0, name);
+      assert.equal(p.getInventory().getAmount(453), 1, name);
+    });
+  }
+});

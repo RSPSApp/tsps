@@ -1001,6 +1001,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     const iron = inventory.getAmount(I.IRON_ORE), mithril = inventory.getAmount(I.MITHRIL_ORE);
     const coal = inventory.getAmount(I.COAL), catalyst = inventory.getAmount(I.SMITHING_CATALYST);
     assert.equal(load(p), true, "registered belt action handled");
+    assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({ player: p, groupId: 219, slot: 1 }), true);
     assert.equal(inventory.getAmount(I.IRON_ORE), 0, "iron ore was loaded");
     assert.equal(inventory.getAmount(I.MITHRIL_ORE), 0, "mithril ore was loaded");
     assert.equal(inventory.getAmount(I.COAL), 0, "coal was loaded");
@@ -1011,8 +1012,9 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     for (const npc of spawnedNpcs.slice(old)) assert.equal(World.getNpcs().get(npc.getIndex()), npc);
     return spawnedNpcs.slice(old);
   }
+  const confirmedTicks = BELT_TICKS - 1; // the first tile is covered on confirmation
   function finish(npcs) {
-    advance(BELT_TICKS);
+    advance(confirmedTicks);
     for (const npc of npcs) assert.equal(npc.isRegistered(), false, "delivered ore NPC removed");
   }
   await t.test("normal steel without catalyst retains the existing ore, coal and XP rules", test => {
@@ -1033,7 +1035,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("one carried catalyst is consumed only when a steel bar is made", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(BELT_TICKS - 1);
+    advance(confirmedTicks - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1, "belt travel does not consume catalyst");
     advance(1);
@@ -1049,7 +1051,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("a catalyst added during belt travel is available when the bar is made", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(BELT_TICKS - 1);
+    advance(confirmedTicks - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     p.getInventory().adds(I.SMITHING_CATALYST, 1);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1);
@@ -1062,7 +1064,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("a catalyst removed during belt travel cannot boost the later bar", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(BELT_TICKS - 1);
+    advance(confirmedTicks - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     p.getInventory().deleteNumber(I.SMITHING_CATALYST, 1);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 0);
@@ -1125,7 +1127,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
     stateOf(p).coffer = 0;
-    advance(BELT_TICKS);
+    advance(confirmedTicks);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1);
     assert.equal(xp(p), before);

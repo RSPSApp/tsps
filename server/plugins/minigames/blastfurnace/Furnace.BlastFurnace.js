@@ -77,6 +77,10 @@ let TAKE_ORDER = [];
 const inRoom = new Set();
 /** Online conveyor NPCs; each load is also saved on its owner's furnace state. */
 const belt = [];
+// A aaf0f478 t123-162 shows suppression within a session. No recorded relog or reset.
+const skipBeltQuestion = new WeakSet();
+const BUSY = 12393;
+const pendingRelease = new Map();
 /** Ticks since each player's bars started pouring. */
 const pouring = new Map();
 /**
@@ -252,7 +256,9 @@ function leaveRoom({ player }) {
 }
 
 function logout({ player }) {
+  skipBeltQuestion.delete(player);
   retire(player);
+  pendingRelease.delete(player);
   cancelTake(player);
   inRoom.delete(player);
   Machinery.leave(player);
@@ -320,10 +326,28 @@ function interrupted(player, entry, packet) {
     player.getInterfaceOpens() !== entry.mainOpens || actionClick(player, packet);
 }
 
+function releaseQuestion(player, entry) {
+  decisions.delete(player);
+  if (entry.busyWrite !== undefined) releaseBusy(player, entry.busyWrite);
+}
+
+// Some teleports and obstacles take movement without writing busy. Let them finish
+// before releasing our bit, unless another writer (including a packed varp) took it.
+function releaseBusy(player, write) {
+  pendingRelease.delete(player);
+  const sender = player.getPacketSender();
+  if (!player.isRegistered() || sender.getBusyWrites() !== write) return;
+  if (player.isTeleportingReturn() || player.getMovementQueue().isMovementBlocked()) {
+    pendingRelease.set(player, write);
+    return;
+  }
+  sender.sendVarbit(BUSY, 0);
+}
+
 function retire(player) {
   const entry = decisions.get(player);
   if (!entry) return;
-  decisions.delete(player);
+  releaseQuestion(player, entry);
   const sender = player.getPacketSender();
   if (entry.action) {
     if (player.getEnteredAmountAction() !== entry.action) return;
@@ -358,7 +382,9 @@ function checkDecision({ player, packet, targetUid }) {
     entry.opens = opens;
     entry.continued = false;
   }
-  if (interrupted(player, entry, packet) || opens !== entry.opens || mount !== entry.mount ||
+  if ((entry.busyWrite !== undefined && sender.getBusyWrites() !== entry.busyWrite) ||
+      (entry.hold !== undefined && player.getMovementQueue().getBlockMovementGeneration() !== entry.hold) ||
+      interrupted(player, entry, packet) || opens !== entry.opens || mount !== entry.mount ||
       (entry.action ? player.getEnteredAmountAction() !== entry.action || player.getEnteredSyntaxAction()
         : !sameBox || sender.hasInputPrompt())) return retire(player);
   if (entry.cancel && packet?.type === "dialogue_continue") entry.continued = true;
@@ -370,12 +396,14 @@ function question(player, title, ...pairs) {
   function beforeSelect() {
     checkDecision({ player });
     if (decisions.get(player)?.owner !== owner) return false;
-    decisions.delete(player);
+    releaseQuestion(player, decisions.get(player));
     return true;
   }
   if (sender.withChatboxOwner(owner, () =>
     core.MultiChatboxPrompt.showPrompt("BlastFurnace", player, title, pairs, beforeSelect))) {
-    decisions.set(player, { ...snapshot(player), owner });
+    const entry = { ...snapshot(player), owner };
+    decisions.set(player, entry);
+    return entry;
   }
 }
 
@@ -526,8 +554,27 @@ function spawnLoad(player, load) {
   belt.push({ player, npc, load });
 }
 
-/** Puts every ore the player carries (or just `onlyItemId`) on the belt, up to the pot's limits. */
-function putOre(player, onlyItemId = null) {
+/** A t123: the helper precedes the question, and the sound waits for acceptance. */
+function askBelt(player) {
+  const sender = player.getPacketSender();
+  sender.sendClientScript(FURNACE_HELPER_SCRIPT, 1);
+  const entry = question(player, "Add all your ore to the furnace?",
+    "Yes", () => putOre(player, null, "confirmed"),
+    "Yes, and don't ask again.", () => {
+      if (putOre(player, null, "confirmed")) skipBeltQuestion.add(player);
+    },
+    "No", () => {});
+  if (!entry) return;
+  entry.hold = player.getMovementQueue().getBlockMovementGeneration();
+  if (!sender.getVarbit(BUSY) || pendingRelease.get(player) === sender.getBusyWrites()) {
+    pendingRelease.delete(player);
+    sender.sendVarbit(BUSY, 1);
+    entry.busyWrite = sender.getBusyWrites();
+  }
+}
+
+/** Re-read the inventory, permit, balance and capacity on either positive answer. */
+function putOre(player, onlyItemId = null, mode = "direct") {
   const state = stateOf(player);
   if (Machinery.automated() && state.coffer === 0) {
     coinsStatement(player, "You must put money in the coffer to pay the workers.");
@@ -548,6 +595,7 @@ function putOre(player, onlyItemId = null) {
     statement(player, "You don't have anything suitable for putting into the blast furnace.");
     return;
   }
+  if (mode === "ask" && !skipBeltQuestion.has(player)) return askBelt(player);
   let moved = false;
   let overflow = false;
   for (const ore of ores) {
@@ -563,7 +611,8 @@ function putOre(player, onlyItemId = null) {
     if (count < held) overflow = true;
     if (count <= 0) continue;
     inventory.deleteNumber(ore.item, count);
-    const load = { item: ore.item, count, tiles: 0 };
+    // A t126: the confirmed load first appears at y=4965. A direct load starts at 4966.
+    const load = { item: ore.item, count, tiles: mode === "confirmed" && Machinery.automated() ? 1 : 0 };
     state.conveyor.push(load);
     spawnLoad(player, load);
     moved = true;
@@ -576,9 +625,11 @@ function putOre(player, onlyItemId = null) {
   }
   if (moved) {
     // e5f91789 t164 and 24d1d2a7 t52: once for placing the load.
-    player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1).sendSound(PUT_DOWN_SOUND);
+    if (mode !== "confirmed") player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1);
+    player.getPacketSender().sendSound(PUT_DOWN_SOUND);
     syncContents(player);
   }
+  return moved;
 }
 
 function putOreOnBelt({ player }) {
@@ -586,7 +637,7 @@ function putOreOnBelt({ player }) {
   const pin = { player, feature: "blast-furnace-belt", resume: () => putOreOnBelt({ player }) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return;
-  putOre(player);
+  putOre(player, null, "ask");
 }
 
 function useOreOnBelt({ player, itemId }) {
@@ -925,6 +976,7 @@ function tickCoffers() {
 
 /** Dispensers before the belt, so bars poured this tick start counting next tick. */
 function tick() {
+  for (const [player, write] of [...pendingRelease]) releaseBusy(player, write);
   for (const player of decisions.keys()) checkDecision({ player });
   for (const player of waitingToTake.keys()) checkWait({ player });
   for (const player of takeMenus.keys()) checkTake({ player });

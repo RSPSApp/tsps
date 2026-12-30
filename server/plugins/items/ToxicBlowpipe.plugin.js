@@ -55,6 +55,8 @@ const POISONED_DART_NAME = /\bdart\(p\+{0,2}\)$/i;
  * no poisoned darts; against players it is as slow as the toxic one (3 ticks on Rapid). Its passives
  * are DrygoreBlowpipe.plugin.js's. Loading, Check and the attack's packets are as the Raging Echoes
  * League's version of the pipe plays them (the same item there, without the burn).
+ * The camphor, ironwood and rosewood blowpipes (Wiki) hold darts alone too, up to `bestDart`; the
+ * rosewood's Rapid Burst is RosewoodBlowpipe.SpecialAttack.js's.
  */
 let PIPES = null;
 /** Item id -> { kind, empty, charged }. */
@@ -72,7 +74,18 @@ function initializePipes() {
     weapon: core.RangedWeapon.DRYGORE_BLOWPIPE, rejectsPoisonedDarts: true,
     pairs: [[I.DRYGORE_BLOWPIPE_EMPTY_, I.DRYGORE_BLOWPIPE]],
   };
-  PIPES = [toxic, drygore];
+  const wooden = (wood, name, attack, strength, bestDart) => ({
+    name, scales: false, venom: false, attack, strength, bestDart,
+    weapon: core.RangedWeapon[`${wood}_BLOWPIPE`], rejectsPoisonedDarts: true,
+    pairs: [[I[`${wood}_BLOWPIPE_EMPTY_`], I[`${wood}_BLOWPIPE`]]],
+  });
+  PIPES = [
+    toxic,
+    drygore,
+    wooden("CAMPHOR", "Camphor blowpipe", 12, 2, "ADAMANT_DART"),
+    wooden("IRONWOOD", "Ironwood blowpipe", 16, 4, "ADAMANT_DART"),
+    wooden("ROSEWOOD", "Rosewood blowpipe", 22, 6, "RUNE_DART"),
+  ];
   pipeByItem.clear();
   for (const kind of PIPES) {
     for (const [empty, charged] of kind.pairs) {
@@ -119,6 +132,11 @@ function isPoisonedDart(itemId) {
 
 function isToxicBlowpipeDartId(itemId) {
   return [...DART_RANGED_STRENGTHS.keys()].some((name) => core.ItemIdentifiers[name] === Number(itemId));
+}
+
+/** Whether a pipe of this kind can fire the dart: any up to its best one (the strengths rise with the tier). */
+function firesDart(kind, itemId) {
+  return !kind.bestDart || getToxicBlowpipeDartStrength(itemId) <= DART_RANGED_STRENGTHS.get(kind.bestDart);
 }
 
 /** The ordinary attack's dart: the blowpipe's own profile, ending by the distance to the target's nearest tile. */
@@ -943,8 +961,11 @@ function combatMethodResolverResolve(attacker) {
   if (!blowpipeItem || !isChargedBlowpipeItemId(blowpipeItem.getId())) {
     return null;
   }
-  if (player.isSpecialActivated?.() === true && player.getCombatSpecial?.()?.getId?.() === "toxic_blowpipe") {
-    return combatMethod(true);
+  if (player.isSpecialActivated?.() === true) {
+    const special = player.getCombatSpecial?.()?.getId?.();
+    if (special === "toxic_blowpipe") return combatMethod(true);
+    // Rapid Burst has its own method (RosewoodBlowpipe.SpecialAttack.js).
+    if (special === "rosewood_blowpipe") return null;
   }
   return combatMethod(false);
 }
@@ -979,6 +1000,11 @@ function itemOnItem(event) {
   }
   if (isToxicBlowpipeDartId(otherItemId)) {
     event.handled = true;
+    // Ours: a dart too good for the pipe is refused with the poisoned dart's line.
+    if (!firesDart(kind, otherItemId)) {
+      player.sendMessage(POISONED_DART_TEXT);
+      return;
+    }
     chargeDarts(player, blowpipeItem, blowpipeSlot, otherItem);
   }
 }
@@ -999,7 +1025,7 @@ function fillCharges(event) {
   if (!item || !isToxicBlowpipeItemId(item.getId())) return;
   BlowpipeState.write(item, {
     scales: kindOf(item).scales ? TOXIC_BLOWPIPE_MAX_SCALES : 0,
-    dartId: core.ItemIdentifiers.DRAGON_DART,
+    dartId: core.ItemIdentifiers[kindOf(item).bestDart ?? "DRAGON_DART"],
     dartAmount: TOXIC_BLOWPIPE_MAX_DARTS,
   });
   event.handled = true;
@@ -1036,7 +1062,9 @@ module.exports = {
     api.onItemAction("Magic fang", { Dismantle: dismantleUnique });
     api.onItemAction("Serpentine visage", { Dismantle: dismantleUnique });
     api.onItemAction("Serpentine helm (uncharged)", { Dismantle: dismantleUnique });
-    api.onItemAction("Drygore blowpipe", { Check: checkBlowpipe, Unload: unloadBlowpipe });
+    for (const name of ["Drygore blowpipe", "Camphor blowpipe", "Ironwood blowpipe", "Rosewood blowpipe"]) {
+      api.onItemAction(name, { Check: checkBlowpipe, Unload: unloadBlowpipe });
+    }
     api.onItemAction("Toxic blowpipe", {
       Check: checkBlowpipe,
       Unload: unloadBlowpipe,

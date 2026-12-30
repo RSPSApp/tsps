@@ -96,3 +96,14 @@ slot): the refusal message is shown and the pipe keeps its scales and darts. A p
 stack is covered in both positions: already in the inventory with one free slot when Uncharge
 is chosen, and arriving in the last free slot while the prompt is open. Both refuse and leave
 the pipe, the preset stack and the held scales untouched.
+
+## Wooden blowpipes
+
+The camphor, ironwood and rosewood blowpipes share this plugin's loading, Check and Unload. They
+hold up to 16,383 darts and no scales (the Wiki gives that number for the rosewood only), take no
+poisoned darts, and fire up to adamant (camphor, ironwood) or rune (rosewood) darts. Darts above
+that are refused with the poisoned dart's line, which is not captured for them.
+
+The rosewood's Rapid Burst (`RosewoodBlowpipe.SpecialAttack.js`) spends 25% energy and two darts
+for two hits, at ordinary accuracy and damage since 22 July 2026. That it needs two loaded darts
+is inferred from the dragon knife's special.

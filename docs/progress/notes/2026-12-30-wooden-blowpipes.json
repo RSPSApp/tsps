@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Blowpipes",
+  "note": "2026-12-30, branch fix/wooden-blowpipes: the camphor, ironwood and rosewood blowpipes load, check, fire and unload darts (no scales, none poisoned; camphor and ironwood up to adamant, rosewood up to rune), and Rapid Burst fires and spends two darts at ordinary accuracy and damage (Wiki: Camphor, Ironwood and Rosewood blowpipe, read 2026-12-29). No recording followed; not checked in game. Verified by server/tests/wooden-blowpipes.test.cjs.",
+  "implementedIn": [
+    "server/plugins/combat/specials/RosewoodBlowpipe.SpecialAttack.js",
+    "server/tests/wooden-blowpipes.test.cjs"
+  ]
+}

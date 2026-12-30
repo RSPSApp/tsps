@@ -205,3 +205,21 @@ test("a trip the player may not take is refused the same way when asked", async 
   assert.ok(said.some((line) => line.includes("Please, I must get to Miscellania.")), JSON.stringify(said));
   assert.ok(place(exiled)[0] > 2600, `still on the dock: ${place(exiled)}`);
 });
+
+test("Miscellania departure silences area music and plays the 4671 ms longship cue", async t => {
+  const { encodePlaySong, SONG_NO_FADES, encodePlayJingle } = require("../dist/net/protocol/ClientProtocol");
+  const f = visit(t, SAILOR_RELLEKKA), session = f.player.getSession();
+  session.setCurrentMusicTrack(289);
+  const sent = t.mock.method(session, "sendClientPacket");
+  await h.dispatch(f, { type: "npc_option", index: f.npc.getIndex(), clickType: 3 });
+  const result = land(f, SAILOR_RELLEKKA.to);
+  assert.deepEqual(result.at, SAILOR_RELLEKKA.to);
+  assert.equal(result.ticks, 7);
+  const music = sent.mock.calls.map(call => call.arguments[0])
+    .filter(frame => frame[0] === encodePlaySong(0)[0] || frame[0] === encodePlayJingle(0)[0]);
+  const cue = encodePlayJingle(171, 4671);
+  const index = music.findIndex(frame => frame.equals(cue));
+  assert.ok(index > 0);
+  assert.deepEqual(music[index - 1], encodePlaySong(147, SONG_NO_FADES));
+  assert.equal(music.filter(frame => frame[0] === cue[0]).length, 1);
+});

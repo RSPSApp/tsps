@@ -257,7 +257,8 @@ function longship(player, trip) {
     out.sendInterfaceScript(MAIN_MODAL_OPEN, LONGSHIP.open);
     out.sendInterface(CacheDefinitions.getInterfaceId(LONGSHIP.interface));
     out.sendInterfaceAnimation(CacheDefinitions.getComponentId(LONGSHIP.model), CacheDefinitions.getSeqId(trip.seq));
-    if (trip.sea) seaSounds(player, SEA_JINGLE);
+    if (trip.jingleLengthMs) out.sendJingle(SEA_JINGLE, trip.jingleLengthMs, { silenceFirst: true });
+    else if (trip.sea) seaSounds(player, SEA_JINGLE);
   }, () => message(player, trip.arrive, true));
 }
 

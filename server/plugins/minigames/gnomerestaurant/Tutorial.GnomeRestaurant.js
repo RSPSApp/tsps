@@ -81,7 +81,12 @@ const STAGE_FOOD = {
 const TOOLS = new Set(["crunchy_tray", "batta_tin", "cocktail_shaker"]);
 
 let core;
-function stage(player, key) { return Math.max(0, Math.min(COMPLETE, Number(player.getAttribute(key)) || 0)); }
+function savedNumber(player, key, max) {
+  const value = player.getAttribute(key);
+  return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : 0;
+}
+const ALL_GRANTS = Object.values(GRANT_BITS).reduce((mask, bit) => mask | bit, 0);
+function stage(player, key) { return savedNumber(player, key, COMPLETE); }
 function completed(player) { return stage(player, ALUFT_ATTRIBUTE) === COMPLETE && stage(player, BLURBERRY_ATTRIBUTE) === COMPLETE; }
 function tutorName(event) { return event.definition?.getName?.() ?? event.npc?.getCurrentDefinition?.()?.getName?.(); }
 function obj(name) {
@@ -161,7 +166,7 @@ function tutorAction(event) {
     // A product must actually occupy one slot before we count it as freed.
     if (new core.Item(itemId, 1).getDefinition().isStackable()) return stopAction(event);
     const giftId = NEXT_GIFT[stepId], gift = giftId ? GRANTS[giftId] : null;
-    const bit = giftId ? GRANT_BITS[giftId] : 0, flags = Number(player.getAttribute(AWARDS_ATTRIBUTE)) || 0;
+    const bit = giftId ? GRANT_BITS[giftId] : 0, flags = savedNumber(player, AWARDS_ATTRIBUTE, ALL_GRANTS);
     if (gift && (gift[0] !== key || gift[1] !== expected + 1)) throw new Error("[GnomeRestaurant] inconsistent tutorial handout");
     if (gift && (flags & bit) !== 0) return stopAction(event);
     const planned = gift ? planGrant(player, gift[3], 1) : null;
@@ -185,7 +190,7 @@ function tutorAction(event) {
   const gift = GRANTS[stepId];
   if (!gift) return;
   const [key, expected, next, entries] = gift;
-  const flags = Number(player.getAttribute(AWARDS_ATTRIBUTE)) || 0, bit = GRANT_BITS[stepId];
+  const flags = savedNumber(player, AWARDS_ATTRIBUTE, ALL_GRANTS), bit = GRANT_BITS[stepId];
   if (key !== tutor.attribute || stage(player, key) !== expected) return stopAction(event);
   if ((flags & bit) !== 0) { event.handled = true; return; }
   const planned = planGrant(player, entries);

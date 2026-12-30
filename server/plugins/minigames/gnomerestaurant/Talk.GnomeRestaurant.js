@@ -56,7 +56,7 @@ function unchanged(player, entry) {
   return available(player) && entry.serial === player.getTeleportSerial() &&
     movement.getBlockMovementGeneration() === entry.generation && sender.getBusyWrites() === entry.writes &&
     sender.getInterruptibleInterfaceOpens() === entry.opens && player.getInterfaceOpens() === entry.main &&
-    !sender.hasInputPrompt() && onRoute(player, movement, entry);
+    !sender.hasInputPrompt() && (entry.allowWalk || onRoute(player, movement, entry));
 }
 
 function cancel(player) {
@@ -66,9 +66,10 @@ function cancel(player) {
   entry.cancelled?.();
 }
 
-function delay(player, ticks, finish, cancelled) {
+function delay(player, ticks, finish, { cancelled, allowWalk = false } = {}) {
   const entry = checkpoint(player);
   entry.cancelled = cancelled;
+  entry.allowWalk = allowWalk;
   waiting.set(player, entry);
   const task = new core.Task(1, false);
   task.execute = () => {

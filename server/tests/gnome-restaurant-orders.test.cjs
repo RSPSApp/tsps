@@ -625,3 +625,143 @@ test("payment window leaves the dish on a real World.process removal", async t =
   assert.equal(inventory(f).getAmount(dish), 1);
   assert.equal(Orders.creditsOf(f.player), 0);
 });
+
+const TOKEN = 9474;
+const balance = "gnome-restaurant:credits";
+function tokenCook(t, credits = 25) {
+  const f = cook(t, [3222, 3218, 0]);
+  f.player.setAttribute(balance, credits);
+  inventory(f).adds(TOKEN, 1);
+  t.after(() => Orders.cancelPendingDelivery({ player: f.player }));
+  return f;
+}
+
+function tokenClick(f, option = "Activate") {
+  return send(f, { type: "inventory_action", widgetId: h.core.Inventory.INTERFACE_ID,
+    itemId: TOKEN, slot: inventory(f).getSlotForItemId(TOKEN), option });
+}
+
+test("token redemption spends the snapshot once and reuses the token slot", async t => {
+  const f = tokenCook(t);
+  const inv = inventory(f);
+  inv.adds(952, 26);
+  assert.equal(inv.getFreeSlots(), 1);
+  await tokenClick(f);
+  const pending = Orders.pendingDeliveries.get(f.player);
+  assert.equal(pending.count, 2);
+  assert.equal(inv.getAmount(TOKEN), 0);
+  await send(f, widget(161, 62));
+  h.ticks(f, 2);
+  assert.equal(Orders.creditsOf(f.player), 25);
+  h.tick(f);
+  assert.equal(Orders.creditsOf(f.player), 1);
+  assert.equal(sender(f).getVarbit(2480), 1);
+  assert.equal(inv.getFreeSlots(), 0);
+  Orders.deliverFood(f.player, pending);
+  assert.equal(Orders.creditsOf(f.player), 1);
+  h.tick(f);
+});
+
+test("token redemption checks the clicked object, bank and available room", async t => {
+  const f = tokenCook(t), inv = inventory(f);
+  const slot = inv.getSlotForItemId(TOKEN), item = inv.getItems()[slot];
+  inv.setItem(slot, new h.core.Item(TOKEN, 1));
+  Orders.activateToken({ player: f.player, slot, itemId: TOKEN, item });
+  assert.equal(inv.getAmount(TOKEN), 1);
+  f.player.getBank(0).open();
+  h.core.Bank.deposits(f.player, TOKEN, slot, 1);
+  assert.equal(inv.getAmount(TOKEN), 0);
+  assert.equal(Orders.ensureToken(f.player), false);
+  Orders.activateToken({ player: f.player, slot, itemId: TOKEN, item });
+  assert.equal(Orders.pendingDeliveries.has(f.player), false);
+  const full = tokenCook(t);
+  inventory(full).adds(952, 27);
+  await tokenClick(full);
+  assert.equal(inventory(full).getAmount(TOKEN), 1);
+  assert.equal(Orders.creditsOf(full.player), 25);
+});
+
+test("token redemption preserves a walk on Check and rejects a stale mounted reply", async t => {
+  const f = tokenCook(t);
+  await walk(f);
+  await tokenClick(f, "Check");
+  const destination = f.player.getMovementQueue().getDestination();
+  assert.ok(destination);
+  assert.match(h.shown(f).text, /order 2 items/);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  h.PM.emitItemAction({ player: f.player, itemId: TOKEN, item: inventory(f).getItems()[0],
+    slot: 0, option: "Check", clickType: 1, handled: false });
+  f.connection.processTurnPackets();
+  assert.match(h.shown(f).text, /order 2 items/);
+  assert.equal(f.player.getMovementQueue().getDestination(), destination);
+  h.ticks(f, 9);
+  assert.equal(f.player.getLocation().getX(), 3227);
+});
+
+test("token redemption returns one token on interruption and cannot pay after retry", async () => {
+  const routes = { ...exits,
+    distant: f => f.player.setLocation(new h.core.Location(3226, 3218, 0)),
+    vanished: f => Orders.pendingDeliveries.get(f.player).npc.setRegistered(false),
+    busy: f => { sender(f).sendVarbit(12393, 1); sender(f).sendVarbit(12393, 0); } };
+  const { TeleportType, TeleportHandler, Location } = h.core;
+  for (const [key, type] of Object.entries(TeleportType)) if (type instanceof TeleportType)
+    routes[key] = f => TeleportHandler.teleport(f.player, new Location(3222, 3218, 0), type, false);
+  for (const [label, leave] of Object.entries(routes)) await each(async t => {
+    const f = tokenCook(t);
+    if (label.includes("teleport")) readyToTeleport(f);
+    await tokenClick(f);
+    const old = Orders.pendingDeliveries.get(f.player);
+    assert.ok(old, label);
+    await leave(f);
+    h.ticks(f, 3);
+    assert.equal(Orders.pendingDeliveries.has(f.player), false, label);
+    assert.equal(Orders.creditsOf(f.player), 25, label);
+    if (label !== "a death") assert.equal(inventory(f).getAmount(TOKEN), 1, label);
+    if (label === "stopCalledOff") {
+      await tokenClick(f);
+      Orders.deliverFood(f.player, old);
+      assert.equal(Orders.creditsOf(f.player), 25);
+      h.ticks(f, 4);
+      assert.equal(Orders.creditsOf(f.player), 1);
+    }
+  });
+});
+
+test("token redemption retains credits if the pack fills, the balance changes or logout runs", async () => {
+  for (const route of ["full", "balance", "logout", "replacement"]) await each(async t => {
+    const f = tokenCook(t), inv = inventory(f);
+    await tokenClick(f);
+    h.ticks(f, 2);
+    if (route === "full") inv.adds(952, 28);
+    if (route === "balance") f.player.setAttribute(balance, 12);
+    if (route === "replacement") inv.adds(TOKEN, 1);
+    if (route === "logout") {
+      f.player.requestLogout();
+      h.core.World.process();
+      assert.equal(f.player.isRegistered(), false);
+    } else h.tick(f);
+    assert.equal(Orders.creditsOf(f.player), route === "balance" ? 12 : 25);
+    assert.equal(Orders.pendingDeliveries.has(f.player), false);
+    if (route === "full") {
+      assert.equal(inv.getAmount(952), 28);
+      inv.deleteNumber(952, 1);
+      assert.equal(Orders.ensureToken(f.player), true);
+    }
+    assert.equal(inv.getAmount(TOKEN), 1, route);
+  });
+});
+
+test("token redemption and training reject malformed saved numbers without coercion", async t => {
+  const f = tokenCook(t);
+  const tutorial = require("../plugins/minigames/gnomerestaurant/Tutorial.GnomeRestaurant");
+  for (const bad of [{ toString: null }, [12], true, false, 12.5, "12", -1, 121, Number.MAX_SAFE_INTEGER]) {
+    f.player.setAttribute(balance, bad);
+    f.player.setAttribute("gnome-restaurant:lockouts", { easy: bad });
+    f.player.setAttribute("gnome-restaurant:tutorial-aluft", bad);
+    assert.equal(Orders.creditsOf(f.player), 0);
+    assert.equal(Orders._test.isLocked(f.player, "easy"), false);
+    assert.equal(tutorial.completed(f.player), false);
+    await tokenClick(f);
+    assert.equal(inventory(f).getAmount(TOKEN), 1);
+  }
+});

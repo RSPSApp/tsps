@@ -65,16 +65,22 @@ const obtains = [];
 let emitted = null;
 /** The gnome a test's Activate spawns, if it wants one. */
 let spawnNpcStub = null;
+const scheduled = [];
 init({
   core: {
     ...core,
+    // Keep mock couriers out of the later integration test's real world.
+    TaskManager: { submit: task => scheduled.push(task) },
     PluginManager: { emitNpcDialogueVariant: () => dialogueVariant },
   },
   emitCustomEvent: (name, event) => {
     if (name === "collection-log:obtain") obtains.push(event);
     emitted?.(name, event);
   },
-  spawnNpc: (options) => spawnNpcStub?.(options),
+  spawnNpc: options => ({
+    isRegistered: () => true, getLocation: () => new core.Location(options.x, options.y, options.z),
+    forceChat() {}, ...spawnNpcStub?.(options),
+  }),
 
 });
 
@@ -82,13 +88,17 @@ beforeEach(() => {
   reset();
   dialogueVariant = null;
   spawnNpcStub = null;
+  scheduled.length = 0;
   obtains.length = 0;
 });
 
 function makeInventory(items = {}) {
   const store = new Map(Object.entries(items).map(([id, amount]) => [Number(id), amount]));
+  const token = new core.Item(TOKEN, 1);
   return {
     store,
+    getItems: () => store.get(TOKEN) ? [token] : [],
+    deleteAtSlot: () => store.set(TOKEN, 0),
     contains: (id) => (store.get(id) ?? 0) > 0,
     getAmount: (id) => store.get(id) ?? 0,
     getFreeSlots: () => 28 - [...store.values()].filter((amount) => amount > 0).length,
@@ -109,10 +119,12 @@ function player({ cooking = 99, items = {} } = {}) {
     messages: [], xp: 0, dialogues: 0, builder: null, inventory,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
-    getPacketSender: () => ({ getBusyWrites: () => 0, getChatboxOwner() {}, getSubInterfaceAt() {}, getChatboxGroupId: () => -1,
+    getPacketSender: () => ({ getInterruptibleInterfaceOpens: () => 0, getBusyWrites: () => 0, getChatboxOwner() {}, getSubInterfaceAt() {}, getChatboxGroupId: () => -1,
       isBusyModal: () => false, hasInputPrompt: () => false, getVarbit: () => 0, sendVarbit() {}, sendConfig() {}, sendTypedMessage() {} }),
     getInterfaceId: () => -1,
-    getMovementQueue: () => ({ size: () => 0, getDestination: () => null, getBlockMovementGeneration: () => 0 }),
+    isQueuedToLeave: () => false, getUpdateFlag: () => ({ flagged: () => false }),
+    getInterfaceOpens: () => 0,
+    getMovementQueue: () => ({ isMovementBlocked: () => false, size: () => 0, getDestination: () => null, getBlockMovementGeneration: () => 0 }),
     getTeleportSerial: () => 0, getForceMovement: () => null,
     getInventory: () => inventory,
     getEquipment: () => ({ getAmount: () => 0 }),
@@ -368,7 +380,7 @@ test("the token caps at ten food items", () => {
   cook.setAttribute("gnome-restaurant:credits", 120);
   assert.equal(tokenItems(cook), 10);
   cook.setAttribute("gnome-restaurant:credits", 240);
-  assert.equal(tokenItems(cook), 10);
+  assert.equal(tokenItems(cook), 0, "an invalid saved balance cannot buy food");
 });
 
 test("talking to Gianne returns a token when credits are stored and none is carried", () => {
@@ -383,7 +395,7 @@ test("talking to Gianne returns a token when credits are stored and none is carr
 test("activating the token spends it and delivers one food per 12, keeping the credits until then", () => {
   const cook = player({ items: { [TOKEN]: 1 } });
   cook.setAttribute("gnome-restaurant:credits", 36);
-  assert.equal(activateToken({ player: cook, itemId: TOKEN }), true);
+  assert.equal(activateToken({ player: cook, itemId: TOKEN, slot: 0, item: cook.inventory.getItems()[0] }), true);
   assert.equal(cook.inventory.getAmount(TOKEN), 0, "the token is spent");
   assert.equal(creditsOf(cook), 36, "the credits stay on the player until the food is handed over");
   assert.ok(cook.messages.includes("You have made your order, please be patient while the gnome finds you."));
@@ -395,13 +407,13 @@ test("activating the token spends it and delivers one food per 12, keeping the c
   const foods = DATA.items.hard.map((item) => item.id);
   const delivered = [...cook.inventory.store.entries()].filter(([id]) => foods.includes(id));
   assert.equal(delivered.reduce((sum, [, amount]) => sum + amount, 0), 3, "three food items");
-  assert.ok(cook.messages.includes("Here you go Cook, your food delivery - still warm!"));
+  assert.equal(cook.messages.some(line => line.includes("still warm")), false);
 });
 
 test("a save while the gnome is on its way keeps the credits, and Gianne can reissue the token", () => {
   const cook = player({ items: { [TOKEN]: 1 } });
   cook.setAttribute("gnome-restaurant:credits", 36);
-  activateToken({ player: cook, itemId: TOKEN });
+  activateToken({ player: cook, itemId: TOKEN, slot: 0, item: cook.inventory.getItems()[0] });
   // What an online save in the three-tick window writes: no token, but the credits remain.
   const saved = { credits: creditsOf(cook), token: cook.inventory.getAmount(TOKEN) };
   assert.deepEqual(saved, { credits: 36, token: 0 });
@@ -415,7 +427,7 @@ test("a save while the gnome is on its way keeps the credits, and Gianne can rei
 test("an order on its way blocks a second token until the food is handed over", () => {
   const cook = player({ items: { [TOKEN]: 1 } });
   cook.setAttribute("gnome-restaurant:credits", 12);
-  activateToken({ player: cook, itemId: TOKEN });
+  activateToken({ player: cook, itemId: TOKEN, slot: 0, item: cook.inventory.getItems()[0] });
   ensureToken(cook);
   assert.equal(cook.inventory.getAmount(TOKEN), 0, "no token while the gnome is on its way");
   awardCredits(cook, 12);
@@ -425,25 +437,19 @@ test("an order on its way blocks a second token until the food is handed over", 
 });
 
 test("the delivery line is the gnome's overhead chat, not a game message", () => {
-  const chats = [], removed = [];
-  spawnNpcStub = () => ({ forceChat: (line) => chats.push(line) });
-  const submit = core.TaskManager.submit;
-  core.TaskManager.submit = (task) => { removed.push(task); };
-  try {
-    const cook = player({ items: { [TOKEN]: 1 } });
-    cook.setAttribute("gnome-restaurant:credits", 12);
-    activateToken({ player: cook, itemId: TOKEN });
-    assert.deepEqual(chats, ["Delivery for Cook!!!"], "the gnome announces its delivery when it appears");
-    cook.messages.length = 0;
-    removed.length = 0;
-    deliverFood(cook, pendingDeliveries.get(cook));
-    assert.deepEqual(chats, ["Delivery for Cook!!!", "Here you go Cook, your food delivery - still warm!"]);
-    assert.equal(cook.messages.includes("Here you go Cook, your food delivery - still warm!"), false,
-      "the line is not repeated in the chatbox");
-    assert.equal(removed.length, 1, "the gnome is removed a tick later so the overhead can render");
-  } finally {
-    core.TaskManager.submit = submit;
-  }
+  const chats = [];
+  spawnNpcStub = () => ({ forceChat: line => chats.push(line) });
+  const cook = player({ items: { [TOKEN]: 1 } });
+  cook.setAttribute("gnome-restaurant:credits", 12);
+  activateToken({ player: cook, itemId: TOKEN, slot: 0, item: cook.inventory.getItems()[0] });
+  assert.deepEqual(chats, ["Delivery for Cook!!!"], "the gnome announces its delivery when it appears");
+  cook.messages.length = 0;
+  scheduled.length = 0;
+  deliverFood(cook, pendingDeliveries.get(cook));
+  assert.deepEqual(chats, ["Delivery for Cook!!!", "Here you go Cook, your food delivery - still warm!"]);
+  assert.equal(cook.messages.includes("Here you go Cook, your food delivery - still warm!"), false,
+    "the line is not repeated in the chatbox");
+  assert.equal(scheduled.length, 1, "the gnome is removed a tick later so the overhead can render");
 });
 
 test("activating the token with too little room keeps it and the credits", () => {
@@ -451,7 +457,7 @@ test("activating the token with too little room keeps it and the credits", () =>
   for (let id = 1; id <= 28; id++) full[id] = 1;
   const cook = player({ items: { ...full, [TOKEN]: 1 } });
   cook.setAttribute("gnome-restaurant:credits", 24);
-  assert.equal(activateToken({ player: cook, itemId: TOKEN }), true);
+  assert.equal(activateToken({ player: cook, itemId: TOKEN, slot: 0, item: cook.inventory.getItems()[0] }), true);
   assert.equal(cook.inventory.getAmount(TOKEN), 1);
   assert.equal(creditsOf(cook), 24);
   assert.ok(cook.messages.some((message) => /free inventory slots/i.test(message)));
@@ -460,7 +466,7 @@ test("activating the token with too little room keeps it and the credits", () =>
 test("cancelling a pending order returns the token and its credits", () => {
   const cook = player({ items: { [TOKEN]: 1 } });
   cook.setAttribute("gnome-restaurant:credits", 12);
-  activateToken({ player: cook, itemId: TOKEN });
+  activateToken({ player: cook, itemId: TOKEN, slot: 0, item: cook.inventory.getItems()[0] });
   cancelPendingDelivery({ player: cook });
   assert.equal(cook.inventory.getAmount(TOKEN), 1);
   assert.equal(creditsOf(cook), 12);

@@ -41,11 +41,11 @@ function watch(player, box) {
   Common.later(1, () => watch(player, box));
 }
 
-function pin(player, owner, amount) {
+function pin(player, owner, amount, transcript = false) {
   const sender = player.getPacketSender(), here = checkpoint(player, amount);
   const mount = sender.getSubInterfaceAt(CHAT);
   if (mount) mounts.add(mount);
-  const box = { owner, mount, amount, current: () => here() && player.getInterfaceId() < 0
+  const box = { owner, mount, amount, transcript, current: () => here() && player.getInterfaceId() < 0
     && sender.getSubInterfaceAt(CHAT) === mount && (amount || sender.getChatboxOwner() === owner) };
   questions.set(player, box);
   Common.later(1, () => watch(player, box));
@@ -80,7 +80,23 @@ function beforeInput(input) {
     if (clickedMount !== current && (mounts.has(clickedMount)
         || (mounts.has(current) && packet.widgetId >>> 16 === current.groupId))) input.handled = true;
   }
-  if (box && !box.current()) endQuestion(player, box);
+  if (box && !box.current()) {
+    if (reply && box.owner && sender.getChatboxOwner() === box.owner
+        && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
+    endQuestion(player, box);
+  }
+}
+
+/** Let the transcript advance once, then pin the next line before another queued reply. */
+function continueTalk(event) {
+  const { player, groupId } = event, box = questions.get(player);
+  if (!box?.transcript || groupId !== box.mount?.groupId) return;
+  event.handled = true;
+  if (event.clickedMount !== undefined && event.clickedMount !== box.mount) return;
+  if (!box.current()) return endQuestion(player, box);
+  player.getDialogueManager().handleResume(event.buttonId, event.action);
+  if (player.getPacketSender().getChatboxOwner() === box.owner) pin(player, box.owner, null, true);
+  else endQuestion(player, box);
 }
 
 function shutdown() {
@@ -93,6 +109,7 @@ function logout({ player }) {
 
 function attach(api) {
   api.onCustomEvent("player:input", beforeInput);
+  api.onInterfaceActionClick(continueTalk);
   api.onPlayerLogout(logout);
   api.onServerShutdown(shutdown);
 }

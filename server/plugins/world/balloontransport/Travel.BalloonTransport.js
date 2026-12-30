@@ -32,7 +32,7 @@ const { taken } = require("../Landing");
 const MAIN_MODAL = (161 << 16) | 16;
 const pendingMaps = new Map();
 
-const { question, checkpoint, questions, endQuestion } = require("./Questions.BalloonTransport");
+const { question, checkpoint, questions, endQuestion, pin } = require("./Questions.BalloonTransport");
 
 /** The logical map can exist without a client mount. Keep both identities for its whole lifetime. */
 function mapWindow(player) {
@@ -44,7 +44,7 @@ function mapWindow(player) {
   const visible = () => (!player.getInterfaceId || owns()) && mounted();
   let closedByLogout = false;
   return {
-    visible,
+    visible, mount,
     onLogoutClose() { closedByLogout = mounted(); },
     current: (logout) => here(logout) && (visible() || (logout && closedByLogout)),
     close() {
@@ -181,6 +181,28 @@ function openMap(player, from, npcId = null) {
   return true;
 }
 
+/** Only the post-quest station talks. Quest scenes and crash-site variants stay with the quest. */
+function talk({ player, npc, npcId }) {
+  if (!Common.questComplete(player) || !Common.stationAt(npc.getLocation())) return false;
+  // A non-travel branch can continue under the same owner. Retire only the
+  // answered menu before its callback presents that branch's first line.
+  function beforeSelect() {
+    const box = questions.get(player);
+    if (!box?.transcript) return true;
+    if (!box.current()) {
+      endQuestion(player, box);
+      return false;
+    }
+    questions.delete(player);
+    return true;
+  }
+  const request = { player, npc, npcId: npcId ?? npc.getId(), handled: false, beforeSelect };
+  Common.api.emitCustomEvent("npc-dialogue:start", request);
+  const owner = player.getPacketSender().getChatboxOwner();
+  if (request.handled && owner) pin(player, owner, null, true);
+  return request.handled;
+}
+
 /** Fly on Auguste or an assistant (the speaker is the NPC as the player sees it). */
 function flyNpc({ player, npc, npcId }) {
   if (!Common.questComplete(player)) return false;
@@ -212,6 +234,7 @@ function chooseDestination(event) {
   const to = Common.ids.buttons.get(event.childId);
   if (!pending || !to) return;
   event.handled = true;
+  if (event.clickedMount !== undefined && event.clickedMount !== (pending.window.mount ?? null)) return;
   const current = pending.window.current();
   cancelMap(event);
   if (!current || !Common.questComplete(event.player) || !Common.opened(event.player, pending.from)) return;
@@ -455,7 +478,7 @@ function attach(api) {
   api.persistAttribute(Common.ROUTES_ATTRIBUTE, 0);
   api.persistAttribute(SEARCHED_ATTRIBUTE, 0);
   api.onCustomEvent("balloon-transport:open-map", openMapFor);
-  api.onNpcsInteraction(BALLOONISTS, { Fly: flyNpc });
+  api.onNpcsInteraction(BALLOONISTS, { Fly: flyNpc, "Talk-to": talk });
   api.onObjectInteraction(BASKET, { Use: useBasket });
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onInterfaceActionClick(chooseDestination);

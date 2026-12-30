@@ -1,6 +1,6 @@
 {
   "item": "Economy, trading & banking/Shops",
-  "note": "2026-12-30, branch fix/g17-fresh-itemon-d. Showing Kharedst's memoirs to the people its entries name now plays their reaction talk once that entry's page is added to the book: Alyssa, the Old dwarf tinker, the Grave digger (memoirs or Book of the Dead) and Farmer Gricoller. Before the page is added they do not react. Wiki evidence (npc-dialogues variants for each entry); no recording checked. Verified by server/tests/kharedst-memoirs-people.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-30, branch fix/g17-fresh-itemon-d. Showing Kharedst's memoirs to the people its entries name now plays their reaction talk once that entry's page is added to the book: Alyssa, the Old dwarf tinker, the Grave digger (memoirs or Book of the Dead) and Farmer Gricoller. Before the page is added they do not react. Alyssa's complete branch requires all six missing pages, including the secret page (using the secret page on the memoirs now records it attached); with only the five city pages she gives the incomplete answer. Wiki evidence (npc-dialogues variants for each entry); no recording checked. Verified by server/tests/kharedst-memoirs-people.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/items/KourendTravelItems.plugin.js",
     "server/tests/kharedst-memoirs-people.test.cjs"

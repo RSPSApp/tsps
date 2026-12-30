@@ -39,6 +39,39 @@ async function showMemoirs(t, person, unlock) {
   });
 }
 
+test("Alyssa with five city pages but no secret page still gives the incomplete answer", async (t) => {
+  const f = h.actor(t, {
+    at: [1623, 3658, 0], stage: 0,
+    attributes: { [PAGES_ATTR]: { piscarilius: true, shayzien: true, lovakengj: true } },
+  });
+  f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("kourend_diary_arc_teleport"), 1);
+  f.player.getPacketSender().sendVarbit(7918, 1);
+  const npc = h.spawn(f, 8515, [1623, 3659, 0]);
+  f.player.getInventory().add(new h.core.Item(MEMOIRS, 1));
+  const slot = f.player.getInventory().getSlotForItemId(MEMOIRS);
+  const lines = await h.converse(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: MEMOIRS, slot, widgetId: 149 << 16 });
+  });
+  assert.ok(lines.some((line) => line.includes("my fair share of nosy adventurers")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("found all entries of this memoir")), JSON.stringify(lines));
+});
+
+test("Alyssa with all six pages attached gives the complete answer", async (t) => {
+  const f = h.actor(t, {
+    at: [1623, 3658, 0], stage: 0,
+    attributes: { [PAGES_ATTR]: { piscarilius: true, shayzien: true, lovakengj: true, tread: true } },
+  });
+  f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("kourend_diary_arc_teleport"), 1);
+  f.player.getPacketSender().sendVarbit(7918, 1);
+  const npc = h.spawn(f, 8515, [1623, 3659, 0]);
+  f.player.getInventory().add(new h.core.Item(MEMOIRS, 1));
+  const slot = f.player.getInventory().getSlotForItemId(MEMOIRS);
+  const lines = await h.converse(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: MEMOIRS, slot, widgetId: 149 << 16 });
+  });
+  assert.ok(lines.some((line) => line.includes("found all entries of this memoir")), JSON.stringify(lines));
+});
+
 for (const person of PEOPLE) {
   test(`showing the memoirs to ${person.name} plays their entry reaction`, async (t) => {
     const lines = await showMemoirs(t, person, true);

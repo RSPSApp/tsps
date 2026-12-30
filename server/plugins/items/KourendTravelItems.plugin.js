@@ -140,10 +140,14 @@ function memoirShow(event) {
   event.handled = startTranscript(api, player, npcId, show.page, show.variant, null, event.target ?? event.npc ?? null) !== false;
 }
 
-/** Alyssa's branch: she only talks once every missing page is in the book. */
+/** Alyssa's branches: she only talks once every missing page is in the book — the five city
+ * pages and the secret page (recorded in the added-pages record when the secret page is used on it). */
 function memoirCondition({ player, text }) {
-  if (!player || text !== "If the player has not added all six missing pages of the memoir:") return null;
-  return unlockedCities(player).length < MEMOIRS_PAGES.length;
+  if (!player) return null;
+  const complete = unlockedCities(player).length >= MEMOIRS_PAGES.length && pageRecord(player).tread === true;
+  if (text === "If the player has not added all six missing pages of the memoir:") return !complete;
+  if (text === "If the player has added all six pages of the memoir:") return complete;
+  return null;
 }
 
 function memoirsItem(event) {
@@ -395,6 +399,20 @@ function addPage(event) {
   if (event.handled) return;
   const { player, usedItemId, usedWithItemId } = event;
   if (!BOOK_TITLES.has(usedItemId) && !BOOK_TITLES.has(usedWithItemId)) return;
+  // The secret page completes the book's missing pages without a city page of its own.
+  const secretId = [core.ItemIdentifiers.SECRET_PAGE, core.ItemIdentifiers.SECRET_PAGE_2];
+  if ((secretId.includes(usedItemId) || secretId.includes(usedWithItemId)) && pageRecord(player).tread !== true) {
+    const item = memoirsItem(event);
+    if (!item) return;
+    event.handled = true;
+    const secretItemId = secretId.includes(usedItemId) ? usedItemId : usedWithItemId;
+    player.getInventory().deleteNumber(secretItemId, 1);
+    player.setAttribute(MEMOIRS_PAGES_ATTRIBUTE, { ...pageRecord(player), tread: true });
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+      new core.ItemStatementDialogue(0, secretItemId, "You add an entry to Kharedst's Memoirs."),
+    ));
+    return;
+  }
   const page = PAGE_BY_ITEM.get(usedItemId) ?? PAGE_BY_ITEM.get(usedWithItemId);
   if (!page?.own || memoirPageUnlocked(player, page)) return;
   const item = memoirsItem(event);

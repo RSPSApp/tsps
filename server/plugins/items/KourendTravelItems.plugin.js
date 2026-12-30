@@ -135,7 +135,13 @@ function memoirShow(event) {
   const { player, itemId } = event;
   const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
   const show = MEMOIR_SHOW.get(npcId);
-  if (!player || event.handled || !show || !show.books.includes(itemId)) return;
+  if (!player || event.handled || !show) return;
+  // Alyssa turns away anything that is not the memoirs (Transcript:Alyssa).
+  if (npcId === 8515 && !show.books.includes(itemId)) {
+    event.handled = startTranscript(api, player, npcId, show.page, "using-any-other-item-besides-kharedst-s-memoirs-on-her", null, event.target ?? event.npc ?? null) !== false;
+    return;
+  }
+  if (!show.books.includes(itemId)) return;
   const page = MEMOIRS_PAGES.find((entry) => entry.key === show.pageKey);
   if (!page || !memoirPageUnlocked(player, page)) return;
   event.handled = startTranscript(api, player, npcId, show.page, show.variant, null, event.target ?? event.npc ?? null) !== false;

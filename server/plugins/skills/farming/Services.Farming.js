@@ -641,7 +641,22 @@ function depositAllTools(player) {
 }
 function farmingItemOnNpc(event) {
     const { player, target, itemId: id } = event;
-    if (!(event.definition ?? target.getDefinition())?.getName()?.toLowerCase().includes("leprechaun")) return;
+    const targetName = (event.definition ?? target.getDefinition())?.getName();
+    // Fayeth names what a compostable item is good for (Transcript:Fayeth): the bin's own
+    // SUPER/COMPOST sets decide which of her two variants plays. Anything else falls through.
+    if (targetName === "Fayeth") {
+        const definition0 = core.CacheDefinitions.getItem(id);
+        const held = definition0.noteTemplate >= 0 ? definition0.note : id;
+        const heldName = core.CacheDefinitions.getItem(held).name;
+        const variant = SUPER.has(heldName) ? "using-a-suitable-item-for-supercompost"
+            : COMPOST.has(heldName) ? "using-a-suitable-item-for-compost" : null;
+        if (!variant) return;
+        const start = { player, npc: target, npcId: target.getId(), variant, exact: true, handled: false };
+        core.PluginManager.emitCustomEvent("npc-dialogue:start", start);
+        if (start.handled === true) event.handled = true;
+        return;
+    }
+    if (!targetName?.toLowerCase().includes("leprechaun")) return;
     event.handled = true;
     if (!player.getInventory().contains(id)) return;
     const definition = core.CacheDefinitions.getItem(id);

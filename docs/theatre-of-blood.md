@@ -324,7 +324,7 @@ All 50 tasks have a mode in `CombatAchievements.*` and a condition somewhere. Ca
 
 | Item | State |
 | --- | --- |
-| Avernic defender | New: `AvernicDefender.plugin.js`. Hilt on a dragon defender, Dismantle destroys the hilt, Inspect (Wiki). Played. Nothing made it before. |
+| Avernic defender | New: `AvernicDefender.plugin.js`. Hilt on a dragon defender warns, then asks "Proceed regardless?" (rsprox 3285, tick 26901, and the Wiki's transcript); Dismantle the same, and destroys the hilt; Inspect (Wiki). Played. Nothing made it before. |
 | Holy and Sanguine ornament kits | New rows in `ornament-kits.json`, charged and uncharged, refunded on Dismantle (Wiki). Holy rapier played. |
 | Scythe of Vitur | Existing plugin read against the Wiki: hits, max-hit halving, the well, charges. No change. |
 | Sanguinesti staff | Existing plugin read against the Wiki: max hit, leech, charges. No change. |
@@ -370,7 +370,7 @@ Over the agent MCP (2026-11-02). No fight was played at full length: every boss 
 - **Fits from few samples:** Entry's team scaling, Entry's waves' gaps, Entry's forms, Hard's Maiden speed-up, Hard's repeated attacks (×1.15, third in a row, limited to three players or fewer, no sample of it with others alive), Bloat's turn odds, Xarpus' absorption and Entry's numbers, Verzik's Entry team multipliers for 3 and 4 players.
 - **Estimates with no source:** the jail's stance (RuneLite's name), the retrieval lot's second-wipe timing, Sotetseg's tornado damage, the Hard realm's sections for three runners, Hard's dots' 80 per strike, Hard Matomenos' blast, each death costing a fifth of a player's standing (unique chance, weighting, commons, tertiaries), the MVP's formula, supply grading.
 - **Checked against the Wiki or the cache and left as they are:** the pillars have the cache's 185 hitpoints (NPC 8379) and collapse on phase 2 damaging and stunning adjacent players (Wiki, Supporting Pillar); urnbombs check Protect from Missiles when they land while the blood spell checks Protect from Magic during her animation (Wiki, Verzik Vitur); Sotetseg has no maze immunity in the Wiki (the players who stay in the arena can still attack him); the between-room heal is in captures outside Entry; and a second team wipe before reclaiming replaces the retrieval lot (Wiki, Death mechanics).
-- **Our wording, not captured:** the Vyre Orator's lines, "Are you ready to proceed?", the crystal's, the Avernic defender's, Hard's refusal, Entry's retry line, the supply chest's Open line.
+- **Our wording, not captured:** the Vyre Orator's lines, "Are you ready to proceed?", the crystal's, Hard's refusal, Entry's retry line, the supply chest's Open line.
 - **Book-drop estimates:** a player who already owns the book, including a banked copy, receives none. The captures show repeat drops. No pickup was observed, so ownership at a later kill is unestablished. Jailed party members get one too, as captured ([1758](https://rsprox.net/download/1758) tick 166, revision 227, Leagues V: the recorder is in the jail as Verzik falls). Taking a book uses the ordinary Take action with no extra message, since no pickup was captured.
 - **Not built, for want of a source:**
   - Varbit 6400 `tob_verzik_throne_visible`: no capture changes it, and its values are unknown.

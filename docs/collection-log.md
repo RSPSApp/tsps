@@ -46,7 +46,9 @@ struct 514). The skilling and minigame pages answer from the content's own saved
 Wintertodt (kills, rewards claimed), Tempoross (kills, reward permits actually claimed), Barbarian
 Assault (high-level gambles), Gnome Restaurant (hard then easy deliveries), Hallowed Sepulchre
 (Grand Hallowed Coffins opened), Mastering Mixology (orders fulfilled) and Soul Wars (Spoils of War
-opened). Gnome Restaurant's page reads its own delivery varbits (11961/11960), so those are sent
+opened). The Revenants page shows the Slayer Kill Log's Revenants row (`slayer:kill-log`), so kills
+made before the page was counted show too; that row includes the Revenant maledictus, and whether
+live's page does is not recorded. Gnome Restaurant's page reads its own delivery varbits (11961/11960), so those are sent
 with `collection-log:category-shown` rather than through the generic counts. Tempoross adopts the
 old log tally (`clog.counts` for struct 2867) into `tempoross:permits-claimed` the first time the
 new attribute is absent, so a pre-upgrade save keeps its successful pool claims. Content that keeps a different count answers first through

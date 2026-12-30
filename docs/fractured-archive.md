@@ -580,6 +580,24 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 - **Archivist's folio.** Read teleports to the lobby (4127,5508), spending a charge; Charge or ascension shards on it add 5 charges per shard; Check. The charges are on the item (item meta), and at 0 it is the inert folio. The noted/placeholder copies (34680, 34724, 34670) cannot be held unnoted, so are not handled. *Estimates:* no charge cap, 20 Wilderness limit, the normal teleport animation.
 - **Rondache.** Flat armour 2 per landing hit (Wiki; no cache param carries it), the damage removed becomes `rondache:charges` (cap 20, varbit `rondache_charges` 16438). Shield Slam is the combat tab's special bar button (the cs2 shows the charges as the bar): `CombatSpecial.assign` falls back to the worn shield's special when the weapon has none, and equipping or removing a shield refreshes it. It needs 10 charges, uses them all, rolls Crush accuracy with +6 per charge and hits x + x%. The hit goes through `PendingHit` (protection prayers, XP). The shield also counts as Saradomin's in the God Wars Dungeon (`protectionItems` in `godwars.json`, [god-wars-dungeon.md](god-wars-dungeon.md)). The shield's special follows the `equipment:changed` event. *Known limit:* a weapon with its own special takes priority over the shield's. *Estimates:* the one-tick delay, the refusal messages, no weapon-swap behaviour.
 
+## The miniquest's end
+
+Built from the Wiki (The Fractured Archive (miniquest), oldid 15422374: "Players need to complete a full run ... Practice
+Mode does not count"; its transcript's "Finishing up"). The cache quest row is 217 (miniquest, `tfa_miniquest` 16426,
+`endstate` 8). `Entry.*` registers it with `QuestRuntime` (key `the_fractured_archive`, stage kept in the saved
+`fractured-archive:miniquest` attribute, so older saves load unchanged): the quest list, the completed miniquests count
+(14162), `::quest` and `quest:is-complete` all see it. Stages stay `0 -> 2 -> 4 -> 8`.
+
+- `Raid.finish()` of a normal-mode party emits `fractured-archive:raid-complete` for each player; a Practice party
+  does not, and adds nothing to the overall record (completions and time), so the login check below does not count it.
+- Two ticks later the player gets the "Finishing up" talk (Ivy, Armacus, Eva, `closing` in `fractured-archive.json`); as it
+  ends the quest completes (stage 8).
+- Login: a saved overall completion with the stage under 8 completes it (accounts that won before this, or left the talk).
+- **Estimates (no recording shows them):** the talk plays in a chatbox where the winner stands, without chat-head
+  animations; completion is silent (no scroll, jingle or chat line), as the recorded completion shows no change at that
+  moment; the journal lines are our own; the earlier capture of an account staying at 4 after a win (rsprox 241/900111) is
+  overruled by the Wiki and the issue. Practice mode itself is not built; the check reads the party's mode.
+
 ## Not done yet
 
 What is left, and what a capture needs to show (as a fighter this time):
@@ -595,12 +613,9 @@ What is left, and what a capture needs to show (as a fighter this time):
 | The items: Obligator's and Zorya's tome's weapon types, Leftovers, the Ascension crossbows and bolts, the elemental fragments, Horn of Bran and Zeal, the Archivist's folio, Rondache, the Living records, and what the shards are for | each item used |
 
 Also missing:
-- The end of the miniquest (#8061): its "Finishing up" conversation, its journal and whatever completes it. The Wiki
-  (The Fractured Archive (miniquest), oldid 15422374) says a full run is needed to complete it, but the run itself does
-  not: in rsprox 241/900111 the completion message (ticks 2690 and 7209) changes neither `tfa_miniquest` (16426) nor
-  `miniquests_completed_count` (14162), and the same account still logs in at 4 and 11 in 241/900112, 900114, 900115 and
-  900116. The recording wins, so a win leaves `tfa_miniquest` at 4. The cache quest row's `endstate` is 8; what sets it
-  needs a capture, likely of the closing conversation.
+- The end of the miniquest's captured detail. The miniquest now completes (#8061, see "The miniquest's end" above); still
+  unrecorded: its journal lines, the "Finishing up" talk's animations and where it plays, and whether live shows a scroll
+  or chat line.
 - The banker's and the wizard apprentice's dialogue.
 - Mining experience.
 - Practice mode, out on live since 18 November 2026.

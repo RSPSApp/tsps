@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-30, branch fix/construction-owner-leaves-house: when the house owner leaves while guests remain, the servant stays with the guests, held goods go to the owner's bank, any errand or unfinished meal is cleared (returning an erranding servant to the house), and the house and servant clean up once the last guest leaves (owner logout still kicks guests). Guests talking to a servant after the owner leaves hear the host-absent dialogue (Demon butler lines from chisel.weirdgloop.org/dialogue/content/21876; non-Demon lines ours) and can still be shown out; Rick refuses Lead on once the owner leaves (including mid-fade), and an active arrival approach or post return finishes while the owner is away. Visiting another house while the first house still stands preserves drinks in the visited house. Verified by server/tests/poh-servant-load.test.cjs, poh-servants-dialogue.test.cjs and construction-owner-logout.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Servants.Construction.js",
+    "server/plugins/skills/construction/data/servants.json",
+    "server/tests/poh-servant-load.test.cjs",
+    "docs/construction.md"
+  ]
+}

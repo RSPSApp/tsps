@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, Animation, CacheDefinitions, CountdownTask, GameObject, Graphic, Location, RegionManager, TaskManager, Wilderness } = require("./Core.Construction");
+const { api, Animation, CacheDefinitions, ChatType, CountdownTask, GameObject, Graphic, Location, RegionManager, TaskManager, Wilderness } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
 const House = require("./House.Construction");
@@ -470,6 +470,7 @@ function startFall(house, room, victim) {
   victim.getMovementQueue().setBlockMovement(true).reset();
   const begin = () => {
     if (victim.getPrivateArea() !== house || house.isDestroyed()) return finishFall(victim);
+    victim.getPacketSender().sendTypedMessage(ChatType.SPAM, "You fall through the trapdoor!");
     victim.performAnimation(new Animation(COMEDY_FALL));
     victim.performGraphic(new Graphic(COMEDY_SMOKE));
     TaskManager.submit(new CountdownTask(victim, FALL_TICKS, () => dropVictim(house, room, victim)));

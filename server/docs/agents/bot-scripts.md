@@ -495,6 +495,9 @@ mid-run? That is a plan trigger, not a script call.
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
+**Being asked by a player:** nobody can challenge or invite a bot, unless its script declares `answersPlayers: true` and answers what comes
+(a board game's challenge, say).
+
 ### Nothing outside the script knows about bots
 
 The rule cuts both ways. **The content a bot plays is never changed for bots.** A bot is a player:

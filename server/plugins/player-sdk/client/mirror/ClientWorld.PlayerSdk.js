@@ -6,7 +6,7 @@
 // boat's deck copies) with the loc frames the client was sent since its scene was built laid over it; ground stacks are the
 // ground-item frames. Names, options and levels come from the cache.
 
-const { PLAYER_INTERACTION_OFFSET, clientScene, healthRatio, boatAt, deckOf } = require("./ClientScene.PlayerSdk");
+const { PLAYER_INTERACTION_OFFSET, clientScene, deckTileToWorld, healthRatio, boatAt, deckOf } = require("./ClientScene.PlayerSdk");
 const ClientView = require("./ClientView.PlayerSdk");
 const Scene = require("./Scene.PlayerSdk");
 
@@ -65,8 +65,40 @@ function deckLocsAround(core, decoded, here, radius, boat) {
   return [...found.values()];
 }
 
-/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). `at`: only those on this tile, none when it is no pair of whole numbers. */
-function sceneObjects(core, p, radius, at = null) {
+/** Where the player is out at sea or on land: its boat's tile, aboard one. */
+const seaTileOf = (here) => (here.aboard && here.boat ? here.boat : here);
+const within = (a, b, radius) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= radius;
+
+/** The other ships any part of which can lie within `radius` tiles of the player (of its boat, aboard one). What stands on them is measured by the sea tile it is over. */
+function shipsAround(decoded, here, radius) {
+  const own = boatAt(decoded, here.x, here.y);
+  return [...decoded.boats.values()].filter((boat) => {
+    if (!boat.scene || boat === own) return false;
+    const { sizeX = 8, sizeZ = 8 } = deckOf(boat.configId) ?? {};
+    // However it is turned, no part of the deck is farther from the boat's tile than its two sides together.
+    return within({ x: Math.floor(boat.fineX / 128), y: Math.floor(boat.fineY / 128) }, seaTileOf(here), radius + sizeX + sizeZ);
+  });
+}
+
+/** The locs of another ship's deck, on the level its crew stands on, each with the sea tile it is over. */
+function shipLocs(core, decoded, boat) {
+  const { sizeX = 8, sizeZ = 8, deckLevel = 1 } = deckOf(boat.configId) ?? {};
+  const [x, y] = [boat.scene.regionX * 8, boat.scene.regionY * 8];
+  const locs = new Map();
+  for (let z = 0; z <= deckLevel; z++) {
+    for (const loc of locsAround(core, decoded, { x, y, z }, Math.max(sizeX, sizeZ), boat.scene).values()) {
+      if (loc.x < x || loc.y < y || loc.x >= x + sizeX || loc.y >= y + sizeZ) continue;
+      locs.set(`${loc.x},${loc.y},${Scene.layerOf(loc.type)}`, { ...loc, z: 0, sea: deckTileToWorld(boat, loc.x, loc.y) });
+    }
+  }
+  return [...locs.values()];
+}
+
+/**
+ * The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery).
+ * `at`: only those on this tile, none when it is no pair of whole numbers. `ships`: those on the decks of the other ships in view too.
+ */
+function sceneObjects(core, p, radius, at = null, ships = false) {
   if (at && !(Number.isInteger(at.x) && Number.isInteger(at.y))) return [];
   const scene = clientScene(core, p);
   const here = scene.self;
@@ -81,7 +113,8 @@ function sceneObjects(core, p, radius, at = null) {
   const locs = boat
     // A boat deck has two scenes: the sea around the boat's tile, and the deck around the player.
     ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...deckLocsAround(core, decoded, here, radius, boat)]
-    : locsAround(core, decoded, here, radius, world).values();
+    : [...locsAround(core, decoded, here, radius, world).values()];
+  if (ships) for (const ship of shipsAround(decoded, here, radius)) locs.push(...shipLocs(core, decoded, ship).filter(({ sea }) => within(sea, seaTileOf(here), radius)));
   const objects = named(core, p, locs);
   return at ? objects.filter((loc) => loc.x === at.x && loc.y === at.y) : objects;
 }
@@ -100,6 +133,7 @@ function named(core, p, locs) {
       objects.push({
         id: loc.id, displayId: definition?.id ?? loc.id, name, options: options ?? [],
         type: loc.type, orientation: loc.face, x: loc.x, y: loc.y, z: loc.z,
+        ...(loc.sea ? { sea: loc.sea } : {}),
       });
     }
   }
@@ -121,7 +155,7 @@ function npcDefinitionFor(core, typeId, vars) {
   return resolved === -1 ? null : core.NpcDefinition.forId(resolved) ?? null;
 }
 
-function clientWorld(core, p, radius) {
+function clientWorld(core, p, radius, { ships = false } = {}) {
   const { NpcDefinition } = core;
   const scene = clientScene(core, p);
   const here = scene.self;
@@ -134,7 +168,15 @@ function clientWorld(core, p, radius) {
   const facesPlayer = (entry) => entry.rawFaces >= PLAYER_INTERACTION_OFFSET;
 
   const vars = require("../navigation/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
-  const npcs = scene.npcs.filter(near).map((entry) => {
+  // Whoever is on another ship's deck is where that ship lies.
+  const decoded = ClientView.track(p, core.World).scene;
+  const others = ships ? shipsAround(decoded, here, radius) : [];
+  const seaUnder = (entry) => {
+    const ship = others.length ? boatAt(decoded, entry.x, entry.y) : null;
+    const sea = ship && others.includes(ship) ? deckTileToWorld(ship, entry.x, entry.y) : null;
+    return sea && within(sea, seaTileOf(here), radius) ? { sea } : null;
+  };
+  const npcs = scene.npcs.filter((entry) => near(entry) || seaUnder(entry)).map((entry) => {
     const definition = npcDefinitionFor(core, entry.typeId, vars);
     const max = definition?.getHitpoints?.() || 1;
     return {
@@ -146,6 +188,7 @@ function clientWorld(core, p, radius) {
       animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
       chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,
       options: (definition?.getActions() ?? []).filter((action, slot) => action && Scene.opShown(entry.enabledOps, slot)), x: entry.x, y: entry.y, z: entry.z,
+      ...seaUnder(entry),
     };
   });
 
@@ -175,7 +218,7 @@ function clientWorld(core, p, radius) {
   let objects = null;
   Object.defineProperty(world, "objects", {
     enumerable: true, configurable: true,
-    get: () => (objects ??= sceneObjects(core, p, radius)),
+    get: () => (objects ??= sceneObjects(core, p, radius, null, ships)),
     set: (value) => { objects = value; },
   });
   return world;

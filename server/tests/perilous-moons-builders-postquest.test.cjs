@@ -28,6 +28,16 @@ test("after Perilous Moons (no Final Dawn) the builders play the after talk", as
   assert.ok(!lines.some((line) => line.includes(ONE_TIME_LINE)), JSON.stringify(lines));
 });
 
+test("a saved commotion marker keeps the after talk after relogin", async (t) => {
+  const f = h.actor(t, {
+    at: PLAYER, done: ["perilous_moons", "the_final_dawn"], stage: h.quest().completionValue,
+    attributes: { "perilous-moons:builders-final-dawn-talked": true },
+  });
+  const lines = await talk(f);
+  assert.ok(lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes(ONE_TIME_LINE)), JSON.stringify(lines));
+});
+
 test("first talk after The Final Dawn is the one-time commotion talk, then the after talk", async (t) => {
   const f = h.actor(t, { at: PLAYER, done: ["perilous_moons", "the_final_dawn"], stage: h.quest().completionValue });
   const npc = h.spawn(f, BUILDER, TILE);

@@ -2979,6 +2979,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.persistAttribute(MOONS_ATTRIBUTE);
   api.persistAttribute(TRIO_ATTRIBUTE);
   api.persistAttribute(ECLIPSE_SEEN_ATTRIBUTE);
+  api.persistAttribute(BUILDERS_FINAL_DAWN_ATTRIBUTE, false);
   api.persistAttribute(STAGE_SCHEMA_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {

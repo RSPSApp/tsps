@@ -40,15 +40,14 @@ test("with Client of Kourend done the rumour moves to The Queen of Thieves", asy
   }
 });
 
-test("all started but not all complete: no rumour branch exists, the chat ends (both landlords)", async (t) => {
+test("all started but not all complete: the quiet reply is the fallback (both landlords)", async (t) => {
   for (const whom of [BAST, GOLOVA]) {
     const f = h.actor(t, { at: whom[2], stage: h.quest().completionValue, done: ["lost_city", "nature_spirit", "the_queen_of_thieves", "the_depths_of_despair", "tale_of_the_righteous", "the_forsaken_tower", "the_ascent_of_arceuus"] });
     h.quest("a_kingdom_divided").setStage(f.player, 1);
     const lines = await rumours(f, whom);
-    // The transcripts have no line for this state (every quest started, the
-    // last one unfinished): the player's question is the last line shown.
-    assert.ok(lines.at(-1)?.includes("Have you heard any rumours here?"), JSON.stringify(lines));
-    assert.ok(!said(lines, "very busy lately"), JSON.stringify(lines));
+    // Inferred fallback: no unstarted quest remains, so the landlord gives the
+    // quiet reply instead of a rumour (no transcript covers this state).
+    assert.ok(said(lines, "No, it hasn't been very busy lately."), JSON.stringify(lines));
     assert.ok(!said(lines, "Veos is looking"), JSON.stringify(lines));
   }
 });

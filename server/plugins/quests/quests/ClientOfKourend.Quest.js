@@ -654,13 +654,14 @@ module.exports = function registerClientOfKourendQuest(api) {
   };
 
   // Every quest started but not all complete matches no branch on either page:
-  // both transcripts have no line for that state, so the chat ends after the
-  // question, as live's dialogue data (the dump) does. That fall-through is
-  // deliberate; the rumours test pins it for both landlords.
+  // both transcripts leave that state unspecified. Inferred fallback: once no
+  // unstarted quest remains, the landlord gives the same quiet reply the
+  // all-complete branch uses, rather than offering the question and closing
+  // silently. (Labelled inferred: no transcript or recording covers this state.)
   function rumourCondition({ player, npcId, text }) {
     if (!RUMOUR_NPC_IDS.has(npcId)) return null;
     if (text === "If all quests above have been completed:") {
-      return RUMOUR_QUESTS.every(([, key]) => isQuestComplete(player, key));
+      return RUMOUR_QUESTS.every(([, key]) => rumourQuestStarted(player, key));
     }
     const match = RUMOUR_QUESTS.find(([condition]) => condition === text);
     return match ? !rumourQuestStarted(player, match[1]) : null;

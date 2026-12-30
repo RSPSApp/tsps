@@ -1893,6 +1893,7 @@ export interface PluginCoreApi {
   encodeClanVar: typeof import("../net/protocol/ClientProtocol").encodeClanVar;
   MOBILE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE;
   NATIVE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE;
+  SEARCH_HIDE_PARAM_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").SEARCH_HIDE_PARAM_ATTRIBUTE;
   XPDROPS_ENABLED_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE;
   encodeGameframeBootstrap: typeof import("../net/protocol/ClientProtocol").encodeGameframeBootstrap;
   resolveGameframeRoot: typeof import("../net/protocol/ClientProtocol").resolveGameframeRoot;

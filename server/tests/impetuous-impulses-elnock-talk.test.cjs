@@ -297,6 +297,31 @@ async function menu(f) {
     childIndex: pending.options.indexOf(SCROLL_OPTION) + 1 };
 }
 
+for (const separate of [false, true]) {
+  test(separate ? "queued scroll pick from another connection" : "queued More and scroll pick on page one", async t => {
+    const f = fixture(t);
+    if (separate) {
+      const pick = await menu(f);
+      await f.connection.dispatch([pick]);
+      await menu({ ...f, connection: secondConnection(f) });
+    } else {
+      f.player.setAttribute(TAUGHT, true);
+      talk(f);
+      assert.equal((await play(f)).options[4], MORE);
+      await f.connection.dispatch([5, 1].map(childIndex => ({
+        type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex,
+      })));
+    }
+    f.connection.processTurnPackets();
+    const pending = await play(f);
+    assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 0);
+    assert.equal(pending?.options[0], SCROLL_OPTION);
+    await choose(f, SCROLL_OPTION);
+    await play(f);
+    assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 1);
+  });
+}
+
 test("a same-group remount survives a stale Elnock selection", async t => {
   const f = fixture(t);
   const pick = await menu(f);

@@ -15,6 +15,7 @@ type PendingMultiChatboxPrompt = {
   pluginName: string;
   title: string;
   options: MultiChatboxPromptOption[];
+  mount?: PluginInterfaceActionClickEvent["clickedMount"];
   expiresAt: number;
   beforeSelect?: (optionIndex: number) => boolean;
 };
@@ -94,6 +95,7 @@ export class MultiChatboxPrompt {
     const sender = player.getPacketSender();
     sender.sendInterfaceScript(2379);
     sender.sendChatboxInterface(MultiChatboxPrompt.INTERFACE_ID, true);
+    const mount = sender.getSubInterfaceAt?.((162 << 16) | 568);
     sender.sendClientScript(58, title, options.map((option) => option.text).join("|"));
     sender.sendInterfaceFlagsRange(
       MultiChatboxPrompt.OPTIONS_WIDGET_ID,
@@ -106,6 +108,7 @@ export class MultiChatboxPrompt {
       pluginName,
       title,
       options,
+      mount,
       beforeSelect,
       expiresAt: Date.now() + MultiChatboxPrompt.PROMPT_TTL_MS,
     });
@@ -153,6 +156,9 @@ export class MultiChatboxPrompt {
     ) {
       return false;
     }
+
+    // A previous answer in this batch may already have opened the next page.
+    if ("clickedMount" in event && pending.mount && event.clickedMount !== pending.mount) return true;
 
     const optionNumber = typeof event.slot === "number" && Number.isInteger(event.slot)
       ? event.slot

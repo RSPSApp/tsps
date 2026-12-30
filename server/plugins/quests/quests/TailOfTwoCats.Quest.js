@@ -139,6 +139,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   ]);
   const UNFERTH_NPC_ID = NpcIdentifiers.UNFERTH; // 4237, the chathead for object variants
   const BOB_NPC_IDS = new Set([NpcIdentifiers.BOB]); // 8034, resolved from the static 4113
+  /** Neite: spawn 4211 (3298,2757) resolves to NEITE_2 (8035); the other forms are her Sophanem spots. */
+  const NEITE_NPC_IDS = new Set([
+    NpcIdentifiers.NEITE, NpcIdentifiers.NEITE_2, NpcIdentifiers.NEITE_3, NpcIdentifiers.NEITE_4, NpcIdentifiers.NEITE_5, 4211,
+  ]);
   /**
    * The world's Bob: death_growncat_black (4113), shown as death_growncat_black_vis (8034) by varbit bob_invisible.
    * Every recording of him is this pair, so the amulet does not point at a plain 8034.
@@ -199,6 +203,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const QUEST_NPC_IDS = new Set([
     ...UNFERTH_NPC_IDS,
     ...BOB_NPC_IDS,
+    ...NEITE_NPC_IDS,
     ...GERTRUDE_NPC_IDS,
     ...RELDO_NPC_IDS,
     ...SPHINX_NPC_IDS,
@@ -619,6 +624,17 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // Bob's own page before the quest and after it
   }
 
+  /** Neite talks only with a catspeak amulet worn; without one her page's overhead plays. */
+  function selectNeiteVariant(player, stage) {
+    if (!wearingCatspeak(player)) return null;
+    return {
+      page: "Neite",
+      variant: stage >= STAGE_COMPLETE
+        ? "with-catspeak-amulet-after-a-tail-of-two-cats"
+        : "with-catspeak-amulet-prior-to-a-tail-of-two-cats",
+    };
+  }
+
   /** The cat's chore talk, for the cats the dialogue index lists it for (not the wily and lazy ones). */
   function selectCatVariant(stage, pages) {
     if (!pages?.some((entry) => entry.page === PAGE)) return null;
@@ -657,6 +673,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const stage = quest.getStage(player);
     if (UNFERTH_NPC_IDS.has(npcId)) return selectUnferthVariant(player, stage);
     if (BOB_NPC_IDS.has(npcId)) return selectBobVariant(player, stage);
+    if (NEITE_NPC_IDS.has(npcId)) return selectNeiteVariant(player, stage);
     if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(stage, pages);
     if (HILD_NPC_ID === npcId) return selectHildVariant(player, stage);
     if (RELDO_NPC_IDS.has(npcId)) return selectReldoVariant(player, stage);

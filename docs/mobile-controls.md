@@ -164,6 +164,7 @@ These are ours: no capture of the official mobile client covers them. Each one c
 the client computes after the cache's own layout, so the cache's interfaces and scripts are
 untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
 
+- **Portrait hotkeys:** cache script 7412 centres `toplevel_osm:hotkeys` (601:40) on the left of a tall frame. Portrait Mode moves the minimap and tab stones to the bottom, so that centre covers them. The bar stays a left-edge column on the minimap side, in the gap between the chat and the bottom HUD (`PortraitLayout.ts`). Left-handed mode puts it on the right with the minimap.
 - **World map:** the server opens it on the standard floater, which is `toplevel_osm:floater`
   (601:29) on the mobile gameframe, a pane between the chat buttons and the tab stones that the
   chat and the side panel draw over. While the map is open its host (601:26) takes the whole

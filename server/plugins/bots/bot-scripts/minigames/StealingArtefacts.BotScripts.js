@@ -85,16 +85,32 @@ function distances(steps, goals) {
   return found;
 }
 
-/** Where a guard steps next: back to its post when it has strayed, else straight for whom it sees, along one side where a wall is in the way. */
-function pursue(steps, guard, seen, { sight, stroll }) {
-  const strayed = apart(guard, guard.post) > stroll;
-  if (!strayed && apart(guard, seen) > sight) return guard;
-  const prey = strayed ? guard.post : seen;
+/** Distance from a guard's usual beat. Both bridge guards have the same id. */
+function outside({ x, y }, { minX, maxX, minY, maxY }) {
+  return Math.max(0, minX - x, x - maxX, minY - y, y - maxY);
+}
+
+function watching({ x, y, id }, patrols) {
+  const matches = patrols.filter(patrol => patrol.id === id);
+  const beat = matches.reduce((best, next) => outside({ x, y }, next) < outside({ x, y }, best) ? next : best);
+  return { x, y, beat };
+}
+
+/** Scripted guards pursue in sight even off their route. Estimate their return by the nearest point in bounds. */
+function pursue(steps, guard, seen, { sight }) {
+  const { beat } = guard;
+  if (apart(guard, seen) <= 1) return guard;
+  const returning = outside(guard, beat) > 0 && (!beat.scripted || apart(guard, seen) > sight);
+  if (!returning && apart(guard, seen) > sight) return guard;
+  const prey = !returning ? seen : beat.scripted ? {
+    x: Math.max(beat.minX, Math.min(beat.maxX, guard.x)),
+    y: Math.max(beat.minY, Math.min(beat.maxY, guard.y)),
+  } : tileOf(beat.post);
   const dx = Math.sign(prey.x - guard.x), dy = Math.sign(prey.y - guard.y);
   const open = steps[key(guard.x, guard.y)] ?? [];
   for (const [x, y] of [[dx, dy], [dx, 0], [0, dy]]) {
     const tile = (x || y) && open.find((step) => step.x === guard.x + x && step.y === guard.y + y);
-    if (tile) return { x: tile.x, y: tile.y, post: guard.post };
+    if (tile) return { x: tile.x, y: tile.y, beat };
   }
   return guard;
 }
@@ -103,10 +119,9 @@ function pursue(steps, guard, seen, { sight, stroll }) {
 function chart(sdk, { streets, guards, away }) {
   const steps = sdk.client.queries.walkMap(streets);
   const toAway = distances(steps, [tileOf(away)]);
-  const posts = guards.posts.map(tileOf);
   const unseen = Object.keys(steps).filter((name) => toAway.has(name)).map((name) => { const [x, y] = name.split(",").map(Number); return { x, y }; })
-    .filter((tile) => posts.every((post) => apart(post, tile) > guards.stroll + guards.sight));
-  return { steps, away: toAway, haven: distances(steps, unseen) };
+    .filter((tile) => guards.patrols.every(beat => outside(tile, beat) > guards.sight));
+  return { steps, away: toAway, haven: distances(steps, unseen), runs: new Map() };
 }
 
 /** Whether a guard there has who stands here: beside them, with no wall between. */
@@ -116,7 +131,7 @@ const caught = (steps, guard, prey) => apart(guard, prey) === 0
 /**
  * The next tile on the way to one of the chart's goals, past guards that come for it: it looks some ticks ahead at everywhere it could run and
  * where they would be, and takes the way that leaves it nearest to the end without one beside it on any tick. `wary` keeps out of reach of
- * wherever a guard could step next, as they stroll too. `margin` reckons with guards that see so many tiles
+ * wherever an idle guard could step next. `margin` reckons with guards that see so many tiles
  * farther; `clear` says that way gets it well on.
  */
 function wayPast(sdk, state, goal, { wary = true, margin = 0 } = {}) {
@@ -127,24 +142,33 @@ function wayPast(sdk, state, goal, { wary = true, margin = 0 } = {}) {
   const { steps } = state.chart;
   const left = (tile) => state.chart[goal].get(key(tile.x, tile.y)) ?? Infinity;
   const stride = read.runEnergy(read.self()) > 0 ? 2 : 1;
-  const start = { x: me.x, y: me.y, first: null, ticks: 0, watch: read.getNearbyNpcs({ radius: SCENE }).filter(({ name }) => guards.names.includes(name)).map(({ x, y }) => ({ x, y, post: nearest({ x, y }, guards.posts.map(tileOf)) })) };
+  const start = { x: me.x, y: me.y, first: null, ticks: 0, watch: read.getNearbyNpcs({ radius: SCENE }).filter(({ name }) => guards.names.includes(name)).map(npc => watching(npc, guards.patrols)) };
   const better = (one, other) => left(one) / stride + one.ticks < left(other) / stride + other.ticks;
   let best = null, wave = [start];
   for (let ticks = 1; ticks <= AHEAD_TICKS && wave.length; ticks++) {
     const next = new Map();
-    // Who is farthest on first: of two ways to a tile, the one that does not dawdle.
-    for (const at of wave.sort((one, other) => left(one) - left(other))) {
-      const reach = new Map([[key(at.x, at.y), at]]);
-      for (let step = 0; step < stride; step++) for (const tile of [...reach.values()]) for (const one of steps[key(tile.x, tile.y)] ?? []) reach.set(key(one.x, one.y), one);
+    // Guards act first, pursuing the last visible tile. Keep alternative approaches
+    // to the same tile when they draw a bridge guard to different sides of the road.
+    for (const at of wave) {
+      const here = key(at.x, at.y);
+      const watch = at.watch.map(guard => pursue(steps, guard, at, guards));
+      const positions = watch.map(guard => key(guard.x, guard.y)).join("|");
+      let reach = state.chart.runs.get(here);
+      if (!reach || stride === 1) {
+        reach = new Map([[here, { x: at.x, y: at.y }]]);
+        for (let step = 0; step < stride; step++) for (const tile of [...reach.values()]) for (const one of steps[key(tile.x, tile.y)] ?? []) reach.set(key(one.x, one.y), one);
+        if (stride === 2) state.chart.runs.set(here, reach);
+      }
       for (const [name, tile] of reach) {
-        if (next.has(name) || at.watch.some((guard) => caught(steps, guard, tile))) continue;
-        if (wary && ticks === 1 && at.watch.some((guard) => (steps[key(guard.x, guard.y)] ?? []).some((step) => caught(steps, step, tile)))) continue;
-        const watch = at.watch.map((guard) => pursue(steps, guard, tile, guards));
-        if (watch.some((guard) => caught(steps, guard, tile))) continue;
-        next.set(name, { x: tile.x, y: tile.y, ticks, watch, first: at.first ?? { x: tile.x, y: tile.y } });
+        const route = name + "|" + positions;
+        if (next.has(route) || watch.some(guard => caught(steps, guard, tile))) continue;
+        if (wary && ticks === 1 && at.watch.some(guard => apart(guard, at) > guards.sight &&
+            (steps[key(guard.x, guard.y)] ?? []).some(step => caught(steps, step, tile)))) continue;
+        next.set(route, { x: tile.x, y: tile.y, ticks, watch, first: at.first ?? tile, distance: left(tile) });
       }
     }
-    wave = [...next.values()];
+    // Bound the search even when many different lures are possible.
+    wave = [...next.values()].sort((a, b) => a.distance - b.distance).slice(0, 64);
     // Any way that lives longer beats one that ends sooner.
     if (wave.length) best = wave.reduce((one, other) => (better(other, one) ? other : one));
     if (best && left(best) <= stride) break;
@@ -245,8 +269,12 @@ const stealingArtefacts = {
         }
         if (apart(me, { x, y }) > 12) return void await walk(sdk, tile, 2, "the house");
         if (read.runEnergy(read.self()) < ENERGY_WANTED) return void await actions.waitForTicks(1);
-        // Where the guards walk past, it waits until the way out is open.
-        if (me.z === 0 && apart(me, { x, y }) <= 2 && !wayPast(sdk, state, "away").clear) return void await actions.waitForTicks(1);
+        // A circuit can keep the forecast blocked indefinitely. Try the lock after a bounded wait.
+        if (me.z === 0 && apart(me, { x, y }) <= 2) {
+          state.pickBy ??= read.tick() + BOLD_TICKS;
+          if (read.tick() < state.pickBy && !wayPast(sdk, state, "away").clear) return void await actions.waitForTicks(1);
+        }
+        state.pickBy = null;
         write.interactLoc(x, y, id, drawers.option);
         await actions.waitForCondition(() => carries(sdk, artefacts), PICK_TICKS).catch(() => null);
         return undefined;

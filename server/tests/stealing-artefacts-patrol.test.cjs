@@ -1,0 +1,107 @@
+// Real Piscarilius clipping, area registration, NPC processing and movement queues.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const spawns = require("../data/definitions/npc-spawns.json");
+const activity = require("../plugins/minigames/StealingArtefacts.plugin")._test;
+if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\artefacts-" + process.pid;
+
+before(() => h.setup([[1764, 3750], [1766, 3773], [1748, 3766], [1780, 3731]]));
+after(() => h.teardown());
+
+const at = npc => [npc.getLocation().getX(), npc.getLocation().getY()];
+function patrol(t, id, x) {
+  const spawn = spawns.find(row => row.id === id && (!x || row.x === x));
+  const f = h.actor(t, { at: [spawn.x + 1, spawn.y + 1, 0] });
+  const npc = h.spawn(f, id, [spawn.x, spawn.y, 0]);
+  t.after(() => npc.getArea()?.leave(npc, false));
+  h.core.World.refreshActiveRegions();
+  npc.process();
+  assert.ok(npc.getArea());
+  function ticks(count) {
+    const path = [];
+    for (let i = 0; i < count; i++) {
+      npc.process();
+      path.push(at(npc));
+    }
+    return path;
+  }
+  return { f, npc, ticks };
+}
+
+test("north house: every step from 1775,3754 through 1764,3751 and back round", t => {
+  const { ticks } = patrol(t, 6975);
+  const path = ticks(84);
+  const start = path.findIndex(([x,y]) => x === 1775 && y === 3754);
+  assert.ok(start >= 0, JSON.stringify(path.slice(0, 26)));
+  const seen = [[1775,3754], [1775,3755], [1775,3756]];
+  for (let x = 1774; x >= 1764; x--) seen.push([x,3756]);
+  for (let y = 3755; y >= 3751; y--) seen.push([1764,y]);
+  assert.deepEqual(path.slice(start, start + seen.length), seen);
+  assert.deepEqual(path.slice(42), path.slice(0, 42));
+});
+
+test("6975 catches a carrier on the circuit beyond every five-tile post radius", t => {
+  const { f, npc, ticks } = patrol(t, 6975);
+  for (let i = 0; i < 42 && at(npc).join() !== "1775,3754"; i++) ticks(1);
+  assert.deepEqual(at(npc), [1775, 3754]);
+  const { guards } = require("../plugins/minigames/stealingartefacts/Facts.StealingArtefacts").bossFight(h.core);
+  assert.ok(guards.posts.every(([x, y]) => Math.max(Math.abs(x - 1775), Math.abs(y - 3754)) > 5));
+  const beat = guards.patrols.find(({ id }) => id === 6975);
+  assert.ok(beat.scripted && beat.minX <= 1775 && beat.maxX >= 1775 && beat.minY <= 3754 && beat.maxY >= 3754);
+  f.player.setLocation(npc.getLocation().transform(0, -1));
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  activity.giveArtefact(f.player, h.core.ItemIdentifiers.STOLEN_PENDANT);
+  npc.getArea().process(f.player);
+  assert.equal(activity.failedOf(f.player), true);
+});
+
+for (const [id, left, right, y] of [[6973,1751,1757,3766], [6974,1759,1762,3755], [6977,1766,1770,3773]]) {
+  test("guard " + id + " walks the pier and waits four ticks at each turn", t => {
+    const { ticks } = patrol(t, id);
+    const path = ticks(48), expected = [];
+    for (let x = left; x < right; x++) expected.push([x,y]);
+    for (let i = 0; i < 4; i++) expected.push([right,y]);
+    for (let x = right; x > left; x--) expected.push([x,y]);
+    for (let i = 0; i < 4; i++) expected.push([left,y]);
+    const start = path.findIndex(([x], i) => x === left && path[i+1]?.[0] === left+1);
+    assert.ok(start >= 0, JSON.stringify(path.slice(0, 17)));
+    assert.deepEqual(path.slice(start, start + expected.length), expected);
+  });
+}
+
+test("Patrolwoman 6976 turns at the pier, walks south then east and returns", t => {
+  const { ticks } = patrol(t, 6976);
+  const path = ticks(82);
+  const start = path.findIndex(([x,y]) => x === 1764 && y === 3772);
+  assert.ok(start >= 0, JSON.stringify(path.slice(0, 26)));
+  const seen = Array.from({ length: 5 }, () => [1764,3772]);
+  for (let y = 3771; y >= 3762; y--) seen.push([1764,y]);
+  for (let x = 1765; x <= 1768; x++) seen.push([x,3762]);
+  seen.push([1768,3761], [1768,3760]);
+  assert.deepEqual(path.slice(start, start + seen.length), seen);
+  assert.deepEqual(path[start + 44], [1764,3772]);
+});
+
+for (const x of [1777,1780]) test("bridge " + x + " stays put and returns after pursuit", t => {
+  const { f, npc, ticks } = patrol(t, 6980, x);
+  const home = at(npc);
+  assert.equal(npc.isScriptedMovement(), true);
+  assert.deepEqual(ticks(20), Array.from({ length: 20 }, () => home));
+  const p = f.player;
+  // Take an open approach, avoiding the pillar on the south-east bridge.
+  const from = npc.getLocation();
+  const direction = [[0,1], [1,0], [0,-1], [-1,0]].find(([dx,dy]) =>
+    [0,1].every(i => h.core.RegionManager.canMovestart(from.transform(i*dx, i*dy),
+      from.transform((i+1)*dx, (i+1)*dy), 1, 1, null)));
+  assert.ok(direction, "two open bridge tiles");
+  p.setLocation(from.transform(2*direction[0], 2*direction[1]));
+  activity.assignTask(p, activity.HOUSES[0]);
+  activity.giveArtefact(p, h.core.ItemIdentifiers.STOLEN_PENDANT);
+  npc.getArea().process(p);
+  ticks(1);
+  assert.notDeepEqual(at(npc), home);
+  activity.loseArtefact(p);
+  ticks(8);
+  assert.deepEqual(at(npc), home);
+});

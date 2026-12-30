@@ -78,6 +78,20 @@ test("\"Where's Bob?\" during Bob's Sophanem trip: he is meant to be with you", 
   assert.ok(!seen.some((text) => text.includes("hunting noobs in the Wilderness")), seen.join(" | "));
 });
 
+test("\"Where's Bob?\" at the Sphinx handoff (dream progress 2): back to the Wilderness answer", async (t) => {
+  const f = await talkToNeite(
+    t,
+    {
+      stage: 70, at: AT, done: ["lost_city", "nature_spirit", "a_tail_of_two_cats"],
+      attributes: { "dragon-slayer-ii:dream-progress": 2 },
+    },
+    h.core.ItemIdentifiers.CATSPEAK_AMULET_E_,
+  );
+  const seen = await follow(f, ["Where's Bob?"]);
+  assert.ok(seen.some((text) => text.includes("hunting noobs in the Wilderness")), seen.join(" | "));
+  assert.ok(!seen.some((text) => text.includes("meant to be with you")), seen.join(" | "));
+});
+
 test("at her Burthorpe spawn (8141) she does not talk, amulet or not", async (t) => {
   // After Dragon Slayer II the Burthorpe spawn resolves to the same visible form (8035) as Sophanem.
   const f = h.actor(t, { stage: 70, at: [2930, 3556, 0], done: ["lost_city", "nature_spirit", "a_tail_of_two_cats", "dragon_slayer_ii"] });

@@ -208,3 +208,29 @@ test("Scrubfoot talks about the race, not the unavailable placeholder", async (t
   for (let i = 0; i < 10 && s.sdk.client.read.getDialog()?.kind !== "options"; i++) await s.ticks(1);
   assert.deepEqual(s.sdk.client.read.getDialog().options, ["Scrubfoot, are you okay?", "How do I get out of here?", "What were you doing here?"]);
 });
+
+test("the slope refuses a follower that is out, not one in the pack, and none can be dropped on the course", async (t) => {
+  const FOLLOWER = "It wouldn't be safe to bring a follower with you.";
+  const { s } = await cave(t, { equipment: [SLED], inventory: [["Olmlet", 1]] });
+  const pet = () => s.player.getAttribute("pets:current");
+  const drop = async () => {
+    s.sdk.client.write.useItem(slotOf(s, s.core.ItemIdentifiers.OLMLET), "Drop");
+    await s.ticks(3);
+  };
+  await startRace(s);
+  assert.equal(Sled.racing.has(s.player), true, "a pet in the pack may come along");
+  await drop();
+  assert.equal(current(s)?.getText?.(), FOLLOWER);
+  assert.ok(!pet(), "not dropped on the course");
+  assert.equal(s.player.getInventory().getAmount(s.core.ItemIdentifiers.OLMLET), 1);
+  s.sdk.client.write.clickComponent(Sled.HUD_EXIT_UID, 1);
+  await s.ticks(1);
+  s.sdk.client.write.continueDialog();
+  await s.ticks(1);
+
+  await drop();
+  assert.ok(pet()?.isRegistered(), "the lobby takes it");
+  await click(s, Loc.slope, () => current(s)?.constructor?.name === "StatementDialogue");
+  assert.equal(current(s).getText(), FOLLOWER);
+  assert.equal(Sled.racing.has(s.player), false);
+});

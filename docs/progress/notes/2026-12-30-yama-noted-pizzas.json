@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-30, branch fix/g17-overflow. Showing the seated Yama 100 noted pineapple pizzas now plays his buy-off offer: accepting burns the stack and starts the fight with no contract signed; declining keeps the pizzas; fewer than 100 noted buys nothing. Wiki evidence (Transcript:Yama using-items-on-yama-100-noted-pineapple-pizzas); no recording checked. Verified by server/tests/yama-noted-offer.test.cjs in a native Domain session. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/yama/Pizzas.Yama.js",
+    "server/tests/yama-noted-offer.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "The burn is revalidated at the message step (offered stack still carried) before the 100 are deleted and Fight.challenge runs a tick later; the walking-away/teleporting after-showing variants remain unwired."
+      }
+    ]
+  }
+}

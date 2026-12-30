@@ -1,4 +1,5 @@
 const { landing } = require("../world/Landing");
+const { groundLocation } = require("../../src/main/typescript/elvarg/game/GroundLocation");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { BonusManager } = require("../../src/main/typescript/elvarg/game/model/equipment/BonusManager");
@@ -25,7 +26,8 @@ const { supplyFloor } = require("./wilderness/SupplyDrops.Wilderness");
 const tileFacts = new WeakMap();
 
 function tileFactsOf(player) {
-  const location = player?.getLocation?.();
+  // Where the ground under them is: somebody on a plugin's deck in the air stands elsewhere (world:ground-location).
+  const location = groundLocation(player) ?? player?.getLocation?.();
   const cached = tileFacts.get(player);
   // Raw field compare first: Location.readTile's getter lookup was the next hottest thing.
   if (cached && location && cached.x === location.x && cached.y === location.y && cached.z === location.z) {
@@ -328,7 +330,31 @@ function syncWildernessState(player, inWilderness) {
   pluginApi?.emitCustomEvent("wilderness:state", { player, inWilderness });
 }
 
+const RANGE_TEXT_UID = (90 << 16) | 49, LEVEL_TEXT_UID = (90 << 16) | 50;
+/** Players whose texts under the skull come from here now. */
+const ownSkullTexts = new WeakSet();
+
+/**
+ * The client's script works out these texts from its own tile and the combat level without plugins' skills. Who is somewhere
+ * else than the ground they are above, or has such a skill counting, gets them from here. True when the client has them back.
+ */
+function syncSkullTexts(player, level) {
+  const sender = player.getPacketSender();
+  const skills = player.getSkillManager?.(), own = level > 0 && (groundLocation(player) !== undefined || skills?.countsPluginSkill?.());
+  if (own) {
+    ownSkullTexts.add(player);
+    const combat = combatLevelOf(player);
+    sender.sendString(`Level: ${level}`, LEVEL_TEXT_UID, true)
+      .sendString(`${Math.max(3, combat - level)}-${Math.min(skills.constructor.highestCombatLevel(), combat + level)}`, RANGE_TEXT_UID, true);
+  } else if (ownSkullTexts.delete(player)) {
+    sender.sendString("", LEVEL_TEXT_UID, false).sendString("", RANGE_TEXT_UID, false);
+    return true;
+  }
+  return false;
+}
+
 function syncPvpLayout(player, facts, force = false) {
+  if (syncSkullTexts(player, facts.level)) force = true;
   // Packed rather than a string: this runs every tick for everyone standing in the Wilderness.
   // Script 386 places the level block by the multi icon, which AreaManager sets before this runs
   // (including a cave's own multi flag), so the layout follows the icon the client already has.

@@ -187,6 +187,9 @@ const getBank = lazyRequire(() =>
 const getShopManager = lazyRequire(() =>
   (require("../../game/model/container/shop/ShopManager") as typeof import("../../game/model/container/shop/ShopManager")).ShopManager);
 
+/** How many skills fit in one skills snapshot (255 bytes: 10 for each and 4 more). */
+const SKILLS_IN_SNAPSHOT = 25;
+
 export class PacketSender {
   // Last server-requested mode, not the client's unreported yaw/pitch or an
   // in-flight cinematic position. Controlled scenes cannot be suspended safely.
@@ -1691,11 +1694,14 @@ export class PacketSender {
 
   sendSkillsSnapshot(): this {
     const manager = this.player.getSkillManager();
+    // The packet has room for 255 bytes, 10 a skill: plugins' skills that don't fit follow one by one.
+    const skills = Skill.values();
     this.player.getSession().sendClientPacket(encodeSkillsSnapshot(
-      Skill.values().map((skill) => this.skillView(skill)),
+      skills.slice(0, SKILLS_IN_SNAPSHOT).map((skill) => this.skillView(skill)),
       manager.getTotalLevel(),
       manager.getCombatLevel()
     ));
+    for (const skill of skills.slice(SKILLS_IN_SNAPSHOT)) this.sendSkill(skill);
     return this;
   }
 

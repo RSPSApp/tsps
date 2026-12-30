@@ -36,6 +36,7 @@ import { runLegacyConfigMigrations } from "../impl/LegacyConfigMigration";
 import { initPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { migrateTileMarkersConfig } from "../../game/plugins/tilemarkers/migrateTileMarkers";
 import { migrateTimersConfig } from "../../game/plugins/statustimer/migrateTimers";
+import { ServerContentPlugin } from "../../content/Plugins";
 
 /**
  * Boots the RuneLite-shaped plugin runtime around an OsrsClient: singletons,
@@ -164,7 +165,7 @@ export class RuneLite {
         // Resolve Auto/Low/Medium/High before anything reads worker counts or map budgets.
         initPerformancePolicy(this.configManager);
         // Draw tooltips after the plugins that contribute them.
-        this.pluginManager.loadCorePlugins([...CORE_PLUGINS, ...HUB_PLUGINS, TooltipPlugin]);
+        this.pluginManager.loadCorePlugins([...CORE_PLUGINS, ...HUB_PLUGINS, ServerContentPlugin, TooltipPlugin]);
 
         // Keep engine hooks in registration order, including after a late install or removal.
         const desktop = getDesktopProfile() ? [new DesktopPlugin()] : [];

@@ -8,6 +8,7 @@ on:
             # Shared client modules and the real interface exporter's inputs.
             # release-workflow.test.mjs checks coverage when an importer adds a dependency.
             - 'server/plugins/world/ContinuousMotion.FreeMovement.js'
+            - 'server/plugins/world/ClientContentRows.js'
             - 'server/plugins/items/BlightedItems.js'
             - 'server/plugins/items/data/food.json'
             - 'server/scripts/browser-host-interface-definitions.ts'
@@ -52,6 +53,7 @@ on:
         paths:
             - 'client/**'
             - 'server/plugins/world/ContinuousMotion.FreeMovement.js'
+            - 'server/plugins/world/ClientContentRows.js'
             - 'server/plugins/items/BlightedItems.js'
             - 'server/plugins/items/data/food.json'
             - 'server/scripts/browser-host-interface-definitions.ts'

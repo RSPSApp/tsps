@@ -343,6 +343,12 @@ export class VarManager {
         return true;
     }
 
+    /** Has the scripts that wait for this varbit run, as when it changes. */
+    announceVarbit(id: number): void {
+        const baseVar = this.getVarbitDef(id)?.baseVar;
+        if (baseVar !== undefined) this.onVarpChange?.(baseVar, this.values[baseVar], this.values[baseVar]);
+    }
+
     /** An unset varc int reads -1, as in the OSRS client (bank tags test for -1 to find free slots). */
     getVarcInt(id: number): number {
         return this.varcInts.get(id) ?? -1;

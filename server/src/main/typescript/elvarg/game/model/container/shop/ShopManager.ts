@@ -15,6 +15,7 @@ import type { UnsavedState } from "../../../entity/impl/player/persistence/SaveL
 import { PlayerSave } from "../../../entity/impl/player/persistence/PlayerSave";
 import { Inventory } from "../impl/Inventory";
 import { examineItem } from "../../../content/ExaminePrice";
+import { pluginAliases } from "../../../cache/PluginAliases";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import { GameConstants } from "../../../GameConstants";
 import * as fs from "fs";
@@ -198,6 +199,7 @@ export class ShopManager {
      * others (reload() would reset them all). Remove it with removeShop when its owner is done.
      */
     public static registerShop(definition: ShopDefinition): void {
+        pluginAliases.assertOwner("shop", definition.getId());
         ShopDefinition.register(definition);
         this.shopsById.set(definition.getId(), this.createRuntimeShop(definition));
         this.linkStock();

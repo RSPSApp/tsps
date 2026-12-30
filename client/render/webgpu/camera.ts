@@ -15,6 +15,7 @@ import { BridgePlaneStrategy } from "../../game/scene/PlaneResolver";
 import { LoadingRequirement } from "../../game/state/LoadingTracker";
 import { projectDeckToWorld } from "../render/worldEntityMotion";
 import type { WebGPURenderer } from "./WebGPURenderer";
+import { follow } from "../../content/Hooks";
 
 // 117 HD follow-camera feel. The zoom multiplier is applied to the follow distance, so it is
 // multiplicative: each wheel notch scales the current zoom by exp(delta * rate). Positive
@@ -119,10 +120,15 @@ function pitchFloor(renderer: WebGPURenderer, controlPitch: number): number {
     );
 }
 
-export function updateFollowCamera(
+/** The camera, on the player or on what a plugin lets it follow, as updateCameraFollow of the WebGL renderer. */
+export function updateFollowCamera(renderer: WebGPURenderer, timeSec: number, deltaTimeMs: number = 0): void {
+    follow(renderer, getControlledPlayerEcsIndex(renderer), getControlledPlayerWorldViewId(renderer), () => followPlayer(renderer, timeSec, deltaTimeMs));
+}
+
+function followPlayer(
     renderer: WebGPURenderer,
     timeSec: number,
-    deltaTimeMs: number = 0,
+    deltaTimeMs: number,
 ): void {
     const osrsClient = renderer.osrsClient;
     const playerEcs = osrsClient.playerEcs;

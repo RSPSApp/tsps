@@ -726,6 +726,20 @@ test("jar generator recharges the banked instance after a fresh complete payment
   f.p.getDialogueManager().handleOption(1);
   assert.equal(generator.getMetaValue(GENERATOR_CHARGES_META), 17, "payment is rechecked after choosing recharge");
   assert.equal(f.inv.getAmount(I.ESSENCE_IMPLING_JAR), 3);
+  for (const change of ["moved", "duplicate", "swap", "remount"]) {
+    payment();
+    offer();
+    if (change === "moved") f.p.getBank(2).setItem(0, new core.Item(-1, 0));
+    if (change === "duplicate" || change === "moved") f.inv.setItem(6, generator);
+    if (change === "swap") f.inv.setItem(0, new core.Item(I.ESSENCE_IMPLING_JAR, 1));
+    if (change === "remount") f.p.getPacketSender().sendSubInterface((162 << 16) | 568, 219, 0);
+    f.p.getDialogueManager().handleOption(1);
+    assert.equal(generator.getMetaValue(GENERATOR_CHARGES_META), 17, change);
+    assert.equal(f.inv.getAmount(I.NATURE_IMPLING_JAR), 1, change);
+    f.p.closeInterruptibleInterfaces();
+    f.inv.setItem(6, new core.Item(-1, 0));
+    f.p.getBank(2).setItem(0, generator);
+  }
   payment(); offer(); f.p.getDialogueManager().handleOption(1);
   assert.equal(generator.getMetaValue(GENERATOR_CHARGES_META), 100);
   assert.equal(f.inv.getAmount(I.JAR_GENERATOR), 0);

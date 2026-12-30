@@ -7,6 +7,7 @@
  * plugin adds the entry gate, the exit portal, Elnock, the wheat, the roaming spawns and the imp
  * defenders. Each unit lives in ./impetuousimpulses/.
  */
+const Talk = require("./impetuousimpulses/Talk.ImpetuousImpulses");
 const Entry = require("./impetuousimpulses/Entry.ImpetuousImpulses");
 const Elnock = require("./impetuousimpulses/Elnock.ImpetuousImpulses");
 const Wheat = require("./impetuousimpulses/Wheat.ImpetuousImpulses");
@@ -18,6 +19,10 @@ const Supplies = require("./impetuousimpulses/Supplies.ImpetuousImpulses");
 const Storage = require("./impetuousimpulses/Storage.ImpetuousImpulses");
 const JarSales = require("./impetuousimpulses/JarSales.ImpetuousImpulses");
 const Gate = require("./impetuousimpulses/Gate.ImpetuousImpulses");
+
+function talkToElnock(event) {
+  return Talk.play(event, Elnock.variant(event));
+}
 
 module.exports = {
   name: "ImpetuousImpulses",
@@ -62,6 +67,8 @@ module.exports = {
   },
   register(api) {
     Entry(api);
+    Talk.register(api);
+    api.onNpcInteraction("Elnock Inquisitor", { "Talk-to": talkToElnock });
     Elnock(api);
     Storage(api);
     JarSales(api);

@@ -1,0 +1,173 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-27: items change hands on the recorded Continue and in the recorded boxes (rsprox.com 8017ab22 t1040-t1868 and 598f5cc8), and are looked for again there: the book, the clothes, Santiri's axe, the sapphires, Thurgo's pie and the pair of boots. Vermundi remembers the book after a talk broken off (598f5cc8 t6856 and 17c53fd9 t4238). An axe or clothes the player still has somewhere are not handed out again. The Consortium unlocks at completion (8017ab22 t3997, 598f5cc8 t9076). The scenes around the exchanges are still instant. Verified by server/tests/giant-dwarf-handovers.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/giant-dwarf-handovers.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same way through, with the talk broken off once Vermundi has the book and her words the next time (t6843-t6887), and Thurgo asked about the axe before his pie (t7580)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=5440&to=9071"
+          },
+          {
+            "id": "rsprox.com:17c53fd92ff8439d89be07ff03723de3",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 484",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The talk broken off once Vermundi has the book (t4238)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/17c53fd92ff8439d89be07ff03723de3/?from=4210&to=4260"
+          }
+        ],
+        "uncovered": [
+          "Not built: the recorded chat heads. The lines have default ones.",
+          "Not built: a company's words change with the third ore delivery in all nine recordings (8017ab22 t2887); here they change with the first. The option to join after bars are handed in (t3485) and the secretary's menu coming back (t3251) are missing too.",
+          "Refusals, lost items, Hugi's and Reldo's talks on the Imcando dwarves and the talks after the quest are the Wiki's words: no public recording shows them.",
+          "Live's menu at Thurgo also has The Knight's Sword's and another quest's options; ours has this quest's alone.",
+          "The busy varbit live sends through every talk is not sent.",
+          "Santiri's talk leaves out \"He actually made a sword for me a while ago.\" for one player who has met Thurgo (34775a8a t3407-t3412); what decides it is not known.",
+          "Facing during Vermundi and Riki exchanges (8017ab22 t1264-t1268 and t1885-t1903)."
+        ],
+        "notes": "Vermundi remembers the book across an interrupted conversation.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-27"
+        }
+      },
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "584 with the book (t6843), 2782 (t7270), 580 (t7599), 2781 (t7688), and the end's bits (t9076)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=5440&to=9140"
+          }
+        ],
+        "uncovered": [
+          "A start without the levels or on another spellbook: the refusal's words are ours.",
+          "The Skip option of the opening is Leagues' and Community worlds' on the Wiki; ours offers it everywhere.",
+          "Ferrying varbits 310 and 311 are not sent (docs/keldagrim.md)."
+        ],
+        "notes": "The book handover and machine instructions use separate existing flags.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8017ab2242fd47ef8478bff7deebbb86",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The book's box (t1040) and hand-over (t1116), the lighting (t1150-t1170), the clothes on the Continue (t1264-t1267), the pair's box (t1493), the axe (t1635), the sapphires (t1638), the pie taken (t1787), the box before the way back (t1868) and where it ends (t1879), Riki (t1885-t1903), four ores and two bars with their points (t2314-t3772)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8017ab2242fd47ef8478bff7deebbb86/?from=1028&to=3782"
+          },
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The book (t6736, t6843), Vermundi's line (t6980) and payment (t6984), the pair (t7270), the axe (t7485), the sapphires (t7493), the pie taken (t7599), and four ores and two bars (t8065-t8779)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=6725&to=8790"
+          }
+        ],
+        "uncovered": [
+          "Not built: the held scenes. The climb for the book (8017ab22 t1032-t1040), Vermundi reading it (t1116-t1119), the fuel (t1145-t1147), her machine at work (t1204-t1218), Thurgo's three boxes over the pie (t1787-t1796), his repair behind a dark screen (t1857-t1862), the fade on the way back (t1877-t1883) and the half-built statue (t1948-t1970) are instant.",
+          "Not built: Dromund's round of his tables (t1394-t1493, and in the other eight). He stands still, and whether he sees a boot taken is an even chance.",
+          "Not built: the coins for each delivery (t2314-t3772, and 54 of 54 in the nine recordings).",
+          "The chance of lighting the machine is inferred.",
+          "The Consortium's meeting is dialogue only; every recorded player takes the minutes.",
+          "The director's tasks for coins after the quest are not built.",
+          "Rechecking inventory on Continue and checking ownership outside the pack before replacing an axe or clothes are local safeguards."
+        ],
+        "notes": "Exchanges recheck ownership, space and offered slots at Continue. Selected sapphire consumption is a local safeguard.",
+        "removeUncovered": [
+          "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The minutes (t9075), and the experience, The Consortium unlocked with the quest complete (t9076)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=9060&to=9085"
+          },
+          {
+            "id": "rsprox.com:8017ab2242fd47ef8478bff7deebbb86",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same ending (t3992-t3997)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8017ab2242fd47ef8478bff7deebbb86/?from=3985&to=4005"
+          }
+        ],
+        "uncovered": [
+          "Not built: the scroll's item (the dwarf, 5054, at zoom 400 on 74,128), its seven lines, and jingle 152 for 6,325 ms in place of ours (598f5cc8 t9076).",
+          "Not built: the fade before the minutes and the tick between them and the scroll (t9071-t9076).",
+          "No recording opens the journal: its lines are Quest Helper's, the RuneScape Wiki's and ours (docs/quests/giant-dwarf/README.md).",
+          "Scripts 5931, 917 and 4871 are not sent with the scroll.",
+          "Switch to silence (147) at completion (8017ab22 t3997 and 598f5cc8 t9076)."
+        ],
+        "notes": "Skipping the meeting unlocks The Consortium on completion.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-27"
+        }
+      }
+    ]
+  }
+}

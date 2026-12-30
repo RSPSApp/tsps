@@ -25,6 +25,17 @@ No native playthrough recorded; natural completion pending.
 - **fixed** The secretaries answer "Who are you?", "Where am I?" and "I have to go!" in the quest's menu too, from their own pages. The quest's transcript leaves the three without lines. "Where am I?" has one of three answers, drawn at random.
 - **fixed** The journal had one line per item for the whole of the gathering stage, and none of the words Quest Helper looks for, so its guide stayed at "Talk to Vermundi ... open the Quest Journal to re-sync" until the item itself was carried. It now has the whole journal, with a line for each part-step. See [Journal](#journal).
 - **fixed** The opening's cameras were made up, the boat stood still until its dialogue was over, and the map with the boat sat in a small window with the city behind it. The whole scene now follows the recordings: see [Opening](#opening). [#8323](https://github.com/RSPSApp/tsps/issues/8323).
+- **fixed** A line, box or menu of the quest still open when the player is moved, dies or opens another window did what it says anyway. The talk now ends there and what was opened stays (a local safeguard against stale replies). Reldo keeps the shared quest selector. Only the selected Imcando conversation gets this quest's owner, so a replacement dialogue keeps its Continue.
+- **fixed** What someone gives, takes or notes now comes with the recorded line's Continue and in the recorded box, and is looked for again there. See [Hand-overs](#hand-overs).
+- **fixed** A book, axe or clothes left in the bank, on the floor or in a grave counted as lost, and a second was handed out. Only what the player has nowhere is lost now (no public recording).
+- **Local safeguards.** A delayed exchange needs the offered item in its original slot. Setting three sapphires includes the selected gem even with a spare. After an interrupted pairing the player can use one loose boot on the other.
+- **fixed** Riki showed the clothes when he was handed the boots, and the boots when he was handed the clothes: form 1 of his varbit is the boots and form 2 the clothes (8017ab22 t1891-t1903, and the cache's models). What is saved is unchanged.
+- **fixed** Riki took nothing from a player who brought two of the three items, or the boots alone. He takes what is brought, then the player says how many are still to come. Ours: all nine recorded players bring all three.
+- **open** The held scenes between Blasidar's commission and the scroll are instant: the climb for the book (8017ab22 t1032-t1040), Vermundi's three ticks over it (t1116-t1119), the fuel (t1145-t1147), her machine at work (t1204-t1218), Thurgo's three boxes over the pie (t1787-t1796) and his repair (t1857-t1862), the way back (t1877-t1883), the half-built statue (t1948-t1970) and the meeting left out (t3992-t3997).
+- **open** Dromund stands still and looks at an even chance. All nine recordings have him walk round his tables (t1394-t1493).
+- **open** A company's delivery pays points only (live pays coins too: t2314-t3772), and its secretary changes her words after the first ore delivery instead of the third.
+- **open** The lines have default chat heads, and the scroll no item.
+- **open** After The Knight's Sword live's menu at Thurgo also has "Can you make me another of Sir Vyvin's swords?" and "I've met another Imcando dwarf." while the axe is open (t1774). Ours has this quest's options only.
 - **open** The Consortium's meeting plays as dialogue only, without the room, the directors, the cat, the titles or the statue at the end. The Wiki's transcript has the order of events, but no source has the cameras, where anyone stands or walks, or the timing: all nine recordings take the minutes instead. A recording that picks "I want to see the meeting." would settle it.
 - **open** The bar tasks a member's director gives for coins after the quest. The Wiki has the talk but not the pay.
 
@@ -54,6 +65,26 @@ Nine recordings on normal worlds play it from start to finish: rsprox local 1001
 The story's eighth line is the recording's, "with only the statue of King Alvis to remind the people of the" (1003123 tick 440); the Wiki transcript has "with the only statue" and "remind people".
 
 Ours: live plays the scene on the real map, with Keldagrim's traders in the picture; here it is a private copy without them. Which of the two songs plays on the dock is a coin toss. A click or Escape does nothing while it plays. A logout, a death or another interface over it or in a gap between its panels (which stays open) ends it at the headquarters without Veldaban's offer, which he makes again when spoken to.
+
+## Hand-overs
+
+Nine recordings on normal worlds play the quest from Blasidar's commission to the scroll, all on rsprox.com and all read to the end: 8017ab2242fd47ef8478bff7deebbb86 and 458c9b602c4a40a78af79014de361bfd (revision 243), 17c53fd92ff8439d89be07ff03723de3, 427c83f211a04194b3cae35d09f47d63, 34775a8adc6b410e81677eeb1086bce5, 8a54f86615a24bcf81fb50b5c166d7af and 7328ec504b94480ca2a57879f7893d18 (242), 598f5cc8f41148bda65c723b8fa1995b and 46c438244f5e4101a402e0849d6d4e1b (241). Ticks are 8017ab22's unless another is named.
+
+| Step | What happens |
+| --- | --- |
+| The book | Its words are in a message box (t1040; 598f5cc8 t6736) |
+| Handing it over | It goes on the Continue (varbit 584, t1116). If the talk is broken off there she is told "Yes, I gave you that book, remember?" the next time (598f5cc8 t6856-t6887, and in six others) |
+| The clothes | The coins and the clothes change hands as "There we go!" is continued (t1264-t1267; 598f5cc8 line t6980, payment t6984). A player who clicked on something else at that line got nothing and paid nothing (t1218-t1219) |
+| The boots | Both together become the pair a tick after the second one, in an item box (t1493; the other eight the same) |
+| Santiri's axe | It comes as his last line is continued (t1635; 598f5cc8 t7485) |
+| The sapphires | Animation 2144 and sound 2586 (t1638; 598f5cc8 t7493) |
+| The way back | To 2906,10202 (t1879), after a message box (t1868) |
+| Riki | The boots, the clothes, the axe, each as his "Thank... you." is continued (t1885-t1903) |
+| The end | With the quest complete The Consortium is unlocked (t3997; 598f5cc8 t9076) |
+
+Ours, as no public recording shows it: a talk left by a death, a teleport, a forced move or a logout, or with a chat, a window or a prompt opened over it, ends there, with nothing more given or taken; what someone is handed is looked for again on the Continue; a full pack gets no axe and no book until there is room, and the minutes fall to the floor; the words for the boots alone or for two items are those for all three.
+
+Every stage and note is kept by itself: a talk broken off right after Blasidar's commission, Thurgo's pie, the book or the statue goes on from there the next time.
 
 ## Journal
 

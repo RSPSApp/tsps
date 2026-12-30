@@ -30,6 +30,12 @@ async function useTrophyOn(t, npcId, tile, spot) {
   return { f, lines };
 }
 
+test("an additional trophy on Vestri after the contest is accepted with thanks", async (t) => {
+  const { f, lines } = await useTrophyOn(t, 4078, [2820, 3487, 0], [2820, 3486, 0]);
+  assert.ok(lines.some((line) => line.includes("Well you already gave me one, but I won't say no to another")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(TROPHY), 0);
+});
+
 test("an additional trophy on Austri after the contest is accepted with thanks", async (t) => {
   const { f, lines } = await useTrophyOn(t, 4077, [2877, 3483, 0], [2877, 3482, 0]);
   assert.ok(lines.some((line) => line.includes("Well you already gave me one, but I won't say no to another")), JSON.stringify(lines));

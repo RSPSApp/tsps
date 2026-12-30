@@ -5,5 +5,26 @@
     "sha256": "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e",
     "folder": "node-v26.15.1-win-x64",
     "exe": "node.exe"
+  },
+  "git": {
+    "version": "2.56.1.2",
+    "url": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+    "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28",
+    "folder": "",
+    "exe": "cmd/git.exe"
+  },
+  "jdk21": {
+    "version": "21.0.13.1",
+    "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+    "sha256": "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2",
+    "folder": "jdk-21.0.13.1+2",
+    "exe": "bin/java.exe"
+  },
+  "jdk17": {
+    "version": "17.0.21.1",
+    "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip",
+    "sha256": "eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87",
+    "folder": "jdk-17.0.21.1+2",
+    "exe": "bin/java.exe"
   }
 }

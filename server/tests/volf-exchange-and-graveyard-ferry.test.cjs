@@ -62,6 +62,30 @@ function spawnFromTable(t, id) {
   return npc;
 }
 
+for (const [dock, npcId, tile] of [
+  ["Rellekka", WARRIOR_RELLEKKA, [2632, 3703, 0]],
+  ["The Graveyard", WARRIOR_GRAVEYARD, [2757, 3970, 0]],
+]) {
+  test(`locked warrior at ${dock} explains the requirement instead of offering travel`, async t => {
+    const s = await scenario(t, { at: tile });
+    s.sdk.client.read.getNearbyNpcs();
+    const warrior = spawnFromTable(t, npcId);
+    const message = t.mock.method(s.player, "sendMessage");
+    await s.ticks(1);
+
+    s.sdk.client.write.talkToNpc(warrior.getIndex());
+    assert.ok(await waitFor(s, () => message.mock.callCount() || currentDialog(s)));
+    if (currentDialog(s)?.constructor?.name === "NpcDialogue") {
+      s.sdk.client.write.continueDialog();
+      await waitFor(s, () => s.sdk.client.read.getDialog()?.kind === "options");
+    }
+
+    assert.notEqual(s.sdk.client.read.getDialog()?.kind, "options", "the locked trip must never be offered");
+    assert.ok(message.mock.calls.some(call => /complete The Graveyard/.test(call.arguments[0])));
+    assert.deepEqual(at(s), tile);
+  });
+}
+
 test("Fremennik warrior ferries the player between Rellekka and The Graveyard via Talk-to", async (t) => {
   completeGraveyard(t);
   const s = await scenario(t, { at: [2632, 3703, 0] });

@@ -132,14 +132,15 @@ function interrupt({ player }) {
 
 function invalid() { return false; }
 
-function input({ player, packet }) {
-  if (!maps.has(player) && !pending.has(player)) return;
+function interrupts(packet) {
   const { type, widgetId } = packet ?? {};
-  if (["move", "interface_close", "emote", "dialogue_amount", "dialogue_input"].includes(type)
+  return ["move", "interface_close", "emote", "dialogue_amount", "dialogue_input"].includes(type)
       || (type === "widget_action" && ([PRAYERS, EMOTES].includes(widgetId >>> 16)
-        || PRAYER_ORBS.some(name => Common.core.CacheDefinitions.getComponentId(name + ":prayerbutton") === widgetId)))) {
-    interrupt({ player });
-  }
+        || PRAYER_ORBS.some(name => Common.core.CacheDefinitions.getComponentId(name + ":prayerbutton") === widgetId)));
+}
+
+function input({ player, packet }) {
+  if ((maps.has(player) || pending.has(player)) && interrupts(packet)) interrupt({ player });
 }
 
 function covered({ player, targetUid, groupId, type }) {
@@ -168,4 +169,4 @@ function attach(api) {
   api.onServerShutdown(shutdown);
 }
 
-module.exports = { attach, open, close, checkpoint, keepBusy, question, approach, reached, mapFor: player => maps.get(player) };
+module.exports = { attach, open, close, checkpoint, interrupts, keepBusy, question, approach, reached, mapFor: player => maps.get(player) };

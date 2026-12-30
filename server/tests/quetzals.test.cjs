@@ -915,7 +915,9 @@ test("Varrock's Regulus: Talk-to plays the first trip, 'Sounds good.' moves it t
     Common.setVarbits(player, { vmq2_first_travel: 4, varlamore_visited: 1 });
     talk(12884);
     assert.equal(dialogueStarts.at(-1).variant, "talking-in-varrock-talking-after-taking-the-first-trip");
-    assert.deepEqual(talk(12885), [false, false], "the Fortis Regulus keeps his own dialogue");
+    assert.deepEqual(talk(12885), [true, true], "the Fortis dialogue has an owner too");
+    assert.equal(dialogueStarts.at(-1).npcId, 12885);
+    assert.equal(dialogueStarts.at(-1).variant, undefined, "the quest still selects his variant");
   } finally {
     completeQuests = new Set();
   }

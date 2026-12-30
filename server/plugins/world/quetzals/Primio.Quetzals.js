@@ -17,6 +17,7 @@
  */
 const Common = require("./Common.Quetzals");
 const Boarding = require("./Boarding.Quetzals");
+const Replies = require("./Replies.Quetzals");
 const Renu = require("./Renu.Quetzals");
 const { talkMaySetOff, tileOf } = require("../LastClick");
 
@@ -45,7 +46,7 @@ const askedOn = new WeakMap();
 
 function startFirstTripMenu(player, firstTime) {
   askedOn.set(player, { at: tileOf(player), consume: Boarding.question(player) });
-  Common.api.emitCustomEvent("npc-dialogue:start", {
+  Replies.start({
     player,
     npcId: REGULUS_VARROCK_ID,
     variant: firstTime ? FIRST_TRIP_VARIANT : REPEAT_FIRST_TRIP_VARIANT,
@@ -70,7 +71,7 @@ function arriveInFortis(player) {
 }
 
 function welcome(player) {
-  Common.api.emitCustomEvent("npc-dialogue:start", {
+  Replies.start({
     player,
     npcId: REGULUS_FORTIS_ID,
     variant: FIRST_TRIP_VARIANT,
@@ -131,6 +132,12 @@ function talkToRegulus(event) {
     welcome(player);
     return true;
   }
+  if (npcId === REGULUS_FORTIS_ID) {
+    // Preserve the quest variant selected by the transcript runner.
+    const request = { player, npc: event.npc, npcId };
+    Replies.start(request);
+    return event.handled = !!request.handled;
+  }
   if (npcId !== REGULUS_VARROCK_FIRST_ID && npcId !== REGULUS_VARROCK_ID) return false;
   event.handled = true;
   if (!Common.questComplete(player, CHILDREN_OF_THE_SUN)) {
@@ -142,7 +149,7 @@ function talkToRegulus(event) {
     startFirstTripMenu(player, firstTripState < 2);
     return true;
   }
-  Common.api.emitCustomEvent("npc-dialogue:start", { player, npc: event.npc, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
+  Replies.start({ player, npc: event.npc, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
   return true;
 }
 
@@ -198,6 +205,7 @@ function finishWelcomeOnQuestStart({ player }) {
 }
 
 function attach(api) {
+  Replies.attach(api);
   api.onNpcInteraction("Primio", { Travel: travel });
   api.onNpcInteraction("Regulus Cento", { Travel: travel, "Talk-to": talkToRegulus });
   api.onNpcDialogueVariant(selectVariant);

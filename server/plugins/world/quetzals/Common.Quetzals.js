@@ -350,7 +350,7 @@ function box(player, text) {
   const chain = new DialogueChainBuilder();
   chain.add(new StatementDialogue(0, text));
   chain.add(new EndDialogue(1));
-  player.getDialogueManager().startDialogues(chain);
+  player.getDialogueManager().startDialogues(chain, {});
 }
 
 function message(key, values = {}) {

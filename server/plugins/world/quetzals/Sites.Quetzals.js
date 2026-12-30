@@ -10,6 +10,7 @@
  * Without the materials: the mesbox rsprox 238/1205 captured. Before the quest, and once built:
  * the transcript's lines.
  */
+const Replies = require("./Replies.Quetzals");
 const Boarding = require("./Boarding.Quetzals");
 const Common = require("./Common.Quetzals");
 
@@ -56,17 +57,23 @@ function appearance(player) {
   return Math.max(1, Common.varbit(player, Common.BASE_APPEARANCE));
 }
 
+function message(player, key) {
+  Replies.retire({ player });
+  Common.box(player, Common.message(key));
+  Replies.watch(player);
+}
+
 function build(event) {
   const { player } = event;
   const site = siteOf(event);
   if (!site || site.autoUnlocked || building.has(player) || player.isLeavingWorld?.() || player.getMovementQueue().isMovementBlocked?.()) return true;
   if (!Common.questComplete(player, TWILIGHTS_PROMISE)) {
-    Common.box(player, Common.message("buildNotReady"));
+    message(player, "buildNotReady");
     return true;
   }
   if (Common.siteBuilt(player, site)) return true;
   if (!hasMaterials(player)) {
-    Common.box(player, Common.message("buildNeeds"));
+    message(player, "buildNeeds");
     return true;
   }
   // An equal replacement in the same slot is not the material offered at Build.
@@ -107,7 +114,7 @@ function finish(player, site, selected) {
   Common.api.emitCustomEvent("quetzals:site-built", { player, site: site.name, all });
   const varbit = Common.SITE_VARBITS[site.id];
   if (varbit) Common.setVarbits(player, { [varbit]: appearance(player) });
-  Common.box(player, Common.message("built"));
+  message(player, "built");
 }
 
 function attach(api) {

@@ -712,3 +712,114 @@ test("Last-destination flies to the Hunter Guild without rewriting the destinati
   assert.deepEqual(ticksOf(f, encodeVarbit(9950, 4)), []);
   assert.equal(f.calls.filter(c => c.name === "sendVarbit" && c.args[0] === 9950).length, 1);
 });
+
+const CHAT = (162 << 16) | 568;
+async function question(t, group, beforeTalk) {
+  const f = h.actor(t, { at: [3281, 3412, 0], items: [995], done: ["children_of_the_sun"] });
+  f.s = f.player.getPacketSender();
+  f.s.sendVarbit(Common.varbitId("vmq2_first_travel"), 4);
+  f.s.sendVarbit(Common.varbitId("varlamore_visited"), 1);
+  if (group === 229) {
+    Sites.build({ player: f.player, objectId: h.core.CacheDefinitions.getLocId("quetzal_landing_site_camtorum") });
+  } else {
+    beforeTalk?.(f);
+    await h.talk(f, h.spawn(f, 13370, [3281, 3413, 0]));
+    if (group !== 231) await h.continueLine(f);
+    if (group === 217) await h.choose(f, "Yes please.");
+  }
+  assert.equal(f.s.getSubInterfaceAt(CHAT)?.groupId, group);
+  f.reply = () => ({ type: "dialogue_continue", widgetId: (group << 16) | (group === 219 ? 1 : group === 229 ? 4 : 5),
+    childIndex: group === 219 ? 1 : -1 });
+  return f;
+}
+
+for (const native of [true, false]) {
+  function present(player, answer) {
+    if (native) {
+      const entry = new h.core.OptionDialogue(0, { executeOption() { answer(); } }, "Yes", "No");
+      player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(entry).add(new h.core.EndDialogue(1)), {});
+    } else {
+      h.core.MultiChatboxPrompt.showPrompt("test", player, "Replacement", ["Yes", () => answer()]);
+    }
+  }
+
+  test("group 219 lets Regulus replace a " + (native ? "native option" : "shared prompt"), async t => {
+    let clickedMount;
+    const f = await question(t, 219, ({ player, s }) => {
+      present(player, () => assert.fail("stale selection"));
+      clickedMount = s.getSubInterfaceAt(CHAT);
+      player.getDialogueManager().reset();
+      s.sendInterfaceRemoval();
+    });
+    const { player, s } = f, mount = s.getSubInterfaceAt(CHAT);
+    assert.equal(clickedMount.groupId, 219);
+    const input = { player, packet: f.reply(), clickedMount, handled: false };
+    h.PM.emitCustomEvent("player:input", input);
+    assert.equal(input.handled, false);
+    assert.equal(h.PM.emitInterfaceActionClick({ player, buttonId: input.packet.widgetId,
+      groupId: 219, action: 1, clickedMount, handled: false }), true);
+    assert.equal(s.getSubInterfaceAt(CHAT), mount);
+    await h.choose(f, "Yes please.");
+    assert.equal(s.getSubInterfaceAt(CHAT)?.groupId, 217);
+  });
+
+  test("group 219 leaves Regulus replies to dispatch before a fresh " + (native ? "OptionDialogue" : "MultiChatboxPrompt"), async t => {
+    const f = await question(t, 219), { player, connection, s } = f;
+    const clickedMount = s.getSubInterfaceAt(CHAT);
+    await connection.dispatch([f.reply()]);
+    player.getDialogueManager().reset();
+    let answers = 0;
+    present(player, () => answers++);
+    const mount = s.getSubInterfaceAt(CHAT);
+    for (const packet of [f.reply(), widget(219, 1, 1)]) {
+      const input = { player, packet, clickedMount, handled: false };
+      h.PM.emitCustomEvent("player:input", input);
+      assert.equal(input.handled, false);
+    }
+    connection.processTurnPackets();
+    assert.equal(answers, 0);
+    assert.equal(s.getSubInterfaceAt(CHAT), mount);
+    await send(f, f.reply());
+    assert.equal(answers, 1);
+  });
+}
+
+for (const group of [219, 229, 231, 217]) {
+  test("retired Quetzal replies leave a fresh native dialogue usable in group " + group, async t => {
+    const f = await question(t, group);
+    const { player, connection, s } = f;
+    await connection.dispatch([f.reply()]);
+    let answers = 0;
+    const entry = group === 219 ? new h.core.OptionDialogue(0, { executeOption() { answers++; } }, "Yes", "No")
+      : group === 229 ? new h.core.StatementDialogue(0, "New message")
+      : group === 231 ? new h.core.NpcDialogue(0, 12884, "New question")
+      : new h.core.PlayerDialogue(0, "New answer");
+    const chain = new h.core.DialogueChainBuilder().add(entry).add(new h.core.EndDialogue(1));
+    player.getDialogueManager().startDialogues(chain, {});
+    const mount = s.getSubInterfaceAt(CHAT);
+    connection.processTurnPackets();
+    h.tick(f);
+    assert.equal(answers, 0);
+    assert.equal(s.getSubInterfaceAt(CHAT), mount);
+    assert.equal(player.getDialogueManager().getCurrent(), entry);
+    await send(f, f.reply());
+    if (group === 219) assert.equal(answers, 1);
+    else assert.notEqual(player.getDialogueManager().getCurrent(), entry);
+  });
+}
+
+test("Regulus replies respect prompts and covering windows but keep occupied Inventory usable", async t => {
+  const { bank, creation, modal, ...rest } = interruptions();
+  for (const [name, cover] of Object.entries({ bank, creation, modal, ...rest, shutdown: stopCalledOff })) {
+    const f = await question(t, 219);
+    await send(f, widget(161, 62, 0));
+    h.tick(f);
+    assert.equal(f.s.getSubInterfaceAt(CHAT)?.groupId, 219);
+    const kept = await cover(f);
+    await send(f, f.reply());
+    h.tick(f);
+    if (typeof kept === "function") assert.ok(kept(), name);
+    assert.notEqual(f.s.getSubInterfaceAt(CHAT)?.groupId, 217, name);
+    assert.notEqual(f.s.getSubInterfaceAt(CHAT)?.groupId, 219, name);
+  }
+});

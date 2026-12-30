@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/God Wars Dungeon generals",
-  "note": "2026-12-27, branch fix/godwars-thrall-style: Reminisce judges a thrall's hit by the hit's own style, so a skeletal or ghostly thrall's shot still in the air as a zombified one attacks fails the task (Wiki, Reminisce). Verified by server/tests/god-wars-combat-achievements.test.cjs. Limits: the late shot is queued by the test; not tried in a client. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/godwars/CombatAchievements.GodWars.js",
-    "server/tests/god-wars-combat-achievements.test.cjs"
-  ]
-}

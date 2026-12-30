@@ -390,7 +390,7 @@ class PlayerSDK {
     // Aboard a boat, what is out on the sea is as far off as it is from the boat.
     const from = here.aboard && here.boat ? [here, here.boat] : [here];
     return list.map((entry) => ({
-      ...entry, distance: Math.min(...from.map((spot) => Math.max(Math.abs(entry.x - spot.x), Math.abs(entry.y - spot.y)))),
+      ...entry, distance: Math.min(...from.map((spot) => Math.max(Math.abs((entry.sea ?? entry).x - spot.x), Math.abs((entry.sea ?? entry).y - spot.y)))),
     })).sort((a, b) => a.distance - b.distance);
   }
 

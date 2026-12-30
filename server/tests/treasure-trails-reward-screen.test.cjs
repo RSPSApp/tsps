@@ -256,6 +256,23 @@ test('casket completion refuses overflow without changing clue, trail or auxilia
   assert.deepEqual(inventoryState(f.inv), before);
 });
 
+test('opening a trails casket plays jingle 193 as the reward interface opens', t => {
+  for (const tier of ["easy", "medium", "hard", "elite", "master"]) {
+    const p = actor(t);
+    const played = [];
+    const sender = p.getPacketSender();
+    const original = sender.sendJingle.bind(sender);
+    sender.sendJingle = (jingle) => { played.push(jingle); return original(jingle); };
+    try {
+      assert.equal(open(p, tier), true, tier);
+    } finally {
+      sender.sendJingle = original;
+    }
+    assert.deepEqual(played, [193], tier + ": jingle 193 exactly once");
+    assert.equal(p.getInterfaceId(), 73, tier);
+  }
+});
+
 test('first casket placement and nonfinal clue progression keep their existing exact slot behavior', t => {
   for (const name of CASKET_TIERS) {
     const first = completionFixture(t, name, { amount: 0 });

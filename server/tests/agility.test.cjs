@@ -344,6 +344,10 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
     groundItems.length = 0;
     const player = createPlayer(3200, 3200, 0, 99, { worn: LAP_GEAR[course.key]?.() ?? [], held: [...(LAP_ITEMS[course.key] ?? [])] });
     answerForm(LAP_FORMS[course.key]);
+    const previousQuestAnswer = hooks.answers["quest:is-complete"];
+    if (course.key === "ape-atoll") hooks.answers["quest:is-complete"] = (request) => {
+      request.complete = request.key === "monkey_madness_ii";
+    };
     const random = Math.random;
     if (LAP_ALWAYS_SUCCEEDS.has(course.key)) Math.random = () => 0;
     MithGrapple.breakChance = 1; // never on Shayzien's course (Wiki)
@@ -353,6 +357,8 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
       Math.random = random;
       MithGrapple.breakChance = 0;
       answerForm(null);
+      if (previousQuestAnswer) hooks.answers["quest:is-complete"] = previousQuestAnswer;
+      else delete hooks.answers["quest:is-complete"];
     }
 
     assert.equal(player.getAttribute("agility.laps")?.[course.key], 1);
@@ -893,6 +899,26 @@ test("Mount Karuulm rocks face the mountain both ways; the climbs up are as capt
       assert.equal(player.state.varbits.get(12393), 0, `${name}: busy clears`);
     }
   }
+});
+
+test("Trollheim hard rocks play the climb sound 2454 (rsprox 3 tick 22), both ways", () => {
+  // rsprox 3 (rev 223): synth 2454 loops=4 on the climb tick, player crossing 2903->2900 at y3680.
+  // The sound step mirrors the Trollheim easy/medium entries (delay 10); rev 223 transcripts do not print delay.
+  for (const [from, landing] of [[[2903, 3680, 0], [2900, 3680, 0]], [[2900, 3680, 0], [2903, 3680, 0]]]) {
+    const player = createPlayer(...from, 99);
+    operate(player, 16524, [2902, 3680, 0]);
+    assert.deepEqual(tileOf(player), landing, `hard rocks land from ${from}`);
+    assert.deepEqual(player.state.soundDetails, [[2454, 4, 10]], `hard rocks from ${from}: climb sound as captured`);
+  }
+});
+
+test("the dense essence mine rocks from below refuse with the slope line (rsprox 1668 t2847)", () => {
+  // Handler-level: the player starts on the recorded approach tile (1752,3854,0), one
+  // step west of the click tile (1753,3854,0) in 1668; the refusal itself moves nobody.
+  const player = createPlayer(1752, 3854, 0, 99);
+  operate(player, 27985, [1751, 3854, 0]);
+  assert.deepEqual(player.state.messages, ["There is absolutely no way that you could climb up a slope like that."]);
+  assert.deepEqual(tileOf(player), [1752, 3854, 0], "the refusal itself does not move the player (no crossing)");
 });
 
 test("native Lizardman Canyon handholds enter and leave both crossings at level 1", () => {
@@ -1443,6 +1469,20 @@ test("Stepping stone (Mort Myre Swamp): the leap line lands on the far shore, bo
     assert.deepEqual(player.state.spam, ["You leap to the shore."], `from ${from}`);
     assert.deepEqual(player.state.messages, player.state.spam, `from ${from}: spam only`);
     assert.deepEqual(player.state.soundDetails, [[2461, 1, 15], [2461, 1, 15]], `from ${from}: synth 2461 on each hop`);
+  }
+});
+
+test("Pillar (Corsair Cove Dungeon): two spot jumps with the gap line on the first, both ways (rsprox 350 ticks 1363-1370)", () => {
+  for (const [from, to] of [[[1981, 8999, 1], [1981, 8994, 1]], [[1981, 8998, 1], [1981, 8994, 1]], [[1981, 8994, 1], [1981, 8998, 1]]]) {
+    const player = createPlayer(...from, 99);
+    const ticks = timeline(player, 31809, [1981, 8996, 1]);
+    assert.deepEqual(tileOf(player), to, `from ${from}`);
+    assert.deepEqual(player.state.spam, ["You cross the gap."], `from ${from}`);
+    assert.deepEqual(player.state.soundDetails, [[2461, 1, 15], [2461, 1, 15]], `from ${from}: synth 2461 on each hop`);
+    const soundTicks = ticks.map((entry, index) => entry.sounds.includes(2461) ? index : -1).filter((index) => index >= 0);
+    const spamTick = ticks.findIndex((entry) => entry.messages.includes("You cross the gap."));
+    assert.equal(spamTick, soundTicks[0], `from ${from}: the line lands with the first jump`);
+    assert.equal(soundTicks[1] - soundTicks[0], 2, `from ${from}: the jumps are two ticks apart`);
   }
 });
 

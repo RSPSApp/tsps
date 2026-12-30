@@ -36,7 +36,7 @@ function folderOf(root, entry, what) {
  */
 function loadAnimation(entry, index, root, CacheDefinitions, encodeContentData) {
   const what = `animation ${entry.id} (${entry.name})`;
-  const files = Files.readFolder(folderOf(root, entry, what));
+  const files = entry.files ?? Files.readFolder(folderOf(root, entry, what));
   const checked = Files.animationFiles(files, what, CacheDefinitions);
   const group = FIRST_FRAME_GROUP + index;
   if (group > LAST_FRAME_GROUP) fail(`too many custom animations (frame groups end at ${LAST_FRAME_GROUP})`);
@@ -46,7 +46,7 @@ function loadAnimation(entry, index, root, CacheDefinitions, encodeContentData) 
 /** One graphic: pointed at its model asset and its animation (custom or cache). */
 function loadGraphic(entry, animations, models, root, CacheDefinitions) {
   const what = `graphic ${entry.id} (${entry.name})`;
-  const spotanim = Files.readFolder(folderOf(root, entry, what)).get("spotanim.dat");
+  const spotanim = (entry.files ?? Files.readFolder(folderOf(root, entry, what))).get("spotanim.dat");
   if (!spotanim) fail(`${what} has no spotanim.dat`);
   let ops = readSpotanim(new Uint8Array(spotanim), what);
   const row = { kind: "spotanim", id: entry.id, name: entry.name };
@@ -78,9 +78,9 @@ function validEntry(entry, kind, seen) {
   seen.names.add(entry.name);
 }
 
-function loadCustomAnimations(core, root = ROOT) {
+function prepareAnimations(core, root = ROOT, bundled = []) {
   const { CacheDefinitions, encodeContentData } = core;
-  const assets = Assets.assetsOf(root);
+  const assets = [...Assets.assetsOf(root), ...bundled];
   const byId = (a, b) => a.id - b.id;
   const animations = assets.filter((asset) => asset.kind === "animation").sort(byId);
   const graphics = assets.filter((asset) => asset.kind === "graphic").sort(byId);
@@ -102,10 +102,10 @@ function loadCustomAnimations(core, root = ROOT) {
     }
   }
   const definition = (row) => ({ id: row.id, name: row.name, data: row.data });
-  CacheDefinitions.registerCustomAnimations(
-    rows.filter((row) => row.kind === "seq").map(definition),
-    rows.filter((row) => row.kind === "spotanim").map(definition));
-  return { rows, animations, graphics };
+  const sequences = rows.filter(row => row.kind === "seq").map(definition);
+  const spotanims = rows.filter(row => row.kind === "spotanim").map(definition);
+  const apply = CacheDefinitions.prepareCustomAnimations(sequences, spotanims);
+  return { apply, next: { rows, animations, graphics } };
 }
 
 /**
@@ -144,24 +144,38 @@ function customAnimationsResource() {
   return content.rows.filter((row) => row.kind !== "frames").map(({ kind, id, name, group }) => ({ kind: kind === "seq" ? "animation" : "graphic", id, name, frameGroup: group, model: kind === "seq" ? undefined : models.get(id) }));
 }
 
-function loadInto(api) {
+function prepareContent(api, bundled) {
   encodeContentData = api.core.encodeContentData;
   // api.root: another server root's assets (tests); the server's own otherwise.
-  content = loadCustomAnimations(api.core, api.root);
-  content.packets = packetsOf(api.core.CacheDefinitions, content.rows);
-  api.log("loaded", { animations: content.animations.length, graphics: content.graphics.length });
+  const { apply, next } = prepareAnimations(api.core, api.root, bundled);
+  next.packets = packetsOf(api.core.CacheDefinitions, next.rows);
+  return () => {
+    apply();
+    content = next;
+  };
+}
+
+function provideAnimations(api, event) {
+  event.prepareAnimations = prepareContent.bind(null, api);
 }
 
 module.exports = {
   name: "CustomAnimations",
   description: "Loads the cache editor's animation and graphic assets as custom animations and graphics, and sends them to players at login.",
   _test: {
-    loadCustomAnimations, readSeq, frameList, readSpotanim, checkFrame, FIRST_FRAME_GROUP,
+    loadCustomAnimations(core, root) {
+      const { apply, next } = prepareAnimations(core, root);
+      apply();
+      return next;
+    },
+    readSeq, frameList, readSpotanim, checkFrame, FIRST_FRAME_GROUP,
     /** The plugin's state and hooks, for tests that register it. */
     content: () => content, sendCustomAnimations,
   },
   register(api) {
-    loadInto(api);
+    prepareContent(api)();
+    api.log("loaded", { animations: content.animations.length, graphics: content.graphics.length });
+    api.onCustomEvent("cache:providers", provideAnimations.bind(null, api));
     api.registerContentEndpoint("custom-animations", customAnimationsResource);
     // The rows every player gets at login, for pages that never log in (the cache editor's previews).
     api.registerContentEndpoint("custom-animations-data", () => ({ rows: [{ kind: "reset" }, ...content.rows] }));

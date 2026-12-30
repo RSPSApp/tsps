@@ -877,6 +877,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player || typeof player.getAttribute !== "function") return null;
+    // Jailed after the quest, Unkar talks from his cell (Transcript:Councillor Unkar,
+    // "after-completing-the-a-kingdom-divided-quest") instead of his Forsaken Tower
+    // post-quest conversation, which the generic fallback played on main. The
+    // jail spawn (11131) resolves to Kubec Unkar (10959) at the completion stage.
+    if (stageOf(player) >= STAGE_COMPLETE && npcId === NpcIdentifiers.KUBEC_UNKAR) {
+      return { page: "Councillor Unkar", variant: "after-completing-the-a-kingdom-divided-quest" };
+    }
     if (MARTIN_STORY_IDS.has(npcId)) return martinVariant(player);
     if (FULLORE_STORY_IDS.has(npcId)) return fulloreVariant(player, npcId);
     if (TOMAS_IDS.has(npcId)) {
@@ -1154,7 +1161,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   /**
    * Resolves the prose conditions this quest owns inside the steps it plays, so
    * the branch the player meets never depends on cross-plugin condition hook
-   * ordering. Asteros' respawn toggles are applied here as well.
+   * ordering.
    */
   const CONDITION_PREDICATES = new Map([
     // Cabin Boy Herbert's "Can you take me somewhere?": "On non-members worlds:" and "On members worlds:".
@@ -1208,8 +1215,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
         if (unknown < 0) continue;
         chosen = run[unknown];
       }
-      if (chosen.id === "pgLfyl") player.setAttribute(RESPAWN_ATTRIBUTE, RESPAWN_KOUREND);
-      if (chosen.id === "1jpzwD") player.setAttribute(RESPAWN_ATTRIBUTE, "");
       out.push(...inlineConditions(player, chosen.steps || []));
     }
     return out;
@@ -1643,6 +1648,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (stage === STAGE_ACCORD && text.includes("Lord Hosidius wants to have a word with you")) {
       player.setAttribute(FULLORE_ACCORD_ATTRIBUTE, 1);
       sendStage(player);
+      return;
+    }
+
+    if (ASTEROS_IDS.has(npcId)) {
+      // The chosen branch changes the respawn point as its confirming line shows, not when the talk opens.
+      if (text === "Very well. From now on, you will respawn at Kourend Castle.") player.setAttribute(RESPAWN_ATTRIBUTE, RESPAWN_KOUREND);
+      if (text === "Very well. From now on, you will respawn in Lumbridge.") player.setAttribute(RESPAWN_ATTRIBUTE, "");
       return;
     }
 
@@ -2628,7 +2640,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function ensureNpc(player, key, definition) {
     const map = tracked(player);
     const existing = map.get(key);
-    if (existing && existing.isDead?.() !== true) return existing;
+    if (existing && existing.isRegistered?.() !== false && existing.isDyingFunction?.() !== true) return existing;
     const npc = api.spawnNpc({ ...definition, owner: player, ownerOnly: true });
     if (npc) {
       map.set(key, npc);
@@ -3410,10 +3422,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
     Scenes.cancel(player);
   }
 
-  function handlePlayerDeath(event) {
-    const { player, itemsLost } = event;
-    if (!player) return;
-    if (itemsLost === false) return;
+  /** A respawn policy (`player:respawn`): taking the death in `onPlayerDeath` would stop the later death hooks. */
+  function handlePlayerRespawn(event) {
+    const { player } = event;
+    // An escape crystal asks too, and it is not a death: the policy of the current respawn choice answers that.
+    if (!player || event.handled || event.escape) return;
     if (respawnPoint(player) !== RESPAWN_KOUREND) return;
     event.handled = true;
     player.moveTo(new Location(KOUREND_CASTLE_RESPAWN.x, KOUREND_CASTLE_RESPAWN.y, KOUREND_CASTLE_RESPAWN.z));
@@ -3828,7 +3841,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onPlayerDeath(handlePlayerDeath);
+  api.onCustomEvent("player:respawn", handlePlayerRespawn);
   api.onZoneEnter(HUGHES_HOUSE_ZONE, handleZoneEnter);
   api.onZoneEnter(FORTHOS_ZONE, handleZoneEnter);
   api.onZoneEnter(SETTLEMENT_ZONE, handleZoneEnter);

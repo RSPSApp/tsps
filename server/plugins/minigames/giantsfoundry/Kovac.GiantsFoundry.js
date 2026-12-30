@@ -47,6 +47,7 @@ const COMMISSION_STARTED = "commissionStarted";
 const TUTORIAL = "tutorial";
 const FIELD = { SWORDS: "swordsMade", BEST: "best" };
 const JINGLE_HAND_IN = 293;
+const FINISHED_SWORD_JINGLE_LENGTH_MS = 5000; // rsprox.com a8ee79f581054a2ea9b9326e10e70dcf t3299
 const RUINED_REWARD = { xp: 30, coins: 60 };
 const RUN_ENERGY_BACK = 50;
 const MAX_COMPLETION = 1000;
@@ -183,7 +184,7 @@ function handOver(player) {
   Shared.addXp(player, "SMITHING", xp);
   player.setRunEnergy(Math.min(100, player.getRunEnergy() + RUN_ENERGY_BACK));
   player.getPacketSender().sendRunStatus?.();
-  player.getPacketSender().sendJingle(JINGLE_HAND_IN, 0);
+  player.getPacketSender().sendJingle(JINGLE_HAND_IN, ruined ? 0 : FINISHED_SWORD_JINGLE_LENGTH_MS);
   const swords = (Number(Shared.field(player, FIELD.SWORDS, 0)) || 0) + 1;
   Shared.setField(player, FIELD.SWORDS, swords);
   const sword = { quality, ms };

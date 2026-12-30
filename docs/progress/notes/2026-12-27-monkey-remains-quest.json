@@ -1,8 +1,0 @@
-{
-  "item": "Economy, trading & banking/Item drops",
-  "note": "2026-12-27, branch fix/monkey-quest-drops: Karamjan monkeys leave their bones until the killer has started Tai Bwo Wannai Trio and their corpse from then on (bones only on a free-to-play world), instead of both on every kill (Wiki: Monkey corpse; recordings 241/911547, 243/970559, 243/970714). Verified by server/tests/npc-drops-main-pool.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/NpcDrops.plugin.js",
-    "server/tests/npc-drops-main-pool.test.cjs"
-  ]
-}

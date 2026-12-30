@@ -98,7 +98,8 @@ function fakePlayer({ at = [2808, 3354], firemaking = 99, boosted = firemaking, 
       sendInterface: (id) => { player.interface = id; (player.opens ??= []).push(['interface', id]); },
       sendInterfaceScript: (id, args) => { (player.opens ??= []).push(['script', id, args]); },
       sendVarbit: (id, v) => { player.varbits[id] = v; },
-      sendSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(`fade:${postScripts?.[0]?.args?.[3]}`),
+      sendSubInterface() {},
+      mountSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(`fade:${postScripts?.[0]?.args?.[3]}`),
       closeSubInterface: () => player.fades.push('closed'),
       getSubInterfaceAt: () => player.fades.length,
       closeSubInterfaceMount: () => player.fades.push('closed'),
@@ -710,6 +711,45 @@ test('a screen change clears the 220 cells row by row, puts every angle back, th
 
 // The Grand Tree's waterfalls (zep_waterfall) animate with the cache's angle: live sends them none.
 const WATERFALL = 5157;
+
+test('passenger flight sends the recorded jingle duration in milliseconds', (t) => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { encodePlayJingle } = require('../dist/net/protocol/ClientProtocol');
+  const player = new Player(null);
+  const packets = [];
+  player.getSession = () => ({
+    sendClientPacket(packet) { packets.push(Buffer.from(packet)); return true; },
+    write() { return true; },
+  });
+  player.setLocation(loc(2808, 3354));
+  player.setRegistered(true);
+  t.after(() => {
+    Travel.landEveryone();
+    tick(8);
+    player.setRegistered(false);
+    core.TaskManager.cancelTasks(player);
+    assert.equal(Travel.flying(player), false);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(tasks.length, 0);
+  });
+  player.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 20, false);
+  player.getInventory().add(new core.Item(Common.ids.objs.logs, 1), false);
+  assert.equal(Travel.openMap(player, station('entrana')), true);
+  const childId = [...Common.ids.buttons].find(([, entry]) => entry.key === 'taverley')[0];
+  Travel.chooseDestination({ player, groupId: Common.ids.map, childId, handled: false });
+  assert.equal(Travel.flying(player), true);
+  assert.equal(player.getInventory().getAmount(Common.ids.objs.logs), 0);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+  const jingles = packets.filter(packet => packet[0] === encodePlayJingle(0)[0]);
+  assert.equal(jingles.length, 1);
+  assert.equal(jingles[0].readUInt16BE(1), 118);
+  const lengthMs = (jingles[0][3] << 16) | (jingles[0][5] << 8) | jingles[0][4];
+  assert.equal(lengthMs, 12230);
+  tick(8);
+  assert.deepEqual(xy(player.getLocation()), station('taverley').land);
+  assert.equal(Travel.flying(player), false);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+});
 
 test("every route draws the balloon controls' own models, and each animated one has its captured angle", () => {
   const { routes, angles } = Controls.data();

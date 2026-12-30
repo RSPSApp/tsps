@@ -17,7 +17,19 @@ The quest follows `AnotherSliceOfHAM.bin`, an rsprox recording of a whole live r
 did not do. It was played from a fresh account to completion over the agent MCP, part by part; no rendered
 client was used, so the cameras, fades and overlays are checked as packets and positions, not by eye.
 
-## The recording
+## The recordings
+
+Two public recordings on rsprox.com play the whole quest and a third all but its end, revision 243, normal worlds. Code and tests
+cite them with "t" and a tick. They agree with each other and, except where noted below, with the private one.
+
+| Recording | Date | World | The quest |
+| --- | --- | --- | --- |
+| [70d75f90624e4db28046ffbd5c264556](https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=483&to=683#t502) | 2026-12-15 | 625 | t483-2113 |
+| [f46dc50168b44648b4c41aea7090c7d0](https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=400&to=600#t427) | 2026-12-15 | 531 | t400-2181 |
+| [feb24aa0a0934000981703d1363a167c](https://rsprox.com/recordings/feb24aa0a0934000981703d1363a167c/?from=4065&to=4265#t4119) | 2026-12-22 | 352 | t4065-6879: the start to the tunnel, left four times by its ladder |
+
+After every new map live waits for the client's `map_build_complete` before the scene goes on, one tick after it: two to seven
+ticks after the map in these recordings, by the client. Five ticks (`MAP_TICKS`) approximates that wait. The tower line follows its map by four, seven and three ticks respectively (70d t1456, f46 t1451, feb24 t5809).
 
 `AnotherSliceOfHAM.bin`, revision 243.1: a private capture, not on rsprox.net, so it has no
 database id. 600,928 bytes, SHA-256 `7b3ceefd4e0f3bff6c028f606c9eb8d2d84b2beccbad98e7263af428b98f3c25`.
@@ -49,23 +61,58 @@ one tile north of it, and the code follows the recording.
 - **Village, tunnel, railway and station** are copies of their maps owned by the player. A stage-6 player who
   walks into the village is in the fight.
 - **Snipers:** an arrow drives the player back out of the open ground; on the tower both shoot every 10
-  ticks, and the crates block their shots.
-- **Tunnel:** the first guard runs for two more, who walk the corridor, look up the passage and go back.
-  The side room and the crates hide the player. A sergeant left behind is attacked, one who comes along
-  keeps the last guard busy. A guard who sees the player throws them out to 3170,3173.
-- **Sigmund** prays against whatever style is used and takes no damage until the ancient mace's special
-  lands. Untying Zanik before he is beaten costs 10 Hitpoints (Wiki). His defeat is stage 10; untying her
-  then plays the escape and the station's opening.
+  ticks from the tick after the player comes up, the shots land three ticks later, and the crates block them.
+- **Tunnel:** the first guard runs back to his post (19 ticks), calls, and comes with a second one, whatever the
+  player does; they walk the corridor, look up the passage and go back. A third comes once the player is
+  along the corridor. The side room and the crates hide the player. A sergeant left behind is attacked, one who
+  comes along keeps the last guard busy. A guard who sees the player throws them out to 3170,3173.
+- **Sigmund** prays against whatever style is used, on the swing itself, and takes no damage until the ancient
+  mace's special lands. Neither strikes while his line about that is up. Untying Zanik before he is beaten costs
+  10 Hitpoints (Wiki). His defeat is stage 10; untying her then plays the escape and the station's opening.
+- **Talks and scenes** end for a player who is moved away, teleports, dies or logs out, or who gets another box,
+  menu or window; nothing more comes of them, and the view, the controls and the tabs come back.
 
 ## Ours, not recorded
 
 - How long returning guards rest between rounds, and the sergeants' steps between the recorded ones.
-- Climbing back up from the tracks leads to the swamp caves, and Sigmund's speech is heard once.
-- With a full bag the mace lies on the ground at the village exit.
+- Climbing back up from the tracks takes no fade, as from the tunnel (t6464 of feb24aa0), and leads to the swamp caves, and Sigmund's speech is heard once.
+- With a full bag the mace lies on the ground at the village exit, and Oldak's Dorgesh-kaan sphere at the player's feet.
+- The two post-quest visibility flags are cleared while Land of the Goblins is under way.
+- What ends a talk or a scene, and what is then given back; a mace in the bank, a grave or on the ground is not lost.
+- A player who leaves the specimen table while brushing has the find uncleaned.
+- Joining guards roll once on another guard's swing (five shouts in eight approaches, an inferred rate), and Zanik loses up to 6 a blow to
+  Sigmund in the village (0 to 6 recorded).
+- A sergeant's and a guard's shuffle to the tile beside each other as they start to fight is left out.
 
 ## Findings
 
 Newest first.
+
+- **fixed** (2026-12-26, against the two public recordings) The start's stage and message, the ten ticks of brushing, Zanik's
+  joining, Oldak's sphere and trip, the talks' heads, the ordering of scene transitions, the snipers' shots and sounds, the patrol that
+  hung on the player's steps, the show fights, the sergeants' order, Sigmund's sounds, prayers and pause, the opening's music.
+- **fixed** (2026-12-26) Talks went on for a player who had been moved away, a scene cut short in the dark left the view dark,
+  and the tunnel's ladder up, which takes no fade on live, never brought it back.
+- **fixed** (2026-12-26) Sampled interruptions at selected lines, map waits and timed actions (`another-slice-of-ham-exits-*.test.cjs`). A click
+  between a move out of a scene and the next tick let the scene take the player back; an opening whose chat something else had
+  taken completed the quest; and some talks' ends closed every window, not their own box.
+- **fixed** (2026-12-26) `dorgesh_zanik_in_city` (3980) and `lotg_grubfoot_at_entrance` (13600) were never set, so the Zanik of
+  2744,5353 was seen by nobody. The spawn list has no Grubfoot 2303 by the mine, so 13600 shows no NPC there.
+- Fighting Zanik and Sigmund face one another from the first swing and clear both targets on the throw.
+  Two ticks later Zanik (5140) blocks with animation 6008 as overlay 173 and sound 3578 play
+  (70d t1554/1568/1570, f46 t1583/1599/1601, feb24 t5901/5917/5919).
+- The village sets camera varbits 4606/18141 and sound varps 5588/5589, then runs draw-distance script 6021 on entry
+  and restoration (70d t1270/1472/1553/1638, f46 t1256/1474/1582/1672, feb24 t5606/5816/5900/5998). Other scenes omit these overrides.
+  After the kidnapping the camera and controls return together. Map transfer to release took four, five and two ticks respectively
+  (t1634, t1667, t5996 to the releases above). We approximate this with five ticks. An uninterrupted return repeats the script two
+  ticks later (t1640/1674/6000). We omit the extra camera resets on that repeat.
+- A forced step starting in a quest copy is cancelled on relocation, including its last tick. Losing the conversation behind
+  the building resumes the ambush under cover, so the arrow reaction cannot take over another dialogue or bank. These are
+  local recovery choices (no public recording). Ordinary combat can still close a window.
+- **open** No `hidelocops` (70d t1270), busy 12393 (feb24 t4245/4275) or follower varp 448. Varp 447 clears before live's t1440.
+  Script 4871 is absent at start and completion. Both jingles lack silence 147 (70d t2080/2104, f46 t2142/2170).
+  Completion also omits scripts 917 and 5931 and varp 456 going from 0 to -50 and back.
+- The female scribe variant retains Zanik 5147 with default animation 589. Only the male wording has recorded animation 568.
 
 - **fixed** The whole second half was substituted: Zanik did not follow, the village attack, kidnapping,
   tunnel and railway had no scenes of their own, and Oldak stood at 2704,5366 instead of 2704,5364. Rewritten

@@ -142,9 +142,20 @@ module.exports = function registerCooksAssistantQuest(api) {
     player.getSkillManager().addExperiences(Skill.COOKING, 300);
   }
 
+  /** Recipe for Disaster's completion stage (its STAGE_COMPLETE): after the feast the Cook's
+   *  after-RfD talk replaces this one, and the RfD selector (registered later) picks it. */
+  const RFD_STAGE_COMPLETE = 5;
+
+  function recipeForDisasterComplete(player) {
+    const request = { player, key: "recipe_for_disaster", stage: null };
+    api.emitCustomEvent("quest:get-stage", request);
+    return Number(request.stage) >= RFD_STAGE_COMPLETE;
+  }
+
   /** Which transcript variant the Cook plays, by quest stage. */
   function selectVariant({ npcId, player }) {
     if (npcId !== COOK_NPC_ID) return null;
+    if (recipeForDisasterComplete(player)) return null;
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-cook-s-assistant";
     if (stage >= STAGE_STARTED) return "talking-to-the-cook-again";
@@ -154,6 +165,7 @@ module.exports = function registerCooksAssistantQuest(api) {
   /** Answer the Cook transcript's prose conditions. */
   function answerCondition({ npcId, player, text }) {
     if (npcId !== COOK_NPC_ID) return null;
+    if (recipeForDisasterComplete(player)) return null; // RFD answers the after-feast menu
     const value = String(text).toLowerCase();
     const inventory = player.getInventory();
     const has = (itemId) => inventory.getAmount(itemId) > 0;

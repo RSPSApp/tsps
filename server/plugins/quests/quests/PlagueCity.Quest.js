@@ -68,6 +68,10 @@ module.exports = function registerPlagueCityQuest(api) {
   /** Alrena while she mixes the paste (alrena_gasmask_mix) and holds the mask (alrena_gasmask_mask). */
   const ALRENA_MIXING_NPC_ID = 4251;
   const ALRENA_MASK_NPC_ID = 4250;
+  /** Ardougne knight tabard (worn on the body), and the debt when her hand-over found no room. */
+  const TABARD_ITEM_ID = 23791;
+  const TABARD_OWED_ATTRIBUTE = "plague-city:alrena-tabard-owed";
+  const TABARD_GIVE_STEP_ID = "PavH7o"; // "Alrena gives you a Knight of Ardougne tabard."
   const ALRENA_LOOK_TICKS = 4; // each of the two, b5689ba0 t945-949 and t950-954
   /** Bravek gulping the cure (bravek_hangover_cure_anim). */
   const BRAVEK_DRINKING_NPC_ID = 4253;
@@ -266,6 +270,26 @@ module.exports = function registerPlagueCityQuest(api) {
   const hasCure = (player) => held(player, HANGOVER_CURE_ITEM_ID) || bottomlessCure(player);
   const wearingGasMask = (player) =>
     player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() === GAS_MASK_ITEM_ID;
+  /** A tabard carried, worn or banked is a tabard possessed (her option's condition). */
+  const hasTabard = (player) => {
+    if (held(player, TABARD_ITEM_ID)) return true;
+    if (player.getEquipment().get(Equipment.BODY_SLOT)?.getId?.() === TABARD_ITEM_ID) return true;
+    const banks = player.getBanks?.() ?? (player.getBank ? [player.getBank()] : []);
+    return banks.filter(Boolean).some((bank) => bank.getAmount(TABARD_ITEM_ID) > 0);
+  };
+  /** Alrena's offered tabard: into the pack now, or owed and handed over at a later talk with room. */
+  function giveTabard(player) {
+    if (hasTabard(player)) {
+      player.setAttribute(TABARD_OWED_ATTRIBUTE, false);
+      return;
+    }
+    if (player.getInventory().getFreeSlots() > 0) {
+      player.getInventory().adds(TABARD_ITEM_ID, 1);
+      player.setAttribute(TABARD_OWED_ATTRIBUTE, false);
+    } else {
+      player.setAttribute(TABARD_OWED_ATTRIBUTE, true);
+    }
+  }
   const at = (location, x, y, z = 0) =>
     (location?.getX?.() ?? location?.x) === x && (location?.getY?.() ?? location?.y) === y
     && (location?.getZ?.() ?? location?.z ?? 0) === z;
@@ -414,7 +438,23 @@ module.exports = function registerPlagueCityQuest(api) {
     return START_VARIANT;
   }
 
+  /** Another quest's completion, asked through the quest runtime (the SheepHerder pattern). */
+  function otherQuestComplete(player, key) {
+    const request = { player, key };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+
   function alrenaVariant(stage, player) {
+    // Her own page moves on past this quest: after Mourning's End Part II Elena is taken again,
+    // and after Song of the Elves she thanks the player outright.
+    if (otherQuestComplete(player, "song_of_the_elves")) {
+      if (player.getAttribute(TABARD_OWED_ATTRIBUTE)) giveTabard(player);
+      return { page: "Alrena", variant: "standard-dialogue-after-song-of-the-elves" };
+    }
+    if (otherQuestComplete(player, "mournings_end_part_ii")) {
+      return { page: "Alrena", variant: "standard-dialogue-after-mourning-s-end-part-ii" };
+    }
     if (stage < STAGE_FIND_DWELLBERRIES) return null;
     if (stage >= STAGE_FREED_ELENA) return "after-freeing-elena-talking-to-alrena-after-freeing-elena";
     if (stage >= STAGE_SHOWN_PICTURE) return "entering-west-ardougne-talking-to-alrena-after-jethick-asks-for-elena-s-picture";
@@ -542,6 +582,7 @@ module.exports = function registerPlagueCityQuest(api) {
     if (![ALRENA_NPC_IDS, JETHICK_NPC_IDS, CLERK_NPC_IDS, BRAVEK_NPC_IDS, ELENA_NPC_IDS].some(ids => ids.has(npcId)) && ![EDMOND_NPC_ID, TED_REHNISON_NPC_ID, MARTHA_REHNISON_NPC_ID, MILLI_REHNISON_NPC_ID].includes(npcId)) return null;
     const value = String(text).toLowerCase();
     const inventory = player.getInventory();
+    if (value.includes("doesn't have a tabard")) return !hasTabard(player);
     if (value.includes("already has the gas mask")) return held(player, GAS_MASK_ITEM_ID) || wearingGasMask(player);
     if (value.includes("does not have the gas mask") || value.includes("does not have a gas mask")) {
       return !held(player, GAS_MASK_ITEM_ID) && !wearingGasMask(player);
@@ -617,6 +658,7 @@ module.exports = function registerPlagueCityQuest(api) {
       if (["JytUi6", "GOZhMg"].includes(stepId) && !held(player, DWELLBERRIES_ITEM_ID)) return void endAction(event);
       if (stepId === "GOZhMg" && stage === STAGE_FIND_DWELLBERRIES) transform(event.npc, ALRENA_MIXING_NPC_ID, ALRENA_LOOK_TICKS);
       if (stepId === "jG6mG3" && stage >= STAGE_GAS_MASK && !held(player, GAS_MASK_ITEM_ID) && !wearingGasMask(player) && inventory.getFreeSlots() > 0) inventory.adds(GAS_MASK_ITEM_ID, 1);
+      if (stepId === TABARD_GIVE_STEP_ID) giveTabard(player);
     }
     if (npcId === EDMOND_NPC_ID && stepId === PULL_GRILL_ACTION_ID && stage === STAGE_ROPE_TIED) {
       event.handled = true;
@@ -1519,6 +1561,7 @@ module.exports = function registerPlagueCityQuest(api) {
     onReward: grantReward,
   });
 
+  api.persistAttribute(TABARD_OWED_ATTRIBUTE, false);
   api.persistAttribute(GRILL_CHECKED_ATTRIBUTE, false);
   api.persistAttribute(KEY_ASKED_ATTRIBUTE, false);
   api.persistAttribute(CURE_GIVEN_ATTRIBUTE, false);

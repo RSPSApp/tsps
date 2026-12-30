@@ -1,8 +1,0 @@
-{
-  "item": "Economy, trading & banking/Shops",
-  "note": "2026-12-28, branch fix/diango-painted-equipment: Diango's Toy Store stocks 30 painted shortswords, kiteshields and shortbows at 45 coins each, between the Disk of Returning and the oculus orb, as the Wiki lists since 11 November 2026 and rsprox 243/975843 t340 shows. shops.json is rebuilt with import-osrs-shops.mjs from the matching osrsreboxed-db change. Verified by server/tests/shop-pricing.test.cjs. Not tried in a live client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/data/definitions/shops.json",
-    "server/tests/shop-pricing.test.cjs"
-  ]
-}

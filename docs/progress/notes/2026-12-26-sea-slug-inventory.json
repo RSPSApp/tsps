@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Sea Slug",
-  "note": "2026-12-26, branch fix/sea-slug-stick-torch-slots. Broken glass dries the selected damp sticks in place and Rub-together lights the torch in its own slot. Normal world revision 243 https://rsprox.com/recordings/82ae8a2e56814a0a9da1d437506f487b/?from=658&to=695#t687 shows slot 12 at tick 687 and slot 10 at 658 and 693. Verified by server/tests/sea-slug-inventory.test.cjs. Earlier gaps, spare sticks and reverse order tested locally. Multiple torches and live clients unverified. All four task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/quests/SeaSlug.Quest.js", "server/tests/sea-slug-inventory.test.cjs"]
-}

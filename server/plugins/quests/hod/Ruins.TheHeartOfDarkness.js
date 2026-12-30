@@ -93,6 +93,7 @@ module.exports = function ruins(shared) {
   function enter(player) {
     if (stage(player) < S.BELOW || stage(player) >= S.BANISHED) return;
     player.moveTo(new Location(1693, 9633, 2));
+    if (stage(player) === S.MINED) { naguaScene(player); return; }
     openRuins(player);
     if (stage(player) === S.BELOW) {
       advance(player, S.RUINS);
@@ -158,7 +159,8 @@ module.exports = function ruins(shared) {
   function barrel({ player, objectId, definition }) {
     if ((objectId ?? definition?.id) !== BARREL || stage(player) < S.RUINS) return false;
     if (held(player, PICKAXE)) { box(player, 'You search the barrel, but find nothing of interest.'); return true; }
-    if (player.getInventory().getFreeSlots() < 1) { player.sendMessage('You need some free inventory space.'); return true; }
+    // RSProx 1140 t7074: a full pack gets the refusal mesbox, where ours sent a plain message.
+    if (player.getInventory().getFreeSlots() < 1) { box(player, "You don't have enough room to take a pickaxe."); return true; }
     player.getInventory().adds(PICKAXE, 1); box(player, 'You take a pickaxe from the barrel.', [PICKAXE]); return true;
   }
 

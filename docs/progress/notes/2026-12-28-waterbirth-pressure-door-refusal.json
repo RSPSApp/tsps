@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Dagannoth Kings",
-  "note": "2026-12-28, fix/waterbirth-pressure-door-refusal: on the Waterbirth Island Dungeon route to the kings, Open on a pressure-pad door from the west without both pads held now answers \"You cannot see a way to open this door...\" as a game message, and the door stays shut. Before, it said nothing, and the plugin's header marked this as unsourced (\"no capture tries it\"). Sources: rsprox 1768 (rev 227, Leagues V world 367) tick 1889-1892, alone on the middle door's south pad, and rsprox 91 tick 6981. No normal-world recording of the refusal exists. Verification: see PR.",
-  "implementedIn": [
-    "server/plugins/areas/WaterbirthPressureDoors.plugin.js",
-    "server/tests/waterbirth-pressure-doors.test.cjs"
-  ]
-}

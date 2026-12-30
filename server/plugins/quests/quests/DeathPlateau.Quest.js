@@ -121,7 +121,7 @@ module.exports = function registerDeathPlateauQuest(api) {
   const READ_IOU_STEP_ID = "abx6jE";
   const GIVE_DENULTH_MAP_STEP_ID = "sdE5c5";
   const GIVE_DENULTH_COMBINATION_STEP_ID = "liaDgz";
-  const GIVE_ALE_STEP_IDS = new Set(["_ELP6x", "7gOtrA"]);
+  const GIVE_ALE_STEP_IDS = new Set(["_ELP6x", "7gOtrA", "apqfHp"]); // apqfHp: the after-quest drink
   const GIVE_BLURBERRY_STEP_ID = "VZS4Rq";
   const GIVE_CERTIFICATE_STEP_ID = "jmuuX8";
 
@@ -377,6 +377,10 @@ module.exports = function registerDeathPlateauQuest(api) {
       return "finding-the-combination-talking-to-eohric";
     }
     if (npcId === HAROLD_NPC_ID) {
+      // After the quest Harold is just the Burthorpe inn's dice player: buy him his ale and he burps.
+      if (quest.isComplete(player)) {
+        return { page: "Harold", variant: "standard-dialogue-after-death-plateau" };
+      }
       if (stage >= STAGE_ALE && stage < STAGE_COMBINATION && !held(player, IOU_ITEM_ID) && !hasCombination(player) && player.getAttribute(GAMBLE_IOU_ATTRIBUTE) === true) {
         gambles.set(player, { phase: "outro", won: true, outOfMoney: true, drunk: player.getAttribute(DRUNK_ATTRIBUTE) === true });
         return GAMBLE_FINISH_VARIANT;
@@ -395,6 +399,13 @@ module.exports = function registerDeathPlateauQuest(api) {
       return "finding-the-combination-talking-to-harold";
     }
     if (npcId === SABA_NPC_ID) {
+      // Once Death Plateau is done Saba asks after the trolls; once Troll Stronghold has begun, he berates the player instead.
+      if (quest.isComplete(player)) {
+        const trollStronghold = getRegisteredQuests().find((entry) => entry.key === "troll_stronghold");
+        return trollStronghold?.isStarted(player)
+          ? { page: "Saba", variant: "standard-dialogue-after-starting-troll-stronghold" }
+          : { page: "Saba", variant: "standard-dialogue-after-death-plateau" };
+      }
       if (stage === STAGE_ROOM) quest.setStage(player, STAGE_SABA);
       if (stage >= STAGE_SABA) return "new-route-up-death-plateau-talking-to-saba-after-getting-the-map";
       if (stage >= STAGE_ROOM) return "new-route-up-death-plateau-talking-to-saba";
@@ -431,6 +442,27 @@ module.exports = function registerDeathPlateauQuest(api) {
     if (ARCHER_NPC_IDS.has(npcId)) {
       return "finding-the-combination-talking-to-archer-upstairs-in-the-equipment-room";
     }
+    // After the quest Breoca and Ceolburg give their relieved random talks instead of the troll-panic set
+    // (Transcript:Breoca / Transcript:Ceolburg, "standard-dialogue-after-completing-death-plateau").
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.BREOCA) {
+      return { page: "Breoca", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.CEOLBURG) {
+      return { page: "Ceolburg", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    // The other Burthorpe townsfolk have the same relieved random set after the quest.
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.HILD_2) {
+      return { page: "Hild", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.HYGD) {
+      return { page: "Hygd", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.OCGA) {
+      return { page: "Ocga", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.PENDA) {
+      return { page: "Penda", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
     return null;
   }
 
@@ -458,7 +490,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     }
     if (value === "if harold is drunk:") return player.getAttribute(DRUNK_ATTRIBUTE) === true;
     if (value === "if harold is not drunk:") return player.getAttribute(DRUNK_ATTRIBUTE) !== true;
-    if (value.includes("does not have an asgarnian ale")) return !has(ASGARNIAN_ALE_ITEM_ID);
+    if (value.includes("does not have an asgarnian ale") || value.includes("doesn't have an asgarnian ale")) return !has(ASGARNIAN_ALE_ITEM_ID);
     if (value.includes("has an asgarnian ale")) return has(ASGARNIAN_ALE_ITEM_ID);
     if (value.includes("does not have a blurberry special")) return !has(BLURBERRY_SPECIAL_ITEM_ID) && !has(PREMADE_BLURBERRY_ITEM_ID);
     if (value.includes("has not yet read the iou")) return quest.getStage(player) < STAGE_COMBINATION;
@@ -544,7 +576,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     const statement = (chat) => ({ statement: true, chat, also: [] });
     return new Map([
       ["V7kRZ2", statement(false)], ["iNb2x7", statement(false)], ["fFxxw6", statement(false)],
-      ["_ELP6x", box([I.ASGARNIAN_ALE])], ["7gOtrA", box([I.ASGARNIAN_ALE])],
+      ["_ELP6x", box([I.ASGARNIAN_ALE])], ["7gOtrA", box([I.ASGARNIAN_ALE])], ["apqfHp", box([I.ASGARNIAN_ALE])],
       ["VZS4Rq", box([I.BLURBERRY_SPECIAL])],
       ["yRPY5M", box([I.COINS])], ["cDHDvP", box([I.COINS])], ["11H3eu", box([I.COINS])],
       ["3zkB8U", box([I.COINS], false)], ["qkdQJ5", box([I.COINS], false)],

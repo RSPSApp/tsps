@@ -28,11 +28,11 @@ const GAMES = {
     score: (level) => (Math.random() < Math.min(0.95, 0.4 + level / 165) ? 1 : 0),
   },
   DARTBOARD: {
-    game: "darts", throwAnimations: [Ids.seq("snakeboss_blowpipe_attack")], projectile: Ids.spotanim("poh_dart_projectile"), hitSound: 944, landTicks: 2, hitLoc: Ids.loc("poh_dartboard2"),
+    game: "darts", throwAnimations: [Ids.seq("snakeboss_blowpipe_attack")], projectile: Ids.spotanim("poh_dart_projectile"), throwSound: 2696, hitSound: 944, landTicks: 2, hitLoc: Ids.loc("poh_dartboard2"),
     requires: thrownWeapon, score: ringScore,
   },
   ARCHERY_TARGET: {
-    game: "archery", throwAnimations: [Ids.seq("human_bow")], projectile: Ids.spotanim("poh_arrow_projectile"), hitSound: 944, landTicks: 3, hitLoc: Ids.loc("poh_archery_target2"),
+    game: "archery", throwAnimations: [Ids.seq("human_bow")], projectile: Ids.spotanim("poh_arrow_projectile"), throwSound: 2693, hitSound: 944, landTicks: 3, hitLoc: Ids.loc("poh_archery_target2"),
     requires: bowAndArrow, score: ringScore,
   },
 };

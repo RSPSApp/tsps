@@ -18,6 +18,7 @@
  * killing blow: the kill count, fight duration and personal best.
  */
 
+const Banks = require("./Banks.Bosses");
 const Shared = require("./mimic/Shared.Mimic");
 const Lair = require("./mimic/Lair.Mimic");
 const Challenge = require("./mimic/Challenge.Mimic");
@@ -29,7 +30,28 @@ const Dialogue = require("./mimic/Dialogue.Mimic");
 const Reward = require("./mimic/Reward.Mimic");
 const Retrieval = require("./mimic/Retrieval.Mimic");
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+function bossFight(core) {
+  const ids = Shared.ids(core);
+  return {
+    npc: ids.BOSS,
+    restingStyle: "melee",
+    bank: Banks.HOSIDIUS_KITCHEN,
+    lair: Shared.ARENA,
+    // How long a candy flies is up to how far it is thrown: read off the projectile.
+    // Its helpers are left alone: they drop nothing and come back with the next volley.
+    projectiles: { [Shared.CANDY.PINK.projectile]: { area: 0 } },
+    wokenBy: { npcs: [ids.CHALLENGE], option: "Challenge" },
+    oneKill: true,
+    entrance: { object: "Strange casket", item: "Mimic", tile: Shared.WATSON_TILE, options: { private: "Use" }, confirm: "Fight the Mimic" },
+    exit: { object: ids.KEYHOLE, option: "Exit", confirm: "Yes, leave this place." },
+    // The beaten casket holds the reward, outside.
+    prize: { item: "Mimic", option: "Open" },
+  };
+}
+
 module.exports = {
+  bossFight,
   name: "Mimic",
   description: "The Mimic, the elite clue casket boss: the Strange casket dialogue and the fight.",
   members: true,

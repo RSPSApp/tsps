@@ -133,6 +133,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const COMPLETION_JINGLE = 152; // quest_complete_1
 
   const LAZIM_NPC_ID = NpcIdentifiers.LAZIM; // 3580
+  const ARISTARCHUS_NPC_ID = 3569; // the desert librarian by the temple entrance; not one of the quest's own NPCs
   const PENTYN_NPC_ID = NpcIdentifiers.PENTYN; // 3568
   const BONEGUARD_NPC_ID = NpcIdentifiers.BONEGUARD; // 3570 (top floor)
   const BONEGUARD2_NPC_ID = NpcIdentifiers.BONEGUARD_2; // 3577 (wall room)
@@ -1050,6 +1051,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function selectVariant({ npcId, player }) {
+    // Aristarchus gives his history talk only once the temple's story is finished; before that he is researching.
+    if (npcId === ARISTARCHUS_NPC_ID) {
+      return quest.getStage(player) >= STAGE_COMPLETE
+        ? { page: "Aristarchus", variant: "standard-dialogue-after-enakhra-s-lament" }
+        : null;
+    }
     if (!OWNED_NPC_IDS.has(npcId)) return null;
     if (npcId === LAZIM_NPC_ID) return lazimVariant(player);
     if (npcId === PENTYN_NPC_ID) {

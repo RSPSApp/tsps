@@ -109,3 +109,12 @@ revisions 242-243 on [rsprox.com](https://rsprox.com):
 
 The failure lines go through `combat-achievements:failed`, which applies the player's failure
 notification settings.
+
+## Bots
+
+The `barrows` bot script (`server/plugins/bots/bot-scripts/minigames/Barrows.BotScripts.js`, plan `barrows_solo`) runs chest
+after chest through the player SDK. It beats the brothers with the boss fighter's own turn, notes which coffin hides the tunnels
+and goes down there last, takes the shortest way through the doors that show an "Open" option, solves the lock by its models,
+waits for the last brother before it loots, and banks the reward in Burgh de Rott. It does not kill tunnel monsters for reward
+potential. What it knows beforehand is `barrows/Facts.Barrows.js` (`sdk.data.server.bossFight("Barrows")`). Tests:
+`server/tests/barrows-bot.test.cjs`.

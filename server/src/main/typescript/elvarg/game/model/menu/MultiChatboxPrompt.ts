@@ -16,6 +16,7 @@ type PendingMultiChatboxPrompt = {
   title: string;
   options: MultiChatboxPromptOption[];
   expiresAt: number;
+  beforeSelect?: (optionIndex: number) => boolean;
 };
 
 export class MultiChatboxPrompt {
@@ -29,7 +30,8 @@ export class MultiChatboxPrompt {
     pluginName: string,
     player: any,
     title: string,
-    optionCallbackPairs: Array<string | MultiChatboxPromptCallback>
+    optionCallbackPairs: Array<string | MultiChatboxPromptCallback>,
+    beforeSelect?: (optionIndex: number) => boolean
   ): boolean {
     if (
       !player ||
@@ -104,6 +106,7 @@ export class MultiChatboxPrompt {
       pluginName,
       title,
       options,
+      beforeSelect,
       expiresAt: Date.now() + MultiChatboxPrompt.PROMPT_TTL_MS,
     });
 
@@ -171,6 +174,8 @@ export class MultiChatboxPrompt {
     }
 
     MultiChatboxPrompt.pendingPrompts.delete(player);
+    // Let a scoped prompt reject a stale reply before removal can close a newer window.
+    if (pending.beforeSelect && !pending.beforeSelect(optionIndex)) return true;
     const selected = pending.options[optionIndex];
     try {
       player?.getPacketSender?.()?.sendInterfaceRemoval?.();

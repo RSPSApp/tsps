@@ -9,9 +9,10 @@ const House = require("./House.Construction");
 // owner gets "You can't use the tip jar to give yourself gifts." and, on Use, "Your tip jar is
 // empty." or "Your tip jar contains:<br># coins<br># platinum" (the jar's item in the box), then
 // takes it all to the inventory (coins first) or the bank. Setup shows "Donation notifications:
-// Active/Muted" and "Attempt to bank on logout: Enabled/Disabled" and switches them. All of a
-// house's jars share one balance, which stays until taken. The amount prompt, the tip and
-// notification messages and the Setup menu's wording are this server's.
+// Active/Muted" and "Attempt to bank on logout: Enabled/Disabled", and after each toggle the
+// box shows the new state and the "Select an option" menu returns until "No changes" (rsprox
+// 253). All of a house's jars share one balance, which stays until taken. The amount prompt,
+// the tip and notification messages are this server's.
 const COINS = Ids.obj("coins");
 const PLATINUM = Ids.obj("platinum");
 const TIP_JAR_ITEM = Ids.obj("poh_tipjar");
@@ -124,13 +125,16 @@ function setup(event) {
   if (house.owner !== player) return player.sendMessage("Only the owner of the house can set up the tip jar."), true;
   const jar = jarOf(house);
   const state = (on, yes, no) => `<col=${on ? GREEN : RED}>${on ? yes : no}</col>`;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+  // The state box, then "Select an option" (rsprox 253: after each toggle the box shows the
+  // new state and the menu returns, until "No changes").
+  const show = () => player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new StatementDialogue(0, `Donation notifications: ${state(!jar.muted, "Active", "Muted")}<br>Attempt to bank on logout: ${state(jar.bankOnLogout, "Enabled", "Disabled")}`),
-    new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "Tip jar setup",
-      jar.muted ? "Unmute donation notifications" : "Mute donation notifications", () => { jar.muted = !jar.muted; House.saveHouse(house); },
-      jar.bankOnLogout ? "Stop banking tips on logout" : "Bank tips on logout", () => { jar.bankOnLogout = !jar.bankOnLogout; House.saveHouse(house); },
-      "Cancel", () => {}) }),
+    new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "Select an option",
+      jar.muted ? "Unmute donation notifications?" : "Mute donation notifications?", () => { jar.muted = !jar.muted; House.saveHouse(house); show(); },
+      jar.bankOnLogout ? "Disable banking on logout?" : "Enable banking on logout?", () => { jar.bankOnLogout = !jar.bankOnLogout; House.saveHouse(house); show(); },
+      "No changes", () => {}) }),
   ));
+  show();
   return true;
 }
 

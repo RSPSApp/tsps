@@ -214,3 +214,25 @@ pending travel. The regression uses real World processing, including tasks befor
 **Difference from the recording:** ordinary trolley steps are sent as walking updates;
 the recording uses teleport updates. This follow-up restores the recorded crossing/fade
 timing, not that presentation, and does not claim a new whole-quest visual playthrough.
+
+## Accepting the quest (revision 243)
+
+On normal world 550, [tick 626](https://rsprox.com/recordings/d2b57356b1204747934680bfd36a40b1/?from=625&to=627#t626)
+shows the first menu choice and the start update together. On normal world 325, the
+[choice at 518 and update at 519](https://rsprox.com/recordings/7c14bf15a5ec4c39bda004c1607d6323/?from=518&to=520#t519)
+straddle a tick boundary. Both updates give the List, set stage 10, announce the start
+and show the player reply. There is no added delay.
+
+At ticks 626 and 519 live updates recent quests before recent starts and sends
+the dialogue chat line before the List. Here recent starts go first and the
+chat line follows the item. Live then sends quest_highlight_setup (4871, false),
+an open shared difference. The reply here omits reset-background script 2379
+and sends unbroken player text where live inserts a line break after "touch".
+
+The opening conversation ends if the player dies, leaves, is moved or loses
+the chatbox to another activity. A stale Yes cannot start the quest or award the
+List. With a full pack the Queen refuses, and freeing a slot lets the player
+try again. The transcript gives the refusal without specifying a stage. Keeping
+stage 0 and withholding the start message until the List handover are inferred
+safeguards, as is cancellation (no public recording of these cases used here).
+Later conversations and cutscenes are unchanged.

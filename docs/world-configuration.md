@@ -709,6 +709,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `LunarCures` | LunarCures | combat | yes | The Lunar spells Cure Me, Cure Other and Cure Group, which remove poison and weaken venom. (members only) |
 | `MonsterInspect` | Monster Inspect | combat | yes | The Lunar Monster Inspect spell, which opens a monster's stats panel for 30.5 Magic XP. |
 | `MultiHitWeapons` | MultiHitWeapons | combat | yes | Twin-hit weapons such as sulphur blades, tecpatls and Torag's hammers: independent accuracy rolls and two hitsplats on the same tick. |
+| `NpcPoison` | NpcPoison | combat | yes | Ordinary poisonous NPCs start their poison at the starting damage the Wiki lists for them, instead of the same default severity for every monster. |
 | `PlayerHitSounds` | PlayerHitSounds | combat | yes | Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses, and their armour's block sound for a 0. |
 | `PvpStatistics` | PvpStatistics | combat | yes | Tracks PvP kills, deaths, kill streaks and Elo rating, separating player and bot opponents. |
 | `PvpTutorial` | PvpTutorial | combat | yes | Tells the client at login that no PvP tutorial is running, so spells count the player's own runes in instances and on boats. |
@@ -762,6 +763,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GroupStorage` | GroupStorage | interface | yes | Group Ironman's shared group storage at the Group storage chests: 80 spaces (up to 200 with unlocks), one member at a time, Save to keep changes, deposit-only for leavers, members' items fixed on free-to-play worlds. |
 | `Grouping` | Grouping | interface | yes | Player groups of up to five with their own chat-channel, and the Grouping tab's activity chat-channels: ::group to form, invite, accept, promote, kick, leave or disband, kept across logins. A Group Ironman's group takes only Group Ironmen and keeps leavers for seven days. |
 | `HitpointsXpRate` | Hitpoints XP Rate | interface | yes | Tells the client the player's Hitpoints XP rate, so XP drops predict hits correctly. |
+| `Hotkeys` | Hotkeys | interface | yes | Mobile hotkey bar assignments, loadouts and Hotkey Settings varps, saved from the varps the cache scripts write. Customise opens Hotkey Settings; Clear slot, Make active and Clear loadout are still unfinished. |
 | `IgnoreList` | IgnoreList | interface | yes | The ignore list is handled by FriendsChatManager and PlayerRelations. |
 | `ItemsKeptOnDeath` | ItemsKeptOnDeath | interface | yes | Items Kept on Death screen showing what you would keep or lose, with skull, Protect Item, PvP and Wilderness level toggles. |
 | `KillLog` | KillLog | interface | yes | The Boss Kill Log: each boss's kill count and the player's resettable streak, opened from the ring of wealth and the POH adventure log. (members only) |
@@ -845,6 +847,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `CircletOfWater` | CircletOfWater | items | yes | Circlet of water: charged with water runes up to 500,000 charges, uncharge, and stands in for drinks against desert heat. (members only) |
 | `CombinationRunes` | CombinationRunes | items | yes | Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, and sunfire runes as fire runes, spent before plain runes. (members only) |
 | `CosmeticWeapons` | CosmeticWeapons | items | yes | Weapons with an ornament kit, dye or paint fight as their plain weapon does: the same special attack, cost and weapon profile. |
+| `CrabClaw` | CrabClaw | items | yes | Claw weapons cannot be wielded while a crab claw is worn on the hands. (members only) |
 | `CrystalArmour` | CrystalArmour | items | yes | Crystal armour in every colour: boosts crystal bow and Faerdhinen accuracy and damage (melee and powered staves too with the crystal blessing), loses charges when hit, takes shards and reverts to seeds. (members only) |
 | `CrystalBowAndShield` | CrystalBowAndShield | items | yes | Crystal bow and crystal shield charges: Check, one charge per bow shot and per hit the shield takes, crystal shards up to 20,000, and the inactive form when empty. (members only) |
 | `CrystalHalberd` | CrystalHalberd | items | yes | Crystal halberd: starts with 2,500 charges, loses one per hit, takes crystal shards up to 20,000 and goes inactive at zero. (members only) |
@@ -990,6 +993,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SunfireRunes` | SunfireRunes | items | yes | Sunfire runes: a minimum hit of 10% on offensive fire spells cast with them, and 100 of them on a burnt page for a searing page. (members only) |
 | `SurgePotion` | SurgePotion | items | yes | Surge potions restore 25% special attack energy a dose, with a five-minute wait between doses that a house pool, the free-for-all portal, the Fortis Colosseum or a death ends. In a PvP area the energy comes six ticks late. (members only) |
 | `TarnishedItems` | TarnishedItems | items | yes | Lets players polish the tarnished weapons and jewellery from Vampyrium (64 Crafting) into a random item from the Wiki's table, for 200-250 Crafting XP. |
+| `TeaStallDisplayCup` | TeaStallDisplayCup | items | yes | The tea stall's display cup can't be taken; the Tea Seller refuses it with her line. |
 | `TelegrabPlaces` | TelegrabPlaces | items | yes | Telekinetic Grab doesn't work close to the Tower of Life. |
 | `TelegrabRefusals` | TelegrabRefusals | items | yes | Quest items, Karamjan rum and achievement diary rewards can't be taken with Telekinetic Grab. |
 | `TeleportAnchoringScroll` | TeleportAnchoringScroll | items | yes | Read the teleport anchoring scroll to unlock protection from Abyssal demon and Elder Chaos druid player teleports. (members only) |
@@ -1140,14 +1144,17 @@ This table lists bundled plugins that have a description. The world config page 
 | `Hans` | Hans | npcs | yes | Lets Hans in Lumbridge tell players how long they have played, completing the Lumbridge diary task for it. |
 | `Hofuthand` | Hofuthand | npcs | yes | Hofuthand at the Grand Exchange sets one amount of charges for every item the bank charges on withdrawal. |
 | `HoopSnake` | HoopSnake | npcs | yes | Fossil Island's Hoop Snakes: stun one with a blunt attack, pick it up, then roll or release it. (members only) |
+| `Horvik` | Horvik | npcs | yes | Horvik in Varrock takes an air rune and a pestle and mortar (Talk-to) for a corrupted platebody, from his transcript's claim. |
 | `Hydras` | Hydras | npcs | yes | Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds. The superior colossal hydra throws lightning after every five attacks instead, which chases the player and paralyses them. (members only) |
 | `Imps` | Imps | npcs | yes | Imps teleport away in a puff of smoke, when hit and every 30-120 seconds. |
 | `IorwerthMossGiants` | IorwerthMossGiants | npcs | yes | The Iorwerth Dungeon moss giants use melee or magic in melee reach, and only walk in from further away. (members only) |
+| `JonnyTheBeard` | JonnyTheBeard | npcs | yes | Jonny the Beard refuses Talk-to with a game message while Shield of Arrav varp 145 is 3. |
 | `JossikPrayerbooks` | JossikPrayerbooks | npcs | yes | Jossik's prayerbook unlocks and reclaims after Horror from the Deep. (members only) |
 | `Kamil` | Kamil | npcs | yes | Kamil (Desert Treasure I and Nightmare Zone) fights with a sword and an ice spell that freezes the player as he casts it and hits 5, stopping them moving, attacking, eating and teleporting; he teleports beside a player he can't hit. (members only) |
 | `Karim` | Karim | npcs | yes | Karim sells a kebab for one coin through his Talk-to dialogue. |
 | `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
+| `LouieLegs` | LouieLegs | npcs | yes | Louie Legs in Al Kharid takes an acorn and bones (Talk-to) for corrupted platelegs and a corrupted plateskirt together, from his transcript's claim. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Plays the Lumbridge Guide's live dialogue and answers its conditions: first or later greeting, owed experience, and the Amulet of the Eye recovery. |
 | `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence; dust devils and choke devils against Ranged defence. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, unlock Halloween skins and demonic red skin; new accounts see it at creation. |
@@ -1361,6 +1368,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MuseumKudos` | MuseumKudos | world | yes | Varrock Museum Kudos on a free-to-play world, so a handed-in Camdozaal relic is not lost. |
 | `Music` | Music | world | yes | The music tab: track unlocking, jukebox selection, now-playing, the music cape from Olaf the Bard's after-the-Trials talk and air guitar unlock. |
 | `PlayerOnlineTimer` | PlayerOnlineTimer | world | yes | Tracks each player's current session and lifetime online seconds, for other plugins to read through events. |
+| `PluginCache` | PluginCache | world | yes | Registers plugin cache bundles for the world's existing login and sprite delivery. |
 | `PrifddinasBells` | PrifddinasBells | world | yes | Rings the Prifddinas bells, remembering each distinct one. (members only) |
 | `ProceduralRegionStream` | ProceduralRegionStream | world | yes | Developer ::procregion command that generates and streams a procedural town of buildings and streets into a map region for the staff member. |
 | `PumpkinByNumbers` | PumpkinByNumbers | world | yes | The 2024 Halloween event, Pumpkin by numbers: putting right Marika's pumpkin picture south of Falador, running only in its calendar window. |

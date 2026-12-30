@@ -23,10 +23,7 @@ after(() => h.teardown());
 
 const level = (f) => f.player.getPacketSender().getVarbit(LEVEL);
 /** The atmosphere overlay the client is left with. */
-const overlay = (f) => {
-  const shown = f.calls.filter(({ name, args }) => (name === 'sendSubInterface' && args[0] === OVERLAY)).at(-1);
-  return level(f) ? shown?.args[1] : null;
-};
+const overlay = (f) => f.player.getPacketSender().getSubInterfaceAt(OVERLAY)?.groupId ?? null;
 const enter = (f) => { f.player.moveTo(new h.core.Location(3112, 9309, 1)); h.tick(f); };
 const damage = (t, f) => {
   const log = [];
@@ -59,9 +56,11 @@ test('the dark deepens a level a tick, and lifts as the braziers are lit (747147
     assert.equal(f.player.getPacketSender().getVarbit(MINIMAP), 0, `the minimap is back with the first brazier (4972): ${name}`);
   }
   assert.deepEqual(after, [[2, 98], [2, 98], [2, 98], [1, 97], [1, 97], [0, null]]);
-  const last = f.calls.filter(({ name }) => /SubInterface/i.test(name)).length;
+  const sender = f.player.getPacketSender();
+  const opens = t.mock.method(sender, 'mountSubInterface');
+  const closes = t.mock.method(sender, 'closeSubInterface');
   h.ticks(f, 5);
-  assert.equal(f.calls.filter(({ name }) => /SubInterface/i.test(name)).length, last, 'sent only on a change');
+  assert.equal(opens.mock.callCount() + closes.mock.callCount(), 0, 'sent only on a change');
 });
 
 test('a carried light is one level less, until it burns in its brazier (545344de)', async (t) => {

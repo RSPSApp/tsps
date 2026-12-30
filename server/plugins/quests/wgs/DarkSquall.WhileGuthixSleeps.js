@@ -1,5 +1,5 @@
 /** Black Knight Catacombs: Wiki route, cache scenery, Silif's rescue and escort. */
-const {talkMaySetOff}=require('../../world/LastClick');
+const {talkMaySetOff,tileOf}=require('../../world/LastClick');
 const {landing}=require('../../world/Landing');
 const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
 module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
@@ -8,25 +8,29 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  const sender=p=>p.getPacketSender();
  const mendSounds=(p)=>{sender(p).sendSoundEffect(9128,1,83,255);sender(p).sendSoundEffect(9118,1,93,255);sender(p).sendSoundEffect(9136,1,293,255);sender(p).sendSoundEffect(2469,1,315,255);};
  const development=new WeakMap();
+ const developmentDeparture=new WeakMap();
  function ownedActor(p,id){return [...World.getNpcs()].find(n=>n&&n.isRegistered()&&n.getOwner?.()===p&&n.getId()===id)||null;}
 function restoreDevelopment(p){
  const s=development.get(p);development.delete(p);if(!s)return;
+ const staged=developmentDeparture.get(s.startedOn);
+ if(s.fadeIn&&staged?.equals(p.getLocation()))developmentDeparture.set(s.startedOn,tileOf(p));
  if(!s.fadeIn)try{Scenes.closeFade(p)}catch{}
  api.emitCustomEvent('wgs:refresh-castle-group',{player:p});
 }
 /** The development taken over (rsprox 1698 ticks 3822-3910): fade out on "Hang on... did you hear that?", the workshop staging (Akrisae 13544, Thaerisk 13513), camera, fade in; the knock, Hazelmere's entrance and mind-meld, the whisper shots and the exit walks follow from the dialogue lines. */
- function startDevelopment(p){
+ function startDevelopment(p,startedOn){
   if(Scenes.get(p))return;Scenes.fade(p,true);Scenes.controls(p,true,true);
   const scene=Scenes.open(p,'wgs-dark-squall-development',[[2984,2993,3338,3348,0]],{canTeleport:()=>false});
  const akrisae=ownedActor(p,AKRISAE),thaerisk=ownedActor(p,13511);
  for(const n of [akrisae,thaerisk])if(n)api.removeNpc(n);
- const state={scene,akrisae:Scenes.actor(scene,AKRISAE,[2989,3342,0],[2987,3343,0]),thaerisk:Scenes.actor(scene,13511,[2990,3342,0],[2988,3342,0]),hazelmere:null};
+ const state={scene,startedOn,akrisae:Scenes.actor(scene,AKRISAE,[2989,3342,0],[2987,3343,0]),thaerisk:Scenes.actor(scene,13511,[2990,3342,0],[2988,3342,0]),hazelmere:null};
   development.set(p,state);
   Scenes.loc(scene,{id:54059,x:2985,y:3341,type:0,face:2},0);
   Scenes.loc(scene,{id:54059,x:2991,y:3341,type:0,face:0},0);
   Scenes.loc(scene,{id:53282,x:2988,y:3343,type:0,face:1},0);
   Scenes.later(scene,2,()=>{
    p.moveTo(new Location(2987,3343,0));Scenes.face(p,[2989,3343,0]);
+   if(startedOn)developmentDeparture.set(startedOn,tileOf(p));
    if(state.akrisae){state.akrisae.setNpcTransformationId(13544);state.akrisae.moveTo(new Location(2989,3343,0));Scenes.face(state.akrisae,[2987,3343,0]);}
    if(state.thaerisk){state.thaerisk.setNpcTransformationId(13513);state.thaerisk.moveTo(new Location(2990,3342,0));Scenes.face(state.thaerisk,[2988,3342,0]);}
    Scenes.camera(p,[2987,3339,310],[2989,3344,210]);
@@ -43,7 +47,7 @@ function knockShot(p,state){
 }
  function developmentLine(e){
   const {player:p,text}=e,state=development.get(p);
- if(text==='Hang on... did you hear that?'&&stage(p)>=340&&stage(p)<490){startDevelopment(p);return;}
+ if(text==='Hang on... did you hear that?'&&stage(p)>=340&&stage(p)<490){startDevelopment(p,e.startedOn);return;}
   if(!state)return;
   if(text==='*knock knock knock*')knockShot(p,state);
   else if(text==='Er... come in?')e.after=()=>{
@@ -124,8 +128,11 @@ function knockShot(p,state){
   if(npcId!==AKRISAE||stepId!=='wgs-ice-mountain'||stage(p)<400||stage(p)>=490)return;
   const l=p.getLocation();if(l.getZ()!==0||l.getX()<2948||l.getX()>3001||l.getY()<3327||l.getY()>3356)return;
   if(val(p,ICE_TELEPORT_ATTRIBUTE)){p.sendMessage('You have already used Akrisae’s teleport to Ice Mountain.');return;}
-  if(!talkMaySetOff(event))return;
-  p.setAttribute(ICE_TELEPORT_ATTRIBUTE,1);p.getCombat().reset();p.moveTo(new Location(3006,3499,0));
+  // The development scene moves this conversation and replaces its Akrisae.
+  const staged=developmentDeparture.get(event.startedOn);
+  const place=staged&&!event.npc?.isRegistered()?{from:staged}:undefined;
+  if(!talkMaySetOff(event,place))return;
+  p.setAttribute(ICE_TELEPORT_ATTRIBUTE,1);p.getCombat().reset();p.moveTo(new Location(3019,3486,0));
  }
  function sync(p){if(!active(p))return;p.getPacketSender().sendVarbit(10803,val(p,ORB_ATTRIBUTE)?2:0).sendVarbit(10780,val(p,ARMOUR_GIVEN_ATTRIBUTE)?3:2);}
 function cleanup({player}){if(Scenes.get(player)?.name==='wgs-dark-squall-development')Scenes.end(player,true);const c=captives.get(player);if(c)api.removeNpc(c);captives.delete(player);const n=followers.get(player);if(n)api.removeNpc(n);followers.delete(player);showSilif(player,null);}

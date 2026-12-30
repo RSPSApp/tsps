@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Lunar Diplomacy",
-  "note": "2026-12-26, branch fix/lunar-parrot-head-animation: Captain Bentley's parrot speaks with head animation 7, as on all five of its lines in rsprox 243/975238. It had 9, which is the one live gives the same head in Eadgar's Ruse. Verified by server/tests/lunar-diplomacy-issue-7786.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/LunarDiplomacy.Quest.js",
-    "server/tests/lunar-diplomacy-issue-7786.test.cjs"
-  ]
-}

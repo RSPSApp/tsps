@@ -472,7 +472,7 @@ function attachUnits(api) {
   Contents.setScheduler(later);
   Settings.init(api.core, later);
   Management.init(api.core, Settings.open);
-  Guests.init(api.core, later, Settings.openAsGuest, Screens.interestNames, Settings.runeDateText);
+  Guests.init(api.core, later, Settings.openAsGuest, Settings.runeDateText);
   Broadcasts.init(api.core, api.emitCustomEvent);
   Hall.init(api);
   Screens.init(api.core, Settings.open, enumEntries, Management.showRankPopup, Settings.runeDateText);

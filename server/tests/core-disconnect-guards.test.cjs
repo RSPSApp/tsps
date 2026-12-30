@@ -947,7 +947,7 @@ test('a side tab stone or health orb click leaves the open dialogue; only its ow
  const chatbox=219,current={};const picked=[];
  const connection=new net.ClientConnection(stubChannel());
  connection.resolveSpellName=()=>null;connection.emitSpellCast=()=>false;
- connection.player={getAttribute(){},getInterfaceId:()=>-1,getStatus:()=>PlayerStatus.NONE,getCombat:idleCombat,
+ connection.player={getAttribute(){},getInterfaceId:()=>-1,getStatus:()=>PlayerStatus.NONE,getCombat:idleCombat,getTeleportSerial:()=>0,
   getPacketSender:()=>({isChatboxInterface:group=>group===chatbox}),
   getQuickPrayers:()=>({handleWidgetAction:()=>false}),getDialogueManager:()=>({isActive:()=>true,getCurrent:()=>current,handleOption:option=>picked.push(option)})};
  try {

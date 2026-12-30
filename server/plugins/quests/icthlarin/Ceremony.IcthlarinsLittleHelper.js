@@ -84,10 +84,13 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
 
   /** Empty on the quest's buckets: the bucket back (items' cache option). */
   function emptyBucket(event) {
-    const { player, itemId, option } = event;
+    const { player, item, itemId, option, slot } = event;
     if (option !== "Empty") return false;
     if (itemId !== common.ITEM.BUCKET_OF_SAP && itemId !== common.ITEM.BUCKET_OF_SALTWATER) return false;
-    common.replaceInSlot(player, itemId, common.ITEM.BUCKET);
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot] !== item || item?.getId() !== itemId) return false;
+    inventory.set(slot, new Item(common.ITEM.BUCKET, 1));
+    inventory.refreshItems();
     return true;
   }
 

@@ -158,4 +158,4 @@ function attach(pluginApi, hooks) {
   playersIn = hooks.playersIn;
 }
 
-module.exports = { attach, start, clear, at, playerTick, _test: { lairs, waveTiles } };
+module.exports = { TRAP_LOC, attach, start, clear, at, playerTick, _test: { lairs, waveTiles } };

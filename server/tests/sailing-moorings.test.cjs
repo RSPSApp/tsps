@@ -48,6 +48,42 @@ test("every boat floats where it is put, bow and all, at every dock", () => {
   assert.deepEqual(aground, []);
 });
 
+// The Graveyard's landing follows the Wiki's map, and our map has water there.
+const UNSETTLED = ["the_graveyard"];
+const ASHORE = 40; // tiles: more than any walled-in pocket beside a mooring point
+
+/** How many land tiles can be walked to from a landing without entering the sea, counted up to ASHORE. */
+function landFrom({ x, y, z }) {
+  const { BoatManager, Location, RegionManager } = core;
+  const onLand = (tx, ty) => {
+    RegionManager.loadMapFiles(tx, ty);
+    return !BoatManager.isSailable(tx, ty, z) && !RegionManager.blocked(new Location(tx, ty, z), null);
+  };
+  if (!onLand(x, y)) return 0;
+  const seen = new Set([`${x},${y}`]);
+  const open = [[x, y]];
+  while (open.length && seen.size < ASHORE) {
+    const [fx, fy] = open.shift();
+    for (const [tx, ty] of [[fx + 1, fy], [fx - 1, fy], [fx, fy + 1], [fx, fy - 1]]) {
+      if (seen.has(`${tx},${ty}`) || !onLand(tx, ty)) continue;
+      if (!RegionManager.canMovestart(new Location(fx, fy, z), new Location(tx, ty, z), 1, 1, null)) continue;
+      seen.add(`${tx},${ty}`);
+      open.push([tx, ty]);
+    }
+  }
+  return seen.size;
+}
+
+test("every mooring point puts the player on land they can walk inland from", () => {
+  const stranded = [];
+  for (const { id, mooringPoint, landing } of content().docks) {
+    if (!mooringPoint || UNSETTLED.includes(id)) continue;
+    const land = landFrom(landing);
+    if (land < ASHORE) stranded.push(`${id} (${landing.x}, ${landing.y}): ${land} tiles`);
+  }
+  assert.deepEqual(stranded, []);
+});
+
 // [dock, type, x, y, angle], x and y the tile whose middle the boat's centre is on. rsprox recording and tick;
 // those named by a hash were found in the review of #9944.
 const RECORDED = [

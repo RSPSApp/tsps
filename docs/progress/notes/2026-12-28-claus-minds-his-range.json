@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Hazeel Cult",
-  "note": "2026-12-28, fix/claus-minds-his-range: Two answers were missing at the range under the Carnillean mansion. Inspect now says a pot of soup is bubbling away (and, on Hazeel's side with the poison, goes on to \"Pour the poison into the pot?\"), and using anything but the poison on it gets Claus's objection. Both lines are from the Wiki's [Hazeel Cult transcript](https://oldschool.runescape.wiki/w/Transcript:Hazeel_Cult). The poison works as before. Verified by the `hazeel-cult*` test files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/HazeelCult.Quest.js",
-    "server/tests/hazeel-cult-poison.test.cjs"
-  ]
-}

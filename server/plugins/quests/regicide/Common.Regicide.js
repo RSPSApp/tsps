@@ -65,6 +65,7 @@ const NPC = Object.freeze({
   TYRAS_GUARD: 3434, // regicide_tyras_guard, in the camp
   TENT_GUARD: 3436, // regicide_tyras_camp_tent_guard
   HINING: 3437, // regicide_general_hining
+  QUARTERMASTER: 3438, // regicidegeneralshopkeeper
   LAZY_GUARD: 1114, // regicide_tyras_lazy_guard, by the catapult (shown as 8762)
   CHEMIST: 1146,
   ARIANWYN: 3432, // regicide_good_elf3
@@ -152,13 +153,14 @@ const LEGACY_BRIBED_ATTRIBUTE = "quest.regicide.guard_bribed";
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { taken } = require("../../world/Landing");
+const createGuard = require("./Guard.Regicide");
 
 function createCommon(api) {
   const {
-    DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, ActionDialogue,
-    EndDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item, HitDamage, HitMask,
+    StatementDialogue, ItemStatementDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item, HitDamage, HitMask,
   } = api.core;
-  const { startTranscript, giveReward } = require("../QuestRuntime");
+  const { giveReward } = require("../QuestRuntime");
 
   let quest = null;
   const stage = (player) => quest?.getStage(player) ?? 0;
@@ -236,53 +238,59 @@ function createCommon(api) {
   }
   const give = (player, id, amount = 1) => giveReward(player, id, amount);
   const take = (player, id, amount = 1) => { inventory(player).delete(id, amount); };
+  const slotOf = (player, id) => inventory(player).getItems().findIndex((item) => item?.getId() === id);
+  const inSlot = (player, slot, id) => inventory(player).getItems()[slot]?.getId() === id;
+  // Check identity at hand-over and before a second packet can put the same item
+  // back. The first drag may have been rejected or rearranged a different container.
+  const clicks = new WeakMap(), tracked = new WeakMap();
+  function offer(player, id, slot = slotOf(player, id)) {
+    const item = inventory(player).getItems()[slot];
+    if (!item || item.getId() !== id) return null;
+    const token = { id, slot, valid: () => tracked.get(item) === token
+      && inventory(player).getItems()[slot] === item && item.getId() === id && item.getAmount() > 0 };
+    tracked.set(item, token);
+    return token;
+  }
+  const inputs = new Set([ITEM.BARREL, ITEM.BARREL_TAR, ITEM.LIMESTONE, ITEM.BOMB_FUSED, ITEM.COOKED_RABBIT, ITEM.ROAST_RABBIT]);
+  function inventoryInput({ player, packet }) {
+    if (packet.type === "inventory_move" || packet.type === "widget_drag") {
+      const from = packet.from ?? packet.sourceSlot, to = packet.to ?? packet.targetSlot;
+      const items = inventory(player).getItems();
+      for (const item of [items[from], items[to]]) {
+        const token = tracked.get(item);
+        if (token && !token.valid()) tracked.delete(item);
+      }
+    } else if (inputs.has(packet.itemId) && ["inventory_use_on", "item_on_object", "item_on_npc"].includes(packet.type)) {
+      clicks.set(player, offer(player, packet.itemId, packet.slot));
+    }
+  }
+  api.onCustomEvent("player:input", inventoryInput);
+  function clicked({ player, itemId, itemSlot, slot = itemSlot }) {
+    const click = clicks.get(player);
+    clicks.delete(player);
+    if (!click) return offer(player, itemId, slot);
+    return click.id === itemId && click.slot === slot && click.valid() ? click : null;
+  }
+  /** Takes the item offered from `slot`; false, and no other copy goes, when it is no longer there. */
+  function takeFrom(player, slot, id) {
+    if (!inSlot(player, slot, id)) return false;
+    inventory(player).deleteAtSlot(slot);
+    return true;
+  }
   /** Swaps an item in its own slot (the capture's objs updates keep the slot). */
-  function replaceInSlot(player, fromId, toId) {
+  function replaceInSlot(player, fromId, toId, slot = slotOf(player, fromId)) {
     const inv = inventory(player);
-    const items = inv.getItems();
-    const slot = items.findIndex((item) => item && item.getId() === fromId);
-    if (slot < 0) return false;
+    if (!inSlot(player, slot, fromId)) return false;
     inv.set(slot, new Item(toId, 1));
     inv.refreshItems();
     return true;
   }
 
   // ---- chatbox -----------------------------------------------------------------------------
-  function play(player, npcId, variant, select, npc = null) {
-    return startTranscript(api, player, npcId, PAGE, variant, select, npc);
-  }
-  /**
-   * Plays chatbox entries in order: `{ text }` messagebox, `{ item, text }` objectbox,
-   * `{ items: [a, b], text }` objectbox_double, `{ run: (player) => {} }` a step run when the chain reaches it.
-   */
-  function chain(player, entries, then) {
-    const builder = new DialogueChainBuilder();
-    let index = 0;
-    for (const entry of entries) {
-      if (entry.run) builder.add(new ActionDialogue(index++, { execute: () => entry.run(player) }));
-      else if (entry.items) builder.add(new DoubleItemStatementDialogue(index++, entry.items[0], entry.items[1], entry.text));
-      else if (entry.item !== undefined) builder.add(new ItemStatementDialogue(index++, entry.item, entry.text));
-      else builder.add(new StatementDialogue(index++, entry.text));
-    }
-    const manager = player.getDialogueManager();
-    const close = (entry) => {
-      if (manager.getCurrent?.() !== entry) return;
-      manager.reset();
-      player.getPacketSender().sendInterfaceRemoval();
-    };
-    if (then) {
-      const action = new ActionDialogue(index++, { execute: () => { then(player); close(action); } });
-      builder.add(action);
-    }
-    if (EndDialogue) builder.add(new EndDialogue(index));
-    manager.startDialogues(builder);
-  }
-  const mesbox = (player, text, then) => chain(player, [{ text }], then);
-  const itemBox = (player, item, text, then) => chain(player, [{ item, text }], then);
-  const closeChat = (player) => {
-    player.getDialogueManager().reset?.();
-    player.getPacketSender().sendInterfaceRemoval();
-  };
+  /** The quest's chatboxes: `showBox`, `play`, `talking` and `clear` are Guard.Regicide.js's. */
+  const guard = createGuard(api);
+  const mesbox = (player, text, closed) => guard.showBox(player, new StatementDialogue(0, text), closed);
+  const itemBox = (player, item, text, closed) => guard.showBox(player, new ItemStatementDialogue(0, item, text), closed);
 
   // ---- timing and effects -------------------------------------------------------------------
   /** Runs `fn` `ticks` ticks from now, unless the player has logged out by then. Returns the timer, for a caller that may stop it. */
@@ -300,10 +308,22 @@ function createCommon(api) {
    * still within sight of `npc`, so a death or teleport in the wait never opens the chat at the respawn or in Varrock.
    */
   function present(player, npc, range = 15) {
-    if (player.isRegistered?.() === false || player.isDyingReturn?.() || player.getHitpoints() <= 0) return false;
+    if (player.isRegistered?.() === false || taken(player) || player.getForceMovement() != null) return false;
     if (!npc || npc.isRegistered?.() === false) return false;
     const [a, b] = [player.getLocation(), npc.getLocation()];
     return a.getZ() === b.getZ() && Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())) <= range;
+  }
+  /**
+   * A line somebody in a scene says by themselves: `speak` as soon as nothing is open that it would take the place of,
+   * `gone` once the player is no longer there. `on` is whether the scene still stands; a talk begun
+   * meanwhile is in its place.
+   */
+  function whenClear(player, npc, { on, speak, gone }) {
+    const box = guard.ownBox(player);
+    if (!on() || (guard.talking(player) && !box)) return;
+    if (!present(player, npc)) return gone();
+    if (!box && guard.clear(player)) return speak();
+    later(player, 1, () => whenClear(player, npc, { on, speak, gone }));
   }
   const anim = (mobile, id, delay = 0) => mobile.performAnimation(new Animation(id, delay));
   const gfx = (mobile, id, height = 0, delay = 0) =>
@@ -320,10 +340,9 @@ function createCommon(api) {
   function fade(player, values, { close } = {}) {
     const sender = player.getPacketSender();
     const mount = sender.mountSubInterface(ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: values }] });
-    if (close) later(player, close, () => sender.closeSubInterface(ATMOSPHERE_UID));
+    if (close) later(player, close, () => sender.closeSubInterfaceMount(mount));
     return mount;
   }
-  const closeFade = (player) => player.getPacketSender().closeSubInterface(ATMOSPHERE_UID);
   const minimap = (player, off) => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, off ? 2 : 0);
   /**
    * Walks an NPC along `tiles` step by step (straight segments, as the capture's walks go). Scripted walks
@@ -351,9 +370,9 @@ function createCommon(api) {
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
     stage, advance, bits, sendBits, field, setField, flag, setFlag, count, login,
-    has, wearing, owns, freeSlots, give, take, takeEverywhere, replaceInSlot, heldRabbit,
-    play, chain, mesbox, itemBox, closeChat,
-    later, present, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, closeFade, minimap, run, questComplete, walkNpc,
+    has, wearing, owns, freeSlots, give, take, takeFrom, slotOf, inSlot, offer, clicked, takeEverywhere, replaceInSlot, heldRabbit,
+    guard, mesbox, itemBox,
+    later, present, whenClear, anim, gfx, sound, message, busy, at, moveTo, hurt, fade, minimap, run, questComplete, walkNpc,
   };
 }
 

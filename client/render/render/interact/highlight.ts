@@ -121,6 +121,11 @@ import type { PlayerAnimKey } from "../../../game/ecs/PlayerEcs";
 import { GameState, LoginIndex } from "../../../game/login";
 import { Ray, rayIntersectsBox } from "../../../game/math/Raycast";
 import { isMouseInUIRegion as checkMouseInUIRegion } from "../../../game/menu/WorldMenuBuilder";
+import { npcHighlightGroupKey } from "../../../game/menu/ClientOwnedOps";
+import {
+    highlightDrawsOutline,
+    npcHighlightStyleFor,
+} from "../../../game/highlights/npcHighlightDraw";
 import {
     advanceAnimation,
     computeMovementOrientation,
@@ -250,14 +255,25 @@ function modelLocOutlines(host: WebGLOsrsRendererHost): LocOutline[] {
 }
 
 function modelNpcOutlines(host: WebGLOsrsRendererHost): NpcOutline[] {
-    const { modelHighlightManager: { npcType }, npcEcs } = host.osrsClient;
-    if (!npcType.active) return [];
+    const { modelHighlightManager: { npcType, npc, group }, npcEcs, npcTypeLoader, varManager } = host.osrsClient;
+    if (!npcType.active && !npc.active && !group.active) {
+        return [];
+    }
     const plane = host.getPlayerBasePlane();
+    const rawPlane = host.getPlayerRawPlane?.() ?? plane;
     const out: NpcOutline[] = [];
     npcEcs.forEachActive((ecsId) => {
-        if (npcEcs.getLevel(ecsId) !== plane || npcEcs.getWorldViewId(ecsId) >= 0) return;
-        const style = npcType.styleFor(baseNpcTypeId(npcEcs.getNpcTypeId(ecsId)));
-        if (style) out.push({ ecsId, serverId: npcEcs.getServerId(ecsId), ...style });
+        const level = npcEcs.getLevel(ecsId);
+        if ((level !== plane && level !== rawPlane) || npcEcs.getWorldViewId(ecsId) >= 0) return;
+        const typeId = baseNpcTypeId(npcEcs.getNpcTypeId(ecsId));
+        const serverId = npcEcs.getServerId(ecsId);
+        let type = npcTypeLoader?.load(npcEcs.getNpcTypeId(ecsId));
+        if (type?.transforms) type = type.transform(varManager, npcTypeLoader) ?? type;
+        const groupKey = npcHighlightGroupKey(type, varManager);
+        const style = npcHighlightStyleFor(host.osrsClient, serverId, typeId, groupKey);
+        if (style && highlightDrawsOutline(style)) {
+            out.push({ ecsId, serverId, color: style.color, alpha: style.alpha, width: style.width });
+        }
     });
     return out;
 }

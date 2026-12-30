@@ -117,6 +117,31 @@ function headHeals({ npc, hit }) {
   }
 }
 
+/**
+ * Poison or venom on one part afflicts the whole creature (Wiki, Temple Trekking events):
+ * when a hit poisons a tentacle or the head, every other living part takes the same dose.
+ * CombatFactory raises the hit-resolved event before it applies weapon poison, so the check
+ * runs a tick later, when the poison from this hit is on (as Tolna's heads do in Soul's Bane).
+ */
+function spreadPoison({ target }) {
+  const trek = target?.__templeTrek;
+  if (trek?.room?.key !== "boat" || !trek.room.state) return;
+  trek.schedule(1, () => {
+    const room = trek.room;
+    if (trek.ended || !room?.state) return;
+    const parts = [room.state.head, ...room.state.tentacles].filter((part) => part?.isRegistered?.() && part.getHitpoints() > 0);
+    if (!parts.includes(target)) return;
+    const venomed = target.isVenomed?.();
+    if (!venomed && !target.isPoisoned?.()) return;
+    const severity = target.getPoisonDamage?.() ?? 0;
+    if (severity <= 0) return;
+    for (const part of parts) {
+      if (part === target || part.isPoisoned?.()) continue;
+      Common.core.CombatFactory.poisonEntity(part, severity, venomed ? 2 : 1);
+    }
+  });
+}
+
 function continueTrek(event) {
   const trek = Trek.trekOf(event.player);
   if (trek?.room?.key !== "boat") return false;
@@ -135,7 +160,8 @@ function attachBoat(api) {
   Trek.registerEvent("boat", { room: () => Common.data.rooms.boat, start, tick });
   api.onNpcBeforeDeath(boatDeath);
   api.onNpcHitModify(headHeals);
+  api.onCombatHitResolved(spreadPoison);
   api.onObjectInteraction("Boat", { "Continue-trek": continueTrek, "Escape-event": escapeEvent });
 }
 
-module.exports = { attachBoat };
+module.exports = { attachBoat, _test: { spreadPoison } };

@@ -2,7 +2,7 @@
  * Riding the Lovakengj Minecart Network (Wiki: Lovakengj_Minecart_Network, the conductors'
  * transcripts):
  * - Travel on a conductor or a station's minecart, or "Can I go for a ride?" in their talk, opens
- *   the destination list: the twelve stations in the Wiki's order (the cache's generic menu);
+ *   the destination list: the fare, twelve stations and Cancel (the cache's generic menu);
  * - a ride costs 20 coins from the pack (taken on arrival), free once The Forsaken Tower is complete,
  *   when the conductors' talk is their after-the-quest one; without them the conductor says
  *   "Minecart rides are 20 coins."; one ride at a time;
@@ -14,7 +14,10 @@ const Common = require("./Common.LovakengjMinecarts");
 const { maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
 
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
+const CHATBOX_TARGET_UID = (162 << 16) | 568;
+const MAIN_MODAL_OPEN = 2524;
 const MENU_SCRIPT = 217;
+const MENU_LAST_INDEX = 512;
 const MENU_OPTIONS_CHILD = 3;
 const PAUSE_BUTTON_EVENTS = 1;
 const OPEN_ACTION = /Lovakengj Minecart Network interface opens/i;
@@ -49,13 +52,21 @@ function answerCondition({ player, npcId, npc, text }) {
 function openMenu(player, from) {
   if (riding.has(player)) return;
   const labels = Common.data.stations.map((station) => station.label);
+  // Both recorded menus have these rows. Cancel has no station, so a pick just closes the list.
+  labels.push("(Cancel)");
+  const price = Common.freeRides(player) ? "Free" : Common.data.fare + " coins";
   const sender = player.getPacketSender();
   const menu = Common.ids.menu;
   sender.sendInterfaceRemoval();
+  sender.sendClientScript(MAIN_MODAL_OPEN, -1, -1);
   sender.sendInterface(menu);
-  sender.sendClientScript(MENU_SCRIPT, 1, Common.data.menuTitle, labels.join("|"));
-  sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, labels.length - 1, PAUSE_BUTTON_EVENTS);
-  pendingMenus.set(player, { from, at: tileOf(player) });
+  sender.sendClientScript(MENU_SCRIPT, "Minecart rides: " + price, labels.join("|"), 1);
+  sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, MENU_LAST_INDEX, PAUSE_BUTTON_EVENTS, 0);
+  pendingMenus.set(player, {
+    from, at: tileOf(player), serial: player.getTeleportSerial?.(),
+    mount: sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID),
+    opens: sender.getInterruptibleInterfaceOpens?.(),
+  });
 }
 
 /** A line from a station's conductor (their transcript variant, or one line). */
@@ -122,17 +133,43 @@ function ride(player, from, to) {
   return true;
 }
 
+// Close only this list. A new main, a creation menu or an input prompt belongs to its opener.
+function retire(player, pending) {
+  pendingMenus.delete(player);
+  const sender = player.getPacketSender();
+  if (pending.mount) sender.closeSubInterfaceMount(pending.mount);
+  if (sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID)?.groupId === Common.ids.menu) return;
+  if (player.getInterfaceId() === Common.ids.menu) player.setInterfaceId(-1);
+}
+
+function beforeReply({ player, packet }) {
+  const pending = pendingMenus.get(player);
+  if (!pending || (packet?.type !== "dialogue_amount" && packet?.type !== "dialogue_input")) return;
+  if (player.getPacketSender().hasInputPrompt()) retire(player, pending);
+}
+
+function covered({ player, type, targetUid }) {
+  const pending = pendingMenus.get(player);
+  if (pending && (type === 0 || type === 3 || targetUid === CHATBOX_TARGET_UID)) retire(player, pending);
+}
+
 function chooseOption(event) {
   if (event.groupId !== Common.ids.menu || event.childId !== MENU_OPTIONS_CHILD) return;
   const pending = pendingMenus.get(event.player);
   if (!pending) return;
+  const { player } = event, sender = player.getPacketSender();
+  // The open count also sees a prompt already answered since the previous tick.
+  if (player.getInterfaceId() !== Common.ids.menu || sender.getInterruptibleInterfaceOpens?.() !== pending.opens
+      || (pending.mount && sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID) !== pending.mount)
+      || sender.hasInputPrompt?.() || player.getTeleportSerial?.() !== pending.serial || player.getForceMovement?.() != null) {
+    retire(player, pending);
+    return;
+  }
   event.handled = true;
-  pendingMenus.delete(event.player);
-  if (event.player.getInterfaceId?.() !== Common.ids.menu) return;
+  retire(player, pending);
   const index = event.slot ?? event.action;
-  event.player.getPacketSender().sendInterfaceRemoval();
   const to = Common.data.stations[index];
-  if (to && maySetOff(event.player, { from: pending.at })) ride(event.player, pending.from, to);
+  if (to && maySetOff(player, { from: pending.at })) ride(player, pending.from, to);
 }
 
 function closeMenu({ player }) {
@@ -205,6 +242,8 @@ function attach(api) {
   for (const station of Common.data.stations) api.onNpcInteraction(station.name, { Travel: travelNpc });
   api.onObjectInteraction("Minecart", { Travel: travelCart });
   api.onInterfaceActionClick(chooseOption);
+  api.onCustomEvent("player:input", beforeReply);
+  api.onCustomEvent("interface:opened", covered);
   api.onCustomEvent("interface:close", closeMenu);
   api.onCustomEvent("interface:closed", menuClosed);
   api.onPlayerLogout(closeMenu);

@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Prayer",
-  "note": "2026-12-27, branch fix/shadow-spider-drain: a shadow spider's Prayer drain is half of the current points rounded down, as in all 23 recorded drains (21 to 11, 13 to 7, 7 to 4), instead of rounded up. docs/shadow-spiders.md lists them. Verified by server/tests/shadow-spiders.test.cjs. How often it drains again in a long fight is still not known. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/ShadowSpiders.plugin.js",
-    "server/tests/shadow-spiders.test.cjs"
-  ]
-}

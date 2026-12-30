@@ -124,12 +124,23 @@ function canDeliver(player, relic) {
   return deliveryPlan(player, relic) !== null;
 }
 
+// A returning player may already have a later pick. Let them fill the gaps.
+function missingEarlierTier(player, type, tier) {
+  if (type !== 1 && type !== 2) return false;
+  const picks = Common.chosen(player);
+  for (let i = 0; i < tier; i++) {
+    if (!picks[i]) return true;
+  }
+  return false;
+}
+
 /** Why a pick is refused (a message key), or null when it may go ahead. `bankOpen` is the bank as it was when the relic interface opened. */
 function refusal(player, type, tier, slot, bankOpen) {
   if (type === null) return "notLeague";
   const relic = Common.relic(type, tier, slot);
   if (!relic) return "noSuchRelic";
   if (Common.chosen(player)[tier] !== undefined) return "alreadyChosen";
+  if (missingEarlierTier(player, type, tier)) return "earlierTiers";
   if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return "notEnoughPoints";
   if (relic.requiresBank && grantedItems(relic).length > 0 && !mayReceiveItems(player, type, bankOpen)) return "needsBank";
   if (!canDeliver(player, relic)) return "noRoom";
@@ -374,6 +385,7 @@ module.exports = function attach(api) {
 module.exports.unlock = unlock;
 module.exports.reset = reset;
 module.exports.refusal = refusal;
+module.exports.missingEarlierTier = missingEarlierTier;
 module.exports.reloadedRefusal = reloadedRefusal;
 module.exports.uid = uid;
 module.exports.grantedItems = grantedItems;

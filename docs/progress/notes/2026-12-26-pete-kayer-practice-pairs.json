@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Last Man Standing",
-  "note": "2026-12-26, issue https://github.com/RSPSApp/tsps/issues/7855: the six who practise on each other around the arena of Pete Kayer's Special Attacks challenge are there: Daniel and Rowenna, Adam and Kimmie, Jack and Kate, each with the weapons and specials that the Wiki has for them, and with their Hide option. Where they stand, how often they go at it and what their hits come to are ours (docs/pete-kayers-challenges.md). Verified by server/tests/pete-kayers-showcase.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/petekayer/Showcase.PeteKayer.js",
-    "server/tests/pete-kayers-showcase.test.cjs"
-  ]
-}

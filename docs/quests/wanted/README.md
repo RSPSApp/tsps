@@ -83,6 +83,22 @@ cutscene ends; +116 "YOU DIE NOW!", Solus becomes 4962 and attacks. His death (4
 and "Now that Solus is defeated..."; +13 fade out; +17 back where the Curse was cast (3252,3401); +22 fade
 in; +23 "VERY well done, ..." continues.
 
+## Completion and interrupted conversations
+
+In two normal-world revision 243 recordings, the scroll opens with jingle 152 (6,325 ms).
+Sir Amik starts explaining the armoury on the tick the player closes it. See
+[world 503, ticks 1714–1716](https://rsprox.com/recordings/8f6aed1f6b034e76b626a22a85691089/?from=1714&to=1716)
+and [world 567, ticks 1989–1991](https://rsprox.com/recordings/ded1bb523885410ba52cb3244a26cbc3/?from=1989&to=1991).
+The existing scroll and jingle settings apply. The shared completion scripts 5931, 917 and 4871
+and the dip in varp 456 to -50 are outside this comparison.
+
+If the hat goes missing before hand-in, Sir Amik stops without completing the quest.
+Guarded dialogue ends if the player dies, teleports, is moved or starts a forced move.
+A replacement chatbox, bank, creation menu or amount prompt keeps its own input.
+These are local safeguards without public recording evidence. They do not cover the chase
+scenes or every Playback menu. On the decline route, the first Ask still gives Tiffy's
+reminder and varbit 1051 still skips 3.
+
 ## Not covered
 
 - Uncaptured destinations put Solus a tile west of the player (ours). How live picks his tile is not

@@ -7,6 +7,7 @@ import { TextureLoader } from "../../rs/texture/TextureLoader";
 import type { ClientGroundItemStack } from "../../game/data/ground/GroundItemStore";
 import { resolveHeightSamplePlaneForLocal } from "../../game/scene/PlaneResolver";
 import { DrawRange } from "../DrawRange";
+import { restGroundItemModel } from "./GroundItemTilt";
 import { InteractType } from "../InteractType";
 import type { TileFlagMapSquare } from "../../game/scene/TileRenderFlags";
 import {
@@ -122,8 +123,8 @@ export function buildGroundItemGeometry(
         if (localX < 0 || localX >= span) continue;
         if (localY < 0 || localY >= span) continue;
 
-        const model = objModelLoader.getModel(stack.itemId | 0, stack.quantity | 0);
-        if (!model) continue;
+        const flatModel = objModelLoader.getModel(stack.itemId | 0, stack.quantity | 0);
+        if (!flatModel) continue;
 
         // A boat's deck square stands everything on its deck plane, whatever level the tile has.
         const deckPlane = map.interactionPlane ?? -1;
@@ -133,15 +134,17 @@ export function buildGroundItemGeometry(
         const sceneX = localX * 128 + 64;
         const sceneZ = localY * 128 + 64;
         vec3.set(tempVec, 0, 0, 0);
+        const { model, surfaceHeight } = restGroundItemModel(map, flatModel, heightSamplePlane, localX, localY);
 
         const info: ModelInfo = {
             sceneX,
             sceneZ,
-            heightOffset: map.getObjSurfaceHeight?.(heightSamplePlane, localX, localY) ?? 0,
+            heightOffset: surfaceHeight,
             level: heightSamplePlane,
             planeCullLevel: basePlane,
             contourGround: ContourGroundType.CENTER_TILE,
-            priority: 10,
+            // A pile's upper items win where their faces meet, as they are painted last.
+            priority: 10 + (stack.pileLayer ?? 0),
             interactType: InteractType.OBJ,
             interactId: stack.id | 0,
         };

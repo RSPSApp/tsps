@@ -92,11 +92,45 @@ function standardRules(player) {
 }
 
 function talkingAgain(player) {
-  show(player, [["npc", "Hello again, do you need reminding of the rules?"]], [
+  const menu = [];
+  // Wiki (Target): a player who lost arrows mid-round may buy more for 100 coins (flat, any amount missing).
+  if (Session.missingArrows(player) > 0) {
+    menu.push(["Can I buy more arrows?", () => buyArrows(player)]);
+  }
+  menu.push(
     ["Yes please.", () => recallRules(player)],
     ["No thanks, I've got it.", () => show(player, [["player", "No thanks, I've got it."], ["npc", "Glad to hear it, good luck!"]])],
     ["How am I doing so far?", () => scoreCheck(player)],
-  ]);
+  );
+  show(player, [["npc", "Hello again, do you need reminding of the rules?"]], menu);
+}
+
+/** Mid-round replacement arrows for the flat fee: pay only when the arrows can actually be handed over. */
+function buyArrows(player) {
+  if (Session.coins(player) < Session.REPLACEMENT_FEE) {
+    show(player, [
+      ["player", "Can I buy more arrows?"],
+      ["npc", "That will be 100 coins then please."],
+      ["player", NO_MONEY_LINE],
+      ["npc", COME_BACK_LINE],
+    ]);
+    return;
+  }
+  if (!Session.hasArrowRoom(player, Session.missingArrows(player))) {
+    player.sendMessage("You don't have enough inventory space.");
+    return;
+  }
+  const chain = new core.DialogueChainBuilder();
+  chain.add(new core.PlayerDialogue(0, "Can I buy more arrows?"));
+  chain.add(new core.NpcDialogue(1, judgeId, "That will be 100 coins then please."));
+  chain.add(new core.ActionDialogue(2, { execute: () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    const bought = Session.buyArrows(player);
+    if (bought > 0) {
+      player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You pay the judge and he gives you ${bought} bronze arrow${bought === 1 ? "" : "s"}.`);
+    }
+  } }));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function recallRules(player) {

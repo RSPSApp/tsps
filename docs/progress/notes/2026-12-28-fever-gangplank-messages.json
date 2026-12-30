@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-28, branch fix/fever-gangplank-messages: the Adventurous's gangplanks now answer on landing (rsprox 378): boarding at Mos Le'Harmless (11211) or Braindeath Island (11209) says \"You board the Adventurous.\", and stepping ashore at Mos Le'Harmless (11212) says \"You cross the plank onto the dock.\" Other gangplanks, and her unrecorded Braindeath exit plank (11210), stay silent. Verified: see PR. Object interactions remains in progress.",
-  "implementedIn": [
-    "server/plugins/objects/Ladders.plugin.js",
-    "server/tests/fever-gangplank-messages.test.cjs"
-  ]
-}

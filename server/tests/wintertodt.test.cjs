@@ -570,6 +570,21 @@ test("a small attack puts a brazier out and tells whoever was feeding it", () =>
   assert.equal(Shared.actionOf(player), null);
 });
 
+test('Spirit of Dinh still tells a feeder when the brazier goes out', t => {
+  startRound();
+  Corners.setBrazier(SW, Shared.BRAZIER.LIT);
+  const player = fighter('Protected');
+  const previous = hooks.custom['wintertodt:cold'];
+  hooks.custom['wintertodt:cold'] = [event => { event.protected = true; }];
+  t.after(() => { hooks.custom['wintertodt:cold'] = previous; });
+  player.inventory.adds(Shared.ITEM.BRUMA_ROOT, 20);
+  hooks.objects['Burning brazier'].Feed({ player, object: swBrazier });
+  Attacks.smallBrazierAttack(SW, { players: Round.playersInPrison, isActive: Round.isActive, broadcast: Round.broadcast });
+  ticks(4);
+  assert.equal(player.messages.at(-1), Attacks.GONE_OUT_MESSAGE);
+  assert.equal(Shared.actionOf(player), 'feed:' + SW);
+});
+
 test('a large attack breaks the brazier and its shrapnel hits players beside it; a hammer fixes it', () => {
   startRound();
   Corners.setBrazier(SW, Shared.BRAZIER.LIT);

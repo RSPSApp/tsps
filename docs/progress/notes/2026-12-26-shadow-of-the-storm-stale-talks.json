@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Shadow of the Storm",
-  "note": "2026-12-26, branch fix/shadow-of-the-storm-rsprox-parity: every talk, menu and box of the quest ends when its player is moved, teleports, is shoved or dies, or when another chat or window comes over it. A Continue the client still sends after that moves nothing on. The talks went through a chat without an owner, so a line left open by a teleport or a death still took a sigil or moved the stage. The sword coming off in a death no longer opens the last talk. Dyeing takes the ink or mushroom, and the clothing, from the slots they were used from, looked at again when the desert clothes' question is answered; it used to take the first ink or mushroom carried for Silverlight. Ours: no public recording leaves a talk of this quest or carries two inks.",
-  "implementedIn": ["server/plugins/quests/shadowofthestorm/Talk.ShadowOfTheStorm.js"]
-}

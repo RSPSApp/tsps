@@ -90,6 +90,20 @@ These are other charges, doses, spice colours, pouch sizes, ornamented and locke
 | Masori assembler max cape `27363` | Masori assembler max cape (l) `27365` |
 | Avernic treads (max) `31097` | Avernic treads (pr) `31091`, Avernic treads (pe) `31092`, Avernic treads (et) `31093`, Avernic treads (pr)(pe) `31094`, Avernic treads (pe)(et) `31096` |
 
+## Additional forms
+
+The shared table also includes these forms. With placeholders enabled, withdrawing the last copy leaves the listed placeholder; depositing either form reuses its slot without changing the item or its charges.
+
+| Form | Placeholder of |
+|---|---|
+| Sanguinesti staff (uncharged) `22481` | Sanguinesti staff `22323` (display `22480`) |
+| Empty Cowbell amulet `33103` | Charged Cowbell amulet `33104` (display `33105`) |
+| Onions(3) `5444` | Onions(10) `5458` (display `13751`) |
+
+The active revision 243 cache supplies these item and placeholder ids. The Wiki describes the [Sanguinesti staff's charged and uncharged forms](https://oldschool.runescape.wiki/w/Sanguinesti_staff), the [Cowbell amulet's empty and charged forms](https://oldschool.runescape.wiki/w/Cowbell_amulet), and [onion sacks containing one to ten onions](https://oldschool.runescape.wiki/w/Onions). Other partial onion sack sizes are outside this addition.
+
+`tests/shared-bank-placeholder-families.test.cjs` exercises native bank clicks with real players, inventories and movement queues: quantities, charged-copy metadata, full-bank last-slot reuse, placeholder toggling and cross-tab duplicates. Client rendering and save/relog were not checked in this change.
+
 ## Left out
 
 - Drygore blowpipe (empty) `30373`: live says "This item cannot leave a placeholder." (227/96 t5617), though the charged one has a placeholder. So a charged form's placeholder does not prove the empty form shares it, and three similar mode-only items with no recording are left out too: Blazing blowpipe (empty) `28687`, Corrupted Scythe of Vitur (uncharged) `28545` and Echo venator bow (uncharged) `30436`.

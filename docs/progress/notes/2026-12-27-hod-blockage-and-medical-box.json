@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-27, branch fix/heart-of-darkness-blockage-and-medical-box: mining the blockage in the ruins sends \"You swing your pickaxe at the rocks...\" with the swing (seq 625), and eight ticks later \"...and successfully mine them away.\" as the swing stops (seq -1), the rocks' tile turns to loc 29733 (invisible_type8_nonblocking, shape 10, rotation 0), sound 3600 plays and the stage moves from 58 to 60, as the public revision 226 recording 1695 has it (ticks 4228 and 4236; the Leagues VI recording 1140 agrees, ticks 7106-7114). The eight ticks come to nothing for a player who walks off the tile, teleports, dies or no longer has a pickaxe; they can mine again. Before, the rocks went after 3 ticks with no message, and nothing stopped the wait. After the second trial (stage 38), Take-from and Take-many on a medical box both answer with the box \"You no longer have any need for these bandages.\" (1695 ticks 3728-3729); before, neither did anything. The barrel's full-pack line is unchanged: only a Leagues VI recording has it. Verification: see PR.",
-  "implementedIn": [
-    "server/tests/heart-of-darkness-recorded-lines.test.cjs"
-  ]
-}

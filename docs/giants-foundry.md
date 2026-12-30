@@ -223,7 +223,7 @@ The client draws everything from varbits; the server keeps them right.
   - "Kovac deposits 46,020 coins into your bank as payment.";
   - varp 3436 rises;
   - the preform and commission varbits clear and the preform leaves the weapon slot;
-  - jingle 293 plays and the HUD closes;
+  - jingle 293 plays and the HUD closes. The finished-sword jingle lasts 5,000 ms ([normal world 662, tick 3299](https://rsprox.com/recordings/a8ee79f581054a2ea9b9326e10e70dcf/?from=3298&to=3300#t3299)). The earlier payment at tick 1155 has no jingle on that tick. What controls that difference is unknown.
   - a message box shows "Sword completed in: 52m 10s at quality: 188<br>Best completed in: 5m 8s at quality: 199<br>You're awarded: 23010 Smithing XP and 46,020 coins.<br>Total swords made in the Giants Foundry: 31".
 - Then the game message "Total swords made in the Giants Foundry: 31" and "Receive another commission?" (Yes./No.).
 - Rewards (Wiki):

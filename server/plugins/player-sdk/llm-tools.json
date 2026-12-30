@@ -446,7 +446,7 @@
   },
   "actions_walkTo": {
     "signature": "sdk.client.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, charters = false, stopOnQuestion = false } = {})",
-    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default. With `charters`, the route may take a charter ship and pays its fare (200 to 5,200 coins); off by default: when a ship is the only way, the walk fails with `needs_requirements` and names it. With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.",
+    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. A hole that needs a rope (the Kalphite Lair's two) gets one from the bag. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default. With `charters`, the route may take a charter ship and pays its fare (200 to 5,200 coins); off by default: when a ship is the only way, the walk fails with `needs_requirements` and names it. With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.",
     "section": "Getting about"
   },
   "actions_withdrawFromGroupStorage": {
@@ -571,7 +571,7 @@
   },
   "queries_getCombatStyle": {
     "signature": "sdk.client.queries.getCombatStyle()",
-    "description": "The selected attack style: its combat-tab button (slot) and fight type name.",
+    "description": "The selected attack style: its combat-tab button (slot) and fight type name; `styles` are all the weapon has, each `{ slot, name, attack, stance }`: what it attacks with (stab, slash, crush, ranged, magic) and how (accurate, aggressive, defensive, controlled), as hovering its button tells.",
     "section": "queries"
   },
   "queries_getGroup": {
@@ -694,6 +694,11 @@
     "description": "Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or undefined while it is still planning (its per-tick budget is spent: ask again next tick).",
     "section": "queries"
   },
+  "queries_seaMap": {
+    "signature": "sdk.client.queries.seaMap({ minX, maxX, minY, maxY })",
+    "description": "The open water inside a box, for a script that steers its own way (a race round marks): `{ minX, minY, rows }`, one text a row from `minY` up, \"~\" where a hull may lie and \"#\" where it may not. A box is `{ minX, maxX, minY, maxY }`, at most 512 tiles a side.",
+    "section": "queries"
+  },
   "queries_staffEquipped": {
     "signature": "sdk.client.queries.staffEquipped(handle)",
     "description": "Whether the player wields a staff (it may autocast).",
@@ -712,6 +717,11 @@
   "queries_unmetRequirements": {
     "signature": "sdk.client.queries.unmetRequirements(requirement = {})",
     "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"` (`\"WORN_616=1\"`: worn, not only carried), `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "section": "queries"
+  },
+  "queries_walkMap": {
+    "signature": "sdk.client.queries.walkMap({ minX, maxX, minY, maxY })",
+    "description": "How a walk goes inside a box on this plane, for a script that plans its own steps (a maze, a floor of hazards): by tile (\"x,y\"), the tiles `{ x, y }` one step away, walls and corners counted. A box is `{ minX, maxX, minY, maxY }`, at most 64 tiles a side; tiles nobody can stand on are left out.",
     "section": "queries"
   },
   "queries_weaponInterface": {
@@ -899,6 +909,11 @@
     "description": "Chat and game messages, oldest first: `{ serial, tick, type, from, text }`. `types` filters (game, typed, public, private, request, special); `limit` keeps the newest.",
     "section": "read"
   },
+  "read_getChatChannel": {
+    "signature": "sdk.client.read.getChatChannel()",
+    "description": "The chat-channel the player is in, as its tab lists it: `{ name, owner, rank, kickRank, members: [{ name, world, rank }] }` (`rank` is the player's own; the owner's is 7), or null outside one.",
+    "section": "read"
+  },
   "read_getChatFrom": {
     "signature": "sdk.client.read.getChatFrom(name, limit = 100)",
     "description": "Recent chat from one player.",
@@ -946,7 +961,7 @@
   },
   "read_getGraphics": {
     "signature": "sdk.client.read.getGraphics({ sinceTick = this.tick() - 10 } = {})",
-    "description": "Spot graphics on tiles (a boss's ground attack), newest last.",
+    "description": "Spot graphics on tiles (a boss's ground attack), newest last; `delay` is how many client cycles (30 a tick) after `tick` each shows.",
     "section": "read"
   },
   "read_getGroundItems": {
@@ -985,8 +1000,8 @@
     "section": "read"
   },
   "read_getNearbyLocs": {
-    "signature": "sdk.client.read.getNearbyLocs({ radius = DEFAULT_RADIUS } = {})",
-    "description": "Map objects with options within `radius` tiles: id, name, position, options.",
+    "signature": "sdk.client.read.getNearbyLocs({ radius = DEFAULT_RADIUS, ships = false } = {})",
+    "description": "Map objects with options within `radius` tiles: id, name, position, options. `ships`: also what is on the decks of the other ships in view; `sea` is then the tile it is over, and `x`, `y` stay its place on the deck, as a click names it.",
     "section": "read"
   },
   "read_getNearbyNpc": {
@@ -995,8 +1010,8 @@
     "section": "read"
   },
   "read_getNearbyNpcs": {
-    "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one).",
+    "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS, ships = false } = {})",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's).",
     "section": "read"
   },
   "read_getNearbyPlayers": {
@@ -1549,6 +1564,11 @@
     "description": "Click Examine on a map object by its id.",
     "section": "write"
   },
+  "write_examineWorldEntity": {
+    "signature": "sdk.client.write.examineWorldEntity(id)",
+    "description": "Click Examine on a ship by its config id.",
+    "section": "write"
+  },
   "write_face": {
     "signature": "sdk.client.write.face(target = {})",
     "description": "Turn the character: to a camera rotation (0-2047) or towards a tile.",
@@ -1576,7 +1596,7 @@
   },
   "write_interactPlayer": {
     "signature": "sdk.client.write.interactPlayer(index, option = \"Attack\")",
-    "description": "Click Attack, Trade with, Follow (or a 1-based slot) on another player by index.",
+    "description": "Click Attack, Trade with, Follow, another option the player menu shows here (Challenge) or a 1-based slot on another player by index.",
     "section": "write"
   },
   "write_interactionStop": {
@@ -1806,7 +1826,7 @@
   },
   "write_worldEntityOption": {
     "signature": "sdk.client.write.worldEntityOption(index, clickType = 1)",
-    "description": "Click an option on a world entity (a ship) by index.",
+    "description": "Click an option (1-5) on a world entity (a ship) by index.",
     "section": "write"
   }
 }

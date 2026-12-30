@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/Yama",
-  "note": "2026-12-28, fix/yama-sigils: his sigils over the Chasm of Fire's demons, once his contract is signed. Each of the five contracts drops only from a kill of its own style, twice (a special attack five times) as often under its sigil, and such a kill leaves a second set of ashes. The sigil can change after 32 kills, and the Disciple of Yama names it. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/yama/Sigils.Yama.js"
-  ]
-}

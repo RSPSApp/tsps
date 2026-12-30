@@ -1,0 +1,45 @@
+{
+  "id": "corporeal-beast-team",
+  "name": "Corporeal Beast team",
+  "description": "A team that sets out from Ferox Enclave and kills the Corporeal Beast trip after trip: they go in together, stand apart, kill the dark core when it is beside them, and leave together after each kill.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Players in the team",
+      "default": 5,
+      "min": 2,
+      "max": 7
+    },
+    "minFood": {
+      "type": "number",
+      "label": "Food to start another kill with",
+      "default": 12,
+      "min": 1,
+      "max": 22
+    }
+  },
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": "$bots",
+      "params": {
+        "boss": "corporeal-beast",
+        "skill": "expert",
+        "minFood": "$minFood",
+        "party": "$bots"
+      },
+      "location": {
+        "x": 3130,
+        "y": 3631,
+        "z": 0
+      },
+      "prefix": "CorpBot"
+    }
+  ]
+}

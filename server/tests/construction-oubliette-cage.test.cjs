@@ -144,6 +144,43 @@ test('with a floor built, Build-in offers to remove the contents, and Yes takes 
   assert.ok(f.house.furnitureObjects.some(object => object.getId() === cage.id), 'the cage stays');
 });
 
+test('Pick-lock and Force on the cage door refuse without opening it (rsprox-2873 ticks 2709-2718)', async t => {
+  const f = owner(t);
+  await buildCage(f);
+  const door = f.house.furnitureObjects.find(object => object.getId() === core.CacheDefinitions.getLocId('poh_cage_dungeon_oak_door'));
+  assert.ok(door, 'the cage door stands');
+  const messages = [];
+  t.mock.method(f.p, 'sendMessage', text => messages.push(text));
+  const tile = { id: door.getId(), x: door.getLocation().getX(), y: door.getLocation().getY() };
+  for (const action of ['Pick-lock', 'Force']) {
+    messages.length = 0;
+    await f.conn.dispatch([{ type: 'object_option', id: tile.id, x: tile.x, y: tile.y, action }]);
+    for (let i = 0; i < 30 && messages.length === 0; i++) turn(f);
+    assert.deepEqual(messages, ['Why do you want to go in there?'], `${action} is refused`);
+    assert.equal(f.house.extraObjects.some(object => object.getId() === core.CacheDefinitions.getLocId('poh_cage_dungeon_oak_door_open')), false, `${action} does not open the cage door`);
+    assert.ok(f.house.furnitureObjects.some(object => object.getId() === tile.id), 'the closed cage door still stands');
+  }
+});
+
+test('Pick-lock from inside the unlocked cage opens the door (interior control)', async t => {
+  const f = owner(t);
+  await buildCage(f);
+  const pieces = f.house.furnitureObjects.filter(object => object.getId() === core.CacheDefinitions.getLocId('poh_cage_dungeon_oak'));
+  assert.ok(pieces.length, 'the oak cage stands');
+  const minX = Math.min(...pieces.map(object => object.getLocation().getX()));
+  const minY = Math.min(...pieces.map(object => object.getLocation().getY()));
+  const door = f.house.furnitureObjects.find(object => object.getId() === core.CacheDefinitions.getLocId('poh_cage_dungeon_oak_door'));
+  assert.ok(door, 'the cage door stands');
+  f.p.moveTo(new core.Location(minX + 1, minY + 1, door.getLocation().getZ()));
+  f.p.setNeedsPlacement(false);
+  const messages = [];
+  t.mock.method(f.p, 'sendMessage', text => messages.push(text));
+  await f.conn.dispatch([{ type: 'object_option', id: door.getId(), x: door.getLocation().getX(), y: door.getLocation().getY(), action: 'Pick-lock' }]);
+  for (let i = 0; i < 30 && messages.length === 0; i++) turn(f);
+  assert.deepEqual(messages, ['The door is not locked.'], 'an interior Pick-lock is not refused');
+  assert.ok(f.house.extraObjects.some(object => object.getId() === core.CacheDefinitions.getLocId('poh_cage_dungeon_oak_door_open')), 'the cage door opens');
+});
+
 test('outside building mode Build-in does nothing', async t => {
   const f = owner(t);
   const cage = await buildCage(f);

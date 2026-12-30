@@ -183,7 +183,8 @@ function advanceToPromptOrEnd(player, seen) {
     if (!current) return null;
     const text = current.getText?.();
     if (text) seen.push(text);
-    if (!player.getDialogueManager().handleResume(231 << 16 | 5, 1)) return null;
+    const group = current instanceof NpcDialogue ? 231 : 217;
+    if (!player.getDialogueManager().handleResume(group << 16 | 5, 1)) return null;
   }
   throw new Error('dialogue did not finish');
 }
@@ -210,8 +211,29 @@ function answerQuiz(player, answers) {
   return seen;
 }
 
+// Named transcript playback mounts each prompt through the packet sender's owner scope.
+// Use a registered player and real sender here, including the actual menu callback.
+function quizPlayer(t) {
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const channel = { kind: 'test', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
+  player.setUsername('contactquiz');
+  player.setAttribute('bot-skip-persistence', true);
+  player.setLocation(new Location(2262, 4320, 0));
+  player.setNeedsPlacement(false);
+  assert.ok(World.getPlayers().add(player));
+  t.after(() => {
+    PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+    World.getPlayers().remove(player);
+  });
+  return player;
+}
+
 function startMaisaTalk(player) {
   const npc = maisaNpc();
+  player.resetUpdating();
   new NPCOptionPacketListener().executeOption(player, npc.getIndex(), 1);
   return npc;
 }
@@ -233,7 +255,7 @@ const canonicalMaisaQuiz = [
   { type: 'condition', text: 'If one answer is right:', id: 'PeJYOi',
     steps: [{ npc: "You'll have to do better than that." }, { type: 'end' }] },
   { type: 'condition', text: 'If both answers are right:', id: 'qEP0VV',
-    steps: [{ npc: 'Fair enough.' }, { type: 'end' }] },
+    steps: [{ npc: 'Fair enough.' }, { player: "Alright. I'll go to Al Kharid and see what I can do." }, { type: 'end' }] },
 ];
 
 function playCanonicalQuiz(answers) {
@@ -413,8 +435,8 @@ test('item-on-NPC dispatch allows overlap and keeps route and target validity ch
   }
 });
 
-test('Contact: real shipped NpcDialogues accepts both correct Maisa answers', () => {
-  const player = account(2262, 4320);
+test('Contact: real shipped NpcDialogues accepts both correct Maisa answers', (t) => {
+  const player = quizPlayer(t);
   contactQuest.setStage(player, 50);
   const npc = startMaisaTalk(player);
   try {
@@ -425,8 +447,8 @@ test('Contact: real shipped NpcDialogues accepts both correct Maisa answers', ()
   }
 });
 
-test('Contact: real shipped NpcDialogues rejects wrong Maisa answers without advancing', () => {
-  const player = account(2262, 4320);
+test('Contact: real shipped NpcDialogues rejects wrong Maisa answers without advancing', (t) => {
+  const player = quizPlayer(t);
   contactQuest.setStage(player, 50);
   const npc = startMaisaTalk(player);
   try {

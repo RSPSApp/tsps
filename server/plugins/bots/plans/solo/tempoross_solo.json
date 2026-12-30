@@ -1,0 +1,20 @@
+{
+  "id": "tempoross_solo",
+  "name": "Tempoross solo",
+  "description": "One player against Tempoross, alone in the cove: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tempoross"
+    ]
+  },
+  "rows": [
+    {
+      "script": "tempoross",
+      "count": 1,
+      "params": {
+        "alone": true
+      }
+    }
+  ]
+}

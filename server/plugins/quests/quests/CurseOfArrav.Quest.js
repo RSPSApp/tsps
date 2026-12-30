@@ -130,6 +130,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const CODE_KEY_ITEM_ID = ItemIdentifiers.CODE_KEY; // 30316
   const DECODER_STRIPS_ITEM_ID = ItemIdentifiers.DECODER_STRIPS; // 30317
   const MAHJARRAT_NOTES_ITEM_ID = ItemIdentifiers.MAHJARRAT_NOTES_K_Z_; // 30319, on the storage room's east table
+  const ELIAS_MESSAGE_ITEM_ID = ItemIdentifiers.ELIAS_MESSAGE; // 30307
 
   // The floor grid's lever is placed as the multiloc 55784 ("coa_mastaba_floor_puzzle_lever")
   // at 3735,4719 and 3863,4719; varbit 11483 picks 50205 (Pull) or 50206 (pulled, no ops).
@@ -219,6 +220,8 @@ module.exports = function registerCurseOfArravQuest(api) {
   const MASTABA_ZONE = { minX: 3842, maxX: 3900, minY: 4547, maxY: 4603, levels: [0] };
 
   // Condition ids on the "The Curse of Arrav" page (gameplay prose branches).
+  const CONDITION_BEFORE_MESSAGE = "GcZ7RR";
+  const CONDITION_AFTER_MESSAGE = "BcJNG-";
   const CONDITION_LEVER_NO_KEY = "2cxLE0";
   const CONDITION_LEVER_WRONG_KEY = "xQ4fBc";
   const CONDITION_LEVER_RIGHT_KEY = "_xW2b5";
@@ -243,6 +246,8 @@ module.exports = function registerCurseOfArravQuest(api) {
   const CONDITION_CHEST_FULL = "QBtMuS";
 
   const CONDITION_IDS = new Set([
+    CONDITION_BEFORE_MESSAGE,
+    CONDITION_AFTER_MESSAGE,
     CONDITION_LEVER_NO_KEY,
     CONDITION_LEVER_WRONG_KEY,
     CONDITION_LEVER_RIGHT_KEY,
@@ -580,6 +585,11 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!player || !CONDITION_IDS.has(stepId)) return null;
     const stage = quest.getStage(player);
     switch (stepId) {
+      // Elias' first talk: one greeting, before or after his message.
+      case CONDITION_BEFORE_MESSAGE:
+        return !held(player, ELIAS_MESSAGE_ITEM_ID);
+      case CONDITION_AFTER_MESSAGE:
+        return held(player, ELIAS_MESSAGE_ITEM_ID);
       // Elias, tomb raiding
       case CONDITION_NOT_ENTERED_TOMB:
         return stage < STAGE_ENTERED_TOMB;

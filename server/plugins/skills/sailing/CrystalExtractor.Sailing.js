@@ -218,7 +218,7 @@ function collectMote(player, aboard) {
   player.getSkillManager().addExperiences(core().Skill.SAILING, HARVEST_XP);
   if (windCatcher.addCrystalMote(player)) playSound(player, SOUND_WIND_MOTE);
   if (songOfTheElvesComplete(player) && Math.random() < SHARD_CHANCE) {
-    player.getInventory().add(new (core().Item)(CRYSTAL_SHARD, 1), true);
+    player.getInventory().forceAdd(player, new (core().Item)(CRYSTAL_SHARD, 1));
   }
   const loc = extractorOf(aboard.boat);
   if (loc) animateDeckLoc(player, aboard.boat, loc, LOC_ACTIVE);

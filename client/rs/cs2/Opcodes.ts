@@ -53,9 +53,9 @@ export enum Opcodes {
     CC_CREATESIBLING = 107,
     CC_FIND = 200,
     IF_FIND = 201,
-    /** if_find_entityoverlay(overlay)(boolean); this client has no entity overlays. */
+    /** if_find_entityoverlay(overlay)(boolean) */
     IF_FIND_ENTITYOVERLAY = 202,
-    /** cc_find_entityoverlay(overlay, subid)(boolean); this client has no entity overlays. */
+    /** cc_find_entityoverlay(overlay, subid)(boolean) */
     CC_FIND_ENTITYOVERLAY = 203,
     /** cc_find_parent()(boolean): the active component becomes its parent. */
     CC_FIND_PARENT = 204,

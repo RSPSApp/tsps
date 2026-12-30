@@ -168,6 +168,28 @@ function mockApi() {
   return { api, handlers };
 }
 
+// A castle way through moves the player a few ticks after the click (castleFadeTrip, the portal departure).
+// This gives a stand-in what the trip reads, and leaves what the case already defines alone.
+function bmrTripPlayer(api, player) {
+  const start = new api.core.Location(0, 0, 0);
+  const queue = { reset: () => queue, setBlockMovement: () => queue };
+  player.getLocation ??= () => start;
+  player.getMovementQueue ??= () => queue;
+  player.getHitpoints ??= () => 99;
+  player.performGraphic ??= () => {};
+  const sender = player.getPacketSender;
+  player.getPacketSender = () => new Proxy(sender?.() ?? {}, { get: (target, key) => target[key] ?? (() => {}) });
+}
+
+// A click handler that runs the task queue until the trip it started has landed.
+function bmrArriving(api, handler) {
+  return event => {
+    const result = handler(event);
+    for (let tick = 0; tick < 5; tick++) api.core.TaskManager.process();
+    return result;
+  };
+}
+
 // A dialogue manager that plays a chain at once: each box's text goes to `sink` (with the entry), and an
 // action entry runs as the player pressing Continue on the box before it. With `onlyBoxes`, a chain that is not
 // a CastleBoxes box (a text entry, then at most its Continue action) is left unplayed, as a transcript was by
@@ -756,7 +778,7 @@ test('Blood Moon rubble dialogue distinguishes a real pickaxe and the refinery w
     getPacketSender: () => ({ sendVarbit: (id, value) => vars.push([id, value]) }),
     getSkillManager: () => ({ getCurrentLevel: () => 1 }),
     getEquipment: () => ({ getItems: () => [] }),
-    getInventory: () => ({ contains: id => id === 1265 }),
+    getInventory: () => ({ contains: id => id === 1265, getItems: () => [{ getId: () => 1265 }] }),
     sendMessage: () => {},
   };
   const refinery = require('../plugins/quests/bmr/Refinery.TheBloodMoonRises')(api);
@@ -1770,7 +1792,8 @@ test('Blood Moon reconciles the Castle lobby floor varbit from the saved lobby p
     'the native stair movement is reconciled by the map-square change event');
   assert.equal(varbits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
 
-  const galleryDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const galleryDoor = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const doorEvent = { player, objectId: 61572, definition: { id: 61572, getName: () => 'Door' },
     location: { x: 2327, y: 7382, z: 0 }, option: 'Enter', handled: false };
   galleryDoor(doorEvent);
@@ -2205,7 +2228,8 @@ test('Blood Moon Gibbous lockbox opens on the code its 426 symbols make, and the
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').gibbous.lockboxOpened, true);
 
   // The door's lock opens on a click before the dagger was ever inspected (rsprox 4288 lines 96815-96897, 106401).
-  const enterDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enterDoor = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const enter = () => enterDoor({ player, objectId: 61625, definition: { id: 61627, getName: () => 'Door' },
     location: { x: 2519, y: 7363, z: 0 }, option: 'Enter', handled: false });
   opened.length = 0;
@@ -2262,7 +2286,7 @@ test('Blood Moon Gibbous lockbox opens on the code its 426 symbols make, and the
   assert.equal(items.get(33740), undefined, 'the ornate-knife crate is bound to its captured room and tile');
   object(61751, 2454, 7372, 'Search');
   assert.equal(items.get(33740), 1, 'the recorded ornate-knife crate yields the display-case item');
-  const enterCastleDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  const enterCastleDoor = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   items.set(33727, 1);
   const blockedPortal = { player, objectId: 61771, definition: { id: 61771, getName: () => 'Teleporter' },
     location: { x: 2450, y: 7372, z: 0 }, option: 'Enter', handled: false };
@@ -2339,7 +2363,8 @@ for (const nativeStage of [72, 74, 76]) test(`Blood Moon Ranis parlour door drop
     getPacketSender: () => new Proxy({ sendVarbit() {} }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
-  const enterDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enterDoor = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const enter = (id, x, y) => enterDoor({ player, objectId: id, definition: { id, getName: () => 'Door' },
     location: { x, y, z: 0 }, option: 'Enter', handled: false });
   enter(61576, 2485, 7405);
@@ -2395,7 +2420,8 @@ test('Blood Moon dining room holds the poem scroll on its captured tile until th
     sendMessage() {}, getPacketSender: () => new Proxy({ sendVarbit() {} }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
-  const enterDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enterDoor = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const enter = (id, x, y, z = 0) => enterDoor({ player, objectId: id, definition: { id, getName: () => 'Door' },
     location: { x, y, z }, option: 'Enter', handled: false });
   enter(61577, 2327, 7360);
@@ -3704,7 +3730,8 @@ test('Blood Moon throne door leads to Above Study and back', () => {
   const { RegionManager } = api.core;
   RegionManager.loadMapFiles(2306, 7397);
   RegionManager.loadMapFiles(2434, 7372);
-  const enter = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enter = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const route = handlers.routes.find(handler => handler.name === 'routeCastleDoorEnter');
   enter({ player, objectId: 61590, option: 'Enter',
     definition: { id: 61590, getName: () => 'Full moon door' },
@@ -3808,7 +3835,8 @@ test('Blood Moon Castle doors, stairs and keys lead from room to room', () => {
     assert.ok(placed.some(object => object.getId() === id),
       `the Castle transition ${id} at ${x},${y},${z} matches the placed cache door`);
   }
-  const castleDoor = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const castleDoor = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   assert.equal(castleDoor({ player, objectId: 42, definition: { id: 42, getName: () => 'Door' },
     location: { x: 2700, y: 7400, z: 0 }, option: 'Enter', handled: false }), false,
   'the Castle Door hook leaves unrelated world doors to their own handlers');
@@ -3835,7 +3863,7 @@ test('Blood Moon Castle doors, stairs and keys lead from room to room', () => {
     destX: 2439, destY: 7375, moveNear: false, maxWaypoints: 80, privateArea: null });
   assert.equal(ancientShieldCrateRoute.success, true,
     'the captured upper-hall door landing connects to the ancient shield crate approach');
-  const enter = handlers.objects.find((handler) => handler.name === 'handleCastleDoorEnter');
+  const enter = bmrArriving(api, handlers.objects.find((handler) => handler.name === 'handleCastleDoorEnter'));
   const route = handlers.routes.find((handler) => handler.name === 'routeCastleDoorEnter');
   attributes.set('quest.the_blood_moon_rises.castle-room', 29);
   attributes.set('quest.the_blood_moon_rises.castle-floor', 2);
@@ -3913,12 +3941,12 @@ test('Blood Moon Castle doors, stairs and keys lead from room to room', () => {
     object: { getLocation: () => new api.core.Location(2311, 7366, 0) },
     sourceLocation: { x: 2310, y: 7366, z: 0 }, handled: false,
   };
-  assert.equal(handlers.custom.get('ladders:climb').find(handler => handler.name === 'handleCastleLobbyStairs')(basementStair), true);
+  assert.equal(bmrArriving(api, handlers.custom.get('ladders:climb').find(handler => handler.name === 'handleCastleLobbyStairs'))(basementStair), true);
   assert.equal(basementStair.handled, true);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 48);
-  assert.deepEqual(stairEvents.map(({ name, event }) => [name, event.destination.getX(), event.destination.getY(), event.destination.getZ()]),
-    [['ladders:climbDown', 2565, 7366, 0]],
+  assert.deepEqual(moved.at(-1), [2565, 7366, 0],
     'the actual one-slot Climb-down action transfers the lobby player to the basement hall');
+  assert.deepEqual(stairEvents, [], 'the stair fades through instead of emitting a ladder climb');
   const basementExitStairs = api.core.CacheDefinitions.getObject(61600);
   assert.equal(basementExitStairs.name, 'Stairs');
   assert.equal(basementExitStairs.actions[0], 'Climb-up');
@@ -3939,12 +3967,12 @@ test('Blood Moon Castle doors, stairs and keys lead from room to room', () => {
     object: { getLocation: () => new api.core.Location(2564, 7369, 0) },
     sourceLocation: { x: 2563, y: 7369, z: 0 }, handled: false,
   };
-  assert.equal(handlers.custom.get('ladders:climb').find(handler => handler.name === 'handleCastleLobbyStairs')(basementExitStair), true);
+  assert.equal(bmrArriving(api, handlers.custom.get('ladders:climb').find(handler => handler.name === 'handleCastleLobbyStairs'))(basementExitStair), true);
   assert.equal(basementExitStair.handled, true);
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-room'), 1);
-  assert.deepEqual(stairEvents.map(({ name, event }) => [name, event.destination.getX(), event.destination.getY(), event.destination.getZ()]),
-    [['ladders:climbDown', 2565, 7366, 0], ['ladders:climbUp', 2312, 7377, 0]],
+  assert.deepEqual(moved.at(-1), [2312, 7377, 0],
     'the actual one-slot Climb-up action returns the player from the basement to the lobby');
+  assert.deepEqual(stairEvents, []);
   api.emitCustomEvent = originalEmitCustomEvent;
   attributes.set('quest.the_blood_moon_rises.castle-room', 48);
   const basementCrescentRoute = {
@@ -4381,7 +4409,8 @@ test('Blood Moon consumes a Drakan emblem at Vanescula’s receptacle before ope
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
     sendMessage: message => messages.push(message), getDialogueManager: () => bmrBoxes(text => messages.push(text)),
   };
-  const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const door = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const place = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptaclePlacement');
   const enter = () => {
     const event = { player, objectId: 61576, option: 'Enter',
@@ -4426,7 +4455,8 @@ test('Blood Moon requires the second emblem receptacle to open Ranis’s hallway
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
     sendMessage: message => messages.push(message), getDialogueManager: () => bmrBoxes(text => messages.push(text)),
   };
-  const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const door = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const place = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptaclePlacement');
   const gate = () => {
     const event = { player, objectId: 61572, option: 'Enter', definition: { id: 61572, getName: () => 'Door' },
@@ -4479,7 +4509,8 @@ test('Blood Moon lets the player retrieve the hallway emblem and place it at Ran
   };
   const remove = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptacleRemoval');
   const place = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptaclePlacement');
-  const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const door = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const take = { player, objectId: 61636, definition: { id: 61637 },
     location: { x: 2476, y: 7410, z: 0 }, option: 'remove-emblem', handled: false };
   remove(take);
@@ -4586,7 +4617,8 @@ test('Blood Moon requires placing lower-floor emblems to open the chapel and gal
   };
   quest.setStage(player, 40);
   const place = handlers.objects.find(handler => handler.name === 'handleCastleEmblemReceptaclePlacement');
-  const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const door = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const interactDoor = (id, x, y) => {
     const event = { player, objectId: id, definition: { id, getName: () => 'Door' },
       location: { x, y, z: 0 }, option: 'Enter', handled: false };
@@ -4647,7 +4679,8 @@ test('Blood Moon uses the study emblem receptacle to unlock the captured chamber
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
     sendMessage() {}, getDialogueManager: () => bmrBoxes(() => {}),
   };
-  const door = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const door = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const enter = (id, x, y) => {
     const event = { player, objectId: id, option: 'Enter', definition: { id, getName: () => 'Door' },
       location: { x, y, z: 0 }, handled: false };
@@ -4953,7 +4986,8 @@ test('Blood Moon Chapel Library lever opens the Servants Quarters portal after t
     sendMessage: message => messages.push(message),
   };
   const lever = handlers.objects.find(handler => handler.name === 'handleCastleChapelLever');
-  const enter = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enter = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const login = handlers.playerLogin.find(handler => handler.name === 'syncCastleChapelPortalOnLogin');
   assert.ok(lever && enter && login);
   const pull = () => {
@@ -5017,6 +5051,19 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), false);
   object({ player, definition: { getName: () => 'Crate' }, location: { x: 2439, y: 7378, z: 0 }, handled: false });
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the captured crate supplies the ancient shield after the symbol is found');
+  // Before assembly, while the mount is still empty: the bare shield gets live's near-fit
+  // mesbox (rsprox 4288 ticks 13914, 13921) and stays in the bag.
+  const bareShield = handlers.itemOnObject.find((handler) => handler.name === 'handleBareShieldOnMount');
+  assert.ok(bareShield, 'a bare-shield-on-mount handler is registered');
+  const bareEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(bareEvent);
+  assert.equal(bareEvent.handled, true);
+  assert.equal(boxes.at(-1),
+    "You try to place the shield on the mount. It almost fits, bit it doesn't quite sit in place properly.");
+  assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the bare shield is not consumed');
+  const awayEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2439, y: 7378, z: 0 }, handled: false };
+  bareShield(awayEvent);
+  assert.equal(awayEvent.handled, false, 'the bare shield on another object is unaffected');
   handlers.itemOnItem.find((handler) => handler.name === 'handleAncientShieldAssembly')({
     player, usedItemId: I.ANCIENT_SYMBOL, usedWithItemId: I.ANCIENT_SHIELD, handled: false,
   });
@@ -5035,6 +5082,13 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(prompts.at(-1).title, 'Search the compartment?');
   prompts.at(-1).pairs[1]();
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
+
+  // With the shield mounted, the bare shield no longer gets the empty-mount line.
+  const boxesBefore = boxes.length;
+  const occupiedEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(occupiedEvent);
+  assert.equal(occupiedEvent.handled, false, 'an occupied mount does not claim the bare shield');
+  assert.equal(boxes.length, boxesBefore, 'no near-fit mesbox on an occupied mount');
 });
 
 test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and first emblem in their rooms', () => {
@@ -6009,13 +6063,14 @@ test('Blood Moon laboratory places the recorded notes on entry and opens their c
     getInventory: () => inventory,
     getUsername: () => 'lab-notes-test', getDisplayName: () => 'lab-notes-test',
     getPrivateArea: () => null,
-    getLocation: () => ({ getX: () => 2502, getY: () => 7400, getZ: () => 0 }),
+    getLocation: () => new api.core.Location(2502, 7400, 0),
     moveTo() {},
     getPacketSender: () => ({ sendConfig() {}, sendVarbit() {}, sendInterface: id => sent.push(['interface', id]),
       sendString: (value, uid) => sent.push(['string', value, uid]) }),
     sendMessage() {},
   };
-  const enter = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enter = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   enter({ player, objectId: 61575, definition: { id: 61575, getName: () => 'Solid door' },
     location: { x: 2503, y: 7400, z: 0 }, option: 'enter', handled: false });
   assert.equal(quest.getStage(player), 40);
@@ -9846,7 +9901,9 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
         setNpcTransformationId(value) { this.transformedTo = value; }, setMaxHitpoints(value) { this.maxHp = value; },
         setHitpoints(value) { this.hp = value; }, getHitpoints() { return this.hp; }, getMaxHitpoints() { return this.maxHp; },
         getOwner() { return this.owner; }, getArea() { return this.area; }, getLocation() { return this.location; },
-        setScriptedMovement(value) { this.scriptedMovement = value; }, getCombat() { return {
+        setScriptedMovement(value) { this.scriptedMovement = value; },
+        getMovementQueue() { return this.movementQueue ??= { blocked: false, setBlockMovement(value) { this.blocked = value === true; } }; },
+        getCombat() { return {
           attack: target => { this.combatTarget = target; },
           getTarget: () => this.combatTarget ?? null,
           setAttackDelay: ticks => { this.attackDelay = ticks; (this.attackDelayCalls ??= []).push(ticks); },
@@ -10041,6 +10098,8 @@ test('Desert Treasure II final wights expose their distinct smoke, clone, vial a
     assert.equal(ketlaCombat.hits(current, p).length, 1, 'Ketla keeps her second normal ranged auto');
     const clones = queue.filter(npc => npc.id === 12330 && npc.owner === p);
     assert.ok(clones.length === 4 || clones.length === 5, 'Ketla summons four or five one-hit shadow clones');
+    assert.ok(clones.every(clone => clone.getMovementQueue().blocked === true),
+      'Ketla clones hold their cover tiles instead of chasing the player off the line');
     assert.equal(current.__dt2KetlaBatch.postCloneAutos, 0);
     assert.equal(current.__dt2KetlaCharge, undefined, 'the charge does not begin immediately when clones spawn');
     const cloneProvider = combatProviders.find(provider => provider.ids === 12330)?.method;
@@ -13199,7 +13258,7 @@ test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be u
  player.getCombat=()=>({reset:()=>resets++});player.getLocation=()=>new api.core.Location(2990,3342,0);freeToAct(player);
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress});
  const teleport=handlers.custom.get('npc-dialogue:choice'),e={player,npcId:13543,stepId:'wgs-ice-mountain',startedOn:player.getLocation()};
- teleport(e);assert.deepEqual(player.position,[3006,3499,0]);assert.equal(attributes.get('while-guthix-sleeps:ice-mountain-teleport'),1);
+ teleport(e);assert.deepEqual(player.position,[3019,3486,0]);assert.equal(attributes.get('while-guthix-sleeps:ice-mountain-teleport'),1);
  player.position=null;teleport(e);assert.equal(player.position,null);assert.equal(resets,1);
  progress=490;attributes.delete('while-guthix-sleeps:ice-mountain-teleport');teleport(e);assert.equal(player.position,null);
 });
@@ -13238,7 +13297,7 @@ test('Movario resource pallets preserve the unnoted remainder when inventory fil
 
 test('Quest tormented demons display their starting melee protection prayer', () => {
  const {api}=mockApi(),spawned=[];let progress=820;
- const player={getMovementQueue:()=>({setBlockMovement(){}}),getSkillManager:()=>({setCurrentLevel(){}}),sendMessage(){}};
+ const player={getMovementQueue:()=>({setBlockMovement(){}}),getSkillManager:()=>({setCurrentLevel(){}}),setAttribute(){},sendMessage(){}};
  api.spawnNpc=spec=>{const n={...spec,setMaxHitpoints(){return n;},setHitpoints(){return n;},setScriptedMovement(){},setHeadIcon:icon=>n.headIcon=icon,performGraphic(){}};spawned.push(n);return n;};
  const f=require('../plugins/quests/wgs/Stone.WhileGuthixSleeps')({api,stage:()=>progress,advance:(p,next)=>progress=next,replace(){}}),area={player,cast:new Set(),enter(){},ticks:0};
  f.startDemons(area);assert.equal(progress,850);assert.equal(area.demons.length,2);
@@ -14449,7 +14508,8 @@ test('Song of the Elves starts the post-library council and switches Baxtorian a
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => sentVarbits.push([id, value]) }, {
       get: (target, prop) => prop in target ? target[prop] : () => {},
     }),
-    getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 28, deleteNumber: () => {}, adds: () => {}, contains: (id) => hasAxe && id === api.core.ItemIdentifiers.BRONZE_AXE }),
+    getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 28, deleteNumber: () => {}, adds: () => {}, contains: (id) => hasAxe && id === api.core.ItemIdentifiers.BRONZE_AXE,
+      getItems: () => (hasAxe ? [{ getId: () => api.core.ItemIdentifiers.BRONZE_AXE }] : []) }),
     getEquipment: () => ({ getItems: () => [] }),
     getSkillManager: () => ({ getCurrentLevel: () => 99 }),
     sendMessage() {},
@@ -15695,10 +15755,12 @@ test('Blood Moon prayer at either real Castle Drakan shrine unlocks its cache tr
   ['quest.the_blood_moon_rises.stage',30],
   ['quest.the_blood_moon_rises.slepe-story',{refineryComplete:true}],
   ['the-blood-moon-rises:refinery-progress',{started:true,phase:'escaped',killed:[0,1,2,3,4]}],
- ]),bits=new Map();const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v)}),sendMessage(){}};
+ ]),bits=new Map(),boxes=[],sounds=[];const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v),sendSound:(id,v,d)=>sounds.push([id,v,d])}),getDialogueManager:()=>bmrBoxes(text=>boxes.push(text)),sendMessage(){}};
  const pray=handlers.objects.find(handler=>{const event={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};return handler(event)===true;});
  assert.ok(pray,'the active stage claims the cache Shrine/Pray-to action');
  assert.equal(attrs.get('quest.the_blood_moon_rises.castle-shrine-prayed'),true);assert.equal(bits.get(15470),1);
+ assert.deepEqual(boxes,["You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here."],'the recorded mesbox text');
+ assert.deepEqual(sounds,[[2655,1,0]],'synth 2655 with the box (Blood_moon_rises_p1 t3303)');
  bits.clear();handlers.playerLogin.find(login=>login.name==='syncCastleShrine')({player});assert.equal(bits.get(15470),1,'the prayer unlock is restored after relog');
  const blocked={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};
  attrs.set('quest.the_blood_moon_rises.stage',20);assert.equal(handlers.objects.some(handler=>handler(blocked)===true),false,'the unrelated hideout chapter cannot claim a shrine click');
@@ -15740,14 +15802,15 @@ test('Blood Moon lobby staircase updates its floor before the ground-floor dinin
   getLocation:()=>location,moveTo:next=>{location=next;},getInventory:()=>({contains:()=>false}),
   getPacketSender:()=>({sendConfig(){},sendVarbit:(id,value)=>bits.set(id,value)}),sendMessage(){}};
  api.emitCustomEvent=(name,event)=>{emitted.push({name,event});if(name==='ladders:climbDown')location=event.destination;};
- const stairs=handlers.custom.get('ladders:climb').find(handler=>handler.name==='handleCastleLobbyStairs');
+ bmrTripPlayer(api, player);
+ const stairs=bmrArriving(api, handlers.custom.get('ladders:climb').find(handler=>handler.name==='handleCastleLobbyStairs'));
  const down={player,object:{getLocation:()=>new api.core.Location(2315,7370,1)},objectId:61608,clickType:1,handled:false};
  assert.equal(stairs(down),true);assert.equal(down.handled,true);
  assert.equal(attrs.get('quest.the_blood_moon_rises.castle-floor'),1);
  assert.equal(bits.has(15489), false, 'the map floor varbit is CastleMap\'s (by map square), not the room graph\'s');
- assert.equal(emitted[0].name,'ladders:climbDown');
+ assert.deepEqual(emitted,[],'the stair fades through instead of emitting a ladder climb');
  assert.deepEqual([location.getX(),location.getY(),location.getZ()],[2319,7371,0]);
- const door=handlers.objects.find(handler=>handler.name==='handleCastleDoorEnter');
+ const door=bmrArriving(api, handlers.objects.find(handler=>handler.name==='handleCastleDoorEnter'));
  const dining={player,objectId:61577,definition:{id:61577,getName:()=>'Door'},option:'Enter',
   location:{x:2327,y:7360,z:0},handled:false};
  door(dining);
@@ -18927,14 +18990,14 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
 
 test('DT2 shared NPC hooks fall through outside their own chapter and cannot spawn another chapter boss', () => {
   const { api, handlers } = mockApi(), runtime = require('../plugins/quests/QuestRuntime');
-  const original = runtime.startTranscript;
-  runtime.startTranscript = () => { throw Error('wrong chapter dialogue'); };
+  const original = runtime.startTranscript, played = [];
+  runtime.startTranscript = (_api, _p, _npcId, _page, variant) => { played.push(variant); return true; };
   try {
     require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
     const quest = runtime.getRegisteredQuests().at(-1), attrs = new Map();
     const player = { getAttribute:key=>attrs.get(key), setAttribute:(key,value)=>attrs.set(key,value), getPacketSender:()=>new Proxy({}, {get:()=>()=>{}}) };
     const ids = api.core.NpcIdentifiers;
-    for (const stage of [0, 1, 6, 12]) {
+    for (const stage of [0, 1, 6]) {
       quest.setStage(player,stage);
       for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Captain Malleta','Ketla','Catalytic Guardian'])
         assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:ids[name.toUpperCase().replaceAll(' ','_')]}),false,name+' retains its normal dialogue');
@@ -18944,6 +19007,18 @@ test('DT2 shared NPC hooks fall through outside their own chapter and cannot spa
     attrs.set('desert-treasure-ii:medallions-placed', 14);
     for (const [name,id] of [['Wizard Persten',ids.WIZARD_PERSTEN_5],['Captain Malleta',ids.CAPTAIN_MALLETA],['Ketla',ids.KETLA]])
       assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:id}),false,'unrelated NPCs cannot trigger Vardorvis');
+    assert.deepEqual(played,[],'no dialogue plays outside the chapter');
+    // After completion Malleta and the Catalytic Guardian play their post-quest variants instead of
+    // falling through; the other NPCs still fall through at completion.
+    quest.setStage(player,quest.completionValue);
+    assert.equal(handlers.npcInteractions.get('Captain Malleta')['Talk-to']({player,npcId:ids.CAPTAIN_MALLETA}),true);
+    assert.deepEqual(played,['standard-dialogue-after-completing-desert-treasure-ii']);
+    // The Catalytic Guardian offers his ride back from his own page.
+    assert.notEqual(handlers.npcInteractions.get('Catalytic Guardian')['Talk-to']({player,npcId:ids.CATALYTIC_GUARDIAN}),false);
+    assert.equal(played.at(-1),'standard-dialogue-after-completion-of-desert-treasure-ii');
+    assert.equal(played.length,2);
+    for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Ketla'])
+      assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:ids[name.toUpperCase().replaceAll(' ','_')]}),false,name+' retains its normal dialogue at completion');
   } finally { runtime.startTranscript = original; }
 });
 
@@ -23003,7 +23078,8 @@ test('Blood Moon Gibbous passage reconciles the plane before the basement exit',
     sendMessage() {},
   };
   quest.setStage(player, 40);
-  const enter = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enter = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   const passage = (id, name, x, y, z) => ({
     player, objectId: id, definition: { id, getName: () => name },
     location: { x, y, z }, option: 'Enter', handled: false,
@@ -23107,7 +23183,8 @@ test('Blood Moon Solid-key door enters the reachable laboratory side', () => {
   };
   quest.setStage(player, 40);
   for (const [x, y] of [[2503, 7400], [2513, 7382], [2513, 7387]]) api.core.RegionManager.loadMapFiles(x, y);
-  const enter = handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter');
+  bmrTripPlayer(api, player);
+  const enter = bmrArriving(api, handlers.objects.find(handler => handler.name === 'handleCastleDoorEnter'));
   enter({ player, objectId: 61575, definition: { id: 61575, getName: () => 'Solid door' },
     location: { x: 2503, y: 7400, z: 0 }, option: 'Enter', handled: false });
   assert.deepEqual(moved.at(-1), [2513, 7382, 0]);
@@ -23558,6 +23635,14 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
       if (prop === 'onNpcsInteraction') return (names, actions) => {
         for (const name of names) if (actions?.['Talk-to']) interactions.push({ name, action: actions['Talk-to'] });
       };
+      // Forgettable Tale plays its own people's talks through NpcDialogues, for their cancel.
+      if (prop === 'emitCustomEvent') return (name, event) => {
+        if (name === 'npc-dialogue:start') {
+          started.push({ npcId: event.npcId, page: event.variant.page, variant: event.variant.variant });
+          event.handled = true;
+        }
+        return target[prop]?.(name, event);
+      };
       return target[prop];
     },
   });
@@ -23579,6 +23664,8 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getAmount: () => 0 }),
+    getLocation: () => ({ clone() { return this; }, equals: () => true }),
+    getDialogueManager: () => ({ getOwner: () => undefined }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   const talk = (npcId, name) => {

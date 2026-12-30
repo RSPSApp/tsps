@@ -315,6 +315,7 @@ function generate(raid, inTime) {
       uniques.add(receiver);
       give(raid, receiver, drop.id, drop.amount);
       special.push([receiver, drop.id]);
+      Shared.api()?.emitCustomEvent?.("cox:unique-received", { player: named.get(receiver), itemId: drop.id, table: UNIQUES.map(row => row.id) });
     }
     if (Shared.random(1, 53) === 1) {
       give(raid, receiver, ITEM.OLMLET);

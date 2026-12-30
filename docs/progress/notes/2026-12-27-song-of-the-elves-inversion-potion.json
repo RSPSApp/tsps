@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Song of the Elves",
-  "note": "2026-12-27, branch parity/quests-sote-inversion-potion: making the inversion potion plays the recorded animations, sound and grinding message, puts each product in the recorded slot and gives 5 Herblore experience (rsprox 236/911323 ticks 4939-4948; Wiki, Inversion potion). Verified by server/tests/song-of-the-elves-inversion-potion.test.cjs and in game over the agent MCP. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/songoftheelves/InversionPotion.SongOfTheElves.js",
-    "server/tests/song-of-the-elves-inversion-potion.test.cjs"
-  ]
-}

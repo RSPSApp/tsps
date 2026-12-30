@@ -11,15 +11,14 @@
   "glowing": 14825,
   "choiceVarbit": "wilderness_portal_choice",
   "menu": {
-    "_recorded": "Menu 187 through script 217 with these args; the pause button's sub is the obelisk, and the varbit takes sub + 1.",
+    "_recorded": "Menu 187 through script 217 with these args; the pause button's sub is the obelisk, and the varbit uses stone order.",
     "interface": 187,
     "script": 217,
     "title": "Select Obelisk destination"
   },
-  "_timeline": "Recorded, in ticks after the click: the stones glow and synth 204 plays four times (delay 10) at once; the smokepuff and area sound at 7; the stones back at 10; the portal on the pad's nine tiles at 11; the teleport at 13.",
+  "_timeline": "Recorded, in ticks after the click: the stones glow and synth 204 plays four times (delay 10) at once; the stones back at 10; the portal on the pad's nine tiles at 11; the teleport at 13.",
   "timeline": {
     "glowSound": 204, "glowSounds": 4, "glowSoundDelay": 10,
-    "smokeAt": 7, "smokeGraphic": 86, "smokeHeight": 124, "areaSound": 1930, "areaSoundRadius": 7,
     "revertAt": 10,
     "portalAt": 11, "portalGraphic": 661, "portalHeight": 92,
     "teleportAt": 13
@@ -42,7 +41,7 @@
       "text": "The obelisk will teleport you into the <col=ff0000>Wilderness</col>.<br><br>Do you really wish to go there?",
       "buttons": 1, "message": 10, "toggle": 13, "enter": 1
     },
-    "_teleport": "Recorded on 'Enter Wilderness': seq human_wilderness_portal at once, and 2 ticks later the arrival line (the chosen one, for Activate too), the teleport to a tile of the obelisk's pad and seq -1. Activate landed on the level 44 pad (2980,3867) with level 35 set; Teleport to destination on the set level 13 pad (3157,3619).",
+    "_teleport": "Recorded on 'Enter Wilderness': seq human_wilderness_portal at once, and 2 ticks later the arrival line (the chosen one, for Activate too), the teleport to a tile of the obelisk's pad and seq -1. Activate landed on the level 44 pad (2980,3867); Teleport to destination landed on the set level 13 pad (3157,3619).",
     "seq": "human_wilderness_portal",
     "teleportAt": 2
   }

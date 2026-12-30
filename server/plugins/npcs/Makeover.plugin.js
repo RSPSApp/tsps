@@ -294,7 +294,7 @@ function switchCategory({ player, slot }) {
   if (type === TYPE_BODY) {
     // Live opens makeover_mage (205) here; the server's body type designer is the Makeover Mage's.
     closeMakeover(player);
-    api.emitCustomEvent("makeover-mage:open", { player });
+    api.emitCustomEvent("makeover-mage:open", { player, purpose: "makeover" });
     return true;
   }
   return openMakeover(player, type);
@@ -390,7 +390,7 @@ function thessaliaAction(event) {
   event.handled = true;
   event.end = true;
   event.player.getPacketSender().sendInterfaceRemoval();
-  if (gender) api.emitCustomEvent("makeover-mage:open", { player: event.player });
+  if (gender) api.emitCustomEvent("makeover-mage:open", { player: event.player, purpose: "makeover" });
   else openMakeover(event.player, type);
 }
 

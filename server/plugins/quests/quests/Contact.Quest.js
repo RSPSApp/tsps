@@ -373,9 +373,25 @@ module.exports = function registerContactQuest(api) {
     if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_CUTSCENE_1_DONE);
   }
 
+  // rsprox 101: between the burials line and "Anyway, I've let myself become distracted..." the
+  // High Priest adds this quarantine sentence; the dump's variant (from the Wiki) drops it.
+  const QUARANTINE_STEP = {
+    type: "line",
+    speaker: "High Priest",
+    text: "Thankfully, since the quarantine started, the Pharaoh has still allowed the dead to be transported here if that was their wish. However, I fear he will soon prevent that as well.",
+    speaker_ids: [4206, 11502, 11602, 11603, 11604, 11605],
+  };
+
   /** Back at the temple, the High Priest takes up the talk by himself (capture tick 1004). */
   function afterBridge(player) {
-    startTranscript(api, player, NpcIdentifiers.HIGH_PRIEST_2, PAGE, VARIANTS.AFTER_BRIDGE);
+    startTranscript(api, player, NpcIdentifiers.HIGH_PRIEST_2, PAGE, VARIANTS.AFTER_BRIDGE, (steps) => {
+      const out = [];
+      for (const step of steps) {
+        out.push(step);
+        if (step.text?.includes("less traditional burials")) out.push(QUARANTINE_STEP);
+      }
+      return out;
+    });
   }
 
   /** Nineteen ticks after Jex's "Huh?" (capture tick 2120): contact 90 and the cave's Osman shown. */
@@ -495,6 +511,20 @@ module.exports = function registerContactQuest(api) {
   // ==========================================================================
   // Variant selection
   // ==========================================================================
+
+  const talks = require("../contact/Talk.Contact")(api);
+
+  function talkToAgent(event) {
+    const { player, npcId, npc } = event;
+    const stage = quest.getStage(player);
+    if (MAISA_NPC_IDS.has(npcId) && (stage === STAGE_JEX_TOLD || stage === STAGE_BODY_SEARCHED)) {
+      return talks.play(event, selectMaisaVariant(player, npc));
+    }
+    if (npcId === OSMAN_NPC_ID && stage === STAGE_MAISA_CONVINCED && near(npc, AL_KHARID_OSMAN.x, AL_KHARID_OSMAN.y)) {
+      return talks.play(event, selectOsmanVariant(player, npc));
+    }
+    return false;
+  }
 
   function selectVariant(context) {
     const { npcId, player, npc } = context;
@@ -659,14 +689,6 @@ module.exports = function registerContactQuest(api) {
     }
   }
 
-  /** Fired once a condition branch has been chosen (the wiki guard passed). */
-  function handleConditionChosen(event) {
-    const { player, npcId, stepId } = event;
-    if (MAISA_NPC_IDS.has(npcId) && stepId === "qEP0VV") {
-      quest.setStage(player, STAGE_MAISA_CONVINCED);
-    }
-  }
-
   // ==========================================================================
   // Choices
   // ==========================================================================
@@ -703,12 +725,6 @@ module.exports = function registerContactQuest(api) {
         api.emitCustomEvent("sorceress-s-garden:osman-helped", { player });
         return;
       }
-      if (value === "it could drive a wedge between the menaphite cities") {
-        if (stage === STAGE_MAISA_CONVINCED) {
-          quest.setStage(player, STAGE_OSMAN_AGREED);
-        }
-        return;
-      }
       if (
         value === "it must be boring here" ||
         value === "there might be treasures underneath sophanem" ||
@@ -738,8 +754,12 @@ module.exports = function registerContactQuest(api) {
     [new Set([JEX_NPC_ID]), "Oh, it's also very dark down there.", (player) => advance(player, STAGE_JEX_TOLD)],
     // 1574: met_maisa as "That's right... I'm Maisa." is continued.
     [MAISA_NPC_IDS, "That's right... I'm Maisa.", (player) => sendVarbit(player, VARBIT_MET_MAISA), "after"],
+    // 1600: after the quiz, the player agrees to fetch Osman.
+    [MAISA_NPC_IDS, "Alright. I'll go to Al Kharid and see what I can do.", (player) => advance(player, STAGE_MAISA_CONVINCED)],
     // 1743: osman_told on "So, you've convinced Maisa...".
     [new Set([OSMAN_NPC_ID]), "So, you've convinced Maisa", (player) => sendVarbit(player, VARBIT_OSMAN_TOLD)],
+    // 1762: Osman agrees after hearing how breaking quarantine would help him.
+    [new Set([OSMAN_NPC_ID]), "Hmm... Alright, you have my curiosity.", (player) => advance(player, STAGE_OSMAN_AGREED)],
     // 2082: osman_met on "Give me two hours."
     [new Set([OSMAN_NPC_ID]), "Give me two hours.", (player) => sendVarbit(player, VARBIT_OSMAN_MET)],
     // 2939: told_priest on the player's "Disguised among the dead?"
@@ -755,6 +775,8 @@ module.exports = function registerContactQuest(api) {
     const previous = {
       [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_STARTED, STAGE_CUTSCENE_1_DONE],
       [STAGE_JEX_TOLD]: [STAGE_ASKED_ABOUT_TUNNELS],
+      [STAGE_MAISA_CONVINCED]: [STAGE_JEX_TOLD, STAGE_BODY_SEARCHED],
+      [STAGE_OSMAN_AGREED]: [STAGE_MAISA_CONVINCED],
     }[stage] ?? [];
     if (previous.includes(quest.getStage(player))) quest.setStage(player, stage);
   }
@@ -1271,6 +1293,11 @@ module.exports = function registerContactQuest(api) {
         "give him two hours, so I should look for him in the caves.",
       ];
     }
+    if (stage === STAGE_BOSS_FIGHT) {
+      return [
+        "I should defeat the <col=800000>Giant Scarab</col>.",
+      ];
+    }
     if (stage >= STAGE_OSMAN_AGREED) {
       return [
         "Osman has agreed to meet Maisa. He told me to meet him outside",
@@ -1377,10 +1404,12 @@ module.exports = function registerContactQuest(api) {
   });
 
 
+  talks.register();
+  api.onNpcInteraction("Maisa", { "Talk-to": talkToAgent });
+  api.onNpcInteraction("Osman", { "Talk-to": talkToAgent });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-drops:location", placeKeris);

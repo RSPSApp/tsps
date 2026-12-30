@@ -74,6 +74,7 @@ function player() {
       }
     },
   };
+  const sender = new Proxy({}, { get: () => () => sender });
   const p = {
     attributes, items, equipment, messages, said,
     getAttribute: (key) => attributes.get(key),
@@ -81,7 +82,8 @@ function player() {
     getInventory: () => inventory,
     getEquipment: () => ({ get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null }),
     getLocation: () => new core.Location(3228, 3369, 0),
-    getPacketSender: () => new Proxy({}, { get: () => () => undefined }),
+    // Chainable, as the real PacketSender's methods return it: mesbox and scroll senders chain calls.
+    getPacketSender: () => sender,
     getDialogueManager: () => manager,
     getUsername: () => 'QuestTester', getDisplayName: () => 'QuestTester',
     getAppearance: () => ({ isMale: () => true }),

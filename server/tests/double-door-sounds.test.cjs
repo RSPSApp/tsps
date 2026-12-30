@@ -50,31 +50,31 @@ function recordSounds(t) {
   return sent;
 }
 
-function operate(player, gameval, x, y) {
+function operate(player, gameval, x, y, z = 0) {
   const id = CacheDefinitions.getLocId(gameval);
-  const object = MapObjects.get(id, new Location(x, y, 0), null);
+  const object = MapObjects.get(id, new Location(x, y, z), null);
   assert.ok(object, `${gameval} at ${x},${y}`);
   const option = object.getDefinition().getInteractions().findIndex((name) => name === "Open" || name === "Close");
   assert.ok(option >= 0);
   assert.ok(PluginManager.emitObjectInteraction({
-    player, object, objectId: id, clickType: option + 1, location: { x, y, z: 0 },
+    player, object, objectId: id, clickType: option + 1, location: { x, y, z },
   }));
 }
 
-function cleanUp(tiles) {
+function cleanUp(tiles, z = 0) {
   for (const [x, y] of tiles) {
-    for (const object of [...ObjectManager.objectsAt(new Location(x, y, 0))]) {
+    for (const object of [...ObjectManager.objectsAt(new Location(x, y, z))]) {
       if (!object.isMapOriginal?.()) ObjectManager.deregister(object, true);
     }
   }
 }
 
 // The door leaves on these tiles as [gameval, x, y, rotation].
-function leaves(tiles) {
+function leaves(tiles, z = 0) {
   const names = CacheDefinitions.getLocNames();
   const found = [];
   for (const [x, y] of tiles) {
-    const location = new Location(x, y, 0);
+    const location = new Location(x, y, z);
     const live = ObjectManager.objectsAt(location).filter((object) => object.getType() === 0);
     const mapped = live.length ? live : [];
     for (const object of mapped) found.push([names.get(object.getId()), x, y, object.getFace()]);
@@ -171,6 +171,24 @@ test("the goblin outpost's inner double doors send nicedoor open/close to the op
   ]);
 });
 
+test("Dorgesh-Kaan's inner door opens with synth 71 and closes with synth 70", (t) => {
+  // rsprox 1694: Open dorgesh_inner_door_closed (22914) at 2709,5362 click t412 -> the leaf
+  // stands as its open id at 2708,5362 rotation 1 with synth 71 on t415. rsprox 3188: Close
+  // of that leaf at 2741,5362 click t889 -> back to 22914 at 2741,5363 rotation 3 with
+  // synth 70 on t890 (and the reopen there at t892-893 sounds 71 again).
+  RegionManager.loadMapFiles(2709, 5362);
+  const player = addPlayer(t, "dorgeshinner", new Location(2709, 5363, 0));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[2708, 5362], [2709, 5362]]));
+  operate(player, "dorgesh_inner_door_closed", 2709, 5362);
+  assert.deepEqual(leaves([[2708, 5362], [2709, 5362]]), [["dorgesh_inner_door_open", 2708, 5362, 1]]);
+  operate(player, "dorgesh_inner_door_open", 2708, 5362);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 71 },
+    { kind: "synth", to: true, id: 70 },
+  ]);
+});
+
 test("Draul Leptoc's house doors in Varrock open and close with the big wooden door synths", (t) => {
   // rsprox: Open fai_varrock_castle_door -> synth 44 (42 recordings, the user's Romeo & Juliet capture at
   // 3165,3433 ticks 986 and 1495); that capture's Close of fai_varrock_castle_door_open (tick 2236) -> synth 43.
@@ -189,4 +207,102 @@ test("Draul Leptoc's house doors in Varrock open and close with the big wooden d
     { kind: "synth", to: true, id: 44 },
     { kind: "synth", to: true, id: 43 },
   ]);
+});
+
+test("the posh doors open with nicedoor_open", (t) => {
+  // 20261018 scrubbed capture: Open poshdoor (1540) at 2524,3495 click t198 -> the leaf stands
+  // as poshdooropen (1541) at 2525,3495 rotation 3 with synth 81 on t200. A successful Close
+  // of that leaf back to 1540 plays nicedoor_close (80) on the swap tick, to the player only.
+  RegionManager.loadMapFiles(2524, 3495);
+  const player = addPlayer(t, "poshdoor", new Location(2526, 3495, 0));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[2524, 3495], [2525, 3495]]));
+  operate(player, "poshdoor", 2524, 3495);
+  assert.deepEqual(leaves([[2524, 3495], [2525, 3495]]), [["poshdooropen", 2525, 3495, 3]]);
+  operate(player, "poshdooropen", 2525, 3495);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 81 },
+    { kind: "synth", to: true, id: 80 },
+  ]);
+
+  // rsprox 1694: Open poshdoor_reverse (46863) at 2570,3271 click t6703 -> poshdooropen_reverse
+  // (46864) on the same tile rotation 1, synth 81 on t6704.
+  RegionManager.loadMapFiles(2570, 3271);
+  const cookie = addPlayer(t, "poshdoorrev", new Location(2570, 3272, 0));
+  const sent2 = recordSounds(t);
+  t.after(() => cleanUp([[2570, 3271]]));
+  operate(cookie, "poshdoor_reverse", 2570, 3271);
+  assert.deepEqual(leaves([[2570, 3271]]), [["poshdooropen_reverse", 2570, 3271, 1]]);
+  assert.deepEqual(sent2.map(({ kind, to, id }) => ({ kind, to: to === cookie, id })), [
+    { kind: "synth", to: true, id: 81 },
+  ]);
+});
+
+test("Dorgesh-Kaan's posh inner door opens with synth 71 and shuts silently by itself", (t) => {
+  // rsprox 3191: Open dorgesh_inner_door_posh_closed (22921) at 2701,5354 click t3219 -> the
+  // leaf stands as 22920 at 2701,5355 rotation 2 with synth 71 on t3220. rsprox 3197:
+  // click t4184 at 2733,5363 -> 22920 at 2733,5362 rotation 0 with synth 71 on t4186; its
+  // timed shuts (ticks 2356/4685/5205/6763) carry no synth.
+  RegionManager.loadMapFiles(2701, 5354);
+  const player = addPlayer(t, "dorgeshposh", new Location(2701, 5353, 1));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[2701, 5354], [2701, 5355]], 1));
+  operate(player, "dorgesh_inner_door_posh_closed", 2701, 5354, 1);
+  assert.deepEqual(leaves([[2701, 5354], [2701, 5355]], 1), [["dorgesh_inner_door_posh_open", 2701, 5355, 2]]);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 71 },
+  ]);
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const before = sent.length;
+  let shut = false;
+  for (let i = 0; i < 505 && !shut; i++) {
+    TaskManager.process();
+    shut = leaves([[2701, 5354], [2701, 5355]], 1).some(([name]) => name === "dorgesh_inner_door_posh_closed");
+  }
+  assert.ok(shut, "the leaf is shut again");
+  const atDoor = sent.slice(before).filter(({ to }) => {
+    const at = to?.getLocation?.();
+    return at && at.getX() === 2701 && (at.getY() === 5354 || at.getY() === 5355);
+  });
+  assert.deepEqual(atDoor, [], "the timed shut plays no sound at this door");
+});
+
+test("the desert curtain doors open and close with curtain_open and shut by themselves silently", (t) => {
+  // rsprox 3168: Open desertdoorclosed (1533) at 3490,3054 click t3945 -> desertdooropen (1534)
+  // on the same tile rotation 1 with synth 59 on t3950; the timed shut at t2654 (499 ticks after
+  // the t2155 swap) carries no synth. rsprox 3792: click t14970 at 3291,3030, swap and synth 59 t14973.
+  // Manual Close is Leagues V only: rsprox 1757 click t21527 on 1534 at 3364,2999 -> back to
+  // 1533 rotation 1 with synth 59 on t21529; rsprox 1788 clicks t8901 at 3358,2999 and t9204 at
+  // 3350,2957 -> swaps and synth 59 on t8903 and t9206.
+  RegionManager.loadMapFiles(3490, 3054);
+  const player = addPlayer(t, "desertdoor", new Location(3490, 3055, 0));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[3490, 3054]]));
+  operate(player, "desertdoorclosed", 3490, 3054);
+  assert.deepEqual(leaves([[3490, 3054]]), [["desertdooropen", 3490, 3054, 1]]);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 59 },
+  ]);
+  operate(player, "desertdooropen", 3490, 3054);
+  assert.deepEqual(leaves([[3490, 3054]]), [["desertdoorclosed", 3490, 3054, 1]]);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 59 },
+    { kind: "synth", to: true, id: 59 },
+  ], "a player Close plays curtain_open (59) too, to the closer only");
+  // Reopen, then let the timed shut land: it must stay silent at this door.
+  operate(player, "desertdoorclosed", 3490, 3054);
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const before = sent.length;
+  let shut = false;
+  for (let i = 0; i < 505 && !shut; i++) {
+    TaskManager.process();
+    shut = leaves([[3490, 3054]]).length === 1 && leaves([[3490, 3054]])[0][0] === "desertdoorclosed";
+  }
+  assert.ok(shut, "the curtain shuts by itself");
+  // Other tests' doors shut on their own timers during these ticks; only this door's matter.
+  const atDoor = sent.slice(before).filter(({ to }) => {
+    const at = to?.getLocation?.();
+    return at && at.getX() === 3490 && at.getY() === 3054;
+  });
+  assert.deepEqual(atDoor, [], "the timed shut plays no sound at this door");
 });

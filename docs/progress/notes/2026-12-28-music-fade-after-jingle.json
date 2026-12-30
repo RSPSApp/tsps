@@ -1,9 +1,0 @@
-{
-  "item": "Client & interfaces/Audio & music",
-  "note": "2026-12-28, fix/music-fade-after-jingle: when a scene silences the music and plays a jingle, the area's track comes back as the jingle ends, and the next area's song now fades in over it. Before, that song cut it off without a fade. A song that starts while the jingle still plays is unchanged. Jingle lengths come from recorded jingle packets. Source: rsprox 240/911378 ticks 5534-5580. Verification: see PR.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/net/PlayerSession.ts",
-    "server/data/definitions/jingle-lengths.json",
-    "server/tests/music.test.cjs"
-  ]
-}

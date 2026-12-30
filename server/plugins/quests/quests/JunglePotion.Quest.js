@@ -35,6 +35,9 @@ module.exports = function registerJunglePotionQuest(api) {
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const TRUFITUS_NPC_ID = NpcIdentifiers.TRUFITUS; // 4625
+  const FANELLAMAN_NPC_ID = NpcIdentifiers.FANELLAMAN; // 6426
+  const FANELLAMAN_GREETING_ATTRIBUTE = "quest.jungle_potion.fanellaman-greeted";
+  api.persistAttribute(FANELLAMAN_GREETING_ATTRIBUTE, false);
   const PAGE = "Jungle Potion";
   const CHAT_ANIMATIONS = require("../junglepotion/data/lines.json").lines;
 
@@ -254,6 +257,14 @@ module.exports = function registerJunglePotionQuest(api) {
   }
 
   function selectVariant({ npcId, player }) {
+    if ((npcId === FANELLAMAN_NPC_ID || npcId === NpcIdentifiers.FANELLAMAN_2) && quest.isComplete(player)) {
+      // The thank-you is the first post-quest talk only; later visits use his standard menu.
+      // Marked delivered by the menu hook below, so a pre-empting trading-sticks claim
+      // (Tai Bwo Wannai Cleanup) does not consume it.
+      return player.getAttribute(FANELLAMAN_GREETING_ATTRIBUTE) === true
+        ? { page: "Fanellaman", variant: "standard-dialogue" }
+        : { page: "Fanellaman", variant: "first-dialogue-after-completing-jungle-potion" };
+    }
     if (npcId !== TRUFITUS_NPC_ID) return null;
     const stage = quest.getStage(player);
     if (stage <= 0) return "starting-off";
@@ -696,6 +707,11 @@ module.exports = function registerJunglePotionQuest(api) {
   });
 
   api.onNpcDialogueVariant(selectVariant);
+  api.onCustomEvent("npc-dialogue:menu", (notice) => {
+    if (notice.playing?.page === "Fanellaman" && notice.playing?.variant === "first-dialogue-after-completing-jungle-potion") {
+      notice.player.setAttribute(FANELLAMAN_GREETING_ATTRIBUTE, true);
+    }
+  });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);

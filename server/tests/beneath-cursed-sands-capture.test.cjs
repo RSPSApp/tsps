@@ -390,6 +390,32 @@ test("the pillar: found (13846), the emblem placed (36), turned to 15 and confir
   assert.equal(h.stage(f), C.STAGE.ENTRY_OPEN, "t1886");
 });
 
+test("using the scarab emblem on the pillar: first use sets 13846 and opens with the disc-gap mesbox, repeat goes straight to the choice (t9452-t9465)", async (t) => {
+  const f = actor(t, [3417, 2848, 0], { stage: C.STAGE.EMBLEM, fields: { FOUND_MOULD: 4 }, items: [C.ITEM.EMBLEM], offset: [0, 0] });
+  const useEmblem = async () => {
+    await h.dispatch(f, { type: "item_on_object", objectId: C.LOC.PILLAR, x: 3417, y: 2847, itemId: C.ITEM.EMBLEM, slot: slotOf(f, C.ITEM.EMBLEM), widgetId: 149 << 16 });
+    for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);
+  };
+  await useEmblem();
+  assert.equal(h.shown(f)?.text, "There's a disc shaped gap on one side of the pillar.");
+  assert.equal(f.player.getPacketSender().getVarbit(13846), 1, "t9456: discovery recorded as the box opens");
+  await h.continueLine(f);
+  await until(f, "Yes.");
+  await h.choose(f, "No.");
+  for (let i = 0; i < 5; i++) h.tick(f);
+  assert.equal(h.stage(f), C.STAGE.EMBLEM, "declining keeps the emblem for another use");
+  assert.equal(count(f, C.ITEM.EMBLEM), 1);
+
+  await useEmblem();
+  assert.notEqual(h.shown(f)?.text, "There's a disc shaped gap on one side of the pillar.",
+    "t9463: a repeat use goes straight to the placement choice");
+  await until(f, "Yes.");
+  await h.choose(f, "Yes.");
+  for (let i = 0; i < 10 && !opened(f, 750); i++) { if (h.shown(f)) await h.continueLine(f); else h.tick(f); }
+  assert.equal(h.stage(f), C.STAGE.EMBLEM_PLACED);
+  assert.equal(count(f, C.ITEM.EMBLEM), 0);
+});
+
 // ---- the tomb (t1886-t2739) ---------------------------------------------------------------------------------------
 
 /** Into the tomb from the ruins; returns the copy's offset from the real tiles. */
@@ -700,6 +726,23 @@ test("Zahur's 'Where can I get a Lily of the Elid?' sets bcs_lily_type 1 (t7106)
   await finish(f, ["Where can I get a Lily of the Elid?"]);
   assert.ok(f.said.some((s) => s.text === "Where can I get a Lily of the Elid?"), JSON.stringify(f.said.slice(0, 4)));
   assert.equal(f.player.getPacketSender().getVarbit(13850), 1);
+});
+
+test("the stepping stone works before asking Zahur where the lily is: Roger, then across (Wiki; t7373-t7416 without t7106)", async (t) => {
+  const f = actor(t, [3353, 2921, 0], { stage: C.STAGE.MAISA_LEFT, items: [C.ITEM.COOKED_MEAT], offset: [0, 0] });
+  await h.clickObject(f, C.LOC.STEPPING_STONE, [3353, 2923]);
+  assert.match(h.shown(f)?.text ?? "", /^Hello there crocodile\. I think I'll call you Roger\./, "t7373");
+  await h.continueLine(f);
+  assert.match(h.shown(f)?.text ?? "", /^Roger stares at you\./, "t7376");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), C.STAGE.ROGER, "t7377");
+  await until(f, "Yes.");
+  await h.choose(f, "Yes.");
+  assert.match(h.shown(f)?.text ?? "", /^You give Roger some meat\./, "t7384");
+  await finish(f, [], 12);
+  for (let i = 0; i < 10 && tile(f.player)[1] !== 2925; i++) h.tick(f);
+  assert.equal(h.stage(f), C.STAGE.ROGER_FED, "t7387");
+  assert.deepEqual(tile(f.player), [3353, 2925, 0], "across on the island (t7394)");
 });
 
 test("the stepping stone: Roger stares (74); No. and Yes. with meat (76), then across; the lily (78) and back (t7373-t7416)", async (t) => {

@@ -360,6 +360,25 @@ test('Fremennik Exiles start does not require Mining 60', () => {
   assert.equal(h.quest.getStage(h.player), 10);
 });
 
+test('Fremennik Exiles: Brundt before the report keeps the investigation talk and does not exile', () => {
+  const h = setup('../plugins/quests/quests/TheFremennikExiles.Quest', 'the_fremennik_exiles');
+  const N = NPCS(h), I = ITEMS(h);
+  const variants = [];
+  h.api.onCustomEvent('npc-dialogue:start', (event) => variants.push(event.variant));
+  h.quest.setStage(h.player, 15);
+  h.player.setAttribute('quest.the_fremennik_exiles.letter-read', true);
+  h.inventory.set(I.UNSEALED_LETTER, 1);
+  assert.equal(h.hooks.namedNpcs.get('Brundt the Chieftain')['Talk-to']({ player: h.player, npcId: N.BRUNDT_THE_CHIEFTAIN_6 }), true);
+  assert.equal(variants.at(-1), 'starting-out-brundt-the-chieftain-when-talked-to-again-before-going-to-investigate');
+  assert.equal(h.quest.getStage(h.player), 15);
+  const page = require('../data/definitions/npc-dialogues.json')['The Fremennik Exiles'].variants;
+  assert.ok(!JSON.stringify(page[variants.at(-1)]).includes('3GZ_6N'), 'the early talk has no exile cutscene action');
+  assert.ok(JSON.stringify(page[variants.at(-1)]).includes('How goes the investigation'), 'Brundt still asks how the investigation is going');
+  h.quest.setStage(h.player, 20);
+  assert.equal(h.hooks.namedNpcs.get('Brundt the Chieftain')['Talk-to']({ player: h.player, npcId: N.BRUNDT_THE_CHIEFTAIN_6 }), true);
+  assert.equal(variants.at(-1), 'investigating-the-disturbance-after-acquiring-the-unsealed-letter-brundt');
+});
+
 test('Fremennik Exiles captured stages: exile, shield, kegs, invasion, island, prison, finish', () => {
   const h = setup('../plugins/quests/quests/TheFremennikExiles.Quest', 'the_fremennik_exiles');
   const I = ITEMS(h), N = NPCS(h), O = OBJECTS(h);
@@ -1438,7 +1457,7 @@ test('Fremennik Trials: Peer offers and performs his bank spell when talked to a
   });
   Object.assign(h.player, {
     getInventory: () => container(items), getEquipment: () => container([]),
-    getBank: () => ({ contains: () => false, getFreeSlots: () => 800, refreshItems() {} }),
+    getBank: () => ({ contains: () => false, getItems: () => [], getFreeSlots: () => 800, refreshItems() {} }),
     isSearchingBank: () => false, getCurrentBankTab: () => 0,
   });
   // The talk's own check follows the line, and the spell comes after it.

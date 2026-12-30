@@ -17,8 +17,9 @@
  * Not copied: 1801 and 1802 are recorded turning back on a player who ran onto their tile
  * before casting; here that player is caught from the shared tile.
  *
- * Picking a fruit grants exactly one sq'irk and the Wiki's Farming XP, then also teleports
- * the player to the central garden, so one fruit per trip by construction.
+ * Picking a fruit grants exactly one sq'irk and the Wiki's Farming XP, plays synth 3407 and
+ * says the garden teleports the picker away (rsprox 227/01863 ticks 3134-3143), then puts the
+ * player in the central garden, so one fruit per trip by construction.
  */
 
 const Gardens = require("./Gardens.SorceresssGarden");
@@ -251,6 +252,9 @@ function entryBlocked(player, season) {
 }
 
 const ROCKY_SQIRK_BASE = 10339;
+/** Picking a fruit (rsprox 227/01863 ticks 3134-3143): synth 3407 as the fruit comes away, then the line below as the garden puts the picker out. */
+const PICK_SOUND = 3407;
+const PICK_MESSAGE = "An elemental force emanating from the garden teleports you away.";
 
 function pickFruit(event) {
   const season = seasonForTree(event.objectId);
@@ -272,7 +276,8 @@ function pickFruit(event) {
   else core.ItemOnGroundManager.registers(player, fruit);
   inventory.refreshItems();
   player.getSkillManager().addExperiences(core.Skill.FARMING, season.farmingXp);
-  player.sendMessage(`You pick a ${season.name} sq'irk.`);
+  playSound(player, PICK_SOUND);
+  player.sendMessage(PICK_MESSAGE);
   // `sorceress-garden:picked` { player, season }: a sq'irk picked, "winter" to "summer" (a league's "Pick a Winter Sq'irk").
   api.emitCustomEvent("sorceress-garden:picked", { player, season: season.name });
   player.moveTo(centralGarden());

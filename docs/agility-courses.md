@@ -361,6 +361,12 @@ course's `marks` block:
 
 ## Ape Atoll Agility Course
 
+- **Lap tracking:** Ape Atoll totals advance only after canonical Monkey Madness II completion,
+  including completion granted by a game mode ([Wiki](https://oldschool.runescape.wiki/w/Ape_Atoll_Agility_Course#Monkey_backpacks)).
+  Course experience and lap events still apply before completion. Existing saved totals and owned
+  monkey forms remain intact; totals saved by older versions do not identify pre-quest laps, so
+  this change does not attempt historical repair.
+
 - **File:** `ApeAtoll.Agility.js`. The player must be a small or medium ninja monkey or Kruk, which
   the course asks the Greegrees plugin through `greegree:form` ([greegrees.md](greegrees.md)).
 - **Requirements (Wiki):** 48 Agility, which a boost can't make up ("Your Agility boost won't help

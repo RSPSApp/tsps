@@ -50,6 +50,12 @@ const WIKI_STYLE_CATEGORY: Record<string, string> = {
     "flail": "slashflail", "extending chain mace": "extending_chainmace",
 };
 
+/** Weapons the client files under another category than the Wiki's style names, by item name. */
+const CATEGORY_BY_NAME: Record<string, string> = {
+    // Category 22, the one the combat tab draws the "Set Effect" button for (CS2 7593).
+    "Blue Moon spear": "staff_spellblade",
+};
+
 /** Within a category with several weapon types, the first matching name wins; else the last entry. */
 const CHOOSE_BY_NAME: Record<string, Array<[RegExp | null, string]>> = {
     axe: [[/greataxe/i, "GREATAXE"], [null, "BATTLEAXE"]],
@@ -305,7 +311,7 @@ async function main() {
         const stale = existing !== undefined && existing.name !== name;
         const row = stale ? undefined : existing;
         const style = wikiStyle.get(id);
-        const categoryName = style ? WIKI_STYLE_CATEGORY[style] : undefined;
+        const categoryName = CATEGORY_BY_NAME[name] ?? (style ? WIKI_STYLE_CATEGORY[style] : undefined);
         if (style && !categoryName) {
             unresolved.push(`${name} (${id}): Wiki style "${style}" has no category`);
             continue;

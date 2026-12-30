@@ -34,6 +34,7 @@ Status:
 | `Supplies.*` | Roots, kindling, herbs, the crates, rejuvenation potions, Brew'ma, and supplies shattering when dropped. |
 | `Pyromancers.*` | Healing the pyromancers. |
 | `Cart.*` | The reward cart's Search, Check and Big-search. |
+| `Facts.*` | What a player knows of the fight beforehand, exported to `sdk.data.server.bossFight("Wintertodt")` for the `wintertodt` bot script. |
 | `Commands.*` | Developer commands. |
 
 **Changes outside the plugin:**

@@ -1129,7 +1129,8 @@
           "quest": {"key":"dragon_slayer_i","message":"You need to complete Dragon Slayer I to use this shortcut."}
         }
       ],
-      "between": {"ends":[[1981,8994,1],[1981,8999,1]],"cross":[{"use":"hops","args":["object","to"]}]}
+      "between": {"ends":[[1981,8994,1],[1981,8999,1]],"cross":{"forward":[{"msg":{"spam":"You cross the gap."}},{"use":"stoneHop","args":["object"]},{"use":"stoneHop","args":[[1981,8998,1]]}],"back":[{"msg":{"spam":"You cross the gap."}},{"use":"stoneHop","args":["object"]},{"use":"stoneHop","args":["to"]}]}},
+      "note": "rsprox 350 (rev 230) ticks 1363-1370 southbound and 1382-1388 return: Jump-to the pillar at 1981,8996,1, two spot jumps (human_spot_jump 741; animation and synth 2461 delayed 15 cycles, movement delays 30/45 cycles) two ticks apart, with the spam \"You cross the gap.\" on the first jump tick. The north approach tile stays 8999 (the transport table advertises Jump-to from there, and it works) while the recorded northbound landing is 8998; southbound landings are 8994 from either north tile."
     },
     {
       "name": "Pipe (Brimhaven Dungeon)",
@@ -2384,11 +2385,13 @@
       "between": {
         "ends": [[2900,3680,0],[2903,3680,0]],
         "cross": [
+          {"sound":2454,"loops":4,"delay":10},
           {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
           {"anim":-1}
         ]
       },
       "fail": {"low":170,"high":253,"cross":true,"hit":[1,4]},
+      "note": "climb sound 2454 loops 4 (rsprox 3, rev 223, tick 22)",
       "unverified": "the failure's damage (no capture)"
     },
     {
@@ -2400,11 +2403,13 @@
       "between": {
         "ends": [[2900,3680,0],[2903,3680,0]],
         "cross": [
+          {"sound":2454,"loops":4,"delay":10},
           {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
           {"anim":-1}
         ]
       },
       "fail": {"low":170,"high":253,"cross":true,"hit":[1,4]},
+      "note": "climb sound 2454 loops 4 (rsprox 3, rev 223, tick 22)",
       "unverified": "the failure's damage (no capture)"
     },
     {
@@ -2706,7 +2711,7 @@
       "object": 27985,
       "at": [1751,3854,0],
       "level": 69,
-      "refuse": "You can't use that from here!"
+      "refuse": "There is absolutely no way that you could climb up a slope like that."
     },
     {
       "name": "Stepping stones (Hosidius)",

@@ -36,6 +36,9 @@ Gliders.register({
   onInterfaceActionClick() {},
   onCustomEvent() {},
   onPlayerLogin() {},
+  onPlayerDisconnect() {},
+  onPlayerLogout() {},
+  onServerShutdown() {},
 });
 
 let completed = new Set(["The Grand Tree"]);
@@ -49,13 +52,24 @@ function createPlayer() {
   const attributes = new Map();
   let interfaceId = -1;
   let location = new Location(3285, 3212, 0);
+  const mounts = new Map(), varps = new Map();
   const sender = {
-    sendConfig: (id, value) => { log.push(`varp ${id}=${value}`); return sender; },
+    getInterruptibleInterfaceOpens: () => 1, hasInputPrompt: () => false, getChatboxGroupId: () => -1,
+    isBusyModal: () => false, getSubInterfaceAt: uid => mounts.get(uid),
+    closeSubInterfaceMount(mount) {
+      if (mount.group === 138) { if (interfaceId === 138) sender.sendInterfaceRemoval(); }
+      else sender.closeSubInterface();
+    },
+    getVarp: id => varps.get(id),
+    sendConfig: (id, value) => { varps.set(id, value); log.push(`varp ${id}=${value}`); return sender; },
     sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
-    sendInterface: (id) => { interfaceId = id; log.push(`open ${id}`); return sender; },
-    sendSubInterface: (_uid, group, _type, options) => {
+    sendInterface: (id) => { interfaceId = id; mounts.set((161 << 16) | 16, { group: id, groupId: id }); log.push(`open ${id}`); return sender; },
+    sendString() {},
+    mountSubInterface: (_uid, group, _type, options) => {
       log.push(`overlay ${group} fade ${options.postScripts[0].args[1] === 255 ? "out" : "in"}`);
-      return sender;
+      const mount = { group };
+      mounts.set(_uid, mount);
+      return mount;
     },
     closeSubInterface: () => { log.push("close overlay"); return sender; },
     sendInterfaceRemoval: () => { log.push(`close ${interfaceId}`); interfaceId = -1; return sender; },
@@ -63,13 +77,15 @@ function createPlayer() {
   return freeToAct({
     log,
     getPacketSender: () => sender,
-    getInterfaceId: () => interfaceId,
+    getInterfaceId: () => interfaceId, getInterfaceOpens: () => 1,
+    setInterfaceId: id => { interfaceId = id; },
+    isRegistered: () => true, getForceMovement: () => null, getTeleportSerial: () => 0,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (message) => log.push(message),
     moveTo: (to) => { location = to; log.push(`land ${to.getX()},${to.getY()},${to.getZ()}`); },
     getLocation: () => location,
-    getMovementQueue: () => ({ reset() {}, setBlockMovement: (blocked) => log.push(blocked ? "lock" : "unlock") }),
+    getMovementQueue: () => ({ getBlockMovementGeneration: () => 1, reset() {}, setBlockMovement: (blocked) => log.push(blocked ? "lock" : "unlock") }),
   });
 }
 
@@ -84,11 +100,12 @@ const DALBUR = () => pilot("Captain Dalbur", 3284, 3212);
 
 /** What each tick logs, from the click (tick 0) until the flight's tasks are done. */
 function ticks(player, click) {
-  tasks.length = 0;
+  for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].player !== player) tasks.splice(i, 1);
   player.log.length = 0;
   click();
   const out = [player.log.splice(0)];
-  while (tasks.some((task) => task.isRunning())) {
+  for (let i = 0; i < 6 && tasks.some(task => task.isRunning()); i++) {
+    if (!player.getAttribute("gnome-gliders:flying") && (i || !out[0].includes("open 138"))) break;
     for (const task of tasks.filter((t) => t.isRunning())) task.tick();
     out.push(player.log.splice(0));
   }
@@ -194,9 +211,11 @@ test("as captured (landing on Ape Atoll): its pilot's varbits are set with the c
 test("closing the map without flying clears busy", () => {
   completed = new Set(["The Grand Tree"]);
   const player = createPlayer();
-  Gliders._test.openMap({ player, ...DALBUR() });
-  player.log.length = 0;
+  ticks(player, () => Gliders._test.openMap({ player, ...DALBUR() }));
+  player.setInterfaceId(-1);
   Gliders._test.mapClosed({ player, interfaceId: 138 });
+  assert.deepEqual(player.log, []);
+  tasks.at(-1).tick();
   assert.deepEqual(player.log, ["varbit 12393=0"]);
   assert.deepEqual(ticks(player, () => Gliders._test.chooseDestination({ player, buttonId: (138 << 16) | 7 })), [[]]);
 });

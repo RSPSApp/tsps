@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-26, branch fix/chambers-exit-safety-rsprox-parity: On raid destruction, recover late pickups at ejection and retain the existing inside marker until cleanup for shutdown recovery. No migration of unmarked rows. Our safety choice, no public recording. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/cox-exit-safety.test.cjs"
-  ]
-}

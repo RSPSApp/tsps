@@ -222,13 +222,31 @@ function pay(player, station, count, source) {
   return true;
 }
 
-/** A trip that didn't happen: the logs back where they came from. */
+/** Prefer the paid source. Either place may have filled since take-off. */
 function refund(player, station, count, source) {
-  if (source === STORAGE) return setStored(player, station.log, stored(player, station.log) + count);
+  const key = station.log;
+  const id = Common.ids.objs[key];
+  function toStorage(amount) {
+    const current = stored(player, key);
+    const accepted = Math.min(amount, Math.max(0, settings().max - current));
+    if (accepted) setStored(player, key, current + accepted);
+    return amount - accepted;
+  }
+
+  let left = source === STORAGE ? toStorage(count) : count;
+  if (!left) return;
   const inventory = player.getInventory();
-  const id = Common.ids.objs[station.log];
-  inventory.adds?.(id, count) ?? inventory.add?.(new Common.core.Item(id, count));
-  inventory.refreshItems?.();
+  const before = inventory.getAmount(id);
+  const give = Math.min(left, inventory.getFreeSlots?.() ?? left);
+  if (give) {
+    inventory.adds(id, give);
+    left -= inventory.getAmount(id) - before;
+  }
+  if (left && source !== STORAGE) left = toStorage(left);
+  if (left) {
+    Common.core.ItemOnGroundManager.registerLocation(player, new Common.core.Item(id, left),
+      player.getLocation().clone(), player.getPrivateArea(), { goesGlobal: false });
+  }
 }
 
 /**

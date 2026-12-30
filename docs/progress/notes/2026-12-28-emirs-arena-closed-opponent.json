@@ -1,7 +1,0 @@
-{
-  "item": "Minigames/Emir's Arena (Duel Arena)",
-  "note": "2026-12-28, fix/emirs-arena-closed-opponent: Challenge on a player the arena is shut to (a Deadman character on a Deadman world) is refused, for an unranked and a Legacy Duel. The invitation used to reach a player who has no Challenge option to answer it. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/duelarena/UnrankedDuel.DuelArena.js"
-  ]
-}

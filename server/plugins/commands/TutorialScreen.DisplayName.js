@@ -215,7 +215,7 @@ function login({ player, isNewAccount }) {
   // Still pending until the design is up, so what follows it waits.
   queueMicrotask(() => {
     if (skipped.has(player)) return;
-    const design = () => api.emitCustomEvent("makeover-mage:open", { player });
+    const design = () => api.emitCustomEvent("makeover-mage:open", { player, purpose: "creation" });
     if (asksAgain(player)) {
       continuations.set(player, design);
       open(player);

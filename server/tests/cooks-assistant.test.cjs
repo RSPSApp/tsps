@@ -32,6 +32,7 @@ function registerCooksAssistant() {
     onPlayerLogin: noop,
     onInterfaceActionButton: noop,
     persistAttribute: noop,
+    emitCustomEvent: noop,
   };
   require('../plugins/quests/quests/CooksAssistant.Quest')(api);
   return { conditionHandler, customEvents };

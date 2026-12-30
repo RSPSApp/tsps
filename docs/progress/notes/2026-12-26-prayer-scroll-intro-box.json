@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Prayer",
-  "note": "2026-12-26, branch fix/prayer-scroll-intro-box: reading a prayer scroll shows its text in a box with the scroll, then the menu 'This will consume the scroll.' with Learn and Cancel (Wiki transcripts of the five scrolls; rsprox 235/03398). The torn scroll's option reads 'Learn to Preserve' (Wiki). The learned line for Rigour, Augury and Preserve and the 'nothing more for you to learn' answer come in the same box (transcripts; rsprox 227/910486 and 227/910547, Leagues); Deadeye's answer stays a chat line, as no source shows it. The scroll is still used up only by Learn. Verified by server/tests/prayer-unlocks.test.cjs and prayer-deadeye-mystic-vigour.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/PrayerUnlocks.plugin.js",
-    "server/tests/prayer-unlocks.test.cjs",
-    "server/tests/prayer-deadeye-mystic-vigour.test.cjs"
-  ]
-}

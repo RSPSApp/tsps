@@ -299,6 +299,7 @@ test("the 16 top damage dealers may mine the shell, once each, for three gems", 
     isFull: () => false,
     addItem: (item) => top.items.push(item.getId()),
     contains: (id) => id === pickaxe.id,
+    getItems: () => [{ getId: () => pickaxe.id, getAmount: () => 1 }],
   });
   mine(top);
   assert.equal(top.messages.at(-1), "You swing your pick at the crab shell.");

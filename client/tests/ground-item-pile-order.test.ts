@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { GroundItemStore } from "../game/data/ground/GroundItemStore";
+import { hashGroundStacks } from "../render/render/draw3";
+import { GroundItemMeshes } from "../render/webgpu/overlays/GroundItemMeshes";
 
 // OSRS keeps a tile's pile with the most valuable item at the front and the rest in arrival
 // order; the menu lists it top to bottom, so a left click takes the most valuable item.
@@ -46,4 +48,21 @@ test("taking the top item promotes the next most valuable; an earlier top keeps 
     assert.deepEqual(names(s), ["Rune scimitar", "Logs", "Bones"]);
     s.update({ kind: "delta", removes: [3] } as any);
     assert.deepEqual(names(s), ["Logs", "Bones"]);
+});
+
+test("a tile draws its most valuable item over the first two of other kinds, and no more", () => {
+    const s = store();
+    s.update({ kind: "delta", upserts: [stack(1, 526), stack(2, 526), stack(3, 1511), stack(4, 995, 2), stack(5, 1333)] } as any);
+    assert.deepEqual(s.getDrawnStacks().map((entry) => [entry.name, entry.pileLayer]),
+        [["Logs", 0], ["Bones", 1], ["Rune scimitar", 2]]);
+    assert.equal(s.getAllStacks().length, 5, "menus and labels still list the whole pile");
+});
+
+test("the pile is built again when the same stacks change places", () => {
+    const [low, high] = [{ ...stack(1, 526), pileLayer: 0 }, { ...stack(2, 1511), pileLayer: 1 }];
+    const swapped = [{ ...low, pileLayer: 1 }, { ...high, pileLayer: 0 }];
+    for (const hash of [(s: any) => hashGroundStacks({} as any, s), (s: any) => GroundItemMeshes.prototype.hashGroundStacks.call(undefined, s)]) {
+        assert.notEqual(hash([low, high]), hash(swapped));
+        assert.equal(hash([low, high]), hash([high, low]), "whatever order they are listed in");
+    }
 });

@@ -1,0 +1,33 @@
+{
+  "id": "wintertodt-team",
+  "name": "Wintertodt team",
+  "description": "Players who subdue the Wintertodt together, round after round: each takes the quietest corner, keeps its fire and its pyromancer going, and empties the reward cart between rounds.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "wintertodt"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 4,
+      "min": 2,
+      "max": 20
+    }
+  },
+  "rows": [
+    {
+      "script": "wintertodt",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 1631,
+        "y": 3950,
+        "z": 0
+      },
+      "prefix": "TodtBot"
+    }
+  ]
+}

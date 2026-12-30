@@ -405,28 +405,45 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   });
   const manifest = {
     format: 1, id: "welcome", name: "Welcome", version: "1.0.0", description: "Greets players",
+    cache: { models: { key: "models/key.dat" }, animations: { walk: "animations/walk" } },
     config: { "Welcome:message": { type: "string", label: "Message", help: "Shown at login.", default: "Welcome!" } },
   };
-  const makeZip = (source, filename = "Welcome.plugin.js") => {
+  const files = {
+    "cache/models/key.dat": Buffer.from([255, 0, 128]),
+    "cache/animations/walk/seq.dat": Buffer.from([1, 2]),
+    "cache/animations/walk/frames/100-1.dat": Buffer.from([254, 253]),
+  };
+  const makeZip = (source, filename = "Welcome.plugin.js", assets = files, cache = manifest.cache) => {
     const zip = new AdmZip();
-    zip.addFile("plugin.json", Buffer.from(JSON.stringify(manifest)));
+    zip.addFile("plugin.json", Buffer.from(JSON.stringify({ ...manifest, cache })));
+    for (const [name, bytes] of Object.entries(assets)) zip.addFile(name, bytes);
     zip.addFile(filename, Buffer.from(source));
     return zip.toBuffer();
   };
-  const source = 'throw new Error("Must never execute during upload");';
+  const small = makeZip("module.exports = {}");
+  assert.equal((await upload(small)).status, 401);
+  assert.equal((await upload(small, { ...auth, Origin: "http://elsewhere.test" })).status, 403);
+  assert.equal((await upload(small, { ...auth, "Content-Type": "text/plain" })).status, 415);
+  assert.equal((await upload(makeZip("module.exports = {}", "nested/Welcome.plugin.js"), auth)).status, 400);
+  const source = 'throw new Error("Must never execute during upload"); //' + crypto.randomBytes(1100000).toString("base64");
   const zip = makeZip(source);
-  assert.equal((await upload(zip)).status, 401);
-  assert.equal((await upload(zip, { ...auth, Origin: "http://elsewhere.test" })).status, 403);
-  assert.equal((await upload(zip, { ...auth, "Content-Type": "text/plain" })).status, 415);
-  assert.equal((await upload(makeZip(source, "nested/Welcome.plugin.js"), auth)).status, 400);
+  assert.ok(zip.length > 1024 * 1024);
   assert.equal((await upload(makeZip("!"), auth)).status, 400);
-  assert.equal((await upload(Buffer.alloc(0), { ...auth, "Content-Length": 1024 * 1024 + 1 })).status, 413);
+  assert.equal((await upload(Buffer.alloc(0), { ...auth, "Content-Length": 64 * 1024 * 1024 + 1 })).status, 413);
+  const send = (assets, cache) => upload(makeZip("module.exports = {}", undefined, assets, cache), auth);
+  assert.equal((await send({})).status, 400);
+  assert.equal((await send({ ...files, "cache/extra.dat": Buffer.from("extra") })).status, 400);
+  assert.equal((await send({ ...files, "cache/animations/walk/hidden.plugin.js": Buffer.from("x") })).status, 400);
+  assert.equal((await send(files, { models: { key: "../key.dat" } })).status, 400);
+  assert.equal((await send({ ...files, "cache/models/key.dat": Buffer.alloc(64 * 1024 * 1024) })).status, 400);
+  assert.equal(fs.existsSync(path.join(directory, "plugins/imported/welcome")), false);
   const response = await upload(zip, auth);
   assert.equal(response.status, 201);
   assert.deepEqual(response.json, { name: "Welcome", version: "1.0.0" });
   assert.equal((await upload(makeZip("module.exports = {}"), auth)).status, 409);
   const installed = path.join(directory, "plugins", "imported", "welcome");
   assert.equal(fs.readFileSync(path.join(installed, "Welcome.plugin.js"), "utf8"), source);
+  for (const [name, bytes] of Object.entries(files)) assert.deepEqual(fs.readFileSync(path.join(installed, name)), bytes);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(installed, "plugin.json"), "utf8")), manifest);
 
   const remove = (packageId, headers) => request(port, {
@@ -442,7 +459,13 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   assert.equal((await remove("welcome", auth)).status, 200);
   assert.equal(fs.existsSync(installed), false);
   assert.equal((await remove("welcome", auth)).status, 404);
-  assert.equal((await upload(makeZip("module.exports = { register() {} };"), auth)).status, 201);
+  const plain = { ...manifest };
+  delete plain.cache;
+  const oldZip = new AdmZip();
+  oldZip.addFile("plugin.json", Buffer.from(JSON.stringify(plain)));
+  oldZip.addFile("Welcome.plugin.js", Buffer.from("module.exports = { register() {} };"));
+  assert.equal((await upload(oldZip.toBuffer(), auth)).status, 201);
+  assert.equal(fs.existsSync(path.join(installed, "cache")), false);
 
   const reinstalledEntry = require.resolve(path.join(installed, "Welcome.plugin.js"));
   require(reinstalledEntry);
@@ -476,10 +499,17 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   assert.equal((await install("welcome", "1.0.0", auth)).status, 201);
   assert.deepEqual(downloads, [releases + "welcome-v1.0.0/welcome-1.0.0.zip", asset]);
   assert.equal(fs.readFileSync(path.join(installed, "Welcome.plugin.js"), "utf8"), source);
+  for (const [name, bytes] of Object.entries(files)) assert.deepEqual(fs.readFileSync(path.join(installed, name)), bytes);
   assert.equal((await install("welcome", "1.0.0", auth)).status, 409);
   assert.equal((await remove("welcome", auth)).status, 200);
   assert.equal((await install("welcome", "2.0.0", auth)).status, 502);
-  assetBody = Buffer.alloc(1024 * 1024 + 1);
+  const chunk = Buffer.alloc(1024 * 1024);
+  assetBody = new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < 65; i++) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
   assert.equal((await install("welcome", "1.0.0", auth)).status, 502);
   redirect = "https://elsewhere.test/welcome.zip";
   assert.equal((await install("welcome", "1.0.0", auth)).status, 502);

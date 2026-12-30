@@ -14,14 +14,36 @@ const deadline = Date.now() + 10000;
 })();`;
 
 /** For fixtures that start every plugin. Never open live persistence or bind a shared TCP port. */
-module.exports = function isolatedPluginRuntime(name) {
+module.exports = function isolatedPluginRuntime(name, options = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), `tsps-${name}-`));
   const databasePath = path.join(directory, 'players.sqlite');
   process.env.PLAYER_SAVE_DATABASE_PATH = databasePath;
   process.env.LEGACY_PLAYER_SAVE_DIRECTORY = path.join(directory, 'legacy');
   process.env.PLAYER_SAVE_IMPORT_LEGACY_JSON = '0';
+  process.env.TSPS_CLANS_FILE = path.join(directory, 'clans.json');
   process.env.TSPS_WORLD_ADMIN_SOCKET = path.join(directory, 'admin.sock');
   process.env.WORLD_ADMIN_TOKEN = crypto.randomBytes(32).toString('hex');
+  // Every other env-configured persistent store startup may open or migrate also points at this
+  // fixture's disposable directory, unconditionally: an inherited configured path from the test
+  // launcher must never be opened or rewritten by a fixture. A caller that needs its own store
+  // file passes it explicitly via `options.stores` (env name -> path); inherited env is not
+  // honoured. Stores with no env override still default under data/saves and are untouched here.
+  const stores = {
+    TSPS_GROUPS_FILE: 'groups.json',
+    TSPS_GROUP_STORAGE_FILE: 'group-storage.json',
+    TSPS_GROUP_IRONMAN_FILE: 'group-ironman.json',
+    TSPS_ABUSE_REPORTS_FILE: 'abuse-reports.jsonl',
+    TSPS_SLAYER_PARTNERS_FILE: 'slayer-partners.json',
+    TSPS_ACCOUNTS_FILE: 'accounts.json',
+    TSPS_DISPLAY_NAMES_FILE: 'display-names.json',
+  };
+  for (const [env, file] of Object.entries(stores)) {
+    process.env[env] = path.join(directory, file);
+  }
+  process.env.TSPS_PARTY_ROOM_DIR = directory;
+  for (const [env, value] of Object.entries(options.stores ?? {})) {
+    process.env[env] = value;
+  }
   const ownPersistence = () => {
     const constants = require.cache[path.resolve(__dirname, '../../dist/game/GameConstants.js')]?.exports.GameConstants;
     const persistence = constants?.PLAYER_PERSISTENCE;

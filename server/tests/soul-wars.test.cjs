@@ -645,6 +645,25 @@ test('on time, equal kills is a draw', () => {
   assert.ok(players[0].messages.includes('Time remaining: 12:30'));
 });
 
+test('levels return to the player\'s own however a game is left, raised or lowered', () => {
+  const ways = [(game, a) => game.remove(a), (game, a) => game.area.leave(a, false), (game, a) => game.area.leave(a, true), (game) => game.finish(null)];
+  for (const leave of ways) {
+    const { game, players } = startGame(4);
+    const [a] = players;
+    const skills = a.getSkillManager();
+    hooks.objects.get('Potion of power table:Take-1')({ player: a, object: { getId: () => 40469 } });
+    hooks.items.get('Potion of power(4):Drink')({ player: a, itemId: 25203 });
+    const lowered = [core.Skill.DEFENCE, core.Skill.PRAYER, core.Skill.HITPOINTS];
+    for (const skill of lowered) skills.setCurrentLevel(skill, 9);
+    leave(game, a);
+    assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 99);
+    assert.equal(skills.getCurrentLevel(core.Skill.MAGIC), 99);
+    for (const skill of lowered) assert.equal(skills.getCurrentLevel(skill), 99);
+    if (!game.over) game.finish(null);
+    ticks(5);
+  }
+});
+
 test('a side with nobody left concedes', () => {
   const { game, players } = startGame(2);
   const red = players.find((p) => game.teamOf(p) === 'red');
@@ -1759,4 +1778,20 @@ test("an explosive potion is not used on a barricade outside the player's game, 
   assert.equal(useOnNpc(p, potionSlot, npc).handled, false, "no potion on a dying barricade");
   assert.equal(p.inventory.getAmount(25211), 1);
   assert.equal(p.globalGraphics, undefined);
+});
+
+test("a base barrier passed from its own tile leads into the base", () => {
+  const { game, players } = startGame(2);
+  // The cache's base barriers: [team, x, y, the side of the tile the wall is on, the tile across it].
+  const barriers = [
+    ['blue', 2135, 2905, 2, [2136, 2905]], ['blue', 2140, 2899, 1, [2140, 2900]], ['blue', 2140, 2911, 3, [2140, 2910]],
+    ['red', 2274, 2913, 1, [2274, 2914]], ['red', 2274, 2925, 3, [2274, 2924]], ['red', 2279, 2919, 0, [2278, 2919]],
+  ];
+  for (const [team, x, y, face, into] of barriers) {
+    const player = players.find((each) => game.teamOf(each) === team);
+    const id = team === 'blue' ? 40454 : 40457;
+    place(game, player, x, y);
+    hooks.objects.get(`${team === 'blue' ? 'Blue' : 'Red'} Barrier:Pass`)({ player, object: { getId: () => id, getFace: () => face, getLocation: () => game.area.at([x, y, 0]) } });
+    assert.deepEqual(game.area.templateOf(player.location).slice(0, 2), into, `${team} barrier at ${x},${y}`);
+  }
 });

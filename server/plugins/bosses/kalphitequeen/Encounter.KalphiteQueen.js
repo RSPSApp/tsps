@@ -574,6 +574,8 @@ function attach(pluginApi) {
 
 module.exports = attach;
 module.exports.isAirborne = isAirborne;
+/** Where the fight is, for its facts (Facts.KalphiteQueen.js). */
+module.exports.PLACES = Object.freeze({ chamber: CHAMBER_AREA, tunnel: CHAMBER_EXIT, bottom: CHAMBER_ENTRANCE });
 module.exports.isMolting = isMolting;
 module.exports.middleTile = middleTile;
 module.exports.configureEcho = configureEcho;

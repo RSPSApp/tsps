@@ -1,0 +1,374 @@
+// Real cache, players, plugins, clicks and transcript playback. No client rendering.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
+
+const MAISA = { id: 6164, at: [2258, 4317, 0], stage: 50, answer: "Draynor Village." };
+const OSMAN = { id: 6165, at: [3286, 3180, 0], stage: 60, answer: "I want to talk to you about Sophanem." };
+const WEDGE = "It could drive a wedge between the Menaphite cities.";
+const done = ["ictlharins_little_helper", "prince_ali_rescue"];
+const errors = [];
+const log = console.error;
+let core;
+
+before(async () => {
+  console.error = (...args) => {
+    if (/hook failed|TypeError|ReferenceError|task failed/i.test(args.join(" "))) errors.push(args.join(" "));
+    log(...args);
+  };
+  h.key = "contact";
+  await h.setup([MAISA.at, OSMAN.at, [3281, 2772], [3315, 2796], [2116, 4365], [2765, 5131],
+    [2297, 4298], [3222, 3218], [3212, 3424]], { definitions: true });
+  core = h.core;
+  h.tick = h.worldTick;
+});
+after(() => {
+  h.teardown();
+  console.error = log;
+  assert.deepEqual(errors, []);
+});
+
+const sender = (f) => f.player.getPacketSender();
+const group = (f) => sender(f).getChatboxGroupId();
+const send = (f, packet) => f.connection.dispatch([packet]);
+const walk = (f, dx) => ({ type: "move", worldX: f.player.getLocation().getX() + dx,
+  worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false });
+const widget = (widgetId) => ({ type: "widget_action", widgetId, groupId: widgetId >>> 16,
+  childId: widgetId & 65535, slot: -1, buttonNum: 1, opId: 1 });
+
+function actor(t, agent, distance = agent === MAISA ? 5 : 1) {
+  const [x, y] = agent.at;
+  const f = h.actor(t, { at: [x + distance, y, 0], stage: agent.stage, done,
+    items: [594, 8007, 563, 554, 556, 556, 556], attributes: { "account:onboarded": true } });
+  f.player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevels(core.Skill.MAGIC, 99, false);
+  f.agent = h.spawn(f, agent.id, agent.at);
+  h.ticks(f, 3);
+  return f;
+}
+
+async function menu(f, agent, picks = []) {
+  await h.converse(f, () => h.talk(f, f.agent), picks);
+  assert.equal(group(f), 219);
+  assert.ok(h.shown(f).text.includes(picks.length ? (agent === MAISA ? "Leela." : WEDGE) : agent.answer));
+}
+
+function other(f) {
+  f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Another talk.")));
+}
+
+const exits = {
+  "far away": (f) => f.player.moveTo(new core.Location(3222, 3218, 0)),
+  "same tile": (f) => f.player.moveTo(f.player.getLocation().clone()),
+  "one step": (f) => f.player.moveTo(f.player.getLocation().transform(1, 0, 0)),
+  "walk packet": (f) => send(f, walk(f, 1)),
+  "forced move": (f) => core.TaskManager.submit(new core.ForceMovementTask(f.player, 6,
+    new core.ForceMovement(f.player.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0))),
+  death: (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  logout: (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }),
+  spell: (f) => send(f, widget(core.CacheDefinitions.getSpellByName("Varrock Teleport").widgetId)),
+  tablet: (f) => send(f, { type: "inventory_action", itemId: 8007, slot: 1, widgetId: 149 << 16, option: "Break" }),
+  Escape: (f) => send(f, { type: "interface_close" }),
+  run: (f) => send(f, { type: "varp_transmit", varpId: 173, value: f.player.isRunningReturn() ? 0 : 1 }),
+  emote: (f) => send(f, { type: "emote", index: 0, loop: false }),
+  bank: (f) => f.player.getBank(0).open(),
+  modal: (f) => sender(f).sendSubInterface((161 << 16) | 16, 94, 0),
+  creation: (f) => sender(f).sendCreationMenu(new CreationMenu("Make?", [1985], { execute() {} })),
+  prompt: (f) => { f.player.setEnteredAmountAction({ execute() {} }); sender(f).sendEnterAmountPrompt("Amount?"); },
+  replacement: other,
+};
+
+function reply(f, answer) {
+  if (group(f) === 219) {
+    const childIndex = h.MultiChatboxPrompt.getPending(f.player).options.indexOf(answer) + 1;
+    assert.ok(childIndex);
+    return { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex };
+  }
+  assert.ok([217, 231].includes(group(f)));
+  return { type: "dialogue_continue", widgetId: (group(f) << 16) | 5, childIndex: -1 };
+}
+
+async function beforeAgreement(f, agent) {
+  await menu(f, agent, [agent.answer]);
+  await h.choose(f, agent === MAISA ? "Leela." : WEDGE);
+  const last = agent === MAISA ? "Yes. No more secret messages" : "Menaphos wouldn't be happy";
+  for (let i = 0; i < 6 && !h.shown(f)?.text.startsWith(last); i++) {
+    assert.equal(h.stage(f), agent.stage, h.shown(f)?.text);
+    await h.continueLine(f);
+  }
+  assert.ok(h.shown(f)?.text.startsWith(last));
+  assert.equal(h.stage(f), agent.stage);
+}
+
+async function inventoryTab(f) {
+  const shown = h.shown(f);
+  assert.ok(shown);
+  await send(f, widget((161 << 16) | 62));
+  h.tick(f);
+  assert.deepEqual(h.shown(f), shown);
+}
+
+for (const [name, agent] of Object.entries({ Maisa: MAISA, Osman: OSMAN })) {
+  for (const path of ["line", "menu", "second menu"]) {
+    test(`${name} ${path} survives the Inventory tab`, async (t) => {
+      const f = actor(t, agent);
+      if (path === "line") await h.talk(f, f.agent);
+      else await menu(f, agent, path === "menu" ? [] : [agent.answer]);
+      const answer = path === "second menu" ? (agent === MAISA ? "Leela." : WEDGE) : agent.answer;
+      const packet = reply(f, answer);
+      const previous = h.shown(f);
+      await inventoryTab(f);
+      await send(f, packet);
+      h.tick(f);
+      assert.ok(h.shown(f));
+      assert.notDeepEqual(h.shown(f), previous);
+      if (path !== "line") assert.equal(h.shown(f).text, answer);
+    });
+
+    for (const [how, leave] of Object.entries(exits)) {
+      test(`${name} ${path} interrupted by ${how}`, async (t) => {
+        const f = actor(t, agent);
+        if (path === "line") await h.talk(f, f.agent);
+        else await menu(f, agent, path === "menu" ? [] : [agent.answer]);
+        const packet = reply(f, path === "second menu" ? (agent === MAISA ? "Leela." : WEDGE) : agent.answer);
+        await leave(f);
+        if (["spell", "tablet", "walk packet", "forced move"].includes(how)) h.tick(f);
+        if (how === "spell" || how === "tablet") assert.ok(f.player.isTeleportingReturn(), how);
+        if (how === "forced move") assert.ok(f.player.getForceMovement());
+        await send(f, packet);
+        h.ticks(f, 2);
+        assert.equal(h.stage(f), agent.stage);
+        if (how === "bank") assert.equal(f.player.getInterfaceId(), 12);
+        if (how === "modal") assert.ok(sender(f).isSubInterfaceOpen(94));
+        if (how === "creation") assert.ok(sender(f).isSubInterfaceOpen(270));
+        if (how === "prompt") assert.ok(sender(f).hasInputPrompt());
+        if (how === "replacement") assert.equal(h.shown(f)?.text, "Another talk.");
+        else assert.equal(h.shown(f), null, how);
+      });
+    }
+  }
+
+  test(`${name} can still agree after the Inventory tab`, async (t) => {
+    const f = actor(t, agent);
+    await beforeAgreement(f, agent);
+    await inventoryTab(f);
+    await h.continueLine(f);
+    assert.ok(h.shown(f)?.text.startsWith(agent === MAISA ? "Alright. I'll go to Al Kharid" : "Hmm... Alright, you have my curiosity."));
+    assert.equal(h.stage(f), agent.stage + 10);
+  });
+
+  for (const packet of [{ type: "dialogue_amount", amount: 7 }, { type: "dialogue_input", value: "sample" }]) {
+    test(`${name} ignores stale Continue after a same-tick ${packet.type} answer`, async (t) => {
+      const f = actor(t, agent);
+      await beforeAgreement(f, agent);
+      const stale = reply(f);
+      const answers = [];
+      const action = { execute(value) { answers.push(value); } };
+      if (packet.type === "dialogue_amount") {
+        f.player.setEnteredAmountAction(action);
+        sender(f).sendEnterAmountPrompt("Amount?");
+      } else {
+        f.player.setEnteredSyntaxAction(action);
+        sender(f).sendEnterInputPrompt("Name?");
+      }
+      await f.connection.dispatch([packet, stale]);
+      f.connection.processTurnPackets(); // Answer before the next talk watcher tick.
+      h.ticks(f, 4);
+      assert.deepEqual(answers, [packet.amount ?? packet.value]);
+      assert.equal(h.stage(f), agent.stage);
+      assert.equal(h.shown(f), null);
+      await beforeAgreement(f, agent);
+      await h.continueLine(f);
+      assert.equal(h.stage(f), agent.stage + 10);
+    });
+  }
+
+  test(`${name} answers from two, three and five tiles and over another chatbox`, async (t) => {
+    for (const distance of [2, 3, 5]) {
+      const f = actor(t, agent, distance);
+      other(f);
+      await send(f, { type: "npc_option", index: f.agent.getIndex(), clickType: 1 });
+      h.ticks(f, 12);
+      assert.equal(h.shown(f)?.who, name);
+      await h.continueLine(f);
+      assert.ok(h.shown(f));
+    }
+  });
+
+  test(`${name} speaks while another player leaves and after a called-off shutdown`, async (t) => {
+    const f = actor(t, agent), otherPlayer = actor(t, agent);
+    await menu(f, agent);
+    await menu(otherPlayer, agent);
+    otherPlayer.player.moveTo(new core.Location(3222, 3218, 0));
+    h.ticks(otherPlayer, 2);
+    assert.equal(h.shown(otherPlayer), null);
+    h.PM.emitServerShutdown({});
+    await h.choose(f, agent.answer);
+    assert.equal(h.shown(f)?.text, agent.answer);
+  });
+}
+
+
+// Travel between objectives and the lethal hit are fixtures. One click per talk,
+// including each guard warning. Never talk a second time to recover a lost line.
+test("Contact! from the High Priest to the reward with no retries", async (t) => {
+  const f = h.actor(t, { at: [3281, 2771, 0], items: [594, 590], done });
+  const p = f.player;
+  function go(x, y, z = 0) {
+    p.moveTo(new core.Location(x, y, z));
+    h.ticks(f, 3);
+  }
+  async function click(id, x, y) {
+    await h.dispatch(f, { type: "object_option", id, x, y, clickType: 1 });
+    h.ticks(f, 4);
+  }
+  async function talk(id, x, y) {
+    const npc = h.spawn(f, id, [x, y, 0]);
+    h.ticks(f, 2);
+    await h.talk(f, npc);
+  }
+  async function run(goal, ...answers) {
+    let idle = 0;
+    for (let i = 0; i < 200 && idle < 35; i++) {
+      const line = h.shown(f);
+      if (!line?.text) {
+        idle++;
+        h.tick(f);
+        continue;
+      }
+      idle = 0;
+      if (line.who === "menu") await h.choose(f, answers.shift());
+      else await h.continueLine(f);
+    }
+    assert.equal(h.stage(f), goal);
+    assert.equal(answers.length, 0);
+  }
+  async function down() {
+    go(3315, 2796);
+    await click(20275, 3315, 2797);
+    assert.equal(p.getLocation().getX(), 2765);
+    go(2766, 5131);
+    await click(20340, 2766, 5130);
+    await run(h.stage(f));
+    assert.equal(p.getLocation().getX(), 2166);
+    go(2116, 4364, 2);
+    await click(20287, 2116, 4365);
+  }
+
+  await talk(4206, 3281, 2772);
+  await run(30, "Yes.", "Is there any way into Menaphos from below?");
+  go(3305, 2800);
+  await talk(3875, 3305, 2801);
+  await run(40, "I'd better get down there.");
+  await down();
+  go(2284, 4314);
+  await click(44597, 2284, 4315);
+  const slot = p.getInventory().getSlotForItemId(10585);
+  assert.ok(slot >= 0);
+  await send(f, walk(f, 2));
+  await h.dispatch(f, { type: "inventory_action", itemId: 10585, slot, widgetId: 149 << 16, option: "Read" });
+  assert.equal(h.stage(f), 50);
+  assert.equal(p.getInterfaceId(), 498);
+  await h.dispatch(f, { type: "interface_close" });
+  go(2263, 4317);
+  await talk(6164, 2258, 4317);
+  await run(60, MAISA.answer, "Leela.");
+  go(3287, 3180);
+  await talk(6165, 3286, 3180);
+  await run(70, OSMAN.answer, WEDGE);
+  go(3290, 2818);
+  await talk(6166, 3289, 2818);
+  await run(90);
+  await down();
+  await run(100);
+  const boss = [...core.World.getNpcs()].find((npc) => npc?.getId() === 797 && npc.getOwner() === p);
+  assert.ok(boss);
+  boss.getCombat().addDamage(p, 100);
+  boss.setHitpoints(0);
+  boss.appendDeath();
+  await run(120);
+  go(3281, 2771);
+  await talk(4206, 3281, 2772);
+  await run(130);
+  assert.equal(p.getInventory().getAmount(10586), 1);
+});
+
+test("wrong answers end without credit and a fresh talk starts the quiz again", async (t) => {
+  for (const first of ["Port Sarim.", MAISA.answer]) {
+    const f = actor(t, MAISA);
+    await menu(f, MAISA, [first]);
+    await h.converse(f, () => h.choose(f, "Hassan."));
+    assert.equal(h.stage(f), 50);
+    assert.equal(group(f), -1);
+    await menu(f, MAISA);
+  }
+});
+
+test("Osman can be asked again after the player gives up", async (t) => {
+  const f = actor(t, OSMAN);
+  await menu(f, OSMAN, [OSMAN.answer]);
+  await h.converse(f, () => h.choose(f, "I don't know."));
+  assert.equal(h.stage(f), 60);
+  assert.equal(group(f), -1);
+  await menu(f, OSMAN, [OSMAN.answer]);
+  await h.converse(f, () => h.choose(f, WEDGE));
+  assert.equal(h.stage(f), 70);
+});
+
+// Read the stage and dialogue text from frames written to the player's channel.
+function listen(f) {
+  const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
+  const session = f.player.getSession();
+  session.flushPackets();
+  const wire = [];
+  session.channel.send = (data) => {
+    const buffer = Buffer.from(data);
+    for (let at = 0; at < buffer.length;) {
+      const opcode = buffer[at++];
+      let size = SERVER_PACKET_LENGTHS[opcode];
+      assert.notEqual(size, undefined);
+      if (size === -1) size = buffer[at++];
+      else if (size === -2) { size = buffer.readUInt16BE(at); at += 2; }
+      const p = buffer.subarray(at, at += size);
+      if ((opcode === 40 || opcode === 41) && p.readUInt16BE() === 964) {
+        wire.push((opcode === 40 ? p[2] : p.readInt32BE(2)) & 255);
+      }
+      if (opcode === 42 && p.readUInt16BE() === 3274) wire.push(p.readInt32BE(2));
+      if (opcode === 105 && [217, 231].includes(p.readUInt16BE()) && p.readUInt16BE(2) === 6) {
+        wire.push(p.subarray(4).toString("latin1").split("\0")[0].replace(/<br>/g, " ").replace(/\s+/g, " "));
+      }
+    }
+    return true;
+  };
+  return () => { session.flushPackets(); return wire.splice(0); };
+}
+
+function agreementTests(name, agent, words, tick) {
+  test(`${name} waits for the agreement line at t${tick}`, async (t) => {
+    const f = actor(t, agent);
+    await beforeAgreement(f, agent);
+    const read = listen(f);
+    await h.continueLine(f);
+    const packets = read();
+    assert.equal(h.stage(f), agent.stage + 10);
+    assert.ok(packets.includes(agent.stage + 10), JSON.stringify(packets));
+    assert.ok(packets.some((value) => typeof value === "string" && value.startsWith(words)), JSON.stringify(packets));
+  });
+
+  test(`${name} interrupted before t${tick} can resume without a relog`, async (t) => {
+    const f = actor(t, agent);
+    await beforeAgreement(f, agent);
+    const stale = reply(f);
+    f.player.moveTo(f.player.getLocation().clone());
+    await send(f, stale);
+    h.ticks(f, 2);
+    assert.equal(h.stage(f), agent.stage);
+    assert.equal(h.shown(f), null);
+    await beforeAgreement(f, agent);
+    await h.continueLine(f);
+    assert.equal(h.stage(f), agent.stage + 10);
+  });
+}
+
+agreementTests("Maisa", MAISA, "Alright. I'll go to Al Kharid", 1600);
+agreementTests("Osman", OSMAN, "Hmm... Alright, you have my curiosity.", 1762);

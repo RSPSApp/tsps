@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Fishing",
-  "note": "2026-12-28, branch fix/fishing-full-pack-lets-go: the tick after \"You can't carry any more fish.\" ends a catch, the player lets go of the spot and looks at its tile, as recorded (rsprox 241/911491 ticks 74-75, 241/911502 ticks 9276-9277 and 10053-10054). Before, they kept following the spot with their eyes. A click on a spot with a full pack is unchanged. Verified by server/tests/fishing.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/Fishing.plugin.js",
-    "server/tests/fishing.test.cjs"
-  ]
-}

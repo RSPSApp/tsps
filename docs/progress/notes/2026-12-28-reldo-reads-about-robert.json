@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Tail of Two Cats",
-  "note": "2026-12-28, fix/reldo-reads-about-robert: From \"Fourth Age...\" Reldo stands with his book open and the quest shows 28 (it stayed at 25); at the player's \"Doesn't sound very believable.\" he puts it away, and the talk's end shows 30 as before. Recorded: rsprox 243/921209 ticks 17794-17880. The saved quest step does not change, so a talk broken off, before or after that line, shows his step again and starts with him. Verified by the `tail-of-two-cats*` and `qh728-q110` test files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
-    "server/tests/tail-of-two-cats-reldo-reads.test.cjs"
-  ]
-}

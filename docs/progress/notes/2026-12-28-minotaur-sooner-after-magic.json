@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Meat and Greet",
-  "note": "2026-12-28, fix/minotaur-sooner-after-magic: a hit the player lands on the minotaur after its magic, a splash too, brings its next attack to two ticks later. Before, it always waited its full time. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MeatAndGreet.Quest.js"
-  ]
-}

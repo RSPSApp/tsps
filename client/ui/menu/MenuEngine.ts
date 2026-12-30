@@ -5,6 +5,7 @@ import { pluginShouldOpenMenu } from "./menuEvents";
 
 export type SimpleMenuEntry = {
     option: string;
+    optionText?: string; // the option with its colour tags, for drawing only (menuEntryDisplayText)
     target?: string;
     onClick?: (gx?: number, gy?: number, ctx?: MenuClickContext) => void;
     action?: MenuAction; // canonical action (optional; inferred if absent)

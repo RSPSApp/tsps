@@ -241,6 +241,198 @@ test("after the full moon key breaks, the secret-room door still unlocks plainly
   assert.equal(f.messages.at(-1).text, "You unlock the door.");
 });
 
+async function portalTrip(t) {
+  const door = doorAt(2450, 7372);
+  assert.equal(door.id, 61771);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front, story: { gibbousGuestPortalOpened: true } });
+  login(f); // syncs the teleporter varbit (15532) so the multiloc resolves to the active Teleporter
+  const graphics = [], mounts = [];
+  const performGraphic = f.player.performGraphic.bind(f.player);
+  f.player.performGraphic = (graphic) => { graphics.push([f.tick, graphic.getId()]); return performGraphic(graphic); };
+  const sender = f.player.getPacketSender(), mount = sender.mountSubInterface.bind(sender);
+  sender.mountSubInterface = (...args) => { mounts.push(args[0]); return mount(...args); };
+  const sound = () => f.calls.find(({ name, args }) => name === "sendSoundEffect" && args[0] === 3952);
+  const away = [...reach(door.front)].find((tile) => tile !== door.front.join());
+  return { f, door, graphics, mounts, sound, away };
+}
+const untilSound = async (f, sound) => { for (let i = 0; i < 10 && !sound(); i++) h.tick(f); assert.ok(sound(), "synth 3952 sent"); };
+
+test("a castle portal: synth 3952 at +1 after arrival, through with spotanim 3808 at +2, no fade (Blood_moon_rises_p1 t5049-5052)", async (t) => {
+  const { f, door, graphics, mounts, sound } = await portalTrip(t);
+  const at0 = f.tick;
+  // Two clicks in the same turn start only one departure.
+  const clickPacket = { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 };
+  await f.connection.dispatch([clickPacket, clickPacket]);
+  h.tick(f);
+  await untilSound(f, sound);
+  assert.equal(f.calls.filter(({ name, args }) => name === "sendSoundEffect" && args[0] === 3952).length, 1, "one synth for the double click");
+  let landingTick = null;
+  for (let i = 0; i < 10 && landingTick === null; i++) { h.tick(f); if (at(f) === door.landing.join()) landingTick = f.tick; }
+  assert.ok(landingTick !== null, "landed");
+  const [, graphicId] = graphics.find(([, id]) => id === 3808) ?? [];
+  const graphicTick = graphics.find(([, id]) => id === 3808)?.[0];
+  assert.equal(graphicId, 3808);
+  // p1: arrival t5050, synth t5051, teleport+spotanim t5052 — sound one tick before the move, graphic on it.
+  assert.equal(landingTick - sound().tick, 1, `teleport one tick after the synth (sound t${sound().tick}, landing t${landingTick})`);
+  assert.equal(graphicTick, landingTick, "spotanim on the teleport tick");
+  assert.ok(sound().tick - at0 <= 2, "synth within a tick of arrival");
+  assert.ok(!mounts.includes((161 << 16) | 1), "no fade overlay mount");
+  assert.equal(f.player.getAttribute(ROOM), door.to);
+});
+
+test("a portal departure cancelled by walking away between synth and teleport lands nowhere and keeps the source room", async (t) => {
+  const { f, door, graphics, sound, away } = await portalTrip(t);
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  await untilSound(f, sound);
+  f.player.moveTo(new h.core.Location(...away.split(",").map(Number)));
+  h.ticks(f, 4);
+  assert.equal(at(f), away);
+  assert.equal(f.player.getAttribute(ROOM), door.from);
+  assert.equal(f.player.getAttribute(FLOOR), door.fromFloor);
+  assert.deepEqual(graphics, []);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a portal departure cancelled by death between synth and teleport lands nowhere and keeps the source room", async (t) => {
+  const { f, door, graphics, sound } = await portalTrip(t);
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  await untilSound(f, sound);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 0, false);
+  h.ticks(f, 4);
+  assert.notEqual(at(f), door.landing.join());
+  assert.equal(f.player.getAttribute(ROOM), door.from);
+  assert.equal(f.player.getAttribute(FLOOR), door.fromFloor);
+  assert.deepEqual(graphics, []);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a portal departure cancelled by teleporting out during the wait lands nowhere and keeps the source room", async (t) => {
+  const { f, door, graphics, sound } = await portalTrip(t);
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  await untilSound(f, sound);
+  f.player.moveTo(new h.core.Location(3222, 3218, 0)); // a teleport tab / ::home away, mid-departure
+  h.ticks(f, 4);
+  assert.equal(at(f), "3222,3218,0");
+  assert.equal(f.player.getAttribute(ROOM), door.from);
+  assert.equal(f.player.getAttribute(FLOOR), door.fromFloor);
+  assert.deepEqual(graphics, []);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a portal departure cancelled then retried at once keeps its lock until it lands (the old callback must not unlock it)", async (t) => {
+  const { f, door, graphics, sound } = await portalTrip(t);
+  const clickPacket = { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 };
+  const front = door.front;
+  const adjacent = [...reach(front)].find((tile) => {
+    const [x, y] = tile.split(",").map(Number);
+    return Math.abs(x - front[0]) + Math.abs(y - front[1]) === 1;
+  });
+  assert.ok(adjacent, "a walkable tile beside the portal front");
+  // Both clicks go in as the post-arrival object interaction the packet listener emits, so each
+  // handler runs synchronously: A locks now, and B (below) locks before A's +2 callback's tick.
+  const portal = h.core.MapObjects.getObjectsAt(new h.core.Location(door.x, door.y, 0), null).find((o) => o.getId() === door.id);
+  assert.ok(portal, "portal object at its tile");
+  const clickPortal = () => h.PM.emitObjectInteraction({ player: f.player, object: portal, definition: h.core.ObjectDefinition.forPlayer(door.id, f.player) ?? undefined,
+    objectId: door.id, location: { x: door.x, y: door.y, z: 0 }, clickType: 1, option: "Enter", handled: false });
+  clickPortal(); // departure A starts, lock held
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "A holds the lock");
+  // Cancel A before its sound tick by stepping away; A's +1 callback aborts and clears pending.
+  f.player.moveTo(new h.core.Location(...adjacent.split(",").map(Number)));
+  h.ticks(f, 1);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "A aborted and released");
+  // Step back to the front and click again at once: B starts now, while A's +2 callback is still queued.
+  f.player.moveTo(new h.core.Location(...front));
+  clickPortal();
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "B holds the lock from its click");
+  h.tick(f); // A's late callback runs here: it must not clear B's pending state or release B's lock
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "B's movement lock survives A's late callback");
+  h.ticks(f, 4);
+  assert.equal(at(f), door.landing.join(), "the retry lands");
+  assert.equal(f.player.getAttribute(ROOM), door.to);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "lock released after landing");
+  assert.ok(graphics.some(([, id]) => id === 3808), JSON.stringify(graphics));
+  assert.ok(sound(), "B's synth sent");
+});
+
+test("the castle stairs fade out with synth 11977 delay 15, then land (Blood_moon_rises_p1 t3994-4000)", async (t) => {
+  const f = inCastle(t, { room: rooms.LOBBY, floor: 1, tile: [2319, 7371, 0] });
+  const door = doorAt(2315, 7370);
+  assert.equal(door.id, 61599);
+  await click(f, door);
+  assert.equal(at(f), door.landing.join());
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 11977 && args[2] === 15), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+});
+
+test("a castle door fades out with synth 56 delay 20, then lands (Blood_moon_rises_p1 t3983-3989)", async (t) => {
+  const door = doorAt(2342, 7373);
+  assert.equal(door.id, 61573);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front });
+  await click(f, door);
+  assert.equal(at(f), door.landing.join());
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56 && args[2] === 20), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+});
+
+test("a door trip cancelled before the fade leaves the source room and floor untouched", async (t) => {
+  const door = doorAt(2342, 7373);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front });
+  const away = [...reach(door.front)].find((tile) => tile !== door.front.join());
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  f.player.moveTo(new h.core.Location(...away.split(",").map(Number)));
+  h.ticks(f, 6);
+  assert.equal(at(f), away);
+  assert.equal(f.player.getAttribute(ROOM), door.from);
+  assert.equal(f.player.getAttribute(FLOOR), door.fromFloor);
+  assert.ok(!f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56), "no fade sound");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a door trip cancelled during the fade (after fade-out) leaves the source room and floor untouched", async (t) => {
+  const door = doorAt(2342, 7373);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front });
+  const away = [...reach(door.front)].find((tile) => tile !== door.front.join());
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  h.ticks(f, 2);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56), "the fade-out already played");
+  f.player.moveTo(new h.core.Location(...away.split(",").map(Number)));
+  h.ticks(f, 4);
+  assert.equal(at(f), away);
+  assert.equal(f.player.getAttribute(ROOM), door.from);
+  assert.equal(f.player.getAttribute(FLOOR), door.fromFloor);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a stairs trip cancelled before the fade leaves the source room and floor untouched", async (t) => {
+  const door = doorAt(2315, 7370);
+  const f = inCastle(t, { room: rooms.LOBBY, floor: 1, tile: [2319, 7371, 0] });
+  const away = [...reach([2319, 7371, 0])].find((tile) => tile !== "2319,7371,0");
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  f.player.moveTo(new h.core.Location(...away.split(",").map(Number)));
+  h.ticks(f, 6);
+  assert.equal(at(f), away);
+  assert.equal(f.player.getAttribute(ROOM), rooms.LOBBY);
+  assert.equal(f.player.getAttribute(FLOOR), 1);
+  assert.ok(!f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 11977), "no fade sound");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("the refiner sounds 9499 on a place and 9499+2195 on a mixture (Blood_moon_rises_p1 t6085, t6092)", async (t) => {
+  const { PURE_ESSENCE_4, VIAL_OF_BLOOD_5, CHEMICAL_VIAL } = h.core.ItemIdentifiers;
+  const f = inCastle(t, { room: rooms.LABORATORY, floor: 1, tile: [2520, 7384, 0], items: [PURE_ESSENCE_4, VIAL_OF_BLOOD_5] });
+  const place = async (itemId) => {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+    await h.dispatch(f, { type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId: 61709, x: 2520, y: 7385 });
+    h.ticks(f, 2);
+  };
+  await place(PURE_ESSENCE_4);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 9499), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+  assert.ok(f.said.some(({ text }) => text === "You place a piece of pure essence into the refiner."), JSON.stringify(f.said));
+  await h.continueLine(f);
+  await place(VIAL_OF_BLOOD_5);
+  assert.equal(f.player.getInventory().getAmount(CHEMICAL_VIAL), 1);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 2195 && args[2] === 20), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+  assert.ok(f.said.some(({ text }) => text.startsWith("You place a vial of blood into the refiner. After a moment")), JSON.stringify(f.said));
+});
+
 test("the prisoners' scene leaves the player where the gibbous key can be picked up", () => {
   const cells = reach([2570, 7395, 0]); // rsprox 4288 tick 6531; the key was picked up from 2573,7396
   assert.ok(cells.has("2573,7396,0"));

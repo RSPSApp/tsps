@@ -642,6 +642,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     if (SPRIA_NPC_IDS.has(npcId)) {
       if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-a-porcine-of-interest";
       if (stage >= STAGE_BOUNTY_COLLECTED) return "finishing-up-talking-to-spria";
+      // The cave asks for the goggles until the bounty is paid, so her spare pair is there until then.
+      if (stage >= STAGE_SOURHOG_DEAD && !wearingGoggles(player)
+        && !held(player, REINFORCED_GOGGLES_ITEM_ID) && !bankHasGoggles(player)) {
+        return "the-sourhog-talking-to-spria-after-acquiring-the-reinforced-goggles";
+      }
       if (stage >= STAGE_SOURHOG_DEAD) return "collecting-the-bounty-talking-to-spria";
       if (stage >= STAGE_HAS_GOGGLES) {
         return "the-sourhog-talking-to-spria-after-acquiring-the-reinforced-goggles";

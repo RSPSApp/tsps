@@ -374,6 +374,7 @@ class Session {
   close() {
     if (this.ended) return;
     this.ended = true;
+    Common.api().emitCustomEvent("boss-hud:hide", { player: this.player, fade: false, afterTicks: 0 });
     this.fight?.stop();
     this.fight = null;
     this.respawnTask?.stop();

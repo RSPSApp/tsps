@@ -931,7 +931,11 @@ async function nativeSpecialOrbSendsOneServerAuthoritativeInput() {
         setPacketSocket(socket);
         const client: any = {
             cs2Vm: vm, varManager: vm.context.varManager, applyAudioVarpChange() {}, setRoofsHidden() {},
-            settings: { leftClickOpensMenu: false }, mouseCamEnabled: true, scheduleMobilePopoutLayout() {}, inputManager: { setMinimenuLongPressMs() {} },
+            settings: { leftClickOpensMenu: false }, mouseCamEnabled: true, scheduleMobilePopoutLayout() {},
+            tapToDropRefreshes: 0, hotkeyFeatureRefreshes: 0,
+            scheduleMobileTapToDropRefresh() { this.tapToDropRefreshes++; },
+            scheduleMobileHotkeyFeatureRefresh() { this.hotkeyFeatureRefreshes++; },
+            inputManager: { setMinimenuLongPressMs() {} },
         };
         // The callback re-applies the control-setting vars on every varp change; run the real method.
         const vars = require('../common/vars');
@@ -954,11 +958,21 @@ async function nativeSpecialOrbSendsOneServerAuthoritativeInput() {
             const exported: any = { exports: null };
             new Function(
                 'TRANSMIT_VARPS', 'sendVarpTransmit', 'isServerConnected', 'markVarTransmit',
-                'VARP_OPTION_RUN', 'VARP_OPTION_ATTACK_PRIORITY_PLAYER', 'VARP_OPTION_ATTACK_PRIORITY_NPC', 'VARP_POPOUT_PANEL_SETTINGS', 'markStockTransmit', 'module', body,
-            ).call(client, transmitted, sendVarpTransmit, () => true, () => {}, 173, 1107, 1306, 3417, () => {}, exported);
+                'VARP_OPTION_RUN', 'VARP_OPTION_ATTACK_PRIORITY_PLAYER', 'VARP_OPTION_ATTACK_PRIORITY_NPC', 'VARP_POPOUT_PANEL_SETTINGS', 'VARP_SETTINGS_MOBILE_4', 'VARP_NPC_HIGHLIGHT_SETTINGS', 'VARP_TILE_HIGHLIGHT_SETTINGS', 'VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS', 'markStockTransmit', 'module', body,
+            ).call(client, transmitted, sendVarpTransmit, () => true, () => {}, 173, 1107, 1306, 3417, 4507, 3416, 4660, 2856, () => {}, exported);
             vm.context.varManager.onVarpChange = exported.exports;
         };
         installVarpCallback();
+        const previousHotkeyVarps = [4507, 3416, 4660].map((id) => vm.context.varManager.getVarp(id));
+        vm.context.varManager.setVarp(4507, previousHotkeyVarps[0] ^ 1);
+        assert.equal(client.tapToDropRefreshes, 1, 'varp 4507 schedules the tap-to-drop refresh');
+        vm.context.varManager.setVarp(3416, previousHotkeyVarps[1] ^ 1);
+        assert.equal(client.hotkeyFeatureRefreshes, 1, 'varp 3416 schedules Tag and Mark tile refresh');
+        vm.context.varManager.setVarp(4660, previousHotkeyVarps[2] ^ 1);
+        assert.equal(client.hotkeyFeatureRefreshes, 2, 'varp 4660 schedules Tag and Mark tile refresh');
+        vm.context.varManager.setVarp(4507, previousHotkeyVarps[0]);
+        vm.context.varManager.setVarp(3416, previousHotkeyVarps[1]);
+        vm.context.varManager.setVarp(4660, previousHotkeyVarps[2]);
         const { processWidgetClickInput } = require('../game/widgets/input/widgetClickInput');
         const interaction: any = {
             clickedWidget: null, clickedWidgetParent: null, clickedWidgetHandled: false,

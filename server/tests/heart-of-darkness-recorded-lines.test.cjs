@@ -29,18 +29,18 @@ before(async () => {
 });
 
 /** The two units over one fake player: every later() lands after its tick count, the packets are kept. */
-function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = [], holding = {} } = {}) {
-  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], xp: [], boxes: [], held: [], plays: [], damage: [], locs: [] };
+function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = [], holding = {}, freeSlots = 28 } = {}) {
+  const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], xp: [], boxes: [], held: [], plays: [], damage: [], locs: [], scenes: [] };
   let pickaxe = { id: 1265 };
   const attrs = new Map(), items = new Map(), tasks = [];
   if (order) attrs.set("the-heart-of-darkness:ruins", { order, intact: 0, repaired: 15, levers: 15, touches });
   for (const [id, amount] of Object.entries(holding)) items.set(Number(id), amount);
-  let current = stage, now = 0;
+  let current = stage, now = 0, at = new core.Location(1606, 9631, 0);
   const player = {
     attrs, items,
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getLocation: () => new core.Location(1606, 9631, 0), isRegistered: () => true,
-    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 28, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); }, adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); } }),
+    getLocation: () => at, moveTo: (location) => { at = location; }, isRegistered: () => true,
+    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => freeSlots, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); }, adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); } }),
     sendMessage: (text) => sent.messages.push({ tick: now, text }),
     performAnimation: (animation) => sent.animations.push({ tick: now, id: animation.getId() }),
     getPacketSender: () => ({
@@ -62,7 +62,8 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
   const Scenes = {
     get: () => scene,
     later: (_key, ticks, run) => tasks.push({ at: now + ticks, run }),
-    actor: () => null, hold: () => {}, controls: () => {}, fade: () => {}, open: () => ({}),
+    actor: () => null, hold: () => {}, controls: () => {}, fade: () => {}, camera: () => {},
+    open: (_player, name) => { sent.scenes.push(name); return {}; },
   };
   const objects = {}, npcs = {};
   const api = new Proxy({
@@ -288,4 +289,39 @@ test("after the second trial the medical box says the bandages are no longer nee
   assert.deepEqual(f.sent.boxes.map((box) => box.text), ["You no longer have any need for these bandages.", "You no longer have any need for these bandages."]);
   assert.equal(f.player.items.get(29884) ?? 0, 0);
   assert.deepEqual(prompts, []);
+});
+
+// RSProx 1140 tick 7074: with a full pack the barrel answers with a refusal mesbox (through the
+// box helper, statement 229), not a plain message; with room it grants at once and shows 193.
+test("the pickaxe barrel: full pack refuses with the recorded mesbox; room grants at once", () => {
+  const take = (f) => f.handlers.Barrel["Take-pickaxe"]({ player: f.player, objectId: 54517, definition: { id: 54517 } });
+  const f = units({ stage: 58 });
+  assert.equal(take(f), true);
+  assert.equal(f.player.items.get(1265), 1, "granted on the click");
+  assert.deepEqual(f.sent.boxes, [
+    { type: "message", id: "hod-ruins-box", text: "You take a pickaxe from the barrel.", items: [1265] },
+  ]);
+  f.sent.boxes.length = 0;
+  assert.equal(take(f), true);
+  assert.deepEqual(f.sent.boxes.map((box) => box.text), ["You search the barrel, but find nothing of interest."]);
+
+  const full = units({ stage: 58, freeSlots: 0 });
+  assert.equal(take(full), true);
+  assert.deepEqual(full.sent.boxes, [
+    { type: "message", id: "hod-ruins-box", text: "You don't have enough room to take a pickaxe.", items: [] },
+  ], "the refusal goes through the box helper (statement mesbox), not plain chat");
+  assert.equal(full.player.items.get(1265) ?? 0, 0, "a full pack takes nothing");
+  assert.deepEqual(full.sent.messages, [], "no plain free-space message");
+});
+
+test("climbing down at stage 60 resumes the Nagua scene instead of reopening the ruins empty", () => {
+  const f = units({ stage: 60 });
+  f.ruins.enter(f.player);
+  assert.deepEqual(f.sent.scenes, [], "the open ruins scene is not shown");
+  f.tick(2);
+  assert.deepEqual(f.sent.scenes, ["nagua"]);
+  assert.equal(f.player.getLocation().getX(), 1686);
+  assert.equal(f.player.getLocation().getY(), 9634);
+  f.tick(4);
+  assert.ok(f.sent.plays.some(({ variant }) => variant === "initiation-after-clearing-the-rocks"));
 });

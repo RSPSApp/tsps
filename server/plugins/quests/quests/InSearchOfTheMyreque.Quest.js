@@ -485,6 +485,15 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return null;
     }
     if (npcId === CYREG_NPC_ID) {
+      if (stage >= STAGE_COMPLETE && questComplete(player, "the_blood_moon_rises")) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-the-blood-moon-rises" };
+      }
+      if (stage >= STAGE_COMPLETE && questComplete(player, "sins_of_the_father")) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-sins-of-the-father" };
+      }
+      if (stage >= STAGE_COMPLETE) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-in-search-of-the-myreque" };
+      }
       if (stage < STAGE_STARTED) return null;
       if (stage < STAGE_REFUSED_DELIVERY) return "convincing-cyreg-paddlehorn-talking-to-cyreg";
       if (stage < STAGE_PERSUADED_BOATMAN) return "convincing-cyreg-paddlehorn-talking-to-cyreg-again";
@@ -492,10 +501,29 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return "convincing-cyreg-paddlehorn-talking-to-cyreg-after-fixing-the-boaty";
     }
     if (npcId === CURPILE_NPC_ID) {
+      if (stage >= STAGE_COMPLETE) {
+        return { page: "Curpile Fyod", variant: "standard-dialogue-after-completion-of-in-search-of-the-myreque" };
+      }
       if (stage < STAGE_REACHED_HOLLOWS) return null;
       if (stage < STAGE_QUESTIONED_BY_CURPILE) return "convincing-curpile-fyod-talking-to-curpile-fyod";
       if (stage < STAGE_ANSWERED_QUESTIONS) return "convincing-curpile-fyod-talking-to-curpile-fyod-again-before-convincing-him";
       return "convincing-curpile-fyod-talking-to-curpile-fyod-again-after-convincing-him";
+    }
+    // After In Aid (and Darkness for Polmafi) the members talk from their own pages'
+    // after-finishing variants, not the In Search after-completion fallback.
+    if (npcId === NpcIdentifiers.RADIGAD_PONFIT && stage >= STAGE_COMPLETE && questComplete(player, "in_aid_of_the_myreque")) {
+      return { page: "Radigad Ponfit", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+    }
+    if (npcId === NpcIdentifiers.POLMAFI_FERDYGRIS && stage >= STAGE_COMPLETE) {
+      if (questComplete(player, "taste_of_hope") && !questStarted(player, "sins_of_the_father")) {
+        return { page: "Polmafi Ferdygris", variant: "dialogue-after-finishing-a-taste-of-hope-but-haven-t-started-sins-of-the-father" };
+      }
+      if (questComplete(player, "darkness_of_hallowvale")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-darkness-of-hallowvale" };
+      }
+      if (questComplete(player, "in_aid_of_the_myreque")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+      }
     }
     const member = MEMBERS.get(npcId);
     if (member) {
@@ -589,10 +617,20 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     }
   }
 
-  function natureSpiritComplete(player) {
-    const request = { player, key: "nature_spirit", complete: undefined };
+  function questComplete(player, key) {
+    const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
+  }
+
+  function questStarted(player, key) {
+    const request = { player, key, started: undefined };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
+  }
+
+  function natureSpiritComplete(player) {
+    return questComplete(player, "nature_spirit");
   }
 
   function handleStartHook(event) {

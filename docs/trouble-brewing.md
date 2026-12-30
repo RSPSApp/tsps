@@ -25,10 +25,52 @@ Each team's base has a water pump (`brew_water_pump`, loc 15936): blue at 3807,2
 - Bowl on the pump: "That bowl is too small to hold a useful amount of water, try a bucket
   instead." and nothing changes.
 - Ours: the other team's pump does nothing (not captured), like the other team stations.
-- Ours: the watering hole still fills every bucket at once (not captured).
+- The watering hole on the middle island (loc 15935) fills only the bucket used on it, one a click (Wiki). Ours: it has the
+  pump's animation, sound and message, as no recording of it was found.
 
 Your own team's bucket goes on to `plugins/world/WaterSources.plugin.js`, which fills every
 water source this way; Trouble Brewing claims the pump only to refuse a bowl or the other team.
+
+## Hoppers
+
+The five hoppers on the top floor of a base take the ingredients. From rsprox recording 1849 (Leagues V, ticks 542-1666), a
+blue player's round:
+
+- An ingredient normally goes in the tick after the click when standing at the hopper (ticks 854-855; once two, 856-858), with `brew_use_barley` (4238) and the spam message "You store
+  the scrapey tree bark in the hopper." (also "sweetgrubs", "bitternut", "water", "blue water"). The first one in the pack goes,
+  whichever was used, and an emptied bucket or bowl takes the first free slot (tick 918: water from slot 15, the bucket in slot 1).
+- Water goes on by itself: every bucket from one click, one each two ticks (ticks 1091-1096). The others go in one a click.
+- The wrong hopper: "This is not the scrapey bark hopper.", naming the item's own hopper (also "water").
+- Something that is no ingredient: "Nothing interesting happens.", at the other team's hopper too.
+- Cooking XP is the Wiki's: 200 for a bitternut, 100 for bark, sweetgrubs and coloured water, none for water. The recording is
+  from before the cut of 15 January 2025 and has 16 times the 640 and 320 of then, with the league's rate. The Wiki's Hopper page gives 100 for water; the recording has none.
+- Ours: the names "sweetgrub", "bitternut", "red water" and "blue water" in the wrong-hopper message.
+- Ours: a new click on the hopper starts again a tick later, so clicking pours faster than waiting.
+- Ours: walking away or another click ends the pouring, and the other team's hopper takes no ingredient and says nothing.
+
+## Bottles
+
+- A bottle takes 63 ticks (38 seconds on the Wiki; rsprox recording 1849 ticks 2003-2066). It starts on the tick the last thing
+  it needs goes in, a log in the recording.
+- After a bottle, the next one starts by itself about 34 seconds later (58 ticks). An ingredient or a log starts it at once
+  (Wiki), also while the last bottle is still on the belt. Lighting a boiler does not, as the Wiki names only those two.
+- A bottle nobody takes breaks when the next one arrives, or after about 34 seconds when none is brewing (Wiki).
+- Taking a bottle needs a share in the brewing. What one bottle needs of an ingredient is a share: a bitternut, sweetgrubs, a
+  piece of bark, three bowls of coloured water or five buckets of water (varbit 2301 in recording 1849, ticks 849-1666).
+- A bottle costs one share, and one more of water when there is any. The Wiki: 25 buckets are three bottles, the first two
+  costing ten each, and each bitternut is one.
+- Ours: with water and other shares, a bottle costs one of each. The sources disagree: the Brewin' guide says five buckets
+  and five bitternuts are six bottles, but in the recording 11 shares, one of them water, are 9 after a bottle. One goes as
+  the bottle is stored (tick 2082) and one three ticks later, as varbit 2287 goes back from 2 to 1 (tick 2085). Two for any
+  bottle would fit that too, but not the Wiki's and the guide's bitternuts.
+- Ours: a player without a share still sees the bottle, and Take does nothing. On live they don't see it (Wiki).
+
+## End of the round
+
+- 10 pieces of eight for each of the team's bottles, and one for each thing put in the hoppers, up to 100.
+- 100 Crafting, 250 Cooking and 150 Firemaking XP for a player who put in a whole share of something other than water: a
+  bitternut, sweetgrubs, a piece of bark or three bowls of coloured water (Wiki; recording 1849 tick 2425). Winning or taking
+  bottles makes no difference.
 
 ## Brewin' guides
 

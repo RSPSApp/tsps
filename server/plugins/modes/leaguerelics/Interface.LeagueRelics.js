@@ -70,6 +70,7 @@ function viewState(player, type, tier, relicSlot) {
     return reloadedWhy === null || reloadedWhy === "alreadyChosen" ? states.tierTaken : states.repick;
   }
   if (Common.points(player) < Common.catalog(type).tiers[tier].cost) return states.locked;
+  if (Unlock.missingEarlierTier(player, type, tier)) return states.locked;
   return states.available;
 }
 

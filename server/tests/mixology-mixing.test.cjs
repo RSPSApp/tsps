@@ -195,6 +195,18 @@ for (const [what, interrupt] of Object.entries(interruptions)) {
   });
 }
 
+test("the missing-reagents box holds varbit busy until it closes (4184 t268-269, 4187 t80-88)", async (t) => {
+  const f = M.actor(t, BESIDE_VESSEL, { vars: { ...ready(1, MOX, MOX, MOX), [Shared.VARBIT.AVAILABLE.mox]: 0 } });
+  await M.click(f, Shared.LOC.VESSEL);
+  M.tick(f);
+  assert.ok(M.at(f, 1, /chat/).some((line) => line.includes("missing the following")), "the missing-reagents box is up");
+  assert.equal(M.varbit(f, 12393), 1, "busy set while the box shows");
+  PM.emitCustomEvent("interface:closed", { player: f.p, interfaceId: 219 });
+  M.tick(f);
+  assert.equal(M.varbit(f, 12393), 0, "closing the box clears busy");
+  assert.equal(M.count(f, MAMMOTH), 0, "no potion taken");
+});
+
 test("a save made on the tick between shows an empty vessel at the next login", (t) => {
   const f = M.actor(t, BESIDE_VESSEL, { vars: { [READY]: 1 } });
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });

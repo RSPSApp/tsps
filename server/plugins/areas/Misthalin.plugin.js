@@ -45,6 +45,8 @@ const EDGEVILLE_TRAPDOOR_CLIMB_MESSAGE = "You climb down through the trapdoor...
 
 // Varrock
 const VARROCK_MANHOLE = { x: 3237, y: 3458, z: 0 };
+const VARROCK_MANHOLE_OPEN_MESSAGE = "You pull back the cover from over the manhole.";
+const VARROCK_MANHOLE_OPEN_SOUND = 54;
 const VARROCK_SEWER_LADDER = { x: 3237, y: 9858, z: 0 };
 const VARROCK_BANK_LOCKED_DOOR = "fai_varrock_bank_locked_door";
 const VARROCK_BANK_DOOR_LINE = "I don't think I'm ever going to be allowed in there.";
@@ -215,13 +217,21 @@ function replaceObject(object, newId, player) {
   ObjectManager.register(replacement, true);
 }
 
-// Varrock: reveal the open manhole and play the climb-down animation.
+// Varrock: reveal the open manhole. Live (20261029T203602 scrubbed capture, ticks 1070-1071):
+// the spam line and synth 54 land with the swap, and no animation plays. Other manholes keep
+// the climb-down animation this handler has always played (no recording settles theirs).
 function varrockManholeOpen(event) {
   const { player, object, objectId } = event;
   const openId = resolveManholeOpenId(objectId);
   if (openId === null || openId === objectId) return false;
   replaceObject(object, openId, player);
-  player.performAnimation(climbDownAnimation);
+  const at = object.getLocation?.();
+  if (at && isAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, VARROCK_MANHOLE)) {
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, VARROCK_MANHOLE_OPEN_MESSAGE);
+    player.getPacketSender().sendSound(VARROCK_MANHOLE_OPEN_SOUND, 1, 0);
+  } else {
+    player.performAnimation(climbDownAnimation);
+  }
   event.handled = true;
 }
 

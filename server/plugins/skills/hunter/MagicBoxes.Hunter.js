@@ -71,7 +71,9 @@ function refuses(player, itemId) {
   const name = H.core.ItemDefinition.forId(itemId)?.getName?.()?.toLowerCase();
   if ([I.MAGIC_BOX, I.IMP_IN_A_BOX_2_, I.IMP_IN_A_BOX_1_, ...REFUSED_IDS.map(key => I[key])].includes(itemId)
     || REFUSED.has(name) || refusedKind(itemId)) {
-    player.sendMessage("The imp refuses to bank that.");
+    player.sendMessage(name === "gnomeball" ? "I'm not touching a gnomeball; that's a vicious game! I might die!"
+      : name === "karamjan rum" ? "Don't you know? You can get into trouble for giving alcohol to minors, and I'm pretty small, it has to be said."
+        : "The imp refuses to bank that.");
     return true;
   }
   return blocked(player);

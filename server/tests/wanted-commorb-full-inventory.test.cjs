@@ -135,7 +135,7 @@ test("the Varrock mage offers Solus and his other topics when Temple of the Eye 
   talk();
   assert.deepEqual(options(), ["Solus Dellagar.", "Something else."]);
   await reply(1);
-  for (let i = 0; i < 8 && f.quest.getStage(f.p) !== EAST; i++) await reply();
+  for (let i = 0; i < 20 && f.quest.getStage(f.p) !== EAST; i++) await reply(); // Savant's last line
   assert.equal(f.quest.getStage(f.p), EAST);
   assert.equal(f.inv.getAmount(I.RUNE_ESSENCE), 0);
 });

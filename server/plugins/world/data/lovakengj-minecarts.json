@@ -2,8 +2,6 @@
   "_source": "OSRS Wiki: Lovakengj_Minecart_Network (stations in its order, 1-9 then A-C; the 20-coin fare, free after The Forsaken Tower) and the conductors' transcripts (npc-dialogues.json). Carts and control panels are map locs (28835 Minecart, 28837 Control panel); arrival and spawn tiles are walkable tiles beside them (collision checked).",
   "fare": 20,
   "quest": "The Forsaken Tower",
-  "menuTitle": "Select a destination",
-  "_menuTitle": "calibrated: the Wiki shows the destination list but not its title",
   "_spawn": "The six stations added on 10 January 2024 have no conductor in the generated npc-spawns.json, so the plugin places them beside their control panel.",
   "stations": [
     { "key": "arceuus", "label": "Arceuus", "conductor": "lovakengj_minecart_arceuus", "name": "Loinur", "cart": [1670, 3832], "arrive": [1669, 3833] },

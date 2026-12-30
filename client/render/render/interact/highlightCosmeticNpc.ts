@@ -1,6 +1,7 @@
+import { sequenceHeightOffset } from "../../../game/scene/ActorHeight";
 import { sampleActorHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
 import { RS_TO_RADIANS } from "../../../rs/MathConstants";
-import { RENDER_CONSTANTS, type CosmeticNpcHighlightTarget } from "../constants";
+import { type CosmeticNpcHighlightTarget } from "../constants";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 
 function findActor(host: WebGLOsrsRendererHost, key: string) {
@@ -30,7 +31,7 @@ export function buildCosmeticNpcModelHighlightTriangles(host: WebGLOsrsRendererH
     const x = Math.round(actor.x * 128) / 128, z = Math.round(actor.y * 128) / 128;
     const height = sampleActorHeightForWorldTile(host.mapManager, x, z, actor.plane);
     if (!height.valid) return undefined;
-    const y = height.height + RENDER_CONSTANTS.ACTOR_GROUND_CLEARANCE_MODEL_UNITS / 128;
+    const y = height.height - sequenceHeightOffset(host.osrsClient.seqTypeLoader, actor.seqId) / 128;
     const angle = actor.rotation * RS_TO_RADIANS, cos = Math.cos(angle), sin = Math.sin(angle);
     return host.buildModelTrianglePoints(model, i => ({
         x: x + (model.verticesX[i] * cos + model.verticesZ[i] * sin) / 128,

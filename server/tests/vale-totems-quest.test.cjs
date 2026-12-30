@@ -455,3 +455,24 @@ test("a stage-0 save's own site 1 totem and unclaimed pile survive login", () =>
   for (const handler of hooks.login) handler({ player: piled });
   assert.deepEqual([State.totem(piled, SITE).wood, State.totem(piled, SITE).points], [0, 7], "a pile alone isn't covered by the old totem");
 });
+
+test("a character who has never been to the valley stays out of the ents' round, login after login", () => {
+  const away = { getX: () => 3222, getY: () => 3218, getZ: () => 0 };
+  const login = (saved) => {
+    const player = createPlayer();
+    player.getLocation = () => away;
+    for (const [key, value] of saved) player.attributes.set(key, structuredClone(value));
+    for (const handler of hooks.login) handler({ player });
+    return player;
+  };
+  const first = login([]);
+  assert.equal(State.activePlayers().has(first), false, "first login");
+  const second = login(first.attributes);
+  assert.equal(State.activePlayers().has(second), false, "the saved old totem doesn't make them a player");
+  assert.equal(State.totem(second, SITE).wood, 1, "they still see it");
+
+  State.erect(second, 3, 3);
+  for (const animal of [1, 2, 3]) State.carve(second, 3, animal, 4);
+  const builder = login(second.attributes);
+  assert.equal(State.activePlayers().has(builder), true, "a standing totem of their own is still visited");
+});

@@ -389,6 +389,25 @@ test("the judge's finishing dialogue pays once and offers the replay", () => {
   assert.equal(p.items.get(ItemIds.ARCHERY_TICKET), 100, "re-opening the line pays nothing more");
 });
 
+test("buying replacements reconciles the loan: a paid-out round leaves the player's own arrows untouched", () => {
+  const p = player();
+  assert.equal(Session.startRound(p), true);
+  // Lose three of the judge's arrows, then buy the missing three back for the flat fee.
+  p.getInventory().deleteNumber(ItemIds.BRONZE_ARROW, 3);
+  assert.equal(Session.buyArrows(p), 3);
+  assert.equal(p.items.get(ItemIds.COINS), 700);
+  assert.equal(Session.sessionOf(p).provided, 10, "outstanding loan reconciled to the shots left; lost arrows written off");
+  // The player's own fletched stack joins the pack, then the round is shot to completion.
+  p.getInventory().addItem(new CORE.Item(ItemIds.BRONZE_ARROW, 20));
+  wear(p);
+  Session._test.setAttackRoll(() => 1234);
+  for (let i = 0; i < 10; i++) assert.ok(shot(p), `shot ${i + 1}`);
+  assert.equal(Session.sessionOf(p).finished, true);
+  Session.claimTickets(p);
+  Session.endRound(p);
+  assert.equal(worn(p), 20, "cleanup after payout takes none of the player's own arrows");
+});
+
 test("starting without 200 coins is refused with the wiki lines", () => {
   const p = player({ coins: 0 });
   Judge._test.talkTo({ player: p });

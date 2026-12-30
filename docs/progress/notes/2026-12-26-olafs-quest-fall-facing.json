@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Olaf's Quest",
-  "note": "2026-12-26, branch fix/south-force-movement: falling off the rotten walkway in the cavern now sends the exact move facing north (angle 1024), as rsprox 243/921951 shows (2721,10168 to 2721,10170, 20 cycles). The slide stored direction 2, which PlayerSession sends as angle 0 (south), so the player turned their back on the way they flew. Verified by server/tests/olafs-quest-capture.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/olafsquest/Cavern.OlafsQuest.js",
-    "server/tests/olafs-quest-capture.test.cjs"
-  ]
-}

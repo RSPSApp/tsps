@@ -51,7 +51,7 @@
   "maxWeightKg": 40,
   "_flight": "Recorded (rsprox 3225, rev 232), in ticks from the pick: at once the jingle, the fade overlay (clear), the map again with its close button hidden, its markers swapped for model 16238, the balloon (model 19485) playing the route's journey animation, and song 147; the teleport and the boarding line at teleportAt (2-5 in the recording, 4 most often); the map closed and the fade run a tick later; the overlay closed a tick after that.",
   "flight": {
-    "jingle": 118, "jingleLength": 12, "song": 147, "markerModel": 16238, "balloonModel": 19485,
+    "jingle": 118, "jingleLength": 12230, "song": 147, "markerModel": 16238, "balloonModel": 19485,
     "fadeStart": [2958342, 0, 2958342, 0, 0], "fadeEnd": [2958342, 0, 2958342, 255, 15],
     "teleportAt": 4, "closeAt": 5, "overlayCloseAt": 6
   },

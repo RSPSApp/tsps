@@ -46,6 +46,7 @@
     "notLeague": { "text": "Only a league character can unlock relics.", "source": "ours" },
     "noSuchRelic": { "text": "There is no such relic.", "source": "ours" },
     "selectFirst": { "text": "Select a relic to unlock first.", "source": "ours" },
+    "earlierTiers": { "text": "Choose a relic from each of the earlier tiers first.", "source": "ours" },
     "notEnoughPoints": { "text": "You don't have enough League Points to unlock that tier yet.", "source": "ours" },
     "alreadyChosen": { "text": "You have already chosen a relic for that tier.", "source": "ours" },
     "needsBank": { "text": "You need to be in a bank to unlock this relic, as it gives you an item.", "source": "ours" },
@@ -127,6 +128,21 @@
     "bankHeistTitle": { "text": "Bank Heist teleports", "source": "rsprox 234/3278 (menu 187)" }
   },
   "effects": {
+    "twistedAccumulator": {"league":1,"key":"twisted-0-0","chance":0.85},
+    "twistedEndurance": {"league":1,"key":"twisted-0-1","regen":4},
+    "twistedDevotion": {"league":1,"key":"twisted-0-2","boneXp":4,"heads":2,"drain":0.5},
+    "twistedHarvester": {"league":1,"key":"twisted-1-0","amount":3,"growth":5},
+    "twistedCourier": {"league":1,"key":"twisted-1-1"},
+    "twistedSelection": {"league":1,"key":"twisted-1-2"},
+    "twistedArtisan": {"league":1,"key":"twisted-2-0","skills":["SMITHING","COOKING","FIREMAKING","HERBLORE","FLETCHING","CRAFTING","CONSTRUCTION"],"xp":2},
+    "twistedGatherer": {"league":1,"key":"twisted-2-1","skills":["MINING","FISHING","WOODCUTTING","HUNTER","THIEVING","FARMING","RUNECRAFTING"],"xp":2},
+    "twistedWarrior": {"league":1,"key":"twisted-2-2","skills":["ATTACK","STRENGTH","DEFENCE","HITPOINTS","MAGIC","RANGED","PRAYER"],"xp":2},
+    "twistedDinh": {"league":1,"key":"twisted-3-0","points":3},
+    "twistedBlessing": {"league":1,"key":"twisted-3-1","onTask":1.3,"offTask":1.1},
+    "twistedTreasure": {"league":1,"key":"twisted-3-2","clueOneIn":10,"vesselMultiplier":10,"implingJars":false,"maxCasketRolls":false},
+    "twistedFocus": {"league":1,"key":"twisted-4-0","ticks":1},
+    "twistedResilience": {"league":1,"key":"twisted-4-1","damage":0.5,"prayerTicks":6},
+    "twistedWisdom": {"league":1,"key":"twisted-4-2","xp":2},
     "_comment": "The relics with effects here (one <Relic>.LeagueRelics.js each), each gated on its league (`league`, one type or several for a relic both leagues have) and on being chosen (`key`, plus `aliases` for a catalog entry that stands in for the same relic). Numbers are the Wiki's: no rsprox recording of Trailblazer Reloaded exists (the captures start at revision 223). Superior Sorcerer's splash reach (one tile around the primary target, like a burst) and Undying Retribution's graphic (the Retribution prayer's, 437) are ours; the Wiki gives neither.",
     "superiorSorcerer": {
       "league": 4, "key": "superior-sorcerer",
@@ -207,32 +223,32 @@
     },
     "cornerCutter": { "league": 5, "key": "corner-cutter", "lapCount": 2, "lapXpMultiplier": 1.25, "markCoins": 10000, "doubled": 2, "courseItems": { "prifddinas": "CRYSTAL_SHARD", "agility-pyramid": "PYRAMID_TOP" }, "minigames": ["hallowed-sepulchre", "brimhaven-vouchers"], "greaves": 50002, "runXpBase": 10, "_runXpBase": "Grid Master (Wiki, Sage's greaves): 10 + floor(level * 2/3).", "runXp": { "4": [2, 3], "5": [66, 100] }, "_runXp": "Per league, as a fraction of the Agility level: Wiki 'Trickster' (2/3rds) and 'Sage's greaves' (Floor(level*0.66) in Raging Echoes). Either league's Sage gives lost greaves back (Sage.LeagueRelics.js).", "runXpTicks": 10, "runStepTiles": 2 },
     "dodgyDeals": { "league": 5, "key": "dodgy-deals", "pouchLimitMultiplier": 3, "radius": 5 },
-    "_productionComment": "The production relics (docs/leagues.md). Wiki numbers unless marked ours: 'all at once' is up to 28 a cycle (the inventory's slots: ours) and the ammunition kinds 10 (Production Master and Grid Master's Production Prodigy, Wiki); the +12 is invisible (it counts where the skills check their level; the Wiki does not say); the extra product is the same amount the action made; the fletching 'chisel' group also cuts kebbit and antler bolts and wolfbone arrowtips, batched with the bolt tips (ours); the Forager's pouch keeps its own herbs (live shares the herb sack's), pays the herb's cleaning XP for a find (the Wiki: 'a small amount'), and its Herblore perks need only the relic, not the pouch carried (the Raging Echoes page does not tie them to it).",
+    "_productionComment": "The production relics (docs/leagues.md). Wiki numbers unless marked ours: 'all at once' is up to 28 a cycle (the inventory's slots: ours) and the ammunition kinds 10 (Production Master and Grid Master's Production Prodigy, Wiki); the +12 is invisible (it counts where the skills check their level; the Wiki does not say); the extra product is the same amount the action made; the fletching 'carvedBolts' group uses the ammunition cap for kebbit and antler bolts; the other 'chisel' products remain batched with bolt tips (ours); the Forager's pouch keeps its own herbs (live shares the herb sack's), pays the herb's cleaning XP for a find (the Wiki: 'a small amount'), and its Herblore perks need only the relic, not the pouch carried (the Raging Echoes page does not tie them to it).",
     "productionProdigy": {
       "league": 4, "key": "production-prodigy", "skills": ["CRAFTING", "SMITHING", "HERBLORE", "FLETCHING", "COOKING"], "levelBoost": 12, "extraChance": 0.25, "maxActions": 28,
       "batch": {
-        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
+        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "carvedBolts", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
       },
       "_leagueBatch": "Grid Master's Production Prodigy (Wiki and the reward's own text, which is the cache's relic 1116) also makes headless arrows, regular arrows, bolts, gem-tipped bolts, darts and javelins, capped at 10 times the regular amount per action. It applies to Grid Master's effect league (5, Raging Echoes, the league whose numbers its perks take); Trailblazer Reloaded's own Production Prodigy has no ammunition.",
       "leagueBatch": { "5": {
         "batch": {
-          "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts", "javelins"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
+          "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "carvedBolts", "arrows", "bolts", "tipped", "darts", "javelins"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
           "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
         },
-        "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10, "javelins": 10 }
+        "capped": { "carvedBolts": 10, "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10, "javelins": 10 }
       } }
     },
     "productionMaster": {
       "league": [2, 5], "key": "production-master", "maxActions": 28,
       "batch": {
-        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine", "pie"],
+        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "carvedBolts", "arrows", "bolts", "tipped", "darts"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine", "pie"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "amethyst", "glassblowing", "spinning"]
       },
-      "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 },
+      "capped": { "carvedBolts": 10, "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 },
       "_leagueBatch": "Trailblazer 2020's Production Master (Wiki, Production Master (Trailblazer League 2020)) batches only smelting, smithing and cannonballs, fletching logs and cutting bolt tips, cleaning herbs and making potions (a stackable secondary too), cooking food and making wine, and crafting leather, uncut gems, glass, jewellery, pottery, battlestaves and spinning: no ammunition, stringing, pies or amethyst.",
       "leagueBatch": { "2": { "mixStackable": true, "batch": {
-        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "chisel", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
+        "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "chisel", "carvedBolts", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
       }, "capped": {} } }
     },
@@ -377,7 +393,7 @@
     },
     "woodsman": {
       "league": 6, "key": "woodsman", "maxActions": 28,
-      "batch": { "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts"] },
+      "batch": { "FLETCHING": ["logs", "shields", "stringing", "chisel", "carvedBolts", "boltTips", "arrows", "bolts", "tipped", "darts"] },
       "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10 },
       "trapMultiplier": 2, "lureTicks": 2, "_lureTicks": "ours, as Trickster: every trap looks for prey every 2 ticks.",
       "burnToggle": "league_relic_woodsman_toggle_burn", "bankToggle": "league_relic_woodsman_toggle_bank",
@@ -520,6 +536,146 @@
     }
   },
   "leagues": {
+    "1": {
+      "iconSprite": "league_4_relics",
+      "tiers": [
+        {
+          "cost": 0,
+          "passive": "",
+          "relics": [
+            {
+              "key": "twisted-0-0",
+              "name": "Abyssal Accumulator",
+              "icon": 0,
+              "grants": [],
+              "description": "Save runes and ammunition 85% of the time."
+            },
+            {
+              "key": "twisted-0-1",
+              "name": "Endless Endurance",
+              "icon": 1,
+              "grants": [],
+              "description": "Unlimited running and four times faster natural healing."
+            },
+            {
+              "key": "twisted-0-2",
+              "name": "Dark Altar Devotion",
+              "icon": 2,
+              "grants": [],
+              "description": "Bury bones at 4x XP, double ensouled heads and halve prayer drain."
+            }
+          ]
+        },
+        {
+          "cost": 400,
+          "passive": "",
+          "relics": [
+            {
+              "key": "twisted-1-0",
+              "name": "Hardcore Harvester",
+              "icon": 3,
+              "grants": [],
+              "description": "Triple gathered resources and contract rewards. Crops grow five times faster."
+            },
+            {
+              "key": "twisted-1-1",
+              "name": "Arcane Courier",
+              "icon": 4,
+              "grants": [],
+              "description": "Bank gathered resources and Wintertodt rewards."
+            },
+            {
+              "key": "twisted-1-2",
+              "name": "Unnatural Selection",
+              "icon": 5,
+              "grants": [],
+              "description": "Choose Slayer tasks and farming contracts."
+            }
+          ]
+        },
+        {
+          "cost": 1200,
+          "passive": "",
+          "relics": [
+            {
+              "key": "twisted-2-0",
+              "name": "Eye of the Artisan",
+              "icon": 6,
+              "grants": [],
+              "description": "Double production skill XP."
+            },
+            {
+              "key": "twisted-2-1",
+              "name": "Gift of the Gatherer",
+              "icon": 7,
+              "grants": [],
+              "description": "Double gathering skill XP."
+            },
+            {
+              "key": "twisted-2-2",
+              "name": "Way of the Warrior",
+              "icon": 8,
+              "grants": [],
+              "description": "Double combat skill XP."
+            }
+          ]
+        },
+        {
+          "cost": 2500,
+          "passive": "",
+          "relics": [
+            {
+              "key": "twisted-3-0",
+              "name": "Spirit of Dinh",
+              "icon": 9,
+              "grants": [],
+              "description": "Wintertodt cold immunity and triple reward points."
+            },
+            {
+              "key": "twisted-3-1",
+              "name": "Konar's Blessing",
+              "icon": 10,
+              "grants": [],
+              "description": "10% more accuracy and damage against monsters, 30% on task."
+            },
+            {
+              "key": "twisted-3-2",
+              "name": "Treasure Seeker",
+              "icon": 11,
+              "grants": [],
+              "description": "More frequent clues, stackable boxes and minimum trail length."
+            }
+          ]
+        },
+        {
+          "cost": 5000,
+          "passive": "",
+          "relics": [
+            {
+              "key": "twisted-4-0",
+              "name": "Xeric's Focus",
+              "icon": 12,
+              "grants": [],
+              "description": "Reduce attack intervals by one tick."
+            },
+            {
+              "key": "twisted-4-1",
+              "name": "Xeric's Resilience",
+              "icon": 13,
+              "grants": [],
+              "description": "Halve monster damage and restore one prayer point every six ticks."
+            },
+            {
+              "key": "twisted-4-2",
+              "name": "Xeric's Wisdom",
+              "icon": 14,
+              "grants": [],
+              "description": "Double XP for all skills."
+            }
+          ]
+        }
+      ]
+    },
     "2": {
       "_comment": "Trailblazer League (2020) (Wiki, Trailblazer_League_(2020)/Relics): six tiers at 0/500/2000/4000/7500/15000 points. The icons are Trailblazer Reloaded's closest relic sprites (the cache has none of this league's). Relics marked `_note` are listed but have no effect yet; the ones sharing a key with a later league's relic (endless-harvest, production-master, fairys-flight) use its effect.",
       "sage": {

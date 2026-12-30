@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Fremennik Trials",
-  "note": "2026-12-28, branch fix/jarvald-quick-travel: Jarvald's menu offers Waterbirth Island from the player's first free crossing on, set on the tick they say yes to it (rsprox 227/01710). The ladder from the Waterbirth dungeon to the Lighthouse walks the player out of the closed tile it lands on, as live does (rsprox 227/01851). Verified by server/tests/fremennik-ferry-talks.test.cjs and loc-teleports.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/tests/fremennik-ferry-talks.test.cjs"]
-}

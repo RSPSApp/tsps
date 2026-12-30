@@ -330,6 +330,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const BARREL_TILE = { x: 3749, y: 3291, z: 0 };
   const MAUSOLEUM_DOOR_TILE = { x: 3704, y: 3190, z: 0, rotation: 3 };
   const MAUSOLEUM_INSIDE = { x: 3704, y: 3191, z: 0 };
+  const MAUSOLEUM_OUTSIDE = { x: 3704, y: 3189, z: 0 }; // the door's own tile and north of it are the tomb
 
   // Kakurasu lock (capture: interface 665, col sums 19-23, row sums 26-30,
   // dynamic OP1 buttons 0-24 under component 32).
@@ -1303,6 +1304,15 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       case "UPl9kU": // recovering a lost tome from Ivan (none after a completion without experience)
         if (tomeLost(player)) give(player, TOME_ITEM_ID, 1);
         return;
+      case "4aL_8b": // Mordan hands you a severed leg (after Blood Moon Rises)
+        if (!MORDAN_IDS.has(event.npcId)) return;
+        if (freeSlots(player) < 1) {
+          player.sendMessage("You don't have enough inventory space.");
+          event.end = true;
+          return;
+        }
+        give(player, ItemIdentifiers.SEVERED_LEG_2, 1); // 24792
+        return;
       case "ZoWCuH": // Ivan's post-Sins Drakan's medallion reclaim interface
       case "R8U1L0":
         if (!IVAN_IDS.has(event.npcId) || !quest.isComplete(player)) return;
@@ -1750,6 +1760,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
 
   function mordanChoice(player) {
     const stage = quest.getStage(player);
+    if (stage >= STAGE.COMPLETE && questComplete(player, BLOOD_MOON_KEY)) {
+      return { page: "Mordan Nikazsi", variant: "after-completion-of-the-blood-moon-rises" };
+    }
     if (stage < STAGE.DARKMEYER || stage >= STAGE.COMPLETE) return null;
     const talk = "the-branches-of-darkmeyer-infiltrating-darkmeyer-talking-to-mordan";
     if (stage < STAGE.DESMODUS_TASK) return `${talk}-before-talking-to-desmodus`;
@@ -1781,6 +1794,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     if (!choice) return false;
     if (choice.run) {
       choice.run(player);
+    } else if (choice.page) {
+      startTranscript(api, player, npcId, choice.page, choice.variant, undefined, event.npc);
     } else if (choice.say) {
       say(player, npcId, choice.say);
     } else if (choice.from) {
@@ -1850,6 +1865,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       const bloodMoonOwned = questStarted(player, BLOOD_MOON_KEY) || questComplete(player, BLOOD_MOON_KEY);
       if (HIDEOUT_IVAN_IDS.has(npcId) && !bloodMoonOwned) {
         return "standard-dialogue-after-completing-sins-of-the-father";
+      }
+      if (npcId === NpcIdentifiers.OLD_MAN_RAL || npcId === NpcIdentifiers.OLD_MAN_RAL_2) {
+        return { page: "Old Man Ral", variant: "standard-dialogue-after-sins-of-the-father" };
       }
       return null;
     }
@@ -2145,6 +2163,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     event.handled = true;
     // Ours: a cutscene cut short (a logout) is played again from the open door; no capture shows it.
     if (stage === STAGE.PUZZLE_DONE) playMausoleumScene(player);
+    else if (player.getLocation().getY() >= MAUSOLEUM_DOOR_TILE.y) teleport(player, MAUSOLEUM_OUTSIDE);
     else teleport(player, MAUSOLEUM_INSIDE);
     return true;
   }

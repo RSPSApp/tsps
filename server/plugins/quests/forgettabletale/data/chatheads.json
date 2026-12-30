@@ -1,0 +1,265 @@
+{
+  "2227": {
+    "player": {
+      "I'm deep underground now, but how am I supposed to get across here?": 576,
+      "Pesky human huh? Well, I think I have enough info now. I'd better explore the rest of these mines.": 589,
+      "Looks like another chasm I need to cross.": 588,
+      "There's the Red Axe director again!": 588,
+      "Chaos dwarves!!!": 571,
+      "I must tell Veldaban!!!": 571,
+      "Nooooooo!": 571,
+      "Er, what? Where am I? Errrrr... I must tell Veldaban... something. Yes... ehm. I don't remember what though. Errr...": 590,
+      "What the Guthix is this? Another chasm? And even more tracks!": 589
+    },
+    "Red Axe Henchman": {
+      "What's the new plan?": 554,
+      "My axe on his head would be more useful!": 614,
+      "We are nearly ready with our next test.": 554,
+      "Our slaves are too weak, it will never work.": 588,
+      "It was a great plan! Sabotaging the base of the statue and bribing that boatman to crash into it!": 589
+    },
+    "Ogre shaman": {
+      "Me dead human!": 600,
+      "More little fire lookers?": 575
+    },
+    "Red Axe Director": {
+      "No, not yet... He may still prove useful to us.": 588,
+      "Forget about the human and the statue for now. Our experiments are more important.": 589,
+      "This time they'll survive, I hope.": 588,
+      "Yes... things would have been so much easier with the statue.": 611,
+      "And we would have gotten away with it too, if it wasn't for that pesky human.": 615
+    }
+  },
+  "2375": {
+    "player": {
+      "I need some help.": 588,
+      "I have four Kelda seeds here, but need some advice on growing them.": 589,
+      "Thanks! Is there anything else I need to know?": 567,
+      "Thank you! Your advice is much appreciated!": 567
+    },
+    "Rind the gardener": {
+      "Yes, [player name]? What can a humble gardener like myself help you with?": 555,
+      "Marvelous, those seeds are quite rare don't you know!": 567,
+      "First of all, you must remember that these seeds only grow underground. Sunlight is harmful to them, for some strange reason.": 590,
+      "There is a patch in the palace garden that you're more than welcome to use.": 589,
+      "Just take care of the weed in the patch and plant your seeds. They'll grow into hops very quickly, if you're lucky. Kelda seeds have a remarkably fast grow rate.": 569
+    }
+  },
+  "2392": {
+    "player": {
+      "Excuse me, can you tell me what's behind that boarded up tunnel to the south?": 555,
+      "I need to go through there. Can you open up the tunnel for me?": 589,
+      "Then who do I talk to? I really need to get in.": 554
+    },
+    "Cart conductor": {
+      "Why, that part of the mines hasn't been used in a long time. I don't rightly know what you would find behind there.": 590,
+      "I don't have the authority to do that kind of thing.": 588,
+      "I don't know. Perhaps you have an influential friend?": 554
+    }
+  },
+  "2393": {
+    "player": {
+      "Hold on a second there, I need your help!": 588,
+      "No, I try not to get drunk, it's not good for you. But I do need help in brewing some beer.": 589,
+      "I need to brew Kelda stout, but I haven't got enough seeds to grow the hops.": 589,
+      "Do you know where I can find any seeds?": 554,
+      "But you're not going to just give it to me, are you?": 554,
+      "Alright then, what do you want for it?": 554,
+      "Sure, let me just get that from the bank!": 567,
+      "Do you have any Kelda seeds?": 554,
+      "Look, I've got it here!": 567,
+      "Now how about those seeds?": 554,
+      "Wow, really?": 554,
+      "I suppose you wouldn't ever have a proper job or do some decent hard work, no.": 589,
+      "Nothing...": 588,
+      "What?? Where am I going to get that!": 614
+    },
+    "Rowdy dwarf": {
+      "Help, from me? You musht be more drunk than I am.": 600,
+      "Mmmm, beer.": 600,
+      "Mmmm, Kelda stout.": 600,
+      "I might... oh yesh, I jusht might have a sheed like that.": 600,
+      "No.": 600,
+      "Lemme think... oh yesh. Get me... some broken glass.": 600,
+      "Where's my ehm... What wash it again? Oh yesh... some broken glass.": 601,
+      "Shplendid! Give that to me please!": 567,
+      "Well, I've got a Kelda hop seed right here! Pashed down generation after generation in my family...": 601,
+      "Nah, I'm just kidding! Here, have the seed, you won't catch me farming in shome dirt patch anyway!": 601,
+      "What wash that?": 600,
+      "Lemme think... oh yesh. Get me... a white apron.": 600,
+      "You can at least make the effort.": 614,
+      "Where's my ehm... What wash it again? Oh yesh... a white apron.": 601,
+      "Where's my ehm... What wash it again? Oh yesh... a brown toy horsey.": 601,
+      "Lemme think... oh yesh. Get me... a brown toy horsey.": 600
+    }
+  },
+  "2402": {
+    "Gauss": {
+      "A good day to you, sir!": 567,
+      "A fair bit if I say so myself, yes. What do you want to know?": 589,
+      "Ah, very rare that is! Very rare indeed. This place doesn't stock it. Don't think the Laughing Miner does either.": 590,
+      "Then you'll probably need some seeds!": 588,
+      "Have a toast to our good health with me and I'll tell you!": 568,
+      "Hurrah for the human!": 567,
+      "Cheers!": 567,
+      "That was fun! Here, I've got one Kelda seed left. A sociable human like you is more than welcome to it.": 589
+    },
+    "player": {
+      "And to you!": 567,
+      "Say, you know a lot about beer, right?": 588,
+      "Do you know anything about Kelda stout?": 554,
+      "Yes, that's what I heard, so I'm going to brew it myself.": 588,
+      "Have you got any?": 554,
+      "Drinking is bad for you, but I'll make an exception this time.": 589,
+      "Cheers!": 588
+    }
+  },
+  "2408": {
+    "player": {
+      "I need to know about the Red Axe...": 588,
+      "What, what do you mean?": 554,
+      "You don't look very sober to me!": 588,
+      "Have you ever considered to stop drinking? It's bad for you.": 589,
+      "Yes, here you go.": 588,
+      "What's the REALLY good stuff then?": 554,
+      "Hey, er, I don't think that's good for you.": 588,
+      "What am I supposed to do with a seed?": 554,
+      "Where do I get the other seeds then?": 554,
+      "Right, I think what you're trying to say is... I need to find some other drunken dwarves, collect Kelda seeds from them until I have four, then grow them into hops so I can make Kelda stout.": 591,
+      "Maybe that's just because I don't drink as much as you.": 615,
+      "I've got some Kelda stout right here. I just brewed it in the Laughing Miner!": 568,
+      "Are you sure? This is pretty bad stuff.": 554,
+      "Here you go then.": 588,
+      "The what? The Magenta Accordion? That's not a mining company!": 555,
+      "Alright, if you say so...": 588,
+      "That was very interesting! I'll ignore that part with the pink dragons though...": 589,
+      "But I shall investigate that tunnel immediately! South of the cart station, just south of the carts to White Wolf mountain?": 569
+    },
+    "Drunken Dwarf": {
+      "THE RED AXE WILL COME FOR YOU!": 600,
+      "I don't know... I c-c-c-can't think shtraight when I'm *hic* sober.": 601,
+      "DON'T contradict me! Or I won't tell you about ehm... about the... whatever it is you wanted to know.": 601,
+      "I'll shtop, right after you get me shome of the good shtuff!": 601,
+      "Did you get me shome of the good stuff yet?": 600,
+      "What wash that? *hic* No no no, this ish noooooo good! I want some of the REALLY good stuff.": 601,
+      "Some of them original Kelda Stout! Ash blue ash the river! Ash strong ash ole Dondakan's rock. Ash foul tasting ash ash.": 602,
+      "I know, but get me shome of it anyway. 'ere, have a seed.": 601,
+      "You silly human! Silly shilly silly *hic* human. You need FOUR seeds, and grow them into hops.": 601,
+      "Hop hop hop! *hic*": 605,
+      "Some of me drinking buddies might have 'em. They're quite rare, you shee. Oh yesh, quite rare.": 601,
+      "Drinking buddies. Yes, find me some drinking buddies. No, find the other seeds. Yes.": 601,
+      "You're awfully shmart for a human!": 600,
+      "I want my Kelda shtout!": 600,
+      "Now there'sh a good human, gimme that!": 600,
+      "You want to hear about the Red Kebabsh or what? I mean... the Red Axe.": 601,
+      "Ooooh, THAT'sh the good shtuff!": 600,
+      "The Red Axe? You want to know about them, do you? Then let me tell you my tale. It is long and quite unforgettable...": 590,
+      "A long time ago, quite a while ago, yes... I resigned from my mining company, the Magenta Accordion.": 589,
+      "It is, it is! It's one of the many minor companies, not part of the Consortium.": 589,
+      "Right, so I had just left my company. I'd had enough of slaving away in the mines and decided to become an explorer. Oh yes, like my cousin.": 590,
+      "I explored this old mine, you know, just south of Keldagrim. I think it's boarded up now. Some amazing things I saw there.": 590,
+      "First of all...": 588,
+      "...and then I nearly fell into the Abyss! But I...": 571,
+      "...so I had to run for my life, but then...": 567,
+      "...pink dragons...": 571,
+      "...and I don't really remember anything after that. People think I'm a drunken fool.": 601,
+      "If you shay sho... I just want to smash up shome shtuff now.": 601
+    }
+  },
+  "4895": {
+    "player": {
+      "Hello there. I'm looking for some Kelda hop seeds.": 588,
+      "It sounds ghastly to me. But I want to brew some to help out, errr, a friend of mine.": 589,
+      "Borrow?? How can I borrow a seed? I can hardly give it back once I've grown it.": 555,
+      "What if I offer you a drink?": 554,
+      "I just thought I'd save myself the trouble of waiting for you to ask me this time.": 589,
+      "No, but it seems just about everyone else has!": 588,
+      "That's not the point!": 588,
+      "Look!": 614,
+      "Dwarven stout, here!": 614,
+      "Now do you want it or not? I'm not asking you again!": 614
+    },
+    "Khorvak, a dwarven engineer": {
+      "Oh, we've got an expert here! Kelda shtout is delishious!": 600,
+      "Oh, I've got a sheed you might like to borrow!": 600,
+      "Then we've got no deal!": 600,
+      "Ah, err, are you offering?": 600,
+      "I've never ashked you for a drink in my life!": 600,
+      "Well it'sh hardly a big deal, ish it? We've got a huge shupply of dwarven shtouts right here.": 601,
+      "And a dwarven shtout against a Kelda hop seed? I'm not sure if that'sh a fair trade.": 601,
+      "Alright, you talked me into it.": 600,
+      "Hmm, that shtout was delicious... here, have my invaluable Kelda hop sheed now, it wash my lasht one.": 601
+    }
+  },
+  "5999": {
+    "[company name] Director": {
+      "Hello again, [player name], come in!": 567,
+      "Ah, and what would be lurking behind this particular tunnel?": 555,
+      "The Red Axe!": 571,
+      "This is indeed an important issue. They've gone too far this time. A major company willingly leaving the Consortium has never happened before.": 590,
+      "Forthwith, [player name], forthwith! I'll order the removal at once!": 589
+    },
+    "player": {
+      "Can you help me with a boarded up tunnel?": 554,
+      "I think it leads to something that might be related to the Red Axe.": 589,
+      "Can you help me get the boarding removed then?": 588,
+      "Thanks! I'll investigate the tunnel immediately!": 588
+    }
+  },
+  "6000": {
+    "[company name] Director": {
+      "Hello again, [player name], come in!": 567,
+      "Ah, and what would be lurking behind this particular tunnel?": 555,
+      "The Red Axe!": 571,
+      "This is indeed an important issue. They've gone too far this time. A major company willingly leaving the Consortium has never happened before.": 590,
+      "Forthwith, [player name], forthwith! I'll order the removal at once!": 589,
+      "Welcome back, [player name], it's great to see you again!": 568
+    },
+    "player": {
+      "Can you help me with a boarded up tunnel?": 554,
+      "I think it leads to something that might be related to the Red Axe.": 589,
+      "Can you help me get the boarding removed then?": 588,
+      "Thanks! I'll investigate the tunnel immediately!": 588
+    }
+  },
+  "6045": {
+    "player": {
+      "What have those grumpy little guys done now?": 554,
+      "Oh dear, is that serious?": 567,
+      "So what happens now?": 554,
+      "Very interested!": 567,
+      "Are you asking me to... spy on them? Isn't that treason?": 555,
+      "So where would you like me to go?": 554,
+      "Yes?": 554,
+      "Yes, I do believe I have. Smashed glasses, wrecked house? Poor personal hygiene standards? Brother or cousin to that other drunken dwarf?": 556,
+      "Sounds like just the job for me!": 567,
+      "Well, here I am... at the drunken dwarf's relative's residence, who is also drunken. I wonder what drunken tales he can tell me.": 590,
+      "You mean, half the world has suddenly become a sailor?": 554,
+      "Veldaban, I must tell you something incredibly important!": 572,
+      "I must tell you about... about...": 571,
+      "...about my incredible craving for a kebab. Mmm, kebabs. A kebab and a beer, that sounds great right now.": 590,
+      "Mmm, yes, I'll be perfectly alright... just after I've had my beer and a kebab. Yes. I'll have a beer and a kebab in the Laughing Miner. Yum!": 590,
+      "Watch out kebabs, I come for you!": 13963
+    },
+    "Commander Veldaban": {
+      "They've left the city! They were already boycotting the trade floor, but now they've completely left the city.": 589,
+      "It's never happened before! At the moment it's unclear yet if they've left the Consortium as well. The directors are in turmoil!": 590,
+      "Well... I may require your services again. Are you interested in hearing more?": 589,
+      "We need some more information about what the Red Axe is up to.": 589,
+      "The other directors of the Consortium don't think so and are likely to expel the Red Axe completely anyway.": 589,
+      "That's the problem. We don't know where they moved their headquarters to. But we may have one lead...": 589,
+      "There is a dwarf, all the way to the northeast in Keldagrim-East. He talks about kebabs a lot. Don't suppose you've met him?": 590,
+      "That's him, poor fellow. He didn't always used to be like that.": 611,
+      "But he seems to know something about the Red Axe for some odd reason. He speaks of them sometimes in one of his many rants.": 590,
+      "Problem is, no one believes him. Everyone thinks he's completely mad. And perhaps they're right.": 589,
+      "But if he does indeed know something about the Red Axe or where their headquarters may be, we need to find out.": 590,
+      "What do you say then, [player name]? Do you want to help the Black Guard with this?": 555,
+      "Excellent, good luck to you in your quest! May Guthix protect you!": 568,
+      "[player name]! Have you heard?": 571,
+      "No, not that. It's the Red Axe!": 588,
+      "What is it, [player name]?": 554,
+      "Errr, are you alright? Don't you have any important information about the Red Axe?": 555,
+      "Poor [player name], I think you've been bewitched.": 610
+    }
+  }
+}

@@ -18,7 +18,7 @@ const DARKNESS_SWARM_MESSAGE = "Tiny biting insects swarm all over you!";
 
 // OSRS Wiki Light sources table, lit variants only. Carried sources light a dark area from
 // the inventory (or equipped); worn lamps only work while equipped. The Firemaking cape (and
-// the max capes that keep its perk) works from either, asked of the Skillcapes plugin.
+// the ordinary max cape) works from either.
 const CARRIED_LIGHT_SOURCE_IDS = new Set([
   // OSRS Wiki, Kandarin headgear 1: "When worn or in the player's inventory: Functions as a
   // light source". Every tier; it is also kept on Drop as the last light (Wiki changes, 18 May 2017).
@@ -44,8 +44,8 @@ const CARRIED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.MINING_HELMET, // lit mining helmet (OSRS Wiki, Mining helmet: it needn't be worn for its light)
 ]);
 
-/** The capes the table lists. They light through the Skillcapes plugin's perk, so only isLightSource needs them. */
-const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE]);
+/** The capes on the Light sources table, including the ordinary worn max cape. */
+const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE, ItemIds.MAX_CAPE_3]);
 
 const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
@@ -118,7 +118,7 @@ const SOPHANEM_DUNGEON_BOUNDS = [
  * How lit a dark area is: each light source's brightness (Wiki, Light sources: "There are three levels
  * of brightness, and these will stack (for example, the brightness of three candles is equivalent to
  * the brightness of one bullseye lantern)... a brightness level above three makes no difference"),
- * per carried or worn copy. The Firemaking cape (and the capes with its perk) and a built Fire of
+ * per carried or worn copy. The Firemaking cape, the ordinary max cape and a built Fire of
  * Eternal Light are 3.
  */
 const BRIGHTNESS = new Map([
@@ -143,7 +143,29 @@ const DARKNESS_LEVEL_VARBIT = 278;
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_HIDDEN = 2;
 const DARKNESS_OVERLAYS = [null, 97, 98, 96];
-const DARKNESS_OVERLAY_FAMILY = [96, 97, 98];
+// Other scenes use these same groups. Only the exact mount we opened belongs to us.
+const darknessMounts = new WeakMap();
+
+function holdDarkness(player, wanted) {
+  const sender = player.getPacketSender();
+  const target = AtmosphereOverlay.OVERLAY_ATMOSPHERE_UID;
+  if (!sender.getSubInterfaceAt) return;
+  const current = sender.getSubInterfaceAt(target);
+  const mine = darknessMounts.get(player);
+  if (current && current !== mine) {
+    darknessMounts.delete(player);
+    return;
+  }
+  if (current?.groupId === wanted) return;
+  darknessMounts.delete(player);
+  // Mounting a group also closes it at any other target where it is already open.
+  if (wanted === null || sender.isSubInterfaceOpen?.(wanted)) {
+    if (current) sender.closeSubInterfaceMount(current);
+    return;
+  }
+  const mount = sender.mountSubInterface?.(target, wanted, 1);
+  if (mount) darknessMounts.set(player, mount);
+}
 
 /**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
@@ -171,15 +193,14 @@ function containerHasLightSource(container, ids, excludedItem) {
   return false;
 }
 
-function carriesFiremakingCape(player, excludedInventoryItem) {
-  const request = { player, skill: "FIREMAKING", inventory: true, except: excludedInventoryItem, result: false };
-  pluginApi?.emitCustomEvent("skillcape:has-perk", request);
-  return request.result === true;
+function carriesLightCape(player, excludedInventoryItem) {
+  return containerHasLightSource(player?.getInventory?.(), CAPE_LIGHT_SOURCE_IDS, excludedInventoryItem)
+    || containerHasLightSource(player?.getEquipment?.(), CAPE_LIGHT_SOURCE_IDS);
 }
 
 /** The summed brightness of what the player carries and wears, at most 3. */
 function brightness(player, excludedInventoryItem) {
-  if (carriesFiremakingCape(player, excludedInventoryItem)) return FULL_BRIGHTNESS;
+  if (carriesLightCape(player, excludedInventoryItem)) return FULL_BRIGHTNESS;
   let total = 0;
   const count = (container, ids, excluded) => {
     for (const item of container?.getItems?.() ?? []) {
@@ -194,7 +215,7 @@ function brightness(player, excludedInventoryItem) {
 }
 
 function hasLightSource(player, excludedInventoryItem) {
-  if (containerHasLightSource(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem) || carriesFiremakingCape(player, excludedInventoryItem)) {
+  if (containerHasLightSource(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem) || carriesLightCape(player, excludedInventoryItem)) {
     return true;
   }
   const equipment = player?.getEquipment?.();
@@ -297,7 +318,7 @@ function showDarkness(player, level) {
     if (level === 0) shownLevel.delete(player);
     else shownLevel.set(player, level);
   }
-  AtmosphereOverlay.hold(player, DARKNESS_OVERLAYS[level], DARKNESS_OVERLAY_FAMILY);
+  holdDarkness(player, DARKNESS_OVERLAYS[level]);
 }
 
 /** Out of the dark: no insects, no darkness on the screen. */

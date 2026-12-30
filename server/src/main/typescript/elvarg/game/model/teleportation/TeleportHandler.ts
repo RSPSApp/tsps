@@ -12,6 +12,13 @@ import { PluginManager } from "../../../plugins/PluginManager";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { PlayerRights } from "../rights/PlayerRights";
 
+/** A caller holding a choice across a confirmation can track each box and reject stale replies before close. */
+type ConfirmationGuard = {
+    owner: object;
+    shown: () => void;
+    beforeAnswer: () => boolean;
+};
+
 /** Varbit busy: set while a teleport tablet works (OSRS capture). */
 const BUSY_VARBIT = 12393;
 /** Ours: a teleport asked about first whose item went before the yes. */
@@ -231,13 +238,14 @@ export class TeleportHandler {
      * as varbit busy).
      */
     public static confirm(player: Player, destination: Location, go: (item?: Item) => void, wildernessLevelLimit: number = 20,
-        { refused, item }: { refused?: () => void; item?: Item | number } = {}): void {
+        { refused, item, guard }: { refused?: () => void; item?: Item | number; guard?: ConfirmationGuard } = {}): void {
         let current = typeof item === "number" ? undefined : item;
         // The id as asked: a container empties a removed item in place.
         const itemId = typeof item === "number" ? item : item?.getId?.();
         const request = {
             player,
             handled: false,
+            guard,
             proceed: () => go(current),
             recheck: () => {
                 if (item !== undefined) {

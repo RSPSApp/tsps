@@ -21,7 +21,10 @@ function describeEncounters({ npcIds }) {
   for (const id of [ranged, melee, shielded, final]) npcIds.add(id);
 }
 
+const { bossFight } = require("./phantommuspah/Facts.PhantomMuspah");
+
 module.exports = {
+  bossFight,
   name: "PhantomMuspah",
   description: "The Phantom Muspah past Secrets of the North: a private lair, its five forms and spikes, lightning clouds, shockwave, corruption and loot.",
   members: true,

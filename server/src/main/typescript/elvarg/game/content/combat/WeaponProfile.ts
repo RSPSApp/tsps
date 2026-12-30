@@ -321,6 +321,10 @@ export class WeaponProfiles {
         });
         this.add(WeaponInterfaces.HALBERD, { attackDistance: 2 });
         this.add(WeaponInterfaces.WHIP, { attackAnimation: 1658, attackSpeed: 4, attackSound: Sound.WEAPON_WHIP });
+        // Every banner item page checked states 4 ticks (4037/4039, 8966-8971, 11891/11892, 13328,
+        // 24413, 25056, 25721-25729, 25822, 26424); none carries a cache speed, so the interface
+        // default governs. The western banner 2's per-item 5 above still wins for that item.
+        this.add(WeaponInterfaces.BANNER, { attackSpeed: 4 });
         // Wiki "Sound effects": dragon and burning claws attack with dragonclaws_normal in every
         // style (rsprox_transcripts/235/03327.txt, 237/04008.txt); the other claws keep the
         // style's sound.
@@ -328,6 +332,11 @@ export class WeaponProfiles {
             itemIds: [ItemIdentifiers.DRAGON_CLAWS, ItemIdentifiers.DRAGON_CLAWS_OR_, ItemIdentifiers.DRAGON_CLAWS_CR_, ItemIdentifiers.BURNING_CLAWS],
             attackSound: Sound.DRAGON_CLAWS_ATTACK,
         });
+        // Wiki infobox speeds the cache params disagree with: the western banner 2 every 5
+        // (cache resolves 6), and the royal sceptre every 4 (it has no cache speed, so it fell
+        // back to its interface's 6).
+        this.register({ itemIds: [ItemIdentifiers.WESTERN_BANNER_2], attackSpeed: 5 });
+        this.register({ itemIds: [ItemIdentifiers.ROYAL_SCEPTRE], attackSpeed: 4 });
         this.add(WeaponInterfaces.BALLISTA, {
             rangedDefenceType: "heavy",
             attackSpeed: 7,

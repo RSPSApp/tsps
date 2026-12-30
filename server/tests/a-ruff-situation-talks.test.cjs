@@ -29,6 +29,7 @@ const TALKS = {
   "Gertrude again": [{ stage: 15, at: X.GERTRUDE }, near(3500), ["Ask about lost dogs."]],
   "Talia, after Gertrude": [{ stage: 15 }, npc(16486), []],
   "the guard and the dog": [{ stage: 15, at: X.BANK }, npc(16504), []],
+  "the dog on her way": [{ stage: 20, at: X.BANK }, npc(16504), []],
   "the dog in her den": [{ stage: 25, at: X.DEN }, npc(16504), []],
   "the den, seen": [{ stage: 30, at: X.DEN }, npc(16504), []],
   "after the first puppy": [{ stage: 50, at: X.COOKS, items: () => [DOGS()[0]] }, npc(16504), []],
@@ -37,12 +38,15 @@ const TALKS = {
   "the goblins, empty-handed": [{ stage: 60, at: X.GOBLINS }, npc(16524), []],
   "the goblins' trade": [{ stage: 65, at: X.GOBLINS, items: () => [I.STUFFED_DOG] }, npc(16523), []],
   "the second puppy": [{ stage: 70, at: X.GOBLINS }, npc(16516), []],
+  "the dog, after two": [{ stage: 75, at: X.GOBLINS, items: () => DOGS().slice(0, 2) }, npc(16504), []],
   "Talia, after two": [{ stage: 75 }, npc(16486), []],
+  "after the third": [{ stage: 105, at: X.RESCUE, items: () => DOGS() }, npc(16504), []],
+  "after the third, one short": [{ stage: 105, at: X.RESCUE, items: () => DOGS().slice(1) }, npc(16504), []],
   "Talia, long after": [{ stage: 60 }, npc(16486), []],
   "Talia, after the quest": [{ stage: 120 }, npc(16486), []],
 };
 const start = async (t, [who, open]) => {
-  const f = actor(t, { ...who, items: who.items?.() ?? [] });
+  const f = actor(t, { ...who, items: [995, ...(who.items?.() ?? [])] });
   await open(f);
   assert.ok(h.shown(f), "it opens");
   return f;
@@ -107,7 +111,7 @@ test("a click elsewhere at a talk's first two lines either leaves it up, to go o
     }
     X.free(f, what);
   });
-  assert.deepEqual(closes, { "a one-tile walk": true, Escape: true, "the run orb": true, "an emote": true, "a side tab": false, "a logout": true });
+  assert.deepEqual(closes, { "a one-tile walk": true, Escape: true, "the run orb": true, "an emote": true, "Inventory tab": false, "coin action": true, "a logout": true });
 });
 
 test("each thing in the den is a box, and marked as the second box shows", async (t) => {
@@ -234,6 +238,62 @@ test("the stuffed dog is made with its recorded sound, and the needle and thread
   await choose(f, "Yes.");
   assert.deepEqual([h.stage(f), ...[I.STUFFED_DOG, I.NEEDLE, I.THREAD, I.GRAIN, I.BEAR_FUR].map((id) => pack(f, id))], [65, 1, 1, 1, 0, 0]);
   assert.ok(f.log.some(([, kind, id]) => kind === "synth" && id === 2592));
+});
+
+test("the dog after the third puppy tells it again, and asks to be off only once the others were fetched", async (t) => {
+  const f = actor(t, { stage: 105, at: X.RESCUE, items: DOGS().slice(1) });
+  await click(f, 16504);
+  assert.equal(text(f), "Is that all of them?");
+  await until(f, says("Oh right, we should bring all the puppies"));
+  await until(f, (it) => !h.shown(it));
+  assert.equal(h.stage(f), 105);
+  go(f, X.SHELTER);
+  await click(f, 16486);
+  await until(f, says("Of course! Please, bring them over."));
+  await until(f, (it) => !h.shown(it));
+  assert.equal(h.stage(f), 105, "Talia waits for all three");
+  go(f, X.DEN);
+  await click(f, 16515, 1, 6);
+  assert.equal(pack(f, I.STRAY_PUPPY), 1);
+  go(f, X.RESCUE);
+  await click(f, 16504);
+  assert.equal(text(f), "Right, should we head over to the shelter?");
+  await until(f, (it) => h.stage(it) === 110);
+});
+
+test("the shelter has its people and dogs, and the three puppies for one who brought them", (t) => {
+  const f = actor(t);
+  const there = new Map([...core.World.getNpcs()].filter((it) => it && !it.getOwner?.()).map((it) => [it.getRealId?.() ?? it.getId(), it]));
+  for (const id of [16486, 16487, 16490, 16512, 16513, 16514]) assert.ok(there.has(id), `npc ${id}`);
+  assert.deepEqual(owned(f).map((it) => it.getId()).filter((id) => id >= 16486 && id <= 16490), [], "none of a player's own");
+  for (const id of [16486, 16487, 16490, 16512, 16513, 16514]) {
+    const { x, y } = { x: there.get(id).getLocation().getX(), y: there.get(id).getLocation().getY() };
+    assert.equal(core.RegionManager.blocked(new core.Location(x, y, 0), null), false, `npc ${id} stands on open ground`);
+  }
+});
+
+test("Sky can be petted, and answers", async (t) => {
+  const f = actor(t), sky = [...core.World.getNpcs()].find((it) => it?.getId() === 16490), said = [];
+  for (const [who, them] of [["player", f.player], ["Sky", sky]]) {
+    const real = them.forceChat;
+    them.forceChat = function (words) { said.push([who, words]); return real.call(this, words); };
+    t.after(() => { them.forceChat = real; });
+  }
+  f.player.getLocalNpcs().push(sky); // in the player's view, which these ticks do not build
+  await click(f, sky, 1, 0);
+  tick(f, 12);
+  assert.deepEqual(said, [["player", "Who's a beautiful girl?"], ["Sky", "Woof woof!"]]);
+});
+
+test("the guard: at the bank until she leads off from her den, then about the bank until the third puppy is safe", (t) => {
+  for (const [stage, x, y, about] of [[10], [15, 3179, 3425, 0], [30, 3179, 3425, 0], [35, 3180, 3426, 3], [100, 3180, 3426, 3], [105]]) {
+    const f = actor(t, { stage, at: X.LUMBRIDGE });
+    const guard = own(f, 16493);
+    assert.equal(Boolean(guard), x !== undefined, `stage ${stage}`);
+    if (!guard) continue;
+    const [gx, gy] = spot(guard);
+    assert.ok(Math.max(Math.abs(gx - x), Math.abs(gy - y)) <= about, `stage ${stage}: at ${gx},${gy}`);
+  }
 });
 
 /** At the menu of a craft: grain on this fur, with whatever else is carried. */

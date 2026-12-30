@@ -282,7 +282,8 @@ test("an unprotected Deadman Volatile Nightmare staff comes apart into the Night
   assert.equal(query.lost, true, "the preview marks the staff lost to the killer");
 });
 
-test("unprotected Deadman crystal pieces and bow become their plain form and follow the plain piece to the victim's grave", (t) => {
+test("unprotected Deadman crystal pieces revert to seeds for the killer; the bow becomes its plain form and follows it to the victim's grave", (t) => {
+  const { pieceOf } = require("../plugins/items/CrystalArmour.plugin")._test;
   for (const [deadman, normal] of [
     [33031, 23971], [33033, 23973], [33023, 23975], [33025, 23977],
     [33027, 23979], [33029, 23981], [33021, 25867],
@@ -292,13 +293,22 @@ test("unprotected Deadman crystal pieces and bow become their plain form and fol
     const item = new core.Item(deadman, 1);
     victim.getInventory().setItem(0, item);
     const { drops, kept, grave } = die(t, victim, killer);
-    assert.deepEqual(drops, [], `${deadman} does not drop to the killer`);
-    assert.deepEqual(kept, []);
-    assert.deepEqual(grave, [normal], `${deadman} lies in the grave as ${normal}`);
-    assert.equal(item.getId(), normal);
+    const piece = pieceOf(normal);
     const query = { item: new core.Item(deadman, 1), wildernessLevel: 10, lost: false };
     PM.emitCustomEvent("items:lost-to-pvp-killer", query);
-    assert.equal(query.lost, false, `${deadman} is not marked lost to the killer`);
+    if (piece) {
+      assert.deepEqual(drops, [[killer, I.CRYSTAL_ARMOUR_SEED, piece.seeds]], `${deadman} drops its seeds to the killer`);
+      assert.deepEqual(kept, []);
+      assert.deepEqual(grave, [], `${deadman} does not reach the grave`);
+      assert.equal(item.getId(), I.CRYSTAL_ARMOUR_SEED);
+      assert.equal(query.lost, true, `${deadman} is marked lost to the killer`);
+    } else {
+      assert.deepEqual(drops, [], `${deadman} does not drop to the killer`);
+      assert.deepEqual(kept, []);
+      assert.deepEqual(grave, [normal], `${deadman} lies in the grave as ${normal}`);
+      assert.equal(item.getId(), normal);
+      assert.equal(query.lost, false, `${deadman} is not marked lost to the killer`);
+    }
   }
 });
 

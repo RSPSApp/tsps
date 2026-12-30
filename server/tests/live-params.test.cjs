@@ -49,6 +49,16 @@ test("a script that does not opt in is not changed live: the host restarts it", 
   await done;
 });
 
+test("onParams can ask for a restart instead, for a change the script can't take under way", () => {
+  const script = Scripts.defineBotScript({
+    id: "picky_test", name: "Picky", params: { target: { type: "string", default: "cow" }, count: { type: "number", default: 1 } }, tick() {},
+    onParams: (_ctx, changed) => (changed.includes("target") ? "restart" : undefined),
+  });
+  const running = () => ({ status: "running", live: { script, ctx: { params: Scripts.resolveParams(script, {}) } } });
+  assert.equal(Scripts.applyLiveParams(running(), { count: 2 }), true);
+  assert.equal(Scripts.applyLiveParams(running(), { target: "goblin" }), false, "the host starts it anew");
+});
+
 test("a stopped run takes nothing live", () => {
   assert.equal(Scripts.applyLiveParams({ status: "finished", live: { script: { onParams() {} }, ctx: { params: {} } } }, {}), false);
   assert.equal(Scripts.applyLiveParams(null, {}), false);

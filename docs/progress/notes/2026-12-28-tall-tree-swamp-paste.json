@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mountain Daughter",
-  "note": "2026-12-28, fix/tall-tree-swamp-paste: Only mud took the slip off the tall tree. Swamp paste now does too, one of it, as the Wiki's quest page says. Verified by the `mountain-daughter*` test files: 148 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MountainDaughter.Quest.js",
-    "server/tests/mountain-daughter-crossings.test.cjs"
-  ]
-}

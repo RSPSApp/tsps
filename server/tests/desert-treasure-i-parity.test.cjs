@@ -474,6 +474,19 @@ test('Eblis at stage 10: in the camp he sends the player east; at the mirrors he
   assert.equal(varbit(p, 6719), 0, 'and the minimap is back');
 });
 
+test('mirrors: once every diamond is earned the spell has faded (rsprox 3199 t8049)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 12); // placing: all four diamonds earned
+  const event = { player: p, objectId: 6422, handled: false };
+  fire(h.objectInteraction, event);
+  runTicks(h, 5);
+  assert.equal(event.handled, true);
+  assert.ok(p.messages.includes('The spell seems to have faded from this mirror.'), p.messages.join(' / '));
+  assert.ok(!p.messages.includes('You gaze into the mirror...'));
+  assert.equal(p.moves.length, 0, 'no view is taken');
+});
+
 /** A player at stage 11 who has just looked into the Smoke Dungeon mirror (2,0 is where they stand). */
 function lookingPlayer(h) {
   const p = makePlayer();
@@ -745,7 +758,7 @@ test('after the quest: no staff given, Eblis sells it for 80,000 once, Azzanadra
   fire(h.events['npc-dialogue:condition'], { player: p, npcId: N.EBLIS_2, text: 'If the player has enough gold to purchase it:' });
   assert.equal(p.items.get(I.ANCIENT_STAFF), 1);
   assert.equal(p.items.get(I.COINS), 20000);
-  assert.equal(variantOf(h, p, N.EBLIS_2), 'post-quest-eblis-after-buying-his-staff');
+  assert.deepEqual(variantOf(h, p, N.EBLIS_2), { page: 'Eblis', variant: 'standard-dialogue-after-buying-the-ancient-staff' });
 });
 
 // --- the bosses, raised by the quest -----------------------------------------------------------

@@ -299,8 +299,11 @@ function enter(player, awakened = false) {
     respawn(session);
     session.entrance(Common.data.objects.exit);
   }, () => {
-    if (sessionOf(player) && !sessionOf(player).ended)
+    if (sessionOf(player) && !sessionOf(player).ended) {
+      // Full before she wakes: the client's varbit starts at 0, which the HUD reads as Insane.
+      player.getPacketSender().sendVarbit(Common.data.sanity.varbit, 100);
       player.getPacketSender().sendSubInterface(Common.data.sanity.helper, Common.data.sanity.interface, 1);
+    }
   });
   return true;
 }

@@ -8,11 +8,13 @@
  *   anothersliceofham/Railway   Sigmund, the rescue and the train line's opening
  *   anothersliceofham/Zanik     Zanik as a follower, and Oldak's spheres to the Goblin Village
  *   anothersliceofham/Journal   the quest journal
+ *   anothersliceofham/Heads     whose head speaks, and how, where the shared table cannot tell
+ *   anothersliceofham/Talk      its talks, over once their player is taken out of them
  *   anothersliceofham/Stage     what those share: the instance, the camera, the actors, hiding behind crates
  *
  * Stage varbit: 3550 "slice_quest" (varp 997, bits 0-10). The cache keys NPC multilocs to it, and the rsprox recording AnotherSliceOfHAM.bin
  * (rev 243.1, private: docs/quests/another-slice-of-ham/README.md) shows each change:
- *   1 started, 2 Tegdak's tools in hand, 3 all six artefacts handed in, 4 the scribe sent us to the goblin generals,
+ *   1 started (on Alvijar's line, rsprox.com 70d75f90 t502), 2 Tegdak's tools in hand, 3 all six artefacts handed in, 4 the scribe sent us to the goblin generals,
  *   5 on the way to the Goblin Village, 6 the village is attacked, 7 both snipers dead, 8 Zanik kidnapped and the mace
  *   in hand, 9 the sergeants are coming along, 10 Sigmund defeated (untie Zanik), 11 complete.
  * 3551-3556 "slice_artifact_1..6": 0 in the ground, 1 dug up, 2 handed to Tegdak. 3557 "slice_zanik_at_dig" puts Zanik
@@ -25,6 +27,8 @@
  */
 const createSliceStage = require("../anothersliceofham/Stage.AnotherSliceOfHAM");
 const createSliceRailway = require("../anothersliceofham/Railway.AnotherSliceOfHAM");
+const createSliceHeads = require("../anothersliceofham/Heads.AnotherSliceOfHAM");
+const createSliceTalks = require("../anothersliceofham/Talk.AnotherSliceOfHAM");
 const createSliceTunnel = require("../anothersliceofham/Tunnel.AnotherSliceOfHAM");
 const createSliceVillage = require("../anothersliceofham/Village.AnotherSliceOfHAM");
 const createSliceZanik = require("../anothersliceofham/Zanik.AnotherSliceOfHAM");
@@ -33,19 +37,23 @@ const sliceJournal = require("../anothersliceofham/Journal.AnotherSliceOfHAM");
 module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const {
     Animation,
-    Equipment,
     Graphic,
+    Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { giveReward, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { getRegisteredQuests, giveReward, questStartMessage, registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const { staying } = require("../../world/Landing");
 
-  const PAGE = "Another Slice of H.A.M.";
-  const START_HOOK = "quest:another-slice-of-h-a-m:start";
+  /** Zanik is the player's follower as she says it (rsprox.com 70d75f90 t998, f46dc501 t942). */
+  const JOIN_LINE = "Sure thing! Come on";
+  /** Alvijar's answer to "I'd love to help!": the quest starts as he gives it. */
+  const START_LINE = "Perhaps now we can get this finished";
 
   // ==========================================================================
   // Varbits / stages / attribute keys
@@ -56,6 +64,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const ARTIFACT_VARBITS = [3551, 3552, 3553, 3554, 3555, 3556]; // slice_artifact_1..6
   const VARBIT_REACHED_SNIPERS = 3560; // slice_reached_snipers
   const VARBIT_RECEIVED_MACE = 3564; // slice_received_mace
+
+  /** Both come with the completion (rsprox.com 70d75f90 t2104, f46dc501 t2170): Zanik about the city, Grubfoot by the mine. */
+  const VARBIT_ZANIK_IN_CITY = 3980; // dorgesh_zanik_in_city
+  const VARBIT_GRUBFOOT_AT_ENTRANCE = 13600; // lotg_grubfoot_at_entrance
+  const NEXT_QUEST_KEY = "land_of_the_goblins";
 
   const STAGE = Object.freeze({
     STARTED: 1, DIGGING: 2, ARTEFACTS: 3, SCRIBE: 4, VILLAGE: 5, AMBUSH: 6, SNIPERS_DEAD: 7, KIDNAPPED: 8, TUNNEL: 9,
@@ -113,6 +126,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const TROWEL_ITEM_ID = ItemIdentifiers.TROWEL; // 676
   const SPECIMEN_BRUSH_ITEM_ID = ItemIdentifiers.SPECIMEN_BRUSH; // 670
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
+  const DORGESH_KAAN_SPHERE_ITEM_ID = ItemIdentifiers.DORGESH_KAAN_SPHERE; // 10972
   const GOBLIN_VILLAGE_SPHERE_ITEM_ID = ItemIdentifiers.GOBLIN_VILLAGE_SPHERE; // 11060
   const ANCIENT_MACE_ITEM_ID = ItemIdentifiers.ANCIENT_MACE; // 11061
 
@@ -218,6 +232,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const CLIMB_ANIM = 828;
   const HOLE_TICKS = 3;
   const DIG_TICKS = 4;
+  /** From the brush to the clean find (rsprox.com 70d75f90 t651-661, f46dc501 t596-606). */
+  const CLEAN_TICKS = 10;
 
   // ==========================================================================
   // Condition / action / message step ids (transcript page)
@@ -242,6 +258,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   const HAND_IN_ACTION_ID = "slice-hand-in"; // added by handInSteps, one per artefact
   const ANCIENT_MACE_SPECIAL_ID = "ancient_mace";
 
+  /** The heads of the sergeants' lines, whichever of them says it (rsprox.com 70d75f90 t1724-1744, f46dc501 t1755-1777). */
+  const SERGEANT_HEADS = [554, 588, 589, 588, 589, 589];
   /** Live's line for stage 9; the Wiki's transcript stops one short of it. */
   const DISTRACT_LINE = "We distract guards for you. If we see them, we attack them so you get past while we fighting!";
 
@@ -307,14 +325,9 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     return legacy;
   }
 
+  /** Lost only when the player has none anywhere: one in the bank, a grave or on the ground is still theirs. */
   function hasAncientMace(player) {
-    if (hasItem(player, ANCIENT_MACE_ITEM_ID)) return true;
-    return equippedAncientMace(player);
-  }
-
-  function equippedAncientMace(player) {
-    const weapon = player.getEquipment()?.get?.(Equipment.WEAPON_SLOT);
-    return weapon?.getId?.() === ANCIENT_MACE_ITEM_ID;
+    return ownsAnywhere(api, player, ANCIENT_MACE_ITEM_ID);
   }
 
   /** Favour of the War God: the ancient mace must have launched its special at Sigmund. */
@@ -410,14 +423,33 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     sender.sendVarbit(VARBIT_REACHED_SNIPERS, player.getAttribute(REACHED_SNIPERS_ATTRIBUTE) === true ? 1 : 0);
   }
 
+  /**
+   * Who is out and about after the quest. Ours: once Land of the Goblins is under way both are off with the player, and after it
+   * Zanik is back in the city; no public recording has the varbits then.
+   */
+  function syncAfterQuest(player) {
+    const done = stageOf(player) >= STAGE.COMPLETE;
+    const next = getRegisteredQuests().find(({ key }) => key === NEXT_QUEST_KEY);
+    const waiting = !next || next.getStage(player) === 0;
+    player.getPacketSender()
+      .sendVarbit(VARBIT_ZANIK_IN_CITY, done && (waiting || next.isComplete(player)) ? 1 : 0)
+      .sendVarbit(VARBIT_GRUBFOOT_AT_ENTRANCE, done && waiting ? 1 : 0);
+  }
+
+  function handleStageChanged({ player, key, stage }) {
+    if ((key === quest.key && stage >= STAGE.COMPLETE) || (key === NEXT_QUEST_KEY && stageOf(player) >= STAGE.COMPLETE)) syncAfterQuest(player);
+  }
+
   // ==========================================================================
   // The quest's parts
   // ==========================================================================
 
-  const scenes = createSliceStage(api);
-  const zanik = createSliceZanik(api, scenes, { stage: stageOf, STAGE });
+  const talks = createSliceTalks(api);
+  const heads = createSliceHeads(api);
+  const scenes = createSliceStage(api, talks);
+  const zanik = createSliceZanik(api, scenes, { stage: stageOf, STAGE, talks });
   const village = createSliceVillage(api, scenes, {
-    STAGE, setStage, receiveMace,
+    STAGE, setStage, receiveMace, talks,
     dismissZanik: (player) => zanik.despawn(player),
     reachedSnipers(player) {
       player.setAttribute(REACHED_SNIPERS_ATTRIBUTE, true);
@@ -425,7 +457,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     },
   });
   const railway = createSliceRailway(api, scenes, {
-    stage: stageOf, STAGE, setStage,
+    stage: stageOf, STAGE, setStage, talks,
     isMaceSpecial: isAncientMaceSpecial,
     prayerBroken: specialUsed,
     setPrayerBroken: (player) => player.setAttribute(SPECIAL_ATTRIBUTE, true),
@@ -436,7 +468,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       if (!quest.isComplete(player)) quest.complete(player);
     },
   });
-  const tunnel = createSliceTunnel(api, scenes, { descend: railway.descend });
+  const tunnel = createSliceTunnel(api, scenes, { descend: railway.descend, talks });
 
   // ==========================================================================
   // Talk-to handlers
@@ -450,14 +482,14 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       // Ur-tag is shared with the earlier Dorgeshuun quests; only claim him once
       // this quest can actually be started.
       if (!meetsRequirements(player)) return false;
-      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ur-tag");
+      talks.play(player, npcId, "starting-off-talking-to-ur-tag");
       return;
     }
     if (stage < STAGE.ARTEFACTS) {
-      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ambassador-alvijar-talking-to-ur-tag-after-starting-the-quest");
+      talks.play(player, npcId, "starting-off-talking-to-ambassador-alvijar-talking-to-ur-tag-after-starting-the-quest");
       return;
     }
-    startTranscript(api, player, npcId, PAGE, "the-goblin-scribe-talking-to-ur-tag");
+    talks.play(player, npcId, "the-goblin-scribe-talking-to-ur-tag");
   }
 
   function talkAlvijar(event) {
@@ -466,18 +498,18 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     const stage = stageOf(player);
     if (stage === 0) {
       if (!meetsRequirements(player)) return false;
-      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ambassador-alvijar");
+      talks.play(player, npcId, "starting-off-talking-to-ambassador-alvijar");
       return;
     }
     if (stage < STAGE.ARTEFACTS) {
-      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ambassador-alvijar-talking-to-ambassador-alvijar-after-starting-the-quest");
+      talks.play(player, npcId, "starting-off-talking-to-ambassador-alvijar-talking-to-ambassador-alvijar-after-starting-the-quest");
       return;
     }
     if (stage >= STAGE.KIDNAPPED && stage < STAGE.COMPLETE) {
-      startTranscript(api, player, npcId, PAGE, "upon-defeating-the-two-h-a-m-members-talking-to-ambassador-alvijar");
+      talks.play(player, npcId, "upon-defeating-the-two-h-a-m-members-talking-to-ambassador-alvijar");
       return;
     }
-    startTranscript(api, player, npcId, PAGE, "the-goblin-scribe-talking-to-ambassador-alvijar");
+    talks.play(player, npcId, "the-goblin-scribe-talking-to-ambassador-alvijar");
   }
 
   function talkTegdak(event) {
@@ -486,62 +518,74 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     const stage = stageOf(player);
     if (stage === 0) return false; // Transcript:Tegdak's own standard dialogue
     if (stage === STAGE.STARTED) {
-      startTranscript(api, player, npcId, PAGE, "the-archaeological-dig-talking-to-tegdak");
+      talks.play(player, npcId, "the-archaeological-dig-talking-to-tegdak");
       return;
     }
     if (stage === STAGE.DIGGING) {
       if (heldCleanSpot(player)) {
-        startTranscript(api, player, npcId, PAGE, "the-archaeological-dig-talking-to-tegdak-with-an-artefact",
-          (steps) => handInSteps(player, steps));
+        const inventory = player.getInventory(), serial = player.getTeleportSerial();
+        const offers = DIG_SPOTS.filter((spot) => hasItem(player, spot.clean) && !(deliveredSpots(player) & spot.bit)).map((spot) => {
+          const slot = inventory.getSlotForItemId(spot.clean);
+          return { spot, slot, item: inventory.getItems()[slot] };
+        });
+        talks.play(player, npcId, "the-archaeological-dig-talking-to-tegdak-with-an-artefact", {
+          select: (steps) => handInSteps(player, steps, offers),
+          // Invalidate before the next line, including a move seen between two Continues.
+          here: () => player.getTeleportSerial() === serial && offers.every((offer) => offer.taken || stillOffered(player, offer)),
+        });
         return;
       }
       if (heldDirtySpot(player)) {
-        startTranscript(api, player, npcId, PAGE, "the-archaeological-dig-talking-to-tegdak-with-an-unclean-artefact");
+        talks.play(player, npcId, "the-archaeological-dig-talking-to-tegdak-with-an-unclean-artefact");
         return;
       }
-      startTranscript(api, player, npcId, PAGE, handedIn(player) > 0
+      talks.play(player, npcId, handedIn(player) > 0
         ? "the-archaeological-dig-talking-to-tegdak-with-an-artefact-talking-to-tegdak-without-any-artefacts-and-delivering-at-least-one"
         : "the-archaeological-dig-talking-to-tegdak-talking-to-tegdak-without-any-artefacts-and-not-delivering-any-before");
       return;
     }
     if (stage === STAGE.ARTEFACTS) {
-      startTranscript(api, player, npcId, PAGE, "the-archaeological-dig-talking-to-tegdak-after-handing-in-all-six-artefacts");
+      talks.play(player, npcId, "the-archaeological-dig-talking-to-tegdak-after-handing-in-all-six-artefacts");
       return;
     }
-    startTranscript(api, player, npcId, PAGE, "the-goblin-scribe-talking-to-tegdak");
+    talks.play(player, npcId, "the-goblin-scribe-talking-to-tegdak");
   }
 
   /**
    * Live shows Tegdak every clean artefact the player holds in one conversation. The transcript writes the "another"
    * and "sixth" parts out once and points back to them, so the whole run is laid out here from its pieces.
    */
-  function handInSteps(player, steps) {
+  function handInSteps(player, steps, offers) {
     const isCase = (step) => step.type === "condition";
     const artefacts = steps.filter(isCase);
     const [sixth, another] = artefacts[0].steps.filter(isCase);
-    const held = DIG_SPOTS.filter((spot) => hasItem(player, spot.clean) && !(deliveredSpots(player) & spot.bit));
-    const run = held.flatMap((spot, index) => [
+    const run = offers.flatMap(({ spot }, index) => [
       ...(index ? another.steps.filter((step) => step.type !== "jump") : []),
       ...artefacts.find((step) => step.text.includes(spot.words)).steps.filter((step) => !isCase(step)),
-      { type: "action", id: HAND_IN_ACTION_ID, target: spot.bit },
+      { type: "action", id: HAND_IN_ACTION_ID, target: offers[index] },
     ]);
     return [
       ...steps.filter((step) => !isCase(step)),
       ...run,
-      ...(handedIn(player) + held.length >= DIG_SPOTS.length ? sixth.steps : []),
+      ...(handedIn(player) + offers.length >= DIG_SPOTS.length ? sixth.steps : []),
     ];
+  }
+
+  function stillOffered(player, { spot, slot, item }) {
+    return player.getInventory().getItems()[slot] === item && item?.getId() === spot.clean && item.getAmount() > 0;
   }
 
   function handIn(event) {
     const { player } = event;
-    const spot = DIG_SPOTS.find(({ bit }) => bit === event.target);
-    event.handled = true;
-    if (!spot || stageOf(player) !== STAGE.DIGGING || !hasItem(player, spot.clean) || deliveredSpots(player) & spot.bit) {
-      event.end = true;
-      return;
+    const { spot, slot } = event.target;
+    // The one shown as the talk began, still where it was.
+    if (!spot || stageOf(player) !== STAGE.DIGGING || !stillOffered(player, event.target) || deliveredSpots(player) & spot.bit) {
+      return talks.stop(event);
     }
+    event.handled = true;
     const delivered = deliveredSpots(player) | spot.bit;
-    player.getInventory().deleteNumber(spot.clean, 1);
+    event.target.taken = true;
+    player.getInventory().deleteAtSlot(slot, 1);
     player.setAttribute(HANDED_IN_ATTRIBUTE, handedIn(player) + 1);
     player.setAttribute(DELIVERED_ATTRIBUTE, delivered);
     player.getPacketSender().sendVarbit(spot.varbit, 2);
@@ -558,11 +602,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     if (npcId !== GOBLIN_SCRIBE_NPC_ID || !zanik.isFollowing(player)) return false;
     const stage = stageOf(player);
     if (stage === STAGE.ARTEFACTS) {
-      startTranscript(api, player, npcId, PAGE, "the-goblin-scribe-talking-to-the-goblin-scribe-with-zanik");
+      talks.play(player, npcId, "the-goblin-scribe-talking-to-the-goblin-scribe-with-zanik");
       return;
     }
     if (stage === STAGE.SCRIBE) {
-      startTranscript(api, player, npcId, PAGE, "the-goblin-scribe-talking-to-the-goblin-scribe-with-zanik-talking-to-the-goblin-scribe-again");
+      talks.play(player, npcId, "the-goblin-scribe-talking-to-the-goblin-scribe-with-zanik-talking-to-the-goblin-scribe-again");
       return;
     }
     return false;
@@ -577,13 +621,13 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       [STAGE.VILLAGE]: "talking-to-oldak-returning-to-oldak-again",
     }[stageOf(player)];
     if (!variant) return false;
-    startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
+    talks.play(player, npcId, variant, { npc, onEnd: () => zanik.cutShort(player) });
   }
 
   function talkBuilder(event) {
     const { player, npcId } = event;
     if (!BUILDER_NPC_IDS.has(npcId)) return false;
-    startTranscript(api, player, npcId, PAGE, "the-archaeological-dig-the-builders");
+    talks.play(player, npcId, "the-archaeological-dig-the-builders");
   }
 
   function talkGeneral(event) {
@@ -604,7 +648,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     }
     if (stage >= STAGE.KIDNAPPED && stage < STAGE.COMPLETE) {
       receiveMace(player, true);
-      startTranscript(api, player, npcId, PAGE, "upon-defeating-the-two-h-a-m-members-talking-to-the-generals");
+      talks.play(player, npcId, "upon-defeating-the-two-h-a-m-members-talking-to-the-generals");
       return;
     }
     return false;
@@ -614,7 +658,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   function talkGoblin({ player, npcId, npc }) {
     if (!RED_GOBLIN_NPC_IDS.has(npcId) && !GREEN_GOBLIN_NPC_IDS.has(npcId)) return false;
     if (stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player)) return false;
-    startTranscript(api, player, npcId, PAGE, "talking-to-oldak-talking-to-goblins-around-the-village", undefined, npc);
+    talks.play(player, npcId, "talking-to-oldak-talking-to-goblins-around-the-village", { npc });
   }
 
   /** "[Wartface/Bentnoze]": the first name is a green goblin's side of the story, the second a red one's. */
@@ -627,22 +671,32 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     event.speakerId = opposed ? (red ? GREEN_GOBLIN_NPC_IDS : RED_GOBLIN_NPC_IDS).values().next().value : event.npcId;
   }
 
+  /**
+   * The sergeants take turns, the one talked to first (rsprox.com 70d75f90 t1723 Mossfists, f46dc501 t1754 Slimetoes): the
+   * transcript was written down with Slimetoes.
+   */
+  function sergeantLines(npcId, steps) {
+    const lines = [...steps, { type: "line", speaker: "Sergeant Mossfists", text: DISTRACT_LINE }];
+    const [first, second] = npcId === NpcIdentifiers.SERGEANT_MOSSFISTS ? ["Sergeant Mossfists", "Sergeant Slimetoes"] : ["Sergeant Slimetoes", "Sergeant Mossfists"];
+    let said = 0;
+    return lines.map((step) => (step.speaker
+      ? { ...step, speaker: step.speaker === "Sergeant Slimetoes" ? first : second, expression: SERGEANT_HEADS[said++] } : step));
+  }
+
   function talkSergeant(event) {
     const { player, npcId, npc } = event;
     if (!SERGEANT_NAMES.has(npcId)) return false;
     if (scenes.stateOf(player)) return tunnel.talkToSergeant(player, npc) ? undefined : false;
     const stage = stageOf(player);
     if (stage === STAGE.KIDNAPPED) {
-      startTranscript(api, player, npcId, PAGE, "talking-to-the-sergeants-in-the-lumbridge-swamp", (steps) => [
-        ...steps, { type: "line", speaker: "Sergeant Mossfists", text: DISTRACT_LINE, speaker_ids: [NpcIdentifiers.SERGEANT_MOSSFISTS] },
-      ], npc);
+      talks.play(player, npcId, "talking-to-the-sergeants-in-the-lumbridge-swamp", { npc, select: (steps) => sergeantLines(npcId, steps) });
       return;
     }
     if (stage !== STAGE.TUNNEL) return false;
-    startTranscript(api, player, npcId, PAGE, player.getLocation().getY() >= 9000
+    talks.play(player, npcId, player.getLocation().getY() >= 9000
       ? "talking-to-the-sergeants-in-the-lumbridge-swamp-talking-to-the-sergeants-in-the-lumbridge-swamp-caves"
       : "talking-to-the-sergeants-in-the-lumbridge-swamp-talking-to-the-sergeants-on-the-surface-again",
-    undefined, npc);
+    { npc });
   }
 
   // ==========================================================================
@@ -680,14 +734,13 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   // Transcript action / line hooks
   // ==========================================================================
 
-  function handleStartHook(event) {
-    const { player, npcId, hook } = event;
-    if (hook !== START_HOOK) return;
-    if (!UR_TAG_NPC_IDS.has(npcId) && npcId !== AMBASSADOR_ALVIJAR_NPC_ID) return;
+  /** The message and the stage come with Alvijar's line, not with the "Yes." two lines before it (rsprox.com 70d75f90 t502, f46dc501 t427). */
+  function startQuest(player) {
     if (!meetsRequirements(player) || stageOf(player) !== 0) return;
     setStage(player, STAGE.STARTED);
     player.setAttribute(TRAIN_AGREEMENT_ATTRIBUTE, true);
     zanik.syncDig(player);
+    player.sendMessage(questStartMessage(player, quest.name));
   }
 
   function handleAction(event) {
@@ -705,20 +758,20 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       case OLDAK_BREAK_ACTION_ID:
         if (!OLDAK_NPC_IDS.has(npcId)) return;
         if (stageOf(player) !== STAGE.SCRIBE || !zanik.isFollowing(player)) {
-          event.handled = true;
-          event.end = true;
-          return;
+          return talks.stop(event);
         }
-        if (!talkMaySetOff(event)) return;
+        if (!talkMaySetOff(event)) return talks.stop(event);
         setStage(player, STAGE.VILLAGE);
-        event.wait = (resume) => zanik.travel(player, event.npc, resume);
+        // "...and one to bring you back here."
+        giveReward(player, DORGESH_KAAN_SPHERE_ITEM_ID);
+        event.wait = (resume) => zanik.travel(player, resume);
         return;
       case OLDAK_ARRIVE_ACTION_ID:
         if (OLDAK_NPC_IDS.has(npcId)) zanik.fall(player);
         return;
       case OLDAK_RETURN_ACTION_ID:
-        if (!OLDAK_NPC_IDS.has(npcId) || stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player) || !talkMaySetOff(event)) return;
-        event.wait = (resume) => zanik.travel(player, event.npc, resume);
+        if (!OLDAK_NPC_IDS.has(npcId) || stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player) || !talkMaySetOff(event)) return talks.stop(event);
+        event.wait = (resume) => zanik.travel(player, resume);
         return;
       case PAY_COINS_ACTION_ID:
         // The payment and the mace in one; the transcript's "receive" after it is only its wording.
@@ -730,8 +783,14 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
 
   function handleLine(event) {
     const { player, npcId } = event;
-    if (event.pages?.[0]?.page !== PAGE) return;
+    if (event.playing?.page !== talks.PAGE) return;
+    if (!scenes.stateOf(player)) heads.setSpeaker(event);
+    heads.setAnimation(event, SERGEANT_NAMES.has(npcId));
     const line = String(event.text ?? "");
+    if (line.startsWith(START_LINE)) {
+      event.before = () => startQuest(player);
+      return;
+    }
     if (npcId === TEGDAK_NPC_ID && line.startsWith("Here, take this trowel")) {
       event.before = () => {
         if (stageOf(player) !== STAGE.STARTED) return;
@@ -741,9 +800,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       };
       return;
     }
+    if (npcId === TEGDAK_NPC_ID && line.startsWith(JOIN_LINE)) {
+      event.before = () => { if (stageOf(player) === STAGE.ARTEFACTS) zanik.follow(player); };
+      return;
+    }
     if (npcId === GOBLIN_SCRIBE_NPC_ID) {
-      // The transcript was written down by a woman; live says "he" to a man.
-      if (player.getAppearance?.()?.isMale?.()) event.text = line.replace("Look what she dug up!", "Look what he dug up!");
       if (line.startsWith("I'd rather not travel")) {
         event.after = () => { if (stageOf(player) === STAGE.ARTEFACTS) setStage(player, STAGE.SCRIBE); };
       }
@@ -753,8 +814,8 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     if (!SERGEANT_NAMES.has(npcId) || scenes.stateOf(player)) return;
     // "Sergeant Mossfists/Slimetoes": whichever of them is talked to.
     if (String(event.step?.speaker ?? "").includes("/")) {
-      event.speakerId = npcId;
       event.speakerName = SERGEANT_NAMES.get(npcId);
+      event.speakerId = heads.SPEAKERS[event.speakerName];
     }
     if (line === DISTRACT_LINE) event.before = () => { if (stageOf(player) === STAGE.KIDNAPPED) setStage(player, STAGE.TUNNEL); };
   }
@@ -777,22 +838,38 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     act(player, DIG_ANIM, DIG_SOUND);
     player.setAttribute(SPOTS_ATTRIBUTE, dugSpots(player) | spot.bit);
     addItem(player, spot.dirty);
-    startTranscript(api, player, TEGDAK_NPC_ID, PAGE, "the-archaeological-dig-digging-up-an-artefact");
+    talks.play(player, TEGDAK_NPC_ID, "the-archaeological-dig-digging-up-an-artefact");
     // The spade work shows before the hole does.
     scenes.Scenes.later(player, DIG_TICKS, () => syncQuestVarbits(player));
   }
 
-  function cleanArtefact(player, spot) {
-    if (stageOf(player) < STAGE.DIGGING || !hasItem(player, spot.dirty)) return;
+  /** The players at the table -> the find they are brushing. */
+  const cleaning = new WeakMap();
+
+  /**
+   * The clean find takes the dirty one's place in the pack once it is brushed. Ours: a player who has left the table by then,
+   * or no longer has the find where it was, has it uncleaned; the recorded players stood still.
+   */
+  function cleanArtefact(player, spot, slot) {
+    if (stageOf(player) < STAGE.DIGGING || !hasItem(player, spot.dirty) || cleaning.has(player)) return;
     if (!hasBrush(player)) {
-      startTranscript(api, player, TEGDAK_NPC_ID, PAGE, "the-archaeological-dig-attempting-to-clean-an-artefact-without-a-brush");
+      talks.play(player, TEGDAK_NPC_ID, "the-archaeological-dig-attempting-to-clean-an-artefact-without-a-brush");
       return;
     }
     act(player, CLEAN_ANIM, CLEAN_SOUND);
     player.performGraphic(new Graphic(CLEAN_SPOTANIM));
-    player.getInventory().deleteNumber(spot.dirty, 1);
-    addItem(player, spot.clean);
-    startTranscript(api, player, TEGDAK_NPC_ID, PAGE, "the-archaeological-dig-cleaning-an-artefact-on-the-specimen-table");
+    talks.play(player, TEGDAK_NPC_ID, "the-archaeological-dig-cleaning-an-artefact-on-the-specimen-table");
+    const find = player.getInventory().getItems()[slot];
+    const table = player.getLocation().clone();
+    const there = staying(player);
+    cleaning.set(player, spot);
+    scenes.Scenes.later(player, CLEAN_TICKS, () => {
+      cleaning.delete(player);
+      const inventory = player.getInventory();
+      if (!there() || player.getForceMovement() || !table.equals(player.getLocation()) || !hasBrush(player)
+        || inventory.getItems()[slot] !== find || find?.getId() !== spot.dirty) return;
+      inventory.setItem(slot, new Item(spot.clean, 1)).refreshItems();
+    });
   }
 
   function handleItemOnObject(event) {
@@ -808,7 +885,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     const spot = DIG_SPOT_BY_DIRTY.get(itemId);
     if (!spot) return;
     event.handled = true;
-    cleanArtefact(player, spot);
+    cleanArtefact(player, spot, event.itemSlot ?? player.getInventory().getSlotForItemId(itemId));
   }
 
   function handleItemOnNpc(event) {
@@ -823,7 +900,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       return;
     }
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, "the-archaeological-dig-using-an-item-that-isn-t-an-artefact-on-tegdak");
+    talks.play(player, npcId, "the-archaeological-dig-using-an-item-that-isn-t-an-artefact-on-tegdak");
   }
 
   function handleItemDropPolicy(event) {
@@ -836,7 +913,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     if (hasItem(player, event.itemId)) player.getInventory().deleteNumber(event.itemId, 1);
     player.setAttribute(SPOTS_ATTRIBUTE, dugSpots(player) & ~spot.bit);
     player.getPacketSender().sendVarbit(spot.varbit, 0);
-    startTranscript(api, player, TEGDAK_NPC_ID, PAGE, "the-archaeological-dig-dropping-an-artefact");
+    talks.play(player, TEGDAK_NPC_ID, "the-archaeological-dig-dropping-an-artefact");
   }
 
   /** Route item: breaking the sphere is the quest's Goblin Village teleport. */
@@ -871,7 +948,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
 
   function enterStation(player) {
     if (stageOf(player) >= STAGE.KIDNAPPED) {
-      startTranscript(api, player, NpcIdentifiers.UR_TAG, PAGE, "upon-defeating-the-two-h-a-m-members-attempting-to-enter-the-rail-station-via-dorgesh-kaan");
+      talks.play(player, NpcIdentifiers.UR_TAG, "upon-defeating-the-two-h-a-m-members-attempting-to-enter-the-rail-station-via-dorgesh-kaan");
       return;
     }
     useDoorway(player, DIG_LANDING);
@@ -917,8 +994,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(CLIMB_ANIM));
     scenes.Scenes.fade(player, true);
+    const there = staying(player);
     scenes.Scenes.later(player, HOLE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
+      // Dead or taken elsewhere on the way: left there.
+      if (!there()) return scenes.Scenes.closeFade(player);
       if (sigmundExposed(player) || stageOf(player) === STAGE.RAILWAY) railway.descend(player);
       else tunnel.enter(player);
     });
@@ -960,6 +1040,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   function handleLogin({ player }) {
     migrateLegacyStage(player);
     syncQuestVarbits(player);
+    syncAfterQuest(player);
     refreshQuestList(player);
   }
 
@@ -1019,10 +1100,10 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   });
 
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);

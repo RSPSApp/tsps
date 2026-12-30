@@ -233,6 +233,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ObjectIdentifiers.ROPE_BRIDGE_11, // 21315
   ]);
   const EAST_CAVE = ObjectIdentifiers.CAVE_30; // 21584
+  const IZSO_BELL = ObjectIdentifiers.BELL_3; // 21394, on Jatizso's upper floor
   const WEST_CAVE = ObjectIdentifiers.CAVE_31; // 21585
   const MIDDLE_CAVE = ObjectIdentifiers.CAVE_32; // 21586
 
@@ -1980,6 +1981,17 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     const { player } = event;
     event.handled = true;
     if (!east) {
+      // After the quest the caves are entered by the western entrance (rsprox 3026: click
+      // t1682, teleport to (2420,10279,1) at t1690; Wiki, Ice Troll Caves). The middle cave
+      // keeps the refusal below.
+      if (event.objectId === WEST_CAVE && quest.isComplete(player)) {
+        // The arrival tick carries the line and synth 860 with the move (rsprox 3026 t1690);
+        // the walk-up is the engine's approach, so the handler tick is the arrival tick.
+        player.sendMessage("You climb down some crudely-hewn steps.");
+        player.getPacketSender().sendSoundEffect(860, 1, 0, 0);
+        player.moveTo(new Location(2420, 10279, 1));
+        return;
+      }
       play(player, BORK_SIGMUNDSON, "bridge-building-after-learning-about-mawnis-plans-trying-to-enter-the-western-or-middle-troll-caves");
       return;
     }
@@ -2066,6 +2078,15 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (objectId === SPINNING_WHEEL) {
       spinYakHair(event);
+    }
+    if (objectId === IZSO_BELL && objectOption(event) === "Ring-bell") {
+      // Ringing the warning bell (rsprox 3027 t5180, the tick after the click): everyone ignores it.
+      // No animation or spotanim accompanies it in the capture. The bell is not quest content
+      // (Wiki infobox: Quest: No), so ringing it at any stage says the same.
+      event.handled = true;
+      const { player } = event;
+      player.sendMessage("You ring the warning bell, but everyone ignores it!");
+      player.getPacketSender().sendSoundEffect(3385, 1, 0, 0);
     }
   }
 
@@ -2291,7 +2312,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
-  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage,
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, isComplete: (player) => quest.isComplete(player), onSeen: publishStage,
     onOpen: (player) => player.getPacketSender().sendVarbit(VARBIT_TASK, TROLLS_TO_KILL) });
 
   const jesterShow = createPerformance(api, { onSuccess: performed });

@@ -282,6 +282,74 @@ test("maze: the coarse route finds every pair the full search finds", () => {
   assert.ok(worst <= 1.2, `worst cost ratio ${worst.toFixed(3)}`);
 });
 
+test("two boats from one quay: the one that lands near the goal, not the first the search comes to", () => {
+  // Three islands. The boat nearer the start lands far from the goal, though nearer to it than the quay is.
+  const lands = [[3200, 3260, 3200, 3260], [3400, 3560, 3200, 3260], [3600, 3660, 3200, 3260]];
+  const bridge = (x, y) => x > 3560 && x < 3600 && y === 3260;
+  const getFlag = (x, y) => (bridge(x, y) || lands.some(([x0, x1, y0, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1) ? 0 : BLOCK_WALK);
+  const far = { type: "boat", from: [3250, 3230, 0], to: [3410, 3230, 0], ticks: 10, menu: "Far", id: 1 };
+  const near = { type: "boat", from: [3250, 3225, 0], to: [3640, 3230, 0], ticks: 14, menu: "Near", id: 2 };
+  const areas = createAreas({ getFlag, transports: [far, near], doorAt: noDoor });
+  const route = drive(areas.route({ x: 3250, y: 3235, z: 0 }, { x: 3650, y: 3230, z: 0 }));
+  assert.deepEqual(route.hops.filter((hop) => hop.via).map((hop) => hop.via.menu), ["Near"]);
+  const without = drive(areas.route({ x: 3250, y: 3235, z: 0 }, { x: 3650, y: 3230, z: 0 }, { usable: (row) => row !== near }));
+  assert.deepEqual(without.hops.filter((hop) => hop.via).map((hop) => hop.via.menu), ["Far"], "one it may not use is still not taken");
+});
+
+test("over the edge between two maps (Y 6400): the short way across it, not two dear boats round it", () => {
+  const corridor = (x, y) => x === 3216 && y >= 6396 && y <= 6410;
+  const getFlag = (x, y) => (corridor(x, y) || (x === 3700 && y === 6400) || (x === 3216 && y === 12796) ? 0 : BLOCK_WALK);
+  const stairs = { type: "stairs", from: [3216, 6396, 0], to: [3216, 12796, 0], ticks: 1, menu: "Stairs", id: 1 };
+  const boats = [{ type: "boat", from: [3216, 6410, 0], to: [3700, 6400, 0], ticks: 100, menu: "Out", id: 2 },
+    { type: "boat", from: [3700, 6400, 0], to: [3216, 12796, 0], ticks: 100, menu: "Back", id: 3 }];
+  const areas = createAreas({ getFlag, transports: [stairs, ...boats], doorAt: noDoor });
+  const route = drive(areas.route({ x: 3216, y: 6410, z: 0 }, { x: 3216, y: 12796, z: 0 }, { goalReach: 0 }));
+  assert.equal(route.cost, 15);
+  assert.deepEqual(route.hops.filter((hop) => hop.via).map((hop) => hop.via.menu), ["Stairs"]);
+});
+
+test("islands, caves and boats: the coarse route costs about what an exhaustive search finds", () => {
+  let seed = 11;
+  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const W = 320, X0 = 3200, Y0 = 3200, UNDER = 6400;
+  // Islands of 60 tiles with 20 of water between them, and the same under the ground.
+  const ground = (x, y) => { const v = y >= UNDER ? y - UNDER : y; return x >= X0 && x < X0 + W && v >= Y0 && v < Y0 + W && (x - X0) % 80 < 60 && (v - Y0) % 80 < 60; };
+  const getFlag = (x, y) => (ground(x, y) ? 0 : BLOCK_WALK);
+  const tile = (under = rand() < 0.3) => { for (;;) { const x = X0 + Math.floor(rand() * W), y = Y0 + Math.floor(rand() * W) + (under ? UNDER : 0); if (ground(x, y)) return { x, y, z: 0 }; } };
+  const rows = Array.from({ length: 90 }, (_, id) => { const a = tile(), b = tile(); return { type: "boat", from: [a.x, a.y, 0], to: [b.x, b.y, 0], ticks: 1 + Math.floor(rand() * 20), id }; });
+  const byOrigin = new Map();
+  for (const row of rows) { const k = key(...row.from); byOrigin.set(k, [...(byOrigin.get(k) ?? []), row]); }
+  const areas = createAreas({ getFlag, transports: rows, doorAt: noDoor });
+  // Every tile by its cost from `from` (at most 20 a step: a bucket per cost).
+  const costsFrom = (from) => {
+    const cost = new Map([[key(from.x, from.y, 0), 0]]), buckets = [[from]];
+    for (let c = 0; c < buckets.length; c++) for (const at of buckets[c] ?? []) {
+      if (cost.get(key(at.x, at.y, 0)) !== c) continue;
+      for (const s of stepsFrom(at.x, at.y, 0, { getFlag, transportsAt: (x, y, z) => byOrigin.get(key(x, y, z)) ?? [], doorAt: noDoor })) {
+        const k = key(s.x, s.y, 0), next = c + s.cost;
+        if (next < (cost.get(k) ?? Infinity)) { cost.set(k, next); (buckets[next] ??= []).push(s); }
+      }
+    }
+    return cost;
+  };
+  let sum = 0, worst = 0, pairs = 0;
+  for (let start = 0; start < 12; start++) {
+    const from = tile(), costs = costsFrom(from);
+    for (let i = 0; i < 25; i++) {
+      const to = tile(), best = costs.get(key(to.x, to.y, 0));
+      const route = drive(areas.route(from, to, { goalReach: 0 }));
+      assert.equal(route !== null, best !== undefined);
+      if (!route || best < 40) continue;
+      pairs += 1;
+      sum += route.cost / best;
+      worst = Math.max(worst, route.cost / best);
+    }
+  }
+  assert.ok(pairs > 100, `${pairs} pairs`);
+  assert.ok(sum / pairs <= 1.05, `mean cost ratio ${(sum / pairs).toFixed(3)}`);
+  assert.ok(worst <= 1.25, `worst cost ratio ${worst.toFixed(3)}`);
+});
+
 // planLong: the coarse route, one detail search per hop, the full search when either finds nothing (Travel.planning's long routes).
 const { planLong } = require("../plugins/player-sdk/client/navigation/TravelAreas.PlayerSdk");
 const bridgeMap = (x, y) => (x < 3150 || x > 3350 || y < 3150 || y > 3350 || (y >= 3250 && y <= 3252 && !(x >= 3290 && x <= 3291)) ? BLOCK_WALK : 0);

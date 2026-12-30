@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-27, branch fix/heart-of-darkness-urn-sound: finding an icon in a ruin urn plays its sound (5581) and gives 5 Thieving XP on the search tick, as recorded in all six searches (rsprox 237/1140, 226/1695). Verified by server/tests/heart-of-darkness-recorded-lines.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/hod/Ruins.TheHeartOfDarkness.js",
-    "server/tests/heart-of-darkness-recorded-lines.test.cjs"
-  ]
-}

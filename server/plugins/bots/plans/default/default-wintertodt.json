@@ -1,0 +1,48 @@
+{
+  "id": "default-wintertodt",
+  "name": "Wintertodt (default setup)",
+  "description": "The levels, warm clothes and tools of a player who trains at the Wintertodt. After a death it gets back what it logged in with and is put back at its row's place.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "wintertodt"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "wintertodt",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "firemaking": 80,
+          "woodcutting": 80,
+          "fletching": 70,
+          "construction": 50,
+          "herblore": 50,
+          "hitpoints": 70
+        },
+        "equipment": [
+          "Pyromancer hood",
+          "Pyromancer garb",
+          "Pyromancer robe",
+          "Pyromancer boots",
+          "Warm gloves"
+        ],
+        "inventory": [
+          "Rune axe",
+          "Knife",
+          "Tinderbox",
+          "Hammer"
+        ]
+      }
+    }
+  ]
+}

@@ -1,4 +1,0 @@
-{
-  "item": "Account types & game modes/Deadman Mode",
-  "note": "2026-12-27, branch fix/deadman-sigils-own-loot: on Deadman worlds Zalcano and her golems, Nex, the Nightmare, Phosani's Nightmare, the Hueycoatl, the Revenant maledictus and the Maggot King can drop a sigil: one roll a kill, for the player who did the most damage. A juvenile vampyre killed by the cure and the Mimic in its arena roll one too (the Mimic's lies by it); the quest Hespori pays nothing and rolls none. Sigils rolled by the Royal Titans, Araxxor and public Scurrius are no longer lost or left unannounced when the boss's own loot replaces the roll. The drop design is ours (docs/deadman-sigils.md). Checked by server/tests/sigils-own-loot.test.cjs. Task statuses unchanged."
-}

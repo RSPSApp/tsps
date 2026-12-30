@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-27, branch cursor/poh-hedge-facing-ace1: a formal-garden hedge draws its end loc on the end hotspot, its corner loc on the corner hotspot, and its middle loc on the middle hotspot. A turned formal garden draws each hedge with the hotspot face plus the room rotation, so the piece follows the fence. Verified by server/tests/construction-hedges.test.cjs against cache loc names, the tall box hedge layout in rsprox 231/412 and 230/2857, and all seven hedge types in rsprox 230/2855. Not watched in a client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/construction/Instance.Construction.js",
-    "server/tests/construction-hedges.test.cjs",
-    "docs/construction.md"
-  ]
-}

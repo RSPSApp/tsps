@@ -1,3 +1,5 @@
+const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
+const PluginItems = require("./PluginItems");
 const fs = require("fs");
 const fsp = fs.promises;
 const path = require("path");
@@ -361,6 +363,8 @@ class JsonPlayerPersistence extends PlayerPersistence {
   }
 
   replacer(_key, value) {
+    if (value instanceof Item) return PluginItems.savedItem(value, Item.pluginAliases);
+    if (_key === "attributes" && value) return PluginItems.savedAttributes(value, Item.pluginAliases);
     if (value instanceof Map) {
       return {
         __type: "Map",
@@ -383,7 +387,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
   }
 
   hydratePlayerSave(raw) {
-    const parsed = raw && typeof raw === "object" ? raw : {};
+    const parsed = PluginItems.restore(raw && typeof raw === "object" ? raw : {}, Item.pluginAliases, PlayerSave.canRestoreEquipment);
 
     const save = Object.assign(
       new PlayerSave(),
@@ -726,75 +730,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
   }
 
   validateSerializedSave(serialized, username) {
-    let parsed;
-    try {
-      parsed = JSON.parse(serialized);
-    } catch (error) {
-      throw new Error(
-        `Refusing to save invalid JSON for ${username}: ${error?.message ?? error}`
-      );
-    }
-
-    const assertFiniteNumber = (value, pathLabel) => {
-      if (typeof value !== "number" || !Number.isFinite(value)) {
-        throw new Error(
-          `Refusing to save ${username}: ${pathLabel} must be a finite number`
-        );
-      }
-    };
-
-    const assertObject = (value, pathLabel) => {
-      if (!value || typeof value !== "object" || Array.isArray(value)) {
-        throw new Error(`Refusing to save ${username}: ${pathLabel} must be an object`);
-      }
-    };
-
-    const assertItemArray = (value, expectedLength, pathLabel) => {
-      if (!Array.isArray(value) || value.length !== expectedLength) {
-        throw new Error(
-          `Refusing to save ${username}: ${pathLabel} must be an array of length ${expectedLength}`
-        );
-      }
-      for (let i = 0; i < value.length; i++) {
-        const entry = value[i];
-        if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-          throw new Error(
-            `Refusing to save ${username}: ${pathLabel}[${i}] must be an object`
-          );
-        }
-        assertFiniteNumber(entry.id, `${pathLabel}[${i}].id`);
-        assertFiniteNumber(entry.amount, `${pathLabel}[${i}].amount`);
-      }
-    };
-
-    const assertNumericArray = (value, expectedLength, pathLabel) => {
-      if (!Array.isArray(value) || value.length !== expectedLength) {
-        throw new Error(
-          `Refusing to save ${username}: ${pathLabel} must be an array of length ${expectedLength}`
-        );
-      }
-      for (let i = 0; i < value.length; i++) {
-        assertFiniteNumber(value[i], `${pathLabel}[${i}]`);
-      }
-    };
-
-    assertObject(parsed, "root");
-    assertObject(parsed.position, "position");
-    assertFiniteNumber(parsed.position.x, "position.x");
-    assertFiniteNumber(parsed.position.y, "position.y");
-    assertFiniteNumber(parsed.position.z, "position.z");
-
-    assertItemArray(parsed.inventory, 28, "inventory");
-    assertItemArray(parsed.equipment, 14, "equipment");
-
-    assertObject(parsed.skills, "skills");
-    assertNumericArray(parsed.skills.level, SkillManager.AMOUNT_OF_SKILLS, "skills.level");
-    assertNumericArray(parsed.skills.maxLevel, SkillManager.AMOUNT_OF_SKILLS, "skills.maxLevel");
-    assertNumericArray(
-      parsed.skills.experience,
-      SkillManager.AMOUNT_OF_SKILLS,
-      "skills.experience"
-    );
+    validateSerializedSave(serialized, username, SkillManager.AMOUNT_OF_SKILLS);
   }
 }
 

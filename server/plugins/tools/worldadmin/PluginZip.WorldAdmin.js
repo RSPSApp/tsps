@@ -4,51 +4,102 @@ const { wrap } = require("node:module");
 const { Script } = require("node:vm");
 const { crc32, inflateRawSync } = require("node:zlib");
 const AdmZip = require("adm-zip");
-const { HttpError, MAX_BODY_BYTES } = require("./Http.WorldAdmin");
+const { HttpError, MAX_PLUGIN_BYTES } = require("./Http.WorldAdmin");
 
-const MAX_FILE_BYTES = 1024 * 1024;
 const PACKAGE_ID = /^[a-z][a-z0-9-]{0,63}$/;
 const PACKAGE_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 const RELEASES = "https://github.com/RSPSApp/tsps-plugins/releases/download";
 
 function parseManifest(text) {
-  const { format, id, name, version, description, config, category } = JSON.parse(text);
+  const { format, id, name, version, description, config, category, cache } = JSON.parse(text);
   if (format !== 1 || typeof id !== "string" || !PACKAGE_ID.test(id) ||
       typeof name !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(name) ||
       typeof version !== "string" || !PACKAGE_VERSION.test(version) ||
       typeof description !== "string" || description.length > 500) {
     throw new Error("Invalid plugin manifest");
   }
+  if (cache !== undefined && (!cache || typeof cache !== "object" || Array.isArray(cache) ||
+      !Object.values(cache).every(group => group && typeof group === "object" && !Array.isArray(group) && Object.values(group).every(file => typeof file === "string")))) throw new Error("Invalid cache paths");
   const schema = config && typeof config === "object" && !Array.isArray(config) ? config : undefined;
-  return { format, id, name, version, description, ...(schema && { config: schema }), ...(typeof category === "string" && category.trim() && category.length <= 80 && { category: category.trim() }) };
+  return { format, id, name, version, description, ...(cache && { cache }), ...(schema && { config: schema }), ...(typeof category === "string" && category.trim() && category.length <= 80 && { category: category.trim() }) };
 }
 
 function readEntry(entry) {
   const { size, compressedSize, method, encrypted, crc } = entry.header;
-  if (entry.isDirectory || encrypted || ![0, 8].includes(method) || size < 1 || size > MAX_FILE_BYTES) {
+  if (entry.isDirectory || encrypted || ![0, 8].includes(method) || size < 1 || size > MAX_PLUGIN_BYTES) {
     throw new Error("Unsupported ZIP entry");
   }
   const compressed = entry.getCompressedData();
   if (compressed.length !== compressedSize) throw new Error("Incomplete ZIP entry");
   const data = method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: size });
   if (data.length !== size || crc32(data) !== crc) throw new Error("Damaged ZIP entry");
-  return new TextDecoder("utf-8", { fatal: true }).decode(data);
+  return data;
+}
+
+const extensions = { items: ".json", npcs: ".json", objects: ".json", models: ".dat", sprites: ".png" };
+const folders = {
+  animations: ["seq.dat", /^(?:seq\.dat|keyframes\.dat|framemap-\d+\.dat|frames\/\d+-\d+\.dat|info\.json)$/],
+  graphics: ["spotanim.dat", /^(?:spotanim\.dat|graphic\.json|info\.json)$/],
+};
+
+function readAssets(cache = {}, entries) {
+  const assets = new Map();
+  function take(name) {
+    const entry = entries.get(name);
+    if (!entry) throw new Error(`Missing ${name}`);
+    entries.delete(name);
+    assets.set(name, readEntry(entry));
+  }
+  for (const [group, declarations] of Object.entries(cache)) {
+    if (!Object.hasOwn(extensions, group) && !Object.hasOwn(folders, group)) throw new Error("Invalid cache group");
+    for (const [alias, relative] of Object.entries(declarations)) {
+      if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias) ||
+          !relative.split("/").every(part => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part) && !part.endsWith("."))) {
+        throw new Error("Invalid cache declaration");
+      }
+      const name = "cache/" + relative;
+      if (Object.hasOwn(extensions, group)) {
+        if (!name.endsWith(extensions[group])) throw new Error("Invalid asset type");
+        take(name);
+      } else {
+        const [required, pattern] = folders[group];
+        take(name + "/" + required);
+        for (const key of entries.keys()) {
+          if (key.startsWith(name + "/") && pattern.test(key.slice(name.length + 1))) take(key);
+        }
+      }
+    }
+  }
+  if (entries.size) throw new Error("Unexpected files");
+  return assets;
 }
 
 function readPluginZip(body) {
   try {
-    const entries = new AdmZip(body).getEntries();
-    const manifestEntry = entries.find((entry) => entry.entryName === "plugin.json");
-    if (entries.length !== 2 || !manifestEntry) throw new Error("Expected a manifest and one entry file");
-    const manifest = parseManifest(readEntry(manifestEntry));
+    if (body.length > MAX_PLUGIN_BYTES) throw new Error("ZIP too large");
+    const entries = new Map();
+    const names = new Set();
+    let total = 0;
+    for (const entry of new AdmZip(body).getEntries()) {
+      const key = entry.entryName.toLowerCase();
+      total += entry.header.size;
+      if (total > MAX_PLUGIN_BYTES || names.has(key) || ((entry.attr >>> 16) & 0xf000) === 0xa000) {
+        throw new Error("Oversized or invalid ZIP");
+      }
+      names.add(key);
+      entries.set(entry.entryName, entry);
+    }
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    const manifest = parseManifest(decoder.decode(readEntry(entries.get("plugin.json"))));
+    entries.delete("plugin.json");
     const file = `${manifest.name}.plugin.js`;
-    const entry = entries.find((candidate) => candidate.entryName === file);
-    if (!entry) throw new Error("Plugin entry file does not match the manifest");
-    const source = readEntry(entry);
+    const source = decoder.decode(readEntry(entries.get(file)));
+    entries.delete(file);
+    const assets = readAssets(manifest.cache, entries);
     new Script(wrap(source), { filename: file });
-    return { manifest, file, source };
+    return { manifest, file, source, assets };
   } catch {
-    throw new HttpError(400, "Invalid plugin ZIP. Include plugin.json and its matching .plugin.js file.");
+    throw new HttpError(400, "Invalid plugin ZIP. Include plugin.json, its matching .plugin.js and only declared cache assets. Maximum 64 MiB compressed and expanded.");
   }
 }
 
@@ -70,7 +121,7 @@ async function downloadPluginRelease(packageId, version) {
       }
       response = await fetch(asset, options);
     }
-    if (!response.ok || !response.body || Number(response.headers.get("content-length")) > MAX_BODY_BYTES) {
+    if (!response.ok || !response.body || Number(response.headers.get("content-length")) > MAX_PLUGIN_BYTES) {
       await response.body?.cancel();
       throw new Error("Invalid release response");
     }
@@ -78,7 +129,7 @@ async function downloadPluginRelease(packageId, version) {
     let size = 0;
     for await (const chunk of response.body) {
       size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES) throw new Error("Release exceeds the upload limit");
+      if (size > MAX_PLUGIN_BYTES) throw new Error("Release exceeds the upload limit");
       chunks.push(chunk);
     }
     zip = Buffer.concat(chunks, size);
@@ -93,7 +144,7 @@ async function downloadPluginRelease(packageId, version) {
   return release;
 }
 
-function savePluginZip(directory, { manifest, file, source }, existingPlugins) {
+function savePluginZip(directory, { manifest, file, source, assets }, existingPlugins) {
   const imported = path.join(directory, "imported");
   const destination = path.join(imported, manifest.id);
   const key = manifest.name.toLowerCase();
@@ -109,6 +160,11 @@ function savePluginZip(directory, { manifest, file, source }, existingPlugins) {
   try {
     fs.writeFileSync(path.join(staging, "plugin.json"), JSON.stringify(manifest));
     fs.writeFileSync(path.join(staging, file), source);
+    for (const [name, bytes] of assets) {
+      const target = path.join(staging, name);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, bytes, { flag: "wx" });
+    }
     fs.renameSync(staging, destination);
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });

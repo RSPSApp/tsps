@@ -400,6 +400,11 @@ test("the sceptre ends the run, and lands outside with a full pack", () => {
   assert.equal(C.sessionOf(p), null);
   assert.equal(p.inventory.get(ids().item.sceptre), 1);
   assert.equal(p.dialogues.length, 1, "the sceptre is shown in an item box");
+  const chainTexts = [...p.dialogues[0].getDialogues().values()].map(d => d.getText?.());
+  assert.deepEqual(chainTexts.slice(0, 2), [
+    "You have found the Pharaoh's Sceptre.",
+    "You have found my Master's Sceptre - You have been here long enough. Begone.",
+  ], "the Guardian mummy follows the item box (Transcript:Guardian mummy)");
   assert.deepEqual(p.at, C.DATA.outside);
 
   const full = {};
@@ -410,6 +415,8 @@ test("the sceptre ends the run, and lands outside with a full pack", () => {
   flush(1);
   assert.equal(q.inventory.get(ids().item.sceptre) ?? 0, 0);
   assert.ok(q.ground.some(([id]) => id === ids().item.sceptre));
+  assert.ok(q.messages.includes("You find a golden sceptre but don't have space to carry it. Clear some space in your pack and pick the sceptre up, if you want it..."));
+  assert.equal(q.dialogues.length, 1, "the Guardian mummy still speaks over a full pack");
 });
 
 test("the sceptre roll asks minigame:chance: 1 (or no answer) keeps the Wiki's rate, 2 makes it twice as likely", (t) => {

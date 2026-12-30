@@ -4,6 +4,8 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
+require("./helpers/isolated-plugin-runtime.cjs")("stealing-artefacts");
+if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\khaled-" + process.pid;
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -136,4 +138,78 @@ test("a whole run: the task, the reminder, the drawer at a drained level, the ha
   assert.equal(f.task() ?? null, null);
   assert.deepEqual(await f.talk(), FIRST_MENU, "ready for another");
   assert.equal(f.inv.getAmount(COINS), coins, "paid once");
+});
+
+const activity = require("../plugins/minigames/StealingArtefacts.plugin")._test;
+const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
+const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+
+function carrying(t) {
+  const f = actor(t, { base: 60 });
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  f.id = activity.giveArtefact(f.player, core.ItemIdentifiers.STOLEN_PENDANT);
+  t.after(() => activity.sessions.delete(f.player));
+  return f;
+}
+
+test("permission checks and a later veto leave the stolen item alone", t => {
+  const f = carrying(t), to = new core.Location(3200, 3200, 0);
+  assert.equal(TeleportHandler.destinationAllowed(f.player, to), true);
+  assert.equal(f.inv.getAmount(f.id), 1);
+  const veto = { plugin: "test", handler(event) { event.allow = false; } };
+  PM.canTeleportHooks.push(veto);
+  try {
+    assert.equal(TeleportHandler.destinationAllowed(f.player, to), false);
+    assert.equal(f.inv.getAmount(f.id), 1);
+    assert.ok(f.task());
+  } finally { PM.canTeleportHooks.pop(); }
+});
+
+test("all ten teleport types lose the item without a permission check", t => {
+  const types = Object.values(TeleportType).filter(x => x instanceof TeleportType);
+  assert.equal(types.length, 10);
+  for (const type of types) {
+    const f = carrying(t), to = new core.Location(3200, 3200, 0);
+    TeleportHandler.teleport(f.player, to, type, false);
+    if (type !== TeleportType.NORMAL) {
+      PM.emitPlayerProcess({ player: f.player });
+      assert.equal(f.inv.getAmount(f.id), 0);
+    }
+    for (let tick = 0; tick < 12; tick++) core.TaskManager.process();
+    assert.ok(f.player.getLocation().equals(to));
+    assert.equal(f.inv.getAmount(f.id), 0);
+    assert.equal(f.task() ?? null, null);
+    assert.equal(f.inv.getAmount(COINS), 0);
+    assert.equal(activity.failedOf(f.player), true);
+  }
+});
+
+test("death before theft keeps the job, death after the drop still fails it", t => {
+  const f = actor(t, { base: 60 });
+  activity.assignTask(f.player, activity.HOUSES[0]);
+  activity.onPlayerDeath(f);
+  assert.equal(f.task()?.house, "North");
+  const g = carrying(t);
+  g.inv.deleteNumber(g.id, 1);
+  activity.onPlayerDeath(g);
+  assert.equal(activity.failedOf(g.player), true);
+  const carried = carrying(t);
+  activity.onPlayerDeath(carried);
+  assert.equal(carried.inv.getAmount(carried.id), 0);
+});
+
+test("logout and disconnect forfeit the item, a called-off stop keeps it playable", async t => {
+  for (const logout of [true, false]) {
+    const f = carrying(t);
+    if (logout) await f.player.onLogout();
+    else PM.emitPlayerDisconnect({ player: f.player, username: f.player.getUsername(), source: "removed" });
+    assert.equal(f.inv.getAmount(f.id), 0);
+    assert.equal(activity.sessions.has(f.player), false);
+    assert.equal(activity.failedOf(f.player), true);
+  }
+  const g = carrying(t);
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  assert.equal(g.inv.getAmount(g.id), 1);
+  await g.talk();
+  assert.ok(g.inv.getAmount(COINS) >= 500);
 });

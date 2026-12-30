@@ -11,8 +11,12 @@
 
 const Common = require("./Common.StealingArtefacts");
 
-/** Teleporting always drops it; the teleport itself still goes ahead. */
-function onCanTeleport(event) {
+/** Permission is speculative. The landing also covers instant moves and custom casts. */
+function onTeleportStarted({ player }) {
+  if (player.isTeleportingReturn()) Common.loseArtefact(player);
+}
+
+function onLanded(event) {
   Common.loseArtefact(event.player);
 }
 
@@ -46,7 +50,7 @@ function onPlayerDeath(event) {
   const query = { player: event.player, keeps: false };
   Common.getApi().emitCustomEvent("player:death-keeps-carried", query);
   if (query.keeps) return;
-  if (Common.taskOf(event.player) && !Common.loseArtefact(event.player)) Common.endRun(event.player);
+  if (!Common.loseArtefact(event.player) && Common.wasCarrying(event.player)) Common.endRun(event.player);
 }
 
 /** A crash left the artefact in the saved inventory; it does not survive the login. */
@@ -58,7 +62,8 @@ module.exports = function registerSession(api) {
   Common.bind(api);
   api.persistAttribute(Common.TASK_ATTRIBUTE);
   api.persistAttribute(Common.FAILED_ATTRIBUTE);
-  api.onCanTeleport(onCanTeleport);
+  api.onPlayerProcess(onTeleportStarted);
+  api.onCustomEvent("teleport:landed", onLanded);
   api.onCanBankItem(onCanBankItem);
   api.onItemDropPolicy(onItemDropPolicy);
   api.onPlayerLogout(onPlayerLogout);
@@ -67,4 +72,4 @@ module.exports = function registerSession(api) {
   api.onPlayerLogin(onPlayerLogin);
 };
 
-module.exports._test = { onCanTeleport, onCanBankItem, onItemDropPolicy, onPlayerLogout, onPlayerDeath, onPlayerLogin };
+module.exports._test = { onLanded, onCanBankItem, onItemDropPolicy, onPlayerLogout, onPlayerDeath, onPlayerLogin };

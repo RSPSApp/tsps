@@ -163,17 +163,7 @@ test("an adjacent guard confiscates the artefact, relocates the player and fails
   assert.equal(T.guardCatch(p), false, "nothing left to confiscate");
 });
 
-test("teleporting, destroying or relogging with the artefact loses it and grants nothing", () => {
-  const p = player({ thieving: 70 });
-  T.assignTask(p, T.HOUSES[0]);
-  T.giveArtefact(p, ARTEFACTS[4]);
-  T.onCanTeleport({ player: p });
-  assert.equal(artefactsHeld(p), 0);
-  assert.equal(T.taskOf(p), null);
-  assert.equal(T.failedOf(p), true);
-  assert.equal(p.xp, 0);
-  assert.equal(p.inventory.get(995) ?? 0, 0);
-
+test("destroying or relogging with the artefact loses it and grants nothing", () => {
   const q = player({ thieving: 70 });
   T.assignTask(q, T.HOUSES[1]);
   const artefact = T.giveArtefact(q, ARTEFACTS[1]);

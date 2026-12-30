@@ -265,6 +265,7 @@ module.exports = {
   assignTask,
   endRun,
   forgetSession,
+  wasCarrying: (player) => !!sessions.get(player)?.artefactId,
   rollHouse,
   rollArtefact,
   rollReward,

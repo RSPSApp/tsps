@@ -4,6 +4,7 @@
  * charged by using one air, water, earth, fire and law rune per charge on it, and uncharged
  * (runes back) at a bank. Live behaviour is in docs/ring-of-the-elements.md.
  */
+const { createChoices } = require("./jewellery/Choices.Jewellery");
 const { refundsFit, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
 
 const MAX_CHARGES = 10000;
@@ -24,7 +25,7 @@ const MISSING_RUNES = "You require at least one air, water, earth, fire and law 
 const NO_SPACE = "You don't have enough inventory space to do that.";
 
 let core = null;
-let api = null;
+const choices = createChoices("RingOfElements", () => core);
 let ringIds = null;
 let runeIds = null;
 let teleports = null;
@@ -69,7 +70,9 @@ function isRingOfElements(itemId) {
 }
 
 function getCharges(player) {
-  const charges = Number(player.getAttribute?.(CHARGES_ATTRIBUTE));
+  const saved = player.getAttribute?.(CHARGES_ATTRIBUTE);
+  // Keep legacy decimal counts without coercing arrays, booleans or arbitrary objects.
+  const charges = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
   return Number.isFinite(charges) && charges > 0 ? Math.min(MAX_CHARGES, Math.floor(charges)) : 0;
 }
 
@@ -174,16 +177,13 @@ function lastDestinationTeleport(player) {
   return destination ? teleport(player, destination) : false;
 }
 
-function openTeleportPrompt(player) {
+function openTeleportPrompt(player, item) {
   if (getCharges(player) <= 0) {
     noCharges(player);
     return;
   }
-  api.sendMultiChatboxPrompt(
-    player,
-    "Where would you like to teleport to?",
-    ...teleports.flatMap((destination) => [destination.label, () => teleport(player, destination)])
-  );
+  choices.offerDestinations(player, item,
+    teleports.flatMap((destination) => [destination.label, () => teleport(player, destination)]));
 }
 
 /**
@@ -327,16 +327,16 @@ function ringAction(event) {
     return;
   }
   if (option.startsWith("last destination")) {
-    if (!lastDestinationTeleport(player)) openTeleportPrompt(player);
+    if (!lastDestinationTeleport(player)) openTeleportPrompt(player, event.item);
     return;
   }
   const worn = wornDestination(event);
   if (worn === null) {
-    if (!lastDestinationTeleport(player)) openTeleportPrompt(player);
+    if (!lastDestinationTeleport(player)) openTeleportPrompt(player, event.item);
   } else if (worn) {
     teleport(player, worn);
   } else {
-    openTeleportPrompt(player);
+    openTeleportPrompt(player, event.item);
   }
 }
 
@@ -352,11 +352,6 @@ function chargeWithRunes(event) {
   }
   event.handled = true;
   chargeAttempt(event.player, ring);
-}
-
-function initializeFrom(coreApi, pluginApi) {
-  api = pluginApi;
-  initialize(coreApi);
 }
 
 function describeTeleports({ list }) {
@@ -375,7 +370,10 @@ module.exports = {
   register(pluginApi) {
     pluginApi.persistAttribute(CHARGES_ATTRIBUTE, 0);
     pluginApi.persistAttribute(LAST_DESTINATION_ATTRIBUTE);
-    pluginApi.onServerStartup(initializeFrom.bind(null, pluginApi.core, pluginApi));
+    pluginApi.onServerStartup(initialize.bind(null, pluginApi.core));
+    pluginApi.onCustomEvent("player:input", choices.checkCoveredChoice);
+    pluginApi.onPlayerLogout(choices.retireChoice);
+    pluginApi.onServerShutdown(choices.retireChoices);
     pluginApi.onPlayerLogin(syncVarbits);
     pluginApi.onItemAction(ringAction);
     pluginApi.onItemOnItem(chargeWithRunes);

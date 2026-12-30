@@ -375,3 +375,227 @@ for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_P
     assert.equal(sender.getBusyWrites(), writes + 1);
   });
 }
+
+function chatFrames(player, fragment) {
+  const frames = [], session = player.getSession(), sendFrame = session.sendClientPacket.bind(session);
+  session.sendClientPacket = frame => {
+    if (frame.includes(fragment)) frames.push(frame);
+    return sendFrame(frame);
+  };
+  return frames;
+}
+
+test("Digsite Rub filters the necklace line and reports four uses on arrival", async t => {
+  const f = actor(t, 11194), p = f.player;
+  const frames = chatFrames(p, "You rub");
+  const charges = chatFrames(p, "Your Digsite");
+  await h.dispatch(f, { ...rub(11194), subOpId: 1 });
+  assert.deepEqual(frames, [encodeChatMessage("game", "You rub the necklace...", "", "", -1, ChatType.SPAM)]);
+  assert.deepEqual(charges, []);
+  h.ticks(f, 7);
+  assert.deepEqual(charges, [encodeChatMessage("game", "<col=7f007f>Your Digsite Pendant has four uses left.</col>")]);
+  assert.equal(p.getInventory().getItems()[0].getId(), 11193);
+});
+
+for (const worn of [false, true]) {
+  test(`Skills necklace last charge and empty feedback (${worn ? "worn" : "inventory"})`, async t => {
+    const f = actor(t, 11111, worn), p = f.player;
+    p.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("zeah_playerhasvisited"), 1);
+    const frames = chatFrames(p, "skills necklace");
+    const click = id => worn ? button(387, 17, 6) : { ...rub(id), subOpId: 6 };
+    await h.dispatch(f, click(11111));
+    assert.deepEqual(frames, []);
+    h.ticks(f, 7);
+    const held = worn ? p.getEquipment().get(2) : p.getInventory().getItems()[0];
+    assert.equal(held.getId(), 11113);
+    const last = encodeChatMessage("game", "<col=7f007f>You use your skills necklace's last charge.</col>");
+    assert.deepEqual(frames, [last]);
+    const starts = p.getTeleportStarts();
+    await h.dispatch(f, click(11113));
+    assert.deepEqual(frames, [last, encodeChatMessage("game", "You will need to recharge your skills necklace before you can use it again.")]);
+    assert.equal(p.getTeleportStarts(), starts);
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  });
+}
+
+async function batch(f, ...packets) {
+  await f.connection.dispatch(packets);
+  f.connection.processTurnPackets();
+}
+
+for (const [name, reply] of [
+  ["resume", () => answer(1)],
+  ["widget", () => button(219, 1, 1, 1)],
+]) {
+  test(`Digsite ignores a premature ${name} and keeps the menu usable`, async t => {
+    const f = actor(t, 11194), p = f.player;
+    h.tick(f);
+    await batch(f, rub(11194), reply());
+    h.tick(f);
+    assert.equal(h.MultiChatboxPrompt.getPending(p)?.options[0], "Digsite");
+    assert.equal(p.isTeleportingReturn(), false);
+    await send(f, answer(1));
+    h.ticks(f, 7);
+    assert.equal(p.getInventory().getItems()[0].getId(), 11193, JSON.stringify(f.messages));
+  });
+
+  for (const [label, id, first, second] of [
+    ["Skills", 11968, "Fishing Guild", ["Woodcutting Guild", "Farming Guild"]],
+    ["Slayer", 11866, "Slayer Tower", ["Dark Beasts", "Wyrmscraig Cavern"]],
+  ]) {
+    test(`${label} More ignores a queued ${name} from page one`, async t => {
+      const f = actor(t, id), p = f.player;
+      p.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("zeah_playerhasvisited"), 1);
+      const actions = h.core.CacheDefinitions.getItem(id).inventoryActions;
+      const op = [2, 3, 4, 6, 7][actions.indexOf(label === "Skills" ? "Rub" : "Teleport")];
+      await h.dispatch(f, button(149, 0, op, 0, id));
+      const menu = () => h.MultiChatboxPrompt.getPending(p)?.options;
+      assert.equal(menu()?.[0], first);
+      assert.equal(menu()[4], "More...");
+      await batch(f, answer(5), reply());
+      assert.deepEqual(menu(), second);
+      assert.equal(p.isTeleportingReturn(), false);
+      await send(f, answer(1));
+      h.ticks(f, 7);
+      if (label === "Skills") assert.equal(p.getInventory().getItems()[0].getId(), 11970);
+      else {
+        assert.equal(h.shown(f)?.text, "You have not yet unlocked that destination.");
+        assert.equal(p.getInventory().getItems()[0].getId(), id);
+      }
+    });
+  }
+}
+
+test("an answer queued on Burning destinations cannot accept the warning", async t => {
+  const f = actor(t, burning), p = f.player;
+  await h.dispatch(f, rub(burning));
+  await batch(f, answer(3), answer(1));
+  assert.match(h.MultiChatboxPrompt.getPending(p)?.title, /level 41/);
+  assert.equal(p.getPacketSender().getVarbit(busy), 1);
+  assert.equal(p.isTeleportingReturn(), false);
+  await send(f, answer(2));
+  assert.equal(p.getPacketSender().getVarbit(busy), 0);
+});
+
+test("a queued jewellery reply cannot answer another plugin's question", async t => {
+  const f = actor(t, 11194), p = f.player;
+  await h.dispatch(f, rub(11194));
+  await f.connection.dispatch([answer(1)]);
+  let count = 0;
+  h.MultiChatboxPrompt.showPrompt("Other", p, "Another question?", ["Yes", () => count++, "No", () => {}]);
+  f.connection.processTurnPackets();
+  h.tick(f);
+  assert.equal(count, 0);
+  assert.equal(h.MultiChatboxPrompt.getPending(p)?.title, "Another question?");
+  await send(f, answer(1));
+  assert.equal(count, 1);
+});
+
+test("World logout retires a Burning warning after deregistration", async t => {
+  const f = actor(t, burning, true), p = f.player;
+  await h.dispatch(f, lava);
+  assert.equal(p.getPacketSender().getVarbit(busy), 1);
+  h.core.World.getRemovePlayerQueue().push(p);
+  h.core.World.process();
+  assert.equal(p.isRegistered(), false);
+  assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getPacketSender().getVarbit(busy), 0);
+  assert.equal(p.getEquipment().get(2).getId(), burning);
+});
+
+test("a prayer button interrupts Digsite before a queued reply", async t => {
+  const f = actor(t, 11194), p = f.player;
+  await h.dispatch(f, rub(11194));
+  assert.ok(h.MultiChatboxPrompt.getPending(p));
+  await batch(f, button(541, 9, 1), answer(1));
+  h.ticks(f, 7);
+  assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getInventory().getItems()[0].getId(), 11194);
+});
+
+for (const block of ["Wilderness", "Tele Block"]) {
+  test(`Digsite checks ${block} when accepting the menu`, async t => {
+    const at = block === "Wilderness" ? [3100, 3750, 0] : [3100, 3540, 0];
+    const f = h.actor(t, { at, items: [11194] }), p = f.player;
+    await h.dispatch(f, rub(11194));
+    assert.ok(h.MultiChatboxPrompt.getPending(p));
+    p.setWildernessLevel(block === "Wilderness" ? 30 : 3);
+    if (block === "Tele Block") p.getCombat().getTeleblockTimer().start(100);
+    await send(f, answer(1));
+    assert.equal(p.getTeleportStarts(), 0);
+    assert.equal(p.getInventory().getItems()[0].getId(), 11194);
+    const refusal = block === "Wilderness" ? /below level 20/i : /teleport block/i;
+    assert.ok(f.messages.some(({ text }) => refusal.test(text)));
+  });
+}
+
+const elementCharges = "ring-of-elements:charges";
+const rubElements = () => button(149, 0, 4, 0, 26818);
+
+test("with both plugins enabled only the ring retires its altar menu", async t => {
+  const f = actor(t, 26818), p = f.player, sender = p.getPacketSender();
+  p.setAttribute(elementCharges, 2);
+  const show = t.mock.method(h.MultiChatboxPrompt, "showPrompt");
+  await h.dispatch(f, rubElements());
+  assert.equal(show.mock.callCount(), 1);
+  assert.equal(show.mock.calls[0].arguments[0], "RingOfElements");
+  const close = t.mock.method(sender, "closeChatboxFor"), writes = sender.getBusyWrites();
+  p.getInventory().setItem(0, new h.core.Item(26818, 1));
+  h.ticks(f, 2);
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(sender.getBusyWrites(), writes);
+  assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getAttribute(elementCharges), 2);
+});
+
+for (const reason of ["replacement", "movement hold", "answered prompt", "main opened and closed"]) {
+  test(`Ring of the elements expires after ${reason} and a fresh Rub spends the last charge`, async t => {
+    const f = actor(t, 26818), p = f.player, inventory = p.getInventory();
+    p.setAttribute(elementCharges, 1);
+    await h.dispatch(f, rubElements());
+    assert.equal(h.MultiChatboxPrompt.getPending(p)?.options[0], "Air Altar");
+    if (reason === "replacement") inventory.setItem(0, new h.core.Item(26818, 1));
+    if (reason === "movement hold") {
+      runner.run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      h.ticks(f, 6);
+    }
+    if (reason === "answered prompt") {
+      let value;
+      p.setEnteredAmountAction({ execute: amount => { value = amount; } });
+      p.getPacketSender().sendEnterAmountPrompt("Amount");
+      await send(f, { type: "dialogue_amount", amount: 5 });
+      assert.equal(value, 5);
+    }
+    if (reason === "main opened and closed") {
+      p.setInterfaceId(12);
+      p.setInterfaceId(-1);
+    }
+    await send(f, answer(1));
+    h.ticks(f, 7);
+    assert.equal(p.getAttribute(elementCharges), 1);
+    assert.equal(p.getTeleportStarts(), 0);
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+    await h.dispatch(f, rubElements());
+    await send(f, answer(1));
+    h.ticks(f, 7);
+    assert.equal(p.getAttribute(elementCharges), 0);
+    assert.equal(inventory.getItems()[0].getId(), h.core.ItemIdentifiers.RING_OF_THE_ELEMENTS);
+  });
+}
+
+test("Ring of the elements reads finite numbers and unsigned digit strings, floors positive counts and caps them at 10,000", async t => {
+  const f = actor(t, 26818), p = f.player;
+  const { getCharges } = require("../plugins/items/RingOfElements.plugin")._test;
+  for (const [value, expected] of [["007", 7], [1.75, 1], [10001, 10000]]) {
+    p.setAttribute(elementCharges, value);
+    assert.equal(getCharges(p), expected);
+  }
+  for (const value of [{ toString: null }, [3], true, "4e2", "abc", -1, Infinity]) {
+    p.setAttribute(elementCharges, value);
+    assert.equal(getCharges(p), 0);
+    await h.dispatch(f, rubElements());
+    assert.equal(h.shown(f)?.text, "Your ring of the elements has no charges remaining.");
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+    await send(f, { type: "interface_close" });
+  }
+});

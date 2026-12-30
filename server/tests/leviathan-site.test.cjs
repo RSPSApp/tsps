@@ -124,7 +124,7 @@ test('a real active-fight death updates recorded personal/global deaths once, wi
   assert.equal(board.strings.get(11), '1 (recorded)');
 });
 
-test('normal death records exclude staging, completed fights and disabled awakened sessions', t => {
+test('normal death records exclude staging, completed fights and awakened sessions', t => {
   const h = H.harness(t), board = scoreboard(h);
   for (const state of ['staging', 'completed', 'awakened']) {
     board.Site.travel({ player: h.p, objectId: 49212 });
@@ -193,6 +193,7 @@ test('the five recorded tail actors belong to the island and survive fight repla
 });
 test('boss bites animate every native tail using its recorded variant', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan'), animations = [];
+  t.mock.method(h.Common, 'biteCheck', () => true);
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   Site.travel({ player: h.p, objectId: 49212 });
   h.step(h.Common.data.site.rowOut.closeTicks);
@@ -207,6 +208,30 @@ test('boss bites animate every native tail using its recorded variant', t => {
   session.fight.process();
   assert.deepEqual(animations, [10301,10302,10301,10301,10303]);
 });
+test('wound specials rear every native tail with its accepted recorded stun sequence', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan'), animations = [];
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
+  const session = Site.sessionOf(h.p);
+  t.after(() => session.end());
+  for (const tail of session.tails) {
+    const perform = tail.performAnimation.bind(tail);
+    t.mock.method(tail, 'performAnimation', (...args) => {
+      const generation = tail.getAnimationGeneration();
+      const result = perform(...args);
+      if (tail.getAnimationGeneration() !== generation) animations.push(tail.getAnimation().getId());
+      return result;
+    });
+  }
+  Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
+  session.fight.nextSpecial = 'smoke';
+  session.fight.beginSpecial();
+  assert.deepEqual(animations, [10304,10305,10304,10304,10306]);
+  assert.ok(animations.every(id => Number.isInteger(id) && id >= 0), 'no undefined animation reaches a tail');
+});
+
 test('postquest Scar stones are hopped from shore to shore in both directions, only at their cache locations', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
   h.fight.process = () => {}; // the Leviathan would hit the player meanwhile

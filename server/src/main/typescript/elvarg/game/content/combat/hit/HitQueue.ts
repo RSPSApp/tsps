@@ -1,4 +1,5 @@
 import { CombatFactory } from "../CombatFactory";
+import { CombatType } from "../CombatType";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import type { Mobile } from "../../../entity/impl/Mobile";
 import { World } from "../../../World";
@@ -343,6 +344,47 @@ export class HitQueue {
         for (const queued of this.pendingDamage) {
             if (own.includes(queued)) break;
             damage += queued.getDamage();
+        }
+        return damage;
+    }
+
+    /**
+     * Currently resolved damage eligible to drain this cycle, before impact-time defences and
+     * target manipulation. This is a scheduling query, not a prediction of final HP: those hooks
+     * still run in process()/executeHit() and may reduce or replace the damage. Future, dropped,
+     * held and ineligible hits, and splats revealed by a later task, are excluded.
+     */
+    getDueDamage(currentCycle = World.getProcessCycle()): number {
+        const character = this.character;
+        if (!character.isRegistered() || character.getHitpoints() <= 0) return 0;
+        const hold = Math.max(
+            this.heldUntil,
+            character.isPlayer() ? character.getCombat().getIncomingHitCycle() : -1,
+        );
+        const stalled = hold > currentCycle;
+        const ownHeld = this.ownHeldUntil > currentCycle;
+        let damage = 0;
+        if (!stalled && !character.isUntargetable()) {
+            for (const { hit, revealCycle } of this.pendingHits) {
+                if (revealCycle > currentCycle) break;
+                const attacker = hit.getAttacker();
+                if (hit.getTarget() !== character || !attacker?.isRegistered() || attacker.getHitpoints() <= 0) continue;
+                // A player's magic splash never resolves its damage into the target's queue.
+                if (attacker.isPlayer() && hit.getCombatType() === CombatType.MAGIC && !hit.isAccurate()) continue;
+                const hits = hit.getHits();
+                const delays = hit.getHitDelays();
+                const split = delays && delays.length > 1 && delays.length === hits.length;
+                const first = split ? Math.min(...delays) : 0;
+                for (let i = 0; i < hits.length; i++) {
+                    if (!split || delays[i] === first) {
+                        if (!hits[i].isDropped()) damage += hits[i].getDamage();
+                    }
+                }
+            }
+        }
+        for (const hit of this.pendingDamage) {
+            if (hit.isDropped() || ownHeld || (stalled && HitQueue.incomingFromOther(hit, character))) continue;
+            damage += hit.getDamage();
         }
         return damage;
     }

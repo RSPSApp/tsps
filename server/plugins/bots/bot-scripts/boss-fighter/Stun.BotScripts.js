@@ -11,17 +11,25 @@ const ROUND_TILES = 30;
 /** Whether its attacks come too fast to go on praying against them: one that was noticed flew no longer than this. */
 const tooFast = (memory, { flies }, tick) => memory.attacks.some((attack) => attack.noticedAt <= tick && attack.landsAt - attack.begunAt <= flies);
 
-/** The middle of its body, and the side it turned to: where the player stood as it was stunned. */
-function facing(body, at) {
-  const middle = { x: body.x + (body.size - 1) / 2, y: body.y + (body.size - 1) / 2 };
-  const [dx, dy] = [at.x - middle.x, at.y - middle.y];
-  return { middle, way: Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1] };
+/** The eighth of the ground round its middle a tile is in, clockwise from north; `out`, `across` and `along` draw the line beside a diagonal one. */
+function sectorOf({ x, y }, middle, { out, across, along }) {
+  const [dx, dy] = [x - middle.x, y - middle.y], [wide, high] = [Math.abs(dx), Math.abs(dy)];
+  if (!wide && !high) return 0;
+  if (along * Math.min(wide, high) > across * (Math.max(wide, high) - out)) return dx > 0 ? (dy > 0 ? 1 : 3) : dy > 0 ? 7 : 5;
+  if (wide > high) return dx > 0 ? 2 : 6;
+  return dy >= 0 ? 0 : 4;
 }
 
-/** Whether a tile is behind it: so far back from its middle, and no further aside. */
-function isBehind({ middle, way }, { back, aside }, { x, y }) {
-  const [dx, dy] = [x - middle.x, y - middle.y];
-  return dx * way[0] + dy * way[1] <= -back && Math.abs(dx * way[1] - dy * way[0]) <= aside;
+/** The middle of its body, and the sector the spell that stunned it was cast from. */
+function facing(body, at, stun) {
+  const middle = { x: body.x + (body.size - 1) / 2, y: body.y + (body.size - 1) / 2 };
+  return { middle, sector: sectorOf(at, middle, stun.sector) };
+}
+
+/** Whether a tile is behind it: enough sectors round from there. */
+function isBehind(face, stun, tile) {
+  const round = Math.abs(sectorOf(tile, face.middle, stun.sector) - face.sector);
+  return Math.min(round, 8 - round) >= stun.apart;
 }
 
 /** The nearest tile behind it a player can walk to and shoot from, or null. */

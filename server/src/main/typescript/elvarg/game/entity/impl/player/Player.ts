@@ -606,7 +606,7 @@ export class Player extends Mobile {
      * the tick the player stepped is held a tick. A further step drops it, as the
      * client would.
      */
-    override performAnimation(animation: Animation | string | number) {
+    override performAnimation(animation: Animation | string | number, ignoreCachePriority = false) {
         if (typeof animation === "string" || typeof animation === "number") animation = new Animation(animation);
         if (animation != null && this.getMovementQueue().steppedThisWorldCycle() &&
             getSequencePriority(animation.getId()) === 1) {
@@ -618,7 +618,7 @@ export class Player extends Mobile {
         if (animation != null && this.endedPose != null && !isReset(animation) &&
             getSequenceForcedPriority(animation.getId()) < this.endedPose) return;
         const previousGeneration = this.getAnimationGeneration();
-        super.performAnimation(animation);
+        super.performAnimation(animation, ignoreCachePriority);
         // Wiki: Animation stall. A swing's animation is measured here, the one place every
         // source of one (styles, specials, spells) arrives. Measure the accepted sequence,
         // including any presentation replacement.

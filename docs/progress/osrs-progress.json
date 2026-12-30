@@ -89523,11 +89523,11 @@
               "name": "Implement access and encounter setup",
               "steps": [
                 "Use each boss's post-quest site handler: Vardorvis' ritual site, Duke Sucellus' asylum, the Leviathan's Scar rowboat/handholds and the Whisperer's Lassar Undercity travel; reject incomplete Desert Treasure II.",
-                "Keep one owner-scoped instance per player and leave awakened entry disabled until its balance is capture-verified; do not consume an awakener's orb on a disabled entry."
+                "Keep one owner-scoped instance per player. Awakened entry is available: declining enters the normal fight without spending an orb; accepting consumes one awakener's orb for one awakened attempt."
               ],
               "acceptanceCriteria": [
                 "All four normal encounters are reachable after the quest, and leaving/death/logout returns the player safely.",
-                "Awakened entry is refused without consuming the orb."
+                "Awakened entry consumes one orb only when accepted; declining enters the normal fight without consuming it."
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/The_Forgotten_Four",
@@ -89543,11 +89543,11 @@
               "name": "Implement attacks and phases",
               "steps": [
                 "Keep the normal-mode attack/phase implementations in bosses/vardorvis, leviathan, dukesucellus and whisperer; preserve the documented prayer/style checks, specials and phase transitions.",
-                "Add awakened variants only after capture-backed balance is available, and keep their entries separate from the normal kill/record paths."
+                "Keep awakened variants and their balance evidence separate from the normal fight, and keep their kill/record paths separate from the normal ones."
               ],
               "acceptanceCriteria": [
                 "Every normal phase/special is reachable and matches the documented protection/style rules.",
-                "Awakened mechanics are not exposed until their balance is verified."
+                "Awakened mechanics remain subject to capture-backed balance verification; exposing an attempt does not mark that verification complete."
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/The_Forgotten_Four",

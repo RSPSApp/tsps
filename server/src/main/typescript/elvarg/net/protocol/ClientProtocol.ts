@@ -221,6 +221,8 @@ export type NpcTypeCustomisationView = {
 export type NpcView = Tile & ActorUpdateView & {
   index: number;
   typeId: number;
+  /** Send the interaction block even when interactionIndex matches the last one sent (Mobile.forceMobileInteraction). */
+  forceInteraction?: boolean;
   /** The overhead prayer icon (an index in headicons_prayer: 0 melee, 1 ranged, 2 magic), -1 none. */
   headIcon?: number;
   /** A glide from the tile it left to where it stands (OSRS npc exact_move), relative to its tile. */
@@ -3879,7 +3881,8 @@ export function encodeNpcSync(
       if (view) readd.add(index);
       continue;
     }
-    const writeInteraction = state.interactionIndices.get(index) !== (view.interactionIndex ?? -1);
+    const writeInteraction = view.forceInteraction === true
+      || state.interactionIndices.get(index) !== (view.interactionIndex ?? -1);
     const writeHeadIcon = (state.headIcons.get(index) ?? -1) !== (view.headIcon ?? -1);
     const writeEnabledOps = view.enabledOps !== undefined && (state.enabledOps.get(index) ?? -1) !== view.enabledOps;
     const block = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps) !== 0;
@@ -3949,7 +3952,7 @@ export function encodeNpcSync(
     // live sends the reset with it (the Abyssal Sire turning puppet and walking, rsprox `facing
     // type=reset`), where the client would otherwise keep facing the old target.
     const interaction = view.interactionIndex ?? -1;
-    const writeInteraction = interaction >= 0
+    const writeInteraction = interaction >= 0 || view.forceInteraction === true
       || (readd.has(view.index) && (state.interactionIndices.get(view.index) ?? -1) >= 0);
     const writeHeadIcon = (view.headIcon ?? -1) >= 0;
     const writeEnabledOps = view.enabledOps !== undefined;

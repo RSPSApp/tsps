@@ -66,10 +66,11 @@ test('orbs check protection on impact and actual avoidable HP loss spoils perfec
 for (const effect of ['recoil', 'vengeance']) test(`the real normal bite supports ${effect} retaliation`, t => {
   const h = H.harness(t);
   t.mock.method(Math, 'random', () => 0.999);
+  t.mock.method(h.Common, 'biteCheck', () => true);
   if (effect === 'recoil') h.p.getEquipment().set(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_RECOIL));
   else h.p.setHasVengeance(true);
   h.move([2076, 6372]); h.fight.nextAttack = 1;
-  h.step(2);
+  h.step(3); // bite on tick 1, damage on tick 2 (live +1), reflection on the boss's next turn
   assert.equal(h.p.getHitpoints(), 49);
   assert.equal(h.fight.boss.getHitpoints(), effect === 'recoil' ? 894 : 863);
   assert.equal(h.fight.perfect, false);
@@ -77,82 +78,90 @@ for (const effect of ['recoil', 'vengeance']) test(`the real normal bite support
   else assert.equal(h.p.hasVengeanceReturn(), false);
 });
 
-test('the initial normal bite is limited to one attempt so a protected pool-adjacent player still receives orb volleys', t => {
-  const h = H.harness(t), bites = [], orbs = [];
-  t.mock.method(Math, 'random', () => 0);
+for (const awakened of [false, true]) test(`${awakened ? 'awakened' : 'normal'} bite damage lands the tick after the bite animation and the next attack is four ticks later (rsprox 550, 1703, 1751, 1754)`, t => {
+  const h = H.harness(t, awakened), bites = [];
+  t.mock.method(Math, 'random', () => 0.999);
+  t.mock.method(h.Common, 'biteCheck', () => true);
+  const animate = h.fight.boss.performAnimation.bind(h.fight.boss);
+  t.mock.method(h.fight.boss, 'performAnimation', animation => {
+    if (animation.getId() === h.Common.ids.seqs.bite) bites.push(h.fight.tick);
+    return animate(animation);
+  });
+  h.move([2076, 6372]); h.fight.nextAttack = 1;
+  h.step();
+  assert.deepEqual(bites, [1]);
+  assert.equal(h.p.getHitpoints(), 99, 'the bite has not landed yet');
+  assert.equal(h.fight.nextAttack, 5, 'next attack four ticks after the bite');
+  h.step();
+  assert.equal(h.p.getHitpoints(), 99 - h.fight.stats.orbMax.melee);
+});
+
+test('a bite is a 1-in-10 roll at each attack opportunity: early and after roars alike (rsprox 100, 550, 555, 1703, 1750, 1751, 1754, 788, 3285)', t => {
+  const h = H.harness(t);
+  const rolls = [0.0999, 0.1, 0, 0.5];
+  let i = 0;
+  t.mock.method(Math, 'random', () => rolls[i++ % rolls.length]);
+  assert.equal(h.Common.data.biteChance, 0.1);
+  assert.deepEqual(rolls.map(() => h.Common.biteCheck()), [true, false, true, false],
+    'below 0.1 bites, at or above does not');
+});
+
+test('the bite chance is rolled per pool-adjacent attack opportunity, with no unlock after roars', t => {
+  const h = H.harness(t), bites = [], orbs = [], results = [true, false, false, true];
+  let calls = 0, roarCount = 0;
+  t.mock.method(h.Common, 'biteCheck', () => results[calls++] ?? false);
+  t.mock.method(Math, 'random', () => 0.5);
   const animate = h.fight.boss.performAnimation.bind(h.fight.boss);
   t.mock.method(h.fight.boss, 'performAnimation', animation => {
     if (animation.getId() === h.Common.ids.seqs.bite) bites.push(h.fight.tick);
     return animate(animation);
   });
   t.mock.method(h.fight, 'orb', () => orbs.push(h.fight.tick));
-  h.move([2076,6372]); h.prayer('melee');
-  h.step(13);
-  assert.deepEqual(bites, [4]);
-  assert.deepEqual(orbs, [7,10,13]);
-  assert.equal(h.fight.shots, 3);
-  assert.equal(h.p.getHitpoints(), 99, 'a protected attempt still consumes the early bite');
+  t.mock.method(h.fight, 'roar', () => { roarCount++; });
+  t.mock.method(h.fight.hazards, 'roar', () => {});
+  h.move([2076, 6372]);
+  h.step(14);
+  assert.deepEqual(bites, [4, 14], 'one attempt in four is a bite, starting at the first opportunity (tick 4, no roars yet)');
+  assert.ok(orbs.includes(8) && orbs.includes(11), 'the failed rolls are ordinary orb attacks');
+  assert.equal(calls, 4);
 });
 
-test('the normal bite limit is lifted after the third actual volley roar and stays lifted across a tier reset', t => {
+test('a bite roll is never made for a player off the bite tiles', t => {
   const h = H.harness(t), bites = [];
-  let roars = 0;
-  t.mock.method(Math, 'random', () => 0);
-  const animate = h.fight.boss.performAnimation.bind(h.fight.boss), roar = h.fight.roar.bind(h.fight);
-  t.mock.method(h.fight.boss, 'performAnimation', animation => {
-    if (animation.getId() === h.Common.ids.seqs.bite) bites.push(h.fight.tick);
-    return animate(animation);
-  });
-  t.mock.method(h.fight, 'roar', () => { roars++; return roar(); });
-  t.mock.method(h.fight.hazards, 'roar', () => {}); // a rock would shove the player away from the pool
-  t.mock.method(h.fight, 'orb', () => {});
-  h.move([2076,6372]); h.prayer('melee');
-  while (roars < 3 && h.cycle < 100) h.step();
-  assert.equal(roars, 3, 'standing beside the pool must not stall progression');
-  assert.equal(bites.length, 1);
-  h.step(h.fight.nextAttack - h.fight.tick);
-  assert.equal(bites.length, 2);
-  h.fight.tier = 1; h.fight.nextAttack = h.fight.tick + 1;
-  h.step();
-  assert.equal(bites.length, 3, 'a later tier reset does not restore the initial restriction');
-});
-
-test('a third volley roar cancelled by a shadow stun does not prematurely unlock normal bites', t => {
-  const h = H.harness(t), bites = [], orbs = [];
-  h.fight.bites = 1; h.fight.volleyRoars = 2; h.fight.tier = 2; h.fight.shots = 7; h.fight.nextAttack = 1;
+  let calls = 0;
+  t.mock.method(h.Common, 'biteCheck', () => { calls++; return true; });
   const animate = h.fight.boss.performAnimation.bind(h.fight.boss);
   t.mock.method(h.fight.boss, 'performAnimation', animation => {
     if (animation.getId() === h.Common.ids.seqs.bite) bites.push(h.fight.tick);
     return animate(animation);
   });
-  t.mock.method(h.fight, 'orb', () => orbs.push(h.fight.tick));
-  h.step();
-  assert.equal(h.fight.tier, 2, 'the third advance is still waiting for its roar');
-  assert.equal(h.fight.stun(), true);
-  h.move([2076,6372]); h.prayer('melee'); h.step(20);
-  assert.equal(h.fight.volleyRoars, 2);
+  t.mock.method(h.fight, 'orb', () => {});
+  h.move([2089, 6371]);
+  h.step(8);
+  assert.equal(calls, 0);
   assert.deepEqual(bites, []);
-  assert.ok(orbs.length > 1, 'stun expiry resumes the volley rather than lifting the bite limit');
 });
 
-test('normal enrage and disabled awakened retain their unrestricted bite attempts', t => {
-  for (const awakened of [false,true]) {
-    const h = H.harness(t, awakened), bites = [];
-    if (!awakened) { h.fight.enraged = true; h.fight.nextEnrageDebris = Infinity; }
-    h.fight.bites = 1;
-    const animate = h.fight.boss.performAnimation.bind(h.fight.boss);
-    t.mock.method(h.fight.boss, 'performAnimation', animation => {
-      if (animation.getId() === h.Common.ids.seqs.bite) bites.push(h.fight.tick);
-      return animate(animation);
-    });
-    h.move([2076,6372]); h.prayer('melee'); h.fight.nextAttack = 1; h.step(4);
-    assert.equal(bites.length, 2);
-  }
+for (const awakened of [false, true]) test(`${awakened ? 'awakened' : 'normal enrage'} bites are four ticks apart and rolled at the same chance`, t => {
+  const h = H.harness(t, awakened), bites = [];
+  t.mock.method(h.Common, 'biteCheck', () => true);
+  t.mock.method(Math, 'random', () => 0.5);
+  if (!awakened) { h.fight.enraged = true; h.fight.nextEnrageDebris = Infinity; }
+  const animate = h.fight.boss.performAnimation.bind(h.fight.boss);
+  t.mock.method(h.fight.boss, 'performAnimation', animation => {
+    if (animation.getId() === h.Common.ids.seqs.bite) bites.push(h.fight.tick);
+    return animate(animation);
+  });
+  // Four ticks after a bite everywhere: normal 00100 enrage bite +51 -> +55 and +55 -> +59;
+  // awakened 1751 12740 -> 12744.
+  h.move([2076,6372]); h.prayer('melee'); h.fight.nextAttack = 1; h.step(5);
+  assert.deepEqual(bites, [1, 5]);
 });
 
 test('a protected normal bite neither damages nor consumes recoil or Vengeance', t => {
   const h = H.harness(t);
   t.mock.method(Math, 'random', () => 0.999);
+  t.mock.method(h.Common, 'biteCheck', () => true);
   h.p.getEquipment().set(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_RECOIL));
   h.p.setHasVengeance(true); h.prayer('melee');
   h.move([2076, 6372]); h.fight.nextAttack = 1; h.step(2);
@@ -195,11 +204,14 @@ for (const terminal of ['lethal', 'departure']) test(`queued normal bite keeps i
 test('a reflected bite can kill the boss and freezes the already-imperfect fight at that lethal boundary', t => {
   const h = H.harness(t);
   t.mock.method(Math, 'random', () => 0.999);
+  t.mock.method(h.Common, 'biteCheck', () => true);
   h.p.getEquipment().set(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_RECOIL));
   h.fight.boss.setHitpoints(6);
   // Hold enrage entry to exercise the physical bite's lethal reflection itself.
   h.fight.enraged = true; h.fight.nextEnrageDebris = Infinity;
   h.move([2076, 6372]); h.fight.nextAttack = 1;
+  h.step();
+  assert.equal(h.p.getHitpoints(), 99, 'the bite lands on the tick after its animation');
   h.step();
   assert.equal(h.p.getHitpoints(), 49);
   assert.equal(h.fight.perfect, false);
@@ -252,6 +264,7 @@ test('roar chip does not spoil perfection; debris can be dodged and blocks its t
 
 test('shadow stuns are spell-ID based, front cap and ranged rear punishment lead to alternating specials', t => {
   const h = H.harness(t);
+  t.mock.method(Math, 'random', () => 0);
   h.fight.nextAttack = Infinity;
   const spell = h.core.CombatSpells.SHADOW_RUSH.getSpell();
   h.api.emitCustomEvent('magic:hit-effects', { attacker: h.p, target: h.fight.boss, spell });
@@ -261,7 +274,7 @@ test('shadow stuns are spell-ID based, front cap and ranged rear punishment lead
   h.step();
   assert.equal(h.fight.stuns, 1);
   assert.deepEqual(h.messages.filter(m => m.includes('stuns the Leviathan')), ['<col=06600c>Your spell stuns the Leviathan!</col>'], 'on an opaque chatbox');
-  assert.equal(h.fight.stunnedUntil - h.fight.tick, 16, 'fifteen ticks from the animation reset a tick later');
+  assert.equal(h.fight.stunnedUntil - h.fight.tick, 14, 'thirteen ticks from the animation reset a tick later (rsprox 243: 692->706)');
   const front = h.hit(40);
   h.dispatch('onNpcHitModify', { npc: h.fight.boss, hit: front });
   assert.equal(front.getTotalDamage(), 10);
@@ -279,7 +292,7 @@ test('shadow stuns are spell-ID based, front cap and ranged rear punishment lead
   assert.notEqual(h.fight.special, first);
 });
 
-test('a shadow stun resets the animation with spotanim 2379 a tick later and releases fifteen ticks after that', t => {
+test('a shadow stun resets the animation with spotanim 2379 a tick later and releases thirteen ticks after that', t => {
   const h = H.harness(t), graphics = [], poses = [];
   h.fight.nextAttack = Infinity;
   t.mock.method(h.fight.boss, 'performGraphic', graphic => graphics.push([graphic.getId(), graphic.getDelay()]));
@@ -293,27 +306,55 @@ test('a shadow stun resets the animation with spotanim 2379 a tick later and rel
   assert.equal(h.fight.boss.getAnimation().getId(), 65535);
   assert.deepEqual(graphics, [[2379, 30]]);
   assert.deepEqual(poses, [{ idle: 10294 }]);
-  h.step(14);
+  h.step(12);
   assert.equal(h.fight.stunnedUntil > h.fight.tick, true);
   assert.equal(poses.length, 1);
   h.step();
   assert.equal(h.fight.stunnedUntil, 0);
-  assert.equal(h.fight.boss.getAnimation().getId(), 65535);
+  // It attacks on the tick its stun ends, restarting the volley rather than only resetting (rsprox 243: 706).
+  assert.equal(h.fight.boss.getAnimation().getId(), h.Common.ids.seqs.orbStart);
   assert.deepEqual(poses, [{ idle: 10294 }, null], 'the stun idle is cleared when the stun ends');
 });
 
-test('a stun broken by a rear hit or by enrage clears the stun idle', t => {
-  for (const end of ['rear', 'enrage']) {
-    const h = H.harness(t), poses = [];
-    t.mock.method(Math, 'random', () => 0);
-    h.fight.nextAttack = Infinity;
-    t.mock.method(h.fight.boss, 'setBaseAnimations', sequences => { poses.push(sequences); return h.fight.boss; });
-    h.fight.stun();
-    h.step();
-    assert.deepEqual(poses, [{ idle: 10294 }]);
-    if (end === 'rear') h.fight.afterDamage(1, true); else h.fight.enterEnrage();
-    assert.deepEqual(poses, [{ idle: 10294 }, null], end);
-  }
+test('the stun message clears facing, the stun-end tick restores it and plays the bite without a reset animation (rsprox 243)', t => {
+  const h = H.harness(t), animations = [], faces = [];
+  h.step(); // tick 1: let the spawn's own one-tick entity facing event pass first
+  t.mock.method(h.Common, 'biteCheck', () => true);
+  t.mock.method(Math, 'random', () => 0.5);
+  const animate = h.fight.boss.performAnimation.bind(h.fight.boss);
+  t.mock.method(h.fight.boss, 'performAnimation', animation => { animations.push([h.fight.tick, animation.getId()]); return animate(animation); });
+  const interact = h.fight.boss.setMobileInteraction.bind(h.fight.boss);
+  t.mock.method(h.fight.boss, 'setMobileInteraction', mobile => { faces.push([h.fight.tick, mobile === h.p]); return interact(mobile); });
+  h.fight.nextAttack = Infinity;
+  h.move([2076, 6372]);
+  h.fight.stun(); // message tick 1
+  assert.deepEqual(faces, [[1, false]], 'the stun message tick resets the boss facing');
+  assert.equal(h.fight.boss.hasFlag('combat:keep-facing'), true, 'the stunned boss keeps its reset facing');
+  h.fight.boss.getCombat().faceTarget(h.p, true); // what auto-retaliation does when the player hits it
+  assert.equal(h.fight.boss.getInteractingMobile(), null, 'a hit during the stun does not make it face the attacker');
+  h.step(); // tick 2: the stun reaction reset and pose
+  assert.deepEqual(animations, [[2, 65535]]);
+  h.step(12); // tick 14, still stunned
+  assert.equal(h.fight.tick, 14);
+  assert.equal(h.fight.boss.getInteractingMobile(), null, 'still not facing the player while stunned');
+  h.step(); // tick 15: the stun ends and the boss bites
+  assert.ok(faces.some(([tick, self]) => tick === 15 && self), 'facing player restored on the tick the stun ends');
+  assert.equal(h.fight.boss.hasFlag('combat:keep-facing'), false, 'the keep-facing hold is released at stun end');
+  assert.equal(h.fight.boss.getInteractingMobile(), h.p);
+  assert.deepEqual(animations.filter(([tick]) => tick === 15).map(([, id]) => id), [h.Common.ids.seqs.bite],
+    'no reset animation on the stun-end tick: the bite animation plays');
+});
+
+for (const end of ['rear', 'enrage']) test(`a stun broken by ${end} clears the stun idle`, t => {
+  const h = H.harness(t), poses = [];
+  t.mock.method(Math, 'random', () => 0);
+  h.fight.nextAttack = Infinity;
+  t.mock.method(h.fight.boss, 'setBaseAnimations', sequences => { poses.push(sequences); return h.fight.boss; });
+  h.fight.stun();
+  h.step();
+  assert.deepEqual(poses, [{ idle: 10294 }]);
+  if (end === 'rear') h.fight.afterDamage(1, true); else h.fight.enterEnrage();
+  assert.deepEqual(poses, [{ idle: 10294 }, null], end);
 });
 
 test('a rear punishment before the stun reaction ends cannot be overwritten by its queued idle', t => {
@@ -324,7 +365,8 @@ test('a rear punishment before the stun reaction ends cannot be overwritten by i
   h.fight.boss.setHitpoints(899);
   h.fight.afterDamage(1, true);
   h.step(3);
-  assert.equal(h.fight.boss.getAnimation().getId(), 10286);
+  // Wound hit 10282, then 10285 at +3 (rsprox 243: 360_start three ticks after the roar).
+  assert.equal(h.fight.boss.getAnimation().getId(), 10285);
   assert.equal(h.fight.special, 'lightning');
 });
 
@@ -345,15 +387,19 @@ test('enrage has a moving 5x5 aura, impact prayer piercing outside and no shadow
   h.move(centre);
   h.step(2);
   assert.equal(h.fight.hazards.inAura(), true);
+  // The enrage roar's own chip lands a tick after it (4 to 7: rsprox 243).
+  const afterRoar = h.p.getHitpoints();
+  assert.equal(afterRoar, 95, 'the entry roar chips 4 at this roll');
   h.prayer('magic');
   h.fight.orb('magic', 1);
   h.step();
-  assert.equal(h.p.getHitpoints(), 99);
+  assert.equal(h.p.getHitpoints(), afterRoar, 'the aura blocks it entirely');
   h.move([2089, 6365]);
   h.fight.orb('magic', 1);
   random = 0.999;
   h.step();
-  assert.equal(h.p.getHitpoints(), 67);
+  // Outside the aura the right prayer lets a share through: 32 x 1/4 = 8 (rsprox 243 chips 1 to 5).
+  assert.equal(h.p.getHitpoints(), afterRoar - 8);
   assert.equal(h.fight.perfect, false);
 });
 
@@ -401,6 +447,83 @@ test('departure cancels already queued damage and detaches hazard NPCs', t => {
   assert.equal(h.area.entities.includes(pathfinder), false);
 });
 
+test('a due lethal PendingHit suppresses the orb before the production NPC queue drains', t => {
+  const h = H.harness(t, false, 99, { productionTasks: true });
+  const boss = h.fight.boss;
+  boss.setMaxHitpoints(1000);
+  boss.setHitpoints(200);
+  h.fight.nextAttack = h.fight.tick + 1;
+  h.move([2089, 6371]);
+  const method = new (class extends h.core.CombatMethod { type() { return h.core.CombatType.RANGED; } })();
+  const lethal = new h.core.PendingHit(h.p, boss, method,
+    { delay: 0, damage: 200, rollAccuracy: false, experience: false, handleAfterHitEffects: false, bypassProtectionPrayer: true });
+  h.core.CombatFactory.addPendingHit(lethal);
+  const launches = [];
+  t.mock.method(h.fight, 'orb', (...args) => launches.push(args));
+  const graphics = [];
+  const projectile = h.Common.projectile;
+  t.mock.method(h.Common, 'projectile', (...args) => { graphics.push(args); return projectile(...args); });
+  h.step();
+  assert.equal(launches.length, 0, 'no new attack is authored while lethal damage is due');
+  assert.equal(graphics.length, 0, 'no launch graphic or projectile escapes');
+  assert.equal(boss.getHitpoints(), 0, 'the real NPC queue then drains the lethal hit');
+  assert.equal(h.fight.over, true);
+});
+
+test('a future nonlethal hit does not suppress the next orb', t => {
+  const h = H.harness(t, false, 99, { productionTasks: true });
+  const boss = h.fight.boss;
+  boss.setMaxHitpoints(1000);
+  boss.setHitpoints(200);
+  h.fight.nextAttack = h.fight.tick + 1;
+  h.move([2089, 6371]);
+  const method = new (class extends h.core.CombatMethod { type() { return h.core.CombatType.RANGED; } })();
+  const future = new h.core.PendingHit(h.p, boss, method,
+    { delay: 2, damage: 200, rollAccuracy: false, experience: false, handleAfterHitEffects: false, bypassProtectionPrayer: true });
+  h.core.CombatFactory.addPendingHit(future);
+  const launches = [];
+  t.mock.method(h.fight, 'orb', (...args) => launches.push(args));
+  h.step();
+  assert.equal(launches.length, 1);
+  assert.equal(boss.getHitpoints(), 200);
+});
+
+for (const terminal of ['death', 'stop']) test(`${terminal} rejects attacks in both directions and clears facing and targets`, t => {
+  const h = H.harness(t, false, 99, { productionTasks: true });
+  const boss = h.fight.boss;
+  h.step(); // spawn facing has been established
+  boss.getCombat().attack(h.p, true);
+  assert.ok(boss.getCombat().getTarget() === h.p);
+  h.core.CombatFactory.handleRetaliation(h.p, boss);
+  if (terminal === 'death') h.kill(); else h.fight.stop();
+  assert.equal(boss.getCombat().getTarget() === null, true, 'target cleared');
+  assert.equal(boss.getInteractingMobile() === null, true, 'interaction cleared');
+  assert.equal(boss.getPositionToFace() == null, true, 'tile facing cleared');
+  const outbound = { attacker: boss, target: h.p, allow: null };
+  const inbound = { attacker: h.p, target: boss, allow: null };
+  h.dispatch('onCanAttack', outbound);
+  h.dispatch('onCanAttack', inbound);
+  assert.equal(outbound.allow, false);
+  assert.equal(inbound.allow, false);
+  // The retaliation task queued above runs after the terminal transition.
+  h.step();
+  assert.equal(boss.getCombat().getTarget() === null, true, 'delayed target blocked');
+  assert.equal(boss.getInteractingMobile() === null, true, 'next-tick facing blocked');
+});
+
+test('the scripted boss does not schedule native retaliation when hit', t => {
+  const h = H.harness(t, false, 99, { productionTasks: true });
+  const boss = h.fight.boss;
+  assert.equal(boss.hasFlag('combat:no-retaliate'), true);
+  const method = new (class extends h.core.CombatMethod { type() { return h.core.CombatType.RANGED; } })();
+  const hit = new h.core.PendingHit(h.p, boss, method,
+    { delay: 0, damage: 1, rollAccuracy: false, experience: false, handleAfterHitEffects: false, bypassProtectionPrayer: true });
+  h.core.CombatFactory.addPendingHit(hit);
+  h.step();
+  assert.equal(boss.getCombat().getTarget() === null, true);
+  assert.equal(boss.getInteractingMobile() === h.p, true, 'ordinary encounter facing remains independent of retaliation');
+});
+
 test('real PendingHit traverses NPC manipulation, rear accuracy and applied-damage stun break', t => {
   const h = H.harness(t);
   h.fight.stun();
@@ -412,6 +535,7 @@ test('real PendingHit traverses NPC manipulation, rear accuracy and applied-dama
   assert.equal(h.fight.boss.getHitpoints(), 890);
   h.move([2090, 6371]); h.step();
   t.mock.method(h.core.DamageFormulas, 'sourceMaxHit', () => 40);
+  t.mock.method(Math, 'random', () => 0);
   const rear = new h.core.PendingHit(h.p, h.fight.boss, method, { damage: 0, experience: false, handleAfterHitEffects: false });
   assert.equal(rear.isAccurate(), true);
   h.core.CombatFactory.addPendingHit(rear);
@@ -419,4 +543,131 @@ test('real PendingHit traverses NPC manipulation, rear accuracy and applied-dama
   assert.equal(h.fight.boss.getHitpoints(), 864);
   assert.equal(h.fight.stunnedUntil, 0);
   assert.ok(h.fight.special);
+});
+
+/** Every main-game shot at the stunned boss, a line per stun, in tiles from its centre: [cast, ...[fired from, stood as it landed, hit the wound]]. */
+const STUN_SHOTS = [
+  [[-3,8], [[1,-5],[1,-5],true]],
+  [[-6,-3], [[5,1],[5,1],true]],
+  [[1,8], [[-2,-5],[-2,-5],true]],
+  [[1,8], [[-2,-5],[-2,-5],true]],
+  [[-3,-7], [[5,2],[5,2],false]],
+  [[3,5], [[-3,-6],[-3,-6],true]],
+  [[-4,6], [[2,-5],[2,-5],true]],
+  [[6,8], [[-5,-4],[-5,-4],true]],
+  [[-6,1], [[5,-3],[5,-3],true]],
+  [[-6,2], [[5,-2],[5,-2],true]],
+  [[6,0], [[-5,2],[-5,2],true]],
+  [[7,0], [[-6,0],[-6,0],true]],
+  [[6,1], [[-7,0],[-7,0],true]],
+  [[4,6], [[-4,-4],[-4,-4],true]],
+  [[-6,4], [[4,-4],[4,-4],true]],
+  [[7,-1], [[-5,2],[-5,4],true]],
+  [[-7,0], [[5,-2],[5,-2],true]],
+  [[-8,-1], [[5,-1],[5,-1],true]],
+  [[5,3], [[-6,-1],[-7,-2],true]],
+  [[-7,0], [[5,-2],[5,-2],true]],
+  [[-8,-1], [[5,-3],[5,-3],true]],
+  [[-7,-1], [[5,-3],[5,-3],true]],
+  [[2,5], [[-2,-7],[-2,-7],true]],
+  [[-8,-1], [[5,-4],[6,-2],true]],
+  [[7,-5], [[-4,5],[-4,5],true]],
+  [[-8,-2], [[5,-1],[6,-1],true]],
+  [[-7,-1], [[5,-3],[5,-3],true]],
+  [[4,-5], [[-5,-3],[-5,-1],false], [[-5,-1],[-5,1],true]],
+  [[-8,-2], [[2,-5],[3,-5],false], [[3,-5],[4,-5],true]],
+  [[-8,-2], [[3,-5],[4,-4],true]],
+  [[-6,-6], [[5,-3],[5,-1],false], [[5,-1],[5,1],true]],
+  [[6,-3], [[-2,-5],[-4,-5],false], [[-4,-5],[-5,-3],false], [[-5,-3],[-5,-1],false], [[-5,-1],[-5,1],true]],
+  [[-6,-5], [[5,-2],[6,-1],true]],
+  [[6,-4], [[0,5],[-1,5],true]],
+];
+/** A stun through the real order of a tick, cast from `cast`; `shoot` fires a real ranged hit of `damage`. */
+function stunnedFrom(t, cast, { delay = 1, damage = 40 } = {}) {
+  const h = H.harness(t, false, 99, { productionTasks: true });
+  const at = ([x, y]) => h.move([2081 + x, 6372 + y]);
+  t.mock.method(h.core.DamageFormulas, 'sourceMaxHit', () => 40);
+  t.mock.method(h.Common, 'biteCheck', () => false);
+  h.fight.nextAttack = Infinity;
+  at(cast);
+  h.step();
+  h.api.emitCustomEvent('magic:hit-effects', { attacker: h.p, target: h.fight.boss, spell: h.core.CombatSpells.SHADOW_RUSH.getSpell() });
+  const method = new (class extends h.core.CombatMethod { type() { return h.core.CombatType.RANGED; } })();
+  const shoot = () => h.core.CombatFactory.addPendingHit(new h.core.PendingHit(h.p, h.fight.boss, method, { damage, delay, rollAccuracy: false, experience: false, handleAfterHitEffects: false }));
+  const lost = () => h.fight.stats.hitpoints - h.fight.boss.getHitpoints();
+  return { h, at, shoot, lost };
+}
+
+test('a shot at the stunned boss hits the wound by where the stun was cast and the shot fired (40 of 40)', t => {
+  let shots = 0;
+  for (const [cast, ...fired] of STUN_SHOTS) {
+    const { h, at, shoot, lost } = stunnedFrom(t, cast);
+    h.step(2);
+    assert.equal(h.fight.stuns, 1);
+    for (const [from, landed, wound] of fired) {
+      const before = lost(), name = `cast ${cast}, fired ${from}, landed ${landed}`;
+      at(from); shoot(); at(landed);
+      h.step(2);
+      assert.equal(!!h.fight.special, wound, name);
+      assert.equal(lost() - before > 10, wound, name);
+      shots++;
+    }
+  }
+  assert.equal(shots, 40);
+});
+
+test("the back is opposite where the stun was cast, not where the player stands as it takes hold", t => {
+  const { h, at, shoot } = stunnedFrom(t, [-7, -1]);
+  at([-4, -5]);
+  h.step(2);
+  at([5, -3]); shoot(); h.step(2);
+  assert.ok(h.fight.special);
+});
+
+test('the boss does not wake while a shot at its wound is in the air', t => {
+  const { h, at, shoot, lost } = stunnedFrom(t, [6, 1], { delay: 2 });
+  h.step(2);
+  at([-7, 0]);
+  h.step(h.fight.stunnedUntil - h.fight.tick - 2); // fired 12 ticks after the message, landing at 15
+  const wake = h.fight.stunnedUntil, orbs = [];
+  t.mock.method(h.fight, 'orb', () => orbs.push(h.fight.tick));
+  shoot();
+  h.step(2);
+  assert.equal(h.fight.tick, wake);
+  assert.deepEqual([orbs.length, lost()], [0, 0]);
+  h.step();
+  assert.equal(lost() > 10, true);
+  assert.ok(h.fight.special, 'the wound still counts a tick after the stun');
+  assert.deepEqual(orbs, []);
+});
+
+test('a shot that misses the wound does not hold the boss asleep', t => {
+  const { h, at, shoot } = stunnedFrom(t, [6, 1], { delay: 2 });
+  h.step(2);
+  at([6, 1]);
+  h.step(h.fight.stunnedUntil - h.fight.tick - 2);
+  const wake = h.fight.stunnedUntil, orbs = [];
+  t.mock.method(h.fight, 'orb', () => orbs.push(h.fight.tick));
+  shoot(); h.step(3);
+  assert.equal(orbs[0], wake);
+});
+
+test('a shot fired before the stun takes hold lands in full during it', t => {
+  const { h, shoot, lost } = stunnedFrom(t, [-7, 0], { delay: 2 });
+  h.step();
+  shoot();
+  h.step(3);
+  assert.equal(h.fight.stunnedUntil > h.fight.tick, true);
+  assert.deepEqual([lost(), h.fight.special], [40, null]);
+});
+
+test('a ranged hit on the wound rolls from 65% of its maximum, and keeps a bolt effect above it', t => {
+  const h = H.harness(t), dealt = [];
+  t.mock.method(h.core.DamageFormulas, 'sourceMaxHit', () => 40);
+  t.mock.method(h.fight, 'aim', () => ({ stunned: true, rear: true }));
+  const land = rolled => { const hit = h.hit(rolled); h.dispatch('onNpcHitModify', { npc: h.fight.boss, hit }); return hit.getTotalDamage(); };
+  for (let i = 0; i < 2000; i++) dealt.push(land(0));
+  assert.deepEqual([Math.min(...dealt), Math.max(...dealt)], [26, 40]);
+  assert.ok(dealt.filter(damage => damage === 26).length < 60, 'low rolls are not raised to the minimum');
+  assert.equal(land(70), 70);
 });

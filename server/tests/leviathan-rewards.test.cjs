@@ -14,11 +14,11 @@ test('real normal rewards persist recorded world kills and best times once witho
   h.kill(); h.step(8);
   assert.equal(writes.length, 1);
   assert.ok(writes[0].kills > 0);
-  // rsprox 227 (286/286 kills): the duration runs to the kill message, after the six-tick death
-  // animation, so a kill on the first tick counts seven.
-  assert.equal(writes[0].bestTicks, 7);
+  // rsprox 227 (286/286 kills): the death animation plays on the lethal tick and the kill message
+  // and duration come six ticks after it, so a kill on the spawn tick counts six.
+  assert.equal(writes[0].bestTicks, 6);
   // rsprox 227/00100.txt:78155: "Fight duration: <col=ff0000>0:34.20</col> (new personal best)".
-  assert.ok(h.messages.includes("Fight duration: <col=ff0000>0:04.20</col> (new personal best)"), h.messages.join(" | "));
+  assert.ok(h.messages.includes("Fight duration: <col=ff0000>0:03.60</col> (new personal best)"), h.messages.join(" | "));
   h.dispatch('onNpcDeath', { npc: h.fight.boss, killer: h.p });
   assert.equal(writes.length, 1);
 });

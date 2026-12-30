@@ -51,6 +51,13 @@ test("the Village barrel draws the message and puts its barbarians on the player
   assert.equal(f.player.getInventory().getAmount(BEER_GLASS), 1);
 });
 
+test("the plugin loads in free worlds (the Long Hall is free-to-play)", async (t) => {
+  // The loader skips members-only plugins on free worlds; this plugin must
+  // carry no such flag or the whole interaction vanishes there.
+  const plugin = require("../plugins/areas/BarbarianBarrel.plugin.js");
+  assert.equal(plugin.members, undefined);
+});
+
 test("the Outpost barrel copy does nothing", async (t) => {
   said.length = 0;
   const { f } = await useOnBarrel(t, {

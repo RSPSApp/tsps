@@ -74,7 +74,6 @@ function createHallArea() {
 module.exports = {
   name: "BarbarianBarrel",
   description: "Using a beer glass on the longhall beer barrel offends the Barbarian Village barbarians.",
-  members: true,
   _test: { MESSAGE, OVERHEAD, OFFENCE_TICKS, offenceActive, aggressive: (player, npc) => isHallBarbarian(npc) && offenceActive(player) },
   register(pluginApi) {
     api = pluginApi;

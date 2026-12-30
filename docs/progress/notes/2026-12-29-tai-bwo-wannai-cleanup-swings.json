@@ -1,0 +1,43 @@
+{
+  "item": "Minigames/Tai Bwo Wannai Cleanup",
+  "note": "2026-12-29, branch fix/tai-bwo-wannai-cleanup-part2-rsprox-parity: Hack repeats every 10 ticks at Woodcutting 71 (rsprox.com eb4e408053f84799a9a0ba42c756d1dd t9165-9195) and 12 at 55 (7518ba2c9d134dc38dd784322449a64d t702-726). The result keeps its animation through depletion. Verified by server/tests/tai-bwo-wannai-cleanup.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-match-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7518ba2c9d134dc38dd784322449a64d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 621",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t702/714/726 dense results at 55, chips at 710/712 and 722/724, busy set 703 and cleared 705."
+            ]
+          },
+          {
+            "id": "rsprox.com:eb4e408053f84799a9a0ba42c756d1dd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 464",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t9159 first slash, chips 9161/9163, miss 9165, repeat slash 9168 and miss 9175. Success 9185, busy 9186 to 9188, depletion animation 9237 and message 9240."
+            ]
+          }
+        ],
+        "notes": "Light, Medium and Dense Jungle Wiki revisions 15203654, 15203655 and 15203652 give the level bands and exclude the first cycle tick from event rolls. Repeat slash precedes that tick. Same-bush reclicks preserve the deadline.",
+        "removeUncovered": [
+          "Medium jungle, other machetes, failed and interrupted cuts need broader normal-world coverage. Swing cadence, busy pulses, favour amounts and success probabilities remain unresolved."
+        ],
+        "uncovered": [
+          "Exact reclick sounds, immediate post-event cuts, other level bands, medium jungle, machete variants, favour modifiers and success probabilities need more normal-world evidence."
+        ]
+      }
+    ]
+  }
+}

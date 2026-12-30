@@ -1,0 +1,5 @@
+{
+  "item": "Account types & game modes/PvP worlds",
+  "note": "2026-12-30, fix/preset-equipment-validation: Loading a saved outfit checks which items can be worn together after the change. A weapon or jacket coming off no longer prevents loading compatible equipment. The defensive shield still requires the Warriors' Guild target. Presets are a local feature. Task statuses unchanged.",
+  "implementedIn": ["server/tests/preset-equipment-validation.test.cjs"]
+}

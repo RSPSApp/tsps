@@ -13,19 +13,20 @@ function isClawsWeapon(itemId) {
 }
 
 function refuseClawsWithCrabClaw(event) {
-  const { player, item } = event;
+  const { player, item, equipmentIds } = event;
   const itemId = item?.getId?.();
-  if (!itemId) return;
+  if (!itemId || (equipmentIds && equipmentIds[event.slot] !== itemId)) return;
+  const wornId = (slot) => equipmentIds?.[slot] ?? player.getEquipment().get(slot)?.getId?.();
   if (itemId === core.ItemIdentifiers.CRAB_CLAW) {
-    const wielded = player.getEquipment().get(core.Equipment.WEAPON_SLOT);
-    if (wielded && isClawsWeapon(wielded.getId?.())) {
+    const weapon = wornId(core.Equipment.WEAPON_SLOT);
+    if (weapon > 0 && isClawsWeapon(weapon)) {
       event.allow = false;
       player.sendMessage("You need to remove your claws first.");
     }
     return;
   }
   if (!isClawsWeapon(itemId)) return;
-  if (player.getEquipment().get(core.Equipment.HANDS_SLOT)?.getId?.() !== core.ItemIdentifiers.CRAB_CLAW) return;
+  if (wornId(core.Equipment.HANDS_SLOT) !== core.ItemIdentifiers.CRAB_CLAW) return;
   event.allow = false;
   player.sendMessage("You need to remove your claw first.");
 }

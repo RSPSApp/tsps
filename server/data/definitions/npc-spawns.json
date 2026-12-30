@@ -31252,5 +31252,8 @@
   {"level":1,"name":"Warped Terrorbird","x":1531,"y":4234,"id":12498},
   {"level":0,"name":"Rod Fishing spot","x":1447,"y":3331,"id":14528,"source":"rsprox:3127","wanderRadius":0},
   {"level":0,"name":"Rod Fishing spot","x":1450,"y":3330,"id":14528,"source":"rsprox:3127","wanderRadius":0},
-  {"level":0,"name":"Fishing spot","x":3032,"y":2994,"id":15066,"source":"rsprox.com:41540016","wanderRadius":0}
+  {"level":0,"name":"Fishing spot","x":3032,"y":2994,"id":15066,"source":"rsprox.com:41540016","wanderRadius":0},
+  {"level":0,"name":"Volf Olafson","x":2669,"y":3660,"id":16983,"wanderRadius":2},
+  {"level":0,"name":"Fremennik warrior","x":2632,"y":3704,"id":16773,"wanderRadius":0},
+  {"level":0,"name":"Fremennik warrior","x":2757,"y":3969,"id":16943,"wanderRadius":0}
 ]

@@ -29,6 +29,8 @@
     "lunar-isle": { "style": "galleon", "seq": "quest_lunar_set_sail_right", "ticks": 11, "to": [2130, 3899, 2] },
     "pirates-cove-bentley": { "style": "fade", "teleport": 3, "fadeIn": 6, "close": 9, "to": [2224, 3796, 2] },
     "limbo-pandemonium": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "to": [3069, 2987, 0] },
+    "graveyard-out": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "to": [2757, 3970, 0] },
+    "graveyard-back": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "to": [2632, 3703, 0] },
     "rowboat-vatrachos": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [1877, 2975, 0] },
     "rowboat-vatrachos-back": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [1773, 2961, 0] },
     "rowboat-anglers": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [2471, 2724, 0] },
@@ -190,9 +192,15 @@
     "uKHOcG": "fossil-barge-island",
     "B-Y2iJ": "fossil-barge-digsite",
     "vZONeo": "fossil-barge-digsite",
-    "vjxSGn": "limbo-pandemonium"
+    "vjxSGn": "limbo-pandemonium",
+    "dLCiV1": "graveyard-out",
+    "kt0JxV": "graveyard-back"
   },
   "talk": {
+    "Fremennik warrior": [
+      { "from": "graveyard_warband_boarding_npc", "variant": "standard-dialogue-at-rellekka" },
+      { "from": "graveyard_warband_boarding_npc_post", "variant": "standard-dialogue-at-the-graveyard" }
+    ],
     "Aranei scout": [
       { "from": "vampyrium_aranei_forest_guide_west", "gate": "araneiThanked", "variant": "talking-to-the-scout-in-sangvesti-subsequent-dialogue" },
       { "from": "vampyrium_aranei_forest_guide_west", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sangvesti-initial-dialogue" },

@@ -150,7 +150,19 @@ test("two continues at once start it once", async (t) => {
 test("Pagida never moves a later stage back, and still offers the prison", async (t) => {
   const { f, npc } = meet(t, "PAGIDA", PAGIDA, 5);
   const seen = await play(f, npc, [...PRISON_MENU, "No thanks."]);
-  assert.ok(seen.some(({ text }) => text.startsWith("Well the prison is abandoned")));
+  // Asked again (2cb95ba6 t921): inside the King Shayzien VII topic she warns instead of the lore talk.
+  assert.ok(seen.some(({ text }) => text.startsWith("I guess you're wanting me to teleport you to the prison again?")), seen.map(({ text }) => text).join(" | "));
+  assert.ok(!seen.some(({ text }) => text.startsWith("Well the prison is abandoned")));
+  assert.deepEqual(state(f), [5, 7]);
+});
+
+// 2cb95ba6 t909-941: greeting, both topics, then the warning only inside the King's question.
+test("Pagida, asked again, keeps the greeting and topics and warns inside the topic", async (t) => {
+  const { f, npc } = meet(t, "PAGIDA", PAGIDA, 5);
+  const seen = await play(f, npc, [...PRISON_MENU, "Yes please."]);
+  const texts = seen.map(({ text }) => text);
+  assert.equal(texts[0], "Hello there, what can I do for you?");
+  assert.ok(texts.includes("Very well, prepare yourself."), texts.join(" | "));
   assert.deepEqual(state(f), [5, 7]);
 });
 

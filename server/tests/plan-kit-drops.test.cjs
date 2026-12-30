@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/plan-kit-drops.test.cjs
 //
-// kitDrops: unless a plan turns it on, a player who kills one of its bots gets nothing of the kit the plan gave it, only what the bot
-// gathered itself. Real engine: every plugin loaded, bots logged in by a plan through the bots host, real Players and the real death
+// kitDrops defaults to normal player loot. Explicit opt-outs leave only what the bot gathered.
+// Real engine: every plugin loaded, bots logged in by a plan through the bots host, real Players and the real death
 // task from 0 hitpoints to the respawn.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -97,15 +97,15 @@ const KIT = {
   bank: [["Shark", 50]],
 };
 
-test("a player's kill of a plan's bot leaves nothing of its kit: worn, ammunition, food, potions, runes, coins or a broken item's coins", (t) => {
-  const bot = deployed(t, KIT);
+test("opting out leaves nothing of its kit: worn, ammunition, food, potions, runes, coins or a broken item's coins", (t) => {
+  const bot = deployed(t, KIT, { kitDrops: false });
   const killer = human(t);
   assert.deepEqual(die(t, bot, killer), {});
   assert.equal(killer.getInventory().getAmount(I.COINS), 0);
 });
 
-test("with kitDrops on, on the plan or the row, the same kill pays as a player's death does", (t) => {
-  for (const [plan, row] of [[{ kitDrops: true }, {}], [{ kitDrops: false }, { kitDrops: true }]]) {
+test("the default, a plan opt-in and a row overriding an opt-out all pay normal loot", (t) => {
+  for (const [plan, row] of [[{}, {}], [{ kitDrops: true }, {}], [{ kitDrops: false }, { kitDrops: true }]]) {
     const floor = die(t, deployed(t, KIT, plan, row), human(t));
     assert.equal(floor[I.ABYSSAL_WHIP], 1);
     assert.equal(floor[I.SHARK], 5);
@@ -113,8 +113,13 @@ test("with kitDrops on, on the plan or the row, the same kill pays as a player's
   }
 });
 
+test("a row can opt out even when its plan opts in", (t) => {
+  const bot = deployed(t, KIT, { kitDrops: true }, { kitDrops: false });
+  assert.deepEqual(die(t, bot, human(t)), {});
+});
+
 test("what the bot gathered itself drops, and a stack only by what is above the kit's", (t) => {
-  const bot = deployed(t, KIT);
+  const bot = deployed(t, KIT, { kitDrops: false });
   give(bot, I.COINS, 700);
   give(bot, I.SHARK, 2);
   give(bot, I.DRAGON_DAGGER);
@@ -125,7 +130,7 @@ test("what the bot gathered itself drops, and a stack only by what is above the 
 });
 
 test("a changed form is still the kit's: doses, wear, a broken item, half a pizza, notes, supplies taken from its bank", (t) => {
-  const bot = deployed(t, { ...KIT, inventory: [["Prayer potion(4)", 2], "Anchovy pizza"] });
+  const bot = deployed(t, { ...KIT, inventory: [["Prayer potion(4)", 2], "Anchovy pizza"] }, { kitDrops: false });
   const inventory = bot.getInventory();
   inventory.resetItems();
   bot.getEquipment().resetItems();
@@ -135,7 +140,7 @@ test("a changed form is still the kit's: doses, wear, a broken item, half a pizz
   give(bot, core.ItemDefinition.forId(I.SHARK).getNoteId(), 50);
   assert.deepEqual(die(t, bot, human(t)), {});
 
-  const drinker = deployed(t, { ...KIT, equipment: [], inventory: ["Prayer potion(4)"] });
+  const drinker = deployed(t, { ...KIT, equipment: [], inventory: ["Prayer potion(4)"] }, { kitDrops: false });
   give(drinker, I.PRAYER_POTION_4_);
   drinker.getInventory().deleteNumber(I.PRAYER_POTION_4_, 1);
   give(drinker, I.PRAYER_POTION_2_);
@@ -143,14 +148,14 @@ test("a changed form is still the kit's: doses, wear, a broken item, half a pizz
 });
 
 test("what a death keeps stays with the bot, Protect Item too, and its killer still gets nothing of the kit", (t) => {
-  const bot = deployed(t, KIT);
+  const bot = deployed(t, KIT, { kitDrops: false });
   bot.getPrayerActive()[PrayerHandler.PROTECT_ITEM] = true;
   assert.deepEqual(die(t, bot, human(t)), {});
   assert.equal(carries(bot, I.ABYSSAL_WHIP) + carries(bot, I.DHAROKS_HELM) + carries(bot, I.FIGHTER_TORSO), 1);
 });
 
 test("a killer who has logged out gets nothing of the kit either", (t) => {
-  const bot = deployed(t, KIT);
+  const bot = deployed(t, KIT, { kitDrops: false });
   const killer = human(t);
   give(bot, I.DRAGON_DAGGER);
   bot.getCombat().addDamage(killer, 99);
@@ -158,8 +163,8 @@ test("a killer who has logged out gets nothing of the kit either", (t) => {
   assert.deepEqual(die(t, bot, null), { [I.DRAGON_DAGGER]: 1 }, "the kill is still theirs");
 });
 
-test("a death nobody is credited with leaves no kit on the floor where there is no grave", (t) => {
-  const bot = deployed(t, KIT);
+test("a death without a killer or grave drops the kit by default and respects an opt-out", (t) => {
+  const bot = deployed(t, KIT, { kitDrops: false });
   const pvp = PM.emitCustomEvent;
   t.mock.method(PM, "emitCustomEvent", function (name, event) {
     pvp.call(this, name, event);
@@ -167,17 +172,20 @@ test("a death nobody is credited with leaves no kit on the floor where there is 
   });
   give(bot, I.DRAGON_DAGGER);
   assert.deepEqual(die(t, bot, null), { [I.DRAGON_DAGGER]: 1 });
+  const floor = die(t, deployed(t, KIT), null);
+  assert.equal(floor[I.ABYSSAL_WHIP], 1);
+  assert.equal(floor[I.SHARK], 5);
 });
 
 test("a bot's kill of a bot is as it was: the kit drops for it", (t) => {
   const killer = deployed(t, KIT);
-  const floor = die(t, deployed(t, KIT), killer);
+  const floor = die(t, deployed(t, KIT, { kitDrops: false }), killer);
   assert.equal(floor[I.ABYSSAL_WHIP], 1);
   assert.equal(floor[I.SHARK], 5);
 });
 
 test("the bot gets its kit back after the death (restore) and loses none of it to the next one", (t) => {
-  const bot = deployed(t, KIT, { onDeath: ["restore", "return"] });
+  const bot = deployed(t, KIT, { kitDrops: false, onDeath: ["restore", "return"] });
   for (let round = 0; round < 2; round++) {
     give(bot, I.SHARK, 1);
     assert.deepEqual(die(t, bot, human(t)), { [I.SHARK]: 1 }, `death ${round + 1}`);
@@ -189,20 +197,20 @@ test("the bot gets its kit back after the death (restore) and loses none of it t
 });
 
 test("what a plan hands out later (restock) is its kit too", (t) => {
-  const bot = deployed(t, KIT);
+  const bot = deployed(t, KIT, { kitDrops: false });
   give(bot, I.SHARK, 3);
   Control.actions.setup({ username: bot.getUsername(), setup: { inventory: [["Shark", 4], "Rune scimitar"] } });
   assert.deepEqual(die(t, bot, human(t)), { [I.SHARK]: 3 });
 });
 
 test("a saved bot account comes back knowing its kit from what it gathered", (t) => {
-  const first = deployed(t, KIT, {}, { persistent: true });
+  const first = deployed(t, KIT, { kitDrops: false }, { persistent: true });
   const name = first.getUsername();
   give(first, I.DRAGON_DAGGER);
   give(first, I.SHARK, 2);
   Host.remove(name);
   for (let i = 0; i < 50 && core.World.getPlayerByName(name); i++) tick();
-  const again = deployed(t, KIT, {}, { persistent: true });
+  const again = deployed(t, KIT, { kitDrops: false }, { persistent: true });
   assert.equal(again.getUsername(), name, "the same account");
   assert.equal(carries(again, I.SHARK), 7);
   assert.deepEqual(die(t, again, human(t)), { [I.DRAGON_DAGGER]: 1, [I.SHARK]: 2 });
@@ -220,13 +228,14 @@ test("a real player who runs a plan loses and keeps what any player does", (t) =
 });
 
 for (const [script, params, count] of [["pvp_fighter", {}, 12], ["boss_fighter", { boss: "king-black-dragon" }, 2]]) {
-  test(`${script} bots on their shipped setup leave a player nothing of it, and have it back after the death`, (t) => {
+  test(`${script} bots on their shipped setup drop kit for a player by default, and have it back after the death`, (t) => {
     for (let i = 0; i < count; i++) {
       const bot = deployed(t, undefined, {}, { script, params });
       const has = () => [...bot.getInventory().getItems(), ...bot.getEquipment().getItems()].map((item) => [item.getId(), item.getAmount()]);
       const loadout = has();
       assert.ok(loadout.filter(([id]) => id > 0).length > 5, "it has a kit");
-      assert.deepEqual(die(t, bot, human(t)), {});
+      const floor = die(t, bot, human(t));
+      assert.ok(loadout.some(([id]) => id > 0 && floor[id] > 0), "a carried or worn item dropped");
       tick(4);
       assert.deepEqual(has(), loadout);
     }
@@ -251,11 +260,11 @@ test("a world's own default plan that says nothing of kitDrops, or a deleted one
   assert.equal(Plans.botFlag("nobody", "kitDrops"), false);
 });
 
-test("the shipped plans: only Bounty Hunter's bots pay their kit", () => {
+test("the shipped plans: Bounty Hunter, PvP and boss fighters all drop their kit", () => {
   const row = (script) => ({ bots: ["x"], rowOf: new Map([["x", { script }]]), rows: [] });
-  for (const [script, drops] of [["bounty_hunter", true], ["pvp_fighter", false], ["boss_fighter", false]]) {
+  for (const script of ["bounty_hunter", "pvp_fighter", "boss_fighter"]) {
     Plans._state.deployed.set("shipped", row(script));
-    assert.equal(Plans.botFlag("x", "kitDrops"), drops, script);
+    assert.equal(Plans.botFlag("x", "kitDrops"), true, script);
   }
   Plans._state.deployed.delete("shipped");
 });

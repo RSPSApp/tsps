@@ -32,6 +32,8 @@ function gameframe(): { root: Node; byChild: Map<number, Node>; children: (uid: 
     add(19, 0, { rawWidth: 680, rawHeight: 0, heightMode: 1 });
     add(20, 19, { widthMode: 1, heightMode: 1, xPositionMode: 1 });
     add(22, 20, { rawWidth: 234, rawHeight: 207, xPositionMode: 2 });
+    // Script 7412: expanded bar, left edge, vertically centred with a 60px drop.
+    add(40, 20, { rawY: 60, rawWidth: 58, rawHeight: 242, yPositionMode: 1 });
     add(26, 20, { rawX: 60, rawY: 30, rawWidth: 118, rawHeight: 46, widthMode: 1, heightMode: 1 });
     add(27, 26, { rawY: 64, rawWidth: 512, rawHeight: 334, xPositionMode: 1, yPositionMode: 1 });
     add(49, 20, { rawWidth: 519, rawHeight: 165 });
@@ -65,6 +67,15 @@ test("portrait moves the mobile gameframe's panes and turns the tab columns into
         assert.deepEqual(rect(byChild.get(50)), [2, 1131 - 85 - 2, 280, 85], "tab stones bottom-left");
         assert.deepEqual(rect(byChild.get(22)), [2, 1131 - 85 - 207 - 4, 234, 207], "minimap above the stones");
         const hudTop = 1131 - 85 - 207 - 4;
+        const hotkeys = byChild.get(40)!;
+        assert.equal(hotkeys.x, 0, "hotkeys stay on the left edge");
+        assert.equal((hotkeys.y ?? 0) >= 165, true, "hotkeys sit below the chat");
+        assert.equal((hotkeys.y ?? 0) + (hotkeys.height ?? 0) <= hudTop, true, "hotkeys clear the minimap");
+        assert.equal(
+            hotkeys.y,
+            165 + ((hudTop - 165 - 242) >> 1),
+            "hotkeys centre in the band between the chat and the bottom HUD",
+        );
         assert.deepEqual(rect(byChild.get(26)), [0, 165, 523, hudTop - 165], "modal host between chat and HUD");
         assert.equal(byChild.get(27)?.x, (523 - 512) >> 1, "the bank centres in it");
 
@@ -90,12 +101,16 @@ test("portrait moves the mobile gameframe's panes and turns the tab columns into
         assert.equal(byChild.get(22)?.x, 523 - 234 - 2, "left-handed minimap on the right");
         assert.equal(byChild.get(50)?.x, 523 - 280 - 2, "left-handed tab rows on the right");
         assert.equal(byChild.get(111)?.x, 2, "left-handed inventory on the left");
+        assert.equal(byChild.get(40)?.x, 523 - 58, "left-handed hotkeys follow the minimap to the right");
+        assert.equal((byChild.get(40)?.y ?? 0) + 242 <= 1131 - 85 - 207 - 4, true, "left-handed hotkeys still clear the minimap");
         assert.deepEqual(rect(byChild.get(64)), [39, 0, 40, 40], "button order and icons are not mirrored");
 
         // Turning sideways restores columns and keeps them bottom-aligned.
         setMobilePortraitLayoutActive(false);
         layoutWidgets(root, 1055, 488, children);
         assert.deepEqual(rect(byChild.get(50)), [680 - 85, 488 - 280 - 2, 85, 280]);
+        assert.equal(byChild.get(40)?.x, 0, "landscape keeps the hotkeys on the left");
+        assert.equal(byChild.get(40)?.y, (((488 - 242) / 2) | 0) + 60, "landscape keeps the cache centre");
         assert.deepEqual(rect(byChild.get(63)), [0, 0, 40, 40]);
         assert.deepEqual(rect(byChild.get(64)), [0, 39, 40, 40]);
         assert.equal(byChild.get(110)?.spriteAngle, 0, "landscape keeps the native left/right arrows");
@@ -162,6 +177,30 @@ test("portrait mode never rotates the app, even with the chat keyboard open", ()
     // Without it (?portrait=0) the forced-landscape decisions are unchanged.
     assert.equal(getForcedLandscapeRotation(false, true, true), undefined);
     assert.equal(getForcedLandscapeRotation(true, false, true), true);
+});
+
+test("portrait hotkeys stay off the minimap on the shortest portrait gameframe", () => {
+    setWidgetLayoutAdjuster(adjustMobilePortraitWidget);
+    setMobilePortraitLayoutActive(true);
+    try {
+        const { root, byChild, children } = gameframe();
+        layoutWidgets(root, 523, 800, children);
+        const hudTop = 800 - 85 - 207 - 4;
+        const hotkeys = byChild.get(40)!;
+        // The cache centre on an 800px frame ends inside the minimap.
+        const cacheY = (((800 - 242) / 2) | 0) + 60;
+        assert.equal(cacheY + 242 > hudTop, true, "the unmoved cache bar overlaps the minimap");
+        assert.equal((hotkeys.y ?? 0) + (hotkeys.height ?? 0) <= hudTop, true, "portrait lifts the bar off the minimap");
+        assert.equal((hotkeys.y ?? 0) >= 165, true, "the lifted bar still clears the chat");
+        const tabs = byChild.get(50)!;
+        assert.equal((hotkeys.y ?? 0) + (hotkeys.height ?? 0) <= (tabs.y ?? 0), true, "hotkeys clear the tab stones");
+        const panel = byChild.get(111)!;
+        assert.equal((hotkeys.x ?? 0) + (hotkeys.width ?? 0) <= (panel.x ?? 0), true, "hotkeys clear the side panel");
+    } finally {
+        setPortraitLeftHanded(false);
+        setMobilePortraitLayoutActive(false);
+        setWidgetLayoutAdjuster(null);
+    }
 });
 
 test("on a short screen the modal covers the chat, never the bottom HUD", () => {

@@ -299,6 +299,63 @@ for (const [start, seconds, warnings, end, banks] of [
   });
 }
 
+const nextNpc = f => reply(f, 231);
+const nextCheck = f => reply(f, 229);
+const firstChoice = f => pick(f, 1);
+const secondChoice = f => pick(f, 2);
+for (const [name, steps, answer, minutes = 6, tick = true] of [
+  ["Check directly", [], check, 6, false],
+  ["Check after a covered tick", [], check],
+  ["offer hint", [], nextNpc],
+  ["take order", [nextNpc, nextNpc], firstChoice],
+  ["decline order", [nextNpc, nextNpc], secondChoice],
+  ["confirm refusal", [nextNpc, nextNpc, secondChoice, nextNpc], secondChoice, 7],
+  ["Check Continue", [check], nextCheck],
+  ["location hint", [check, nextCheck], firstChoice],
+]) {
+  test("covered deadline expires once on " + name, async t => {
+    const f = cook(t);
+    let now = 1800000014000;
+    t.mock.method(Date, "now", () => now);
+    offer(f);
+    for (const step of steps) await step(f);
+    now += minutes * 60000;
+    if (tick) Orders._test.tick();
+    assert.ok(session(f));
+    await answer(f);
+    assert.equal(Orders._test.isLocked(f.player, "easy"), false);
+    assert.equal(session(f), undefined);
+    assert.equal(inventory(f).getAmount(box()), 0);
+    assert.match(h.shown(f)?.text, /Your delivery is too late!/);
+    await reply(f, 229);
+    Orders._test.tick();
+    assert.equal(sender(f).getSubInterfaceAt(CHAT), undefined);
+    assert.equal(f.messages.filter(m => m.text.includes("Your delivery is too late!")).length, 1);
+    offer(f);
+    assert.equal(session(f)?.tier, "easy");
+  });
+}
+
+test("covered deadline prevents a capped reroll on the final Continue", async t => {
+  const f = cook(t);
+  let now = 1800000014000;
+  t.mock.method(Date, "now", () => now);
+  offer(f);
+  f.player.closeInterruptibleInterfaces();
+  f.player.setAttribute("gnome-restaurant:credits", 120);
+  await h.talk(f, f.junior);
+  await reply(f, 231);
+  await reply(f, 231);
+  await pick(f, 1);
+  await reply(f, 217);
+  await pick(f, 1);
+  now += 6 * 60000;
+  await reply(f, 217);
+  assert.equal(session(f), undefined);
+  assert.equal(inventory(f).getAmount(box()), 0);
+  assert.match(h.shown(f)?.text, /Your delivery is too late!/);
+});
+
 test("warning waits through order questions, survives called-off shutdown and ends on real logout", async t => {
   const f = cook(t);
   await question(f);

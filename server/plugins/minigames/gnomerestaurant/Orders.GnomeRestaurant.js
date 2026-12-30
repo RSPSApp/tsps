@@ -250,9 +250,20 @@ function questOwnsDialogue(event) {
   return selection != null;
 }
 
+// Order replies can arrive while the scheduled check is waiting for the chatbox.
+function currentOrder(player, order, now = Date.now()) {
+  if (sessionOf(player) !== order) return false;
+  if (now >= order.deadline) {
+    expire(player, order);
+    return false;
+  }
+  return true;
+}
+
 /** The three entry paths and their delayed callbacks share the same prerequisites. */
 function canOrder(player, retry) {
-  if (sessions.has(player) && !(retry && retry === sessionOf(player) && creditsOf(player) >= MAX_CREDITS)) { npcSays(player, ALREADY_LINE); return false; }
+  if (retry && !currentOrder(player, retry)) return false;
+  if (sessions.has(player) && !(retry && creditsOf(player) >= MAX_CREDITS)) { npcSays(player, ALREADY_LINE); return false; }
   if (cookingLevel(player) < MIN_COOKING) { npcSays(player, REFUSAL_LINE); return false; }
   if (!Tutorial.completed(player)) { npcSays(player, TRAINING_LINE); return false; }
   return true;
@@ -313,24 +324,32 @@ function offerOrder(player, tier, rng = Math.random, retry) {
     (order.npcName === "Meegle" && order.itemName === "Short green guy") ||
     (order.npcName === "Rometti" && order.itemName === "Toad batta");
   const face = order.npcName === "Rometti" ? HAPPY_THREE : HAPPY_TWO;
-  npcSays(player, `${order.npcName} wants a ${order.itemName.toLowerCase()}`, () =>
-    npcSays(player, order.hint, () => Talk.menu(player, TAKE_TITLE, [
-      [tier === TIER_EASY ? TAKE_EASY : TAKE_HARD, () => acceptOrder(player, order)],
-      [tier === TIER_EASY ? DECLINE_OPTION : DECLINE_HARD_OPTION, () => confirmDecline(player, order)],
-    ]), customers.has(order.npcName) ? face : undefined), recorded ? HAPPY : undefined);
+  npcSays(player, `${order.npcName} wants a ${order.itemName.toLowerCase()}`, () => {
+    if (!currentOrder(player, order)) return;
+    npcSays(player, order.hint, () => {
+      if (!currentOrder(player, order)) return;
+      Talk.menu(player, TAKE_TITLE, [
+        [tier === TIER_EASY ? TAKE_EASY : TAKE_HARD, () => acceptOrder(player, order)],
+        [tier === TIER_EASY ? DECLINE_OPTION : DECLINE_HARD_OPTION, () => confirmDecline(player, order)],
+      ]);
+    }, customers.has(order.npcName) ? face : undefined);
+  }, recorded ? HAPPY : undefined);
 }
 
 function confirmDecline(player, order) {
-  if (sessionOf(player) !== order) return;
+  if (!currentOrder(player, order)) return;
   const warning = order.tier === TIER_EASY
     ? "Are you sure you want to turn this order down, you'll have to wait 5 minutes before I can give you another easy order. I may have a hard one available for you though..."
     : "Are you sure you want to turn this order down, you'll have to wait 5 minutes for another hard order, although I may be able to give you an easy one.";
-  npcSays(player, warning, () => Talk.menu(player, REFUSE_TITLE, [
-    [TAKE_AFTER_WARNING, () => acceptOrder(player, order)],
-    [CONFIRM_REFUSAL, () => {
-      if (sessionOf(player) === order) declineOrder(player, order.tier);
-    }],
-  ]));
+  npcSays(player, warning, () => {
+    if (!currentOrder(player, order)) return;
+    Talk.menu(player, REFUSE_TITLE, [
+      [TAKE_AFTER_WARNING, () => acceptOrder(player, order)],
+      [CONFIRM_REFUSAL, () => {
+        if (currentOrder(player, order)) declineOrder(player, order.tier);
+      }],
+    ]);
+  });
 }
 
 function assign(player, order, retry) {
@@ -367,7 +386,7 @@ function clearOrder(player) {
 }
 
 function acceptOrder(player, order) {
-  if (sessionOf(player) !== order) return;
+  if (!currentOrder(player, order)) return;
   npcSays(player, order.tier === TIER_HARD ? START_HARD_LINE : START_LINE);
 }
 
@@ -395,13 +414,19 @@ function checkBox({ player }) {
     player.sendMessage("You are not currently playing the game, so you don't need this box!");
     return;
   }
-  const minutes = Math.max(1, minutesLeft(session, Date.now()));
+  const now = Date.now();
+  if (!currentOrder(player, session, now)) return;
+  const minutes = Math.max(1, minutesLeft(session, now));
   const text = `Your current customer is: ${session.npcName} <br> Your current order is: a ${session.itemName.toLowerCase()} <br> You have about ${minutes} minute${minutes === 1 ? "" : "s"} to make your delivery.`;
-  Talk.line(player, new core.StatementDialogue(0, text), () =>
+  Talk.line(player, new core.StatementDialogue(0, text), () => {
+    if (!currentOrder(player, session)) return;
     Talk.menu(player, "Do you want details of where to find your customer?", [
-      ["Yes.", () => Talk.line(player, new core.StatementDialogue(0, session.hint))],
-      ["No.", () => {}],
-    ]), { keepWalk: true });
+      ["Yes.", () => {
+        if (currentOrder(player, session)) Talk.line(player, new core.StatementDialogue(0, session.hint));
+      }],
+      ["No.", () => currentOrder(player, session)],
+    ]);
+  }, { keepWalk: true });
 }
 
 /** player -> the order a used token has pending. */

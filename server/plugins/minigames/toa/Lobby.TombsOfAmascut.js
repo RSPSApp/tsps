@@ -1006,7 +1006,7 @@ function sendPresetsOnLogin({ player }) {
 }
 
 module.exports = Object.assign(registerTombsLobby, {
-  OBELISK, OVERVIEW, MANAGEMENT, OVERVIEW_BUTTONS_UID, OVERVIEW_PARTY_LIST_UID, MANAGEMENT_BUTTONS_UID,
+  OBELISK, OVERVIEW, MANAGEMENT, OVERVIEW_BUTTONS_UID, OVERVIEW_PARTY_LIST_UID, MANAGEMENT_BUTTONS_UID, clickManagementButton,
 });
 
 function registerTombsLobby(api) {

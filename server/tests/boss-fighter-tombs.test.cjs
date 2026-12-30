@@ -1,7 +1,8 @@
 // The Tombs of Amascut as the boss fighter plays them: how it works out each puzzle, held against the rooms' own code.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { boot } = require("./helpers/scenario.cjs");
+const { boot, scenario } = require("./helpers/scenario.cjs");
+const { bossScenario } = require("./helpers/seeded-fights.cjs");
 const Akkha = require("../plugins/bots/bot-scripts/boss-fighter/tombs/Akkha.BotScripts");
 const Apmeken = require("../plugins/bots/bot-scripts/boss-fighter/tombs/Apmeken.BotScripts");
 const BaBa = require("../plugins/bots/bot-scripts/boss-fighter/tombs/BaBa.BotScripts");
@@ -14,7 +15,6 @@ let HetContent;
 
 test.before(async () => {
   core = await boot();
-  require("../plugins/minigames/toa/Shared.TombsOfAmascut").bind({ core, emitCustomEvent() {} });
   HetContent = require("../plugins/minigames/toa/Het.TombsOfAmascut");
   rooms = require("../plugins/minigames/toa/Facts.TombsOfAmascut").bossFight(core).tombs.rooms;
 });
@@ -90,4 +90,102 @@ test("a fault in Apmeken's room is known by what the seer is shown or says, unti
   const mine = Apmeken.trouble(stage(41));
   assert.deepEqual([mine.kind, mine.mine, mine.seer.name], [hazards[1].kind, true, "One"]);
   assert.equal(Apmeken.trouble(stage(40 + judged)), null, "it has been judged");
+});
+
+const BOARD = [3358, 9117];
+const fighter = (party) => ({ boss: "tombs-of-amascut", skill: "expert", kills: 1, party });
+const content = (...files) => files.map((file) => require(`../plugins/minigames/toa/${file}.TombsOfAmascut`));
+/** Some invocations on this board of them, so that its raid level is no longer 0. */
+function harder(settings) {
+  const [{ KEYS }] = content("Invocations");
+  for (const key of KEYS) if (settings.raidLevel === 0) settings.toggle(key);
+  assert.ok(settings.raidLevel > 0);
+}
+
+test("it applies to a party without invocations, past one with some on the same board", async (t) => {
+  const [Parties] = content("Parties");
+  const parties = [];
+  for (const invoked of [true, false, true]) {
+    const party = Parties.createParty((await scenario(t, { at: BOARD })).player);
+    if (invoked) harder(party.settings);
+    parties.push(party);
+  }
+  const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });
+  await bot.runScript("boss_fighter", fighter(3), { maxTicks: 80, until: () => !!Parties.stateOf(bot.player).applied });
+  assert.equal(parties.indexOf(Parties.stateOf(bot.player).applied), 1);
+});
+
+test("a party it makes itself has none, whatever its leader played last", async (t) => {
+  const [Parties] = content("Parties");
+  const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });
+  for (let n = 0; n < 2; n++) await scenario(t, { at: BOARD });
+  harder(Parties.settingsOf(bot.player));
+  const levels = [];
+  await bot.runScript("boss_fighter", fighter(3), { maxTicks: 200, until: () => { levels.push(Parties.stateOf(bot.player).current?.settings.raidLevel); return levels.at(-1) === 0; } });
+  assert.ok(levels.some((level) => level > 0), "it began with its leader's");
+  assert.equal(levels.at(-1), 0);
+});
+
+test("a member goes in after its leader only when the raid is still without invocations", async (t) => {
+  const [Parties, Raid, Lobby, Shared] = content("Parties", "RaidState", "Lobby", "Shared");
+  const inside = ({ player }) => { const at = player.getLocation(), { minX, maxX, minY, maxY } = Shared.TOMBS_REGION; return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY; };
+  for (const invoked of [false, true]) {
+    const [leader, other] = [await scenario(t, { at: BOARD }), await scenario(t, { at: BOARD })];
+    const party = Parties.createParty(leader.player);
+    party.addPlayer(other.player);
+    const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });
+    const press = (slot) => Lobby.clickManagementButton({ player: leader.player, slot });
+    Parties.stateOf(leader.player).viewing = party;
+    let raid = null;
+    let ticks = 0;
+    const run = await bot.runScript("boss_fighter", fighter(3), { maxTicks: 200, until: () => {
+      if (party.applicants.includes(bot.player)) press(Lobby.MANAGEMENT.ACCEPT_FIRST);
+      if (party.players.includes(bot.player)) ticks += 1;
+      if (ticks === 10 && invoked) press(Lobby.MANAGEMENT.INVOCATION_FIRST);
+      if (ticks === 20) {
+        assert.equal(inside(bot), false, "nobody goes ahead of the leader");
+        raid = Raid.begin(leader.player);
+        raid.enterRoom(leader.player, "MAIN_HALL", { leaderOnly: true });
+      }
+      return inside(bot);
+    } });
+    assert.ok(raid, "the party was whole");
+    assert.equal(party.settings.raidLevel > 0, invoked);
+    const wentIn = inside(bot);
+    raid.dispose?.();
+    for (const s of [leader, other, bot]) s.leaveWorld();
+    assert.equal(wentIn, !invoked);
+    if (!wentIn) assert.deepEqual([run.status, run.logs.some((line) => line.includes("another mode"))], ["finished", true], run.why);
+  }
+});
+
+/** A raider in the burial chamber with this in their chest, `full` when neither bank nor bag takes any. */
+async function inVault(t, { full }) {
+  const [Raid, Parties, Loot, Shared] = content("RaidState", "Parties", "Loot", "Shared");
+  const s = await bossScenario(t, { at: BOARD, params: fighter(1) });
+  const bag = s.player.getInventory();
+  if (full) while (bag.getFreeSlots() > 0) bag.addItem(new core.Item(385, 1));
+  s.sdk.client.read.tick();
+  Parties.createParty(s.player);
+  const raid = Raid.begin(s.player);
+  raid.enterRoom(s.player, "MAIN_HALL", { leaderOnly: true });
+  await s.ticks(8);
+  Loot.setLoot(s.player, [{ id: 560, amount: 500 }]);
+  raid.chestSlots = new Map([[s.player, 0]]);
+  raid.enterRoom(s.player, "REWARD");
+  await s.ticks(8);
+  if (full) t.mock.method(core.Bank, "takesDeliveries", () => false);
+  const run = await s.runScript("boss_fighter", fighter(1), { maxTicks: 200 });
+  return { run, left: Loot.lootOf(s.player).map(({ id, amount }) => ({ id, amount })), inside: Shared.inTombs(s.player.getLocation()), counted: run.logs.some((line) => line.startsWith("Kill 1:")) };
+}
+
+test("the raid counts, and is left, once the chest in the burial chamber is empty", async (t) => {
+  const { run, ...after } = await inVault(t, { full: false });
+  assert.deepEqual({ status: run.status, ...after }, { status: "finished", left: [], inside: false, counted: true }, `${run.why} ${run.error} ${run.logs.join("|")}`);
+});
+
+test("rewards neither the bank nor the bag takes keep the player there, and nothing is counted", async (t) => {
+  const { run, ...after } = await inVault(t, { full: true });
+  assert.match(String(run.error), /still in the chest/, `${run.why} ${run.logs.join("|")}`);
+  assert.deepEqual(after, { left: [{ id: 560, amount: 500 }], inside: true, counted: false });
 });

@@ -5,7 +5,7 @@
 // waits by the doors when it has nothing left to drink. Between rounds it empties the reward cart into the bank. Where things are and
 // what the HUD's numbers mean is `sdk.data`'s (bossFight("Wintertodt")).
 
-const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward } = require("./Rounds.BotScripts");
+const { IDLE_TICKS, NO_JOB, SCENE, apart, inBox, nearest, canUse, due, takeWay, emptyReward, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Wintertodt";
 /** Drinks below this share of its warmth, and with nothing to drink goes to stand by the doors below the other. */
@@ -206,7 +206,7 @@ function turn(ctx, facts) {
   }
   const warmth = read.getVarbit(cold.varbits.warmth) / cold.warmth.full;
   // What comes every few ticks whatever it does, not the shrapnel or the ice it can step away from.
-  if (!resting && /seeps into your bones/.test(read.getChat({ limit: 1 })[0]?.text ?? "")) state.worstHit = Math.max(state.worstHit, Math.min(state.warmth - warmth, MOST_COLD));
+  if (!resting && /seeps into your bones/.test(told(sdk, 1)[0]?.text ?? "")) state.worstHit = Math.max(state.worstHit, Math.min(state.warmth - warmth, MOST_COLD));
   state.warmth = warmth;
   const seen = {
     bag, hud, brazier: cold.hud.brazier, warmth,
@@ -256,7 +256,7 @@ function standBy(sdk, { brazierTiles: size }, { brazier }, me) {
 
 /** The lines the game ends a round with, for this player: counted once each. */
 function countRounds({ sdk, state, log }) {
-  for (const line of sdk.client.read.getChat({ limit: 30 })) {
+  for (const line of told(sdk, 30)) {
     if (line.serial <= state.heard) continue;
     state.heard = line.serial;
     if (/subdued Wintertodt count is|did not earn enough points/.test(line.text)) {
@@ -287,7 +287,7 @@ const wintertodt = {
     collectAt: { type: "number", label: "Empty the cart once so many rewards are owed", default: 10, min: 1, max: 100 },
   },
   onStart({ sdk, state }) {
-    const heard = sdk.client.read.getChat({ limit: 1 })[0]?.serial ?? -1;
+    const heard = told(sdk, 1)[0]?.serial ?? -1;
     Object.assign(state, { rounds: 0, heard, corner: null, phase: "chop", cold: false, worstHit: 0, warmth: 0, feeding: false, ...NO_JOB });
     state.facts = sdk.data.server.bossFight(ACTIVITY);
     const [x, y] = [0, 1].map((axis) => Math.round(state.facts.cold.safe.reduce((sum, corner) => sum + corner[axis], 0) / state.facts.cold.safe.length));

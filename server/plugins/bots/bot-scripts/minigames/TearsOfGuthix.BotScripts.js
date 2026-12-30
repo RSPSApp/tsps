@@ -4,7 +4,7 @@
 // next blue stream the moment its own moves on, to the one that will run longest, and drinks. A visit is once a week: it stops there.
 // Where things are and what the streams look like is `sdk.data`'s (bossFight("Tears of Guthix")).
 
-const { apart, inBox, SCENE } = require("./Rounds.BotScripts");
+const { apart, inBox, SCENE, told } = require("./Rounds.BotScripts");
 
 const ACTIVITY = "Tears of Guthix";
 const TRIES = 5;
@@ -98,16 +98,16 @@ const tearsOfGuthix = {
         const { x, y, z } = entrance.tile;
         const walked = await actions.walkTo(x, y, 2, { z });
         if (!walked.success) throw new Error(`Could not reach Juna: ${walked.message}`);
-        const heard = read.getChat({ limit: 1 })[0]?.serial ?? -1;
+        const heard = told(sdk, 1)[0]?.serial ?? -1;
         const juna = read.findNearbyLoc(/juna/i, { option: entrance.option });
         if (juna) write.interactLoc(juna.x, juna.y, juna.id, entrance.option);
         for (let waited = 0; waited < ENTER_TICKS; waited++) {
           await actions.waitForTicks(1);
           if (inBox(read.getPlayer(), cave) && read.getVarbit(varbits.countdown) > 0) return undefined;
           const dialog = read.getDialog();
-          const told = [dialog?.text ?? "", ...read.getChat({ limit: 5 }).filter(({ serial }) => serial > heard).map(({ text }) => text)];
+          const answers = [dialog?.text ?? "", ...told(sdk, 5).filter(({ serial }) => serial > heard).map(({ text }) => text)];
           if (dialog) write.continueDialog();
-          if (told.some((text) => refusals.some((refusal) => text.includes(refusal)))) {
+          if (answers.some((text) => refusals.some((refusal) => text.includes(refusal)))) {
             await actions.dismissBlockingUI();
             log("Juna wants to wait for new stories");
             return "stop";

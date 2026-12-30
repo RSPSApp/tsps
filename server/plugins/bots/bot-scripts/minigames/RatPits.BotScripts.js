@@ -4,7 +4,7 @@
 // challenges whoever else is there, offers its bet and follows the other's as far as it cares to, and watches the cats. Where the pit and its screens
 // are, and which cats may fight there, is `sdk.data`'s (bossFight("Rat Pits")).
 
-const { inBox, nearest, talk } = require("./Rounds.BotScripts");
+const { inBox, nearest, talk, told } = require("./Rounds.BotScripts");
 const { randomInt } = require("./Minigame.BotScripts");
 
 const ACTIVITY = "Rat Pits";
@@ -76,7 +76,7 @@ const ratPits = {
         const bet = state.agreed;
         Object.assign(state, { agreed: null, bettingSince: null });
         const said = () => read.getDialog()?.text ?? "";
-        const drawn = () => read.getChat({ limit: 20 }).some((line) => line.tick >= since && line.text === results.draw);
+        const drawn = () => told(sdk, 20).some((line) => line.tick >= since && line.text === results.draw);
         const over = () => said().startsWith(results.won) || said().startsWith(results.lost) || drawn();
         if (!(await until(sdk, over, match.ticks + ANSWER_TICKS))) return void log("The match was called off");
         const won = said().startsWith(results.won);

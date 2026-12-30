@@ -1,0 +1,127 @@
+{
+  "item": "Quests/Garden of Tranquillity",
+  "note": "2026-12-29, branch review/garden-of-tranquillity-part2-r2: A first pass now reaches stage 30 before the verdict and stage 40 at ring activation. The journal describes taking the test. Only a live pass can enchant the ring. The Wiki describes spare rings disappearing. Removing extra inactive rings at activation, interruption handling and journal wording are inferred. rsprox.com:d2b57356b1204747934680bfd36a40b1 t916-967, rsprox.com:7c14bf15a5ec4c39bda004c1607d6323 t800-850. Checked in server/tests/garden-of-tranquillity-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GardenOfTranquillity.Quest.js",
+    "server/plugins/quests/garden/Quiz.GardenOfTranquillity.js",
+    "server/plugins/quests/garden/Talk.GardenOfTranquillity.js",
+    "server/tests/garden-of-tranquillity-capture.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d2b57356b1204747934680bfd36a40b1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t916-953 seven questions on 133, stage 10 to 30 and head 555 at t953, heads 592/568 at t961/963, stage 40 and worn ring 6465 in box 193 at t967."
+            ]
+          },
+          {
+            "id": "rsprox.com:7c14bf15a5ec4c39bda004c1607d6323",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 325",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t800-837 seven questions on 133, stage 10 to 30 and head 555 at t837, heads 592/568 at t845/847, stage 40 and worn ring 6465 in box 193 at t850."
+            ]
+          }
+        ],
+        "notes": "Both first passes reach 30 on answer seven and 40 at the ring box.",
+        "uncovered": [
+          "Old stage 30 saves can retake the test. The journal wording and recovery after interruption are local choices."
+        ]
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d2b57356b1204747934680bfd36a40b1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t916-953 seven questions on 133, stage 10 to 30 and head 555 at t953, heads 592/568 at t961/963, stage 40 and worn ring 6465 in box 193 at t967."
+            ]
+          },
+          {
+            "id": "rsprox.com:7c14bf15a5ec4c39bda004c1607d6323",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 325",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t800-837 seven questions on 133, stage 10 to 30 and head 555 at t837, heads 592/568 at t845/847, stage 40 and worn ring 6465 in box 193 at t850."
+            ]
+          }
+        ],
+        "notes": "The seven questions, player verdict, two replies and worn-ring box follow both captures. The conversation owns each question and the verdict.",
+        "uncovered": [
+          "No live interruption or failed attempt checked in these windows. Later conversations and the finale remain open. Shared dialogue scripts, wrapping and exact timing remain partially checked."
+        ],
+        "removeUncovered": [
+          "No public recording checked here demonstrates an interruption. Later conversations, the quiz and the finale need separate checks."
+        ]
+      },
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d2b57356b1204747934680bfd36a40b1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t916-953 seven questions on 133, stage 10 to 30 and head 555 at t953, heads 592/568 at t961/963, stage 40 and worn ring 6465 in box 193 at t967."
+            ]
+          },
+          {
+            "id": "rsprox.com:7c14bf15a5ec4c39bda004c1607d6323",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 325",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t800-837 seven questions on 133, stage 10 to 30 and head 555 at t837, heads 592/568 at t845/847, stage 40 and worn ring 6465 in box 193 at t850."
+            ]
+          },
+          {
+            "id": "rsprox.com:cb49e38e67da4cf9895ab29063b09a3d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t18095-18102, stage 30 to 40 at t18099, inventory 93 slot 25 becomes 6465 and box 193 opens without sound 200."
+            ]
+          }
+        ],
+        "notes": "Worlds 550 and 325 replace the worn ring in slot 12. World 330 shows held activation without sound 200. The older private capture reports area sound 200 at tick 579. Its trigger is unknown, so activation no longer sends it unconditionally. The Garden of Tranquillity Wiki describes extra rings disappearing.",
+        "uncovered": [
+          "No live spare-ring, charge or bank example in these windows. Cleanup of inactive copies at the box is inferred. Gardeners, statues and other objectives remain outside this check."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

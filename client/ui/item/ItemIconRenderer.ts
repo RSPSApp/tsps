@@ -17,7 +17,6 @@ import { SpritePixels } from "../../rs/sprite/SpritePixels";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
 import { HSL_RGB_MAP, getPaletteBrightness, getPaletteRevision } from "../../rs/util/ColorUtil";
 import { FONT_PLAIN_11 } from "../fonts";
-import { mark as markItem } from "../../content/ItemMarks";
 
 type FaceVisibilityPredicate = (model: Model, faceIndex: number) => boolean;
 
@@ -341,7 +340,6 @@ export class ItemIconRenderer {
             this.blitTransBgAt(spr.pixels, overlayPixels, sw);
         }
 
-        markItem(obj, spr, sw, sh);
         const entry = { pixels: spr.pixels, isStackable } as {
             pixels: Int32Array;
             isStackable: boolean;

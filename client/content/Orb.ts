@@ -31,7 +31,7 @@ class Orb {
     private drawn: Area | undefined;
 
     constructor(readonly row: OrbRow, private readonly index: number) {
-        this.widgetOverlay.movable = { name: `PluginOrb${index || ""}`, position: OverlayPosition.BELOW_MINIMAP, place: () => this.beside() };
+        this.widgetOverlay.movable = { name: `PluginOrb:${row.name}`, position: OverlayPosition.BELOW_MINIMAP, place: () => this.beside() };
     }
 
     private level = (): Level | undefined => client()?.skillsMap?.get(this.row.skill);

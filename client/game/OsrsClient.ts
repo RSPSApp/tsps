@@ -1750,6 +1750,12 @@ export class OsrsClient {
         return ((root << 16) | (mapped & 0xffff)) | 0;
     }
 
+    /** The server addresses the fourteen side tabs using the standard layout. */
+    sideTabGroup(slot: number): number | undefined {
+        const uid = this.mapGameframeTargetUid((STANDARD_GAMEFRAME_ROOT << 16) | (76 + slot));
+        return this.widgetManager?.interfaceParents.get(uid)?.group;
+    }
+
     /** True while the server has a sub-interface mounted at this standard (161) target. */
     public hasServerSubInterface(standardTargetUid: number): boolean {
         return this.serverSubInterfaces.has(standardTargetUid | 0);

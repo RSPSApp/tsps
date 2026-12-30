@@ -1,5 +1,4 @@
-// What installed plugins add to the client, as data: the server sends rows (server/plugins/world/ClientContent.plugin.js) and the files in this
-// folder have the code for each kind. A plugin never brings code to the browser. This file loads nothing else, so everything can ask it.
+import { check } from "../../server/plugins/world/ClientContentRows.js";
 
 /** A skill next to the game's own, in the skills tab. */
 export type SkillRow = {
@@ -9,7 +8,7 @@ export type SkillRow = {
     name: string;
     /** The sprite in the skills tab, 25 by 25. */
     icon: number;
-    /** What a click on it says to the server, such as "::familiar guide". */
+    /** What a click on it says to the server, such as "::frostcraft guide". */
     guide?: string;
 };
 
@@ -37,13 +36,10 @@ export type OrbRow = {
     options: [option: string, says: string][];
 };
 
-/** Interfaces that get a side tab of their own while they are open there: in the corner, with this sprite as its picture. */
-export type SideTabRow = { kind: "sideTab"; groups: number[]; icon: number };
+/** The standard side-tab slot whose icon changes while a listed interface is mounted. */
+export type SideTabRow = { kind: "sideTab"; slot: number; groups: number[]; icon: number };
 
-/** A number on the picture of each item whose name has this pattern (a regular expression): its first group. */
-export type ItemMarkRow = { kind: "itemMark"; pattern: string };
-
-export type ContentRow = SkillRow | CombatSkillRow | QuestRow | OrbRow | SideTabRow | ItemMarkRow;
+export type ContentRow = SkillRow | CombatSkillRow | QuestRow | OrbRow | SideTabRow;
 type Kind = ContentRow["kind"];
 
 const rows = new Map<Kind, ContentRow[]>();
@@ -63,7 +59,8 @@ export function clearPluginContent(): void {
 export function loadPluginContent(added: readonly unknown[]): void {
     for (const row of added as ({ kind: "reset" } | ContentRow)[]) {
         if (row?.kind === "reset") { clearPluginContent(); continue; }
-        if (typeof row?.kind !== "string") continue;
+        if (check(row)) continue;
+        if (row.kind === "orb" && rowsOf("orb").some(orb => orb.name === row.name)) continue;
         rows.set(row.kind, [...rows.get(row.kind) ?? [], row]);
         revision++;
     }

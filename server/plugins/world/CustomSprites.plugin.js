@@ -16,7 +16,7 @@ const WELCOME_BANNER_SPRITE = 30000;
 let getWorldClientProfile;
 let requiredClientPlugins = [];
 
-function pluginsLoaded({ files }) {
+function pluginsLoaded({ files = [] } = {}) {
   requiredClientPlugins = clientRequirements(files);
 }
 

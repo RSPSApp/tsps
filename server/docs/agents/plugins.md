@@ -282,10 +282,9 @@ api.onCustomEvent("slayer:assignment", (request) => {
 
 ## What installed plugins build on
 
-A plugin from a ZIP can't `require` files of the server. What it may use of the world's own plugins is in
-`content:services`, and what it adds to the client are rows in `client-content:collect`. The table is in
-[custom-content.md](../../../docs/custom-content.md#skills-quests-and-other-content). Look there first: extend a kind or a
-service that exists before you add an event for one plugin.
+A ZIP plugin uses `api.core` for core classes and named events for other plugins. Expose only the
+operations callers need. Use `cache:collect` and `cache:ready` for namespaced resources, and
+`client-content:collect` for supported UI rows. See [custom content](../../../docs/custom-content.md#skills-quests-and-other-content).
 
 ## Turning plugins on and off
 

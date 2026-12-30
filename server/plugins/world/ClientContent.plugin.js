@@ -8,23 +8,8 @@
 const { listedQuests } = require("../quests/QuestList.QuestRuntime");
 
 const DATASET = "pluginContent";
-/** The fields that a row of each kind must have. */
-const KINDS = {
-  skill: ["clientId", "name", "icon"],
-  combatSkill: ["clientId"],
-  quest: ["rowId", "id", "name", "endState", "varp"],
-  orb: ["name", "skill", "ball", "empty", "icon", "press", "target", "options"],
-  sideTab: ["groups", "icon"],
-  itemMark: ["pattern"],
-};
+const { check } = require("./ClientContentRows");
 let rows = [];
-
-function check(row) {
-  const needed = KINDS[row?.kind];
-  if (!needed) return `unknown kind ${JSON.stringify(row?.kind)}, expected one of ${Object.keys(KINDS).join(", ")}`;
-  const missing = needed.filter((field) => row[field] === undefined);
-  return missing.length ? `a row of the kind ${row.kind} needs ${missing.join(", ")}` : null;
-}
 
 /** The skills and quests of plugins, from where they are registered: nobody has to say them twice. */
 function ownRows({ Skill, CacheDefinitions }) {
@@ -41,10 +26,15 @@ function ownRows({ Skill, CacheDefinitions }) {
 function collect(api) {
   const request = { rows: ownRows(api.core) };
   api.emitCustomEvent("client-content:collect", request);
+  const orbs = new Set();
   rows = request.rows.filter((row) => {
     let problem = check(row);
     // The encoder throws when a packet is too long.
     if (!problem) try { api.core.encodeContentData("server", [{ key: DATASET, rows: [row] }]); } catch (error) { problem = error.message; }
+    if (!problem && row.kind === "orb") {
+      if (orbs.has(row.name)) problem = `duplicate orb ${row.name}`;
+      else orbs.add(row.name);
+    }
     if (problem) console.error(`[client-content] row left out: ${problem}`);
     return !problem;
   });
@@ -64,5 +54,4 @@ module.exports = {
     api.onServerStartup(collect.bind(null, api));
     api.onPlayerLogin(send);
   },
-  _test: { check, KINDS },
 };

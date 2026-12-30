@@ -81,7 +81,22 @@ For example, `cache/items/sword.json` copies a base item and gives it a new name
 An item file can also have `stats`: the server's own numbers for the item (value, weight, bonuses,
 equipment slot), in the shape of the server's item definitions. `fields` is what the client is sent.
 
-An enabled plugin contributes its directory through the existing hooks.
+For skills, quests, shops and interfaces, declare local names in the optional `resources` map in
+`plugin.json`. A resource-only package can omit both `cache` and the cache directory.
+
+```json
+"resources": {
+  "frostcraft": "skill",
+  "winter-story": "quest",
+  "outfitter": "shop",
+  "guide": "interface"
+}
+```
+
+An enabled plugin contributes its directory through the existing hooks. Resolve resource IDs in
+`cache:ready` just like asset IDs. For example, use `idOf("frost-king:guide", "interface")` as
+the group ID passed to `api.registerCustomInterface`. Numbers can change on restart. Persist stable
+keys and resolve the current numbers when the plugin starts.
 
 ```js
 let bossId;
@@ -256,35 +271,37 @@ An installed plugin can't `require` server files. These are the ways in, each fo
 | NPCs, and what they do | `api.spawnNpc`, `api.onNpcInteraction`, `api.onItemOnNpc` |
 | A shop | `api.registerDefinitionSource`, then `core.ShopManager.open(player, shopId)` |
 | An interface | `api.registerCustomInterface`, [interfaces.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/interfaces.md) |
-| A skill | `core.Skill.register(definition)` in `register` |
-| A quest in the quest list | `registerQuest({ ..., list: { rowId, members, difficulty, length } })` of the service `quests`; `rowId` from 70000, and it never changes. The name is new too, and `varpId` has the progress. Free for plugins are 7956 to 7989: the game's own end far below, and TSPS uses 7900 to 7955 and 7990 to 7999 |
+| A skill | `core.Skill.register(definition)` in `cache:ready` |
+| A quest in the quest list | `registerQuest({ ..., list: { rowId, members, difficulty, length } })` of the service `quests`. Resolve `rowId` with `idOf("frost-king:winter-story", "quest")`. The name is new too, and `varpId` has the progress. Free for plugins are 7956 to 7989: the game's own end far below, and TSPS uses 7900 to 7955 and 7990 to 7999 |
 | Herbs and potions, crops, box trap creatures, pets | [Services](#services) |
 | Something in the client | [Client content](#client-content) |
 
 `Skill.register({ key, name, clientId, ... })` returns the skill, which is `Skill[key]` from then on.
-`clientId` is from 24 to 63 and must stay the same. A save keeps the skill by its key, also while
+Resolve `clientId` with `idOf("frost-king:frostcraft", "skill")`. Never change the save key. A save keeps the skill by its key, also while
 the plugin is away. With an `icon` it's in the skills tab, the total level and the Character Summary.
 The other fields are optional: `regenerates`, `combat`, `music`, `unlocks`, `cape` and `guide`
 ([Skill.ts](https://github.com/RSPSApp/tsps/blob/main/server/src/main/typescript/elvarg/game/model/Skill.ts)).
 
 ### Services
 
-`content:services` lends the parts of the world's own plugins that others build on. Ask from
-`cache:ready` or later:
+Register content through the owning plugin’s events in `cache:ready`. Disabled plugins do not
+handle their events. A plugin that needs a provider to run should list it in `dependsOn`.
 
 ```js
-const request = { services: null };
-api.emitCustomEvent("content:services", request);
-request.services.crops.registerCrop({ key: "SPIRIT_WEED", seed, produce, level: 36, plantXp: 32, harvestXp: 36,
-  looksLike: "GUAM", grows: { name: "Spirit weed", type: "HERB", minutes: 20, stages: 4 } });
+api.emitCustomEvent("pets:register", { pets });
+api.emitCustomEvent("hunter:register-creature", { npc, level, xp, loot });
+api.emitCustomEvent("herblore:register", { herbs, recipes });
+api.emitCustomEvent("farming:register-crop", crop);
 ```
 
-| Service | For |
-| --- | --- |
-| `herblore.register`, `crops.registerCrop`, `hunter.registerCreature`, `pets.addLatePets` | More herbs and potions, crops, creatures for box traps, and pets whose ids come from the plugin cache |
-| `quests`, `scenes`, `DialogueExpression` | Quests with their dialogues, and scenes in which players can't click |
-| `rollBoost(player, skill)` | The hidden levels for a roll, in a plugin's own skill |
-| `consumables`, `food`, `patches`, `patchModel`, `pickables`, `woodcutting`, `mining`, `firemaking`, `widgets` | What the game's own content knows and does |
+Use `api.core.DialogueExpression` for dialogue faces. Request specific operations through
+`content:services` when a return value is needed.
+
+```js
+const request = {};
+api.emitCustomEvent("content:services", request);
+const tree = request.services.tree(object.getId(), object.getDefinition()?.getName());
+```
 
 [ContentServices.plugin.js](https://github.com/RSPSApp/tsps/blob/main/server/plugins/world/ContentServices.plugin.js) lists them all.
 
@@ -309,7 +326,7 @@ The client has the code for a few kinds of additions and shows a plugin's rows o
 
 ```js
 api.onCustomEvent("client-content:collect", ({ rows }) => {
-  rows.push({ kind: "itemMark", pattern: "pouch \\((\\d+)\\)$" });
+  rows.push({ kind: "sideTab", slot: 8, groups: [guideId], icon: guideSprite });
 });
 ```
 
@@ -317,11 +334,12 @@ api.onCustomEvent("client-content:collect", ({ rows }) => {
 | --- | --- |
 | `skill`, `combatSkill`, `quest` | Sent for you by `Skill.register` and `registerQuest` |
 | `orb` | Each row adds a clickable skill orb beside the minimap. Orbs wrap into a new column at the bottom of the window. |
-| `sideTab` | A side tab for these interfaces while one of them is open |
-| `itemMark` | A number on the picture of items, taken from their name |
+| `sideTab` | Override the icon at `slot` (0–13) while a listed group is mounted there. The other tabs keep their positions. |
 
 [PluginContent.ts](https://github.com/RSPSApp/tsps/blob/main/client/content/PluginContent.ts) has the fields.
-A row that misses one is left out and named in the console. Text that a row sends is an ordinary command.
+Give every orb a stable namespaced `name` such as `frost-king:energy`. This also keys its saved position.
+Use `::` commands for clicks and pairs of label and command for options. Both ends validate the rows.
+Invalid rows and duplicate orb names are skipped individually. Draw content-specific item labels with a client plugin overlay.
 
 Widgets of `registerCustomInterface` have three more fields for the client: `hint`, lines in a box at the
 mouse, `needs`, what a product takes, and `aimedSprite`, the picture while its button waits for a target.

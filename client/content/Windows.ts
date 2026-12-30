@@ -1,7 +1,7 @@
 import { getCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import type { ClientPlugin, WidgetManager, WidgetNode } from "./Game";
 import { client, ClientState } from "./Game";
-import { contentRevision, rowsOf, type SideTabRow } from "./PluginContent";
+import { contentRevision, rowsOf } from "./PluginContent";
 import { put } from "./widgets";
 
 // What the interfaces of plugins (registerCustomInterface) do in the client itself.
@@ -37,33 +37,38 @@ function aimedSprites(manager: WidgetManager): void {
     aimed = now;
 }
 
-// ---- An interface that gets a side tab of its own ----
+// Cache side icons in tab order. The stones and hit targets stay in their native positions.
+const icons: Record<number, number[]> = {
+    161: [66, 67, 68, 69, 70, 71, 72, 50, 51, 52, 53, 54, 55, 56],
+    548: [71, 72, 73, 74, 75, 76, 77, 55, 56, 57, 58, 59, 60, 61],
+    164: [59, 60, 61, 62, 63, 64, 65, 44, 45, 46, 35, 47, 48, 49],
+    601: [108, 78, 109, 104, 105, 106, 107, 81, 83, 82, 45, 84, 79, 80],
+};
+const replaced = new Map<WidgetNode, { original: number | undefined; icon: number }>();
 
-/** The window of the resizable game, where the third tab opens, and its two tabs: that of the clan chat in the corner, and the third one. */
-const FRAME = 161, TAB = (FRAME << 16) | 84;
-const CORNER = { stone: 43, icon: 50 }, THIRD = { stone: 44, icon: 51 };
-/** Where a stone and a picture are in the corner and in the third place, and the red stone of a tab that is open there. */
-const AT = { corner: { stone: { x: 0, width: 38 }, icon: 4, open: 1028 }, third: { stone: { x: 71, width: 33 }, icon: 71, open: 1030 } };
-let account: number | undefined, shown: number | undefined;
+export const isInTab = (groups: number[]): boolean =>
+    rowsOf("sideTab").some(({ slot }) => groups.includes(client()?.sideTabGroup(slot)));
 
-const openTab = (): number | undefined => client()?.widgetManager?.interfaceParents?.get(TAB)?.group;
-/** Whether one of these interfaces is in the tab. */
-export const isInTab = (groups: number[]): boolean => groups.includes(openTab() ?? -1);
-
-function sideTab(manager: WidgetManager): void {
-    const part = (component: number) => manager.getWidgetByUid((FRAME << 16) | component) as any;
-    const icon = part(THIRD.icon), row = rowsOf("sideTab").find(({ groups }: SideTabRow) => isInTab(groups));
-    if (!icon || !row && icon.spriteId !== shown) return;
-    if (row && icon.spriteId !== shown) account = icon.spriteId;
-    const move = (tab: typeof CORNER, to: typeof AT.corner, from: typeof AT.corner) => {
-        const stone = part(tab.stone);
-        put(manager, stone, { ...to.stone, ...(stone?.spriteId === from.open ? { spriteId: to.open } : {}) });
-        put(manager, part(tab.icon), { x: to.icon });
-    };
-    move(THIRD, row ? AT.corner : AT.third, row ? AT.third : AT.corner);
-    move(CORNER, row ? AT.third : AT.corner, row ? AT.corner : AT.third);
-    put(manager, icon, { spriteId: row ? row.icon : account });
-    shown = row?.icon;
+function sideTabs(manager: WidgetManager): void {
+    const root = manager.rootInterface;
+    const active = new Map<WidgetNode, number>();
+    for (const { slot, groups, icon } of rowsOf("sideTab")) {
+        const component = icons[root]?.[slot];
+        if (component === undefined || !groups.includes(client().sideTabGroup(slot))) continue;
+        const widget = manager.getWidgetByUid((root << 16) | component);
+        if (widget && !active.has(widget)) active.set(widget, icon);
+    }
+    for (const [widget, saved] of replaced) {
+        if (active.has(widget)) continue;
+        if (widget.spriteId === saved.icon) put(manager, widget, { spriteId: saved.original });
+        replaced.delete(widget);
+    }
+    for (const [widget, icon] of active) {
+        const saved = replaced.get(widget);
+        if (saved?.icon === icon && widget.spriteId === icon) continue;
+        replaced.set(widget, { original: saved ? saved.original : widget.spriteId, icon });
+        put(manager, widget, { spriteId: icon });
+    }
 }
 
 /** It draws nothing: it is asked for its signature every frame. */
@@ -71,7 +76,7 @@ export const windows: ClientPlugin = {
     widgetOverlay: {
         signature: () => {
             const manager: WidgetManager | undefined = contentRevision() ? client()?.widgetManager : undefined;
-            if (manager) { aimedSprites(manager); sideTab(manager); }
+            if (manager) { aimedSprites(manager); sideTabs(manager); }
             return "";
         },
         draw: () => [],

@@ -39,6 +39,8 @@ test("a plugin's skill has a place of its own and raises the combat level by its
   assert.equal(skill.getClientId(), 60);
   assert.equal(Skill.values().length, own + 1);
   assert.equal(Skill.registered().get(skill).name, "Testing");
+  assert.throws(() => Skill.register({ key: "TESTING", name: "Again", clientId: 60 }), /taken/);
+  assert.equal(Skill.registered().get(skill).name, "Testing");
   assert.throws(() => Skill.register({ key: "TESTING", name: "Again", clientId: 61 }), /taken/);
   assert.throws(() => Skill.register({ key: "OTHER", name: "Other", clientId: 60 }), /taken/);
   assert.equal(SkillManager.highestCombatLevel(), before + 12);
@@ -76,12 +78,12 @@ test("the client gets the rows that are complete, after a reset", (t) => {
   ClientContent.register({
     core: { Skill: { registered: () => new Map() }, CacheDefinitions, encodeContentData },
     onServerStartup: (run) => { start = run; }, onPlayerLogin: (run) => { login = run; },
-    emitCustomEvent: (name, { rows }) => { assert.equal(name, "client-content:collect"); rows.push({ kind: "itemMark", pattern: "x" }, { kind: "itemMark" }, { kind: "nothing" }); },
+    emitCustomEvent: (name, { rows }) => { assert.equal(name, "client-content:collect"); rows.push({ kind: "sideTab", slot: 8, groups: [31000], icon: 1 }, { kind: "orb", options: null }, { kind: "nothing" }); },
   });
   start();
   assert.equal(errors.mock.callCount(), 2);
   login({ player: { getPacketSender: () => ({ sendContentData: (source, [{ key, rows }]) => sent.push([source, key, ...rows]) }) } });
-  assert.deepEqual(sent, [["server", "pluginContent", { kind: "reset" }], ["server", "pluginContent", { kind: "itemMark", pattern: "x" }]]);
+  assert.deepEqual(sent, [["server", "pluginContent", { kind: "reset" }], ["server", "pluginContent", { kind: "sideTab", slot: 8, groups: [31000], icon: 1 }]]);
 });
 
 test("the services that plugins ask for are there", () => {
@@ -90,8 +92,10 @@ test("the services that plugins ask for are there", () => {
   const request = { services: null };
   answer(request);
   const { services } = request;
-  for (const work of [services.herblore.register, services.crops.registerCrop, services.hunter.registerCreature, services.pets.addLatePets,
-    services.pets.replaceFollowerNpc, services.quests.registerQuest, services.rollBoost]) assert.equal(typeof work, "function");
+  for (const work of [services.tree, services.rock, services.quests.registerQuest, services.rollBoost]) assert.equal(typeof work, "function");
+  for (const name of ["pets", "mining", "woodcutting", "DialogueExpression"]) assert.equal(services[name], undefined);
+  assert.equal(services.food.register, undefined);
+  assert.ok(Object.isFrozen(services.food));
 });
 
 test("a listed quest has one number for server and client, and one that can't be shown takes none", (t) => {
@@ -198,4 +202,17 @@ test("a shot of a player names them only while they sit in a seat", () => {
   assert.equal(named(), true);
   setSeatedPose(player, null);
   assert.equal(named(), false);
+});
+
+test("a plugin cannot replace another plugin's interface", () => {
+  const { PluginContext } = require("../dist/plugins/PluginContext");
+  const { CustomInterfaceRegistry } = require("../dist/game/interfaces/CustomInterfaceRegistry");
+  const first = { groupId: 31998, widgets: [] };
+  const previous = PluginContext.enter("Alpha");
+  try {
+    CustomInterfaceRegistry.register(first);
+    PluginContext.enter("Beta");
+    assert.throws(() => CustomInterfaceRegistry.register({ ...first }), /31998.*Alpha.*Beta/);
+    assert.equal(CustomInterfaceRegistry.get(first.groupId), first);
+  } finally { PluginContext.exit(previous); }
 });

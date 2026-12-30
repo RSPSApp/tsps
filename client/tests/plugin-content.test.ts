@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { actorMove } from "../content/ActorMove";
 import { setCombatLevel, varbitForScript } from "../content/CombatLevel";
 import { follow, followedPlace, isRaised, placeOf, raisedDeck } from "../content/Hooks";
+import { windows } from "../content/Windows";
 import { pluginOrbs } from "../content/Orb";
 import { loadPluginContent } from "../content/PluginContent";
 import { addQuestRows } from "../content/Quests";
@@ -189,8 +190,8 @@ for (const order of [[0, 1], [1, 0]]) {
         isEffectivelyHidden: () => false,
     };
     const rows = Array.from({ length: 5 }, (_, skill) => ({
-        kind: "orb", name: "Orb" + skill, skill, ball: 1, empty: 2, icon: 3,
-        press: "press" + skill, target: "Target" + skill, options: [["Choose", "choose" + skill]],
+        kind: "orb", name: "demo:orb-" + skill, skill, ball: 1, empty: 2, icon: 3,
+        press: "::press" + skill, target: "Target" + skill, options: [["Choose", "::choose" + skill]],
     }));
     client.skillsMap = new Map(rows.map(({ skill }) => [skill, { currentLevel: 5, baseLevel: 10 }]));
     loadPluginContent([{ kind: "reset" }, ...rows.slice(0, 3)]);
@@ -209,10 +210,31 @@ for (const order of [[0, 1], [1, 0]]) {
     ].map(([x, y]) => ({ x, y, w: 57, h: 34 })));
     loadPluginContent([{ kind: "reset" }, { ...rows[4] }]);
     assert.equal(manager.widgetOverlays().length, 1);
+    assert.equal(manager.widgetOverlays()[0].movable?.name, overlays[4].movable?.name);
+    loadPluginContent([rows[4], { ...rows[0], options: null }]);
+    assert.equal(manager.widgetOverlays().length, 1);
     assert.equal(manager.screenButtons()[0].area(), undefined);
     loadPluginContent([{ kind: "reset" }]);
     assert.deepEqual(manager.widgetOverlays(), []);
     assert.deepEqual(manager.screenButtons(), []);
 }
 
+// Separate slots retain their own icons in each gameframe and restore on reset.
+for (const [root, first, second] of [[161, 50, 51], [548, 55, 56], [164, 44, 45], [601, 81, 83]]) {
+    const icons = new Map([[first, { spriteId: 904 }], [second, { spriteId: 1709 }]]);
+    client.widgetManager = {
+        rootInterface: root, getWidgetByUid: (uid: number) => icons.get(uid & 65535),
+        invalidateWidget() {}, invalidateWidgetRender() {},
+    };
+    client.sideTabGroup = (slot: number) => 31000 + slot;
+    loadPluginContent([{ kind: "reset" }, { kind: "sideTab", slot: 7, groups: [31007], icon: 91 },
+        { kind: "sideTab", slot: 8, groups: [31008], icon: 92 }]);
+    const update = () => {
+        windows.widgetOverlay!.signature!({} as any);
+        return [...icons.values()].map(widget => widget.spriteId);
+    };
+    assert.deepEqual(update(), [91, 92]);
+    loadPluginContent([{ kind: "reset" }]);
+    assert.deepEqual(update(), [904, 1709]);
+}
 console.log("plugin content: ok");

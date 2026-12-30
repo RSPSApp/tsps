@@ -13,13 +13,13 @@ const TILE = [3222, 3218, 0];
 before(() => h.setup([TILE], { definitions: true }));
 after(() => h.teardown());
 
-async function useItem(t, npcId, itemId, amount = 1) {
+async function useItem(t, npcId, itemId, amount = 1, picks = []) {
   const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
   const npc = h.spawn(f, npcId, TILE);
   f.player.getInventory().add(new h.core.Item(itemId, amount), false);
   const lines = await h.converse(f, async () => {
     await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16 });
-  });
+  }, picks);
   return { f, lines };
 }
 
@@ -62,6 +62,37 @@ test("an acne potion offered to Raetul draws his refusal, potion kept", async (t
   const { f, lines } = await useItem(t, 11598, 195);
   assert.ok(lines.some((line) => line.includes("insufferable idiot")), JSON.stringify(lines));
   assert.equal(f.player.getInventory().getAmount(195), 1);
+});
+
+test("Yama eats half a plain pizza when handed it", async (t) => {
+  const { f, lines } = await useItem(t, 14176, 2289, 1, ["Yes."]);
+  assert.ok(lines.some((line) => line.includes("Hand me it")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(2289), 0);
+  assert.equal(f.player.getInventory().getAmount(2291), 1);
+});
+
+test("Yama eats half a meat pizza when handed it", async (t) => {
+  const { f, lines } = await useItem(t, 14176, 2293, 1, ["Yes."]);
+  assert.ok(lines.some((line) => line.includes("Hand me it")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(2295), 1);
+});
+
+test("Yama incinerates a burnt pizza", async (t) => {
+  const { f, lines } = await useItem(t, 14176, 2305);
+  assert.ok(lines.some((line) => line.includes("lackluster")), JSON.stringify(lines));
+  assert.ok(f.messages.some((m) => (m.text ?? "").includes("incinerates it")), JSON.stringify(f.messages.map((m) => m.text)));
+  assert.equal(f.player.getInventory().getAmount(2305), 0);
+});
+
+test("Yama scorns half pizzas and keeps hands off", async (t) => {
+  const { f, lines } = await useItem(t, 14176, 2291);
+  assert.ok(lines.some((line) => line.includes("I will not eat your leftovers")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(2291), 1);
+});
+
+test("control: an unrelated item draws nothing from Yama", async (t) => {
+  const { lines } = await useItem(t, 14176, 4151);
+  assert.ok(!lines.some((line) => line.includes("pizza")), JSON.stringify(lines));
 });
 
 test("a damp egg offered to Taiman is politely refused and kept", async (t) => {

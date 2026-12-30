@@ -662,6 +662,8 @@ export interface PluginCanEquipEvent {
   player: any;
   slot: number;
   item: any;
+  /** For a whole outfit, the resulting item ids by slot (-1 for empty). Omitted for single-item changes. */
+  equipmentIds?: readonly number[];
   allow: boolean | null;
   /** The item came by itself (an Ava's device's find), not by a click: answer without a message or a penalty. */
   unprompted: boolean;

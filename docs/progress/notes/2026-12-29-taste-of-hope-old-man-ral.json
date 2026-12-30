@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Taste of Hope",
-  "note": "2026-12-29, branch fix/taste-of-hope-old-man-ral-postquest: after A Taste of Hope is complete (and Sins of the Father is not), Old Man Ral (3772 at (3602, 3209, 0), multinpc form 15774) plays his own page's after-Taste talk ('Hello again!' / 'Hmph!' and the menu, Transcript:Old Man Ral 'standard-dialogue-after-a-taste-of-hope') via a branch in TasteOfHope's selectVariant, instead of the trapdoor line ('Hey! I didn't say you could go down there!') the generic fallback played at every post-Darkness stage. Before the quest he still guards the trapdoor (control test). Darkness of Hallowvale's own after-quest variant and the after-Sins variant are separate branches not covered here. Wiki transcript evidence only; the local capture database was grepped for 'Stupid Myreque' and contains none. One NPC branch only; the implement-dialogue-branches aspect stays unverified.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TasteOfHope.Quest.js",
-    "server/tests/old-man-ral-postquest.test.cjs"
-  ]
-}

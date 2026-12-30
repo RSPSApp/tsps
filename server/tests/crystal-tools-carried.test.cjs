@@ -17,6 +17,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const Mining = require("../plugins/skills/Mining.plugin");
 const Woodcutting = require("../plugins/skills/Woodcutting.plugin");
+const { _test: Canoes } = require("../plugins/world/Canoes.plugin");
 
 let core, next = 9970, sote;
 before(async () => {
@@ -80,3 +81,53 @@ test("with Song of the Elves complete the crystal tools are picked again", (t) =
   chopper.getInventory().add(new core.Item(core.ItemIdentifiers.RUNE_AXE, 1));
   assert.equal(Woodcutting.findBestUsableAxe(chopper)?.id, core.ItemIdentifiers.CRYSTAL_AXE);
 });
+
+for (const variant of ["CRYSTAL_FELLING_AXE", "CRYSTAL_FELLING_AXE_INACTIVE_"]) {
+  for (const location of ["inventory", "equipment"]) {
+    test(`${variant} in ${location} is skipped until Song of the Elves is complete`, (t) => {
+      const player = actor(t);
+      const id = core.ItemIdentifiers[variant];
+      const fallback = core.ItemIdentifiers.DRAGON_FELLING_AXE;
+      const skills = player.getSkillManager();
+      skills.setCurrentLevel(core.Skill.AGILITY, 50, false);
+      skills.setCurrentLevel(core.Skill.WOODCUTTING, 71, false);
+      if (location === "inventory") player.getInventory().add(new core.Item(id, 1));
+      else player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1));
+      player.getInventory().add(new core.Item(fallback, 1));
+      assert.equal(Woodcutting.findBestUsableAxe(player)?.id, fallback);
+      player.getInventory().deleteNumber(fallback, 1);
+      assert.equal(Woodcutting.findBestUsableAxe(player), null);
+      sote.setStage(player, sote.completionValue);
+      assert.equal(Woodcutting.findBestUsableAxe(player)?.id, id);
+      skills.setCurrentLevel(core.Skill.AGILITY, 49, false);
+      assert.equal(Woodcutting.findBestUsableAxe(player), null);
+    });
+  }
+}
+
+for (const variant of ["CRYSTAL_FELLING_AXE", "CRYSTAL_FELLING_AXE_INACTIVE_"]) {
+  test(`a stored ${variant} requires Song of the Elves for canoe use`, (t) => {
+    const player = actor(t);
+    const id = core.ItemIdentifiers[variant];
+    const fallback = core.ItemIdentifiers.DRAGON_FELLING_AXE;
+    player.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 50, false);
+    player.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, 71, false);
+    const stored = { id, meta: {} };
+    player.setAttribute("canoes:stored-axe", stored);
+    player.getInventory().add(new core.Item(fallback, 1));
+
+    assert.equal(Canoes.axeFor(player)?.id, fallback, "a usable carried axe wins");
+    player.getInventory().deleteNumber(fallback, 1);
+    assert.equal(Canoes.axeFor(player), null, "an ineligible stored axe alone is not usable");
+    assert.deepEqual(player.getAttribute("canoes:stored-axe"), stored, "the stored axe remains retrievable");
+
+    const readConfig = PM.getPluginConfig.bind(PM);
+    const config = t.mock.method(PM, "getPluginConfig",
+      (key, fallback) => key === "quests:equipment-requirements" ? false : readConfig(key, fallback));
+    assert.equal(Canoes.axeFor(player)?.id, id, "quest requirements can be disabled");
+    config.mock.restore();
+
+    sote.setStage(player, sote.completionValue);
+    assert.equal(Canoes.axeFor(player)?.id, id, "the stored axe is usable with the quest complete");
+  });
+}

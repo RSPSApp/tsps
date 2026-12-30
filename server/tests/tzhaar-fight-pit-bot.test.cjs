@@ -4,8 +4,6 @@ const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
 const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
-const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
-const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 
 const SCRIPT = "tzhaar_fight_pit";
 const SEEDS = 4;
@@ -21,16 +19,7 @@ before(boot);
 /** A bot at the pit's door with the kit its plan draws. */
 async function fighter(t, { seed, tier }) {
   const s = await scenario(t, { at: OUTSIDE, seed });
-  let drawn = {};
-  for (const { pvpKit, ...rest } of Plan.expandSetup({ script: SCRIPT, params: { tier } })) {
-    if (pvpKit) {
-      const { setup, params } = Plan.rollKit(pvpKit);
-      applySetup(s.player, setup, s.core);
-      drawn = params;
-    }
-    applySetup(s.player, rest, s.core);
-  }
-  return { s, drawn };
+  return { s, params: s.deploy(SCRIPT, { tier, rounds: 0 }) };
 }
 
 // A test a seed: a scenario's players leave the world with its test, and must not stand in the next one's pit.
@@ -39,12 +28,11 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     const all = [];
     for (const tier of ["intermediate", "intermediate", "veteran"]) all.push(await fighter(t, { seed, tier }));
     const [first, ...others] = all;
-    const params = ({ drawn }) => ({ rounds: 0, ...drawn });
-    const team = others.map((other) => other.s.startScript(SCRIPT, params(other)));
+    const team = others.map((other) => other.s.startScript(SCRIPT, other.params));
     const won = all.map(() => 0);
     const { state } = require("../plugins/minigames/TzhaarFightPits.plugin")._test;
     let fighting = false;
-    const run = await first.s.runScript(SCRIPT, params(first), { maxTicks: MAX_TICKS, team, until: () => {
+    const run = await first.s.runScript(SCRIPT, first.params, { maxTicks: MAX_TICKS, team, until: () => {
       if (fighting && state.phase !== "active") {
         const winner = all.findIndex(({ s }) => s.player.getDisplayName() === state.champion);
         if (winner >= 0) won[winner]++;

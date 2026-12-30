@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-29, branch fix/sangvesti-doors: the fancy-house front and back doors open. Verified by server/tests/blood-moon-sangvesti-doors.test.cjs; no rendered client was checked. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/blood-moon-sangvesti-doors.test.cjs"
-  ]
-}

@@ -1,0 +1,29 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-30, branch fix/ice-mountain-departure: Akrisae's Ice Mountain confirmation still works after the Dark Squall development cutscene and checks that the player is still at the conversation before spending the once-only teleport. Native dialogue checks cover the ordinary and cutscene paths. Public rsprox 226/01698 shows the offer and acceptance, with the destination region rebuild at tick 3932. The landing is the recorded tile (3019, 3486, 0). The recorded casting presentation and delay remain unimplemented. A live capture of leaving the conversation and a rendered replay were not verified. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/transport-last-clicks.test.cjs",
+    "server/tests/while-guthix-sleeps-early-cutscenes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "akrisae-ice-mountain-departure",
+        "name": "Akrisae's Ice Mountain teleport after the development scene",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "226/01698",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": ["The post-scene offer and yes answer (ticks 3923–3925), then the destination region rebuild and local player tile (3019, 3486, 0) at tick 3932."]
+          }
+        ],
+        "uncovered": ["Live response to leaving before answering the offer.", "Casting and arrival presentation and timing."]
+      }
+    ]
+  }
+}

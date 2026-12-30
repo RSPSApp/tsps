@@ -124,9 +124,9 @@ function canDeliver(player, relic) {
   return deliveryPlan(player, relic) !== null;
 }
 
-// A returning Trailblazer player may already have a later pick. Let them fill the gaps.
+// A returning player may already have a later pick. Let them fill the gaps.
 function missingEarlierTier(player, type, tier) {
-  if (type !== 2) return false;
+  if (type !== 1 && type !== 2) return false;
   const picks = Common.chosen(player);
   for (let i = 0; i < tier; i++) {
     if (!picks[i]) return true;

@@ -4,8 +4,6 @@ const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
 const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
-const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
-const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 
 const SCRIPT = "soul_wars";
 const LOBBY = [2206, 2858, 0];
@@ -22,16 +20,7 @@ before(async () => {
 
 async function join(t, seed) {
   const s = await scenario(t, { at: LOBBY, seed });
-  let params = {};
-  for (const { pvpKit, ...rest } of Plan.expandSetup({ script: SCRIPT, params })) {
-    if (pvpKit) {
-      const drawn = Plan.rollKit(pvpKit);
-      applySetup(s.player, drawn.setup, s.core);
-      params = { ...params, ...drawn.params };
-    }
-    applySetup(s.player, rest, s.core);
-  }
-  return { s, params };
+  return { s, params: s.deploy(SCRIPT) };
 }
 
 test("twenty play a whole match and are paid Zeal", async (t) => {

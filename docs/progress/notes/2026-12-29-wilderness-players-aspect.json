@@ -1,7 +1,0 @@
-{
-  "item": "Weapons & equipment/Powered staves",
-  "note": "2026-12-29: the wilderness-players aspect is corrected to its implemented state — powered staff spells refuse player targets outside the safe-PvP places for every staff except the accursed/Thammaron sceptres, as the Wiki states; the Sanguinesti staff (default places), Zorya's tome (refusesPlayer) and the lithic sceptre and Nature's reprisal (default places) all refuse in the Wilderness. The earlier audit line claiming Sanguinesti and Zorya had no check predates the PoweredStaff refusal wiring. No code change: verified by server/tests/powered-staves-players.test.cjs passing on current main (matrix: only the two sceptres cast on a player in the Wilderness, Bounty Hunter, the PvP Arena and Last Man Standing).",
-  "implementedIn": [
-    "server/tests/powered-staves-players.test.cjs"
-  ]
-}

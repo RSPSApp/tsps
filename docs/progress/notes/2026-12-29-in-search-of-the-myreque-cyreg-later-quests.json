@@ -1,8 +1,0 @@
-{
-  "item": "Quests/In Search of the Myreque",
-  "note": "2026-12-29, branch fix/in-search-cyreg-later-quests: Cyreg Paddlehorn (5046 at (3522, 3284, 0)) now follows the latest completed quest in his after-completion talks: after Sins of the Father he gives the Sins variant ('...what does it matter now? The Drakans killed the whole lot of them.', corroborated by rsprox 366 rev 231 at t5329), and after The Blood Moon Rises the Blood Moon variant ('Oh, it's you. I was actually thinking about you recently.'), via completion branches in the In Search selectVariant queried by quest:is-complete. Before this the generic fallback played his boat line at both later stages (probed). The Blood Moon wording is Wiki-transcript only (no capture found). The implement-dialogue-branches aspect stays unverified (one NPC's talks do not verify the quest-wide aspect; no state change claimed). Verified by server/tests/in-search-of-the-myreque-cyreg-curpile-postquest.test.cjs (Sins and Blood Moon cases added). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/InSearchOfTheMyreque.Quest.js",
-    "server/tests/in-search-of-the-myreque-cyreg-curpile-postquest.test.cjs"
-  ]
-}

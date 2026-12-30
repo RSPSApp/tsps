@@ -4,8 +4,6 @@ const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
 const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
-const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
-const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const { portal, fort } = require("../plugins/player-sdk/data/server.json").bossFights["Bounty Hunter"];
 
 const SCRIPT = "bounty_hunter";
@@ -27,16 +25,7 @@ before(async () => {
 
 async function hunter(t, seed, band) {
   const s = await scenario(t, { at: [portal.outside[0] - 7, portal.outside[1], 0], seed });
-  let params = { ...band };
-  for (const { pvpKit, ...rest } of Plan.expandSetup({ script: SCRIPT, params })) {
-    if (pvpKit) {
-      const drawn = Plan.rollKit(pvpKit);
-      applySetup(s.player, drawn.setup, s.core);
-      params = { ...params, ...drawn.params };
-    }
-    applySetup(s.player, rest, s.core);
-  }
-  return { s, params };
+  return { s, params: s.deploy(SCRIPT, band) };
 }
 
 test("hunters of every combat band enter the crater, kill their targets for points, and come out by a gate or a death", async (t) => {

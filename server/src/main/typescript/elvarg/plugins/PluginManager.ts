@@ -1727,8 +1727,9 @@ export class PluginManager {
     }
   }
 
-  public static emitCanEquip(player: any, slot: number, item: any, unprompted = false): boolean | null {
+  public static emitCanEquip(player: any, slot: number, item: any, unprompted = false, equipmentIds?: readonly number[]): boolean | null {
     const event: PluginCanEquipEvent = { player, slot, item, allow: null, unprompted };
+    if (equipmentIds) event.equipmentIds = equipmentIds;
     for (const hook of PluginManager.canEquipHooks) {
       PluginManager.executeHook(hook, event, "can_equip", "can_equip");
       if (event.allow !== null) {

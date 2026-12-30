@@ -917,7 +917,7 @@ function harvest(player, patch, resultSound) {
     const experience = crop.harvest * (["FLOWER", "BELLADONNA"].includes(crop.type) ? 1 : amount);
     const herbSack = crop.type === "HERB" ? Guild.openHerbSack(player) : undefined;
     const sackRoom = herbSack ? Guild.storeRoom(player, herbSack, produce) : 0;
-    const pick = { player, crop: crop.key, patch, itemId: produce, amount, experience, stored: 0, sackRoom };
+    const pick = { player, crop: crop.key, herb: crop.type === "HERB", patch, itemId: produce, amount, experience, stored: 0, sackRoom };
     core.PluginManager.emitCustomEvent("farming:pick", pick);
     const picked = Number.isInteger(pick.itemId) && pick.itemId > 0 ? pick.itemId : produce;
     const pickedAmount = Number.isSafeInteger(pick.amount) && pick.amount > 0 ? pick.amount : amount;
@@ -927,7 +927,7 @@ function harvest(player, patch, resultSound) {
     const sacked = left > 0 && sack ? Guild.storeCrop(player, sack, produce, left) : 0;
     let rest = left - sacked;
     // The sack took part of the pick: what the inventory has no room for lies on the floor.
-    if (sacked > 0 && rest > 0) {
+    if ((sacked > 0 || pick.dropOverflow) && rest > 0) {
         const fit = !canHold(player, picked) ? 0 : core.CacheDefinitions.getItem(picked).stackability !== 0 ? rest
             : Math.min(rest, player.getInventory().getFreeSlots());
         for (let spare = fit; spare < rest; spare++) core.ItemOnGroundManager.registerNonGlobals(player, new core.Item(picked, 1), player.getLocation().clone());

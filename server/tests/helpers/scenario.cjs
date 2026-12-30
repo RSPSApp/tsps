@@ -213,6 +213,25 @@ async function scenario(t, setup = {}) {
       if (event.error) throw new Error(event.error);
       return event.execution;
     },
+    /** The setup the script's default plan gives a bot with these parameters, its PvP kit drawn on the scenario's seed. Returns the parameters it starts with. */
+    deploy(id, params = {}) {
+      const Plan = require(path.join(ROOT, "plugins/player-sdk/plan/Plan.PlayerSdk"));
+      const random = Math.random;
+      if (seed !== undefined) Math.random = seeded(seed);
+      try {
+        for (const { pvpKit, ...rest } of Plan.expandSetup({ script: id, params })) {
+          if (pvpKit) {
+            const drawn = Plan.rollKit(pvpKit);
+            applySetup(player, drawn.setup, core);
+            params = { ...params, ...drawn.params };
+          }
+          applySetup(player, rest, core);
+        }
+      } finally {
+        Math.random = random;
+      }
+      return params;
+    },
     /** Step the world without a run. */
     async ticks(n = 1) {
       for (let i = 0; i < n; i++) core.World.process();

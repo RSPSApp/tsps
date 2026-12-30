@@ -332,7 +332,7 @@ test("Leagues I-III get their rank thresholds and trophies as overrides, in the 
   assert.equal(twisted.getAttribute("league:type"), 1);
   const structs = new Map(dataset(twisted, "structOverrides").map((row) => [row.structId, row.params]));
   const enums = new Map(dataset(twisted, "enumOverrides").map((row) => [row.enumId, row]));
-  assert.deepEqual(structs.get(723), { 1857: 201900, 2041: 201901 }, "the Twisted league struct's threshold and trophy enums");
+  assert.deepEqual(structs.get(723), { 870: 201000, 1857: 201900, 2041: 201901 }, "the Twisted league struct's relic, threshold and trophy enums");
   assert.deepEqual(enums.get(201900).entries.map(([, value]) => value), [10, 80, 510, 1770, 5270, 10820, 20830], "Wiki League_trophy: Twisted's brackets");
   assert.equal(enums.get(201900).valueType, "i");
   assert.equal(enums.get(201901).valueType, "O");

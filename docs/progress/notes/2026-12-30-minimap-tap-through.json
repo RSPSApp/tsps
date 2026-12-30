@@ -1,5 +1,0 @@
-{
-  "item": "Client & interfaces/Mobile controls",
-  "note": "2026-12-30, branch fix/minimap-tap-through: a tap on a window lying over the minimap, such as the mobile world map or its close button, no longer also walks. Verified by client/tests/minimap-click-timing.test.ts; no rendered client was checked. Task statuses unchanged.",
-  "implementedIn": ["client/tests/minimap-click-timing.test.ts"]
-}

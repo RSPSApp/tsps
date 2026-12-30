@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Intelligence Gathering",
-  "note": "2026-12-29: reading a training manual (13396) now offers Attack, Strength, Defence or Hitpoints and grants the Wiki table XP for the chosen skill's base level (floor(5/4 * (level^2/4 + 7*level)) below 72, floor(5/4 * 25 * level) from 72), consuming the manual and closing the menu; previously no Read handler existed. The training-manual-reading aspect is now wiki-verified, with the menu order left uncovered (not stated on the Wiki page). Verified by server/tests/kourend-activities-native.test.cjs (formula spot values 11/36/72/97 match the Wiki table; choices driven by real dialogue clicks: drained Attack 70/40 grants the level-70 table XP, Hitpoints at 99 base with 10 health grants the level-99 table XP, and a repeated click spends no second manual); revert-checked. Wiki-verified (Training manual page); no RSProx capture of the reading.",
-  "implementedIn": [
-    "server/plugins/world/IntelligenceGathering.plugin.js",
-    "server/tests/kourend-activities-native.test.cjs"
-  ]
-}

@@ -1,5 +1,0 @@
-{
-  "item": "Social & multiplayer/Clan system",
-  "note": "2026-12-30, branch fix/clan-board-interests: the recruitment board lists a clan's interests; it showed \"No interests listed.\" for every clan because the row carried names where script4371 reads a 0 or 1 per interest. Verified by server/tests/clans.test.cjs and a dump of scripts 4357 and 4371; no rendered client was checked. Task statuses unchanged.",
-  "implementedIn": ["server/tests/clans.test.cjs"]
-}

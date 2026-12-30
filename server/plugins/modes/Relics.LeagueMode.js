@@ -12,6 +12,8 @@ const Common = require("./leaguerelics/Common.LeagueRelics");
 module.exports = {
   register(api) {
     Common.init(api);
+    require("./league/Twisted.LeagueMode").effects(api, Common);
+    require("./leaguerelics/Twisted.LeagueRelics")(api);
     require("./leaguerelics/Unlock.LeagueRelics")(api);
     require("./leaguerelics/Catalog.LeagueRelics")(api);
     require("./leaguerelics/Interface.LeagueRelics")(api);

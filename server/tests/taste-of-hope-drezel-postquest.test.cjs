@@ -13,7 +13,7 @@ h.key = "taste_of_hope";
 const DREZEL = 9636;
 const TILE = [3417, 3489, 2], PLAYER = [3417, 3488, 2];
 const AFTER_LINE = "How's everything going";
-before(() => h.setup([[3417, 3489]], { definitions: true }));
+before(() => h.setup([[3417, 3489], [3440, 9895]], { definitions: true }));
 after(() => h.teardown());
 
 async function talk(f) {
@@ -24,6 +24,13 @@ async function talk(f) {
 test("after A Taste of Hope Drezel asks how everything is going", async (t) => {
   const f = h.actor(t, { at: PLAYER, stage: h.quest().completionValue, items: [2952], done: ["lost_city", "nature_spirit", "priest_in_peril", "darkness_of_hallowvale"] });
   const lines = await talk(f);
+  assert.ok(lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
+});
+
+test("the mausoleum Drezel (9805) also uses the after-ToH talk", async (t) => {
+  const f = h.actor(t, { at: [3440, 9894, 0], stage: h.quest().completionValue, items: [2952], done: ["lost_city", "nature_spirit", "priest_in_peril", "darkness_of_hallowvale"] });
+  const npc = h.spawn(f, DREZEL, [3440, 9895, 0]);
+  const lines = await h.converse(f, () => h.talk(f, npc));
   assert.ok(lines.some((line) => line.includes(AFTER_LINE)), JSON.stringify(lines));
 });
 

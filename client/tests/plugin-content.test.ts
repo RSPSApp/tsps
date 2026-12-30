@@ -7,7 +7,8 @@ import { windows } from "../content/Windows";
 import { pluginOrbs } from "../content/Orb";
 import { loadPluginContent } from "../content/PluginContent";
 import { addQuestRows } from "../content/Quests";
-import { seatedAction } from "../content/Seats";
+import { buttons } from "../content/Buttons";
+import { seatedAction, withSeatedActions } from "../content/Seats";
 import { prepareShot } from "../content/Shots";
 import { skillsTab } from "../content/SkillsTab";
 import { keepsNpcs, minimapView, viewCorner, viewRange } from "../content/Views";
@@ -35,11 +36,13 @@ const client: any = ((globalThis as any).__osrsClient = { clientPlugins: manager
         if (!known.has(id)) known.set(id, { frameIds: [1], frameLengths: [length], masks: id === SHOT ? [1] : undefined });
         return known.get(id);
     };
-    client.seqTypeLoader = { load };
+    const source = { load, clearCache() {}, getCount: () => 1000 };
+    client.seqTypeLoader = withSeatedActions(source as any);
     assert.equal(seatedAction(ACTION, POSE, -1), ACTION, "nobody says that this is a seat");
     manager.add({ seatedPoses: { is: (pose) => pose === POSE } });
     const seated = seatedAction(ACTION, POSE, -1);
     assert.notEqual(seated, ACTION);
+    assert.equal(source.load, load);
     assert.deepEqual([client.seqTypeLoader.load(seated).frameLengths, client.seqTypeLoader.load(seated).masks], [[2], [1]]);
     assert.equal(client.seqTypeLoader.load(seated), client.seqTypeLoader.load(seated));
     known = new Map();
@@ -238,3 +241,31 @@ for (const [root, first, second] of [[161, 50, 51], [548, 55, 56], [164, 44, 45]
     assert.deepEqual(update(), [904, 1709]);
 }
 console.log("plugin content: ok");
+
+// Releasing over a menu or with Alt down must not swallow subsequent game input.
+{
+    let filter: any;
+    const input = {
+        element: { width: 400, height: 400, getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }) },
+        addInputFilter(run: any) { filter = run; return () => { filter = undefined; }; },
+    };
+    const button = { area: () => ({ x: 0, y: 0, w: 100, h: 100 }), press() {} };
+    manager.replace([{ screenButton: button }]);
+    buttons.start(input as any);
+    const mouse = { button: 0, clientX: 24, clientY: 24 };
+    for (const reason of ["alt", "menu", "blur", "removed"]) {
+        manager.replace([{ screenButton: button }]);
+        assert.equal(filter("mousePressed", mouse), true);
+        if (reason === "blur") buttons.reset();
+        else if (reason === "removed") manager.replace([]);
+        else {
+            client.menuOpen = reason === "menu";
+            assert.equal(filter("mouseReleased", { ...mouse, altKey: reason === "alt" }), true);
+            client.menuOpen = false;
+        }
+        assert.equal(filter("mouseMoved", { ...mouse, clientX: 160 }), false);
+    }
+    buttons.stop();
+    assert.equal(filter, undefined);
+    manager.replace([]);
+}

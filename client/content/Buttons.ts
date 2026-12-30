@@ -1,6 +1,5 @@
-import type { ClientPlugin } from "../game/plugins/ClientPluginManager";
 import { clientPlugins } from "./Hooks";
-import { getMousePos } from "../game/InputManager";
+import { getMousePos, type InputManager } from "../game/InputManager";
 
 // Things that are drawn as an overlay and that can be clicked.
 
@@ -23,26 +22,32 @@ const inside = (area: Area | undefined, { x, y }: Point) => Boolean(area) && x >
 const client = () => (globalThis as any).__osrsClient;
 
 /** The last one that was added is on top. */
-export class Buttons implements ClientPlugin {
+export class Buttons {
     private get rows(): readonly ScreenButton[] {
         return clientPlugins()?.screenButtons() ?? [];
     }
     private mouse: Point = { x: -1, y: -1 };
     private held: ScreenButton | undefined;
-    private listens: any;
+    private listens?: InputManager;
+    private removeFilter?: () => void;
 
-    /** The client makes its input before its plugins, and makes a new one when it starts again. */
-    readonly widgetOverlay = {
-        signature: () => {
-            const input = client()?.inputManager;
-            if (input && input !== this.listens) {
-                this.listens = input;
-                input.addInputFilter((type: string, event: MouseEvent | KeyboardEvent) => this.onInput(type, event));
-            }
-            return "";
-        },
-        draw: () => [],
-    };
+    start(input: InputManager): void {
+        this.stop();
+        this.listens = input;
+        this.removeFilter = input.addInputFilter((type, event) => this.onInput(type, event));
+    }
+
+    reset(): void {
+        this.held = undefined;
+        this.mouse = { x: -1, y: -1 };
+    }
+
+    stop(): void {
+        this.removeFilter?.();
+        this.removeFilter = undefined;
+        this.listens = undefined;
+        this.reset();
+    }
 
     private at(point: Point): ScreenButton | undefined {
         const rows = this.rows;
@@ -69,6 +74,11 @@ export class Buttons implements ClientPlugin {
             const [x, y] = getMousePos(element, mouse);
             this.mouse = { x, y };
         }
+        if (type === "mouseReleased") {
+            const held = this.held;
+            this.held = undefined;
+            return Boolean(held);
+        }
         // Alt drags overlays, and an open menu is over everything.
         if (mouse.altKey || client()?.menuOpen) return false;
         const button = this.at(this.mouse);
@@ -76,11 +86,6 @@ export class Buttons implements ClientPlugin {
             if (!button?.wheel) return false;
             button.wheel(Math.sign((event as WheelEvent).deltaY));
             return true;
-        }
-        if (type === "mouseReleased") {
-            const held = this.held;
-            this.held = undefined;
-            return Boolean(held);
         }
         if (type !== "mousePressed") return Boolean(this.held);
         for (const other of this.rows) if (other !== button && other.area()) other.pressElsewhere?.();

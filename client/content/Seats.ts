@@ -1,3 +1,4 @@
+import type { SeqTypeLoader } from "../rs/config/seqtype/SeqTypeLoader";
 import { clientPlugins } from "./Hooks";
 
 // Somebody who sits on something: the pose gives them their legs, and what they do or hold gives them their arms.
@@ -13,41 +14,39 @@ const client = () => (globalThis as any).__osrsClient;
 /** Whether this pose is one of somebody who sits. */
 export const sits = (pose: number): boolean => pose >= 0 && !!clientPlugins()?.isSeated(pose);
 
-let sequences: any = null;
-/** Lets the client find the actions of `seated`. */
-function read(): any {
-    const loader = client()?.seqTypeLoader;
-    if (!loader || loader === sequences) return sequences;
-    sequences = loader;
-    const load = loader.load.bind(loader);
-    // By the action itself: once the client has read its sequences again (another world), they are other objects.
-    const copies = new WeakMap<object, any>();
-    loader.load = (sequence: number) => {
-        if (sequence < SEATED) return load(sequence);
-        const type = load(sequence - SEATED);
-        if (!copies.has(type)) {
-            copies.set(type, Object.assign(Object.create(Object.getPrototypeOf(type)), type, { masks: load(SHOT).masks }));
-        }
-        return copies.get(type);
+/** Use the same loader lifetime as the underlying cache, without modifying its methods. */
+export function withSeatedActions(loader: SeqTypeLoader): SeqTypeLoader {
+    const copies = new WeakMap<object, ReturnType<SeqTypeLoader["load"]>>();
+    return {
+        clearCache: () => loader.clearCache(),
+        getCount: () => loader.getCount(),
+        load(sequence) {
+            if (sequence < SEATED) return loader.load(sequence);
+            const type = loader.load(sequence - SEATED);
+            const known = copies.get(type);
+            if (known) return known;
+            const copy = Object.assign(Object.create(Object.getPrototypeOf(type)), type, { masks: loader.load(SHOT).masks });
+            copies.set(type, copy);
+            return copy;
+        },
     };
-    return sequences;
 }
 
 const byFrames = (type: any) => type?.frameIds?.length > 0 && !type.isSkeletalSeq?.();
 
 /** Old spells move the whole body and would lift somebody out of their seat; the same action with the legs left out doesn't. */
 function seated(sequence: number): number {
-    if (sequence < 0 || sequence >= SEATED || !read() || clientPlugins()?.isWholeBodyAction(sequence)) return sequence;
-    const type = sequences.load(sequence);
+    if (sequence < 0 || sequence >= SEATED || !client()?.seqTypeLoader || clientPlugins()?.isWholeBodyAction(sequence)) return sequence;
+    const type = client().seqTypeLoader.load(sequence);
     return !byFrames(type) || type.masks?.length ? sequence : SEATED + sequence;
 }
 
 /** How somebody holds their weapon while they do nothing: `stand` is how they stand with it on the ground. -1: as the pose has it. */
-const holding = (stand: number, pose: number) => (stand >= 0 && stand !== pose && read() && byFrames(sequences.load(stand)) ? seated(stand) : -1);
+const holding = (stand: number, pose: number) => (stand >= 0 && stand !== pose && client()?.seqTypeLoader && byFrames(client().seqTypeLoader.load(stand)) ? seated(stand) : -1);
 
 /** The frame of that now. Everybody with the same weapon breathes together, as nobody has a clock for it. */
 export function holdingFrame(sequence: number): number {
-    const lengths: number[] = sequences.load(sequence).frameLengths;
+    const lengths: number[] = client().seqTypeLoader.load(sequence).frameLengths;
     let left = Math.floor(performance.now() / CYCLE_MS) % Math.max(1, lengths.reduce((sum, length) => sum + length, 0));
     return Math.max(0, lengths.findIndex((length) => (left -= length) < 0));
 }

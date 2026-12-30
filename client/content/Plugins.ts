@@ -1,4 +1,7 @@
-import type { ClientPlugin } from "../game/plugins/ClientPluginManager";
+import type { OsrsClient } from "../game/OsrsClient";
+import type { FocusChanged } from "../runelite/api/events/FocusChanged";
+import { Plugin } from "../runelite/client/plugins/Plugin";
+import { CLIENT_TOKEN, inject } from "../runelite/client/plugins/PluginInjector";
 import { getCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import { requestServerSprite } from "../custom/sprites/ServerSprites";
 import { getSpriteOverride } from "../widgets/gl/spriteOverrides";
@@ -31,7 +34,14 @@ function loadImages(): string {
     return "";
 }
 
-export const contentPlugins: ClientPlugin[] = [
-    { widgetOverlay: { signature: loadImages, draw: () => [] } },
-    skillsTab, windows, buttons, hints, pluginOrbs,
-];
+export class ServerContentPlugin extends Plugin {
+    static descriptor = { name: "Server content", hidden: true, toggleable: false, configKey: "servercontent" };
+    private readonly game = inject<OsrsClient>(CLIENT_TOKEN);
+    private readonly overlays = [{ signature: loadImages, draw: () => [] }, skillsTab.widgetOverlay!, windows.widgetOverlay!, hints.widgetOverlay];
+
+    protected async startUp() { buttons.start(this.game.inputManager); }
+    protected async shutDown() { buttons.stop(); }
+    onFocusChanged(event: FocusChanged) { if (!event.isFocused()) buttons.reset(); }
+    widgetOverlays() { return this.overlays.concat(pluginOrbs.widgetOverlays!()); }
+    screenButtons() { return pluginOrbs.screenButtons!(); }
+}

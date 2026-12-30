@@ -124,7 +124,7 @@ export function attempt<T>(run: () => T): T | undefined {
 
 // ---- Decks ----
 
-export const isRaised = (configId: number): boolean => clientPlugins()?.findDeck((row) => row.owns(configId)) ?? false;
+export const isRaised = (configId: number, plugins = clientPlugins()): boolean => plugins?.findDeck((row) => row.owns(configId)) ?? false;
 
 /** Where the raised deck with this number is, with what its plugin says of it. */
 export const raisedDeck = (entityIndex: number | undefined, plugins = clientPlugins()): { row: RaisedDecks; at: RaisedDeck } | undefined =>

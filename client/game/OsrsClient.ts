@@ -215,6 +215,7 @@ import {
 } from "../network/ServerConnection";
 import { ClientPacketId, createPacket, queuePacket, flushPackets } from "../network/packet";
 import { WebGLMapSquare } from "../render/WebGLMapSquare";
+import { withSeatedActions } from "../content/Seats";
 import { withClientSpotAnims } from "../render/gfx/clientGraphics";
 import type { MinimapIcon } from "../render/loader/SdMapData";
 import { type NpcInstance, npcOwnerMapId } from "../render/npc/NpcRenderTemplate";
@@ -7576,7 +7577,7 @@ export class OsrsClient {
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());
             this.modelLoader = this.loaderFactory.getModelLoader();
-            this.seqTypeLoader = this.loaderFactory.getSeqTypeLoader();
+            this.seqTypeLoader = withSeatedActions(this.loaderFactory.getSeqTypeLoader());
             this.seqFrameLoader = this.loaderFactory.getSeqFrameLoader();
             this.skeletalSeqLoader = this.loaderFactory.getSkeletalSeqLoader?.();
             this.worldEntityTypeLoader = this.loaderFactory.getWorldEntityTypeLoader?.();

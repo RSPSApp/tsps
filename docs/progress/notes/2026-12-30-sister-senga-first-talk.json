@@ -1,0 +1,18 @@
+{
+  "item": "Bosses/The Nightmare",
+  "note": "2026-12-30, branch fix/g17-fresh-census-g. Sister Senga's first Talk-to now plays her first-time variant, branching on whether the player has a normal Nightmare kill; completing it saves the introduction and sets both phosani intro varbits this session, as the pool introduction does. Later talks are the standard ones. Wiki evidence (Transcript:Sister Senga (Wiki)); no recording checked. Verified by server/tests/fresh-census-g.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/nightmare/Sanctuary.Nightmare.js",
+    "server/tests/fresh-census-g.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Sister Senga (Wiki) has the variant."
+      }
+    ]
+  }
+}

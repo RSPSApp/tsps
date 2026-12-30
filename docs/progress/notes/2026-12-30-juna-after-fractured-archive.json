@@ -1,0 +1,19 @@
+{
+  "item": "Quests/Tears of Guthix",
+  "note": "2026-12-30, branch fix/g17-fresh-census-g. After the Fractured Archive miniquest, the first talk with Juna now turns to Ocellus and the blade, once (persisted); the quest's own Juna talk yields to it. Wiki evidence (Transcript:Juna (Wiki)); no recording checked. Verified by server/tests/fresh-census-g.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tearsofguthix/Juna.TearsOfGuthix.js",
+    "server/plugins/quests/quests/TearsOfGuthix.Quest.js",
+    "server/tests/fresh-census-g.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Juna (Wiki) has the variant."
+      }
+    ]
+  }
+}

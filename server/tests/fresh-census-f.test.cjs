@@ -47,20 +47,38 @@ test("Murphy's instanced-copy form 5609 still takes the deck talk", async (t) =>
   await assertDeckTalk(t, MURPHY_COPY, COPY_TILE, COPY_PLAYER);
 });
 
-test("smelting at Bartak's furnace is stopped by his warning, ore kept", async (t) => {
+/** Bartak's warning lines delivered to this actor so far. */
+function bartakTexts(f) {
+  return [...f.said.map((s) => s.text), ...f.messages.map((m) => m.text)];
+}
+
+/** Native item-on-furnace dispatch from the tile south of his furnace. */
+async function useOnBartakFurnace(f, itemId) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  assert.ok(slot >= 0, "the item is carried");
+  await h.dispatch(f, {
+    type: "item_on_object", objectId: BARTOK_FURNACE, x: FURNACE_TILE[0], y: FURNACE_TILE[1],
+    itemId, slot, widgetId: 149 << 16,
+  });
+  h.ticks(f, 8);
+}
+
+test("ore used on Bartak's furnace is stopped by his warning, ore kept", async (t) => {
   const f = h.actor(t, { at: FURNACE_PLAYER, stage: 0, items: [BRONZE_ORE] });
   h.ticks(f, 2);
-  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
-  const object = MapObjects.getObjectsAt(new h.core.Location(FURNACE_TILE[0], FURNACE_TILE[1], 0))[0];
-  assert.ok(object, "Bartak's furnace is present at his tile");
-  h.spawn(f, 2294, [2708, 5275, 0]);
-  const Smelting = require("../plugins/skills/smithing/Smelting.Smithing");
-  Smelting.useOnFurnace({
-    player: f.player, itemId: BRONZE_ORE, objectId: BARTOK_FURNACE, object,
-    definition: object.getDefinition(), location: new h.core.Location(FURNACE_TILE[0], FURNACE_TILE[1], 0), handled: false,
-  });
-  h.ticks(f, 4);
-  const texts = [...f.said.map((s) => s.text), ...f.messages.map((m) => m.text)];
+  await useOnBartakFurnace(f, BRONZE_ORE);
+  const texts = bartakTexts(f);
   assert.ok(texts.some((text) => text.includes("Get away from that furnace!")), JSON.stringify(texts));
   assert.equal(f.player.getInventory().getAmount(BRONZE_ORE), 1, "the ore was not smelted");
+});
+
+test("glassmaking at Bartak's furnace keeps the molten-glass menu, no warning", async (t) => {
+  const { BUCKET_OF_SAND, SODA_ASH } = h.core.ItemIdentifiers;
+  const f = h.actor(t, { at: FURNACE_PLAYER, stage: 0, items: [BUCKET_OF_SAND, SODA_ASH] });
+  h.ticks(f, 2);
+  await useOnBartakFurnace(f, BUCKET_OF_SAND);
+  const texts = bartakTexts(f);
+  assert.ok(!texts.some((text) => text.includes("Get away from that furnace!")), JSON.stringify(texts));
+  assert.ok(f.player.getCreationMenu(), "the molten-glass menu opened");
+  assert.equal(f.player.getInventory().getAmount(BUCKET_OF_SAND), 1, "sand untouched by the warning");
 });

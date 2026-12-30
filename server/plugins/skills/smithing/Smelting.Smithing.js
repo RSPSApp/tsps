@@ -266,8 +266,10 @@ function recipeEntries(player, recipes, furnaceId) {
 
 /** "Smelt" on a furnace: the menu lists every bar; with nothing to smelt, a message box instead. */
 function smelt({ player, objectId }) {
-  if (objectId === BARTOK_FURNACE_ID) return bartakWarning(player);
   const hasOre = Data.SMELTING_RECIPES.some((recipe) => !recipe.skill && !recipe.furnace && recipe.ingredients.some(([id]) => id !== Core.ItemIdentifiers.COAL && available(player, id) > 0));
+  // Bartak's furnace (22721) offers no Smelt action in the cache, so this click never reaches
+  // here in play; the gate stays ore-only so a future action there cannot swallow glassmaking.
+  if (objectId === BARTOK_FURNACE_ID && hasOre) return bartakWarning(player);
   const extras = extraEntries(player, objectId ?? -1);
   if (!hasOre && extras.length === 0) {
     const crafting = Data.SMELTING_RECIPES.filter((recipe) => recipe.skill && !recipe.furnace
@@ -306,13 +308,21 @@ function perfectGoldRecipe() {
  * which aren't on it, open a menu of their own product.
  */
 function useOnFurnace(event) {
-  if (furnaceIdOf(event) === BARTOK_FURNACE_ID) return void (event.handled = true, bartakWarning(event.player));
   const furnace = (event.definition ?? event.object.getDefinition()).getName();
   if (furnace === LOVAKITE_FURNACE) return smeltLovakite(event);
   const recipes = Data.SMELTING_RECIPES.filter((recipe) => !recipe.furnace
     && (!recipe.members || Core.WorldDefinition.isMembersWorld())
     && recipe.ingredients.some(([id]) => id === event.itemId));
   if (recipes.length === 0) return;
+  // Bartak stops ore smelting at his furnace only: the warning is for a smithing ore (a
+  // non-Crafting recipe's non-coal ingredient). Glassmaking and jewellery keep their
+  // normal furnace paths below, as on other furnaces.
+  if (furnaceIdOf(event) === BARTOK_FURNACE_ID
+    && recipes.some((recipe) => !recipe.skill && recipe.ingredients.some(([id]) => id === event.itemId && id !== Core.ItemIdentifiers.COAL))) {
+    event.handled = true;
+    bartakWarning(event.player);
+    return;
+  }
   event.handled = true;
   // 'perfect' gold ore on the furnace smelts one bar at once (recording 1002185 ticks 9304, 9318, holding no other ore;
   // ours: the same with other ore carried).

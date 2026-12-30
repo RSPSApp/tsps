@@ -624,11 +624,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   function bolrenVariant(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) {
-      if (!player.getAttribute(BOLREN_POSTQUEST_ATTRIBUTE)) {
-        player.setAttribute(BOLREN_POSTQUEST_ATTRIBUTE, true);
-        return "standard-dialogue-after-tree-gnome-village-once-after-the-path-of-glouphrie";
-      }
-      return "standard-dialogue-after-tree-gnome-village-subsequent-dialogue";
+      return player.getAttribute(BOLREN_POSTQUEST_ATTRIBUTE)
+        ? "standard-dialogue-after-tree-gnome-village-subsequent-dialogue"
+        : "standard-dialogue-after-tree-gnome-village-once-after-the-path-of-glouphrie";
     }
     if (stage >= STAGE_LONGRAMBLE_MET) {
       return "arbor-incomitata-talking-to-king-bolren-after-talking-to-longramble";
@@ -803,6 +801,14 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         };
       }
       if (event.text !== text) return;
+    }
+    if (npcId === KING_BOLREN_NPC_ID && event.playing?.variant === "standard-dialogue-after-tree-gnome-village-once-after-the-path-of-glouphrie" &&
+        text.includes("Any luck in the quest for Arposandra?")) {
+      // The one-time exchange is only spent once this greeting actually shows (npc-dialogue:line
+      // runs at chain build, so the flag waits for the before hook): closing during the opening
+      // amulet lines keeps the one-time talk for next time.
+      event.before = () => { player.setAttribute(BOLREN_POSTQUEST_ATTRIBUTE, true); };
+      return;
     }
     if (npcId === KING_BOLREN_NPC_ID && text.includes("Did you have a look down in the caves?")) {
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_GOLRIE_TOLD);

@@ -1,0 +1,5 @@
+{
+  "item": "Weapons & equipment/Blackjacks",
+  "note": "2026-12-29, branch fix/weapon-requirement-values: oak blackjack(o) (6408) now requires 10 Attack and 10 Thieving, willow blackjack(o) (6412) 20 Attack and 20 Thieving, and maple blackjack (6416) 30 Thieving to equip; the entries had no requirements. Each item's Wiki page states its levels. Verified by server/tests/weapon-requirement-values.test.cjs with native equip at one level below and at the requirement. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/weapon-requirement-values.test.cjs"]
+}

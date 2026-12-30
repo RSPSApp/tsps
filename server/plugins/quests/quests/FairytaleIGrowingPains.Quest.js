@@ -464,7 +464,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   }
 
   function gatekeeperVariant(stage) {
-    if (stage >= STAGE_TANGLEFOOT_DEFEATED) return GATEKEEPER_AFTER_VARIANT;
+    if (stage >= STAGE_COMPLETE) return GATEKEEPER_AFTER_VARIANT;
+    if (stage >= STAGE_TANGLEFOOT_DEFEATED) {
+      return "gatekeeper-near-the-entrance-to-the-tanglefoot-s-lair-attempting-to-enter-the-grove-after-defeating-tanglefoot";
+    }
     if (stage >= STAGE_STARTED) return "shady-grove";
     return null;
   }

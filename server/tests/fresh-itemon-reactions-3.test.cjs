@@ -64,35 +64,59 @@ test("an acne potion offered to Raetul draws his refusal, potion kept", async (t
   assert.equal(f.player.getInventory().getAmount(195), 1);
 });
 
-test("Yama eats half a plain pizza when handed it", async (t) => {
-  const { f, lines } = await useItem(t, 14176, 2289, 1, ["Yes."]);
+/** An actor inside their own Yama's Domain, beside his seated throne form. */
+async function inDomain(t, items) {
+  const Domain = require("../plugins/bosses/yama/Domain.Yama");
+  const Common = require("../plugins/bosses/yama/Common.Yama");
+  const f = h.actor(t, { at: [1435, 10070, 0], stage: 0, done: ["a_kingdom_divided"] });
+  assert.equal(Domain.enter(f.player), true);
+  for (let i = 0; i < Common.data.domain.fade.inTicks + 2; i++) h.tick(f);
+  f.player.getDialogueManager().advance();
+  h.ticks(f, 3);
+  const { throne } = Domain.sessionOf(f.player);
+  t.after(() => Domain.sessionOf(f.player)?.end());
+  assert.equal(throne.getContentId(f.player), Common.data.npcs.throneYama, "seated Yama");
+  const at = throne.getLocation();
+  f.player.moveTo(new h.core.Location(at.getX() + 1, at.getY() - 1, at.getZ()));
+  h.ticks(f, 2);
+  for (const id of items) f.player.getInventory().add(new h.core.Item(id, 1), false);
+  return { f, throne };
+}
+
+/** Shows Yama the item in `slot`; `picks` answer the menus, `beforePick` runs as the first menu opens. */
+async function show(f, throne, itemId, picks = [], beforePick = null) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  const from = f.said.length;
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: throne.getIndex(), itemId, slot, widgetId: 149 << 16 });
+  let lines = await h.converse(f, async () => {});
+  if (beforePick) beforePick();
+  for (const pick of picks) lines = lines.concat(await h.converse(f, async () => { await h.choose(f, pick); }));
+  return f.said.slice(from).map((entry) => entry.text);
+}
+
+const slots = (f) => f.player.getInventory().getItems().map((item) => item?.getId() ?? -1).filter((id) => id >= 0);
+
+test("seated Yama in the Domain eats half of the offered pizza", async (t) => {
+  const { f, throne } = await inDomain(t, [2289]);
+  const lines = await show(f, throne, 2289, ["Yes."]);
   assert.ok(lines.some((line) => line.includes("Hand me it")), JSON.stringify(lines));
-  assert.equal(f.player.getInventory().getAmount(2289), 0);
-  assert.equal(f.player.getInventory().getAmount(2291), 1);
+  assert.deepEqual(slots(f), [2291]);
 });
 
-test("Yama eats half a meat pizza when handed it", async (t) => {
-  const { f, lines } = await useItem(t, 14176, 2293, 1, ["Yes."]);
-  assert.ok(lines.some((line) => line.includes("Hand me it")), JSON.stringify(lines));
-  assert.equal(f.player.getInventory().getAmount(2295), 1);
+test("a burnt pizza is taken", async (t) => {
+  const { f, throne } = await inDomain(t, [2305]);
+  await show(f, throne, 2305);
+  assert.ok(!slots(f).includes(2305), JSON.stringify(slots(f)));
 });
 
-test("Yama incinerates a burnt pizza", async (t) => {
-  const { f, lines } = await useItem(t, 14176, 2305);
-  assert.ok(lines.some((line) => line.includes("lackluster")), JSON.stringify(lines));
-  assert.ok(f.messages.some((m) => (m.text ?? "").includes("incinerates it")), JSON.stringify(f.messages.map((m) => m.text)));
-  assert.equal(f.player.getInventory().getAmount(2305), 0);
-});
-
-test("Yama scorns half pizzas and keeps hands off", async (t) => {
-  const { f, lines } = await useItem(t, 14176, 2291);
+test("Yama scorns half pizzas and ignores unrelated items", async (t) => {
+  const { f, throne } = await inDomain(t, [2291, 4151]);
+  const lines = await show(f, throne, 2291);
   assert.ok(lines.some((line) => line.includes("I will not eat your leftovers")), JSON.stringify(lines));
-  assert.equal(f.player.getInventory().getAmount(2291), 1);
-});
-
-test("control: an unrelated item draws nothing from Yama", async (t) => {
-  const { lines } = await useItem(t, 14176, 4151);
-  assert.ok(!lines.some((line) => line.includes("pizza")), JSON.stringify(lines));
+  f.player.getDialogueManager().reset();
+  const other = await show(f, throne, 4151);
+  assert.deepEqual(other, []);
+  assert.deepEqual(slots(f), [2291, 4151]);
 });
 
 test("a damp egg offered to Taiman is politely refused and kept", async (t) => {

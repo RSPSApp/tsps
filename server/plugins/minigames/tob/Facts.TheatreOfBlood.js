@@ -50,7 +50,9 @@ function bossFight({ CacheDefinitions: cache }) {
         list: { interface: INTERFACE.PARTIES_OVERVIEW, script: SCRIPT.PARTY_ROW, buttons: Lobby.LIST_BUTTONS_UID, rows: Lobby.LIST_UID, refresh: Lobby.LIST_BUTTON.REFRESH, make: Lobby.LIST_BUTTON.MY_PARTY, size: 5 },
         details: { interface: INTERFACE.PARTY_INFORMATION, applicant: SCRIPT.PARTY_APPLICANT, buttons: Lobby.INFO_UID, refresh: Lobby.INFO_BUTTON.REFRESH, apply: Lobby.INFO_BUTTON.PRIMARY, accept: Lobby.INFO_BUTTON.ACCEPT_FIRST },
         // The column of a party's row that names its mode, the argument of the screen's last script that numbers it, and what chooses another.
-        mode: { name: MODES.normal.name, column: 8, script: SCRIPT.PARTY_FOOTER, argument: 3, index: MODES.normal.index, choose: Lobby.INFO_BUTTON.MODE, says: `${MODES.normal.name} Mode.` },
+        mode: { name: MODES.normal.name, column: 8, script: SCRIPT.PARTY_FOOTER, argument: 3, index: MODES.normal.index, choose: Lobby.INFO_BUTTON.MODE, says: `${MODES.normal.name} Mode.`,
+          // What the others are told as whoever leads goes in, with the mode it has become.
+          begins: "has entered the Theatre of Blood", tag: MODES.normal.tag },
         names: (INTERFACE.PARTY_HUD << 16) | 12, state: VARBIT.PARTY_STATE, inside: 2,
         door: { id: OBJECT.ENTRANCE, tile: [OUTSIDE.x, OUTSIDE.y, 0] }, ready: "Yes, let's go!",
       },

@@ -128,6 +128,40 @@ test("a party it makes itself is of that mode, whatever its leader plays otherwi
   assert.deepEqual([...modes].filter(Boolean), ["entry", "normal"]);
 });
 
+test("a member goes in after its leader only when the raid is of the mode it joined for", async (t) => {
+  const [Parties, Raid, Lobby] = ["Parties", "RaidState", "Lobby"].map((file) => require(`../plugins/minigames/tob/${file}.TheatreOfBlood`));
+  for (const mode of ["normal", "entry", "hard"]) {
+    const [leader, other] = [await scenario(t, { at: BOARD }), await scenario(t, { at: BOARD })];
+    const party = Parties.create(leader.player);
+    party.apply(other.player);
+    party.accept(other.player);
+    const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });
+    let raid = null;
+    let ticks = 0;
+    const run = await bot.runScript("boss_fighter", fighter(3), { maxTicks: 200, until: () => {
+      // On the leader's own screen: that is what tells the others who is in.
+      if (party.applicants.includes(bot.player)) {
+        Lobby.openInformation(leader.player, party);
+        Lobby.clickInformation({ player: leader.player, slot: Lobby.INFO_BUTTON.ACCEPT_FIRST });
+      }
+      // Whoever leads thinks again once everybody is in, takes a while, and goes.
+      if (party.has(bot.player) && ++ticks === 10) party.mode = mode;
+      if (ticks === 20) {
+        assert.equal(Shared.inTheatre(bot.player.getLocation()), false, "nobody goes ahead of the leader");
+        raid = Raid.begin(leader.player);
+        raid.enter(leader.player);
+      }
+      return Shared.inTheatre(bot.player.getLocation());
+    } });
+    assert.ok(raid, "the party was whole");
+    const wentIn = Shared.inTheatre(bot.player.getLocation());
+    raid.dispose();
+    for (const s of [leader, other, bot]) s.leaveWorld();
+    assert.equal(wentIn, mode === "normal", mode);
+    if (!wentIn) assert.deepEqual([run.status, run.logs.some((line) => line.includes("another mode"))], ["finished", true], run.why);
+  }
+});
+
 /** A player at the end of a raid with this in their chest, `full` when neither bank nor bag takes any. */
 async function inVault(t, { full }) {
   const [Raid, Parties, Rewards] = ["RaidState", "Parties", "Rewards"].map((file) => require(`../plugins/minigames/tob/${file}.TheatreOfBlood`));

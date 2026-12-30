@@ -3,7 +3,10 @@
 // How a team of raiders gets in together: a party made on the board outside, whoever is first by name makes it and the others ask to
 // join, and then through the door, whoever leads first.
 
+const Cues = require("../Cues.BotScripts");
+
 const SIGHT = 32;
+const CHAT_LINES = 60;
 /** How long making a party may take, and how long the way in after that. */
 const PARTY_TICKS = 600;
 const ENTER_TICKS = 100;
@@ -65,8 +68,13 @@ function make({ sdk, params }, party, memory) {
   };
   for (const { name } of read.getNearbyPlayers({ radius: SIGHT })) memory.team.add(plain(name));
   if (read.getVarbit(party.state) > 0) {
-    const whole = namesOf(sdk.client, party).length >= size;
-    if (!memory.leads) return whole;
+    const names = namesOf(sdk.client, party);
+    const whole = names.length >= size;
+    if (memory.alone) memory.joinedAt = tick;
+    memory.alone = false;
+    // Whoever leads is named first: also in a party that was there before.
+    if (party.mode && names[0] === plain(me.name)) memory.leads = true;
+    if (!memory.leads) return whole && rightMode(sdk.client, party);
     const asked = party.mode && read.getDialog()?.options?.map(plain).indexOf(party.mode.says);
     if (asked >= 0) {
       write.clickDialog(asked);
@@ -89,6 +97,7 @@ function make({ sdk, params }, party, memory) {
     press(sdk.client, party.details.buttons, wanted >= 0 ? party.details.accept + wanted : party.details.refresh);
     return false;
   }
+  memory.alone = true;
   if (memory.appliedAt !== undefined && tick - memory.appliedAt < APPLIED_TICKS) return false;
   if (read.getDialog()) {
     write.continueDialog();
@@ -129,6 +138,12 @@ function make({ sdk, params }, party, memory) {
   return false;
 }
 
+/** Whether the others may follow whoever leads in: null until the game says that the raid has begun, false when it is of another mode by then. */
+function mayFollow(sdk, { mode }, since) {
+  const begun = Cues.told(sdk, CHAT_LINES).findLast(({ text, tick }) => tick >= since && plain(text).includes(mode.begins));
+  return begun ? plain(begun.text).includes(mode.tag) : null;
+}
+
 /** From the board into the raid with the whole party; `says`: what it answers at the door. "stop" when it did not come to that. */
 async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
   const { sdk, state, log } = ctx;
@@ -140,13 +155,20 @@ async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
     if (state.diedAt !== null) return undefined;
     if (fight.inLair(sdk, boss)) {
       state.visit = { ...fight.newVisit(), cameIn: true };
+      state.wentIn = read.tick();
       return undefined;
     }
     if (whole === null && make(ctx, party, memory)) {
       whole = tick;
       await actions.closeInterface();
     }
-    if (whole !== null && !answer(sdk.client, says) && (tick - whole) % PASS_TICKS === 0) {
+    // The raid before this one was begun before it went in there.
+    const follows = whole === null || memory.leads || !party.mode || mayFollow(sdk, party, memory.joinedAt ?? (state.wentIn ?? -Infinity) + 1);
+    if (follows === false) {
+      log(`The party has gone into ${boss.name} in another mode than the one it plays`);
+      return "stop";
+    }
+    if (whole !== null && follows && !answer(sdk.client, says) && (tick - whole) % PASS_TICKS === 0) {
       const door = read.getNearbyLocs({ radius: SIGHT }).find(({ id }) => id === party.door.id);
       if (door) write.interactLoc(door.x, door.y, door.id, "Enter");
       else write.walk(party.door.tile[0], party.door.tile[1], true);

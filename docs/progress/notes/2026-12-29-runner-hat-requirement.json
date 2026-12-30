@@ -1,0 +1,5 @@
+{
+  "item": "Armour & jewellery/Ranged armour",
+  "note": "2026-12-29, branch fix/armour-requirement-values: the runner hat (10549) and runner hat (l) (24533) now require 45 Defence to equip instead of 40, as the Wiki runner hat page states and as the other Penance hats already had. Verified by server/tests/armour-requirement-values.test.cjs with native equip at 44 and 45 Defence. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/armour-requirement-values.test.cjs"]
+}

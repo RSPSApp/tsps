@@ -3,7 +3,7 @@
 // Sailing's Barracuda Trials, run after run: board the skiff, sail to a trial's master, choose a rank and sail its round past the lost
 // supplies and errands. The rounds, places and ranks are `sdk.data`'s (bossFight("Barracuda Trials")).
 
-const { talk } = require("./Rounds.BotScripts");
+const { talk, told } = require("./Rounds.BotScripts");
 const { FINE, HEADING_ANGLE, chart, steer } = require("./Helmsman.BotScripts");
 
 const ACTIVITY = "Barracuda Trials";
@@ -67,13 +67,13 @@ async function sailRound(ctx, course, rank, left) {
   let last = null;
   let still = 0;
   let clicked = -Infinity;
-  let serial = read.getChat({ limit: 1 })[0]?.serial ?? -1;
+  let serial = told(sdk, 1)[0]?.serial ?? -1;
   const until = read.tick() + ROUND_TICKS;
   while (left() && read.tick() < until) {
     const boat = boatOf(sdk);
     if (!boat) return;
     // What was handed over is said; its answer ends that errand.
-    const answers = read.getChat({ limit: 10 }).filter((line) => line.serial > serial);
+    const answers = told(sdk, 10).filter((line) => line.serial > serial);
     if (answers.length) serial = Math.max(...answers.map((line) => line.serial));
     if (answers.some(({ text }) => new RegExp(course.handed, "i").test(text))) round = round.filter((stop) => stop !== round.find(({ use }) => use));
     round = round.filter(({ crate }) => crate === undefined || read.getVarbit(crates[crate]) === 1);
@@ -125,8 +125,8 @@ async function trial(ctx, course) {
     return;
   }
   const rank = rankFor(sdk, course, params.rank);
-  const { serial = -1 } = read.getChat({ limit: 1 })[0] ?? {};
-  const said = () => read.getChat({ limit: 60 }).filter((line) => line.serial > serial).map(({ text }) => plain(text));
+  const { serial = -1 } = told(sdk, 1)[0] ?? {};
+  const said = () => told(sdk, 60).filter((line) => line.serial > serial).map(({ text }) => plain(text));
   write.interactNpc(met.index, "Start-trial");
   const chosen = await actions.waitForCondition(() => read.isInterfaceOpen(selection.group), ANSWER_TICKS).then(() => true, () => false);
   if (!chosen) throw new Error(`${course.master.name} would not start the trial: ${read.getDialog()?.text ?? said().at(-1)}`);

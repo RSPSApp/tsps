@@ -1,0 +1,18 @@
+{
+  "id": "mastering_mixology_solo",
+  "name": "Mastering Mixology solo",
+  "description": "One player fills the Alchemical Society's orders under Aldarin: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "mastering_mixology"
+    ]
+  },
+  "rows": [
+    {
+      "script": "mastering_mixology",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

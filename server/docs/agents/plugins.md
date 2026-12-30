@@ -375,6 +375,8 @@ started at startup (docs/player-sdk.md).
 - `onCanUnequip` is asked for every worn item about to leave its slot: a Remove, a deposit, and
   an item pushed off by wearing another. `event.replacement` is the item taking its place, null
   otherwise; read it when a swap should be allowed. `onCanEquip` judges the new item.
+  For a whole outfit, compare paired items against `event.equipmentIds` (item ids by slot, -1
+  for empty). A single-item change omits it. Check restrictions on the player using `event.player`.
 - Keep changes incremental and isolated. Avoid large rewrites of core systems unless asked.
 - Removing a dead smoke script and its `package.json` entry is a welcome PR on its own:
   ~75 exist, none run in CI, and most have never run twice.

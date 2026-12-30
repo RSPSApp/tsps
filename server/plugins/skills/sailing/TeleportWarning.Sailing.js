@@ -26,11 +26,20 @@ function warns(player) {
 }
 
 /** The message box; its continue asks the question. */
-function ask(player, answer) {
+function ask(player, answer, guard, refused) {
   const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
+  function question() {
+    if (!guard) return api.sendMultiChatboxPrompt(player, QUESTION, ...answer);
+    if (!guard.beforeAnswer()) return;
+    const shown = player.getPacketSender().withChatboxOwner(guard.owner, () =>
+      api.core.MultiChatboxPrompt.showPrompt("Sailing", player, QUESTION, answer, guard.beforeAnswer));
+    if (shown) guard.shown();
+    else refused();
+  }
   player.getDialogueManager().startDialogues(new DialogueChainBuilder()
     .add(new StatementDialogue(0, TEXT_BOX))
-    .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, QUESTION, ...answer) })));
+    .add(new ActionDialogue(1, { execute: question })), guard?.owner);
+  guard?.shown();
 }
 
 /**
@@ -58,7 +67,7 @@ function confirmTeleport(request) {
         go();
       },
       NO, refused,
-    ]);
+    ], request.guard, refused);
   };
 }
 

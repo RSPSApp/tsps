@@ -25,13 +25,14 @@ const kovac = {};
 before(async () => {
   await CachePipeline.initialize(process.cwd());
   Shared.bind(PluginManager.createApi("GiantsFoundryRewardsTest"));
-  Kovac({ onNpcInteraction: (_name, options) => Object.assign(kovac, options), onCustomEvent() {}, onNpcDialogueCondition() {} });
+  Kovac({ onNpcInteraction: (_name, options) => Object.assign(kovac, options), onCustomEvent() {}, onNpcDialogueCondition() {}, onPlayerLogout() {}, onServerShutdown() {} });
 });
 
 /** A registered player with a fake session and a message log. */
 function player(t, name) {
   const p = new Player(null);
   p.setUsername(name);
+  p.setLocation(new core.Location(3368, 11486, 0));
   t.mock.method(p, "getSession", () => ({ sendClientPacket: () => true, write() {} }));
   t.mock.method(p, "isRegistered", () => true);
   p.messages = [];

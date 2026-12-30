@@ -69,6 +69,9 @@ arrives with the push, not at its end. The `..._affinity` seqs (637, 8891, 8892:
 cycles) are the faster pushes after a temporary crop circle (Farmer's Affinity), which is not
 implemented.
 
+Login sends the wheat Strength XP opt-out in varbit 11766 (1 for off). Elnock's Yes answer
+updates that flag too. The login value is recorded, while the update timing is inferred.
+
 ## Elnock's conversation and free equipment
 
 `Elnock.ImpetuousImpulses.js`: Talk-to plays his Wiki transcript (`Transcript:Elnock Inquisitor`,
@@ -145,6 +148,9 @@ both panels, so the server only stores the counts and sends them in four varbits
 | 11768 `ii_stored_repellent` | 0-1 |
 | 11770 `ii_stored_jars` | 0-1000 |
 | 11795 `ii_elnock_storage_selectedquantity` | 0 = 1, 1 = 5, 2 = All, 3 = X; picks each item's first op (scripts 2146/2148). The tackle box uses it too. |
+
+Login sends the saved quantity selection. Exchange restores it again if another panel has
+changed varbit 11795. The recorded login value of 2 (All) does not establish a new-account default.
 
 The side panel (681) counts the inventory, its banknotes and the worn items (script 2149), and shows a
 magic net first when both kinds are held (script 2260). The net and the repellent have one op
@@ -250,3 +256,7 @@ Guessed (no capture or Wiki figure; constants at the top of the file):
 - A freed impling stays for 100 ticks and isn't replaced.
 - Another player trying to catch it reads "You can't catch that impling."
 
+
+## The bot
+
+The `impetuous_impulses` script (plan `impetuous_impulses_solo`) goes in from Zanaris and hunts the implings its level allows, the dearer the farther it will go. It plans its way over the maze's own collision and pushes through the wheat where that is shorter. Out of jars, it trades with Elnock: a tool of his it lacks when it can pay, else its commonest impling for three jars. When its pack is full it banks the catch in Zanaris and goes in again. The maze, levels and offers are `sdk.data.server.bossFight("Impetuous Impulses")` (`Facts.ImpetuousImpulses.js`).

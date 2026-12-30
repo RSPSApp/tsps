@@ -20,6 +20,7 @@ module.exports = {
     require("./leaguetasks/Interface.LeagueTasks")(api);
     require("./leaguetasks/Triggers.LeagueTasks")(api);
     require("./leaguetasks/Actions.LeagueTasks")(api);
+    require("./leaguetasks/Twisted.LeagueTasks")(api);
     require("./leaguetasks/Commands.LeagueTasks")(api);
   },
 };

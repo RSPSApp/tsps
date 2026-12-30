@@ -17,7 +17,7 @@
  * transform into 4890/4891, whose dialogue index points at this page; the
  * values are RuneLite Quest Helper's stage steps (10,20,...,100). Sibling bits
  * of varp 433 are mirrored where the cache reads them:
- *   300 dwarfrock_lookingforinfo, 301 dwarfrock_gold_cannonball,
+ *   301 dwarfrock_gold_cannonball,
  *   305 dwarfrock_schematics_solved, 308 dwarfrock_inside_visited,
  *   313 dwarfrock_fired_gold_cannonball.
  *
@@ -80,6 +80,8 @@ module.exports = function registerBetweenARockQuest(api) {
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Between a Rock...";
+  const dondakan = require("../betweenarock/Dondakan.BetweenARock")(api, PAGE);
+  const GOLD_TALK = "going-for-the-gold-using-the-golden-cannonball-on-dondakan";
   const START_HOOK = "quest:between-a-rock:start";
 
   // ==========================================================================
@@ -175,7 +177,6 @@ module.exports = function registerBetweenARockQuest(api) {
   const VARP_DWARFROCK = 433; // "dwarfrock_main"
   const QUEST_SCROLL = 153; // questscroll
   const VARBIT_STAGE = 299; // dwarfrock_quest, bits 0-7
-  const VARBIT_LOOKINGFORINFO = 300;
   const VARBIT_GOLD_CANNONBALL = 301; // the gold bar has been shown to Dondakan
   const VARBIT_SCHEMATICS_SOLVED = 305;
   const VARBIT_INSIDE_VISITED = 308;
@@ -318,11 +319,10 @@ module.exports = function registerBetweenARockQuest(api) {
 
   function syncVarbits(player) {
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_LOOKINGFORINFO, stageOf(player) >= STAGE_STARTED ? 1 : 0);
     sender.sendVarbit(VARBIT_GOLD_CANNONBALL, player.getAttribute(GOLD_SHOWN_ATTRIBUTE) === true ? 1 : 0);
     sender.sendVarbit(VARBIT_SCHEMATICS_SOLVED, player.getAttribute(SOLVED_ATTRIBUTE) === true ? 1 : 0);
     sender.sendVarbit(VARBIT_INSIDE_VISITED, player.getAttribute(INSIDE_ATTRIBUTE) === true ? 1 : 0);
-    sender.sendVarbit(VARBIT_FIRED_GOLD_CANNONBALL, player.getAttribute(FIRED_ATTRIBUTE) === true ? 1 : 0);
+    sender.sendVarbit(VARBIT_FIRED_GOLD_CANNONBALL, stageOf(player) >= STAGE_GOLD && player.getAttribute(FIRED_ATTRIBUTE) === true ? 1 : 0);
   }
 
   function handleLogin({ player }) {
@@ -398,14 +398,26 @@ module.exports = function registerBetweenARockQuest(api) {
     return hasItem(player, GOLD_HELMET_ITEM) || wearingHelmet(player);
   }
 
-  /**
-   * Talk-to at stage 70 (after "My head's spinning, I have to go for a bit."): the player asks his
-   * question again, "So you want to... fire me into the rock?" (tick 2079). Named hooks count as handled
-   * unless they return false.
-   */
+  function shotPending(player) {
+    return stageOf(player) === STAGE_GOLD && player.getAttribute(FIRED_ATTRIBUTE) === true;
+  }
+
+  function afterShot(event) {
+    if (shotPending(event.player)) dondakan.play(event, GOLD_TALK, (raw) => stepsFrom(raw, "3j4Hdi", false));
+  }
+
   function talkDondakan(event) {
     const { player, npcId } = event;
-    if (stageOf(player) !== STAGE_SCHEMATICS || !DONDAKAN_NPC_IDS.has(npcId)) return false;
+    if (!DONDAKAN_NPC_IDS.has(npcId)) return false;
+    if (stageOf(player) === 0) {
+      dondakan.play(event, selectDondakanVariant(player));
+      return true;
+    }
+    if (shotPending(player)) {
+      if (!scenePlaying.has(player)) afterShot(event);
+      return true;
+    }
+    if (stageOf(player) !== STAGE_SCHEMATICS) return false;
     const question = (raw) => {
       const all = [];
       const walk = (steps) => (steps ?? []).forEach((step) => {
@@ -419,7 +431,7 @@ module.exports = function registerBetweenARockQuest(api) {
       return all[0] ?? [];
     };
     event.handled = true;
-    startTranscript(api, player, npcId, PAGE, "going-for-the-gold-using-the-golden-cannonball-on-dondakan", question, event.npc ?? null);
+    dondakan.play(event, GOLD_TALK, question);
   }
 
   function selectEngineerVariant(player) {
@@ -673,6 +685,17 @@ module.exports = function registerBetweenARockQuest(api) {
       notifyQuestRequirements(player);
       return;
     }
+  }
+
+  // Yes only opens the player's reply. Continue accepts the offer.
+  function acceptOffer(player) {
+    if (stageOf(player) !== 0) return;
+    if (!meetsStartRequirements(player)) {
+      dondakan.cancelTalk(player);
+      notifySkillRequirements(player);
+      notifyQuestRequirements(player);
+      return;
+    }
     quest.setStage(player, STAGE_STARTED);
     syncVarbits(player);
   }
@@ -717,13 +740,13 @@ module.exports = function registerBetweenARockQuest(api) {
       case "3j4Hdi":
         if (!DONDAKAN_NPC_IDS.has(npcId)) return;
         event.handled = true;
-        if (hasItem(player, GOLDEN_CANNONBALL_ITEM)) player.getInventory().deleteNumber(GOLDEN_CANNONBALL_ITEM, 1);
+        if (stageOf(player) !== STAGE_GOLD || shotPending(player) || !hasItem(player, GOLDEN_CANNONBALL_ITEM)) {
+          player.getPacketSender().sendInterfaceRemoval();
+          return;
+        }
         player.setAttribute(FIRED_ATTRIBUTE, true);
         player.getPacketSender().sendVarbit(VARBIT_FIRED_GOLD_CANNONBALL, 1);
-        if (stageOf(player) < STAGE_SCHEMATICS) quest.setStage(player, STAGE_SCHEMATICS);
-        Scenes.goldCannonball(player, () =>
-          startTranscript(api, player, npcId, PAGE, "going-for-the-gold-using-the-golden-cannonball-on-dondakan",
-            (raw) => stepsFrom(raw, "3j4Hdi", false) ?? [], event.npc));
+        Scenes.goldCannonball(player, GOLDEN_CANNONBALL_ITEM, () => afterShot({ player, npcId, npc: event.npc }));
         return;
       // Schematic hand-outs.
       case "On25m7":
@@ -789,9 +812,26 @@ module.exports = function registerBetweenARockQuest(api) {
     const { player, npcId, text } = event;
     if (typeof text !== "string") return;
     if (DONDAKAN_NPC_IDS.has(npcId)) {
+      if (text === "Sure, sounds interesting!" && stageOf(player) === 0) {
+        event.after = () => acceptOffer(player);
+        return;
+      }
+      // Rev 243: the choice opens with 70 (world 512 tick 2386, world 307 tick 3186).
+      if (text === "Don't be silly now. It's just a rock... just a rock with lots of gold in it!") {
+        event.after = () => {
+          if (shotPending(player)) quest.setStage(player, STAGE_SCHEMATICS);
+        };
+        return;
+      }
       // Stage 60 as this line is continued (tick 1542), whichever of his questions the player asks next.
       if (text === "Well, we're not very much closer to a solution then, are we?" && stageOf(player) === STAGE_DONDAKAN_BOOK) {
-        event.after = () => { if (stageOf(player) === STAGE_DONDAKAN_BOOK) quest.setStage(player, STAGE_GOLD); };
+        event.after = () => {
+          if (stageOf(player) !== STAGE_DONDAKAN_BOOK) return;
+          // A fired flag from an earlier stage cannot represent a paid shot.
+          player.setAttribute(FIRED_ATTRIBUTE, false);
+          player.getPacketSender().sendVarbit(VARBIT_FIRED_GOLD_CANNONBALL, 0);
+          quest.setStage(player, STAGE_GOLD);
+        };
         return;
       }
       // "...let me have a look at those schematics and we'll get started.": the cannon scene (tick 3209).
@@ -1100,7 +1140,9 @@ module.exports = function registerBetweenARockQuest(api) {
     if (stage < STAGE_GOLD || stage >= STAGE_ASSEMBLE) return;
     event.handled = true;
     if (stage === STAGE_GOLD && itemId === GOLDEN_CANNONBALL_ITEM) {
-      startTranscript(api, player, npcId, PAGE, "going-for-the-gold-using-the-golden-cannonball-on-dondakan", null, event.npc ?? null);
+      if (shotPending(player)) {
+        if (!scenePlaying.has(player)) afterShot(event);
+      } else dondakan.play(event, GOLD_TALK);
       return;
     }
     if (itemId === GOLD_BAR_ITEM || itemId === GOLD_ORE_ITEM) {
@@ -1410,6 +1452,7 @@ module.exports = function registerBetweenARockQuest(api) {
       process(mobile) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();
+        Mine.checkLeap(player);
         // Not while being fired in or thinking the first thoughts: the helmet is on and the player held.
         if (scenePlaying.has(player)) return;
         const questVisit = stageOf(player) === STAGE_MINE && !quest.isComplete(player) && !avatarKilled(player);
@@ -1490,6 +1533,10 @@ module.exports = function registerBetweenARockQuest(api) {
         "Dondakan wants the <col=800000>schematics</col> to modify his cannon:",
         "one from him, the engineer, Khorvak or the book, and a golden helmet.",
       ];
+    }
+    if (shotPending(player)) {
+      return ["<str>The golden cannonball passed through the rock.</str>",
+        "Talk to <col=800000>Dondakan</col> about what happened."];
     }
     if (stage >= STAGE_GOLD) {
       return [
@@ -1620,9 +1667,10 @@ module.exports = function registerBetweenARockQuest(api) {
     left: leftMine,
     transcriptSteps,
     format: (player, text) => formatPlayerText(String(text ?? ""), player),
-    scenePlaying,
+    scenePlaying, dondakan,
     Scenes: createQuestScenes(api, {}),
   };
+  dondakan.register();
   Scenes.attach(api, context);
   Schematics.attach(api, context);
   Mine.attach(api, context);

@@ -976,6 +976,14 @@ module.exports = {
     runedoku = Runedoku.attach(api, { clicked: lockGives, opened: solvedPuzzle });
     scenes = Scenes.attach(api, { lineOf });
     api.onNpcInteraction("Ali Morrisane", { "Talk-to": talkTo, Trade: trade });
+    // Using the Al Kharid flyer on Ali after the errands: his expired-voucher talk.
+    api.onItemOnNpc((event) => {
+      const { player, itemId } = event;
+      const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+      if (!player || npcId !== ALI || itemId !== core().ItemIdentifiers.AL_KHARID_FLYER || !allDone(player)) return;
+      event.handled = QuestRuntime.startTranscript(api, player, npcId, "Ali Morrisane",
+        "standard-dialogue-after-completing-rogue-trader-using-an-al-kharid-flyer-on-ali-morrisane", null, event.target ?? event.npc ?? null) !== false;
+    });
     api.onNpcInteraction("Aubury", { "Talk-to": auburyTalk });
     api.onNpcInteraction("Blackjack seller", { "Talk-to": sellerTalk, Trade: sellerTrade });
     api.onNpcInteraction("Street urchin", { "Talk-to": urchinTalk });

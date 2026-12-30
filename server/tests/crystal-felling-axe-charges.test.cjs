@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
+require('./helpers/isolated-plugin-runtime.cjs')('crystal-felling-axe-charges');
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
@@ -34,6 +35,8 @@ function chopper(t, axeId) {
   const skills = p.getSkillManager();
   skills.setCurrentLevel(core.Skill.WOODCUTTING, 99, false).setMaxLevels(core.Skill.WOODCUTTING, 99, false);
   skills.setCurrentLevel(core.Skill.AGILITY, 99, false).setMaxLevels(core.Skill.AGILITY, 99, false);
+  const sote = require('../plugins/quests/QuestRuntime').questNamed('Song of the Elves');
+  sote.setStage(p, sote.completionValue);
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
   p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(axeId, 1));
   return p;

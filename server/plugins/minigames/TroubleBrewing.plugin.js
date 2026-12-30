@@ -15,6 +15,12 @@ module.exports = {
   description: "Adds Trouble Brewing on Mos Le'Harmless: the lobby, team rounds of brewing in the arena, scoring and the pieces-of-eight rewards.",
   members: true,
   register(api) {
+    // Wiki (Imp-in-a-box): the imp refuses to bank during Trouble Brewing.
+    api.onCanBank((event) => {
+      if (event.source !== "imp-in-a-box" || !Common.inArena(event.player.getLocation())) return;
+      event.player.sendMessage("Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.");
+      event.allow = false;
+    });
     Common.init(api);
     api.persistAttribute(Common.PIECES_ATTRIBUTE, 0);
     api.persistAttribute(Common.OWN_AXE_ATTRIBUTE);

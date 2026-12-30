@@ -1,0 +1,63 @@
+{
+  "id": "default-mage_training_arena",
+  "name": "Mage Training Arena (default setup)",
+  "description": "A mage who can play all four rooms, with runes for hours.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "mage_training_arena"
+    ]
+  },
+  "rows": [
+    {
+      "script": "mage_training_arena",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "magic": 80,
+          "hitpoints": 70,
+          "agility": 60
+        },
+        "equipment": [
+          "Mystic hat",
+          "Mystic robe top",
+          "Mystic robe bottom"
+        ],
+        "inventory": [
+          [
+            "Law rune",
+            500
+          ],
+          [
+            "Air rune",
+            500
+          ],
+          [
+            "Cosmic rune",
+            1000
+          ],
+          [
+            "Nature rune",
+            2000
+          ],
+          [
+            "Water rune",
+            15000
+          ],
+          [
+            "Earth rune",
+            15000
+          ],
+          [
+            "Fire rune",
+            8000
+          ]
+        ]
+      }
+    }
+  ]
+}

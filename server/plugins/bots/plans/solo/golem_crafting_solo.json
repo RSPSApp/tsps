@@ -1,0 +1,18 @@
+{
+  "id": "golem_crafting_solo",
+  "name": "Golem crafting solo",
+  "description": "One player makes sunstone golems on Wyrmscraig: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "golem_crafting"
+    ]
+  },
+  "rows": [
+    {
+      "script": "golem_crafting",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

@@ -15,10 +15,22 @@ const SELECT_SCRIPT = 754;
 
 let mode: "item" | "npc" | null = null;
 let results = new Set<number>();
+let hiddenParam: number | null = null;
 
-export function setSpawnSearch(title: unknown): void {
+/** `hideParam`: items whose cache param of this id is 1 are left out of an item spawn search. */
+export function setSpawnSearch(title: unknown, hideParam?: unknown): void {
     mode = title === NPC_SEARCH_TITLE ? "npc" : title === ITEM_SEARCH_TITLE ? "item" : null;
     results = new Set();
+    hiddenParam = mode === "item" && typeof hideParam === "number" ? hideParam : null;
+}
+
+/** Takes script 750's arguments. A fifth is the item param to hide: removed here, as the script has room for four. */
+export function openChatboxSearch(args: unknown[]): void {
+    setSpawnSearch(args[0], args.splice(4)[0]);
+}
+
+export function itemSearchHiddenParam(): number | null {
+    return hiddenParam;
 }
 
 export function isNpcSearch(): boolean {

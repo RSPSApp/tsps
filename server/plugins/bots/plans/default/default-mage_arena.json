@@ -1,0 +1,70 @@
+{
+  "id": "default-mage_arena",
+  "name": "Mage Arena (default setup)",
+  "description": "A mage ready for Kolodion: Fire Wave, Protect from Magic, food and a knife for the webs on the way.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "mage_arena"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "mage_arena",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "magic": 80,
+          "hitpoints": 80,
+          "prayer": 60,
+          "defence": 60,
+          "agility": 60
+        },
+        "equipment": [
+          "Staff of fire",
+          "Mystic hat",
+          "Mystic robe top",
+          "Mystic robe bottom",
+          "Mystic gloves",
+          "Mystic boots",
+          "Amulet of glory(4)"
+        ],
+        "inventory": [
+          "Knife",
+          [
+            "Air rune",
+            2500
+          ],
+          [
+            "Blood rune",
+            500
+          ],
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Superantipoison(4)",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ]
+      }
+    }
+  ]
+}

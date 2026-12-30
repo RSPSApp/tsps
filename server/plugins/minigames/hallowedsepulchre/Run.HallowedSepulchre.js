@@ -446,4 +446,4 @@ function attachRun(api) {
   api.onPlayerLogout?.(endOnLogout);
 }
 
-module.exports = { attachRun, runOf, start, Run };
+module.exports = { attachRun, runOf, start, Run, floorArea: areaClass };

@@ -102,6 +102,8 @@ export const VARP_SETTINGS_MOBILE_4 = 4507;
 export const VARP_NPC_HIGHLIGHT_SETTINGS = 3416;
 /** Tile highlighting settings. Varbits 16112 (enabled) and 16115 (hidden). */
 export const VARP_TILE_HIGHLIGHT_SETTINGS = 4660;
+/** Desktop's "Tile highlighting" (row 112) is varbit 12342 here: 1 is off. */
+export const VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS = 2856;
 /** "World Switcher confirmation": %worldswitcher_disable_confirmation, 1 skips it (row 347). */
 export const VARBIT_WORLDSWITCHER_DISABLE_CONFIRMATION = 4100;
 /** "Scroll wheel can change zoom distance": %camera_zoom_mouse_disabled, 1 stops the wheel (row 13). */

@@ -129,8 +129,9 @@ test("the bot's light check agrees with the server's rule, item by item", async 
     }
     return { wrong, lights };
   }, { maxTicks: 50 });
-  assert.ok(result.lights > 100, `the server's rule answered for ${result.lights} lights`);
   assert.deepEqual(result.wrong, []);
+  // Guards a sweep that found nothing to compare. Combined max capes are no light (#11404).
+  assert.ok(result.lights > 60, `the server's rule answered for ${result.lights} lights`);
 });
 
 test("a lit bug lantern is no light, carried or worn", async (t) => {

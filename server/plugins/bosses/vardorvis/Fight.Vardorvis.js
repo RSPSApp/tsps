@@ -394,6 +394,9 @@ function spawnBoss(session) {
   const npc = session.spawn(session.quest ? npcs.questBoss : npcs.boss, boss.tile, boss.face);
   if (!npc) return;
   const stats = boss[session.quest ? "quest" : session.awakened ? "awakened" : "normal"];
+  if (!session.quest && session.awakened && Number.isInteger(stats.combatLevel)) {
+    npc.setTypeCustomisation({ combatLevel: stats.combatLevel });
+  }
   npc.setMaxHitpoints(stats.hitpoints);
   npc.setHitpoints(stats.hitpoints);
   npc.setMovementSteps(2);

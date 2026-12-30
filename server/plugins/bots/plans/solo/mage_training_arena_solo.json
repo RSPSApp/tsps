@@ -1,0 +1,18 @@
+{
+  "id": "mage_training_arena_solo",
+  "name": "Mage Training Arena solo",
+  "description": "One player plays the rooms of the Mage Training Arena in turn: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "mage_training_arena"
+    ]
+  },
+  "rows": [
+    {
+      "script": "mage_training_arena",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

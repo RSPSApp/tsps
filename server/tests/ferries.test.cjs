@@ -139,7 +139,7 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
     sendSong: (id) => { sent.songs.push(id); return sender; },
     sendSoundEffect: (id) => { sent.sounds.push(id); return sender; },
     sendConfig: (id, value) => { sent.configs.set(id, value); return sender; },
-    sendJingle: (id) => { sent.jingles.push(id); return sender; },
+    sendJingle: (id, length, options) => { sent.jingles.push(id); sent.silenceFirst = options?.silenceFirst; return sender; },
     sendInterface: (id) => { sent.interfaces.push(id); return sender; },
     sendClientScript: (id, ...args) => { sent.scripts.push([id, ...args]); return sender; },
     sendInterfaceScript: (id, args) => { sent.scripts.push([id, ...args]); return sender; },
@@ -634,7 +634,7 @@ test("every loc trigger names a cache loc and existing routes", () => {
 test("Veos's ship fades with the sea's song and says where it sails as the player lands", () => {
   const player = createPlayer({ at: new Location(1826, 3691, 0) });
   click(player, "Cabin Boy Herbert", "Port Sarim");
-  assert.deepEqual(player.sent.songs, [147]);
+  assert.equal(player.sent.silenceFirst, true);
   assert.deepEqual(player.sent.jingles, [171]);
   tick(2);
   assert.equal(player.sent.messages.length, 0);
@@ -646,7 +646,7 @@ test("Veos's ship fades with the sea's song and says where it sails as the playe
   // Veos's menu has no travel step: his closing line sails to the port picked.
   const talker = createPlayer({ at: new Location(3054, 3245, 0) });
   const definition = { getName: () => "Veos" };
-  for (const handler of hooks.events.get("npc-dialogue:choice")) handler({ player: talker, definition, option: "I'd like to travel to Land's End, please." });
+  for (const handler of hooks.events.get("npc-dialogue:choice")) handler({ player: talker, startedOn: talker.getLocation(), definition, option: "I'd like to travel to Land's End, please." });
   const line = { player: talker, startedOn: talker.getLocation(), definition, text: "As you wish, I hope you don't get seasick, it is a long voyage." };
   for (const handler of hooks.events.get("npc-dialogue:line")) handler(line);
   line.after();
@@ -654,10 +654,10 @@ test("Veos's ship fades with the sea's song and says where it sails as the playe
   assert.deepEqual(at(talker), [1504, 3395, 1]);
   assert.deepEqual(arrivals.map((event) => event.route), ["kourend-sarim", "kourend-landsend"]);
   // Asked for beside him: from further away the line's trip doesn't go.
-  const veos = { getLocation: () => new Location(3054, 3246, 0), isRegistered: () => true, getSize: () => 1 };
+  const veos = { start: new Location(3054, 3246, 0), getLocation: () => new Location(3054, 3246, 0), isRegistered: () => true, getSize: () => 1 };
   const away = Object.assign(createPlayer({ at: new Location(3054, 3252, 0) }), { busy: () => false });
-  for (const handler of hooks.events.get("npc-dialogue:choice")) handler({ player: away, definition, option: "I'd like to travel to Land's End, please." });
-  const asked = { player: away, npc: veos, definition, text: line.text };
+  for (const handler of hooks.events.get("npc-dialogue:choice")) handler({ player: away, startedOn: veos.start, definition, option: "I'd like to travel to Land's End, please." });
+  const asked = { player: away, npc: veos, startedOn: veos.start, definition, text: line.text };
   for (const handler of hooks.events.get("npc-dialogue:line")) handler(asked);
   asked.after();
   tick(3);

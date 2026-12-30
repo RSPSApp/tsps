@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, Animation, CacheDefinitions, CountdownTask, GameObject, Graphic, Location, RegionManager, TaskManager, Wilderness } = require("./Core.Construction");
+const { api, Animation, CacheDefinitions, ChatType, CountdownTask, GameObject, Graphic, Location, RegionManager, TaskManager, Wilderness } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
 const House = require("./House.Construction");
@@ -437,6 +437,14 @@ function stripSavedPits(save) {
  * leaving also takes any raised cage off and shuts the pit, so a guest moved out with the
  * house is not left unable to walk, and the next visit draws the floor shut.
  */
+/** True while a raised cage or the trapdoor fall still holds this player. */
+function holdsPlayer(player) {
+  if (falling.has(player)) return true;
+  const house = player.getPrivateArea?.();
+  const held = house && caged.get(house);
+  return !!(held?.prisoners.includes(player));
+}
+
 function leftHouse(player, house) {
   if (falling.has(player)) finishFall(player);
   const held = caged.get(house);
@@ -462,6 +470,7 @@ function startFall(house, room, victim) {
   victim.getMovementQueue().setBlockMovement(true).reset();
   const begin = () => {
     if (victim.getPrivateArea() !== house || house.isDestroyed()) return finishFall(victim);
+    victim.getPacketSender().sendTypedMessage(ChatType.SPAM, "You fall through the trapdoor!");
     victim.performAnimation(new Animation(COMEDY_FALL));
     victim.performGraphic(new Graphic(COMEDY_SMOKE));
     TaskManager.submit(new CountdownTask(victim, FALL_TICKS, () => dropVictim(house, room, victim)));
@@ -550,4 +559,4 @@ function attachThroneRoom(api) {
   api.onObjectInteraction("Lever", { Pull: pull, "Challenge-mode": challengeMode });
 }
 
-Object.assign(module.exports, { attachThroneRoom, leftHouse, released, stripSavedPits });
+Object.assign(module.exports, { attachThroneRoom, leftHouse, released, stripSavedPits, holdsPlayer });

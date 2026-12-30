@@ -18,5 +18,6 @@
   and for the Book of the Dead "The Book of the Dead now has <col=800080>N</col> memories remaining." (local rsprox
   243/930107 tick 187, 243/940001 tick 751, 231/00363 tick 3990).
 
-Ours: the Book of the Dead's no-charge line names that book; it always reads in full; the memoirs leave Tread Carefully
-out (no capture reads fully attached memoirs).
+Ours: the Book of the Dead's no-charge line names that book; it always reads in full. The memoirs leave Tread Carefully
+out until the secret page is used on them (recorded attached), after which Read includes it like a city page.
+Evidence limitation: no capture reads fully attached memoirs, so that attached reading is unrecorded.

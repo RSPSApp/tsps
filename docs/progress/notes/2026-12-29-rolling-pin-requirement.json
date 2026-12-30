@@ -1,0 +1,5 @@
+{
+  "item": "Weapons & equipment/Maces",
+  "note": "2026-12-29, branch fix/armour-requirement-values: the rolling pin (7445) now requires 40 Attack to equip; the entry had no requirements. The Wiki item page states 40 Attack plus seven Recipe for Disaster subquests (quest-equipment's gate, unchanged). Verified by server/tests/armour-requirement-values.test.cjs with native equip at 39 and 40 Attack. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/armour-requirement-values.test.cjs"]
+}

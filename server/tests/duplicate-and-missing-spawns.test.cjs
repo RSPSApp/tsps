@@ -126,3 +126,15 @@ test("the course's skeletons hunt a level 126 player as far as recorded", (t) =>
     assert.equal(hunted(t, Number(id), open, range + 1), false, `${id} a tile further`);
   }
 });
+
+test("Brimhaven Dungeon's fire giants, greater demons and baby green dragons stand once, on open floor", () => {
+  const inDungeon = within(2560, 9408, 2751, 9599, 1);
+  const upstairs = within(2560, 9408, 2751, 9599, 2);
+  RegionManager.loadMapFiles(2628, 9543);
+  RegionManager.loadMapFiles(2660, 9575);
+  RegionManager.loadMapFiles(2630, 9490);
+  assert.deepEqual(spawns.filter(inDungeon), [], "plane 1 is solid rock there");
+  const rows = spawns.filter(upstairs);
+  assert.equal(rows.length, 26);
+  assert.deepEqual(rows.filter((s) => RegionManager.getClipping(s.x, s.y, s.level, null) !== 0), []);
+});

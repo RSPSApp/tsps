@@ -330,6 +330,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   const BARREL_TILE = { x: 3749, y: 3291, z: 0 };
   const MAUSOLEUM_DOOR_TILE = { x: 3704, y: 3190, z: 0, rotation: 3 };
   const MAUSOLEUM_INSIDE = { x: 3704, y: 3191, z: 0 };
+  const MAUSOLEUM_OUTSIDE = { x: 3704, y: 3189, z: 0 }; // the door's own tile and north of it are the tomb
 
   // Kakurasu lock (capture: interface 665, col sums 19-23, row sums 26-30,
   // dynamic OP1 buttons 0-24 under component 32).
@@ -1865,6 +1866,12 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       if (HIDEOUT_IVAN_IDS.has(npcId) && !bloodMoonOwned) {
         return "standard-dialogue-after-completing-sins-of-the-father";
       }
+      if (npcId === NpcIdentifiers.DREZEL && !bloodMoonOwned) {
+        return { page: "Drezel", variant: "standard-dialogue-after-priest-in-peril-after-sins-of-the-father" };
+      }
+      if (npcId === NpcIdentifiers.OLD_MAN_RAL || npcId === NpcIdentifiers.OLD_MAN_RAL_2) {
+        return { page: "Old Man Ral", variant: "standard-dialogue-after-sins-of-the-father" };
+      }
       return null;
     }
     if (quest.getStage(player) === STAGE.UNSTARTED && !(VELIAF_IDS.has(npcId) && meetsRequirements(player))) return null;
@@ -2159,6 +2166,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     event.handled = true;
     // Ours: a cutscene cut short (a logout) is played again from the open door; no capture shows it.
     if (stage === STAGE.PUZZLE_DONE) playMausoleumScene(player);
+    else if (player.getLocation().getY() >= MAUSOLEUM_DOOR_TILE.y) teleport(player, MAUSOLEUM_OUTSIDE);
     else teleport(player, MAUSOLEUM_INSIDE);
     return true;
   }

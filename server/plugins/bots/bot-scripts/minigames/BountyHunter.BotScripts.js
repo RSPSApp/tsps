@@ -4,7 +4,8 @@
 // - from Ferox Enclave through the Bounty Hunter portal (the Corrupted Warrior's rules the first
 //   time), into Fort Daimon; there it puts its coins in the Coffer, gears up and takes an Arena gate;
 // - in the arena it hunts the target its overlay names (pvp_icons' name line, and the hint arrow),
-//   else goes rogue on the nearest free player it may attack, and fights on the PvP engine;
+//   else goes rogue on the nearest free player it may attack, and fights on the PvP engine; with nobody
+//   about it walks from sigil to sigil, where players arrive;
 // - low on food it may (by its profile's risk) leave through the nearest gate; back in the fort it ends.
 // When bots log in for a game is a plan's business, never this script's: the bounty-hunter plan and its
 // trigger (bounty-hunter-crater, defined in its plan file in plans). The same script runs on your own player.
@@ -12,29 +13,24 @@
 const M = require("./Minigame.BotScripts");
 const { profileOf } = require("../pvp-fighter/Profiles.BotScripts");
 
-const ARENA = [3328, 3968, 3519, 4159];
-const FORT = [3417, 4057, 3430, 4070];
-const FORT_ARRIVAL = { x: 3423, y: 4061, z: 0 };
-const FEROX_PORTAL_STAND = { x: 3140, y: 3626, z: 0 };
-const EXITS = [{ x: 3413, y: 4063 }, { x: 3423, y: 4053 }, { x: 3423, y: 4074 }, { x: 3434, y: 4063 }];
-const TARGET_NAME = (90 << 16) | 15;
 const BANDS = { "32-80": "novice", "81-100": "intermediate", "101-110": "veteran", "111-120": "veteran", "121-126": "veteran" };
 const TARGET_HOLD_MS = 30 * 60 * 1000;
 const ROGUE_HOLD_MS = 2 * 60 * 1000;
 const DECIDE_MS = 1800;
 const ENGAGE_DISTANCE = 12;
 const ROGUE_LEVEL_RANGE = 5;
-const CHASE_STEP = 20;
-const WANDER_RADIUS = 8;
 const RETREAT_FOOD_RESERVE = 6;
 const CLICK_EVERY_MS = 2400;
-const PORTAL_ANSWERS = ["Yes, I acknowledge these rules.", "Yes"];
+/** How close to a sigil counts as there. */
+const AT_SIGIL = 6;
 
-const inArena = (at) => M.inBox(at, ARENA, 0) && !M.inBox(at, FORT, 0);
-const inFort = (at) => M.inBox(at, FORT, 0);
+const factsOf = (sdk) => sdk.data.server.bossFight("Bounty Hunter");
+const tileOf = ([x, y]) => ({ x, y, z: 0 });
+const inFort = (sdk, at) => M.inBox(at, factsOf(sdk).fort, 0);
+const inArena = (sdk, at) => M.inBox(at, factsOf(sdk).crater, 0) && !inFort(sdk, at);
 
 function food(sdk) {
-  return sdk.client.read.getInventory().filter((item) => sdk.data.isFood(item.id)).length;
+  return sdk.client.read.getInventory({ notes: false }).filter((item) => sdk.data.isFood(item.id)).length;
 }
 
 function wearsNothing(sdk) {
@@ -57,10 +53,10 @@ function clickLoc(ctx, nowMs, name, option, near = null) {
 /** The target the overlay names, while it is in the arena and standing. */
 function overlayTarget(sdk) {
   const S = sdk;
-  const name = sdk.client.read.getWidgetText(TARGET_NAME);
+  const name = sdk.client.read.getWidgetText(factsOf(sdk).targetName);
   if (!name) return null;
   const target = S.client.read.playerNamed(name);
-  return target && M.alive(S, target) && inArena(S.client.read.location(target)) ? target : null;
+  return target && M.alive(S, target) && inArena(sdk, S.client.read.location(target)) ? target : null;
 }
 
 function hunt(ctx, here, nowMs) {
@@ -74,19 +70,16 @@ function hunt(ctx, here, nowMs) {
   if (foe) return { do: "fight", target: foe, holdMs: hold(foe) };
   if (nowMs < (memo.decideAt ?? 0) && memo.last) return memo.last;
   memo.decideAt = nowMs + DECIDE_MS;
+  // Its target is out of sight: the arrow shows where.
   const hint = S.client.read.getHintArrow();
-  if (!target && hint?.kind === "tile" && inArena(hint) && S.client.read.getWidgetText(TARGET_NAME)) {
-    const moving = S.client.read.moving(self);
-    const next = !moving && S.client.queries.findPath(hint.x, hint.y).waypoints[0];
-    if (moving || next) {
-      memo.last = moving ? { do: "wait" } : M.stepToward(here, next, CHASE_STEP);
-      return memo.last;
-    }
+  if (!target && hint?.kind === "tile" && inArena(sdk, hint) && S.client.read.getWidgetText(factsOf(sdk).targetName)) {
+    memo.last = { do: "travel", x: hint.x, y: hint.y, z: 0, tolerance: ENGAGE_DISTANCE };
+    return memo.last;
   }
   const rogue = () => {
     const level = S.client.read.getPlayer().combatLevel;
     for (const other of S.client.read.getNearbyPlayers()) {
-      if (!inArena(other) || Math.abs(other.combatLevel - level) > ROGUE_LEVEL_RANGE) continue;
+      if (!inArena(sdk, other) || Math.abs(other.combatLevel - level) > ROGUE_LEVEL_RANGE) continue;
       const player = S.client.read.playerNamed(other.name);
       if (player && S.client.queries.canAttack(self, player) && !M.engagedElsewhere(S, player, self)) return player;
     }
@@ -95,10 +88,9 @@ function hunt(ctx, here, nowMs) {
   const quarry = target ?? rogue();
   let order;
   if (!quarry) {
-    const to = { x: here.x + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS), y: here.y + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS) };
-    order = !S.client.read.moving(self) && inArena(to) ? { do: "walk", ...to, run: false } : { do: "wait" };
+    order = { do: "travel", ...lookout(sdk, memo, here), tolerance: AT_SIGIL };
   } else if (M.tileDistance(here, S.client.read.location(quarry)) > ENGAGE_DISTANCE) {
-    order = M.stepToward(here, S.client.read.location(quarry), CHASE_STEP);
+    order = { do: "travel", ...S.client.read.location(quarry), tolerance: ENGAGE_DISTANCE - 2 };
   } else {
     order = { do: "fight", target: quarry, holdMs: hold(quarry) };
   }
@@ -106,26 +98,47 @@ function hunt(ctx, here, nowMs) {
   return order;
 }
 
+/** With nobody about: from sigil to sigil, where players arrive. */
+function lookout(sdk, memo, here) {
+  if (memo.lookout && M.tileDistance(here, memo.lookout) > AT_SIGIL) return memo.lookout;
+  const others = factsOf(sdk).sigils.map(tileOf).filter((sigil) => M.tileDistance(here, sigil) > AT_SIGIL);
+  memo.lookout = others[M.randomInt(0, others.length - 1)];
+  return memo.lookout;
+}
+
+/** The points it was paid for its targets: a line of the chat box each. */
+function countPay(ctx) {
+  const { sdk } = ctx;
+  const memo = ctx.minigame.memo;
+  for (const line of sdk.client.read.getNewChat({ types: ["game"] })) {
+    const text = line.text.replace(/<[^>]+>/g, "");
+    if (text.includes(factsOf(sdk).coffer.short)) memo.short = true;
+    if (!text.includes(factsOf(sdk).paid)) continue;
+    memo.kills = (memo.kills ?? 0) + 1;
+    ctx.log(`Target ${memo.kills}: ${text}`);
+  }
+}
+
 /** In the fort: coins into the Coffer, its kit on, then an Arena gate. */
 function fort(ctx, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
+  const { answers, coffer, fortArrival, gates } = factsOf(sdk);
   const prompt = sdk.client.read.getPrompt();
   if (prompt) {
     sdk.client.write.countDialog(memo.depositing ?? 0);
     memo.depositing = null;
     return { do: "wait" };
   }
-  if (M.answerDialog(sdk, ["Deposit coins.", ...PORTAL_ANSWERS])) return { do: "wait" };
+  if (M.answerDialog(sdk, [coffer.deposit, ...answers])) return { do: "wait" };
   const coins = sdk.client.read.countInventoryItems(/^Coins$/);
   if (coins > 0) {
     memo.depositing = coins;
-    return clickLoc(ctx, nowMs, "Coffer", "Use") ?? { do: "wait" };
+    return clickLoc(ctx, nowMs, coffer.name, "Use") ?? { do: "wait" };
   }
   if (wearsNothing(sdk)) return "stop";
-  const refused = sdk.client.read.getNewChat({ types: ["game"] }).some((line) => /coins in your coffer to enter/.test(line.text));
-  if (refused) return "stop"; // no coins left for the coffer: done
-  return clickLoc(ctx, nowMs, "Arena", "Enter") ?? { do: "travel", ...FORT_ARRIVAL, tolerance: 2 };
+  if (memo.short) return "stop"; // no coins left for the coffer: done
+  return clickLoc(ctx, nowMs, gates.name, "Enter") ?? { do: "travel", ...tileOf(fortArrival), tolerance: 2 };
 }
 
 function play(ctx, nowMs) {
@@ -135,41 +148,48 @@ function play(ctx, nowMs) {
   const memo = ctx.minigame.memo;
   if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
   const here = S.client.read.location(self);
-  if (inFort(here) && memo.entered) return "stop";
+  countPay(ctx);
+  if (inFort(sdk, here) && memo.entered) return "stop";
   if (memo.retreat) {
-    const exit = clickLoc(ctx, nowMs, "Arena", "Exit", memo.retreat);
-    return [{ do: "retaliate", on: false }, exit ?? M.stepToward(here, memo.retreat, CHASE_STEP)];
+    const exit = clickLoc(ctx, nowMs, factsOf(sdk).gates.name, "Exit", memo.retreat);
+    return [{ do: "retaliate", on: false }, exit ?? { do: "travel", ...memo.retreat, z: 0, tolerance: 2 }];
   }
-  if (inArena(here)) {
+  if (inArena(sdk, here)) {
     memo.entered = true;
     // Its kit back after a death is the plan's (onDeath "restore"); a round that left it bare ends here.
     if (wearsNothing(sdk)) return "stop";
     if (wantsOut(ctx, here)) return { do: "retaliate", on: false };
     return hunt(ctx, here, nowMs);
   }
-  if (inFort(here)) return fort(ctx, nowMs);
+  if (inFort(sdk, here)) return fort(ctx, nowMs);
   // Elsewhere (Ferox Enclave, a respawn): the portal into the crater.
-  if (M.answerDialog(sdk, PORTAL_ANSWERS)) return { do: "wait" };
-  if (M.tileDistance(here, FEROX_PORTAL_STAND) > 12 || here.z !== 0) return { do: "travel", ...FEROX_PORTAL_STAND, tolerance: 3 };
-  return clickLoc(ctx, nowMs, "Bounty Hunter portal", "Enter") ?? { do: "wait" };
+  const { answers, portal } = factsOf(sdk);
+  if (M.answerDialog(sdk, answers)) return { do: "wait" };
+  const outside = tileOf(portal.outside);
+  if (M.tileDistance(here, outside) > 12 || here.z !== 0) return { do: "travel", ...outside, tolerance: 3 };
+  return clickLoc(ctx, nowMs, portal.name, "Enter") ?? { do: "wait" };
 }
 
 /**
- * Low on food, the crater's way: never a teleport or a refit in the arena. With food left it fights on; low on food
- * it may commit (by its profile's risk) to the nearest gate. True when it starts for a gate.
+ * Low on food, the crater's way: never a teleport or a refit in the arena. With food left it fights on, and so it does
+ * low on food against an opponent worse off; else it may commit (by its profile's risk) to the nearest gate. True when it starts for a gate.
  */
 function wantsOut(ctx, here) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
-  if (!inArena(here) || memo.retreat || wearsNothing(sdk)) return false;
+  if (!inArena(sdk, here) || memo.retreat || wearsNothing(sdk)) return false;
   const left = food(sdk);
   if (left > RETREAT_FOOD_RESERVE) {
     memo.flee = undefined;
     return false;
   }
+  // Winning, with food in hand, it presses on: its opponent is the one to run.
+  const self = sdk.client.read.self();
+  const foe = M.fightingWith(sdk, self);
+  if (left > 0 && foe && sdk.client.read.healthRatio(foe) < sdk.client.read.healthRatio(self)) return false;
   if (memo.flee === undefined) memo.flee = Math.random() >= (profileOf(ctx.params.fighter?.profile ?? "standard").riskTolerance ?? 0.5);
   if (left > 0 && !memo.flee) return false;
-  memo.retreat = EXITS.reduce((best, next) => (M.tileDistance(here, next) < M.tileDistance(here, best) ? next : best));
+  memo.retreat = factsOf(sdk).gates.exits.map(tileOf).reduce((best, next) => (M.tileDistance(here, next) < M.tileDistance(here, best) ? next : best));
   return true;
 }
 
@@ -190,4 +210,4 @@ const bountyHunter = M.defineMinigameScript({
   play,
 });
 
-module.exports = { bountyHunter, ARENA, FORT, _test: { play, wantsOut, overlayTarget } };
+module.exports = { bountyHunter, _test: { play, wantsOut, overlayTarget } };

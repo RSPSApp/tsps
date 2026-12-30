@@ -216,3 +216,20 @@ and the pinned rev 243 cache:
     plays jingle `144` and opens a Squire NPC dialogue (`231`, NPC `2949` `SQUIRE_12`, speaker
     `"Squire"`, seq `611` `chatsad2` / `VERY_SAD`):
     `"The Void Knight was killed, another of our Order has fallen and that Island is lost."`.
+
+## The bot
+
+`pest_control` (`plugins/bots/bot-scripts/minigames/PestControl.BotScripts.js`) boards its lander and plays the game with what a player
+sees: the outpost, the portals and the pests' habits come from `sdk.data.server.bossFight("Pest Control")`
+(`pestcontrol/Facts.PestControl.js`, read from the plugin's own tables), a portal's shield from the chat and its health from overlay 408.
+
+- One in three guards the Void Knight and takes whatever attacks him within a Torcher's reach (10 tiles), spread over the nearest few. The
+  others take each portal as its shield drops, some of them its Spinners first; with no portal open, everyone guards.
+- An attack click opens no gate, so it goes through the gates first. A Brawler that blocks the way is killed.
+- After a game it logs the outcome from the Squire's words, or from the coins paid out when a late click closed them.
+
+In headless games (2026-12-26) a full lander won 29 of 30, ten to each lander. Ten players win on the novice lander and mostly lose on the
+veteran one; five, the fewest a lander leaves with, lose on both.
+
+The lander's countdown counts game ticks, not the looks its waiting players get: bots nobody watches are not processed every tick, and five
+of them had not left after 3,000 ticks of a 500-tick countdown.

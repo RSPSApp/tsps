@@ -174,6 +174,7 @@ test("the Demonic Pacts perfect Brimhaven task uses the awarded ticket streak", 
 
 test("the catalog is sound: the Wiki's counts and points, unique ids, verified triggers", () => {
   const expected = {
+    1: { tiers: [88, 120, 87, 98, 102], medium: 50, total: 91080 },
     // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
     2: { tiers: [202, 254, 223, 253, 31], medium: 50, total: 115770 },
     // Shattered Relics, from the offline Wiki (/Tasks): Beginner 61 + Easy 158 are tier 1 at 5 points, then 25 / 50 / 125 / 250.
@@ -226,8 +227,8 @@ test("the catalog is sound: the Wiki's counts and points, unique ids, verified t
       if (league.eraCache) {
         // The league's own cache (league-tasks-era-cache.test.cjs pins what it corrected).
         assert.equal(task.categorySource, "era", task.id);
-      } else if (type === "3") {
-        // Shattered Relics' own list has no cache; the cache's rows are another league's.
+      } else if (type === "1" || type === "3") {
+        // Twisted and Shattered use their own categories, not the current league cache.
         assert.equal(task.categorySource, "rule", task.id);
       } else {
         const cached = cacheRows.get(task.name.toLowerCase());
@@ -1960,5 +1961,150 @@ test("Trailblazer Reloaded's full prospector outfit takes golden and ordinary pi
     assert.equal(wear("Golden prospector helmet", "Prospector jacket", "Golden prospector legs", "Prospector boots"), true);
   } finally {
     if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
+test("Twisted Konar offers historic assignments and counts the right monsters", () => {
+  const player = character("TwKonar");
+  player.setAttribute("league:type", 1);
+  const data = require("../plugins/skills/slayer/Data.Slayer");
+  const slayer = require("../plugins/skills/slayer/Tasks.Slayer");
+  data.init(api);
+  slayer.init(api);
+  const master = data.get().masters.get(8);
+  assert.ok(!slayer.taskPool(player, master).some(row => row.task.name === "sulphur lizards"));
+  setLevel(player, Skill.SLAYER, 99);
+  const pool = slayer.taskPool(player, master);
+  const located = master.tasks.filter(row => row.areaRows.length && pool.some(entry => entry.task.id === row.task.id));
+  assert.ok(located.length > 0);
+  for (const row of located) {
+    assert.deepEqual(pool.find(entry => entry.task.id === row.task.id).areaRows, row.areaRows, row.task.name);
+  }
+  for (const name of ["sulphur lizard", "brutal black dragon", "undead druid", "temple spider"]) {
+    const task = pool.find(row => row.task.name === name + "s")?.task;
+    assert.ok(task, name);
+    const current = { masterId: master.id, taskId: task.id, task };
+    const target = { getId: () => 0, getLocation: () => player.getLocation() };
+    assert.equal(slayer.countsFor(current, target, player, { id: 0, name: "Guard" }), false);
+    assert.equal(slayer.countsFor(current, target, player, { id: 0, name }), true);
+  }
+  for (const row of pool) api.emitCustomEvent("slayer:task-completed", { player, task: row.task.name });
+  const required = require("../plugins/modes/leaguetasks/Common.LeagueTasks").catalog(1).tasks.filter(t => t.trigger?.event === "twisted:assignment");
+  assert.ok(required.length > 20);
+  assert.deepEqual(required.filter(t => !completed(player).includes(t.id)).map(t => t.id), []);
+  player.setAttribute("league:type", 2);
+  assert.equal(slayer.taskPool(player, master), master.tasks);
+});
+
+test("Twisted relic handlers use the selected slots only", t => {
+  const player = character("TwRelics");
+  player.setAttribute("league:type", 1);
+  const modifiers = {};
+  const relicApi = { ...api,
+    registerPrayerDrainRateModifier: fn => modifiers.drain = fn,
+    registerIncomingDamageModifier: fn => modifiers.incoming = fn,
+    registerMeleeAttackAccuracyModifier() {}, registerRangedAttackAccuracyModifier() {},
+    registerMagicAttackAccuracyModifier() {}, onCombatHitDamage: fn => modifiers.damage = fn,
+  };
+  require("../plugins/modes/leaguerelics/Common.LeagueRelics").init(relicApi);
+  require("../plugins/modes/leaguerelics/Twisted.LeagueRelics")(relicApi);
+  const emit = (name, fields = {}) => {
+    const e = { player, ...fields };
+    api.emitCustomEvent(name, e);
+    return e;
+  };
+  player.setAttribute("league:relics", { 0: 3, 1: 1, 3: 1, 4: 2 });
+  assert.equal(modifiers.drain(player, 8), 4);
+  assert.equal(emit("farming:pick", { herb: true, amount: 1 }).amount, 3);
+  assert.equal(emit("farming:player-growth-rate", { rate: 1 }).rate, 5);
+  assert.equal(emit("blast-mine:collect", { amount: 3 }).amount, 9);
+  assert.equal(emit("wintertodt:cold").protected, true);
+  assert.equal(emit("minigame:points", { minigame: "wintertodt", points: 2 }).points, 6);
+  const npc = { isNpc: () => true };
+  const hit = new core.HitDamage(20, core.HitMask.RED);
+  modifiers.incoming(player, hit, { attacker: npc });
+  assert.equal(hit.getDamage(), 10);
+  player.setAttribute("league:relics", { 1: 2, 3: 2 });
+  assert.equal(emit("wintertodt:cold", { protected: false }).protected, false);
+  assert.equal(emit("blast-mine:bank-ores").bank, true);
+  assert.equal(emit("wintertodt:bank-rewards").bank, true);
+  const itemId = core.ItemIdentifiers.LOGS;
+  assert.equal(emit("storage:room", { skill: Skill.FARMING, itemId, room: false }).room, true);
+  const bank = player.getBank(core.Bank.getTabForItem(player, itemId));
+  const before = bank.getAmount(itemId);
+  assert.equal(emit("storage:gather", { skill: Skill.WOODCUTTING, itemId, amount: 1, stored: 0 }).stored, 1);
+  assert.equal(bank.getAmount(itemId), before + 1);
+  // Exercise the operator and cart delivery paths. Both supply notes, but the bank stores plain items.
+  let collect;
+  require("../plugins/areas/BlastMine.plugin").register({
+    ...api, onNpcInteraction: (_, actions) => { collect = actions.Collect; },
+    onObjectInteraction() {}, onPlayerLogout() {}, onPlayerLogin() {},
+  });
+  const coal = core.ItemIdentifiers.COAL;
+  const coalNote = core.ItemDefinition.forId(coal).getNoteId();
+  const amount = item => player.getBank(core.Bank.getTabForItem(player, item)).getAmount(item);
+  player.setAttribute("blast-mine:sack", { [coalNote]: 10 });
+  collect({ player });
+  assert.equal(amount(coal), 10);
+  assert.equal(amount(coalNote), 0);
+  assert.deepEqual(player.getAttribute("blast-mine:sack"), {});
+
+  const shared = require("../plugins/minigames/wintertodt/Shared.Wintertodt");
+  const round = require("../plugins/minigames/wintertodt/Round.Wintertodt");
+  const rewards = require("../plugins/minigames/wintertodt/Rewards.Wintertodt");
+  const cart = require("../plugins/minigames/wintertodt/Cart.Wintertodt");
+  const logs = core.ItemIdentifiers.MAGIC_LOGS;
+  const logNote = core.ItemDefinition.forId(logs).getNoteId();
+  t.mock.method(shared, "api", () => api);
+  t.mock.method(shared, "core", () => core);
+  t.mock.method(shared, "startAction", (_, action, tick) => tick(3));
+  for (const key of ["sound", "spam", "animate", "statement"]) t.mock.method(shared, key, () => {});
+  t.mock.method(rewards, "roll", () => ({ id: logNote, amount: 10 }));
+  round.setRewardsOwed(player, 1);
+  cart.search({ player });
+  assert.equal(round.rewardsOwed(player), 0);
+  assert.equal(amount(logs), 10);
+  assert.equal(amount(logNote), 0);
+  modifiers.damage({ attacker: player, target: npc, damage: hit, accurate: true });
+  assert.equal(hit.getDamage(), 11);
+  player.setAttribute("league:relics", { 1: 3, 3: 3 });
+  assert.equal(emit("slayer:task-offer").amount, "master");
+  assert.equal(emit("farming:contract-offer").choose, true);
+  assert.equal(emit("treasure-trails:trail-length", { length: 6, minimum: 3 }).length, 3);
+  assert.equal(emit("treasure-trails:scroll-boxes").unlocked, true);
+  player.setAttribute("league:type", 2);
+  assert.equal(emit("farming:contract-offer", { choose: false }).choose, false);
+});
+
+test("Twisted shows the retired tasks without gifting points and tracks gameplay", () => {
+  const old = worldLeague;
+  try {
+    worldLeague = 1;
+    const player = character("TwistedTest");
+    const tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks").catalog(1).tasks;
+    assert.equal(tasks.length, 495);
+    assert.equal(new Set(tasks.map(task => task.id)).size, 495);
+    const retired = tasks.filter(task => !task.trigger).map(task => task.id);
+    assert.equal(retired.length, 6);
+    assert.deepEqual(completed(player).filter(id => retired.includes(id)), []);
+    const total = points(player);
+    assert.equal(total, 0);
+    api.emitCustomEvent("league:login", { player, league: 1 });
+    assert.equal(points(player), total);
+    assert.ok(retired.every(id => !completed(player).includes(id)));
+    api.emitCustomEvent("blast-mine:ore-collected", { player, itemId: 448, amount: 1 });
+    assert.equal(points(player), total);
+    api.emitCustomEvent("blast-mine:ore-collected", { player, itemId: 450, amount: 1 });
+    assert.ok(completed(player).includes("obtain-adamantite-ore-at-the-blast-mine"));
+    api.emitCustomEvent("slayer:task-completed", { player, task: "Jellies" });
+    assert.ok(completed(player).includes("complete-a-jelly-task"));
+    api.emitCustomEvent("farming:contract-completed", { player, completed: 24 });
+    assert.ok(!completed(player).includes("complete-25-farming-contracts"));
+    api.emitCustomEvent("farming:contract-completed", { player, completed: 25 });
+    assert.ok(completed(player).includes("complete-25-farming-contracts"));
+    for (const itemId of [1, 1, 2]) api.emitCustomEvent("cox:unique-received", { player, itemId, table: [1, 2] });
+    assert.ok(completed(player).includes("receive-all-chambers-of-xeric-uniques"));
+  } finally {
+    worldLeague = old;
   }
 });

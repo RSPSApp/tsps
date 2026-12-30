@@ -107,7 +107,7 @@ function lookAfter(ctx) {
 function breakTablet({ sdk, state }) {
   const { read, write } = sdk.client;
   const { item, option } = state.facts.teleport;
-  const tablet = read.getInventory().find(({ name }) => name === item);
+  const tablet = read.getInventory({ notes: false }).find(({ name }) => name === item);
   if (tablet && read.tick() - state.brokeAt >= TELEPORT_TICKS) {
     state.brokeAt = read.tick();
     write.useItem(tablet.slot, option);
@@ -322,7 +322,7 @@ const barrows = {
         lookAfter(ctx);
         const { mound: [x, y, z] } = brothers[nextGrave(state, beatenOf(sdk, state.facts))];
         await walkTo(ctx, { x, y, z }, 1, "the mound");
-        const spade = read.getInventory().find(({ id }) => id === tool);
+        const spade = read.getInventory({ notes: false }).find(({ id }) => id === tool);
         if (!spade) {
           ctx.log(`It has no ${item.toLowerCase()} left to dig with`);
           return "stop";

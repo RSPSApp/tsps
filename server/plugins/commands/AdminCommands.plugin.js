@@ -451,6 +451,9 @@ const SEARCH_SCRIPT = 750;
 const SEARCH_CLOSE_SCRIPT = 138;
 const ITEM_SEARCH_TITLE = "Item Search";
 const NPC_SEARCH_TITLE = "NPC Search";
+// Item param 403 is 1 on the Last Man Standing copies of real gear (Dragon defender 23597) and the PvP tutorial's
+// crate. The item spawner hides them; Last Man Standing rewards don't carry it.
+const LMS_COPY_PARAM = 403;
 const SPAWN_OP_AMOUNTS = [1, 5, 10];
 const SPAWN_OP_X = SPAWN_OP_AMOUNTS.length + 1;
 const MAX_SPAWN_AMOUNT = 2147483647;
@@ -462,10 +465,10 @@ function armSpawnSearch(player, search, searchToken = {}) {
   player.setEnteredSyntaxAction({ search, searchToken, execute: (input) => spawnSearchPick(player, input) });
 }
 
-function openSpawnSearch(player, title, spawn) {
+function openSpawnSearch(player, title, spawn, clientArgs = []) {
   spawnSearches.set(player, spawn);
   armSpawnSearch(player, title === NPC_SEARCH_TITLE ? "npc" : "item");
-  player.getPacketSender().sendInterfaceScript(SEARCH_SCRIPT, [title, 0, -1, 0]);
+  player.getPacketSender().sendInterfaceScript(SEARCH_SCRIPT, [title, 0, -1, 0, ...clientArgs]);
 }
 
 function endSpawnSearch(player) {
@@ -532,7 +535,10 @@ function spawnSearchedNpc(player, id, amount) {
 }
 
 function itemSearchCommand({ player }) {
-  openSpawnSearch(player, ITEM_SEARCH_TITLE, (id, amount) => spawnSearchedItem(player, id, amount));
+  // An older client passes the extra argument on to the script, which then fails: it gets the unfiltered search.
+  const canHide = player.getAttribute(PluginManager.getCoreApi().SEARCH_HIDE_PARAM_ATTRIBUTE) === true;
+  openSpawnSearch(player, ITEM_SEARCH_TITLE, (id, amount) => spawnSearchedItem(player, id, amount),
+    canHide ? [LMS_COPY_PARAM] : []);
   return true;
 }
 

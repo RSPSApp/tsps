@@ -22,13 +22,23 @@ class ActionsActionsGettingAbout {
    * way, the walk fails with `needs_requirements` and names it.
    * With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with
    * `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.
+   * With `until`, a function asked before every click: once it answers true the walk clicks no more and fails with `called_off`. A
+   * script that goes on to something else without waiting for its walk needs it, or the two pull the player to and fro.
    */
-  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, charters = false, stopOnQuestion = false } = {}) {
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, charters = false, stopOnQuestion = false, until } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
     if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
-    const deadline = this.sdk.client.read.tick() + timeoutTicks;
+    const lastTick = this.sdk.client.read.tick() + timeoutTicks;
+    // Called off is out of time at once: every step of the walk compares the tick with its deadline before it clicks.
+    const deadline = until ? { valueOf: () => (until() ? -Infinity : lastTick) } : lastTick;
     if (run !== undefined && this.sdk.client.read.getPlayer().running !== run) this.sdk.client.write.setRun(run);
     await this.dismissBlockingUI();
+    const walked = await this._walkOrTravel(x, y, z, tolerance, deadline, { teleports, charters, stopOnQuestion });
+    return !walked.success && until?.() ? { ...walked, reason: "called_off", message: `The walk to (${x}, ${y}) was called off` } : walked;
+  }
+
+  /** walkTo's way: on foot when that gets there on this floor, else by travel. */
+  async _walkOrTravel(x, y, z, tolerance, deadline, { teleports, charters, stopOnQuestion }) {
     if (teleports) return this._travel(x, y, z ?? this.sdk.client.read.getPlayer().z, tolerance, deadline, { teleports, charters, stopOnQuestion });
     if (z !== undefined && z !== this.sdk.client.read.getPlayer().z) return this._travel(x, y, z, tolerance, deadline, { charters, stopOnQuestion });
     const walked = await this._walkOnFloor(x, y, tolerance, deadline, { stopOnQuestion });

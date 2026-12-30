@@ -1870,12 +1870,12 @@ test('leaving during the intro cancels flyback and the delayed boss spawn', t =>
 });
 
 function doorwayFixture(t, complete = true) {
-    const tasks = [], songs = [], opened = [];
+    const tasks = [], songs = [], opened = [], varbits = new Map();
     t.mock.method(core.TaskManager, 'submit', task => tasks.push(task));
     const player = new Player(null);
     player.setUsername('whisperer-doorway');
     player.isRegistered = () => true;
-    const sender = new Proxy({}, { get: (_, key) => key === 'sendSong' ? id => songs.push(id) : key === 'sendSubInterface' ? (uid, id) => opened.push([uid, id]) : () => sender });
+    const sender = new Proxy({}, { get: (_, key) => key === 'sendSong' ? id => songs.push(id) : key === 'sendSubInterface' ? (uid, id) => opened.push([uid, id]) : key === 'sendVarbit' ? (id, value) => { varbits.set(id, value); return sender; } : () => sender });
     player.getPacketSender = () => sender;
     player.sendMessage = () => { };
     player.moveTo(new core.Location(2656, 6385, 0));
@@ -1888,7 +1888,7 @@ function doorwayFixture(t, complete = true) {
         Site.doorway({ player, previous, location });
     };
     const run = () => { while (tasks.length) tasks.shift().execute(); };
-    return { player, tasks, songs, opened, spawned, step, run };
+    return { player, tasks, songs, opened, spawned, step, run, varbits };
 }
 test('rsprox 20261209T204010: the doorway step fades a completed player into a cathedral of their own', t => {
     const d = doorwayFixture(t);
@@ -1912,6 +1912,14 @@ test('rsprox 20261209T204010: the doorway step fades a completed player into a c
     assert.equal(d.player.getArea(), session.area, 'PlayerSession resolves the music from this area');
     assert.ok(d.opened.some(([uid, id]) => uid === Common.data.sanity.helper && id === Common.data.sanity.interface), 'sanity overlay as the fade closes');
     session.end();
+});
+test('the doorway opens the sanity bar full, before she is woken', t => {
+    const d = doorwayFixture(t);
+    d.step(2656, 6384);
+    d.run();
+    assert.equal(Site.sessionOf(d.player).fight ?? null, null, 'she is still asleep');
+    assert.equal(d.varbits.get(Common.data.sanity.varbit), 100);
+    Site.sessionOf(d.player).end();
 });
 test('rsprox 20261209T204010: the exit tentacle Leave fades out to 2656,6393; other steps and quest players are untouched', t => {
     const d = doorwayFixture(t);

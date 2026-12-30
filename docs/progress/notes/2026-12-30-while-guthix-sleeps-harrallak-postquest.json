@@ -1,0 +1,18 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-30, branch fix/g17-after-quest-talks-a. After the quest, Harrallak Menarous now welcomes the player to his Guild and talks about losing his friends, instead of his standard greeting and menu. Wiki evidence (Transcript:Harrallak Menarous); no recording checked. Verified by server/tests/while-guthix-sleeps-harrallak-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhileGuthixSleeps.Quest.js",
+    "server/tests/while-guthix-sleeps-harrallak-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Harrallak Menarous (Wiki) has the after-completing-while-guthix-sleeps dialogue."
+      }
+    ]
+  }
+}

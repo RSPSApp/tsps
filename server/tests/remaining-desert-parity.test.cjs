@@ -83,7 +83,7 @@ function logout(h, event) {
 
 function player() {
   const attributes = new Map(), items = new Map(), varbits = new Map(), messages = [], slots = [], xpBySkill = new Map();
-  let lastBuilder = null, blockXp = false;
+  let lastBuilder = null, blockXp = false, movementGeneration = 0;
   let location = new core.Location(3254, 3274, 0), area = null;
   const interfaces = [], scripts = [], camera = [], strings = new Map();
   const packet = new Proxy({
@@ -126,7 +126,12 @@ function player() {
     getBanks: () => [],
     getPacketSender: () => packet,
     getDialogueManager: () => ({ startDialogues: builder => { lastBuilder = builder; }, reset: noop, isActive: () => false }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.movementBlocked = value === true; return this; } }),
+    getInterfaceOpens: () => 0, getTeleportSerial: () => 0, isQueuedToLeave: () => false,
+    getMovementQueue: () => ({
+      reset() { return this; },
+      getBlockMovementGeneration: () => movementGeneration,
+      setBlockMovement(value) { movementGeneration++; p.movementBlocked = value === true; return this; },
+    }),
     getLocation: () => location,
     moveTo: value => { location = value; },
     getArea: () => area,
@@ -266,7 +271,12 @@ test('Contact: captured varbit milestones use 10/20 for the opening', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.action(p, 4206, 'DFAYNr');
+  assert.equal(h.quest.getStage(p), 0, 'an orphan scene action cannot start the quest');
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, prompt: 'Start the Contact! quest?', option: 'Yes.' });
   assert.equal(h.quest.getStage(p), 10);
+  assert.equal(p.varbits.get(3286), 1);
+  h.action(p, 4206, 'DFAYNr');
   assert.ok(p.lastBuilder, 'the bridge scene holds the chat behind its fade (capture tick 951)');
   h.action(p, 4206, 'tEWAER');
   assert.equal(h.quest.getStage(p), 10, 'inside the scene contact 20 waits for eight ticks after Fire! (tests/contact-scenes.test.cjs)');
@@ -274,7 +284,7 @@ test('Contact: captured varbit milestones use 10/20 for the opening', () => {
   const outside = player();
   h.quest.setStage(outside, 10);
   h.action(outside, 4206, 'tEWAER');
-  assert.equal(h.quest.getStage(outside), 20, 'with no scene playing the end of its transcript still moves it on');
+  assert.equal(h.quest.getStage(outside), 10, 'the transcript alone cannot skip the bridge');
 });
 
 test('Contact: the recorded temple ladder and trapdoor landings are preserved', () => {
@@ -315,16 +325,20 @@ test('Contact: after the bridge, the High Priest\'s talk includes the quarantine
   try { h = harness('../plugins/quests/quests/Contact.Quest'); }
   finally { if (saved) require.cache[scenesFile] = saved; else delete require.cache[scenesFile]; }
   const p = player();
+  let request;
+  h.api.onCustomEvent('npc-dialogue:start', event => { request = event; });
   capturedCtx.afterBridge(p);
-  const call = h.transcripts.at(-1);
-  assert.equal(call[4], 'starting-out-talking-to-high-priest-after-the-cutscene');
+  assert.equal(request, undefined, 'the automatic talk needs stage 20');
+  h.quest.setStage(p, 20);
+  capturedCtx.afterBridge(p);
+  assert.equal(request.variant.variant, 'starting-out-talking-to-high-priest-after-the-cutscene');
   const burials = "There was once a time when we would care for all of Menaphos' dead here. Now, many opt for less traditional burials.";
   const distracted = "Anyway, I've let myself become distracted. My focus is often on the dead, but right now our main worry is the living.";
-  const out = call[5]([
+  const out = request.select([
     { type: 'line', speaker: 'High Priest', text: burials },
     { type: 'line', speaker: 'High Priest', text: distracted },
   ]);
-  assert.deepEqual(out.map((step) => step.text), [burials,
+  assert.deepEqual(out.filter(step => step.type === 'line').map((step) => step.text), [burials,
     "Thankfully, since the quarantine started, the Pharaoh has still allowed the dead to be transported here if that was their wish. However, I fear he will soon prevent that as well.",
     distracted], 'the quarantine sentence sits between the burials and distracted lines (rsprox 101)');
 });
@@ -424,7 +438,7 @@ test('Contact: the opening "Yes." does not skip the after-the-cut-scene talk', (
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
-  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, option: 'Yes.' });
+  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, prompt: 'Start the Contact! quest?', option: 'Yes.' });
   h.quest.setStage(p, 20);
   assert.equal(h.variant({ player: p, npcId: 4206 }), 'starting-out-talking-to-high-priest-after-the-cutscene');
   h.emit('npc-dialogue:choice', { player: p, npcId: 4206, option: 'Is there any way into Menaphos from below?' });

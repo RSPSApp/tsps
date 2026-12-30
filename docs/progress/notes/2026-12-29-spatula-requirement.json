@@ -1,0 +1,5 @@
+{
+  "item": "Weapons & equipment/Two-handed swords",
+  "note": "2026-12-29, branch fix/armour-requirement-values: the spatula (7439) now requires 10 Attack to equip; the entry had no requirements. The Wiki item page states 10 Attack plus three Recipe for Disaster subquests (quest-equipment's gate, unchanged). Verified by server/tests/armour-requirement-values.test.cjs with native equip at 9 and 10 Attack. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/armour-requirement-values.test.cjs"]
+}

@@ -904,6 +904,13 @@ module.exports = function registerNatureSpiritQuest(api) {
     if (npcId === DREZEL_NPC_ID) {
       // While Priest in Peril runs, its own Drezel conversation must win.
       if (priestInPerilActive(player)) return null;
+      // A later Myreque quest that owns Drezel's post-quest talk wins over this one.
+      const laterDone = ["taste_of_hope", "sins_of_the_father", "the_blood_moon_rises"].some((key) => {
+        const done = { player, key, complete: false };
+        api.emitCustomEvent("quest:is-complete", done);
+        return done.complete === true;
+      });
+      if (laterDone) return null;
       return drezelVariant(stage);
     }
     if (npcId === FILLIMAN_NPC_ID || npcId === NATURE_SPIRIT_NPC_ID) {

@@ -653,6 +653,7 @@ module.exports = function registerCave(pluginApi) {
 };
 
 Object.assign(module.exports, {
+  PLACE: { outside: OUTSIDE, cave: CAVE, plane: PLANE, countdown: COUNTDOWN_VARBIT, tears: TEARS_VARBIT },
   LAST_VISIT_ATTRIBUTE,
   animateJuna,
   distanceToJuna,

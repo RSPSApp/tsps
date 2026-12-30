@@ -3,38 +3,23 @@
 // Castle Wars, played as a player plays it, through the SDK only:
 // - in the lobby it clicks the Guthix portal (or its team's) and answers what the game asks; the
 //   game puts it in a waiting room and, at the start, in its team's spawn room;
-// - its team is the cloak it wears (the game hands it out); in the game it walks its `role`'s route
-//   (data/CastleWarsRoutes: walks, the climbs, its barrier, the doors, the stepping stones). The role is
+// - its team is the cloak it wears (the game hands it out); in the game it plays its `role`. The role is
 //   a param, so a plan sets up a team (the castle-wars plan: a row for each team and role):
 //   `doorman` ("hodor") walks out through its own large door, holds the post outside it,
 //   fights whoever comes for the gate and shuts the door once no teammate is in the doorway;
-//   `flag` runs to the enemy standard, takes it and carries it home to score at its own stand;
-//   `attacker` storms the enemy's large door (attacking it while it stands), raids the flag room
-//   and takes the standard as a runner does; `guard` holds its own stand and fights intruders;
-// - everyone fights an enemy close by on the PvP engine; after a death it starts its route over;
+//   `flag` runs past every fight, in by the enemy's side door (picking its lock), takes the standard and carries it home to score;
+//   `attacker` goes in by the large door (battering it down while it stands) or the side door, and takes the
+//   standard as a runner does; `guard` holds its own stand and fights intruders;
+// - everyone else fights an enemy close by on the PvP engine, and takes a standard that lies on the ground;
 // - its game over (back in the lobby), it ends, or joins again with `again`.
+// The castles (stairs, barriers, doors, stands) are `sdk.data`'s (bossFight("Castle Wars")).
 // `team` is the portal it joins through: guthix (the game balances the teams), saradomin or zamorak.
 // When bots log in for a game is a plan's business, never this script's: the castle-wars plan and its
 // trigger (castle-wars-waiting, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
-const { ROUTES, ID, stepFloor, stepTiles } = require("./data/CastleWarsRoutes.BotScripts");
 
-const LOBBY = [2435, 3081, 2446, 3098];
-const LOBBY_TILE = { x: 2440, y: 3089, z: 0 };
-const PORTALS = { saradomin: /^Saradomin Portal$/i, zamorak: /^Zamorak Portal$/i, guthix: /^Guthix Portal$/i };
-const ARENA = [2368, 3072, 2431, 3135];
-const TUNNELS = [2368, 9472, 2431, 9535];
-const TEAMS = {
-  saradomin: {
-    cloak: 4041, banner: 4037, stand: { x: 2429, y: 3074, z: 3 }, standard: 4902,
-    waiting: [2368, 9481, 2392, 9497], spawn: [2423, 3072, 2431, 3080, 1],
-  },
-  zamorak: {
-    cloak: 4042, banner: 4039, stand: { x: 2370, y: 3133, z: 3 }, standard: 4903,
-    waiting: [2408, 9512, 2432, 9535], spawn: [2368, 3127, 2376, 3135, 1],
-  },
-};
+const ACTIVITY = "Castle Wars";
 const ENEMY = { saradomin: "zamorak", zamorak: "saradomin" };
 const ROLES = ["attacker", "flag", "guard", "doorman"];
 const ENGAGE = { attacker: 4, flag: 3, guard: 10, doorman: 7 };
@@ -43,11 +28,21 @@ const DOORMAN_LEASH = 10;
 const DOORWAY_CLEAR = 2;
 const GUARD_HOLD = 3;
 const CLICK_EVERY_MS = 1200;
-const STUCK_MS = 10000;
+const LEVEL_MS = 3000;
+const RESULT = /^(You won|You lost|Tie) (the )?game|^You must play at least|^You don't have enough inventory space for your Castle Wars/;
+const RESULT_LINES = 10;
+/** A batterer keeps swinging: it clicks the door again after this long. */
+const SWING_MS = 6000;
+const WALK_AGAIN_MS = 1800;
+/** A stair or door this near can be clicked. */
+const CLICK_REACH = 4;
+/** A standard on the ground this near is worth picking up. */
+const DROPPED_REACH = 8;
 const HOLD_MS = 60 * 1000;
 const FREE_SLOTS_FOR_FLAG = 2;
 
-const inBoxZ = (tile, [x0, y0, x1, y1, z]) => M.inBox(tile, [x0, y0, x1, y1], z);
+const factsOf = (sdk) => sdk.data.server.bossFight(ACTIVITY);
+const SPAWN_FLOOR = 1;
 
 function worn(sdk, slot, handle = sdk.client.read.self()) {
   return sdk.client.read.equipment(handle)?.[sdk.data.server.slots[slot]]?.id ?? -1;
@@ -56,7 +51,8 @@ function worn(sdk, slot, handle = sdk.client.read.self()) {
 /** A player's team (its own by default), from the cloak the game gave it (any player's worn items show). */
 function teamOf(sdk, handle) {
   const cloak = worn(sdk, "cape", handle);
-  return Object.keys(TEAMS).find((team) => TEAMS[team].cloak === cloak) ?? null;
+  const { teams } = factsOf(sdk);
+  return Object.keys(teams).find((team) => teams[team].cloak === cloak) ?? null;
 }
 
 /** Its teammates in view (other players in its team's cloak). */
@@ -72,20 +68,17 @@ function teammates(ctx, team) {
 function doorman(ctx, here, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
-  const { post, doorway } = ROUTES[memo.team].doorman;
-  const [px, py, pz] = post;
-  // Outside, or on the doorway itself (where a Close click walks him): not back in the castle.
-  const outside = here.z === pz && [0, Math.sign(py - doorway[0][1])].includes(Math.sign(here.y - doorway[0][1]));
-  if (!outside) return followRoute(ctx, "doormanOut", ROUTES[memo.team].doormanOut, here, nowMs) ?? { do: "walk", x: px, y: py };
+  const { castle, doors: { large } } = factsOf(sdk).teams[memo.team];
+  if (here.z > 0 || M.inBox(here, castle)) return go(ctx, here, { x: large.x, y: large.y, z: 0 }, nowMs);
   const enemy = enemyNear(ctx, here, ENGAGE.doorman);
-  if (enemy && M.tileDistance(ctx.sdk.client.read.location(enemy), { x: px, y: py }) <= DOORMAN_LEASH) return { do: "fight", target: enemy, holdMs: HOLD_MS };
-  const open = doorway.map(([x, y]) => locOn(sdk, [x, y, pz], { option: /^Close$/i, reach: 1 })).find(Boolean);
+  if (enemy && M.tileDistance(ctx.sdk.client.read.location(enemy), large) <= DOORMAN_LEASH) return { do: "fight", target: enemy, holdMs: HOLD_MS };
+  const open = locOn(sdk, [large.x, large.y, 0], { option: /^Close$/i, reach: 2 });
   const inTheWay = teammates(ctx, memo.team).some((other) => {
     const at = ctx.sdk.client.read.location(other);
-    return at.z === pz && doorway.some(([x, y]) => M.tileDistance(at, { x, y }) <= DOORWAY_CLEAR);
+    return at.z === 0 && M.tileDistance(at, large) <= DOORWAY_CLEAR;
   });
-  if (open && !inTheWay) return click(memo, nowMs, { do: "object", id: open.id, x: open.x, y: open.y, z: pz, option: "Close" });
-  return here.x === px && here.y === py ? { do: "wait" } : { do: "walk", x: px, y: py, retryMs: 1800 };
+  if (open && !inTheWay) return click(memo, nowMs, { do: "object", id: open.id, x: open.x, y: open.y, z: 0, option: "Close" });
+  return M.tileDistance(here, large) === 0 ? { do: "wait" } : { do: "walk", x: large.x, y: large.y, retryMs: WALK_AGAIN_MS };
 }
 
 /** A loc the client shows on a tile, by id (or any, with `option` among its options). */
@@ -96,154 +89,104 @@ function locOn(sdk, [x, y, z], { id, option, reach = 0 } = {}) {
     .sort((a, b) => Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) - Math.max(Math.abs(b.x - x), Math.abs(b.y - y)))[0] ?? null;
 }
 
-function click(memo, nowMs, order) {
+function click(memo, nowMs, order, again = CLICK_EVERY_MS) {
   if (nowMs < (memo.clickAt ?? 0)) return { do: "wait" };
-  memo.clickAt = nowMs + CLICK_EVERY_MS;
+  memo.clickAt = nowMs + again;
   return order;
 }
 
-/** Picks up a route at the first step on the bot's floor nearest it (after a death, a detour). */
-function resume(route, from, here) {
-  let best = -1;
-  let bestDistance = Infinity;
-  for (let index = from; index < route.length; index++) {
-    if (stepFloor(route[index]) !== here.z) continue;
-    const distance = Math.min(...stepTiles(route[index]).map(([x, y]) => M.tileDistance(here, { x, y })));
-    if (distance < bestDistance) [best, bestDistance] = [index, distance];
-  }
-  return best;
+/** To a loc and its option clicked; null when the client shows no such loc there. */
+function use(ctx, here, at, ids, option, nowMs, again) {
+  const loc = ids.map((id) => locOn(ctx.sdk, [at.x, at.y, here.z], { id, option, reach: 1 })).find(Boolean);
+  if (!loc) return null;
+  const name = loc.options.find((one) => option.test(one));
+  return click(ctx.minigame.memo, nowMs, { do: "object", id: loc.id, x: loc.x, y: loc.y, z: here.z, option: name }, again);
+}
+
+const walkTo = ({ x, y }) => ({ do: "walk", x, y, retryMs: WALK_AGAIN_MS });
+
+/** The castle a tile is in, on any floor. */
+const castleAt = (teams, tile) => Object.keys(teams).find((team) => M.inBox(tile, teams[team].castle)) ?? null;
+
+/** In or out of a castle by one of its doors: opened from inside or by its own team, else battered down or its lock picked. */
+function throughDoor(ctx, here, team, way, goal, nowMs) {
+  const { memo } = ctx.minigame;
+  const { doors, castle } = factsOf(ctx.sdk).teams[team];
+  const door = doors[way];
+  const inside = M.inBox(here, castle);
+  if (M.tileDistance(here, door) > 1) return walkTo(door);
+  const mayOpen = inside || team === memo.team;
+  const option = way === "side" ? /^Unlock$/i : mayOpen ? /^Open$/i : /^Attack$/i;
+  return use(ctx, here, door, door.ids, option, nowMs, way === "large" && !mayOpen ? SWING_MS : CLICK_EVERY_MS) ?? walkTo(goal);
 }
 
 /**
- * The next click of a route, or null when it is walked. The bot's place on it is kept in
- * memo.route ({ name, steps, index, since }); a step that makes no progress is skipped.
+ * The next click on the way to a tile on any floor of either castle or the field: out of the spawn room by its barrier, a floor
+ * up or down by the nearest stairs, in and out by a door (`way`: large or side).
  */
-function followRoute(ctx, name, steps, here, nowMs) {
+function go(ctx, here, goal, nowMs, way = "large") {
   const { sdk } = ctx;
-  const memo = ctx.minigame.memo;
-  if (memo.route?.name !== name) memo.route = { name, steps, index: Math.max(0, resume(steps, 0, here)), since: nowMs, z: here.z };
-  const route = memo.route;
-  if (route.z !== here.z) {
-    // A climb landed it on another floor: on from the step on this one.
-    const next = resume(steps, route.index, here);
-    route.index = next >= 0 ? next : route.index;
-    route.z = here.z;
-    route.since = nowMs;
+  const { memo } = ctx.minigame;
+  const { teams } = factsOf(sdk);
+  const at = castleAt(teams, here);
+  const to = castleAt(teams, goal);
+  const own = teams[memo.team];
+  if (here.z === SPAWN_FLOOR && M.inBox(here, own.spawn)) {
+    const stands = own.barrier.inside.map(([x, y]) => ({ x, y }));
+    // Straight up from one, down from the other: the one nearest the stairs it needs.
+    const stairs = own.climbs.filter(({ from, to: [, , z] }) => from[2] === SPAWN_FLOOR && (at === to && goal.z > here.z ? z > here.z : z < here.z)).map(({ from: [x, y] }) => ({ x, y }));
+    const far = (stand) => Math.min(...stairs.map((stair) => M.tileDistance(stand, stair)));
+    const stand = stands.sort((a, b) => far(a) - far(b))[0];
+    if (M.tileDistance(here, stand) > 0) return walkTo(stand);
+    return use(ctx, here, stand, [own.barrier.id], /./, nowMs) ?? { do: "wait" };
   }
-  for (let guard = 0; guard < 4 && route.index < steps.length; guard++) {
-    const step = steps[route.index];
-    const advance = () => {
-      route.index++;
-      route.since = nowMs;
-    };
-    if (nowMs - route.since > STUCK_MS && step.type !== "door") {
-      advance();
-      continue;
-    }
-    switch (step.type) {
-      case "walk":
-        if (here.z === step.z && M.tileDistance(here, step) <= 1) {
-          advance();
-          continue;
-        }
-        return { do: "walk", x: step.x, y: step.y, retryMs: 1800 };
-      case "climb": {
-        const [x, y, z] = step.from;
-        if (here.z === step.to[2] && M.tileDistance(here, { x: step.to[0], y: step.to[1] }) <= 2) {
-          advance();
-          continue;
-        }
-        const loc = locOn(sdk, step.from, { option: /^(Climb|Enter|Go)/i, reach: step.reach });
-        if (!loc || here.z !== z || M.tileDistance(here, { x, y }) > 4) return { do: "walk", x, y, retryMs: 1800 };
-        const option = (loc.options ?? []).find((name) => /^(Climb|Enter|Go)/i.test(name)) ?? 1;
-        return click(memo, nowMs, { do: "object", id: loc.id, x: loc.x, y: loc.y, z: loc.z ?? z, option });
-      }
-      case "barrier": {
-        const team = memo.team;
-        // Only the spawn room is behind the barrier; elsewhere the step is passed by.
-        if (!inBoxZ(here, TEAMS[team].spawn)) {
-          advance();
-          continue;
-        }
-        const [x, y] = step.stand;
-        if (here.x !== x || here.y !== y) return { do: "walk", x, y, retryMs: 1800 };
-        const loc = locOn(sdk, step.stand, { id: step.id, reach: 1 });
-        return loc ? click(memo, nowMs, { do: "object", id: loc.id, x: loc.x, y: loc.y, z: loc.z ?? here.z, option: 1 }) : { do: "wait" };
-      }
-      case "door": {
-        const [x, y, z] = step.stand;
-        if (here.z !== z || M.tileDistance(here, { x, y }) > 1) return { do: "walk", x, y, retryMs: 1800 };
-        const leaf = step.leaves.map(([id, lx, ly, lz]) => locOn(sdk, [lx, ly, lz], { id })).find(Boolean);
-        if (!leaf) {
-          advance();
-          continue;
-        }
-        const option = (leaf.options ?? []).find((name) => /^(Open|Unlock)$/i.test(name));
-        if (!option) {
-          advance();
-          continue;
-        }
-        return click(memo, nowMs, { do: "object", id: leaf.id, x: leaf.x, y: leaf.y, z, option });
-      }
-      case "stones": {
-        const path = memo.stones?.step === step ? memo.stones.path : null;
-        if (!path) {
-          const [a, b] = step.ends;
-          const fromA = M.tileDistance(here, { x: a[0], y: a[1] }) <= M.tileDistance(here, { x: b[0], y: b[1] });
-          const hops = fromA ? step.stones : [...step.stones].reverse();
-          memo.stones = { step, path: [fromA ? a : b, ...hops.map(([x, y]) => [x, y, a[2], true]), fromA ? b : a], at: 0 };
-          continue;
-        }
-        const target = path[memo.stones.at];
-        if (!target) {
-          memo.stones = null;
-          advance();
-          continue;
-        }
-        if (here.x === target[0] && here.y === target[1]) {
-          memo.stones.at++;
-          route.since = nowMs;
-          continue;
-        }
-        if (target[3]) {
-          const stone = locOn(sdk, target, { id: ID.STEPPING_STONE });
-          return click(memo, nowMs, stone ? { do: "object", id: stone.id, x: stone.x, y: stone.y, z: here.z, option: 1 } : { do: "walk", x: target[0], y: target[1] });
-        }
-        return { do: "walk", x: target[0], y: target[1], retryMs: 1800 };
-      }
-      default:
-        advance();
-    }
+  if (at && (at !== to || here.z !== goal.z) && (here.z > 0 || at === to)) {
+    const up = at === to && goal.z > here.z;
+    const climb = teams[at].climbs.filter(({ from, to: landing }) => from[2] === here.z && landing[2] === here.z + (up ? 1 : -1))
+      .sort((a, b) => M.tileDistance(here, { x: a.from[0], y: a.from[1] }) - M.tileDistance(here, { x: b.from[0], y: b.from[1] }))[0];
+    const stair = { x: climb.from[0], y: climb.from[1] };
+    if (M.tileDistance(here, stair) > CLICK_REACH) return walkTo(stair);
+    return use(ctx, here, stair, [climb.id], /^(Climb|Go)/i, nowMs) ?? walkTo(stair);
   }
-  return route.index >= steps.length ? null : { do: "wait" };
+  if (at !== to) return throughDoor(ctx, here, at ?? to, at ? "large" : way, goal, nowMs);
+  return walkTo(goal);
 }
 
 /** An enemy close by: a player the game lets it attack. */
 function enemyNear(ctx, here, range) {
   const S = ctx.sdk;
   const self = S.client.read.self();
+  const { spawn } = factsOf(S).teams[ENEMY[ctx.minigame.memo.team]];
+  // Behind their barrier nobody reaches them.
+  const safe = (at) => at.z === SPAWN_FLOOR && M.inBox(at, spawn);
   return M.playersAround(S, self)
+    .filter((other) => S.client.read.location(other).z === here.z && !safe(S.client.read.location(other)))
     .filter((other) => M.tileDistance(here, S.client.read.location(other)) <= range && M.otherTeam(S, self, other))
     .sort((a, b) => M.tileDistance(here, S.client.read.location(a)) - M.tileDistance(here, S.client.read.location(b)))[0] ?? null;
+}
+
+/** Something to drop when the pack has no room for what its hands hold; null when it has. */
+function handsFree({ sdk }) {
+  const pack = sdk.client.read.getInventory();
+  if (28 - pack.length >= FREE_SLOTS_FOR_FLAG) return null;
+  const spare = pack.find((item) => !(sdk.data.db.item(item.id)?.actions ?? []).some((action) => /^(Wield|Wear|Eat|Drink)$/i.test(action ?? "")));
+  return spare ? { do: "item", item: spare.id, option: "Drop" } : null;
 }
 
 /** At the enemy stand: take the standard if it stands there (hands free: room in the pack). */
 function takeStandard(ctx, here, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
-  const enemy = TEAMS[ENEMY[memo.team]];
+  const enemy = factsOf(sdk).teams[ENEMY[memo.team]];
   const standard = locOn(sdk, [enemy.stand.x, enemy.stand.y, enemy.stand.z], { id: enemy.standard, reach: 1 });
   if (!standard) return null;
-  const free = 28 - sdk.client.read.getInventory().length;
-  if (free < FREE_SLOTS_FOR_FLAG) {
-    const spare = sdk.client.read.getInventory().find((item) => !(sdk.data.db.item(item.id)?.actions ?? []).some((action) => /^(Wield|Wear|Eat|Drink)$/i.test(action ?? "")));
-    if (spare) return { do: "item", item: spare.id, option: "Drop" };
-  }
+  const spare = handsFree(ctx);
+  if (spare) return spare;
   return click(memo, nowMs, { do: "object", id: standard.id, x: standard.x, y: standard.y, z: enemy.stand.z, option: 1 });
 }
 
 function carrying(sdk, team) {
-  return worn(sdk, "weapon") === TEAMS[ENEMY[team]].banner;
+  return worn(sdk, "weapon") === factsOf(sdk).teams[ENEMY[team]].banner;
 }
 
 function game(ctx, here, nowMs) {
@@ -252,61 +195,49 @@ function game(ctx, here, nowMs) {
   const self = S.client.read.self();
   const memo = ctx.minigame.memo;
   const team = memo.team;
-  const own = TEAMS[team];
-  const routes = ROUTES[team];
-  // After a death it is back in its spawn room: its route starts over.
-  if (inBoxZ(here, own.spawn) && memo.route && memo.route.index > 1) memo.route = null;
+  const { teams } = factsOf(sdk);
+  const own = teams[team];
   if (carrying(sdk, team)) {
-    if (M.tileDistance(here, own.stand) <= 1 && here.z === own.stand.z) {
-      const stand = locOn(sdk, [own.stand.x, own.stand.y, own.stand.z], { reach: 1, option: /./ });
-      return stand ? click(memo, nowMs, { do: "object", id: stand.id, x: stand.x, y: stand.y, z: own.stand.z, option: 1 }) : { do: "wait" };
-    }
-    const inEnemyCastle = here.z > 0 && M.tileDistance(here, TEAMS[ENEMY[team]].stand) < 20;
-    return followRoute(ctx, inEnemyCastle ? "flagHome" : "carryHome", inEnemyCastle ? routes.flagHome : routes.carryHome, here, nowMs) ?? { do: "wait" };
+    memo.carried = true;
+    if (here.z !== own.stand.z || M.tileDistance(here, own.stand) > 1) return go(ctx, here, own.stand, nowMs);
+    return use(ctx, here, own.stand, own.stands, /./, nowMs) ?? { do: "wait" };
   }
+  if (memo.carried && here.z === own.stand.z && M.tileDistance(here, own.stand) <= 1) memo.standards = (memo.standards ?? 0) + 1;
+  memo.carried = false;
   const role = ROLES.includes(ctx.params.role) ? ctx.params.role : "attacker";
-  const foe = M.fightingWith(S, self);
+  // A runner fights only up at the stand; everywhere else it runs on.
+  const running = role === "flag" && here.z !== teams[ENEMY[team]].stand.z;
+  const foe = running ? null : M.fightingWith(S, self);
   if (foe && S.client.read.isPlayer(foe)) return { do: "fight", target: foe, holdMs: HOLD_MS };
   if (role === "doorman") return doorman(ctx, here, nowMs);
-  const enemy = enemyNear(ctx, here, ENGAGE[role] ?? 4);
+  const enemy = running ? null : enemyNear(ctx, here, ENGAGE[role] ?? 4);
   if (enemy) return { do: "fight", target: enemy, holdMs: HOLD_MS };
+  const lying = Object.values(teams).map(({ dropped }) => sdk.client.read.getNearbyLocs({ radius: DROPPED_REACH }).find((loc) => loc.id === dropped && (loc.z ?? 0) === here.z)).find(Boolean);
+  if (lying) return handsFree(ctx) ?? click(memo, nowMs, { do: "object", id: lying.id, x: lying.x, y: lying.y, z: here.z, option: 1 });
   if (role === "guard") {
-    const step = followRoute(ctx, "guardUp", routes.guardUp, here, nowMs);
-    if (step) return step;
-    return M.tileDistance(here, own.stand) <= GUARD_HOLD ? { do: "wait" } : { do: "walk", ...own.stand, retryMs: 1800 };
+    return here.z === own.stand.z && M.tileDistance(here, own.stand) <= GUARD_HOLD ? { do: "wait" } : go(ctx, here, own.stand, nowMs);
   }
-  const enemyStand = TEAMS[ENEMY[team]].stand;
-  if (here.z === enemyStand.z && M.tileDistance(here, enemyStand) <= 4) {
-    return takeStandard(ctx, here, nowMs) ?? { do: "wait" };
-  }
-  if (role === "flag") return followRoute(ctx, "flagOut", routes.flagOut, here, nowMs) ?? { do: "wait" };
-  // An attacker: out to the enemy's large door (by one of the ways, picked each game), through it
-  // (attacking it while it stands), up.
-  const plan = routes.attackers[memo.attack % routes.attackers.length];
-  const out = followRoute(ctx, `out${memo.attack % routes.attackers.length}`, plan.out, here, nowMs);
-  if (out && !memo.raiding) return out;
-  if (!plan.noDoor && !memo.raiding) {
-    const door = routes.enemyDoor.leaves.map(([id, x, y, z]) => locOn(sdk, [x, y, z], { id })).find(Boolean);
-    if (door && (door.options ?? []).includes("Attack")) return click(memo, nowMs, { do: "object", id: door.id, x: door.x, y: door.y, z: 0, option: "Attack" });
-  }
-  memo.raiding = true;
-  return followRoute(ctx, "raid", plan.raid, here, nowMs) ?? { do: "wait" };
+  const { stand } = teams[ENEMY[team]];
+  if (here.z === stand.z && M.tileDistance(here, stand) <= 1) return takeStandard(ctx, here, nowMs) ?? { do: "wait" };
+  return go(ctx, here, stand, nowMs, role === "flag" || memo.attack % 2 ? "side" : "large");
 }
 
 /** The lobby: a portal, what it asks; then the waiting room. */
 function lobby(ctx, here, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
-  if (Object.values(TEAMS).some((team) => M.inBox(here, team.waiting, 0))) return { do: "wait" };
+  const { teams, foyer, portals } = factsOf(sdk);
+  if (Object.values(teams).some((team) => M.inBox(here, team.waiting, 0))) return { do: "wait" };
   if (M.answerDialog(sdk, ["Yes", /^Guthix/i])) return { do: "wait" };
-  if (!M.inBox(here, LOBBY, 0)) return { do: "travel", ...LOBBY_TILE, tolerance: 3 };
-  const portal = sdk.client.read.findNearbyLoc(PORTALS[ctx.params.team] ?? PORTALS.guthix, { radius: 12 });
+  if (!M.inBox(here, foyer, 0)) return { do: "travel", x: (foyer[0] + foyer[2]) >> 1, y: (foyer[1] + foyer[3]) >> 1, z: 0, tolerance: 3 };
+  const portal = sdk.client.read.getNearbyLocs({ radius: 16 }).find(({ id }) => id === (portals[ctx.params.team] ?? portals.guthix));
   if (!portal) return { do: "wait" };
   return click(memo, nowMs, { do: "object", id: portal.id, x: portal.x, y: portal.y, z: 0, option: 1 });
 }
 
-function inGame(here) {
-  return M.inBox(here, ARENA) || (M.inBox(here, TUNNELS, 0) && !Object.values(TEAMS).some((team) => M.inBox(here, team.waiting, 0)));
+function inGame(sdk, here) {
+  const { fields, teams } = factsOf(sdk);
+  return fields.some((field) => M.inBox(here, field)) && !Object.values(teams).some((team) => M.inBox(here, team.waiting, 0));
 }
 
 function play(ctx, nowMs) {
@@ -317,17 +248,20 @@ function play(ctx, nowMs) {
   if (S.client.read.healthRatio(self) <= 0 || S.client.read.dying(self)) return { do: "wait" };
   const here = S.client.read.location(self);
   const team = teamOf(sdk);
-  if (team && inGame(here)) {
-    if (!memo.played) Object.assign(memo, { played: true, team, route: null, raiding: false, stones: null, attack: M.randomInt(0, 99) });
+  if (team && inGame(sdk, here)) {
+    if (!memo.played) Object.assign(memo, { played: true, team, carried: false, standards: 0, attack: M.randomInt(0, 99) });
     memo.team = team;
     return game(ctx, here, nowMs);
   }
-  if (memo.played && M.inBox(here, LOBBY, 0)) {
+  if (memo.played && M.inBox(here, factsOf(sdk).foyer, 0)) {
+    const told = sdk.client.read.getChat({ types: ["game"], limit: RESULT_LINES }).filter((entry) => RESULT.test(entry.text ?? "")).at(-1)?.text;
+    memo.games = (memo.games ?? 0) + 1;
+    ctx.log(`Game ${memo.games}, ${memo.team}'s ${ctx.params.role}: ${told ?? "over"}${memo.standards ? ` It brought home ${memo.standards} standards.` : ""}`);
     if (ctx.params.again !== true) return "stop";
     memo.played = false;
   }
-  // A full team: it tries no more.
-  if (sdk.client.read.getNewChat({ types: ["game"] }).some((entry) => /team is full/i.test(entry.text ?? ""))) return "stop";
+  // A side with more players than the other takes no more until they are level: it tries again in a while.
+  if (sdk.client.read.getNewChat({ types: ["game"] }).some((entry) => (entry.text ?? "").includes(factsOf(sdk).full))) memo.clickAt = nowMs + LEVEL_MS;
   return lobby(ctx, here, nowMs);
 }
 
@@ -351,4 +285,4 @@ const castleWars = M.defineMinigameScript({
   play,
 });
 
-module.exports = { castleWars, TEAMS, ARENA, inGame, _test: { play, followRoute, teamOf, resume, doorman } };
+module.exports = { castleWars, _test: { play, go, teamOf, doorman } };

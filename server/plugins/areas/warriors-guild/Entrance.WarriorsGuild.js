@@ -46,3 +46,4 @@ module.exports = function attachEntrance(api) {
   api.onNpcDialogueCondition(ghommalCondition);
 };
 module.exports.qualifies = qualifies;
+Object.assign(module.exports, { COMBINED_LEVEL, MAX_LEVEL });

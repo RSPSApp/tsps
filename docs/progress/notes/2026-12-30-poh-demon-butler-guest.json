@@ -1,0 +1,36 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-30, branch fix/construction-demon-butler-guest: when the house owner is in another room, a guest talking to the Demon butler hears the owner's room and can choose Lead on., I'll find my own way., or Can you show me out? (same-room talk keeps rsprox 230/911217). Lead on. lands the guest outside a combat ring or balance beam via CombatRings.fightTileAt, and both Lead on. and Can you show me out? are refused while a throne-room cage or trapdoor fall holds the guest via ThroneRoom.holdsPlayer. Merged with #11725: with the owner gone (also mid-fade), the Demon butler says so instead of leading on, and a held guest is still not shown out. Dialogue samples: chisel 21876, 39541, 44843, 32355, 24653; no public rsprox capture of the Demon butler's cross-room talk or held-guest refusals exists. Tests: poh-servant-load. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Servants.Construction.js",
+    "server/plugins/skills/construction/CombatRings.Construction.js",
+    "server/plugins/skills/construction/ThroneRoom.Construction.js",
+    "server/plugins/skills/construction/data/servants.json",
+    "server/tests/poh-servant-load.test.cjs",
+    "docs/construction.md"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "rsprox": [
+          {
+            "id": "911217",
+            "visibility": "public",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "With the owner in the same room, the Demon butler greets a guest with \"May the great powers smile upon you, honoured guest!\" and the menu \"Thank you / Can you show me out?\"."
+            ],
+            "excerptRef": "https://rsprox.net/database"
+          }
+        ],
+        "uncovered": [
+          "The Demon butler's talk with a guest when the owner is in another room or has left (dialogue samples only), leading a guest to an owner in a combat ring, and refusing a guest held by a throne-room cage or trapdoor: no public recording found."
+        ]
+      }
+    ]
+  }
+}

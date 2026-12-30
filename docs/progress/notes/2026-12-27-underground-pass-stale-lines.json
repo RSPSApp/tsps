@@ -1,0 +1,123 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-27, branch fix/underground-pass-rsprox-parity: a line, menu or hand-out box of the quest's talks ends when its player dies, casts a teleport, is moved or force-moved, when another feature's chatbox comes in its place or a window opens over it (a bank, a make menu, a prompt), so answering it gives no stage and no item; what came in its place stays open. A talk's end closes its own chatbox alone, and closes no bank opened over it: a Continue sent as one opens over King Lathas's last lines used to close it for the completion scroll, which now waits, as it already did without that Continue. The ordinary hand-ins are recorded (8034ff95 t3852, c8df92f4 t5875). Handling a stale reply is a local choice. None was found in the reviewed public windows. Checked by server/tests/underground-pass-stale-lines.test.cjs.",
+  "implementedIn": [
+    "server/tests/underground-pass-stale-lines.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/underground-pass/README.md",
+          "date": "2026-12-27"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:8034ff95a06a4edab1d5749a82a9639f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varp 161 takes 3 as the bridge falls (t796), 9 in the temple (t3616), 10 with the doll (t3657) and 11 at the hand-in (t3852), with varp 162's bits beside it."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=796&to=3852"
+          },
+          {
+            "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same steps in a second run: 3 (t2879), 4 (t3505), 5 (t3814), 6 (t4146), 7 (t4331) and 11 (t5875)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=2879&to=5875"
+          },
+          {
+            "id": "rsprox.com:0854cee583594b4780c42e46a87c517e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 312",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Stage 2 with Koftik (t4437), then 4 (t5655), 5 (t5857), 6 (t6196) and 7 (t6426)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=4437&to=6426"
+          },
+          {
+            "id": "rsprox.com:b5ead0dab5ec488cbb70c70ae3a3dbeb",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 333",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Stage 2 with Koftik (t10975)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/b5ead0dab5ec488cbb70c70ae3a3dbeb/?from=10975&to=10976"
+          }
+        ],
+        "notes": "Every recorded stage and bit but the start's changes on the recorded act.",
+        "uncovered": [
+          "Not built: the start as the player's \"There's only one way to find out\" is continued, with King Lathas's reply (8034ff95 t432-433, c8df92f4 t2525-2526); here it comes as that line shows.",
+          "Client script 4871 at the start is shared by all quests and not sent.",
+          "The start's requirement message, and logging out and in at a stage: not found in the reviewed public windows.",
+          "Saves of the older plugin are moved to these varps at login: our own."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/underground-pass/README.md",
+          "date": "2026-12-27"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:8034ff95a06a4edab1d5749a82a9639f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The hand-in's lines, stage 11, 5 Quest Points and the message on one tick (t3852), the railing taken, and the line after the scroll closes (t3854)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=3827&to=3857"
+          },
+          {
+            "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same in a second run (t5875, t5877)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=5853&to=5881"
+          }
+        ],
+        "notes": "The scroll shows the doll at zoom 400 on 78,128, with jingle 152.",
+        "uncovered": [
+          "Not built: the hand-in leaves the history of Iban (8034ff95 t3852, c8df92f4 t5875); here it is taken with the quest's other items.",
+          "The journal's lines while the quest is in progress: no source; after completion: no opening found in the reviewed public windows.",
+          "Script 4871 and varp 456 at completion are not sent, for any quest.",
+          "The hand-in takes the quest's other items from the inventory (Wiki); the recordings show only the railing taken."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

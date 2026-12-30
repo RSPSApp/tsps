@@ -131,3 +131,12 @@ These are isolated in code and marked in comments; none has an authoritative rec
 - `server/tests/rat-pits-scoring-rewards.test.cjs`
 - `server/tests/rat-pits-arena-cleanup.test.cjs`
 - Existing `server/tests/ratcatchers-rat-pit-manholes.test.cjs` passes alongside them.
+
+## The bot
+
+`rat_pits` (`server/plugins/bots/bot-scripts/minigames/RatPits.BotScripts.js`) takes an overgrown cat down to the pit under Keldagrim, whose cats neither grow out of it nor turn lazy, puts it down, takes any challenge and challenges whoever else is there. It tells its cat "Stay in for as long as you can.", which fights but flees before it dies. It offers `bet` coins (100) and follows the other's bet up to `highestBet` (1,000); when nobody follows its own it comes down again.
+
+- `rat_pits_solo`: one owner, who waits there for you or anyone else.
+- `rat-pits`: two or more who play each other, and you when you challenge one.
+
+Where the pit and its screens are, and which cats may fight there, is `sdk.data.server.bossFight("Rat Pits")` (`Facts.RatPits.js`). Test: `server/tests/rat-pits-bot.test.cjs`, two bots with the default kit over five seeds, and two bets.

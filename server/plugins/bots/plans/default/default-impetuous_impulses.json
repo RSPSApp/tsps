@@ -1,0 +1,58 @@
+{
+  "id": "default-impetuous_impulses",
+  "name": "Impetuous Impulses (default setup)",
+  "description": "A hunter with a butterfly net and ten impling jars.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "impetuous_impulses"
+    ]
+  },
+  "rows": [
+    {
+      "script": "impetuous_impulses",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "lost city": "complete"
+        },
+        "skills": {
+          "hunter": 70,
+          "strength": 70,
+          "thieving": 60,
+          "agility": 60,
+          "hitpoints": 50
+        },
+        "equipment": [
+          "Insect net",
+          "Graceful hood",
+          "Graceful top",
+          "Graceful legs",
+          "Graceful gloves",
+          "Graceful boots",
+          "Graceful cape"
+        ],
+        "inventory": [
+          "Dramen staff",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar",
+          "Impling jar"
+        ],
+        "bank": [
+          [
+            "Impling jar",
+            100
+          ]
+        ]
+      }
+    }
+  ]
+}

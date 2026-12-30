@@ -1,0 +1,19 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-30, branch fix/g17-draynor-bank-recording. The Draynor bank-door guard's Talk-to now follows the robbery-recording states: before knowing (the smashed-wall topic tells of the robbery and marks it heard, as before), after hearing (he mentions the damaged recording and the magical scrying orb, and can be asked to see it), and after watching (the familiar-robber topic with both Wise Old Man confrontation replies, and rewatching for 50 gp from pocket or bank). The Wise Old Man's hat topic answers its seen/not-seen recording conditions from the same watched state, and accusing him marks the confrontation. Playback limitation: the recording itself is a wiki unavailable marker with no scene behind it, so accepting a viewing currently plays nothing, marks nothing watched and takes no fee; the watched state is deferred until playback exists. Verified by server/tests/draynor-bank-recording.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/DraynorGuardTree.plugin.js",
+    "server/tests/draynor-bank-recording.test.cjs",
+    "server/tests/data/dialogue-conditions-unanswered.json"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Evidence is the Bank guard and Wise Old Man dump pages (three guard states; hat-topic seen/not-seen conditions) plus the pre-existing heard hook and wom_bankjob varbit. No recording was checked for these lines, and the recording playback scene itself is not implemented (unavailable marker), so the watched flag and rewatch fee are deferred."
+      }
+    ]
+  }
+}

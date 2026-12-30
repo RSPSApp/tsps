@@ -13,7 +13,7 @@ const OBJECTBOX_BUTTON = OBJECTBOX << 16;
 const OP1 = 1 << 1;
 const uid = child => (ADOPTION_GROUP << 16) | child;
 
-module.exports = function attach(api, quest) {
+module.exports = function attach(api, quest, talks) {
   const { Animation, DialogueChainBuilder, PlayerDialogue, NpcDialogue, ItemStatementDialogue,
     ActionDialogue, EndDialogue, Task, TaskManager, CacheDefinitions, NpcIdentifiers, ItemIdentifiers } = api.core;
   const choices = new WeakMap();
@@ -96,16 +96,21 @@ module.exports = function attach(api, quest) {
       .sendClientScript(2524, -1, -2).sendInterface(ADOPTION_GROUP)
       .sendInterfaceFlagsRange(uid(COMPONENT.BREEDS), 0, 60, OP1)
       .sendInterfaceFlagsRange(uid(COMPONENT.COLOURS), 0, 24, OP1)
-      .sendInterfaceFlagsRange(uid(COMPONENT.CONFIRM), 0, 10, OP1)
-      .closeInterface(player.getPacketSender().getChatboxGroupId());
+      .sendInterfaceFlagsRange(uid(COMPONENT.CONFIRM), 0, 10, OP1);
   }
 
-  function talkChase(event) {
-    if (!quest.isComplete(event.player)) return false;
-    talk(event.player, [
-      { player: "Hello there, Chase. Could I adopt a puppy?" },
-      { npc: NpcIdentifiers.CHASE, text: "If you want to." },
-    ], () => later(event.player, 1, () => openAdoption(event.player)));
+  function talkChase({ player, npc }) {
+    if (!quest.isComplete(player)) return false;
+    const nearby = () => npc.isRegistered() && player.getLocation().isWithinDistance(npc.getLocation(), 2);
+    if (!nearby() || !talks.free(player)) return false;
+    talks.showBoxes(player, [
+      new PlayerDialogue(0, "Hello there, Chase. Could I adopt a puppy?", 588),
+      new NpcDialogue(1, NpcIdentifiers.CHASE, "If you want to.", undefined, 588),
+    ], (here) => later(player, 1, () => {
+      if (!here() || !nearby() || !quest.isComplete(player) || talks.covered(player)) return;
+      if (player.getDialogueManager().isActive() || player.getPacketSender().getChatboxGroupId() >= 0) return;
+      openAdoption(player);
+    }));
     return true;
   }
 

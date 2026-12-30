@@ -1727,8 +1727,9 @@ export class PluginManager {
     }
   }
 
-  public static emitCanEquip(player: any, slot: number, item: any, unprompted = false): boolean | null {
+  public static emitCanEquip(player: any, slot: number, item: any, unprompted = false, equipmentIds?: readonly number[]): boolean | null {
     const event: PluginCanEquipEvent = { player, slot, item, allow: null, unprompted };
+    if (equipmentIds) event.equipmentIds = equipmentIds;
     for (const hook of PluginManager.canEquipHooks) {
       PluginManager.executeHook(hook, event, "can_equip", "can_equip");
       if (event.allow !== null) {
@@ -2870,6 +2871,7 @@ export class PluginManager {
       encodeClanVar: require("../net/protocol/ClientProtocol").encodeClanVar,
       MOBILE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE,
       NATIVE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE,
+      SEARCH_HIDE_PARAM_ATTRIBUTE: require("../net/protocol/ClientProtocol").SEARCH_HIDE_PARAM_ATTRIBUTE,
       XPDROPS_ENABLED_ATTRIBUTE: require("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE,
       encodeGameframeBootstrap: require("../net/protocol/ClientProtocol").encodeGameframeBootstrap,
       resolveGameframeRoot: require("../net/protocol/ClientProtocol").resolveGameframeRoot,

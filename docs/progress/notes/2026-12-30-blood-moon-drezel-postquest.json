@@ -1,0 +1,18 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-a. After the quest, Drezel plays his after-the-blood-moon-rises talk about the vampyres uneasily instead of the earlier post-quest talks. Wiki evidence (Transcript:Drezel); no recording checked. Verified by server/tests/blood-moon-drezel-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-drezel-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Drezel (Wiki) has the after-the-blood-moon-rises dialogue."
+      }
+    ]
+  }
+}

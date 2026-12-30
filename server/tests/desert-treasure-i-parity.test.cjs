@@ -758,7 +758,7 @@ test('after the quest: no staff given, Eblis sells it for 80,000 once, Azzanadra
   fire(h.events['npc-dialogue:condition'], { player: p, npcId: N.EBLIS_2, text: 'If the player has enough gold to purchase it:' });
   assert.equal(p.items.get(I.ANCIENT_STAFF), 1);
   assert.equal(p.items.get(I.COINS), 20000);
-  assert.equal(variantOf(h, p, N.EBLIS_2), 'post-quest-eblis-after-buying-his-staff');
+  assert.deepEqual(variantOf(h, p, N.EBLIS_2), { page: 'Eblis', variant: 'standard-dialogue-after-buying-the-ancient-staff' });
 });
 
 // --- the bosses, raised by the quest -----------------------------------------------------------
@@ -1499,6 +1499,18 @@ test('the sarcophagi: "You search the sarcophagus...", then four ticks on, nothi
     assert.equal(p.messages.at(-1), 'You search the sarcophagus...');
     runTicks(h, 4);
     assert.equal(p.messages.at(-1), "You don't find anything interesting.");
+  }
+});
+
+test('the sarcophagi after the quest: "It seems like someone has already looted this Sarcophagus..." (rsprox-3017 t2490)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 15);
+  for (const objectId of [6512, 6513, 6514, 6515]) {
+    const event = { player: p, objectId, handled: false };
+    fire(h.objectInteraction, event);
+    assert.equal(event.handled, true);
+    assert.equal(p.messages.at(-1), 'It seems like someone has already looted this Sarcophagus...');
   }
 });
 

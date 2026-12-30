@@ -1,0 +1,18 @@
+{
+  "id": "motherlode_mine_solo",
+  "name": "Motherlode Mine solo",
+  "description": "One player mines the Motherlode Mine sack after sack: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "motherlode_mine"
+    ]
+  },
+  "rows": [
+    {
+      "script": "motherlode_mine",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

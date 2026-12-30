@@ -1,6 +1,6 @@
 {
   "tiers": {
-    "easy": { "seconds": 360, "credits": 1, "xp": 150, "coinTipMin": 2, "coinTipMax": 500 },
+    "easy": { "seconds": 360, "credits": 1, "xp": 80, "coinTipMin": 2, "coinTipMax": 500 },
     "hard": { "seconds": 660, "credits": 3, "xp": 150 }
   },
   "items": {
@@ -13,7 +13,8 @@
       { "id": 2255, "name": "Toad batta" },
       { "id": 2253, "name": "Worm batta" },
       { "id": 2259, "name": "Cheese+tom batta" },
-      { "id": 2281, "name": "Vegetable batta" }
+      { "id": 2281, "name": "Vegetable batta" },
+      { "id": 2080, "name": "Short green guy" }
     ],
     "hard": [
       { "id": 2217, "name": "Toad crunchies" },

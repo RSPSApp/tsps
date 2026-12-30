@@ -1,0 +1,28 @@
+{
+  "item": "Minigames/Gnome Ball",
+  "note": "2026-12-29, Gnome Ball Part 2: the referee uses recorded expressions and stages the throw, catch text and slot 3 handout after Continue. Tested in server/tests/gnome-ball-referee.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-pitch-rules",
+        "notes": "Rev 243 normal worlds, rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61 t1931-1962 and 2371751f8889451ba2d0d910e024d928 t1227-1261 show heads 570, 589, 588, 589, 590, 588, 589. Both show weapon removal and HUD 139.",
+        "uncovered": [
+          "Full inventory, shield, refusal, a personal ball and re-entry need live evidence. Generated whistle spelling differs. Exact movement and music unlock remain open."
+        ],
+        "removeUncovered": [
+          "Gate objects, audio, exact dialogue animations and handoff presentation still differ. Full inventory, refusal, a personal ball and re-entry need evidence."
+        ]
+      },
+      {
+        "id": "play-state-machine",
+        "notes": "This supersedes the earlier statement that the pitch still equips immediately. Equipment changes cancel the handout. A displaced issued ball returns to the referee and only one personal ball is reserved per game. The referee throws at t1960 and t1259 respectively. In 2371751f8889451ba2d0d910e024d928 head 567 at t1331 precedes Continue t1333, throw t1334, catch message t1335 and equip t1336. Both handouts use projectile 55 cycles 34-60, animations 201 and 782 and sounds 1569 and 1570.",
+        "uncovered": [
+          "Winger pass timing, player passes and live interruption outcomes remain unverified."
+        ],
+        "removeUncovered": [
+          "The replacement ball is handed out on the line rather than after Continue. Pass timing, player passes and ownership on interruptions remain open."
+        ]
+      }
+    ]
+  }
+}

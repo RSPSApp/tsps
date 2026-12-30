@@ -147,7 +147,7 @@ function start(ctx, facts, corner, job, me) {
   const { sdk } = ctx;
   const { read, write } = sdk.client;
   const { cold } = facts;
-  const slot = (id) => read.getInventory().find((item) => item.id === id)?.slot ?? -1;
+  const slot = (id) => read.getInventory({ notes: false }).find((item) => item.id === id)?.slot ?? -1;
   const locs = read.getNearbyLocs({ radius: SCENE });
   const click = (loc, option) => { if (loc) write.interactLoc(loc.x, loc.y, loc.id, option); };
   const offering = (option, name) => locs.filter((loc) => loc.options.includes(option) && (!name || loc.name === name));
@@ -327,7 +327,7 @@ const wintertodt = {
           return "stop";
         }
         const { read } = ctx.sdk.client;
-        const ids = [...read.getInventory(), ...read.getEquipment()].map(({ id }) => id);
+        const ids = [...read.getInventory({ notes: false }), ...read.getEquipment()].map(({ id }) => id);
         const axes = cold.axes.filter(({ id }) => ids.includes(id));
         if (axes.length && !axes.some((axe) => canUse(ctx.sdk, axe))) {
           ctx.log(`It cannot use its ${axes[0].name}, and the crate in there gives no other while it has one`);

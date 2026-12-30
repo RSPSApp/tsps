@@ -22,7 +22,13 @@ function ui() {
 
 function open({ player, areaId }) {
   const type = Common.leagueOf(player);
-  if (type === null) return false;
+  if (type === null) {
+    const query = { player, league: null };
+    Common.api.emitCustomEvent("league:profile", query);
+    if (query.league !== 1) return false;
+    player.sendMessage("Twisted League takes place in Great Kourend and the Kebos Lowlands. There are no extra regions to unlock.");
+    return true;
+  }
   const { group, menuFrame, menuFrameSlots } = ui();
   Common.api.emitCustomEvent("league:send-content", { player });
   Common.api.emitCustomEvent("league:modal-opening", { player, group });

@@ -1,0 +1,46 @@
+{
+  "id": "default-fishing_trawler",
+  "name": "Fishing Trawler (default setup)",
+  "description": "A deckhand with an axe on, and swamp paste, rope and a hammer in the bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "fishing_trawler"
+    ]
+  },
+  "rows": [
+    {
+      "script": "fishing_trawler",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "fishing": 70,
+          "crafting": 60,
+          "woodcutting": 60,
+          "construction": 30,
+          "attack": 40,
+          "hitpoints": 40
+        },
+        "equipment": [
+          "Rune axe"
+        ],
+        "inventory": [],
+        "bank": [
+          [
+            "Swamp paste",
+            2000
+          ],
+          [
+            "Rope",
+            300
+          ],
+          [
+            "Hammer",
+            1
+          ]
+        ]
+      }
+    }
+  ]
+}

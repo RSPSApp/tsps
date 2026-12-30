@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Mourning's End Part I",
+  "note": "2026-12-30, branch fix/g17-after-quest-talks-b. The fixed device (6082) now requires 60 Ranged to wield, per its Wiki item page; the entry had no requirements. The quest itself needs 60 Ranged to start, so the quest flow is unchanged. Verified by server/tests/fixed-device-requirement.test.cjs with native equip at 59 and 60 Ranged. Wiki evidence; no live refusal was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/fixed-device-requirement.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "gnome-and-device",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "The Fixed device Wiki page states a Ranged level of 60 is required to wield it."
+      }
+    ]
+  }
+}

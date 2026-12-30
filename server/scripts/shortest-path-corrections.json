@@ -5615,6 +5615,23 @@
       "menu": "Climb Ladder",
       "id": 27635,
       "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3213, 3221, 0],
+      "to": [1866, 5323, 0],
+      "menu": "Open Large door",
+      "id": 12349,
+      "newFrom": [3213, 3221, 0],
+      "newTo": [1866, 5347, 0]
+    },
+    {
+      "table": "transports",
+      "from": [1867, 5347, 0],
+      "to": [3214, 3221, 0],
+      "menu": "Open Large door",
+      "id": 1524,
+      "added": { "ticks": 1 }
     }
   ]
 }

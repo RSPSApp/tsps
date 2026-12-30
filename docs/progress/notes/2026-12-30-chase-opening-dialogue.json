@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-30, branch fix/chase-opening-dialogue. Chase pauses his walk as soon as the player asks to adopt a puppy, so he stays close enough to open the selection screen. He resumes walking after his reply. The player must still stay nearby. Verified by server/tests/a-ruff-situation-login.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ARuffSituation.Quest.js",
+    "server/tests/a-ruff-situation-login.test.cjs"
+  ]
+}

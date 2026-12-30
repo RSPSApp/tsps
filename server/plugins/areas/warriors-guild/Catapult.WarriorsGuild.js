@@ -100,10 +100,11 @@ function watchShield({ player }) {
 
 function canWieldShield(event) {
   if (event.item?.getId() !== Guild.ITEMS.DEFENSIVE_SHIELD) return;
+  const weapon = Guild.core.Equipment.WEAPON_SLOT;
   if (!onTarget(event.player)) {
     event.player.sendMessage("You can only wield this shield while standing on the target.");
     event.allow = false;
-  } else if (event.player.getEquipment().getItems()[Guild.core.Equipment.WEAPON_SLOT]?.getId() > 0) {
+  } else if ((event.equipmentIds?.[weapon] ?? event.player.getEquipment().getItems()[weapon]?.getId()) > 0) {
     event.player.sendMessage("You need both hands free to wield this shield.");
     event.allow = false;
   }

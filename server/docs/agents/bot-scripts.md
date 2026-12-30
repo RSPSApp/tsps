@@ -394,10 +394,10 @@ still be true when such a tool has already returned.
 **There are no hidden reads and no debt.** A script has `sdk` and nothing else: no `withHidden`, no server access, no event bus
 (`on`/`every`). The facts a client could not know (`PLAN_READS` in `Reads.PlayerSdk.js`: is that player a bot, which instance, the
 server's events) can be read only by the plan's side (the bots host,
-`plugins/bots/Briefing.Bots.js`, through `planView()`), which writes the script's **briefing** (below). `tests/player-sdk-surface.test.cjs`
+`plugins/bots/Briefing.Bots.js`), which writes the script's **briefing** (below). `tests/player-sdk-surface.test.cjs`
 fails on any script that names a plan read, imports the reads module or touches the event bus.
 
-**The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
+**The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
 
 **Where a read comes from: what the server sent the client, or what a client has locally (hard rule).** Live state must be built on **the
   packets the server sends the client** (the `ClientView` mirror: inventory, chat, varbits, interfaces; a client can never see more than
@@ -411,7 +411,7 @@ fails on any script that names a plan read, imports the reads module or touches 
 
 1. **A client read from `sdk`**: what a client shows (hitsplats' targets, who targets or attacks whom, health bars, overhead prayers, worn gear, chat).
 2. **A script-side memory built from client reads**: "I saw X attacking V a moment ago", "they thawed 3 ticks ago, so they are freeze-immune": kept in the script's own `state` (the `pvp_fighter` keeps what it saw in `pvp-fighter/`). A script knows only the fights it was around for, as a player does. **Do not put in the briefing what the script can see.**
-3. **The plan's briefing / a plan parameter**: only facts no client could ever see (which players are the plan's bots, a minigame instance, where a wreck rose, where the owner is, a contract's work list).
+3. **The plan's briefing / a plan parameter**: only facts no client could ever see (which players are the plan's bots, where a wreck rose, where the owner is, a contract's work list).
 4. **A game channel**: chat, clan chat or a trade from the plan.
 
 Never add a server read to `sdk`.
@@ -494,6 +494,9 @@ mid-run? That is a plan trigger, not a script call.
 | Items, levels, tools, a start location a player could not make | the script's **default plan** (or the row's `setup`) (`default-<script>` in `plans/default/`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it (`sdk.admin.setup` throws). Equip with a client Wield click, teleport by casting a spell, re-gear via the presets interface |
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
+
+**Being asked by a player:** nobody can challenge or invite a bot, unless its script declares `answersPlayers: true` and answers what comes
+(a board game's challenge, say).
 
 ### Nothing outside the script knows about bots
 
@@ -918,8 +921,8 @@ Still stuck: shorten the run (a parameter for fewer ticks), log the decision you
 A PvP bot (`pvp_fighter` and the minigame scripts) plays from what its client shows. It seeks only real players **on screen**
 (`S.nearbyPlayers`), not across the world; it knows only the fights it saw (its own state: target changes, overhead
 prayers, health-bar jumps for food, death animations), so avenge and jump-on-kill react to fights it was around for, a few ticks after
-they happen; an opponent's freeze is remembered from the frozen flag. Whether another player is a bot and which minigame
-instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter; when a bot's is
+they happen; an opponent's freeze is remembered from the frozen flag. Whether another player is a bot comes
+from the briefing (`bots`); that it is in a minigame's game, its client is sent (a team or in-game varbit). `retreatChance` is a `pvp_fighter` parameter; when a bot's is
 empty the host (`Host.withWorldDefaults`) fills the world setting `Bots:retreatTeleportChance` into the parameters it hands the
 script (never into the bot's stored `bots:params`), and a change to the setting reaches running bots on the next tick
 (`Host.refreshWorldDefaults`); `smarterPrayer` left at `default` takes `Bots:smarterPrayer` the same way. So the script never reads world config. Food detection is a health-bar jump heuristic, not the server's event.

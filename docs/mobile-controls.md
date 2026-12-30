@@ -90,7 +90,12 @@ because it gates on 1445. Tile highlighting (hotkey 3, script 7585, varbit 16112
 7587, which installs Mark tile (`clientop_tile_set`, script 4762); the client also
 re-runs 7587 when varp 4660 changes. The world menu shows those ops, Tag outlines the NPC
 (`highlight_npc_*` / `highlight_group_*`), and Mark tile uses `highlight_tile_*`. Tile
-highlighting also sets minimenu walk block mode 4, so a tap marks instead of walking. The
+highlighting also sets minimenu walk block mode 4, so a tap marks instead of walking.
+Tag, Tag-All and Mark tile are in the menu only while Shift is held; on mobile script 7431
+simulates Shift while tagging or tile highlighting is on. Desktop has its own tile
+highlighting, on by default (All Settings row 112, varbit 12342 = off, script 6681): there
+they are Shift + right-click options, and a left click on the ground walks (#11691). The
+client re-runs 7468 and 6681 on desktop when varp 2856 changes or the layout changes. The
 browser transmits varps 3416 and 4660 so those modes survive relog. A tagged NPC then
 draws the way cache scripts 6687 and 6695/6698 ask: outline and tiles from the highlight
 flags, and the name from the entity overlay those scripts create. Display name Normal

@@ -8,6 +8,7 @@ const Trek = require("./Trek.TempleTrekking");
 const Combat = require("./Combat.TempleTrekking");
 
 const GLOW_GRAPHIC = 626;
+/** Wiki Abidor Crank: raises Hitpoints by 15, up to 15 above the base level. */
 const HEAL = 15;
 /** Wiki: "boosting your Defence level by up to 12 (depending on the player's Defence level)". */
 const DEFENCE_BOOST_MAX = 12;
@@ -26,7 +27,8 @@ function bless(trek) {
   const { player } = trek;
   const { Graphic, Item, Skill } = Common.core;
   const skills = player.getSkillManager();
-  skills.setCurrentLevel(Skill.HITPOINTS, Math.min(skills.getMaxLevel(Skill.HITPOINTS), skills.getCurrentLevel(Skill.HITPOINTS) + HEAL), true);
+  const hitpoints = skills.getCurrentLevel(Skill.HITPOINTS);
+  skills.setCurrentLevel(Skill.HITPOINTS, Math.max(hitpoints, Math.min(skills.getMaxLevel(Skill.HITPOINTS) + HEAL, hitpoints + HEAL)), true);
   const defence = skills.getMaxLevel(Skill.DEFENCE);
   const boost = Math.min(DEFENCE_BOOST_MAX, 3 + Math.floor(defence / 10));
   skills.setCurrentLevel(Skill.DEFENCE, Math.max(skills.getCurrentLevel(Skill.DEFENCE), defence + boost), true);
@@ -76,3 +78,4 @@ function attachSamaritan(api) {
 }
 
 module.exports = { attachSamaritan };
+Object.assign(module.exports, { _test: { bless } });

@@ -1,0 +1,28 @@
+{
+  "id": "default-gnome_ball",
+  "name": "Gnome Ball (default setup)",
+  "description": "A player with an eye for the goal and nothing to carry.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "gnome_ball"
+    ]
+  },
+  "rows": [
+    {
+      "script": "gnome_ball",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "ranged": 60,
+          "agility": 60,
+          "hitpoints": 40
+        },
+        "equipment": [],
+        "inventory": [],
+        "bank": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Perilous Moons",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-c. After Perilous Moons the Cam Torum builders' Talk-to fell through to the bridge conversation; they now play their after-perilous-moons talk on their own page, and the first talk after The Final Dawn plays the one-time commotion variant before settling back to the after talk. Wiki evidence (Transcript:Builder (Perilous Moons)); no recording checked. Verified by server/tests/perilous-moons-builders-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PerilousMoons.Quest.js",
+    "server/tests/perilous-moons-builders-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Builder (Perilous Moons) (Wiki) has the after-perilous-moons and one-time-after-the-final-dawn talks."
+      }
+    ]
+  }
+}

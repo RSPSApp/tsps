@@ -53,6 +53,15 @@ class SdkReadChat {
     };
   }
 
+  /**
+   * The chat-channel the player is in, as its tab lists it: `{ name, owner, rank, kickRank, members: [{ name, world, rank }] }`
+   * (`rank` is the player's own; the owner's is 7), or null outside one.
+   */
+  getChatChannel() {
+    const channel = track(this.player(), this.core.World).chatChannel;
+    return channel ? { ...channel, members: channel.members.map((member) => ({ ...member })) } : null;
+  }
+
   /** Everything else the client was told, in order: `{ serial, tick, method, args }`. */
   getClientEvents({ method, sinceSerial = 0, limit = 100 } = {}) {
     const events = track(this.player(), this.core.World).events

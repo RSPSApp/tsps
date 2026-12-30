@@ -1,0 +1,18 @@
+{
+  "id": "rogues_den_solo",
+  "name": "Rogues' Den solo",
+  "description": "One player goes through the Rogues' Den maze to the safes: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "rogues_den"
+    ]
+  },
+  "rows": [
+    {
+      "script": "rogues_den",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

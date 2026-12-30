@@ -22,6 +22,8 @@
  * The streak is the kills since that row was last reset through the log's own Reset Streak op, the
  * boss log's model (KillLog.plugin.js): before a reset it is the whole count. Measured on rsprox
  * 2905, where most rows' two figures match and the reset rows' second figure is lower or zero.
+ *
+ * The collection log's Revenants page ("Revenant kills: 1") shows the Revenants row's count.
  */
 const Data = require("./Data.Slayer");
 const Superiors = require("./Superiors.Slayer");
@@ -36,6 +38,8 @@ const LOG = "slayer";
 const ROWS_EVENT = "kill-log:rows";
 const RESET_EVENT = "kill-log:reset";
 const OPEN_EVENT = "kill-log:open";
+/** The log row that is also a collection log page, under the same name. */
+const REVENANTS = "Revenants";
 /** The superior row, counted from the superior itself rather than from a task. */
 const SUPERIOR_ROW = "Superior creatures";
 /** The gem's Log option; the ring's Rub row reads "Open Log" and the worn ring's "Log". */
@@ -104,6 +108,12 @@ function provideRows(request) {
   });
 }
 
+/** "collection-log:category-count" { player, category }: the Revenants page shows this log's kills. */
+function collectionLogCount(request) {
+  if (request?.category !== REVENANTS || !request.player) return;
+  request.count = Number(countsOf(request.player)[REVENANTS]) || 0;
+}
+
 /** The log's Reset Streak op: the row's streak starts again from here. */
 function resetRow(event) {
   if (event?.log !== LOG || !event.player || !event.name) return;
@@ -141,6 +151,7 @@ function attach(pluginApi) {
   pluginApi.onNpcDeath(npcKilled);
   pluginApi.onCustomEvent(ROWS_EVENT, provideRows);
   pluginApi.onCustomEvent(RESET_EVENT, resetRow);
+  pluginApi.onCustomEvent("collection-log:category-count", collectionLogCount);
   pluginApi.onCustomEvent("jewellery:action", jewelleryAction);
   for (const gem of GEMS) pluginApi.onItemAction(gem, { Log: gemLog });
 }
@@ -152,6 +163,7 @@ module.exports = {
   rowFor,
   npcKilled,
   provideRows,
+  collectionLogCount,
   resetRow,
   jewelleryAction,
   gemLog,

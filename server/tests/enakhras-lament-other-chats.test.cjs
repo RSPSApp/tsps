@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/enakhras-lament-other-chats.test.cjs
 //
 // A scene of Enakhra's Lament knows its own chat. When any other (a talk, a lone box, a menu, an item box) takes its place, or
-// has opened on the way to it, nothing of the scene happens and that chat stays. No public recording shows it: ours.
+// has opened on the way to it, nothing of the scene happens and that chat stays: ours, no recording shows it. But a
+// scene in its own copy moves the player back as it ends, and a move closes an open menu (live: dialogue-click-close.md).
 const assert = require('node:assert/strict');
 require('./helpers/clean-hook-log.cjs');
 const { after, before, test } = require('node:test');
@@ -67,7 +68,9 @@ for (const [name, scene] of Object.entries(SCENES)) {
       sender.sendCameraReset = function (...args) { resets++; return reset.apply(this, args); };
       const inCopy = f.player.getPrivateArea() !== null;
       h.ticks(f, 25);
-      assert.deepEqual(up(f), opened, `${label}: left as it is`);
+      // The way back out of the copy is a move, and no menu stays up over one.
+      const closed = inCopy && kind === 'a menu';
+      assert.deepEqual(up(f), closed ? [-1, null, null] : opened, `${label}: ${closed ? 'closed by the move out' : 'left as it is'}`);
       assert.deepEqual(saidSince(f), [], `${label}: no line of the scene`);
       // The head has gone with the first tick of the fall: its stage comes, and nothing else.
       assert.deepEqual([h.stage(f), items(f)], over || !scene.takes ? was : [scene.ends, was[1]], label);
@@ -79,7 +82,7 @@ for (const [name, scene] of Object.entries(SCENES)) {
       }
       assert.equal(f.player.getPrivateArea(), null, `${label}: out of the scene`);
       if (inCopy) assert.deepEqual(where(f), from, `${label}: back where it began`);
-      await answer(f, kind, label);
+      if (!closed) await answer(f, kind, label);
       h.ticks(f, 3);
       await assertFree(f, label);
     });

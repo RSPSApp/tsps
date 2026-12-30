@@ -1,0 +1,18 @@
+{
+  "item": "Minigames/Temple Trekking",
+  "note": "2026-12-30, branch fix/g17-skills-talks. Hard treks now spawn five or six monsters (Wiki: 5-6; captures show 5) instead of always five; easy (3) and medium (4) are unchanged. The equal split is ours, as no rate is published. Verified by server/tests/temple-trekking.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/templetrekking/Combat.TempleTrekking.js",
+    "server/tests/temple-trekking.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "events",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Wiki Temple Trekking: hard companions face 5-6 monsters per combat event; the data comment already recorded captures showing 5."
+      }
+    ]
+  }
+}

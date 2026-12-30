@@ -1,0 +1,28 @@
+{
+  "item": "Minigames/Gnome Restaurant",
+  "note": "2026-12-29, branch fix/gnome-restaurant-part2-rsprox-parity: Order warnings wait for the chatbox or bank to close. Expiry uses message box 229 at t10136, t10769 and t11766 (rsprox.com 6f37459388a94c658b8aebe41fa1d8a2). Verified by server/tests/gnome-restaurant-orders.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "order-state-machine",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Warnings from t9489, t10203, t11107 and t12047. Expiry at t10136, t10769 and t11766. The fourth order reaches the five-minute warning at t12147."
+            ]
+          }
+        ],
+        "notes": "The observed warnings fit checks 100 ticks after the last notice, deferred while covered, using whole minutes from varp 836. The bank closes after the minute changes at t10769 and no one-minute warning appears.",
+        "uncovered": [
+          "Other interfaces, hard-order timing and the precise expiry boundary for a hand-in during a delayed check need further live evidence."
+        ]
+      }
+    ]
+  }
+}

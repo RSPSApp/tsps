@@ -1831,11 +1831,20 @@ test('minimums block applying, and the board lists clans that are inviting (2778
   assert.equal(self.mounted.at(-1), 700);
   const row = self.scripts.find((script) => script[0] === 4357);
   assert.equal(row[1], 0);
-  assert.match(row[2], /^Blur\|3\|\d\d-[A-Z][a-z]{2}-20\d\d\|\d+\|No interests listed\|90\|0$/);
+  assert.match(row[2], /^Blur\|3\|\d\d-[A-Z][a-z]{2}-20\d\d\|\d+\|0{16}\|90\|0$/);
   clan.inviting = false;
   self.scripts.length = 0;
   hooks.objects['Clan recruitment board'].View({ player: self });
   assert.equal(self.scripts.find((script) => script[0] === 4357)[2], '');
+});
+
+test('the board row carries a 0 or 1 for each interest id, which script4371 names', () => {
+  const { owner, clan } = clanOfThree();
+  clan.inviting = true;
+  clan.values = { ...clan.values, 7: (1 << 0) | (1 << 5) | (1 << 15) };
+  hooks.objects['Clan recruitment board'].View({ player: owner });
+  const row = owner.scripts.find((script) => script[0] === 4357);
+  assert.equal(row[2].split('|')[4], '1000010000000001');
 });
 
 test('the board\'s My clan nudges with a box and closes the board, or fetches Applicants when inviting (2778)', () => {

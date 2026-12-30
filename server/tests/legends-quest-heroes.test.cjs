@@ -534,6 +534,7 @@ test("a forced move during each farewell, the empty gap and the return preserves
         await useTotem(f);
         until(f, () => box(f).startsWith("You remove the corrupted"), "replacement", 5);
         await send(f, { type: "interface_close" });
+        go(f, 20); // the good pole stands 19 ticks; the next round clicks the corrupted one
       } else {
         await startsAgain(f, `fall +${tick}`, mask === 7 ? mask : next);
         common.units.demon.reset(f.player);

@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-30, fix/awakened-vardorvis-combat-level (https://github.com/RSPSApp/tsps/issues/11589): Awakened Vardorvis now sets NPC type customisation combatLevel to 1136 at spawn (vardorvis.json, Fight.Vardorvis.js), while normal post-quest Vardorvis (12223) stays at cache level 784 and Desert Treasure II quest Vardorvis (12224) stays at cache level 572. Evidence: OSRS Wiki Vardorvis (oldid 15438511: Awakened 1136 / 1400 HP, normal 784 / 700 HP, quest 572 / 500 HP) and rev-243 cache definitions. Verified by server/tests/vardorvis-awakened.test.cjs; live browser right-click menu not verified. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/data/vardorvis.json",
+    "server/plugins/bosses/vardorvis/Fight.Vardorvis.js",
+    "server/tests/vardorvis-awakened.test.cjs"
+  ]
+}

@@ -169,6 +169,8 @@ const TRIPS_ASKED_FOR = new Map([
   // The last two are his talk after X Marks the Spot, to a player he has not taken yet.
   ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
   ["Talk-to Regulus Cento", ["Let's do it!"]],
+  // Outside The Old Nite in Ferox: it says no portal brings you back, then asks whether to go.
+  ["Enter Castle Wars portal", ["Yes"]],
 ]);
 // Fossil Island's rowboats ask where to; by where the row lands.
 const ROWED_TO = new Map([
@@ -196,8 +198,8 @@ const BOAT_WAIT_TICKS = 10; // past its own ticks: a boat that only says no is g
 // light carried or worn: the lit torch, candles, lanterns, oil lamp and mining helmet, Kandarin headgear 1-4, the Bruma
 // torches, the Jar of Light and the clue compass. A lit bug lantern is none.
 const CARRIED_LIGHTS = new Set([594, 33, 32, 4531, 4534, 4524, 4539, 4550, 4702, 9065, 5013, 13137, 13138, 13139, 13140, 20720, 20721, 29777, 34030, 30363]);
-// So do the Firemaking capes and the max capes, each of which can be worn (their noted forms cannot).
-const LIGHT_CAPE = /^firemaking cape(\(t\))?$|max cape( \(l\))?$/i;
+// So do the Firemaking capes and the ordinary max cape (no combined one), each of which can be worn (noted forms cannot).
+const LIGHT_CAPE = /^(firemaking cape(\(t\))?|max cape)$/i;
 // The charged abyssal lanterns, of every log, light only when worn.
 const WORN_ONLY_LIGHTS = { first: 26824, last: 26849 };
 // A travel leg is walked this many path tiles a click (inside the route finder's window).

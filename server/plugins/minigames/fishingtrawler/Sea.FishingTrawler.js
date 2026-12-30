@@ -59,7 +59,11 @@ function arrive(voyage) {
     const sender = player.getPacketSender();
     sender.sendInterfaceRemoval();
     player.moveTo(Shared.loc(Shared.DATA.boat.arrive));
-    sender.sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND).sendInterface(ids.interfaces.start);
+    // The start (How to play) panel is optional: Murphy's deck choice can suppress it, and
+    // players he never asked keep the default of showing it. The voyage HUD always opens.
+    if (player.getAttribute(Shared.START_PANEL_ATTRIBUTE) !== false) {
+      sender.sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND).sendInterface(ids.interfaces.start);
+    }
     sender.sendSubInterface(Shared.OVERLAY_HUD_UID, ids.interfaces.overlay, 1);
     Shared.setVarbit(player, ids.varbits.status, Shared.DATA.values.status.atSea);
     voyage.sync(player);

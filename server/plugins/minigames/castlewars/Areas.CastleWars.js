@@ -334,10 +334,12 @@ function rememberDying(event) {
 function respawnInStartRoom(event) {
   const { player } = event;
   const diedInCastleWars = dyingInCastleWars.delete(player);
-  const teamId = player?.getArea?.() === game.gameArea ? game.getTeamId(player) : null;
+  const area = player?.getArea?.();
+  const teamId = area === game.gameArea ? game.getTeamId(player) : null;
   if (!teamId) {
-    // The game ended while they were dying: they are in the lobby already, and stay there.
-    if (diedInCastleWars && !game.castleWarsAreas.has(player?.getArea?.())) event.handled = true;
+    // The game ended while they were dying: they are in the lobby already, and stay there. When it ended on this very tick
+    // they have no team any more, but their area is still the game's until areas are next processed.
+    if (diedInCastleWars && (area === game.gameArea || !game.castleWarsAreas.has(area))) event.handled = true;
     return;
   }
   game.dropCarriedFlag(player);

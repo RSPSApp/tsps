@@ -178,7 +178,12 @@ test("quests start without their Defence level, and only that one, as the client
       ask("league:complete-quests", { player, quests: done, items: false, announce: false });
       for (const [skill, level] of Object.entries(levels)) player.getSkillManager().setMaxLevel(Skill[skill], level - (short && skill === lowered ? 1 : 0));
       assert.equal(player.getSkillManager().getMaxLevel(Skill.DEFENCE), 1);
-      ask("npc-dialogue:hook", { player, npcId, hook });
+      const offer = ask("npc-dialogue:hook", { player, npcId, hook });
+      if (key === "between_a_rock" && !offer.end) {
+        assert.equal(questOf(key).getStage(player), 0);
+        const text = "Sure, sounds interesting!";
+        ask("npc-dialogue:line", { player, npcId, text, step: { player: text } }).after();
+      }
       assert.equal(questOf(key).getStage(player) > 0, started, `${key}, ${profile}${short ? `, ${lowered} too low` : ""}`);
     }
   }

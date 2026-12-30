@@ -3,6 +3,8 @@
 //
 //   yarn generate:league-tasks [--from <dir>] [--save <dir>] [--check]
 //
+// Twisted uses scripts/twisted-tasks.tsv, adapted from OSRS Wiki contributors,
+// Twisted_League/Tasks (CC BY-NC-SA 3.0). See docs/leagues.md for the offline command.
 // Sources (one `{{TRLTaskRow|...}}` / `{{RELTaskRow|...}}` / `{{DPLTaskRow|...}}` template per task
 // in the raw wikitext):
 //   https://oldschool.runescape.wiki/w/Trailblazer_Reloaded_League/Tasks?action=raw  (league type 4)
@@ -2841,6 +2843,28 @@ function serialise(output: Record<string, unknown>): string {
   return `${header}${placesPart},\n  "leagues": {\n${parts.join(",\n")}\n  }\n}\n`;
 }
 
+// The 2019 Wiki table predates the newer LeagueTaskRow templates. Preserve its
+// original order for completion bits and keep hand-authored triggers in the overlay.
+function addTwisted(output: Record<string, unknown>) {
+  const points: Record<number, number> = { 1: 10, 2: 50, 3: 100, 4: 250, 5: 500 };
+  const rows = fs.readFileSync(path.join(__dirname, "twisted-tasks.tsv"), "utf8").trimEnd().split(/\r?\n/);
+  const ids = new Set<string>();
+  const tasks = rows.slice(1).map(line => {
+    const [tierText, categoryText, name, retired] = line.split("\t");
+    const tier = Number(tierText), category = Number(categoryText);
+    const id = slug(name);
+    if (!id || ids.has(id) || !points[tier] || !Number.isInteger(category)) throw new Error("Invalid Twisted task: " + line);
+    ids.add(id);
+    return { id, name, tier, category, categorySource: "rule", points: points[tier], area: 0, description: retired ? "Unavailable: " + name : name };
+  });
+  if (tasks.length !== 495) throw new Error("Expected 495 Twisted tasks");
+  (output.points as Record<string, unknown>)[1] = points;
+  (output.leagues as Record<string, unknown>)[1] = {
+    key: "twisted-league", name: "Twisted League", source: "https://oldschool.runescape.wiki/w/Twisted_League/Tasks", tasks,
+  };
+}
+
+
 async function main() {
   const argv = process.argv.slice(2);
   const option = (flag: string) => { const index = argv.indexOf(flag); return index >= 0 ? argv[index + 1] : undefined; };
@@ -2854,6 +2878,16 @@ async function main() {
   const baselineText = baselinePath ? fs.readFileSync(baselinePath, "utf8") : null;
   if (baselineText && createHash("sha256").update(baselineText).digest("hex") !== baselineHash) throw new Error("offline baseline hash mismatch");
   const baseline = baselineText ? JSON.parse(baselineText) : null;
+  // Rebuild the bundled Twisted source without fetching unrelated league pages.
+  if (argv.includes("--twisted-only")) {
+    if (!baseline) throw new Error("--twisted-only requires a hash-checked baseline");
+    addTwisted(baseline);
+    const text = serialise(baseline);
+    if (options.check) {
+      if (fs.readFileSync(OUTPUT, "utf8").replace(/\r\n/g, "\n") !== text) throw new Error("Twisted catalog differs");
+    } else fs.writeFileSync(OUTPUT, text);
+    return;
+  }
   const preserved = baseline ? LEAGUES.filter(league => league.offline) : [];
   for (const league of preserved) {
     if (baseline.leagues?.[league.type]?.key !== league.key || !Array.isArray(baseline.leagues[league.type].tasks)) throw new Error(`baseline lacks ${league.key}`);
@@ -3045,6 +3079,7 @@ async function main() {
   for (const key of named) if (!places.has(key)) throw new Error(`a trigger names place ${key}, which no PLACE_DEFS row defines`);
   output.places = Object.fromEntries([...named].sort().map((key) => [key, places.get(key)]));
   if (options.unmapped) fs.writeFileSync(options.unmapped, unmappedRows.join("\n") + "\n");
+  addTwisted(output);
   const text = serialise(output);
   if (options.check) {
     // The file is LF (.gitattributes); a checkout that still turned it into CRLF compares the same.

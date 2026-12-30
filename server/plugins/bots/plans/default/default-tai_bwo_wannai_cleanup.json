@@ -1,0 +1,77 @@
+{
+  "id": "default-tai_bwo_wannai_cleanup",
+  "name": "Tai Bwo Wannai Cleanup (default setup)",
+  "description": "A woodcutter who has done the quests, with a machete in hand, armour against what lives in the jungle, and food.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tai_bwo_wannai_cleanup"
+    ]
+  },
+  "rows": [
+    {
+      "script": "tai_bwo_wannai_cleanup",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "woodcutting": 80,
+          "attack": 75,
+          "strength": 75,
+          "defence": 75,
+          "hitpoints": 80,
+          "agility": 60,
+          "magic": 60,
+          "prayer": 60
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [
+          "Red topaz machete",
+          "Rune full helm",
+          "Rune platebody",
+          "Rune platelegs",
+          "Dragon boots",
+          "Amulet of glory"
+        ],
+        "inventory": [
+          [
+            "Shark",
+            10
+          ],
+          [
+            "Sanfew serum(4)",
+            2
+          ],
+          [
+            "Superantipoison(4)",
+            1
+          ],
+          [
+            "Coins",
+            20000
+          ]
+        ],
+        "bank": [
+          [
+            "Shark",
+            300
+          ],
+          [
+            "Sanfew serum(4)",
+            40
+          ],
+          [
+            "Superantipoison(4)",
+            40
+          ],
+          [
+            "Coins",
+            50000
+          ]
+        ]
+      }
+    }
+  ]
+}

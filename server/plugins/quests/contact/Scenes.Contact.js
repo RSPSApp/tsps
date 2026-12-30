@@ -27,6 +27,7 @@
  * and coming back down at contact 100 straight into the fight copy without the cut scene.
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { gone } = require("../../world/ScopedTalks");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const EXIT_ATTRIBUTE = "contact:scene-exit";
@@ -104,6 +105,8 @@ const SOUND = {
 };
 const SILENCE = 147;
 const INTRO_JINGLE = 88;
+const INTRO_LENGTH_MS = 13500;
+const CHATBOX_TARGET = (162 << 16) | 568;
 const ARROW = 13;
 const SUMMON_TICKS = 30;
 const VARBIT = { GOT_SCARABS: 3277, OSMAN_VIS: 3280 };
@@ -111,7 +114,7 @@ const VARBIT = { GOT_SCARABS: 3277, OSMAN_VIS: 3280 };
 function createContactScenes(api, ctx) {
   const { Animation, Graphic, Location, PrayerHandler, Projectile, CacheDefinitions } = api.core;
   const { startTranscript } = require("../QuestRuntime");
-  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: EXIT_ATTRIBUTE });
+  const Scenes = createQuestScenes(api, { ownHold: true, onEnd: sceneEnded, recoveryAttribute: EXIT_ATTRIBUTE });
   /** player -> the scene state playing: { kind, scene, cast, fight, ... }. */
   const playing = new Map();
 
@@ -186,6 +189,7 @@ function createContactScenes(api, ctx) {
   function at(player, state, ticks, callback) {
     const run = () => {
       if (playing.get(player) !== state) return;
+      if (state.kind === "bridge" && !checkBridge(player, state)) return;
       callback();
     };
     if (ticks <= 0) run();
@@ -231,16 +235,115 @@ function createContactScenes(api, ctx) {
   // 1. The bridge
   // ==========================================================================
 
+  function checkpoint(player, state) {
+    state.serial = player.getTeleportSerial();
+    state.tile = player.getLocation().clone();
+    state.hold = player.getMovementQueue().getBlockMovementGeneration();
+  }
+
+  function bridgeFade(player, state, out) {
+    const sender = player.getPacketSender();
+    const mount = state.fade && sender.getSubInterfaceAt(state.fade.targetUid);
+    if (mount && mount !== state.fade) return;
+    state.fade = Scenes.fade(player, out, 50, 255);
+  }
+
+  function bridgeBox(player, state) {
+    const sender = player.getPacketSender();
+    state.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    state.owner = sender.getChatboxOwner();
+  }
+
+  function boxReplaced(player, state) {
+    const sender = player.getPacketSender();
+    const mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    return player.getInterfaceId() > 0 || sender.hasInputPrompt()
+      || (mount && (sender.getChatboxOwner() !== state.owner || mount.groupId !== sender.getChatboxGroupId()
+        || (!state.speaking && mount !== state.mount)))
+      || sender.getOpenSubInterfaces().some(({ targetUid, type }) => targetUid !== CHATBOX_TARGET && (type === 0 || type === 3));
+  }
+
+  function closeBridgeBox(player, state) {
+    const sender = player.getPacketSender();
+    if (state.owner) {
+      sender.closeChatboxFor(state.owner, state.mount);
+      if (player.getDialogueManager().getOwner() === state.owner) player.getDialogueManager().reset();
+    } else if (state.mount && sender.getSubInterfaceAt(CHATBOX_TARGET) === state.mount) {
+      closeChat(player);
+    }
+  }
+
+  function clearBridge(player, state) {
+    playing.delete(player);
+    Scenes.cancel(player);
+    closeBridgeBox(player, state);
+    if (state.fade) player.getPacketSender().closeSubInterfaceMount(state.fade);
+    ctx.releaseBusy(player, state.writes);
+  }
+
+  function interruptBridge({ player }) {
+    const state = playing.get(player);
+    if (state?.kind !== "bridge") return;
+    if (state.scene) {
+      const inside = state.scene.area?.contains(player.getLocation());
+      Scenes.end(player, false, { release: false });
+      if (inside) player.moveTo(new Location(...state.home));
+      return;
+    }
+    if (!state.done && player.getMovementQueue().getBlockMovementGeneration() === state.hold) {
+      player.getMovementQueue().setBlockMovement(false);
+    }
+    clearBridge(player, state);
+  }
+
+  function settleContactBridges() {
+    for (const player of playing.keys()) interruptBridge({ player });
+  }
+
+  function checkBridge(player, state) {
+    if (gone(player) || player.isQueuedToLeave() || player.getTeleportSerial() !== state.serial
+      || !state.tile.equals(player.getLocation()) || state.hold !== player.getMovementQueue().getBlockMovementGeneration()) {
+      interruptBridge({ player });
+      return false;
+    }
+    const sender = player.getPacketSender();
+    if (state.done) {
+      if (state.displaced || boxReplaced(player, state) || state.main !== player.getInterfaceOpens()
+        || state.opens !== sender.getInterruptibleInterfaceOpens() || state.busy !== sender.getBusyWrites()) {
+        interruptBridge({ player });
+        return false;
+      }
+    } else if (state.speaking && !state.fired) {
+      if (boxReplaced(player, state) || sender.getChatboxGroupId() < 0) {
+        interruptBridge({ player });
+        return false;
+      }
+      state.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    }
+    return true;
+  }
+
+  function watchBridge(player, state) {
+    if (playing.get(player) !== state || !checkBridge(player, state)) return;
+    Scenes.later(player, 1, () => watchBridge(player, state));
+  }
+
   function playBridge(player) {
     if (playing.has(player)) return false;
     const location = player.getLocation();
     const state = begin(player, "bridge", { home: [location.getX(), location.getY(), location.getZ()] });
+    state.writes = ctx.takeBusy(player);
     Scenes.hold(player);
+    bridgeBox(player, state);
     player.getMovementQueue().reset().setBlockMovement(true);
-    fade(player, true);
+    Scenes.adopt(player);
+    checkpoint(player, state);
+    bridgeFade(player, state, true);
+    watchBridge(player, state);
     at(player, state, 2, () => {
       open(player, state, BRIDGE, state.home);
       cinematic(player, true);
+      checkpoint(player, state);
       unlockMusic(player, BRIDGE.music);
       Scenes.face(player, [3267, 2784]);
       BRIDGE.archers.forEach(([id, x, y], index) => actor(state, `archer${index}`, [id, x, y], [x + 10, y]));
@@ -255,8 +358,16 @@ function createContactScenes(api, ctx) {
         Scenes.walk(state.cast.priest0, [3274, 2784, 0]);
         Scenes.walk(state.cast.priest1, [3274, 2785, 0]);
       });
-      at(player, state, 2, () => fade(player, false));
-      at(player, state, 8, () => talk(player, ctx.COENUS_NPC_ID, ctx.VARIANTS.BRIDGE));
+      at(player, state, 2, () => bridgeFade(player, state, false));
+      at(player, state, 8, () => {
+        if (boxReplaced(player, state)) return interruptBridge({ player });
+        const spoken = startTranscript(api, player, ctx.COENUS_NPC_ID, ctx.PAGE, ctx.VARIANTS.BRIDGE,
+          (steps) => steps.map((step) => step.text === "Step back or we will open fire."
+            ? { ...step, text: "Step back or we will open fire!" } : step), null, { scoped: true });
+        if (!spoken) return interruptBridge({ player });
+        state.speaking = true;
+        bridgeBox(player, state);
+      });
     });
     return true;
   }
@@ -270,14 +381,18 @@ function createContactScenes(api, ctx) {
     Scenes.walk(state.cast.priest0, [3281, 2784, 0]);
     Scenes.walk(state.cast.priest1, [3281, 2785, 0]);
     Scenes.song(player, SILENCE);
-    player.getPacketSender().sendJingle(INTRO_JINGLE);
+    player.getPacketSender().sendJingle(INTRO_JINGLE, INTRO_LENGTH_MS);
     const { move, look, rates, lookRates } = BRIDGE.fireCamera;
     Scenes.camera(player, move, look, rates, lookRates);
     for (let volley = 1; volley <= 4; volley++) at(player, state, volley * 2, () => shoot(player, state));
     at(player, state, 8, () => {
       ctx.bridgeFinished(player);
-      Scenes.hold(player);
-      fade(player, true);
+      if (!boxReplaced(player, state)) {
+        Scenes.hold(player);
+        state.speaking = false;
+        bridgeBox(player, state);
+      }
+      bridgeFade(player, state, true);
     });
     at(player, state, 10, () => finishBridge(player, state));
   }
@@ -298,15 +413,28 @@ function createContactScenes(api, ctx) {
   }
 
   function finishBridge(player, state) {
+    // Placement itself closes questions. Remember a replacement before
+    // moving so it cannot be mistaken for permission to start another talk.
+    state.displaced = boxReplaced(player, state);
     state.done = true;
     Scenes.end(player, false, { release: false });
     player.moveTo(new Location(...state.home));
-    playing.delete(player);
-    closeChat(player);
+    state.scene = null;
+    closeBridgeBox(player, state);
     cinematic(player, false);
-    player.getPacketSender().sendCameraReset();
-    Scenes.later(player, 3, () => fade(player, false));
-    Scenes.later(player, 5, () => ctx.afterBridge(player));
+    const sender = player.getPacketSender();
+    sender.sendCameraReset();
+    checkpoint(player, state);
+    state.mount = null;
+    state.owner = null;
+    state.busy = sender.getBusyWrites();
+    state.main = player.getInterfaceOpens();
+    state.opens = sender.getInterruptibleInterfaceOpens();
+    at(player, state, 3, () => bridgeFade(player, state, false));
+    at(player, state, 5, () => {
+      playing.delete(player);
+      ctx.afterBridge(player, state.writes);
+    });
   }
 
   // ==========================================================================
@@ -318,6 +446,7 @@ function createContactScenes(api, ctx) {
     const state = begin(player, "spy");
     Scenes.hold(player);
     player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.adopt(player);
     fade(player, true);
     at(player, state, 2, () => {
       open(player, state, SPY, SPY.exit);
@@ -387,6 +516,7 @@ function createContactScenes(api, ctx) {
     if (playing.has(player)) return false;
     const state = begin(player, "cavern");
     player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.adopt(player);
     Scenes.hold(player);
     fade(player, true, 200);
     at(player, state, 2, () => {
@@ -463,6 +593,7 @@ function createContactScenes(api, ctx) {
       Scenes.walk(player, [2276, 4316, 0]);
       at(player, state, 4, () => {
         queue.reset().setBlockMovement(true);
+        Scenes.adopt(player);
         if (!state.wasRunning) player.setRunning?.(false);
       });
       anim(osman, ANIM.BLOCK);
@@ -661,13 +792,22 @@ function createContactScenes(api, ctx) {
   /** A click that dropped a scene's line would leave the scene stuck. */
   holdSceneClicks(api, (player) => {
     const state = playing.get(player);
-    return !!state && !state.fight;
+    return !!state && !state.fight && !(state.kind === "bridge" && state.done);
   });
 
   /** The scene went some other way (teleport, logout, death): none of it may keep running. */
   function sceneEnded(player, scene, logout) {
     const state = playing.get(player);
     if (!state || state.scene !== scene) return;
+    if (state.kind === "bridge") {
+      if (state.done) return;
+      clearBridge(player, state);
+      if (!logout) {
+        cinematic(player, false);
+        player.getPacketSender().sendCameraReset();
+      }
+      return;
+    }
     playing.delete(player);
     Scenes.cancel(player);
     // Out of the fight copy (the ladder, a teleport) while "Osman leaves the cavern." holds the screen
@@ -679,13 +819,13 @@ function createContactScenes(api, ctx) {
       cinematic(player, false);
       player.getPacketSender().sendCameraReset();
       fade(player, false);
-      if (state.kind === "bridge") player.moveTo(new Location(...state.home));
     }
   }
 
   /** A logout before the copy opened (the fade out): nothing else ends it. */
   function loggedOut({ player }) {
     const state = playing.get(player);
+    if (state?.kind === "bridge") return interruptBridge({ player });
     if (!state || state.scene) return;
     playing.delete(player);
     Scenes.cancel(player);
@@ -719,7 +859,7 @@ function createContactScenes(api, ctx) {
   }
 
   return {
-    playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, leaveCavern, osmanLeaves, handleLine, loggedOut, sourceOf,
+    interruptBridge, settleContactBridges, playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, leaveCavern, osmanLeaves, handleLine, loggedOut, sourceOf,
     isPlaying: (player) => playing.has(player),
     inFight: (player) => !!playing.get(player)?.fight,
     VARBIT, CAVERN,

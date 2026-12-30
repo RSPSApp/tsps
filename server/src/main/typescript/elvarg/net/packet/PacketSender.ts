@@ -239,6 +239,12 @@ export class PacketSender {
   /** A main modal that live marks busy (varbit 12393) is open; cleared with the interface. */
   private busyModal = false;
   private busyWrites = 0;
+  private minimapStateWrites = 0;
+
+  /** Repeated hides can transfer ownership without changing minimap_state. */
+  getMinimapStateWrites(): number {
+    return this.minimapStateWrites;
+  }
 
   /** A second action can take busy by writing 1 while it is already 1. */
   getBusyWrites(): number {
@@ -397,6 +403,11 @@ export class PacketSender {
       if (CacheDefinitions.getVarbit(12393)?.baseVar === id) this.busyWrites++;
     } catch {
       // A partial cache may lack busy. Still send the requested varp.
+    }
+    try {
+      if (CacheDefinitions.getVarbit(6719)?.baseVar === id) this.minimapStateWrites++;
+    } catch {
+      // A partial cache may lack minimap_state.
     }
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
@@ -1065,16 +1076,20 @@ export class PacketSender {
    * tick 10898, 235/03897 tick 78, 234/03276 tick 6520). A line of a talk stays: a scene moves the player under it.
    */
   public closeChatboxQuestion(): this {
+    if (this.player.getCreationMenu?.()) {
+      // A make menu may cover a line that is still counted as up: the mounted menu goes, and the line under it, which is no
+      // longer on screen. A newer line may instead have covered the menu, which then only loses the selection.
+      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) {
+        if (this.chatboxGroupId >= 0) this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+        this.closeCreationMenu();
+        return this.closeCurrentChatbox();
+      }
+      this.player.setCreationMenu?.(null);
+    }
     if (this.chatboxGroupId >= 0) {
-      // A newer line can cover a make menu without clearing the pending selection.
-      if (this.player.getCreationMenu?.()) this.player.setCreationMenu(null);
       if (!MultiChatboxPrompt.getPending(this.player) && !this.player.getDialogueManager?.()?.isAwaitingAnswer?.()) return this;
       this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
       return this.closeCurrentChatbox();
-    }
-    if (this.player.getCreationMenu?.()) {
-      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) return this.closeCreationMenu();
-      this.player.setCreationMenu?.(null);
     }
     return this;
   }
@@ -1694,6 +1709,7 @@ export class PacketSender {
 
   sendVarbit(id: number, value: number): this {
     if (id === 12393) this.busyWrites++;
+    if (id === 6719) this.minimapStateWrites++;
     const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(id);
     let mask = BIT_MASKS[endBit - startBit];
     // Match the client's varbit range handling and shared backing varp.

@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-29, branch fix/boats-sailing-routes-part2-rsprox-parity: Ordinary ferry menus and lines yield to movement, death, logout, shutdown and other windows. A Veos choice belongs to its conversation. These safeguards are inferred, not recorded. Verified by server/tests/ferry-prompts.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "Ferry replies require the original conversation and window. Opening the conversation preserves queued movement.",
+        "uncovered": [
+          "No sampled recording establishes how interrupted conversations or stale replies should behave."
+        ]
+      }
+    ]
+  }
+}

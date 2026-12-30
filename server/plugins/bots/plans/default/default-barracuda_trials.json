@@ -1,0 +1,43 @@
+{
+  "id": "default-barracuda_trials",
+  "name": "Barracuda Trials (default setup)",
+  "description": "A sailor with a fast skiff of the best parts, moored at The Pandemonium.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "barracuda_trials"
+    ]
+  },
+  "rows": [
+    {
+      "script": "barracuda_trials",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "sailing": 90,
+          "construction": 80,
+          "hitpoints": 80
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "inventory": [
+          [
+            "Coins",
+            1000
+          ]
+        ],
+        "boat": {
+          "type": "skiff",
+          "parts": {
+            "hull": 6,
+            "keel": 6,
+            "sails": 6,
+            "helm": 6
+          }
+        }
+      }
+    }
+  ]
+}

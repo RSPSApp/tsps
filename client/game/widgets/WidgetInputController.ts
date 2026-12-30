@@ -17,7 +17,7 @@ import { processConstructionKeyboardInput, processWidgetKeyboardInput } from "./
 import { processWidgetMenuWheelInput } from "./input/widgetMenuWheelInput";
 import { processWidgetMinimapWheelInput } from "./input/widgetMinimapWheelInput";
 import { createPrimaryWidgetActionResolver } from "./input/widgetPrimaryAction";
-import { processWidgetReleaseInput, storePickupAction } from "./input/widgetReleaseInput";
+import { processWidgetReleaseInput, runHiddenPickupAction, storePickupAction } from "./input/widgetReleaseInput";
 import { processWidgetScrollWheelInput } from "./input/widgetScrollWheelInput";
 
 export type { WidgetInputControllerDeps } from "./input/widgetInputTypes";
@@ -75,6 +75,7 @@ export class WidgetInputController {
         const input = this.deps.getInputManager();
         const widgetManager = this.deps.getWidgetManager();
         const widgetInteraction = this.deps.getWidgetInteraction();
+        runHiddenPickupAction(this.deps, input, widgetManager, widgetInteraction);
         widgetInteraction.clearStaleWidgetInteractionState();
         const frame = buildWidgetInputFrame(this.deps, this.state, input, widgetManager, widgetInteraction);
         if (!frame) return;
@@ -89,6 +90,7 @@ export class WidgetInputController {
         const input = this.deps.getInputManager();
         const widgetManager = this.deps.getWidgetManager();
         const widgetInteraction = this.deps.getWidgetInteraction();
+        runHiddenPickupAction(this.deps, input, widgetManager, widgetInteraction);
         widgetInteraction.clearStaleWidgetInteractionState();
 
         const frame = buildWidgetInputFrame(

@@ -145,7 +145,7 @@ function reset() {
 }
 
 module.exports = {
-  PORTALS,
+  PORTALS, MINE_TILE, RUBBLE, RUBBLE_AGILITY,
   attach(api) {
     ObstacleRunner.init(api);
     api.onObjectInteraction("Portal", { Enter: enterPortal });

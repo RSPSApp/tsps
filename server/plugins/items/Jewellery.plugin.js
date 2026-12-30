@@ -1,3 +1,4 @@
+const { gone } = require("../world/ScopedTalks");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { TeleportHandler } = require("../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
 const { TeleportType } = require("../../src/main/typescript/elvarg/game/model/teleportation/TeleportType");
@@ -164,6 +165,112 @@ function statement(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
 
+const CHATBOX_TARGET = (162 << 16) | 568;
+const BUSY_VARBIT = 12393;
+const offers = new Map();
+
+// The teleport takes over busy with its own write. Neither a refusal nor an
+// interruption can release a newer writer, a busy modal or a bank.
+function releaseWarning(offer) {
+  if (!offer.warning) return;
+  const { player } = offer, sender = player.getPacketSender();
+  if (sender.getBusyWrites() === offer.writes && !sender.isBusyModal()
+      && player.getInterfaceId() !== pluginApi.core.Bank.MAIN_INTERFACE_ID) {
+    sender.sendVarbit(BUSY_VARBIT, 0);
+  }
+}
+
+function retireChoice({ player }) {
+  const offer = offers.get(player);
+  if (!offer) return;
+  offers.delete(player);
+  const sender = player.getPacketSender();
+  if (sender.getChatboxOwner() === offer) {
+    pluginApi.core.MultiChatboxPrompt.forget(player);
+    sender.closeChatboxFor(offer, offer.mount);
+  }
+  releaseWarning(offer);
+}
+
+function retireChoices() {
+  for (const player of offers.keys()) retireChoice({ player });
+}
+
+function currentChoice(offer) {
+  const { player, item, container, slot } = offer;
+  const sender = player.getPacketSender();
+  return !gone(player) && player.getTeleportSerial() === offer.serial
+    && player.getTeleportStarts() === offer.starts
+    && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
+    && player.getMovementQueue().getBlockMovementGeneration() === offer.movementGeneration
+    && container.getItems()[slot] === item && item.getId() === offer.id
+    && sender.getChatboxOwner() === offer && sender.getSubInterfaceAt(CHATBOX_TARGET) === offer.mount
+    && player.getInterfaceOpens() === offer.mainOpens && player.getInterfaceId() < 0
+    && sender.getInterruptibleInterfaceOpens() === offer.opens && !sender.hasInputPrompt()
+    && sender.getBusyWrites() === offer.writes && !sender.isBusyModal();
+}
+
+// A reply can open and finish between guard ticks. Leave it to its own input handler.
+function checkCoveredChoice({ player, packet }) {
+  if (packet.type !== "dialogue_amount" && packet.type !== "dialogue_input") return;
+  const offer = offers.get(player);
+  if (offer && !currentChoice(offer)) retireChoice(offer);
+}
+
+function showChoice(player, item, title, options, warning = false) {
+  const source = findItem(player, item);
+  if (source?.item !== item) return;
+  retireChoice({ player });
+  const { MultiChatboxPrompt, Task, TaskManager } = pluginApi.core;
+  const sender = player.getPacketSender();
+  const offer = { player, warning, ...source, id: item.getId(),
+    movementGeneration: player.getMovementQueue().getBlockMovementGeneration(),
+    serial: player.getTeleportSerial(), starts: player.getTeleportStarts() };
+
+  // MultiChatboxPrompt removes the pending callback before this check and closes
+  // all interfaces afterwards. Veto a stale answer while the new modal is intact.
+  function beforeSelect() {
+    if (offers.get(player) !== offer) return false;
+    if (!currentChoice(offer)) {
+      retireChoice(offer);
+      return false;
+    }
+    offers.delete(player);
+    return true;
+  }
+
+  if (warning) {
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    offer.writes = sender.getBusyWrites();
+    for (let i = 1; i < options.length; i += 2) {
+      const select = options[i];
+      options[i] = () => {
+        try { select(); } finally { releaseWarning(offer); }
+      };
+    }
+  }
+  if (!sender.withChatboxOwner(offer, () =>
+    MultiChatboxPrompt.showPrompt(module.exports.name, player, title, options, beforeSelect))) {
+    releaseWarning(offer);
+    return;
+  }
+  offer.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+  offer.opens = sender.getInterruptibleInterfaceOpens();
+  offer.mainOpens = player.getInterfaceOpens();
+  offer.writes ??= sender.getBusyWrites();
+  offers.set(player, offer);
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, offer, false); }
+    execute() {
+      if (offers.get(player) === offer) {
+        if (currentChoice(offer) && MultiChatboxPrompt.getPending(player)) return;
+        retireChoice(offer);
+      }
+      this.stop();
+    }
+  })());
+}
+
 /** Burning amulet destinations are all in the Wilderness, so ask first. */
 function confirmAndTeleport(player, item, destination) {
   const entry = JEWELLERY_BY_ITEM.get(item.getId());
@@ -172,15 +279,11 @@ function confirmAndTeleport(player, item, destination) {
     return;
   }
   const target = destinationTile(player, destination);
-  const level = Wilderness.levelAt(target.getX(), target.getY());
-  pluginApi.sendMultiChatboxPrompt(
-    player,
-    `That's in level ${level} Wilderness.`,
-    `Okay, teleport to level ${level} Wilderness.`,
-    () => teleport(player, item, destination),
-    "No.",
-    () => {},
-  );
+  const level = destination.warningLevel ?? Wilderness.levelAt(target.getX(), target.getY());
+  showChoice(player, item, `That's in level ${level} Wilderness!`, [
+    `Okay, teleport to level ${level} Wilderness.`, () => teleport(player, item, destination),
+    "Cancel.", () => {},
+  ], true);
 }
 
 /** Shows the destination list, paging with "More..." when it does not fit. */
@@ -197,7 +300,13 @@ function promptDestinations(player, item, destinations, includeNowhere) {
     const rest = destinations.slice(PROMPT_PAGE_SIZE - 1);
     page = [...shown, ["More...", () => promptDestinations(player, item, rest, includeNowhere)]];
   }
-  pluginApi.sendMultiChatboxPrompt(player, "Where would you like to teleport to?", ...page.flat());
+  showChoice(player, item, "Where would you like to teleport to?", page.flat());
+}
+
+function sendRub(player, piece) {
+  if (!piece.rubMessage) return;
+  if (piece.filteredRub) player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, piece.rubMessage);
+  else player.sendMessage(piece.rubMessage);
 }
 
 function rub(player, item) {
@@ -206,9 +315,7 @@ function rub(player, item) {
     player.sendMessage(entry.piece.emptyMessage);
     return;
   }
-  if (entry.piece.rubMessage) {
-    player.sendMessage(entry.piece.rubMessage);
-  }
+  sendRub(player, entry.piece);
   const { destinations } = entry.piece;
   if (destinations.length === 1) {
     confirmAndTeleport(player, item, destinations[0]);
@@ -270,8 +377,8 @@ function submenuRow(event, entry, equipped) {
   const destination = destinationNamed(piece, event.subOption);
   if (destination) {
     // A Rub row rubs the piece first, as Rub does (rsprox 723, 3170); a Teleport row does not.
-    if (piece.rubMessage && entry.charges > 0 && rubbedOption(event, equipped)) {
-      player.sendMessage(piece.rubMessage);
+    if (entry.charges > 0 && rubbedOption(event, equipped)) {
+      sendRub(player, piece);
     }
     confirmAndTeleport(player, item, destination);
     return true;
@@ -323,7 +430,10 @@ function handleJewelleryAction(event) {
     }
     event.handled = true;
     if (destination === "rub") rub(player, item);
-    else confirmAndTeleport(player, item, destination);
+    else {
+      if (piece.confirmWilderness && entry.charges > 0) sendRub(player, piece);
+      confirmAndTeleport(player, item, destination);
+    }
     return;
   }
 
@@ -415,6 +525,9 @@ module.exports = {
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     BonusManager = api.getBonusManager();
     api.onItemAction(handleJewelleryAction);
+    api.onCustomEvent("player:input", checkCoveredChoice);
+    api.onPlayerLogout(retireChoice);
+    api.onServerShutdown(retireChoices);
     for (const key of Object.values(DIGSITE_PENDANT_UNLOCKS)) api.persistAttribute(key, false);
     api.onItemOnObject(pendantOnMachine);
     api.onPlayerLogin(resendLithkrenRedirect);

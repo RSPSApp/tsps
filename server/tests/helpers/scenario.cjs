@@ -14,6 +14,24 @@
 // scenario plays the same way. `seed` fixes Math.random for the run.
 const path = require("node:path");
 
+/**
+ * Every test world starts at this minute of the hour (the clock runs on from there): what the world does by the clock, as the gang's
+ * meeting in its first five minutes, rolls the same dice as the scenarios.
+ */
+const START_MINUTE = 6;
+const RealDate = Date;
+const MINUTE_MS = 60_000;
+const shift = (START_MINUTE - new RealDate().getUTCMinutes()) * MINUTE_MS;
+globalThis.Date = class Date extends RealDate {
+  constructor(...args) {
+    if (args.length) super(...args);
+    else super(RealDate.now() + shift);
+  }
+  static now() {
+    return RealDate.now() + shift;
+  }
+};
+
 if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("scenario");
 process.env.DISABLE_PLAYER_BOTS ??= "1";
 // The route planner's worker threads answer in real time, which the stepped ticks run far ahead of; travel-worker.test.cjs turns them on.
@@ -29,21 +47,26 @@ const { AreaManager } = require(path.join(ROOT, "dist/game/model/areas/AreaManag
 const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
 const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/runtime/Sdk.PlayerSdk"));
+const { FriendsChatManager } = require(path.join(ROOT, "plugins/interface/FriendsChatManager"));
 const Runner = require(path.join(ROOT, "plugins/player-sdk/runtime/Runner.PlayerSdk"));
 const { planSetup, applySetup } = require(path.join(ROOT, "plugins/accounts/setup/Setup.AccountSetup"));
 
 const DEFAULT_MAX_TICKS = 500;
+const BOOT_SEED = 1;
 let booted = null;
 let nextId = 1;
 const loadedRegions = new Set();
 
-/** Loads the cache and every plugin once per test file. */
+/** Loads the cache and every plugin once per test file, on the same draws each time: what the plugins roll as they start (when a shoal leaves, a catapult fires) shares the world's dice with the scenarios. */
 function boot() {
   booted ??= (async () => {
+    const random = Math.random;
+    Math.random = seeded(BOOT_SEED);
     await CachePipeline.initialize(ROOT);
     PM.loadFromDirectory(path.join(ROOT, "plugins"));
     PM.emitServerStartup({});
     RegionManager.init();
+    Math.random = random;
     return PM.getCoreApi();
   })();
   return booted;
@@ -100,15 +123,19 @@ async function scenario(t, setup = {}) {
   const player = new Player(new BotPlayerSession(), new core.Location(x, y, z));
   const username = (name ?? `scenario${nextId++}`).slice(0, 12);
   player.setUsername(username);
+  player.setLongUsername(core.Misc.stringToLongBigInt(username)); // as a login does: chat-channels and friends lists go by it
   player.setPlayerBot(true);
   player.setAttribute("bot-skip-persistence", true);
   if (!core.World.getPlayers().add(player)) throw new Error("The world has no room for the scenario player");
+  const random = Math.random;
+  if (seed !== undefined) Math.random = seeded(seed);
   for (let tick = 0; tick < 4 && player.isNeedsPlacement(); tick++) core.World.process();
   player.needsPlacement = false;
   player.setRegistered(true);
   applySetup(player, plan, core);
   WeaponInterfaceManager.assign(player);
-  player.setArea(AreaManager.get(player.getLocation()));
+  // Into the area it starts in, as a login enters it.
+  AreaManager.process(player);
   core.attachBotInput(player);
 
   const createSdk = ({ execution }) => {
@@ -116,6 +143,9 @@ async function scenario(t, setup = {}) {
     PM.emitCustomEvent("sdk:create", event);
     return event;
   };
+  // Chat-channels go by player index: without its login, a player given an index an earlier test used is taken for one who logged out.
+  FriendsChatManager.onLogin(player);
+  Math.random = random;
   const { sdk, actions } = createSdk({ execution: null });
 
   t.after(() => {
@@ -198,6 +228,25 @@ async function scenario(t, setup = {}) {
       PM.emitCustomEvent("sdk:run-script", event);
       if (event.error) throw new Error(event.error);
       return event.execution;
+    },
+    /** The setup the script's default plan gives a bot with these parameters, its PvP kit drawn on the scenario's seed. Returns the parameters it starts with. */
+    deploy(id, params = {}) {
+      const Plan = require(path.join(ROOT, "plugins/player-sdk/plan/Plan.PlayerSdk"));
+      const random = Math.random;
+      if (seed !== undefined) Math.random = seeded(seed);
+      try {
+        for (const { pvpKit, ...rest } of Plan.expandSetup({ script: id, params })) {
+          if (pvpKit) {
+            const drawn = Plan.rollKit(pvpKit);
+            applySetup(player, drawn.setup, core);
+            params = { ...params, ...drawn.params };
+          }
+          applySetup(player, rest, core);
+        }
+      } finally {
+        Math.random = random;
+      }
+      return params;
     },
     /** Step the world without a run. */
     async ticks(n = 1) {

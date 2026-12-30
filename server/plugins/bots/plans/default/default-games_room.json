@@ -1,0 +1,27 @@
+{
+  "id": "default-games_room",
+  "name": "Games Room (default setup)",
+  "description": "A player of board games: nothing to carry.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "games_room"
+    ]
+  },
+  "rows": [
+    {
+      "script": "games_room",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "agility": 40,
+          "hitpoints": 30
+        },
+        "equipment": [],
+        "inventory": [],
+        "bank": []
+      }
+    }
+  ]
+}

@@ -118,9 +118,14 @@ module.exports = function registerWhileGuthixSleeps(api) {
     play(player,npcId,v);return true;
   }
   function launderer({player,npcId}) {
+    if(stage(player)>=900){const after={page:'Khazard Launderer',variant:'standard-dialogue-after-while-guthix-sleeps'};startTranscript(api,player,npcId,after.page,after.variant);return true;}
     if(stage(player)<40||stage(player)>=200)return false;
     if(val(player,SHIRT_ATTRIBUTE)&&!held(player,DIRTY_SHIRT))give(player,DIRTY_SHIRT);
     play(player,npcId,val(player,SHIRT_ATTRIBUTE)?'monitoring-movario-talking-to-the-khazard-launderer-talking-to-the-khazard-launderer-again':'monitoring-movario-talking-to-the-khazard-launderer');return true;
+  }
+  function harrallak({player,npcId}) {
+    if(stage(player)<900)return false;
+    startTranscript(api,player,npcId,'Harrallak Menarous','after-completing-while-guthix-sleeps');return true;
   }
   function hunter({player,npcId}) {
     if(npcId!==HUNTER||stage(player)<40||stage(player)>=200)return false;
@@ -269,6 +274,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   api.onNpcInteraction('Thaerisk',{'Talk-to':thaerisk});
   api.onNpcInteraction('Khazard Launderer',{'Talk-to':launderer});
   api.onNpcInteraction('Hunting expert',{'Talk-to':hunter});
+  api.onNpcInteraction('Harrallak Menarous',{'Talk-to':harrallak});
   api.onObjectInteraction('Ladder',{'Climb-up':ladder,'Climb-down':ladder});
   api.onObjectInteraction('Broken table',{Search:table});
   api.onObjectInteraction('Trapdoor table',{Open:table});

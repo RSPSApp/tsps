@@ -19,8 +19,12 @@ const MEETINGS = require("./data/gang-meetings.json");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../interface/npccontact/Contacts.NpcContact");
 
 const GINEA = 6895;
+/** Set once the player has talked to Captain Ginea; the board refuses before that (Wiki transcript). */
+const TALKED_ATTRIBUTE = "intelligence-gathering:talked-to-ginea";
 const INFORMATION = 27230;
 const GANG_MEETING_INFO = 13394;
+/** Item meta key holding the meeting slot a note recorded when it was taken from the board. */
+const NOTE_SLOT_META = "intelligence-gathering:note-slot";
 const INTELLIGENCE = 13395;
 const TRAINING_MANUAL = 13396;
 
@@ -77,25 +81,74 @@ function statusLine(info) {
   return `The meeting is expected to start in ${info.minutes} minutes.`;
 }
 
-function removeNote(player) {
+/** The meeting slot recorded on a note when it was taken from the board, or null for a note without one. */
+function noteSlot(item) {
+  const slot = item?.getMetaValue?.(NOTE_SLOT_META);
+  return Number.isInteger(slot) ? slot : null;
+}
+
+/** The board deletes inventory notes that do not match the current meeting; banked notes are kept (Wiki). */
+function removeNote(player, currentSlot) {
   const inventory = player.getInventory();
-  const held = inventory.getAmount(GANG_MEETING_INFO);
-  if (held > 0) inventory.deleteNumber(GANG_MEETING_INFO, held);
+  if (typeof inventory.getItems !== "function") {
+    const held = inventory.getAmount(GANG_MEETING_INFO);
+    if (held > 0) inventory.deleteNumber(GANG_MEETING_INFO, held);
+    return;
+  }
+  inventory.getItems().forEach((item, slot) => {
+    if (item?.getId?.() === GANG_MEETING_INFO && noteSlot(item) !== currentSlot) inventory.deleteAtSlot(slot, item.getAmount());
+  });
+}
+
+/** Reading a note shows what was recorded when it was taken, even after that meeting has concluded (Wiki transcript). */
+function readNote(event) {
+  const { player } = event;
+  const item = event.item?.getId?.() === GANG_MEETING_INFO ? event.item
+    : typeof player.getInventory().getItems === "function"
+      ? player.getInventory().getItems().find((entry) => entry?.getId?.() === GANG_MEETING_INFO)
+      : null;
+  const recorded = noteSlot(item);
+  const location = recorded === null ? status().location : MEETINGS[recorded % MEETINGS.length];
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.StatementDialogue(0, `${location.message}<br><br>Information was correct at the time of writing, but will go out of date.`),
+    new core.EndDialogue(1),
+  ));
+}
+
+function hasTalked(player) {
+  return player.getAttribute?.(TALKED_ATTRIBUTE) === true;
 }
 
 function checkBoard(event) {
   const { player } = event;
   if (event.objectId !== INFORMATION) return false;
+  if (!hasTalked(player)) {
+    // She calls the player over herself (transcript): her dialogue box, not a game message.
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+      new core.NpcDialogue(0, GINEA, "Come over here and talk to me before you mess around with that."),
+      new core.EndDialogue(1),
+    ));
+    event.handled = true;
+    return true;
+  }
   const info = status();
-  removeNote(player);
+  removeNote(player, info.slot);
   player.sendMessage(info.location.message);
   player.sendMessage(statusLine(info));
   const inventory = player.getInventory();
-  if (inventory.isFull()) {
-    inventory.full();
-  } else {
-    inventory.addItem(new core.Item(GANG_MEETING_INFO, 1));
-    player.sendMessage("You take a note.");
+  // A note for this meeting is only handed out when none is left in the pack: checking again
+  // in the same slot gives the information, not another note (Wiki: bank each note first).
+  const hasCurrentNote = typeof inventory.getItems === "function"
+    && inventory.getItems().some((entry) => entry?.getId?.() === GANG_MEETING_INFO && noteSlot(entry) === info.slot);
+  if (!hasCurrentNote) {
+    if (inventory.isFull()) {
+      inventory.full();
+    } else {
+      const note = new core.Item(GANG_MEETING_INFO, 1);
+      note.setMetaValue?.(NOTE_SLOT_META, info.slot);
+      inventory.addItem(note);
+      player.sendMessage("You take a note.");
+    }
   }
   event.handled = true;
   return true;
@@ -158,6 +211,36 @@ function held(player) {
   return player.getInventory().getAmount(INTELLIGENCE);
 }
 
+const MANUAL_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS"];
+const MANUAL_LABELS = ["Attack", "Strength", "Defence", "Hitpoints"];
+
+/** Wiki experience table: floor(5/4 * (level^2/4 + 7*level)) under 72, floor(5/4 * 25 * level) from 72. */
+function trainingXp(level) {
+  return level < 72
+    ? Math.floor(5 / 4 * (level * level / 4 + 7 * level))
+    : Math.floor(5 / 4 * 25 * level);
+}
+
+/** Reading the manual offers one combat skill; the chosen one gains the table XP for its base level and the manual is used up. Base, not current: drained or boosted stats (and Hitpoints health left) must not change the reward. */
+function readManual({ player }) {
+  const inventory = player.getInventory();
+  if (inventory.getAmount(TRAINING_MANUAL) <= 0) return;
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.OptionDialogue(0, {
+      executeOption(option) {
+        // Close the menu on any choice, so a repeated click cannot spend a second manual.
+        player.getPacketSender().sendInterfaceRemoval();
+        const skill = core.Skill[MANUAL_SKILLS[Number(option) - 1]];
+        if (!skill) return;
+        if (player.getInventory().getAmount(TRAINING_MANUAL) <= 0) return;
+        player.getInventory().deleteNumber(TRAINING_MANUAL, 1);
+        const level = player.getSkillManager().getMaxLevel(skill);
+        player.getSkillManager().addExperiences(skill, trainingXp(level));
+      },
+    }, ...MANUAL_LABELS),
+  ));
+}
+
 function deliveryText(count) {
   return `Captain Ginea exchanges your ${count} intelligence ${count === 1 ? "document" : "documents"}`
     + ` for ${count === 1 ? "a training manual" : "training manuals"}.`;
@@ -165,6 +248,7 @@ function deliveryText(count) {
 
 function onDialogueVariant(context) {
   if (!isGinea(context.npcId)) return null;
+  context.player.setAttribute?.(TALKED_ATTRIBUTE, true);
   return held(context.player) > 0 ? DELIVERING_VARIANT : null;
 }
 
@@ -228,8 +312,11 @@ function onDialogueLine(event) {
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  pluginApi.persistAttribute?.(TALKED_ATTRIBUTE, false);
   bossType = Math.random() < 0.5 ? BOSS_FEMALE : BOSS_MALE;
   pluginApi.onObjectInteraction("Information", { Check: checkBoard });
+  pluginApi.onItemAction("Gang meeting info", { Read: readNote });
+  pluginApi.onItemAction("Training manual", { Read: readManual });
   pluginApi.onPlayerDealtDamage(playerAttack);
   pluginApi.onNpcDialogueVariant(onDialogueVariant);
   pluginApi.onNpcDialogueCondition(answerCondition);
@@ -254,8 +341,9 @@ module.exports = {
   _test: {
     GINEA, INFORMATION, GANG_MEETING_INFO, INTELLIGENCE, TRAINING_MANUAL, GANGSTERS,
     BOSS_FEMALE, BOSS_MALE, SLOT_MS, MEETING_MS, DELIVER_STEP, DELIVERING_VARIANT, MEETINGS,
-    isGinea, status, statusLine, checkBoard, spawn, despawn, tick, playerAttack,
-    held, deliveryText, onDialogueVariant, onItemOnNpc, onDialogueAction, answerCondition, onDialogueLine,
+    isGinea, status, statusLine, checkBoard, spawn, despawn, tick, playerAttack, TALKED_ATTRIBUTE, hasTalked,
+    held, noteSlot, readNote, deliveryText, onDialogueVariant, onItemOnNpc, onDialogueAction, answerCondition, onDialogueLine,
+    trainingXp, readManual, MANUAL_SKILLS, MANUAL_LABELS,
     get current() { return current; },
     set bossType(value) { bossType = value; },
   },

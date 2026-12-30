@@ -20,18 +20,19 @@ function visit(n) {
 visit(source); assert.ok(rootBlock); assert.equal(methods.length,3);
 const compile = code => ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
 const prototypes = new Function('STANDARD_GAMEFRAME_ROOT','loadGameframePaneRedirect','markWidgetsLoaded','CHATBOX_MODAL_UID',compile('class Methods {'+methods.join('\n')+'}; return Methods.prototype;'))(STANDARD_GAMEFRAME_ROOT,loadGameframePaneRedirect,()=>{},(162 << 16) | 568);
-const applyRoot = new Function('VARBIT_POPOUT_OPEN','VARBIT_POPOUT_PANEL_DESKTOP_DISABLED','markWidgetsLoaded','setRootKeepingModalSize',compile('return function(payload) '+rootBlock))(13090,13982,()=>{},setRootKeepingModalSize);
+const applyRoot = new Function('VARBIT_POPOUT_OPEN','VARBIT_POPOUT_PANEL_DESKTOP_DISABLED','markWidgetsLoaded','setRootKeepingModalSize','MOBILE_ROOT_INTERFACE_ID',compile('return function(payload) '+rootBlock))(13090,13982,()=>{},setRootKeepingModalSize,601);
 const {vm} = createCacheVm(); const wm=vm.context.widgetManager;
 wm.resize(1000,700);
 wm.onLoadListener=(_id,w)=>{vm.runScriptEvent({args:w.onLoad,widget:w});assert.equal(vm.lastError,null);};
 wm.setRootInterface(548);
-let opens=0, hiddenReplay=0, transmits=[], invalidations=0;
+let opens=0, hiddenReplay=0, hotkeyRefreshes=0, transmits=[], invalidations=0;
 const client=Object.assign(Object.create(prototypes), {
  loginState:{hideWorldList:false},
  widgetManager:wm, varManager:vm.context.varManager,cs2Vm:vm, enableCameraZoomSlider(){},
  gameframePaneRedirects:new Map(),loaderFactory:{getEnumTypeLoader:()=>vm.context.enumTypeLoader},
  serverSubInterfaces:new Map(),widgetInputController:{invalidateHoverCache(){invalidations++;}},
  triggerInitialVarTransmitForGroup:g=>transmits.push(g),customInterfaces:{onInterfaceOpened(){opens++;}},
+ scheduleMobileHotkeyFeatureRefresh(){hotkeyRefreshes++;},
  isCloseOnOutsideClickTarget:()=>true,runWidgetScopedClientScript(){hiddenReplay++;},
 });
 function open(standard, group, type=1) {
@@ -63,6 +64,7 @@ for (const root of [161,164,548,161,601,161,161]) {
 assert.equal(opens,initialOpens);assert.equal(hiddenReplay,initialReplays);
 assert.deepEqual(falseClose.filter(g=>[12,162,231].includes(g)),[]);
 assert.equal(invalidations,7);
+assert.equal(hotkeyRefreshes,2,'only a change to or from the mobile layout re-runs the Mark tile scripts');
 assert.deepEqual(transmits,[12,162,231,161,164,548,161,601,161,161]);
 console.log('PASS production decoded roots548→161→164→548→161→601→161→161 preserve bank child/mount, nested dialogue, visibility, cursor, no open/postscript replay');
 // A real pane with no fixed-layout destination retains the existing close/reopen policy.

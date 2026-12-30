@@ -1,0 +1,18 @@
+{
+  "id": "brimhaven_agility_arena_solo",
+  "name": "Brimhaven Agility Arena solo",
+  "description": "One player follows the arrow round the Brimhaven Agility Arena for tickets: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "brimhaven_agility_arena"
+    ]
+  },
+  "rows": [
+    {
+      "script": "brimhaven_agility_arena",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

@@ -124,6 +124,7 @@ function unlockedCities(player) {
  * digger's entry also heads the Book of the Dead, so that book counts there.
  */
 const MEMOIR_SHOW = new Map([
+  [7601, { page: "Swamp Priest", variant: "using-kharedst-s-memoirs-with-the-fisher-s-flute-included-on-him", pageKey: "piscarilius", books: [MEMOIRS_ID] }],
   [8515, { page: "Alyssa", variant: "using-kharedst-s-memoirs-on-her", pageKey: "arceuus", books: [MEMOIRS_ID] }],
   [8500, { page: "Old dwarf", variant: "using-items-on-him-kharedst-s-memoirs-with-jewellery-of-jubilation-included", pageKey: "lovakengj", books: [MEMOIRS_ID] }],
   [8189, { page: "Grave digger", variant: "using-kharedst-s-memoirs-or-book-of-the-dead-with-history-and-hearsay-included-on-him", pageKey: "shayzien", books: [MEMOIRS_ID, BOOK_OF_THE_DEAD_ID] }],

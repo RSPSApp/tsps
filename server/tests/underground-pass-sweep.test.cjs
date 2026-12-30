@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { STAGE, BIT, NPC, ITEM, BITS_ATTRIBUTE, SCHEMA_ATTRIBUTE } = require("../plugins/quests/undergroundpass/Common.UndergroundPass");
+const { STAGE, BIT, NPC, ITEM, BITS_ATTRIBUTE, SCHEMA_ATTRIBUTE, LEGACY_BITS_ATTRIBUTE, migrateLegacy } = require("../plugins/quests/undergroundpass/Common.UndergroundPass");
 const { LOC } = require("../plugins/quests/undergroundpass/Lair.UndergroundPass");
 const Upper = require("../plugins/quests/undergroundpass/Upper.UndergroundPass");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
@@ -445,4 +445,69 @@ test("item-loss: the cat is refused with a full pack and while one is already ca
   H.ticks(holding, 3);
   assert.equal(count(holding, ITEM.CAT), 1);
   assert.match(H.shown(holding)?.text ?? "", /plain cruel/);
+});
+
+test("a cancelled shutdown releases the crossing without taking a later movement hold", async (t) => {
+  const f = await doors(t), queue = f.player.getMovementQueue();
+  queue.setBlockMovement(true);
+  H.PM.emitServerShutdown({ timestamp: Date.now() });
+  assert.equal(stage(f), STAGE.BOULDER);
+  assert.ok(queue.isMovementBlocked());
+  assert.ok(!obstacle(f));
+  queue.setBlockMovement(false);
+  H.ticks(f, 10);
+  assert.equal(stage(f), STAGE.BOULDER);
+  assert.equal(f.player.getPacketSender().getVarbit(12393), 0);
+});
+
+test("malformed saved bit fields cannot grant the four doll elements", (t) => {
+  for (const bits of [[ALL_ELEMENTS], { toString: null }, "", " 15 ", "+15", "-1", "15.5", "0xf", "15e0", "4294967296", ALL_ELEMENTS + 0.5, ALL_ELEMENTS + 2 ** 32]) {
+    const f = player(t, { stage: STAGE.TEMPLE, bits });
+    H.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    assert.equal(f.player.getPacketSender().getVarbit(12393) || 0, 0);
+    assert.equal(f.player.getPacketSender().getVarp(162) & ALL_ELEMENTS, 0);
+  }
+});
+
+for (const exit of ["queued removal", "shutdown"]) {
+  for (const moved of [false, true]) test("a thrown doll settles once on " + exit + (moved ? " after relocation" : ""), async (t) => {
+    const f = player(t, { stage: STAGE.TEMPLE, bits: ALL_ELEMENTS, at: [2138, 4647, 1], items: [ITEM.DOLL] });
+    await use(f, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+    H.ticks(f, 3);
+    assert.equal(count(f, ITEM.DOLL), 0);
+    if (moved) exits.LEAVE["moved away"](f);
+    const g = await savedCrossing(t, f, exit);
+    assert.equal(stage(g), STAGE.DOLL);
+    assert.equal(count(g, ITEM.STAFF), 1);
+    assert.deepEqual(xy(g), moved ? exits.LUMBRIDGE : [2482, 9607, 0]);
+    if (exit === "shutdown") {
+      H.ticks(f, 20);
+      assert.equal(count(f, ITEM.STAFF), 1);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+      assert.deepEqual(xy(f), xy(g));
+    }
+  });
+}
+
+test("decimal saves preserve current quest bits on login", (t) => {
+  for (const bits of ["15", "00015", String(ALL_ELEMENTS), "4294967295", -1, -2147483648]) {
+    const f = player(t, { bits });
+    H.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    assert.equal(f.player.getPacketSender().getVarp(162) | 0, Number(bits) | 0);
+  }
+});
+
+test("decimal saves migrate zero schema and legacy bits once", (t) => {
+  for (const schema of ["0", 0]) {
+    const f = player(t, { stage: 2 });
+    f.player.setAttribute(SCHEMA_ATTRIBUTE, schema);
+    f.player.setAttribute(LEGACY_BITS_ATTRIBUTE, "00015");
+    const expected = migrateLegacy(2, 15);
+    for (let i = 0; i < 2; i++) {
+      H.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+      assert.equal(f.player.getAttribute(SCHEMA_ATTRIBUTE), 1);
+      assert.equal(stage(f), expected.stage);
+      assert.equal(f.player.getPacketSender().getVarp(162), expected.bits);
+    }
+  }
 });

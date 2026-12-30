@@ -38,7 +38,9 @@ module.exports = function exits(getCore) {
     "a teleport's cast": (f) => getCore().TeleportHandler.teleport(f.player, new (getCore().Location)(...LUMBRIDGE), getCore().TeleportType.NORMAL, false),
     "a forced move": (f) => {
       const { TaskManager, ForceMovementTask, ForceMovement, Location } = getCore();
-      TaskManager.submit(new ForceMovementTask(f.player, 6, new ForceMovement(f.player.getLocation().clone(), new Location(0, -1, 0), 0, 170, 2, 0)));
+      const task = new ForceMovementTask(f.player, 6, new ForceMovement(f.player.getLocation().clone(), new Location(0, -1, 0), 0, 170, 2, 0));
+      TaskManager.submit(task);
+      return task;
     },
     "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
   };

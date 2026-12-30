@@ -127,7 +127,7 @@ function chartChance(low, high, level) {
   return Math.min(1, (1 + Math.floor((low * (99 - clamped)) / 98 + (high * (clamped - 1)) / 98 + 0.5)) / 256);
 }
 
-function register(api, common) {
+function createHandlers(api, common) {
   const { Location, GameObject, ObjectManager, MapObjects, Item, Skill } = api.core;
   const { STAGE, BIT, ITEM, SOUND, FADE } = common;
 
@@ -556,7 +556,7 @@ function register(api, common) {
     LOC.LEDGE, LOC.BRIDGE, LOC.CAGE, LOC.SMASHED_CAGE, ...LOC.TUNNELS, LOC.WELL, ...LOC.DOORS, LOC.ROCKPILE, LOC.LAST_OUT]);
 
   // Ahead of the generic hooks: plain "Door"/"Gate"/"Crate" handlers elsewhere would claim these first.
-  api.onBeforeObjectInteraction((event) => {
+  function beforeObjectInteraction(event) {
     const { objectId, player, object } = event;
     // t3686-3699: the paladins' camp crates (x 2410-2430, y 9700-9730) answer every search alike.
     if (LOC.OLD_CRATES.includes(objectId) && player && inPaladinCamp(event.location)) {
@@ -586,13 +586,13 @@ function register(api, common) {
         if (LOC.DOORS.includes(objectId)) return openDoors(player, location);
     }
     event.handled = false;
-  });
+  }
 
   /**
    * The spade's Dig beside the loose mud digs it as using the spade on it does. Wiki (Underground Pass (dungeon)):
    * "Use your spade on the mud pile, or dig next to it". Next to it: within a tile, on its plane.
    */
-  api.onItemAction((event) => {
+  function itemAction(event) {
     if (event.itemId !== ITEM.SPADE || String(event.option ?? "").toLowerCase() !== "dig") return undefined;
     const { player } = event;
     const p = here(player);
@@ -603,9 +603,9 @@ function register(api, common) {
     event.handled = true;
     digMud(player, mud, { x: mx, y: my, z: 0 });
     return true;
-  });
+  }
 
-  api.onItemOnObject((event) => {
+  function itemOnObject(event) {
     const { player, objectId, itemId, object } = event;
     if (objectId === LOC.MUD && itemId === ITEM.SPADE) {
       event.handled = true;
@@ -614,24 +614,36 @@ function register(api, common) {
       event.handled = true;
       offer(player, itemId, event.itemSlot);
     }
-  });
+  }
 
-  api.onNpcInteraction((event) => {
+  function npcInteraction(event) {
     if (event.npcId !== common.NPC.BOULDER || !event.player || event.clickType !== 1) return;
     event.handled = true;
     pushBoulder(event.player, event.npc);
-  });
+  }
 
   // Quest Helper's step uses the railing on the boulder; the Wiki transcript has one "with a railing piece" push.
-  api.onItemOnNpc((event) => {
+  function itemOnNpc(event) {
     const npcId = event.npcId ?? event.target?.getId?.() ?? event.npc?.getId?.();
     if (npcId !== common.NPC.BOULDER || event.itemId !== ITEM.RAILING || !event.player
       || common.stage(event.player) !== STAGE.WELL) return;
     event.handled = true;
     pushBoulder(event.player, event.npc ?? event.target);
-  });
+  }
+  return {
+    beforeObjectInteraction, itemAction, itemOnObject, npcInteraction, itemOnNpc,
+    paladinDrops,
+  };
+}
 
-  api.onCustomEvent("npc-drops:roll", paladinDrops);
+function register(api, common) {
+  const handlers = createHandlers(api, common);
+  api.onBeforeObjectInteraction(handlers.beforeObjectInteraction);
+  api.onItemAction(handlers.itemAction);
+  api.onItemOnObject(handlers.itemOnObject);
+  api.onNpcInteraction(handlers.npcInteraction);
+  api.onItemOnNpc(handlers.itemOnNpc);
+  api.onCustomEvent("npc-drops:roll", handlers.paladinDrops);
 }
 
 module.exports = { register, LOC, TEXT, chartChance };

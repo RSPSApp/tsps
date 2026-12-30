@@ -12,6 +12,7 @@ const { STAGE, BIT, ITEM, BITS_ATTRIBUTE } = require("../plugins/quests/undergro
 const BUSY = 12393, MINIMAP = 6719, ATMOSPHERE = (161 << 16) | 1;
 const VARROCK = [3212, 3424, 0];
 let core;
+const random = Math.random;
 const upass = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "underground_pass");
 const exits = require("./underground-pass-exits-harness.cjs")(() => core);
 const { LEAVE, CLICKS, TELEPORTS, WINDOWS } = exits;
@@ -64,7 +65,6 @@ async function underway(t, scene, ticks = 0) {
   const sender = f.player.getPacketSender(), varbit = sender.sendVarbit.bind(sender), reset = sender.sendCameraReset.bind(sender);
   sender.sendVarbit = (id, value, ...rest) => { f.varbits.set(id, value); return varbit(id, value, ...rest); };
   sender.sendCameraReset = (...args) => { f.camera++; return reset(...args); };
-  const random = Math.random;
   if (scene.random !== undefined) {
     Math.random = () => scene.random;
     t.after(() => { Math.random = random; });
@@ -123,7 +123,7 @@ function takeThroughExits(SCENES) {
         H.ticks(f, 3);
         assert.equal(state(f), had, `${what}: nothing is given or taken after it`);
         assert.equal(f.player.getPacketSender().getSubInterfaceAt(ATMOSPHERE), undefined, `${what}: the fade is down`);
-        if (scene.camera) assert.ok(f.camera > 0 || ticks === 0, `${what}: the camera is given back`);
+        if (scene.camera && H.callsNamed(f, "sendCameraMoveTo").length) assert.ok(f.camera > 0, `${what}: the camera is given back`);
         H.ticks(f, Math.max(after, 10));
         if (way === "moved away" || way === "moved to their own tile" || way === "a forced move") {
           // The forced move is six ticks long and lands a tile south of where it began.
@@ -142,6 +142,17 @@ function takeThroughExits(SCENES) {
         H.tick(f);
         free(f, what);
       }
+    });
+
+    // Each pair gets its own actors and roll. The harness restores both at the end of the test.
+    if (!scene.oneAtATime) test(`${name}: one player leaving does not interrupt the other`, async (t) => {
+      const alone = await whole(t, scene), a = await underway(t, scene), b = await underway(t, scene);
+      LEAVE["moved away"](a);
+      H.ticks(b, alone.after);
+      await H.finishChat(b);
+      H.ticks(b, 2);
+      assert.equal(state(b), alone.state, name);
+      free(b, name);
     });
 
     test(`${name}: a server stop at any tick of it, called off, leaves the player fit to play on`, async (t) => {
@@ -224,19 +235,6 @@ function takeThroughExits(SCENES) {
       free(next, "the next player's go");
     });
   }
-
-  test("two players in one scene: one leaving it does not touch the other", async (t) => {
-    for (const [name, scene] of Object.entries(SCENES)) {
-      if (scene.oneAtATime) continue;
-      const alone = await whole(t, scene), a = await underway(t, scene), b = await underway(t, scene).catch((error) => assert.fail(`${name}: ${error.message}`));
-      LEAVE["moved away"](a);
-      H.ticks(b, alone.after);
-      await H.finishChat(b);
-      H.ticks(b, 2);
-      assert.equal(state(b), alone.state, name);
-      free(b, name);
-    }
-  });
 }
 
 module.exports = {

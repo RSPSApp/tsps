@@ -561,3 +561,49 @@ test("the hand-in: the recorded scroll (the doll, its lines) and the quest's ite
   assert.ok(strings.includes("Use of the Iban Blast spell") && strings.includes("Iban's Staff"));
   assert.ok(!strings.includes("Klank's gauntlets"));
 });
+
+for (const group of [217, 231]) {
+  test(`queued replies to ${group} leave a native replacement usable immediately and after a tick`, async (t) => {
+    for (const wait of [0, 1]) {
+      const f = actor(t, "lathas", 0);
+      await h.talk(f, f.npc);
+      if (group === 231) await h.continueLine(f);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), group);
+      const reply = { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 };
+      const click = { type: "widget_action", widgetId: reply.widgetId, groupId: group, childId: reply.widgetId & 65535,
+        buttonNum: 1, slot: reply.childIndex, itemId: -1 };
+      await f.connection.dispatch([click, reply]);
+      const line = group === 217 ? new core.PlayerDialogue(0, "Replacement", 567)
+        : new core.NpcDialogue(0, SPAWN.lathas, "Replacement", 568);
+      const manager = f.player.getDialogueManager();
+      manager.startDialogues(new core.DialogueChainBuilder().add(line));
+      if (wait) h.tick(f);
+      else f.connection.processTurnPackets();
+      assert.equal(manager.getCurrent(), line);
+      await h.continueLine(f);
+      assert.notEqual(manager.getCurrent(), line);
+    }
+  });
+}
+
+test("malformed Klank flag selects the first gift without hook errors", async (t) => {
+  const f = actor(t, "klank", 7);
+  f.player.setAttribute("quest.underground_pass.klank_gauntlets", { toString: null });
+  const errors = t.mock.method(console, "error", () => {});
+  await h.talk(f, f.npc);
+  assert.equal(errors.mock.callCount(), 0);
+  await until(f, "Anyway, I have something that might help you.", ["No wonder their breath is so bad!"]);
+  await until(f, "Klank gives you some gauntlets.");
+  assert.equal(count(f, ITEM.GAUNTLETS), 1);
+  assert.equal(errors.mock.callCount(), 0);
+});
+
+test("decimal saves keep Klank's gift claimed without gauntlets", async (t) => {
+  for (const flag of ["1", "0001", 1, "0", " 1 ", "+1", "-1", "1.5", "0x1", "1e0", "", [1], 2]) {
+    const f = actor(t, "klank", 7);
+    f.player.setAttribute("quest.underground_pass.klank_gauntlets", flag);
+    await h.talk(f, f.npc);
+    assert.equal(h.shown(f).text, ["1", "0001", 1].includes(flag) ? "Hello Klank." : "Hello my good man.");
+    assert.equal(count(f, ITEM.GAUNTLETS), 0);
+  }
+});

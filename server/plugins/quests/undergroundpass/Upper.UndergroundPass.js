@@ -261,15 +261,13 @@ function gridCell(x, y) {
   return { column: Math.floor((GRID.maxX - x) / 2), row: Math.floor((y - GRID.minY) / 2) };
 }
 
-function register(api, common) {
+function createHandlers(api, common) {
   const { core } = api;
   const {
     Location, Animation, Graphic, GameObject, ObjectManager, MapObjects, Item, ItemDefinition,
-    Equipment, Skill, CreationMenu, Sounds, Task, TaskManager, World,
+    Equipment, Skill, Sounds, Task, TaskManager, World,
   } = core;
   const { STAGE, BIT, ITEM, FADE } = common;
-
-  api.persistAttribute(GRID_ATTRIBUTE, 0);
 
   // ---- helpers ------------------------------------------------------------------------------------
   const { busy, hurt } = common;
@@ -460,18 +458,13 @@ function register(api, common) {
     if (common.stage(player) < STAGE.KOFTIK) return common.mesbox(player, TEXT.CLOTH_NO_REASON);
     const free = common.freeSlots(player);
     if (free <= 0) return common.mesbox(player, TEXT.CLOTH_FULL);
-    player.setEnteredAmountAction({
-      acceptsZero: true,
-      execute: (amount) => {
-        const count = Math.min(common.freeSlots(player), Math.max(0, Math.trunc(Number(amount)) || 0));
-        if (count <= 0) return busy(player, false);
-        for (let i = 0; i < count; i++) player.getInventory().add(new Item(ITEM.DAMP_CLOTH, 1), false);
-        player.getInventory().refreshItems();
-        common.itemBox(player, ITEM.DAMP_CLOTH, count === 1 ? TEXT.CLOTH_ONE : TEXT.CLOTH_MANY, undefined, { busyUp: true });
-      },
+    common.askAmount(player, TEXT.CLOTH_PROMPT(free), (amount) => {
+      const count = Math.min(common.freeSlots(player), amount);
+      if (count <= 0) return common.free(player);
+      for (let i = 0; i < count; i++) player.getInventory().add(new Item(ITEM.DAMP_CLOTH, 1), false);
+      player.getInventory().refreshItems();
+      common.itemBox(player, ITEM.DAMP_CLOTH, count === 1 ? TEXT.CLOTH_ONE : TEXT.CLOTH_MANY, undefined, { busyUp: true });
     });
-    player.getPacketSender().sendEnterAmountPrompt(TEXT.CLOTH_PROMPT(free));
-    busy(player, true);
   }
 
   /**
@@ -494,41 +487,38 @@ function register(api, common) {
   }
 
   function wrapArrows(player, arrowId) {
+    if (player.isLeavingWorld?.()) return;
     const unlit = ARROWS.get(arrowId);
     const max = Math.min(player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
     if (max <= 0) return;
-    const release = menuBusy(player);
-    const menu = new CreationMenu(TEXT.WRAP_TITLE, [unlit], {
-      execute: (_item, amount) => {
-        release();
-        const count = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
-        if (count <= 0) return;
-        // The cloth (one per slot) goes first, so the wrapped arrows always have room.
-        player.getInventory().delete(ITEM.DAMP_CLOTH, count);
-        convert(player, arrowId, unlit, count);
-        common.message(player, TEXT.WRAP);
-      },
-    }, { mode: 0, maxAmount: max, onClose: release });
-    player.getPacketSender().sendCreationMenu(menu);
+    const wrap = (amount) => {
+      const count = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
+      if (count <= 0) return;
+      // The cloth (one per slot) goes first, so the wrapped arrows always have room.
+      player.getInventory().delete(ITEM.DAMP_CLOTH, count);
+      convert(player, arrowId, unlit, count);
+      common.message(player, TEXT.WRAP);
+    };
+    common.makeMenu(player, TEXT.WRAP_TITLE, unlit, { mode: 0, maxAmount: max, onClose: menuBusy(player) }, wrap);
   }
 
   /** Skillmulti mode 21, as live sends it for lighting (t581). */
-  function lightArrows(player, unlit) {
+  function lightArrows(player, unlit, arrowSlot, tinderboxSlot = null) {
+    if (player.isLeavingWorld?.()) return;
     const lit = LIT.get(unlit);
     const max = player.getInventory().getAmount(unlit);
     if (max <= 0) return;
-    const release = menuBusy(player);
-    const menu = new CreationMenu(TEXT.LIGHT_TITLE, [lit], {
-      execute: (_item, amount) => {
-        release();
-        const count = Math.min(amount, player.getInventory().getAmount(unlit));
-        if (count <= 0) return;
-        if (!convert(player, unlit, lit, count)) return;
-        common.message(player, TEXT.LIGHT);
-        common.sound(player, SFX.FIRE_LIT);
-      },
-    }, { mode: 21, maxAmount: max, onClose: release });
-    player.getPacketSender().sendCreationMenu(menu);
+    const light = (amount) => {
+      const items = player.getInventory().getItems();
+      if (items[arrowSlot]?.getId() !== unlit) return;
+      if (tinderboxSlot !== null && items[tinderboxSlot]?.getId() !== ITEM.TINDERBOX) return;
+      const count = Math.min(amount, items[arrowSlot].getAmount());
+      if (count <= 0) return;
+      if (!convert(player, unlit, lit, count)) return;
+      common.message(player, TEXT.LIGHT);
+      common.sound(player, SFX.FIRE_LIT);
+    };
+    common.makeMenu(player, TEXT.LIGHT_TITLE, lit, { mode: 21, maxAmount: max, onClose: menuBusy(player) }, light);
   }
 
   // ---- the bridge ------------------------------------------------------------------------------------
@@ -703,8 +693,8 @@ function register(api, common) {
 
   // ---- the grid --------------------------------------------------------------------------------------
   function gridMask(player) {
-    let mask = Number(player.getAttribute(GRID_ATTRIBUTE)) | 0;
-    if (!mask) {
+    let mask = common.savedInt(player, GRID_ATTRIBUTE, 1, 2 ** (GRID.size * GRID.size) - 1);
+    if (mask === null) {
       mask = generateGrid();
       player.setAttribute(GRID_ATTRIBUTE, mask);
     }
@@ -1032,7 +1022,7 @@ function register(api, common) {
     ...LOC.ORBS.map((id, index) => [id, (p, o) => takeOrb(p, o, index)]),
   ]);
 
-  api.onBeforeObjectInteraction((event) => {
+  function beforeObjectInteraction(event) {
     const { player, objectId, object } = event;
     if (!player) return;
     if (objectId === LOC.FURNACE) {
@@ -1045,22 +1035,22 @@ function register(api, common) {
     if (isBusy(player)) { event.handled = true; return; }
     event.handled = true;
     handler(player, object);
-  });
+  }
 
-  api.onObjectRoute((event) => {
+  function objectRoute(event) {
     if (event.objectId !== LOC.GUIDE_ROPE) return;
     const at = event.player.getLocation();
     if (at.getX() >= 2444) event.destination = { x: TILE.FIRING[0], y: TILE.FIRING[1], z: PLANE };
     else event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
-  });
+  }
 
-  api.onItemOnObject((event) => {
+  function itemOnObject(event) {
     const { player, objectId, itemId, itemSlot, object } = event;
     if (!player) return;
     // Wiki (Fire arrows): lit "by using them on a tinderbox or any fire", in the pass or out of it.
     if (LIT.has(itemId) && (objectId === LOC.FIRE || Cookers.isFire(event.definition ?? object?.getDefinition?.()))) {
       event.handled = true;
-      lightArrows(player, itemId);
+      lightArrows(player, itemId, itemSlot);
       return;
     }
     if (!inPass(player.getLocation())) return;
@@ -1076,9 +1066,9 @@ function register(api, common) {
       event.handled = true;
       for (const line of TEXT.ORB_ON_WELL) common.message(player, line);
     }
-  }, { noted: false });
+  }
 
-  api.onItemOnItem((event) => {
+  function itemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = [usedItemId, usedWithItemId];
     // Wiki (Fire arrows, Steel fire arrow): unlit fire arrows are lit "by using them on a tinderbox or any
@@ -1086,7 +1076,9 @@ function register(api, common) {
     const unlit = pair.find((id) => LIT.has(id));
     if (unlit !== undefined && pair.includes(ITEM.TINDERBOX)) {
       event.handled = true;
-      lightArrows(player, unlit);
+      const { usedItemSlot, usedWithItemSlot } = event;
+      if (usedItemId === unlit) lightArrows(player, unlit, usedItemSlot, usedWithItemSlot);
+      else lightArrows(player, unlit, usedWithItemSlot, usedItemSlot);
       return;
     }
     if (!pair.includes(ITEM.DAMP_CLOTH)) return;
@@ -1094,26 +1086,25 @@ function register(api, common) {
     if (arrow === undefined) return;
     event.handled = true;
     wrapArrows(player, arrow);
-  });
+  }
 
   // Wiki (Orb of light): "Orbs of light cannot be banked". Ours: the refusal line (no source has one for the orbs;
   // the game's usual line for an item that can't be banked).
-  api.onCanBankItem((event) => {
+  function canBankItem(event) {
     if (!ITEM.ORBS.includes(event.item?.getId?.())) return;
     event.allow = false;
     if (!event.quiet) event.player?.sendMessage?.("A magical force prevents you from banking this item!");
-  });
+  }
 
-  api.onItemAction((event) => {
+  function itemAction(event) {
     if (event.itemId !== ITEM.JOURNAL || !/read/i.test(String(event.option ?? "Read"))) return;
     event.handled = true;
     readJournal(event.player);
-  });
+  }
 
   // Traps underfoot: the grid's cells, the spear traps and the flat rocks. Checked on every tile the
   // player's step crossed this tick, so a run step over a trap sets it off too (t1695).
   const lastTile = new WeakMap();
-  common.onPassTick(stepped);
 
   function inPass(at) {
     return at.getZ() === PLANE && at.getX() >= PASS_BOUNDS.minX && at.getX() <= PASS_BOUNDS.maxX
@@ -1146,6 +1137,22 @@ function register(api, common) {
       if (spring) { springFlatRock(player, spring); return; }
     }
   }
+  return {
+    beforeObjectInteraction, objectRoute, itemOnObject, itemOnItem, canBankItem,
+    itemAction, stepped,
+  };
+}
+
+function register(api, common) {
+  const handlers = createHandlers(api, common);
+  api.persistAttribute(GRID_ATTRIBUTE, 0);
+  api.onBeforeObjectInteraction(handlers.beforeObjectInteraction);
+  api.onObjectRoute(handlers.objectRoute);
+  api.onItemOnObject(handlers.itemOnObject, { noted: false });
+  api.onItemOnItem(handlers.itemOnItem);
+  api.onCanBankItem(handlers.canBankItem);
+  api.onItemAction(handlers.itemAction);
+  common.onPassTick(handlers.stepped);
 }
 
 module.exports = {

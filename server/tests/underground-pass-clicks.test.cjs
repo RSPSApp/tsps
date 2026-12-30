@@ -275,7 +275,6 @@ for (const [name, scene] of Object.entries(MID_WALK)) test(`${name}, opened in t
   await walk(g, scene.at);
   H.ticks(g, 2);
   assert.equal(scene.up(g), false, "a new walk ends it");
-  if (scene.up === making) return; // only the talk gets a direct relocation here
   const h = await midway();
   exits.LEAVE["moved away"](h);
   H.ticks(h, 2);

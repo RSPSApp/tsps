@@ -787,3 +787,11 @@ test("orbs of light can't be banked (Wiki: Orb of light)", (t) => {
   for (const id of ITEM.ORBS) assert.equal(H.PM.emitCanBankItem(f.player, new core.Item(id, 1), { quiet: true }), false, `orb ${id}`);
   assert.notEqual(H.PM.emitCanBankItem(f.player, new core.Item(ITEM.ROPE, 1), { quiet: true }), false);
 });
+
+test("decimal saves keep the existing grid on first use", async (t) => {
+  for (const mask of ["00015", "33554431", String(CAPTURE_GRID)]) {
+    const f = player(t, { at: [2477, 9677, 0], attributes: { [GRID_ATTRIBUTE]: mask } });
+    await moveTo(f, [2476, 9677, 0]);
+    assert.equal(f.player.getAttribute(GRID_ATTRIBUTE), mask);
+  }
+});

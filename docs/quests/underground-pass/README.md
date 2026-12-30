@@ -100,14 +100,16 @@ osrsreboxed-db#192 and #194.
   other move, a forced movement, another feature's chatbox, or a window over it (a main interface, a make menu, an amount
   prompt). Its answer then does nothing, and what came in its place stays open. The completion scroll waits for such a window
   to close, also when a Continue was on its way as it opened.
-- **Timed scenes and obstacles down to the temple's doors, and Koftik's way out** (local interruption rules, with no matching interruption found in the reviewed public windows): a
+- **Timed scenes and obstacles, including the lair and Koftik's way out** (local interruption rules, with no matching interruption found in the reviewed public windows): a
   death, a teleport's cast or anything that moves the player stops one where it is and gives back what it held; one that plays
   under a box stops for a window or another chatbox over that box too. The player's own clicks (walking, Escape, the run orb,
   emotes, items, spells) do nothing while one has them. Another
   feature's forced movement goes on to its own tile, and none of these begins during one. A logout or server stop normally finishes a crossing.
   An outside forced move already underway cancels it even on the shutdown tick. A called-off stop leaves no box, busy or fade up. The rope, an orb and
   the blood well's offerings are taken from the slot they were used from; gone from there by the step that takes them, nothing
-  advances. Tests: `underground-pass-stale-lines`, `-boxes`, `-scene-exits`, `-scene-exits-lower` and `-playthrough`.
+  advances. The same applies to the cat, brew, bucket and doll. Once thrown, the doll still defeats Iban.
+  During Iban's speech the player can still click. The cloth prompt and arrow menus expire on interruption.
+  Tests: `underground-pass-stale-lines`, `-boxes`, `-scene-exits`, `-scene-exits-lower` and `-playthrough`.
 - **Clicks that must go through:** the tested options work from two, three and five tiles away where reachable.
   Talk-to over any open chatbox, and a talk or menu opened in the middle of a walk stays up as the walk ends. Test:
   `underground-pass-clicks`.

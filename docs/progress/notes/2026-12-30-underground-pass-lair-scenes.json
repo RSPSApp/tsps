@@ -1,0 +1,29 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-30: Iban's lair's timed scenes (the dwarves' tunnel, the bridges and the view of the temple, the witch's cat, the tomb, the doll, Iban's speech and the temple's doors once Regicide is under way) stop when their player dies, casts a teleport or is moved by anything else, and those under a box also when a window or another chatbox comes over it: no pull-back, no later item, stage or line, and movement, busy, box, fade and minimap are given back. The temple resets its camera only if no newer camera has taken over. The doll once thrown still ends Iban. The player's clicks do nothing in the middle of one, Iban's speech aside; the cat, the doll, the brew and the bucket are taken from the slot they were used from; a chest or barrel's find is not given to a player who has left it. The cloths' prompt and the wrap and light menus end the same way. Interruption handling is a local choice. Checked by server/tests/underground-pass-scene-exits-lair.test.cjs and underground-pass-boxes.test.cjs.",
+  "implementedIn": [
+    "server/tests/underground-pass-scene-exits-lair.test.cjs",
+    "server/tests/underground-pass-boxes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Busy rises during the Well of Voyage door transition. (t2100-2105)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=2100&to=2105"
+          }
+        ]
+      }
+    ]
+  }
+}

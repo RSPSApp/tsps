@@ -173,7 +173,7 @@ function register(api, common) {
   const otherQuest = (key) => getRegisteredQuests().find((entry) => entry.key === key);
   const otherStage = (player, key) => otherQuest(key)?.getStage(player) ?? 0;
   const robed = (player) => wearing(player, ITEM.ZAMORAK_TOP) && wearing(player, ITEM.ZAMORAK_BOTTOM);
-  const klankGave = (player) => (Number(player.getAttribute(KLANK_ATTRIBUTE)) | 0) === 1;
+  const klankGave = (player) => common.savedInt(player, KLANK_ATTRIBUTE, 0, 1) === 1;
 
   /** The spawn the player's current conversation of ours is with (its head and its lines' effects). */
   const talking = new WeakMap();

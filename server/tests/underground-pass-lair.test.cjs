@@ -59,7 +59,7 @@ test("the tunnel down to the dwarves: held box and fade, the move, then the box 
   assert.equal(H.shown(f)?.text, "You climb down through the tunnel.");
   assert.deepEqual(fades(f).at(-1), [0, 0, 0, 255, 50]);
   await H.finishChat(f);
-  assert.ok(H.callsNamed(f, "closeSubInterface").some((call) => call.args[0] === ((161 << 16) | 1)), "the fade closes with the box");
+  assert.equal(f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined, "the fade closes with the box");
 });
 
 test("a bridge crossed: 4 tiles on, the long jump, and the temple seen the first time (t5617-5641)", async (t) => {
@@ -793,3 +793,19 @@ test("a click on the tick Iban's line opens, before the hold, leaves it up; the 
     assert.equal(stage(doll), STAGE.DOLL);
   }
 });
+
+for (const cancel of [true, false]) {
+  test(`temple camera resets only its own view on ${cancel ? "cancellation" : "completion"}`, async (t) => {
+    withRandom(t, 0);
+    for (const replace of [false, true]) {
+      const f = player(t, { stage: STAGE.CHEST, at: [2162, 4666, 1] });
+      await H.objectOption(f, LOC.BRIDGES[0], [2162, 4663]);
+      H.ticks(f, 6);
+      assert.equal(H.callsNamed(f, "sendCameraMoveTo").length, 1);
+      if (cancel) core.StatementDialogue.send(f.player, "Replacement");
+      if (replace) f.player.getPacketSender().sendCameraMoveTo(2161, 4648, 900).sendCameraLookAt(2139, 4648, 700);
+      H.ticks(f, cancel ? 2 : 12);
+      assert.equal(H.callsNamed(f, "sendCameraReset").length, replace ? 0 : 1);
+    }
+  });
+}

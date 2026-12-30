@@ -73,7 +73,7 @@
       "fadeTick": 13, "landTick": 16, "to": [3141, 3504], "fadeInTick": 19, "closeTick": 22, "cartBackTick": 13
     },
     {
-      "track": 4, "route": "wolf", "y": 10169, "front": [2919, 10169], "ticket": "keldaWolf", "_recorded": "the user's rsprox capture BetweenARock (rev 242.1), ticks 725-753 (and the same ride at 2481-2500, 6208-6227)",
+      "track": 4, "route": "wolf", "turnSounds": [9, 10], "moveSound": true, "y": 10169, "front": [2919, 10169], "ticket": "keldaWolf", "_recorded": "the user's rsprox capture BetweenARock (rev 242.1), ticks 725-753 (and the same ride at 2481-2500, 6208-6227)",
       "steps": [
         [1, [2922, 10169], [2919, 10169, 30, 2922, 10169, 135, 1536]],
         [4, [2925, 10169], [2922, 10169, 30, 2925, 10169, 90, 1536]],

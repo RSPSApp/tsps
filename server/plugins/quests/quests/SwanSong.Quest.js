@@ -540,6 +540,10 @@ module.exports = function registerSwanSongQuest(api) {
       }
     }
 
+    if (npcId === NpcIdentifiers.DEVIN_MENDELBERG && stage >= STAGE_COMPLETE) {
+      return { page: "Devin Mendelberg", variant: "after-swan-song" };
+    }
+
     if (WISE_OLD_MAN_IDS.has(npcId)) {
       if (stage === STAGE_STARTED) return { page: PAGE, variant: "talking-to-the-wise-old-man" };
       if (stage === STAGE_RUNES_WANTED) {

@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Swan Song",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-a. After the quest, Devin Mendelberg plays his after-swan-song talk about the Colony now the trolls have gone instead of his standard dialogue. Wiki evidence (Transcript:Devin Mendelberg); no recording checked. Verified by server/tests/swan-song-devin-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SwanSong.Quest.js",
+    "server/tests/swan-song-devin-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Devin Mendelberg (Wiki) has the after-swan-song dialogue."
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Another Slice of H.A.M.",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-a. After the quest, Ambassador Alvijar now plays his after-another-slice-of-h-a-m talks on his own page instead of falling through to the during-quest goblin-scribe variant. Wiki evidence (Transcript:Ambassador Alvijar); no recording checked. Verified by server/tests/another-slice-of-ham-alvijar-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/AnotherSliceOfHAM.Quest.js",
+    "server/tests/another-slice-of-ham-alvijar-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Ambassador Alvijar (Wiki) has the after-another-slice-of-h-a-m dialogue."
+      }
+    ]
+  }
+}

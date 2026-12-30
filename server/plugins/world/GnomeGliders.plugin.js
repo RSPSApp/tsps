@@ -284,7 +284,8 @@ function cancelPendingDialogueOpen(player) {
   pendingDialogueOpens.delete(player);
 }
 function openMapFromDialogue(event) {
-  if (event.action !== "open_interface" || event.target !== "Gnome glider map") return;
+  // Gnormadium's after-quest transcript names the target "Glider"; the map quests name it in full.
+  if (event.action !== "open_interface" || (event.target !== "Gnome glider map" && event.target !== "Glider")) return;
   const { player, npc, definition } = event;
   if (!npc || !definition) return;
   event.handled = true;

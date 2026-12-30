@@ -4079,6 +4079,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         return !hasTome(player) && tomeUses(player) < 6
           ? { page: TOME_RECLAIM_PAGE, variant: TOME_RECLAIM_VARIANT } : null;
       }
+      if (npcName === "drezel") {
+        const drezelPage = event.pages?.find((entry) => entry.page === "Drezel");
+        return drezelPage?.variants?.includes("standard-dialogue-after-priest-in-peril-after-the-blood-moon-rises")
+          ? { page: "Drezel", variant: "standard-dialogue-after-priest-in-peril-after-the-blood-moon-rises" } : null;
+      }
       if (npcName !== "ivan strom" || ivanSharedQuestActive(player)) return null;
       const page = event.pages?.find((entry) => entry.page === PAGE);
       return page?.variants?.includes(IVAN_POST_QUEST_VARIANT)

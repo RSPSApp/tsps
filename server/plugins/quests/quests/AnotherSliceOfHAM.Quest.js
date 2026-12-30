@@ -45,7 +45,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { getRegisteredQuests, giveReward, questStartMessage, registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { getRegisteredQuests, giveReward, questStartMessage, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { staying } = require("../../world/Landing");
@@ -507,6 +507,11 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     }
     if (stage >= STAGE.KIDNAPPED && stage < STAGE.COMPLETE) {
       talks.play(player, npcId, "upon-defeating-the-two-h-a-m-members-talking-to-ambassador-alvijar");
+      return;
+    }
+    if (stage >= STAGE.COMPLETE) {
+      // His own page's after-quest talks, not the quest page's scribe variant above.
+      startTranscript(api, player, npcId, "Ambassador Alvijar", "after-another-slice-of-h-a-m");
       return;
     }
     talks.play(player, npcId, "the-goblin-scribe-talking-to-ambassador-alvijar");

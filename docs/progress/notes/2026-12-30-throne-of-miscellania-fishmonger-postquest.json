@@ -1,0 +1,18 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-30, branch fix/g17-after-talks-content-a. After the quest, the Fishmonger greets the player as Royal Highness in his after-throne talk instead of the pre-quest greeting. Wiki evidence (Transcript:Fishmonger); no recording checked. Verified by server/tests/throne-of-miscellania-shopkeepers-postquest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ThroneOfMiscellania.Quest.js",
+    "server/tests/throne-of-miscellania-shopkeepers-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Fishmonger (Wiki) has the after-completing-throne-of-miscellania dialogue."
+      }
+    ]
+  }
+}

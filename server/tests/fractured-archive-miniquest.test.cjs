@@ -117,7 +117,7 @@ test("a full normal run says the closing talk and completes the miniquest, count
   }
 });
 
-test("a practice run does not complete the miniquest, and says no closing talk", (t) => {
+test("a practice run does not complete the miniquest, then or at the next login, and says no closing talk", (t) => {
   immediateTasks(t);
   const players = [actor(t)];
   const said = playClosing(players);
@@ -129,6 +129,11 @@ test("a practice run does not complete the miniquest, and says no closing talk",
   assert.deepEqual(stages(players[0]), [4, 4]);
   assert.equal(varbit(players[0], MINIQUESTS_COMPLETED), count);
   assert.equal(quest().isComplete(players[0]), false);
+  assert.equal(players[0].getAttribute(Records.ATTR)?.overall?.completions ?? 0, 0, "no overall completion is recorded");
+
+  const back = actor(t, { save: players[0] });
+  assert.deepEqual(stages(back), [4, 4], "nor does the next login complete it");
+  assert.equal(quest().isComplete(back), false);
 });
 
 test("an account with a saved completion and the miniquest at 4 is completed at login", (t) => {

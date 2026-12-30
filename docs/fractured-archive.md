@@ -588,7 +588,8 @@ Mode does not count"; its transcript's "Finishing up"). The cache quest row is 2
 `fractured-archive:miniquest` attribute, so older saves load unchanged): the quest list, the completed miniquests count
 (14162), `::quest` and `quest:is-complete` all see it. Stages stay `0 -> 2 -> 4 -> 8`.
 
-- `Raid.finish()` of a normal-mode party emits `fractured-archive:raid-complete` for each player; a Practice party does not.
+- `Raid.finish()` of a normal-mode party emits `fractured-archive:raid-complete` for each player; a Practice party
+  does not, and adds nothing to the overall record (completions and time), so the login check below does not count it.
 - Two ticks later the player gets the "Finishing up" talk (Ivy, Armacus, Eva, `closing` in `fractured-archive.json`); as it
   ends the quest completes (stage 8).
 - Login: a saved overall completion with the stage under 8 completes it (accounts that won before this, or left the talk).

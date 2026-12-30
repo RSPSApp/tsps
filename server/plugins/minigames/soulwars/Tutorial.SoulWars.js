@@ -16,6 +16,7 @@
  * offer down, the poison refusal and the guide. Leaving early (Leave-tutorial, the portal,
  * logging out) starts the demonstration over; only finishing it lets a player wait for a game.
  */
+const Sessions = require("./Sessions.SoulWars");
 const Common = require("./Common.SoulWars");
 
 /** The step is not saved: logging out mid-way starts the demonstration over. */
@@ -201,23 +202,48 @@ function sender(player) {
   return player.getPacketSender();
 }
 
-function fade(player, out) {
+const fades = new WeakMap();
+const arrivals = new Map();
+const returns = new Map();
+const hudMounts = new WeakMap();
+const instructions = new WeakMap();
+
+function overlay(player) {
+  return sender(player).getSubInterfaceAt?.(Common.component("toplevel_osrs_stretch:overlay_atmosphere"));
+}
+
+function fade(player, out, effect = {}) {
+  const mount = overlay(player);
+  if (mount && mount !== fades.get(player)?.mount) return null;
   sender(player).sendSubInterface(Common.component("toplevel_osrs_stretch:overlay_atmosphere"), FADE.overlay, 1, {
     postScripts: [{ scriptId: FADE.script, args: out ? FADE.out : FADE.in }],
   });
+  effect.mount = overlay(player);
+  fades.set(player, effect);
+  return effect;
 }
 
-function closeFade(player) {
-  sender(player).closeSubInterface?.(Common.component("toplevel_osrs_stretch:overlay_atmosphere"));
+function fadeIn(player, effect) {
+  if (!effect || fades.get(player) !== effect || overlay(player) !== effect.mount) return;
+  fade(player, false, effect);
+}
+
+function closeFade(player, effect = fades.get(player)) {
+  if (!effect || fades.get(player) !== effect) return;
+  if (effect.mount && overlay(player) === effect.mount) sender(player).closeSubInterfaceMount(effect.mount);
+  fades.delete(player);
 }
 
 function openHud(player) {
   sender(player).sendSubInterface(Common.component("toplevel_osrs_stretch:overlay_hud"), Common.core.CacheDefinitions.getInterfaceId("soul_wars_game"), 1);
+  hudMounts.set(player, sender(player).getSubInterfaceAt?.(Common.component("toplevel_osrs_stretch:overlay_hud")));
   sender(player).sendInterfaceScript(STOP_TIMER, []);
 }
 
 function closeHud(player) {
-  sender(player).closeSubInterface?.(Common.component("toplevel_osrs_stretch:overlay_hud"));
+  const mount = hudMounts.get(player);
+  if (mount) sender(player).closeSubInterfaceMount(mount);
+  hudMounts.delete(player);
 }
 
 /** The instructions box over the chat: the step's title and text (empty on arrival). */
@@ -225,8 +251,15 @@ function instruct(player, step) {
   const [title, text] = step == null ? ["", ""] : tut().instructions[String(step)] ?? [];
   if (title == null) return;
   sender(player).sendSubInterface(Common.component("chatbox:chatoverlay"), Common.core.CacheDefinitions.getInterfaceId("soul_wars_tutorial_instructions"), 1);
+  instructions.set(player, sender(player).getSubInterfaceAt?.(Common.component("chatbox:chatoverlay")));
   Common.text(player, "soul_wars_tutorial_instructions:title", title);
   Common.text(player, "soul_wars_tutorial_instructions:textbox", text);
+}
+
+function closeInstructions(player) {
+  const mount = instructions.get(player);
+  if (mount) sender(player).closeSubInterfaceMount(mount);
+  instructions.delete(player);
 }
 
 function hintAt(player, tile, height = tut().arrowHeight, edge = HINT_CENTRE) {
@@ -274,8 +307,10 @@ function graphic(mobile, id, delay = 0, height = 0) {
 /** Runs `action` after `ticks` if the player is still in the same demonstration. */
 function later(player, ticks, action) {
   const state = stateOf(player);
+  if (!state) return;
+  const leaving = state.leaving;
   Common.later(ticks, () => {
-    if (stateOf(player) === state && player.isRegistered?.() !== false) action();
+    if (stateOf(player) === state && state.leaving === leaving && Sessions.available(player)) action();
   });
 }
 
@@ -288,40 +323,41 @@ function later(player, ticks, action) {
 function talk(player, pages, { at = {}, done, head = NOMAD_CHILD, menu } = {}) {
   const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ActionDialogue, OptionDialogue } = Common.core;
   const manager = player.getDialogueManager();
-  const chain = new DialogueChainBuilder();
-  let index = 0;
-  pages.forEach(([speaker, text, anim], page) => {
-    if (at[page]) {
-      const next = index + 1;
-      const hook = at[page];
-      chain.add(new ActionDialogue(index++, { execute: () => { hook(); manager.startDialogue(next); } }));
-    }
-    if (speaker === "player") chain.add(new PlayerDialogue(index++, text, anim));
-    else if (speaker === "box") chain.add(new StatementDialogue(index++, text));
-    else chain.add(new NpcDialogue(index++, head, text, "Nomad", anim));
-  });
-  if (menu) {
-    chain.add(new OptionDialogue(index++, {
-      executeOption(option) {
-        sender(player).sendInterfaceRemoval();
-        menu[Number(option) - 1]?.[1](); // options are one-based
-      },
-    }, ...menu.map(([text]) => text)));
-  } else {
-    chain.add(new ActionDialogue(index++, {
-      execute: () => {
-        manager.reset();
-        sender(player).sendInterfaceRemoval();
-        done?.();
-      },
-    }));
+  const owner = {};
+  Sessions.retire({ player });
+  function finish(action) {
+    if (!Sessions.take(player, owner)) return;
+    sender(player).closeChatboxFor?.(owner, owner.mount);
+    manager.reset();
+    action?.();
   }
-  manager.startDialogues(chain);
+  function show(page) {
+    if (page === pages.length && !menu) return finish(done);
+    if (page && !Sessions.take(player, owner)) return;
+    const chain = new DialogueChainBuilder();
+    if (page === pages.length) {
+      chain.add(new OptionDialogue(0, {
+        executeOption(option) { finish(menu[Number(option) - 1]?.[1]); },
+      }, ...menu.map(([text]) => text)));
+    } else {
+      at[page]?.();
+      const [speaker, text, anim] = pages[page];
+      const index = 0;
+      if (speaker === "player") chain.add(new PlayerDialogue(index, text, anim));
+      else if (speaker === "box") chain.add(new StatementDialogue(index, text));
+      else chain.add(new NpcDialogue(index, head, text, "Nomad", anim));
+      chain.add(new ActionDialogue(index + 1, { execute: () => show(page + 1) }));
+    }
+    manager.startDialogues(chain, owner);
+    Sessions.track(owner, player);
+  }
+  show(0);
 }
 
 // ---------------------------------------------------------------- the lobby Nomad
 
 function restricted(player) {
+  if (!require("./Lobby.SoulWars").meetsLevels(player)) return "levels";
   if ((player.getPoisonDamage?.() ?? 0) > 0) return "poisoned";
   return require("./Lobby.SoulWars").restrictedItems(player) ? "restricted" : null;
 }
@@ -353,6 +389,7 @@ function letsDoIt(player) {
 function lobbyTalk({ player, npc }) {
   if (!npc || !Common.inBox(npc.getLocation(), Common.data.lobby.bounds)) return false;
   if (finished(player)) return false;
+  if (arrivals.has(player)) return true;
   player.__soulWarsNomadHead = npc.getId();
   offer(player, !has(player, "met"));
   return true;
@@ -360,14 +397,58 @@ function lobbyTalk({ player, npc }) {
 
 /** Recorded: the Nomad's tele-other, then the fade 2 ticks on and the instance 3 after that. */
 function teleportIn(player) {
+  if (arrivals.has(player) || inTutorial(player) || !Sessions.available(player) || restricted(player)) return;
   mark(player, "started");
   animate(player, tut().anims.teleOtherImpact, 77);
   graphic(player, tut().spotanims.teleOtherImpact, 77, 92);
   sound(player, tut().sounds.teleOtherCast);
   sound(player, tut().sounds.teleOtherLand, 77);
   player.getMovementQueue?.().setBlockMovement?.(true);
-  Common.later(2, () => fade(player, true));
-  Common.later(5, () => enter(player));
+  const trip = Sessions.snapshot(player);
+  arrivals.set(player, trip);
+  // After acceptance a new conversation does not cancel the teleport.
+  function advance(tick) {
+    if (arrivals.get(player) !== trip) return;
+    if (!Sessions.present(trip)) return abortArrival({ player });
+    if (tick === 2) trip.effect = fade(player, true);
+    if (tick < 5) return Common.later(1, () => advance(tick + 1));
+    arrivals.delete(player);
+    enter(player, trip.effect);
+  }
+  Common.later(1, () => advance(1));
+}
+
+function release(player, block) {
+  const queue = player.getMovementQueue?.();
+  if (queue?.getBlockMovementGeneration?.() === block) queue?.setBlockMovement?.(false);
+}
+
+function abortArrival({ player }) {
+  const trip = arrivals.get(player);
+  if (!trip) return;
+  arrivals.delete(player);
+  closeFade(player);
+  if (trip.block === player.getMovementQueue?.().getBlockMovementGeneration?.() && !player.isTeleportingReturn?.()
+      && !player.isDyingReturn?.() && !player.getForceMovement?.()) endPose(player);
+  release(player, trip.block);
+}
+
+function interruptTutorial({ player }) {
+  if (!states.has(player)) return;
+  cleanUp(player);
+  if (!player.isDyingReturn?.() && !player.isTeleportingReturn?.() && !player.getForceMovement?.()) {
+    player.moveTo(Common.toLocation(tut().lobbyExit));
+  }
+}
+
+function checkConnection(event) {
+  if (states.has(event.player) && !Sessions.available(event.player)) interruptTutorial(event);
+}
+
+function shutdown() {
+  for (const player of returns.keys()) endReturn({ player });
+  for (const player of arrivals.keys()) abortArrival({ player });
+  for (const player of states.keys()) interruptTutorial({ player });
 }
 
 // ---------------------------------------------------------------- the demonstration
@@ -394,7 +475,7 @@ function wear(player, slot, id) {
  * admission rules are checked again before anything of theirs is touched, and entry stops.
  */
 function admissionChanged(player) {
-  if (player.isRegistered?.() === false) return true;
+  if (!Sessions.available(player)) return true;
   if (!restricted(player)) return false;
   endPose(player);
   player.getMovementQueue?.().setBlockMovement?.(false);
@@ -403,10 +484,10 @@ function admissionChanged(player) {
   return true;
 }
 
-function enter(player) {
+function enter(player, effect) {
   if (admissionChanged(player)) return;
   const area = instance();
-  states.set(player, { area, imp: null, cutscene: true });
+  states.set(player, { area, imp: null, cutscene: true, block: player.getMovementQueue?.().getBlockMovementGeneration?.() });
   setStep(player, 0);
   for (const [name, value] of ARRIVAL_VARBITS) Common.varbit(player, name, value);
   area.enter(player);
@@ -416,19 +497,19 @@ function enter(player) {
   wear(player, tut().iconSlot, tut().items.icon);
   player.setRunEnergy?.(100);
   instruct(player, null);
-  introCutscene(player);
+  introCutscene(player, effect);
 }
 
 /** Recorded [100]-[131]: the look at the blue avatar, "Huh?", "Yikes!", "Oh boy.", the run north. */
-function introCutscene(player) {
+function introCutscene(player, effect) {
   const [x, y] = tut().land;
   later(player, 1, () => {
     camera(player, "move", [x, y + 4], 375, RATE(100));
     camera(player, "look", [x, y + 2], 250, RATE(100));
   });
-  later(player, 3, () => fade(player, false));
+  later(player, 3, () => fadeIn(player, effect));
   later(player, 4, () => {
-    closeFade(player);
+    closeFade(player, effect);
     openHud(player);
   });
   later(player, 7, () => player.forceChat("Huh?"));
@@ -448,7 +529,8 @@ function introCutscene(player) {
   later(player, 19, () => player.forceChat("Oh boy."));
   later(player, 22, () => {
     sender(player).sendCameraReset();
-    player.getMovementQueue?.().setBlockMovement?.(false);
+    release(player, stateOf(player).block);
+    stateOf(player).block = null;
     player.setRunning?.(true);
     const to = stateOf(player).area.at(tut().walkTo);
     engine.walk(player, to);
@@ -462,15 +544,15 @@ function introCutscene(player) {
 /** Recorded after a talk: the HUD and the chat close, the fade, and the Nomad gone on ahead. */
 function moveOn(player, step, hint) {
   closeHud(player);
-  fade(player, true);
+  const effect = fade(player, true);
   later(player, 2, () => sound(player, tut().sounds.teleOtherLand));
   later(player, 3, () => {
     setStep(player, step);
     hint();
   });
-  later(player, 4, () => fade(player, false));
+  later(player, 4, () => fadeIn(player, effect));
   later(player, 5, () => {
-    closeFade(player);
+    closeFade(player, effect);
     openHud(player);
     instruct(player, step);
   });
@@ -646,7 +728,7 @@ function angryTalk(player, npc) {
       graphic(player, tut().spotanims.teleport, 0, 92);
       sound(player, tut().sounds.teleOtherLand);
       closeHud(player);
-      fade(player, true);
+      const effect = fade(player, true);
       state.cutscene = true;
       later(player, 3, () => {
         setStep(player, 13);
@@ -654,9 +736,9 @@ function angryTalk(player, npc) {
         camera(player, "move", [2095, 6005], 425, RATE(100));
         camera(player, "look", [2095, 5998], 425, RATE(100));
       });
-      later(player, 6, () => fade(player, false));
+      later(player, 6, () => fadeIn(player, effect));
       later(player, 7, () => {
-        closeFade(player);
+        closeFade(player, effect);
         openHud(player);
       });
       later(player, 10, () => {
@@ -697,9 +779,10 @@ function redBaseTalk(player, npc) {
         animate(player, tut().anims.death, 25);
         player.forceChat("Argh!");
       });
+      let effect;
       later(player, 6, () => {
         closeHud(player);
-        fade(player, true);
+        effect = fade(player, true);
       });
       later(player, 9, () => {
         setStep(player, 14);
@@ -707,9 +790,9 @@ function redBaseTalk(player, npc) {
         player.setNpcTransformationId?.(tut().ghost);
         player.moveTo(state.area.at(tut().graveyard));
       });
-      later(player, 10, () => fade(player, false));
+      later(player, 10, () => fadeIn(player, effect));
       later(player, 11, () => {
-        closeFade(player);
+        closeFade(player, effect);
         openHud(player);
         instruct(player, 14);
         hintNomad(player, 14);
@@ -752,6 +835,7 @@ function deathTalk(player, npc) {
 function cleanUp(player) {
   const state = stateOf(player);
   if (!state) return;
+  Sessions.retire({ player });
   states.delete(player);
   despawn(state.imp);
   if (!finished(player)) setStep(player, 0);
@@ -764,10 +848,10 @@ function cleanUp(player) {
   sender(player).clearHintArrow();
   closeHud(player);
   closeFade(player);
-  sender(player).closeSubInterface?.(Common.component("chatbox:chatoverlay"));
+  closeInstructions(player);
   sender(player).sendMultiIcon(0);
   sender(player).sendCameraReset();
-  player.getMovementQueue?.().setBlockMovement?.(false);
+  release(player, state.block);
   if (state.area.getPlayers?.().filter((other) => other !== player && inTutorial(other)).length === 0) {
     Common.later(1, () => {
       if (shared !== state.area || [...states.values()].some((other) => other.area === state.area)) return;
@@ -781,19 +865,43 @@ function cleanUp(player) {
 /** Recorded [381]-[398]: the fade, the lobby, and the Nomad's word about the guide. */
 function leave(player) {
   if (!inTutorial(player)) return false;
+  if (stateOf(player).leaving) return true;
+  Sessions.retire({ player });
+  stateOf(player).leaving = true;
   const done = finished(player) && stepOf(player) >= 16;
   closeHud(player);
-  sender(player).closeSubInterface?.(Common.component("chatbox:chatoverlay"));
-  fade(player, true);
+  closeInstructions(player);
+  const effect = fade(player, true);
   stateOf(player).cutscene = true;
   later(player, 3, () => {
+    const owned = effect && fades.get(player) === effect && overlay(player) === effect.mount;
     cleanUp(player);
     player.moveTo(Common.toLocation(tut().lobbyExit));
-    Common.later(2, () => fade(player, false));
-    Common.later(4, () => closeFade(player));
-    if (done) Common.later(4, () => guideTalk(player));
+    const trip = Sessions.snapshot(player);
+    // Cleanup closes the outgoing fade. Only reclaim its still-empty slot.
+    if (owned && !overlay(player)) {
+      trip.effect = { mount: overlay(player) };
+      fades.set(player, trip.effect);
+    }
+    returns.set(player, trip);
+    Common.later(2, () => {
+      if (returns.get(player) === trip && Sessions.present(trip)) {
+        fadeIn(player, trip.effect);
+      }
+    });
+    Common.later(4, () => {
+      if (returns.get(player) !== trip) return;
+      endReturn({ player });
+      if (done && Sessions.current(trip) && !sender(player).hasInputPrompt?.()
+          && !(sender(player).getChatboxGroupId?.() >= 0) && !(player.getInterfaceId?.() >= 0)) guideTalk(player);
+    });
   });
   return true;
+}
+
+function endReturn({ player }) {
+  const trip = returns.get(player);
+  if (returns.delete(player) && trip.effect) closeFade(player, trip.effect);
 }
 
 function guideTalk(player) {
@@ -901,8 +1009,8 @@ function noDrops(event) {
 
 function pickedUp({ player, groundItemId }) {
   if (groundItemId !== tut().items.fragment || !inTutorial(player) || stepOf(player) !== 5) return;
-  Common.later(1, () => {
-    if (!hasFragment(player)) return;
+  later(player, 1, () => {
+    if (!hasFragment(player) || stepOf(player) !== 5) return;
     sound(player, tut().sounds.pickup);
     hintNomad(player, 5);
   });
@@ -917,6 +1025,14 @@ function loggedIn({ player }) {
 }
 
 function attachTutorial(api) {
+  Sessions.attach(api);
+  api.onPlayerProcess?.(checkConnection);
+  api.onPlayerDeath(interruptTutorial);
+  api.onPlayerLogout(endReturn);
+  api.onPlayerDeath(endReturn);
+  api.onPlayerLogout(abortArrival);
+  api.onPlayerDeath(abortArrival);
+  api.onServerShutdown?.(shutdown);
   for (const name of ["met", "started", "finished"]) api.persistAttribute(ATTRIBUTES[name], 0);
   api.onPlayerLogin(loggedIn);
   api.onNpcInteraction("Nomad", {

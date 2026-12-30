@@ -86,11 +86,15 @@ function leavePortal({ player, object, option }) {
 }
 
 /** Why the player can't wait for a game, or null (the Wiki's rules, the recorded back-slot line). */
-function refusal(player) {
+function meetsLevels(player) {
   const { entry } = Common.data;
   const totalLevel = player.getSkillManager().getTotalLevel?.() ?? Infinity;
   const combat = player.getSkillManager().getCombatLevel?.() ?? 126;
-  if (totalLevel < entry.totalLevel || combat < entry.combat) return Common.message("requirements");
+  return totalLevel >= entry.totalLevel && combat >= entry.combat;
+}
+
+function refusal(player) {
+  if (!meetsLevels(player)) return Common.message("requirements");
   if (!require("./Tutorial.SoulWars").finished(player)) return Common.message("needTutorial");
   if (require("./Supplies.SoulWars").banned(player)) return Common.message("banned");
   if ((player.getPoisonDamage?.() ?? 0) > 0) return Common.message("poisoned");
@@ -243,4 +247,4 @@ function attachLobby(api) {
   Common.every(tick);
 }
 
-module.exports = { attachLobby, tick, refusal, restrictedItems, barrier, countdownText, waitingPlayers, minPlayers, source };
+module.exports = { attachLobby, tick, meetsLevels, refusal, restrictedItems, barrier, countdownText, waitingPlayers, minPlayers, source };

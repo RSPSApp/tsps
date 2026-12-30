@@ -36,7 +36,7 @@ function patrol(t, id, x) {
   } finally {
     random.mock.restore();
   }
-  const scripted = id !== 6978 && id !== 6979;
+  const scripted = id !== 6979;
   assert.deepEqual(at(npc), scripted ? home : [spawn.x + dx, spawn.y + dy], "activation tick");
   assert.equal(npc.isScriptedMovement(), scripted);
   assert.ok(npc.getArea());
@@ -51,9 +51,26 @@ function patrol(t, id, x) {
   return { f, npc, ticks, home };
 }
 
-for (const id of [6978, 6979]) test("southern guard " + id + " wanders on activation", t => {
-  const { npc } = patrol(t, id);
+test("south-west guard 6979 wanders on activation", t => {
+  const { npc } = patrol(t, 6979);
   assert.equal(npc.getMovementCoordinator().getRadius(), 5);
+});
+
+test("6978 walks west across the south-east pier and waits at 1771", t => {
+  const { ticks, home } = patrol(t, 6978);
+  const path = ticks(72);
+  const start = path.findIndex(([x, y]) => x === 1777 && y === 3738);
+  assert.ok(start >= 0);
+  const seen = Array.from({ length: 7 }, (_, i) => [1777 - i, 3738]);
+  for (let i = 0; i < 4; i++) seen.push([1771, 3738]);
+  assert.deepEqual(path.slice(start, start + seen.length), seen);
+  // The return is inferred. Check the real clipping back to spawn and the next pass.
+  assert.deepEqual(path[start + seen.length], [1772, 3738]);
+  assert.deepEqual(path[start + 24], home);
+  assert.deepEqual(path.slice(start + 36, start + 36 + seen.length), seen);
+  const { guards } = require("../plugins/minigames/stealingartefacts/Facts.StealingArtefacts").bossFight(h.core);
+  const beat = guards.patrols.find(({ id }) => id === 6978);
+  assert.ok(beat.scripted && beat.minX === 1771 && beat.maxY === 3738);
 });
 
 test("north house: every step from 1775,3754 through 1764,3751 and back round", t => {

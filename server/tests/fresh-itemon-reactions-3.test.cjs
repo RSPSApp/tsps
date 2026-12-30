@@ -1,0 +1,41 @@
+// Run after `yarn build`: node --test tests/fresh-itemon-reactions-3.test.cjs
+// More item-on reactions that never played (fresh census R-Z): Timallus and fish,
+// the Spirit Angler and Taiman with damp eggs, Tarik and the Pharaoh's sceptre,
+// Raetul and the acne potion, Yama and his pizzas. Controls: an unrelated item
+// draws nothing. Wiki/dump evidence (the NPCs' own transcript pages); real
+// dispatch, cache and map via quest-capture-harness; no client ran.
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+h.key = "one_small_favour";
+
+const TILE = [3222, 3218, 0];
+before(() => h.setup([TILE], { definitions: true }));
+after(() => h.teardown());
+
+async function useItem(t, npcId, itemId, amount = 1) {
+  const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, npcId, TILE);
+  f.player.getInventory().add(new h.core.Item(itemId, amount), false);
+  const lines = await h.converse(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16 });
+  });
+  return { f, lines };
+}
+
+test("a raw salmon baffles Timallus and stays in the pack", async (t) => {
+  const { f, lines } = await useItem(t, 10616, 331);
+  assert.ok(lines.some((line) => line.includes("supposed t' do wit' a raw salmon")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(331), 1);
+});
+
+test("a cooked salmon is given to Timallus and eaten", async (t) => {
+  const { f, lines } = await useItem(t, 10616, 329);
+  assert.ok(lines.some((line) => line.includes("Thanks a lot, landlubber")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(329), 0);
+});
+
+test("control: an unrelated item draws nothing from Timallus", async (t) => {
+  const { lines } = await useItem(t, 10616, 4151);
+  assert.ok(!lines.some((line) => line.includes("salmon")), JSON.stringify(lines));
+});

@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Barrows",
+  "note": "2026-12-30, fix/barrows-puzzle-modal (https://github.com/RSPSApp/tsps/issues/11565): the Barrows chest-room door puzzle (group 25) now runs toplevel_mainmodal_open (2524, [-1, -1]) and mounts on mainmodal (161:16) instead of 161:92 (which mapped to -1 in Fixed 548 and was absent in Resizable Classic 165), sets the active modal interface id, clears pending puzzle state through the shared interface:closed lifecycle on dismissal (IF_CLOSE, outside-click or mount replacement), and rejects stale puzzle answers when its mount is no longer current. Public normal-world captures rsprox 236/03929 and rev-243 c61d1941a0cd46bf9c81bc24727a0adc (t4259-4262, cited in PR #11718 review) confirm group 25 opens on mainmodal and closes after answering; TSPS sends model updates after sendSubInterface rather than before. Verified via barrows-run.test.cjs (including native IF_CLOSE, outside-click and stale-mount regressions), barrows-bot.test.cjs and rev-243 cache redirect enums (1129, 1130, 1131, 1132, 1745); live browser rendering and rev-241 replay were not verified. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/Barrows.plugin.js",
+    "server/tests/barrows-run.test.cjs"
+  ]
+}

@@ -907,11 +907,13 @@ function showRewards(player, rewards) {
 function showPuzzle(player, door) {
   const puzzle = randomInt(0, PUZZLES.length - 1);
   const options = shuffled([0, 1, 2]);
-  session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player) };
-  player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
+  player.setInterfaceId?.(PUZZLE_ID);
   sender.sendSubInterface(MAIN_MODAL_UID, PUZZLE_ID, 0);
+  const mount = sender.getSubInterfaceAt?.(MAIN_MODAL_UID);
+  session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player), mount };
+  player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
   const definition = PUZZLES[puzzle];
   for (let slot = 0; slot < 3; slot++) {
     sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_SEQUENCE_MODELS[slot], definition.sequence[slot]);
@@ -920,11 +922,31 @@ function showPuzzle(player, door) {
   }
 }
 
-function closePuzzle(player) {
+function clearPuzzleState(player) {
+  session(player).puzzle = null;
   if (player.getAttribute(CLOSE_INTERFACE_ATTRIBUTE) === PUZZLE_ID) {
     player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, null);
   }
+}
+
+function closePuzzle(player) {
+  clearPuzzleState(player);
   player.getPacketSender().closeInterface(PUZZLE_ID);
+  if (player.getInterfaceId?.() === PUZZLE_ID) player.setInterfaceId(-1);
+}
+
+function puzzleClosed({ player, interfaceId }) {
+  if (interfaceId === PUZZLE_ID) clearPuzzleState(player);
+}
+
+function puzzleMountCurrent(player, pending) {
+  if (!pending) return false;
+  if (typeof player.getInterfaceId === "function" && player.getInterfaceId() !== PUZZLE_ID) return false;
+  const sender = player.getPacketSender();
+  if (pending.mount && typeof sender.getSubInterfaceAt === "function") {
+    return sender.getSubInterfaceAt(MAIN_MODAL_UID) === pending.mount;
+  }
+  return true;
 }
 
 function answerPuzzle(event) {
@@ -934,9 +956,12 @@ function answerPuzzle(event) {
   event.handled = true;
   const state = session(player);
   const pending = state.puzzle;
-  state.puzzle = null;
+  if (!puzzleMountCurrent(player, pending)) {
+    clearPuzzleState(player);
+    return;
+  }
   closePuzzle(player);
-  if (!pending || !inTunnels(player) || !pending.from.equals(player.getLocation()) || getRun(player) !== pending.run) return;
+  if (!inTunnels(player) || !pending.from.equals(player.getLocation()) || getRun(player) !== pending.run) return;
   if (pending.options[slot] !== 0) {
     randomiseLayout(pending.run);
     syncTunnels(player, pending.run);
@@ -1464,6 +1489,7 @@ module.exports = {
     api.onObjectRoute(routeDoor);
     api.onObjectInteraction(handleObject);
     api.onInterfaceActionClick(answerPuzzle);
+    api.onCustomEvent("interface:closed", puzzleClosed);
     api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, restoreOverlayAfterWelcome);
     // Mobile skips the welcome screen, so its gameframe is never replaced and
     // this mount survives. Desktop keeps waiting for the Play button, which runs

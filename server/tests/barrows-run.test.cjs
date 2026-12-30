@@ -79,6 +79,7 @@ before(async () => {
     onPlayerLogout: (fn) => { cleanupPlayer = fn; },
     onPlayerDeath: (fn) => { deathHook = fn; },
     onPlayerDefeated: (fn) => { defeatedHook = fn; },
+    onCustomEvent: (name, fn) => { if (name === "interface:closed") diaryApi.onCustomEvent(name, fn); },
     emitCustomEvent: (name, request) => diaryApi.emitCustomEvent(name, request),
     // A menu is logged as [title, ...option texts] on its player.
     sendMultiChatboxPrompt: (subject, title, ...rest) => (subject.prompts ??= []).push([title, ...rest.filter((entry) => typeof entry === "string")]),
@@ -1267,4 +1268,82 @@ test("Barrows: only the run's own ladder shows, also once the map has reloaded o
   assert.equal(shown.length, 1);
   const [x, y] = shown[0].split(",").map(Number);
   assert.ok(new Location(x, y).getDistance(new Location(3534 + run.exitRoom % 3 * 17, 9712 - Math.floor(run.exitRoom / 3) * 17)) <= 7, "the one in the run's exit room");
+});
+
+test("Barrows: dismissing the puzzle modal via IF_CLOSE, outside click, or mount replacement clears pending state and rejects stale answers", async () => {
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { getTunnelMap, getRun, doorSides, useDoor, answerPuzzle, processPlayer, session, roomAt } = Barrows._test;
+  const MAIN_MODAL_UID = (161 << 16) | 16;
+
+  const makeRealPlayer = () => {
+    const channel = {
+      kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+      send: () => true, close() {}, onData() {}, onError() {}, onClose() {},
+    };
+    const p = new Player(new PlayerSession(channel), CHEST_ROOM.clone());
+    subjects.add(p);
+    p.setUsername("barrows-close");
+    p.setRegistered(true);
+    const conn = new ClientConnection(channel);
+    conn.player = p;
+    return { p, conn };
+  };
+
+  const openRealPuzzle = () => {
+    const { p, conn } = makeRealPlayer();
+    p.setLocation(CHEST_ROOM.clone());
+    processPlayer({ player: p });
+    const run = getRun(p);
+    const [door, outside] = getTunnelMap().doors.filter((entry) => entry.varbit === run.puzzleDoor)
+      .flatMap((entry) => doorSides(entry).map((side) => [entry, side]))
+      .find(([, side]) => roomAt(side) !== 4);
+    assert.ok(door, "puzzle door outside chest room");
+    p.setLocation(outside.clone());
+    processPlayer({ player: p });
+    useDoor(p, door);
+    const pending = session(p).puzzle;
+    assert.ok(pending, "puzzle opened");
+    assert.equal(p.getInterfaceId(), 25);
+    assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN_MODAL_UID), pending.mount);
+    return { p, conn, run, pending };
+  };
+
+  // 1. Native IF_CLOSE packet clears pending puzzle and rejects stale correct answer.
+  {
+    const { p, conn, run, pending } = openRealPuzzle();
+    const correctSlot = pending.options.indexOf(0);
+    await conn.dispatch([{ type: "interface_close" }]);
+    conn.processTurnPackets();
+    assert.equal(session(p).puzzle, null, "IF_CLOSE clears pending puzzle");
+    assert.equal(p.getAttribute("interface:close-on-interface-close"), null, "IF_CLOSE clears close attribute");
+    assert.equal(p.getInterfaceId(), -1);
+    assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN_MODAL_UID), undefined);
+    answerPuzzle({ player: p, buttonId: (25 << 16) | [12, 14, 16][correctSlot] });
+    assert.equal(run.puzzleSolved, false, "stale answer after IF_CLOSE must not solve puzzle");
+  }
+
+  // 2. Outside-click / world interaction (closeInterruptibleInterfaces) clears pending puzzle and rejects stale wrong answer.
+  {
+    const { p, run, pending } = openRealPuzzle();
+    const wrongSlot = pending.options.findIndex((o) => o !== 0);
+    const beforeDoor = run.puzzleDoor;
+    p.closeInterruptibleInterfaces();
+    assert.equal(session(p).puzzle, null, "outside-click dismissal clears pending puzzle");
+    assert.equal(p.getAttribute("interface:close-on-interface-close"), null);
+    assert.equal(p.getInterfaceId(), -1);
+    answerPuzzle({ player: p, buttonId: (25 << 16) | [12, 14, 16][wrongSlot] });
+    assert.equal(run.puzzleSolved, false);
+    assert.equal(run.puzzleDoor, beforeDoor, "stale wrong answer after dismissal must not shift layout");
+  }
+
+  // 3. Replacing mainmodal directly (stale mount) rejects puzzle answer even before interface:closed.
+  {
+    const { p, run, pending } = openRealPuzzle();
+    const correctSlot = pending.options.indexOf(0);
+    p.getPacketSender().sendSubInterface(MAIN_MODAL_UID, 155, 0);
+    answerPuzzle({ player: p, buttonId: (25 << 16) | [12, 14, 16][correctSlot] });
+    assert.equal(run.puzzleSolved, false, "answer against replaced mainmodal mount must not solve puzzle");
+    assert.equal(session(p).puzzle, null, "stale pending puzzle cleared");
+  }
 });

@@ -953,7 +953,13 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.SCARAB]) npcIds.add(id);
 }
 
-module.exports = function registerScabarasPuzzle(api) {
+module.exports = Object.assign(registerScabarasPuzzle, {
+  BUTTON_OFFSET, CHAMBERS, CHAMBER_FLOOR, GRAPHIC, LIGHT_ACTIVE, LIGHT_OFFSETS, LIGHT_PLATE, MATCH_DOWN_BASE, MATCH_OFFSETS, MATCH_UP_BASE,
+  MEMORY_OFFSETS, MEMORY_PLATE, MEMORY_YELLOW, MIDDLE_Y, PASSAGE, PASSAGE_SIDES, PLATFORM, PLATFORM_SIDES, PRESSURE_BUTTON, ROCK_TICKS,
+  SEQUENCE_LENGTH, SUM_OFFSETS, SUM_PLATE_BASE, SUM_TABLET,
+});
+
+function registerScabarasPuzzle(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("SCABARAS_PUZZLE", ScabarasPuzzleRoom);
@@ -972,7 +978,7 @@ module.exports = function registerScabarasPuzzle(api) {
   api.onNpcBeforeDeath(scarabKilled);
   Raid.onRaidArea("canAttack", canHitObelisk);
   registerScarabCombat(api);
-};
+}
 
 /** The puzzle room's scarabs spit from range. */
 function registerScarabCombat(api) {

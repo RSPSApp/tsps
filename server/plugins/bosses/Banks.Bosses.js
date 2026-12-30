@@ -21,6 +21,8 @@ module.exports = Object.freeze({
   GREAT_CONCH: [3182, 2418, 0],
   HOSIDIUS: [1749, 3599, 0],
   HOSIDIUS_KITCHEN: [1676, 3616, 0],
+  /** The camel by the raid's own way in, under Necropolis. */
+  JALTEVAS_PYRAMID: [3354, 9119, 0],
   KELDAGRIM: [2837, 10207, 0],
   FARMING_GUILD: [1253, 3741, 0],
   KOUREND_CASTLE: [1612, 3681, 2],

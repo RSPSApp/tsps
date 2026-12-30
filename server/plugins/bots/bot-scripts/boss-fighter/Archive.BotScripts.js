@@ -3,7 +3,6 @@
 // The Fractured Archive (`boss.archive`): a party made at the Grouping Board, the Archive Guardian, a boss behind a door of each section of
 // the Nexus, Ocellus and the chest in his vault (archive/). Whoever dies watches until the others have won the room.
 
-const Chest = require("./raid/Chest.BotScripts");
 const Cues = require("./Cues.BotScripts");
 const Party = require("./raid/Party.BotScripts");
 const Shop = require("./raid/Shop.BotScripts");
@@ -15,7 +14,7 @@ const ROOMS = Object.freeze({
   dreadnoth: require("./archive/Dreadnoth.BotScripts"), xarth: require("./archive/Xarth.BotScripts"),
   ocellus: require("./archive/Ocellus.BotScripts"),
 });
-const { PASS_TICKS, SIGHT, answer, plain } = Party;
+const { SIGHT, answer, follow, plain } = Party;
 /** How long the one that goes first waits for the last of the party. */
 const LAST_TICKS = 100;
 const CHAT_LINES = 60;
@@ -23,22 +22,6 @@ const GATHER_TILES = 5;
 
 /** From the board into the Archive with the whole party. */
 const goIn = (ctx, boss, fight, lookAfter) => Party.goIn(ctx, boss, { party: boss.archive.party, says: boss.archive.yes }, fight, lookAfter);
-
-/** Clicks what leads on: the nearest thing or person of these, wherever it shows. */
-function follow({ read, write }, visit, fight, { npc, locs, loc, option, options = [option] }, tick) {
-  const me = read.getPlayer();
-  if (npc) {
-    const who = read.getNearbyNpcs({ radius: SIGHT }).filter(({ id }) => [npc].flat().includes(id)).sort((a, b) => Stage.gap(a, me) - Stage.gap(b, me))[0];
-    const says = who && options.find((name) => who.options.includes(name));
-    if (says && fight.clickDue(visit, "pass", tick, PASS_TICKS)) write.interactNpc(who.index, says);
-    return !!who;
-  }
-  const way = read.getNearbyLocs({ radius: SIGHT }).filter(({ id, name }) => (locs ? locs.includes(id) : name === loc)).sort((a, b) => Stage.gap(a, me) - Stage.gap(b, me))[0];
-  // One the raid put there itself shows no options before it is clicked.
-  const says = way && (way.options?.length ? options.find((name) => way.options.includes(name)) : options[0]);
-  if (says && fight.clickDue(visit, "pass", tick, PASS_TICKS)) write.interactLoc(way.x, way.y, way.id, says);
-  return !!way;
-}
 
 /** Whether a room the script was started in had been won before that: the last win told of is this one's, and its way on is there. */
 function wasWon(sdk, { won }, { title, on }) {
@@ -50,34 +33,9 @@ function wasWon(sdk, { won }, { title, on }) {
 
 /** In the vault: what the player won, all of it to the bank, then the Rift out. The raid counts once nothing is left in the chest. */
 function collect(ctx, boss, fight, room, tick) {
-  const { sdk, state, log } = ctx;
-  const { read, write } = sdk.client;
-  const { visit } = state;
-  if (visit.killedAt === -Infinity) visit.killedAt = tick;
-  if (answer(sdk.client, boss.archive.yes)) return;
-  // The chests are out of sight from where a party arrives.
-  visit.within ||= Stage.gap(read.getPlayer(), room.landing) <= GATHER_TILES;
-  if (!visit.within) {
-    write.walk(room.landing.x, room.landing.y);
-    return;
-  }
-  if (read.isInterfaceOpen(room.loot.interface)) {
-    Chest.empty(sdk, room.loot, visit, tick, fight, "the Archive's");
-    return;
-  }
-  visit.emptied ||= Chest.saysEmpty(sdk, room.loot, visit.killedAt);
-  if (!visit.emptied) {
-    const special = Cues.told(sdk, CHAT_LINES).some((line) => line.tick >= visit.killedAt && plain(line.text).startsWith(room.special.says));
-    const chest = special ? room.special.npcs : room.chests[read.getVarbit(boss.archive.mySlot) - 1];
-    follow(sdk.client, visit, fight, { npc: chest, options: room.options }, tick);
-    return;
-  }
-  if (!visit.leaving) {
-    state.kills += 1;
-    log(`Kill ${state.kills}: ${boss.name}`);
-  }
-  visit.leaving ??= ctx.params.kills > 0 && state.kills >= ctx.params.kills ? fight.DONE : fight.KILLED;
-  follow(sdk.client, visit, fight, room.on, tick);
+  const { read } = ctx.sdk.client;
+  const special = () => Cues.told(ctx.sdk, CHAT_LINES).some((line) => line.tick >= ctx.state.visit.killedAt && plain(line.text).startsWith(room.special.says));
+  Party.collect(ctx, boss, fight, room, tick, () => ({ npc: special() ? room.special.npcs : room.chests[read.getVarbit(boss.archive.mySlot) - 1], options: room.options }), boss.archive.yes, "the Archive's");
 }
 
 /** One tick inside the Archive. */

@@ -1974,7 +1974,20 @@
       "covers": [
         "Raids/Tombs of Amascut"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/tombs-of-amascut-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-tombs.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan cleared all four paths and the Wardens on the worktree server in 24 minutes without a death, emptied their chests, packed again, entered a second raid by themselves and cleared its first path."
+      },
+      "notes": "Parties without invocations (raid level 0) only."
     },
     {
       "id": "the-fractured-archive",

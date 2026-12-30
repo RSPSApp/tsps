@@ -1446,7 +1446,9 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.KEPHRI, N.KEPHRI_2, N.KEPHRI_3, N.AGILE_SCARAB, N.SCARAB_SWARM_6, N.SOLDIER_SCARAB, N.SPITTING_SCARAB, N.ARCANE_SCARAB]) npcIds.add(id);
 }
 
-module.exports = function registerKephri(api) {
+module.exports = Object.assign(registerKephri, { FLIGHT, DUNG, EGG_FUSE });
+
+function registerKephri(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("SCABARAS_BOSS", KephriRoom);
@@ -1456,7 +1458,7 @@ module.exports = function registerKephri(api) {
   api.onPlayerHitModify(bodyguardHit);
   api.onNpcBeforeDeath(kephriDowned);
   registerScarabCombat(api);
-};
+}
 
 function registerScarabCombat(api) {
   const { CombatMethod, CombatType, Animation, NpcIdentifiers } = api.core;

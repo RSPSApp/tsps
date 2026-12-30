@@ -4,6 +4,8 @@
 // join, and then through the door, whoever leads first.
 
 const Cues = require("../Cues.BotScripts");
+const Chest = require("./Chest.BotScripts");
+const { gap } = require("./Stage.BotScripts");
 
 const SIGHT = 32;
 const CHAT_LINES = 60;
@@ -16,6 +18,8 @@ const APPLIED_TICKS = 40;
 /** Whoever should make the party and has not done so for this long is passed over: not everyone by the board is there for a raid. */
 const PATIENCE_TICKS = 20;
 const PASS_TICKS = 5;
+/** So near the middle of the last room everything in it shows. */
+const GATHER_TILES = 5;
 
 const plain = (text) => String(text).replace(/<[^>]*>/g, "").replaceAll("\u00a0", " ").trim();
 
@@ -72,7 +76,8 @@ function make({ sdk, params }, party, memory) {
     const whole = names.length >= size;
     // Whoever leads is named first: also in a party that was there before.
     if (party.mode && names[0] === plain(me.name)) memory.leads = true;
-    if (!memory.leads) return whole && rightMode(sdk.client, party);
+    if (!memory.leads && party.mode?.tag) return whole && rightMode(sdk.client, party);
+    if (!memory.leads && !party.mode) return whole;
     const asked = party.mode && read.getDialog()?.options?.map(plain).indexOf(party.mode.says);
     if (asked >= 0) {
       write.clickDialog(asked);
@@ -83,6 +88,8 @@ function make({ sdk, params }, party, memory) {
       if (read.isInterfaceOpen(party.list.interface)) press(sdk.client, party.list.buttons, party.list.make);
       return false;
     }
+    // Whoever leads can still change it, and where only this screen tells the others, they keep it open.
+    if (!memory.leads) return whole && rightMode(sdk.client, party);
     if (!due()) return false;
     if (!rightMode(sdk.client, party)) {
       press(sdk.client, party.details.buttons, party.mode.choose);
@@ -135,13 +142,14 @@ function make({ sdk, params }, party, memory) {
   return false;
 }
 
-/** Whether the others may follow whoever leads in: null until their own party's raid has begun, false when what the game said of that is another mode. Of raids of other parties, or before this one, the chat may still tell. */
+/** Whether the others may follow whoever leads in: null until their own party's raid has begun, false when what the game said of that is another mode. Of raids of other parties, or before this one, the chat may still tell. Where the game does not say which mode, their party's own screen does. */
 function mayFollow(sdk, party, since) {
   const { mode } = party;
   if (sdk.client.read.getVarbit(party.state) !== party.inside) return null;
   const begins = `${namesOf(sdk.client, party)[0]} ${mode.begins}`;
   const begun = Cues.told(sdk, CHAT_LINES).findLast(({ text, tick }) => tick >= since && plain(text).startsWith(begins));
-  return begun ? plain(begun.text).includes(mode.tag) : null;
+  if (!begun) return null;
+  return mode.tag ? plain(begun.text).includes(mode.tag) : rightMode(sdk.client, party);
 }
 
 /** From the board into the raid with the whole party; `says`: what it answers at the door. "stop" when it did not come to that. */
@@ -160,7 +168,7 @@ async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
     }
     if (whole === null && make(ctx, party, memory)) {
       whole = tick;
-      await actions.closeInterface();
+      if (memory.leads || !party.mode || party.mode.tag) await actions.closeInterface();
     }
     // The raid before this one was begun before it went in there.
     const follows = whole === null || memory.leads || !party.mode || mayFollow(sdk, party, (state.wentIn ?? -Infinity) + 1);
@@ -168,6 +176,7 @@ async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
       log(`The party has gone into ${boss.name} in another mode than the one it plays`);
       return "stop";
     }
+    if (whole !== null && follows && read.isInterfaceOpen(party.details.interface)) await actions.closeInterface();
     if (whole !== null && follows && !answer(sdk.client, says) && (tick - whole) % PASS_TICKS === 0) {
       const door = read.getNearbyLocs({ radius: SIGHT }).find(({ id }) => id === party.door.id);
       if (door) write.interactLoc(door.x, door.y, door.id, "Enter");
@@ -179,4 +188,50 @@ async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
   return "stop";
 }
 
-module.exports = { PASS_TICKS, SIGHT, answer, goIn, namesOf, plain };
+/** Clicks what leads on: the nearest thing or person of these, wherever it shows, or the thing on the tile `at`. */
+function follow({ read, write }, visit, fight, { npc, locs, loc, at = null, option, options = [option] }, tick) {
+  const me = read.getPlayer();
+  if (npc) {
+    const who = read.getNearbyNpcs({ radius: SIGHT }).filter(({ id }) => [npc].flat().includes(id)).sort((a, b) => gap(a, me) - gap(b, me))[0];
+    const says = who && options.find((name) => who.options.includes(name));
+    if (says && fight.clickDue(visit, "pass", tick, PASS_TICKS)) write.interactNpc(who.index, says);
+    return !!who;
+  }
+  const way = read.getNearbyLocs({ radius: SIGHT }).filter(({ id, name, x, y }) => (locs ? locs.includes(id) : name === loc) && (!at || (x === at.x && y === at.y))).sort((a, b) => gap(a, me) - gap(b, me))[0];
+  // One the raid put there itself shows no options before it is clicked.
+  const says = way && (way.options?.length ? options.find((name) => way.options.includes(name)) : options[0]);
+  if (says && fight.clickDue(visit, "pass", tick, PASS_TICKS)) write.interactLoc(way.x, way.y, way.id, says);
+  return !!way;
+}
+
+/** In the last room: what the player won (`chest()`: the way into it, null once it holds nothing), all of it to the bank, then the way out. The raid counts once nothing is left; `whose` names it. */
+function collect({ sdk, state, params, log }, boss, fight, { landing, loot, on }, tick, chest, says, whose) {
+  const { read, write } = sdk.client;
+  const { visit } = state;
+  if (visit.killedAt === -Infinity) visit.killedAt = tick;
+  if (answer(sdk.client, says)) return;
+  // The chests are out of sight from where a party arrives.
+  visit.within ||= gap(read.getPlayer(), landing) <= GATHER_TILES;
+  if (!visit.within) {
+    write.walk(landing.x, landing.y);
+    return;
+  }
+  if (read.isInterfaceOpen(loot.interface)) {
+    Chest.empty(sdk, loot, visit, tick, fight, whose);
+    return;
+  }
+  visit.emptied ||= Chest.saysEmpty(sdk, loot, visit.killedAt);
+  const way = visit.emptied ? null : chest();
+  if (way) {
+    follow(sdk.client, visit, fight, way, tick);
+    return;
+  }
+  if (!visit.leaving) {
+    state.kills += 1;
+    log(`Kill ${state.kills}: ${boss.name}`);
+  }
+  visit.leaving ??= params.kills > 0 && state.kills >= params.kills ? fight.DONE : fight.KILLED;
+  follow(sdk.client, visit, fight, on, tick);
+}
+
+module.exports = { PASS_TICKS, SIGHT, answer, collect, follow, goIn, namesOf, plain };

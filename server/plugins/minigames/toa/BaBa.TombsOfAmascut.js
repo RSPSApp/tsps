@@ -1346,7 +1346,9 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.BA_BA, N.BABOON]) npcIds.add(id);
 }
 
-module.exports = function registerBaBa(api) {
+module.exports = Object.assign(registerBaBa, { BOULDER_STARTS, BOULDER_SIZE, GRAPHIC, ANIMATION, ROCK_LANDS, SARCOPHAGUS });
+
+function registerBaBa(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("APMEKEN_BOSS", BaBaRoom);
@@ -1354,7 +1356,7 @@ module.exports = function registerBaBa(api) {
   api.onNpcHitModify(boulderStruck);
   api.onCombatHitRoll(certainHits);
   registerBaBaCombat(api);
-};
+}
 
 function registerBaBaCombat(api) {
   const { CombatMethod, CombatType, NpcIdentifiers } = api.core;

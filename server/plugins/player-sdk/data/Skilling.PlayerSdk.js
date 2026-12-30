@@ -131,7 +131,11 @@ class QueriesDataSkilling {
    * begins it (`start`) and leads `on`: the Guardian's `battery` to take its beam, its `mushroom`s and `vine`s; the `doors` of the `nexus`; Ezekiel's flying `sword`s, his `star` and the `pen` of his end with the
    * `rows` each light strikes; the Dreadnoth's `volley`, `jump` and `burning` floor; Xarth's `corpse`s, `heaps`, `shower` and `blast`; and Ocellus': the `crack`s to stand on before what is in them `flows` back,
    * what he then `spends`, the `portals` that fire while the `blade` is struck and the way `out`, his `slash`, `wave` and `cog` (prayers down between its turns), the `vine` that holds a raider, the `flares`,
-   * the `slam` to be beside him for, the `crossings` over the stones when a quarter `falls`, and at the `last` which head icon `deflects` which style and the `orb` each has to fetch. `vault`: the `chests`, by the player's number, and the `loot` window of an open one.
+   * the `slam` to be beside him for, the `crossings` over the stones when a quarter `falls`, and at the `last` which head icon `deflects` which style and the `orb` each has to fetch. `vault`: the `chests`, by the player's number.
+   * `tombs`: a raid of paths off a hub (the Tombs of Amascut). `party`, `slots`, `yes` and `won` as of the archive, with the slot value of a raider who is `dead` or `elsewhere` and what the game says as a room
+   * `began` or is `lost`. `rooms`: the `nexus` with its `doors` in the order they are taken; the puzzles: Crondis' `container`, `waterfall`, `lanes`, `palm`, `spears` and `acid`; Scabaras' `chambers` with the plates of
+   * `lights`, `sums` and `memory`, the `obelisks`, the `crossings` between its `sides` and the boards to `match`; Apmeken's `crates`, `vents`, `supports`, the `hazards` (what the one with Sight is `shown` and `says`) and
+   * its `baboons` with the style each is `weak` to; Het's `walls`, `mirrors`, `beam` and `shield`; then each path's boss by its forms, lights and blows, the Wardens and the chests of the `rewards`.
    * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
    * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
    * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.

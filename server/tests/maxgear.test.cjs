@@ -129,7 +129,7 @@ test('gear the player has not trained for is refused and stays in their inventor
   const { EquipPacketListener } = require('../dist/net/packet/impl/EquipPacketListener');
   const { Inventory } = require('../dist/game/model/container/impl/Inventory');
   const player = fakePlayer();
-  const levels = new Map([[core.Skill.RANGED, 74], [core.Skill.DEFENCE, 79]]);
+  const levels = new Map([[core.Skill.RANGED, 84], [core.Skill.DEFENCE, 79]]);
   let combatLevel = 126;
   player.getSkillManager = () => ({
     getMaxLevel: (skill) => levels.get(skill) ?? 99,
@@ -139,7 +139,7 @@ test('gear the player has not trained for is refused and stays in their inventor
 
   player.inventory[0] = new Item(I.TWISTED_BOW, 1);
   EquipPacketListener.equip(player, I.TWISTED_BOW, 0, Inventory.INTERFACE_ID);
-  assert.equal(player.messages.at(-1), 'You are not a high enough level to use this item.<br>You need to have a Ranged level of 75.');
+  assert.equal(player.messages.at(-1), 'You are not a high enough level to use this item.<br>You need to have a Ranged level of 85.');
   assert.equal(player.worn[Equipment.WEAPON_SLOT], null, 'not wielded');
   assert.equal(player.inventory[0].getId(), I.TWISTED_BOW, 'still in the inventory');
 

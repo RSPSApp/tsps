@@ -162,9 +162,17 @@ module.exports = function registerTheFeudQuest(api) {
     return !!player.getAttribute(TEA_SELLER_HEARD_ATTRIBUTE);
   }
 
-  function cassimAliHeard({ player, npcId, text }) {
-    if (npcId === CASSIM_NPC_ID && text === CASSIM_GREETING) player.setAttribute(CASSIM_HEARD_ATTRIBUTE, 1);
-    else if (npcId === ALI_TEA_SELLER_NPC_ID && text === TEA_SELLER_GREETING) player.setAttribute(TEA_SELLER_HEARD_ATTRIBUTE, 1);
+  // The line event fires while the chain is built, with the player's opening
+  // "Hello." still on screen: setting the marker there would skip the first
+  // conversation for a player who saved at that point. `before` runs only when
+  // the chain reaches the greeting itself, so an interrupted talk keeps its
+  // first-talk flag unset.
+  function cassimAliHeard(event) {
+    if (event.npcId === CASSIM_NPC_ID && event.text === CASSIM_GREETING) {
+      event.before = () => event.player.setAttribute(CASSIM_HEARD_ATTRIBUTE, 1);
+    } else if (event.npcId === ALI_TEA_SELLER_NPC_ID && event.text === TEA_SELLER_GREETING) {
+      event.before = () => event.player.setAttribute(TEA_SELLER_HEARD_ATTRIBUTE, 1);
+    }
   }
 
   for (const { attribute } of Object.values(FIELDS)) api.persistAttribute(attribute, 0);

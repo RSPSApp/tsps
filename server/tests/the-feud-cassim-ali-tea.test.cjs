@@ -47,6 +47,22 @@ test("Ali the Tea Seller plays his subsequent talk after the first", async (t) =
   assert.ok(!second.some((line) => line.startsWith("Ali the Tea Seller: Hello.")), JSON.stringify(second));
 });
 
+test("interrupting Ali before his greeting keeps the first talk", async (t) => {
+  const f = h.actor(t, { at: ALI_SPOT, stage: 0 });
+  const npc = h.spawn(f, ALI, ALI_TILE);
+  await h.talk(f, npc);
+  h.ticks(f, 3);
+  // The player's "Hello." is on screen; Ali has not spoken yet, so a save here
+  // must not mark the first conversation as heard.
+  assert.equal(f.player.getAttribute("the-feud:ali-tea-seller-heard") ?? 0, 0);
+  // Continuing to Ali's greeting marks it, and the talk then plays to its menu.
+  await h.continueLine(f);
+  assert.equal(f.player.getAttribute("the-feud:ali-tea-seller-heard"), 1);
+  assert.ok(h.shown(f)?.text?.includes("Welcome! I'm Ali"), JSON.stringify(h.shown(f)));
+  const lines = await h.converse(f, async () => {});
+  assert.ok(lines.some((line) => line.includes("MENU")), JSON.stringify(lines));
+});
+
 test("Cassim's tea topic waits until Ali has been spoken to", async (t) => {
   const f = h.actor(t, { at: CASSIM_SPOT, stage: 0 });
   const before = await talk(f, CASSIM, CASSIM_TILE, ["I'd best be off."]);

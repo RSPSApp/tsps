@@ -6,6 +6,7 @@
  *
  * It closes its own chatbox alone. Another feature's box, menu or window stays, and works as its own.
  */
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { taken } = require("../../world/Landing");
 
 /** Where every chatbox is mounted, a make menu (group 270) included. */
@@ -43,6 +44,9 @@ function mounted(player, talk) {
 function over(player, talk) {
   const sender = player.getPacketSender();
   return gone(player) || player.getTeleportSerial() !== talk.serial
+    || player.getInterfaceOpens() !== talk.interfaceOpens
+    // A forced walk can move one tile per tick without a ForceMovement. The tree's own scene also blocks movement.
+    || ObstacleRunner.isBusy(player)
     || (sender.getChatboxGroupId() >= 0 && (sender.getChatboxOwner() !== talk.owner || !mounted(player, talk)))
     || covered(player);
 }
@@ -125,7 +129,7 @@ function checkPick(event) {
 function createTalks(api) {
   const { ActionDialogue, DialogueChainBuilder, MultiChatboxPrompt, Task, TaskManager } = api.core;
   function begin(player, owner) {
-    const talk = { owner, prompts: MultiChatboxPrompt, serial: player.getTeleportSerial() };
+    const talk = { owner, prompts: MultiChatboxPrompt, serial: player.getTeleportSerial(), interfaceOpens: player.getInterfaceOpens() };
     talks.set(player, talk);
     return talk;
   }

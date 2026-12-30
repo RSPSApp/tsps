@@ -222,6 +222,41 @@ for (const [name, ours] of Object.entries(OURS)) {
 }
 
 const delivery = OURS["Gianne jnr.'s line before the delivery"];
+
+for (const [name, ours, expected] of [["Gianne", delivery, 217], ["Slayer lamp", OURS["a lamp's question"], 219]]) {
+  test(`${name}: a main interface opened and cleared between ticks retires the answer`, () => each(async (t) => {
+    const f = await opened(t, { ...ours, open: async (actor) => {
+      actor.player.setPlayerBot(true);
+      await ours.open(actor);
+    } });
+    const { player } = f;
+    assert.equal(player.isUnwatchedBot(), true);
+    assert.equal(f.group, expected);
+    const opens = player.getInterfaceOpens();
+    player.getPacketSender().sendInterface(429);
+    assert.ok(player.getInterfaceOpens() > opens);
+    player.setInterfaceId(-1);
+    h.tick(f);
+    await goOn(f, expected);
+    assert.equal(saved(f), f.before);
+    nothingLeft(f, name);
+  }));
+
+  test(`${name}: a movement-only obstacle retires the answer`, () => each(async (t) => {
+    const ObstacleRunner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+    const f = await opened(t, ours), { player } = f;
+    assert.equal(f.group, expected);
+    const [px, py] = x.where(f);
+    ObstacleRunner.run({ player }, [{ walk: [[px + 1, py], [px + 2, py], [px + 3, py]] }]);
+    h.tick(f);
+    assert.notEqual(x.where(f)[0], px);
+    assert.equal(ObstacleRunner.isBusy(player), true);
+    await goOn(f, expected);
+    assert.equal(saved(f), f.before);
+    nothingLeft(f, name);
+  }));
+}
+
 for (const reply of [{ type: "dialogue_amount", amount: 7 }, { type: "dialogue_input", value: "test" }]) {
   test(`Gianne: a held or instant ${reply.type} answer leaves no stale Continue`, async () => {
     for (const wait of [0, 2]) await each(async (t) => {

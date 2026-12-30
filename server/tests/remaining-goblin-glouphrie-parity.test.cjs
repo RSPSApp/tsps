@@ -338,6 +338,7 @@ function player(overrides = {}) {
     getUsername: () => 'Parity', getDisplayName: () => 'Parity',
     isDyingReturn: () => false,
     getTeleportSerial: () => 0,
+    getInterfaceOpens: () => log.filter(([name]) => name === 'sendInterface').length,
     getForceMovement: () => null,
     getInterfaceId: () => log.findLast(([name]) => name === 'sendInterface')?.[1] ?? -1,
     isPlayer: () => true,

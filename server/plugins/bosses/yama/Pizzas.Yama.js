@@ -2,7 +2,8 @@
  * Showing pizzas to Yama on his throne (Wiki: Transcript:Yama). He eats half of a full one, on
  * "Yes." or, by the contract, on "No."; a refusal is remembered, and only then does a burnt
  * pizza get taken and incinerated. Halves are scorned. The handover is bound to the pizza that
- * was offered. The 100-noted-pizzas fight offer and the after-showing variants are not wired.
+ * was offered. 100 noted pineapple pizzas buy the fight outright instead. The walking-away /
+ * teleporting after-showing variants are not wired.
  */
 const { startTranscript, loadTranscripts } = require("../../quests/QuestRuntime");
 const Common = require("./Common.Yama");
@@ -23,6 +24,13 @@ const VARIANTS = new Map([
 const HALF_PIZZAS = new Set([2291, 2295, 2299, 2303]);
 const HALVES = new Map([[2289, 2291], [2293, 2295], [2297, 2299], [2301, 2303]]);
 const BURNT_PIZZA = 2305;
+/** 100 noted pineapple pizzas offered at once buy the fight outright (Wiki: Transcript:Yama). */
+const NOTED_PINEAPPLE = 2302;
+const NOTED_OFFER = 100;
+const NOTED_VARIANT = "using-items-on-yama-100-noted-pineapple-pizzas";
+const BURN_MESSAGE = "The Pineapple pizza burns up and Yama breathes a contented sigh...";
+/** Players who have offered the noted stack in their current talk. */
+const notedOffers = new WeakSet();
 /** The menu options a variant words as "same as above": they are the plain pizza's. */
 const BORROWED = new Map([
   ["using-items-on-yama-meat-pizza", ["Yes.", "No."]],
@@ -72,6 +80,16 @@ function attachPizzas(api) {
     const npc = event.target ?? event.npc ?? null;
     const npcId = npc?.getContentId?.(player) ?? event.npcId ?? npc?.getId?.();
     if (!player || event.handled || !isSeatedYama(npcId) || !Domain.sessionOf(player)) return;
+    if (itemId === NOTED_PINEAPPLE) {
+      // The whole stack is the offer: fewer than 100 noted pizzas buy nothing.
+      if (player.getInventory().getAmount(NOTED_PINEAPPLE) < NOTED_OFFER) return;
+      const item = player.getInventory().getItems()[slot];
+      if (item?.getId() !== NOTED_PINEAPPLE) return;
+      notedOffers.add(player);
+      event.handled = startTranscript(api, player, npcId, "Yama", NOTED_VARIANT, null, npc) !== false;
+      if (!event.handled) notedOffers.delete(player);
+      return;
+    }
     const variant = VARIANTS.get(itemId) ?? (HALF_PIZZAS.has(itemId) ? "using-items-on-yama-any-half-pizza" : null);
     if (!variant) return;
     const item = player.getInventory().getItems()[slot];
@@ -93,6 +111,22 @@ function attachPizzas(api) {
   });
   api.onCustomEvent("npc-dialogue:action", (event) => {
     if (!event?.player || !isSeatedYama(event.npcId)) return;
+    if (event.kind === "message" && event.text === BURN_MESSAGE) {
+      // Accepted: the stack burns and the fight begins a tick later, contract or none.
+      if (!notedOffers.delete(event.player)) return;
+      const { player } = event;
+      const session = Domain.sessionOf(player);
+      const inventory = player.getInventory();
+      if (!session || session.fight || inventory.getAmount(NOTED_PINEAPPLE) < NOTED_OFFER) {
+        event.handled = true;
+        event.end = true;
+        breakOff(player);
+        return;
+      }
+      inventory.deleteNumber(NOTED_PINEAPPLE, NOTED_OFFER);
+      Common.later(1, () => require("./Fight.Yama").challenge(session));
+      return;
+    }
     const eats = event.text === EATS_ACTION;
     if (!eats && !(event.kind === "message" && event.text === INCINERATES_MESSAGE)) return;
     const { player } = event;

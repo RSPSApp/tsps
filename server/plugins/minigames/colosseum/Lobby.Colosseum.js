@@ -199,9 +199,9 @@ module.exports = function registerColosseumLobby(api) {
   api.onCustomEvent("bank:booth-closed", refuseItems);
   api.onNpcDialogueVariant(minimusVariant);
   api.onNpcDialogueVariant(harminiaVariant);
-  api.onCustomEvent("npc-dialogue:line", harminiaGreeted);
   api.onNpcDialogueCondition?.(harminiaRankCondition);
   api.onCustomEvent("npc-dialogue:line", fillRank);
+  api.onCustomEvent("npc-dialogue:line", harminiaGreeted);
   api.onCustomEvent("colosseum:has-rank", answerHasRank);
   api.onPlayerLogin(syncIntroOnLogin);
   api.onPlayerLogin(syncGloryOnLogin);

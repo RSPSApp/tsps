@@ -108,7 +108,16 @@ class Fight {
       // stun message tick, facing player= on 706 and 1254), unless a tile-facing special owns it.
       if (this.special !== "lightning" && this.boss?.isRegistered?.()) this.facePlayer();
     }
-    if (crossing || this.lethalDamageDue()) return;
+    // What is due is cut as it lands (a front hit on the stunned boss to 10), so it may neither enrage nor kill:
+    // land() then attacks after all.
+    if (crossing || this.lethalDamageDue()) {
+      this.heldAttack = this.tick;
+      landings.set(this.player, this);
+      return;
+    }
+    this.attack();
+  }
+  attack() {
     if (this.special || this.tick < this.nextAttack) return;
     // A bite is a chance at each attack opportunity while the player stands on a bite tile, not a
     // cadence: 34 of 354 pool-adjacent attacks across eleven named captures (nine public plus two ordinary-world) (normal 26/309, quest
@@ -210,6 +219,7 @@ class Fight {
     // The enrage comes on the tick of the hit that starts it (302 of 311: rsprox 100, 550, 555, 1750, 1751, 1754,
     // 3285 and rsprox 243; a tick later in the other nine), but on the next after a wound hit (rsprox 243: 1257, 1258).
     if (this.alive() && this.enrageDue() && this.woundCrossedAt !== this.tick) this.enterEnrage();
+    if (this.heldAttack === this.tick && this.alive() && !this.enraged && !this.enrageDue()) this.attack();
     this.player.getCombat().getHitQueue().landDueNow(Common.core.World.getProcessCycle());
   }
   roar(quakes = true) {

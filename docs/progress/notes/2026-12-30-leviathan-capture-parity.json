@@ -81,6 +81,54 @@
               "Normal and awakened presentation, tornado restoration and awakened enrage timing; event modifiers excluded from balance evidence."
             ],
             "excerptRef": "https://rsprox.net/download/3285"
+          },
+          {
+            "id": "550",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-11",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Bite timing, the arena floor the rocks use, rocks landing and their hits (t2312, t7577), and enrage on the hit's tick; modified damage excluded."
+            ],
+            "excerptRef": "https://rsprox.net/download/550"
+          },
+          {
+            "id": "555",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-12",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Bite timing, falling and shattering rocks with their hit and message (t6432-6433, t7005, t9849, t10488, t12576), and enrage on the hit's tick; modified damage excluded."
+            ],
+            "excerptRef": "https://rsprox.net/download/555"
+          },
+          {
+            "id": "1750",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-02",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Bite timing, the shove from under a staying rock (t3232), the second enrage rock fall (t1226) and enrage on the hit's tick; modified damage excluded."
+            ],
+            "excerptRef": "https://rsprox.net/download/1750"
+          },
+          {
+            "id": "1754",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-02",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Bite timing, rocks landing and a shattering rock's hit (t3340), and enrage on the hit's tick; modified damage excluded."
+            ],
+            "excerptRef": "https://rsprox.net/download/1754"
           }
         ],
         "notes": "Public captures support the geometry, timing and presentation listed. Three main-game recordings of revision 243, not public, support both specials, wound hits and normal stuns: 463 of 463 lightning pulses, 5,562 of 5,562 tiles in 18 smoke blasts for cover, 40 of 40 shots at the stunned boss and 11 of 11 uncapped smoke hits from 51 to 60.",

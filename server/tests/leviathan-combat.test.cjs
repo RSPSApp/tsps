@@ -671,3 +671,21 @@ test('a ranged hit on the wound rolls from 65% of its maximum, and keeps a bolt 
   assert.ok(dealt.filter(damage => damage === 26).length < 60, 'low rolls are not raised to the minimum');
   assert.equal(land(70), 70);
 });
+
+for (const awakened of [false, true]) test(`a front hit cut short of the enrage does not cost the ${awakened ? 'awakened' : 'normal'} boss its attack as it wakes`, t => {
+  const h = H.harness(t, awakened, 99, { productionTasks: true });
+  t.mock.method(h.Common, 'biteCheck', () => false);
+  h.move([2089, 6371]);
+  const boss = h.fight.boss, above = h.fight.enrageHitpoints() + 15;
+  boss.setHitpoints(above);
+  h.fight.stunnedUntil = h.fight.tick + 1;
+  const method = new (class extends h.core.CombatMethod { type() { return h.core.CombatType.RANGED; } })();
+  h.core.CombatFactory.addPendingHit(new h.core.PendingHit(h.p, boss, method,
+    { delay: 0, damage: 20, rollAccuracy: false, experience: false, handleAfterHitEffects: false }));
+  const launches = [];
+  t.mock.method(h.fight, 'orb', (...args) => launches.push(args));
+  h.step();
+  assert.equal(boss.getHitpoints(), above - 10);
+  assert.equal(h.fight.enraged, false);
+  assert.equal(launches.length, 1, 'the first orb leaves on the wake tick');
+});

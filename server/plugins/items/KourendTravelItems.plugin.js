@@ -29,7 +29,7 @@
  * - Ours: the Book of the Dead's no-charge line names that book; it always reads in full, with Tread
  *   Carefully, which the memoirs leave out (no capture reads fully attached memoirs).
  */
-const { openBook, registerQuestWidgets } = require("../quests/QuestRuntime");
+const { openBook, registerQuestWidgets, startTranscript } = require("../quests/QuestRuntime");
 const BankCharges = require("./BankCharges");
 const BOOK = require("./data/kharedsts-memoirs-pages.json");
 const MEMOIRS_ID = 21760;
@@ -116,6 +116,34 @@ function memoirPageUnlocked(player, page) {
 
 function unlockedCities(player) {
   return MEMOIRS_PAGES.filter((page) => memoirPageUnlocked(player, page));
+}
+
+/**
+ * Showing the memoirs to the people their entries name (Wiki transcripts): each
+ * reacts to their own entry once its page is added to the book. The grave
+ * digger's entry also heads the Book of the Dead, so that book counts there.
+ */
+const MEMOIR_SHOW = new Map([
+  [8515, { page: "Alyssa", variant: "using-kharedst-s-memoirs-on-her", pageKey: "arceuus", books: [MEMOIRS_ID] }],
+  [8500, { page: "Old dwarf", variant: "using-items-on-him-kharedst-s-memoirs-with-jewellery-of-jubilation-included", pageKey: "lovakengj", books: [MEMOIRS_ID] }],
+  [8189, { page: "Grave digger", variant: "using-kharedst-s-memoirs-or-book-of-the-dead-with-history-and-hearsay-included-on-him", pageKey: "shayzien", books: [MEMOIRS_ID, BOOK_OF_THE_DEAD_ID] }],
+  [6920, { page: "Farmer Gricoller", variant: "using-items-on-him-kharedst-s-memoirs-with-lunch-by-the-lancalliums-included", pageKey: "hosidius", books: [MEMOIRS_ID] }],
+]);
+
+function memoirShow(event) {
+  const { player, itemId } = event;
+  const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+  const show = MEMOIR_SHOW.get(npcId);
+  if (!player || event.handled || !show || !show.books.includes(itemId)) return;
+  const page = MEMOIRS_PAGES.find((entry) => entry.key === show.pageKey);
+  if (!page || !memoirPageUnlocked(player, page)) return;
+  event.handled = startTranscript(api, player, npcId, show.page, show.variant, null, event.target ?? event.npc ?? null) !== false;
+}
+
+/** Alyssa's branch: she only talks once every missing page is in the book. */
+function memoirCondition({ player, text }) {
+  if (!player || text !== "If the player has not added all six missing pages of the memoir:") return null;
+  return unlockedCities(player).length < MEMOIRS_PAGES.length;
 }
 
 function memoirsItem(event) {
@@ -674,6 +702,8 @@ module.exports = {
     api.persistAttribute(HONOUR_UNLOCKED_ATTRIBUTE, false);
     api.onItemAction(onItemAction);
     api.onItemOnItem(addPage, { noted: false });
+    api.onItemOnNpc(memoirShow);
+    api.onNpcDialogueCondition?.(memoirCondition);
     api.onItemOnItem(chargeTalisman, { noted: false });
     api.onItemOnItem(useTabletOnTalisman, { noted: false });
     api.onPlayerLogin(syncPages);

@@ -1947,6 +1947,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     whenIdle(player, () => restoreInterrogationControls(player));
   }
 
+  /** The Civitas Emissaries' post-quest talks about the Augur, once the quest is complete. */
+  function selectEmissaryVariant({ player, pages }) {
+    if (!quest.isComplete(player)) return null;
+    const page = pages?.find((entry) => ["Emissary Acolyte", "Emissary Chosen", "Emissary Ascended"].includes(entry.page)
+      && entry.variants?.includes("after-completing-the-final-dawn"));
+    return page ? { page: page.page, variant: "after-completing-the-final-dawn" } : null;
+  }
+
   function talkVibia(event) {
     const npcId = npcIdOf(event);
     if (!VIBIA_IDS.has(npcId)) return false;
@@ -4347,6 +4355,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onNpcInteraction("Attala", { "Talk-to": talkAttala });
   api.onNpcInteraction("Galna", { "Talk-to": talkGalna });
   api.onNpcInteraction("Captain Vibia", { "Talk-to": talkVibia });
+  api.onNpcDialogueVariant(selectEmissaryVariant);
   api.onNpcInteraction("Eyatlalli", { "Talk-to": talkEyatlalli });
   api.onNpcInteraction("Highlord Katlo", { "Talk-to": talkKatlo });
   api.onNpcInteraction("Forebearer Janus", { "Talk-to": talkJanus, Search: searchJanus });

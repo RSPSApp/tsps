@@ -16,7 +16,7 @@ const ALL_ELEMENTS = (1 << BIT.VENOM) | (1 << BIT.DOVE) | (1 << BIT.ASHES) | (1 
 
 before(async () => {
   core = await H.boot();
-  for (const [x, y] of [[2150, 4545], [2336, 9794], [2304, 9915], [2162, 4663], [2146, 4583], [2335, 9821], [2131, 4602],
+  for (const [x, y] of [[2150, 4545], [2336, 9794], [2304, 9915], [2162, 4663], [2146, 4583], [2335, 9821], [2158, 4724], [2333, 9866], [2131, 4602],
     [2158, 4566], [2136, 4578], [2356, 9800], [2327, 9799], [2134, 4702], [2143, 4647], [2482, 9607]]) {
     core.RegionManager.loadMapFiles(x, y);
   }
@@ -82,18 +82,35 @@ test("a bridge crossed: 4 tiles on, the long jump, and the temple seen the first
   assert.equal(H.shown(f)?.text, "You see a large temple in the middle of the cavern.");
 });
 
-test("a bridge failed: tumble into the cavern below, 20% of max Hitpoints + 5 (t5118-5123; Wiki)", async (t) => {
+test("a bridge failed: tumble into the cavern below, 20% of current Hitpoints + 5 (t5118-5123; rsprox.com 0854cee5 t6675-6679)", async (t) => {
   withRandom(t, 0.999);
   const f = player(t, { stage: STAGE.CHEST, at: [2150, 4583, 1] });
   const hp = f.player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
-  const max = f.player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
   await H.objectOption(f, LOC.BRIDGES[1], [2147, 4583]);
   H.ticks(f, 6);
   assert.deepEqual(H.xy(f.player.getLocation()), [2335, 9821, 0]);
   assert.deepEqual(texts(f).slice(0, 2), ["You attempt to jump over the gap...", "...but you tumble into the darkness."]);
   assert.ok(f.animations.some((entry) => entry.id === 2586));
   assert.ok(f.animations.some((entry) => entry.id === 534));
-  assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS), hp - (Math.floor(max * 0.2) + 5));
+  assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS), hp - (Math.floor(hp * 0.2) + 5));
+});
+
+test("a bridge failed: the hit goes by the Hitpoints left, and the lair's north has its own cavern (rsprox.com 8085242c t5093-5301)", async (t) => {
+  withRandom(t, 0.999);
+  for (const [from, bridge, before, after, landing] of [
+    [[2161, 4724, 1], [LOC.BRIDGES[0], [2158, 4724]], 71, 52, [2333, 9866, 0]],
+    [[2150, 4583, 1], [LOC.BRIDGES[1], [2147, 4583]], 58, 42, [2335, 9821, 0]],
+    [[2150, 4583, 1], [LOC.BRIDGES[1], [2147, 4583]], 53, 38, [2335, 9821, 0]],
+  ]) {
+    const f = player(t, { stage: STAGE.CHEST, at: from });
+    const skills = f.player.getSkillManager();
+    skills.setMaxLevels(core.Skill.HITPOINTS, 76);
+    skills.setCurrentLevel(core.Skill.HITPOINTS, before, false);
+    await H.objectOption(f, ...bridge);
+    H.ticks(f, 6);
+    assert.deepEqual(H.xy(f.player.getLocation()), landing);
+    assert.equal(f.player.getHitpoints(), after);
+  }
 });
 
 test("the witch's cat: refused early, picked up later, and runs off when dropped (t4309; Wiki)", async (t) => {

@@ -6,7 +6,7 @@
  *
  * - The dwarves' tunnels (3222 down, 3223 up): t4025-4044, t4221-4234, t5455-5458.
  * - The broken bridges (3254/3255): t4265-4271 (crossed), t5118-5123 (fallen). The chance is Mod Ash's
- *   (Wiki): 39% at level 1 Agility to 117% at 99, linear; a fall hits 20% of max Hitpoints plus 5.
+ *   (Wiki): 39% at level 1 Agility to 117% at 99, linear; a fall hits 20% of current Hitpoints plus 5 (recorded).
  * - The witch's cat (9215), the witch's door (3270) and chest (3272), Kardia busy: t4309-4424.
  * - Kardia's old journal (1494, "The Tale of Iban"): t4459-4772, indexed book 680.
  * - The demons' amulets (npc-drops:quest-item), the shadow chest (3274): t5065-5078.
@@ -58,7 +58,12 @@ const TUNNELS = Object.freeze([
   { id: LOC.TUNNEL_UP, at: [2304, 9915, 0], to: [2113, 4729, 1], text: "You climb up through the tunnel." },
 ]);
 
-const FALL_LANDING = [2335, 9821, 0]; // t5120
+/**
+ * Where a fall from a bridge lands: from the lair's north (rsprox.com 8085242c t5093, c8df92f4 t5362 at y 4724, bc569379 t7549 at
+ * y 4721) or its south (t5120; 0854cee5 t6678 and 8085242c t5187, t5300 at y 4582-4604). Ours: the line between them, at y 4700.
+ */
+const FALL_LANDINGS = Object.freeze({ NORTH: [2333, 9866, 0], SOUTH: [2335, 9821, 0] });
+const FALL_NORTH_Y = 4700;
 /** The bridge that shows the temple: its landing tile (t5617-5621). */
 const TEMPLE_VIEW_LANDING = [2162, 4662, 1];
 const TEMPLE_ENTRY_X = 2143; // the doors' column; the temple is west of it
@@ -183,19 +188,20 @@ function createHandlers(api, common) {
     common.scene(player, steps, () => { land(); cutShort(token)(player); });
   }
 
-  /** t5118-5123: the drop, the fade, the cavern below; the fall's damage is the Wiki's 20% + 5. */
+  /** t5118-5123: the drop, the fade, the cavern below; the fall's damage is 20% of
+   *  current Hitpoints + 5 (71 to 52, 72 to 53, 60 to 43, 58 to 42, 53 to 38 in the recordings above). */
   function fallFromBridge(player) {
+    const landing = player.getLocation().getY() >= FALL_NORTH_Y ? FALL_LANDINGS.NORTH : FALL_LANDINGS.SOUTH;
     const token = hold(player);
     player.performAnimation(new Animation(SEQ.JUMP_DOWN, 15));
     common.fade(player, FADE.TO_BLACK);
     common.sound(player, SOUND.jump_no_land, 15);
     common.scene(player, [[2, () => {
       common.message(player, "...but you tumble into the darkness.");
-      common.moveTo(player, FALL_LANDING);
+      common.moveTo(player, landing);
     }], [3, () => {
       player.forceChat("Ouch!");
-      const max = player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS);
-      common.hurt(player, Math.floor(max * 0.2) + 5);
+      common.hurt(player, Math.floor(player.getHitpoints() * 0.2) + 5);
       common.anim(player, SEQ.GETUP);
       common.sound(player, SOUND.fall_land);
       common.fade(player, FADE.FROM_BLACK, { close: 2 });

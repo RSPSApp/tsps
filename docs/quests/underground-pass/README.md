@@ -68,8 +68,7 @@ osrsreboxed-db#192 and #194.
   (Underground Pass, slave)). Wiki too: the stone bridges' chart (low 160, high 300; Wiki: Stone
   bridge) and their fall (5 damage; rsprox.com bc569379 t3575-3581, t3638-3644, 8085242c t1795-1801). Ours: a failed pick's line,
   the pit's "I can't reach that!", and the fall to the north off the two bridges whose pit lies there (2399,9632 and 2406,9632).
-- **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99) and fall
-  damage (20% of max Hitpoints + 5), the cat, witch door and chest variants, the four elements'
+- **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99), the cat, witch door and chest variants, the four elements'
   refusals, Kalrag and the cages without gauntlets (a 10 Hitpoint bite; Wiki: Iban's dove; empty once Iban
   is dead), the temple door refusals, Iban's tomb's 10 damage
   (Wiki: Tomb (Iban)), the corrupted Well of Voyage without the doll, a demon neither aggressive nor
@@ -83,7 +82,9 @@ osrsreboxed-db#192 and #194.
   there), Kardia's busy lines for the
   window and a second cat (transcript, "Distracted witch"; Wiki: Witch's cat), and the temple after the
   quest: shut until Regicide has begun, then open without the robes or the doll (Wiki: Iban's Temple).
-  Ours: a round's length past the throw and the 10-tick gap between rounds (the one recorded round,
+  A fall from a bridge takes 20% of current Hitpoints + 5 and lands in the cavern under that end of the lair: 2333,9866 in the
+  north, 2335,9821 in the south (rsprox.com 8085242c t5093, t5187, t5300; c8df92f4 t5362; bc569379 t7549; 0854cee5 t6678).
+  Ours: the line between the two, y 4700, a round's length past the throw and the 10-tick gap between rounds (the one recorded round,
   t5733-5743, ends with the throw), the speech ending as the doll's walk starts (the recording never uses
   the doll during it), a refused demon attack having no line, and the post-quest entry's two
   lines.

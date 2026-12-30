@@ -97,4 +97,17 @@ test("Bandit Camp bandits are hostile before Desert Treasure I and grateful afte
   const afterLines = await talkLines(done, h.spawn(done, 691, [3157, 2989, 0]));
   assert.ok(has(afterLines, "freed Azzanadra"), JSON.stringify(afterLines));
   assert.ok(!has(afterLines, "Get out of this village"), JSON.stringify(afterLines));
+
+  // Every camp shape (690-695 at their camp spawns) greets a completer the same way.
+  for (const [id, x, y] of [[690, 3158, 2977], [692, 3157, 2986], [693, 3159, 2977], [694, 3161, 2977], [695, 3165, 2960]]) {
+    const actor = h.actor(t, { at: [x, y + 1, 0], done: ["desert_treasure_i"] });
+    const lines = await talkLines(actor, h.spawn(actor, id, [x, y, 0]));
+    assert.ok(has(lines, "freed Azzanadra"), `${id}: ${JSON.stringify(lines)}`);
+  }
+
+  // 695 also spawns east of the camp (3272, 2977): there the camp greeting does not apply.
+  h.core.RegionManager.loadMapFiles(3272, 2977);
+  const east = h.actor(t, { at: [3272, 2978, 0], done: ["desert_treasure_i"] });
+  const eastLines = await talkLines(east, h.spawn(east, 695, [3272, 2977, 0]));
+  assert.ok(!has(eastLines, "freed Azzanadra"), `695 outside camp: ${JSON.stringify(eastLines)}`);
 });

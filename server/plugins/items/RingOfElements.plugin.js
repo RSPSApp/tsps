@@ -69,7 +69,9 @@ function isRingOfElements(itemId) {
 }
 
 function getCharges(player) {
-  const charges = Number(player.getAttribute?.(CHARGES_ATTRIBUTE));
+  const saved = player.getAttribute?.(CHARGES_ATTRIBUTE);
+  // Keep legacy decimal counts without coercing arrays, booleans or arbitrary objects.
+  const charges = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
   return Number.isFinite(charges) && charges > 0 ? Math.min(MAX_CHARGES, Math.floor(charges)) : 0;
 }
 
@@ -174,16 +176,15 @@ function lastDestinationTeleport(player) {
   return destination ? teleport(player, destination) : false;
 }
 
-function openTeleportPrompt(player) {
+function openTeleportPrompt(player, item) {
   if (getCharges(player) <= 0) {
     noCharges(player);
     return;
   }
-  api.sendMultiChatboxPrompt(
-    player,
-    "Where would you like to teleport to?",
-    ...teleports.flatMap((destination) => [destination.label, () => teleport(player, destination)])
-  );
+  api.emitCustomEvent("jewellery:offer-destinations", {
+    player, item,
+    options: teleports.flatMap((destination) => [destination.label, () => teleport(player, destination)]),
+  });
 }
 
 /**
@@ -327,16 +328,16 @@ function ringAction(event) {
     return;
   }
   if (option.startsWith("last destination")) {
-    if (!lastDestinationTeleport(player)) openTeleportPrompt(player);
+    if (!lastDestinationTeleport(player)) openTeleportPrompt(player, event.item);
     return;
   }
   const worn = wornDestination(event);
   if (worn === null) {
-    if (!lastDestinationTeleport(player)) openTeleportPrompt(player);
+    if (!lastDestinationTeleport(player)) openTeleportPrompt(player, event.item);
   } else if (worn) {
     teleport(player, worn);
   } else {
-    openTeleportPrompt(player);
+    openTeleportPrompt(player, event.item);
   }
 }
 

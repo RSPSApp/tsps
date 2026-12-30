@@ -528,3 +528,58 @@ for (const block of ["Wilderness", "Tele Block"]) {
     assert.ok(f.messages.some(({ text }) => refusal.test(text)));
   });
 }
+
+const elementCharges = "ring-of-elements:charges";
+const rubElements = () => button(149, 0, 4, 0, 26818);
+
+for (const reason of ["replacement", "movement hold", "answered prompt", "main opened and closed"]) {
+  test(`Ring of the elements expires after ${reason} and a fresh Rub spends the last charge`, async t => {
+    const f = actor(t, 26818), p = f.player, inventory = p.getInventory();
+    p.setAttribute(elementCharges, 1);
+    await h.dispatch(f, rubElements());
+    assert.equal(h.MultiChatboxPrompt.getPending(p)?.options[0], "Air Altar");
+    if (reason === "replacement") inventory.setItem(0, new h.core.Item(26818, 1));
+    if (reason === "movement hold") {
+      runner.run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      h.ticks(f, 6);
+    }
+    if (reason === "answered prompt") {
+      let value;
+      p.setEnteredAmountAction({ execute: amount => { value = amount; } });
+      p.getPacketSender().sendEnterAmountPrompt("Amount");
+      await send(f, { type: "dialogue_amount", amount: 5 });
+      assert.equal(value, 5);
+    }
+    if (reason === "main opened and closed") {
+      p.setInterfaceId(12);
+      p.setInterfaceId(-1);
+    }
+    await send(f, answer(1));
+    h.ticks(f, 7);
+    assert.equal(p.getAttribute(elementCharges), 1);
+    assert.equal(p.getTeleportStarts(), 0);
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+    await h.dispatch(f, rubElements());
+    await send(f, answer(1));
+    h.ticks(f, 7);
+    assert.equal(p.getAttribute(elementCharges), 0);
+    assert.equal(inventory.getItems()[0].getId(), h.core.ItemIdentifiers.RING_OF_THE_ELEMENTS);
+  });
+}
+
+test("Ring of the elements reads finite numbers and unsigned digit strings, floors positive counts and caps them at 10,000", async t => {
+  const f = actor(t, 26818), p = f.player;
+  const { getCharges } = require("../plugins/items/RingOfElements.plugin")._test;
+  for (const [value, expected] of [["007", 7], [1.75, 1], [10001, 10000]]) {
+    p.setAttribute(elementCharges, value);
+    assert.equal(getCharges(p), expected);
+  }
+  for (const value of [{ toString: null }, [3], true, "4e2", "abc", -1, Infinity]) {
+    p.setAttribute(elementCharges, value);
+    assert.equal(getCharges(p), 0);
+    await h.dispatch(f, rubElements());
+    assert.equal(h.shown(f)?.text, "Your ring of the elements has no charges remaining.");
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+    await send(f, { type: "interface_close" });
+  }
+});

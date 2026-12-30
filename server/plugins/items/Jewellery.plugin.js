@@ -282,6 +282,11 @@ function showChoice(player, item, title, options, warning = false) {
   })());
 }
 
+/** Other jewellery with its own charge system can use the same scoped destination menu. */
+function offerDestinations({ player, item, options }) {
+  showChoice(player, item, "Where would you like to teleport to?", options);
+}
+
 /** Burning amulet destinations are all in the Wilderness, so ask first. */
 function confirmAndTeleport(player, item, destination) {
   const entry = JEWELLERY_BY_ITEM.get(item.getId());
@@ -311,7 +316,7 @@ function promptDestinations(player, item, destinations, includeNowhere) {
     const rest = destinations.slice(PROMPT_PAGE_SIZE - 1);
     page = [...shown, ["More...", () => promptDestinations(player, item, rest, includeNowhere)]];
   }
-  showChoice(player, item, "Where would you like to teleport to?", page.flat());
+  offerDestinations({ player, item, options: page.flat() });
 }
 
 function sendRub(player, piece) {
@@ -536,6 +541,7 @@ module.exports = {
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     BonusManager = api.getBonusManager();
     api.onItemAction(handleJewelleryAction);
+    api.onCustomEvent("jewellery:offer-destinations", offerDestinations);
     api.onCustomEvent("player:input", checkCoveredChoice);
     api.onPlayerLogout(retireChoice);
     api.onServerShutdown(retireChoices);

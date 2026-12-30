@@ -556,7 +556,8 @@ function startForeman({ player, npc }, variant) {
   pluginApi.emitCustomEvent("npc-dialogue:start", request);
   const owner = player.getPacketSender().getChatboxOwner();
   if (request.handled && owner) {
-    entry = { ...snapshot(player), owner, cancel: request.cancel };
+    entry = { ...snapshot(player), owner, cancel: request.cancel,
+      hold: player.getMovementQueue().getBlockMovementGeneration() };
     decisions.set(player, entry);
   }
   return request.handled;

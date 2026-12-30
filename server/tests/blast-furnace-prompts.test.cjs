@@ -382,12 +382,41 @@ test("belt releases busy after non-busy teleports and movement-only obstacles", 
   }
 });
 
+async function negotiatedOffer(t) {
+  const { f, index } = await reachForemanQuestion(t, "Okay.", true);
+  await choose(f, index);
+  for (let i = 0; i < 6 && !h.shown(f)?.text.includes("1250GP"); i++) await h.continueLine(f);
+  assert.match(h.shown(f)?.text, /1250GP/);
+  return f;
+}
+
+for (const route of ["Pay", "1250GP"]) {
+  for (const busyVarbit of [false, true]) {
+    for (const afterHold of [false, true]) {
+      test(`${route} expires ${afterHold ? "after" : "during"} a movement hold (busy=${busyVarbit})`, async t => {
+        const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+        const f = route === "Pay" ? smith(t) : await negotiatedOffer(t);
+        if (route === "Pay") await open(f, "pay");
+        const group = sender(f).getChatboxGroupId();
+        runner.run({ player: f.player }, [{ wait: 5 }], { busyVarbit });
+        if (afterHold) h.ticks(f, 8);
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), !afterHold);
+        const busy = sender(f).getVarbit(12393);
+        if (busyVarbit && !afterHold) assert.equal(busy, 1);
+        if (route === "Pay") await choose(f, 1);
+        else await send(f, { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 });
+        assert.equal(sender(f).getVarbit(12393), busy);
+        assert.equal(coins(f), 676598);
+        assert.equal(f.state.permitUntil, 0);
+        assert.ok(!h.shown(f));
+      });
+    }
+  }
+}
+
 for (const change of ["ring removed", "base 60", "coins removed", "still wearing"]) {
   test("Foreman checks the negotiated fee at the permit line: " + change, async t => {
-    const { f, index } = await reachForemanQuestion(t, "Okay.", true);
-    await choose(f, index);
-    for (let i = 0; i < 6 && !h.shown(f)?.text.includes("1250GP"); i++) await h.continueLine(f);
-    assert.match(h.shown(f)?.text, /1250GP/);
+    const f = await negotiatedOffer(t);
     assert.equal(coins(f), 676598);
     assert.equal(f.state.permitUntil, 0);
     if (change === "ring removed") f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, null);

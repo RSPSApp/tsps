@@ -12,7 +12,7 @@ h.key = "another_slice_of_ham";
 
 const ALVIJAR = 5177, STAGE_ARTEFACTS = 3, STAGE_COMPLETE = 11;
 const TILE = [2730, 5366, 1], PLAYER = [2730, 5365, 1];
-const AFTER_LINES = ["ventured onto the surface", "can't stand these goblins", "Trade with the goblins is going well"];
+const AFTER_LINES = ["ventured onto the surface", "can't stand these goblins", "Trade with the goblins is going well", "complete the train link", "I miss Keldagrim"];
 before(() => h.setup([[2730, 5366]], { definitions: true }));
 after(() => h.teardown());
 

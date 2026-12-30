@@ -65,9 +65,8 @@ test("cove hosts play their cove talks, and after a win their after-subduing one
     assert.deepEqual(selectVariant(pick(fight, page, name)), { page, variant: won }, `${name} after a win`);
     fight.result = null;
   }
-  // Peri's ids index to Deri's page.
-  const peri = pick(fight, "First Mate Deri", "First Mate Peri");
-  assert.deepEqual(selectVariant(peri), { page: "First Mate Deri", variant: "standard-dialogue" }, "Peri before a win");
+  const peri = pick(fight, "First Mate Peri", "First Mate Peri");
+  assert.deepEqual(selectVariant(peri), { page: "First Mate Peri", variant: "standard-dialogue" }, "Peri before a win");
 });
 
 test("leaving through the talk sails home, before and after a win", (t) => {

@@ -1939,8 +1939,6 @@
   "Garden of Tranquillity": {
    "quest": {
     "(If the player sided with Lucien:)": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
@@ -3917,8 +3915,6 @@
     "(If the player with the Guardians of Armadyl:)": 1,
     "If the player has 80 or more quest points:": 1,
     "If the player has less than 80 quest points:": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
@@ -4835,8 +4831,6 @@
     "Before helping Arnold:": 1,
     "If the player has 80 or more quest points:": 1,
     "If the player has less than 80 quest points:": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player lost their apron:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
@@ -5504,8 +5498,6 @@
    },
    "quest": {
     "(If the player sided with Lucien:)": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,

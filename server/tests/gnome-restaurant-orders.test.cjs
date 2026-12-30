@@ -772,6 +772,21 @@ test("token redemption and training reject malformed saved numbers without coerc
   }
 });
 
+test("legacy completion and unreadable awards never reissue the dough voucher", t => {
+  const f = cook(t), key = "gnome-restaurant:tutorial-awards";
+  const tutorial = require("../plugins/minigames/gnomerestaurant/Tutorial.GnomeRestaurant");
+  f.player.setAttribute("gnome-restaurant:tutorial-aluft", "6");
+  assert.equal(tutorial.completed(f.player), true);
+  for (const flags of ["1024", 3072, -1, {}, "unknown"]) {
+    f.player.setAttribute(key, flags);
+    h.PM.emitCustomEvent("npc-dialogue:action", {
+      player: f.player, definition: { getName: () => "Aluft Gianne snr." }, stepId: "HhGEdw",
+    });
+    assert.equal(inventory(f).getAmount(2172), 0);
+    assert.equal(f.player.getAttribute(key), flags);
+  }
+});
+
 test("training voucher sets 2493 with the 100 noted dough, once and only with room", t => {
   const f = cook(t), inv = inventory(f);
   const grant = () => h.PM.emitCustomEvent("npc-dialogue:action", {

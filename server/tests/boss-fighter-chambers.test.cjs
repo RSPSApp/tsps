@@ -171,7 +171,7 @@ test("a full pack makes room by the emptiest potion once there is no vial and no
 
 test("a prayer that was shut out is tried again after a while, not on every tick and not never", () => {
   const P = { PROTECT_FROM_MELEE: 2, PROTECT_FROM_MISSILES: 3, PROTECT_FROM_MAGIC: 4, SMITE: 5 };
-  const world = { tick: 0, shut: true, on: new Set(), clicks: [], state: {} };
+  const world = { tick: 0, shut: true, on: new Set(), clicks: [], state: { prayerRetryTicks: 5 } };
   const read = {
     self: () => "me", tick: () => world.tick, equipment: () => [], inventory: () => [], prayerActive: (_, id) => world.on.has(id), target: () => null, attacker: () => null,
     casting: () => false, autocastSpell: () => null, overheadPrayers: () => [],

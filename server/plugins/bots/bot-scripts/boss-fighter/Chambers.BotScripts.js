@@ -121,9 +121,13 @@ function gather({ sdk, state }, { chambers }, fight, known, me, tick) {
   return true;
 }
 
+/** The Olm's bolts and spheres shut prayers for a few ticks: they are tried again as soon as that. */
+const PRAYER_RETRY_TICKS = 5;
+
 /** At the bottom: what is known of the Olm outlasts a death, everything else is as in a room. */
 function olm(ctx, boss, skill, fight, me, tick) {
   const { read } = ctx.sdk.client;
+  ctx.state.prayerRetryTicks = PRAYER_RETRY_TICKS;
   const known = (ctx.state.visit.olm ??= { since: tick, fought: true });
   const chat = read.getChat({ types: ["game", "typed"], limit: Olm.CHAT_LINES }).map((line) => ({ ...line, text: plain(line.text) }));
   const stage = { ...Stage.stage(ctx, boss.chambers.olm, known, { skill, fight, safeHitpoints: boss.safeHitpoints }), chat };

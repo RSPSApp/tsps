@@ -132,7 +132,7 @@ class QueriesDataSkilling {
    * `rows` each light strikes; the Dreadnoth's `volley`, `jump` and `burning` floor; Xarth's `corpse`s, `heaps`, `shower` and `blast`; and Ocellus': the `crack`s to stand on before what is in them `flows` back,
    * what he then `spends`, the `portals` that fire while the `blade` is struck and the way `out`, his `slash`, `wave` and `cog` (prayers down between its turns), the `vine` that holds a raider, the `flares`,
    * the `slam` to be beside him for, the `crossings` over the stones when a quarter `falls`, and at the `last` which head icon `deflects` which style and the `orb` each has to fetch. `vault`: the `chests`, by the player's number.
-   * `tombs`: a raid of paths off a hub (the Tombs of Amascut). `party`, `slots`, `yes`, `won` and `weakens` as of the archive, with the slot value of a raider who is `dead` or `elsewhere` and what the game says as a room
+   * `tombs`: a raid of paths off a hub (the Tombs of Amascut). `party`, `slots`, `yes` and `won` as of the archive, with the slot value of a raider who is `dead` or `elsewhere` and what the game says as a room
    * `began` or is `lost`. `rooms`: the `nexus` with its `doors` in the order they are taken; the puzzles: Crondis' `container`, `waterfall`, `lanes`, `palm`, `spears` and `acid`; Scabaras' `chambers` with the plates of
    * `lights`, `sums` and `memory`, the `obelisks`, the `crossings` between its `sides` and the boards to `match`; Apmeken's `crates`, `vents`, `supports`, the `hazards` (what the one with Sight is `shown` and `says`) and
    * its `baboons` with the style each is `weak` to; Het's `walls`, `mirrors`, `beam` and `shield`; then each path's boss by its forms, lights and blows, the Wardens and the chests of the `rewards`.

@@ -1949,7 +1949,7 @@
         "Raids/Chambers of Xeric"
       ],
       "status": "done",
-      "notes": "A normal raid, a team of five with the expert kit. Every room was cleared in every version (12 rooms, 3 versions, 3 seeds each), and ten seeds of the whole raid passed the bar of eight. Raiders die often, nearly all at the Great Olm: 11 to 51 deaths a raid over ten seeds, which the raid treats as safe. Challenge Mode was not tried. Whoever leads the raid leaves last, since the game puts the others out without a leader.",
+      "notes": "A normal raid, a team of four or five with the expert kit: the crab room has four crabs and each raider keeps one, so a smaller team can stall there. Raiders fall often, nearly all at the Great Olm, which the raid treats as safe. Challenge Mode was not tried.",
       "plans": [
         "server/plugins/bots/plans/chambers-of-xeric-team.json",
         "server/plugins/bots/plans/default/default-boss_fighter.json"
@@ -1959,8 +1959,8 @@
         "server/tests/boss-fighter-chambers.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "chambers-of-xeric-team on the worktree server: all five bots cleared the raid from the lobby to the reward chest, left it, restocked at the bank and went into a second raid together, where they had cleared further rooms when this was written. No script error. An earlier live run won too but stayed at the chest; that was fixed before this one."
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan won two whole raids in a row on the worktree server, the first in 28 minutes, emptied the chest and packed again in between. Each fell three to seven times over both raids. No script error."
       }
     },
     {

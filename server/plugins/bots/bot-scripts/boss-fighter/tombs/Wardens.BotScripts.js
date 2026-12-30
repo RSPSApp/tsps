@@ -76,7 +76,9 @@ function obelisk({ room, graphics, projectiles, known }) {
 
 function turn(stage) {
   const { room, npcs, known, tick } = stage;
-  if (known.began === undefined) {
+  // Their forms in the fight tell a script started in the middle of it that nobody is waited for.
+  const fought = [room.obelisk.id, ...Object.keys(room.styles).map(Number), ...room.down, ...room.cores];
+  if (known.began === undefined && !npcs.some(({ id }) => fought.includes(id))) {
     ready(stage);
     return;
   }

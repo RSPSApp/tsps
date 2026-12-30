@@ -132,14 +132,14 @@ const lair = (core, key, facts) => ({
 });
 
 function zebak(core) {
-  const { GROUND_MIN, GROUND_MAX, MIDDLE, PROJECTILE, ANIMATION, POISON, ROAR_AFTER, VOLLEY } = Zebak;
+  const { GROUND_MIN, GROUND_MAX, MIDDLE, PROJECTILE, ANIMATION, POISON, ROAR_AFTER, VOLLEY_FLIGHT } = Zebak;
   const N = core.NpcIdentifiers;
   const floor = { minX: GROUND_MIN.x, maxX: GROUND_MAX.x, minY: GROUND_MIN.y, maxY: GROUND_MAX.y };
   return lair(core, "CRONDIS_BOSS", {
     forms: [N.ZEBAK_2, N.ZEBAK_3], floor, middle: MIDDLE.y,
     // Two tiles off him, out of his bite.
     stand: { ...floor, minX: floor.minX + 2 },
-    volleys: { lands: VOLLEY.SPLIT_TICKS + VOLLEY.HIT_TICKS, styles: { [PROJECTILE.MAGIC]: "magic", [PROJECTILE.MAGIC_ENRAGED]: "magic", [PROJECTILE.RANGED]: "ranged", [PROJECTILE.RANGED_ENRAGED]: "ranged" } },
+    volleys: { lands: VOLLEY_FLIGHT.splitTicks + VOLLEY_FLIGHT.hitTicks, styles: { [PROJECTILE.MAGIC]: "magic", [PROJECTILE.MAGIC_ENRAGED]: "magic", [PROJECTILE.RANGED]: "ranged", [PROJECTILE.RANGED_ENRAGED]: "ranged" } },
     acid: Array.from({ length: 7 }, (_, look) => POISON + look), wave: [N.COL_00FFFF_WAVE_COL, N.COL_00FFFF_BLOODY_WAVE_COL],
     scream: { animation: ANIMATION.SCREAM, strikes: ROAR_AFTER.DUST.map((dust) => dust + 1), rock: N.COL_00FFFF_BOULDER_COL_4, shelter: 3 },
   });

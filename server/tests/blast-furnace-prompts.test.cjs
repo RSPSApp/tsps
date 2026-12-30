@@ -424,3 +424,26 @@ test("Pay does not charge a smith who reached base 60 after the offer", async t 
   assert.equal(f.state.permitUntil, 0);
   assert.doesNotMatch(h.shown(f)?.text ?? "", /ten minutes/);
 });
+
+test("manual worlds refuse deposits but let a smith withdraw", async t => {
+  const f = smith(t);
+  const worlds = h.core.WorldDefinition, tagged = worlds.hasGlobalWorldTag.bind(worlds);
+  let manual = true;
+  t.mock.method(worlds, "hasGlobalWorldTag", tag => tag === "blast-furnace" ? !manual : tagged(tag));
+  await coffer(f);
+  assert.doesNotMatch(h.shown(f)?.text ?? "", /Deposit coins/);
+  await h.continueLine(f);
+  f.state.coffer = 600;
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "Withdraw coins.|Cancel");
+  await choose(f, 1);
+  await amount(f, 100);
+  assert.equal(coins(f), 676698);
+  assert.equal(f.state.coffer, 500);
+  manual = false;
+  await open(f, "deposit");
+  manual = true;
+  const before = assets(f);
+  await amount(f, 100);
+  assert.deepEqual(assets(f), before);
+});

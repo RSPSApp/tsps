@@ -421,7 +421,14 @@ function useCoffer({ player }) {
     return;
   }
   // Empty coffer, rev 241 aaf0f478 t66-73. The deposit title counts carried coins.
-  const options = ["Deposit coins.", () => askAmount(player, "Deposit", coins(player), depositCoins)];
+  // Wiki: Coffer (Blast Furnace). Withdrawals work on any world.
+  const options = [];
+  if (Machinery.automated()) {
+    options.push("Deposit coins.", () => askAmount(player, "Deposit", coins(player), depositCoins));
+  } else if (!stateOf(player).coffer) {
+    coinsStatement(player, "You can only deposit coins on a Blast Furnace world.");
+    return;
+  }
   if (stateOf(player).coffer > 0) {
     // Withdrawal wording inferred from Deposit. Read the balance when selected, after any tick charges.
     options.push("Withdraw coins.", () => askAmount(player, "Withdraw", stateOf(player).coffer, withdrawCoins));
@@ -452,6 +459,7 @@ const COFFER_SOUND = 2115;
 const COINS_100 = 1001;
 
 function depositCoins(player, amount) {
+  if (!Machinery.automated()) return;
   const count = Math.min(amount, coins(player));
   if (!(count > 0)) return;
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, count);

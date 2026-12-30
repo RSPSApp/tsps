@@ -85,7 +85,7 @@ test("an ammo-slot item no launcher fires is the wrong ammo, not an empty quiver
     [I.MAGIC_SHORTBOW, I.MITH_GRAPPLE_2, "bow"],
     [I.OGRE_BOW, I.MITH_GRAPPLE_2, "bow"],
     [I.TRAINING_SHORTBOW, I.MITH_GRAPPLE_2, "bow"],
-    [I.ROSEWOOD_BLOWPIPE, I.MITH_GRAPPLE_2, "bow"],
+    [I.TOXIC_BLOWPIPE, I.MITH_GRAPPLE_2, "bow"],
   ];
   for (const [weapon, ammo, launcher] of cases) {
     const { p, messages } = archer(t, weapon, ammo);

@@ -102,8 +102,14 @@ the pipe, the preset stack and the held scales untouched.
 The camphor, ironwood and rosewood blowpipes share this plugin's loading, Check and Unload. They
 hold up to 16,383 darts and no scales (the Wiki gives that number for the rosewood only), take no
 poisoned darts, and fire up to adamant (camphor, ironwood) or rune (rosewood) darts. Darts above
-that are refused with the poisoned dart's line, which is not captured for them.
+that are refused with the poisoned dart's line, which is not captured for them. A camphor blowpipe
+takes adamant darts only when the pipe is used on them; used on the pipe they are refused (the Wiki
+lists it as a bug; the refusal's words are not captured).
+
+Each plays its own attack: the rosewood's sequence 13144 is in rsprox 235/3858, the camphor's and
+ironwood's (13142, 13143) come from the cache's names.
 
 The rosewood's Rapid Burst (`RosewoodBlowpipe.SpecialAttack.js`) spends 25% energy and two darts
-for two hits, at ordinary accuracy and damage since 22 July 2026. That it needs two loaded darts
-is inferred from the dragon knife's special.
+for two hits, at ordinary accuracy and damage since 22 July 2026. It plays sequence 13145 and sends
+two projectiles 3486, starting at 32 and 47, with the dart's sound 2696 at 0 and 15 (rsprox 235/3858).
+That it needs two loaded darts is inferred from the dragon knife's special.

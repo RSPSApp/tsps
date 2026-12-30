@@ -55,14 +55,16 @@ const POISONED_DART_NAME = /\bdart\(p\+{0,2}\)$/i;
  * no poisoned darts; against players it is as slow as the toxic one (3 ticks on Rapid). Its passives
  * are DrygoreBlowpipe.plugin.js's. Loading, Check and the attack's packets are as the Raging Echoes
  * League's version of the pipe plays them (the same item there, without the burn).
- * The camphor, ironwood and rosewood blowpipes (Wiki) hold darts alone too, up to `bestDart`; the
- * rosewood's Rapid Burst is RosewoodBlowpipe.SpecialAttack.js's.
+ * The camphor, ironwood and rosewood blowpipes (Wiki) hold darts alone too, up to `bestDart`, and each
+ * plays its own attack (rosewood's 13144: rsprox 235/3858; 13142 and 13143: the cache's camphor_ and
+ * ironwood_blowpipe_attack).
+ * The rosewood's Rapid Burst is RosewoodBlowpipe.SpecialAttack.js's.
  */
 let PIPES = null;
 /** Item id -> { kind, empty, charged }. */
 const pipeByItem = new Map();
 
-function initializePipes() {
+function initializePipes(api) {
   const I = core.ItemIdentifiers;
   const toxic = {
     name: "Toxic blowpipe", scales: true, venom: true, attack: 30, strength: 20,
@@ -74,17 +76,23 @@ function initializePipes() {
     weapon: core.RangedWeapon.DRYGORE_BLOWPIPE, rejectsPoisonedDarts: true,
     pairs: [[I.DRYGORE_BLOWPIPE_EMPTY_, I.DRYGORE_BLOWPIPE]],
   };
-  const wooden = (wood, name, attack, strength, bestDart) => ({
-    name, scales: false, venom: false, attack, strength, bestDart,
-    weapon: core.RangedWeapon[`${wood}_BLOWPIPE`], rejectsPoisonedDarts: true,
-    pairs: [[I[`${wood}_BLOWPIPE_EMPTY_`], I[`${wood}_BLOWPIPE`]]],
-  });
+  const wooden = (wood, name, attack, strength, bestDart, attackAnimation, extra) => {
+    const [empty, charged] = [I[`${wood}_BLOWPIPE_EMPTY_`], I[`${wood}_BLOWPIPE`]];
+    const darts = [...DART_RANGED_STRENGTHS].filter(([, power]) => power <= DART_RANGED_STRENGTHS.get(bestDart));
+    api.registerWeaponProfile({ itemIds: [charged], attackAnimation });
+    return {
+      name, scales: false, venom: false, attack, strength, bestDart, rejectsPoisonedDarts: true, ...extra,
+      weapon: new core.RangedWeapon([charged, I[`${wood}_BLOWPIPE_2`]], darts.map(([dart]) => core.Ammunition[dart]), core.RangedWeaponType.BLOWPIPE),
+      pairs: [[empty, charged]],
+    };
+  };
   PIPES = [
     toxic,
     drygore,
-    wooden("CAMPHOR", "Camphor blowpipe", 12, 2, "ADAMANT_DART"),
-    wooden("IRONWOOD", "Ironwood blowpipe", 16, 4, "ADAMANT_DART"),
-    wooden("ROSEWOOD", "Rosewood blowpipe", 22, 6, "RUNE_DART"),
+    // Wiki (Camphor blowpipe, bugs): adamant darts load by using the pipe on them; used on the pipe, they are refused.
+    wooden("CAMPHOR", "Camphor blowpipe", 12, 2, "ADAMANT_DART", 13142, { bestDartNeedsPipeUsed: true }),
+    wooden("IRONWOOD", "Ironwood blowpipe", 16, 4, "ADAMANT_DART", 13143),
+    wooden("ROSEWOOD", "Rosewood blowpipe", 22, 6, "RUNE_DART", 13144),
   ];
   pipeByItem.clear();
   for (const kind of PIPES) {
@@ -1001,7 +1009,8 @@ function itemOnItem(event) {
   if (isToxicBlowpipeDartId(otherItemId)) {
     event.handled = true;
     // Ours: a dart too good for the pipe is refused with the poisoned dart's line.
-    if (!firesDart(kind, otherItemId)) {
+    const wrongWay = kind.bestDartNeedsPipeUsed && !blowpipeOnLeft && otherItemId === core.ItemIdentifiers[kind.bestDart];
+    if (wrongWay || !firesDart(kind, otherItemId)) {
       player.sendMessage(POISONED_DART_TEXT);
       return;
     }
@@ -1044,7 +1053,7 @@ module.exports = {
   register(api) {
     core = api.core;
     pluginApi = api;
-    initializePipes();
+    initializePipes(api);
     // The ornament changes appearance only. Native ranged-weapon and profile lookups
     // should see the corresponding charged or empty Toxic Blowpipe definition.
     core.ItemAliases.register(core.ItemIdentifiers.BLAZING_BLOWPIPE, core.ItemIdentifiers.TOXIC_BLOWPIPE);

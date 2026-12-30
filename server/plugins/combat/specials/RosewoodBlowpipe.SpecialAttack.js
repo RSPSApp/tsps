@@ -2,16 +2,20 @@
  * Rapid Burst (https://oldschool.runescape.wiki/w/Rosewood_blowpipe): two darts in rapid succession for
  * 25% special energy, at ordinary accuracy and damage (since 22 July 2026). Both darts are spent, each
  * with its own Ava's roll. Ours: like the dragon knife's special, it needs two darts loaded.
+ * rsprox 235/3858 (ticks 145, 233, 271, 288 and 336): sequence 13145, projectile 3486 starting at 32 and at 47,
+ * and the dart's sound with a delay of 0 and of 15.
  */
 module.exports = function registerRosewoodBlowpipeSpecialAttack(api) {
-  const { Animation, CombatFactory, CombatPosition, CombatSpecial, Graphic, ItemIdentifiers, Projectile, RangedCombatMethod, Sound, Sounds, WeaponProfiles } = api.core;
+  const { Animation, CombatFactory, CombatPosition, CombatSpecial, ItemIdentifiers, Projectile, RangedCombatMethod, Sound, Sounds, WeaponProfiles } = api.core;
 
   const DRAIN = 25;
   const DARTS = 2;
   const SPECIAL_ANIMATION = new Animation(13145);
-  const SPECIAL_VFX = new Graphic(3486);
-  /** Client cycles between the two darts: one tick, as their hits. */
-  const DART_GAP = 30;
+  /** Both darts fly as this one, whatever is loaded. */
+  const SPECIAL_PROJECTILE = 3486;
+  /** Client cycles between the two darts. */
+  const DART_GAP = 15;
+  const DART_SOUND = Sound.THROW_DART;
 
   class RosewoodBlowpipeCombatMethod extends RangedCombatMethod {
     canAttack(character) {
@@ -26,18 +30,16 @@ module.exports = function registerRosewoodBlowpipeSpecialAttack(api) {
 
     start(character, target) {
       const player = character.getAsPlayer();
-      const ammo = player.getCombat().getAmmunition();
       CombatSpecial.drain(player, DRAIN);
       player.performAnimation(SPECIAL_ANIMATION);
-      player.performGraphic(SPECIAL_VFX);
       const shot = WeaponProfiles.ranged(player).projectiles[0];
       const end = RangedCombatMethod.projectileEnd(shot, CombatPosition.edgeDistance(player, target));
       for (let dart = 0; dart < DARTS; dart++) {
         const wait = dart * DART_GAP;
-        Projectile.createProjectile(player, target, ammo.getProjectileId(), shot.delay + wait, end + wait, shot.startHeight, shot.endHeight)
+        Projectile.createProjectile(player, target, SPECIAL_PROJECTILE, shot.delay + wait, end + wait, shot.startHeight, shot.endHeight)
           .sendProjectile();
+        Sounds.sendSound(player, new Sound(DART_SOUND.getId(), DART_SOUND.getVolume(), wait, DART_SOUND.getLoopType()));
       }
-      Sounds.sendSound(player, Sound.THROW_DART);
     }
 
     // Spent once both hits are rolled, so they roll with the darts they fired.

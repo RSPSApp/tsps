@@ -24924,20 +24924,25 @@ test('Giant Dwarf machine accepts coal or logs as the first used item without co
   quest.setStage(player, 20); player.setAttribute('quest.giant_dwarf.clothes', 2);
   const handler = handlers.itemOnObject.find(h => h.name === 'handleItemOnObject');
   const use = itemId => {
-    const event = { player, itemId, objectId: core.ObjectIdentifiers.SPINNING_MACHINE, handled: false };
+    const itemSlot = player.getInventory().getSlotForItemId(itemId);
+    const event = { player, itemId, itemSlot, item: player.getInventory().get(itemSlot), objectId: core.ObjectIdentifiers.SPINNING_MACHINE, handled: false };
     handler(event); return event;
   };
   for (const first of [core.ItemIdentifiers.LOGS, core.ItemIdentifiers.COAL]) {
     player.setAttribute('quest.giant_dwarf.machine', 0);
     player.getInventory().resetItems();
-    player.getInventory().adds(core.ItemIdentifiers.LOGS, 2);
+    const other = first === core.ItemIdentifiers.LOGS ? core.ItemIdentifiers.COAL : core.ItemIdentifiers.LOGS;
+    player.getInventory().adds(first, 2);
+    player.getInventory().adds(core.ItemIdentifiers.TINDERBOX, 1);
     assert.equal(use(first).handled, true);
-    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.LOGS), 2);
+    assert.equal(player.getInventory().getAmount(first), 2);
     assert.equal(player.getAttribute('quest.giant_dwarf.machine'), 0);
     assert.equal(use(core.ItemIdentifiers.TINDERBOX).handled, true);
     assert.equal(player.getAttribute('quest.giant_dwarf.machine'), 0);
-    player.getInventory().adds(core.ItemIdentifiers.COAL, 2);
+    player.getInventory().adds(other, 2);
     assert.equal(use(first).handled, true);
+    // The fuel goes in over two ticks.
+    for (let i = 0; i < 3; i++) core.TaskManager.process();
     assert.equal(player.getAttribute('quest.giant_dwarf.machine'), 1);
     use(first);
     assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COAL), 1);

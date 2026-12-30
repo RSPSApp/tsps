@@ -252,8 +252,30 @@ test('Giant Dwarf start moves the boat ride to Blasidar and refuses to rewind', 
   assert.equal(h.quest.getStage(p), 20, 'the start choice must not rewind progress');
 });
 
+// These two exchanges carry the same item objects and slots across a held scene.
+function exchangePlayer() {
+  const p = player(), inventory = p.getInventory(), copies = new Map();
+  inventory.getItems = () => [...p.items].map(([id, amount]) => {
+    if (!copies.has(id)) copies.set(id, { getId: () => id, getAmount: () => p.items.get(id) });
+    return copies.get(id);
+  });
+  inventory.getSlotForItemId = id => inventory.getItems().findIndex(item => item.getId() === id && item.getAmount() > 0);
+  p.getCarriedWeightGrams = () => 0;
+  p.getForceMovementGeneration = () => 0;
+  const queue = p.getMovementQueue();
+  queue.isMovementBlocked = () => false;
+  p.getMovementQueue = () => queue;
+  let mount;
+  Object.assign(p.getPacketSender(), {
+    getSubInterfaceAt: () => mount, mountSubInterface: () => (mount = {}),
+    watchCamera: () => () => true, getBusyWrites: () => 0, getMinimapStateWrites: () => 0,
+    isBusyModal: () => false, getVarbit: id => p.varbits.get(id) ?? 0,
+  });
+  return p;
+}
+
 test('Giant Dwarf clothes chain requires the book, fuel and 200 coins without eating them early', t => {
-  const h = harness('GiantDwarf'), p = player();
+  const h = harness('GiantDwarf'), p = exchangePlayer();
   h.quest.setStage(p, 20);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.VERMUNDI, option: "Yes, I'm looking for some special clothes." });
   h.emit('npc-dialogue:choice', { player: p, npcId: N.LIBRARIAN, option: "Do you know anything about King Alvis' clothes?" });
@@ -264,13 +286,17 @@ test('Giant Dwarf clothes chain requires the book, fuel and 200 coins without ea
   assert.equal(p.items.get(I.BOOK_ON_COSTUMES), 0);
   assert.equal(p.varbits.get(584), 1);
   h.line(p, N.VERMUNDI, "I only have one small problem, you see... I've run out of fuel for my spinning machine.").after();
-  const machine = id => (h.hooks.onItemOnObject ?? []).forEach(fn => fn({ player: p, itemId: id, objectId: O.SPINNING_MACHINE }));
+  const machine = id => {
+    const itemSlot = p.getInventory().getSlotForItemId(id), item = p.getInventory().getItems()[itemSlot];
+    for (const fn of h.hooks.onItemOnObject) fn({ player: p, itemId: id, itemSlot, item, objectId: O.SPINNING_MACHINE });
+  };
   p.items.set(I.COAL, 1);
   p.items.set(I.TINDERBOX, 1);
   machine(I.COAL);
   assert.equal(p.attrs.get('quest.giant_dwarf.machine'), undefined, 'coal without logs must not fuel the machine');
   p.items.set(I.LOGS, 1);
   machine(I.COAL);
+  h.tick(2);
   assert.equal(p.attrs.get('quest.giant_dwarf.machine'), 1);
   t.mock.method(Math, 'random', () => 0);
   p.levels.set(core.Skill.FIREMAKING.getIndex(), 15);
@@ -401,7 +427,7 @@ test('Giant Dwarf telegrab hands back early, duplicate and spotted grabs so the 
 });
 
 test('Giant Dwarf axe needs sapphires, iron and the full model hand-in', () => {
-  const h = harness('GiantDwarf'), p = player();
+  const h = harness('GiantDwarf'), p = exchangePlayer();
   h.quest.setStage(p, 20);
   h.line(p, N.SANTIRI, "I will entrust you with King Alvis' battleaxe.");
   assert.equal(p.items.get(I.DWARVEN_BATTLEAXE), undefined, 'not before his talk is over');
@@ -409,6 +435,8 @@ test('Giant Dwarf axe needs sapphires, iron and the full model hand-in', () => {
   assert.equal(p.items.get(I.DWARVEN_BATTLEAXE), 1);
   const useSapphires = () => (h.hooks.onItemOnItem ?? []).forEach(fn => fn({
     player: p, usedItemId: I.SAPPHIRE, usedWithItemId: I.DWARVEN_BATTLEAXE,
+    usedItem: p.getInventory().getItems()[p.getInventory().getSlotForItemId(I.SAPPHIRE)],
+    usedWithItem: p.getInventory().getItems()[p.getInventory().getSlotForItemId(I.DWARVEN_BATTLEAXE)],
     usedItemSlot: p.getInventory().getSlotForItemId(I.SAPPHIRE), usedWithItemSlot: p.getInventory().getSlotForItemId(I.DWARVEN_BATTLEAXE),
   }));
   p.levels.set(core.Skill.CRAFTING.getIndex(), 11);
@@ -425,7 +453,11 @@ test('Giant Dwarf axe needs sapphires, iron and the full model hand-in', () => {
   p.items.set(I.IRON_BAR, 1);
   assert.equal(h.action(p, N.THURGO, 'zNGGt4').end, true, 'no repair before his pie');
   p.attrs.set('quest.giant_dwarf.pie', true);
-  h.action(p, N.THURGO, 'zNGGt4');
+  let resumed = false;
+  h.action(p, N.THURGO, 'zNGGt4').wait(() => { resumed = true; });
+  assert.equal(p.items.get(I.IRON_BAR), 1, 'not until the screen has gone dark');
+  h.tick(5);
+  assert.equal(resumed, true);
   assert.equal(p.items.get(I.DWARVEN_BATTLEAXE_4), 1);
   assert.equal(p.items.get(I.IRON_BAR), 0);
   for (const [step, item] of [['n9xSMg', I.EXQUISITE_CLOTHES], ['LnIhkv', I.EXQUISITE_BOOTS], ['JeBfp-', I.DWARVEN_BATTLEAXE_4]]) {

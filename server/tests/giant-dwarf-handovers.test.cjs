@@ -356,7 +356,7 @@ for (const place of ["bank", "floor", "grave"]) test(`book and clothes in the ${
       await reach(f, ...payment);
       await h.continueLine(f);
     }
-    h.ticks(f, 3);
+    h.ticks(f, book ? 8 : 3); // The climb awards the book on the descent.
     assert.equal(count(f, id), 1);
   }
 });
@@ -428,3 +428,93 @@ for (const spell of [true, false]) test(`${spell ? "Telekinetic Grab" : "Take"} 
   await retryBoots(f);
   assert.ok(attr(f, "pair"));
 });
+
+for (const [slot, id] of [ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR].entries()) {
+  for (const during of [false, true]) {
+    test(`same-slot replacement of ${id} ${during ? "during" : "before"} the repair fade`, async (t) => {
+      const [setup, ...talk] = repair;
+      const f = actor(t, { ...setup, items: [ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR] });
+      await reach(f, ...talk);
+      const bag = f.player.getInventory(), replacement = new h.core.Item(id, 1);
+      if (during) await h.continueLine(f);
+      const fading = () => f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1)?.groupId === 174;
+      assert.equal(fading(), during);
+      bag.setItem(slot, replacement);
+      if (!during) await h.continueLine(f);
+      assert.equal(fading(), during);
+      h.ticks(f, 8);
+      assert.equal(bag.getItems()[slot], replacement);
+      assert.deepEqual([ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR, ITEM.AXE_RESTORED].map(item => count(f, item)), [1, 1, 0]);
+    });
+  }
+}
+
+async function questBox(t, group) {
+  if (group === STATEMENT) {
+    const f = actor(t, { at: BY.ladder, attributes: { librarian: true, clothes: 1 } });
+    await h.objectOption(f, 6092, [2859, 10228]);
+    await h.until(f, "You dust off the book");
+    return f;
+  }
+  if (group === ITEM_BOX) {
+    const f = actor(t, { at: BY.away, items: [ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT], attributes: { boots: 1 } });
+    await f.connection.dispatch([{ type: "inventory_use_on", widgetId: 149 << 16, itemId: ITEM.LEFT_BOOT, slot: 0,
+      target: { kind: "inventory", itemId: ITEM.RIGHT_BOOT, slot: 1 } }]);
+    await h.until(f, "You now have the perfect pair of boots");
+    return f;
+  }
+  const f = actor(t, { stage: 10, at: BY.blasidar });
+  await talkTo(f, NPC.BLASIDAR);
+  for (let i = 0; i < 12 && chatbox(f) !== group; i++) await h.continueLine(f);
+  return f;
+}
+
+function unrelated(group) {
+  const { NpcDialogue, PlayerDialogue, StatementDialogue, ItemStatementDialogue } = h.core;
+  if (group === 231) return new NpcDialogue(0, NPC.THURGO, "Other");
+  if (group === 217) return new PlayerDialogue(0, "Other");
+  if (group === STATEMENT) return new StatementDialogue(0, "Other");
+  return new ItemStatementDialogue(0, ITEM.PIE, "Other");
+}
+
+for (const [group, child] of [[231, 5], [217, 5], [STATEMENT, 4], [ITEM_BOX, 0]]) {
+  for (const type of ["dialogue_continue", "widget_action"]) {
+    const reply = () => type === "dialogue_continue" ? { type, widgetId: (group << 16) | child, childIndex: -1 }
+      : { type, widgetId: 0, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 };
+    for (const play of [false, true]) {
+      const label = `${type} on ${group} ${play ? "after" : "before"} Play`;
+      for (const delay of [0, 1]) {
+        test(`retired ${label}, delay ${delay}`, async (t) => {
+          const f = await questBox(t, group), manager = f.player.getDialogueManager();
+          assert.equal(chatbox(f), group);
+          if (play) {
+            f.player.getPacketSender().forgetClosedSubInterfaces();
+            manager.refreshCurrent();
+          }
+          await f.connection.dispatch([reply()]);
+          const other = unrelated(group);
+          manager.startDialogues(new h.core.DialogueChainBuilder().add(other));
+          assert.equal(chatbox(f), group);
+          if (delay) h.tick(f);
+          else f.connection.processTurnPackets();
+          assert.equal(manager.getCurrent(), other);
+          await f.connection.dispatch([reply()]);
+          f.connection.processTurnPackets();
+          assert.equal(manager.isActive(), false);
+        });
+      }
+      test(`fresh ${label}`, async (t) => {
+        const f = await questBox(t, group), manager = f.player.getDialogueManager(), entry = manager.getCurrent();
+        assert.equal(chatbox(f), group);
+        if (play) {
+          f.player.getPacketSender().forgetClosedSubInterfaces();
+          manager.refreshCurrent();
+          h.PM.emitCustomEvent("gameframe:ready", { player: f.player });
+        }
+        await f.connection.dispatch([reply()]);
+        f.connection.processTurnPackets();
+        assert.notEqual(manager.getCurrent(), entry);
+      });
+    }
+  }
+}

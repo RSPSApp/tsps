@@ -799,9 +799,9 @@ for (const [name, dock] of Object.entries(GIANT_DWARF_DOCKS)) {
         const { f, npc } = giantDwarfBoatman(t, dock, stage);
         const before = giantDwarfState(f);
         const messages = [], fadeScripts = [], sender = f.player.getPacketSender();
-        const send = f.player.sendMessage.bind(f.player), sub = sender.sendSubInterface;
+        const send = f.player.sendMessage.bind(f.player), sub = sender.mountSubInterface;
         t.mock.method(f.player, "sendMessage", message => { messages.push(message); return send(message); });
-        sender.sendSubInterface = function (...args) {
+        sender.mountSubInterface = function (...args) {
           if (args[1] === 174) fadeScripts.push(args[3]?.postScripts?.[0]?.args);
           return sub.apply(this, args);
         };

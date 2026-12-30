@@ -1,4 +1,4 @@
-// Shared by tests/giant-dwarf-{exits,handovers,playthrough,riki}.test.cjs: a player at a point of The Giant Dwarf, on the real packets,
+// Shared by tests/giant-dwarf-{exits,handovers,playthrough,riki,scenes,scene-exits}.test.cjs: a player at a point of The Giant Dwarf, on the real packets,
 // dialogue, inventory and movement of between-a-rock-harness.cjs.
 require("./helpers/clean-hook-log.cjs");
 const h = require("./between-a-rock-harness.cjs");

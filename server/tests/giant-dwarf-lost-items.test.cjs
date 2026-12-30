@@ -43,6 +43,8 @@ async function ask(f, buy) {
   await h.until(f, "I'll pay");
   await h.choose(f, buy ? "I'll pay." : "I won't pay.");
   await h.finishChat(f);
+  h.ticks(f, 16); // the machine spins
+  await h.finishChat(f);
   return true;
 }
 

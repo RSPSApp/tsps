@@ -35,6 +35,8 @@ for (const [name, axe, repaired] of [["rusty", AXE_RUSTY, AXE_SHARP], ["sapphire
     assert.ok(options(f).includes(REPAIR), JSON.stringify(options(f)));
     await h.choose(f, REPAIR);
     await h.finishChat(f, 80);
+    h.ticks(f, 6); // he works with the screen dark
+    await h.finishChat(f, 80);
     assert.equal(count(f, axe), 0);
     assert.equal(count(f, repaired), 1);
     assert.equal(count(f, IRON_BAR), 0);

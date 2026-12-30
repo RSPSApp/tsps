@@ -46,7 +46,9 @@ test("maple logs fuel the spinning machine", () => {
   p.setAttribute("quest.giant_dwarf.clothes", 2);
   p.getInventory().adds(453, 1);
   p.getInventory().adds(1517, 1);
-  PM.emitItemOnObject({ player: p, itemId: 453, objectId: 6080, object: new core.GameObject(6080, new core.Location(2885, 10188, 0), 10, 0, null), slot: 0, location: { x: 2885, y: 10188, z: 0 }, handled: false });
+  PM.emitItemOnObject({ player: p, item: p.getInventory().get(0), itemId: 453, objectId: 6080, object: new core.GameObject(6080, new core.Location(2885, 10188, 0), 10, 0, null), itemSlot: 0, location: { x: 2885, y: 10188, z: 0 }, handled: false });
+  // Live fills it for two ticks before the fuel is gone.
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
   assert.equal(count(p, 1517), 0);
   assert.equal(count(p, 453), 0);
 });
@@ -55,14 +57,14 @@ test("the right boot cannot be picked up by hand", (t) => {
   const p = player();
   p.setAttribute("quest.giant_dwarf.boots", 2);
   t.mock.method(Math, "random", () => 0.9);
-  const event = { player: p, groundItem: { getItem: () => ({ getId: () => 5063 }) }, groundItemId: 5063, clickType: 3, location: { x: 2836, y: 10226, z: 0 }, handled: false };
+  const event = { player: p, groundItem: { getItem: () => new core.Item(5063, 1) }, groundItemId: 5063, clickType: 3, location: { x: 2836, y: 10226, z: 0 }, handled: false };
   PM.emitGroundItemPickup(event);
   assert.equal(event.handled, true);
 });
 
 test("a right boot dropped elsewhere is picked up as any item", () => {
   const p = player();
-  const event = { player: p, groundItem: { getItem: () => ({ getId: () => 5063 }) }, groundItemId: 5063, clickType: 3, location: { x: 3222, y: 3218, z: 0 }, handled: false };
+  const event = { player: p, groundItem: { getItem: () => new core.Item(5063, 1) }, groundItemId: 5063, clickType: 3, location: { x: 3222, y: 3218, z: 0 }, handled: false };
   PM.emitGroundItemPickup(event);
   assert.equal(event.handled, false);
 });

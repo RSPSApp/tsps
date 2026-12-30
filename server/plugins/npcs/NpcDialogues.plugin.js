@@ -837,6 +837,15 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   function presented(notice) {
     notice.onPresented?.(player.getPacketSender().getSubInterfaceAt((162 << 16) | 568));
   }
+  // Observe the actual send so native continuations and gameframe redraws report their new mount.
+  function observePresentation(dialogue, notice) {
+    if (!notice.onPresented) return;
+    const send = dialogue.send.bind(dialogue);
+    dialogue.send = (recipient) => {
+      send(recipient);
+      presented(notice);
+    };
+  }
   function presentOwned(present) {
     return owner ? sender.withChatboxOwner(owner, present) : present();
   }
@@ -1586,13 +1595,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           const dialogue = isPlayer
             ? new PlayerDialogue(autoAdvance ? -1 : index++, text, head, request.playerName) // `playerName` (a line handler's): the player's title
             : new NpcDialogue(autoAdvance ? -1 : index++, speakerId, text, speakerName, head, (request.side ?? step.side) === "right" ? 217 : 231);
-          if (request.onPresented) {
-            const send = dialogue.send.bind(dialogue);
-            dialogue.send = (recipient) => {
-              send(recipient);
-              presented(request);
-            };
-          }
+          observePresentation(dialogue, request);
           held ??= dialogue;
           if (!autoAdvance) {
             // Let a line handler observe each native page, including wrapped continuations.
@@ -1698,6 +1701,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
                 presentOwned(() => message.box.statement === true
                   ? api.core.StatementDialogue.send(player, text, false)
                   : ItemStatementDialogue.send(player, first, text, false));
+                presented(message);
                 api.core.TaskManager.submit(new api.core.CountdownTask(player, holdTicks, () => {
                   if (manager.getCurrent?.() === held) manager.advance();
                 }));
@@ -1705,11 +1709,13 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
               box.add(held);
             }
             if (!holdTicks || message.box.advance !== true) {
-              box.add(message.box?.statement === true
+              const entry = message.box?.statement === true
                 ? new api.core.StatementDialogue(boxIndex++, text)
                 : second === undefined
                   ? new ItemStatementDialogue(boxIndex++, first, text)
-                  : new DoubleItemStatementDialogue(boxIndex++, first, second, text));
+                  : new DoubleItemStatementDialogue(boxIndex++, first, second, text);
+              observePresentation(entry, message);
+              box.add(entry);
             }
             box.add(new ActionDialogue(boxIndex, { execute: () => {
               const pause = Number.isInteger(message.box?.pauseTicks) && message.box.pauseTicks > 0 ? message.box.pauseTicks : 0;

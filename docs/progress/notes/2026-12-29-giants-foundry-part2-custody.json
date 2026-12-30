@@ -1,0 +1,12 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-29, branch fix/giants-foundry-part2-rsprox-parity: Recheck the worn preform and commission on Continue and consume the sword before granting rewards, including for ruined swords. This is a server safeguard. Tested in server/tests/giants-foundry-kovac.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "notes": "Server safeguard only. Check the saved commission pair and integer quality from 0 through 199 at offer and payment, then consume the same worn sword before awarding rewards. No recorded interruption is claimed."
+      }
+    ]
+  }
+}

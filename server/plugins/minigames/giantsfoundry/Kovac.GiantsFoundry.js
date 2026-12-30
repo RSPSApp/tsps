@@ -109,8 +109,145 @@ function commissionLine(player) {
   return `Make ${style(player)} sword.`;
 }
 
+const { taken } = require("../../world/Landing");
+const CHAT_TARGET = (162 << 16) | 568;
+const PRAYERS = 541, EMOTES = 216, RUN_TOGGLE = 173;
+const talks = new Map();
+const BUSY = 12393;
+
+// Both recorded finished swords raise busy one cycle after Hand-in, including
+// the fast Continue at t3299. A later write, even of the same value, owns it.
+function startBusyTimer(player) {
+  const talk = talks.get(player);
+  talk.opened = Shared.tick();
+  talk.initialWrites = player.getPacketSender().getBusyWrites();
+}
+
+function hold(player, talk) {
+  if (talk.opened == null || Shared.tick() === talk.opened || talk.writes != null) return;
+  const sender = player.getPacketSender();
+  if (sender.getBusyWrites() !== talk.initialWrites || sender.getVarbit(BUSY)) return;
+  sender.sendVarbit(BUSY, 1);
+  talk.writes = sender.getBusyWrites();
+}
+
+function interrupts(player, packet) {
+  if (!packet) return false;
+  if (["move", "emote", "interface_close", "dialogue_amount", "dialogue_input"].includes(packet.type)) return true;
+  if (packet.type === "varp_transmit") return packet.varpId === RUN_TOGGLE;
+  if (packet.type !== "widget_action") return false;
+  const { groupId, childId, buttonNum } = packet;
+  return groupId === EMOTES ||
+    (groupId === PRAYERS && Shared.core().PrayerHandler.prayerIdForChild(childId, player) !== null) ||
+    player.getQuickPrayers().constructor.isToggleClick(groupId, childId, buttonNum);
+}
+
+function rememberBox(player, talk) {
+  const sender = player.getPacketSender();
+  talk.opens = sender.getInterruptibleInterfaceOpens();
+  talk.mount = sender.getSubInterfaceAt(CHAT_TARGET);
+  talk.continued = false;
+}
+
+function begin(player, owner, cancel) {
+  const talk = { owner, cancel, tile: player.getLocation().clone(), serial: player.getTeleportSerial(),
+    windows: player.getInterfaceOpens(), movement: player.getMovementQueue().getBlockMovementGeneration() };
+  rememberBox(player, talk);
+  talks.set(player, talk);
+  return talk;
+}
+
+function retire(player) {
+  const talk = talks.get(player);
+  if (!talk) return;
+  talks.delete(player);
+  const sender = player.getPacketSender();
+  if (talk.writes != null && sender.getBusyWrites() === talk.writes) sender.sendVarbit(BUSY, 0);
+  if (talk.mount || !sender.getSubInterfaceAt(CHAT_TARGET)) sender.closeChatboxFor(talk.owner, talk.mount);
+  const manager = player.getDialogueManager();
+  if (manager.getOwner() === talk.owner) manager.reset();
+  talk.cancel?.();
+}
+
+function check({ player, packet, targetUid }) {
+  const talk = talks.get(player);
+  if (!talk) return false;
+  const sender = player.getPacketSender(), queue = player.getMovementQueue();
+  const mount = sender.getSubInterfaceAt(CHAT_TARGET);
+  const same = sender.getChatboxOwner() === talk.owner;
+  // Named playback presents its next line under the same owner after a Continue.
+  // A direct remount emits interface:opened and never qualifies.
+  if (talk.cancel && talk.continued && same && targetUid == null &&
+      sender.getInterruptibleInterfaceOpens() === talk.opens + 1 &&
+      (!mount || mount.groupId === sender.getChatboxGroupId())) rememberBox(player, talk);
+  if ((talk.writes != null && sender.getBusyWrites() !== talk.writes) ||
+      !same || talk.mount !== mount || sender.getInterruptibleInterfaceOpens() !== talk.opens ||
+      player.getInterfaceOpens() !== talk.windows || sender.hasInputPrompt() || interrupts(player, packet) ||
+      !player.isRegistered() || player.isLoggingOut() || taken(player) || player.getForceMovement() ||
+      player.getUpdateFlag().flagged(Shared.core().Flag.FORCED_MOVEMENT) ||
+      queue.size() || queue.getBlockMovementGeneration() !== talk.movement ||
+      player.getTeleportSerial() !== talk.serial || !player.getLocation().equals(talk.tile) ||
+      !Shared.inRoom(player.getLocation())) {
+    retire(player);
+    return false;
+  }
+  hold(player, talk);
+  if (talk.declined != null) {
+    if (Shared.tick() !== talk.declined) retire(player);
+    return false;
+  }
+  if (packet?.type === "dialogue_continue") talk.continued = true;
+  return true;
+}
+
+function tick(player) {
+  check({ player });
+}
+
+function leave({ player }) {
+  retire(player);
+}
+
+function shutdown() {
+  for (const player of talks.keys()) retire(player);
+}
+
+function talkTo({ player, npc, npcId }) {
+  if (!isKovac(npcId)) return false;
+  retire(player);
+  let talk;
+  function beforeSelect() {
+    return !!talk && talks.get(player) === talk && check({ player });
+  }
+  const request = { player, npc, npcId, variant: "standard-dialogue", beforeSelect, handled: false };
+  Shared.api().emitCustomEvent("npc-dialogue:start", request);
+  const owner = player.getPacketSender().getChatboxOwner();
+  if (request.handled && owner) talk = begin(player, owner, request.cancel);
+  return request.handled;
+}
+
+function show(player, line, next) {
+  const { DialogueChainBuilder, ActionDialogue } = Shared.core();
+  const talk = talks.get(player);
+  function advance() {
+    if (talks.get(player) !== talk || !check({ player })) return;
+    if (next) next();
+    else retire(player);
+  }
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    line, new ActionDialogue(1, { execute: advance }),
+  ), talk.owner);
+  rememberBox(player, talk);
+}
+
+function say(player, text, next, expression) {
+  // Direct Commission and t1153, 1161 and 3298 use the map NPC, with its transformed name.
+  const npc = talks.get(player).opened != null ? Shared.NPC.KOVAC_MULTI : Shared.NPC.KOVAC;
+  show(player, new (Shared.core().NpcDialogue)(0, npc, text, Shared.NPC.KOVAC_NAME, expression), next);
+}
+
 function nameCommission(player) {
-  Shared.kovacSays(player, commissionLine(player), null, ONE_ROW_HEAD);
+  say(player, commissionLine(player), null, ONE_ROW_HEAD);
 }
 
 /** Wiki: XP for a sword of quality q (30 at 0, 25,230 at 199). */
@@ -169,18 +306,35 @@ function clearPreform(player, preserveQuality = false) {
   clearCommission(player);
 }
 
-function handOver(player) {
+function validHandIn(player) {
+  const [first, second] = words(player);
+  const q = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY);
+  return Number.isInteger(q) && q >= 0 && q <= 199 &&
+    PAIRS.some(([a, b]) => a === first && b === second);
+}
+
+function handOver(player, swordInHand) {
+  const weapon = player.getEquipment().get(Shared.core().Equipment.WEAPON_SLOT);
+  if (weapon !== swordInHand.weapon || !Shared.wornPreform(player) || weapon.getAmount() !== 1 ||
+      !validHandIn(player) || words(player).some((word, i) => word !== swordInHand.words[i]) ||
+      Shared.field(player, COMMISSION_STARTED) !== swordInHand.started ||
+      Shared.get(player, Shared.VARBIT.PREFORM_STORED) ||
+      Shared.get(player, Shared.VARBIT.PREFORM_QUALITY) !== swordInHand.quality ||
+      (swordInHand.quality > 0 && Shared.get(player, Shared.VARBIT.COMPLETION) < MAX_COMPLETION)) {
+    retire(player);
+    return;
+  }
   const quality = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY);
   const ruined = quality <= 0;
   const started = Number(Shared.field(player, COMMISSION_STARTED, Date.now()));
   const ms = Date.now() - started;
   const xp = ruined ? RUINED_REWARD.xp : swordXp(quality);
   const coins = ruined ? RUINED_REWARD.coins : xp * 2;
+  clearPreform(player);
   pay(player, coins);
   const award = { player, minigame: "giants-foundry", points: quality };
   Shared.api().emitCustomEvent("minigame:points", award);
   Shared.setReputation(player, Shared.reputation(player) + award.points);
-  clearPreform(player);
   Shared.addXp(player, "SMITHING", xp);
   player.setRunEnergy(Math.min(100, player.getRunEnergy() + RUN_ENERGY_BACK));
   player.getPacketSender().sendRunStatus?.();
@@ -197,40 +351,58 @@ function handOver(player) {
     `You're awarded: ${xp} Smithing XP and ${formatNumber(coins)} coins.`,
     `Total swords made in the Giants Foundry: ${swords}`,
   ].join("<br>");
-  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new StatementDialogue(0, report),
-    new ActionDialogue(1, { execute: () => {
-      player.sendMessage(`Total swords made in the Giants Foundry: ${swords}`);
-      offerCommission(player, "Receive another commission?");
-    } }),
-  ));
+  show(player, new (Shared.core().StatementDialogue)(0, report), () => {
+    player.sendMessage(`Total swords made in the Giants Foundry: ${swords}`);
+    offerCommission(player, "Receive another commission?");
+  });
   Shared.api().emitCustomEvent("giants-foundry:sword-handed-in", { player, quality, swords });
 }
 
 function offerCommission(player, title) {
-  Shared.options(player, title,
-    "Yes.", () => nameCommission(player),
-    "No.", () => player.getPacketSender().sendInterfaceRemoval());
+  const talk = talks.get(player);
+  const pairs = ["Yes.", () => nameCommission(player), "No.", () => retire(player)];
+  function beforeSelect(index) {
+    if (talks.get(player) !== talk || !check({ player })) return false;
+    // No at t3304 leaves the menu up until t3305.
+    if (index === 1 && talk.opened != null) {
+      talk.declined = Shared.tick();
+      return false;
+    }
+    if (!hasCommission(player)) return true;
+    retire(player);
+    return false;
+  }
+  player.getPacketSender().withChatboxOwner(talk.owner, () =>
+    Shared.core().MultiChatboxPrompt.showPrompt("GiantsFoundry", player, title, pairs, beforeSelect));
+  rememberBox(player, talk);
 }
 
 function handIn({ player }) {
+  retire(player);
+  begin(player, {});
   if (!hasCommission(player)) {
-    Shared.kovacSays(player, "You no sword to hand over. I give new commission if want?",
+    say(player, "You no sword to hand over. I give new commission if want?",
       () => offerCommission(player, "Receive new commission?"));
     return;
   }
   if (!Shared.wornPreform(player)) {
-    Shared.kovacSays(player, `You no sword to hand over. Kovac give commission already. Go make me ${style(player)} sword.`);
+    say(player, `You no sword to hand over. Kovac give commission already. Go make me ${style(player)} sword.`);
     return;
   }
+  if (!validHandIn(player)) return retire(player);
   const ruined = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY) <= 0;
   if (!ruined && Shared.get(player, Shared.VARBIT.COMPLETION) < MAX_COMPLETION) {
-    Shared.kovacSays(player, "Hmm... sword not finished yet. Keep working.", null, ONE_ROW_HEAD);
+    say(player, "Hmm... sword not finished yet. Keep working.", null, ONE_ROW_HEAD);
     return;
   }
-  if (ruined) Shared.kovacSays(player, "Sword no good. Give it here.", () => handOver(player));
-  else Shared.kovacSays(player, "Hmm... sword look good. Hand over.", () => handOver(player), ONE_ROW_HEAD);
+  if (!ruined) startBusyTimer(player);
+  const swordInHand = {
+    weapon: player.getEquipment().get(Shared.core().Equipment.WEAPON_SLOT),
+    words: words(player), started: Shared.field(player, COMMISSION_STARTED),
+    quality: Shared.get(player, Shared.VARBIT.PREFORM_QUALITY),
+  };
+  if (ruined) say(player, "Sword no good. Give it here.", () => handOver(player, swordInHand));
+  else say(player, "Hmm... sword look good. Hand over.", () => handOver(player, swordInHand), ONE_ROW_HEAD);
 }
 
 function swordCount(request) {
@@ -238,8 +410,11 @@ function swordCount(request) {
 }
 
 function commission({ player }) {
+  retire(player);
+  begin(player, {});
+  startBusyTimer(player);
   if (hasCommission(player)) {
-    Shared.kovacSays(player, `Kovac give commission already. Go make me ${style(player)} sword.`);
+    say(player, `Kovac give commission already. Go make me ${style(player)} sword.`);
     return;
   }
   nameCommission(player);
@@ -267,7 +442,13 @@ function fillStyle(request) {
 }
 
 module.exports = function attachKovac(api) {
-  api.onNpcInteraction(Shared.NPC.KOVAC_NAME, { Commission: commission, "Hand-in": handIn });
+  Shared.onTick(tick);
+  api.onPlayerLogout(leave);
+  api.onServerShutdown(shutdown);
+  api.onCustomEvent("player:input", check);
+  api.onCustomEvent("interface:opened", check);
+  api.onCustomEvent("giants-foundry:leave", leave);
+  api.onNpcInteraction(Shared.NPC.KOVAC_NAME, { "Talk-to": talkTo, Commission: commission, "Hand-in": handIn });
   api.onCustomEvent("collection-log:category-count", swordCount);
   api.onCustomEvent("giants-foundry:start-commission", startQuestCommission);
   api.onCustomEvent("giants-foundry:discard-preform", discardPreform);

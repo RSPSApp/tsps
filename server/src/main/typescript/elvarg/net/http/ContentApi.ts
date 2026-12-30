@@ -2,6 +2,7 @@ import { CLIENT_VERSION } from "../../ClientVersion.generated";
 import { getWorldDefinition } from "../../game/definition/WorldDefinition";
 import { GameConstants } from "../../game/GameConstants";
 import { createHash } from "crypto";
+import type { IncomingMessage } from "http";
 
 /**
  * Read-only JSON resources served next to the game socket, on the same port and origin the
@@ -13,13 +14,35 @@ import { createHash } from "crypto";
  *
  * Resources are public and read-only by design: everything served here is cache-derived
  * data the client can already read out of its own cache. Anything player-specific or
- * privileged belongs on the game socket, where the session is already authenticated.
+ * privileged belongs on the game socket, where the session is already authenticated, or
+ * answers only `local` requests.
  */
 export type ContentApiHandler = (
     query: URLSearchParams,
     /** Path segments after the resource name, e.g. ["30002"] for /api/interfaces/30002. */
-    segments: string[]
+    segments: string[],
+    /** Asked from a page and a browser on the server's own computer (isLocalRequest). */
+    local: boolean
 ) => unknown;
+
+function isLocalHost(address: string | undefined): boolean {
+    try {
+        return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(address ?? "").hostname);
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Whether a request is from this computer itself. A tunnel or proxy on it connects from here too, but keeps the public
+ * host name, and another site's page in a browser here sends its own origin.
+ */
+export function isLocalRequest(request: IncomingMessage): boolean {
+    const { host, origin } = request.headers;
+    return ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(request.socket.remoteAddress ?? "")
+        && request.headers["x-forwarded-for"] === undefined
+        && isLocalHost(`http://${host}`) && (origin === undefined || isLocalHost(origin));
+}
 
 export type ContentApiResponse = {
     status: number;
@@ -51,7 +74,8 @@ export class ContentApi {
     public static resolve(
         method: string,
         url: string,
-        ifNoneMatch?: string
+        ifNoneMatch?: string,
+        local = false
     ): ContentApiResponse | null {
         if (!url.startsWith(this.PREFIX)) {
             return null;
@@ -79,7 +103,7 @@ export class ContentApi {
 
         let payload: unknown;
         try {
-            payload = handler(parsed.searchParams, segments.map((segment) => segment.toLowerCase()));
+            payload = handler(parsed.searchParams, segments.map((segment) => segment.toLowerCase()), local);
         } catch (error) {
             console.error(`[content-api] ${name} failed`, error);
             return this.json(500, { error: "handler failed" });

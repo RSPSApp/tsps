@@ -72,7 +72,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
         })).catch((error: unknown) => console.error("Archived worker reset failed", error));
         state.playerSyncContext = new PlayerSyncContext();
         state.playerUpdateDecoder = new PlayerUpdateDecoder();
-        state.socket = state.webRtcConfig
+        state.socket = state.createSocket ? state.createSocket() : state.webRtcConfig
             ? new WebRtcGameSocket(state.webRtcConfig)
             : new WebSocket(url);
         const ws = state.socket;

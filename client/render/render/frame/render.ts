@@ -1743,6 +1743,9 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     host.loginOverlay.setGameState(host.osrsClient.gameState);
                     host.loginOverlay.update(args);
                 }
+            } else {
+                // The widgets stay on their own canvas until it is blanked.
+                host.widgetsOverlay?.clearAndHide();
             }
         } catch {}
         profiler.endPhase();

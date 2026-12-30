@@ -257,3 +257,6 @@ module.exports = function registerVisionTools(ctx) {
     }
   );
 };
+
+module.exports.clientUrl = clientUrl;
+module.exports.exportsRoot = exportsRoot;

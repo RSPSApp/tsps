@@ -1480,10 +1480,12 @@ export interface PluginApi {
    * that is request/response shaped (searches, lists, lookups) rather than a game event.
    * Public and cache-derived only - anything player-specific belongs on the game socket.
    * `segments` holds any path after the resource name, e.g. ["30002"] for /api/foo/30002.
+   * `local` is true for a request from the server's own computer: answer undefined to others
+   * when the data is not public.
    */
   registerContentEndpoint(
     name: string,
-    handler: (query: URLSearchParams, segments: string[]) => unknown
+    handler: (query: URLSearchParams, segments: string[], local: boolean) => unknown
   ): void;
   /**
    * Defines an interface that does not exist in the cache. The definition is served at
@@ -1992,6 +1994,8 @@ export interface PluginCoreApi {
   releasePlayerControl: (player: any) => boolean;
   /** The parked owner left the world: release the controlled player and close the owner's connection. */
   endPlayerControl: (controlled: any) => boolean;
+  /** Records what a client watching the player would be sent, until stopped (net/ClientRecorder.ts). */
+  recordClient: typeof import("../net/ClientRecorder").recordClient;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
   /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
   attachBotInput: (player: any) => boolean;

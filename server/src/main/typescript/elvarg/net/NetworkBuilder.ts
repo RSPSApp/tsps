@@ -25,7 +25,7 @@ import { BotPlayerSession } from "./BotPlayerSession";
 import { PlayerSession } from "./PlayerSession";
 import type { QueuedWorldClick } from "./PlayerSession";
 import { CachePipeline } from "../game/cache/CachePipeline";
-import { ContentApi } from "./http/ContentApi";
+import { ContentApi, isLocalRequest } from "./http/ContentApi";
 import { GatewayTarget } from "./http/GatewayTarget";
 import { CacheDefinitions } from "../game/cache/CacheDefinitions";
 import { SIDE_TAB_STONE_CHILDREN } from "./protocol/SideTabStones";
@@ -54,6 +54,7 @@ import {
   encodeGameframeBootstrap,
   encodeHandshake,
   encodeLoginResponse,
+  encodeVarp,
   encodeWelcome,
   PlayerAppearance,
   resolveGameframeRoot,
@@ -169,6 +170,91 @@ export function attachBotInput(player: Player): boolean {
 /** Temporarily routes one client's input/output to an existing headless character. */
 export function controlPlayer(owner: Player, target: Player, released: () => void, options: { readOnly?: boolean } = {}): boolean {
   return CONNECTIONS.get(owner)?.controlPlayer(target, released, options) ?? false;
+}
+
+/** Runs `send` for a client that is not the player's own; the frames it was sent. */
+function captureFrames(player: Player, send: (frames: Buffer[]) => void): Buffer[] {
+  const frames: Buffer[] = [];
+  const capture = new PlayerSession({ readyState: 1, connected: true, send: () => {} } as any);
+  capture.sendClientPacket = (frame: Buffer) => { frames.push(frame); return true; };
+  player.sendTo(capture, () => send(frames));
+  return frames;
+}
+
+/**
+ * What every client is sent as it connects, whoever logs in: the greeting and the world's custom content. No login handler runs
+ * for it: a plugin whose client content comes at login (custom items, models, definitions) answers "client:content" { player }.
+ */
+export function clientContent(player: Player): Buffer[] {
+  return captureFrames(player, (frames) => {
+    frames.push(
+      encodePluginMessage("protocol:version", { version: WIRE_PROTOCOL_VERSION }),
+      encodeWelcome(GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE, Date.now()),
+    );
+    PluginManager.emitCustomEvent("client:content", { player });
+  });
+}
+
+/** What a client that starts watching `player` now is sent after that, before its first scene: the login's gameframe, stats, items, varps. */
+export function clientSnapshot(player: Player): Buffer[] {
+  const sent = [...player.getPacketSender().sentVarps()];
+  return captureFrames(player, (frames) => {
+    frames.push(encodeLoginResponse(true, -1, "", player.getDisplayName(), ""), ...loginFrames(player, false));
+    player.getPacketSender()
+      .sendInterfaceScript(828, [isMembersWorld() ? 1 : 0])
+      .sendItemContainer(player.getInventory(), 3214)
+      .sendItemContainer(player.getEquipment(), Equipment.INVENTORY_INTERFACE_ID)
+      .sendSkillsSnapshot()
+      .sendRunEnergy();
+    const tile = player.getLocation();
+    MapRegionReplacementManager.sendVisibleReplacementsToPlayer(player, tile.getX(), tile.getY());
+    for (const [id, value] of sent) frames.push(encodeVarp(id, value));
+  });
+}
+
+function playerAppearance(player: Player): PlayerAppearance {
+  const look = player.getAppearanceLook();
+  const displayEquipment = player.getEquipment().getItems();
+  return {
+    gender: look[Appearance.GENDER] ?? 0,
+    hidden: player.isAppearanceHidden(),
+    pronouns: player.getAppearance().getPronouns(),
+    colors: [
+      look[Appearance.HAIR_COLOUR],
+      look[Appearance.TORSO_COLOUR],
+      look[Appearance.LEG_COLOUR],
+      look[Appearance.FEET_COLOUR],
+      look[Appearance.SKIN_COLOUR],
+    ].map((value) => value ?? 0),
+    kits: [
+      look[Appearance.HEAD],
+      look[Appearance.BEARD],
+      look[Appearance.CHEST],
+      look[Appearance.ARMS],
+      look[Appearance.HANDS],
+      look[Appearance.LEGS],
+      look[Appearance.FEET],
+    ].map((value) => value ?? -1),
+    equip: player.getAppearanceEquipmentIds(),
+    equipQty: displayEquipment.map((item) => item?.getAmount?.() ?? 0),
+    headIcons: {
+      skull: player.getHeadSkullIcon(),
+      prayer: player.getAppearance().getHeadHint(),
+    },
+  };
+}
+
+/** The handshake and the gameframe: how every client's world starts. */
+function loginFrames(player: Player, admin = PlayerRights.hasAdminRights(player)): Buffer[] {
+  return [
+    encodeHandshake(player.getIndex(), player.getUsername(), admin, playerAppearance(player), player.getChatIcons(), isMembersWorld()),
+    encodeDefaultAnimations(),
+    // 548/164/161 - what the "Game client layout" dropdown (Settings.plugin.js)
+    // stores; the client maps the standard mounts onto the chosen layout.
+    // Mobile clients resolve to the stock mobile toplevel (601) instead.
+    ...encodeGameframeBootstrap(player.getUsername(), resolveGameframeRoot(player), player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true,
+      GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle()),
+  ];
 }
 
 export function releasePlayerControl(player: Player): boolean {
@@ -502,7 +588,8 @@ export class NetworkBuilder {
       const content = ContentApi.resolve(
         request.method ?? "GET",
         request.url ?? "",
-        request.headers["if-none-match"]
+        request.headers["if-none-match"],
+        isLocalRequest(request)
       );
       if (content) {
         response.statusCode = content.status;
@@ -2248,22 +2335,7 @@ export class ClientConnection {
 
   private sendPlayerBootstrap(): void {
     const player = this.player!;
-    this.send(
-      encodeHandshake(
-        player.getIndex(),
-        player.getUsername(),
-        PlayerRights.hasAdminRights(player),
-        this.getPlayerAppearance(player),
-        player.getChatIcons(),
-        isMembersWorld()
-      )
-    );
-    this.send(encodeDefaultAnimations());
-    // 548/164/161 - what the "Game client layout" dropdown (Settings.plugin.js)
-    // stores; the client maps the standard mounts onto the chosen layout.
-    // Mobile clients resolve to the stock mobile toplevel (601) instead.
-    const layoutRoot = resolveGameframeRoot(player);
-    for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
+    for (const packet of loginFrames(player)) this.send(packet);
     player.getPacketSender().forgetClosedSubInterfaces();
     player.getPacketSender()
       // Publish the saved spellbook before the remaining login state.
@@ -2452,38 +2524,6 @@ export class ClientConnection {
         offer ? trading.getContainer() : player.getInventory()
       );
     }
-  }
-
-  private getPlayerAppearance(player: Player): PlayerAppearance {
-    const look = player.getAppearanceLook();
-    const displayEquipment = player.getEquipment().getItems();
-    return {
-      gender: look[Appearance.GENDER] ?? 0,
-      hidden: player.isAppearanceHidden(),
-      pronouns: player.getAppearance().getPronouns(),
-      colors: [
-        look[Appearance.HAIR_COLOUR],
-        look[Appearance.TORSO_COLOUR],
-        look[Appearance.LEG_COLOUR],
-        look[Appearance.FEET_COLOUR],
-        look[Appearance.SKIN_COLOUR],
-      ].map((value) => value ?? 0),
-      kits: [
-        look[Appearance.HEAD],
-        look[Appearance.BEARD],
-        look[Appearance.CHEST],
-        look[Appearance.ARMS],
-        look[Appearance.HANDS],
-        look[Appearance.LEGS],
-        look[Appearance.FEET],
-      ].map((value) => value ?? -1),
-      equip: player.getAppearanceEquipmentIds(),
-      equipQty: displayEquipment.map((item) => item?.getAmount?.() ?? 0),
-      headIcons: {
-        skull: player.getHeadSkullIcon(),
-        prayer: player.getAppearance().getHeadHint(),
-      },
-    };
   }
 
   /**

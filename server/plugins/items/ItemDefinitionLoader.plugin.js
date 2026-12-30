@@ -545,6 +545,7 @@ module.exports = {
     api.registerContentEndpoint("custom-models", customModelsResource);
     api.registerContentEndpoint("item-alchemy", itemAlchemyResource);
     api.onPlayerLogin(sendCustomItems);
+    api.onCustomEvent("client:content", sendCustomItems);
     api.onServerStartup?.(warnMissingSpecials); // Absent in tests that load items with a minimal api.
   },
 };

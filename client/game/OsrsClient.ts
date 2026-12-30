@@ -1,3 +1,5 @@
+import { clientNow } from "../common/utils/ClientClock";
+import { replayRequested } from "../custom/replay/ReplayUrl";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
@@ -4615,6 +4617,8 @@ export class OsrsClient {
     }
 
     private markVarcsChanged(): void {
+        // A recording's interface state is not this browser's.
+        if (replayRequested()) return;
         this.varcPersistence.markVarcsChanged();
     }
 
@@ -7305,9 +7309,7 @@ export class OsrsClient {
     startClientTickLoop(): void {
         if (this.clientTickLoopRunning) return;
         this.clientTickLoopRunning = true;
-        const perf = (globalThis as any)?.performance;
-        const nowMs =
-            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        const nowMs = clientNow();
         this.clientTickLastNowMs = nowMs;
         this.clientTickAccumulatedMs = 0;
 
@@ -7318,11 +7320,7 @@ export class OsrsClient {
 
         const step = () => {
             if (!this.clientTickLoopRunning) return;
-            const perf = (globalThis as any)?.performance;
-            const now =
-                perf && typeof perf.now === "function"
-                    ? (perf.now.call(perf) as number)
-                    : Date.now();
+            const now = clientNow();
             const elapsed = Math.max(0, now - (this.clientTickLastNowMs || now));
             this.clientTickLastNowMs = now;
             // Accumulate elapsed time but clamp to a bounded backlog. This keeps client-cycle
@@ -7383,9 +7381,7 @@ export class OsrsClient {
     getFrameCycle(): number {
         const cycle = this.playerEcs.getClientCycle();
         if (!this.clientTickLoopRunning || this.clientTickLastNowMs <= 0) return cycle;
-        const perf = (globalThis as any)?.performance;
-        const now =
-            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        const now = clientNow();
         // The tick loop drops any backlog beyond this, so the clock does too.
         const pendingMs = Math.min(
             OsrsClient.MAX_CLIENT_TICK_BACKLOG_MS,
@@ -7394,7 +7390,10 @@ export class OsrsClient {
         return cycle + pendingMs / OsrsClient.CLIENT_TICK_MS;
     }
 
-    private runClientTicks(ticks: number): void {
+    /** After every client cycle; set by a replay (custom/replay), which plays its ticks by it. */
+    onClientCycle?: () => void;
+
+    runClientTicks(ticks: number): void {
         if (!(ticks > 0)) return;
         for (let t = 0; t < (ticks | 0); t++) {
             this.runeLite?.postClientTick();
@@ -7462,6 +7461,7 @@ export class OsrsClient {
                 this.widgetManager.tickModelAnimations(1, this.seqTypeLoader);
             } catch {}
             this.runeLite?.postPostClientTick();
+            this.onClientCycle?.();
         }
         // Input must reach the server while scene rendering is still loading or stalled.
         flushPackets();

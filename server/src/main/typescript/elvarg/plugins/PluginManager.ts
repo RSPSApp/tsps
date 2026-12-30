@@ -2972,6 +2972,7 @@ export class PluginManager {
       controlPlayer: require("../net/NetworkBuilder").controlPlayer,
       releasePlayerControl: require("../net/NetworkBuilder").releasePlayerControl,
       endPlayerControl: require("../net/NetworkBuilder").endPlayerControl,
+      recordClient: require("../net/ClientRecorder").recordClient,
       dispatchClientMessages: require("../net/NetworkBuilder").dispatchClientMessages,
       attachBotInput: require("../net/NetworkBuilder").attachBotInput,
       connectHeadlessClient: require("../net/NetworkBuilder").connectHeadlessClient,

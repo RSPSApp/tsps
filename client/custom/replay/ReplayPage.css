@@ -1,0 +1,41 @@
+.App.replay-app { height: calc(var(--app-vh, 100dvh) - 84px); bottom: auto; }
+
+.replay-list, .replay-bar { color: #e4dfd3; background: #16171a; font: 14px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif; }
+.replay-list { position: fixed; inset: 0; z-index: 4000; overflow-y: auto; }
+.replay-list.dropping { outline: 3px dashed #caa95e; outline-offset: -12px; }
+.replay-list-inner { max-width: 860px; margin: 0 auto; padding: 40px 20px; }
+.replay-list h1 { margin: 0; font-size: 26px; font-weight: 600; }
+.replay-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.replay-list p { color: #a9a496; }
+.replay-list table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+.replay-list th { text-align: left; color: #a9a496; font-weight: 500; }
+.replay-list th, .replay-list td { padding: 10px 12px; border-bottom: 1px solid #caa95e24; }
+.replay-list tbody tr:hover { background: #22231f; }
+.replay-list code { color: #f0cf86; }
+.replay-list .replay-error { color: #ff9c86; }
+
+.replay-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 3900; box-sizing: border-box; height: 84px; padding: 6px 12px;
+    display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 4px 10px; border-top: 1px solid #caa95e38;
+}
+.replay-bar input[type="range"] { order: -1; flex: 0 0 100%; margin: 0; accent-color: #caa95e; }
+.replay-bar .replay-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.replay-bar .replay-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a9a496; }
+.replay-bar .replay-tick { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: #a9a496; }
+.replay-bar .replay-tick input {
+    box-sizing: content-box; min-height: 32px; padding: 0 6px; text-align: right; font: inherit; font-variant-numeric: tabular-nums;
+    color: #eee9dd; background: #26272b; border: 1px solid #caa95e42; border-radius: 5px;
+}
+.replay-bar .replay-error { color: #ff9c86; flex: 1; }
+
+.replay-list button, .replay-bar button, .replay-bar select {
+    min-height: 34px; padding: 0 12px; color: #eee9dd; background: #26272b; border: 1px solid #caa95e42; border-radius: 5px;
+    cursor: pointer; font: inherit; white-space: nowrap;
+}
+.replay-bar select { max-width: 190px; }
+.replay-list button:hover, .replay-bar button:hover { background: #33342f; }
+.replay-bar button[aria-pressed="true"] { background: #4a4026; border-color: #caa95e; }
+.replay-list button:focus-visible, .replay-bar button:focus-visible, .replay-bar select:focus-visible { outline: 2px solid #caa95e; outline-offset: 2px; }
+.replay-list button:disabled, .replay-bar button:disabled { cursor: not-allowed; opacity: .5; }
+.replay-list button.replay-link { min-height: 0; padding: 0; border: 0; background: none; color: #f0cf86; text-align: left; }
+@media (max-width: 760px) { .replay-bar .replay-name { display: none; } }

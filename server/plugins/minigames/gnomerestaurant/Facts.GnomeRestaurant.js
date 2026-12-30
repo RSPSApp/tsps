@@ -31,7 +31,8 @@ const bossFight = {
   skill: { name: "cooking", level: Orders.MIN_COOKING },
   bank: BANK,
   gianne: { name: Orders.GIANNE_NAME, at: GIANNE },
-  box: { item: Orders.BOX_NAME, option: "Check" },
+  // `enough`: no details of where the customer is.
+  box: { item: Orders.BOX_NAME, option: "Check", enough: Orders.NO_DETAILS },
   confirmRefusal: Orders.CONFIRM_REFUSAL,
   tiers: Object.fromEntries(Object.entries(TIERS).map(([tier, options]) => [tier, {
     ...options,

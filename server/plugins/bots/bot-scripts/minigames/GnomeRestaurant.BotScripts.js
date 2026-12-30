@@ -23,17 +23,18 @@ const TICK_SECONDS = 0.6;
 const FRUITLESS = 5;
 /** What it pays its way with, carried when the bank has it: fares, and runes for the teleports it knows. */
 const FARES = [["Coins", 10_000], ["Law rune", 50], ["Air rune", 200], ["Fire rune", 100], ["Water rune", 100], ["Earth rune", 100]];
-/** What the box says. */
-const ORDER = /wants a (.+)\.$/;
+/** An order as Gianne jnr. tells it (`Femi wants a toad batta`), and as the box does (`Your current customer is: Femi <br> Your current order is: a toad batta <br> ...`). */
+const ORDERS = [/^(?<who>.+) wants an? (?<what>[^.<]+)/, /current customer is: (?<who>.+?) *<br>.*current order is: an? (?<what>.+?) *<br>/];
 
 const bag = (sdk, which) => sdk.client.read.getInventory(which);
 const held = (sdk, name) => bag(sdk, { notes: false }).find((item) => item.name === name) ?? null;
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 
-/** The order in what the box says: `Your delivery box says: <customer> wants a <dish>.` */
-function orderIn(text, { customers }) {
-  const dish = ORDER.exec(text)?.[1];
-  const customer = customers.find(({ name }) => text.includes(`${name} wants a `));
+/** The order in what was said: `{ dish, customer }` of these jobs, or null. */
+function orderIn(text, { customers, dishes }) {
+  const { who, what } = ORDERS.map((line) => line.exec(text ?? "")?.groups).find(Boolean) ?? {};
+  const customer = customers.find(({ name }) => name === who);
+  const dish = dishes.find((name) => name.toLowerCase() === what?.toLowerCase());
   return dish && customer ? { dish, customer } : null;
 }
 
@@ -131,10 +132,14 @@ const gnomeRestaurant = {
       when: ({ sdk, state }) => state.order === null && held(sdk, state.facts.box.item) !== null,
       async run({ sdk, state }) {
         const { read, write } = sdk.client;
-        const since = read.tick();
         write.useItem(held(sdk, state.facts.box.item).slot, state.facts.box.option);
-        const said = () => read.getChat({ limit: 10 }).filter(({ tick }) => tick >= since).map(({ text }) => orderIn(text, state.tier)).find(Boolean) ?? null;
-        if (await until(sdk, () => said() !== null || !held(sdk, state.facts.box.item), GIVE_TICKS)) Object.assign(state, { order: said(), since: read.tick() });
+        const said = () => orderIn(read.getDialog()?.text, state.tier);
+        if (await until(sdk, () => said() !== null || !held(sdk, state.facts.box.item), GIVE_TICKS)) {
+          Object.assign(state, { order: said(), since: read.tick() });
+          // Then it asks whether to tell where the customer is, which `sdk.data` has.
+          if (state.order) write.continueDialog();
+          if (state.order && (await until(sdk, () => read.getDialog()?.options?.includes(state.facts.box.enough), GIVE_TICKS))) write.clickDialog(read.getDialog().options.indexOf(state.facts.box.enough));
+        }
         else if (++state.failed > FRUITLESS) throw new Error("The box does not say who wants what");
       },
     },

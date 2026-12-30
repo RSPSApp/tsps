@@ -73,8 +73,12 @@ test("untrained or without dishes it says so", async (t) => {
 
 test("the box is read, and the bag filled evenly", () => {
   const customers = [{ name: "Femi" }, { name: "Captain Errdo" }];
-  assert.deepEqual(orderIn("Your delivery box says: Captain Errdo wants a Toad batta.", { customers }), { dish: "Toad batta", customer: customers[1] });
-  assert.equal(orderIn("You have a minute left to deliver it.", { customers }), null);
+  const jobs = { customers, dishes: ["Toad batta", "Fruit batta"] };
+  const order = { dish: "Toad batta", customer: customers[1] };
+  assert.deepEqual(orderIn("Captain Errdo wants a toad batta", jobs), order);
+  assert.deepEqual(orderIn("Your current customer is: Captain Errdo <br> Your current order is: a toad batta <br> You have about 6 minutes to make your delivery.", jobs), order);
+  assert.equal(orderIn("You have a minute left to deliver it.", jobs), null);
+  assert.equal(orderIn(undefined, jobs), null);
   assert.deepEqual([...spread(["Worm batta", "Fruit batta"], new Map([["Worm batta", 1], ["Fruit batta", 9]]), 4)], [["Worm batta", 1], ["Fruit batta", 3]]);
 });
 
@@ -85,7 +89,7 @@ test("started with a delivery box in its bag, it delivers that and goes on", asy
   const { box, tiers: { easy } } = require("../plugins/player-sdk/data/server.json").bossFights["Gnome Restaurant"];
   let order = null;
   const boxed = await s.runScript(SCRIPT, {}, { maxTicks: 600, until: ({ client: { read } }) => {
-    order = read.getInventory().some(({ name }) => name === box.item) ? read.getChat({ limit: 10 }).map(({ text }) => orderIn(text, easy)).find(Boolean) : null;
+    order = read.getInventory().some(({ name }) => name === box.item) ? orderIn(read.getDialog()?.text, easy) : null;
     return Boolean(order);
   } });
   assert.equal(boxed.reached, true, boxed.why);

@@ -58,9 +58,10 @@ test("a fighter joins whoever called last, and drops a captain whose channel is 
   };
   const ctx = { sdk, params: { team: 1 }, minigame: { memo: {} } };
   let nowMs = 0;
+  let serial = 0;
   const turn = (...lines) => {
     nowMs += 5000;
-    said = lines;
+    said = lines.map((line) => ({ serial: ++serial, ...line }));
     listen(ctx, nowMs);
     enlist(ctx, nowMs);
     return joined.at(-1);
@@ -74,4 +75,10 @@ test("a fighter joins whoever called last, and drops a captain whose channel is 
   turn({ type: "game", text: "This chat-channel is currently full." });
   assert.equal(joined.length, before, "nobody left to join");
   assert.equal(turn(call("New")), "New");
+  assert.equal(turn(call("Early"), call("Late")), "Late", "of calls read together the last one counts");
+  // Whatever a channel turns it away with, it goes to the captain before.
+  for (const text of ["You are not allowed to join this user's chat-channel.", "You are temporarily banned from this chat-channel.", "You do not have a high enough rank to join this chat-channel.", "This chat-channel is currently full."]) {
+    assert.equal(turn(call("First"), call("Shut")), "Shut");
+    assert.equal(turn({ type: "game", text }), "First", text);
+  }
 });

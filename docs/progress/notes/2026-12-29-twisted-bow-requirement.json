@@ -1,0 +1,5 @@
+{
+  "item": "Weapons & equipment/Shortbows",
+  "note": "2026-12-29, branch fix/weapon-requirement-values: the twisted bow (20997) now requires 85 Ranged to equip instead of 75. The Wiki item page states a Ranged level of 85 is required to wield it. Verified by server/tests/weapon-requirement-values.test.cjs with native equip at 84 and 85 Ranged. No live refusal capture was checked. Task statuses unchanged.",
+  "implementedIn": ["server/data/definitions/item-gameplay.json", "server/tests/weapon-requirement-values.test.cjs"]
+}

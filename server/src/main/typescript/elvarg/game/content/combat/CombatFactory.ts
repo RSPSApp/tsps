@@ -2005,6 +2005,10 @@ export class CombatFactory {
                 // retaliation would turn their click into a passive attack (its refusal line dropped, the run
                 // override ended).
                 if (target.isPlayer() && liveTarget === attacker && !target.getCombat().isAutoRetaliating()) return;
+                // A swing back closes the chat opened since the hit (#11437), as the hit itself would (executeHit).
+                if (target.isPlayer() && target.getAsPlayer().getRights() != PlayerRights.DEVELOPER) {
+                    target.getAsPlayer().closeInterruptibleInterfaces();
+                }
                 target.getCombat().attack(attacker, true);
             }));
         }

@@ -289,15 +289,17 @@ test("canAttack: never across the edge of PvP ground, also on a PvP world or wit
   const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
   const ask = ({ me, foe, pvpWorld = true, option = false }) => ClientQueries.prototype.canAttack.call({
     isPlayer: () => true, dying: () => false, healthRatio: () => 1, inMulti: () => false, attacker: () => null, inLevelRange: () => true,
-    _clientState: () => ({ playerOptions: new Map(option ? [[2, "Attack"]] : []) }),
+    _clientState: () => ({ playerOptions: new Map(option ? [[2, option]] : []) }),
     location: (h) => ({ x: 3100, y: h === ME ? me : foe, z: 0 }), wildernessTile: pvpTile,
     core: { WorldDefinition: { hasGlobalWorldTag: () => pvpWorld } },
   }, ME, FOE);
   assert.equal(ask({ me: 3530, foe: 3530 }), true, "both on PvP ground");
   assert.equal(ask({ me: 3520, foe: 3520 }), false, "both in a bank");
   assert.equal(ask({ me: 3520, foe: 3530 }), false, "it stands in a bank");
-  assert.equal(ask({ me: 3530, foe: 3520, option: true }), false, "its opponent stepped into the bank");
-  assert.equal(ask({ me: 3520, foe: 3520, pvpWorld: false, option: true }), true, "a minigame off PvP ground that offers Attack");
+  assert.equal(ask({ me: 3530, foe: 3520, option: "Attack" }), false, "its opponent stepped into the bank");
+  assert.equal(ask({ me: 3520, foe: 3520, pvpWorld: false, option: "Attack" }), true, "a minigame off PvP ground that offers Attack");
+  assert.equal(ask({ me: 3520, foe: 3520, pvpWorld: false, option: "Fight" }), true, "Last Man Standing and the PvP Arena call it Fight");
+  assert.equal(ask({ me: 3520, foe: 3520, option: "Challenge" }), false, "any other option is no attack");
 });
 
 const POTIONS = { ...COMBAT, startPotions: new Set(["Super strength"]) };

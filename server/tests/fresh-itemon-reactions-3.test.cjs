@@ -35,6 +35,27 @@ test("a cooked salmon is given to Timallus and eaten", async (t) => {
   assert.equal(f.player.getInventory().getAmount(329), 0);
 });
 
+test("Timallus is only offered the salmon in the slot used, and takes no other", async (t) => {
+  const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
+  const npc = h.spawn(f, 10616, TILE);
+  f.player.getInventory().add(new h.core.Item(329, 1), false);
+  f.player.getInventory().add(new h.core.Item(4151, 1), false);
+  const whipSlot = f.player.getInventory().getSlotForItemId(4151);
+  const forged = await h.converse(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: 329, slot: whipSlot, widgetId: 149 << 16 });
+  });
+  assert.ok(!forged.some((line) => line.includes("salmon")), JSON.stringify(forged));
+  assert.equal(f.player.getInventory().getAmount(329), 1);
+
+  f.player.getDialogueManager().reset();
+  f.player.getInventory().add(new h.core.Item(329, 1), false);
+  const offeredSlot = f.player.getInventory().getSlotForItemId(329);
+  await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: 329, slot: offeredSlot, widgetId: 149 << 16 });
+  f.player.getInventory().deleteAtSlot(offeredSlot, 1);
+  await h.converse(f, async () => {});
+  assert.equal(f.player.getInventory().getAmount(329), 1, "the second salmon is untouched");
+});
+
 test("control: an unrelated item draws nothing from Timallus", async (t) => {
   const { lines } = await useItem(t, 10616, 4151);
   assert.ok(!lines.some((line) => line.includes("salmon")), JSON.stringify(lines));

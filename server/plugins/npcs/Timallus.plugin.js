@@ -13,13 +13,16 @@ const SALMON_GIVEN_MESSAGE = "You give the salmon to Timallus.";
 
 let api = null;
 
+/** The salmon each player has offered in their current talk, by item instance. */
+const offers = new WeakMap();
+
 module.exports = {
   name: "Timallus",
   description: "Timallus recoils from spooky and damp eggs.",
   register(pluginApi) {
     api = pluginApi;
     api.onItemOnNpc((event) => {
-      const { player, itemId } = event;
+      const { player, itemId, slot } = event;
       const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
       if (!player || event.handled || npcId !== TIMALLUS) return;
       const variant = SPOOKY_EGGS.includes(itemId) ? "using-items-on-him-spooky-egg"
@@ -27,12 +30,28 @@ module.exports = {
         : itemId === RAW_SALMON ? "using-items-on-him-raw-salmon"
         : itemId === SALMON ? "using-items-on-him-salmon" : null;
       if (!variant) return;
+      offers.delete(player);
+      if (itemId === SALMON) {
+        // Bind the handover to the salmon actually offered, in the slot used.
+        const item = player.getInventory().getItems()[slot];
+        if (item?.getId() !== SALMON) return;
+        offers.set(player, item);
+      }
       event.handled = startTranscript(api, player, npcId, "Timallus", variant, null, event.target ?? event.npc ?? null) !== false;
+      if (!event.handled) offers.delete(player);
     });
-    // The cooked salmon changes hands at the transcript's message step.
+    // The cooked salmon changes hands at the transcript's message step, and only
+    // the salmon offered in this conversation: revalidate it before taking it.
     api.onCustomEvent("npc-dialogue:action", (event) => {
       if (event?.kind !== "message" || event.text !== SALMON_GIVEN_MESSAGE || !event.player) return;
-      event.player.getInventory().deleteNumber(SALMON, 1);
+      if (event.npcId !== undefined && event.npcId !== TIMALLUS) return;
+      if (event.playing && event.playing.page !== "Timallus") return;
+      const offered = offers.get(event.player);
+      offers.delete(event.player);
+      if (!offered) return;
+      const inventory = event.player.getInventory();
+      const at = inventory.getItems().indexOf(offered);
+      if (at >= 0) inventory.deleteAtSlot(at, 1);
     });
   },
 };

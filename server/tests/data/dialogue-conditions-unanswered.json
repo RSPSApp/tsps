@@ -2363,12 +2363,6 @@
     "If you've lost the bearhead": 1
    }
   },
-  "Harminia": {
-   "state": {
-    "If the player has achieved Champion rank but not Grand Champion rank:": 2,
-    "If the player has achieved Grand Champion rank:": 2
-   }
-  },
   "Helpful Spirit": {
    "items": {
     "If claiming items would result in more than 28 items inside the bag of supplies:": 1

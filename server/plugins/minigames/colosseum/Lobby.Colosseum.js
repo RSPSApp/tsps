@@ -136,6 +136,38 @@ function minimusVariant({ player, npcId }) {
   return "first-time-dialogue";
 }
 
+const HARMINIA_CHAMPION_VARIANT =
+  "standard-dialogue-initial-dialogue-after-achieving-champion-rank-or-higher-in-the-fortis-colosseum";
+const CHAMPION_GLORY = Shared.RANKS.find(([, title]) => title === "Champion")?.[0] ?? 16000;
+const GRAND_CHAMPION_GLORY = Shared.RANKS.find(([, title]) => title === "Grand Champion")?.[0] ?? 20000;
+
+/** From Champion rank on, Harminia greets the contender instead of the farming menu (Transcript:Harminia).
+ * The greeting is her initial conversation: once finished, later talks return to the menu. */
+function harminiaVariant({ player, npcId }) {
+  if (npcId !== Shared.NPC.HARMINIA || !player || Shared.gloryOf(player) < CHAMPION_GLORY) return null;
+  if (player.getAttribute(Shared.ATTR.HARMINIA_GREETED) === true) return null;
+  return HARMINIA_CHAMPION_VARIANT;
+}
+
+/** The greeting is finished when its closing line plays (either title branch ends with it). */
+function harminiaGreeted(event) {
+  if (!event.player || (event.npcId !== Shared.NPC.HARMINIA && event.playing?.page !== "Harminia")) return;
+  if (String(event.text ?? "").startsWith("Best of luck on your journey")) {
+    event.player.setAttribute(Shared.ATTR.HARMINIA_GREETED, true);
+  }
+}
+
+/** Her two rank branches inside that talk. */
+function harminiaRankCondition({ player, text }) {
+  if (!player) return null;
+  const glory = Shared.gloryOf(player);
+  if (text === "If the player has achieved Champion rank but not Grand Champion rank:") {
+    return glory >= CHAMPION_GLORY && glory < GRAND_CHAMPION_GLORY;
+  }
+  if (text === "If the player has achieved Grand Champion rank:") return glory >= GRAND_CHAMPION_GLORY;
+  return null;
+}
+
 /** The transcript's "[rank]" is the player's Glory title. */
 function fillRank(request) {
   if (request.npcId !== Shared.NPC.MINIMUS_LOBBY && request.npcId !== Shared.NPC.MINIMUS_ARENA) return;
@@ -156,6 +188,7 @@ function answerHasRank(request) {
 module.exports = function registerColosseumLobby(api) {
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INTRO);
+  api.persistAttribute(Shared.ATTR.HARMINIA_GREETED, false);
   api.persistAttribute(Shared.ATTR.GLORY);
   api.persistAttribute(Shared.ATTR.NO_WARNING);
   api.onObjectInteraction(Shared.OBJECT.CITY_ENTRANCE, { Enter: goDown });
@@ -165,7 +198,10 @@ module.exports = function registerColosseumLobby(api) {
   api.onBeforeObjectInteraction(gateBankChest);
   api.onCustomEvent("bank:booth-closed", refuseItems);
   api.onNpcDialogueVariant(minimusVariant);
+  api.onNpcDialogueVariant(harminiaVariant);
+  api.onNpcDialogueCondition?.(harminiaRankCondition);
   api.onCustomEvent("npc-dialogue:line", fillRank);
+  api.onCustomEvent("npc-dialogue:line", harminiaGreeted);
   api.onCustomEvent("colosseum:has-rank", answerHasRank);
   api.onPlayerLogin(syncIntroOnLogin);
   api.onPlayerLogin(syncGloryOnLogin);

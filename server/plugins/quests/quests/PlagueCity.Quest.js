@@ -551,9 +551,8 @@ module.exports = function registerPlagueCityQuest(api) {
     if (PLAGUE_HOUSE_MOURNER_IDS.has(npcId) && stage === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID) && !inPlagueHouse(player)) {
       return WARRANT_MOURNER_VARIANT;
     }
-    // The mourners at the Ardougne wall gate (east of 2557,3299) warn sight-seers off after the quest.
-    if (stage >= STAGE_COMPLETE && npc?.getDefinition?.()?.getName?.() === "Mourner" &&
-        (npc.getLocation().getX() >= 2557) && (npc.getLocation().getY() >= 3290) && (npc.getLocation().getY() <= 3320)) {
+    // The wall mourner (resolved id 8972, e.g. parent 5310 at the gate) warns sight-seers off after the quest.
+    if (stage >= STAGE_COMPLETE && npcId === NpcIdentifiers.MOURNER_7) {
       return { page: "Mourner (Plague City)", variant: "standard-dialogue-at-the-ardougne-wall-after-completion-of-plague-city" };
     }
     if (ELENA_NPC_IDS.has(npcId)) {

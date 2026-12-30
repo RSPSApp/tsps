@@ -1016,7 +1016,7 @@
   },
   "read_getNearbyPlayers": {
     "signature": "sdk.client.read.getNearbyPlayers({ radius = DEFAULT_RADIUS } = {})",
-    "description": "Other players the player can see within `radius` tiles; `graphics` are those last shown on each (`{ id, tick, slot }`).",
+    "description": "Other players the player can see within `radius` tiles; `graphics` are those last shown on each (`{ id, tick }`).",
     "section": "read"
   },
   "read_getNewChat": {

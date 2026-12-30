@@ -1,4 +1,0 @@
-{
-  "item": "Minigames/Gnome Ball",
-  "note": "2026-12-29, Gnome Ball Part 2: a winger returns only an issued ball and releases it on weapon replacement, forced movement, departure, death, logout or server stop. OSRS Wiki Gnome winger oldid 15238396 describes the return. Neither normal-world recording shows a pass. Tested in server/tests/gnome-ball-winger.test.cjs. Task statuses unchanged."
-}

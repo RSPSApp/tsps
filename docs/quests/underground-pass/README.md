@@ -21,7 +21,8 @@ osrsreboxed-db#192 and #194.
 
 ## State
 
-- Varp 161 (`upass`), stages as the capture moves it: 0, 1 Lathas's "only one way to find out" (t35),
+- Varp 161 (`upass`), stages as the capture moves it: 0, 1 as "There's only one way to find out" is
+  continued, with Lathas's reply (rsprox.com 8034ff95 t433, c8df92f4 t2526),
   2 Koftik outside (t182), 3 the bridge falls (t637), 4 down the well (t2410), 5 the boulder (t3278),
   6 through the doors into the lair (t3858), 7 Niloof (t4104), 8 the witch's chest (t4417), 9 the
   temple doors (t5709), 10 the doll in the pit (t5752), 11 King Lathas (t5958).

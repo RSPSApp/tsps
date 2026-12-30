@@ -3,9 +3,10 @@
  * rev 243 capture by osrsreboxed-db#192); this unit picks the variant for each NPC, answers the prose
  * conditions and runs what a conversation does, when the capture does it:
  *
- * - King Lathas (spawn 9228): the quest starts as the player's "There's only one way to find out" shows (t35):
- *   varp 161 to 1, the Koftik bits for bridge/grid/maze/temple/end set (those Koftiks hidden) and the start
- *   message. It completes when his "For now, I thank you..." is continued (t5958), with the bridge Koftik
+ * - King Lathas (spawn 9228): the quest starts as the player's "There's only one way to find out" is continued
+ *   (rsprox.com 8034ff95 t432-433, c8df92f4 t2525-2526): varp 161 to 1, the Koftik bits for
+ *   bridge/grid/maze/temple/end set (those Koftiks hidden) and the start message, with his "You'll find the
+ *   entrance". It completes when his "For now, I thank you..." is continued (t5958), with the bridge Koftik
  *   hidden; the conversation then carries on to his menu (t5964-5985).
  * - Koftik outside (4528): stage 2 and the bridge Koftik shown as his "Anyway, head on in" shows (t182).
  * - Koftik at the bridge (4529): the damp cloth goes in with its objectbox (t501); continuing it sets
@@ -124,15 +125,13 @@ const KAMEN_PRICE = 75;
 /** Fitted: 49 lines from t653 to t5675 (mean gap ~104 ticks). */
 const VOICE_CHANCE = 1 / 100;
 
-function register(api, common) {
+function createHandlers(api, common) {
   const { PAGE, STAGE, BIT, NPC, ITEM, FADE } = common;
   const { loadTranscripts, giveReward, questStartMessage, openBook, getRegisteredQuests } = require("../QuestRuntime");
   /** Every talk here is over once its player is out of it: a line left open gives no stage and no item (Chats.UndergroundPass.js). */
   const { chats } = common;
   const playTalk = chats.play;
   const { Skill, ChatType } = api.core;
-
-  api.persistAttribute(KLANK_ATTRIBUTE, 0);
 
   const LATHAS = NPC.LATHAS;
   const KOFTIKS = [NPC.KOFTIK_OUTSIDE, NPC.KOFTIK_BRIDGE, NPC.KOFTIK_GRID, NPC.KOFTIK_MAZE, NPC.KOFTIK_TEMPLE, NPC.KOFTIK_END];
@@ -400,8 +399,8 @@ function register(api, common) {
         && match.test(entry.player ?? entry.text));
       return step?.player ?? step?.text;
     };
-    // Lathas: t35 and t5958.
-    add(SHOWN, "lathas", lineOf(V.LATHAS_START, /^There's only one way to find out/), start);
+    // Lathas: 8034ff95 t433 and the capture's t5958.
+    add(AFTER, "lathas", lineOf(V.LATHAS_START, /^There's only one way to find out/), start);
     add(AFTER, "lathas", lineOf(V.LATHAS_FINISH, /^For now, I thank you/), complete);
     // Koftik outside: t182 (and his answer to "I'll take my chances.", 243/923505 t619, which ends the same conversation).
     add(SHOWN, "koftik", lineOf(V.KOFTIK_OUTSIDE, /^Anyway, head on in/), meetKoftik);
@@ -761,15 +760,24 @@ function register(api, common) {
     chats.finishAction(event);
   }
 
-  api.onNpcDialogueCondition(answerCondition);
-  api.onNpcInteraction(npcInteraction);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", dialogueAction);
-  api.onCustomEvent("underground-pass:entered-lair", enteredLair);
-  api.onCustomEvent("underground-pass:entrance", entrance);
-  common.onPassTick(voice);
+  const talks = { V, STEP, talkTo, entrance, conversationFor, answer, sayVoice, voiceLines, inThePass };
+  return {
+    answerCondition, npcInteraction, handleLine, dialogueAction, enteredLair,
+    entrance, voice, talks,
+  };
+}
 
-  return { V, STEP, talkTo, entrance, conversationFor, answer, sayVoice, voiceLines, inThePass };
+function register(api, common) {
+  const handlers = createHandlers(api, common);
+  api.persistAttribute(KLANK_ATTRIBUTE, 0);
+  api.onNpcDialogueCondition(handlers.answerCondition);
+  api.onNpcInteraction(handlers.npcInteraction);
+  api.onCustomEvent("npc-dialogue:line", handlers.handleLine);
+  api.onCustomEvent("npc-dialogue:action", handlers.dialogueAction);
+  api.onCustomEvent("underground-pass:entered-lair", handlers.enteredLair);
+  api.onCustomEvent("underground-pass:entrance", handlers.entrance);
+  common.onPassTick(handlers.voice);
+  return handlers.talks;
 }
 
 module.exports = { register, V, STEP, KLANK_ATTRIBUTE, ENTRANCE, VOICE_CHANCE };

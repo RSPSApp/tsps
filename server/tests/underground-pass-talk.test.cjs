@@ -73,7 +73,7 @@ async function until(f, text, picks = []) {
 
 // ---- King Lathas ------------------------------------------------------------------------------------
 
-test("Lathas starts the quest with the player's answer, with his own head", async (t) => {
+test("Lathas starts the quest as the player's answer is continued, with his own head", async (t) => {
   const f = actor(t, "lathas", 0);
   await h.talk(f, f.npc);
   assert.equal(h.shown(f).text, "Good day King Lathas.");
@@ -87,8 +87,11 @@ test("Lathas starts the quest with the player's answer, with his own head", asyn
   assert.deepEqual(h.shown(f), { who: "menu", text: "Yes.|No.", title: "Start the Underground Pass quest?" });
   await h.choose(f, "Yes.");
   assert.equal(h.shown(f).text, "There's only one way to find out. Where do I start?");
-  // The recordings start it on this line's Continue, not as it shows (rsprox.com 8034ff95 t432-433, c8df92f4 t2525-2526).
+  // rsprox.com 8034ff95 t432-433 and c8df92f4 t2525-2526: varp 161, the bits and the message come with his reply.
+  assert.equal(h.stage(f), 0, "not yet, while the player's answer is up");
+  assert.ok(!messages(f).some((text) => /started a new quest/.test(text)));
   await h.continueLine(f);
+  assert.match(h.shown(f).text, /^You'll find the entrance/);
   assert.equal(h.stage(f), 1);
   for (const b of [BIT.KOFTIK_BRIDGE, BIT.KOFTIK_GRID, BIT.KOFTIK_MAZE, BIT.KOFTIK_TEMPLE, BIT.KOFTIK_END]) assert.ok(bit(f, b));
   assert.ok(!bit(f, BIT.KOFTIK_OUTSIDE));

@@ -14,8 +14,17 @@
  * one place.
  */
 
+const { startTranscript } = require("../quests/QuestRuntime");
+
 const SCROLLS_ATTRIBUTE = "master-scroll-book:scrolls";
 const DEFAULT_ATTRIBUTE = "master-scroll-book:default";
+const WATSON_NPC_IDS = new Set([7303, 7304]);
+const BOOK_ITEM_IDS = new Set([21387, 21388, 21389, 21390]);
+const WATSON_EXCHANGE_MESSAGE = "Watson exchanges your book for [amount] scrolls.";
+const EXCHANGE_MIN = 10;
+const EXCHANGE_MAX = 20;
+/** The book shown to Watson, taken only if the exchange choice is picked. */
+const pendingExchanges = new WeakMap();
 
 /** Wiki: up to 1000 of each scroll. */
 const MAX_PER_SCROLL = 1000;
@@ -322,6 +331,36 @@ function closed({ player, interfaceId: closedId }) {
   if (closedId === interfaceId()) sendVarbit(player, BUSY_VARBIT, 0, true);
 }
 
+/** Using a master scroll book on Watson offers the exchange (Wiki: Transcript:Watson). */
+function useBookOnWatson(event) {
+  const { player, itemId } = event;
+  const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+  if (!player || event.handled || !WATSON_NPC_IDS.has(npcId) || !BOOK_ITEM_IDS.has(itemId)) return;
+  pendingExchanges.set(player, itemId);
+  event.handled = startTranscript(api, player, npcId, "Watson",
+    "using-a-master-scroll-book-on-watson", null, event.target ?? event.npc ?? null) !== false;
+  if (!event.handled) pendingExchanges.delete(player);
+}
+
+/**
+ * Watson takes the shown book and gives 10-20 Watson teleport scrolls for it (Wiki). The stored
+ * counts stay with the player for the next book, so they are deliberately not touched here.
+ */
+function watsonExchangeMessage(event) {
+  if (event?.kind !== "message" || event.text !== WATSON_EXCHANGE_MESSAGE || !WATSON_NPC_IDS.has(event.npcId)) return;
+  const bookId = pendingExchanges.get(event.player);
+  if (!bookId) return;
+  pendingExchanges.delete(event.player);
+  const entry = scrollTable().find((scroll) => scroll.key === "watson");
+  const inventory = event.player.getInventory();
+  const amount = EXCHANGE_MIN + Math.floor(Math.random() * (EXCHANGE_MAX - EXCHANGE_MIN + 1));
+  inventory.deleteNumber(bookId, 1);
+  inventory.add(new core.Item(entry.itemId, amount), false);
+  event.text = `Watson exchanges your book for ${amount} scrolls.`;
+  event.handled = true;
+  event.player.sendMessage(event.text);
+}
+
 function describeTeleports({ list }) {
   const supported = new Set(scrollTable().map(entry => scrollName(entry).toLowerCase()));
   const request = { list: [] };
@@ -348,6 +387,8 @@ module.exports = {
     api.onInterfaceActionClick(click);
     api.onCustomEvent("interface:closed", closed);
     api.onCustomEvent("storage:death-containers", (query) => query.containers.push(deathContainer));
+    api.onItemOnNpc(useBookOnWatson);
+    api.onCustomEvent("npc-dialogue:action", watsonExchangeMessage);
   },
   _test: { deathContainer, useOnBook, teleport, removeDefault, open, click, countOf, defaultIndex, scrollTable, MESSAGE },
 };

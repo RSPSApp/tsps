@@ -79,3 +79,28 @@ test("control: the memoirs alone draw nothing from the Swamp Priest", async (t) 
   const { lines } = await useItem(t, 7601, 21760);
   assert.ok(!lines.some((line) => line.includes("Rey")), JSON.stringify(lines));
 });
+
+test("Watson exchanges a master scroll book for 10-20 Watson teleports, stored counts kept", async (t) => {
+  const watsonScroll = h.core.CacheDefinitions.getObjId("teleportscroll_watson");
+  const counts = { watson: 7, zulandra: 3 };
+  const { f, lines } = await useItem(t, 7303, 21389, {
+    picks: ["Exchange the book for teleport scrolls"],
+    actorOpts: { attributes: { "master-scroll-book:scrolls": counts } },
+  });
+  assert.ok(lines.some((line) => line.includes("trade that in")), JSON.stringify(lines));
+  const message = f.messages.map((m) => m.text ?? "").find((text) => /Watson exchanges your book for \d+ scrolls\./.test(text));
+  assert.ok(message, JSON.stringify(f.messages.map((m) => m.text)));
+  const amount = Number(/for (\d+) scrolls/.exec(message)[1]);
+  assert.ok(amount >= 10 && amount <= 20, message);
+  assert.equal(f.player.getInventory().getAmount(21389), 0);
+  assert.equal(f.player.getInventory().getAmount(watsonScroll), amount);
+  assert.deepEqual(f.player.getAttribute("master-scroll-book:scrolls"), counts);
+});
+
+test("declining Watson's exchange keeps the book", async (t) => {
+  const watsonScroll = h.core.CacheDefinitions.getObjId("teleportscroll_watson");
+  const { f, lines } = await useItem(t, 7303, 21389, { picks: ["Don't exchange the book"] });
+  assert.ok(lines.some((line) => line.includes("Come again if you change your mind")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(21389), 1);
+  assert.equal(f.player.getInventory().getAmount(watsonScroll), 0);
+});

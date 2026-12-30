@@ -2265,6 +2265,50 @@ test('a replacement ring cannot be thrown and a replacement rod cannot catch', a
   assert.equal(angler.amount(6465), 0);
 });
 
+async function readyShoot(t) {
+  const f = fixture(t, [3007, 3496, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 976, 1);
+  f.p.getInventory().adds(7409, 1);
+  await f.useOnLoc(7409, 9263, 3007, 3497);
+  for (let i = 0; i < 4 && !f.read(); i++) f.step();
+  assert.equal(f.read()?.[0], 'player');
+  return f;
+}
+
+for (const [name, interrupt] of Object.entries(gardenExits)) {
+  test('White Tree cutting stops on ' + name, async t => {
+    const f = await readyShoot(t);
+    await f.cont();
+    assert.ok(f.log.some(e => e[1] === 'anim' && e[2] === 2570));
+    await interrupt(f);
+    f.step(6);
+    assert.equal(garden().vget(f.p, 976), 1);
+    assert.equal(f.amount(6461), 0);
+  });
+}
+
+for (const before of [true, false]) {
+  test('cutting needs the original secateurs ' + (before ? 'on Continue' : 'at delivery'), async t => {
+    const f = await readyShoot(t);
+    if (!before) await f.cont();
+    f.p.getInventory().setItem(0, new core.Item(7409, 1));
+    if (before) await f.cont();
+    f.step(6);
+    assert.equal(f.varbit(976), 1);
+    assert.equal(f.amount(6461), 0);
+  });
+}
+
+test('White Tree checks room again when the shoot is cut', async t => {
+  const f = await readyShoot(t);
+  await f.cont();
+  for (let i = 1; i < 28; i++) f.p.getInventory().setItem(i, new core.Item(1511, 1));
+  f.step(6);
+  assert.equal(f.varbit(976), 1);
+  assert.equal(f.amount(6461), 0);
+});
+
 function cancelForcedMove(f, ticks) {
   const move = new core.ForceMovementTask(f.p, 6,
     new core.ForceMovement(f.p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
@@ -2308,6 +2352,16 @@ for (const [elapsed, ticks] of [[0, 1], [1, 1], [0, 0], [2, 0]]) {
     assert.equal(f.amount(6465), elapsed ? 0 : 1);
     assert.equal(garden().vget(f.p, 966), elapsed ? 1 : 0);
     assert.ok(!f.log.some(e => e[1] === 'sendSound' && e[2] === 1658));
+  });
+
+  test('cancelled force stops the cut' + when, async t => {
+    const f = await readyShoot(t);
+    await f.cont();
+    f.step(elapsed);
+    cancelForcedMove(f, ticks);
+    f.step(6);
+    assert.equal(f.amount(6461), 0);
+    assert.equal(garden().vget(f.p, 976), 1);
   });
 }
 

@@ -395,7 +395,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // Wiki annotations that should not surface in game.
   const SILENT_ACTION_IDS = new Set(["SOKMDa", "ASuVin"]);
   const SHOOT_CUT_STEP = "VrMQkw";
-  const SHOOT_CUT_MESSAGE = "GsLa9l";
   const SHOOT_CUT_SEQ = 2570; // garden_cut_shoot
   const SHOOT_CUT_SOUND = 2440; // farming_prune
   const SHOOT_CUT_TICKS = 4;
@@ -705,7 +704,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function hasWhiteTreeShoot(player) {
-    for (const itemId of WHITE_TREE_SHOOT_ITEMS) if (held(player, itemId)) return true;
+    for (const itemId of WHITE_TREE_SHOOT_ITEMS) if (Bank.owns(player, itemId)) return true;
     return false;
   }
 
@@ -1380,8 +1379,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         if (current === STAGE_SENT_TO_WOM) quest.setStage(player, STAGE_RING_WANTED);
         return;
       case "PZVJvu":
-        if (!hasWhiteTreeShoot(player)) give(player, WHITE_TREE_SHOOT, 1);
-        vset(player, VARBIT_DANTAERA, 2);
+        if (gardenStep(player, VARBIT_DANTAERA, 2) === 2 && !hasWhiteTreeShoot(player)
+          && !player.getInventory().isFull()) give(player, WHITE_TREE_SHOOT, 1);
         return;
       case "yb-ee9":
         if (current < STAGE_FETCH_ROALD) quest.setStage(player, STAGE_FETCH_ROALD);
@@ -1462,10 +1461,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       }
       return;
     }
-    if (npcId === DANTAERA_NPC_ID && text.includes("she will die anyway")) {
-      if (vget(player, VARBIT_DANTAERA) === 0) vset(player, VARBIT_DANTAERA, 1);
-      return;
-    }
     if (KING_ROALD_NPC_IDS.has(npcId) && text.includes("the queen asked me to bring you")) {
       setFlag(player, "roald", true);
     }
@@ -1533,6 +1528,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (String(event.text).startsWith(PATIENCE_LINE) && unfinishedPatches(event.player).length === 0 && statuesPlaced(event.player)) {
       event.skip = true;
       return;
+    }
+    // The permission changes on Dantaera's blessing, after the player asks again.
+    if (event.npcId === DANTAERA_NPC_ID && event.text.startsWith("Do so with my blessing")) {
+      event.before = () => {
+        if (!event.player.isLeavingWorld?.() && gardenStep(event.player, VARBIT_DANTAERA, 2) === 0) vset(event.player, VARBIT_DANTAERA, 1);
+      };
     }
     // Brother Althric's varbit goes to 1 as his Charm answer shows (recording tick 2560).
     if (event.npcId === BROTHER_ALTHRIC_NPC_ID && String(event.text).startsWith(ALTHRIC_NONSENSE) && vget(event.player, VARBIT_ALTHRIC) < 1) {
@@ -1679,19 +1680,22 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     // farming_prune; 4 ticks later the game message, varbit 976 and the shoot.
     if (stepId === SHOOT_CUT_STEP) {
       event.handled = true;
-      event.wait = (resume) => {
-        player.performAnimation(new Animation(SHOOT_CUT_SEQ));
-        player.getPacketSender().sendSound(SHOOT_CUT_SOUND, 1, 0);
-        TaskManager.submit(new CountdownTask(player, SHOOT_CUT_TICKS, () => {
-          if (player.isRegistered?.() !== false) resume();
-        }));
-      };
-      return;
-    }
-    if (stepId === SHOOT_CUT_MESSAGE) {
-      event.handled = true;
-      player.sendMessage(String(event.text ?? event.step?.text ?? ""));
-      vset(player, VARBIT_DANTAERA, 2);
+      event.end = true;
+      const { slot, itemId, tool, result } = ctxOf(player);
+      const inventory = player.getInventory();
+      const eligible = () => gardenStep(player, VARBIT_DANTAERA, 2) === 1
+        && stage(player) === STAGE_BUILDING && !hasWhiteTreeShoot(player) && !inventory.isFull();
+      if (result !== "first" || !eligible() || inventory.getItems()[slot] !== tool) return;
+      const valid = beginAttempt(player, slot, itemId, SHOOT_CUT_TICKS);
+      if (!valid) return;
+      player.performAnimation(new Animation(SHOOT_CUT_SEQ));
+      player.getPacketSender().sendSound(SHOOT_CUT_SOUND, 1, 0);
+      TaskManager.submit(new CountdownTask(player, SHOOT_CUT_TICKS, () => {
+        if (!valid() || !eligible()) return;
+        give(player, WHITE_TREE_SHOOT, 1);
+        player.sendMessage("You cut a shoot from the White Tree.");
+        vset(player, VARBIT_DANTAERA, 2);
+      }));
       return;
     }
     switch (stepId) {
@@ -1736,10 +1740,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         event.handled = true;
         give(player, VINE_SEED, 4);
         vset(player, VARBIT_BERNALD, 5);
-        return;
-      case "qr_hUI": // after GsLa9l, which sets varbit 976
-        event.handled = true;
-        if (!hasWhiteTreeShoot(player)) give(player, WHITE_TREE_SHOOT, 1);
         return;
       case "UV3jly":
         event.handled = true; // Statues.place hands the trolley back
@@ -1841,6 +1841,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     event.handled = true;
     interaction.delete(player);
     refreshGrowth(player);
+    if (npcId === DANTAERA_NPC_ID) {
+      talks.play(player, npcId, variant, npc, { garden: true });
+      return;
+    }
     startTranscript(api, player, npcId, PAGE, variant, variant === ELSTAN_LATER ? elstanLaterMenu : undefined, npc ?? null);
   }
 
@@ -1961,11 +1965,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (!SECATEURS_ITEMS.has(itemId)) return;
     if (stage(player) < STAGE_BUILDING) return;
     event.handled = true;
-    const value = vget(player, VARBIT_DANTAERA);
-    let result = "first";
-    if (value >= 2) result = hasWhiteTreeShoot(player) ? "have" : "again";
-    setCtx(player, { kind: "shoot", result });
-    startTranscript(api, player, DANTAERA_NPC_ID, PAGE, "talking-to-dantaera-getting-the-white-tree-shoot");
+    const value = gardenStep(player, VARBIT_DANTAERA, 2);
+    if (!value || stage(player) !== STAGE_BUILDING) return;
+    const slot = event.itemSlot, tool = player.getInventory().getItems()[slot];
+    if (tool?.getId() !== itemId) return;
+    const result = hasWhiteTreeShoot(player) ? "have" : value === 2 ? "again" : "first";
+    setCtx(player, { kind: "shoot", result, slot, tool, itemId });
+    talks.play(player, DANTAERA_NPC_ID, "talking-to-dantaera-getting-the-white-tree-shoot", null, { garden: true });
   }
 
   /** The ring down the well and fishing it back play as recorded (Well unit); the refusals stay the Wiki's lines. */

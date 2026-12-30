@@ -76,7 +76,7 @@ async function castOn(t, caster, target, name) {
   return connection;
 }
 
-async function click(player, componentName) {
+async function queueClick(player, componentName) {
   const widgetId = core.CacheDefinitions.getComponentId(componentName);
   const connection = new ClientConnection(channel());
   connection.player = player;
@@ -87,7 +87,11 @@ async function click(player, componentName) {
     childId: widgetId & 65535,
     buttonNum: 1,
   }]);
-  connection.processTurnPackets();
+  return connection;
+}
+
+async function click(player, componentName) {
+  (await queueClick(player, componentName)).processTurnPackets();
 }
 
 test("cache Teleother spells match the Wiki levels and runes; XP is the Wiki infobox", () => {
@@ -216,6 +220,24 @@ function castGroup(t, name, caster, others) {
 }
 
 const KHAZARD = [2636, 3167];
+
+for (const reply of ["accept", "decline"]) {
+  test(`queued Teleother ${reply} cannot answer a replacement Tele Group offer`, async (t) => {
+    const caster = actor(t, "Mage"), target = actor(t, "Friend");
+    giveRunes(caster.player);
+    await castOn(t, caster, target, "Teleother Lumbridge");
+    assert.equal(target.player.getInterfaceId(), 326);
+    const queued = await queueClick(target.player, "teleport_other:teleport_" + reply);
+    target.player.getPacketSender().sendInterfaceRemoval();
+    const { teleported } = castGroup(t, "Tele Group Khazard", actor(t, "Lunar"), [target]);
+    assert.equal(target.player.getInterfaceId(), 326);
+    queued.processTurnPackets();
+    assert.equal(target.player.getInterfaceId(), 326);
+    assert.deepEqual(teleported, [["Lunar", ...KHAZARD]]);
+    await click(target.player, "teleport_other:teleport_accept");
+    assert.deepEqual(teleported, [["Lunar", ...KHAZARD], ["Friend", ...KHAZARD]]);
+  });
+}
 
 test("a Tele Group spell takes its caster and asks each player beside them, who go on their own Accept", async (t) => {
   const caster = actor(t, "Mage");

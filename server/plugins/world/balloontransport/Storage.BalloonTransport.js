@@ -36,7 +36,8 @@ function storedAll(player) {
   const counts = {};
   for (const key of settings().order) {
     const value = saved[key];
-    if (Object.hasOwn(saved, key) && Number.isInteger(value) && value >= 0 && value <= settings().max) counts[key] = value;
+    // Historical refunds could exceed the deposit cap. Let players spend that stock down.
+    if (Object.hasOwn(saved, key) && Number.isSafeInteger(value) && value >= 0) counts[key] = value;
   }
   return counts;
 }
@@ -46,7 +47,10 @@ function stored(player, key) {
 }
 
 function setStored(player, key, amount) {
-  player.setAttribute(STORED_ATTRIBUTE, { ...storedAll(player), [key]: Math.max(0, amount) });
+  // A transaction for one log type must not rewrite unrelated legacy entries.
+  const raw = player.getAttribute(STORED_ATTRIBUTE);
+  const previous = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  player.setAttribute(STORED_ATTRIBUTE, { ...previous, [key]: Math.max(0, amount) });
 }
 
 const ASK = "ask";

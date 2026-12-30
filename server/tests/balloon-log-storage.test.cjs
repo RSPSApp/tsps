@@ -271,7 +271,7 @@ test('a route opened from Entrana is paid from stored logs at take-off; a trip t
 });
 
 test('only integer counts in range and exact preference names can pay a fare', () => {
-  for (const value of [{ toString: null }, [3], true, false, 1.5, -1, 101, '3', null]) {
+  for (const value of [{ toString: null }, [3], true, false, 1.5, -1, Number.MAX_SAFE_INTEGER + 1, '3', null]) {
     const player = fakePlayer({ items: { [id('oak')]: 1 } });
     player.attributes[Storage.STORED_ATTRIBUTE] = { logs: value, oak: 99, magic: 100 };
     player.attributes[Storage.PREFERENCE_ATTRIBUTE] = value;
@@ -279,8 +279,20 @@ test('only integer counts in range and exact preference names can pay a fare', (
     assert.equal(Storage.canPay(player, station('entrana'), 1), false);
     assert.equal(Storage.pay(player, station('entrana'), 1, Storage.STORAGE), false);
     Storage.storeType(player, 'oak');
-    assert.deepEqual(player.attributes[Storage.STORED_ATTRIBUTE], { oak: 100, magic: 100 });
+    assert.deepEqual(player.attributes[Storage.STORED_ATTRIBUTE], { logs: value, oak: 100, magic: 100 });
     player.attributes[Storage.STORED_ATTRIBUTE] = value;
     assert.equal(Storage.stored(player, 'logs'), 0);
   }
+});
+
+test('historical excess survives other deposits and can be spent but never topped up', () => {
+  const player = fakePlayer({ items: { [id('oak')]: 1, [id('logs')]: 1 } });
+  player.attributes[Storage.STORED_ATTRIBUTE] = { logs: 102 };
+  Storage.storeType(player, 'oak');
+  Storage.storeType(player, 'logs');
+  assert.equal(Storage.stored(player, 'logs'), 102);
+  assert.equal(player.getInventory().getAmount(id('logs')), 1);
+  assert.equal(Storage.pay(player, station('entrana'), 1, Storage.STORAGE), true);
+  assert.equal(Storage.stored(player, 'logs'), 101);
+  assert.equal(Storage.stored(player, 'oak'), 1);
 });

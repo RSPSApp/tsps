@@ -141,10 +141,20 @@ const HARMINIA_CHAMPION_VARIANT =
 const CHAMPION_GLORY = Shared.RANKS.find(([, title]) => title === "Champion")?.[0] ?? 16000;
 const GRAND_CHAMPION_GLORY = Shared.RANKS.find(([, title]) => title === "Grand Champion")?.[0] ?? 20000;
 
-/** From Champion rank on, Harminia greets the contender instead of the farming menu (Transcript:Harminia). */
+/** From Champion rank on, Harminia greets the contender instead of the farming menu (Transcript:Harminia).
+ * The greeting is her initial conversation: once finished, later talks return to the menu. */
 function harminiaVariant({ player, npcId }) {
   if (npcId !== Shared.NPC.HARMINIA || !player || Shared.gloryOf(player) < CHAMPION_GLORY) return null;
+  if (player.getAttribute(Shared.ATTR.HARMINIA_GREETED) === true) return null;
   return HARMINIA_CHAMPION_VARIANT;
+}
+
+/** The greeting is finished when its closing line plays (either title branch ends with it). */
+function harminiaGreeted(event) {
+  if (!event.player || (event.npcId !== Shared.NPC.HARMINIA && event.playing?.page !== "Harminia")) return;
+  if (String(event.text ?? "").startsWith("Best of luck on your journey")) {
+    event.player.setAttribute(Shared.ATTR.HARMINIA_GREETED, true);
+  }
 }
 
 /** Her two rank branches inside that talk. */
@@ -178,6 +188,7 @@ function answerHasRank(request) {
 module.exports = function registerColosseumLobby(api) {
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INTRO);
+  api.persistAttribute(Shared.ATTR.HARMINIA_GREETED, false);
   api.persistAttribute(Shared.ATTR.GLORY);
   api.persistAttribute(Shared.ATTR.NO_WARNING);
   api.onObjectInteraction(Shared.OBJECT.CITY_ENTRANCE, { Enter: goDown });
@@ -188,6 +199,7 @@ module.exports = function registerColosseumLobby(api) {
   api.onCustomEvent("bank:booth-closed", refuseItems);
   api.onNpcDialogueVariant(minimusVariant);
   api.onNpcDialogueVariant(harminiaVariant);
+  api.onCustomEvent("npc-dialogue:line", harminiaGreeted);
   api.onNpcDialogueCondition?.(harminiaRankCondition);
   api.onCustomEvent("npc-dialogue:line", fillRank);
   api.onCustomEvent("colosseum:has-rank", answerHasRank);

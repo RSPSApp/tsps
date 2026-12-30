@@ -41,3 +41,24 @@ test("control: below Champion she keeps the farming menu", async (t) => {
   assert.ok(lines.some((line) => line.includes(MENU_LINE)), JSON.stringify(lines));
   assert.ok(!lines.some((line) => line.includes("taking on the Colosseum")), JSON.stringify(lines));
 });
+
+test("the greeting is initial-only: a second talk returns to the menu", async (t) => {
+  const f = h.actor(t, { at: PLAYER, stage: 0, attributes: { [GLORY_ATTR]: 20000 } });
+  const npc = h.spawn(f, HARMINIA, TILE);
+  const first = await h.converse(f, () => h.talk(f, npc));
+  assert.ok(first.some((line) => line.includes("The Grand Champion!")), JSON.stringify(first));
+  const second = await h.converse(f, () => h.talk(f, npc));
+  assert.ok(second.some((line) => line.includes(MENU_LINE)), JSON.stringify(second));
+  assert.ok(!second.some((line) => line.includes("taking on the Colosseum")), JSON.stringify(second));
+});
+
+test("a saved greeting stays finished: at Champion glory the menu plays", async (t) => {
+  const f = h.actor(t, {
+    at: PLAYER, stage: 0,
+    attributes: { [GLORY_ATTR]: 20000, "colosseum:harminia-greeted": true },
+  });
+  const npc = h.spawn(f, HARMINIA, TILE);
+  const lines = await h.converse(f, () => h.talk(f, npc));
+  assert.ok(lines.some((line) => line.includes(MENU_LINE)), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("taking on the Colosseum")), JSON.stringify(lines));
+});

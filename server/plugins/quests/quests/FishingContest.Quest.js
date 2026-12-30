@@ -804,6 +804,19 @@ module.exports = function registerFishingContestQuest(api) {
     }
   }
 
+  // Either dwarf after the contest accepts an additional trophy (Wiki,
+  // Transcript:Austri / Transcript:Vestri): he takes it with thanks.
+  function itemOnDwarfWithTrophy(event) {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || itemId !== FISHING_TROPHY_ITEM_ID || !quest.isComplete(player)) return;
+    const page = npcId === NpcIdentifiers.AUSTRI ? AUSTRI_PAGE : npcId === NpcIdentifiers.VESTRI ? VESTRI_PAGE : null;
+    if (!page) return;
+    event.handled = true;
+    player.getInventory().deleteNumber(FISHING_TROPHY_ITEM_ID, 1);
+    startTranscript(api, player, npcId, page, "using-additional-fishing-trophies-on-him");
+  }
+
   function awardManualTrophy(player) {
     const state = round(player);
     saveRound(player, { ...state, closed: true, generation: state.generation + 1 });
@@ -1409,6 +1422,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onObjectInteraction("Wall Pipe", { Search: searchWallPipe });
   api.onItemOnObject(useItemOnWallPipe);
   api.onObjectRoute(routeWallPipe);
+  api.onItemOnNpc(itemOnDwarfWithTrophy);
   api.onCustomEvent("door:toggle", handleHemensterGateToggle);
   api.onCustomEvent("ladders:climb", blockTunnelClimb);
 };

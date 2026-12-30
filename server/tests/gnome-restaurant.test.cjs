@@ -737,7 +737,10 @@ test("registered tutor training gates all Gianne order entry paths", async (t) =
         assert.deepEqual(choices, []);
         return;
       }
-      const prompt = MultiChatboxPrompt.getPending(p);
+      const dialogue = manager.getCurrent();
+      const prompt = dialogue instanceof core.OptionDialogue
+        ? { title: dialogue.getTitle(), options: dialogue.getOptions() }
+        : MultiChatboxPrompt.getPending(p);
       if (prompt) {
         const next = choices.shift();
         assert.ok(next, "only an expected actor-owned prompt is presented");

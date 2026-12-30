@@ -6,6 +6,7 @@ const PRAYER = 541, EMOTES = 216, RUN = 173;
 const BUSY = 12393;
 const waiting = new Map();
 const active = new Map();
+const menuMounts = new WeakSet();
 let core;
 
 function close(player) {
@@ -95,7 +96,13 @@ function staleReply(event) {
   }
 }
 
-function check({ player, packet }) {
+function check(event) {
+  const { player, packet, clickedMount } = event;
+  // A generic prompt consumes its reply before interface hooks run. Remember
+  // our old mounts even after close, until the last queued packet releases them.
+  if (menuMounts.has(clickedMount) && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHAT)) {
+    event.handled = true;
+  }
   if (waiting.has(player) && (action(player, packet) || !unchanged(player, waiting.get(player)))) cancel(player);
   const entry = active.get(player);
   if (!entry) return;
@@ -142,14 +149,17 @@ function line(player, dialogue, next, { keepWalk = false } = {}) {
 
 function menu(player, title, pairs) {
   show(player, (entry, current) => {
-    function beforeSelect() {
-      if (!current()) return false;
-      active.delete(player);
-      return true;
-    }
-    player.getPacketSender().withChatboxOwner(entry, () =>
-      core.MultiChatboxPrompt.showPrompt("GnomeRestaurant", player, title, pairs.flat(), beforeSelect));
+    const question = new core.OptionDialogue(0, {
+      executeOption(index) {
+        if (!current()) return;
+        close(player);
+        pairs[index - 1][1]();
+      },
+    }, ...pairs.map(([label]) => label)).setTitle(title);
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(question), entry);
   });
+  const mount = active.get(player)?.mount;
+  if (mount) menuMounts.add(mount);
 }
 
 function tick() {

@@ -34,17 +34,23 @@ function offer(f, customer = "Froono", dish = "Fruit batta") {
   Orders._test.offerOrder(f.player, "easy", () => rolls.shift());
 }
 
+function shown(f) {
+  const current = f.player.getDialogueManager().getCurrent();
+  if (current instanceof h.core.OptionDialogue) return { title: current.getTitle(), text: current.getOptions().join("|") };
+  return h.shown(f);
+}
+
 async function question(f) {
   offer(f);
   await reply(f, 231);
   await reply(f, 231);
-  assert.equal(h.shown(f)?.title, "Take this order?");
+  assert.equal(shown(f)?.title, "Take this order?");
 }
 
 test("first Talk-to, explanation, ready, tier and echo precede assignment", async t => {
   const f = cook(t);
   await h.talk(f, f.junior);
-  assert.match(h.shown(f)?.text, /welcome to Aluft Aloft/);
+  assert.match(shown(f)?.text, /welcome to Aluft Aloft/);
   await reply(f, 231);
   await pick(f, 1);
   await reply(f, 217);
@@ -52,7 +58,7 @@ test("first Talk-to, explanation, ready, tier and echo precede assignment", asyn
   assert.equal(sender(f).getVarbit(2487), 1);
   await pick(f, 4);
   await reply(f, 217);
-  assert.match(h.shown(f)?.text, /reminder/);
+  assert.match(shown(f)?.text, /reminder/);
   await pick(f, 1);
   assert.equal(session(f), undefined);
   await reply(f, 217);
@@ -70,17 +76,17 @@ for (const [customer, dish, who, food] of [["Rometti", "Toad batta", 6, 10], ["D
     assert.equal(inventory(f).getAmount(box()), 1);
     assert.equal(sender(f).getVarp(836), Math.floor((job.deadline - 360000) / 60000));
     assert.deepEqual([2478, 2479, 2484, 2483].map(id => sender(f).getVarbit(id)), [1, 5, who, food]);
-    assert.equal(h.shown(f).text, customer + " wants a " + dish.toLowerCase());
+    assert.equal(shown(f).text, customer + " wants a " + dish.toLowerCase());
     await reply(f, 231);
     await reply(f, 231);
-    assert.equal(h.shown(f).title, "Take this order?");
+    assert.equal(shown(f).title, "Take this order?");
     await check(f);
     assert.equal(sender(f).getSubInterfaceAt(CHAT)?.groupId, 229);
-    assert.match(h.shown(f).text, /about 6 minutes/);
+    assert.match(shown(f).text, /about 6 minutes/);
     await reply(f, 229);
-    assert.match(h.shown(f).title, /where to find/);
+    assert.match(shown(f).title, /where to find/);
     await pick(f, 1);
-    assert.equal(h.shown(f).text, job.hint);
+    assert.equal(shown(f).text, job.hint);
     await reply(f, 229);
     assert.equal(session(f), job);
   });
@@ -128,15 +134,15 @@ for (const capped of [false, true]) {
     }
     await reply(f, 217);
     await pick(f, 3);
-    assert.equal(h.shown(f)?.text, "I could do with a reminder of how this game works.");
+    assert.equal(shown(f)?.text, "I could do with a reminder of how this game works.");
     await reply(f, 217);
     for (const line of [/Once you are working/, /Don't take too long/, /If you complete the delivery/]) {
-      assert.match(h.shown(f)?.text, line);
+      assert.match(shown(f)?.text, line);
       await reply(f, 231);
     }
     await pick(f, 4);
     await reply(f, 217);
-    assert.match(h.shown(f)?.text, /reminder/);
+    assert.match(shown(f)?.text, /reminder/);
     assert.equal(session(f), old);
     await pick(f, 1);
     await reply(f, 217);
@@ -164,7 +170,7 @@ test("Check keeps the queued walk and accepts Continue at arrival", async t => {
   assert.equal(f.player.getLocation().getX(), 3227);
   assert.equal(sender(f).getSubInterfaceAt(CHAT)?.groupId, 229);
   await reply(f, 229);
-  assert.match(h.shown(f)?.title, /where to find/);
+  assert.match(shown(f)?.title, /where to find/);
 });
 
 test("Check keeps the queued walk but rejects Continue after another click or replacement", async t => {
@@ -176,7 +182,7 @@ test("Check keeps the queued walk but rejects Continue after another click or re
     if (click) await walk(f);
     else f.player.getMovementQueue().addFirstStep(new h.core.Location(3227, 3218, 0));
     await reply(f, 229);
-    assert.doesNotMatch(h.shown(f)?.title ?? "", /where to find/);
+    assert.doesNotMatch(shown(f)?.title ?? "", /where to find/);
   }
 });
 
@@ -218,11 +224,11 @@ function guardTests(name, open, stale, verify) {
       if (["remount", "creation", "statement"].includes(label)) {
         assert.ok(mount);
         // Another statement owns the same 229:4 Continue, so it answers that packet itself.
-        if (label === "statement" && name === "handover") assert.equal(h.shown(f), null);
+        if (label === "statement" && name === "handover") assert.equal(shown(f), null);
         else assert.equal(sender(f).getSubInterfaceAt(CHAT), mount);
       }
       if (label === "bank") assert.equal(f.player.getInterfaceId(), 12);
-      if (label === "stopCalledOff") { await check(f); assert.match(h.shown(f).text, /current customer/); }
+      if (label === "stopCalledOff") { await check(f); assert.match(shown(f).text, /current customer/); }
     });
   });
   test(name + " yields to held and same-turn amount and text prompts", async () => {
@@ -244,13 +250,13 @@ function guardTests(name, open, stale, verify) {
       await stale(f);
       verify(f, "prompt");
       await check(f);
-      assert.match(h.shown(f).text, /current customer/);
+      assert.match(shown(f).text, /current customer/);
     });
   });
 }
 
 guardTests("take order", question, f => pick(f, 2), (f, label) => {
-  assert.doesNotMatch(h.shown(f)?.text ?? "", /sure you want/, label);
+  assert.doesNotMatch(shown(f)?.text ?? "", /sure you want/, label);
   assert.equal(f.player.getAttribute("gnome-restaurant:lockouts"), undefined);
 });
 
@@ -261,9 +267,9 @@ test("automatic expiry keeps the queued walk and accepts Continue at arrival", a
   h.ticks(f, 9);
   assert.equal(f.player.getLocation().getX(), 3227);
   assert.equal(sender(f).getSubInterfaceAt(CHAT)?.groupId, 229);
-  assert.match(h.shown(f)?.text, /Your delivery is too late!/);
+  assert.match(shown(f)?.text, /Your delivery is too late!/);
   await reply(f, 229);
-  assert.equal(h.shown(f), null);
+  assert.equal(shown(f), null);
 });
 
 // Tick numbers and UTC seconds from world 516. Open the bank only for
@@ -294,7 +300,7 @@ for (const [start, seconds, warnings, end, banks] of [
     assert.equal(session(f), undefined);
     assert.equal(inventory(f).getAmount(box()), 0);
     assert.equal(sender(f).getSubInterfaceAt(CHAT).groupId, 229);
-    assert.match(h.shown(f).text, /Your delivery is too late!/);
+    assert.match(shown(f).text, /Your delivery is too late!/);
     assert.deepEqual([2478, 2479, 2483, 2484].map(id => sender(f).getVarbit(id)), [0, 0, 0, 0]);
   });
 }
@@ -326,7 +332,7 @@ for (const [name, steps, answer, minutes = 6, tick = true] of [
     assert.equal(Orders._test.isLocked(f.player, "easy"), false);
     assert.equal(session(f), undefined);
     assert.equal(inventory(f).getAmount(box()), 0);
-    assert.match(h.shown(f)?.text, /Your delivery is too late!/);
+    assert.match(shown(f)?.text, /Your delivery is too late!/);
     await reply(f, 229);
     Orders._test.tick();
     assert.equal(sender(f).getSubInterfaceAt(CHAT), undefined);
@@ -353,7 +359,7 @@ test("covered deadline prevents a capped reroll on the final Continue", async t 
   await reply(f, 217);
   assert.equal(session(f), undefined);
   assert.equal(inventory(f).getAmount(box()), 0);
-  assert.match(h.shown(f)?.text, /Your delivery is too late!/);
+  assert.match(shown(f)?.text, /Your delivery is too late!/);
 });
 
 test("warning waits through order questions, survives called-off shutdown and ends on real logout", async t => {
@@ -395,7 +401,7 @@ test("occupied Inventory preserves the choice and confirmation clears the box", 
   await send(f, widget(161, 62));
   h.tick(f);
   await pick(f, 2);
-  assert.match(h.shown(f).text, /sure you want/);
+  assert.match(shown(f).text, /sure you want/);
   await reply(f, 231);
   await pick(f, 2);
   assert.equal(session(f), undefined);
@@ -410,7 +416,7 @@ async function handover(f) {
   f.player.closeInterruptibleInterfaces();
   f.customer = h.spawn(f, h.core.NpcIdentifiers.FROONO, [2438, 3501, 1]);
   await h.talk(f, f.customer);
-  assert.equal(h.shown(f)?.text, "You hand over your delivery of a fruit batta to Froono");
+  assert.equal(shown(f)?.text, "You hand over your delivery of a fruit batta to Froono");
   assert.equal(sender(f).getSubInterfaceAt(CHAT)?.groupId ?? sender(f).getChatboxGroupId(), 229);
   assert.equal(Orders.creditsOf(f.player), 0);
 }
@@ -451,7 +457,7 @@ test("Froono payout follows Continue once, with XP, tip, loot scripts, counters 
   assert.equal(xp(), initial);
   h.tick(f);
   rng.mock.restore();
-  assert.equal(h.shown(f)?.text, "Hee Hee Hee. It worked! Thanks mister.");
+  assert.equal(shown(f)?.text, "Hee Hee Hee. It worked! Thanks mister.");
   assert.equal(inventory(f).getAmount(dish), 0);
   assert.equal(inventory(f).getAmount(box()), 0);
   assert.equal(inventory(f).getAmount(995), 2);
@@ -463,7 +469,7 @@ test("Froono payout follows Continue once, with XP, tip, loot scripts, counters 
   assert.deepEqual(scripts.filter(([id]) => [7197, 7198].includes(id)), [[7197, 8, 59395, 3, -1], [7198, 8, 59395, 995, 2]]);
   assert.deepEqual([11960, 2480, 2478, 2479, 2483, 2484].map(id => out.getVarbit(id)), [1, 1, 0, 0, 0, 0]);
   await reply(f, 231);
-  assert.equal(h.shown(f)?.text, "You have one credit towards your free delivery token. You are not eligible to get gnome food delivered to you yet.");
+  assert.equal(shown(f)?.text, "You have one credit towards your free delivery token. You are not eligible to get gnome food delivered to you yet.");
   await reply(f, 229);
   await reply(f, 229);
   assert.equal(inventory(f).getAmount(995), 2);
@@ -509,7 +515,7 @@ test("handover retry after called-off shutdown pays once", async t => {
   assert.equal(Orders.creditsOf(f.player), 1);
   exits.stopCalledOff();
   await reply(f, 231);
-  assert.equal(h.shown(f), null);
+  assert.equal(shown(f), null);
 });
 
 test("handover loses custody on a bank deposit even when a duplicate remains", async t => {
@@ -534,8 +540,8 @@ test("handover from three tiles walks up and another player cannot collect", asy
   f.player.closeInterruptibleInterfaces();
   const npc = h.spawn(f, h.core.NpcIdentifiers.FROONO, [3225, 3218, 0]);
   await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
-  for (let i = 0; i < 15 && !h.shown(f); i++) h.worldTick(f);
-  assert.match(h.shown(f)?.text, /hand over/);
+  for (let i = 0; i < 15 && !shown(f); i++) h.worldTick(f);
+  assert.match(shown(f)?.text, /hand over/);
   assert.ok(f.player.getLocation().getX() > 3222);
   await reply(other, 229);
   assert.equal(Orders.creditsOf(other.player), 0);
@@ -555,7 +561,7 @@ test("handover past the deadline cancels without consuming the dish or rewarding
   assert.equal(inventory(f).getAmount(job.itemId), 1);
   assert.equal(inventory(f).getAmount(box()), 0);
   assert.equal(Orders.creditsOf(f.player), 0);
-  assert.match(h.shown(f)?.text, /delivery is too late/);
+  assert.match(shown(f)?.text, /delivery is too late/);
 });
 
 async function startHandoff(f) {
@@ -610,9 +616,9 @@ test("payment window rejects a Continue queued on a replaced 229", async t => {
   await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
   Orders._test.checkBox({ player: f.player, itemId: box() });
   f.connection.processTurnPackets();
-  assert.match(h.shown(f).text, /current customer/);
+  assert.match(shown(f).text, /current customer/);
   await reply(f, 229);
-  assert.match(h.shown(f).title, /where to find/);
+  assert.match(shown(f).title, /where to find/);
 });
 
 test("payment window leaves the dish on a real World.process removal", async t => {
@@ -687,12 +693,12 @@ test("token redemption preserves a walk on Check and rejects a stale mounted rep
   await tokenClick(f, "Check");
   const destination = f.player.getMovementQueue().getDestination();
   assert.ok(destination);
-  assert.match(h.shown(f).text, /order 2 items/);
+  assert.match(shown(f).text, /order 2 items/);
   await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
   h.PM.emitItemAction({ player: f.player, itemId: TOKEN, item: inventory(f).getItems()[0],
     slot: 0, option: "Check", clickType: 1, handled: false });
   f.connection.processTurnPackets();
-  assert.match(h.shown(f).text, /order 2 items/);
+  assert.match(shown(f).text, /order 2 items/);
   assert.equal(f.player.getMovementQueue().getDestination(), destination);
   h.ticks(f, 9);
   assert.equal(f.player.getLocation().getX(), 3227);
@@ -795,4 +801,52 @@ test("exact 12-credit spend omits the default and reloads as zero", async t => {
   const back = cook(t);
   save.applyToPlayer(back.player);
   assert.equal(Orders.creditsOf(back.player), 0);
+});
+
+test("replacement menu ignores a queued choice and accepts its own answer", async t => {
+  const f = cook(t);
+  await question(f);
+  const first = sender(f).getSubInterfaceAt(CHAT);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 }]);
+  const Talk = require("../plugins/minigames/gnomerestaurant/Talk.GnomeRestaurant");
+  let selected = 0;
+  Talk.menu(f.player, "Replacement", [["Yes", () => selected++], ["No", () => selected--]]);
+  const next = sender(f).getSubInterfaceAt(CHAT);
+  assert.notEqual(first, next);
+  f.connection.processTurnPackets();
+  assert.equal(selected, 0);
+  assert.equal(sender(f).getSubInterfaceAt(CHAT), next);
+  await pick(f, 1);
+  assert.equal(selected, 1);
+});
+
+test("replacement owner receives both fresh answers on its own 219", async t => {
+  const f = cook(t), owner = {};
+  await question(f);
+  let received = 0;
+  h.PM.createApi("OtherOwner").onInterfaceActionClick(event => {
+    if (event.player !== f.player || event.buttonId !== (219 << 16 | 1) ||
+        sender(f).getChatboxOwner() !== owner) return;
+    received++;
+    event.handled = true;
+  });
+  sender(f).withChatboxOwner(owner, () => sender(f).sendChatboxInterface(219, true));
+  await pick(f, 1);
+  await pick(f, 1);
+  assert.equal(received, 2);
+});
+
+test("generic replacement ignores a queued restaurant answer until a fresh click", async t => {
+  const f = cook(t);
+  await question(f);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 }]);
+  let selected = 0;
+  h.PM.createApi("OtherPrompt").sendMultiChatboxPrompt(f.player, "Replacement",
+    "Yes", () => selected++, "No", () => selected--);
+  const next = sender(f).getSubInterfaceAt(CHAT);
+  f.connection.processTurnPackets();
+  assert.equal(selected, 0);
+  assert.equal(sender(f).getSubInterfaceAt(CHAT), next);
+  await pick(f, 1);
+  assert.equal(selected, 1);
 });

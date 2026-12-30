@@ -48,9 +48,13 @@ async function input(f, widgetId, childIndex = 0) {
 const choose = (f, n) => input(f, MultiChatboxPrompt.OPTIONS_WIDGET_ID, n);
 const line = f => f.p.getDialogueManager().getCurrent()?.getText?.();
 async function continueLines(f) {
-  for (let i = 0; i < 6 && f.p.getDialogueManager().isActive(); i++) await input(f, (231 << 16) | 5);
+  for (let i = 0; i < 6 && line(f); i++) await input(f, (231 << 16) | 5);
 }
-const pending = f => MultiChatboxPrompt.getPending(f.p);
+function pending(f) {
+  const current = f.p.getDialogueManager().getCurrent();
+  if (current?.getOptions) return { title: current.getTitle(), options: current.getOptions() };
+  return MultiChatboxPrompt.getPending(f.p);
+}
 async function offer(f, tier) { talk(f, `Get job (${tier})`); await continueLines(f); assert.equal(pending(f)?.title, "Take this order?"); }
 async function refuse(f, tier) { await offer(f, tier); await choose(f, 2); await continueLines(f); if (pending(f)?.title === "Do you want to refuse this order") await choose(f, 2); }
 

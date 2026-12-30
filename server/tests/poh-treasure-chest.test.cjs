@@ -173,7 +173,7 @@ test("a house death keeps a gnome delivery and a stolen artefact, which the same
   p.setAttribute("gnome-restaurant:tutorial-aluft", 6);
   p.setAttribute("gnome-restaurant:tutorial-blurberry", 6);
   p.getSkillManager().setMaxLevel(core.Skill.COOKING, 99).setCurrentLevels(core.Skill.COOKING, 99);
-  Gnome.acceptOrder(p, Gnome.rollOrder("easy"));
+  Gnome.assign(p, Gnome.rollOrder("easy"));
   assert.ok(Gnome.sessionOf(p), "an order to lose");
   p.setAttribute("stealing-artefacts:task", { house: "north" });
   const artefact = I.STOLEN_PENDANT;

@@ -1,0 +1,54 @@
+{
+  "item": "Minigames/Gnome Restaurant",
+  "note": "2026-12-29, branch fix/gnome-restaurant-part2-rsprox-parity: Talk-to delivery rechecks the original dish and box at Continue. Froono pays an easy tip, 80 Cooking XP and a credit at t12210-12219 (rsprox.com 6f37459388a94c658b8aebe41fa1d8a2). Verified by server/tests/gnome-restaurant-orders.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "delivery-mechanics-and-cleanup",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Talk-to at t12210, handover at t12211, Continue at t12215 and Froono at t12216, then credit message at t12219."
+            ]
+          }
+        ],
+        "notes": "The handover revalidates both objects in their original inventory slots before committing the job. Sequence 4540 plays after revalidation on Continue. Payout happens on that same tick, while world 516 shows sequence 4540 at t12215 and payout at t12216. The existing item-on-NPC route still works.",
+        "uncovered": [
+          "Other customer response lines, missing items, movement and disconnect behavior need live comparison."
+        ],
+        "removeUncovered": [
+          "Talk-to handover, staged dialogue, active order varbit resets, the credit message, rejection cases, movement, death, logout and recovery need further verification."
+        ]
+      },
+      {
+        "id": "objectives-and-rewards",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12216 shows two coins, a filtered tip, loot scripts 7197 and 7198, the diary, easy counter, one credit and 80 Cooking XP."
+            ]
+          }
+        ],
+        "notes": "Easy deliveries award 80 Cooking XP. The loot tracker allocates the actual key. The coin amount is still rolled.",
+        "uncovered": [
+          "Other XP amounts, hard tips, random rates, token redemption and the credit cap are not verified by this run."
+        ],
+        "removeUncovered": [
+          "Tip text and channel, credit varbit, loot tracker scripts and the Cooking XP amount need further work. Hard rewards, rates and token redemption were not verified live."
+        ]
+      }
+    ]
+  }
+}

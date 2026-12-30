@@ -77,4 +77,12 @@ function blowGlass(event) {
 
 module.exports = function attach(api) {
   api.onItemOnItem(blowGlass, { noted: false });
+  const FRITZ_NPC_ID = Shared.getCore().NpcIdentifiers.FRITZ_THE_GLASSBLOWER;
+  // Once Fritz has explained glassblowing and handed over the bucket, his
+  // Talk-to is the subsequent dialogue (sell him molten glass) instead of the
+  // introduction. The milestone is DialogueHandouts' persisted bucket
+  // handout, so a talk closed before the bucket repeats the introduction
+  // instead of skipping the lesson.
+  api.onNpcDialogueVariant(({ npcId, player }) => (npcId === FRITZ_NPC_ID && player?.getAttribute("dialogue-handouts:fritz-explained") === true
+    ? { page: "Fritz the Glassblower", variant: "subsequent-dialogue-after-discussing-glassmaking" } : null));
 };

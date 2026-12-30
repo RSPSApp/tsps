@@ -29,6 +29,9 @@ const TALKS = [
   // 4489e72b748545f59b1bfe4957adf49f ticks 2013-2076, without the teleport
   ["Pagida's prison", "PAGIDA", PAGIDA, 1, ["I have a question about King Shayzien VII."],
     [588, 554, 554, 589, 590, 555, 589, 591, 589, 554, 577, 554, 590, 556]],
+  // 2cb95ba6b64e4410b2a93b7bb350556b ticks 909-941: asked again, head 556 on the warning.
+  ["Pagida's prison again", "PAGIDA", PAGIDA, 2, ["I have a question about King Shayzien VII."],
+    [588, 554, 556]],
   // 4489e72b748545f59b1bfe4957adf49f ticks 2322-2399
   ["Phileas hears of the writing", "PHILEAS_RIMOR", PHILEAS, 3, [],
     [567, 554, 591, 589, 554, 589, 573, 588, 611, 589, 554, 569, 555, 617, 555, 590, 610, 591, 588, 588]],
@@ -150,7 +153,7 @@ const OTHER_LINES = [
   ["Lord Shiro Shayzien", "Need anything else citizen?", 554],
 ];
 
-test("each of the 164 recorded lines reaches the client with its head, whichever page its talk is on", async (t) => {
+test("each of the 165 recorded lines reaches the client with its head, whichever page its talk is on", async (t) => {
   const lines = [];
   const play = async (f, picks) => lines.push(...await heads(f, picks));
   for (const [, npcId, at, stage, picks] of TALKS) {
@@ -175,7 +178,7 @@ test("each of the 164 recorded lines reaches the client with its head, whichever
   await play(house);
 
   const recorded = Object.entries(RECORDED).flatMap(([who, texts]) => Object.entries(texts).map(([text, head]) => [who, text, head]));
-  assert.equal(recorded.length, 164);
+  assert.equal(recorded.length, 165);
   for (const [who, text, head] of [...recorded, ...OTHER_LINES]) {
     const sent = lines.filter(([, words, speaker]) => words === text && speaker === (who === "player" ? "PLAYER" : who)).map(([id]) => id);
     assert.deepEqual([...new Set(sent)], [head], `${who}: ${text}`);

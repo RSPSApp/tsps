@@ -1,5 +1,11 @@
 {
   "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2026-12-29, branch fix/g17-generic-npc-talks: four generic talks now play their Wiki variants instead of the first variant on the page: Ulizius (947) waves a Nature Spirit completer through the Morytania gate instead of refusing them; Darkmeyer's Crypt werewolf (9744) plays its Crypt talk and the Lord Myrmel's home guard (multinpc 9745) guards the tithes before The Blood Moon Rises, then, with varbit garlic_cocktail_shop_unlocked (15478) set, resolves to his Trade form (15714) selling garlic cocktails (initial talk first, then the buy menu); David (7791) at Fossil Island's Museum Camp talks about the birds' eggs once the cooking pot is built. Wiki evidence (transcripts and cache definitions); verified by server/tests/g17-generic-npc-talks.test.cjs through real Talk-to/Trade dispatch. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/npcs/Ulizius.plugin.js", "server/plugins/npcs/DarkmeyerWerewolves.plugin.js", "server/plugins/areas/MuseumCamp.plugin.js", "server/tests/g17-generic-npc-talks.test.cjs"]
+  "note": "2026-12-29, branch fix/g17-generic-npc-talks: four generic talks now play their Wiki variants instead of the first variant on the page: Ulizius (947) waves a Nature Spirit completer through the Morytania gate instead of refusing them; Darkmeyer's Crypt werewolf (9744) plays its Crypt talk and the Lord Myrmel's home guard (multinpc 9745) guards the tithes before The Blood Moon Rises, then, with varbit garlic_cocktail_shop_unlocked (15478) set, resolves to his Trade form (15714) selling garlic cocktails (initial talk first, then the buy menu); David (7791) at Fossil Island's Museum Camp talks about the birds' eggs once the cooking pot is built. Wiki evidence (transcripts and cache definitions); verified by server/tests/g17-generic-npc-talks.test.cjs through real Talk-to/Trade dispatch. Bandit Camp bandits (691) are hostile before Desert Treasure I and grateful after it. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Ulizius.plugin.js",
+    "server/plugins/npcs/DarkmeyerWerewolves.plugin.js",
+    "server/plugins/areas/MuseumCamp.plugin.js",
+    "server/tests/g17-generic-npc-talks.test.cjs",
+    "server/plugins/npcs/BanditCamp.plugin.js"
+  ]
 }

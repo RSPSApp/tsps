@@ -3,8 +3,6 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
-const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
-const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 
 const SCRIPT = "castle_wars";
 const LOBBY = [2440, 3089, 0];
@@ -18,15 +16,7 @@ before(boot);
 
 async function join(t, params, seed) {
   const s = await scenario(t, { at: LOBBY, seed });
-  for (const { pvpKit, ...rest } of Plan.expandSetup({ script: SCRIPT, params })) {
-    if (pvpKit) {
-      const drawn = Plan.rollKit(pvpKit);
-      applySetup(s.player, drawn.setup, s.core);
-      params = { ...params, ...drawn.params };
-    }
-    applySetup(s.player, rest, s.core);
-  }
-  return { s, params };
+  return { s, params: s.deploy(SCRIPT, params) };
 }
 
 test("two teams of ten play a whole game, score and are paid", async (t) => {

@@ -3,8 +3,6 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
-const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
-const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const { rows, variables } = require("../plugins/bots/plans/clan-wars.json");
 
 const SCRIPT = "clan_wars";
@@ -15,15 +13,7 @@ before(boot);
 
 async function enlist(t, params, seed) {
   const s = await scenario(t, { at: [3126 + (seed % 6), 3612 + (seed % 3), 0], seed });
-  for (const { pvpKit, ...rest } of Plan.expandSetup({ script: SCRIPT, params })) {
-    if (pvpKit) {
-      const drawn = Plan.rollKit(pvpKit);
-      applySetup(s.player, drawn.setup, s.core);
-      params = { ...params, ...drawn.params };
-    }
-    applySetup(s.player, rest, s.core);
-  }
-  return { s, params };
+  return { s, params: s.deploy(SCRIPT, params) };
 }
 
 async function war(t, battles) {

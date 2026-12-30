@@ -832,10 +832,15 @@ test("Barrows: the chest room's door says it is puzzle-locked; a solve unlocks i
   assert.ok(door, "a puzzle door side outside the chest room");
   subject.setLocation(outside.clone());
   processPlayer({ player: subject });
+  subject.sent.calls.length = 0;
+  subject.sent.mounts.length = 0;
+  subject.sent.scripts.length = 0;
   useDoor(subject, door);
   assert.ok(subject.sent.spam.includes("The door is locked with a strange puzzle."), subject.sent.spam.join(" | "));
   const pending = session(subject).puzzle;
   assert.ok(pending, "the puzzle is open");
+  assert.deepEqual(subject.sent.scripts.find(([id]) => id === 2524), [2524, [-1, -1]], "toplevel_mainmodal_open before mounting puzzle");
+  assert.deepEqual(subject.sent.mounts.filter(([, id]) => id === 25), [[(161 << 16) | 16, 25, 0]], "barrows_puzzle mounts in mainmodal");
   const slot = pending.options.indexOf(0);
   const queue = core.World.getAddNPCQueue();
   const before = queue.length;
@@ -844,6 +849,8 @@ test("Barrows: the chest room's door says it is puzzle-locked; a solve unlocks i
     answerPuzzle({ player: subject, buttonId: (25 << 16) | [12, 14, 16][slot] });
     assert.ok(subject.sent.messages.includes("You hear the doors' locking mechanism grind open."), subject.sent.messages.join(" | "));
     assert.deepEqual(subject.sent.calls.filter(([key]) => key === "sendSoundEffect").map(([, id]) => id), [37], "with sound 37");
+    assert.deepEqual(subject.sent.calls.find(([key]) => key === "closeInterface"), ["closeInterface", 25]);
+    assert.equal(subject.getAttribute("interface:close-on-interface-close"), null, "close attribute cleared on answer");
     assert.equal(session(subject).crossing, null, "solving it does not cross");
     assert.ok(subject.getLocation().equals(outside));
     useDoor(subject, door);
@@ -851,6 +858,76 @@ test("Barrows: the chest room's door says it is puzzle-locked; a solve unlocks i
   } finally {
     queue.length = before;
   }
+});
+
+// Issue #11565: barrows_puzzle (25) must mount on MAIN_MODAL_UID (161:16), which maps to a valid
+// mainmodal target across all 5 gameframe redirect enums (Fixed 548, Stretch 161, Modern 164,
+// Classic 165, Mobile 601). Mounting on 161:92 (viewport_tracker_back) mapped to -1 in Fixed (548)
+// and was absent from Classic (165), so the client silently dropped the puzzle interface.
+test("Barrows: puzzle modal mounts on mainmodal across every gameframe and closes on wrong answer or moving away (#11565)", () => {
+  const { getTunnelMap, getRun, doorSides, useDoor, answerPuzzle, processPlayer, session, roomAt } = Barrows._test;
+  const openPuzzle = (subject) => {
+    arrive(subject, CHEST_ROOM);
+    const run = getRun(subject);
+    const [door, outside] = getTunnelMap().doors.filter((entry) => entry.varbit === run.puzzleDoor)
+      .flatMap((entry) => doorSides(entry).map((side) => [entry, side]))
+      .find(([, side]) => roomAt(side) !== 4);
+    assert.ok(door, "a puzzle door side outside the chest room");
+    subject.setLocation(outside.clone());
+    processPlayer({ player: subject });
+    subject.sent.calls.length = 0;
+    subject.sent.mounts.length = 0;
+    subject.sent.scripts.length = 0;
+    useDoor(subject, door);
+    return { run, door, outside };
+  };
+
+  // Verify mount target, script order, and cache gameframe pane redirects for all 5 layouts.
+  const subject = player();
+  const { run } = openPuzzle(subject);
+  const puzzleMounts = subject.sent.mounts.filter(([, id]) => id === 25);
+  assert.deepEqual(puzzleMounts, [[(161 << 16) | 16, 25, 0]]);
+  const [targetUid] = puzzleMounts[0];
+  const keys = subject.sent.calls.map(([key]) => key);
+  assert.ok(keys.indexOf("sendInterfaceScript") >= 0 && keys.indexOf("sendInterfaceScript") < keys.indexOf("sendSubInterface"),
+    "toplevel_mainmodal_open sent before sendSubInterface");
+  assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceRawModel").length, 6, "3 sequence + 3 option models");
+  assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceFlags").length, 3, "3 clickable option buttons");
+
+  const gameframeRedirects = [
+    ["Fixed (548)", 548, 1129, (548 << 16) | 41],
+    ["Resizable Stretch (161)", 161, 1130, (161 << 16) | 16],
+    ["Resizable Modern (164)", 164, 1131, (164 << 16) | 16],
+    ["Resizable Classic (165)", 165, 1132, (165 << 16) | 14],
+    ["Mobile (601)", 601, 1745, (601 << 16) | 27],
+  ];
+  for (const [label, root, enumId, expected] of gameframeRedirects) {
+    const mapped = core.CacheDefinitions.getEnumValues(enumId).get(targetUid);
+    assert.equal(mapped, expected, `${label}: enum ${enumId} must map target ${targetUid >>> 16}:${targetUid & 0xffff} to ${root}:${expected & 0xffff}`);
+  }
+
+  // Wrong answer closes the puzzle, clears the close attribute, and shifts the layout.
+  const wrongSlot = session(subject).puzzle.options.findIndex((opt) => opt !== 0);
+  subject.sent.calls.length = 0;
+  subject.sent.varbits.clear();
+  answerPuzzle({ player: subject, buttonId: (25 << 16) | [12, 14, 16][wrongSlot] });
+  assert.equal(session(subject).puzzle, null);
+  assert.equal(run.puzzleSolved, false);
+  assert.equal(subject.getAttribute("interface:close-on-interface-close"), null);
+  assert.deepEqual(subject.sent.calls.find(([key]) => key === "closeInterface"), ["closeInterface", 25]);
+  assert.ok(subject.sent.messages.includes("Wrong! The passages shift around you."));
+  for (let id = 469; id <= 484; id++) assert.ok(subject.sent.varbits.has(id), `door varbit ${id} re-synced after wrong answer`);
+
+  // Moving away closes the puzzle and clears session state + close attribute.
+  const walker = player();
+  const { outside } = openPuzzle(walker);
+  assert.ok(session(walker).puzzle);
+  walker.sent.calls.length = 0;
+  walker.setLocation(new Location(outside.getX() + 1, outside.getY(), 0));
+  processPlayer({ player: walker });
+  assert.equal(session(walker).puzzle, null);
+  assert.equal(walker.getAttribute("interface:close-on-interface-close"), null);
+  assert.deepEqual(walker.sent.calls.find(([key]) => key === "closeInterface"), ["closeInterface", 25]);
 });
 
 test("Barrows: a brother met at a tunnel door says nothing; one woken in his crypt or at the chest has his line", () => {

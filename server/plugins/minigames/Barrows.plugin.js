@@ -76,7 +76,6 @@ const PUZZLE_ID = 25;
 const PUZZLE_BUTTONS = [12, 14, 16];
 const PUZZLE_SEQUENCE_MODELS = [3, 5, 7];
 const PUZZLE_OPTION_MODELS = [13, 15, 17];
-const GAMEFRAME_OVERLAY_UID = (161 << 16) | 92;
 const CLOSE_INTERFACE_ATTRIBUTE = "interface:close-on-interface-close";
 const POTENTIAL_VARBIT = 463;
 const KILL_COUNT_VARBIT = 464;
@@ -911,13 +910,21 @@ function showPuzzle(player, door) {
   session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player) };
   player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
   const sender = player.getPacketSender();
-  sender.sendSubInterface(GAMEFRAME_OVERLAY_UID, PUZZLE_ID, 0);
+  sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
+  sender.sendSubInterface(MAIN_MODAL_UID, PUZZLE_ID, 0);
   const definition = PUZZLES[puzzle];
   for (let slot = 0; slot < 3; slot++) {
     sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_SEQUENCE_MODELS[slot], definition.sequence[slot]);
     sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_OPTION_MODELS[slot], definition.options[options[slot]]);
     sender.sendInterfaceFlags((PUZZLE_ID << 16) | PUZZLE_BUTTONS[slot], 1 << 1);
   }
+}
+
+function closePuzzle(player) {
+  if (player.getAttribute(CLOSE_INTERFACE_ATTRIBUTE) === PUZZLE_ID) {
+    player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, null);
+  }
+  player.getPacketSender().closeInterface(PUZZLE_ID);
 }
 
 function answerPuzzle(event) {
@@ -928,7 +935,7 @@ function answerPuzzle(event) {
   const state = session(player);
   const pending = state.puzzle;
   state.puzzle = null;
-  player.getPacketSender().closeInterface(PUZZLE_ID);
+  closePuzzle(player);
   if (!pending || !inTunnels(player) || !pending.from.equals(player.getLocation()) || getRun(player) !== pending.run) return;
   if (pending.options[slot] !== 0) {
     randomiseLayout(pending.run);
@@ -1191,7 +1198,7 @@ function processPlayer({ player }) {
   const state = session(player);
   if (state.puzzle && !state.puzzle.from.equals(player.getLocation())) {
     state.puzzle = null;
-    player.getPacketSender().closeInterface(PUZZLE_ID);
+    closePuzzle(player);
   }
   if (state.dig && --state.dig.ticks <= 0) {
     const dig = state.dig;

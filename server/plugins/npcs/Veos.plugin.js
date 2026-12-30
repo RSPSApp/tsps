@@ -5,7 +5,8 @@
  */
 const { startTranscript } = require("../quests/QuestRuntime");
 
-const VEOS_IDS = new Set([1063, 8632, 2147]);
+// Port Sarim / Lumbridge and Piscarilius forms his varbits show (the ids the quest plugins use), plus the bases.
+const VEOS_IDS = new Set([1063, 8632, 2147, 8484, 8630, 10723, 10724, 10726, 10727]);
 const MEMOIRS = [21760, 21761];
 const COLLAR = 21263;
 const HUNT_ATTRIBUTE = "veos:collar-hunt";

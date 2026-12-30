@@ -31,6 +31,13 @@ test("showing Veos Kharedst's memoirs plays the auction talk, book kept", async 
   assert.equal(f.player.getInventory().getAmount(21760), 1);
 });
 
+for (const form of [8484, 8630, 10723, 10724, 10726, 10727]) {
+  test(`Veos form ${form} reacts to Kharedst's memoirs`, async (t) => {
+    const { lines } = await useItem(t, form, 21760);
+    assert.ok(lines.some((line) => line.includes("bought it at an auction")), JSON.stringify(lines));
+  });
+}
+
 test("Veos: accepting the collar hunt changes the bones talk until the collar is returned", async (t) => {
   const f = h.actor(t, { at: [TILE[0], TILE[1] - 1, 0], stage: 0 });
   const npc = h.spawn(f, 1063, TILE);

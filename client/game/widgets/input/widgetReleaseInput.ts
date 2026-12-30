@@ -62,13 +62,16 @@ export function storePickupAction(
     widgetInteraction.pickupAction = { widget, action: getPrimaryWidgetAction(widget) };
 }
 
-/** The widget now in the place of `widget`, which a script may have rebuilt; null when it or its interface is gone. */
+/**
+ * The widget now in the place of `widget`, which a script may have rebuilt, its layers included; null
+ * when it or its interface is gone. A child is known by its static component and child index.
+ */
 function currentWidgetFor(widgetManager: WidgetManager, widget: any): any | null {
     const registered = widgetManager.getWidgetByUid(widget.uid);
     if (registered === widget) return widget;
     if ((widget.fileId | 0) !== -1) return registered ?? null;
-    const siblings = widgetManager.getWidgetByUid(widget.parentUid)?.children;
-    return siblings?.find((child: any) => child?.fileId === -1 && child.childIndex === widget.childIndex) ?? null;
+    const component = widgetManager.getWidgetByUid(resolveDynamicWidgetParentId(widgetManager, widget) ?? -1);
+    return (component && widgetManager.findComponentChild(component, widget.childIndex)) ?? null;
 }
 
 /**

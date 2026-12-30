@@ -8,6 +8,8 @@ import { WidgetInputController } from "../game/widgets/WidgetInputController";
 import { WidgetInteractionController } from "../game/widgets/WidgetInteractionController";
 import { encodeClientMessage } from "../network/packet/ClientBinaryEncoder";
 import { state } from "../network/serverConnection/state";
+import { Opcodes } from "../rs/cs2/Opcodes";
+import { createHandlerMap } from "../rs/cs2/handlers";
 import { WidgetManager } from "../widgets/WidgetManager";
 
 /**
@@ -24,18 +26,19 @@ const GODSWORD = 11802, KNIVES = 22804, SLOT = 13;
 function scene() {
     const manager: any = new WidgetManager({} as never,
         { loadWidgetGroup: () => undefined, unloadGroup() {}, getAvailableGroups: () => [], clearCache: () => undefined } as never);
-    const box = { x: 0, y: 0, rawX: 0, rawY: 0, width: 200, height: 200, _absX: 0, _absY: 0, _absWidth: 200, _absHeight: 200 };
+    const box = { x: 0, y: 0, rawX: 0, rawY: 0, rawWidth: 200, rawHeight: 200, width: 200, height: 200, _absX: 0, _absY: 0, _absWidth: 200, _absHeight: 200 };
     const root: any = { uid: ROOT << 16, groupId: ROOT, fileId: 0, type: 0, isIf3: true, parentUid: -1, children: null, ...box };
     const tab: any = { uid: (ROOT << 16) | 76, groupId: ROOT, fileId: 76, type: 0, isIf3: true, parentUid: root.uid, children: null, hidden: false, ...box };
     const items: any = { uid: INVENTORY << 16, groupId: INVENTORY, fileId: 0, type: 0, isIf3: true, parentUid: -1, children: [], ...box };
     const makeItem = (itemId: number): any => ({
         uid: manager.allocateDynamicUid(INVENTORY), id: items.uid, groupId: INVENTORY, fileId: -1, childIndex: SLOT, type: 5, isIf3: true,
-        parentUid: items.uid, itemId, actions: [undefined, "Wield"], onOp: [1], isDraggable: true, dragThreshold: 5, dragZoneSize: 5,
-        ...box, width: 36, height: 32, _absWidth: 36, _absHeight: 32,
+        parentUid: items.uid, itemId, itemQuantity: 1, actions: [undefined, "Wield"], onOp: [1], isDraggable: true, dragThreshold: 5, dragZoneSize: 5,
+        ...box, rawWidth: 36, rawHeight: 32, width: 36, height: 32, _absWidth: 36, _absHeight: 32,
     });
     const setItem = (item: any) => {
-        for (const old of items.children) manager.unregisterWidgetTree(old);
-        items.children = [item];
+        for (const old of items.children) if (old) manager.unregisterWidgetTree(old);
+        items.children = [];
+        items.children[SLOT] = item; // a script's child sits at its child index
         manager.registerWidget(item);
         return item;
     };
@@ -48,6 +51,24 @@ function scene() {
     manager.getInputRoots = () => [items];
     manager.getStaticChildrenByParentUid = () => [];
     const item = setItem(makeItem(GODSWORD));
+
+    // The same item inside a layer, both made by the ops a script uses.
+    const handlers = createHandlerMap();
+    const ctx: any = {
+        intStack: new Int32Array(16), intStackSize: 0, activeWidget: null, clientRevision: 243, widgetManager: manager,
+        setActiveWidget(widget: any) { this.activeWidget = widget; },
+    };
+    const run = (opcode: number, ...ints: number[]) => {
+        for (const value of ints) ctx.intStack[ctx.intStackSize++] = value;
+        handlers.get(opcode)!(ctx, 0, null as any);
+        return ctx.activeWidget;
+    };
+    const buildInLayer = (itemId = GODSWORD) => {
+        run(Opcodes.CC_DELETEALL, items.uid);
+        const layer = Object.assign(run(Opcodes.CC_CREATE, items.uid, 0, 0, 0), box);
+        const { uid, id, parentUid, ...look } = makeItem(itemId);
+        return { layer, item: Object.assign(run(Opcodes.CC_CREATECHILD, 5, SLOT), look) };
+    };
 
     const input: any = new InputManager();
     input.element = { width: 200, height: 200, contains: () => true, focus() {},
@@ -86,7 +107,9 @@ function scene() {
         showTab: () => { tab.hidden = false; },
         closeInterface: () => manager.closeSubInterface(tab.uid),
         rebuild: (itemId = GODSWORD) => setItem(makeItem(itemId)),
-        remove: () => { manager.unregisterWidgetTree(items.children[0]); items.children = []; },
+        remove: () => { manager.unregisterWidgetTree(items.children[SLOT]); items.children = []; },
+        clear: () => run(Opcodes.CC_DELETEALL, items.uid),
+        buildInLayer,
         frame(count = 1) {
             for (let i = 0; i < count; i++) {
                 cycles.cycleCntr++;
@@ -141,6 +164,21 @@ test("a rebuilt slot is found again, and the item pressed is the one named", () 
     const s = scene();
     s.down(); s.frame(3); s.rebuild(KNIVES); s.frame(); s.up(); s.frame(2);
     assert.deepEqual(s.sent, WIELD, "the server refuses it when the slot holds something else by now");
+});
+
+test("a slot rebuilt together with the layer it is in is found again; without a new one nothing is sent", () => {
+    const s = scene();
+    const before = s.buildInLayer();
+    s.down(); s.frame(3);
+    assert.equal(s.interaction.clickedWidget, before.item, "the nested item is picked up");
+    const after = s.buildInLayer(KNIVES);
+    assert.notEqual(after.layer.uid, before.layer.uid, "the layer is a new one");
+    s.frame(); s.up(); s.frame(2);
+    assert.deepEqual(s.sent, WIELD);
+    const gone = scene();
+    gone.buildInLayer();
+    gone.down(); gone.frame(3); gone.clear(); gone.frame(); gone.up(); gone.frame(2);
+    assert.deepEqual(gone.sent, []);
 });
 
 test("a left-click Use, which has no op number, still selects the item", () => {

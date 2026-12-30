@@ -241,6 +241,42 @@ function puff({ player }) {
   shared.changeOxygen(player, TEARS.puff);
   return true;
 }
+/**
+ * Catch: a pufferfish taken by hand underwater (rsprox 231/00715: eleven catch lines, all
+ * the same spam line with no animation or sound; click t4979, spam t4981, the fish in the
+ * pack and the NPC gone). The fish swims back in later, but the captures do not pin the
+ * delay — NPC indices repeat as client slots (one is caught again 59 ticks later), which
+ * does not prove spawn identity — so the impling catch's 100 ticks is a chosen delay, not
+ * a measured one. A full pack keeps the fish and answers with the dive's full line
+ * (unrecorded).
+ */
+const CATCH_LINE = "You catch the pufferfish and stuff it in your pack.";
+const CATCH_RESPAWN_TICKS = 100;
+
+function catchPufferfish({ player, npc }) {
+  if (!shared.isDiving(player)) return false;
+  const { ChatType, Item, ItemIdentifiers: I } = core;
+  if (player.getInventory().getAddableAmount(new Item(I.PUFFERFISH, 1)) <= 0) {
+    player.sendMessage(FULL_MESSAGE);
+    return true;
+  }
+  player.getInventory().adds(I.PUFFERFISH, 1);
+  player.getPacketSender().sendTypedMessage(ChatType.SPAM, CATCH_LINE);
+  const queue = npc.getMovementQueue();
+  queue.reset();
+  queue.setBlockMovement(true);
+  npc.untargetable = true;
+  npc.setVisible(false);
+  shared.later(CATCH_RESPAWN_TICKS, () => {
+    if (!npc.isRegistered?.()) return;
+    npc.moveTo(npc.getSpawnPosition());
+    npc.getMovementQueue().setBlockMovement(false);
+    npc.untargetable = false;
+    npc.setVisible(true);
+  });
+  return true;
+}
+
 function attach(api, sharedHelpers, data) {
   core = api.core;
   shared = sharedHelpers;
@@ -248,6 +284,7 @@ function attach(api, sharedHelpers, data) {
   const { ObjectIdentifiers: O } = core;
   api.onObjectFirstClick([O.CHEST_107, O.CLAM_2], search);
   api.onItemAction("Pufferfish", { Puff: puff });
+  api.onNpcInteraction("Puffer Fish", { Catch: catchPufferfish });
 }
 
 module.exports = { attach, enter, leave, tick, _test: { states, chance, search, puff } };

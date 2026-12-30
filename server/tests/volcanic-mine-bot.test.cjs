@@ -7,34 +7,68 @@ const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const data = require("../plugins/minigames/data/volcanic-mine.json");
 
+const spawns = require("../data/definitions/npc-spawns.json");
+
 const SCRIPT = "volcanic_mine";
 const SEEDS = 5;
 
 before(() => boot());
 
 const GOOD = 300;
+/** A game lost to a collapse, the way back to the mine and one it gets out of. */
+const MAX_TICKS = 4000;
 /** Over 30 seeds it got out of every game, 29 times with a good score. The world shares its dice, so a change elsewhere can deal these seeds a game in which the mine comes down on it. */
-const OUT_IN_TIME = SEEDS - 1;
+const COLLAPSES = 1;
+const WAY_BACK = ["Barge guard", "Petrified Pete"];
+const FELL = /^It fell in the mine/;
 
-test(`out in time it has its points and Pete remembers them, a good score in at least 3 of ${SEEDS}`, async (t) => {
+/** What a game it got out of leaves it with, whatever came before: its points, which Pete remembers, and Mining experience. */
+function gotOut(s, run, before) {
+  assert.equal(run.status, "finished", run.error ?? run.why);
+  const points = Number(/^Game 1: (\d+) points/.exec(run.logs.at(-1))?.[1]);
+  assert.ok(points > 0, run.logs.join("; "));
+  assert.equal(s.player.getAttribute(data.attributes.shopPoints), points, "Pete remembers them");
+  assert.ok(s.player.getSkillManager().getExperience(s.core.Skill.MINING) > before);
+  return points;
+}
+
+test(`it gets out with its points, a good score in at least 3 of ${SEEDS}`, async (t) => {
   const scores = [];
+  let fell = 0;
   for (let seed = 1; seed <= SEEDS; seed++) {
     const s = await scenario(t, { at: [3816, 3808, 0], seed });
     s.deploy(SCRIPT);
     const before = s.player.getSkillManager().getExperience(s.core.Skill.MINING);
-    const run = await s.runScript(SCRIPT, { games: 1 }, { maxTicks: 1300 });
+    const run = await s.runScript(SCRIPT, { games: 1 }, { maxTicks: MAX_TICKS });
     t.diagnostic(`seed ${seed}: ${run.status} in ${run.ticks} ticks; ${run.logs.join("; ")} ${run.error ?? ""}`);
-    // A game lost with its points: counted below.
-    if (run.logs.some((line) => line.startsWith("It fell in the mine"))) continue;
-    assert.equal(run.status, "finished", run.error);
-    const points = Number(/Game 1: (\d+) points/.exec(run.logs.join("; "))?.[1]);
-    assert.ok(points > 0, `seed ${seed}: ${points} points`);
-    assert.equal(s.player.getAttribute(data.attributes.shopPoints), points, "Pete remembers them");
-    assert.ok(s.player.getSkillManager().getExperience(s.core.Skill.MINING) > before);
-    scores.push(points);
+    scores.push(gotOut(s, run, before));
+    fell += run.logs.filter((line) => FELL.test(line)).length;
   }
-  assert.ok(scores.length >= OUT_IN_TIME, `out in time in ${scores.length} of ${SEEDS}`);
+  assert.ok(fell <= COLLAPSES, `the mine came down on it ${fell} times`);
   assert.ok(scores.filter((points) => points >= GOOD).length >= 3, scores.join(", "));
+});
+
+test("the mine comes down on it: it fetches what Pete kept and gets out of the next game", async (t) => {
+  const { gameOf } = require("../plugins/minigames/volcanicmine/Game.VolcanicMine");
+  // Who takes it back to the island, and who kept its things.
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  for (const { id, name, x, y, level = 0 } of spawns) if (WAY_BACK.includes(name)) PluginManager.spawnNpc({ id, x, y, z: level, wanderRadius: 0 }, "VolcanicMineBot");
+  const s = await scenario(t, { at: [3816, 3808, 0], seed: 2 });
+  s.deploy(SCRIPT);
+  const before = s.player.getSkillManager().getExperience(s.core.Skill.MINING);
+  let since = 0;
+  let down = false;
+  const run = await s.runScript(SCRIPT, { games: 1 }, { maxTicks: MAX_TICKS, until: () => {
+    const game = gameOf(s.player);
+    if (game && !down && ++since > 100) {
+      down = true;
+      game.collapse();
+    }
+    return false;
+  } });
+  t.diagnostic(`${run.status} in ${run.ticks} ticks; ${run.logs.join("; ")} ${run.error ?? ""}`);
+  gotOut(s, run, before);
+  assert.equal(run.logs.filter((line) => FELL.test(line)).length, 1, run.logs.join("; "));
 });
 
 const FEE = 30;

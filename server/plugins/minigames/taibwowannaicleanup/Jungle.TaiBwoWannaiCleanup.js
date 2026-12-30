@@ -16,7 +16,6 @@ const Favour = require("./Favour.TaiBwoWannaiCleanup");
 const Locs = require("./Locs.TaiBwoWannaiCleanup");
 const Events = require("./Events.TaiBwoWannaiCleanup");
 
-/** By player: { jungle, location, machete, tick }. */
 const sessions = new Map();
 
 /** The jungle entry and stage (0-4) of a loc id, or null. */
@@ -35,8 +34,24 @@ function successChance(jungle, level, machete) {
 }
 
 function stop(player) {
-  if (!sessions.delete(player)) return;
-  player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+  const session = sessions.get(player);
+  if (!session) return;
+  sessions.delete(player);
+  if (session.animationGeneration === player.getAnimationGeneration()) {
+    player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+  }
+}
+
+function shutdown() {
+  for (const player of sessions.keys()) stop(player);
+}
+
+// A higher priority animation can reject the swing. Only claim an accepted update.
+function animate(player, session, name, delay) {
+  const before = player.getAnimationGeneration();
+  Common.animate(player, name, delay);
+  const after = player.getAnimationGeneration();
+  if (after !== before) session.animationGeneration = after;
 }
 
 function hack(event) {
@@ -63,8 +78,26 @@ function hack(event) {
     return true;
   }
   Common.stopActions(player);
-  sessions.set(player, { jungle, location: object.getLocation().clone(), machete, tick: 0 });
+  sessions.set(player, {
+    jungle, location: object.getLocation().clone(), machete, tick: 0,
+    teleportSerial: player.getTeleportSerial(), teleportStarts: player.getTeleportStarts(),
+  });
   return true;
+}
+
+// Unlike a stall, the jungle changes between the source and the drop. Keep the shared
+// tracker key, but send each stage with its own sound (rev 243, eb4e4080 t9185, 7518ba2c t702).
+const WOODCUTTING_CATEGORY = 10;
+
+function trackSpar(player, current, next, spar) {
+  const source = { player, locId: current.getId(), category: WOODCUTTING_CATEGORY };
+  const [shake, success] = Common.data.sounds.success;
+  Common.api.emitCustomEvent("loot-tracker:add-loc-source", source);
+  Common.sound(player, shake);
+  Common.api.emitCustomEvent("loot-tracker:add-loc-item", {
+    player, locId: next.getId(), key: source.key, itemId: spar.getId(), amount: 1,
+  });
+  Common.sound(player, success);
 }
 
 function result(player, session, current) {
@@ -72,7 +105,7 @@ function result(player, session, current) {
   Events.counted(player);
   const found = jungleOf(current.getId());
   if (Math.random() >= successChance(jungle, Common.level(player, "WOODCUTTING"), session.machete)) {
-    Common.animate(player, "fail", 30);
+    animate(player, session, "fail", 30);
     Common.sound(player, Common.data.sounds.fail);
     Common.xp(player, "WOODCUTTING", Common.data.failXp);
     return;
@@ -84,10 +117,10 @@ function result(player, session, current) {
     player.sendMessage(Common.message("fullInventory"));
     return;
   }
-  Common.animate(player, "success", 30);
-  for (const id of Common.data.sounds.success) Common.sound(player, id);
+  animate(player, session, "success", 30);
   player.getInventory().add(spar);
-  Locs.swap(current, Common.locId(jungle.locs[found.stage + 1]), Common.data.hack.regrowTicks, Common.locId(jungle.locs[0]));
+  const next = Locs.swap(current, Common.locId(jungle.locs[found.stage + 1]), Common.data.hack.regrowTicks, Common.locId(jungle.locs[0]));
+  trackSpar(player, current, next, spar);
   Common.xp(player, "WOODCUTTING", jungle.xp);
   Common.advance(player, Common.data.progress.hacked);
   Favour.earn(player, jungle.points, Common.data.hack.favourDelay);
@@ -115,7 +148,7 @@ function step(player, session) {
     sessions.delete(player);
     return;
   }
-  Common.animate(player, session.machete.hack);
+  animate(player, session, session.machete.hack);
   if (at === 0) {
     player.setPositionToFace(session.location);
     Common.sound(player, Common.data.sounds.swing, 30);
@@ -130,8 +163,14 @@ function step(player, session) {
 
 function process() {
   for (const [player, session] of [...sessions]) {
+    if (player.isTeleportingReturn() || player.getForceMovement() != null ||
+        player.getTeleportSerial() !== session.teleportSerial || player.getTeleportStarts() !== session.teleportStarts) {
+      stop(player);
+      continue;
+    }
     if (session.paused) continue;
-    if (Common.interrupted(player, session.location) || Common.wieldedMachete(player) !== session.machete) {
+    if (Common.interrupted(player, session.location) || Common.wieldedMachete(player) !== session.machete ||
+        Common.level(player, "WOODCUTTING") < session.jungle.level) {
       stop(player);
       continue;
     }
@@ -154,6 +193,7 @@ function attachJungle(api) {
   }
   Common.onStop(stop);
   api.onPlayerLogout(forget);
+  api.onServerShutdown(shutdown);
   api.onCustomEvent("level-up:popup-opened", pause);
   TaskManager.submit(new (class extends Task {
     constructor() {

@@ -1,0 +1,11 @@
+{
+  "item": "Raids/The Fractured Archive",
+  "note": "2026-12-30, fix/fractured-archive-miniquest-complete (https://github.com/RSPSApp/tsps/issues/8061): a full normal-mode run now plays the Wiki's \"Finishing up\" talk (including \"The others depart.\") and completes the miniquest (tfa_miniquest 8, registered with QuestRuntime, saved completions backfilled at login); Practice mode does not complete it, then or at the next login: it adds no overall completion or time. Follows the Wiki (The Fractured Archive (miniquest), oldid 15422374; Transcript, oldid 15403421) over local capture 241/900111, where the account stayed at 4 after winning. Estimates: the journal lines, no chat-head animations, silent completion, 2-tick post-finish trigger. Guarded by server/tests/fractured-archive-miniquest.test.cjs and docs/fractured-archive.md. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tfa/Entry.FracturedArchive.js",
+    "server/plugins/minigames/tfa/RaidState.FracturedArchive.js",
+    "server/plugins/minigames/data/fractured-archive.json",
+    "server/tests/fractured-archive-miniquest.test.cjs",
+    "docs/fractured-archive.md"
+  ]
+}

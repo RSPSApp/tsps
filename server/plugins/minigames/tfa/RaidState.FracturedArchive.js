@@ -815,8 +815,11 @@ class Raid {
     this.finishedTicks = this.elapsed();
     for (const player of this.players) {
       player.sendMessage(`The Fractured Archive: Total completion time: <col=ef1020>${formatTime(this.finishedTicks)}</col>`);
+      // Practice mode does not count as a raid completion (Wiki): no overall record, which the login check reads, and no miniquest.
+      if (this.party?.mode === Parties.MODE.PRACTICE) continue;
       Shared.api().emitCustomEvent("fractured-archive:record", { player, category: "overall", field: "completions" });
       Shared.api().emitCustomEvent("fractured-archive:record-time", { player, category: "overall", size: this.partySize(), ticks: this.finishedTicks });
+      Shared.api().emitCustomEvent("fractured-archive:raid-complete", { player });
     }
   }
 

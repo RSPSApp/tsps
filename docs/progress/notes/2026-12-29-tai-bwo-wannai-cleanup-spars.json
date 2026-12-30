@@ -1,0 +1,38 @@
+{
+  "item": "Minigames/Tai Bwo Wannai Cleanup",
+  "note": "2026-12-29, branch fix/tai-bwo-wannai-cleanup-rsprox-parity: successful jungle cuts register the standing jungle and the spar from its replacement under one loot tracker key. Verified by server/tests/tai-bwo-wannai-cleanup.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-match-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7518ba2c9d134dc38dd784322449a64d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 621",
+            "qualifiesForTargetMode": true,
+            "covered": ["t702: 7193 registers dense jungle 9020 in category 10, then 7194 credits one dense spar (6285) against 9021 under the same key, with sounds 1287 and 1288."]
+          },
+          {
+            "id": "rsprox.com:eb4e408053f84799a9a0ba42c756d1dd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 464",
+            "qualifiesForTargetMode": true,
+            "covered": ["t9185, 9195, 9227 and 9237: each light spar (6281) has a 7193 source before the cut and a 7194 drop against the next stage, through depletion (9010 to 9014)."]
+          }
+        ],
+        "notes": "Only successful spar tracking was checked against these result packets. The same pairing for medium jungle is inferred. Wiki Tai Bwo Wannai Cleanup revision 15443231 and the three Jungle pages describe the spars.",
+        "removeUncovered": ["Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."],
+        "uncovered": [
+          "Medium jungle, other machetes, failed and interrupted cuts need broader normal-world coverage. Swing cadence, busy pulses, favour amounts and success probabilities remain unresolved.",
+          "Fence repairs, random events, Broodoo combat, tubers, gem rocks and trading-stick payouts still need normal-world comparison."
+        ]
+      }
+    ]
+  }
+}

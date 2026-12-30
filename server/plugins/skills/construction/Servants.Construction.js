@@ -221,16 +221,17 @@ function canStepFrom(tile, house) {
   return false;
 }
 function loadTile(player, house) {
-  if (!house?.allocation || typeof house.roomCorner !== "function") return player.getLocation();
+  const fallback = player.getPrivateArea?.() === house ? player.getLocation() : house?.getEntryLocation?.() ?? player.getLocation();
+  if (!house?.allocation || typeof house.roomCorner !== "function") return fallback;
   const rooms = builtRooms(house);
-  if (!rooms.length) return player.getLocation();
+  if (!rooms.length) return fallback;
   for (let attempt = 0; attempt < LOAD_TILE_TRIES; attempt++) {
     const room = rooms[Math.floor(Math.random() * rooms.length)];
     const corner = house.roomCorner(room);
     const tile = new Location(corner.getX() + Math.floor(Math.random() * 8), corner.getY() + Math.floor(Math.random() * 8), corner.getZ());
     if (canStepFrom(tile, house)) return tile;
   }
-  return player.getLocation();
+  return fallback;
 }
 /** Whether this tile is on a built room of the house. */
 function inBuiltRoom(house, location) {
@@ -328,10 +329,37 @@ function leaveServantHouse(player, house) {
       if (amount) player.getInventory().delete(id, amount);
     }
   }
-  if (house.owner !== player) return;
+  const hasOtherPlayers = house.getPlayers().some(occupant => occupant !== player);
+  if (house.owner !== player) {
+    const visited = house.owner && runtimes.get(house.owner);
+    if (visited?.house === house) consumeArrival(visited, player);
+    if (hasOtherPlayers || house.owner?.getPrivateArea?.() === house) return;
+    player = house.owner;
+    if (!player) return;
+  } else if (!house.isDestroyed() && hasOtherPlayers) {
+    // Wiki: Servant: goods the servant holds go to the bank when the owner leaves the house.
+    settleOwnerAway(player, house);
+    return;
+  }
   const runtime = runtimes.get(player);
-  if (runtime) { runtimes.delete(player); removeNpc(runtime); }
+  if (runtime?.house === house) { runtimes.delete(player); removeNpc(runtime); }
   if (house.save.servant?.cargo) bankCargo(player);
+}
+/** Owner left while guests remain: bank held goods, drop any errand or unfinished meal, and keep the servant for guests. */
+function settleOwnerAway(owner, house) {
+  const runtime = runtimes.get(owner);
+  if (runtime?.house === house) {
+    runtime.meal = undefined;
+    runtime.due = undefined;
+    if (runtime.npc?.getFollowing?.() === owner) {
+      runtime.npc.setFollowing(null);
+      runtime.npc.getMovementQueue?.().reset?.();
+    } else runtime.npc?.setFollowing?.(null);
+  }
+  if (house.save.servant?.cargo) bankCargo(owner);
+  if (runtime?.house === house && !runtime.npc && !runtime.absent && hasServantBeds(house.save) && definition(house.save)) {
+    spawn(owner, runtime, loadTile(owner, house));
+  }
 }
 function enterServantHouse(player, house) {
   if (house.owner !== player) {
@@ -997,6 +1025,33 @@ function visitedRuntime(guest) {
   return house instanceof Instance.PlayerHouseInstance && house.owner && house.owner !== guest ? runtimes.get(house.owner) : undefined;
 }
 function withGuest(guest, runtime) { return !!runtime.npc && runtime.due === undefined && visitedRuntime(guest) === runtime; }
+function hostHere(runtime) {
+  const owner = runtime.house.owner;
+  return !!(owner && owner.getPrivateArea?.() === runtime.house);
+}
+function ownerVars(runtime) {
+  const owner = runtime.house.owner;
+  const male = owner?.getAppearance?.()?.isMale?.() !== false;
+  return { Lord: male ? "Lord" : "Lady", owner: owner?.getDisplayName?.() ?? "" };
+}
+function guestAwaySteps(def, head) {
+  return [npcSays(def, "guestHostLeft", head), npcSays(def, "guestAway", head)].filter(step => step.lines.length);
+}
+function guestAway(guest, runtime, onEnd = null) {
+  const def = definition(runtime.house.save);
+  const steps = def ? guestAwaySteps(def, runtime.npc?.getId?.() ?? def.id) : [];
+  if (!steps.length) { guest.sendMessage("The owner is not at home."); onEnd?.(); return; }
+  converse(guest, steps, onEnd, ownerVars(runtime));
+}
+function consumeArrival(runtime, guest) {
+  if (!runtime?.arrivals) return;
+  if (runtime.arrivals[0].guest === guest) {
+    runtime.npc?.getMovementQueue?.().reset?.();
+    runtime.npc?.setScriptedMovement?.(false);
+  }
+  runtime.arrivals = runtime.arrivals.filter(arrival => arrival.guest !== guest);
+  if (!runtime.arrivals.length) runtime.arrivals = undefined;
+}
 /** The servant's bow to a guest. */
 function bow(npc, guest, delay = 0) {
   npc.setPositionToFace(guest.getLocation());
@@ -1005,27 +1060,27 @@ function bow(npc, guest, delay = 0) {
 /**
  * A guest's talk with the servant (rsprox 230/911210, 911211 and 911214-911218): Rick offers to lead them to the owner, the
  * others only bid them good day, and all of them show a guest out. An item used on the servant opens the same talk (911218 tick 34).
+ * Once the owner has left the house, the servant says so and can still show the guest out.
  */
 function guestTalk(guest, runtime) {
   if (runtime.due !== undefined || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner))) { guest.sendMessage("The servant is busy."); return; }
-  if (runtime.arrivals) {
-    if (runtime.arrivals[0].guest === guest) {
-      runtime.npc.getMovementQueue().reset();
-      runtime.npc.setScriptedMovement(false);
-    }
-    runtime.arrivals = runtime.arrivals.filter(arrival => arrival.guest !== guest);
-    if (!runtime.arrivals.length) runtime.arrivals = undefined;
-  }
+  consumeArrival(runtime, guest);
   const def = definition(runtime.house.save), head = runtime.npc.getId();
   const reply = (line, situation, action) => () => { if (withGuest(guest, runtime)) converse(guest, [playerSays(line), npcSays(def, situation, head)], action); };
   const out = ["Can you show me out?", reply("guestOut", "guestOut", () => showOut(guest, runtime))];
+  const thanksMenu = () => {
+    if (!withGuest(guest, runtime)) return;
+    menu(guest, "Select an option", "Thank you", () => converse(guest, [playerSays("guestThanks")]), ...out);
+  };
   bow(runtime.npc, guest);
+  if (!hostHere(runtime)) { guestAway(guest, runtime, thanksMenu); return; }
   converse(guest, [npcSays(def, "guest", head)], () => {
     if (!withGuest(guest, runtime)) return;
+    if (!hostHere(runtime)) { guestAway(guest, runtime, thanksMenu); return; }
     if (LINES[def.key].guestAlone) menu(guest, "Select an option",
       "Lead on.", () => { if (withGuest(guest, runtime)) converse(guest, [playerSays("guestLead")], () => leadToOwner(guest, runtime)); },
       "I'll find my own way.", reply("guestAlone", "guestAlone"), ...out);
-    else menu(guest, "Select an option", "Thank you", () => converse(guest, [playerSays("guestThanks")]), ...out);
+    else thanksMenu();
   });
 }
 /** 911211 ticks 182-184: black on the last continue, outside two ticks later. */
@@ -1040,6 +1095,7 @@ function showOut(guest, runtime) {
  * on a chair hemmed in by furniture). None beside an owner in a combat ring, which has its own way in.
  */
 function besideOwner(house) {
+  if (!house.owner || house.owner.getPrivateArea?.() !== house) return undefined;
   if (require("./CombatRings.Construction").inRing(house.owner)) return undefined;
   const at = house.owner.getLocation();
   const roomOf = (tile) => { const { x, y } = house.getRoomPositionAt(tile) ?? {}; return `${x},${y}`; };
@@ -1049,10 +1105,15 @@ function besideOwner(house) {
 }
 /** 911210 ticks 34-44: the guest and Rick are beside the owner two ticks after the screen goes black; Rick bows, and is back at his post six ticks on. */
 function leadToOwner(guest, runtime) {
-  if (!withGuest(guest, runtime) || !besideOwner(runtime.house)) return;
+  if (!withGuest(guest, runtime)) return;
+  if (!hostHere(runtime)) { guestAway(guest, runtime); return; }
+  if (!besideOwner(runtime.house)) return;
+  let hostLeft = false;
   ObstacleRunner.run({ player: guest }, [{ fade: "out" }, { wait: 2 },
     { run: () => {
-      const tile = withGuest(guest, runtime) ? besideOwner(runtime.house) : null;
+      if (!withGuest(guest, runtime)) return;
+      if (!hostHere(runtime)) { hostLeft = true; return; }
+      const tile = besideOwner(runtime.house);
       if (!tile) return;
       const { npc } = runtime;
       guest.moveTo(tile);
@@ -1064,7 +1125,8 @@ function leadToOwner(guest, runtime) {
       npc.setScriptedMovement(true);
       runtime.returnAt = World.getProcessCycle() + POST_TICKS;
     } },
-    { fade: "in" }, { wait: 2 }]);
+    { fade: "in" }, { wait: 2 },
+    { run: () => { if (hostLeft && withGuest(guest, runtime)) guestAway(guest, runtime); } }]);
 }
 /** The servant told to greet guests walks up to one who has just arrived (911215 ticks 19-26), then speaks. */
 function greetArrival(runtime, cycle) {
@@ -1099,51 +1161,80 @@ function returnFromErrand(player, runtime) {
   if (!paid) { demandWage(player, runtime); return; }
   handOver(player, runtime);
 }
-function processServant(player) {
-  const runtime = runtimes.get(player);
-  if (!runtime) return;
-  if (player.getPrivateArea() !== runtime.house || runtime.house.isDestroyed()) { leaveServantHouse(player, runtime.house); return; }
+function serveTable(runtime) {
+  if (!runtime.table) return;
+  // Dinner waits on the table until someone seated there has room for it.
+  const diners = runtime.house.getPlayers().filter(p => {
+    const pos = runtime.house.getRoomPositionAt(p.getLocation());
+    return pos && runtime.house.getRoom(pos)?.roomKey === "DINING_ROOM" && House.isSeatedForDinner(p)
+      && p.getInventory().getFreeSlots() > 0;
+  });
+  for (const diner of diners) diner.getInventory().adds(runtime.table, 1);
+  if (diners.length) runtime.table = undefined;
+}
+/** Per-tick servant work while the owner is out of the house: dinner on the table, greeting guests, returning to post. */
+function processAwayHouse(runtime, cycle) {
+  if (!runtime || runtime.house.isDestroyed() || runtime.absent || runtime.awayCycle === cycle) return;
+  runtime.awayCycle = cycle;
   if (!hasServantBeds(runtime.house.save)) {
     runtime.absent = true;
     removeNpc(runtime);
-    if (runtime.house.save.servant?.cargo) bankCargo(player);
-    runtime.due = undefined;
     return;
   }
-  if (runtime.absent) return; // A replaced bed takes effect on the next house entry.
-  const cycle = World.getProcessCycle();
-  if (runtime.due !== undefined && cycle >= runtime.due) returnFromErrand(player, runtime);
-  if (runtime.due !== undefined) return;
-  if (runtime.meal && cycle >= runtime.meal.ready && runtime.npc) {
-    const meal = runtime.meal;
-    runtime.meal = undefined;
-    if (meal.kind === "dinner") runtime.table = meal.itemId;
-    else {
-      runtime.npc.getMovementQueue().reset();
-      runtime.npc.moveTo(player.getLocation().clone());
-      wanderFrom(runtime.npc, runtime.house, player.getLocation());
-      offerMeal(player, runtime, meal);
-    }
-  }
-  if (runtime.table) {
-    // Dinner waits on the table until someone seated there has room for it.
-    const diners = runtime.house.getPlayers().filter(p => {
-      const pos = runtime.house.getRoomPositionAt(p.getLocation());
-      return pos && runtime.house.getRoom(pos)?.roomKey === "DINING_ROOM" && House.isSeatedForDinner(p)
-        && p.getInventory().getFreeSlots() > 0;
-    });
-    for (const diner of diners) diner.getInventory().adds(runtime.table, 1);
-    if (diners.length) runtime.table = undefined;
-  }
-  const servant = runtime.house.save.servant;
-  if (servant?.cargo && !servant.cargo.bank) runtime.npc?.setFollowing(player);
+  serveTable(runtime);
   if (!runtime.npc) return;
+  const servant = runtime.house.save.servant;
   if (runtime.returnAt !== undefined) {
     if (cycle < runtime.returnAt) return;
     runtime.returnAt = undefined;
     runtime.npc.setScriptedMovement(false);
     if (servant?.greet && !servant.cargo) toPost(runtime);
   } else if (runtime.arrivals) greetArrival(runtime, cycle);
+}
+function processServant(player) {
+  const cycle = World.getProcessCycle();
+  const area = player.getPrivateArea();
+  const runtime = runtimes.get(player);
+  if (runtime) {
+    if (runtime.house.isDestroyed() || (area !== runtime.house && !runtime.house.getPlayers().some(p => p !== player))) {
+      leaveServantHouse(player, runtime.house);
+    } else if (area === runtime.house) {
+      if (!hasServantBeds(runtime.house.save)) {
+        runtime.absent = true;
+        removeNpc(runtime);
+        if (runtime.house.save.servant?.cargo) bankCargo(player);
+        runtime.due = undefined;
+        return;
+      }
+      if (runtime.absent) return; // A replaced bed takes effect on the next house entry.
+      if (runtime.due !== undefined && cycle >= runtime.due) returnFromErrand(player, runtime);
+      if (runtime.due !== undefined) return;
+      if (runtime.meal && cycle >= runtime.meal.ready && runtime.npc) {
+        const meal = runtime.meal;
+        runtime.meal = undefined;
+        if (meal.kind === "dinner") runtime.table = meal.itemId;
+        else {
+          runtime.npc.getMovementQueue().reset();
+          runtime.npc.moveTo(player.getLocation().clone());
+          wanderFrom(runtime.npc, runtime.house, player.getLocation());
+          offerMeal(player, runtime, meal);
+        }
+      }
+      serveTable(runtime);
+      const servant = runtime.house.save.servant;
+      if (servant?.cargo && !servant.cargo.bank) runtime.npc?.setFollowing(player);
+      if (!runtime.npc) return;
+      if (runtime.returnAt !== undefined) {
+        if (cycle < runtime.returnAt) return;
+        runtime.returnAt = undefined;
+        runtime.npc.setScriptedMovement(false);
+        if (servant?.greet && !servant.cargo) toPost(runtime);
+      } else if (runtime.arrivals) greetArrival(runtime, cycle);
+      return;
+    }
+  }
+  const visited = visitedRuntime(player);
+  if (visited && !hostHere(visited)) processAwayHouse(visited, cycle);
 }
 function readScroll(event) {
   const player = event.player;

@@ -156,6 +156,188 @@ test('hacking needs Murcaily first, a wielded machete and the Woodcutting level'
   assert.equal(Jungle._sessions.has(low), false);
 });
 
+function hackPacket(p, tile) {
+  const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
+  const [x, y, z] = tile;
+  p.setLocation(new Location(x + 1, y, z));
+  p.needsPlacement = false;
+  new ObjectActionPacketListener().executeAction(p, locAt(tile), x, y, 4);
+  core.TaskManager.processWalkTo(p.getIndex());
+  assert.ok(Jungle._sessions.has(p), 'Hack reached the jungle');
+}
+
+function captureCuts(p) {
+  const cuts = [];
+  const session = {
+    getChannel: () => null,
+    write: () => true,
+    sendClientPacket(packet) {
+      const frame = Buffer.from(packet);
+      if (frame[0] === 170 && [7193, 7194].includes(frame.readUInt16BE(3))) {
+        cuts.push([frame.readUInt16BE(3), frame[5], ...[7, 12, 17, 22].map(i => frame.readInt32BE(i))]);
+      }
+      if (frame[0] === 131 && [1287, 1288].includes(frame.readUInt16BE(2))) cuts.push(frame.readUInt16BE(2));
+      return true;
+    },
+  };
+  p.getSession = () => session;
+  return cuts;
+}
+
+for (const [name, tile, first, spar] of [['light', LIGHT, 9010, 6281], ['medium', MEDIUM, 9015, 6283], ['dense', DENSE, 9020, 6285]]) {
+  test(name + ' Hack tracks only awarded spars against the old and new jungle stages', (t) => {
+    const p = villager(t);
+    const cuts = captureCuts(p);
+    let draw = 0.999;
+    mockRandom(t, () => draw);
+    hackPacket(p, tile);
+    hackPacket(p, tile);
+    tick(7);
+    assert.deepEqual(cuts, [], 'a miss consumes no key');
+    draw = 0;
+    for (let stage = 0; stage < 4; stage++) {
+      tick(9);
+      assert.equal(p.getInventory().getAmount(spar), stage + 1);
+      assert.deepEqual(cuts.splice(0), [
+        [7193, 4, first + stage, stage + 1, 10, -1], 1287,
+        [7194, 4, first + stage + 1, stage + 1, spar, 1], 1288,
+      ]);
+    }
+    tick(10);
+    assert.deepEqual(cuts, [], 'depleted');
+  });
+}
+
+test('an interrupted Hack sends no spar or loot entry', (t) => {
+  mockRandom(t, () => 0);
+  for (const interrupt of [
+    p => p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(-1, 0)),
+    p => p.setLocation(new Location(3200, 3200, 0)),
+    p => p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0),
+    p => p.getInventory().add(new Item(obj('bones'), 28)),
+    p => p.onLogout(),
+  ]) {
+    const p = villager(t);
+    p.setAttribute('bot-skip-persistence', true);
+    const cuts = captureCuts(p);
+    hackPacket(p, LIGHT);
+    tick(6);
+    interrupt(p);
+    tick(4);
+    assert.equal(Jungle._sessions.has(p), false);
+    assert.equal(p.getInventory().getAmount(6281), 0);
+    assert.deepEqual(cuts, []);
+  }
+});
+
+function pendingCut(t, woodcutting = 10) {
+  const p = villager(t, { woodcutting });
+  const initialXp = xp(p);
+  const cuts = captureCuts(p);
+  p.setAttribute('loot-tracker:next-key', 38);
+  hackPacket(p, LIGHT);
+  tick(6);
+  p.resetUpdating();
+  function assertCancelled() {
+    assert.equal(Jungle._sessions.has(p), false);
+    assert.equal(p.getInventory().getAmount(6281), 0);
+    assert.equal(locAt(LIGHT), 9010);
+    assert.equal(xp(p), initialXp);
+    assert.equal(Favour.points(p), 0);
+    assert.equal(p.getAttribute(Events.COUNTER) ?? 0, 0);
+    assert.equal(p.getAttribute('loot-tracker:next-key'), 38);
+    assert.deepEqual(cuts, []);
+  }
+  return { p, cuts, assertCancelled };
+}
+
+for (const kind of ['NORMAL', 'TELE_TAB', 'forced movement', 'same-tile moveTo']) {
+  test('Hack retires before the result on ' + kind, (t) => {
+    mockRandom(t, () => 0);
+    const { p, assertCancelled } = pendingCut(t);
+    const destination = new Location(3222, 3218, 0);
+    const start = p.getLocation().clone();
+    const teleport = kind === 'NORMAL' || kind === 'TELE_TAB';
+    if (teleport) {
+      core.TeleportHandler.teleport(p, destination, core.TeleportType[kind], false);
+      assert.ok(p.isTeleportingReturn());
+    } else {
+      if (kind === 'forced movement') {
+        p.setForceMovement(new core.ForceMovement(start, new Location(1, 0, 0), 0, 150, 1, 819));
+        p.performAnimation(819);
+      } else {
+        p.moveTo(start.clone());
+        p.performAnimation(855);
+      }
+    }
+    const movement = p.getForceMovement();
+    const animation = p.getAnimationGeneration();
+    tick();
+    assertCancelled();
+    assert.equal(p.getAnimationGeneration(), animation);
+    assert.equal(p.getForceMovement(), movement);
+    assert.equal(p.isTeleportingReturn(), teleport);
+    tick(8);
+    assert.deepEqual(p.getLocation(), teleport ? destination : start);
+    assertCancelled();
+  });
+}
+
+for (const decay of [false, true]) {
+  test((decay ? 'Boost expiry' : 'Direct drain') + ' resets only the animation Hack owns', (t) => {
+    mockRandom(t, () => 0);
+    for (const replacement of [null, 855, 819]) {
+      const { p, assertCancelled } = pendingCut(t);
+      const skills = p.getSkillManager();
+      if (decay) {
+        skills.setMaxLevel(core.Skill.WOODCUTTING, 9);
+        p.setAttribute('potions:drain-timer', 25);
+        p.setAttribute('potions:boost-cycle', 1);
+        PluginManager.emitCustomEvent('stats:restore-timer-sent', { player: p });
+        PluginManager.emitPlayerProcess({ player: p });
+      } else {
+        skills.setCurrentLevel(core.Skill.WOODCUTTING, 9);
+      }
+      assert.equal(Common.level(p, 'WOODCUTTING'), 9);
+      if (replacement === 819) {
+        p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new Location(1, 0), 0, 150, 1, 819));
+      }
+      if (replacement) p.performAnimation(replacement);
+      const movement = p.getForceMovement();
+      tick();
+      assert.equal(p.getAnimation().getId(), replacement ?? 65535);
+      assert.equal(p.getForceMovement(), movement);
+      tick(4);
+      assertCancelled();
+    }
+  });
+}
+
+for (const [tile, level, tool] of [[LIGHT, 10, 'machette'], [MEDIUM, 20, 'machette_opal'], [DENSE, 35, 'machette_jade']]) {
+  test('Hack stops when Woodcutting drops below ' + level + ' before the result', (t) => {
+    const p = villager(t, { woodcutting: level, machete: tool });
+    const cuts = captureCuts(p);
+    const original = locAt(tile);
+    const initialXp = xp(p);
+    mockRandom(t, () => 0);
+    hackPacket(p, tile);
+    tick(6);
+    p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, level - 1);
+    tick(1);
+    assert.equal(Jungle._sessions.has(p), false);
+    p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, level);
+    tick(10);
+    assert.equal(locAt(tile), original);
+    assert.equal(xp(p), initialXp);
+    assert.equal(Favour.points(p), 0);
+    assert.equal(p.getAttribute(Events.COUNTER) ?? 0, 0);
+    assert.deepEqual(cuts, []);
+    hackPacket(p, tile);
+    tick(7);
+    assert.equal(cuts.length, 4, 'a fresh cut works');
+  });
+}
+
 test('a hack: the result 7 ticks after the click (01858), the jungle one stage down in place, its spar, XP, then favour 3 ticks on', (t) => {
   const p = villager(t);
   mockRandom(t, () => 0);
@@ -1159,3 +1341,28 @@ test("content's minigame:points raises favour earned in the village, not favour 
   PluginManager.emitCustomEvent('tai-bwo-wannai-cleanup:add-favour', { player: p, percentage: 1 });
   assert.equal(Favour.points(p) - before, 50, "an event's 1% stays 1%");
 });
+
+for (const paused of [false, true]) {
+  test('shutdown retires ' + (paused ? 'paused' : 'active') + ' Hack even if play resumes', (t) => {
+    mockRandom(t, () => 0);
+    const { p, cuts, assertCancelled } = pendingCut(t);
+    let resume;
+    if (paused) {
+      PluginManager.emitCustomEvent('level-up:popup-opened', {
+        player: p, pause(session, next) { resume = next; },
+      });
+      assert.ok(Jungle._sessions.get(p).paused);
+      p.performAnimation(855);
+    }
+    PluginManager.emitServerShutdown({});
+    assertCancelled();
+    assert.equal(p.getAnimation().getId(), paused ? 855 : 65535);
+    resume?.();
+    tick(10);
+    assertCancelled();
+    hackPacket(p, LIGHT);
+    tick(7);
+    assert.equal(p.getInventory().getAmount(6281), 1);
+    assert.equal(cuts.length, 4);
+  });
+}

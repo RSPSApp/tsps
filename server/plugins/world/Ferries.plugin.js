@@ -26,6 +26,7 @@
  */
 const Common = require("./ferries/Common.Ferries");
 const Voyages = require("./ferries/Voyages.Ferries");
+const Talks = require("./ferries/Talks.Ferries");
 const Routes = require("./ferries/Routes.Ferries");
 const Andras = require("./ferries/Andras.Ferries");
 const Kathy = require("./ferries/Kathy.Ferries");
@@ -44,6 +45,7 @@ module.exports = {
     api.onServerShutdown(Voyages.landEveryone);
     api.onCustomEvent("player:death-began", Voyages.abandonNow);
     Routes.attach(api);
+    Talks.attach(api);
     Andras.attach(api);
     Kathy.attach(api);
     Sandicrahb.attach(api);

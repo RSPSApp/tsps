@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Mahogany Homes",
+  "note": "2026-12-30, branch fix/deferred-skill-talks: contract clients with no contract for the player now answer with their Wiki no-contract line (\"Please excuse me, I'm rather busy.\") instead of an invented greeting, and the hand-in tea offer is the Wiki choice: declining (\"No thanks, I better be off.\") still pays the contract and skips the tea. Wiki evidence (every client's no-contract and after-completing variants); no recording checked for the new lines. Verified by server/tests/mahogany-homes-contract-work.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/skills/construction/MahoganyHomes.Construction.js", "server/tests/mahogany-homes-contract-work.test.cjs"]
+}

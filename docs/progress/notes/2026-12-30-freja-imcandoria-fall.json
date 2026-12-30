@@ -1,0 +1,18 @@
+{
+  "item": "Minigames/Warriors' Guild",
+  "note": "2026-12-30, branch fix/g17-fresh-itemon-d. Showing Imcandoria's Fall to Freja of the Warriors' Guild now plays her reaction talk about the guild donation instead of nothing happening. Wiki evidence (Transcript:Freja); no recording checked. Verified by server/tests/fresh-itemon-reactions.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Freja.plugin.js",
+    "server/tests/fresh-itemon-reactions.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-token-and-guild-room-rules",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Transcript:Freja (Wiki) has the using-imcandoria's-fall-on-freja talk."
+      }
+    ]
+  }
+}

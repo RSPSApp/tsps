@@ -27,6 +27,28 @@ const LOBBY = DATA.lobby;
 const SAIL_TICKS = 7;
 const FERRY_TICKS = 3;
 const PUDI = 10583;
+/** Spoken to Pudi at the ruins with the Fishing level to board (Wiki, Transcript:Captain Pudi). */
+const PUDI_SPOKEN_ATTRIBUTE = "tempoross:pudi-spoken";
+
+/** His initial talk's level branch (Wiki): the 35-Fishing gate, as boarding checks it. */
+function answerPudiCondition({ player, stepId }) {
+  if (!player) return null;
+  if (stepId === "5cNDw4") return Shared.baseLevel(player, "FISHING") < DATA.fishingLevel;
+  if (stepId === "O98yyi") return Shared.baseLevel(player, "FISHING") >= DATA.fishingLevel;
+  return null;
+}
+
+/** Hearing the initial talk through at level 35 ("Aye aye cap'n!") makes later talks subsequent. */
+function handlePudiLine(event) {
+  const { player, text } = event ?? {};
+  if (!player || text !== "Aye aye cap'n!") return;
+  if (Shared.baseLevel(player, "FISHING") < DATA.fishingLevel) return;
+  const previous = event.before;
+  event.before = () => {
+    previous?.();
+    player.setAttribute(PUDI_SPOKEN_ATTRIBUTE, true);
+  };
+}
 
 const lobby = {
   /** Players aboard the waiting ship. */
@@ -235,7 +257,17 @@ function boardFerry(event) {
   return toRuins(event);
 }
 
+function pudiVariant(event) {
+  if (event?.npcId !== PUDI || !event.player) return null;
+  return event.player.getAttribute?.(PUDI_SPOKEN_ATTRIBUTE)
+    ? "at-ruins-of-unkah-subsequent-dialogue" : "at-ruins-of-unkah-initial-dialogue";
+}
+
 function attachLobby(api) {
+  api.persistAttribute(PUDI_SPOKEN_ATTRIBUTE, false);
+  api.onNpcDialogueVariant(pudiVariant);
+  api.onNpcDialogueCondition(answerPudiCondition);
+  api.onCustomEvent("npc-dialogue:line", handlePudiLine);
   api.onObjectInteraction("Rope ladder", { Climb: climb, "Quick-climb": quickClimb, "Solo-start": soloStart });
   api.onObjectInteraction("Ferry", { Board: boardFerry });
   api.onObjectRoute(routeToLadder);

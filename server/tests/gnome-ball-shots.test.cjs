@@ -163,7 +163,7 @@ for (const tablet of [true, false]) {
   });
 }
 
-test("a personal ball cannot be shot repeatedly after the issued ball is gone", async (t) => {
+test("a personal ball cannot be shot or stolen after the issued ball is gone", async (t) => {
   const f = await fixture(t);
   f.ticks(5);
   const equipment = f.player.getEquipment();
@@ -179,8 +179,8 @@ test("a personal ball cannot be shot repeatedly after the issued ball is gone", 
   await f.send(shot, shot);
   assert.equal(session.shotGrace, 0, "refused shots must not refresh tackle grace");
   f.ticks(2);
-  assert.equal(session.ticks, 2);
-  assert.equal(session.ballHolder, opponent);
+  assert.equal(session.ticks, 0, "a personal ball does not start a tackle check");
+  assert.equal(session.ballHolder, undefined);
   f.ticks(5);
   assert.equal(equipment.getItems()[slot], reward);
   assert.deepEqual(f.xp(), f.before.map((n) => n + 4));

@@ -13,6 +13,10 @@ const DATA = require("../data/fishing-trawler.json");
 const REWARD_ATTRIBUTE = "fishing-trawler:reward";
 /** Set while the player is on the trawler at sea, so a login can put them ashore. */
 const AT_SEA_ATTRIBUTE = "fishing-trawler:at-sea";
+/** Whether Murphy's deck reminder choice keeps the start (How to play) panel on at voyage
+ * arrival: unset until he is asked on deck, then true (Yes) or false (No). The voyage HUD
+ * is separate and always shown. */
+const START_PANEL_ATTRIBUTE = "fishing-trawler:murphy-start-panel";
 
 const state = { api: null, core: null, ids: null };
 
@@ -141,6 +145,7 @@ module.exports = {
   DATA,
   REWARD_ATTRIBUTE,
   AT_SEA_ATTRIBUTE,
+  START_PANEL_ATTRIBUTE,
   OVERLAY_HUD_UID,
   bind,
   api,

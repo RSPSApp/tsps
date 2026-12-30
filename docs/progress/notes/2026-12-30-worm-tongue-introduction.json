@@ -1,0 +1,5 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-30, branch fix/g17-after-talks-iz: Worm Tongue (13982) at the Colossal Wyrm course now plays his long first-time introduction (the preservation mission) on the first Talk-to and the short menu afterwards, tracked by colossal-wyrm-agility:worm-tongue-met; generic selection replayed the course-entry variant on every talk. Wiki evidence (Transcript:Worm Tongue). Verified by server/tests/g17-after-talks-iz.test.cjs through real Talk-to dispatch. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/areas/ColossalWyrmAgility.plugin.js", "server/tests/g17-after-talks-iz.test.cjs"]
+}

@@ -183,11 +183,11 @@ test("handing Captain Khaled a stolen artefact credits the delivery; empty-hande
   const player = fixture(t);
   Stealing.assignTask(player, Stealing.houseByName("North"));
   Stealing.giveArtefact(player, Stealing._test.state.artefacts[0]);
-  assert.equal(Stealing.handIn(player, () => 0) > 0, true);
+  assert.equal(Stealing.handIn(player, Stealing.offerOf(player), () => 0) > 0, true);
   assert.equal(done(player, TASKS.artefact), true);
 
   const empty = fixture(t);
   Stealing.forgetSession(empty);
-  assert.equal(Stealing.handIn(empty, () => 0), 0);
+  assert.equal(Stealing.handIn(empty, Stealing.offerOf(empty), () => 0), 0);
   assert.equal(done(empty, TASKS.artefact), false);
 });

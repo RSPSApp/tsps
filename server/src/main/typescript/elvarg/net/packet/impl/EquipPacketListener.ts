@@ -269,45 +269,52 @@ export class EquipPacketListener {
   public static readonly UNEQUIP_NO_SPACE_MESSAGE = "You don't have enough free space to do that.";
 
   public static unequip(player: any, slot: number): boolean {
-    if (!player || player.getHitpoints() <= 0) return false;
+    return this.unequipSlots(player, [slot]);
+  }
 
-    const Equipment = getEquipmentCtor();
-    const Item = getItemCtor();
+  /** Check all vetoes and combined stack capacity before changing either container. */
+  public static unequipSlots(player: any, slots: number[], checkOnly = false): boolean {
+    if (!player || player.getHitpoints() <= 0 || new Set(slots).size !== slots.length) return false;
     const equipment = player.getEquipment();
-    if (slot < 0 || slot >= equipment.capacity()) return false;
-
-    const item = equipment.getItems()[slot];
-    if (!item || item.getId() < 0) return false;
-    if (PluginManager.emitCanUnequip(player, slot, item) === false) return false;
-
     const inventory = player.getInventory();
-    const stackIntoExisting =
-      item.getDefinition().isStackable() &&
-      inventory.getItems().some((held: any) => EquipPacketListener.sameStack(held, item));
-    const inventorySlot = inventory.getEmptySlot();
-    if (stackIntoExisting
-      ? inventory.getAddableAmount(item) < item.getAmount()
-      : inventorySlot === -1) {
-      // Live wording for a worn item with nowhere to go (rsprox_transcripts/226/01685.txt, 238/04147.txt).
-      player.sendMessage(EquipPacketListener.UNEQUIP_NO_SPACE_MESSAGE);
-      return false;
+    const preview = slots.length > 1
+      ? new (getInventoryCtor())(player).setItems(inventory.getCopiedItems())
+      : inventory;
+    const moves = [];
+    for (const slot of slots) {
+      if (slot < 0 || slot >= equipment.capacity()) return false;
+      const item = equipment.getItems()[slot];
+      if (!item || item.getId() < 0 || PluginManager.emitCanUnequip(player, slot, item) === false) return false;
+      const merge = item.getDefinition().isStackable() &&
+        preview.getItems().some((held: any) => EquipPacketListener.sameStack(held, item));
+      const target = preview.getEmptySlot();
+      if (merge ? preview.getAddableAmount(item) < item.getAmount() : target === -1) {
+        player.sendMessage(EquipPacketListener.UNEQUIP_NO_SPACE_MESSAGE);
+        return false;
+      }
+      moves.push({ slot, item, merge, target });
+      if (preview !== inventory) {
+        if (merge) preview.add(item, false);
+        else preview.setItem(target, item.clone());
+      }
     }
+    if (checkOnly || !moves.length) return true;
 
-    equipment.setItem(slot, new Item(-1, 0));
-    if (stackIntoExisting) inventory.add(item, false);
-    else inventory.setItem(inventorySlot, item);
-
+    const Item = getItemCtor();
+    for (const { slot, item, merge, target } of moves) {
+      equipment.setItem(slot, new Item(-1, 0));
+      if (merge) inventory.add(item, false);
+      else inventory.setItem(target, item);
+    }
     getBonusManager().update(player);
-    if (slot === Equipment.WEAPON_SLOT) {
+    if (slots.includes(getEquipmentCtor().WEAPON_SLOT)) {
       EquipPacketListener.resetWeapon(player, true);
       getCombatSpecial().updateBar(player);
     }
-
     equipment.refreshItems();
     inventory.refreshItems();
     player.getUpdateFlag().flag(getFlagEnum().APPEARANCE);
-    // Live OSRS plays the item's own sound for removing it too.
-    Sounds.sendSound(player, EquipmentSounds.soundFor(item.getDefinition()));
+    for (const { item } of moves) Sounds.sendSound(player, EquipmentSounds.soundFor(item.getDefinition()));
     return true;
   }
 }

@@ -1010,12 +1010,6 @@
     "If the reward is anything else:": 1
    }
   },
-  "Captain Pudi": {
-   "refused": {
-    "If the player does not have the required Fishing level:": 1,
-    "If the player has the required Fishing level:": 1
-   }
-  },
   "Captain Rachelle": {
    "quest": {
     "If the player has at least 5% Shayzien favour:": 1,
@@ -1939,8 +1933,6 @@
   "Garden of Tranquillity": {
    "quest": {
     "(If the player sided with Lucien:)": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
@@ -2361,12 +2353,6 @@
     "If The Fremennik Trials has been completed:": 1,
     "If The Fremennik Trials hasn't been completed:": 1,
     "If you've lost the bearhead": 1
-   }
-  },
-  "Harminia": {
-   "state": {
-    "If the player has achieved Champion rank but not Grand Champion rank:": 2,
-    "If the player has achieved Grand Champion rank:": 2
    }
   },
   "Helpful Spirit": {
@@ -3917,8 +3903,6 @@
     "(If the player with the Guardians of Armadyl:)": 1,
     "If the player has 80 or more quest points:": 1,
     "If the player has less than 80 quest points:": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
@@ -4835,8 +4819,6 @@
     "Before helping Arnold:": 1,
     "If the player has 80 or more quest points:": 1,
     "If the player has less than 80 quest points:": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player lost their apron:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
@@ -5504,8 +5486,6 @@
    },
    "quest": {
     "(If the player sided with Lucien:)": 1,
-    "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
-    "If the player has seen the recording of the Draynor Bank Robbery:": 1,
     "If the player sided with Ceril in Hazeel Cult:": 2,
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,

@@ -29,7 +29,7 @@
  * - Ours: the Book of the Dead's no-charge line names that book; it always reads in full, with Tread
  *   Carefully, which the memoirs leave out (no capture reads fully attached memoirs).
  */
-const { openBook, registerQuestWidgets } = require("../quests/QuestRuntime");
+const { openBook, registerQuestWidgets, startTranscript } = require("../quests/QuestRuntime");
 const BankCharges = require("./BankCharges");
 const BOOK = require("./data/kharedsts-memoirs-pages.json");
 const MEMOIRS_ID = 21760;
@@ -116,6 +116,39 @@ function memoirPageUnlocked(player, page) {
 
 function unlockedCities(player) {
   return MEMOIRS_PAGES.filter((page) => memoirPageUnlocked(player, page));
+}
+
+/**
+ * Showing the memoirs to the people their entries name (Wiki transcripts): each
+ * reacts to their own entry once its page is added to the book. The grave
+ * digger's entry also heads the Book of the Dead, so that book counts there.
+ */
+const MEMOIR_SHOW = new Map([
+  [7601, { page: "Swamp Priest", variant: "using-kharedst-s-memoirs-with-the-fisher-s-flute-included-on-him", pageKey: "piscarilius", books: [MEMOIRS_ID] }],
+  [8515, { page: "Alyssa", variant: "using-kharedst-s-memoirs-on-her", pageKey: "arceuus", books: [MEMOIRS_ID] }],
+  [8500, { page: "Old dwarf", variant: "using-items-on-him-kharedst-s-memoirs-with-jewellery-of-jubilation-included", pageKey: "lovakengj", books: [MEMOIRS_ID] }],
+  [8189, { page: "Grave digger", variant: "using-kharedst-s-memoirs-or-book-of-the-dead-with-history-and-hearsay-included-on-him", pageKey: "shayzien", books: [MEMOIRS_ID, BOOK_OF_THE_DEAD_ID] }],
+  [6920, { page: "Farmer Gricoller", variant: "using-items-on-him-kharedst-s-memoirs-with-lunch-by-the-lancalliums-included", pageKey: "hosidius", books: [MEMOIRS_ID] }],
+]);
+
+function memoirShow(event) {
+  const { player, itemId } = event;
+  const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+  const show = MEMOIR_SHOW.get(npcId);
+  if (!player || event.handled || !show || !show.books.includes(itemId)) return;
+  const page = MEMOIRS_PAGES.find((entry) => entry.key === show.pageKey);
+  if (!page || !memoirPageUnlocked(player, page)) return;
+  event.handled = startTranscript(api, player, npcId, show.page, show.variant, null, event.target ?? event.npc ?? null) !== false;
+}
+
+/** Alyssa's branches: she only talks once every missing page is in the book — the five city
+ * pages and the secret page (recorded in the added-pages record when the secret page is used on it). */
+function memoirCondition({ player, text }) {
+  if (!player) return null;
+  const complete = unlockedCities(player).length >= MEMOIRS_PAGES.length && pageRecord(player).tread === true;
+  if (text === "If the player has not added all six missing pages of the memoir:") return !complete;
+  if (text === "If the player has added all six pages of the memoir:") return complete;
+  return null;
 }
 
 function memoirsItem(event) {
@@ -333,10 +366,12 @@ function inspectMemorialForRecharge({ player, object }) {
 function bookPages(player, item) {
   const full = item.getId() === BOOK_OF_THE_DEAD_ID;
   const attached = new Set(unlockedCities(player).map((page) => page.key));
+  // The secret page, once used on the memoirs, is attached like a city page.
+  if (pageRecord(player).tread === true) attached.add("tread");
   const pages = [BOOK.dedication];
   for (const entry of BOOK.entries) {
     if (BOOK_OF_THE_DEAD_ONLY.has(entry.key)) {
-      if (full) pages.push(...entry.pages);
+      if (full || attached.has(entry.key)) pages.push(...entry.pages);
     } else {
       pages.push(...(full || attached.has(entry.key) ? entry.pages : [entry.missing]));
     }
@@ -367,6 +402,20 @@ function addPage(event) {
   if (event.handled) return;
   const { player, usedItemId, usedWithItemId } = event;
   if (!BOOK_TITLES.has(usedItemId) && !BOOK_TITLES.has(usedWithItemId)) return;
+  // The secret page completes the book's missing pages without a city page of its own.
+  const secretId = [core.ItemIdentifiers.SECRET_PAGE, core.ItemIdentifiers.SECRET_PAGE_2];
+  if ((secretId.includes(usedItemId) || secretId.includes(usedWithItemId)) && pageRecord(player).tread !== true) {
+    const item = memoirsItem(event);
+    if (!item) return;
+    event.handled = true;
+    const secretItemId = secretId.includes(usedItemId) ? usedItemId : usedWithItemId;
+    player.getInventory().deleteNumber(secretItemId, 1);
+    player.setAttribute(MEMOIRS_PAGES_ATTRIBUTE, { ...pageRecord(player), tread: true });
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+      new core.ItemStatementDialogue(0, secretItemId, "You add an entry to Kharedst's Memoirs."),
+    ));
+    return;
+  }
   const page = PAGE_BY_ITEM.get(usedItemId) ?? PAGE_BY_ITEM.get(usedWithItemId);
   if (!page?.own || memoirPageUnlocked(player, page)) return;
   const item = memoirsItem(event);
@@ -674,6 +723,8 @@ module.exports = {
     api.persistAttribute(HONOUR_UNLOCKED_ATTRIBUTE, false);
     api.onItemAction(onItemAction);
     api.onItemOnItem(addPage, { noted: false });
+    api.onItemOnNpc(memoirShow);
+    api.onNpcDialogueCondition?.(memoirCondition);
     api.onItemOnItem(chargeTalisman, { noted: false });
     api.onItemOnItem(useTabletOnTalisman, { noted: false });
     api.onPlayerLogin(syncPages);

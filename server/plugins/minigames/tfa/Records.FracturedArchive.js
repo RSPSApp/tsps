@@ -12,6 +12,7 @@
  * kept here: there are no world-wide records, so the others stay blank.
  */
 
+const { startTranscript } = require("../../quests/QuestRuntime");
 const Shared = require("./Shared.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 
@@ -311,6 +312,17 @@ function keeperAction(event) {
 
 const RECORD_KEEPER = "Record Keeper";
 const GENERAL_MONTOYA = "General Montoya";
+const STUDY_SLUG = "using-items-on-the-record-keeper-obligator-ascension-crossbows-zorya-s-tome-rondache-elemental-fragments";
+/** Fill the study variant's [Item]/[item] wording with the shown item's name. */
+function withShownItem(api, steps, itemId) {
+  const name = api.core.ItemDefinition.forId(itemId)?.getName?.() ?? "item";
+  const put = (value) => typeof value === "string"
+    ? value.replaceAll("[Item]", name).replaceAll("[item]", name) : value;
+  const walk = (value) => Array.isArray(value) ? value.map(walk)
+    : value && typeof value === "object"
+      ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, walk(entry)])) : put(value);
+  return walk(steps);
+}
 /** The Record Keeper has introduced himself (his transcript's initial dialogue plays once). */
 const ATTR_KEEPER_MET = "fractured-archive:record-keeper-met";
 
@@ -356,6 +368,39 @@ module.exports = function registerRecords(api) {
   api.onObjectInteraction("Alliance records", { Read: readRecords });
   api.onInterfaceActionClick(tableTrigger);
   api.onCustomEvent("npc-dialogue:action", keeperAction);
+  // Showing finds to the Record Keeper (folio, Living Record, Horn of Bran, Archive studies).
+  api.onItemOnNpc((event) => {
+    const { player, itemId } = event;
+    const definition = event.definition ?? event.target?.getDefinition?.();
+    if (!player || event.handled || definition?.getName?.() !== RECORD_KEEPER) return;
+    const folio = [api.core.ItemIdentifiers.ARCHIVISTS_FOLIO, api.core.ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_];
+    const livingRecord = [34659, 34660, 34661, 34662, 34663, 34664, 34665, 34666, 34667, 34668];
+    const hornOfBran = [api.core.ItemIdentifiers.HORN_OF_BRAN, api.core.ItemIdentifiers.HORN_OF_BRAN_2];
+    const studyItems = [
+      api.core.ItemIdentifiers.OBLIGATOR, api.core.ItemIdentifiers.OBLIGATOR_2,
+      api.core.ItemIdentifiers.OBLIGATOR_UNCHARGED_, api.core.ItemIdentifiers.OBLIGATOR_UNCHARGED__2,
+      api.core.ItemIdentifiers.ASCENSION_CROSSBOWS, api.core.ItemIdentifiers.ASCENSION_CROSSBOWS_2,
+      api.core.ItemIdentifiers.ASCENSION_CROSSBOWS_3,
+      api.core.ItemIdentifiers.RONDACHE, api.core.ItemIdentifiers.RONDACHE_2, api.core.ItemIdentifiers.RONDACHE_3,
+      api.core.ItemIdentifiers.ZORYAS_TOME, api.core.ItemIdentifiers.ZORYAS_TOME_2,
+      api.core.ItemIdentifiers.ZORYAS_TOME_UNCHARGED_, api.core.ItemIdentifiers.ZORYAS_TOME_UNCHARGED__2,
+      api.core.ItemIdentifiers.FRAGMENT_OF_LIVING_EARTH, api.core.ItemIdentifiers.FRAGMENT_OF_LIVING_EARTH_2,
+      api.core.ItemIdentifiers.FRAGMENT_OF_DEEP_WATER, api.core.ItemIdentifiers.FRAGMENT_OF_DEEP_WATER_2,
+      api.core.ItemIdentifiers.FRAGMENT_OF_WHISPERING_WIND, api.core.ItemIdentifiers.FRAGMENT_OF_WHISPERING_WIND_2,
+      api.core.ItemIdentifiers.FRAGMENT_OF_BURNING_FIRE, api.core.ItemIdentifiers.FRAGMENT_OF_BURNING_FIRE_2,
+    ];
+    const variant = folio.includes(itemId)
+      ? "using-items-on-the-record-keeper-archivist-s-folio"
+      : livingRecord.includes(itemId) ? "using-items-on-the-record-keeper-any-living-record"
+      : hornOfBran.includes(itemId) ? "using-items-on-the-record-keeper-horn-of-bran"
+      : studyItems.includes(itemId) ? STUDY_SLUG
+      : "using-items-on-the-record-keeper-other-items";
+    if (!variant) return;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    event.handled = startTranscript(api, player, npcId, RECORD_KEEPER,
+      variant, variant === STUDY_SLUG ? (steps) => withShownItem(api, steps, itemId) : null,
+      event.target ?? event.npc ?? null) !== false;
+  });
   api.onNpcDialogueVariant(talkVariant);
   api.onCustomEvent("fractured-archive:record", onRecord);
   api.onCustomEvent("fractured-archive:record-time", onRecordTime);

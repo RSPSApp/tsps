@@ -263,6 +263,21 @@ function sellKegs(player, count) {
   return true;
 }
 
+/** The single part an item-on Askeladden trade is waiting on, by player. */
+const pendingPartTrade = new WeakMap();
+
+/** The one part used on Askeladden goes, and a lobster comes back. Whether it was traded. */
+function tradeOnePart(player) {
+  const itemId = pendingPartTrade.get(player);
+  pendingPartTrade.delete(player);
+  // The existing trade takes unnoted parts only; recheck at the commit, as at the offer.
+  const held = inventory(player).getItems().some((item) => item && item.getId() === itemId && unnoted(item));
+  if (!itemId || !held) return false;
+  inventory(player).deleteNumber(itemId, 1);
+  QuestRuntime.giveReward(player, core.ItemIdentifiers.LOBSTER, 1);
+  return true;
+}
+
 /** Each part named goes, and a lobster for each (to the floor if it should not fit). Whether any was traded. */
 function tradeParts(player, names) {
   const inv = inventory(player);
@@ -352,6 +367,7 @@ const ACTIONS = new Map([
   ["-DoHQL", payForFleece],
   ["7l2lk5", handOverFleece],
   ["w-VJub", (player) => sellKegs(player, kegs(player))],
+  ["g1agAw", (player) => tradeOnePart(player)],
   ["Y5BiSE", (player) => tradeParts(player, ALL_PARTS)],
   ["Lg0hW-", (player) => tradeParts(player, PART_GROUPS[0])],
   ["nEmUve", (player) => tradeParts(player, PART_GROUPS[1])],
@@ -458,4 +474,20 @@ module.exports = function registerFremennikTrialsTownsfolk(pluginApi) {
   api.onCustomEvent("npc-dialogue:action", talk.holdLine);
   api.onCustomEvent("npc-dialogue:menu", talk.holdMenu);
   api.onCustomEvent("npc-dialogue:menu", ownPageOptions);
+  // After the Trials, using an animal part on Askeladden on Waterbirth offers the trade for one part.
+  api.onItemOnNpc((event) => {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    const askeladdenIds = [core.NpcIdentifiers.ASKELADDEN, core.NpcIdentifiers.ASKELADDEN_2, core.NpcIdentifiers.ASKELADDEN_3, core.NpcIdentifiers.ASKELADDEN_4];
+    if (!player || !askeladdenIds.includes(npcId) || !questComplete(player) || !onWaterbirth(player)) return;
+    const name = String(core.ItemDefinition.forId(itemId)?.getName?.() ?? "").toLowerCase();
+    if (!ALL_PARTS.includes(name)) return;
+    // Same eligibility as the Talk-to trade (tradeParts): an unnoted part of the named kinds.
+    const held = inventory(player).getItems().some((item) => item && item.getId() === itemId && unnoted(item));
+    if (!held) return;
+    pendingPartTrade.set(player, itemId);
+    event.handled = QuestRuntime.startTranscript(api, player, npcId, "Askeladden",
+      "after-completing-the-fremennik-trials-waterbirth-island-using-animal-parts-on-him", null, event.target ?? event.npc ?? null) !== false;
+    if (!event.handled) pendingPartTrade.delete(player);
+  });
 };

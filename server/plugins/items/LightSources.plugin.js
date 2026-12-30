@@ -16,8 +16,9 @@
  * Captured (rsprox 70 tick 1626, 75 tick 11666): lighting a torch says "You light your torch." and plays
  * no sequence and no sound. The white candle lantern says "You light the lantern." as a spam (filterable)
  * line and plays synth 3226, with no sequence (rsprox local 1000134, 1000135, 1000140: 6 of 6 lightings);
- * the black candle lantern does the same (Ours, as its Extinguish). Nothing else was captured, so no other
- * item gets a message, sound or animation, and the level refusal reuses OilLights' wording. The lit item replaces the unlit one in its slot (setId), so a
+ * the black candle lantern does the same (Ours, as its Extinguish). The emerald lantern uses a game
+ * message and the same sound. The level refusal reuses OilLights' wording. The lit item replaces the
+ * unlit one in its slot (setId), so a
  * preset, untradeable or unbankable copy stays one, and the current level counts, so a boost lights what it
  * should (Wiki).
  *
@@ -53,8 +54,8 @@ function build(I) {
     [I.CANDLE_LANTERN, { lit: I.CANDLE_LANTERN_3, level: 4, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
     [I.CANDLE_LANTERN_4, { lit: I.CANDLE_LANTERN_6, level: 4, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
     [I.UNLIT_BUG_LANTERN, { lit: I.LIT_BUG_LANTERN, level: 33 }],
-    // Lunar Diplomacy capture (rev 243, a full run): the lanterns' spam line and synth 3226 on the click tick.
-    [I.EMERALD_LANTERN, { lit: I.EMERALD_LANTERN_2, level: 49, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
+    // Lunar Diplomacy, rev 243: 4b29f33195f343a0b0a137c2eaa27ca3 t4231 and 74b6bd54ebee49be8aee0af17ef042e6 t1369.
+    [I.EMERALD_LANTERN, { lit: I.EMERALD_LANTERN_2, level: 49, message: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
   ]);
 }
 

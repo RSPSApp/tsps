@@ -1,0 +1,30 @@
+{
+  "item": "Weapons & equipment/Shields & defenders",
+  "note": "2026-12-30, branch fix/11707-avernic-defender (https://github.com/RSPSApp/tsps/pull/11709): using the Avernic defender hilt on a dragon defender, and Dismantle, show live's warning and then \"Proceed regardless?\"; combining sends no message. Only the ordinary dragon defender (12954) takes the hilt: the copy lent kits use has the same name, opened the old prompt and then did nothing at Yes, and now gets \"Nothing interesting happens.\" Yes takes the very items the warning was opened for. Sources: the Wiki's transcripts of both items (15007684, 14829468) and rsprox.net 3285 t26901-26904, a Grid Master world, with the same words. Verified by server/tests/avernic-defender-preset.test.cjs. Not recorded: Dismantle's Yes, and the slot the result takes when an earlier one is free. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/items/AvernicDefender.plugin.js", "server/tests/avernic-defender-preset.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "avernic-defender-combine-and-dismantle",
+        "name": "Avernic defender: combining and dismantling",
+        "state": "wiki-verified",
+        "rsprox": [
+          {
+            "id": "3285",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-16",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": ["The combine's warning, question and options, the two items spent and no message (t26901-t26904)."]
+          }
+        ],
+        "notes": "The boxes are the Wiki transcripts' words. The result takes the used item's slot, which is our reading.",
+        "uncovered": [
+          "Dismantle answered with Yes: no recording found.",
+          "The slot the Avernic defender takes when an earlier slot is free."
+        ]
+      }
+    ]
+  }
+}

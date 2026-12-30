@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 h.key = "nature_spirit";
-before(async () => { await h.setup([[3444, 3459], [3603, 3321], [3600, 3390], [3627, 3389], [3735, 3815]]); });
+before(async () => { await h.setup([[3444, 3459], [3603, 3321], [3600, 3390], [3627, 3389], [3735, 3815], [3157, 2989]]); });
 after(() => h.teardown());
 
 const talkLines = async (f, npc, picks = []) => h.converse(f, () => h.talk(f, npc), picks);
@@ -86,4 +86,28 @@ test("David talks eggs once the Museum Camp cooking pot is built", async (t) => 
   const afterLines = await talkLines(built, h.spawn(built, 7791, [3735, 3815, 0]));
   assert.ok(has(afterLines, "About these eggs"), JSON.stringify(afterLines));
   assert.ok(!has(afterLines, "Build us a stove"), JSON.stringify(afterLines));
+});
+
+test("Bandit Camp bandits are hostile before Desert Treasure I and grateful after it", async (t) => {
+  const fresh = h.actor(t, { at: [3157, 2990, 0], done: [] });
+  const beforeLines = await talkLines(fresh, h.spawn(fresh, 691, [3157, 2989, 0]));
+  assert.ok(has(beforeLines, "Get out of this village"), JSON.stringify(beforeLines));
+
+  const done = h.actor(t, { at: [3157, 2990, 0], done: ["desert_treasure_i"] });
+  const afterLines = await talkLines(done, h.spawn(done, 691, [3157, 2989, 0]));
+  assert.ok(has(afterLines, "freed Azzanadra"), JSON.stringify(afterLines));
+  assert.ok(!has(afterLines, "Get out of this village"), JSON.stringify(afterLines));
+
+  // Every camp shape (690-695 at their camp spawns) greets a completer the same way.
+  for (const [id, x, y] of [[690, 3158, 2977], [692, 3157, 2986], [693, 3159, 2977], [694, 3161, 2977], [695, 3165, 2960]]) {
+    const actor = h.actor(t, { at: [x, y + 1, 0], done: ["desert_treasure_i"] });
+    const lines = await talkLines(actor, h.spawn(actor, id, [x, y, 0]));
+    assert.ok(has(lines, "freed Azzanadra"), `${id}: ${JSON.stringify(lines)}`);
+  }
+
+  // 695 also spawns east of the camp (3272, 2977): there the camp greeting does not apply.
+  h.core.RegionManager.loadMapFiles(3272, 2977);
+  const east = h.actor(t, { at: [3272, 2978, 0], done: ["desert_treasure_i"] });
+  const eastLines = await talkLines(east, h.spawn(east, 695, [3272, 2977, 0]));
+  assert.ok(!has(eastLines, "freed Azzanadra"), `695 outside camp: ${JSON.stringify(eastLines)}`);
 });

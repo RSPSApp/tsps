@@ -8,7 +8,10 @@ const SLOT = (161 << 16) | 1;
 const CAVE = [3167, 9573, 0];
 const EXIT = [3219, 9532, 2];
 
-before(() => h.setup([CAVE, EXIT], { definitions: true }));
+const BASEMENT = [3412, 9932, 3];
+const UPSTAIRS = [3417, 3536, 0];
+
+before(() => h.setup([CAVE, EXIT, BASEMENT, UPSTAIRS], { definitions: true }));
 after(() => h.teardown());
 
 function enter(t) {
@@ -94,4 +97,63 @@ test("a replacement mounted by the open hook is never adopted by darkness", t =>
   assert.equal(replacement?.groupId, 97);
   leave(f);
   assert.equal(sender.getSubInterfaceAt(SLOT), replacement);
+});
+
+// The Slayer Tower basement shares the slot and group with the caves, but has no insect timer.
+for (const group of [97, 174]) {
+  test(`the basement waits for overlay ${group} and preserves its replacement on exit`, async t => {
+    const f = h.actor(t, { at: BASEMENT, items: [h.core.ItemIdentifiers.TINDERBOX] });
+    const sender = f.player.getPacketSender();
+    const cover = sender.mountSubInterface(SLOT, group);
+    h.ticks(f, 2);
+    assert.equal(sender.getVarbit(278), 1);
+    assert.equal(sender.getSubInterfaceAt(SLOT), cover);
+    sender.closeSubInterfaceMount(cover);
+    h.tick(f);
+    const dim = sender.getSubInterfaceAt(SLOT);
+    assert.equal(dim?.groupId, 97);
+    assert.equal(f.player.getInventory().getItems()[0].getId(), h.core.ItemIdentifiers.TINDERBOX);
+    await h.dispatch(f, { type: "widget_action", widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+    h.tick(f);
+    assert.equal(sender.getSubInterfaceAt(SLOT), dim);
+    const replacement = sender.mountSubInterface(SLOT, group);
+    f.player.moveTo(new h.core.Location(...UPSTAIRS));
+    h.ticks(f, 2);
+    assert.equal(sender.getVarbit(278), 0);
+    assert.equal(sender.getSubInterfaceAt(SLOT), replacement);
+  });
+}
+
+test("a basement light change preserves a replacement and never takes group 97 from another slot", t => {
+  const f = h.actor(t, { at: BASEMENT });
+  const sender = f.player.getPacketSender();
+  h.ticks(f, 2);
+  assert.equal(sender.getSubInterfaceAt(SLOT)?.groupId, 97);
+  const replacement = sender.mountSubInterface(SLOT, 97);
+  f.player.getInventory().setItem(0, new h.core.Item(h.core.ItemIdentifiers.LIT_TORCH, 1));
+  h.tick(f);
+  assert.equal(sender.getVarbit(278), 0);
+  assert.equal(sender.getSubInterfaceAt(SLOT), replacement);
+  const other = sender.mountSubInterface((161 << 16) | 2, 97);
+  f.player.getInventory().resetItems();
+  h.tick(f);
+  assert.equal(sender.getSubInterfaceAt(other.targetUid), other);
+  assert.equal(sender.getSubInterfaceAt(SLOT), undefined);
+  sender.closeSubInterfaceMount(other);
+  h.tick(f);
+  assert.equal(sender.getSubInterfaceAt(SLOT)?.groupId, 97);
+  f.player.moveTo(new h.core.Location(...UPSTAIRS));
+  h.ticks(f, 2);
+  assert.equal(sender.getSubInterfaceAt(SLOT), undefined);
+});
+
+test("entering and leaving the lit basement leaves a covering fade alone", t => {
+  const f = h.actor(t, { at: BASEMENT, items: [h.core.ItemIdentifiers.LIT_TORCH] });
+  const sender = f.player.getPacketSender();
+  const fade = sender.mountSubInterface(SLOT, 174);
+  h.ticks(f, 2);
+  assert.equal(sender.getSubInterfaceAt(SLOT), fade);
+  f.player.moveTo(new h.core.Location(...UPSTAIRS));
+  h.ticks(f, 2);
+  assert.equal(sender.getSubInterfaceAt(SLOT), fade);
 });

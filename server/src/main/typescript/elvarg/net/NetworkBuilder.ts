@@ -1029,7 +1029,7 @@ export class ClientConnection {
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
-        // "player:input" runs before prompt dispatch. A queued click has its original mount or null.
+        // "player:input" { player, packet, clickedMount, handled }: every packet of a player in the world, before anything acts on it.
         const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet), handled: false };
         PluginManager.emitCustomEvent("player:input", input);
         if (input.handled) continue;

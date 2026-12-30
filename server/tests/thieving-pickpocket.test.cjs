@@ -567,7 +567,8 @@ test('a stun blocks pickpocketing for 8 of its 9 ticks', (t) => {
 
 test('a quest requirement blocks the target until the quest is complete', (t) => {
     const blocked = attempt(t, { name: 'Agnar', who: player() });
-    assert.deepEqual([blocked.click, blocked.next], [['You need to complete The Fremennik Trials before you can do that.'], []]);
+    // Wiki (every citizen before the Trials): the overhead, then the suspicious message.
+    assert.deepEqual([blocked.click, blocked.next], [['npc: You stay away from me outerlander!', 'They are too suspicious of you for you to get close enough to steal from them.'], []]);
     const done = attempt(t, { name: 'Agnar', who: player({ attributes: { 'quest.fremennik_trials.stage': 2 } }) });
     assert.deepEqual(done.click, ["spam: You attempt to pick Agnar's pocket."], 'a named citizen keeps its name');
     const elf = attempt(t, { name: 'Arvel', who: player() });

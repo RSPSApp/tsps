@@ -54,6 +54,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Parties belong to chat-channels** (OSRS):
 - You need to be in a chat-channel and be at least a Recruit in it to make a party; the channel's owner's party is the channel's.
+- Without a channel, Make party closes the board for the warning. Continue opens the board again (rsprox.net 2528 t338-344). We cancel that return if the player joins a channel, moves, starts another action that takes over the box or leaves the game.
 - The party page lists the channel's members standing on the mountain.
 - Leaving the channel leaves the party (and the raid). A leader who leaves hands the party to the best-ranked raider who can kick from the channel, or else the party is disbanded.
 - A leader who only logs out hands it on the same way. With no one to take it, the party keeps its leader for as long as anyone is inside its raid; with nobody inside, it is disbanded.

@@ -244,6 +244,16 @@ for (const [id, name] of [["general-graardor", "General Graardor"], ["kree-arra"
   });
 }
 
+test("Nex: with what a death left there still in the chest, it goes in with its team all the same", async (t) => {
+  const params = { boss: "nex", skill: "expert", party: 1 };
+  const s = await bossScenario(t, { ...FIGHTS.nex, seed: 1, params });
+  s.player.setAttribute(require("../plugins/bosses/nex/Common.Nex").RECLAIM_ATTRIBUTE, [[SHARK, 1]]);
+  const table = bossTable(s.sdk.data, "nex");
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 60, until: (sdk) => inLair(sdk, table) });
+  s.clear();
+  assert.equal(run.reached, true, run.why);
+});
+
 test("a whole trip: a team from Falador by Trollheim and through the Ancient Prison to Nex, back in by a key each to the bank at her door", async (t) => {
   const food = await twoTrips(t, "nex", { at: [2946, 3368], minFood: 4, maxTicks: 4000, passes: [[2904, 5205]] });
   assert.equal(food[1], food[0], "it packed the trip it set out with again");

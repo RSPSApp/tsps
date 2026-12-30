@@ -16,7 +16,8 @@ function bossFight() {
     bank: Banks.ANCIENT_PRISON,
     lair: { minX, maxX, minY, maxY, z },
     centre: chamber.centre,
-    entrance: { object: "Ancient Barrier", options: { public: "Pass (normal)" }, tile: [chamber.barrierTile[0] - 1, chamber.barrierTile[1] + 1, 0], key: "Ecumenical key", busy: objects.barrierBusy },
+    // Whose things from a death are still in the chest is asked whether to go in all the same.
+    entrance: { object: "Ancient Barrier", options: { public: "Pass (normal)" }, tile: [chamber.barrierTile[0] - 1, chamber.barrierTile[1] + 1, 0], key: "Ecumenical key", busy: objects.barrierBusy, confirm: "Yes." },
     exit: { object: "Altar", option: "Teleport", tile: [2938, 5203, 0] },
     // Past Trollheim and its climbs, as to the four generals: a trip from afar starts with a teleport spell, when it has the runes.
     bySpell: true,

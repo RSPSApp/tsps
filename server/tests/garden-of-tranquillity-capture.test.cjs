@@ -51,7 +51,7 @@ function fixture(t, [x, y, z]) {
   const tick = () => log.tick ?? 0;
   const sender = p.getPacketSender();
   for (const name of ['sendMessage', 'sendTypedMessage', 'sendVarbit', 'sendConfig', 'sendString', 'sendChatboxInterface', 'sendInterface',
-    'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState', 'sendClientScript']) {
+    'sendInterfaceAnimation', 'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState', 'sendClientScript']) {
     const original = sender[name]?.bind(sender);
     if (!original) continue;
     t.mock.method(sender, name, (...args) => { log.push([tick(), name, ...args]); return original(...args); });
@@ -292,6 +292,37 @@ test('the List: Read opens interface 132 with the eleven lines, struck once plan
   assert.equal(f.text(LIST, 1), '<str>Delphiniums (see Elstan near Falador)', 'all struck once complete (all done by tick 6857)');
 });
 
+async function diplomacy(t, stage = 10, worn = false) {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, stage);
+  if (worn) f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I().RING_OF_CHAROS, 1));
+  else f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  await f.clickNpc(f.npc(WOM(), [3088, 3255, 0]), 1);
+  await f.talk([1]);
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ);
+  return f;
+}
+
+test('first pass reaches 30 at the verdict and 40 on the worn ring box (550 t953/967, 325 t837/850)', async t => {
+  const f = await diplomacy(t, 10, true);
+  const head = () => f.log.findLast(e => e[1] === 'sendInterfaceAnimation')?.[3];
+  const busy = f.sender.getBusyWrites();
+  await answerAll(f, rightButton);
+  assert.equal(quest.getStage(f.p), 30);
+  assert.doesNotMatch(quest.buildJournal(f.p, quest).join(' '), /failed/i);
+  assert.equal(head(), 555);
+  await f.cont();
+  assert.equal(head(), 592);
+  await f.cont();
+  assert.equal(head(), 568);
+  assert.equal(quest.getStage(f.p), 30);
+  await f.cont();
+  assert.equal(quest.getStage(f.p), 40);
+  assert.equal(f.sender.getChatboxGroupId(), 193);
+  assert.equal(f.p.getEquipment().get(core.Equipment.RING_SLOT).getId(), 6465);
+  assert.equal(f.sender.getBusyWrites(), busy);
+});
+
 test('the diplomacy test: interface 133, every attempt shuffled, a wrong run fails it (10 -> 30, tick 438)', async (t) => {
   const f = fixture(t, [3089, 3255, 0]);
   setStage(f, 10);
@@ -306,7 +337,7 @@ test('the diplomacy test: interface 133, every attempt shuffled, a wrong run fai
   assert.deepEqual(seen.map((s) => [...s.answers].sort()), seen.map((s, q) => [...s.answers].sort()), 'three answers each');
   assert.equal(quest.getStage(f.p), 30, 'the last wrong answer fails it at once');
   const verdict = await f.talk([2]);
-  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the verdict?", 'Mmmm, it was close but..',
+  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the<br>verdict?", 'Mmmm, it was close but..',
     "... but I'm afraid that you don't seem to have the aptitude. To you, the Ring of Charos is but a worthless trinket."]);
   assert.equal(f.amount(I().RING_OF_CHAROS), 1, 'the ring stays as it was');
 });
@@ -326,7 +357,7 @@ test('the retake at 30 opens the test straight after "here goes then-" and six o
   assert.equal(quest.getStage(f.p), 30, 'passing moves it on at the ring, not at the last answer');
   const from = f.tick();
   const verdict = await f.talk();
-  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the verdict?", 'Mmmm, it was close but..',
+  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the<br>verdict?", 'Mmmm, it was close but..',
     '... Congratulations! You have clearly got what it takes to use the Ring of Charos. Wait a moment, ' + f.p.getUsername() + '...']);
   const box = verdict.find((l) => l[0] === 'item');
   assert.equal(box?.[1], I().RING_OF_CHAROS_A_, 'the activation is an item box with the activated ring');

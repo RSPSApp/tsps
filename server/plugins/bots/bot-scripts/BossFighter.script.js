@@ -545,6 +545,8 @@ const bossFighter = {
         // A lair with a way out is only left by it or by dying; in the open the player can also stray.
         if (!leaving && bossOf(ctx).exit) noteDeath(ctx);
         if (!leaving || ctx.state.diedAt !== null) return undefined;
+        // Whoever fell in there and was up again for the end of it has nothing left to see to.
+        ctx.state.deathSeen = lastDeath(ctx.sdk);
         if (killedAt > -Infinity) await takePrize(ctx, bossOf(ctx));
         if (leaving === Fight.TAKEN) ctx.state.room += 1;
         if (leaving === Fight.KILLED && takesEachOnce(ctx)) ctx.state.room = Math.max(0, roomToDo(ctx));

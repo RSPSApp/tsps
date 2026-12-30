@@ -1964,8 +1964,8 @@
         "server/tests/boss-fighter-theatre.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "Five expert bots on the worktree server made a party at the notice board, cleared all six rooms, banked the chest and left: each logged Kill 1: Theatre of Blood."
+        "date": "2026-12-30",
+        "result": "Five expert bots on the worktree server made a party at the notice board, cleared all six rooms, banked the chest and left: each logged Kill 1: Theatre of Blood. Two fell at Verzik, waited in their cells and went on with the others, into the next raid as well."
       },
       "notes": "Seeded team raids: at least 8 of 10 won (all five saw the kill). A raider that falls waits in the cells and is back for the next room, as the game has it."
     },

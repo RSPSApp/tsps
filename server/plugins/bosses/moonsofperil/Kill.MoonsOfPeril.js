@@ -73,6 +73,30 @@ function kill(fight) {
     }
     Common.closePortal(player);
     Common.api.emitCustomEvent("moons-of-peril:killed", { player, moon });
+    eyatlalliVoice(player, moon);
+  });
+}
+
+/** Eyatlalli's lines between Moons (PerilousMoons.Quest.js, rec 1693): during the quest her
+ * plugin sends them; after it, the boss plugin does, two ticks after the landing. */
+const MOON_VOICE = "Eyatlalli's voice echoes through the surrounding earth...";
+const MOON_SAYS = {
+  blood: "Thank you, iknil. The Blood Moon of Peril is sufficiently distracted. You should now proceed on to the next one.",
+  blue: "Thank you, iknil. The Blue Moon of Peril is sufficiently distracted. You should now proceed on to the next one.",
+  eclipse: "Thank you, iknil. Eclipse Moon of Peril is sufficiently distracted. You should now proceed on to the next one.",
+};
+const MOONS_DONE_SAY = "Thank you, iknil. The Moons are sufficiently distracted. You should now return to me.";
+
+function eyatlalliVoice(player, moon) {
+  const state = { player, key: "perilous_moons", complete: false };
+  Common.api.emitCustomEvent("quest:is-complete", state);
+  if (!state.complete) return;
+  const say = Common.MOONS.every((other) => Common.isDead(player, other)) ? MOONS_DONE_SAY : MOON_SAYS[moon];
+  Common.later(2, () => {
+    if (!player.isRegistered()) return;
+    const sender = player.getPacketSender();
+    sender.sendTypedMessage(Common.core.ChatType.SPAM, MOON_VOICE);
+    sender.sendTypedMessage(Common.core.ChatType.NPC_SAY, say, "Eyatlalli");
   });
 }
 

@@ -18,6 +18,12 @@ module.exports = {
   description: "Adds the Mage Training Arena: the entrance hall, Pizazz Points and the Telekinetic, Enchanting, Alchemists' and Creature Graveyard rooms.",
   members: true,
   register(api) {
+    // Wiki (Imp-in-a-box): the imp refuses to bank from the Mage Training Arena rooms.
+    api.onCanBank((event) => {
+      if (event.source !== "imp-in-a-box" || !Common.roomAt(event.player)) return;
+      event.player.sendMessage("Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.");
+      event.allow = false;
+    });
     Common.init(api);
     Common.attach(api);
     Guardians.attach(api);

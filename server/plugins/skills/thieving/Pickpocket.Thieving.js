@@ -523,7 +523,11 @@ function fail(player, npc, target, name, npcId) {
   // With no `catcher` in reach, nobody catches the player, as at a stall no guard watches.
   if (target.catcher && !catcher) return null;
   const striker = catcher ?? npc;
-  const line = target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE;
+  let line = target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE;
+  if (Array.isArray(line)) line = line[Math.floor(Math.random() * line.length)];
+  if (typeof line === "string" && line.includes("[Fremennik name]")) {
+    line = line.replace("[Fremennik name]", player.getAttribute("quest.fremennik_trials.name") ?? player.getUsername?.() ?? "traveller");
+  }
   // `catchLine` false: nobody says anything (Movario: no source gives a line).
   if (line !== false) striker.forceChat(line);
   caughtAt.set(player, core.World.getProcessCycle());

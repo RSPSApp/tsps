@@ -441,6 +441,12 @@ test("the Varlamore and Kastori Master Farmers shout the default catch line; the
     assert.equal(next[1], `npc: ${farmer.catchLine}`);
 });
 
+test('a failed Fremennik pickpocket shouts a heritage line with the player\'s Fremennik name', (t) => {
+    const who = player({ attributes: { 'quest.fremennik_trials.stage': 2, 'quest.fremennik_trials.name': 'Testname' } });
+    const { next } = attempt(t, { name: 'Borrokar', npcId: 3939, random: 0.99, who });
+    assert.equal(next[1], "npc: Why would you try to steal from me, Testname?");
+});
+
 test('Master Farmer loot also follows the success message', (t) => {
     const { next } = attempt(t, { name: 'Master Farmer', who: player() });
     assert.equal(next[1], "spam: You pick the Master Farmer's pocket.");

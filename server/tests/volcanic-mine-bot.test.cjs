@@ -30,3 +30,29 @@ test(`it gets out of every game with its points, a good score in at least 3 of $
   }
   assert.ok(scores.filter((points) => points >= 300).length >= 3, scores.join(", "));
 });
+
+const FEE = 30;
+
+async function miner(t, { skills = {}, inventory, bank = [] }) {
+  const s = await scenario(t, { at: [3816, 3808, 0], seed: 1 });
+  for (const part of Plan.expandSetup({ script: SCRIPT, params: {} })) applySetup(s.player, { ...part, ...(part.inventory && { inventory }), ...(part.bank && { bank }) }, s.core);
+  applySetup(s.player, { skills }, s.core);
+  return s;
+}
+
+test("under 50 Mining, or with no Numulite anywhere, it says what is missing and stops", async (t) => {
+  const novice = await miner(t, { skills: { mining: 49 }, inventory: [["Shark", 16], ["Numulite", FEE]] });
+  const refused = await novice.runScript(SCRIPT, { games: 1 }, { maxTicks: 300 });
+  assert.equal(refused.status, "finished", refused.error);
+  assert.deepEqual(refused.logs, ["The mine asks for 50 Mining"]);
+  const poor = await miner(t, { inventory: [["Shark", 16]] });
+  const unpaid = await poor.runScript(SCRIPT, { games: 1 }, { maxTicks: 300 });
+  assert.equal(unpaid.status, "finished", unpaid.error);
+  assert.deepEqual(unpaid.logs, [`It has not the ${FEE} Numulite Pete asks`]);
+});
+
+test("with its Numulite in the bank it fetches the fee and goes down", async (t) => {
+  const s = await miner(t, { inventory: [["Shark", 16]], bank: [["Numulite", 100]] });
+  const run = await s.runScript(SCRIPT, { games: 1 }, { maxTicks: 400, until: () => s.player.getInventory().contains(data.items.vessel) });
+  assert.equal(run.reached, true, run.why);
+});

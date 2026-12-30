@@ -3,7 +3,7 @@
 /** What a player knows of the Rat Pits, for sdk.data.server.bossFight("Rat Pits"): the pit under Keldagrim, whose cats never grow out of it or turn lazy, how one is challenged there, and the screens of a match. */
 
 const Common = require("./Common.RatPits");
-const { CAT_STAGES } = require("../../npcs/pets/CatStages.Pets");
+const { catStages } = require("../../npcs/pets/CatStages.Pets");
 
 const PIT = "keldagrim";
 
@@ -11,13 +11,14 @@ function bossFight(core) {
   Common.init({ core });
   const { betting, confirm, scores, bettingComponents, confirmComponents, scoresComponents } = Common.cacheIds();
   const pit = Common.pitByKey(PIT);
+  const stages = catStages(core);
   return {
     npc: "Rat Pits",
     pit: pit.name,
     room: pit.boundary,
     /** At the foot of the second stairs. */
     start: [1943, 4705, 0],
-    cats: pit.requiredStages.flatMap((stage) => CAT_STAGES[stage].items),
+    cats: pit.requiredStages.flatMap((stage) => stages[stage].items),
     winsAt: pit.targetKills,
     challenge: { slot: Common.CHALLENGE_OPTION_SLOT, accept: Common.MESSAGES.accept },
     /** What a cat can be told by one who understands it: this one fights, but runs before it dies. */

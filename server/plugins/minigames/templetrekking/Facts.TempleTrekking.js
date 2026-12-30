@@ -3,7 +3,6 @@
 /** What a player knows of Temple Trekking (who waits where, the routes, the ways out of an event and what mends them), for sdk.data.server.bossFight("Temple Trekking"). */
 
 const data = require("../data/temple-trekking.json");
-const { ItemIdentifiers } = require("../../../dist/util/ItemIdentifiers");
 
 const ROUTES = { slow: 1, moderate: 2, fast: 3 };
 /** The banks by either end: Burgh de Rott's and Canifis'. */
@@ -20,7 +19,7 @@ const directions = Object.fromEntries(Object.entries(data.directions).filter(([k
   followers: Object.fromEntries(["easy", "medium", "hard"].map((difficulty) => [difficulty, data.followers.filter((one) => one.direction === key && one.difficulty === difficulty).map(({ name }) => name)])),
 }]));
 
-const bossFight = {
+const bossFight = ({ ItemIdentifiers }) => ({
   npc: "Temple Trekking",
   directions,
   escort: "Escort",
@@ -36,6 +35,6 @@ const bossFight = {
   token: { name: "Reward token", option: "Look-at", screen: "trek_rewards", icons: "trek_rewards:icons", claim: "trek_rewards:buybutton", rewards: data.rewards.slots.map(({ name }) => name) },
   // What a follower takes along to eat, for the whole of its journeys.
   supplies: Object.keys(data.food.items).map(Number),
-};
+});
 
 module.exports = { bossFight };

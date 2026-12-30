@@ -6,22 +6,19 @@
 
 const M = require("./Minigame.BotScripts");
 const { inBox, SCENE } = require("./Rounds.BotScripts");
+const Supplies = require("../boss-fighter/Supplies.BotScripts");
 
 const ACTIVITY = "TzHaar Fight Pit";
 /** Fewer bites than this and it goes to the bank before the next round. */
 const FOOD_WANTED = 8;
 /** Pack slots it leaves empty: for what it takes off when it switches gear. */
 const SPARE_SLOTS = 2;
-const PACK_SLOTS = 28;
-const BANK_REACH = 3;
-const TRAVEL_TICKS = 3000;
 /** Ticks before it clicks a door again. */
 const CLICK_EVERY = 4;
 const ENGAGE_DISTANCE = 12;
 const CHASE_STEP = 20;
 
 const tileOf = ([x, y, z]) => ({ x, y, z });
-const foodCount = (sdk) => sdk.client.read.getInventory({ notes: false }).filter(({ id }) => sdk.data.server.isFood(id)).length;
 
 function pass(ctx, door) {
   const now = ctx.sdk.client.read.tick();
@@ -34,22 +31,12 @@ function pass(ctx, door) {
   return { do: "object", id: loc.id, x, y, z: 0, option: door.option };
 }
 
-/** To the bank and the most filling food it holds, as much as the pack has room for. One errand: a walk still under way would close the bank. */
+/** Food from the bank. One errand: a walk still under way would close the bank. */
 async function fetchFood(ctx) {
-  const { sdk, log } = ctx;
-  const { read, actions } = sdk.client;
-  const { bank } = ctx.state.facts;
-  const walked = await actions.walkTo(bank.x, bank.y, BANK_REACH, { z: bank.z, timeoutTicks: TRAVEL_TICKS });
-  if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
-  const opened = await actions.openBank();
-  if (!opened.success) throw new Error(`Could not bank: ${opened.message}`);
-  const heal = ({ id }) => Number(sdk.data.server.foodBite(id)?.food?.heal ?? 0);
-  const [food] = read.getBankItems().filter(({ id }) => sdk.data.server.isFood(id)).sort((a, b) => heal(b) - heal(a));
-  const room = PACK_SLOTS - read.getInventory().length - SPARE_SLOTS;
-  if (food && room > 0) await actions.withdrawItem(food.name, Math.min(room, food.count));
-  await actions.closeBank();
+  const { sdk, log, state } = ctx;
+  const food = await Supplies.fetchFood(sdk, state.facts.bank, { spare: SPARE_SLOTS });
   // Gear to switch to may leave room for less than it wants: it comes back when it has eaten that.
-  ctx.state.minigame.memo.wanted = food ? Math.min(FOOD_WANTED, foodCount(sdk)) : 0;
+  state.minigame.memo.wanted = food ? Math.min(FOOD_WANTED, Supplies.foodCount(sdk)) : 0;
   if (!food) log("Its bank is out of food: it fights on with what it has");
 }
 
@@ -108,7 +95,7 @@ function play(ctx) {
   const waiting = inBox(here, facts.waiting);
   if (M.answerDialog(sdk)) return { do: "wait" };
   if (params.rounds > 0 && state.rounds >= params.rounds) return "stop";
-  if (foodCount(sdk) < (memo.wanted ?? FOOD_WANTED)) {
+  if (Supplies.foodCount(sdk) < (memo.wanted ?? FOOD_WANTED)) {
     if (waiting) return pass(ctx, facts.doors.city);
     memo.banking = fetchFood(ctx).then(() => { memo.banking = null; }, (error) => { memo.failed = error; });
     return { do: "wait" };

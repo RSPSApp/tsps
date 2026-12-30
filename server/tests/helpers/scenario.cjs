@@ -34,17 +34,21 @@ const Runner = require(path.join(ROOT, "plugins/player-sdk/runtime/Runner.Player
 const { planSetup, applySetup } = require(path.join(ROOT, "plugins/accounts/setup/Setup.AccountSetup"));
 
 const DEFAULT_MAX_TICKS = 500;
+const BOOT_SEED = 1;
 let booted = null;
 let nextId = 1;
 const loadedRegions = new Set();
 
-/** Loads the cache and every plugin once per test file. */
+/** Loads the cache and every plugin once per test file, on the same draws each time: what the plugins roll as they start (when a shoal leaves, a catapult fires) shares the world's dice with the scenarios. */
 function boot() {
   booted ??= (async () => {
+    const random = Math.random;
+    Math.random = seeded(BOOT_SEED);
     await CachePipeline.initialize(ROOT);
     PM.loadFromDirectory(path.join(ROOT, "plugins"));
     PM.emitServerStartup({});
     RegionManager.init();
+    Math.random = random;
     return PM.getCoreApi();
   })();
   return booted;
@@ -105,6 +109,8 @@ async function scenario(t, setup = {}) {
   player.setPlayerBot(true);
   player.setAttribute("bot-skip-persistence", true);
   if (!core.World.getPlayers().add(player)) throw new Error("The world has no room for the scenario player");
+  const random = Math.random;
+  if (seed !== undefined) Math.random = seeded(seed);
   for (let tick = 0; tick < 4 && player.isNeedsPlacement(); tick++) core.World.process();
   player.needsPlacement = false;
   player.setRegistered(true);
@@ -121,6 +127,7 @@ async function scenario(t, setup = {}) {
   };
   // Chat-channels go by player index: without its login, a player given an index an earlier test used is taken for one who logged out.
   FriendsChatManager.onLogin(player);
+  Math.random = random;
   const { sdk, actions } = createSdk({ execution: null });
 
   t.after(() => {

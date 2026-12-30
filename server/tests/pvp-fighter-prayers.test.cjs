@@ -49,7 +49,21 @@ test("prayers swapped for each other every tick are never taken for refused", ()
   assert.deepEqual(seen, Array.from({ length: 40 }, (_, n) => (n % 2 ? RANGED : MAGIC)));
 });
 
-test("a prayer that never comes on is left alone after two clicks", () => {
-  const { sdk } = fight([MAGIC, RANGED], 40);
-  assert.equal(sdk.clicked, 4);
+test("a prayer that never comes on is left alone after two clicks, for a while", () => {
+  assert.equal(fight([MAGIC, RANGED], 20).sdk.clicked, 4);
+});
+
+test("shut for some ticks, as a dragon scimitar's special does, a prayer is prayed again once it can be", () => {
+  const shut = [MAGIC];
+  const sdk = client(shut);
+  sdk.client.write.owner = sdk;
+  const state = {};
+  let back = null;
+  for (let tick = 0; tick < 60 && back === null; tick++) {
+    if (tick === 8) shut.length = 0;
+    Prayers.set(sdk, state, MAGIC, true);
+    sdk.next();
+    if (sdk.on.has(MAGIC)) back = tick;
+  }
+  assert.ok(back !== null && back <= 30, `on again at ${back}`);
 });

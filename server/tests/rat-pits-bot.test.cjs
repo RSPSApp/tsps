@@ -44,3 +44,46 @@ for (const [offer, highestBet, agreed] of [[500, 1000, 500], [1500, 300, 300]]) 
     assert.match(run.logs[0], new RegExp(`for ${agreed} coins$`));
   });
 }
+
+test("with the last match's score still on screen it raises its bet once a tick, not past its highest", async () => {
+  const { ratPits } = require("../plugins/bots/bot-scripts/minigames/RatPits.BotScripts");
+  const facts = require("../plugins/player-sdk/data/server.json").bossFights["Rat Pits"];
+  const { betting, match, bet } = facts;
+  // The screen shows a raise on the next tick.
+  let tick = 0;
+  let shown = 0;
+  let raises = 0;
+  const sdk = { client: {
+    read: {
+      tick: () => tick, isInterfaceOpen: (group) => group === betting.group || group === match.group,
+      getWidgetText: (one) => String(one === betting.own ? shown : 1000), getInventory: () => [{ name: "Coins", amount: 5000 }],
+    },
+    write: { clickComponent: (one) => { if (one === betting.raise) raises += 1; } },
+    actions: { waitForTicks: async (ticks) => { tick += ticks; shown = raises * bet.step; } },
+  } };
+  const task = ratPits.tasks.find(({ name }) => name === "bet");
+  const state = { facts, bettingSince: null };
+  for (let turns = 0; turns < 20; turns++) await task.run({ sdk, state, params: { bet: 100, highestBet: 300 } });
+  assert.equal(shown, 300);
+  assert.equal(tick, 20);
+});
+
+test("called off by the other, it takes its time over the next betting screen again", async (t) => {
+  const [first, second] = [await owner(t, 3), await owner(t, 3)];
+  const { betting } = require("../plugins/player-sdk/data/server.json").bossFights["Rat Pits"];
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const PAST_BETTING = 160;
+  const other = second.startScript(SCRIPT, { matches: 1 });
+  let opened = null;
+  let tick = 0;
+  const run = await first.runScript(SCRIPT, { matches: 1 }, { maxTicks: 1500, team: [other], until: () => {
+    tick++;
+    if (!second.sdk.client.read.isInterfaceOpen(betting.group)) return false;
+    opened ??= tick;
+    if (tick - opened < PAST_BETTING) PluginManager.emitInterfaceActionClick({ player: second.player, buttonId: betting.decline, action: 1, groupId: betting.decline >> 16, childId: betting.decline & 0xffff, opId: 1, handled: false });
+    return false;
+  } });
+  assert.ok(opened !== null);
+  assert.equal(run.status, "finished", `${run.error ?? ""} ${run.logs.join("; ")}`);
+  assert.match(run.logs[0], /^Match 1/);
+});

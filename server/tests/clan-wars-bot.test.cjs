@@ -54,3 +54,34 @@ test("two teams of five agree a battle and fight it to its end: one side wins, t
 test("with `again` the same teams agree a second battle", async (t) => {
   for (const [, second] of await war(t, 2)) assert.match(second, /^Battle 2/);
 });
+
+test("a fighter joins whoever called last, and drops a captain whose channel is not there until they call again", () => {
+  const { listen, enlist } = require("../plugins/bots/bot-scripts/minigames/ClanWars.BotScripts")._test;
+  let said = [];
+  const joined = [];
+  const sdk = {
+    data: { server: { bossFight: () => ({ challenge: { received: "wishes to challenge" }, agreed: "agreed" }) } },
+    client: {
+      read: { getNewChat: () => said.splice(0), getChatChannel: () => null },
+      write: { friendsChatAction: ({ name }) => joined.push(name) },
+    },
+  };
+  const ctx = { sdk, params: { team: 1 }, minigame: { memo: {} } };
+  let nowMs = 0;
+  const turn = (...lines) => {
+    nowMs += 5000;
+    said = lines;
+    listen(ctx, nowMs);
+    enlist(ctx, nowMs);
+    return joined.at(-1);
+  };
+  const call = (from, team = 1) => ({ type: "public", from, text: `Clan Wars team ${team}: join my chat-channel` });
+  assert.equal(turn(call("Old")), "Old");
+  assert.equal(turn(call("New")), "New");
+  assert.equal(turn(call("Other", 2)), "New");
+  assert.equal(turn({ type: "game", text: "The channel you tried to join does not exist." }), "Old");
+  const before = joined.length;
+  turn({ type: "game", text: "This chat-channel is currently full." });
+  assert.equal(joined.length, before, "nobody left to join");
+  assert.equal(turn(call("New")), "New");
+});

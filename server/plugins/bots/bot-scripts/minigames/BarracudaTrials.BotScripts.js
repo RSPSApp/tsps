@@ -91,6 +91,8 @@ async function sailRound(ctx, course, rank, left) {
         await actions.sailTo(...round[0].by, CLEAR_OFF, { stop: false, timeoutTicks: CLEAR_TICKS });
         still = 0;
         last = null;
+        // Where it is there already, that took no time.
+        await actions.waitForTicks(1);
         continue;
       }
       if (heading !== (Math.round(boat.heading / HEADING_ANGLE) & 15) || boat.moveMode !== UNDER_SAIL) write.setHeading(heading);
@@ -191,4 +193,4 @@ const barracudaTrials = {
   ],
 };
 
-module.exports = { barracudaTrials };
+module.exports = { _test: { sailRound }, barracudaTrials };

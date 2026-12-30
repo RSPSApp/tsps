@@ -595,7 +595,9 @@ function createCommon(api) {
     const sender = player.getPacketSender();
     // Logout closes windows before the obstacle hook. Remember replacements even after they close.
     const opens = underBox && sender.getInterruptibleInterfaceOpens();
-    const interrupted = () => player.isRegistered?.() === false || taken(player)
+    // MobileList removes the player before onLogout settles the obstacle and saves.
+    const interrupted = (fastForward = false) => (player.isRegistered?.() === false && !(fastForward && player.isLoggingOut?.()))
+      || taken(player)
       || (underBox && (chats.foreign(player, HELD) || chats.covered(player)
         || sender.getInterruptibleInterfaceOpens() !== opens));
     if (player.getForceMovement?.() || interrupted()) {
@@ -627,19 +629,19 @@ function createCommon(api) {
     } });
     // submit runs the first tick synchronously. Guard subsequent ticks and logout/shutdown
     // before the runner can land, award XP or call onFinish(true).
-    function guard(action) {
+    function guard(action, fastForward = false) {
       return () => {
         if (task.finished) return;
         const moving = player.getForceMovement?.();
         const outside = moving && moving !== gliding;
-        if (!outside && !task.movedElsewhere() && !interrupted()) return action.call(task);
+        if (!outside && !task.movedElsewhere() && !interrupted(fastForward)) return action.call(task);
         task.finish(false);
         // The runner clears forced movement on release. Give the outside task its move back.
         if (outside) player.setForceMovement(moving);
       };
     }
     task.execute = guard(task.execute);
-    task.fastForward = guard(task.fastForward);
+    task.fastForward = guard(task.fastForward, true);
     return task;
   }
   /** Damage the pass deals the player, with their own hurt sound (human_hit_1-4, delay 20). */

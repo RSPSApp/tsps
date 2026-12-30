@@ -12,6 +12,7 @@ const { LOC } = require("../plugins/quests/undergroundpass/Lair.UndergroundPass"
 const Upper = require("../plugins/quests/undergroundpass/Upper.UndergroundPass");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { ShutdownDeaths } = require("../dist/game/task/impl/ShutdownDeaths");
 
 let core;
 let codec;
@@ -80,6 +81,93 @@ async function doors(t) {
   return f;
 }
 
+/** Exercise removal before the logout hook, then read the actual save made by the world. */
+async function savedCrossing(t, f, exit) {
+  const { World, GameConstants } = core;
+  const { player } = f;
+  player.setAttribute("bot-skip-persistence", false);
+  if (exit === "shutdown") {
+    H.PM.emitServerShutdown({});
+    ShutdownDeaths.finish();
+    World.savePlayers("shutdown");
+    ShutdownDeaths.resume();
+  } else {
+    if (exit === "immediate removal") World.removeNow(player);
+    else if (exit === "queued removal") player.requestLogout();
+    else await f.connection.dispatch([{ type: "logout" }]);
+    World.process();
+    // The logout button is refused until death settles. Press it again after respawn.
+    if (player.isFinishingDeath()) {
+      for (let i = 0; i < 20 && player.isFinishingDeath(); i++) World.process();
+      await f.connection.dispatch([{ type: "logout" }]);
+      World.process();
+    }
+    assert.equal(player.isRegistered(), false);
+  }
+  assert.ok(!obstacle(f));
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+  const save = GameConstants.PLAYER_PERSISTENCE.load(player.getUsername());
+  assert.ok(save);
+  const g = H.actor(t);
+  save.applyToPlayer(g.player);
+  H.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername(), isNewAccount: false });
+  return g;
+}
+
+for (const exit of ["logout packet", "queued removal", "immediate removal", "shutdown"]) {
+  test(`world crossing: uninterrupted lair doors on ${exit}`, async (t) => {
+    const g = await savedCrossing(t, await doors(t), exit);
+    assert.deepEqual(xy(g), [2173, 4725, 1]);
+    assert.equal(stage(g), STAGE.LAIR);
+  });
+}
+
+for (const exit of ["logout packet", "shutdown"]) {
+  for (const [name, interrupt] of Object.entries({ ...exits.LEAVE, "a modal": exits.WINDOWS["a modal"][0] })) {
+    test(`world crossing: ${name} before ${exit} cancels the lair doors`, async (t) => {
+      const f = await doors(t);
+      interrupt(f);
+      const g = await savedCrossing(t, f, exit);
+      assert.equal(stage(g), STAGE.BOULDER);
+      assert.notDeepEqual(xy(g), [2173, 4725, 1]);
+    });
+  }
+
+  test(`world crossing: relocation before ${exit} cancels pipe XP`, async (t) => {
+    const f = await pipe(t);
+    const xp = agility(f);
+    exits.LEAVE["moved away"](f);
+    const g = await savedCrossing(t, f, exit);
+    assert.deepEqual(xy(g), exits.LUMBRIDGE);
+    assert.equal(agility(g), xp);
+  });
+
+  test(`world crossing: teleport before ${exit} preserves the untied rope`, async (t) => {
+    const f = await rope(t);
+    exits.LEAVE["a teleport's cast"](f);
+    const g = await savedCrossing(t, f, exit);
+    assert.equal(count(g, ITEM.ROPE), 1);
+  });
+}
+
+async function pipe(t) {
+  const f = player(t, { stage: STAGE.BRIDGE, at: [2451, 9688, 0] });
+  await H.objectOption(f, Upper.LOC.PIPE, [2451, 9689]);
+  H.tick(f);
+  await H.continueLine(f);
+  await H.choose(f, "Yes.");
+  assert.ok(obstacle(f));
+  return f;
+}
+
+async function rope(t) {
+  const f = player(t, { stage: STAGE.BRIDGE, at: [2459, 9699, 0], items: [ITEM.ROPE] });
+  await use(f, ITEM.ROPE, Upper.LOC.ROCK_NO_ROPE, [2460, 9699]);
+  H.tick(f);
+  assert.ok(obstacle(f));
+  return f;
+}
+
 for (const [name, [open, up]] of Object.entries({ ...exits.WINDOWS, "another chat": [exits.otherBox, exits.otherUp] })) {
   for (const exit of ["shutdown", "logout"]) {
     test(`crossing: ${name} before ${exit} cancels the lair doors across a reload`, async (t) => {
@@ -113,11 +201,7 @@ for (const exit of ["normal completion", "shutdown", "logout"]) {
 
 for (const [name, leave] of Object.entries(exits.LEAVE)) {
   test(`crossing: ${name} before fast-forward saves no pipe landing or XP`, async (t) => {
-    const f = player(t, { stage: STAGE.BRIDGE, at: [2451, 9688, 0] });
-    await H.objectOption(f, Upper.LOC.PIPE, [2451, 9689]);
-    H.tick(f);
-    await H.continueLine(f);
-    await H.choose(f, "Yes.");
+    const f = await pipe(t);
     const task = obstacle(f);
     assert.ok(task);
     leave(f);
@@ -132,10 +216,7 @@ for (const [name, leave] of Object.entries(exits.LEAVE)) {
 }
 
 test("crossing: a teleport before logout leaves the untied rope in the saved pack", async (t) => {
-  const f = player(t, { stage: STAGE.BRIDGE, at: [2459, 9699, 0], items: [ITEM.ROPE] });
-  await use(f, ITEM.ROPE, Upper.LOC.ROCK_NO_ROPE, [2460, 9699]);
-  H.tick(f);
-  assert.ok(obstacle(f));
+  const f = await rope(t);
   exits.LEAVE["a teleport's cast"](f);
   const g = relog(t, f);
   assert.equal(count(g, ITEM.ROPE), 1);

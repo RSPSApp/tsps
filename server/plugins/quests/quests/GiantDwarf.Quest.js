@@ -30,8 +30,10 @@
  * pinned 06da90f982518a093f2fe1c9cfac5547fa7053d3) for the mandatory step order,
  * requirements and consortium scoring; the recorded transcript provides the words.
  *
- * Requirements enforced at the start: 12 Crafting, 16 Firemaking, 33 Magic,
- * 14 Thieving and the standard spellbook (Quest Helper's list).
+ * Wiki requirements 12 Crafting, 16 Firemaking, 33 Magic and 14 Thieving are
+ * boostable and not required to start, so none of them (nor the standard
+ * spellbook Telekinetic Grab needs) refuses the boatman's ride; each gates at
+ * the step that needs it, at the current level.
  * Item weights are cache grams, so the bookcase compares carried weight against
  * 30,000g. The current Varrock Reldo (22428) is handled explicitly. Company
  * secretaries/directors use canonical named Talk-to bindings; the shared

@@ -20,7 +20,7 @@
  * - Wiki (Large meat pouch): it doesn't empty into the inventory at Emerald Benedict, Eniola or Odovacar, but does at the
  *   bank chest near Benedict. They have no bank tiles (Bank-use item), so the line is the one for "away from a bank".
  * - Bank chests and other bankers serve on the 5 by 5 tiles around them (Bank-use item): in rsprox 4051 the pouch is refused
- *   eight tiles from the guild's bank chest (t1277) and empties next to it (t1286). Eight banks have their own
+ *   eight tiles from the guild's bank chest (t1277) and empties next to it (t1286). Nine banks have their own
  *   floor here (BANK_FLOORS), and all four levels of the Ferox Enclave serve.
  * - Destroy: "If you destroy this item, you will lose all contents stored within."
  * The fur pouches weren't captured: their lines follow the meat pouches' with "fur" (ours), and as the
@@ -52,6 +52,7 @@ const BANK_FLOORS = [
   { minX: 2334, maxX: 2339, minY: 3805, maxY: 3808, z: 0 }, // Neitiznot's
   { minX: 2834, maxX: 2841, minY: 10207, maxY: 10215, z: 0 }, // Keldagrim's, in front of its booths
   { minX: 2327, maxX: 2332, minY: 3686, maxY: 3692, z: 0 }, // Piscatoris's (its walls; the page gives no outline)
+  { minX: 3155, maxX: 3158, minY: 2833, maxY: 2837, z: 0 }, // the Ruins of Unkah's tent (the same)
   { minX: 1589, maxX: 1593, minY: 3475, maxY: 3480, z: 0 }, // the Woodcutting Guild's
   { minX: 1321, maxX: 1327, minY: 3822, maxY: 3826, z: 0 }, // Mount Karuulm's
   { minX: 1638, maxX: 1641, minY: 3942, maxY: 3946, z: 0 }, // the Wintertodt's

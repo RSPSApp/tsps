@@ -109,8 +109,9 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
     that is the eight tiles around a booth, since the page lists no tiles. Of the banks the Wiki outlines, on their own pages or
     in [List of banks](https://oldschool.runescape.wiki/w/List_of_banks), six reach further than that, and their floors are given
     apart: Shilo Village's, Neitiznot's, the Woodcutting Guild's, Mount Karuulm's and the Wintertodt's, which have no booth, and
-    Keldagrim's back row. So are the bank of Piscatoris, a building with a banker alone, and the bank room of the Legends' Guild,
-    which have no outline. A chest inside some other building, as the Hunters' Guild's, serves on its 5 by 5 tiles alone (4051).
+    Keldagrim's back row. So are the bank of Piscatoris, a building with a banker alone, the bank tent of the Ruins of Unkah and
+    the bank room of the Legends' Guild, which have no outline. A chest inside some other building, as the Hunters' Guild's,
+    serves on its 5 by 5 tiles alone (4051).
   - Not built: the additional floors of bank buildings, which the page gives bank tiles too, all but a few; the tiles next to some
     deposit boxes and poll booths; and the banks that depend on the player, which `league:near-bank` doesn't recognise, such as
     the Culinaromancer's Chest, Jatizso's banker, the banks of Corsair Cove, Ape Atoll and Burgh de Rott, and the chests a player

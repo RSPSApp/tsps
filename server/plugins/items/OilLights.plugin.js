@@ -50,10 +50,11 @@ function fuel(e){
  const l=e.object.getLocation(),rimmington=l.getX()+','+l.getY()+','+l.getZ()===RIMMINGTON_STILL_LOCATION;
  if((isRepellent||isJar)&&(e.handled||!rimmington))return;
  e.handled=true;
+ // The packet retains the clicked instance through the walk. A same-id replacement isn't that item.
+ if(p.isLeavingWorld?.())return;
+ const inv=p.getInventory(),item=e.item,slot=e.itemSlot;
+ if(inv.getItems()[slot]!==item||item?.getId()!==e.itemId)return;
  if(isRepellent||isJar){
-  if(p.isLeavingWorld?.())return;
-  const inv=p.getInventory(),item=e.item,slot=e.itemSlot;
-  if(inv.getItems()[slot]!==item||item?.getId()!==e.itemId)return;
   if(item.isPresetItem?.()===true||item.getMetaValue?.(core.Item.PRESET_META)===true||item.getMetaValue?.(core.Item.UNTRADEABLE_META)===true||item.getMetaValue?.(core.Item.UNBANKABLE_META)===true){p.sendMessage('Preset items cannot be used for this.');return;}
   if(isRepellent){
    if(p.getAttribute(OIL_ATTRIBUTE)){p.sendMessage('The still already contains something.');return;}
@@ -63,9 +64,8 @@ function fuel(e){
   item.setId(I.IMPLING_JAR);p.setAttribute(OIL_ATTRIBUTE,0);refresh(p);return;
  }
  if(e.itemId===I.SWAMP_TAR&&p.getAttribute(OIL_ATTRIBUTE)===REPELLENT_STATE){p.sendMessage('The still already contains something.');return;}
- if(e.itemId===I.SWAMP_TAR){if(hasOil(p)){p.sendMessage(rimmington?'There is already lamp oil in the still.':'There is already oil in the still.');return;}if(!p.getInventory().contains(I.SWAMP_TAR))return;p.getInventory().deleteNumber(I.SWAMP_TAR,1);p.setAttribute(OIL_ATTRIBUTE,OIL);syncOil({player:p});p.getPacketSender().sendTypedMessage(rimmington?core.ChatType.SPAM:core.ChatType.GAME,'You refine some swamp tar into lamp oil.');return;}
+ if(e.itemId===I.SWAMP_TAR){if(hasOil(p)){p.sendMessage(rimmington?'There is already lamp oil in the still.':'There is already oil in the still.');return;}inv.deleteAtSlot(slot,1);p.setAttribute(OIL_ATTRIBUTE,OIL);syncOil({player:p});p.getPacketSender().sendTypedMessage(rimmington?core.ChatType.SPAM:core.ChatType.GAME,'You refine some swamp tar into lamp oil.');return;}
  if(!hasOil(p)){p.sendMessage('You will have to make some oil in the still first.');return;}
- const item=p.getInventory().getItems().find(i=>i?.getId()===e.itemId);if(!item)return;
  item.setId(f.filled);p.setAttribute(OIL_ATTRIBUTE,0);syncOil({player:p});refresh(p);
  p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,e.itemId===I.EMPTY_OIL_LAMP?'You put some oil in the lamp.':'You put some oil in the lantern.');
 }

@@ -54,6 +54,9 @@ does not fuel it (Wiki: Lamp oil; #7871).
   still." in Rimmington (game messages), no tar used.
 - Filling: "You put some oil in the lamp." or "You put some oil in the lantern." (spam), varbit 281 becomes 0.
 
+The still uses the selected inventory slot. A replacement of the same kind during the walk
+cancels that use and preserves the oil. This is a local inventory safeguard.
+
 ## Ours
 
 - The emerald lantern fills with the other lanterns' line (not captured).

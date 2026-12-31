@@ -19,8 +19,9 @@ const path = require("path");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const QuestRuntime = require("../quests/QuestRuntime");
-const { maySetOff, tileOf } = require("./LastClick");
+const { isThere, maySetOff, tileOf } = require("./LastClick");
 const { taken } = require("./Landing");
+const { gone } = require("./ScopedTalks");
 const { holdSceneClicks } = require("../quests/QuestScenes");
 
 const GLIDER_MAP = 138;
@@ -57,9 +58,17 @@ const BY_OPTION = new Map(DESTINATIONS.map((destination) => [`Glider-to ${destin
 const PILOT_NAMES = [...new Set(DESTINATIONS.flatMap((destination) => destination.pilots))];
 
 const MAIN_MODAL = (161 << 16) | 16;
+const CHATBOX = (162 << 16) | 568;
 const BANK = 12;
 const trips = new Map();
 const pendingReleases = new Set();
+
+const BOARDING_PILOT = "Captain Klemfoodle";
+const BOARDING_VARIANT = "attempting-to-use-the-glider-with-karamjan-rum-in-inventory";
+const BOARDING_ITEM_STEP = "Cpl_fu";
+const BOARDING_MAP_STEP = "-SrJkX";
+const boardingTalks = new Map();
+const boardingMounts = new WeakSet();
 
 let TaskManager;
 let api;
@@ -113,9 +122,11 @@ function fade(player, out, scope, quick) {
 /** The map and the flight share one lifetime. A prompt can open and be answered
  * between ticks, so checking only the currently visible window is insufficient. */
 class GliderTrip extends Task {
-  constructor(player) {
+  constructor(player, pilot, origin) {
     super(1);
     this.player = player;
+    this.pilot = pilot;
+    this.origin = origin;
     this.elapsed = 0;
     this.landed = false;
     this.rememberPosition();
@@ -161,7 +172,7 @@ class GliderTrip extends Task {
     this.elapsed++;
     if (this.elapsed === 1) {
       if (!questComplete(player, DATA.requires) || !questComplete(player, to.requires, to.minimumStage)
-          || !mayLand(player, to)) return this.close();
+          || !mayLand(player, to) || needsBoardingTalk(player, this.origin)) return this.close();
       player.moveTo(to.location.clone());
       this.landed = true;
       this.rememberPosition();
@@ -218,11 +229,13 @@ class GliderTrip extends Task {
 }
 
 function leave({ player }) {
+  stopBoardingTalk(player);
   cancelPendingDialogueOpen(player);
   trips.get(player)?.close();
 }
 
 function shutdown() {
+  for (const player of boardingTalks.keys()) stopBoardingTalk(player);
   for (const trip of pendingReleases) trip.releaseBusy();
   for (const trip of [...trips.values()]) trip.close();
 }
@@ -239,9 +252,103 @@ function mayLand(player, to) {
   return api.core.TeleportHandler.destinationAllowed(player, to.location);
 }
 
-function fly(player, from, to, quick) {
+function needsBoardingTalk(player, origin) {
+  return origin?.pilots.includes(BOARDING_PILOT)
+    && player.getInventory().getAmount(api.core.ItemIdentifiers.KARAMJAN_RUM) > 0;
+}
+
+function stopBoardingTalk(player) {
+  const talk = boardingTalks.get(player);
+  if (!talk) return;
+  boardingTalks.delete(player);
+  player.getPacketSender().closeChatboxFor(talk.owner, talk.mount);
+  talk.cancel();
+}
+
+function pinBoardingLine(player, talk) {
+  const sender = player.getPacketSender();
+  if (sender.getChatboxOwner() !== talk.owner || player.getDialogueManager().getOwner() !== talk.owner) {
+    boardingTalks.delete(player);
+    return;
+  }
+  talk.mount = sender.getSubInterfaceAt(CHATBOX);
+  if (!talk.mount) return stopBoardingTalk(player);
+  boardingMounts.add(talk.mount);
+  talk.opens = sender.getInterruptibleInterfaceOpens();
+}
+
+function currentBoardingTalk(player, talk) {
+  const sender = player.getPacketSender();
+  const queue = player.getMovementQueue();
+  return !gone(player) && !player.isLeavingWorld() && !api.core.Server.isShuttingDown()
+    && !queue.isMovementBlocked() && queue.getBlockMovementGeneration() === talk.hold
+    && player.getTeleportSerial() === talk.serial && player.getForceMovementGeneration() === talk.force
+    && isThere(player, { from: talk.from }) && isThere(player, { npc: talk.pilot })
+    && player.getInterfaceId() < 0 && !sender.hasInputPrompt() && sender.getInterruptibleInterfaceOpens() === talk.opens
+    && sender.getChatboxOwner() === talk.owner && player.getDialogueManager().getOwner() === talk.owner
+    && sender.getSubInterfaceAt(CHATBOX) === talk.mount;
+}
+
+function startBoardingTalk(player, pilot) {
+  if (!pilot || !isThere(player, { npc: pilot }) || gone(player) || player.isLeavingWorld()
+      || api.core.Server.isShuttingDown() || player.getMovementQueue().isMovementBlocked()) return;
+  leave({ player });
+  const definition = pilot.getCurrentDefinition(player);
+  const request = {
+    player, npc: pilot, npcId: definition.getId(),
+    variant: { page: BOARDING_PILOT, variant: BOARDING_VARIANT }, exact: true, whileTalking: true,
+  };
+  api.emitCustomEvent("npc-dialogue:start", request);
+  const owner = player.getPacketSender().getChatboxOwner();
+  if (!request.handled || !owner) return;
+  const talk = {
+    pilot, owner, cancel: request.cancel, from: tileOf(player), serial: player.getTeleportSerial(),
+    force: player.getForceMovementGeneration(), hold: player.getMovementQueue().getBlockMovementGeneration(),
+    processed: false,
+  };
+  boardingTalks.set(player, talk);
+  pinBoardingLine(player, talk);
+  TaskManager.submit(new class extends Task {
+    constructor() { super(1); }
+    execute() {
+      if (boardingTalks.get(player) === talk && !currentBoardingTalk(player, talk)) stopBoardingTalk(player);
+      if (boardingTalks.get(player) !== talk) this.stop();
+    }
+  }());
+}
+
+function continueBoardingTalk(event) {
+  const { player, clickedMount } = event;
+  const sender = player.getPacketSender();
+  if (boardingMounts.has(clickedMount) && clickedMount !== sender.getSubInterfaceAt(CHATBOX)) {
+    event.handled = true;
+    return;
+  }
+  const talk = boardingTalks.get(player);
+  if (!talk || sender.getChatboxOwner() !== talk.owner || sender.getChatboxGroupId() !== event.groupId) return;
+  event.handled = true;
+  if (!currentBoardingTalk(player, talk)) return stopBoardingTalk(player);
+  if (clickedMount !== undefined && clickedMount !== talk.mount) return;
+  player.getDialogueManager().handleResume(event.buttonId, event.slot ?? event.action);
+  pinBoardingLine(player, talk);
+}
+
+function boardingAction(event) {
+  if (event.stepId !== BOARDING_ITEM_STEP || event.definition?.getName() !== BOARDING_PILOT) return;
+  event.handled = true;
+  const { player } = event;
+  const talk = boardingTalks.get(player);
+  if (!talk || talk.pilot !== event.npc || !currentBoardingTalk(player, talk) || talk.processed) return;
+  talk.processed = true;
+  const inventory = player.getInventory();
+  const id = api.core.ItemIdentifiers.KARAMJAN_RUM;
+  if (inventory.getAmount(id) > 0) inventory.deleteNumber(id, 1);
+}
+
+function fly(player, from, to, quick, pilot) {
   if (player.getAttribute(FLYING_ATTRIBUTE)) return;
   if (taken(player) || player.getForceMovement() || !mayLand(player, to)) return;
+  if (needsBoardingTalk(player, from)) return startBoardingTalk(player, pilot);
   if (quick) leave({ player });
   player.setAttribute(FLYING_ATTRIBUTE, true);
   player.setAttribute(ORIGIN_ATTRIBUTE, null);
@@ -250,7 +357,7 @@ function fly(player, from, to, quick) {
   const sender = player.getPacketSender();
   const journey = (from.index << 14) | to.index;
   sender.sendConfig(PILOT_JOURNEY_VARP, journey);
-  const trip = quick ? new GliderTrip(player) : trips.get(player);
+  const trip = quick ? new GliderTrip(player, pilot, from) : trips.get(player);
   trip.to = to;
   trip.journey = journey;
   trip.hold = player.getMovementQueue().getBlockMovementGeneration();
@@ -258,15 +365,19 @@ function fly(player, from, to, quick) {
   trip.overlay = fade(player, true, trip.hud, quick);
 }
 
-function openMap(event) {
+function openMap(event, completedBoarding = false) {
   const { player, npc, definition } = event;
   const origin = originOf(npc, definition.getName());
   if (!origin) return false;
   if (claimedByContent(player, npc)) return true;
   if (!mayFly(player) || player.getAttribute(FLYING_ATTRIBUTE)) return true;
+  if (!completedBoarding && needsBoardingTalk(player, origin)) {
+    startBoardingTalk(player, npc);
+    return true;
+  }
   leave({ player });
   player.setAttribute(ORIGIN_ATTRIBUTE, origin.index);
-  new GliderTrip(player);
+  new GliderTrip(player, npc, origin);
   return true;
 }
 
@@ -289,6 +400,9 @@ function openMapFromDialogue(event) {
   const { player, npc, definition } = event;
   if (!npc || !definition) return;
   event.handled = true;
+  const boarding = boardingTalks.get(player);
+  const completedBoarding = event.stepId === BOARDING_MAP_STEP;
+  if (completedBoarding && (!boarding?.processed || boarding.pilot !== npc || !currentBoardingTalk(player, boarding))) return;
   const queue = player.getMovementQueue?.();
   const token = {
     tile: tileOf(player),
@@ -308,7 +422,7 @@ function openMapFromDialogue(event) {
     const dest = now?.getDestination?.() ?? null;
     if (dest && !dest.equals?.(token.tile)) return;
     if (!dest && token.destination && !token.destination.equals?.(token.tile)) return;
-    openMap({ player, npc, definition });
+    openMap({ player, npc, definition }, completedBoarding);
   }));
 }
 
@@ -318,7 +432,7 @@ function quickGlide(event) {
   const to = BY_OPTION.get(definition.getActions()?.[event.clickType - 1]);
   if (!origin || !to) return false;
   if (!mayFly(player) || to.index === origin.index || !questComplete(player, to.requires, to.minimumStage)) return true;
-  fly(player, origin, to, true);
+  fly(player, origin, to, true, npc);
   return true;
 }
 
@@ -337,7 +451,7 @@ function chooseDestination(event) {
     trip.close();
     return;
   }
-  fly(player, origin, to, false);
+  fly(player, origin, to, false, trip.pilot);
 }
 
 /** Closing the map without flying. */
@@ -374,7 +488,9 @@ module.exports = {
     api.persistAttribute(PREVIOUS_ATTRIBUTE);
     api.persistAttribute(MULTINPC_ATTRIBUTE);
     for (const name of PILOT_NAMES) api.onNpcInteraction(name, PILOT_ACTIONS);
+    api.onInterfaceActionClick(continueBoardingTalk);
     api.onInterfaceActionClick(chooseDestination);
+    api.onCustomEvent("npc-dialogue:action", boardingAction);
     api.onCustomEvent("npc-dialogue:action", openMapFromDialogue);
     const cancelOnInteraction = (event) => { if (event.player) cancelPendingDialogueOpen(event.player); };
     // The client's own close (IF_CLOSE), as opposed to the dialogue's branch-end close.

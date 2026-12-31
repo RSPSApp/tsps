@@ -261,7 +261,7 @@ A login's game window is sent after the login's own code, and again as the playe
 
 *Ours:* a member who logs out before a boss is started and returns during the fight is a fighter from then on, so the boss goes for them as for anyone else, and the party is not wiped while they stand. The boss keeps the hitpoints it started with, and the unique's chance the party size. Ocellus is the exception from his third phase on, also for a member who follows late through the door: the way into his arena is gone with the floor, so they could not reach him. They wait at the entrance, where neither side can hurt the other, do not keep the party from a wipe and lose nothing in it, and stand beside him with the others once he falls. A fighter who is still on the way in as the floor goes is put on the edge of his first quadrant.
 
-**Records.** These are counted, as the boards show them: attempts on arrival, deaths, wipes and failures on a wipe, failures on abandoning, each boss's attempts, completions, deaths and best time per party size, and the overall completions and times. The Wiki's death-fee discount for the first five clears is not done.
+**Records.** These are counted, as the boards show them: attempts on arrival, deaths, wipes and failures on a wipe, failures on abandoning (a raid is one failure at most: who gives up as the party is being wiped has counted theirs), each boss's attempts, completions, deaths and best time per party size, and the overall completions and times. The Wiki's death-fee discount for the first five clears is not done.
 
 **Party scaling.** One player counts as two (Wiki). The hitpoints are the Wiki's after the updates of 11 and 18 November 2026:
 

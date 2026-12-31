@@ -11,6 +11,8 @@ import { ClientState } from "../game/ClientState";
 import { ClickMode, InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { processWidgetClickInput } from "../game/widgets/input/widgetClickInput";
+import { clickScene } from "./clickScene";
+import { runHiddenPickupAction } from "../game/widgets/input/widgetReleaseInput";
 import { createPrimaryWidgetActionResolver } from "../game/widgets/input/widgetPrimaryAction";
 import { minMenuSnapshot } from "../rs/cs2/minimenu";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
@@ -32,8 +34,11 @@ const item = { uid: SLOT, parentUid: BACKPACK, groupId: 149, fileId: -1, childIn
     actions: [null, null, "Wield", null, null, null, "Drop", null, null, "Examine"], targetVerb: "Use", eventHandlers: { onOp: {} } };
 const orb = { uid: ORB, groupId: 160, fileId: 20, childIndex: -1, itemId: -1, name: "Run", x: 0, y: 0, width: 20, height: 20, actions: ["Toggle Run"], eventHandlers: { onOp: {} } };
 const widgets = new Map<number, any>([[BACKPACK, { uid: BACKPACK, parentUid: -1, groupId: 149, fileId: 0 }], [SLOT, item], [ORB, orb]]);
+/** Every op is sent; only a dialogue's Continue is a pause button. */
+const flagsOf = (w: any) => w?.buttonType === 6 ? 1 : ~1;
 const manager: any = {
-    getWidgetFlags: () => ~1, getWidgetOpMask: () => -1, getWidgetByUid: (uid: number) => widgets.get(uid),
+    canSendResumePauseButton: () => true,
+    getWidgetFlags: flagsOf, getWidgetOpMask: () => -1, getWidgetByUid: (uid: number) => widgets.get(uid),
     getDynamicChildrenByParent: (parent: any) => parent?.uid === BACKPACK ? [null, null, null, item] : [], invalidateWidgetRender() {}, invalidateAll() {},
 };
 const widgetActions: any[] = [];
@@ -285,23 +290,29 @@ test("an opened interface menu posts each entry once, and a list built to draw p
 const primary = createPrimaryWidgetActionResolver(
     { getSpellSelection: () => ({ getWidgetTargetMask: () => 0 }), getLeftClickOpensMenu: () => false } as any, {} as any, manager, {} as any);
 
-/** A real left click on the orb. Returns the op handlers that ran. */
-function clickOrb(): string[] {
+/** A real left click on a component. Returns the op handlers that ran. */
+function clickWidget(widget: any, more: { deps?: object; targetMask?: number } = {}): string[] {
     const handlers: string[] = [];
     const deps: any = {
         getCs2Vm: () => ({ invokeEventHandler: (_: any, name: string) => { handlers.push(name); return true; } }),
-        getSpellSelection: () => ({ getWidgetTargetMask: () => 0 }), handleTradeWidgetAction: () => false, buildWidgetActionPayload: () => null,
-        executeScriptListener() {}, getTransmitCycles: () => ({ cycleCntr: 0 }), getLeftClickOpensMenu: () => false,
+        getSpellSelection: () => ({
+            getWidgetTargetMask: () => more.targetMask ?? 0, clearSelectedSpell: () => { handlers.push("deselected"); ClientState.isSpellSelected = false; },
+            resolveSpellSelectionFromWidget: (_: any, widgetId: number, childIndex: number, itemId: number) => ({ widgetId, childIndex, itemId }),
+            setSelectedSpell: () => handlers.push("selected"),
+        }),
+        handleTradeWidgetAction: () => false, buildWidgetActionPayload: () => null,
+        executeScriptListener() {}, getTransmitCycles: () => ({ cycleCntr: 0 }), getLeftClickOpensMenu: () => false, ...more.deps,
     };
     const input = new InputManager();
     input.clickMode3 = ClickMode.LEFT;
     input.saveClickX = input.saveClickY = 5;
     const interaction: any = { clickedWidget: null, clickedWidgetParent: null, clickedWidgetHandled: false,
         resolveClickedWidgetParent: () => null, handleTradeRequestChatClick: () => false, isWidgetDraggable: () => false };
-    processWidgetClickInput(deps, { cachedHoverHits: null } as any, { input, collectFromAllRoots: () => [orb], getWidgetFlags: () => ~1 } as any,
+    processWidgetClickInput(deps, { cachedHoverHits: null } as any, { input, collectFromAllRoots: () => [widget], getWidgetFlags: flagsOf } as any,
         manager, interaction, primary, true);
     return handlers;
 }
+const clickOrb = () => clickWidget(orb);
 
 test("a left click on an interface button posts MenuOptionClicked before its scripts run", () => {
     const clicks: unknown[] = [];
@@ -318,6 +329,210 @@ test("a left click on an interface button posts MenuOptionClicked before its scr
         assert.deepEqual(clickOrb(), []);
         assert.equal(clicks.length, 1);
     });
+});
+
+const removeOps = (...names: string[]) => () => {
+    const menu = source.getMenu();
+    menu.setMenuEntries(menu.getMenuEntries().filter((entry) => !names.includes(entry.getOption())));
+};
+
+test("an op a plugin removes is not the left click, and the press script still runs", () => {
+    const button = { ...orb, eventHandlers: { onOp: {}, onClick: {} } };
+    withPlugin({ onPostMenuSort: removeOps("Toggle Run") }, () => assert.deepEqual(clickWidget(button), ["onClick"]));
+    withPlugin({ onPostMenuSort: removeOps("Toggle Run", "Cancel") }, () => assert.deepEqual(clickWidget(button), ["onClick"], "an empty menu"));
+    assert.deepEqual(clickWidget(button), ["onClick", "onOp"], "the same button without the plugin");
+    withPlugin({ onPostMenuSort: removeOps("Wield") }, () => assert.equal(primary(item).option, "Use", "the next one is"));
+    withPlugin({ onPostMenuSort: removeOps("Wield", "Use", "Drop") }, () => {
+        const action = primary(item);
+        assert.deepEqual([action.option, action.opIndex, action.removed], ["Examine", 10, undefined]);
+    });
+    // Its own menu has only Cancel: its script is the click.
+    withPlugin({ onPostMenuSort: () => {} }, () => assert.deepEqual(clickWidget({ ...orb, actions: [] }), ["onOp"]));
+});
+
+test("every kind of left click on an interface posts one MenuOptionClicked, which can stop it", () => {
+    const clicks: unknown[] = [];
+    let consume = false;
+    const spell = { uid: (218 << 16) | 47, groupId: 218, fileId: 47, childIndex: -1, itemId: -1, name: "Curse", spriteId: 1, x: 0, y: 0, width: 20, height: 20,
+        targetVerb: "Cast", flags: 0, eventHandlers: { onOp: {} } };
+    const click = (run: () => string[]) => [run(), clicks.splice(0)];
+    withPlugin({
+        onMenuOptionClicked(event: MenuOptionClicked) {
+            clicks.push([event.getMenuOption(), event.getMenuAction()]);
+            if (consume) event.consume();
+        },
+    }, () => {
+        const target = () => { ClientState.isSpellSelected = false; return clickWidget(spell, { targetMask: 2 }); };
+        assert.deepEqual(click(target), [["selected"], [["Cast", MenuAction.WIDGET_TARGET]]], "a spell that needs a target");
+        ClientState.isSpellSelected = false;
+        assert.deepEqual(click(() => clickWidget(spell)), [[], [["Cast", MenuAction.WIDGET_TARGET]]], "a spell that needs none, such as a teleport");
+        const elsewhere = () => { ClientState.isSpellSelected = true; ClientState.selectedSpellTargetMask = 2; return clickWidget(orb); };
+        assert.deepEqual(click(elsewhere), [["deselected"], [["Cancel", MenuAction.CANCEL]]], "a component the selected spell can't target");
+        consume = true;
+        assert.deepEqual(click(target), [[], [["Cast", MenuAction.WIDGET_TARGET]]]);
+        assert.deepEqual(click(elsewhere), [[], [["Cancel", MenuAction.CANCEL]]]);
+        assert.equal(ClientState.isSpellSelected, true);
+        ClientState.isSpellSelected = false;
+
+        // The dialogue's Continue: the server hears of it unless a plugin stops it.
+        const pause = { uid: (231 << 16) | 5, groupId: 231, fileId: 5, childIndex: -1, itemId: -1, text: "Click here to continue", buttonType: 6, x: 0, y: 0, width: 20, height: 20 };
+        const continued = () => { manager.meslayerContinueWidget = null; clickWidget(pause); return manager.meslayerContinueWidget ? ["continued"] : []; };
+        assert.deepEqual(click(continued), [[], [["Continue", MenuAction.WIDGET_CONTINUE]]]);
+        consume = false;
+        assert.deepEqual(click(continued), [["continued"], [["Continue", MenuAction.WIDGET_CONTINUE]]]);
+
+        // One that goes on to the client's own dispatch, and one saved at a press whose component is gone.
+        const { entry } = primary(item);
+        const act = () => client.handleWidgetAction({ widget: item, slot: 3, itemId: 1205, opIndex: 3, option: "Wield", target: "" });
+        assert.deepEqual(click(() => (clickMenuEntry(entry, act), [])), [[], [["Wield", MenuAction.CC_OP]]]);
+        const held: any = { clickedWidget: item, pickupAction: { widget: item, action: primary(item) }, isDraggingWidget: false, isWidgetInteractionStale: () => true, clearWidgetInteractionState() {} };
+        // Some components act on their own here, without the dispatch.
+        consume = true;
+        const acted: string[] = [];
+        const own: any = { handleWidgetAction: () => acted.push("acted") };
+        assert.deepEqual(click(() => (runHiddenPickupAction(own, {} as any, manager, held), acted)), [[], [["Wield", MenuAction.CC_OP]]]);
+    });
+});
+
+test("a plugin can put another op of a spell on top", () => {
+    const spell = { uid: (218 << 16) | 40, groupId: 218, fileId: 40, childIndex: -1, itemId: -1, name: "High Level Alchemy", x: 0, y: 0, width: 20, height: 20,
+        actions: [null, null, null, null, null, "Warnings"], targetVerb: "Cast", eventHandlers: { onOp: {} } };
+    widgets.set(spell.uid, spell);
+    widgetActions.length = 0;
+    const warningsOnTop = (change: (entry: MenuEntry) => void, expected: string[]) => withPlugin({
+        onPostMenuSort() {
+            const menu = source.getMenu();
+            const warnings = menu.getMenuEntries().find((e) => e.getOption() === "Warnings")!;
+            menu.setMenuEntries([...menu.getMenuEntries().filter((e) => e !== warnings), warnings]);
+            change(warnings);
+        },
+    }, () => {
+        const opened: string[] = [];
+        const handlers = clickWidget(spell, { targetMask: 2, deps: { openWidgetMenuAt: () => opened.push("menu opened") } });
+        assert.deepEqual([...handlers, ...opened], expected);
+    });
+    warningsOnTop(() => {}, ["menu opened"]);
+    warningsOnTop((entry) => entry.setType(MenuAction.CC_OP), []);
+    assert.deepEqual(widgetActions.splice(0).at(-1)?.opIndex, 6);
+    assert.deepEqual(clickWidget(spell, { targetMask: 2 }), ["selected"]);
+    ClientState.isSpellSelected = false;
+});
+
+/** A left click on the ground through the real interaction pass. Returns what the client did, in order. */
+function clickGround(): string[] {
+    const did: string[] = [];
+    const listener = (action: MenuActionData) => { did.push(action.option); return true; };
+    menuClickListeners.add(listener);
+    try {
+        clickScene("left", { tileX: 3190, tileY: 9834, plane: 0 }, {
+            hasCloseOnOutsideClickModal: () => true, closeModalInterface: () => did.push("modal closed"),
+            clearSelectedSpell: () => { did.push("deselected"); ClientState.isSpellSelected = false; },
+        });
+    } finally {
+        menuClickListeners.delete(listener);
+    }
+    return did;
+}
+
+test("consuming a click on the ground also keeps the open interface and the selected spell", () => {
+    assert.deepEqual(clickGround(), ["modal closed", "Walk here"]);
+    const seen: string[] = [];
+    let consume = false;
+    withPlugin({ onMenuOptionClicked: (event: MenuOptionClicked) => { seen.push(event.getMenuOption()); if (consume) event.consume(); } }, () => {
+        assert.deepEqual(clickGround(), ["modal closed", "Walk here"]);
+        consume = true;
+        assert.deepEqual(clickGround(), []);
+        ClientState.isSpellSelected = true;
+        assert.deepEqual(clickGround(), []);
+        assert.equal(ClientState.isSpellSelected, true);
+        consume = false;
+        assert.deepEqual(clickGround(), ["modal closed", "deselected", "Cancel"]);
+    });
+    assert.deepEqual(seen, ["Walk here", "Walk here", "Cancel", "Cancel"], "one event for each click");
+});
+
+test("a world menu a plugin emptied has nothing to click", () => {
+    withPlugin({ onPostMenuSort: () => void source.getMenu().setMenuEntries([]) }, () => assert.deepEqual(clickGround(), []));
+    withPlugin({ onPostMenuSort: removeOps("Walk here") }, () => assert.ok(!clickGround().includes("Walk here")));
+    withPlugin({ onMenuEntryAdded: (event: MenuEntryAdded) => void (event.getOption() === "Cancel" && event.getMenuEntry().setOption("Close menu")) },
+        () => assert.deepEqual(clickGround(), ["modal closed", "Walk here"]));
+});
+
+test("a changed world row runs only its new action", () => {
+    ran.length = 0;
+    const seen: MenuActionData[] = [];
+    const listener = (action: MenuActionData) => { seen.push({ ...action }); return false; };
+    menuClickListeners.add(listener);
+    const flags: unknown[] = [];
+    const rows = (type: MenuAction, param1 = 0) => withPlugin({
+        onPostMenuSort: () => void source.getMenu().getMenuEntries().at(-1)!.setType(type).setParam0(3).setParam1(param1),
+    }, () => {
+        const state = new MenuState();
+        const list = worldEntriesToSimple(world().map((row) => ({ ...row, onClick: (_: any, __: any, ctx: any) => { ran.push(row.option); flags.push(ctx?.retargeted); } })) as any, { menuState: state });
+        state.invoke(list[0].menuStateIndex!);
+    });
+    rows(MenuAction.EXAMINE_ITEM);
+    assert.deepEqual([ran, seen.at(-1)?.opcode], [[], MenuAction.EXAMINE_ITEM]);
+    rows(MenuAction.NPC_SECOND_OPTION);
+    assert.deepEqual([ran.splice(0), flags], [["Talk-to"], [true]], "its click cross and highlight, which it is told is all");
+    widgetActions.length = 0;
+    rows(MenuAction.CC_OP, BACKPACK);
+    assert.deepEqual([ran, widgetActions.map((event) => [event.widget, event.slot])], [[], [[item, 3]]], "a component's op");
+    menuClickListeners.delete(listener);
+});
+
+test("a deprioritized entry on top is the left click, and RuneLite's low-priority ones open the menu", () => {
+    const top = (change: (entry: MenuEntry) => void) => withPlugin({
+        onPostMenuSort() {
+            const menu = source.getMenu();
+            const examine = menu.getMenuEntries().find((e) => e.getOption() === "Examine")!;
+            menu.setMenuEntries([...menu.getMenuEntries().filter((e) => e !== examine), examine]);
+            change(examine);
+        },
+    }, () => worldEntriesToSimple(world()));
+    const rows = top((entry) => entry.setDeprioritized(true));
+    assert.equal(chooseDefaultMenuEntry(rows)?.option, "Examine");
+    assert.equal((rows[0].menuEntry as unknown as MenuEntry).isDeprioritized(), true);
+    for (const type of [MenuAction.RUNELITE_OVERLAY, MenuAction.RUNELITE_OVERLAY_CONFIG, MenuAction.RUNELITE_INFOBOX, MenuAction.RUNELITE_LOW_PRIORITY]) {
+        assert.equal(shouldLeftClickOpenMenu(top((entry) => entry.setType(type)), false), true);
+    }
+    assert.equal(shouldLeftClickOpenMenu(top((entry) => entry.setType(MenuAction.RUNELITE)), false), false);
+});
+
+test("renaming Cancel or Walk here doesn't change what a left click does", () => {
+    const rows = withPlugin({ onMenuEntryAdded: (event: MenuEntryAdded) => void event.getMenuEntry().setOption(`My ${event.getOption()}`) },
+        () => worldEntriesToSimple(world().slice(0, 2)));
+    assert.deepEqual(options(rows), ["My Walk here", "My Cancel"]);
+    assert.equal(chooseDefaultMenuEntry(rows)?.option, "My Walk here");
+    withPlugin({ onMenuEntryAdded: (event: MenuEntryAdded) => void (event.getOption() === "Cancel" && event.getMenuEntry().setOption("Close")) },
+        () => assert.equal(primary({ ...orb, actions: [] }).option, "Ok", "as with no plugin"));
+    const renamed = [{ option: "Bank", deprioritized: true }, { option: "Go here", gameOption: "Walk here" }];
+    assert.equal(chooseDefaultMenuEntry(renamed)?.option, "Go here");
+});
+
+test("a plugin's entry with only a target stays", () => {
+    const rows = withPlugin({
+        onMenuEntryAdded: (event: MenuEntryAdded) => void (event.getOption() === "Talk-to" && source.getMenu().createMenuEntry(-1).setTarget("Just a target")),
+    }, () => worldEntriesToSimple(world()));
+    assert.ok(rows.some((row) => row.target === "Just a target"));
+});
+
+test("a sub-op's row says which op it is, and a changed one runs", () => {
+    const parent = { ...item, subOptions: undefined };
+    const rows = withPlugin({ onMenuOpened: () => {} }, () => widgetEntriesToSimple([{ option: "Rub", target: "Ring", opIndex: 4, subOptions: ["Edgeville", "Karamja"] }] as any,
+        { ui: {}, chosenWidget: parent, scheduleRender() {} }));
+    const sub = rows[0].subEntries![1];
+    assert.deepEqual([sub.opcode, sub.identifier, sub.param0, sub.param1, sub.itemId], [rows[0].opcode, (2 << 16) | 4, 3, SLOT, 1205]);
+    widgetActions.length = 0;
+    const log: unknown[] = [];
+    withPlugin({
+        onMenuOptionClicked(event: MenuOptionClicked) {
+            log.push([event.getMenuOption(), event.getId(), event.getItemId()]);
+            event.getMenuEntry().setType(MenuAction.CC_OP).setIdentifier((1 << 16) | 4);
+        },
+    }, () => clickMenuEntry(sub, () => assert.fail("the old sub-op must not run")));
+    assert.deepEqual(log, [["Karamja", (2 << 16) | 4, 1205]]);
+    assert.deepEqual(widgetActions.map((event) => [event.opIndex, event.opSubIndex]), [[4, 1]]);
 });
 
 test("a renamed op still does what it did, and a changed one does the new op", () => {

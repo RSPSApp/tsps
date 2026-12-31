@@ -5,7 +5,7 @@ import type { OsrsClient } from "../../game/OsrsClient";
 import { resolveWidgetIdentifiers } from "../../game/widgets/widgetActionPayload";
 import { getHoverTarget } from "../../rs/cs2/minimenu";
 import { menuAction } from "../../ui/menu/MenuAction";
-import { getShiftClickActionIndex, type SimpleMenuEntry } from "../../ui/menu/MenuEngine";
+import { getShiftClickActionIndex, type SimpleMenuEntry, withSubOp } from "../../ui/menu/MenuEngine";
 import { type MenuActionData, type MenuEventHooks, withPostedClick } from "../../ui/menu/menuEvents";
 import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
 import { deriveMenuEntriesForWidget, isSelectionActive } from "../../widgets/menu/utils";
@@ -146,7 +146,8 @@ export class MenuEventSource implements MenuEventHooks {
             action.target = entry.row.gameTarget ?? action.target;
             return false;
         }
-        if (action.direct) {
+        if (action.direct || entry.isWidgetType()) {
+            action.before?.();
             withPostedClick(() => this.perform(entry, action));
             return true;
         }
@@ -158,6 +159,7 @@ export class MenuEventSource implements MenuEventHooks {
         action.param0 = entry.row.param0 ?? action.param0;
         action.param1 = entry.row.param1 ?? action.param1;
         action.identifier = entry.getIdentifier();
+        action.retargeted = true;
         return false;
     }
 
@@ -166,7 +168,7 @@ export class MenuEventSource implements MenuEventHooks {
         const type = entry.getType();
         if (type === MenuAction.CANCEL) return;
         const [param0, param1, identifier, itemId] = [entry.getParam0(), entry.getParam1(), entry.getIdentifier(), entry.getItemId()];
-        if (!entry.isWidgetType()) {
+        if (!entry.isWidgetType() || type === MenuAction.WIDGET_CONTINUE) {
             menuAction(param0, param1, entry.opcode(), identifier, itemId, entry.getOption(), entry.getTarget(), action.screenX, action.screenY);
             return;
         }
@@ -174,7 +176,7 @@ export class MenuEventSource implements MenuEventHooks {
         if (!widget) return;
         this.client.handleWidgetAction({
             widget, option: entry.getOption(), target: entry.getTarget(), source: "menu", slot: param0, itemId,
-            opIndex: type === MenuAction.WIDGET_TARGET ? 0 : identifier,
+            opIndex: type === MenuAction.WIDGET_TARGET ? 0 : identifier & 0xffff, opSubIndex: identifier >>> 16 || undefined,
         });
     }
 
@@ -219,7 +221,8 @@ export class MenuEventSource implements MenuEventHooks {
         else if (context && context.surface !== "world") {
             // Op 0 is "Use" or a spell's own op, or with one selected, using it on this element.
             if (own.opIndex === 0) own.opcode ??= isSelectionActive() ? MenuAction.WIDGET_TARGET_ON_WIDGET : MenuAction.WIDGET_TARGET;
-            own.identifier ??= own.opIndex ?? (own.opcode === MenuAction.WIDGET_TARGET ? 0 : 1);
+            if (row.option === "Continue" && own.opIndex === undefined) Object.assign(own, { opcode: MenuAction.WIDGET_CONTINUE, identifier: 0 });
+            own.identifier ??= withSubOp(own.opIndex ?? (own.opcode === MenuAction.WIDGET_TARGET ? 0 : 1), own.opSubIndex);
             own.param0 ??= context.childIndex ?? -1;
             // An item slot is a child with an id of its own; the game names its component and the child's index.
             own.param1 = this.componentOf(own.param1 ?? context.widgetId ?? -1);
@@ -255,5 +258,7 @@ function pinTop(rows: SimpleMenuEntry[], from: SimpleMenuEntry[]): SimpleMenuEnt
         (top.gameTarget ?? top.target) === (from[0]?.gameTarget ?? from[0]?.target) && top.opcode === from[0]?.opcode;
     if (isSame && !(top.menuEntry as MenuEntryImpl).created) return rows;
     for (const row of rows) row.swapPinned = row === top ? true : undefined;
+    // Its MenuEntry still says it is low priority, by its opcode.
+    top.deprioritized = undefined;
     return rows;
 }

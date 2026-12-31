@@ -137,10 +137,23 @@ module.exports = function createScenes(api) {
     setBusy(scene, false);
   }
 
+  /** Whoever leaves the world on a way they have set out on is saved at its end, unless something else has them. */
+  function arrive(scene) {
+    const { player, destination } = scene;
+    if (!destination || taken(player) || player.getForceMovement() || player.getTeleportSerial() !== scene.serial
+      || player.getTeleportStarts() !== scene.starts || player.getMovementQueue().getBlockMovementGeneration() !== scene.generation) return;
+    place(scene, destination);
+  }
+
+  function arriveAll() {
+    for (const scene of scenes.values()) arrive(scene);
+  }
+
   /** Lets the player go with nothing of the scene left up. */
   function end(scene) {
     if (!current(scene)) return;
     const { player } = scene;
+    if (player.isLeavingWorld() || Server.isShuttingDown()) arrive(scene);
     scenes.delete(player);
     TaskManager.cancelTasks(scene);
     scene.onEnd?.();
@@ -185,6 +198,7 @@ module.exports = function createScenes(api) {
 
   /** Moves the player as part of the scene. */
   function place(scene, tile) {
+    scene.destination = null;
     scene.player.moveTo(tile.clone());
     scene.serial = scene.player.getTeleportSerial();
   }
@@ -340,6 +354,7 @@ module.exports = function createScenes(api) {
     if (!scene) return false;
     fade(scene, true);
     later(scene, 1, () => setBusy(scene, true));
+    scene.destination = tile;
     later(scene, RETURN.MOVE, () => place(scene, tile));
     later(scene, RETURN.FADE_IN, () => fade(scene, false));
     later(scene, RETURN.RELEASE, () => release(scene));
@@ -393,6 +408,7 @@ module.exports = function createScenes(api) {
   function register() {
     holdSceneClicks(api, inScene, cancel);
     api.onPlayerLogout(logout);
+    api.onServerShutdown(arriveAll);
   }
 
   return { lighting, ride, interrupted, inScene, climbForBook, fillMachine, spin, pause, repair, returnTo, showStatue, skipMeeting, register };

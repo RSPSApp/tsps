@@ -349,3 +349,40 @@ for (const place of ["ground", "bank", "carried", "lost"]) {
       [Number(place === "ground"), Number(place === "bank"), Number(place === "carried" || place === "lost")]);
   });
 }
+
+for (const wait of [0, 1]) test(`a logout or a stop ${wait} ticks into the way back saves the player in Keldagrim`, async (t) => {
+  const back = async () => {
+    const f = actor(t, SCENES.repair.setup);
+    await SCENES.repair.start(f);
+    await h.until(f, "Here you go");
+    await go(f, "Return to Keldagrim immediately.");
+    h.ticks(f, wait);
+    assert.deepEqual(h.xy(f.player.getLocation()), BY.thurgo);
+    return f;
+  };
+  const saved = await h.logoutAndReload(t, await back());
+  assert.deepEqual(h.xy(saved.player.getLocation()), [2906, 10202, 0]);
+
+  const f = await back();
+  h.PM.emitServerShutdown({});
+  assert.deepEqual(h.xy(f.player.getLocation()), [2906, 10202, 0]);
+  h.ticks(f, 10); // called off
+  assert.deepEqual([h.xy(f.player.getLocation()), held(f), fadeUp(f)], [[2906, 10202, 0], false, false]);
+});
+
+test("a stop called from a tick of the way back saves the player in Keldagrim", async (t) => {
+  const { Server } = require("../dist/Server");
+  t.mock.method(process, "exit", () => {});
+  for (const method of ["error", "info"]) t.mock.method(console, method, () => {});
+  const f = actor(t, SCENES.repair.setup);
+  await SCENES.repair.start(f);
+  await h.until(f, "Here you go");
+  await go(f, "Return to Keldagrim immediately.");
+  let saved = null;
+  const stop = Server.gracefulShutdown("test", "exit", { afterPersist() { saved = h.xy(f.player.getLocation()); throw new Error("called off"); } });
+  h.tick(f); // the tick it was called from is finished first
+  await stop;
+  assert.deepEqual(saved, [2906, 10202, 0]);
+  h.ticks(f, 10);
+  assert.deepEqual([h.xy(f.player.getLocation()), held(f), fadeUp(f)], [[2906, 10202, 0], false, false]);
+});

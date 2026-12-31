@@ -2217,12 +2217,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return;
     }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    // The spell on the right boot is handleTelekineticGrab's.
+    if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
     if (scenes.interrupted(player)) {
       event.handled = true;
       return;
     }
-    // The spell on the right boot is handleTelekineticGrab's.
-    if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;
     if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) {
@@ -2334,12 +2334,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
    */
   function handleTelekineticGrab(event) {
     const { player, itemId } = event;
-    if (!player || itemId !== RIGHT_BOOT_ITEM || scenes.interrupted(player)) return;
+    if (!player || itemId !== RIGHT_BOOT_ITEM) return;
     const reject = (variant, message) => {
       if (hasItem(player, RIGHT_BOOT_ITEM)) player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
       restoreRightBoot(player);
       if (message) player.sendMessage(message);
-      play(player, DROMUND_NPC_ID, variant);
+      // A grab in flight still lands for a player who has begun to teleport: the boot goes back, without the talk.
+      if (!scenes.interrupted(player)) play(player, DROMUND_NPC_ID, variant);
       bootCase.delete(player);
     };
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {

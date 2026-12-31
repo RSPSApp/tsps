@@ -402,6 +402,33 @@ for (const spell of [true, false]) test(`${spell ? "Telekinetic Grab" : "Pickup"
   }
 });
 
+for (const [what, { items = [], stage: at0, boots = 1, watched, kept: gets = 0 }] of Object.entries({
+  "is kept": { kept: 1 },
+  "before Blasidar's list is refused": { stage: 10, boots: 0 },
+  "with a right boot already carried is refused": { items: [ITEM.RIGHT_BOOT] },
+  "in Dromund's sight is refused": { watched: true },
+})) test(`a grab ${what} as it lands during a teleport`, async (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  const f = actor(t, { at: [2836, 10228, 0], stage: at0, items: [[556, 5], [563, 5], ...items], attributes: { boots } });
+  const { player } = f, { ItemOnGroundManager, Location, TeleportHandler, TeleportType } = h.core;
+  const piles = () => ItemOnGroundManager.ownedBy(player.getUsername()).filter((pile) => pile.getItem().getId() === ITEM.RIGHT_BOOT && !pile.isPendingRemoval());
+  t.after(() => piles().forEach((pile) => ItemOnGroundManager.deregister(pile)));
+  player.setSpellbook(h.core.MagicSpellbook.NORMAL);
+  if (watched) {
+    const dromund = h.spawn(f, NPC.DROMUND, [2839, 10221, 0]);
+    // On his round he walks towards the window from here.
+    for (let i = 0; i < 30 && h.xy(dromund.getLocation()).slice(0, 2).join() !== "2835,10222"; i++) h.tick(f);
+  }
+  ItemOnGroundManager.registerLocation(player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new Location(2836, 10226, 0));
+  const grab = h.core.CacheDefinitions.getSpellByName("Telekinetic Grab");
+  await f.connection.dispatch([{ type: "spell_on_ground", spellWidget: grab.widgetId, spellChild: -1, spellItemId: grab.itemId, groundItemId: ITEM.RIGHT_BOOT, x: 2836, y: 10226 }]);
+  h.tick(f);
+  TeleportHandler.teleport(player, new Location(...BY.away), TeleportType.NORMAL, false);
+  h.ticks(f, 10);
+  assert.deepEqual([count(f, ITEM.RIGHT_BOOT) - items.length, piles().length], [gets, 1 - gets]);
+  assert.equal(h.shown(f), null, "no talk follows the player");
+});
+
 for (const [slot, target] of [[2, 3], [3, 2]]) test(`manual boot pairing uses slot ${slot} on ${target}`, async (t) => {
   const items = [ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT, ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT];
   const f = actor(t, { at: BY.away, items, attributes: { boots: 1 } });

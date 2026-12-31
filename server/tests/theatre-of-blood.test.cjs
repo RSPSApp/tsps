@@ -1734,8 +1734,9 @@ test('Theatre books: separate drops for eligible players, including a jailed pla
 
   raid.room.complete();
 
-  // Owning a copy (carried or banked) does not stop the drop: rsprox 3299 drops the diary
-  // again at t2642 to the player it dropped at t580 (Wiki: dropped until read).
+  // Owning a copy (carried or banked) does not stop the drop (Wiki drop tables: "No longer
+  // dropped after reading the book"). rsprox 3299's repeat drops are of a book never taken,
+  // so they fit either gate and are not the evidence here.
   assert.equal(drops.length, 4);
   assertBookDrop(drops[0], raid, ann, 22504, [3168, 4447, 0]);
   assertBookDrop(drops[1], raid, bob, 22504, [3168, 4447, 0]);

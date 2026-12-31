@@ -3,10 +3,11 @@
 /**
  * The theatre's books. Wiki (Theatre of Blood, Rewards; each book's page): each boss leaves its book
  * on the ground when it's beaten, and the grand bookshelves in the vault hold all six.
- * Captures: one private drop for 200 ticks in the completion tick (rsprox 3299: the same player is
- * dropped Serafina's diary again at t2642 after t580, owning or not). See docs/theatre-of-blood.md.
- * Wiki drop tables (every book): "No longer dropped after reading the book" — ownership is not the
- * gate, reading is, so using Read on a copy stops its drop. Estimates: jailed players still qualify,
+ * Captures: one private drop for 200 ticks in the completion tick. See docs/theatre-of-blood.md.
+ * Wiki drop tables (every book): "No longer dropped after reading the book" — that footnote alone
+ * gates the drop here: ownership is not the gate, reading is, so using Read on a copy stops its
+ * drop. (rsprox 3299 drops the diary five times to a player who never takes it, which fits either
+ * gate.) Estimates: jailed players still qualify,
  * and the normal Take action suffices. A bookshelf hands out the first book the player is missing.
  */
 

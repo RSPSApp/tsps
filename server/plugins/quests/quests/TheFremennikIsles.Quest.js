@@ -561,6 +561,22 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return Number(player.getAttribute(TAX_ATTRIBUTE)) || 0;
   }
 
+  const WINDOW_TAX_TOTAL = 24000, BEARD_TAX_TOTAL = 29000, FISH_SHOP_TAX = 5000;
+
+  /**
+   * The collected total as a number, or null when what was saved cannot be one: only a whole amount this round
+   * can reach counts, as a number or as older saves' digits. `due`: what is about to be added must fit as well.
+   */
+  function savedTax(player, due = 0) {
+    const saved = player.getAttribute(TAX_ATTRIBUTE) ?? 0;
+    const total = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
+    const fishShop = TAX_FLAG_FLOSI | TAX_FLAG_KEEPA;
+    // Before the tax was one payment per building, Flosi and Keepa each paid. Those saves hold 5,000 more.
+    const both = (taxMask(player, WINDOW_TAXES_ATTRIBUTE) & fishShop) === fishShop;
+    const most = (stageOf(player) === STAGE_WINDOW_TAX ? WINDOW_TAX_TOTAL : BEARD_TAX_TOTAL) + (both ? FISH_SHOP_TAX : 0);
+    return Number.isSafeInteger(total) && total >= 0 && total + due <= most ? total : null;
+  }
+
   function taxMask(player, attribute) {
     return Number(player.getAttribute(attribute)) || 0;
   }
@@ -961,6 +977,28 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (stage === STAGE_DECREE) return play(player, npcId, "jestering-again-reporting-in-talking-to-king-sorvott-again");
     if (stage === STAGE_JESTER_AGAIN) return play(player, npcId, "jestering-again-reporting-in-returning-to-king-sorvott");
     if (stage === STAGE_BEARD_PAID) return play(player, npcId, "jestering-again-after-discussing-the-new-mission-talking-to-king-sorvott");
+    if ((stage === STAGE_WINDOW_TAX || stage === STAGE_WINDOW_PAID) && !hasTaxBag(player)) {
+      // Transcript:The Fremennik Isles, oldid 15314068, distinguishes banking from loss.
+      // A replacement mirrors the running total, just as Check does. Do not reset paid buildings.
+      if (api.core.Bank.owns(player, [...TAX_BAG_IDS])) {
+        return play(player, npcId, "return-to-jatizso-tax-bag-interactions-talking-to-king-sorvott-with-the-tax-bag-in-the-bank");
+      }
+      const total = savedTax(player);
+      const replacement = new Item(taxBag(total ?? 0), 1);
+      const space = player.getInventory().getAddableAmount(replacement) >= 1;
+      // Select before adding: the replacement itself can occupy the last free slot.
+      const variant = "return-to-jatizso-tax-bag-interactions-reclaiming-tax-bag-if-lost";
+      const shown = startTranscript(api, player, npcId, PAGE, variant, (steps) => steps[space ? 1 : 0].steps, event.npc);
+      if (shown && space) {
+        // A total that cannot be read starts again at nothing, as every lost bag's used to.
+        if (total === null) {
+          player.setAttribute(TAX_ATTRIBUTE, 0);
+          publishTask(player);
+        }
+        player.getInventory().adds(replacement.getId(), 1);
+      }
+      return shown;
+    }
     if (stage === STAGE_WINDOW_PAID) {
       return play(
         player,
@@ -971,13 +1009,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       );
     }
     if (stage === STAGE_WINDOW_TAX) {
-      if (!hasTaxBag(player)) {
-        if (!isFull(player)) {
-          player.setAttribute(TAX_ATTRIBUTE, 0);
-          player.getInventory().adds(EMPTY_TAX_BAG, 1);
-        }
-        return play(player, npcId, "return-to-jatizso-tax-bag-interactions-reclaiming-tax-bag-if-lost");
-      }
       return play(
         player,
         npcId,
@@ -1626,6 +1657,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         setStage(player, STAGE_BRIDGES_REPAIRED);
         return;
       // Tax bag.
+      case "nXQjiN":
+        event.box = { items: [EMPTY_TAX_BAG] };
+        return;
       case "lpQ4Zf":
         player.getInventory().adds(EMPTY_TAX_BAG, 1);
         setStage(player, STAGE_WINDOW_TAX);

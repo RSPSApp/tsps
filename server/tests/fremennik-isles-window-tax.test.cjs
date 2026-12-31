@@ -61,6 +61,7 @@ function collect(t, p, name, entered) {
   const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
   const npc = new NPC(ids()[name], new core.Location(SPOT.x, SPOT.y, 0));
   npc.setRegistered(true);
+  t.after(() => npc.setRegistered(false));
   const before = coins(p);
   p.getPacketSender().sendInterfaceRemoval();
   PM.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), definition: npc.getCurrentDefinition(p), clickType: 1, handled: false });
@@ -85,9 +86,10 @@ const coins = (p) => Number(p.getAttribute("quest.the_fremennik_isles.tax")) || 
 const bag = (p) => ["EMPTY_TAX_BAG", "LIGHT_TAX_BAG", "NORMAL_TAX_BAG", "HEFTY_TAX_BAG", "BULGING_TAXBAG"]
   .filter((name) => p.getInventory().getAmount(core.ItemIdentifiers[name]) > 0).join();
 const paid = (sent) => Object.keys(PAID).filter((name) => sent.get(PAID[name]) === 1).sort();
-const kingTalk = (p) => {
+const kingTalk = (t, p) => {
   const king = new NPC(1897, new core.Location(SPOT.x, SPOT.y, 0));
   king.setRegistered(true);
+  t.after(() => king.setRegistered(false));
   p.getPacketSender().sendInterfaceRemoval();
   PM.emitNpcInteraction({ player: p, npc: king, npcId: 1897, definition: king.getCurrentDefinition(p), clickType: 1, handled: false });
   for (let n = 0; n < 60 && p.getDialogueManager().isActive(); n++) p.getDialogueManager().advance();
@@ -106,11 +108,11 @@ test("one person per building pays: 24,000 coins, and the King is satisfied", (t
   assert.equal(collect(t, p, "skuli"), 6000);
   assert.equal(sent.get(TASK), 16);
   assert.equal(bag(p), "LIGHT_TAX_BAG", "still light at 16,000 (t5064)");
-  assert.equal(kingTalk(p), STAGE_WINDOW_TAX, "the armourer's hut still has to pay");
+  assert.equal(kingTalk(t, p), STAGE_WINDOW_TAX, "the armourer's hut still has to pay");
   assert.equal(collect(t, p, "hring"), 8000);
   assert.equal(collect(t, p, "raum"), 0, "the armourer's hut has paid");
   assert.equal(coins(p), 24000);
-  assert.equal(kingTalk(p), STAGE_WINDOW_PAID);
+  assert.equal(kingTalk(t, p), STAGE_WINDOW_PAID);
   assert.equal(sent.get(TASK), 24);
   assert.equal(bag(p), "NORMAL_TAX_BAG", "normal at 24,000 (t5112)");
   assert.deepEqual(paid(sent), ["vanligga"], "the Beard Tax starts with only Vanligga marked, who has no beard (t5178)");
@@ -201,6 +203,7 @@ test("an amount typed after walking away, or after the building has paid, resume
   p.getInventory().adds(core.ItemIdentifiers.EMPTY_TAX_BAG, 1);
   const npc = new NPC(ids().keepa, new core.Location(SPOT.x, SPOT.y, 0));
   npc.setRegistered(true);
+  t.after(() => npc.setRegistered(false));
   const open = () => {
     p.getPacketSender().sendInterfaceRemoval();
     PM.emitNpcInteraction({ player: p, npc, npcId: npc.getId(), definition: npc.getCurrentDefinition(p), clickType: 1, handled: false });
@@ -220,4 +223,56 @@ test("an amount typed after walking away, or after the building has paid, resume
   assert.equal(collect(t, p, "flosi"), 5000, "Flosi pays for the fish shop meanwhile");
   stale.execute(5000);
   assert.equal(coins(p), 5000, "Keepa's late answer takes nothing more");
+});
+
+test("the King distinguishes a banked bag from a lost one in both tax rounds", (t) => {
+  for (const [stage, total, name] of [[11, 5000, "LIGHT_TAX_BAG"], [12, 25000, "HEFTY_TAX_BAG"]]) {
+    const { p } = actor(t, stage);
+    p.setAttribute("quest.the_fremennik_isles.tax", total);
+    p.getBank(2).add(new core.Item(core.ItemIdentifiers[name], 1), false);
+    const seen = watch(t, p);
+    assert.equal(kingTalk(t, p), stage);
+    assert.match(seen.said(), /left it in the bank/);
+    assert.equal(coins(p), total);
+    assert.equal(bag(p), "");
+  }
+});
+
+test("a lost bag returns with the collected total in the last slot, never on the ground", (t) => {
+  for (const [stage, total, name] of [[11, 5000, "LIGHT_TAX_BAG"], [12, 25000, "HEFTY_TAX_BAG"]]) {
+    const { p } = actor(t, stage);
+    const inv = p.getInventory(), seen = watch(t, p);
+    p.setAttribute("quest.the_fremennik_isles.tax", total);
+    for (let i = 0; i < 28; i++) inv.setItem(i, new core.Item(core.ItemIdentifiers.LOGS, 1));
+    kingTalk(t, p);
+    assert.match(seen.said(), /cleared some space/);
+    assert.equal(bag(p), "");
+    inv.setItem(17, new core.Item(-1, 0));
+    kingTalk(t, p);
+    assert.match(seen.said(), /Something odd/);
+    assert.equal(bag(p), name);
+    assert.equal(coins(p), total);
+    assert.equal(inv.get(17).getId(), core.ItemIdentifiers[name]);
+  }
+});
+
+test("the King's replacement keeps a total older saves wrote as digits and starts an impossible one again", (t) => {
+  // Flosi and Keepa each paid before the tax was one payment per building: 29,000 by the end of the round, then 34,000.
+  const both = { "quest.the_fremennik_isles.window-taxes": 1 | 2 | 4 | 8 | 16 };
+  for (const [stage, saved, name, total, masks] of [
+    [11, undefined, "EMPTY_TAX_BAG", 0], [11, "5000", "LIGHT_TAX_BAG", 5000], [11, "24000", "NORMAL_TAX_BAG", 24000],
+    [12, "025000", "HEFTY_TAX_BAG", 25000], [12, 29000, "HEFTY_TAX_BAG", 29000],
+    [11, 29000, "HEFTY_TAX_BAG", 29000, both], [12, 34000, "BULGING_TAXBAG", 34000, both],
+    [11, 24001, "EMPTY_TAX_BAG", 0], [12, 29001, "EMPTY_TAX_BAG", 0], [12, 34001, "EMPTY_TAX_BAG", 0, both],
+    ...[-5000, "-5000", "Infinity", Infinity, NaN, 1.5, "1.5", "5e3", "0x10", " 5000", "+5000", "", true, {}, 2 ** 53]
+      .map((bad) => [11, bad, "EMPTY_TAX_BAG", 0]),
+  ]) {
+    const { p, sent } = actor(t, stage);
+    if (saved !== undefined) p.setAttribute("quest.the_fremennik_isles.tax", saved);
+    for (const [key, value] of Object.entries(masks ?? {})) p.setAttribute(key, value);
+    kingTalk(t, p);
+    assert.equal(bag(p), name, `${stage} ${String(saved)}`);
+    assert.equal(coins(p), total, `${stage} ${String(saved)}`);
+    if (saved === -5000) assert.equal(sent.get(TASK), 0);
+  }
 });

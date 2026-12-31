@@ -1,0 +1,29 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-31, branch fix/fremennik-isles-rsprox-parity: King Sorvott distinguishes a banked bag from a lost one in both rounds (Transcript:The Fremennik Isles oldid 15314068). Restoring the collected total is inferred. A saved total that is not a whole amount the round can reach starts again at zero with the replacement. The task counter reaches 5 with a light bag at t4962 and 25 with a hefty bag at t5255 (rsprox.com 41540016e140460593ad99f3313e1091). Tested in server/tests/fremennik-isles-window-tax.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:41540016e140460593ad99f3313e1091",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The task counter reaches 5 with a light bag at t4962 and 25 with a hefty bag at t5255"
+            ]
+          }
+        ],
+        "notes": "King Sorvott distinguishes a banked bag from a lost one in both rounds (Transcript:The Fremennik Isles oldid 15314068). Restoring the collected total is inferred.",
+        "uncovered": [
+          "No recovery or banking is shown at those payments. The replacement keeps the recorded total and paid flags by design."
+        ]
+      }
+    ]
+  }
+}

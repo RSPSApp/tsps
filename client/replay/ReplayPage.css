@@ -4,7 +4,7 @@
 .replay-list { color: #e6e8eb; background: #16171a; }
 /* Pop-ups and what is on the screen: the host panel's greys with the replay's blue. */
 :root { --replay-panel: #1c1d21f7; --replay-field: #15171a; --replay-line: #ffffff1f; --replay-text: #e6e8eb; --replay-muted: #9aa0a8; --replay-blue: #4db8ff; --replay-blue-soft: #4db8ff1f; }
-.replay-list, .replay-bar, .replay-new-event, .replay-caption, .replay-onscreen { font: 14px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif; }
+.replay-list, .replay-bar, .replay-new-event, .replay-caption, .replay-onscreen, .replay-map { font: 14px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif; }
 .replay-list { position: fixed; inset: 0; z-index: 4000; overflow-y: auto; }
 .replay-list.dropping { outline: 3px dashed #4db8ff; outline-offset: -12px; }
 .replay-list-inner { max-width: 980px; margin: 0 auto; padding: 40px 20px; }
@@ -117,6 +117,11 @@
 .replay-controls .replay-pill:hover, .replay-controls .replay-pill[aria-expanded="true"] { background: #ffffff33; }
 .replay-controls .replay-pill svg { width: 20px; height: 20px; }
 .replay-controls .replay-who { margin-right: 8px; font-weight: 400; }
+/* The map's button and the name beside it are one pill in two halves. */
+.replay-controls .replay-mapbutton { margin-right: 8px; }
+.replay-controls .replay-mapbutton.joined { margin-right: 2px; border-radius: 17px 0 0 17px; }
+.replay-controls .replay-mapbutton.joined + .replay-who { border-radius: 0 17px 17px 0; }
+.replay-controls .replay-mapbutton[aria-pressed="true"] { color: #06263d; background: var(--replay-blue); }
 .replay-who span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .replay-switch { display: flex; margin-right: 6px; border-radius: 17px; background: #ffffff1f; }
 .replay-switch button { height: 34px; padding: 0 14px; border: 0; border-radius: 17px; color: inherit; background: none; cursor: pointer; font: inherit; }
@@ -223,3 +228,30 @@
     .replay-first { margin-left: auto; }
 }
 @media (max-width: 760px) { .replay-who span { display: none; } }
+
+.replay-map {
+    position: fixed; inset: 24px 70px 70px; z-index: 3880; display: flex; overflow: hidden;
+    border: 1px solid var(--replay-line); border-radius: 10px; color: var(--replay-text); background: var(--replay-panel); box-shadow: 0 8px 40px #000c;
+}
+.replay-map button { border: 0; color: inherit; background: none; cursor: pointer; font: inherit; }
+.replay-map small { color: var(--replay-muted); font-size: inherit; font-weight: 400; }
+.replay-map-view { position: relative; flex: 1; min-width: 0; background: #000; }
+.replay-map canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.replay-map-top button, .replay-map-zoom button { padding: 6px 12px; border-radius: 6px; background: var(--replay-panel); }
+.replay-map-top, .replay-map-zoom { position: absolute; right: 12px; display: flex; gap: 6px; }
+.replay-map-top { top: 12px; }
+.replay-map-zoom { bottom: 12px; flex-direction: column; gap: 4px; }
+.replay-map .replay-map-top button, .replay-map .replay-map-zoom button { min-width: 32px; min-height: 32px; background: var(--replay-panel); }
+.replay-map .replay-map-zoom button { padding: 0; font-size: 18px; }
+.replay-map-list { display: flex; flex-direction: column; width: 260px; box-sizing: border-box; padding: 10px; border-left: 1px solid var(--replay-line); }
+.replay-map-list header { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 8px; }
+.replay-map-list input { box-sizing: border-box; width: 100%; height: 34px; margin-bottom: 8px; padding: 0 10px; border: 1px solid var(--replay-line); border-radius: 5px; color: inherit; background: var(--replay-field); font: inherit; }
+.replay-map-list ul { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.replay-map-list li { display: flex; align-items: center; border-radius: 6px; }
+.replay-map-list li.selected { background: var(--replay-blue-soft); }
+.replay-map-list li > button:first-child { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 34px; padding: 0 10px; text-align: left; }
+.replay-map-list li i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--replay-blue); }
+.replay-map-list li i.followed { background: #fff; }
+.replay-map-list em { margin-right: 10px; color: var(--replay-blue); font-size: 11px; font-style: normal; font-weight: 700; }
+.replay-map .replay-map-list .replay-map-follow { margin-right: 6px; padding: 4px 14px; border-radius: 14px; color: #06263d; background: var(--replay-blue); font-weight: 600; }
+@media (max-width: 760px) { .replay-map { inset: 8px 8px 66px; } .replay-map-list { position: absolute; top: 0; right: 0; bottom: 0; width: 220px; background: var(--replay-panel); } }

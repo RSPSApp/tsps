@@ -72,6 +72,10 @@ The bar switches between two views:
 | Interface | The recorded player's own; an NPC, or a player who was not recorded, has none | None |
 | Shows | What was near the followed player | The whole recorded area. Without one: what was near the player followed last |
 
+The map button (with Follow and with Free) opens the world map with a dot for every recorded player, wherever they are, and for whoever
+else is near. Drag to move, scroll or use + and − to zoom. Click a dot to open the list of players with that one on top, and Follow them.
+Recordings made before the map have no saved positions: their map shows only who is near. Esc closes it.
+
 With Free, click a recorded player to follow them. Follow goes back to who was followed last. When a player's recording ends (they logged
 out, or left an area with `followOutside: false`), a message on the screen says so and the view goes to Free, or without an area to another player who is still there.
 
@@ -112,6 +116,9 @@ Known limits:
 - A replay plays in the version of the game it was made with. In another version it can show wrong things, or stop with a message.
 
 ## How it works
+
+Also in the file is a stream of the recorded players' tiles at each tick, for the map. Older files lack it and still open; an older page
+skips it.
 
 - **Server:** `net/ClientRecorder.ts` gives a player's `PlayerSession` a second stream with its own sync state, so it holds complete
   packets whatever the player's client already knew. It starts with what a login sends (`clientSnapshot`). A plugin that sends custom

@@ -62,6 +62,7 @@ function bot(name, dx) {
 const tick = (n) => { for (let i = 0; i < n; i++) core.World.process(); };
 
 const OVERVIEW = 0xffff;
+const POSITIONS = 0xfffe;
 
 /** Unpacked blocks as the ticks of each stream, the area's own one last. */
 function unpack(blocks, players) {
@@ -70,12 +71,26 @@ function unpack(blocks, players) {
     const block = zlib.zstdDecompressSync(packed, { params: { [zlib.constants.ZSTD_d_windowLogMax]: 25 } });
     for (let i = 0; i < block.length;) {
       const size = block.readUInt32BE(i + 7);
-      streams.get(block.readUInt16BE(i)).push({ at: block.readUInt32BE(i + 2), start: block[i + 6] === 1, data: block.subarray(i + 11, i + 11 + size) });
+      // Where the players stood, for the map: not a stream to play.
+      if (block.readUInt16BE(i) !== POSITIONS) streams.get(block.readUInt16BE(i)).push({ at: block.readUInt32BE(i + 2), start: block[i + 6] === 1, data: block.subarray(i + 11, i + 11 + size) });
       i += 11 + size;
     }
   }
   if (streams.get(OVERVIEW).length === 0) streams.delete(OVERVIEW);
   return [...streams.values()];
+}
+
+/** The recorded tiles, as [tick, place, x, y, level]. */
+function positionsIn(blocks) {
+  const found = [];
+  for (const packed of blocks) {
+    const block = zlib.zstdDecompressSync(packed, { params: { [zlib.constants.ZSTD_d_windowLogMax]: 25 } });
+    for (let i = 0; i < block.length; i += 11 + block.readUInt32BE(i + 7)) {
+      if (block.readUInt16BE(i) !== POSITIONS) continue;
+      found.push([block.readUInt32BE(i + 2), block.readUInt16BE(i + 11), block.readUInt16BE(i + 13), block.readUInt16BE(i + 15), block[i + 17]]);
+    }
+  }
+  return found;
 }
 
 function read(name) {
@@ -121,7 +136,11 @@ test("two bots recorded at once: a stream each on the same ticks, everyone in ra
   assert.deepEqual(saved.players, ["ReplayOne", "ReplayTwo"]);
   assert.equal(saved.ticks, CHUNKED);
 
-  const { header, content, streams } = read("two-bots");
+  const { header, content, streams, blocks } = read("two-bots");
+  assert.equal(header.positions, true);
+  const tiles = positionsIn(blocks);
+  assert.equal(tiles.length, 2 * CHUNKED, "both players at every tick");
+  assert.deepEqual(tiles.slice(0, 2), [first, second].map((p, place) => [0, place, p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()]));
   assert.equal(header.ticks, CHUNKED);
   assert.ok(header.worldTick > 0, "the world's own number of the first tick");
   assert.ok(content.length > 0);

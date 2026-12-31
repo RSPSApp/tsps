@@ -4,6 +4,7 @@ import { fetchEvents } from "./ReplayApi";
 import { EventLabel, EventsMenu, InterfaceOutlines, NewEvent } from "./ReplayEvents";
 import type { ReplayEvent } from "./ReplayFile";
 import { npcName } from "./ReplayHighlights";
+import { ReplayMap } from "./ReplayMap";
 import { clock } from "./ReplayParts";
 import type { ReplayPlayer, ReplayTarget } from "./ReplayPlayer";
 
@@ -33,6 +34,7 @@ const ICONS = {
     earlier: "M15.4 6 14 4.6 6.6 12l7.4 7.4 1.4-1.4-6-6z",
     later: "M8.6 6 10 4.6 17.4 12 10 19.4 8.6 18l6-6z",
     silent: "M4 9v6h4l5 4V5L8 9zM15.700 8.300l2.300 2.300 2.300-2.300 1.400 1.400-2.300 2.300 2.300 2.300-1.400 1.400-2.300-2.300-2.300 2.300-1.400-1.400 2.300-2.300-2.300-2.300z",
+    map: "M15 5.1 9 3 3 5.02V21l6-2.3 6 2.2 6-2.02V3zM15 18.6l-6-2.2V5.4l6 2.2z",
     person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z",
     center: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z",
     flag: "M6 3v18h2v-7h11l-3-4.500 3-4.500H8V3z",
@@ -88,6 +90,7 @@ export function ReplayBar({ player, client, toList }: {
     /** A new event is being placed at this moment. */
     const [adding, setAdding] = useState(false);
     const [full, setFull] = useState(false);
+    const [map, setMap] = useState(false);
     const [idle, setIdle] = useState(false);
     const bar = useRef<HTMLDivElement>(null);
     const seconds = (ticks: number) => (ticks * info.tickMs) / 1000;
@@ -159,6 +162,8 @@ export function ReplayBar({ player, client, toList }: {
             const down = event.type === "keydown";
             if (menu && code === "Escape") {
                 if (down) setMenu(undefined);
+            } else if (map && code === "Escape") {
+                if (down) setMap(false);
             } else if (adding && code === "Escape") {
                 if (down) setAdding(false);
             } else if (event.target instanceof HTMLInputElement && event.target.type !== "range") return;
@@ -237,8 +242,9 @@ export function ReplayBar({ player, client, toList }: {
                 <button type="button" title={`Back to ${followedName}`} onClick={() => player.center()}><Icon name="center" />Center</button>
             ) : null}
         </div>
+        {map ? <ReplayMap player={player} client={client} close={() => setMap(false)} /> : null}
         {adding ? <NewEvent player={player} close={() => setAdding(false)} /> : null}
-        <div ref={bar} className={`replay-bar${full && idle && player.playing && !menu && !adding ? " idle" : ""}`} role="toolbar" aria-label="Replay">
+        <div ref={bar} className={`replay-bar${full && idle && player.playing && !menu && !adding && !map ? " idle" : ""}`} role="toolbar" aria-label="Replay">
             <Timeline key={info.recordedAt} position={player.atLive ? end : player.position} last={end} worldTick={info.worldTick} seconds={seconds}
                 events={info.events ?? []} show={(event) => void player.showEvent(event)} seek={(tick) => void player.seek(tick)} />
             <div className="replay-controls">
@@ -270,6 +276,8 @@ export function ReplayBar({ player, client, toList }: {
                     {menu === "events" ? <EventsMenu player={player} add={add} close={() => setMenu(undefined)} /> : null}
                 </div>
                 <div className="replay-anchor">
+                    <button type="button" className={`replay-pill replay-mapbutton${following ? " joined" : ""}`} title="World map" aria-label="World map" aria-pressed={map}
+                        onClick={() => { setMenu(undefined); setMap(!map); }}><Icon name="map" /></button>
                     {following ? menuButton("who", "Who to follow ([ and ])", "replay-pill replay-who", <><Icon name="person" /><span>{followedName}</span><Icon name="open" /></>) : null}
                     <div className="replay-switch" role="group" aria-label="Camera">
                         <button type="button" aria-pressed={following !== undefined} title="Follow a player or NPC" onClick={follow}>Follow</button>

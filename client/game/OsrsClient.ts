@@ -7517,6 +7517,11 @@ export class OsrsClient {
         }
     }
 
+    /** A map square's picture as the world map draws it; undefined while it is made. */
+    getWorldMapSquare(mapX: number, mapY: number) {
+        return this.worldMap.getWorldMapImageSource(mapX, mapY, 0, 0);
+    }
+
     /** A floor's picture, for regions edited in the map editor on the world map. */
     getMinimapImageUrl(mapX: number, mapY: number, level: number = 0): string | undefined {
         // Instance allocations can lie beyond the cache's overworld bounds.

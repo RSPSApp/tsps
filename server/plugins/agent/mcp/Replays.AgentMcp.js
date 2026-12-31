@@ -7,7 +7,7 @@
 //   header length (u32 BE), header JSON, the custom content (gzip), then the blocks (zstd each) in the header's order.
 //   A block is a minute of everyone together, as players near each other are sent much the same. It is entries, in the order of
 //   the ticks: stream (u16 BE: place in the header's `players`, or OVERVIEW), tick since the recording began (u32 BE), start flag
-//   (u8), length (u32 BE), bytes.
+//   (u8), length (u32 BE), bytes. Stream POSITIONS (header `positions`) says where each recorded player stood at each tick.
 // Format 1 kept each stream apart, in gzip chunks; the client still reads it.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -18,6 +18,8 @@ const FORMAT = 2;
 const EXTENSION = ".tsreplay";
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const OVERVIEW = 0xffff;
+/** The stream of where the recorded players stood, for the map: each entry is place (u16), x (u16), y (u16), level (u8). */
+const POSITIONS = 0xfffe;
 /** A block ends after a minute, or sooner when it is this large: the client unpacks a whole one at a time. */
 const BLOCK_TICKS = 100;
 const BLOCK_BYTES = 16 * 1024 * 1024;
@@ -172,8 +174,21 @@ class Recording {
     if (stream.present[stream.present.length - 1] === at) stream.present[stream.present.length - 1] = at + 1;
     else stream.present.push(at, at + 1);
     this.ticks = Math.max(this.ticks, at + 1);
+    this.push(stream.place, at, start, data);
+    const tile = stream.actor?.getLocation();
+    if (!tile) return;
+    const where = Buffer.alloc(7);
+    where.writeUInt16BE(stream.place, 0);
+    where.writeUInt16BE(tile.getX(), 2);
+    where.writeUInt16BE(tile.getY(), 4);
+    where[6] = tile.getZ();
+    // Each entry stands by itself, so every one is a start.
+    this.push(POSITIONS, at, true, where);
+  }
+
+  push(place, at, start, data) {
     const head = Buffer.alloc(11);
-    head.writeUInt16BE(stream.place, 0);
+    head.writeUInt16BE(place, 0);
     head.writeUInt32BE(at, 2);
     head[6] = start ? 1 : 0;
     head.writeUInt32BE(data.length, 7);
@@ -202,7 +217,7 @@ class Recording {
   info() {
     return {
       format: FORMAT, name: this.name, players: this.players.map((stream) => stream.player), world: this.world, area: this.area,
-      overview: this.overview !== null, range: this.range, sound: this.sound,
+      overview: this.overview !== null, positions: true, range: this.range, sound: this.sound,
       tickMs: this.tickMs, ticks: this.ticks, worldTick: this.firstTick, recordedAt: this.startedAt,
     };
   }
@@ -236,6 +251,7 @@ class Recording {
     const key = keyOf(player);
     if (this.streams.get(key)?.recorder || player.getSession().isRecorded()) return;
     const stream = this.streams.get(key) ?? new Stream(player.getUsername(), undefined);
+    stream.actor = player;
     stream.recorder = this.core.recordClient(player, this.range === "client" ? null : this.range, (tick) => this.add(stream, tick), this.sound);
     this.content ??= zlib.gzipSync(stream.recorder.content());
     this.streams.set(key, stream);

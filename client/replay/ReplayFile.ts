@@ -37,6 +37,8 @@ export type ReplayInfo = {
     area?: { fromX: number; fromY: number; toX: number; toY: number; level?: number };
     /** There is one more stream than the players': the area itself, with nobody watching. */
     overview?: boolean;
+    /** Where the recorded players stood is in it, for the map. */
+    positions?: boolean;
     /** Tiles around each player, or "client": what their own client saw. */
     range: number | "client";
     /** false: recorded without sound. */
@@ -63,6 +65,8 @@ export type ReplayTick = { at: number; start: boolean; data: ArrayBuffer };
 export const REPLAY_FORMAT = 2;
 /** The place of an area's own stream; a player's is that in `info.players`. */
 export const OVERVIEW = 0xffff;
+const POSITIONS = 0xfffe;
+export type ReplayPosition = { place: number; x: number; y: number; level: number };
 const NOT_A_REPLAY = "This is not a replay file.";
 const CUT_OFF = "This replay file is damaged or cut off.";
 
@@ -206,6 +210,24 @@ export class Replay {
         let stream = this.streams.get(index);
         if (!stream) this.streams.set(index, (stream = this.unpack(index)));
         return stream;
+    }
+
+    /** Where the recorded players stood at this tick; empty for a recording made without positions. */
+    async positions(tick: number): Promise<ReplayPosition[]> {
+        if (!this.info.positions) return [];
+        const entries = await this.stream(POSITIONS);
+        let low = 0;
+        for (let high = entries.length; low < high;) {
+            const middle = (low + high) >> 1;
+            if (entries[middle].at < tick) low = middle + 1;
+            else high = middle;
+        }
+        const found: ReplayPosition[] = [];
+        for (let i = low; i < entries.length && entries[i].at === tick; i++) {
+            const view = new DataView(entries[i].data);
+            found.push({ place: view.getUint16(0), x: view.getUint16(2), y: view.getUint16(4), level: view.getUint8(6) });
+        }
+        return found;
     }
 
     /** Whether this player was recorded at this tick. */

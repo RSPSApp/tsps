@@ -253,16 +253,19 @@ const CONFIRM_UID = (REWARD_INTERFACE << 16) | 6;
 const POINTS_VARP = 261;
 
 function rewardPlayer({ points = 1000, level = 99 } = {}) {
-  const player = new Player(null);
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const player = new Player(new PlayerSession({ kind: "test", isOpen: () => true, send: () => true }));
+  player.setRegistered(true);
   const calls = [];
-  player.getSession = () => ({ sendClientPacket: (packet) => calls.push(["sendClientPacket", packet]) });
-  // Records every send; sendInterface also marks the modal open, as the real PacketSender does.
-  const sender = new Proxy({}, { get: (_, name) => (...args) => {
-    calls.push([name, ...args]);
-    if (name === "sendInterface") player.setInterfaceId(args[0]);
-    return sender;
-  } });
-  player.getPacketSender = () => sender;
+  player.getSession().sendClientPacket = (packet) => calls.push(["sendClientPacket", packet]);
+  const sender = player.getPacketSender();
+  for (const name of ["sendConfig", "sendInterface", "sendInterfaceFlagsRange", "sendExpDrop"]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => {
+      calls.push([name, ...args]);
+      return send(...args);
+    };
+  }
   player.setLocation(new Location(2656, 2650, 0));
   for (const skill of Skill.values()) {
     player.getSkillManager().setMaxLevels(skill, level, false);
@@ -274,7 +277,8 @@ function rewardPlayer({ points = 1000, level = 99 } = {}) {
 
 function exchangeAndConfirm(player, option) {
   npcHandlers["Void Knight"].Exchange({ player });
-  buttonHandlers.get(CONFIRM_UID)({ player, buttonId: CONFIRM_UID, slot: option });
+  buttonHandlers.get(CONFIRM_UID)({ player, buttonId: CONFIRM_UID, slot: option, action: 1,
+    clickedMount: player.getPacketSender().getSubInterfaceAt((161 << 16) | 16) });
 }
 
 test("Exchange opens the cache's reward interface with the points varp and Confirm transmitting", () => {

@@ -4,6 +4,18 @@
 // so the server gets that click and grants the reward. Costs, requirements, XP and pack contents
 // match https://oldschool.runescape.wiki/w/Void_Knights%27_Reward_Options.
 
+const { gone } = require("../../world/ScopedTalks");
+
+const MAIN_MODAL = (161 << 16) | 16;
+const CHATBOX = (162 << 16) | 568;
+const STATEMENT = 229;
+const CONTINUE = 4;
+const OPEN_MAIN_MODAL = 2524;
+const SEAL_SOUND = 1374;
+let exchanges = new WeakMap();
+const receipts = new WeakMap();
+const receiptMounts = new WeakSet();
+
 const POINTS_ATTRIBUTE = "pest-control:points";
 const XP_LOCKED_ATTRIBUTE = "skills:xp-locked";
 const MAX_COMMENDATIONS = 4000;
@@ -49,7 +61,7 @@ function buildRewards() {
     [I.VOID_KNIGHT_MACE, 250], [I.VOID_KNIGHT_TOP, 250], [I.VOID_KNIGHT_ROBE, 250], [I.VOID_KNIGHT_GLOVES, 150],
     [I.VOID_MAGE_HELM, 200], [I.VOID_RANGER_HELM, 200], [I.VOID_MELEE_HELM, 200],
   ]) rewards.push({ points, voidItem: true, pack: () => [[item, 1]] });
-  rewards.push({ points: 10, pack: () => [[I.VOID_SEAL_8_, 1]] });
+  rewards.push({ points: 10, seal: true, pack: () => [[I.VOID_SEAL_8_, 1]] });
   return rewards;
 }
 
@@ -99,11 +111,21 @@ function sendExperienceRewards(player) {
 }
 
 function openRewards(player) {
+  dismissReceipt(player, receipts.get(player));
   const sender = player.getPacketSender();
   sendExperienceRewards(player);
   sender.sendConfig(POINTS_VARP, getPoints(player));
+  sender.sendInterfaceScript(OPEN_MAIN_MODAL, [-1, -1]);
   sender.sendInterface(REWARD_INTERFACE);
   sender.sendInterfaceFlagsRange(CONFIRM_UID, 0, 31, OP1_TRANSMIT);
+  const mount = sender.getSubInterfaceAt(MAIN_MODAL);
+  if (mount?.groupId !== REWARD_INTERFACE) return;
+  exchanges.set(player, {
+    mount, session: player.getSession(), tile: player.getLocation().clone(),
+    serial: player.getTeleportSerial(), teleports: player.getTeleportStarts(),
+    force: player.getForceMovementGeneration(), block: player.getMovementQueue().getBlockMovementGeneration(),
+    writes: sender.getBusyWrites(), opens: sender.getInterruptibleInterfaceOpens(), main: player.getInterfaceOpens(),
+  });
 }
 
 // The client only offers Confirm on a reward it lets you claim; these checks repeat its own
@@ -124,7 +146,7 @@ function refusal(player, reward) {
     const claim = { player, minigame: "pest-control", allow: true };
     pluginApi.emitCustomEvent("minigame:xp-reward", claim);
     if (!claim.allow) return claim.message ?? "You can't claim experience rewards on this character.";
-    if (core.PluginManager.emitCanGainExperience(player, skill, xp, true).allow === false)
+    if (!skills.canGainExperience(skill, xp, true))
       return "You can't gain experience in that skill right now.";
   } else if (reward.skill && skills.getCurrentLevel(Skill[reward.skill]) < SKILL_LEVEL) {
     return `You need level ${SKILL_LEVEL} ${Skill[reward.skill].getName()} to purchase that item.`;
@@ -137,7 +159,25 @@ function refusal(player, reward) {
   return null;
 }
 
-function claimReward(player, option) {
+// A pack can roll the same seed three times. Check the combined stack before spending
+// anything, including when the other items in the pack would fit.
+function fits(player, items) {
+  const inventory = player.getInventory();
+  if (items.length === 1 && !core.ItemDefinition.forId(items[0][0]).isStackable()) {
+    return inventory.getFreeSlots() >= items[0][1];
+  }
+  const planned = new inventory.constructor(player);
+  planned.setItems(inventory.getCopiedItems());
+  for (const [id, amount] of items) {
+    const item = new core.Item(id, amount);
+    if (planned.getAddableAmount(item) < amount) return false;
+    planned.add(item, false);
+  }
+  return true;
+}
+
+function claimReward(player, option, exchange) {
+  if (!Number.isInteger(option)) return false;
   const reward = buildRewards()[option];
   if (!reward) return false;
   const problem = refusal(player, reward);
@@ -156,30 +196,142 @@ function claimReward(player, option) {
   }
   const items = reward.pack();
   const inventory = player.getInventory();
-  const stacks = (id) => core.ItemDefinition.forId(id).isStackable() && inventory.containsNumber(id);
-  const newSlots = new Set(items.map(([id]) => id).filter((id) => !stacks(id))).size;
-  if (inventory.getFreeSlots() < newSlots) {
+  if (!fits(player, items)) {
     player.sendMessage("You don't have enough inventory space.");
     return false;
   }
-  setPoints(player, getPoints(player) - reward.points);
+  setPoints(player, getPoints(player) - reward.points, { sendVarp: !reward.seal });
   for (const [id, amount] of items) {
     const before = inventory.getAmount(id);
     inventory.adds(id, amount);
     const credited = Math.max(0, inventory.getAmount(id) - before);
-    if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: id, amount: credited });
+    if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", {
+      player, itemId: id, amount: credited, suppressSound: reward.seal === true,
+    });
+  }
+  if (reward.seal && exchange && current(player, exchange)) {
+    player.getPacketSender().sendConfig(POINTS_VARP, getPoints(player));
+    showReceipt(player, exchange);
   }
   return true;
 }
 
-function confirmReward({ player, slot }) {
-  if (player.getInterfaceId?.() !== REWARD_INTERFACE) return;
-  claimReward(player, slot);
+function current(player, exchange) {
+  const sender = player.getPacketSender();
+  const movement = player.getMovementQueue();
+  return exchanges.get(player) === exchange && player.getSession() === exchange.session
+    && player.getInterfaceId() === REWARD_INTERFACE && sender.getSubInterfaceAt(MAIN_MODAL) === exchange.mount
+    && player.getInterfaceOpens() === exchange.main && sender.getInterruptibleInterfaceOpens() === exchange.opens
+    && !sender.hasModalInterface(REWARD_INTERFACE) && !sender.hasInputPrompt()
+    && !sender.isBusyModal() && sender.getBusyWrites() === exchange.writes
+    && !gone(player) && !player.isLeavingWorld() && !player.isQueuedToLeave() && !player.isLocked()
+    && core.World.isPlayerSessionConnected(player) && !core.Server.isShuttingDown()
+    && player.getTeleportSerial() === exchange.serial && player.getTeleportStarts() === exchange.teleports
+    && player.getLocation().equals(exchange.tile) && player.getForceMovementGeneration() === exchange.force
+    && !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === exchange.block;
+}
+
+function confirmReward({ player, slot, action, opId = action, clickedMount, subOpId }) {
+  const exchange = exchanges.get(player);
+  if (!exchange || action !== 1 || opId !== 1 || subOpId || clickedMount !== exchange.mount) return;
+  if (!current(player, exchange)) {
+    exchanges.delete(player);
+    return;
+  }
+  claimReward(player, slot, exchange);
+}
+
+// da2b210f t51. The next open at t57 is another Exchange, not a timed return.
+function showReceipt(player, exchange) {
+  const sender = player.getPacketSender();
+  exchanges.delete(player);
+  sender.sendSoundEffect(SEAL_SOUND, 1, 0);
+  if (!sender.closeSubInterfaceMount(exchange.mount)) return;
+  player.setInterfaceId(-1);
+  const receipt = {};
+  receipts.set(player, receipt);
+  const text = "The Void Knight has given you a Void Knight Seal.<br>"
+    + "<col=7f0000>Remaining Void Knight Commendation Points: " + getPoints(player) + "</col>";
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.StatementDialogue(0, text),
+    new core.ActionDialogue(1, { execute: () => dismissReceipt(player, receipt) }),
+  ), receipt);
+  rememberReceipt({ player });
+}
+
+function dismissReceipt(player, receipt) {
+  if (!receipt || receipts.get(player) !== receipt) return;
+  receipts.delete(player);
+  player.getPacketSender().closeChatboxFor(receipt, receipt.mount);
+  const manager = player.getDialogueManager();
+  if (manager.getOwner() === receipt) manager.reset();
+}
+
+// Play redraws the visible statement under the same owner. Keep the old mount retired
+// even after the dialogue is gone, since its reply can still be in the turn queue.
+function rememberReceipt({ player }) {
+  const receipt = receipts.get(player);
+  if (!receipt) return;
+  const sender = player.getPacketSender();
+  const mount = sender.getSubInterfaceAt(CHATBOX);
+  if (sender.getChatboxOwner() !== receipt || player.getDialogueManager().getOwner() !== receipt
+      || mount?.groupId !== STATEMENT) return dismissReceipt(player, receipt);
+  receipt.mount = mount;
+  receiptMounts.add(mount);
+}
+
+function rewardInput(input) {
+  const { player, packet, clickedMount } = input;
+  if (!receipts.has(player) && !exchanges.has(player) && !receiptMounts.has(clickedMount)) return;
+  if (player.getPacketSender().hasInputPrompt()) {
+    exchanges.delete(player);
+    dismissReceipt(player, receipts.get(player));
+  }
+  const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
+    : packet.type === "widget_action" ? packet.groupId : -1;
+  if (group !== STATEMENT || clickedMount === undefined) return;
+  const receipt = receipts.get(player);
+  if (!receipt && !receiptMounts.has(clickedMount)) return;
+  const sender = player.getPacketSender();
+  const active = sender.getSubInterfaceAt(CHATBOX);
+  if (receipt && (sender.getChatboxOwner() !== receipt || player.getDialogueManager().getOwner() !== receipt
+      || active !== receipt.mount)) dismissReceipt(player, receipt);
+  if (clickedMount !== active && (receiptMounts.has(clickedMount) || receiptMounts.has(active))) {
+    input.handled = true;
+    return;
+  }
+  // A widget op on an ordinary statement otherwise runs the generic option fallback,
+  // which removes every modal. Dismiss just this receipt, even beside a newer window.
+  if (packet.type === "widget_action" && receipt && receipts.get(player) === receipt) {
+    input.handled = true;
+    if (packet.childId === CONTINUE && packet.buttonNum === 1) dismissReceipt(player, receipt);
+  }
+}
+
+function closed({ player, interfaceId }) {
+  if (interfaceId === REWARD_INTERFACE) exchanges.delete(player);
+  if (interfaceId === STATEMENT) dismissReceipt(player, receipts.get(player));
+}
+
+function forgetExchange({ player }) {
+  exchanges.delete(player);
+  dismissReceipt(player, receipts.get(player));
+}
+
+function shutdown() {
+  // A cancelled shutdown must not revive an earlier purchase.
+  exchanges = new WeakMap();
 }
 
 function initRewards(api) {
   pluginApi = api;
   core = api.core;
+  api.onCustomEvent?.("interface:closed", closed);
+  api.onCustomEvent?.("player:input", rewardInput);
+  api.onCustomEvent?.("gameframe:ready", rememberReceipt);
+  api.onPlayerDisconnect?.(forgetExchange);
+  api.onPlayerLogout?.(forgetExchange);
+  api.onServerShutdown?.(shutdown);
 }
 
 module.exports = {

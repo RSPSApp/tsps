@@ -39,6 +39,7 @@ function player(points = 4000) {
     getSkillManager: () => ({
       getMaxLevel: () => 99,
       getCurrentLevel: () => 99,
+      canGainExperience: () => true,
       addExperience: () => {},
     }),
     getInventory: () => inventory,

@@ -55,6 +55,24 @@ one stage a click (rsprox.net recordings 4014, 4020, 4023, 4025, rev 237):
 - Ours: the refusals answer on arrival, as the repair does; the captures show them a tick
   after it.
 
+## Exchanging commendations
+
+[World 344, revision 241, 24 October 2026](https://rsprox.com/recordings/da2b210f62b1473581aec5269a7b42b2/?from=37&to=63#t51)
+shows Exchange at tick 37. The server sends the balance in varp 261, runs script 2524 with
+the ordinary window size and opens 243 with Confirm enabled on slots 0 through 31 of 243:6.
+
+At tick 51 the player confirms slot 31. One Void seal(8) costs 10 points, leaving 18 of 28.
+The shop closes, sound 1374 plays and a message box shows the remaining balance in dark red.
+At tick 57 the player clicks Exchange again. Locally, Continue closes the receipt and there is no timed return to Exchange.
+The recording includes a collection log unlock. The existing collection log plugin handles that
+separately. Applying the same receipt and sound to repeat purchases is an inference.
+
+The [reward table](https://oldschool.runescape.wiki/w/Void_Knights%27_Reward_Options)
+and cache enum 2286 give prices. Other purchases keep their existing presentation.
+Locally, Confirm belongs to the window the player clicked. Reopening Exchange, being moved
+or leaving the world invalidates the old click. A pack must fit in full, including multiple
+rolls of the same seed near the stack limit.
+
 ## Void seal
 
 Rub, in the inventory or worn, is `pestcontrol/VoidSeal.PestControl.js`. From rsprox captures

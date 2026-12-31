@@ -32,7 +32,9 @@ after(() => PM.emitServerShutdown({}));
 
 function actor(t, at = [3200, 3200, 0]) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const player = new Player(new PlayerSession(channel));
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
   player.setIndex(next++);
   player.setUsername(`reqcheck${next}`);
   player.setRegistered(true);
@@ -158,19 +160,23 @@ test("Enakhra's Lament: investigating a brazier counts a boosted 45 Firemaking, 
     assert.ok(clickType >= 1, "the brazier offers Investigate as its first option");
     const location = { x: 3114, y: 9306, z: 1 };
     PM.emitObjectInteraction({
-      player, object, objectId, clickType, definition: object.getDefinition(), location, sourceLocation: location, handled: false,
+      player, object, objectId, clickType, definition: core.ObjectDefinition.forPlayer(objectId, player), location, sourceLocation: location, handled: false,
     });
-    ticks(5);
-    return player.getDialogueManager().getCurrent() ?? null;
+    // Investigating records the brazier for its transcript, whose logs-brazier
+    // condition (pSGPuU) reads that record: it answers true only when the
+    // Firemaking gate let the investigate through.
+    return PM.emitNpcDialogueCondition({
+      player, npcId: core.NpcIdentifiers.LAZIM, text: "", stepId: "pSGPuU",
+    }) === true;
   };
 
   const boosted = actor(t, [3114, 9306, 1]).player;
   setLevels(boosted, core.Skill.FIREMAKING, 44, 45);
-  assert.ok(investigate(boosted), "a boosted 45 Firemaking sees what the brazier took");
+  assert.equal(investigate(boosted), true, "a boosted 45 Firemaking sees what the brazier took");
 
   const drained = actor(t, [3114, 9306, 1]).player;
   setLevels(drained, core.Skill.FIREMAKING, 99, 44);
-  assert.equal(investigate(drained), null, "a drained 44 Firemaking sees nothing");
+  assert.equal(investigate(drained), false, "a drained 44 Firemaking sees nothing");
 });
 
 test("Big Chompy Bird Hunting: the warning counts boosted Cooking and Fletching, but real Ranged", (t) => {

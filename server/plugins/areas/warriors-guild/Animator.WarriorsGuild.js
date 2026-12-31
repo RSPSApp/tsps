@@ -79,8 +79,10 @@ function restricted(item) {
 
 /** The slots of one plain copy of each piece, or null. */
 function plainSet(player, set) {
-  const items = player.getInventory().getItems();
-  const slots = set.slice(0, 3).map((itemId) => items.findIndex((item) => item?.getId() === itemId && !restricted(item)));
+  const inventory = player.getInventory();
+  const items = inventory.getItems();
+  const slots = set.slice(0, 3).map((itemId) => items.findIndex((item, slot) =>
+    item?.getId() === itemId && inventory.isSlotOccupied(slot) && !restricted(item)));
   return slots.every((slot) => slot >= 0) ? slots : null;
 }
 
@@ -93,7 +95,32 @@ function onlyPresetSet(player, set) {
   return !hasSet(player, set) && set.slice(0, 3).every((itemId) => player.getInventory().contains(itemId));
 }
 
-function animate(player, set, animator, animatorObject) {
+/**
+ * Use-on-object keeps the clicked item across the walk, but checks only its id on arrival.
+ * A moved piece or another copy in that slot is not the one offered. Never substitute a
+ * plain piece for an offered preset, or consume an earlier duplicate of the same metal.
+ */
+function offeredSet(player, set, offer) {
+  const slots = plainSet(player, set);
+  if (!offer) return slots;
+
+  const { item, itemId, itemSlot } = offer;
+  const inventory = player.getInventory();
+  if (!Number.isInteger(itemSlot) || itemSlot < 0 || itemSlot >= inventory.capacity()) return null;
+  const current = inventory.getItems()[itemSlot];
+  if (!current || current !== item || current.getId() !== itemId || !inventory.isSlotOccupied(itemSlot)) return null;
+  if (restricted(current)) {
+    player.sendMessage(PRESET_TEXT);
+    return null;
+  }
+
+  const piece = set.slice(0, 3).indexOf(itemId);
+  if (!slots || piece < 0) return null;
+  slots[piece] = itemSlot;
+  return slots;
+}
+
+function animate(player, set, animator, animatorObject, offer) {
   if (animated.has(player)) {
     player.sendMessage("You've already summoned an animated armour.");
     return;
@@ -102,7 +129,7 @@ function animate(player, set, animator, animatorObject) {
   if (unavailable(player) || sender.hasInputPrompt()
       || sender.getVarbit(BUSY) || player.getMovementQueue().isMovementBlocked()) return;
   const inventory = player.getInventory();
-  const slots = plainSet(player, set);
+  const slots = offeredSet(player, set, offer);
   if (!slots) return;
   for (const slot of slots) inventory.deleteAtSlot(slot, 1);
   const state = { npc: null, set, summoning: true };
@@ -306,7 +333,7 @@ function useItemOnAnimator(event) {
     Guild.talk(event.player, [{ statement: "You need a suitable platebody, legs and full helm of the same type to activate the armour animator." }]);
     return;
   }
-  animate(event.player, set, event.location, event.object);
+  animate(event.player, set, event.location, event.object, event);
 }
 
 // --- Shanomi keeps armour that was never killed.

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Fremennik Trials",
-  "note": "2026-12-30, branch fix/g18-quest-itemons: after the Trials, using a bowl on Lalli's stew plays Lalli's protest from his page's after-quest variant. Wiki evidence (Transcript:Lalli); no recording checked. Verified by server/tests/fremennik-trials-lalli-bowl.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/fremennik-trials-lalli-bowl.test.cjs"
-  ]
-}

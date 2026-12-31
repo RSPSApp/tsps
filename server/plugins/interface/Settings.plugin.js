@@ -247,7 +247,8 @@ const TRANSPARENT_CHAT_COLOURS = {
 };
 const SPLIT_CHAT_COLOURS = { 91: [3008, 0x00ffff], 96: [3009, 0xffff00] };
 // Marked, hovered, current and destination tiles; tagged NPCs' highlight and name, and every NPC's name; the Farming
-// compost overlay's text. The client redraws each one when its varp changes, and at login.
+// compost overlay's text. The client gives each its colour when its varp changes, and at login; it doesn't draw the hovered,
+// current and destination tiles or the compost overlay yet (docs/settings.md).
 const OVERLAY_COLOURS = {
   113: [3108, 0x00ff00], 174: [3155, 0xbeba6e], 177: [3156, 0x9a9733], 180: [3157, 0xa9a753],
   262: [3540, 0x05f8f8], 263: [3541, 0x05f8f8], 266: [3542, 0x05f8f8], 504: [5745, 0xffffff],
@@ -257,7 +258,7 @@ const COLOUR_SETTINGS = {
   224: [3410, 0xff0000], 225: [3409, 0xffff00], 226: [3411, 901389], 227: [3412, 10461087],
   485: [5235, 0xff0000], 486: [5236, 901389], 487: [5401, 3991270], 488: [5237, 10461087],
 };
-// The one colour that no script of the cache watches: 6684 gives the tagged NPCs' highlight its style again.
+// The one colour that no listener of the cache applies: 6684 gives the tagged NPCs' highlight its style again.
 const COLOUR_REFRESH_SCRIPTS = { 262: 6684 };
 const varpsOf = (rows) => Object.values(rows).map(([varp]) => varp);
 // "Reset ... colours" rows and the colour varps each one clears.

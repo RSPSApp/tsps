@@ -263,21 +263,22 @@ Split private chat: Private 91 → varp 3008, Broadcast 96 → 3009. The reset r
 
 ## Highlight colours and clear buttons
 
-The colour rows of Activities work as the chat colours do: the picker on the struct's default, colour + 1 in the varp script 4181 reads, saved and sent again at login. Each needs its highlight switched on to show, as its text says.
+The colour rows of Activities work as the chat colours do: the picker on the struct's default, colour + 1 in the varp script 4181 reads, saved and sent again at login. The hovered, current and destination tile and the NPC colours need their highlight switched on to show, as those rows' texts say.
 
 | Row | Id | Varp | Default | What draws it |
 | --- | --- | --- | --- | --- |
 | Tile highlight colour | 113 | 3108 | `00ff00` | tiles marked with "Mark tile" (script 4763) |
-| Highlight hovered tile - Colour | 174 | 3155 | `beba6e` | script 5202 |
-| Highlight current tile - Colour | 177 | 3156 | `9a9733` | script 5208 |
-| Highlight destination tile - Colour | 180 | 3157 | `a9a753` | script 5214 |
+| Highlight hovered tile - Colour | 174 | 3155 | `beba6e` | script 5202 gives it its colour; not drawn yet |
+| Highlight current tile - Colour | 177 | 3156 | `9a9733` | script 5208 gives it its colour; not drawn right yet |
+| Highlight destination tile - Colour | 180 | 3157 | `a9a753` | script 5214 gives it its colour; not drawn yet |
 | NPC highlight - Highlighting colour | 262 | 3540 | `05f8f8` | the outline and tile of tagged NPCs (script 6687) |
 | NPC highlight - Text colour | 263 | 3541 | `05f8f8` | the name above a tagged NPC (`npcHighlightDraw.ts`) |
 | NPC names text colour | 266 | 3542 | `05f8f8` | every NPC's name (`npcHighlightDraw.ts`) |
-| Farming compost overlay text colour | 504 | 5745 | `ffffff` | script 9899 |
+| Farming compost overlay text colour | 504 | 5745 | `ffffff` | script 9899; not drawn yet |
 
 - The cache's row listener applies the tile colours when the varp arrives. For 262 it only redraws the row, so the server also runs script 6684, which gives the highlight its style again.
 - **Clear your highlighted tiles** (117) runs script 4764 and **Clear your highlighted NPCs** (267) script 6686. They empty the highlight slot of the player's own marks, tags by kind included. The client keeps the marks, and no script of the cache runs these two.
+- **Not done**, in the client: it never starts the cache's scripts for a new hovered tile (5197), a step of the player (5203) or a new destination (5209), so the hovered and destination tiles don't show and the current tile's highlight stays where the player logged in. The compost overlay needs `entityoverlay_create_loc`, which the client doesn't have. The four colours are saved for when they are drawn.
 - Ours: when 6684, 4764 and 6686 are sent. No recording on rsprox.net or rsprox.com has these rows clicked.
 - Tests: `server/tests/settings-highlight-colours.test.cjs` (the rows, clicked) and `client/tests/highlight-colour-settings.test.ts` (the cache's scripts).
 

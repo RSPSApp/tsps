@@ -1,6 +1,7 @@
-// All Settings > Activities, the client's side: the cache's own scripts apply the colours of marked, hovered, current and
-// destination tiles and of highlighted NPCs when the server sends a row's varp, with the window open and at login, and
-// scripts 4764 and 6686 clear the player's marks. server/tests/settings-highlight-colours.test.cjs clicks the rows.
+// All Settings > Activities, the client's side: the cache's own scripts give the highlight slots of marked, hovered, current
+// and destination tiles and of highlighted NPCs their colour when the server sends a row's varp, with the window open and at
+// login, and scripts 4764 and 6686 clear the player's marks. It puts a tile in each slot itself: which tile the client draws
+// as hovered, current or destination is not part of this. server/tests/settings-highlight-colours.test.cjs clicks the rows.
 import assert from "node:assert/strict";
 import { createCacheVm } from "../scripts/cache/cs2-sweep";
 import { createScriptEvent } from "../rs/cs2/Cs2Vm";
@@ -40,6 +41,7 @@ const run = (scriptId: number) => {
     vm.runScriptEvent(createScriptEvent({ args: [scriptId] }), 200000);
     assert.equal(vm.lastError, null, `script ${scriptId} failed: ${vm.lastError}`);
 };
+/** The colour a tile in this highlight slot is drawn with. */
 const tileColour = (slot: number) => {
     tiles.set(LUMBRIDGE, slot, 0);
     return tiles.getRenderEntries().find((entry) => entry.slot === slot)?.colorRgb;
@@ -49,9 +51,9 @@ const npcColour = () => models.npc.styleFor(42)?.color;
 /** The row, its varp, the varbit that turns the highlight on, its default, and the colour the client draws with. */
 const ROWS: [string, number, number | undefined, number, () => number | undefined][] = [
     ["marked tiles", 3108, undefined, 0x00ff00, () => tileColour(MARKS)],
-    ["the hovered tile", 3155, 12977, 0xbeba6e, () => tileColour(5)],
-    ["the current tile", 3156, 12978, 0x9a9733, () => tileColour(3)],
-    ["the destination tile", 3157, 12979, 0xa9a753, () => tileColour(4)],
+    ["the hovered tile's slot", 3155, 12977, 0xbeba6e, () => tileColour(5)],
+    ["the current tile's slot", 3156, 12978, 0x9a9733, () => tileColour(3)],
+    ["the destination tile's slot", 3157, 12979, 0xa9a753, () => tileColour(4)],
     ["highlighted NPCs", 3540, 14168, 0x05f8f8, npcColour],
 ];
 manager.setRootInterface(DESKTOP_ROOT);

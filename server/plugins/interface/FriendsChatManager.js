@@ -391,7 +391,7 @@ class FriendsChatManager {
                 member.getRelations().hasIgnore(player.getLongUsername())) {
                 continue;
             }
-            member.getSession().sendClientPacket(encodeChatMessage("channel", text, player.getDisplayName(), channel.profile.channelName, player.getIndex(), FRIENDS_CHAT_MESSAGE_TYPE));
+            member.getSession().sendClientPacket(encodeChatMessage("channel", text, this.chatName(player), channel.profile.channelName, player.getIndex(), FRIENDS_CHAT_MESSAGE_TYPE));
         }
     }
     /**
@@ -981,7 +981,7 @@ class FriendsChatManager {
     static cleanMessage(value, maxLength) {
         return Misc.typedText(value, maxLength);
     }
-    /** The name a clan or group line shows: chat icons, then the display name, as in a private message. */
+    /** The name a friends, clan or group chat line shows: chat icons, then the display name, as in a private message. */
     static chatName(player) {
         return privateMessageFrom(player);
     }

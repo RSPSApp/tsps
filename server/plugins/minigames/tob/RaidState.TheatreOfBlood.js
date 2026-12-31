@@ -50,6 +50,10 @@ const ROOM_COMPLETE_JINGLE = 250;
 const DISBANDED = "Your party has disbanded.";
 /** What the dead read as they are put in the jail, and as they log back in to it. */
 const JAILED_LINE = "If your party survives the wave, you will respawn.";
+/** On the screen of everybody the end of the wave lets out of the jail (rsprox 1852 t1110 and t1935, 1837 t3044, 1758 t167). */
+const RELEASED_LINE = "The wave ended, so you're released.";
+/** How long one whose death ends after the win waits in a cell: 1, 1, 2, 2 and 3 ticks in the five recorded; ours: always 2. */
+const LATE_RELEASE = 2;
 
 const STAGE = { IDLE: "idle", STARTED: "started", COMPLETED: "completed" };
 
@@ -136,6 +140,8 @@ class Member {
     /** The last wave's line, for one who was logged out as Verzik fell: their completion waits for their return. */
     this.wonAway = null;
     this.jailed = false;
+    /** The cell they wait in, while jailed (`freeCell`). */
+    this.cell = null;
     this.inFight = false;
     this.deaths = 0;
     this.hud = new Map();
@@ -165,7 +171,6 @@ class Room {
     this.objects = [];
     this.taskKey = {};
     this.startCycle = 0;
-    this.deathCount = 0;
     /** Someone died in this room's fight, or logged out in it (a death too, Wiki): the jail's places miss a member who is away. */
     this.anyDeath = false;
     /** Damage each player dealt in this room, for the MVP and the supply points. */
@@ -318,7 +323,7 @@ class Room {
       // What reached them earlier this tick hasn't been taken off yet: it comes before the restore, not after.
       player.getCombat().getHitQueue().clear();
       raid.restore(player);
-      if (raid.member(player).jailed) raid.release(player, this);
+      if (raid.member(player).jailed) raid.freeAfterWave(player, this);
     }
     // Those logged out for now have won it too: like their chest, it waits for them while the raid lasts (rejoin).
     if (this.def.next === "REWARDS") for (const { member } of raid.away.values()) if (member.tookPart) member.wonAway = wave;
@@ -382,11 +387,14 @@ class Room {
     this.raid.refreshHealthBars();
   }
 
-  /** The jail tile for the next death, round the room's tiles (estimates). */
-  nextJail() {
-    const jails = this.def.jails;
-    if (!jails.length) return null;
-    return jails[this.deathCount++ % jails.length];
+  /**
+   * The jail cell for the next death: the first of the room's nobody waits in (rsprox 1852: the third of Verzik's, empty again
+   * as its raider left at t7866, took the next to die at t8139). Ours: with every cell taken, the first again.
+   */
+  freeCell() {
+    const { jails } = this.def;
+    const taken = this.raid.players.map((player) => this.raid.member(player)).filter((member) => member.jailed).map((member) => member.cell);
+    return jails.find((cell) => !taken.includes(cell)) ?? jails[0] ?? null;
   }
 
   // ---------------------------------------------------------------- combat helpers
@@ -504,6 +512,8 @@ class Raid {
     this.failedTasks = new Set();
     /** Whether anyone has died in the raid, kept here: a member who died and is logged out is in no list of members. */
     this.hadDeath = false;
+    /** How often, whoever it was: the chat's death count (`tellDeath`). */
+    this.deaths = 0;
     this.over = false;
     this.failed = false;
     for (const player of party.members) this.add(player);
@@ -820,6 +830,7 @@ class Raid {
       if (member.jailed || !player.isDyingReturn?.()) continue;
       member.fellAtWin = true;
       member.deaths++;
+      this.deaths++;
       this.hadDeath = true;
       room.anyDeath = true;
       member.roomStats(room.key).deaths++;
@@ -832,21 +843,25 @@ class Raid {
    * A death in the theatre. In a fight that isn't won, the player waits in the room's jail
    * until it is (or everyone is down); otherwise they get up at the entrance of the party's room,
    * and are in that room from then on, also if the party had left them behind in an earlier one.
-   * A death that ends in a room already won gets up where its jailed did (rsprox 1852: down at t1099, won at t1102, up at t1110).
+   * Whoever fell in the fight and gets up in a room won meanwhile waits in its jail for a moment, as the other dead did (rsprox
+   * 1852: down at t1099, won at t1102, in the cell at t1108, out at t1110; also 1852 t2342, 1833 t6642 and t6643, 1163 t1187).
    */
   onPlayerDied(player) {
     const member = this.member(player);
     const room = this.room;
-    if (member.fellAtWin) {
+    const { fellAtWin } = member;
+    if (fellAtWin) {
       member.fellAtWin = false;
       this.tellDeath(player);
     }
     if (!this.isFighting(player)) {
       if (room && member.roomKey !== room.key) this.arrive(player, room);
+      else if (fellAtWin && room?.isCompleted()) this.jailAfterWin(player, room);
       else player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
       return;
     }
     member.deaths++;
+    this.deaths++;
     this.hadDeath = true;
     room.anyDeath = true;
     member.roomStats(room.key).deaths++;
@@ -870,16 +885,22 @@ class Raid {
     if (!this.isEntry) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   }
 
-  /** Captured: "You have died. Death count: N." and "<name> has died. Death count: N." */
+  /**
+   * Captured: "You have died. Death count: N." and "<name> has died. Death count: N.", N the deaths in the raid so far, whoever's
+   * (rsprox 1852 t835 to t3355: one raider's 1, another's 2, the first's 3, "You" 4, on to 14 between three). Those falling as
+   * a room is won are counted before they are told of, each as they get up: 1, then 2 (1833 t6642 and t6643).
+   */
   tellDeath(player) {
-    const count = `Death count: <col=ff0000>${this.members.get(player)?.deaths ?? 0}</col>.`;
+    const untold = this.players.filter((other) => this.member(other).fellAtWin).length;
+    const count = `Death count: <col=ff0000>${this.deaths - untold}</col>.`;
     player.sendMessage(`You have died. ${count}`);
     for (const other of this.players) if (other !== player) other.sendMessage(`<col=ff0000>${Shared.displayName(player)}</col> has died. ${count}`);
   }
 
   jail(player, room) {
     const member = this.member(player);
-    const tile = room.nextJail() ?? room.def.entrance;
+    const tile = room.freeCell() ?? room.def.entrance;
+    member.cell = tile;
     member.jailed = true;
     member.inFight = false;
     player.moveTo(Shared.loc(tile, tile.z ?? room.def.entrance.z));
@@ -889,6 +910,22 @@ class Raid {
     player.setRenderAnimations?.(JAIL_RENDER);
     player.getUpdateFlag().flag(Shared.core().Flag.APPEARANCE);
     this.closeJailTabs(player);
+  }
+
+  jailAfterWin(player, room) {
+    const member = this.member(player);
+    Shared.fade(player, 255, JAILED_LINE);
+    this.jail(player, room);
+    Shared.later(player, LATE_RELEASE, () => {
+      if (this.over || this.members.get(player) !== member || !member.jailed) return;
+      this.freeAfterWave(player, room);
+      if (this.room && this.room !== room) this.arrive(player, this.room);
+    });
+  }
+
+  freeAfterWave(player, room) {
+    this.release(player, room);
+    Shared.fade(player, 255, RELEASED_LINE);
   }
 
   closeJailTabs(player) {
@@ -1101,6 +1138,7 @@ class Raid {
     const fight = this.isFighting(player);
     if (fight) {
       member.deaths++;
+      this.deaths++;
       // A logout in a fight is a death (Wiki), also for the tasks that need none; the member may not be back by the end.
       this.hadDeath = true;
       this.room.anyDeath = true;
@@ -1108,15 +1146,16 @@ class Raid {
       // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
       this.room.onMemberGone?.(player);
     }
-    // Once the raid has failed, the dead have paid: their items are in the chest already.
-    const died = !this.failed && (fight || member.jailed);
+    // Once the raid has failed, the dead have paid: their items are in the chest already. Once the room is won, nobody is dead.
+    const jailed = member.jailed && !this.room?.isCompleted();
+    const died = !this.failed && (fight || jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
     this.away.set(player.getUsername(), { fight: died, member, player });
     // `dead` also once the raid has failed: an escape crystal works for a living member (returnAfterLogout).
     // `death`: this logout is itself a death, for Hardcore status. Only the player's own doing is, not a kick or an update.
     const death = died && fight && player.wasRemovedByServer?.() !== true;
     const crystal = player.getInventory().contains(Shared.ITEM.ESCAPE_CRYSTAL);
-    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, death, crystal, id: randomUUID(), mode: this.mode });
+    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: jailed, death, crystal, id: randomUUID(), mode: this.mode });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);
     player.setAttribute(ATTR_RAID, null);

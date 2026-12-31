@@ -139,9 +139,13 @@ const MODES = {
 
 /**
  * The rooms in order, each with its captured music track. Where a party arrives is captured for every room but Sotetseg's and
- * Verzik's (see docs/theatre-of-blood.md); the rest are estimates: the Vyre Orator loc, where
- * spectators stand and the jail tiles the dead wait on (mostly alcoves in the walls,
- * solid in the map). `entering` says which way through a barrier leads into the fight.
+ * Verzik's (see docs/theatre-of-blood.md); the rest are estimates: the Vyre Orator loc and where
+ * spectators stand. `entering` says which way through a barrier leads into the fight.
+ * `jails` are the cells the dead wait in (alcoves in the walls, solid in the map), the first to fill first. Captured in this order,
+ * set in their instances by where the room's others get up: all the Maiden's (rsprox 1764 t28598 to t29514 and t32088 to t32299),
+ * Bloat's first (1852 t1082), the Nylocas' first three (1852 t1560 to t1803, t6692 and t6731), all of Sotetseg's (1852 t7005 to
+ * t7036, 1837 t3009), Xarpus' first two (1764 t31058 and t31065, 1852 t2752 and t2758, t7375 and t7416) and Verzik's first three
+ * (1837 t4179 to t4473, 1852 t3097 to t3355 and t7706 to t7861, 1833 t5572). Ours, by symmetry: the Nylocas' fourth and Verzik's; the rest.
  * `getUp` is where the jailed get up as the room is won, everyone on the one tile. Captured, each tile set in its instance by the
  * jail tile they came from: the Maiden (rsprox 1764 t26066, 1837 t1790, 1852 t879 and t5984), Bloat (1852 t1104, 3299 t809 and
  * t2804), the Nylocas (1837 t2635, 1852 t1934), Sotetseg (1837 t3044, 1852 t2342 and t7078, 3299 t5699), Xarpus (1852 t7423),
@@ -177,7 +181,7 @@ const ROOMS = {
     spectate: { x: 3290, y: 4257, z: 0 },
     entering: (barrier, at) => at.y > barrier.y,
     getUp: { x: 3294, y: 4259, z: 0 },
-    jails: [{ x: 3290, y: 4257 }, { x: 3287, y: 4254 }, { x: 3287, y: 4243 }, { x: 3304, y: 4243 }],
+    jails: [{ x: 3287, y: 4254 }, { x: 3290, y: 4257 }, { x: 3301, y: 4257 }, { x: 3304, y: 4254 }],
   },
   SOTETSEG: {
     key: "SOTETSEG", name: "Sotetseg", wave: 4, next: "XARPUS",
@@ -187,7 +191,7 @@ const ROOMS = {
     spectate: { x: 3272, y: 4301, z: 0 },
     entering: (barrier, at) => at.y < barrier.y,
     getUp: { x: 3280, y: 4305, z: 0 },
-    jails: [{ x: 3270, y: 4313 }, { x: 3270, y: 4314 }, { x: 3289, y: 4313 }, { x: 3289, y: 4314 }],
+    jails: [{ x: 3270, y: 4314 }, { x: 3289, y: 4314 }, { x: 3270, y: 4313 }, { x: 3289, y: 4313 }],
     chest: { x: 3281, y: 4293, face: 2 },
   },
   XARPUS: {
@@ -199,8 +203,8 @@ const ROOMS = {
     entering: (barrier, at) => (barrier.face === 2 ? at.y < barrier.y : at.y > barrier.y),
     getUp: { x: 3170, y: 4396, z: 1 },
     jails: [
-      { x: 3157, y: 4383, face: "E" }, { x: 3157, y: 4391, face: "E" },
-      { x: 3183, y: 4383, face: "W" }, { x: 3183, y: 4387, face: "W" }, { x: 3183, y: 4391, face: "W" },
+      { x: 3157, y: 4391, face: "E" }, { x: 3183, y: 4391, face: "W" },
+      { x: 3157, y: 4383, face: "E" }, { x: 3183, y: 4383, face: "W" }, { x: 3183, y: 4387, face: "W" },
     ].map((jail) => ({ ...jail, z: 1 })),
   },
   VERZIK: {
@@ -212,7 +216,7 @@ const ROOMS = {
     spectate: { x: 3168, y: 4313, z: 0 },
     entering: () => false,
     getUp: { x: 3168, y: 4310, z: 0 },
-    jails: [{ x: 3157, y: 4325 }, { x: 3159, y: 4325 }, { x: 3161, y: 4325 }, { x: 3175, y: 4325 }, { x: 3177, y: 4325 }],
+    jails: [{ x: 3161, y: 4325 }, { x: 3177, y: 4325 }, { x: 3159, y: 4325 }, { x: 3179, y: 4325 }, { x: 3157, y: 4325 }],
     /** Where Verzik's treasure room door appears once she's beaten (estimate). */
     exit: { id: OBJECT.TREASURE_ROOM, x: 3167, y: 4324, z: 0, type: 10, face: 0 },
   },

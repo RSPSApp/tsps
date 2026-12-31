@@ -14,7 +14,7 @@ const IN_THE_MAZE = { x: 3279, y: 4321 };
 const PULLED_TO = [3274, 4307, 0];
 const REALM = [3360, 4309, 3];
 /** The first of the room's jail tiles. */
-const JAIL = [3270, 4313, 0];
+const JAIL = [3270, 4314, 0];
 const WRONG_TILE = 33036;
 /** Ticks until the win once Sotetseg's hitpoints are set to 0: seen on the first, he falls on the second, and it is 3 later. */
 const WON = 5;
@@ -407,7 +407,7 @@ test("Sotetseg beaten in a maze, or as one would begin", async (t) => {
 });
 
 const ENDS = {
-  dies: { goes: async ({ player }) => Shared.damage(player, FULL), wonFrom: { alone: -5, "with one in the jail": -5 } },
+  dies: { goes: async ({ player }) => Shared.damage(player, FULL), wonFrom: { alone: -6, "with one in the jail": -6 } },
   "uses an escape crystal": { goes: crystal, wonFrom: { alone: 4, "with one in the jail": 1 } },
   "logs out": {
     goes: async ({ player }) => { player.getForcedLogoutTimer().start(0); player.requestLogout(); },

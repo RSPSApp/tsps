@@ -116,6 +116,17 @@ function dangerousInTheatre(death) {
   if (raidIn(death.player)) death.dangerous = true;
 }
 
+/**
+ * A death in the Theatre takes eight ticks from no hitpoints left to the jail, one more than elsewhere, after the animation: all
+ * seven recorded in rsprox 3299 (revision 234, Grid Master), 1162 and 1163 (revision 237, Leagues VI). The 81 of 85 that took nine
+ * are of revision 227 (Leagues V), where every death took a tick more. Entry Mode as Normal and Hard Mode do: ours.
+ */
+const RESPAWN_DELAY_TICKS = 5;
+
+function fallInTheatre(death) {
+  if (raidIn(death.player)) death.respawnDelay = RESPAWN_DELAY_TICKS;
+}
+
 function dieInTheatre(event) {
   const raid = raidIn(event.player);
   if (!raid) return;
@@ -270,6 +281,7 @@ module.exports = function registerTheatreRaid(api) {
   Shared.onObject(api, [OBJECT.ORATOR, OBJECT.ORATOR_SEATED], talkToOrator);
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onCustomEvent("player:death-dangerous", dangerousInTheatre);
+  api.onPlayerBeforeDeath(fallInTheatre);
   api.onPlayerDeath(dieInTheatre);
   api.onCanBank(refuseImp);
   api.onPlayerLogin(returnAfterLogout);

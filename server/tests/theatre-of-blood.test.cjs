@@ -2263,8 +2263,11 @@ test('the scoreboard resets the main modal before opening, as live does (rsprox_
 });
 
 test('a completion event carries the party deaths of the raid (a league\'s no-deaths task)', () => {
-  const { raid, players: [solo] } = startRaid(['DeathClear']);
-  hooks.api.emitCustomEvent('tob:player-died', { raid, player: solo });
+  const { raid, players: [solo, bob] } = startRaid(['DeathClear', 'DeathClear2']);
+  raid.room.start();
+  for (const player of [solo, bob]) raid.member(player).inFight = true;
+  bob.hp = 0;
+  raid.onPlayerDied(bob);
   raid.buildRoom('VERZIK');
   raid.room.complete();
   const announced = hooks.custom.filter(entry => entry.name === 'tob:completed' && entry.payload.player === solo);

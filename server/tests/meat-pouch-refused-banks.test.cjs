@@ -77,6 +77,7 @@ test("the bank buildings whose booths or bankers don't reach everywhere serve on
   assert.deepEqual(await emptiedAt(t, [2852, 2959]), { held: 0, refused: 1 }, "in front of its door");
   assert.deepEqual(await emptiedAt(t, [2336, 3805]), { held: 3, refused: 0 }, "Neitiznot's, by the door");
   assert.deepEqual(await emptiedAt(t, [2336, 3803]), { held: 0, refused: 1 }, "outside it");
+  assert.deepEqual(await emptiedAt(t, [2330, 3688]), { held: 3, refused: 0 }, "Piscatoris's, three tiles from its banker");
   assert.deepEqual(await emptiedAt(t, [2837, 10215]), { held: 3, refused: 0 }, "Keldagrim's back row, nine tiles from its booths");
   assert.deepEqual(await emptiedAt(t, [2837, 10217]), { held: 0, refused: 1 }, "outside it");
 });

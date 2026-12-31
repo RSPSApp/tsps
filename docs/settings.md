@@ -110,18 +110,21 @@ The values are the ones in the first login of four new accounts (rsprox.com, rev
 | PK Skull Prevention | 206 | on | off |
 | Anti Drag delay, and key | 236, 237 | 25, and the second option (81) | 0, and the first |
 | Cannon low on ammo, its amount, out of ammo | 248-250 | on, 10, on | off |
+| Popout panel (mobile) | 252 | on | off |
 | Show Activity Adviser | 257 | shown (5368 = 0) | hidden |
 | Buy offer price too high in the Grand Exchange | 297 | asks (14700 = 0) | doesn't |
 | Ammo-picking and Rune-picking behaviour | 305, 306 | on | off |
 | Filter quest start highlights based on requirements | 368 | on | off |
 | Auto-equip & sort items from gravestone | 371 | on | off |
 | Hiscores - In-world lookup | 417 | on | off |
-| Plank Make basic and mahogany confirmation | 420, 423 | varbits 624 and 3939 = 0 | 1 |
 | Music, sound effect and area sound volume | 30-32 | 20, 45, 25 (varps 168, 169, 872) | 100 |
 
 - **The news post** names 10%, 20% and 15% for the three volumes; the recordings, a year younger, have 20, 45 and 25.
 - **The past-experience answer** on Tutorial Island comes after this and sets some rows of its own ([tutorial-island.md](tutorial-island.md)).
-- **Left out:** the values of rows our client doesn't apply: the client layout (12), the Store buttons (47, 181), the popout panel and its Ground Items rows (252, 321-340) and the modern menu (472, 473). Rows 165, 187 and 188 are set, though nothing is drawn for them yet.
+- **Another kind of world** (a league, Hardcore, Deadman or Grid Master world) keeps its own save, so a player's first login there starts with these too, whatever they have chosen on the main world; that save isn't touched. Ours: on live their own settings came along into a league (rsprox 237/1098, Leagues VI).
+- **Left out:** the client layout (12) and the Store buttons (47, 181), which open nothing here, and rows our client doesn't apply: the popout panel's Ground Items rows (321-340; our client has a Ground Items plugin of its own, off by default, which row 321 doesn't switch) and the modern menu (472, 473). Rows 165, 187 and 188 are set, though nothing is drawn for them yet.
+- **Plank Make basic and mahogany confirmation** (420, 423): live sends varbits 624 and 3939 as 0, "asks first". The spell here asks while they are 1, so they stay 1 until it reads them as live does.
+- **Not given yet:** three that live turns on as a new account leaves Tutorial Island, on the tick `tutorial` goes from 680 to 1000: the level-up chatbox list (493, varbit 20158), the minimenu icon while on mobile (447, 3212) and the bank's incinerator (5102). Recorded in f31903ebe79747f59829d457af41bf24 (normal world 335), tick 1093, and 676c911480d64863b635bd8d753b93d6 (Deadman world 345), tick 39.
 - Tests: `tests/new-account-settings.test.cjs`.
 
 ## Rows the client scripts already apply
@@ -162,7 +165,7 @@ These rows only needed wiring: the cache's own scripts (or our client and server
 | Disable colourful fade effects | 460 | varbit 18132 `settings_colourful_fade_disabled` | Barracuda Trials; Guardians of the Rift's portals |
 | Show charting hints | 464 | varbit 18138 `sailing_show_charting_hints` | the captain's log (scripts 8702, 8706) |
 | Show boat customisation material messages | 466 | varbit 18140 `sailing_show_customisation_material_messages`; a fresh account starts with 1 (sent in all 501 default-state logins since rev 235 that carry it) | the boat customisation materials list (script 8828) |
-| Modern menu interface, and its transparent background | 472, 473 | varbits 19615 `settings_new_menu_interface`, 19646 `settings_new_menu_transparent_interface_disabled` | menu scripts |
+| Modern menu interface, and its transparent background | 472, 473 | varbits 19615 `settings_new_menu_interface`, 19646 `settings_new_menu_transparent_interface_disabled` | nothing yet: in the cache only the settings scripts and 9144 read them |
 | Rune pouch loadout name tags | 474 | varbit 19647 `settings_runepouch_loadout_names_disabled` | rune pouch |
 | Quetzal whistle - Default to hunter guild | 476 | varbit 19681 `settings_quetzalwhistle_default_tp` | the whistle's Signal (`Whistle.Quetzals.js`) |
 | Show quest rating prompts | 505 | varbit 16774 (1 is off) | the [rating box](quest-completion.md#the-rating-box) beside a quest's scroll |
@@ -796,7 +799,7 @@ These All Settings rows were in no list: the browser client's toggle script (396
   - The Group Ironman broadcast rows (200-204) have no All Settings struct.
   - Rows the desktop list doesn't show (191, 303, 304, 320, 396, 397, 399-401, 403, 404) are left out, as is Minimenu reordering (406, see above).
   - The music rows on varp 19 (33, 348, 479-481, 484) are kept by `Music.plugin.js` from the varp the client transmits.
-  - No defaults: a row whose live default isn't 0 still starts at 0 until the player picks.
+  - No defaults: a row whose live default isn't 0 still starts at 0 until the player picks, but for the rows [a new account](#a-new-accounts-settings) is given.
 
 ## Mobile hotkeys
 

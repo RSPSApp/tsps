@@ -44,7 +44,7 @@ const VARBITS = {
   5368: 0, // Show Activity Adviser
   236: 0, // Show warning when casting: Teleport to Target
   5412: 30000, 6091: 30000, // Drop item and Alchemy spells warning values
-  624: 0, 3939: 0, // Plank Make basic and mahogany confirmation
+  13981: 1, // Popout panel (mobile)
   14700: 0, // Buy offer price warning
   11519: 1, // Hiscores - In-world lookup
   14195: 2, // Max hit hitsplats threshold
@@ -52,6 +52,7 @@ const VARBITS = {
   4702: 1, 4693: 1, 4694: 3, 4697: 31, 4698: 31, // XP drops, and their size, duration, counter and progress bar
   // The same as an older account's.
   4180: 1, // Accept Aid
+  624: 1, 3939: 1, // Plank Make basic and mahogany confirmation: live sends 0, which here still means it doesn't ask
   5411: 1, 5399: 1, 5402: 1, 6092: 1, 15321: 1, 10236: 0, 14196: 0, 9619: 0, 2319: 0, 2320: 0, 14701: 0, 10971: 1,
 };
 const VARPS = {

@@ -343,8 +343,9 @@ class FriendsChatManager {
      * Sends the saved filters once the game frame is up. Live sends the private chat mode here, after
      * the frame's IF_OPENTOP and before FRIENDLIST_LOADED (rsprox.net 237/04029 tick 2, 237/01104 tick 6),
      * and the official client forgets a private mode that arrived before it, then reports "On" and saves it
-     * over the choice. The varbits wait for the frame too. PlayerRelations.onLogin still sends the modes once
-     * before the frame as well; the client ignores that one.
+     * over the choice. The varbits went out before the frame already (sendFilterVarbits) and are repeated
+     * here. PlayerRelations.onLogin still sends the modes once before the frame as well; the client ignores
+     * that one.
      */
     static restoreChatFilters(player) {
         player.getRelations().sendPrivateStatus();

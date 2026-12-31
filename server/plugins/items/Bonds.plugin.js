@@ -148,9 +148,12 @@ function currentButton({ player, buttonId, clickedMount, groupId, childId, slot 
 // The amount packet has no interface id. Never pass a queued answer on to a different prompt.
 function guardInput(event) {
   const { player, packet, clickedAmount } = event;
-  if (packet.type === "dialogue_amount" && clickedAmount !== undefined) {
+  if (packet.type === "dialogue_amount") {
     const current = player.getEnteredAmountAction();
-    if (clickedAmount !== current && (amounts.has(clickedAmount) || amounts.has(current))) event.handled = true;
+    if (clickedAmount !== current && (amounts.has(clickedAmount) || amounts.has(current))) {
+      event.handled = true;
+      return;
+    }
     if (amounts.has(current) && !amounts.get(current)()) {
       player.setEnteredAmountAction(null);
       event.handled = true;

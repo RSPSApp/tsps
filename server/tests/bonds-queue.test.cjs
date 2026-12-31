@@ -84,13 +84,25 @@ test("a queued Move-X answer cannot spend a later prompt or close a bank", async
   await send(c, click(863, 19), click(863, 12));
   assert.ok(p.getEnteredAmountAction());
   await c.dispatch([amount()]);
-  const replacement = { execute: () => assert.fail("stale reply reached replacement") };
+  let delivered = 0;
+  const replacement = { execute: () => { delivered++; } };
   p.getPacketSender().sendInterface(12);
   p.setEnteredAmountAction(replacement);
   c.processTurnPackets();
+  assert.equal(delivered, 0, "stale reply reached replacement");
   assert.equal(p.getInterfaceId(), 12);
   assert.equal(p.getEnteredAmountAction(), replacement);
   assert.equal(inv.getAmount(TRADEABLE_BOND), 2);
+});
+
+test("an amount queued before Move-X cannot answer the new question", async t => {
+  const { p, c, inv } = await pouch(t);
+  await send(c, click(863, 19), click(863, 12), amount());
+  assert.equal(inv.getAmount(TRADEABLE_BOND), 2);
+  assert.ok(p.getEnteredAmountAction());
+  await send(c, amount());
+  assert.equal(inv.getAmount(TRADEABLE_BOND), 1);
+  assert.equal(p.getAttribute("bonds:pouch-tradeable"), 1);
 });
 
 for (const [name, interrupt] of Object.entries({

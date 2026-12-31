@@ -68,7 +68,7 @@ const voyage = (text, past = false) => async (t) => {
   return f;
 };
 
-/** Each brought to where its next click or tick does something. `paid`: from there it is done whatever happens. */
+/** Each brought to where its next click or tick does something. */
 const PATHS = {
   "Unferth asks for help (start)": { open: say(0, NPC.UNFERTH, "Where was I? Oh yes...", ["Yes."]) },
   "Unferth's offer, the menu": { open: async (t) => {
@@ -80,7 +80,7 @@ const PATHS = {
   }, menu: "Yes." },
   "Hild, what she needs": { open: say(1, NPC.HILD, "Ah... good! He could be anywhere though!", [], { amulet: ITEM.AMULET }) },
   "Hild, the amulet's box": { open: PASS },
-  "Hild's spell (timed)": { open: then(PASS, (f) => h.continueLine(f)), paid: true },
+  "Hild's spell (timed)": { open: then(PASS, (f) => h.continueLine(f)), spell: true },
   "Bob found": { open: say(2, NPC.BOB, "Nothing! The furthest back I can remember") },
   "Gertrude, the lead": { open: say(3, NPC.GERTRUDE, "Hmm... Gertrude, do you know anything", ["Ask about Bob's parents."]) },
   "Reldo reading": { open: say(4, NPC.RELDO, "Bob?!", ["I have a cat related question."]) },
@@ -135,6 +135,9 @@ const carried = (f) => JSON.stringify([worn(f), f.player.getInventory().getItems
   .map((item) => [item.getId(), item.getAmount()])]);
 const all = (f) => quest(f) + carried(f);
 const owned = (f) => [...worn(f), ...f.player.getInventory().getItems().map((item) => item?.getId() ?? -1)].filter((id) => id > 0);
+// Death can move a worn amulet into the pack. Compare the stage and all the items together.
+const afterDeath = (f) => quest(f) + JSON.stringify([...f.player.getEquipment().getItems(), ...f.player.getInventory().getItems()]
+  .filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount()]).sort());
 
 /** Plays it on to its end. */
 async function finish(f, path) {
@@ -185,7 +188,7 @@ const inventoryStone = (f) => {
 };
 
 for (const [name, path] of Object.entries(PATHS)) {
-  if (!path.work && !path.paid && !name.includes("(timed)")) test(`${name}: Inventory preserves the box and its next action`, async (t) => {
+  if (!path.work && !name.includes("(timed)")) test(`${name}: Inventory preserves the box and its next action`, async (t) => {
     const control = await path.open(t);
     control.player.getInventory().adds(LOG, 1);
     await finish(control, path);
@@ -202,11 +205,12 @@ for (const [name, path] of Object.entries(PATHS)) {
 
   test(`${name}: left in any way, nothing of it goes on`, async (t) => {
     const cells = [], wrong = [];
-    let done = null;
-    if (path.work) {
+    let done = null, spellAfterDeath = null;
+    if (path.work || path.spell) {
       const whole = await path.open(t);
       await finish(whole, path);
       done = all(whole);
+      if (path.spell) spellAfterDeath = afterDeath(whole);
     }
     for (const [how, { out, up }] of Object.entries(LEAVES)) for (const wait of [0, 1]) {
       const f = await path.open(t), was = all(f), had = owned(f), wasQuest = quest(f), box = group(f), before = f.said.length;
@@ -219,11 +223,11 @@ for (const [name, path] of Object.entries(PATHS)) {
       if (!up) await late(f, path, box);
       h.ticks(f, 3);
       // A chore under way is done all the same on its own tile, under a window, or before a tablet has the player away.
-      const still = path.work && (up || ["moved onto their own tile", "a teleport tablet"].includes(how)) && all(f) === done;
+      const still = path.spell ? (how === "dead" ? afterDeath(f) === spellAfterDeath : all(f) === done)
+        : path.work && (up || ["moved onto their own tile", "a teleport tablet"].includes(how)) && all(f) === done;
       // A death leaves some of it in the grave, and gives nothing.
       const same = how === "dead" ? quest(f) === wasQuest && owned(f).every((id) => had.includes(id)) : all(f) === was;
-      if (!still && !path.paid && !same) seen.push(`${was} became ${all(f)}`);
-      if (path.paid && quest(f) !== wasQuest) seen.push(`${wasQuest} became ${quest(f)}`);
+      if (!still && !same) seen.push(`${was} became ${all(f)}`);
       if (how !== "a logout" && !up && h.shown(f)) seen.push(`"${h.shown(f).text}" is shown`);
       if (!["a logout", "dead"].includes(how) && f.player.getMovementQueue().isMovementBlocked()) seen.push("held");
       if (f.said.slice(before).some(({ text, who }) => text !== STALE && who !== "menu" && !up)) seen.push(`said ${JSON.stringify(f.said.slice(before).map(({ text }) => text))}`);
@@ -242,7 +246,7 @@ for (const [name, path] of Object.entries(PATHS)) {
       const f = await path.open(t), was = all(f);
       if (packet) {
         await f.connection.dispatch([packet(f)]);
-        if (!path.work && !path.paid && !path.given) assert.equal(all(f), was, `${click}: by itself`);
+        if (!path.work && !path.spell && !path.given) assert.equal(all(f), was, `${click}: by itself`);
       } else {
         const second = await path.open(t);
         WAYS_OUT["moved away"](second);

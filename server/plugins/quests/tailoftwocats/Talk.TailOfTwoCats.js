@@ -7,16 +7,12 @@
  *
  * It ends by closing its own chatbox alone. Another feature's box, menu or window stays and works as its own.
  */
-const { taken } = require("../../world/Landing");
+const { gone } = require("../../world/ScopedTalks");
 
 /** Where every chatbox is mounted, a make menu (group 270) included. */
 const CHATBOX_TARGET = (162 << 16) | 568;
 /** A sub-interface of these types takes the player's clicks (a main interface); an overlay is another type. */
 const MODAL_TYPES = new Set([0, 3]);
-
-/** Dead, teleporting, in a forced move that has yet to land, or out of the world. */
-const gone = (player) => taken(player) || player.getForceMovement() != null || player.isRegistered() === false
-  || player.isLeavingWorld?.() === true;
 
 /** Whether a window is up over the chatbox: a main interface, a make menu in the chatbox's place, or a prompt. */
 function covered(player) {
@@ -75,7 +71,8 @@ function createGuard(api) {
   function over(player, talk) {
     const sender = player.getPacketSender();
     rememberBox(player, talk);
-    return sender.getInterruptibleInterfaceOpens() > talk.opens || gone(player) || player.getTeleportSerial() !== talk.serial
+    return sender.getInterruptibleInterfaceOpens() > talk.opens || gone(player) || player.isLeavingWorld?.() === true
+      || player.getTeleportSerial() !== talk.serial
       || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner)
       || covered(player);
   }

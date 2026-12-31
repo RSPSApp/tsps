@@ -439,8 +439,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
    * goes on, 1 when Hild asks for the runes, 2 with the amulet enchanted, 3 once Reldo has told of Robert the Strong
    * (rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16767, t16788, t17880) and 4 with the chores (f9b30c6f79494ebc8a358e863230864c t944).
    */
-  function shownHair(player) {
-    const stage = quest.getStage(player);
+  function shownHair(player, stage = quest.getStage(player)) {
     const grown = stage >= STAGE_CHORES ? 4 : stage >= STAGE_ASKED_RELDO ? 3 : stage >= STAGE_AMULET_ENCHANTED ? 2
       : stage === STAGE_STARTED && hasFlag(player, BIT_HILD_MET) ? 1 : 0;
     return Math.max(tidyHuman(player), grown);
@@ -1053,20 +1052,26 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   /**
-   * dee90af81a064f0c9aef3eb9bf6127e5 t16788-16790: the box closes on Hild's spell and the quest's next stage; two ticks later
-   * the runes are gone and the amulet is the enchanted one. A player who has them no longer keeps what is left, and Hild
-   * enchants it when asked again.
+   * dee90af81a064f0c9aef3eb9bf6127e5 t16788-16790: the client shows the next step as Hild casts.
+   * The exchange two ticks later saves that step.
    */
   function enchant({ player, npc }, resume) {
     const manager = player.getDialogueManager(), waiting = manager.getCurrent();
     if (quest.getStage(player) !== STAGE_STARTED || !canEnchant(player)) return manager.reset();
     const place = amuletPlace(player);
-    quest.setStage(player, STAGE_AMULET_ENCHANTED);
+    const sender = player.getPacketSender();
+    const show = (stage) => {
+      sender.sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(stage, player));
+      sender.sendVarbit(VARBIT_CHORES_TIDYHUMAN, shownHair(player, stage));
+    };
+    show(STAGE_AMULET_ENCHANTED);
     npc?.performAnimation(new Animation(ENCHANT.seq));
     npc?.performGraphic(Graphic.atHeight(ENCHANT.spotanim, ENCHANT.height));
-    player.getPacketSender().sendSound(ENCHANT.sound, 1, 0);
+    sender.sendSound(ENCHANT.sound, 1, 0);
     TaskManager.submit(new CountdownTask({}, ENCHANT.ticks, () => {
-      const granted = player.isRegistered() && grantEnchantedAmulet(player, place);
+      if (!player.isRegistered() || player.isLeavingWorld?.()) return;
+      const granted = quest.getStage(player) === STAGE_STARTED && grantEnchantedAmulet(player, place);
+      if (!granted && quest.getStage(player) === STAGE_STARTED) show(STAGE_STARTED);
       if (manager.getCurrent() !== waiting) return;
       if (granted) resume();
       else manager.reset();

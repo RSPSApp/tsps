@@ -51,12 +51,12 @@ The plugin follows them but for Bob's holiday, which is not built; the tests
   Unferth's hair, the chatheads and line breaks, the scroll, the present and its lamps.
 - **ours** What cuts a talk short (a death, a move, a teleport, a logout, a window): the talk is over
   and can be had again. A displaced conversation never resumes.
-- **ours** Hild commits stage 2 at the cast (t16788). Two ticks later she replaces the worn
-  amulet in slot 2 (t16790) and takes five death runes. The same exchange in a carried slot
-  or with a full pack is inferred. We also resolve a cast after movement or another window
-  ends the talk if the player is still registered, the plain amulet remains in its original
-  place, five runes remain and no enchanted amulet is owned. Otherwise there is no charge
-  or exchange. Stage 2 stays set and the player can bring the items back to Hild for a replacement.
+- **recorded** The quest shows 15 and Unferth's hair shows 2 as Hild casts (t16788).
+  Two ticks later she replaces the worn amulet in slot 2 and takes five death runes (t16790).
+- **ours** The exchange saves stage 2. The same exchange in a carried slot or with a full
+  pack is inferred. A cast can finish after movement or another window ends the talk if
+  the player remains online, the plain amulet stays in place, five runes remain and no
+  enchanted amulet is owned. Otherwise Hild can try again.
 - **layout** At t16760 Hild’s line breaks after “he”. The test checks the sent text with a
   substituted name. Other name widths can change the visible wrapping.
 

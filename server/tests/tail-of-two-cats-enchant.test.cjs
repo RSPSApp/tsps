@@ -37,11 +37,12 @@ test("with the runes in the pack Hild's first talk goes on to the enchantment, i
   assert.deepEqual([h.shown(f).text, group(f), h.stage(f)], [PASS, ITEM_BOX, 1]);
   const spell = show(f, f.npc);
   await h.continueLine(f);
-  assert.deepEqual([h.stage(f), varbit(f, 1028), group(f), h.shown(f)], [2, 15, -1, null], "t16788");
+  assert.deepEqual([h.stage(f), varbit(f, 1028), varbit(f, 1032), group(f), h.shown(f)], [1, 15, 2, -1, null], "t16788");
   assert.deepEqual(spell.map(([key, id]) => [key, id]), [["seq", 720], ["spotanim", 154]]);
   h.tick(f);
   assert.deepEqual([worn(f), count(f, ITEM.DEATH_RUNE)], [ITEM.AMULET, 7], "not yet");
   h.tick(f);
+  assert.deepEqual([h.stage(f), varbit(f, 1028), varbit(f, 1032)], [2, 15, 2]);
   assert.deepEqual([h.shown(f)?.text, group(f), worn(f), count(f, ITEM.DEATH_RUNE)], [GIVES, ITEM_BOX, ITEM.AMULET_E, 2], "t16790");
   await h.continueLine(f);
   assert.ok(h.shown(f).text.startsWith("Using the enchanted amulet is easy"));
@@ -90,14 +91,16 @@ for (const [name, out] of Object.entries({
     h.ticks(f, 4);
     if (name === "moved away") assert.deepEqual([group(f), h.shown(f)], [-1, null]);
     const enchanted = worn(f) === ITEM.AMULET_E;
-    assert.equal(enchanted, name === "moved away", "the spell is cast once the player has paid");
+    assert.equal(enchanted, name === "moved away", "the spell can finish after moving");
     assert.equal(count(f, ITEM.DEATH_RUNE), name === "logged out" ? 5 : 0);
-    assert.equal(h.stage(f), 2);
+    assert.equal(h.stage(f), enchanted ? 2 : 1);
     if (name !== "the runes dropped") return;
+    assert.deepEqual([varbit(f, 1028), varbit(f, 1032)], [10, 1]);
     f.player.getInventory().adds(ITEM.DEATH_RUNE, 5);
     f.player.moveTo(new h.core.Location(...HOUSE));
     const hild = h.spawn(f, NPC.HILD, [2920, 3557, 0]);
     await h.converse(f, () => h.talk(f, hild));
+    assert.deepEqual([h.stage(f), count(f, ITEM.DEATH_RUNE)], [2, 0]);
     assert.ok([worn(f), ...f.player.getInventory().getItems().map((item) => item?.getId())].includes(ITEM.AMULET_E), JSON.stringify(f.said.slice(-6)));
   });
 }
@@ -108,5 +111,5 @@ test("an enchanted amulet acquired during the cast prevents a second exchange", 
   await h.continueLine(f);
   h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ITEM.AMULET_E, 1), f.player.getLocation().clone());
   h.ticks(f, 3);
-  assert.deepEqual([h.stage(f), worn(f), count(f, ITEM.DEATH_RUNE), h.shown(f)], [2, ITEM.AMULET, 5, null]);
+  assert.deepEqual([h.stage(f), worn(f), count(f, ITEM.DEATH_RUNE), h.shown(f)], [1, ITEM.AMULET, 5, null]);
 });

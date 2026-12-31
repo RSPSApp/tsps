@@ -182,7 +182,7 @@ export function dynamicChildHasOwnOps(widgetManager: WidgetManager | undefined, 
     const actions: Array<string | null | undefined> = Array.isArray(child?.actions) ? child.actions : [];
     if (actions.some((action) => !!sanitizeText(action))) return true;
     if (sanitizeText(child?.targetVerb)) return true;
-    return !!(child?.onOp || child?.eventHandlers?.onOp);
+    return !!(child?.onOp || child?.eventHandlers?.onOp || child?.jsListeners?.onOp);
 }
 
 /**

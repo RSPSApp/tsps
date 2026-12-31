@@ -1,0 +1,36 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-31, branch fix/fremennik-isles-rsprox-parity: Keep the player busy through the amount prompt, answer, menu and receipt. Tie payment to the same conversation and bag. Play on the welcome screen redraws a line or receipt and ends an unanswered amount or menu. Vanligga's optional payment checks the transaction rather than the remaining coins (Transcript:The Fremennik Isles oldid 15314068). Keepa t4927-4966, Vanligga t4977-5016, Skuli t5029-5067 and Hring t5076-5116 ask for amounts at t4944/4994/5046/5094 and receive 5000/5000/6000/8000 at t4947/4997/5049/5097 (rsprox.com 41540016e140460593ad99f3313e1091). Tested in server/tests/fremennik-isles-tax-talks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:41540016e140460593ad99f3313e1091",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Keepa t4927-4966, Vanligga t4977-5016, Skuli t5029-5067 and Hring t5076-5116 ask for amounts at t4944/4994/5046/5094 and receive 5000/5000/6000/8000 at t4947/4997/5049/5097"
+            ]
+          }
+        ],
+        "notes": "Keep the player busy through the amount prompt, answer, menu and receipt. Tie payment to the same conversation and bag. Vanligga's optional payment checks the transaction rather than the remaining coins (Transcript:The Fremennik Isles oldid 15314068).",
+        "uncovered": [
+          "Interruptions, wrong amounts and alternate payers are server safeguards or transcript branches, not observations from this run. Other quest conversations remain unaudited in detail."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/quests/fremennikisles/Tax.FremennikIsles.js",
+    "server/tests/fremennik-isles-tax-talks.test.cjs"
+  ]
+}

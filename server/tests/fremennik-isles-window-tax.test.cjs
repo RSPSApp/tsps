@@ -4,6 +4,8 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
+require("./helpers/isolated-plugin-runtime.cjs")("isles-tax");
+if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\isles-tax-" + process.pid;
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -68,7 +70,6 @@ function collect(t, p, name, entered, pick = /Pay up!/) {
   for (let n = 0; n < 60; n++) {
     const amountAction = p.getEnteredAmountAction?.();
     if (amountAction) {
-      p.setEnteredAmountAction(null);
       amountAction.execute(entered ?? DUE[name] ?? 1000);
       continue;
     }
@@ -296,6 +297,21 @@ test("a merchant cannot create a missing bag or charge the same building twice",
   }
 });
 
+test("Vanligga thanks the player who spent their last 5000 coins, and refuses 4999", t => {
+  for (const amount of [4999, 5000]) {
+    const { p } = actor(t, STAGE_WINDOW_TAX);
+    const seen = watch(t, p);
+    p.getInventory().adds(core.ItemIdentifiers.EMPTY_TAX_BAG, 1);
+    p.getInventory().adds(core.ItemIdentifiers.COINS, amount);
+    const paid = amount === 5000;
+    assert.equal(collect(t, p, "vanligga", 5000, /pay the tax for you/), paid ? 5000 : 0);
+    assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.COINS), paid ? 0 : amount);
+    const messages = p.getPacketSender().sendMessage.mock.calls.map(call => call.arguments[0]);
+    assert.match([seen.said(), ...messages].join(" "), paid ? /I owe you one/ : /bring some money/);
+    assert.equal(collect(t, p, "vanligga"), paid ? 0 : 5000);
+  }
+});
+
 test("the King's replacement keeps a total older saves wrote as digits and starts an impossible one again", (t) => {
   // Flosi and Keepa each paid before the tax was one payment per building: 29,000 by the end of the round, then 34,000.
   const both = { "quest.the_fremennik_isles.window-taxes": 1 | 2 | 4 | 8 | 16 };
@@ -365,4 +381,17 @@ test("a save from when Flosi and Keepa each paid can still finish the Window Tax
   assert.equal(kingTalk(t, p), STAGE_WINDOW_PAID);
   assert.equal(collect(t, p, "keepa"), 1000);
   assert.equal(coins(p), 30000);
+});
+
+test("a merchant tells a player whose total cannot be read what to do, before asking for the amount", (t) => {
+  for (const [stage, saved] of [[STAGE_WINDOW_TAX, "Infinity"], [STAGE_WINDOW_PAID, -1000]]) {
+    const { p } = actor(t, stage);
+    const seen = watch(t, p);
+    p.setAttribute("quest.the_fremennik_isles.tax", saved);
+    p.getInventory().adds(core.ItemIdentifiers.LIGHT_TAX_BAG, 1);
+    collect(t, p, "keepa");
+    assert.deepEqual(seen.prompts, []);
+    const messages = p.getPacketSender().sendMessage.mock.calls.map((call) => call.arguments[0]);
+    assert.ok(messages.some((text) => /ask King Sorvott for another/.test(text)), JSON.stringify(messages));
+  }
 });

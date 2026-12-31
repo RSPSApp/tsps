@@ -1,0 +1,59 @@
+{
+  "item": "Clues, achievements & collections/Collection log",
+  "note": "2026-12-31, branch fix/collection-log-entry-sound: a new entry no longer plays a sound. The server sent sound 2304 (knife_break) with every new entry's popup, but no recording has it: none of the 571 recorded ticks read with a \"New item added to your collection log\" line does. rsprox.net's search finds 2304 in one recording only, 227/00079, where it comes with the Soul Wars shop's \"You purchase some Spoils of war for 300 Tokens.\" and which has no collection log line. The line, the popup, their ticks and the counts are unchanged. Verified by server/tests/collection-log.test.cjs and server/tests/collection-log-popup-tick.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/achievements/collectionlog/Progress.CollectionLog.js",
+    "server/tests/collection-log.test.cjs",
+    "server/tests/collection-log-popup-tick.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "new-entry-sound",
+        "name": "A new entry has no sound of its own",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "235/01043",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2026-01-25",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 330: a beginner casket's new entry, its line and popup, and no sound in the tick."
+            ],
+            "excerptRef": "https://rsprox.net/download/1043"
+          },
+          {
+            "id": "224/01463",
+            "visibility": "public",
+            "revision": 224,
+            "captureDate": "2024-08-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 2140: Steel boots, its line, and no sound in the tick."
+            ],
+            "excerptRef": "https://rsprox.net/download/1463"
+          },
+          {
+            "id": "rsprox.com:0a424708159e4db09f8971965a4b668a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 6191: Fire cape, its line, and no sound in the tick."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0a424708159e4db09f8971965a4b668a/?from=6189&to=6193#t6191"
+          }
+        ],
+        "uncovered": [
+          "Sounds in the same tick that belong to what gave the item (a drop, a purchase) are not listed."
+        ]
+      }
+    ]
+  }
+}

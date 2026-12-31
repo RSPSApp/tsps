@@ -33,7 +33,7 @@ test("the way in, the first round and the way out, on the recorded ticks", async
   for (let i = 0; i < 22; i++) { await v.step(); places.push(v.inside() ? "in" : "out"); }
   // Tick 0 is the click's, 103 in the recording: black at 1, the copy at 2, back in sight at 3.
   assert.deepEqual(places.slice(0, 4), ["out", "out", "in", "in"]);
-  assert.deepEqual(v.kinds("fade", "cat says", "rat does", "cat does"), [[1, "fade", "out"], [3, "fade", "in"], [3, "cat says", "Miaow!"]], "nobody strikes while the box is open");
+  assert.deepEqual(v.kinds("fade", "cat says", "rat does", "cat does"), [[1, "fade", "out 15"], [3, "fade", "in 50"], [3, "cat says", "Miaow!"]], "nobody strikes while the box is open");
   assert.equal(v.box(), WALK_AWAY);
   assert.deepEqual(v.kinds("anim"), [[3, "anim", SPECTATE], [11, "anim", SPECTATE], [19, "anim", SPECTATE]]);
   v.base = [v.at()[0] - 3073, v.at()[1] - 9882];
@@ -62,7 +62,7 @@ test("the way in, the first round and the way out, on the recorded ticks", async
   assert.equal(seen[0][0] && seen[0][1] > 3073, true);
   assert.deepEqual(seen[1], [true, seen[0][1], 0], "no further step");
   assert.deepEqual(seen[2], [false, 3073, 0]);
-  assert.deepEqual(v.kinds("fade", "cat says"), [[1, "fade", "out"], [3, "fade", "in"], [4, "cat says", "Miaow!"]]);
+  assert.deepEqual(v.kinds("fade", "cat says"), [[1, "fade", "out 15"], [3, "fade", "in 50"], [4, "cat says", "Miaow!"]]);
   assert.deepEqual(v.at(), [3073, 9882, 0]);
   assert.equal(v.follower().getId(), KITTEN.follower);
   assert.deepEqual([v.follower().getLocation().getX(), v.follower().getLocation().getY()], [3073, 9882], "on the player's own tile");
@@ -350,6 +350,20 @@ test("food on the curtain or on the cat: one of a stack, the bucket back, a char
   await v.use("BOTTOMLESS_MILK_BUCKET");
   await v.step();
   assert.deepEqual([spent.length - before, v.has("BOTTOMLESS_MILK_BUCKET")], [1, 1]);
+});
+
+test("food in the fight is a meal for a kitten: its 24 minutes start again, and it doesn't run away", async (t) => {
+  const MINUTE = 60_000;
+  for (const use of ["use", "useOnCat"]) {
+    const v = await visitor(t, { cat: KITTEN, items: ["RAW_SARDINE"] });
+    const hunger = () => { const { hungerAt, hungerStage } = v.player.getAttribute("pets:cat"); return [Math.round((hungerAt - Date.now()) / MINUTE), hungerStage]; };
+    await v.fight();
+    v.player.setAttribute("pets:cat", { ...v.player.getAttribute("pets:cat"), hungerAt: Date.now() + MINUTE, hungerStage: 2 });
+    await v[use]("RAW_SARDINE");
+    await v.step();
+    assert.deepEqual([v.has("RAW_SARDINE"), hunger()], [0, [24, 0]], use);
+    await v.logOut();
+  }
 });
 
 test("once the fight is decided no food is taken, and a hellcat isn't milked back", async (t) => {

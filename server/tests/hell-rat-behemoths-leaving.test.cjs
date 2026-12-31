@@ -7,6 +7,7 @@ const { test } = require("node:test");
 const { visitor, SOUTH_WEST, NORTH, KITTEN, CAT, WIN, LOSE, MISS } = require("./helpers/hell-rat-behemoths.cjs");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { TemplatedInstanceArea } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
 
 const SPICE = "YELLOW_SPICE_4_", LUMBRIDGE = [3222, 3218, 0];
 const PASSED_AWAY = "Your cat has passed away.", RUNS_OFF = "Your pet runs off.";
@@ -23,7 +24,7 @@ const strays = (v) => [...v.core.World.getNpcs()].filter((npc) => npc && npc.isR
 const spices = (v) => v.has(SPICE) + v.floor(SPICE).length;
 /** The behemoth's last hitpoint went: the one thing a spice is for. */
 const beaten = (v) => v.kinds("rat splat").some(([, , text]) => text.endsWith(" 0/15"));
-const lastFade = (v) => v.kinds("fade").at(-1)?.[2] ?? "none";
+const lastFade = (v) => (v.kinds("fade").at(-1)?.[2] ?? "none").split(" ")[0];
 
 const WAYS = {
   logout: (v) => { v.gone = true; v.player.requestLogout(); },
@@ -149,6 +150,49 @@ test("the same clicks again: two inserts in a tick, and a menu answered after th
       assert.equal(v.box(), null);
       await v.logOut();
     }
+  }
+});
+
+test("a cat in the pack stays there while something else that follows leaves it no room", async (t) => {
+  // A quest's companion answers "pets:can-drop" so (Zanik, plugins/quests/deathtothedorgeshuun).
+  let who = null;
+  PM.createApi("BehemothCompanionTest").onCustomEvent("pets:can-drop", (request) => { if (request.player === who) request.message = "You already have a follower."; });
+  for (const [when, says] of [["before the answer", ["You already have a follower."]], ["after it", []]]) {
+    const v = await visitor(t, { packed: true });
+    await v.enter();
+    await v.step(2);
+    await v.proceed();
+    await v.step(1);
+    if (when === "before the answer") who = v.player;
+    await v.choose(1);
+    await v.step(1);
+    who = v.player;
+    await v.step(7);
+    assert.deepEqual([v.inside(), v.follower(), v.has(CAT.item), v.messages], [false, null, 1, says], when);
+    assert.notEqual(lastFade(v), "out", `${when}: not in the dark`);
+    who = null;
+    await v.logOut();
+  }
+});
+
+test("with no place left in the world for a copy the player stays outside, in sight, with the cat, and can try again", async (t) => {
+  for (const packed of [false, true]) {
+    const v = await visitor(t, { packed }), taken = [];
+    try {
+      for (;;) taken.push(new TemplatedInstanceArea(1, 1));
+    } catch (error) {
+      assert.match(error.message, /allocation/);
+    }
+    await v.enter();
+    await v.step(2);
+    if (packed) { await v.proceed(); await v.step(1); }
+    await v.choose(1);
+    await v.step(8);
+    for (const area of taken) area.destroy();
+    assert.deepEqual([v.inside(), v.at(), cats(v), strays(v), lastFade(v), v.box()], [false, SOUTH_WEST.stand, 1, 0, "in", null], `packed: ${packed}`);
+    await v.goIn();
+    assert.deepEqual([v.inside(), cats(v)], [true, 1]);
+    await v.logOut();
   }
 });
 

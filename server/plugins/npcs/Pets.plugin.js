@@ -1850,6 +1850,15 @@ function countBehemoth({ player }) {
   afterCatch(player, cat.npc, cat.info, BEHEMOTH);
 }
 
+/** "pets:cat-fed" { player }: the following cat ate in a fight. A kitten's hunger starts again, as after any other meal. */
+function fedInFight({ player }) {
+  const state = getCatState(player), stage = followingCat(player)?.info.stage;
+  if (!state || state.stage !== stage || (stage !== "kitten" && stage !== "hellkitten")) return;
+  state.hungerAt = Date.now() + CAT_FEED_MS;
+  state.hungerStage = 0;
+  setCatState(player, state);
+}
+
 /**
  * "pets:place" { player, location, pet }: puts the following cat on that tile of its owner's area, as another NPC, and `pet`
  * answers which. Live brings a cat behind a curtain and back as a new NPC each time (rsprox 3213 ticks 105 and 319).
@@ -2751,6 +2760,7 @@ module.exports = {
     api.onCustomEvent("pets:naming-candidate", answerNamingCandidate);
     api.onCustomEvent("pets:train-wily-cat", trainWilyCat);
     api.onCustomEvent("pets:behemoth-killed", countBehemoth);
+    api.onCustomEvent("pets:cat-fed", fedInFight);
     api.onCustomEvent("pets:place", placeCat);
     api.onItemDropPolicy(onPetItemDropPolicy);
     api.onItemOnNpc(handleItemOnCat);

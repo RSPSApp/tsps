@@ -15,7 +15,8 @@
  *   Defence of 2 lowers it as the accuracy roll does. The cat's own blows are CatFight.Pets' (the kitten's 2 in 48 fit its
  *   1 in 8: the roll gives that few or fewer once in 20 such fights).
  * - **Food:** used on the curtain, or on the cat (update of 12 March 2025). One portion, the reach, "Meoow!" and the cat's
- *   hitpoints full in the tick of the click, with a splat of what it got back, and no message.
+ *   hitpoints full in the tick of the click, with a splat of what it got back, and no message. It is a meal for a kitten's
+ *   hunger too (Wiki, Kitten: "Every time the kitten is fed, the timer resets to 24 minutes").
  * - **Out:** the player steps off the tile (316); +1 the behemoth is gone and the screen fades; +2 the real basement, on the
  *   curtain's tile; +3 the fade back and the cat on the player's own tile; +4 "Miaow!".
  *
@@ -48,6 +49,8 @@ const WATCH_TICKS = 8;
 const WATCH_DELAY = 30;
 /** The phases with the cat and the rat facing each other: before the box is closed, and after. */
 const UNDECIDED = new Set(["talk", "fight"]);
+/** The fade to black, in client cycles (3213, ticks 104 and 317): dark before the map changes a tick later. */
+const DARK_CYCLES = 15;
 /** Ticks from the last blow to the start of the way out. */
 const END_TICKS = 3;
 
@@ -118,14 +121,14 @@ function insert(player, curtain, { ready, bring }) {
     if (!canGo()) return void visits.delete(player);
     Scenes.hold(player);
     visit.box = player.getDialogueManager().getCurrent();
-    Scenes.fade(player, true);
+    Scenes.fade(player, true, DARK_CYCLES);
     visit.dark = true;
   });
   Scenes.later(player, 2, () => {
     if (visits.get(player) !== visit) return;
     if (canGo()) {
       bring(player);
-      if (follower(player)) return open(player, visit);
+      if (follower(player) && open(player, visit)) return;
     }
     visits.delete(player);
     if (player.getDialogueManager().getCurrent() === visit.box) player.getPacketSender().sendInterfaceRemoval();
@@ -133,11 +136,22 @@ function insert(player, curtain, { ready, bring }) {
   });
 }
 
+/** The player's copy of the basement; null when the world has no place left for one. */
+function copyFor(player, { stand }) {
+  try {
+    return Scenes.open(player, SCENE, BASEMENT,
+      { canTeleport: () => null, canAttack: () => false, process: (mobile) => watch(player, mobile) },
+      { instance: SOURCE, at: stand, exit: stand });
+  } catch (error) {
+    api.log("hell_rat_behemoth_no_copy", { username: player.getUsername(), error: error.message });
+    return null;
+  }
+}
+
+/** Whether the visit goes on inside: without a copy the cat stays at the player's heels. */
 function open(player, visit) {
-  const { curtain } = visit;
-  const scene = Scenes.open(player, SCENE, BASEMENT,
-    { canTeleport: () => null, canAttack: () => false, process: (mobile) => watch(player, mobile) },
-    { instance: SOURCE, at: curtain.stand, exit: curtain.stand });
+  const { curtain } = visit, scene = copyFor(player, curtain);
+  if (!scene) return false;
   visit.scene = scene;
   visit.phase = "talk";
   visit.ratHp = BEHEMOTH.hitpoints;
@@ -145,8 +159,9 @@ function open(player, visit) {
   visit.catTile = Scenes.tileFor(scene, curtain.cat);
   placeCat(player, visit.catTile);
   Scenes.face(player, curtain.cat);
-  if (!findCat(player, visit)) return leave(player, visit);
-  Scenes.later(scene, 1, () => everyTick(player, visit));
+  if (findCat(player, visit)) Scenes.later(scene, 1, () => everyTick(player, visit));
+  else leave(player, visit);
+  return true;
 }
 
 /** The cat, still on its tile: it can grow, or turn lazy or hellish, in the middle of a fight, and is another NPC then. */
@@ -222,6 +237,7 @@ function feed(player, itemId, slot) {
   const visit = visitOf(player);
   if (!visit?.cat || !UNDECIDED.has(visit.phase) || !findCat(player, visit)) return false;
   if (core.ItemDefinition.forId(itemId).isNoted() || !takeFood(api, player, itemId, slot)) return false;
+  api.emitCustomEvent("pets:cat-fed", { player });
   const { cat, stats } = visit, healed = stats.hitpoints - visit.catHp;
   visit.catHp = stats.hitpoints;
   player.performAnimation(seq("human_pickupfloor"));
@@ -312,7 +328,7 @@ function leave(player, visit) {
     player.getMovementQueue().reset();
     Scenes.removeActor(visit.scene, visit.rat);
     if (visit.dark) return;
-    Scenes.fade(player, true);
+    Scenes.fade(player, true, DARK_CYCLES);
     visit.dark = true;
   });
   Scenes.later(visit.scene, 2, () => goOut(player, visit));

@@ -105,15 +105,24 @@ function sendFollower(player, curtain) {
   Fight.insert(player, curtain, { ready: () => Boolean(catsOf(player)[0]?.npc), bring: () => {} });
 }
 
+/** Why the cat in the pack can't come out: another pet, or a quest's companion (Zanik) at the player's heels. */
+function noRoomFor(player, itemId) {
+  if (currentPet(player)) return SECOND_PET;
+  const place = { player, itemId, reward: false, message: null };
+  api.emitCustomEvent("pets:can-drop", place);
+  return place.message;
+}
+
 /** The cat in the pack: it becomes the follower as it goes in, and leaves the pack in the same moment. */
 function sendCarried(player, curtain, itemId) {
-  if (currentPet(player)) return void player.sendMessage(SECOND_PET);
+  const refusal = noRoomFor(player, itemId);
+  if (refusal) return void player.sendMessage(refusal);
   Fight.insert(player, curtain, {
-    ready: () => !currentPet(player) && player.getInventory().contains(itemId),
+    ready: () => !noRoomFor(player, itemId) && player.getInventory().contains(itemId),
     bring: () => {
       const request = { player, itemId, summoned: false, following: false, pet: null };
       api.emitCustomEvent("pets:summon", request);
-      if (request.following) player.getInventory().deleteNumber(itemId, 1);
+      if (request.summoned) player.getInventory().deleteNumber(itemId, 1);
     },
   });
 }

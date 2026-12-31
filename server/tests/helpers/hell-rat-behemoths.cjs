@@ -52,7 +52,7 @@ async function visitor(t, { curtain = SOUTH_WEST, cat = CAT, packed = false, ite
   };
   const sender = player.getPacketSender();
   wrap(sender, "mountSubInterface", (at, group, type, options) => {
-    if (at === OVERLAY && group === FADE) note("fade", options.postScripts[0].args[1] === 255 ? "out" : "in");
+    if (at === OVERLAY && group === FADE) note("fade", `${options.postScripts[0].args[1] === 255 ? "out" : "in"} ${options.postScripts[0].args[4]}`);
   });
   wrap(sender, "sendSoundEffect", (id) => note("sound", id));
   wrap(sender, "sendAreaSound", (id) => note("sound", id));

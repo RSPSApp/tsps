@@ -7,6 +7,8 @@
 // ceremony scene and the possessed priest, Icthlarin's flashback and the completion, the journal, and live's
 // chathead and animation on each line. Real plugins, a real Player with its connection, the cache and the map.
 process.env.DISABLE_PLAYER_BOTS = '1';
+require('./helpers/isolated-plugin-runtime.cjs')('icthlarin');
+if (process.platform === 'win32') process.env.TSPS_WORLD_ADMIN_SOCKET = '\\\\.\\pipe\\icthlarin-' + process.pid;
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
@@ -18,20 +20,27 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const QuestRuntime = require('../plugins/quests/QuestRuntime');
 
-let core, quest;
+let core, quest, initialFloor;
+const fixtureNpcs = new Set();
 const STAGE_KEY = 'quest.ictlharins_little_helper.stage';
 const VARS_KEY = 'icthlarins-little-helper:varbits';
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  require('./helpers/without-tutorial-island.cjs')();
   core = PM.getCoreApi();
   PM.emitServerStartup({});
+  initialFloor = new Set(core.World.getItems());
   quest = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'ictlharins_little_helper');
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   RegionManager.init?.();
   for (const [x, y] of [[3294, 2781], [3320, 2796], [3315, 2850], [3290, 9190]]) RegionManager.loadMapFiles(x, y, true);
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  PM.emitServerShutdown({});
+  core.ItemOnGroundManager.process();
+  assert.equal(core.World.getItems().filter(item => !initialFloor.has(item)).length, 0);
+  assert.equal([...core.World.getNpcs()].filter(npc => fixtureNpcs.has(npc)).length, 0);
+});
 
 const I = () => core.ItemIdentifiers;
 const CAT_ITEM = 1562; // growncatobject_light
@@ -39,13 +48,23 @@ const VARBIT = { JAR: 397, KLENTER: 449, FLASHBACK: 446, POTS: [404, 405, 406, 4
   CAT_SAFE: 13883, TOKEN_RECEIVED: 13884, PRIESTS: 408, EMBALMER: 400, SCARABS: 410 };
 
 let nextIndex = 3300;
-function fixture(t, [x, y, z] = [3315, 2849, 0]) {
+function fixture(t, [x, y, z] = [3315, 2849, 0], online = false) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const p = new Player(new PlayerSession(channel));
-  p.setIndex(nextIndex++); p.setUsername(`ilh${nextIndex}`);
-  p.setRegistered(true); p.setLocation(new core.Location(x, y, z)); p.needsPlacement = false;
-  core.World.getPlayers?.().add?.(p);
-  const c = new ClientConnection(channel); c.player = p;
+  const c = new ClientConnection(channel);
+  const username = 'ilh' + (++nextIndex);
+  c.player = new Player(new PlayerSession(channel));
+  c.player.setIndex(nextIndex);
+  c.player.setUsername(username);
+  if (online) {
+    c.player.getSession().setPlayer(c.player);
+    c.player.setLongUsername(core.Misc.stringToLongBigInt(username));
+    c.player.setLocation(new core.Location(x, y, z));
+    assert.ok(core.World.getPlayers().add(c.player));
+    c.sendPlayerBootstrap();
+    c.player.getPacketSender().sendInterfaceRemoval();
+  } else c.player.setRegistered(true);
+  const p = c.player;
+  p.setLocation(new core.Location(x, y, z)); p.needsPlacement = false;
   const log = [];
   log.tick = 0;
   const tick = () => log.tick;
@@ -59,9 +78,12 @@ function fixture(t, [x, y, z] = [3315, 2849, 0]) {
   }
   const anim = p.performAnimation.bind(p);
   p.performAnimation = (a) => { log.push([tick(), 'player-anim', a?.getId?.()]); return anim(a); };
+  const floor = core.World.getItems(), before = new Set(floor);
   const spawned = [];
   t.after(() => {
+    for (let i = floor.length - 1; i >= 0; i--) if (!before.has(floor[i])) floor.splice(i, 1);
     for (const npc of spawned) core.World.getNpcs().remove(npc);
+    if (online) { if (p.isRegistered()) core.World.removeNow(p); return; }
     PM.emitPlayerLogout?.({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.World.getPlayers?.().remove?.(p);
@@ -72,6 +94,7 @@ function fixture(t, [x, y, z] = [3315, 2849, 0]) {
     const n = core.NPC.create(id, new core.Location(nx, ny, nz ?? 0));
     core.World.getNpcs().add(n);
     spawned.push(n);
+    fixtureNpcs.add(n);
     const local = p.getLocalNpcs?.();
     if (Array.isArray(local)) local.push(n);
     return n;
@@ -1261,3 +1284,338 @@ for (const kind of ['BUCKET_OF_SAP', 'BUCKET_OF_SALTWATER']) {
     assert.equal(other.has(I().BUCKET), 0);
   });
 }
+
+async function blink(t, elapsed = 0, online = false) {
+  const f = fixture(t, undefined, online);
+  gertrudesCatDone(f);
+  setStage(f, 1);
+  f.p.setAttribute(VARS_KEY, { 397: 2 });
+  f.p.setAttribute('icthlarins-little-helper:save-version', 1);
+  f.give(I().WATERSKIN_4_);
+  f.give(I().TINDERBOX);
+  f.wanderer = f.npc(4194, [3315, 2850, 0]);
+  await f.clickNpc(f.wanderer);
+  await f.talk([], { stop: line => line[2] === "Don't blink..." });
+  assert.equal(f.read()?.[2], "Don't blink...");
+  if (elapsed >= 0) {
+    await f.cont();
+    f.step(elapsed);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+  }
+  return f;
+}
+
+const chatTarget = (162 << 16) | 568;
+const atmosphere = (161 << 16) | 1;
+const widget = (groupId, childId) => ({ type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1, slot: 0 });
+const walk = { type: 'move', worldX: 3316, worldY: 2849, modifierFlags: 0 };
+
+function unchanged(f) {
+  assert.equal(stage(f), 1);
+  assert.equal(f.has(I().TINDERBOX), 1);
+  assert.equal(f.has(I().WATERSKIN_4_), 1);
+  assert.equal(f.has(4679), 0);
+}
+
+for (const key of ['WATERSKIN_4_', 'TINDERBOX']) {
+  test('ILH hypnosis rejects a replacement ' + key + ' at every pre-arrival tick', async t => {
+    for (let tick = 0; tick < 4; tick++) {
+      const f = await blink(t, tick), inv = f.p.getInventory(), id = I()[key];
+      const replacement = new core.Item(id, 1);
+      inv.set(f.slot(id), replacement);
+      f.step(9);
+      unchanged(f);
+      assert.equal(inv.getItems()[f.slot(id)], replacement);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+    }
+  });
+}
+
+test('ILH hypnosis selects supplies at Continue and respects a newer minimap hide', async t => {
+  const f = await blink(t, -1);
+  for (const id of [I().WATERSKIN_4_, I().TINDERBOX]) f.p.getInventory().set(f.slot(id), new core.Item(id, 1));
+  await f.cont();
+  f.step(9);
+  assert.equal(stage(f), 3);
+  assert.equal(f.has(4679), 1);
+  assert.equal(f.has(I().TINDERBOX), 0);
+  assert.equal(f.has(I().WATERSKIN_4_), 0);
+
+  const g = await blink(t, 2), out = g.p.getPacketSender();
+  const writes = out.getMinimapStateWrites();
+  out.sendVarbit(6719, 2);
+  g.p.getMovementQueue().setBlockMovement(true);
+  g.step(2);
+  unchanged(g);
+  assert.equal(g.p.getMovementQueue().isMovementBlocked(), true);
+  assert.equal(out.getMinimapStateWrites(), writes + 1);
+  assert.equal(g.varbit(6719), 2);
+});
+
+for (const tick of [1, 5]) {
+  test('ILH hypnosis preserves a music hold written at tick ' + tick, async t => {
+    const f = await blink(t, tick);
+    f.p.setAttribute('music:hold', true);
+    if (tick === 1) f.step(4);
+    f.p.getMovementQueue().setBlockMovement(true);
+    f.step(5);
+    assert.equal(stage(f), 3);
+    assert.equal(f.p.getAttribute('music:hold'), true);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+  });
+}
+
+test('ILH hypnosis does not overwrite an earlier minimap replacement or a later animation', async t => {
+  const f = await blink(t), out = f.p.getPacketSender();
+  out.sendVarbit(6719, 2);
+  const writes = out.getMinimapStateWrites();
+  f.step(6);
+  f.p.performAnimation(new core.Animation(808));
+  const animation = f.p.getAnimationGeneration();
+  f.step(2);
+  assert.equal(f.p.getAnimationGeneration(), animation);
+  assert.equal(out.getMinimapStateWrites(), writes);
+  assert.equal(stage(f), 3);
+});
+
+test('ILH hypnosis reaches wake through walk and repeated Talk-to', async t => {
+  const f = await blink(t, 1);
+  await f.clickNpc(f.wanderer);
+  await f.send(walk);
+  f.step(3);
+  assert.equal(stage(f), 3);
+  assert.deepEqual(at(f), [3294, 2782, 0]);
+  f.step(3);
+  assert.ok(f.log.some(e => e[0] === f.tick() && e[1] === 'player-anim' && e[2] === 1332));
+  f.step();
+  assert.notEqual(f.p.getAttribute('music:hold'), true);
+  assert.match(f.read()[2], /^You slowly pick/);
+  f.step(4);
+  assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+});
+
+test('ILH hypnosis yields to every teleport without stealing the landing', async t => {
+  for (const type of Object.values(core.TeleportType)) {
+    const f = await blink(t, 2);
+    core.TeleportHandler.teleport(f.p, new core.Location(3222, 3218, 0), type, false);
+    f.step(15);
+    unchanged(f);
+    assert.deepEqual(at(f), [3222, 3218, 0]);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  }
+});
+
+const interrupts = {
+  fleetingForce: f => { f.p.setForceMovement(new core.ForceMovement(f.p.getLocation().clone(), new core.Location(1, 0, 0), 0, 30, 0, -1)); f.p.setForceMovement(null); },
+  displacement: f => f.p.moveTo(new core.Location(3316, 2849, 0)),
+  sameTile: f => f.p.moveTo(f.p.getLocation().clone()),
+  forced: f => core.TaskManager.submit(new core.ForceMovementTask(f.p, 4,
+    new core.ForceMovement(f.p.getLocation().clone(), new core.Location(1, 0, 0), 0, 30, 0, -1))),
+  death: f => { f.p.setHitpoints(0); f.p.appendDeath(); },
+  bank: f => f.p.getBank(0).open(),
+  logical: f => { f.p.setPlayerBot(true); f.p.getPacketSender().sendInterface(392); f.p.setInterfaceId(-1); },
+  modal: f => f.p.getPacketSender().mountSubInterface((161 << 16) | 20, 392, 3),
+  busy: f => f.p.getPacketSender().sendVarbit(12393, 1),
+  overlay: f => f.p.getPacketSender().mountSubInterface(atmosphere, 146, 1),
+  prayer: f => f.send(widget(541, 9)),
+  quick: f => { const id = core.CacheDefinitions.getComponentId('orbs:prayerbutton'); return f.send(widget(id >>> 16, id & 65535)); },
+  emote: f => f.send({ type: 'emote', emoteId: 1 }),
+  obstacle: f => require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player: f.p }, [{ wait: 12 }], { busyVarbit: false }),
+};
+for (const [name, interrupt] of Object.entries(interrupts)) {
+  test('ILH hypnosis yields to ' + name, async t => {
+    const f = await blink(t, 2);
+    await interrupt(f);
+    f.step(7);
+    unchanged(f);
+    assert.equal(f.varbit(6719), 0);
+    const out = f.p.getPacketSender();
+    if (name === 'obstacle') assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+    if (name === 'overlay') assert.equal(out.getSubInterfaceAt(atmosphere)?.groupId, 146);
+    if (name === 'busy') assert.equal(f.varbit(12393), 1);
+    if (name === 'bank') assert.equal(f.p.getInterfaceId(), 12);
+  });
+}
+
+for (const kind of ['amount', 'input']) {
+  test('ILH hypnosis preserves held and instant ' + kind + ' replies', async t => {
+    for (const wait of [0, 1]) {
+      const f = await blink(t, -1), out = f.p.getPacketSender(), replies = [];
+      const action = { execute: value => replies.push(value) };
+      if (kind === 'amount') { f.p.setEnteredAmountAction(action); out.sendEnterAmountPrompt('Amount'); }
+      else { f.p.setEnteredSyntaxAction(action); out.sendEnterInputPrompt('Name'); }
+      f.step(wait);
+      await f.send(kind === 'amount' ? { type: 'dialogue_amount', amount: 7 } : { type: 'dialogue_input', value: 'Hans' });
+      assert.deepEqual(replies, [kind === 'amount' ? 7 : 'Hans']);
+      await f.send({ type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 });
+      f.step(9);
+      unchanged(f);
+      await f.clickNpc(f.wanderer);
+      await f.talk();
+      assert.equal(stage(f), 3);
+    }
+  });
+}
+
+test('ILH hypnosis preserves occupied Inventory and rejects a batched blink', async t => {
+  const f = fixture(t);
+  setStage(f, 1);
+  f.give(I().TINDERBOX);
+  f.give(I().WATERSKIN_4_);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk([], { stop: l => l[2] === 'Look deeply into them...' });
+  const packet = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
+  await f.c.dispatch([packet, { ...packet }]);
+  f.c.processTurnPackets();
+  f.step();
+  assert.equal(f.read()?.[2], "Don't blink...");
+  await f.send(widget(161, 62));
+  assert.equal(f.p.getAudioSettings()[18], 0);
+  await f.send({ ...widget(239, 15), opId: 1, slot: -1, itemId: -1 });
+  assert.equal(f.p.getAudioSettings()[18], 1);
+  f.step();
+  assert.equal(f.read()?.[2], "Don't blink...");
+  await f.cont();
+  f.step(4);
+  assert.equal(stage(f), 3);
+});
+
+async function replaceBeforeDrain(f, group, type, wait) {
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), group);
+  await f.c.dispatch([type === 'widget_action' ? { ...widget(group, 0), opId: 1 }
+    : { type, widgetId: group << 16, childIndex: -1 }]);
+  const line = (index, text) => group === 229 ? new core.StatementDialogue(index, text)
+    : new core.NpcDialogue(index, 7968, text, undefined, undefined, group);
+  const next = new core.DialogueChainBuilder()
+    .add(line(0, 'First replacement line.'))
+    .add(line(1, 'Second replacement line.'));
+  f.p.getDialogueManager().startDialogues(next, {});
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), group);
+  f.step(wait);
+  f.c.processTurnPackets();
+  assert.equal(f.read()?.[2], 'First replacement line.');
+  await f.cont();
+  assert.equal(f.read()?.[2], 'Second replacement line.');
+}
+
+for (const group of [231, 217]) {
+  for (const type of ['dialogue_continue', 'widget_action']) {
+    for (const wait of [0, 1]) {
+      test('ILH hypnosis next page ' + group + ' rejects stale ' + type + ' at +' + wait, async t => {
+        const f = fixture(t);
+        gertrudesCatDone(f);
+        if (group === 231) setStage(f, 1);
+        f.give(I().TINDERBOX);
+        f.give(I().WATERSKIN_4_);
+        await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+        f.step(3);
+        for (let page = 0; page < 10; page++) {
+          await f.cont();
+          if (f.p.getPacketSender().getChatboxGroupId() === group) break;
+        }
+        await replaceBeforeDrain(f, group, type, wait);
+      });
+    }
+  }
+}
+
+test('ILH hypnosis respects busy before Continue', async t => {
+  const f = await blink(t, -1);
+  interrupts.busy(f);
+  await f.cont();
+  f.step(8);
+  unchanged(f);
+  assert.equal(f.varbit(12393), 1);
+});
+
+test('ILH hypnosis retires a queued Continue even after a different NPC takes over', async t => {
+  const f = await blink(t, -1);
+  await replaceBeforeDrain(f, 231, 'dialogue_continue', 1);
+  unchanged(f);
+});
+
+test('ILH hypnosis leaves a replacement 219 menu intact', async t => {
+  const f = fixture(t);
+  gertrudesCatDone(f);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk();
+  const out = f.p.getPacketSender(), owner = {};
+  assert.equal(out.getChatboxGroupId(), 219);
+  out.withChatboxOwner(owner, () => out.sendChatboxInterface(219, true));
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, groupId: 219, slot: 1 });
+  assert.equal(out.getChatboxOwner(), owner);
+  assert.equal(stage(f), 0);
+});
+
+test('ILH hypnosis never reopens the wake box over a creation menu', async t => {
+  const f = await blink(t, 5), out = f.p.getPacketSender();
+  const { CreationMenu } = require('../dist/game/model/menu/CreationMenu');
+  const answers = [];
+  out.sendCreationMenu(new CreationMenu('Make', [1755], { execute: (_, n) => answers.push(n) }));
+  f.step(5);
+  assert.equal(stage(f), 3);
+  assert.equal(out.getSubInterfaceAt(chatTarget)?.groupId, 270);
+  await f.send({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: 2 });
+  assert.deepEqual(answers, [2]);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+async function stopCalledOff() {
+  const { Server } = require('../dist/Server');
+  const saves = require('../dist/game/GameConstants').GameConstants.PLAYER_PERSISTENCE;
+  const { refusedAtShutdown } = saves, { error } = console;
+  let refused = 0;
+  saves.refusedAtShutdown = async () => { refused++; throw new Error('write failed'); };
+  console.error = (...args) => { if (!String(args[0]).startsWith('[shutdown] Persistence failed')) error(...args); };
+  try { await Server.gracefulShutdown('test'); }
+  finally { saves.refusedAtShutdown = refusedAtShutdown; console.error = error; }
+  assert.deepEqual([refused, Server.isShuttingDown()], [1, false]);
+}
+
+test('ILH hypnosis settles every cancelled shutdown without replaying the exchange', async t => {
+  for (let tick = 0; tick < 8; tick++) {
+    const f = await blink(t, tick, true);
+    await stopCalledOff();
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+    f.step(9);
+    assert.equal(f.read(), null);
+    if (tick < 4) {
+      unchanged(f);
+      await f.clickNpc(f.wanderer);
+      await f.talk();
+    }
+    assert.equal(stage(f), 3);
+    assert.equal(f.has(4679), 1);
+  }
+});
+
+test('ILH hypnosis releases the hold on World logout and reloads either side of arrival', async t => {
+  const saves = require('../dist/game/GameConstants').GameConstants.PLAYER_PERSISTENCE;
+  for (const tick of [1, 5]) {
+    const f = await blink(t, tick, true), name = f.p.getUsername();
+    f.p.getForcedLogoutTimer().start(0);
+    f.p.requestLogout();
+    for (let n = 0; n < 10 && f.p.isRegistered(); n++) core.World.process();
+    assert.equal(f.p.isRegistered(), false);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.varbit(6719), 0);
+    assert.notEqual(f.p.getAttribute('music:hold'), true);
+    await saves.flush();
+    const save = saves.load(name);
+    assert.ok(save);
+    const c = new ClientConnection(f.p.getSession().getChannel());
+    c.pending = { username: name, credentialName: name, isNewLoginAccount: false, profile: 'main',
+      passwordHash: 'x', save, loginTokens: null, reconnect: false };
+    c.enterWorld(0, 0);
+    for (let n = 0; n < 10; n++) core.World.process();
+    const fresh = c.player;
+    assert.equal(fresh.isRegistered(), true);
+    assert.equal(quest.getStage(fresh), tick < 4 ? 1 : 3);
+    assert.equal(fresh.getInventory().getAmount(4679), tick < 4 ? 0 : 1);
+    for (const id of [I().WATERSKIN_4_, I().TINDERBOX]) assert.equal(fresh.getInventory().getAmount(id), tick < 4 ? 1 : 0);
+    assert.equal(fresh.getMovementQueue().isMovementBlocked(), false);
+    core.World.removeNow(fresh);
+  }
+});

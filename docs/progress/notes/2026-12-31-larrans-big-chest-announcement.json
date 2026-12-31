@@ -1,10 +1,11 @@
 {
   "item": "Economy, trading & banking/Loot tables",
-  "note": "2026-12-31: Larran's big chest and the Brimstone chest tell the players around them who opened them and what came out. The words, colour and place in the chat are those of rsprox 819, 820 and 821 (rev 234, Grid Master worlds, the opener's chat) and, for others beside the Brimstone chest, 2962 (rev 230, normal world); the Wiki says others hear both. After the big chest's count comes \"Valuable drop\" when the loot notifications have one, then the collection log's line; at the Brimstone chest it takes the drop line's place for the opener. The distances are ours: 64 tiles for the big chest, 15 for the Brimstone chest, the furthest a listener stood in a recording. The small chest announces nothing. Verified by server/tests/larrans-chest-announcement.test.cjs; docs/key-chests.md has the sources. No rendered-client check.",
+  "note": "2026-12-31: Larran's big chest and the Brimstone chest tell the players around them who opened them and what came out. The words, colour and place in the chat are those of rsprox 819, 820 and 821 (rev 234, Grid Master worlds, the opener's chat) and, for others beside the Brimstone chest, 2962 (rev 230, normal world); the Wiki says others hear both. After the big chest's count comes \"Valuable drop\" when the loot notifications have one, then the collection log's line; at the Brimstone chest it takes the drop line's place for the opener. The Brimstone chest's loot shows in the client's loot tracker as Konar's (2962 t131). The distances are ours: 64 tiles for the big chest, 15 for the Brimstone chest, the furthest a listener stood in a recording. The small chest announces nothing. Verified by server/tests/larrans-chest-announcement.test.cjs; docs/key-chests.md has the sources. No rendered-client check.",
   "implementedIn": [
     "server/plugins/objects/keychests/Chests.KeyChests.js",
     "server/plugins/objects/data/key-chests.json",
-    "server/tests/larrans-chest-announcement.test.cjs"
+    "server/tests/larrans-chest-announcement.test.cjs",
+    "server/tests/brimstone-chest-without-value-warnings.test.cjs"
   ],
   "parity": {
     "aspects": [
@@ -20,7 +21,8 @@
             "worldActivity": "Normal world",
             "qualifiesForTargetMode": true,
             "covered": [
-              "The Brimstone chest: another player's drop line read beside the chest, twelve times (t1408 to t2345)."
+              "The Brimstone chest: another player's drop line read beside the chest, twelve times (t1408 to t2345).",
+              "The Brimstone chest's loot goes to the loot tracker as Konar's: script 7192 with npc 8623 (t131)."
             ],
             "excerptRef": "https://rsprox.net/download/2962"
           },

@@ -62,6 +62,7 @@
       "lootLine": "You find some treasure in the chest!",
       "announceWithin": 15,
       "valuableInstead": true,
+      "lootTracker": "slayer_master_8",
       "count": { "message": "You have opened the Brimstone chest {count}." },
       "loot": {
         "preRolls": [

@@ -113,6 +113,10 @@ test("the Brimstone chest: those within 15 tiles read the drop line, the opener 
   const opener = await scenario(t, { at: BESIDE_BRIMSTONE, seed: 5, name: "brimstone", inventory: [["Brimstone key", keys]] });
   const near = await scenario(t, { at: [1309, 3783 + 15, 0], name: "nearby" });
   const far = await scenario(t, { at: [1309, 3783 + 16, 0], name: "faraway" });
+  const tracked = [];
+  const sender = opener.player.getPacketSender();
+  const send = sender.sendClientScript.bind(sender);
+  sender.sendClientScript = (id, ...args) => { if (id === 7192) tracked.push(args); return send(id, ...args); };
   for (let n = 1; n <= keys; n++) {
     const valued = n % 2 === 0;
     notifyFrom(opener, valued ? 1 : 2_000_000_000);
@@ -133,5 +137,10 @@ test("the Brimstone chest: those within 15 tiles read the drop line, the opener 
     assert.equal(own.filter((line) => DROP.test(line) || VALUABLE.test(line)).length, 1, "one of the two, not both");
     assert.ok(own.indexOf(after) < own.indexOf(`You have opened the Brimstone chest ${n === 1 ? "once" : `${n} times`}.`), own.join("\n"));
     assert.deepEqual(drops(messages(far)), []);
+    // The client's loot tracker: Konar (8623), an entry of its own for each opening, the item as it is held.
+    const [npcId, entry, itemId, count] = tracked.pop();
+    assert.deepEqual([npcId, entry, tracked.length], [8623, n, 0]);
+    assert.equal(opener.player.getInventory().getAmount(itemId), count);
+    assert.equal(count, held(opener, item));
   }
 });

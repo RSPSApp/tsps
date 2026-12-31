@@ -158,8 +158,11 @@ and the Brimstone chest and for any loot, down to coal.
   world) from beside the chest, and from 12 to 15 tiles away in rsprox.com
   [405e745e](https://rsprox.com/recordings/405e745e2a6c492fba6f587a09b55965/?from=3590&to=3620#t3593) t3593-3617,
   [e4097f31](https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=6270&to=6285#t6275) t6275-6282 and
-  [50b236e0](https://rsprox.com/recordings/50b236e001134a2daf7e5cadbc70021c/?from=315&to=325#t321) t321 (rev 243). Ours: it reaches
+  [50b236e0](https://rsprox.com/recordings/50b236e001134a2daf7e5cadbc70021c/?from=315&to=325#t321) t321 (rev 243, normal worlds). Ours: it reaches
   15 tiles, the furthest any of them stood. That the others read the drop line for loot the opener sees as valuable is ours too.
+- **Loot tracker:** the Brimstone chest's loot goes to the client's loot tracker as Konar's (script 7192 with npc 8623 and the
+  item as it was given, a note as a note), after the line: all 120 openings in 819, 820 and 821, and 2962 t131. None of the 113
+  openings of Larran's big chest has it. No recording of the small chest is public, so it has none (ours).
 - **"Valuable drop"** of Larran's chests: after the count (50 of the 113 openings of the big chest). The small chest has it as the
   big one does (ours).
 - **Larran's small chest** announces nothing: its Wiki page has no such line, and no recording of it is public.
@@ -275,5 +278,3 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 - The locker on free-to-play worlds (the Wiki: it no longer opens there; the plugin is members
   only, so nothing answers Open), and the zombie pirates' "How many times have I opened your
   lockers?" and teleport anchoring scroll dialogue, which would read the locker's count.
-
-- Client script 7192, which the captures show after a Slayer chest's loot.

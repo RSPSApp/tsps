@@ -281,7 +281,10 @@ function openTreasureChest(chest, player, object) {
     if (chest.poison) poison(chest, player);
     // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
     if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
-    const drops = unlock(chest, player, (loot) => { if (chest.announceWithin) announce(chest, player, object, loot); });
+    const drops = unlock(chest, player, (loot) => {
+      if (chest.announceWithin) announce(chest, player, object, loot);
+      if (chest.trackerNpcId != null) trackLoot(chest, player, loot);
+    });
     if (!drops) return done();
     if (chest.findLines) for (const drop of drops) player.sendMessage(findLine(drop));
     playSound(player, chest.sounds?.loot);
@@ -302,6 +305,12 @@ function dropLine(player, { itemId, amount }) {
   return `<col=${ANNOUNCE_COLOUR}>${player.getDisplayName()} received a drop: ${amount > 1 ? `${amount.toLocaleString("en-US")} x ${name}` : name}</col>`;
 }
 
+/** The brimstone chest's loot is Konar's in the client's loot tracker, a note as a note (rsprox 2962 t131). */
+function trackLoot(chest, player, drops) {
+  const items = drops.map((drop) => [Loot.givenId(drop), drop.amount]);
+  api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: chest.trackerNpcId, items });
+}
+
 /**
  * The loot, to everyone within `announceWithin` tiles of the chest, on any floor. With `valuableInstead` the opener reads
  * "Valuable drop" in its place where their loot notifications have one (the brimstone chest: rsprox 819, 820, 821).
@@ -314,7 +323,10 @@ function announce(chest, player, object, drops) {
     for (const other of near) if (other !== player || !chest.valuableInstead) other.sendMessage(dropLine(player, drop));
   }
   if (chest.valuableInstead) {
-    api.emitCustomEvent("drops:notices", { player, drops, unnoticed: (drop) => player.sendMessage(dropLine(player, drop)) });
+    const unnoticed = (drop) => player.sendMessage(dropLine(player, drop));
+    const request = { player, drops, unnoticed, answered: false };
+    api.emitCustomEvent("drops:notices", request);
+    if (!request.answered) drops.forEach(unnoticed); // a world without the notifications
   }
 }
 

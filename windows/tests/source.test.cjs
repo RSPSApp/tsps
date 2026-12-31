@@ -1,10 +1,11 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { DatabaseSync } = require("node:sqlite");
 const { test } = require("node:test");
 const { tempDir, git, put, commit, read } = require("./helpers.cjs");
 const { gitIn } = require("../scripts/lib/git.cjs");
-const { newestDeployed, relation, developmentReasons, zipToClone } = require("../scripts/lib/source.cjs");
+const { newestDeployed, relation, developmentReasons, zipToClone, halfConverted } = require("../scripts/lib/source.cjs");
 
 const SHA = "a".repeat(40);
 const reply = (body, { status = 200, type = "application/json" } = {}) => async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "content-type": type } });
@@ -64,12 +65,17 @@ function zip(t, files) {
   const sha = commit(upstream, { ".gitignore": "/.windows/\n*.sqlite\n.env\n", "server/plugins/New.plugin.js": "new", [NPCS]: "[\n  {\"id\":1}\n]\n", "server/data/saves/Bans.txt": "", ...CLI });
   const root = tempDir(t);
   put(root, { ".gitignore": "/.windows/\n*.sqlite\n.env\n", "server/plugins/Removed.plugin.js": "old", [NPCS]: "[\n  {\"id\":0}\n]\n", "server/data/saves/Bans.txt": "", ...CLI, ...files });
+  if (files["server/data/saves/players.sqlite"]) {
+    fs.rmSync(path.join(root, "server/data/saves/players.sqlite"));
+    const db = new DatabaseSync(path.join(root, "server/data/saves/players.sqlite"));
+    try { db.exec(`CREATE TABLE ${files["server/data/saves/players.sqlite"]} (x)`); } finally { db.close(); }
+  }
   return { root, upstream, sha, convert: () => zipToClone(root, sha, { git: gitIn(root), url: upstream }) };
 }
 
 test("a ZIP becomes a clean clone of the deployed version", async t => {
   const { root, sha, convert } = zip(t, { ".env": "A=1" });
-  assert.deepEqual(await convert(), []);
+  assert.match((await convert()).join("|"), /^Files that aren't part of this version were moved to [^|]*Removed\.plugin\.js\.$/);
   assert.equal(git(root, "rev-parse", "HEAD"), sha);
   assert.equal(git(root, "branch", "--show-current"), "main");
   assert.equal(git(root, "status", "--porcelain"), "");
@@ -80,13 +86,48 @@ test("a ZIP becomes a clean clone of the deployed version", async t => {
 test("a ZIP someone has already played keeps their world", async t => {
   const { root, convert } = zip(t, { "server/data/saves/players.sqlite": "characters", "server/data/saves/party-room.json": "hats", "server/data/saves/Bans.txt": "badguy", [NPCS]: `${JSON.stringify([{ id: 0 }, { id: 9 }], null, 2)}\n` });
   const notes = await convert();
-  assert.equal(read(root, "server/data/saves/players.sqlite"), "characters");
+  assert.match(read(root, "server/data/saves/players.sqlite"), /characters/);
   assert.equal(read(root, "server/data/saves/party-room.json"), "hats");
   assert.equal(read(root, "server/data/saves/Bans.txt"), "badguy");
-  assert.equal(notes.length, 1);
-  assert.match(notes[0], /npc-spawns\.json/);
-  const [saved] = fs.readdirSync(path.join(root, ".windows/backups"));
-  assert.equal(JSON.parse(read(root, `.windows/backups/${saved}/npc-spawns.json`)).length, 2);
+  assert.match(notes.join(), /npc-spawns\.json/);
+  assert.equal(JSON.parse(read(root, `.windows/backups/${aside(root)}/${NPCS}`)).length, 2);
+});
+
+const aside = root => fs.readdirSync(path.join(root, ".windows/backups")).find(name => name.startsWith("changed-"));
+
+test("a player's own files in a ZIP are moved to a named folder, never deleted", async t => {
+  const { root, convert } = zip(t, { "server/plugins/My.plugin.js": "mine", "my notes/a b.txt": "notes", "server/plugins/New.plugin.js": "my edit", "server/data/assets/item/a.dat": "model", "server/data/saves/clans.json": "clan" });
+  const notes = await convert();
+  assert.match(notes.join(), /My\.plugin\.js/);
+  assert.equal(fs.existsSync(path.join(root, "server/plugins/My.plugin.js")), false);
+  const folder = `.windows/backups/${aside(root)}`;
+  assert.deepEqual(["server/plugins/My.plugin.js", "my notes/a b.txt", "server/plugins/New.plugin.js"].map(file => read(root, `${folder}/${file}`)), ["mine", "notes", "my edit"]);
+  assert.equal(read(root, "server/data/assets/item/a.dat"), "model");
+  assert.equal(read(root, "server/data/saves/clans.json"), "clan");
+});
+
+test("trying a failed conversion again later doesn't bring old saves back", async t => {
+  const files = { "server/data/saves/players.sqlite": "x", "server/data/saves/accounts.json": "day1", "server/data/saves/Bans.txt": "day1" };
+  const { root, sha, upstream, convert } = zip(t, files);
+  const broken = { ...gitIn(root), text: (...args) => { if (args[0] === "reset") { gitIn(root).text(...args); throw new Error("locked"); } return gitIn(root).text(...args); } };
+  await assert.rejects(zipToClone(root, sha, { git: broken, url: upstream }), /locked/);
+  assert.equal(halfConverted(root), true);
+  assert.equal(read(root, "server/data/saves/Bans.txt"), "day1");
+  put(root, { "server/data/saves/accounts.json": "day30", "server/data/saves/Bans.txt": "day30" });
+  await convert();
+  assert.equal(halfConverted(root), false);
+  assert.equal(read(root, "server/data/saves/accounts.json"), "day30");
+  assert.equal(read(root, "server/data/saves/Bans.txt"), "day30");
+});
+
+test("a power cut just after the new files arrive still keeps the ban list", async t => {
+  const { root, sha, upstream, convert } = zip(t, { "server/data/saves/players.sqlite": "x", "server/data/saves/Bans.txt": "badguy" });
+  const script = `const {gitIn}=require(process.argv[1]+"/git.cjs"),g=gitIn(process.argv[2]);const text=g.text;
+    require(process.argv[1]+"/source.cjs").zipToClone(process.argv[2],process.argv[3],{url:process.argv[4],git:{...g,text:(...a)=>{const r=text(...a);if(a[0]==="reset")process.kill(process.pid,"SIGKILL");return r;}}})`;
+  require("node:child_process").spawnSync(process.execPath, ["-e", script, path.join(__dirname, "../scripts/lib"), root, sha, upstream]);
+  assert.equal(read(root, "server/data/saves/Bans.txt"), "");
+  await convert();
+  assert.equal(read(root, "server/data/saves/Bans.txt"), "badguy");
 });
 
 test("a conversion that was cut off is done again", async t => {

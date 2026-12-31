@@ -29,7 +29,7 @@ function checkout(t, { fail, answers = {} } = {}) {
     return key ? answers[key] : preset;
   };
   const pc = { platform: "win32", arch: "x64", build: 26100, freeBytes: 2 ** 40, root: "C:\\tsps" };
-  return { root, head, events, run: source => setup(root, { ask, parts, pc, source: { newestDeployed: async () => null, ...source } }), stopFailing: () => { fail = undefined; }, work: () => events.filter(event => !event.startsWith("?")), questions: () => events.filter(event => event.startsWith("?")) };
+  return { root, head, events, run: source => setup(root, { ask, parts, pc, source: { newestDeployed: async () => null, relation: async () => "behind", ...source } }), stopFailing: () => { fail = undefined; }, work: () => events.filter(event => !event.startsWith("?")), questions: () => events.filter(event => event.startsWith("?")) };
 }
 
 test("the world is only open to this PC, and the player's own .env is left alone", t => {
@@ -124,6 +124,13 @@ for (const accept of [true, false]) test(`when the newest code doesn't build, th
 test("when that version can't be had either, the player hears why the build failed", async t => {
   const c = checkout(t, { fail: "client" });
   await assert.rejects(c.run({ newestDeployed: async () => ({ sha: UP }), moveTo: async () => { throw new PlayerError("no internet"); } }), /client broke/);
+});
+
+test("a clone with commits of its own is never moved to another version", async t => {
+  const c = checkout(t, { fail: "client", answers: { "last version": true } });
+  let moved = false;
+  await assert.rejects(c.run({ newestDeployed: async () => ({ sha: UP }), relation: async () => "diverged", moveTo: async () => { moved = true; } }), /client broke/);
+  assert.equal(moved, false);
 });
 
 test("someone's edited clone is never moved to another version", async t => {

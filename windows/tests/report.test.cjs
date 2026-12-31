@@ -7,10 +7,10 @@ const { PlayerError, redact, writeHelpReport } = require("../scripts/lib/report.
 const { exec } = require("../scripts/lib/exec.cjs");
 
 test("redact removes the Windows user, tokens, .env values and player names", () => {
-  const text = redact("C:\\Users\\Jane Doe\\x token=abc123 Zezima my-secret-world c:/users/jane doe/y", {
+  const text = redact("C:\\Users\\Jane Doe\\x token=abc123 Zezima my-secret-world c:/users/jane doe/y C:\\\\Users\\\\Old Name\\\\z", {
     userName: "Jane Doe", tokens: ["abc123"], players: ["zezima"], envValues: ["my-secret-world"],
   });
-  assert.doesNotMatch(text, /jane|abc123|zezima|my-secret-world/i);
+  assert.doesNotMatch(text, /jane|old name|abc123|zezima|my-secret-world/i);
 });
 
 test("redact leaves ordinary words alone when a value is too short to be a secret", () => {

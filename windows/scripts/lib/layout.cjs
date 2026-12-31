@@ -47,7 +47,11 @@ function readJson(file) {
 /** Written whole or not at all, so a power cut can't leave half a file. */
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(value, null, 2)}\n`);
+  const handle = fs.openSync(`${file}.tmp`, "w");
+  try {
+    fs.writeSync(handle, `${JSON.stringify(value, null, 2)}\n`);
+    fs.fsyncSync(handle);
+  } finally { fs.closeSync(handle); }
   fs.renameSync(`${file}.tmp`, file);
 }
 

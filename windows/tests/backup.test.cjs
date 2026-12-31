@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { test } = require("node:test");
-const { tempDir, put, read } = require("./helpers.cjs");
+const { tempDir, git, commit, put, read } = require("./helpers.cjs");
 const { backup } = require("../scripts/lib/backup.cjs");
 
 function database(root) {
@@ -33,6 +33,20 @@ test("a backup of a running game holds the last save, the settings and the add-o
     assert.equal(read(folder, file), read(root, file), file);
   }
   assert.deepEqual(fs.readdirSync(path.join(folder, "server/data/saves")).sort(), ["party-room.json", "players.sqlite"]);
+});
+
+test("placed NPCs are backed up apart, and only when the player placed any", t => {
+  const root = tempDir(t);
+  const file = "server/data/definitions/npc-spawns.json";
+  git(root, "init", "-q");
+  commit(root, { ".gitignore": "/.windows/\n", [file]: [] });
+  database(root).close();
+  const first = backup(root, { reason: "test", now: new Date(1e12) });
+  assert.equal(fs.existsSync(path.join(first, "placed npcs and custom items")), false);
+  put(root, { [file]: [{ id: 1 }] });
+  const second = backup(root, { reason: "test", now: new Date(2e12) });
+  assert.equal(fs.existsSync(path.join(second, file)), false);
+  assert.equal(read(second, `placed npcs and custom items/${file}`), read(root, file));
 });
 
 test("the 21st backup removes the oldest, and never a folder we didn't make", t => {

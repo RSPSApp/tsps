@@ -30,6 +30,22 @@ test("a double-click file works from a folder with spaces, & and brackets", { sk
   assert.match(result.stdout, /Stop/);
 });
 
+test("Setup can fetch Node into a folder with square brackets", { skip }, t => {
+  const root = install(t, false);
+  const source = tempDir(t);
+  fs.mkdirSync(path.join(source, "node-x"));
+  fs.copyFileSync(process.execPath, path.join(source, "node-x", "node.exe"));
+  const zip = path.join(path.dirname(source), "node.zip");
+  assert.equal(spawnSync(path.join(process.env.SystemRoot, "System32", "tar.exe"), ["-a", "-cf", zip, "node-x"], { cwd: source }).status, 0);
+  const file = path.join(root, "windows/scripts/tools.json");
+  const tools = JSON.parse(fs.readFileSync(file, "utf8"));
+  tools.node = { version: "0", url: String(require("node:url").pathToFileURL(zip)), sha256: require("node:crypto").createHash("sha256").update(fs.readFileSync(zip)).digest("hex"), folder: "node-x", exe: "node.exe" };
+  fs.writeFileSync(file, JSON.stringify(tools));
+  const result = click(root, "Setup.cmd", "--help");
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /Setup:/);
+});
+
 test("before Setup, the other files say to run Setup and fail", { skip }, t => {
   const result = click(install(t, false), "Play.cmd");
   assert.notEqual(result.status, 0);

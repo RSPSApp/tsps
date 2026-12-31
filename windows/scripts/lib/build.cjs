@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { exec } = require("./exec.cjs");
+const { serverInUse } = require("./inuse.cjs");
 const { layout } = require("./layout.cjs");
 const { PlayerError } = require("./report.cjs");
 const { ensureTool, toolEnv } = require("./tools.cjs");
@@ -46,12 +47,6 @@ function writeDefaultEnv(root) {
     if (error.code === "EEXIST") return false;
     throw error;
   }
-}
-
-/** The process using the saves, or null: this folder's server however it was started, `yarn start` included. */
-function serverInUse(root) {
-  const { serverUsing } = require(path.join(root, "server/plugins/persistence/SavesInUse.js"));
-  return serverUsing(path.join(layout(root).saves, "players.sqlite")) ?? serverUsing(path.join(layout(root).saves, "characters"));
 }
 
 function refuseIfRunning(root, what) {

@@ -28,6 +28,8 @@ const defaultParts = {
 /** Checks out `sha` with the player's data in place. update.json says how to undo it until finishMove. */
 async function move(root, sha, { git, dependencies }) {
   const { updateFile } = layout(root);
+  // Left behind if an earlier update couldn't tidy up. Going back must never find a build older than this one.
+  fs.rmSync(previousFolder(root), { recursive: true, force: true, maxRetries: 5 });
   const record = { from: git.text("rev-parse", "HEAD"), to: sha, dependencies };
   writeJson(updateFile, { ...record, stage: "carry" });
   const carried = takeOut(root, { git, target: sha });
@@ -43,14 +45,18 @@ async function move(root, sha, { git, dependencies }) {
 
 function finishMove(root) {
   fs.rmSync(layout(root).updateFile, { force: true });
-  fs.rmSync(previousFolder(root), { recursive: true, force: true });
-  dropCarried(root);
+  // The update is finished; what can't be deleted now goes at the start of the next one.
+  try { fs.rmSync(previousFolder(root), { recursive: true, force: true, maxRetries: 5 }); } catch {}
+  try { dropCarried(root); } catch {}
 }
 
 /** Undoes a move, however far it got. Safe to run again if this is cut off too. */
 async function goBack(root, record, { git, parts }) {
   if (record.stage !== "carry") {
     fs.rmSync(path.join(root, ".git", "index.lock"), { force: true }); // Left by a git that was cut off.
+    // Git records what it has written last, so after a cut-off checkout it doesn't know these files are its own.
+    // inTheWay made sure none of them was the player's. An extra plugin left here would be loaded.
+    for (const file of source.addedFiles(record.from, record.to, { git })) fs.rmSync(path.join(root, file), { force: true, maxRetries: 5 });
     git.text("reset", "-q", "--hard", record.from);
     const carried = readCarried(root);
     if (carried) putBack(root, carried, { git });

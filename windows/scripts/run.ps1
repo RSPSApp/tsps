@@ -2,7 +2,6 @@
 # Everything else is in cli.cjs and lib/, in JavaScript.
 param([string]$Command, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
 $ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue' # The progress bar makes Windows PowerShell downloads many times slower.
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $tools = Join-Path $root '.windows\tools'
 $code = 1
@@ -32,7 +31,8 @@ function Get-PrivateNode([bool]$MayDownload) {
   $unpacked = Join-Path $tools 'node.unpacking'
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -UseBasicParsing -Uri $entry.url -OutFile $partial -TimeoutSec 900
+    # Not Invoke-WebRequest: its -OutFile reads [ ] in a folder name as a wildcard.
+    (New-Object Net.WebClient).DownloadFile($entry.url, $partial)
   } catch { throw "Node could not be downloaded. Check your internet connection, then run Setup.cmd again. ($($_.Exception.Message))" }
   if ((Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash -ne $entry.sha256) {
     Remove-Item -LiteralPath $partial -Force

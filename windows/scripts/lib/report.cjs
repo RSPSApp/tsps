@@ -31,7 +31,7 @@ async function step(n, total, label, fn) {
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function redact(text, { userName, envValues = [], tokens = [], players = [] } = {}) {
-  let out = text.replace(/([\\/]Users[\\/])[^\\/\r\n"':]+/gi, "$1<user>");
+  let out = text.replace(/([\\/](?:Users|home)[\\/]+)[^\\/\r\n"':]+/gi, "$1<user>");
   // Longest first, so one value inside another can't leave a piece behind.
   const secrets = [...envValues, ...tokens].filter(value => value && value.length >= 5 && value !== "127.0.0.1");
   for (const secret of secrets.sort((a, b) => b.length - a.length)) out = out.replaceAll(secret, "<hidden>");

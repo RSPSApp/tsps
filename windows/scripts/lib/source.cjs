@@ -1,10 +1,12 @@
 "use strict";
 // Which version of tsps this folder has, which one it should have, and moving between them.
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { exec } = require("./exec.cjs");
-const { layout } = require("./layout.cjs");
-const { GAME_DATA, SAVES, setAside } = require("./playerdata.cjs");
+const { backup } = require("./backup.cjs");
+const { layout, readJson, writeJson } = require("./layout.cjs");
+const { GAME_DATA, SAVES } = require("./playerdata.cjs");
 const { PlayerError } = require("./report.cjs");
 
 const URL_ = "https://github.com/RSPSApp/tsps.git";
@@ -58,47 +60,78 @@ async function fetchCommit(root, sha, { git, url = URL_, shallow = git.text("rev
   if (!git.show(sha, "windows/scripts/cli.cjs")) throw new PlayerError("The version on the server is older than these Windows files.", { fix: "Try again later today." });
 }
 
+/** The files `to` has and `from` doesn't, apart from saves. */
+const addedFiles = (from, to, { git }) => git.names("diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", from, to).filter(file => !file.startsWith(`${SAVES}/`));
+const lower = files => new Set(files.map(file => file.toLowerCase()));
+
 /** Files of the player's that the new version would overwrite: it has a file at that place and the old one doesn't. */
-const inTheWay = (root, sha, { git }) => git.names("diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", "HEAD", sha)
-  .filter(file => !file.startsWith(`${SAVES}/`) && fs.existsSync(path.join(root, file)));
+function inTheWay(root, sha, { git }) {
+  const ours = lower(git.names("ls-tree", "-r", "-z", "--name-only", "HEAD")); // A.js renamed to a.js is the same file to Windows.
+  return addedFiles("HEAD", sha, { git }).filter(file => !ours.has(file.toLowerCase()) && fs.existsSync(path.join(root, file)));
+}
+
+// Folders the game writes for the player. Converting a ZIP leaves what is in them alone.
+const PLAYERS = [SAVES, "server/data/assets", "server/data/map-edits", "server/data/map-editor-backups", "server/data/client-artwork"];
+const isPlayers = file => PLAYERS.some(folder => file.startsWith(`${folder}/`));
+const hash = data => crypto.createHash("sha256").update(String(data).replaceAll("\r\n", "\n")).digest("hex");
+const keptFolder = root => path.join(layout(root).data, "zip-kept");
+
+/** Whether converting a ZIP stopped while its files were being replaced: neither the old version nor the new one. */
+const halfConverted = root => readJson(zipMark(root))?.stage === "replacing";
+
+/** Puts back the player's files that the new version's took the place of. Not ones used since, after a cut-off run. */
+function settle(root) {
+  for (const [file, shipped] of Object.entries(readJson(zipMark(root))?.kept ?? {})) {
+    const [saved, place] = [path.join(keptFolder(root), file), path.join(root, file)];
+    if (fs.existsSync(saved) && (!fs.existsSync(place) || hash(fs.readFileSync(place)) === shipped)) fs.cpSync(saved, place);
+  }
+  fs.rmSync(keptFolder(root), { recursive: true, force: true, maxRetries: 5 });
+}
 
 /**
  * Turns an unpacked ZIP into a clone at `sha`, so Update works. Returns notes for the player. A cut-off run is
  * done again from the start: the mark says the .git here is ours and unfinished.
  */
-async function zipToClone(root, sha, { git, url = URL_ }) {
+async function zipToClone(root, sha, { git, url = URL_, now = new Date() }) {
   const mark = zipMark(root);
+  const again = halfConverted(root);
+  if (again) settle(root);
   if (fs.existsSync(mark)) fs.rmSync(path.join(root, ".git"), { recursive: true, force: true, maxRetries: 5 });
-  fs.mkdirSync(path.dirname(mark), { recursive: true });
-  fs.writeFileSync(mark, "");
+  if (!again) writeJson(mark, { stage: "preparing" });
+  const played = ["players.sqlite", "characters"].some(name => fs.existsSync(path.join(layout(root).saves, name)));
+  if (played) backup(root, { reason: "before connecting to updates", now });
   git.text("init", "-q", "-b", "main");
   git.text("config", "core.longpaths", "true");
   git.text("remote", "add", "origin", URL_);
   await fetchCommit(root, sha, { git, url, shallow: true });
 
-  // A ZIP doesn't say which version it is. If it was played before this worked, keep the player's files.
-  const saves = path.join(layout(root).saves);
-  const played = fs.existsSync(path.join(saves, "players.sqlite")) || fs.existsSync(path.join(saves, "characters"));
-  const kept = path.join(layout(root).data, "zip-saves");
-  const notes = [];
-  if (played) {
-    if (!fs.existsSync(kept)) { fs.cpSync(saves, `${kept}.tmp`, { recursive: true, filter: file => !/\.sqlite/.test(path.basename(file)) }); fs.renameSync(`${kept}.tmp`, kept); }
-    for (const file of GAME_DATA) {
-      const full = path.join(root, file);
-      // The game spreads each row over several lines when it saves this file; the shipped one has a row a line.
-      if (fs.existsSync(full) && /^[[{]\s*\n\s*("rows": \[\s*)?\{\s*\n/.test(fs.readFileSync(full, "utf8").slice(0, 200))) {
-        notes.push(`${path.basename(file)} had your own changes and was replaced. Your copy is ${setAside(root, full)}`);
-      }
-    }
+  // Everything goes in the index first, so the reset also removes files this version no longer has: an old
+  // plugin left behind would be loaded. A ZIP doesn't say which version it is, so nobody can tell those from
+  // the player's own files, or a shipped file from one they edited. All of them are copied aside first.
+  const shipped = git.names("ls-tree", "-r", "-z", "--name-only", sha);
+  const known = lower(shipped);
+  git.text("add", "-A", "--", ".", ...PLAYERS.map(folder => `:(exclude)${folder}`));
+  const extra = git.names("ls-files", "-z").filter(file => !known.has(file.toLowerCase()));
+  const edited = git.names("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=M", "-z", sha);
+  const aside = path.join(layout(root).backups, `changed-${now.toISOString().replace(/[:.]/g, "-")}`);
+  for (const file of [...extra, ...edited]) fs.cpSync(path.join(root, file), path.join(aside, file));
+
+  const kept = {};
+  for (const file of played ? shipped.filter(isPlayers) : []) {
+    if (!fs.existsSync(path.join(root, file))) continue;
+    fs.cpSync(path.join(root, file), path.join(keptFolder(root), file));
+    kept[file] = hash(git.show(sha, file) ?? "");
   }
-  // Everything goes in the index first, so the reset also removes files this version no longer has. An old
-  // plugin left behind would be loaded.
-  git.text("add", "-A");
-  git.text("reset", "-q", "--hard", sha);
-  if (played) fs.cpSync(kept, saves, { recursive: true });
+  writeJson(mark, { stage: "replacing", kept });
+  try { git.text("reset", "-q", "--hard", sha); } finally { settle(root); }
   fs.rmSync(mark);
-  fs.rmSync(kept, { recursive: true, force: true });
+
+  const notes = [];
+  const list = files => `${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}`;
+  if (extra.length) notes.push(`Files that aren't part of this version were moved to ${aside}: ${list(extra)}.`);
+  const mine = edited.filter(file => GAME_DATA.includes(file)).concat(edited.filter(file => !GAME_DATA.includes(file)));
+  if (mine.length && played) notes.push(`These files were replaced by this version's: ${list(mine)}. If you had changed any, your copies are in ${aside}.`);
   return notes;
 }
 
-module.exports = { newestDeployed, relation, isClone, developmentReasons, fetchCommit, inTheWay, zipToClone };
+module.exports = { newestDeployed, relation, isClone, developmentReasons, fetchCommit, addedFiles, inTheWay, zipToClone, halfConverted };

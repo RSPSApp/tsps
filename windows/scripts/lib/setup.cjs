@@ -3,13 +3,14 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { backup } = require("./backup.cjs");
 const build = require("./build.cjs");
 const { checkPc } = require("./checks.cjs");
 const { exec } = require("./exec.cjs");
 const { gitIn } = require("./git.cjs");
 const { readInstall, writeInstall } = require("./layout.cjs");
 const { PlayerError, step } = require("./report.cjs");
-const { newestDeployed, zipToClone, isClone, developmentReasons } = require("./source.cjs");
+const { newestDeployed, relation, halfConverted, zipToClone, isClone, developmentReasons } = require("./source.cjs");
 const { ensureTool } = require("./tools.cjs");
 const { finishInterrupted, moveTo } = require("./update.cjs");
 
@@ -41,7 +42,7 @@ const defaultParts = {
 };
 
 async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given }) {
-  const source = { newestDeployed, zipToClone, moveTo, ...given };
+  const source = { newestDeployed, relation, zipToClone, moveTo, ...given };
   const run = { ...defaultParts, ...parts };
   build.refuseIfRunning(root, "Setup");
   const { errors, warnings } = checkPc(pc);
@@ -69,6 +70,7 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given }
       console.log("Connecting this folder to its updates...");
       notes.push(...await source.zipToClone(root, newest.sha, { git }));
     } catch (error) {
+      if (halfConverted(root)) throw new PlayerError(`This folder could not be brought to the newest version: ${error.message}`, { fix: "Close other programs that use this folder, then run Setup.cmd again. Your characters are safe." });
       notes.push(`Update.cmd won't work yet: ${error.message} Run Setup.cmd again later to fix that.`);
     }
   }
@@ -87,8 +89,10 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given }
       // A first install from a main that is broken right now. World 1 runs a version that isn't.
       if (installed.revision || !isClone(root) || developmentReasons(root, { git }).length) throw error;
       const newest = await source.newestDeployed();
-      if (!newest || newest.sha === head || !await ask(`\n${error.message} The newest code may be broken right now. Use the last version known to work instead?`, true)) throw error;
-      try { await source.moveTo(root, newest.sha); } catch (other) { console.log(`That version could not be used: ${other.message}`); throw error; }
+      if (!newest || newest.sha === head) throw error;
+      // Never away from commits that only exist here.
+      if (!["ahead", "behind"].includes(await source.relation(head, newest.sha)) || !await ask(`\n${error.message} The newest code may be broken right now. Use the last version known to work instead?`, true)) throw error;
+      try { backup(root, { reason: "before changing version" }); await source.moveTo(root, newest.sha); } catch (other) { console.log(`That version could not be used: ${other.message}`); throw error; }
       head = git.text("rev-parse", "HEAD");
       n = 1;
       await buildGame();

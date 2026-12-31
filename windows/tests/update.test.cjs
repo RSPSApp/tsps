@@ -25,6 +25,7 @@ function world(t, { next = {}, relationship = "ahead", fail } = {}) {
   put(root, { ...MINE, ...BUILDS });
   const db = new DatabaseSync(path.join(root, "server/data/saves/players.sqlite"));
   try { db.exec("CREATE TABLE player_saves (username TEXT)"); } finally { db.close(); }
+  git(upstream, "config", "core.ignorecase", "false");
   const to = commit(upstream, { "server/a.js": "new", ...next });
   const events = [];
   const parts = Object.fromEntries(["tools", "dependencies", "server", "cache", "client"].map(name => [name, async () => {
@@ -93,6 +94,38 @@ for (const fail of ["dependencies", "server", "cache", "client"]) test(`when ${f
   assert.deepEqual([w.head(), w.snapshot()], [w.old, before]);
 });
 
+test("a cut-off or failed checkout leaves none of the new version's files", async t => {
+  const w = world(t, { next: { "server/plugins/New.plugin.js": "new" } });
+  const before = w.snapshot();
+  git(w.root, "fetch", "-q", "origin", w.to);
+  put(w.root, { ".windows/update.json": { from: w.old, to: w.to, stage: "moving", dependencies: false }, "server/plugins/New.plugin.js": "new", ".git/index.lock": "" });
+  put(w.root, { ".windows/carry/carried.json": { from: w.old, target: w.to, files: ["server/data/saves/Bans.txt"] }, ".windows/carry/files/server/data/saves/Bans.txt": "badguy\n" });
+  assert.equal(await finishInterrupted(w.root, { say: () => {}, parts: {} }), true);
+  assert.deepEqual(w.snapshot(), before);
+});
+
+test("an old build left by an earlier update is never put back", async t => {
+  const w = world(t, { fail: "client" });
+  put(w.root, { ".windows/previous/server-dist/Server.js": "ancient", ".windows/previous/client-build/index.html": "ancient" });
+  const before = w.snapshot();
+  await assert.rejects(w.run(), /old version is back/);
+  assert.deepEqual(w.snapshot(), before);
+});
+
+test("a file renamed only in capitals doesn't block the update", async t => {
+  const w = world(t, { next: { "server/a.js": null, "server/A.js": "new" } });
+  await w.run();
+  assert.equal(w.head(), w.to);
+  assert.equal(read(w.root, "server/A.js"), "new");
+});
+
+test("an interrupted update is undone even when the server's own files are missing", async t => {
+  const w = world(t);
+  put(w.root, { ".windows/update.json": { from: w.old, to: w.old, stage: "moving", dependencies: false }, "server/plugins/persistence/SavesInUse.js": null });
+  assert.equal(await finishInterrupted(w.root, { say: () => {}, parts: {} }), true);
+  assert.ok(fs.existsSync(path.join(w.root, "server/plugins/persistence/SavesInUse.js")));
+});
+
 test("a full clone keeps its history", async t => {
   const w = world(t);
   await w.run();
@@ -105,13 +138,15 @@ for (const stage of ["carry", "moving", "moved", "reset"]) test(`an update cut o
   // Rebuild by hand what a power cut leaves, from what a finished stage has done.
   const data = path.join(w.root, ".windows");
   put(w.root, { ".windows/update.json": { from: w.old, to: w.to, stage: stage === "carry" ? "carry" : "moving", dependencies: false } });
-  if (stage !== "carry") put(w.root, { ".windows/carry/carried.json": { from: w.old, target: w.to, files: ["server/data/saves/Bans.txt"] }, ".windows/carry/files/server/data/saves/Bans.txt": "badguy\n" });
+  if (stage !== "carry") {
+    git(w.root, "fetch", "-q", "origin", w.to);
+    put(w.root, { ".windows/carry/carried.json": { from: w.old, target: w.to, files: ["server/data/saves/Bans.txt"] }, ".windows/carry/files/server/data/saves/Bans.txt": "badguy\n" });
+  }
   if (stage === "moved" || stage === "reset") {
     fs.mkdirSync(path.join(data, "previous"), { recursive: true });
     fs.renameSync(path.join(w.root, "server/dist"), path.join(data, "previous", "server-dist"));
   }
   if (stage === "reset") {
-    git(w.root, "fetch", "-q", "origin", w.to);
     git(w.root, "reset", "-q", "--hard", w.to);
     put(w.root, { "server/dist/Server.js": "half built", ".git/index.lock": "" });
   }

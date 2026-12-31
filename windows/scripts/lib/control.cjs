@@ -5,8 +5,9 @@ const net = require("node:net");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { backup } = require("./backup.cjs");
-const { isBuilt, serverInUse } = require("./build.cjs");
+const { isBuilt } = require("./build.cjs");
 const { exec } = require("./exec.cjs");
+const { serverInUse } = require("./inuse.cjs");
 const { envFor, layout, readJson, readSettings } = require("./layout.cjs");
 const { waitingCharacters } = require("./recovery.cjs");
 const { PlayerError } = require("./report.cjs");
@@ -89,7 +90,7 @@ async function startSupervisor(root) {
 
 async function play(root, { open = openUrl, browser = true, say = console.log } = {}) {
   await finishInterrupted(root);
-  if (!isBuilt(root)) throw new PlayerError("The game isn't ready yet.", { fix: "Run Setup.cmd first." });
+  if (!isBuilt(root) || source.halfConverted(root)) throw new PlayerError("The game isn't ready yet.", { fix: "Run Setup.cmd first." });
   if (!(await status(root)).running) {
     say("Starting the game. This can take a minute...");
     await startSupervisor(root);
@@ -111,6 +112,11 @@ async function updateAvailable(root) {
   } catch { return false; }
 }
 
+/** The characters are saved by now, so a backup that fails must not look like a failed stop. */
+function tryBackup(root) {
+  try { return backup(root, { reason: "stop" }); } catch { return null; }
+}
+
 /** Saves and stops. `saved` is only true when the server said so and no character was left out. */
 async function stop(root, { saveMs = 45000 } = {}) {
   if (!(await status(root)).running) {
@@ -121,7 +127,7 @@ async function stop(root, { saveMs = 45000 } = {}) {
     { fix: "Try Stop.cmd again in a minute. Don't switch the PC off yet if you can avoid it.", logFile: path.join(layout(root).logs, "game.log") });
   for (let i = 0; i < 50 && fs.existsSync(layout(root).stateFile); i++) await pause(100);
   const waiting = waitingCharacters(root);
-  return { saved: answer.exitCode === 0 && waiting.length === 0, waiting, backup: backup(root, { reason: "stop" }) };
+  return { saved: answer.exitCode === 0 && waiting.length === 0, waiting, backup: tryBackup(root) };
 }
 
 const startGateway = (root, command) => order(root, "POST", "/gateway", { body: JSON.stringify(command), timeoutMs: 90000 });

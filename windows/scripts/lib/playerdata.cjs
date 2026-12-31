@@ -103,4 +103,4 @@ function putBack(root, carried, { git, now = new Date() }) {
   return { merged, replaced };
 }
 
-module.exports = { GAME_DATA, SAVES, takeOut, putBack, readCarried, dropCarried, setAside };
+module.exports = { GAME_DATA, SAVES, takeOut, putBack, readCarried, dropCarried };

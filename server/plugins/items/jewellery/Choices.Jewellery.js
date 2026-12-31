@@ -27,9 +27,11 @@ function findItem(player, item, itemId = item.getId(), fallback = null) {
 function createChoices(pluginName, getCore) {
   const offers = new Map();
   const retiredMounts = new WeakSet();
+  const retiredStatements = new WeakSet();
 
   function trackMount(mount) {
     if (mount?.groupId === OPTIONS) retiredMounts.add(mount);
+    if (mount?.groupId === BOAT_STATEMENT) retiredStatements.add(mount);
   }
 
   function unavailable(player) {
@@ -95,8 +97,11 @@ function createChoices(pluginName, getCore) {
     if (group === BOAT_STATEMENT && event.clickedMount !== undefined) {
       const offer = offers.get(player);
       const sender = player.getPacketSender();
-      if (offer?.boat && offer.mount?.groupId === group && sender.getChatboxOwner() === offer
-          && sender.getSubInterfaceAt(CHATBOX_TARGET) === offer.mount && event.clickedMount !== offer.mount) event.handled = true;
+      const current = sender.getSubInterfaceAt(CHATBOX_TARGET);
+      // Protect both a new boat warning and a native statement that replaced ours.
+      if (event.clickedMount !== current && (retiredStatements.has(event.clickedMount)
+          || (offer?.boat && offer.mount?.groupId === group && sender.getChatboxOwner() === offer
+              && current === offer.mount))) event.handled = true;
       return;
     }
     // A reply can open and finish between guard ticks. Leave it to its own input handler.

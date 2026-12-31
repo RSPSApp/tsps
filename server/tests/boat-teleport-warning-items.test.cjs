@@ -804,6 +804,29 @@ for (const [piece, destination, slot, spent] of [
 
   const button = { type: "widget_action", groupId: 219, childId: 1, widgetId: boatYes.widgetId,
     slot: 1, itemId: -1, buttonNum: 1, opId: 1 };
+  const continueButton = { ...button, groupId: 229, childId: 4, widgetId: boatContinue.widgetId, slot: -1 };
+  for (const reply of [boatContinue, continueButton]) {
+    test(piece + " leaves a replacement statement open after queued " + reply.type, async t => {
+      const f = start(t), { p, conn } = f;
+      const sender = p.getPacketSender();
+      const chatbox = () => sender.getSubInterfaceAt((162 << 16) | 568);
+      const warning = chatbox();
+      await conn.dispatch([reply]);
+      p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+        new core.StatementDialogue(0, "Unrelated statement"),
+        new core.EndDialogue(1),
+      ));
+      const replacement = chatbox();
+      assert.equal(replacement.groupId, 229);
+      assert.notEqual(replacement, warning);
+      conn.processTurnPackets();
+      assert.equal(chatbox(), replacement);
+      await replyToBoat(f, boatContinue);
+      assert.notEqual(sender.getChatboxGroupId(), 229);
+      assert.equal(f.teleports.length, 0);
+    });
+  }
+
   for (const reply of [boatYes, button]) {
     test("Native replacement ignores " + reply.type + " from " + piece, async t => {
       const f = start(t), { p, conn } = f;

@@ -19,6 +19,7 @@
  */
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 const REACH = 8;
 const WIND = { start: 51, base: 60, perTile: 8, angle: 15, progress: 64, startHeight: 172, endHeight: 124 };
@@ -31,6 +32,7 @@ const CLAW = { style: "MELEE", anim: 6981, maxHit: 25 };
 const STEP_DIRECTION = { "0,1": 1, "-1,0": 3, "1,0": 4, "0,-1": 6 };
 const KNOCKBACK_ANIM = 848;
 const KNOCKBACK_GFX = 80;
+const BUSY_VARBIT = 12393;
 
 /** Whether anyone in the chamber is attacking Kree'arra (Wiki: until then he uses melee). */
 function targetedByAnyone(npc, target) {
@@ -45,24 +47,32 @@ function clawStillValid(attack, npc, target) {
 
 /**
  * Knocks its player a tile away from Kree'arra, with the captured stunned animation and
- * spotanim; nothing when both tiles away are blocked (a corner).
+ * spotanim; nothing when both tiles away are blocked (a corner). The slide is an exact move
+ * under `busy`, as Obor's knockback is: a teleport would need placement, which cancels the
+ * player's attack on him this engine, and live keeps that attack going through the knock.
  */
 function knockback(npc, player) {
   if (!player?.isPlayer?.()) return;
-  const { Location, RegionManager } = Common.core;
+  const { RegionManager } = Common.core;
   const at = npc.getLocation(), size = npc.getSize?.() ?? 1;
   const to = player.getLocation();
   const cx = at.getX() + (size - 1) / 2, cy = at.getY() + (size - 1) / 2;
   const horizontal = Math.abs(to.getX() - cx) >= Math.abs(to.getY() - cy);
   const awayX = Math.sign(to.getX() - cx) || 1, awayY = Math.sign(to.getY() - cy) || 1;
   const tries = horizontal ? [[awayX, 0], [0, awayY]] : [[0, awayY], [awayX, 0]];
+  let dest = null;
   for (const [dx, dy] of tries) {
     if (RegionManager.canMoveIsBlocked(to, STEP_DIRECTION[`${dx},${dy}`], player.getPrivateArea?.())) continue;
-    player.moveTo(new Location(to.getX() + dx, to.getY() + dy, to.getZ()));
-    player.performAnimation(new Common.core.Animation(KNOCKBACK_ANIM));
-    player.performGraphic(Common.graphic(KNOCKBACK_GFX, { height: 124 }));
-    return;
+    dest = [to.getX() + dx, to.getY() + dy];
+    break;
   }
+  if (!dest || (player.getAttribute && ObstacleRunner.isBusy(player))) return;
+  const sender = player.getPacketSender();
+  sender.sendVarbit(BUSY_VARBIT, 1);
+  player.performGraphic(Common.graphic(KNOCKBACK_GFX, { height: 124 }));
+  ObstacleRunner.run({ player }, [
+    { move: dest, anim: KNOCKBACK_ANIM, speed: [0, 20], ticks: 1 },
+  ], { onFinish: () => player.isRegistered() && sender.sendVarbit(BUSY_VARBIT, 0) });
 }
 
 const SKREE = {

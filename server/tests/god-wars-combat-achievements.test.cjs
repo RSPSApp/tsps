@@ -490,6 +490,9 @@ test("Swoop No More: ranged and magic damage are fine, Flight Kilisa's melee is 
   for (const [guard, expected] of [[0, true], [1, true], [2, false]]) {
     const f = rent(t, "armadyl");
     wear(f.player, ...BOW());
+    // Targeting him throughout: untargeted he flies in and claws (Wiki), and that melee
+    // damage would fail Swoop No More whatever the guards do.
+    f.player.getCombat().attack(f.general);
     hurt(f, f.general);
     hurt(f, f.guards.find((npc) => npc.getId() === f.faction.bodyguards[guard]));
     kill(f, f.general);

@@ -114,6 +114,8 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
   const previous = Common.core;
   const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
   Common.init({
+    // Graardor's attack-started hook emits through the api once the chamber has a player in it.
+    emitCustomEvent: () => {},
     core: {
       ...previous,
       CombatMethod: class {},
@@ -404,6 +406,7 @@ test("Kree'arra's wind knockback rolls ~1 in 5 on the attack tick, east off the 
   Common.init({
     core: {
       ...previous,
+      Location,
       CombatMethod: class {},
       CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
       CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
@@ -418,6 +421,12 @@ test("Kree'arra's wind knockback rolls ~1 in 5 on the attack tick, east off the 
       Projectile: { centreOf: () => ({ getDistance: () => 1 }), ticksToLand: () => 1, createProjectile: () => chain },
     },
   });
+  // The slide is an exact move under ObstacleRunner (a teleport would cancel the player's
+  // attack on him). Capture the run instead of playing it.
+  const Runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  const realRun = Runner.run;
+  const runs = [];
+  Runner.run = (context, steps, options) => { runs.push(steps); options?.onFinish?.(true); };
   const providers = new Map();
   const api = { registerNpcCombatMethodProvider: (id, Method) => providers.set(id, Method) };
   try {
@@ -432,34 +441,39 @@ test("Kree'arra's wind knockback rolls ~1 in 5 on the attack tick, east off the 
         getDefinition: () => ({ getMaxHit: () => 69 }),
         __godwarsChamber: { area: { getPlayers: () => [target] } },
       };
-      const moves = [], anims = [];
+      const varbits = [];
+      runs.length = 0;
       const target = {
-        isPlayer: () => true,
+        isPlayer: () => true, isRegistered: () => true,
         getLocation: () => new Location(2839, 5296, 2), getSize: () => 1, getHitpoints: () => 99,
-        performGraphic: () => {}, performAnimation: (anim) => anims.push(anim.id),
+        performGraphic: () => {}, performAnimation: () => {},
+        getPacketSender: () => ({ sendVarbit: (id, value) => varbits.push([id, value]) }),
+        getAttribute: () => null,
         getPrivateArea: () => null,
         getCombat: () => ({ getTarget: () => npc }),
-        moveTo: (loc) => moves.push([loc.getX(), loc.getY()]),
       };
       npc.getCombat = () => ({ getTarget: () => target });
       rolls = [0, knockRoll];
       const method = new Method();
       method.start(npc, target);
-      return { method, npc, target, moves, anims };
+      return { method, npc, target, varbits };
     };
-    // The captured geometry, on the attack tick itself (no hit has landed yet): pushed east
-    // off the door wall, with the stunned animation.
+    // The captured geometry, on the attack tick itself (no hit has landed yet): slid east
+    // off the door wall under busy, with the stunned animation, his attack on Kree'arra kept.
     let r = rig(0);
-    assert.deepEqual(r.moves, [[2840, 5296]]);
-    assert.deepEqual(r.anims, [848]);
+    assert.equal(runs.length, 1);
+    assert.deepEqual(runs[0][0].move, [2840, 5296]);
+    assert.equal(runs[0][0].anim, 848);
+    assert.deepEqual(r.varbits, [[12393, 1], [12393, 0]]);
     // The other four rolls do not knock, whatever damage the attack goes on to deal.
     r = rig(4);
-    assert.deepEqual(r.moves, []);
+    assert.equal(runs.length, 0);
     // Both tiles away blocked (a corner): no knock.
     allBlocked = true;
     r = rig(0);
-    assert.deepEqual(r.moves, []);
+    assert.equal(runs.length, 0);
   } finally {
+    Runner.run = realRun;
     Common.init({ core: previous });
   }
 });

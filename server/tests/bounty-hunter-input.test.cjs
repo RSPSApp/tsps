@@ -1,0 +1,658 @@
+"use strict";
+process.env.NODE_ENV = "test";
+require("./helpers/isolated-plugin-runtime.cjs")("bounty-hunter-input");
+require("./helpers/clean-hook-log.cjs");
+process.env.DISABLE_PLAYER_BOTS = "1";
+
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { MAX_STACK_AMOUNT } = require("../dist/game/model/container/StackType");
+const { World } = require("../dist/game/World");
+const BH_COFFER = "bounty-hunter:coffer", POINTS = "bounty-hunter:points";
+const HOME = [3426, 4064];
+let core, I, next = 5500;
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("./helpers/without-tutorial-island.cjs")();
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  new (require("../dist/game/definition/loader/impl/ShopDefinitionLoader").ShopDefinitionLoader)().load();
+  core = PM.getCoreApi();
+  core.ShopManager.initialize();
+  I = core.ItemIdentifiers;
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+});
+after(() => PM.emitServerShutdown({}));
+
+function actor(t, at = HOME) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++);
+  p.setUsername("bhinput" + p.getIndex());
+  p.setRegistered(true);
+  p.setLocation(new core.Location(at[0], at[1], 0));
+  p.needsPlacement = false;
+  const c = new ClientConnection(channel);
+  c.player = p;
+  t.after(() => {
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    p.setRegistered(false);
+    core.TaskManager.cancelTasks(p.getIndex());
+  });
+  return { p, c, channel, inv: p.getInventory() };
+}
+
+async function send(f, packet) {
+  await f.c.dispatch([packet]);
+  f.c.processTurnPackets();
+}
+
+const answer = (f, option) => send(f, {
+  type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: option,
+});
+const plain = (id, count = 1) => new core.Item(id, count);
+const pending = (f) => core.MultiChatboxPrompt.getPending(f.p);
+
+
+const widget = (groupId, childId, slot = -1, itemId = -1) => ({
+  type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1, slot, itemId,
+});
+
+function use(f, itemId, option, slot = 0) {
+  return PM.emitItemAction({ player: f.p, itemId, slot, item: f.inv.get(slot), option,
+    interfaceId: core.Inventory.INTERFACE_ID, clickType: 1, handled: false });
+}
+
+function offer(f) {
+  const npcId = core.NpcIdentifiers.EMBLEM_TRADER_2, npc = new core.NPC(npcId, f.p.getLocation().clone());
+  assert.ok(PM.emitItemOnNpc({ player: f.p, target: npc, item: f.inv.get(0), npcId, definition: npc.getDefinition(),
+    itemId: f.inv.get(0).getId(), slot: 0, handled: false }));
+  assert.match(pending(f).title, /Sell/);
+}
+
+test("only the offered emblem earns points, once, with room in the balance", async t => {
+  const f = actor(t), id = I.ESOTERIC_EMBLEM_TIER_1_;
+  f.inv.setItem(0, plain(id));
+  f.p.setAttribute(POINTS, 0);
+  offer(f);
+  f.inv.setItem(0, plain(id));
+  await answer(f, 1);
+  assert.equal(f.inv.getAmount(id), 1);
+  assert.equal(f.p.getAttribute(POINTS), 0);
+  f.p.setAttribute(POINTS, MAX_STACK_AMOUNT - 1);
+  offer(f);
+  await answer(f, 1);
+  assert.equal(f.inv.getAmount(id), 1);
+  f.p.setAttribute(POINTS, MAX_STACK_AMOUNT - 2);
+  offer(f);
+  await answer(f, 1);
+  assert.equal(f.inv.getAmount(id), 0);
+  assert.equal(f.p.getAttribute(POINTS), MAX_STACK_AMOUNT);
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193);
+  await send(f, widget(193, 0, 0));
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 231);
+});
+
+test("an old scroll continue cannot answer a redraw or a replacement. A new bank survives", async t => {
+  const f = actor(t, [3222, 3218]), sender = f.p.getPacketSender(), id = I.TARGET_TELEPORT_SCROLL;
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  await Promise.resolve();
+  f.inv.setItem(0, plain(id));
+  assert.ok(use(f, id, "Read"));
+  const click = widget(193, 0, 0);
+  assert.equal(sender.getChatboxGroupId(), 193);
+  const mount = () => sender.getSubInterfaceAt((162 << 16) | 568);
+  const old = mount();
+  await f.c.dispatch([widget(378, 72), click]);
+  f.c.processTurnPackets();
+  assert.notEqual(mount(), old);
+  assert.equal(sender.getChatboxGroupId(), 193);
+  for (const bad of [{ ...click, slot: 9 }, { ...click, widgetId: 239 << 16 | 15 }, { ...click, groupId: 161, childId: 62 }]) {
+    await send(f, bad);
+    assert.equal(sender.getChatboxGroupId(), 193);
+  }
+  await send(f, { ...click });
+  assert.match(pending(f).title, /learn/);
+  f.inv.setItem(0, plain(id));
+  await answer(f, 1);
+  assert.equal(f.inv.getAmount(id), 1);
+  use(f, id, "Read");
+  await f.c.dispatch([{ ...click }]);
+  sender.sendInterface(12);
+  f.c.processTurnPackets();
+  assert.equal(f.p.getInterfaceId(), 12);
+  assert.equal(f.inv.getAmount(id), 1);
+});
+
+test("reading the target teleport scroll unlocks the spell after the confirmation", async t => {
+  const f = actor(t), id = I.TARGET_TELEPORT_SCROLL;
+  f.inv.setItem(3, plain(id));
+  assert.ok(use(f, id, "Read", 3));
+  await send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 });
+  await answer(f, 1);
+  assert.equal(f.p.getAttribute("bounty-hunter:target-teleport-unlocked"), true);
+  assert.equal(f.inv.getAmount(id), 0);
+  assert.equal(f.p.getDialogueManager().getCurrent().getText(), "You have learnt the 'Teleport to Target' spell.");
+});
+
+test("the crate hook checks the supplied item and simulates the whole roll including coin headroom", t => {
+  const f = actor(t), id = I.BOUNTY_CRATE_TIER_1_, floor = World.getItems().length;
+  f.inv.setItem(0, plain(id));
+  f.inv.setItem(1, plain(I.COINS, MAX_STACK_AMOUNT));
+  assert.ok(use(f, id, "Open"));
+  assert.equal(f.inv.getAmount(id), 1);
+  assert.equal(f.inv.getAmount(I.COINS), MAX_STACK_AMOUNT);
+  for (let i = 1; i < 28; i++) f.inv.setItem(i, plain(I.RAKE));
+  use(f, id, "Open");
+  assert.equal(f.inv.getAmount(id), 1);
+  assert.equal(World.getItems().length, floor);
+  for (let i = 1; i < 28; i++) f.inv.setItem(i, plain(-1, 0));
+  use(f, id, "Open", 2);
+  const stale = f.inv.get(0);
+  f.inv.setItem(0, plain(id));
+  PM.emitItemAction({ player: f.p, itemId: id, slot: 0, item: stale, option: "Open",
+    interfaceId: core.Inventory.INTERFACE_ID, clickType: 1, handled: false });
+  assert.equal(f.inv.getAmount(id), 1);
+  assert.equal(f.inv.getAmount(I.COINS), 0);
+  use(f, id, "Open");
+  assert.equal(f.inv.getAmount(id), 0);
+  assert.ok(f.inv.getAmount(I.COINS) > 0);
+  assert.equal(World.getItems().length, floor);
+});
+
+test("a store click belongs to its displayed row and opening", async t => {
+  const f = actor(t), shop = core.ShopManager;
+  f.p.setAttribute(POINTS, 1200);
+  assert.ok(shop.open(f.p, 1430));
+  const row = shop.getOpenShop(f.p).stock[0];
+  const buy = { ...widget(300, 16, 1, row.itemId), buttonNum: 2, option: "Buy 1" };
+  await f.c.dispatch([buy]);
+  assert.ok(shop.open(f.p, 1430));
+  f.c.processTurnPackets();
+  for (const bad of [{ ...buy, slot: 0 }, { ...buy, itemId: -1 }, { ...buy, widgetId: 161 << 16 | 62 }]) await send(f, bad);
+  assert.equal(f.p.getAttribute(POINTS), 1200);
+  for (let i = 0; i < f.inv.capacity(); i++) f.inv.setItem(i, plain(I.RAKE));
+  await send(f, { ...buy });
+  assert.equal(f.p.getAttribute(POINTS), 1200);
+  f.inv.setItem(0, plain(-1, 0));
+  await send(f, { ...buy });
+  assert.equal(f.inv.getAmount(row.itemId), 1);
+  assert.equal(f.p.getAttribute(POINTS), 1200 - row.price);
+  shop.close(f.p);
+});
+
+function coffer(f) {
+  const objectId = core.ObjectIdentifiers.COFFER_4, at = f.p.getLocation();
+  assert.ok(PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(objectId, at, 10, 0, null),
+    objectId, clickType: 1, option: "use", definition: core.ObjectDefinition.forId(objectId),
+    location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }));
+  assert.match(pending(f).title, /coffer/);
+}
+
+const interrupted = {
+  "released movement hold": p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
+  "cancelled teleport": p => { p.setTeleporting(true); p.setTeleporting(false); },
+  "BUSY write": p => p.getPacketSender().sendVarbit(12393, 0),
+  "zero HP": p => p.setHitpoints(0),
+  "unregistration": p => p.setRegistered(false),
+  "replacement coins": p => p.getInventory().setItem(0, plain(I.COINS, 100)),
+};
+for (const [reason, interrupt] of Object.entries(interrupted)) {
+  test("coffer amount expires after " + reason, async t => {
+    const f = actor(t);
+    f.p.setAttribute(BH_COFFER, 10);
+    f.inv.setItem(0, plain(I.COINS, 100));
+    coffer(f);
+    await answer(f, 1);
+    assert.ok(f.p.getEnteredAmountAction());
+    await f.c.dispatch([{ type: "dialogue_amount", amount: 50 }]);
+    interrupt(f.p);
+    f.c.processTurnPackets();
+    assert.equal(f.inv.getAmount(I.COINS), 100);
+    assert.equal(f.p.getAttribute(BH_COFFER), 10);
+  });
+}
+
+test("an old amount cannot withdraw from a new prompt, and a fresh reply works", async t => {
+  const f = actor(t);
+  f.p.setAttribute(BH_COFFER, 100);
+  coffer(f);
+  await answer(f, 2);
+  const first = f.p.getEnteredAmountAction();
+  assert.ok(first);
+  await f.c.dispatch([{ type: "dialogue_amount", amount: 70 }]);
+  f.p.getPacketSender().sendInterfaceRemoval();
+  coffer(f);
+  const c = new ClientConnection(f.channel);
+  c.player = f.p;
+  await answer({ c }, 2);
+  const second = f.p.getEnteredAmountAction();
+  assert.ok(second);
+  assert.notEqual(second, first);
+  assert.equal(f.c.turnPackets.length, 1);
+  f.c.processTurnPackets();
+  assert.equal(f.p.getEnteredAmountAction(), second);
+  assert.equal(f.p.getAttribute(BH_COFFER), 100);
+  await send(f, { type: "dialogue_amount", amount: 20 });
+  assert.equal(f.inv.getAmount(I.COINS), 20);
+  assert.equal(f.p.getAttribute(BH_COFFER), 80);
+});
+
+test("a coffer reply leaves a replacement amount action and a bank alone", async t => {
+  const f = actor(t);
+  f.p.setAttribute(BH_COFFER, 100);
+  coffer(f);
+  await answer(f, 2);
+  await f.c.dispatch([{ type: "dialogue_amount", amount: 60 }]);
+  f.p.getPacketSender().sendInterface(12);
+  const action = { execute() { assert.fail("the bank did not ask for this amount"); } };
+  f.p.setEnteredAmountAction(action);
+  f.c.processTurnPackets();
+  assert.equal(f.p.getEnteredAmountAction(), action);
+  assert.equal(f.p.getInterfaceId(), 12);
+  assert.equal(f.p.getAttribute(BH_COFFER), 100);
+});
+
+test("all exit gates cross into the lobby and logout clears the pair, hint and timers", t => {
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+  const state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+  const f = actor(t), other = actor(t), sender = f.p.getPacketSender();
+  function enter(x, y, arena) {
+    f.p.setLocation(new core.Location(x, y));
+    AreaManager.process(f.p);
+    assert.deepEqual([state.inArena(f.p), state.inLobby(f.p)], [arena, !arena]);
+  }
+  enter(3423, 4050, true);
+  for (const exit of state.CRATER.exits) {
+    enter(exit.to.x, exit.to.y, false);
+    enter(exit.x, exit.y, true);
+  }
+  state.targets.set(f.p, other.p);
+  state.targets.set(other.p, f.p);
+  state.lobbyTicks.set(f.p, 55);
+  const Hud = require("../plugins/minigames/bountyhunter/Hud.BountyHunter");
+  Hud.sync(f.p);
+  const hint = sender.getHintArrowGeneration();
+  f.p.getArea().leave(f.p, true);
+  assert.equal(state.targetOf(f.p), null);
+  assert.equal(state.targetOf(other.p), null);
+  assert.equal(state.lobbyTicks.has(f.p), false);
+  assert.equal(state.inCrater(f.p), false);
+  assert.ok(sender.getHintArrowGeneration() > hint);
+  for (const key of ["bh_in_bh", "bh_in_lobby", "target_exists", "bh_lobby_timer", "target_pj_countdown"]) {
+    assert.equal(sender.getVarbit(core.CacheDefinitions.getVarbitId(key)), 0, key);
+  }
+});
+
+test("a replacement arrow and overlay outlive target loss", t => {
+  const f = actor(t), other = actor(t), sender = f.p.getPacketSender();
+  const state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+  const Hud = require("../plugins/minigames/bountyhunter/Hud.BountyHunter");
+  state.lobby.add(f.p);
+  state.targets.set(f.p, other.p);
+  t.after(() => { state.targets.delete(f.p); state.lobby.delete(f.p); });
+  Hud.sync(f.p);
+  sender.sendPositionalHint(new core.Location(3222, 3218));
+  const generation = sender.getHintArrowGeneration(), overlay = (161 << 16) | 15;
+  sender.sendSubInterface(overlay, 77, 1);
+  state.targets.delete(f.p);
+  Hud.sync(f.p);
+  assert.equal(sender.getHintArrowGeneration(), generation);
+  assert.equal(sender.getSubInterfaceAt(overlay).groupId, 77);
+});
+
+test("a queued Ferox reply cannot replace the bank or cross a released movement hold", async t => {
+  const f = actor(t, [3140, 3626]), player = f.p, at = player.getLocation().clone();
+  const objectId = core.ObjectIdentifiers.BOUNTY_HUNTER_PORTAL;
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS]) {
+    player.getSkillManager().setMaxLevels(skill, 80, false).setCurrentLevel(skill, 80, false);
+  }
+  player.setAttribute("bounty-hunter:rules-accepted", true);
+  function open() {
+    PM.emitObjectInteraction({ player, object: new core.GameObject(objectId, at, 10, 0, null), objectId,
+      clickType: 1, option: "enter", definition: core.ObjectDefinition.forId(objectId),
+      location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false });
+    assert.match(pending(f).title, /Teleport/);
+  }
+  open();
+  interrupted["released movement hold"](player);
+  await answer(f, 1);
+  assert.ok(at.equals(player.getLocation()));
+  open();
+  player.getPacketSender().sendInterface(12);
+  await answer(f, 1);
+  assert.equal(player.getInterfaceId(), 12);
+  assert.ok(at.equals(player.getLocation()));
+  player.getPacketSender().sendInterfaceRemoval();
+  open();
+  await answer(f, 1);
+  assert.ok(player.getLocation().equals(new core.Location(3423, 4061)));
+});
+
+test("target teleport confirmation cannot switch targets or consume runes on a cancelled cast", async t => {
+  const f = actor(t), target = actor(t), other = actor(t), player = f.p;
+  const state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+  const spell = core.CacheDefinitions.getSpellByName("Teleport to Target");
+  const cast = widget(spell.widgetId >>> 16, spell.widgetId & 65535, -1, spell.itemId);
+  player.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99, false);
+  player.setAttribute("bounty-hunter:target-teleport-unlocked", true);
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("bounty_teleport_warning"), 1);
+  for (const id of [I.LAW_RUNE, I.DEATH_RUNE, I.CHAOS_RUNE]) f.inv.add(plain(id, 2), false);
+  state.targets.set(player, target.p);
+  t.after(() => state.targets.delete(player));
+  await send(f, cast);
+  assert.ok(pending(f));
+  state.targets.set(player, other.p);
+  await answer(f, 1);
+  assert.equal(player.isTeleportingReturn(), false);
+  await send(f, { ...cast });
+  assert.ok(pending(f));
+  interrupted["cancelled teleport"](player);
+  await answer(f, 1);
+  for (const id of [I.LAW_RUNE, I.DEATH_RUNE, I.CHAOS_RUNE]) assert.equal(f.inv.getAmount(id), 2);
+  await send(f, { ...cast });
+  await answer(f, 1);
+  assert.equal(player.isTeleportingReturn(), true);
+  for (const id of [I.LAW_RUNE, I.DEATH_RUNE, I.CHAOS_RUNE]) assert.equal(f.inv.getAmount(id), 1);
+});
+
+test("a stale or malformed skip cannot affect a new HUD, while a fresh skip works", async t => {
+  const f = actor(t), other = actor(t), sender = f.p.getPacketSender(), target = (161 << 16) | 3;
+  const state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+  state.targets.set(f.p, other.p);
+  state.targets.set(other.p, f.p);
+  t.after(() => { state.targets.delete(f.p); state.targets.delete(other.p); });
+  sender.sendSubInterface(target, 90, 1);
+  await f.c.dispatch([widget(90, 16)]);
+  sender.sendSubInterface(target, 77, 1);
+  f.c.processTurnPackets();
+  assert.equal(sender.getSubInterfaceAt(target).groupId, 77);
+  sender.sendSubInterface(target, 90, 1);
+  await send(f, widget(90, 16, 5));
+  assert.equal(state.targetOf(f.p), other.p);
+  await send(f, widget(90, 16));
+  assert.equal(state.targetOf(f.p), null);
+  assert.equal(state.targetOf(other.p), null);
+});
+
+function wire(hex) {
+  const packets = decodeClientPackets(Buffer.from(hex, "hex"));
+  assert.equal(packets.length, 1);
+  return packets[0];
+}
+
+function skull(t) {
+  const f = actor(t), player = f.p, npcId = core.NpcIdentifiers.EMBLEM_TRADER_2;
+  const npc = new core.NPC(npcId, player.getLocation().clone()), definition = npc.getDefinition();
+  const clickType = definition.getActions().indexOf("Skull") + 1;
+  assert.ok(clickType);
+  assert.ok(PM.emitNpcInteraction({ player, npc, npcId, definition, clickType, handled: false }));
+  const group = () => player.getPacketSender().getChatboxGroupId();
+  assert.equal(group(), 217);
+  return { f, group, player };
+}
+
+for (const [name, packet] of [
+  ["native button", wire("1700d90005ffffffff")],
+  ["unused resume index", wire("3eff7f00d90005")],
+  ["static resume index", wire("3e008500d90005")],
+  ["split button", { ...widget(217, 5), widgetId: undefined }],
+  ["null slot", { ...widget(217, 5), slot: null }],
+  ["unsigned slot", widget(217, 5, 65535)],
+]) {
+  test("trader Continue accepts " + name + " and rejects occupied slots", async t => {
+    const { f, group } = skull(t);
+    for (const bad of [wire("1700d900050007ffff"), wire("3e008700d90005"),
+      { type: "dialogue_continue", groupId: 217, childId: 5, childIndex: 5 }]) {
+      await send(f, bad);
+      assert.equal(group(), 217);
+    }
+    await send(f, packet);
+    assert.equal(group(), 219);
+    await answer(f, 1);
+    assert.equal(group(), 229);
+    await send(f, wire("3e008400e50004"));
+    assert.equal(group(), -1);
+  });
+}
+
+test("native item and NPC resumes accept the displayed static child", async t => {
+  const f = actor(t), sender = f.p.getPacketSender();
+  f.inv.setItem(0, plain(I.ESOTERIC_EMBLEM_TIER_1_));
+  f.p.setAttribute(POINTS, 0);
+  offer(f);
+  await answer(f, 1);
+  assert.equal(sender.getChatboxGroupId(), 193);
+  await send(f, wire("3e008000c10000"));
+  assert.equal(sender.getChatboxGroupId(), 231);
+  await send(f, wire("3e008500e70005"));
+  assert.notEqual(sender.getChatboxGroupId(), 231);
+});
+
+const prompts = {
+  "amount prompt": { get: p => p.getEnteredAmountAction(), open(p, action) {
+    p.setEnteredAmountAction(action);
+    p.getPacketSender().sendEnterAmountPrompt("Another amount");
+  } },
+  "text prompt": { get: p => p.getEnteredSyntaxAction(), open(p, action) {
+    p.setEnteredSyntaxAction(action);
+    p.getPacketSender().sendEnterInputPrompt("Another name");
+  } },
+};
+
+for (const before of ["BUSY write", "amount prompt", "text prompt", "main window", "uninterrupted reading"]) {
+  test("Play redraw after " + before, async t => {
+    const f = actor(t, [3222, 3218]), id = I.TARGET_TELEPORT_SCROLL;
+    PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+    await Promise.resolve();
+    f.inv.setItem(0, plain(id));
+    assert.ok(use(f, id, "Read"));
+    const other = { execute() { assert.fail("another feature's prompt"); } }, plays = before === "uninterrupted reading";
+    if (before === "BUSY write") interrupted[before](f.p);
+    if (before === "main window") f.p.getPacketSender().sendInterface(119);
+    prompts[before]?.open(f.p, other);
+    await f.c.dispatch([wire("17017a0048ffffffff"), wire("3e008000c10000")]);
+    f.c.processTurnPackets();
+    assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193);
+    await send(f, wire("3e008000c10000"));
+    assert.equal(pending(f) !== null, plays);
+    if (prompts[before]) assert.equal(prompts[before].get(f.p), other);
+    await answer(f, 1);
+    assert.equal(f.inv.getAmount(id), plays ? 0 : 1);
+    assert.equal(f.p.getAttribute("bounty-hunter:target-teleport-unlocked") === true, plays);
+  });
+}
+
+for (const mode of ["reassigned", "unchanged", "foreign overlay"]) {
+  test("queued Skip with " + mode + " target display", async t => {
+    const f = actor(t), a = actor(t), b = actor(t), sender = f.p.getPacketSender();
+    const state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+    const targets = require("../plugins/minigames/bountyhunter/Targets.BountyHunter");
+    const uid = (161 << 16) | 3;
+    t.after(() => {
+      for (const { p } of [f, a, b]) {
+        state.arena.delete(p);
+        state.targets.delete(p);
+      }
+    });
+    sender.sendSubInterface(uid, 90, 1);
+    state.arena.add(f.p);
+    state.arena.add(a.p);
+    targets._test.matchTick();
+    assert.equal(state.targetOf(f.p), a.p);
+    await send(f, wire("17005a00100007ffff"));
+    assert.equal(state.targetOf(f.p), a.p);
+    await f.c.dispatch([mode === "unchanged" ? wire("17005a0010ffffffff") : widget(90, 16)]);
+    if (mode !== "unchanged") {
+      targets.clearTarget(a.p, "left");
+      state.arena.delete(a.p);
+      state.arena.add(b.p);
+      if (mode === "foreign overlay") sender.sendSubInterface(uid, 77, 1);
+    }
+    const mount = sender.getSubInterfaceAt(uid);
+    targets._test.matchTick();
+    f.c.processTurnPackets();
+    if (mode === "unchanged") {
+      assert.equal(state.targetOf(f.p), null);
+      assert.ok(state.skipped.get(f.p) === a.p);
+      return;
+    }
+    assert.ok(state.targetOf(f.p) === b.p);
+    assert.ok(state.targetOf(b.p) === f.p);
+    assert.equal(state.skipped.has(f.p), false);
+    if (mode === "foreign overlay") {
+      assert.equal(sender.getSubInterfaceAt(uid), mount);
+      assert.equal(mount.groupId, 77);
+      return;
+    }
+    await send(f, wire("17005a0010ffffffff"));
+    assert.equal(state.targetOf(f.p), null);
+    assert.ok(state.skipped.get(f.p) === b.p);
+  });
+}
+
+test("the trader's player line and skull statement accept only their own continues", async t => {
+  const { f, player, group } = skull(t);
+  await send(f, { type: "dialogue_continue", widgetId: 217 << 16, childIndex: -1 });
+  assert.match(pending(f).title, /PK skull/);
+  await answer(f, 1);
+  assert.equal(group(), 229);
+  for (const packet of [widget(239, 15), widget(161, 62)]) {
+    const input = { player, packet, handled: false };
+    PM.emitCustomEvent("player:input", input);
+    assert.equal(input.handled, false);
+  }
+  for (const bad of [widget(229, 4, 2), { ...widget(229, 4), widgetId: 239 << 16 | 15 },
+    { ...widget(161, 62), widgetId: 229 << 16 | 4 }]) {
+    await send(f, bad);
+    assert.equal(group(), 229);
+  }
+  await send(f, widget(229, 4));
+  assert.equal(group(), -1);
+});
+
+test("a cancelled shutdown retires pending money input without charging or locking the player", async t => {
+  const f = actor(t);
+  f.p.setRegistered(false);
+  assert.ok(World.getPlayers().add(f.p));
+  t.after(() => World.getPlayers().remove(f.p));
+  f.p.setAttribute(BH_COFFER, 100);
+  coffer(f);
+  await answer(f, 2);
+  const error = console.error;
+  t.mock.method(console, "error", (...args) => {
+    if (!String(args[0]).startsWith("[shutdown] afterPersist hook failed")) error(...args);
+  });
+  let persisted = false;
+  await new Promise(resolve => Server.shutdown("test", {
+    afterPersist() { persisted = true; throw new Error("called off"); }, onCancelled: resolve,
+  }));
+  assert.ok(persisted);
+  assert.equal(Server.isShuttingDown(), false);
+  await send(f, { type: "dialogue_amount", amount: 80 });
+  assert.equal(f.p.getAttribute(BH_COFFER), 100);
+  assert.equal(f.inv.getAmount(I.COINS), 0);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  coffer(f);
+  await answer(f, 2);
+  await send(f, { type: "dialogue_amount", amount: 30 });
+  assert.equal(f.inv.getAmount(I.COINS), 30);
+  assert.equal(f.p.getAttribute(BH_COFFER), 70);
+});
+
+// How each window opens, and whether core lets a spell be cast beside it. The bank covers the backpack.
+const windows = {
+  "no window": { cast: true, open() {} },
+  "All Settings": { cast: true, open: f => send(f, wire("1700740020ffffffff")), group: 134 },
+  "equipment stats": { open: f => send(f, wire("1701830001ffffffff")), group: 84 },
+  "items kept on death": { open: f => send(f, wire("1701830005ffffffff")), group: 4 },
+  "guide prices": { open: f => send(f, wire("1701830003ffffffff")), group: 464 },
+  "combat achievements": { open: f => PM.emitCustomEvent("combat-achievements:open", { player: f.p }), group: 717 },
+  "kill log": { open: f => PM.emitCustomEvent("kill-log:open", { player: f.p }), group: 549 },
+  "quest scroll": { open: f => f.p.getPacketSender().sendInterface(119), group: 119 },
+  "bank": { bank: true, open: f => f.p.getPacketSender().sendInterface(12), group: 12 },
+};
+for (const [name, { open, group = -1, cast = false, bank = false }] of Object.entries(windows)) {
+  test("crate, scroll, Skip and Teleport to Target beside " + name, async t => {
+    const state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+    const spell = core.CacheDefinitions.getSpellByName("Teleport to Target");
+    async function fresh() {
+      const f = actor(t), other = actor(t);
+      state.targets.set(f.p, other.p);
+      state.targets.set(other.p, f.p);
+      t.after(() => { state.targets.delete(f.p); state.targets.delete(other.p); });
+      f.p.getPacketSender().sendSubInterface((161 << 16) | 3, 90, 1);
+      f.inv.setItem(7, plain(I.BOUNTY_CRATE_TIER_1_));
+      f.inv.setItem(8, plain(I.TARGET_TELEPORT_SCROLL));
+      await open(f);
+      assert.equal(f.p.getInterfaceId(), group);
+      return { ...f, other: other.p };
+    }
+    let f = await fresh();
+    await send(f, wire("190095000000076db2"));
+    assert.equal(f.inv.getAmount(I.BOUNTY_CRATE_TIER_1_), bank ? 1 : 0);
+
+    f = await fresh();
+    await send(f, { ...widget(149, 0, 8, I.TARGET_TELEPORT_SCROLL), buttonNum: 2 });
+    assert.equal(f.p.getPacketSender().getChatboxGroupId(), bank ? -1 : 193);
+    await send(f, wire("3e008000c10000"));
+    await answer(f, 1);
+    assert.equal(f.p.getAttribute("bounty-hunter:target-teleport-unlocked") === true, !bank);
+
+    f = await fresh();
+    await send(f, wire("17005a0010ffffffff"));
+    assert.equal(state.targetOf(f.p), null);
+
+    f = await fresh();
+    f.other.isSkulled = () => true;
+    f.p.setAttribute("bounty-hunter:skulled-skips", [Date.now(), Date.now()]);
+    await send(f, wire("17005a0010ffffffff"));
+    assert.match(pending(f).title, /Skip/);
+    assert.equal(state.targetOf(f.p), f.other);
+    await answer(f, 1);
+    assert.equal(state.targetOf(f.p), null);
+
+    f = await fresh();
+    f.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99, false);
+    f.p.setAttribute("bounty-hunter:target-teleport-unlocked", true);
+    f.p.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("bounty_teleport_warning"), 1);
+    for (const id of [I.LAW_RUNE, I.DEATH_RUNE, I.CHAOS_RUNE]) f.inv.add(plain(id), false);
+    await send(f, widget(spell.widgetId >>> 16, spell.widgetId & 65535, -1, spell.itemId));
+    assert.equal(pending(f) !== null, cast);
+    await answer(f, 1);
+    assert.equal(f.p.isTeleportingReturn(), cast);
+  });
+}
+
+test("a window opened after a question still refuses its reply", async t => {
+  const f = actor(t), sender = f.p.getPacketSender();
+  await send(f, wire("1700740020ffffffff"));
+  f.inv.setItem(8, plain(I.TARGET_TELEPORT_SCROLL));
+  await send(f, { ...widget(149, 0, 8, I.TARGET_TELEPORT_SCROLL), buttonNum: 2 });
+  assert.equal(sender.getChatboxGroupId(), 193);
+  sender.sendInterface(119);
+  await send(f, wire("3e008000c10000"));
+  assert.equal(pending(f), null);
+  assert.equal(f.p.getInterfaceId(), 119);
+  assert.equal(f.inv.getAmount(I.TARGET_TELEPORT_SCROLL), 1);
+
+  const { f: trader, player } = skull(t);
+  await send(trader, wire("1700d90005ffffffff"));
+  assert.match(pending(trader).title, /PK skull/);
+  player.getPacketSender().sendInterface(12);
+  await answer(trader, 1);
+  assert.equal(player.getInterfaceId(), 12);
+  assert.equal(player.isSkulled(), false);
+});

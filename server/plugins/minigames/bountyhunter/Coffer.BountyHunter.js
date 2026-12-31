@@ -1,5 +1,7 @@
 "use strict";
 
+const Interactions = require("./Interactions.BountyHunter");
+
 /**
  * The Bounty Hunter coffer (OSRS Wiki: Coffer (Bounty Hunter), Bounty Hunter#Coffer, Emblem
  * Trader and Corrupted Warrior transcripts).
@@ -52,24 +54,56 @@ function bankCoinsTab(player) {
 }
 
 function openCoffer({ player }) {
-  pluginApi.sendMultiChatboxPrompt(player, `Current coffer: ${balance(player).toLocaleString()}`,
+  Interactions.ask(player, `Current coffer: ${balance(player).toLocaleString()}`,
     "Deposit coins.", () => askAmount(player, "Deposit how many coins?", deposit),
     "Withdraw coins.", () => askAmount(player, "Withdraw how many coins?", withdraw));
 }
 
 function askAmount(player, title, then) {
-  player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({ execute: (amount) => then(player, Math.floor(Number(amount))) });
-  player.getPacketSender().sendEnterAmountPrompt(title);
+  const inventory = player.getInventory(), id = core.ItemIdentifiers.COINS;
+  const tab = bankCoinsTab(player), bank = tab < 0 ? null : player.getBank(tab);
+  const held = stackCheck(inventory, id), stored = bank && stackCheck(bank, id);
+  const before = balance(player), present = Interactions.stay(player);
+  function current() {
+    return present() && balance(player) === before && held()
+      && (then === withdraw || (bankCoinsTab(player) === tab && (!bank || stored())));
+  }
+  Interactions.amount(player, title, value => {
+    if (current()) then(player, value, current);
+  });
 }
 
-function deposit(player, amount) {
+function stackCheck(container, id) {
+  const stacks = [];
+  for (const [slot, item] of container.getItems().entries()) {
+    if (item.getId() === id && item.getAmount() > 0) stacks.push({ slot, item, amount: item.getAmount() });
+  }
+  const total = container.getAmount(id);
+  return () => container.getAmount(id) === total && stacks.every(({ slot, item, amount }) =>
+    container.get(slot) === item && item.getId() === id && item.getAmount() === amount);
+}
+
+function deposit(player, amount, current) {
   const held = coins(player);
   let bank;
   if (amount > held) {
-    const pin = { player, feature: "bounty-hunter-coffer", resume: () => deposit(player, amount) };
+    let accepted;
+    // The payment follows the PIN by a tick. Asking for no delay gives a check that starts when the PIN is accepted.
+    const pin = { player, feature: "bounty-hunter-coffer", delay: 0, resume: () => {
+      if (!accepted()) return;
+      const present = Interactions.windowCheck(player);
+      core.TaskManager.submit(new (class extends core.Task {
+        execute() {
+          this.stop();
+          if (present() && !player.getPacketSender().hasInputPrompt() && current()) deposit(player, amount, current);
+        }
+      })(1, player));
+    } };
     pluginApi.emitCustomEvent("bank-pin:guard", pin);
-    if (pin.locked) return;
+    if (pin.locked) {
+      accepted = Interactions.pinCheck(player);
+      return;
+    }
     const tab = bankCoinsTab(player);
     bank = tab >= 0 ? player.getBank(tab) : null;
     if (amount > held + (bank?.getAmount(core.ItemIdentifiers.COINS) ?? 0)) {

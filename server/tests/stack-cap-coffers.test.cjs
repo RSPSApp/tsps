@@ -195,7 +195,7 @@ test("Blast Furnace coffer: no room at all refuses with the existing message", a
 
 // ------------------------------------------------------------------ Bounty Hunter coffer
 
-test("Bounty Hunter coffer: bank funding waits for the PIN and uses the balances at confirmation", async (t) => {
+test("Bounty Hunter coffer: bank funding waits for the PIN and rejects a replaced stack and accepts a fresh deposit", async (t) => {
   const pin = require("../plugins/interface/bankpin/Common.BankPin");
   const f = actor(t);
   const id = core.ObjectIdentifiers.COFFER_4;
@@ -221,10 +221,101 @@ test("Bounty Hunter coffer: bank funding waits for the PIN and uses the balances
   assert.equal(pin.isUnlocked(f.p), true);
   f.inv.setItem(0, plain(I.COINS, 125));
   core.TaskManager.process();
+  assert.equal(f.p.getAttribute(BH_COFFER), 50);
+  assert.equal(f.inv.getAmount(I.COINS), 125);
+  assert.equal(bank.getAmount(I.COINS), 500);
+  await coffer(f, id, DEPOSIT, 250);
   assert.equal(f.p.getAttribute(BH_COFFER), 300);
   assert.equal(f.inv.getAmount(I.COINS), 0);
   assert.equal(bank.getAmount(I.COINS), 375);
 });
+
+for (const reason of ["BUSY write", "replacement prompt", "no interruption"]) {
+  test("Bounty Hunter coffer: delayed PIN payment after " + reason, async t => {
+    const pin = require("../plugins/interface/bankpin/Common.BankPin");
+    const f = actor(t), bank = f.p.getBank(0);
+    f.p.setAttribute(BH_COFFER, 0);
+    pin.set(f.p, "hash", pin.hash(f.p, "2468"));
+    bank.add(plain(I.COINS, 500), false);
+    await coffer(f, core.ObjectIdentifiers.COFFER_4, DEPOSIT, 250);
+    await send(f, { type: "dialogue_amount", amount: 2468 });
+    assert.ok(pin.isUnlocked(f.p));
+    assert.equal(bank.getAmount(I.COINS), 500);
+    const replacement = { execute() { assert.fail("unrelated amount"); } };
+    if (reason === "BUSY write") f.p.getPacketSender().sendVarbit(12393, 0);
+    if (reason === "replacement prompt") {
+      f.p.setEnteredAmountAction(replacement);
+      f.p.getPacketSender().sendEnterAmountPrompt("Another amount");
+    }
+    core.TaskManager.process();
+    const paid = reason === "no interruption" ? 250 : 0;
+    assert.equal(f.p.getAttribute(BH_COFFER), paid);
+    assert.equal(bank.getAmount(I.COINS), 500 - paid);
+    if (reason === "replacement prompt") assert.equal(f.p.getEnteredAmountAction(), replacement);
+  });
+}
+
+const foreign = { execute() { assert.fail("another feature's prompt"); } };
+const breaks = {
+  "a BUSY write": p => p.getPacketSender().sendVarbit(12393, 0),
+  "an amount prompt": p => {
+    p.setEnteredAmountAction(foreign);
+    p.getPacketSender().sendEnterAmountPrompt("Another amount");
+  },
+  "a text prompt": p => {
+    p.setEnteredSyntaxAction(foreign);
+    p.getPacketSender().sendEnterInputPrompt("Another name");
+  },
+  "another window": p => p.getPacketSender().sendInterface(119),
+};
+// With the keypad up, an amount prompt takes its answer and another window closes it, so the PIN is never accepted.
+const stages = [
+  ["no interruption", 1], ["no interruption", 2],
+  ...Object.keys(breaks).flatMap(reason => ["countdown", "keypad", "payment"]
+    .filter(stage => stage !== "keypad" || !/amount|window/.test(reason)).map(stage => [reason, 1, stage])),
+];
+for (const [reason, lockouts, at] of stages) {
+  test(`Bounty Hunter coffer: ${lockouts} PIN lockout(s), then the right PIN, with ${reason}${at ? " at the " + at : ""}`, async t => {
+    const pin = require("../plugins/interface/bankpin/Common.BankPin");
+    const f = actor(t), bank = f.p.getBank(0), keypad = pin.ids.groups.keypad;
+    let now = Date.now();
+    pin.setClock(() => now);
+    t.after(() => pin.setClock(() => Date.now()));
+    function tick() {
+      now += 600;
+      core.TaskManager.process();
+    }
+    f.p.setAttribute(BH_COFFER, 0);
+    pin.set(f.p, "hash", pin.hash(f.p, "2468"));
+    pin.set(f.p, "failures", 1);
+    bank.add(plain(I.COINS, 500), false);
+    await coffer(f, core.ObjectIdentifiers.COFFER_4, DEPOSIT, 250);
+    for (let i = 0; i < lockouts; i++) {
+      assert.equal(f.p.getInterfaceId(), keypad);
+      await send(f, { type: "dialogue_amount", amount: 1111 });
+      assert.equal(f.p.getInterfaceId(), -1);
+      for (let n = 0; n < 40 && f.p.getInterfaceId() !== keypad; n++) {
+        if (at === "countdown" && n === 5) breaks[reason](f.p);
+        tick();
+      }
+      assert.equal(f.p.getInterfaceId(), keypad, "the countdown reopened the keypad");
+    }
+    if (at === "keypad") breaks[reason](f.p);
+    await send(f, { type: "dialogue_amount", amount: 2468 });
+    assert.ok(pin.isUnlocked(f.p));
+    assert.equal(bank.getAmount(I.COINS), 500, "the payment follows a tick later");
+    if (at === "payment") breaks[reason](f.p);
+    tick();
+    const paid = at ? 0 : 250;
+    assert.equal(f.p.getAttribute(BH_COFFER), paid);
+    assert.equal(bank.getAmount(I.COINS), 500 - paid);
+    if (!at) return;
+    f.p.getPacketSender().sendInterfaceRemoval();
+    await coffer(f, core.ObjectIdentifiers.COFFER_4, DEPOSIT, 250);
+    assert.equal(f.p.getAttribute(BH_COFFER), 250, "a fresh deposit pays");
+    assert.equal(bank.getAmount(I.COINS), 250);
+  });
+}
 
 test("Bounty Hunter coffer: only what the coin stack can hold leaves the coffer", async (t) => {
   const id = () => core.ObjectIdentifiers.COFFER_4;

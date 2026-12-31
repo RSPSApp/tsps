@@ -1,5 +1,7 @@
 "use strict";
 
+const Interactions = require("./Interactions.BountyHunter");
+
 /**
  * Opening bounty crates (OSRS Wiki: Bounty crate (tier 1) ... (tier 9)): coins and noted blighted
  * super restores always, one noted blighted food, and a 1/10 roll on the ancient artefacts table.
@@ -35,14 +37,30 @@ function rollCrate(tier, random = Math.random) {
   return loot;
 }
 
-function openCrate({ player, itemId, slot }) {
+function openCrate({ player, itemId, slot, item }) {
   const tier = Number(/\(tier (\d+)\)/.exec(core.ItemDefinition.forId(itemId).getName())?.[1]);
   if (!tier) return false;
   const inventory = player.getInventory();
-  inventory.setItem(slot, new core.Item(-1, 0));
-  for (const [name, amount, noted] of rollCrate(tier)) {
+  // NetworkBuilder resolves item when processing the action. Identity starts at this hook,
+  // so a same-ID swap before dispatch is indistinguishable from opening the replacement.
+  const crate = inventory.get(slot);
+  if (!Interactions.backpack(player) || (item && item !== crate) || crate?.getId() !== itemId || crate.getAmount() !== 1) return true;
+  const plan = new core.Inventory(player).setItems(inventory.getCopiedItems());
+  plan.setItem(slot, new core.Item(-1, 0));
+  const loot = rollCrate(tier).map(([name, amount, noted]) => {
     const id = core.ItemIdentifiers[name];
-    inventory.forceAdd(player, new core.Item(noted ? core.ItemDefinition.forId(id).getNoteId() : id, amount));
+    return { id, amount, item: new core.Item(noted ? core.ItemDefinition.forId(id).getNoteId() : id, amount) };
+  });
+  for (const { item } of loot) {
+    if (plan.getAddableAmount(item) < item.getAmount()) {
+      player.sendMessage("You don't have enough inventory space.");
+      return true;
+    }
+    plan.add(item.clone(), false);
+  }
+  inventory.setItem(slot, new core.Item(-1, 0));
+  for (const { item } of loot) inventory.add(item, false);
+  for (const { id, amount } of loot) {
     // The ancient artefacts are in the collection log.
     api.emitCustomEvent("collection-log:obtain", { player, itemId: id, amount });
   }

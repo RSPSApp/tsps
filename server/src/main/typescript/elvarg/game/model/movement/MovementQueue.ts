@@ -2034,6 +2034,7 @@ export class MovementQueue {
             clickType,
             sourceLocation: { x: location.getX(), y: location.getY(), z: location.getZ() },
             destination: null,
+            action,
             ...(itemId === undefined ? {} : { itemId }),
         };
         const mobilityBeforeRoute = this.getMobility();

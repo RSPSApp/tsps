@@ -74,17 +74,19 @@ test("Yes opens the player's reply, Continue starts on Welcome aboard without bi
   assert.ok(!H.callsNamed(f, "sendVarbit").some(({ args }) => args[0] === 300));
 });
 
-test("Continue rejects the offer without a welcome if maximum Smithing fell after Yes", async (t) => {
+test("Continue accepts the offer below the wiki skill levels, which are not required to start", async (t) => {
   const f = actor(t, true);
   await offer(f);
   await H.choose(f, "Yes.");
   assert.equal(H.shown(f).text, "Sure, sounds interesting!");
   assert.equal(out(f).getChatboxGroupId(), 217);
+  // Wiki: 50 Smithing, 40 Mining and 30 Defence are boostable and not required to start;
+  // each is gated at the step that needs it instead (the helmet's 50 Smithing among them).
   f.player.getSkillManager().setMaxLevels(H.core.Skill.SMITHING, 49, false);
   await H.continueLine(f);
-  assert.equal(stage(f), 0);
-  assert.equal(H.shown(f), null);
-  assert.ok(f.messages.some(({ text }) => text.includes("Smithing")));
+  assert.equal(stage(f), 10);
+  assert.equal(H.shown(f).text, "Welcome aboard then!");
+  assert.ok(!f.messages.some(({ text }) => text.includes("Smithing level of at least 50")));
 });
 
 test("a second 219 takes the offer's place before selection", async (t) => {
@@ -251,15 +253,16 @@ test("queued movement survives opening the offer and stepping away ends it", (t)
   assert.equal(H.shown(f), null);
 });
 
-test("the offer still requires both quests and the skills", async (t) => {
+test("the offer still requires both prerequisite quests, but not the wiki skill levels", async (t) => {
   const f = H.actor(t);
   f.npc = H.spawn(f, DWARF, H.DONDAKAN_TILE);
   await offer(f);
   await H.choose(f, "Yes.");
   assert.equal(stage(f), 0);
   assert.equal(H.shown(f), null);
-  assert.ok(f.messages.some(({ text }) => text.includes("Smithing")));
   assert.ok(f.messages.some(({ text }) => text.includes("Fishing Contest")));
+  assert.ok(f.messages.some(({ text }) => text.includes("Dwarf Cannon")));
+  assert.ok(!f.messages.some(({ text }) => text.includes("Smithing level of at least 50")));
 });
 
 test("a transient main window invalidates the final explanation before Continue", async (t) => {

@@ -44,11 +44,12 @@ test('his offer is a question of its own, answered Yes or No', async (t) => {
   const no = skilled(t, { stage: 0 });
   assert.ok((await offer(no, 'No.')).includes("PLAYER: I don't know, that sounds like a lot of work."));
   assert.equal(h.stage(no), 0);
+  // Wiki: none of 50 Crafting, 45 Firemaking, 43 Prayer or 39 Magic is required to
+  // start, so a player below all of them still gets the offer accepted.
   const weak = skilled(t, { stage: 0 }, 1);
-  const refused = await offer(weak, 'Yes.');
-  assert.equal(h.stage(weak), 0, 'not without the skills');
-  assert.ok(!refused.some((line) => /Of course!|You'll have to|Excellent/.test(line)), `the talk ends there: ${JSON.stringify(refused)}`);
-  assert.deepEqual([sent(weak, 1560), sent(weak, 1561)], [0, 0], 'and nothing is told');
+  const accepted = await offer(weak, 'Yes.');
+  assert.equal(h.stage(weak), 1, 'the skills are not required to start');
+  assert.ok(accepted.includes('PLAYER: Of course!'), `the talk goes on: ${JSON.stringify(accepted)}`);
 });
 
 test("the way on is marked as the player asks for it, and the pedestal on reaching the middle floor", async (t) => {

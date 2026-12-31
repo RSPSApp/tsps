@@ -98,6 +98,12 @@ export class HitQueue {
                     character.getCombat().markHeldHit(attacker);
                 }
             }
+            // So does a player's explosion or lightning bolt (HitDamage.markAttack).
+            for (const damage of this.pendingDamage) {
+                if (HitQueue.incomingFromOther(damage, character) && damage.getSource()!.isPlayer?.() === true && damage.countsAsAttack()) {
+                    character.getCombat().markHeldHit(damage.getSource(), true);
+                }
+            }
         }
         while (
             !stalled &&
@@ -222,7 +228,7 @@ export class HitQueue {
         if (applied.getHitmask() === HitMask.GREEN && applied.getDamage() > 0) this.poisonSplats++;
         // An ordinary attack marked its target as it resolved (CombatFactory.executeHit); this is the rest of an NPC's hits.
         if (this.character.isPlayer() && hit.countsAsAttack() && hit.getSource()?.hasFlag?.(CombatFactory.BYSTANDER_FLAG) !== true) {
-            this.character.getCombat().markHeldHit(hit.getSource());
+            this.character.getCombat().markHeldHit(hit.getSource(), true);
         }
         hit.notifyApplied(applied.getHealthLost());
         if (hit.isReflected() && applied.getHealthLost() > 0) {

@@ -20,6 +20,11 @@ const CAST_SOUND = 199;
 // Same recorded Accept Aid refusal as Lunar Cure Group (rsprox rec 820); wiki Teleother does not quote a line.
 const NOT_ACCEPTING_AID = (name) => `That spell cannot be cast on ${name} as they are not accepting aid.`;
 const pending = new WeakMap();
+let shutdownGeneration = 0;
+
+function invalidateOffers() {
+  shutdownGeneration++;
+}
 const MAIN_MODAL = (161 << 16) | 16;
 const spells = new WeakMap();
 let impactTeleport;
@@ -127,12 +132,16 @@ function visitedLunarIsle(api, player) {
 
 /** Asks `target`; `accept` runs once, on their Accept. */
 function showOffer(api, { caster, target, place, accept }) {
+  if (target.isLeavingWorld?.() || api.core.Server.isShuttingDown()) return;
   if (place === "Moonclan" && !visitedLunarIsle(api, target)) return;
   const cache = api.core.CacheDefinitions;
   const group = mustId(cache.getInterfaceId("teleport_other"), "teleport_other");
   const sender = target.getPacketSender();
   sender.sendInterface(group);
-  pending.set(target, { accept, mount: sender.getSubInterfaceAt(MAIN_MODAL) });
+  pending.set(target, {
+    accept, mount: sender.getSubInterfaceAt(MAIN_MODAL), shutdownGeneration,
+    force: target.getForceMovementGeneration(), block: target.getMovementQueue().getBlockMovementGeneration(),
+  });
   sender.sendString(caster.getDisplayName(), component(api, "teleport_other:casters_name"), true);
   sender.sendString(place, component(api, "teleport_other:teleport_location"), true);
 }
@@ -143,7 +152,7 @@ function onCast(api, event) {
   if (!data || event.handled) return;
   event.handled = true;
   const { player, target } = event;
-  if (!target || target === player) return;
+  if (!target || target === player || player.isLeavingWorld() || target.isLeavingWorld() || api.core.Server.isShuttingDown()) return;
   if (!acceptsAid(api, target)) {
     player.sendMessage(NOT_ACCEPTING_AID(target.getDisplayName()));
     return;
@@ -186,7 +195,9 @@ function answerOffer(accepted, { player, clickedMount }) {
       || (clickedMount !== undefined && clickedMount !== offer.mount)) return true;
   pending.delete(player);
   sender.sendInterfaceRemoval();
-  if (accepted) offer.accept();
+  if (accepted && offer.shutdownGeneration === shutdownGeneration && !player.isLeavingWorld()
+      && player.getForceMovement() == null && player.getForceMovementGeneration() === offer.force
+      && player.getMovementQueue().getBlockMovementGeneration() === offer.block) offer.accept();
   return true;
 }
 
@@ -211,5 +222,6 @@ module.exports = {
     api.onInterfaceActionButton(component(api, "teleport_other:teleport_decline"), answerOffer.bind(null, false));
     api.onCustomEvent("interface:closed", onClosed.bind(null, api));
     api.onPlayerLogout(onLogout);
+    api.onServerShutdown(invalidateOffers);
   },
 };

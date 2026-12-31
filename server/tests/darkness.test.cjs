@@ -193,12 +193,12 @@ test('A sapphire lantern is assembled, fuelled at its still, lit and extinguishe
  const {PluginManager}=require('../dist/plugins/PluginManager'),core=PluginManager.getCoreApi(),I=core.ItemIdentifiers;
  const hooks={pairs:[],object:null,actions:new Map()},items=[],attrs=new Map(),bits=new Map(),events=[];let currentCraft=99,maxCraft=99,fire=48;
  const item=id=>({id,getId(){return this.id;},setId(id){this.id=id;return this;}});
- const inv={getItems:()=>items,contains:id=>items.some(i=>i.getId()===id),deleteNumber:(id,n)=>{while(n--){const i=items.findIndex(i=>i.getId()===id);assert(i>=0);items.splice(i,1);}},adds:(id,n)=>{while(n--)items.push(item(id));},refreshItems(){}};
+ const inv={getItems:()=>items,deleteAtSlot:(slot,n)=>items.splice(slot,n),contains:id=>items.some(i=>i.getId()===id),deleteNumber:(id,n)=>{while(n--){const i=items.findIndex(i=>i.getId()===id);assert(i>=0);items.splice(i,1);}},adds:(id,n)=>{while(n--)items.push(item(id));},refreshItems(){}};
  const lines=[],sounds=[];const player={getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v),sendTypedMessage:(type,text)=>lines.push([type,text]),sendSound:id=>sounds.push(id)}),getInventory:()=>inv,getEquipment:()=>({getItems:()=>[]}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:s=>s===core.Skill.CRAFTING?currentCraft:fire,getMaxLevel:()=>maxCraft}),performAnimation(){},sendMessage(){}};
  require('../plugins/items/OilLights.plugin').register({core:{...core,ObjectDefinition:{forPlayer:id=>{assert.equal(id,5908);return {getName:()=> 'Lamp oil still'};}}},persistAttribute(){},emitCustomEvent:(name,event)=>events.push({name,...event}),onPlayerLogin:h=>hooks.login=h,onItemOnItem:h=>hooks.pairs.push(h),onItemOnObject:h=>hooks.object=h,onItemAction:(name,actions)=>hooks.actions.set(name,actions)});
  const pair=(a,b)=>{const e={player,usedItemId:a,usedWithItemId:b,usedItem:items.find(i=>i.getId()===a),usedWithItem:items.find(i=>i.getId()===b)};for(const h of hooks.pairs){h(e);if(e.handled)break;}return e;};
  const still=x=>({getId:()=>5908,getDefinition:()=>({getName:()=> 'null'}),getLocation:()=>new core.Location(x,3300,0)});
- const fuel=(id,x=2900)=>hooks.object({player,itemId:id,object:still(x)});
+ const fuel=(id,x=2900)=>hooks.object({player,itemId:id,item:items.find(i=>i.getId()===id),itemSlot:items.findIndex(i=>i.getId()===id),object:still(x)});
  for(const id of[I.BULLSEYE_LANTERN_UNF_,I.LANTERN_LENS,I.SAPPHIRE,I.SWAMP_TAR,I.TINDERBOX])items.push(item(id));
  pair(I.BULLSEYE_LANTERN_UNF_,I.LANTERN_LENS);assert(inv.contains(I.BULLSEYE_LANTERN_EMPTY_));
  currentCraft=30;maxCraft=19;pair(I.SAPPHIRE,I.BULLSEYE_LANTERN_EMPTY_);assert(inv.contains(I.SAPPHIRE),'finished lantern lens swap is unboostable');
@@ -208,7 +208,7 @@ test('A sapphire lantern is assembled, fuelled at its still, lit and extinguishe
  pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_2),'lighting requires 49 Firemaking');fire=49;pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_3));assert(inv.contains(I.TINDERBOX));
  assert.deepEqual(events,[{name:'oil-lights:lit',player,itemId:I.SAPPHIRE_LANTERN_3}],'only the successful lighting emits the event');
  assert.deepEqual(lines,[[core.ChatType.GAME,'You refine some swamp tar into lamp oil.'],[core.ChatType.SPAM,'You put some oil in the lantern.'],[core.ChatType.SPAM,'You light the lantern.']]);assert.deepEqual(sounds,[3226]);
- assert(require('../plugins/world/Darkness.plugin').hasLightSource(player));hooks.actions.get('Sapphire lantern').Extinguish({player,item:items.find(i=>i.getId()===I.SAPPHIRE_LANTERN_3)});assert(inv.contains(I.SAPPHIRE_LANTERN_2));assert(!require('../plugins/world/Darkness.plugin').hasLightSource(player));assert.equal(events.length,1,'extinguishing adds no lighting event');
+ assert(require('../plugins/world/Darkness.plugin').hasLightSource(player));hooks.actions.get('Sapphire lantern').Extinguish({player,item:items.find(i=>i.getId()===I.SAPPHIRE_LANTERN_3)});assert(inv.contains(I.SAPPHIRE_LANTERN_2));assert(!require('../plugins/world/Darkness.plugin').hasLightSource(player));assert.deepEqual(events.map(e=>e.name),['oil-lights:lit','darkness:extinguish']);
  attrs.set('oil-lights:distilled-oil','2937,3210,0');hooks.login({player});assert.equal(bits.get(281),1);attrs.set('oil-lights:distilled-oil',0);hooks.login({player});assert.equal(bits.get(281),0);
  maxCraft=49;pair(I.LANTERN_LENS,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.BULLSEYE_LANTERN));assert(inv.contains(I.SAPPHIRE));
 });

@@ -17,6 +17,7 @@ const runtime = require('../plugins/quests/QuestRuntime');
 
 let productionLines;
 let productionOrder;
+let requestedPage;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PluginManager.getCoreApi().ObjectDefinition.init();
@@ -25,6 +26,7 @@ before(async () => {
   const api = PluginManager.createApi('qh728-q048-production-routing');
   productionLines = [];
   api.onCustomEvent('npc-dialogue:line', (event) => productionLines.push(String(event.text ?? '')));
+  api.onCustomEvent('npc-dialogue:start', (request) => { requestedPage = request.variant?.page; });
   require('../plugins/npcs/NpcDialogues.plugin').register(api);
   const { QUESTS } = require('../plugins/quests/Quests.plugin');
   productionOrder = QUESTS.filter((name) => ['ARuffSituation', 'GertrudesCat', 'TailOfTwoCats'].includes(name));
@@ -233,6 +235,7 @@ test('production quest order routes both Gertrude forms between her quests and p
   const tail = registered.findLast((entry) => entry.key === 'a_tail_of_two_cats');
   const attrs = new Map(), items = [];
   const inventory = {
+    getItems: () => [],
     getAmount(id) { return items.filter((item) => item.id === id).reduce((sum, item) => sum + item.amount, 0); },
     getFreeSlots() { return 28 - items.length; },
     isFull() { return this.getFreeSlots() === 0; },
@@ -250,6 +253,7 @@ test('production quest order routes both Gertrude forms between her quests and p
     getSkillManager: () => ({ addExperiences() {} }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, getCurrent() { return null; }, getOwner() { return undefined; }, advance() {} }),
     getUsername: () => 'qh728-q048-production',
+    getTeleportSerial: () => 0,
     sendMessage() {},
     isRegistered: () => true,
   };
@@ -304,9 +308,9 @@ test('production quest order routes both Gertrude forms between her quests and p
 
   for (const tailStage of [3, 4]) {
     tail.setStage(player, tailStage);
-    transcripts.length = 0;
+    requestedPage = null;
     talk(N.GERTRUDE_2);
-    assert.equal(transcripts.at(-1)?.page, 'A Tail of Two Cats', 'the active Bob conversation keeps priority');
+    assert.equal(requestedPage, 'A Tail of Two Cats', 'the active Bob conversation keeps priority');
     assert.equal(ruff.getStage(player), 15);
   }
 

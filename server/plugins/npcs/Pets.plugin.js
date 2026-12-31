@@ -1980,6 +1980,13 @@ function despawnPetNpc(npc) {
   };
 }
 
+// External followers use the same menu ownership as pets without changing pet saves.
+function syncExternalFollower({ player, npc }) {
+  if (!player || (npc && (npc.getOwner?.() !== player || !npc.isRegistered?.()))) return;
+  const pet = player.getAttribute(CURRENT_PET_ATTRIBUTE);
+  syncFollowerIndex(player, pet?.isRegistered?.() ? pet : npc);
+}
+
 function syncFollowerIndex(player, pet) {
   const index = pet?.isRegistered?.() ? pet.getIndex?.() ?? -1 : -1;
   const definition = pet ? getPetByNpcId(pet.getId()) : null;
@@ -2711,6 +2718,7 @@ module.exports = {
     api.onCustomEvent("pets:skilling-roll", rollSkillingPet);
     api.onCustomEvent("npc-dialogue:action", reclaimPets);
     api.onCustomEvent("pets:current", answerCurrentPet);
+    api.onCustomEvent("pets:sync-follower", syncExternalFollower);
     api.onCustomEvent("pets:cat-lost", forgetCat);
     api.onCustomEvent("pets:cats", answerCats);
     api.onCustomEvent("pets:is-cat-food", answerCatFood);

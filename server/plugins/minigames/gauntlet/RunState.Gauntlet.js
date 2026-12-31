@@ -19,6 +19,7 @@ const Monsters = require("./Monsters.Gauntlet");
 const { HunllefFight } = require("./Hunllef.Gauntlet");
 const Rewards = require("./Rewards.Gauntlet");
 const Scoreboard = require("./Scoreboard.Gauntlet");
+const { staying } = require("../../world/Landing");
 
 const ATTR_RUN = "gauntlet:run";
 const ATTR_STATS = "gauntlet:stats";
@@ -103,6 +104,9 @@ class GauntletRun {
     this.map = GauntletMap.createMap({ corrupted, random });
     this.map.run = this;
     this.stage = "entering";
+    /** Whether the player is still to be let in: alive, and where the run began for them. */
+    this.coming = staying(player);
+    this.calledOff = false;
     this.prepTicks = Shared.PREP_TICKS[this.mode];
     this.prepLeft = this.prepTicks;
     this.startCycle = 0;
@@ -120,6 +124,17 @@ class GauntletRun {
     runs.set(player.getUsername(), this);
   }
 
+  /** Not let in: they died, went elsewhere or logged out on the way. There is no run, and a death is one outside. */
+  callOff() {
+    if (this.stage !== "entering") return;
+    this.stage = "ended";
+    this.calledOff = true;
+    forgetRun(this);
+    this.map.destroy();
+    if (this.echo) Shared.api().emitCustomEvent("echo-boss:release", { player: this.player, token: this.echo.token });
+    Equipment.letGo(this.player);
+  }
+
   /** Takes the player in: fade, starting kit, the timer, and the maze varbits. */
   start() {
     if (this.echo) return require("./Echo.Gauntlet").startRun(this);
@@ -127,6 +142,7 @@ class GauntletRun {
     player.setAttribute(ATTR_RUN, this.mode);
     Equipment.begin(this, () => Shared.fadeMove(player, () => {
       if (this.stage === "ended" || player.isRegistered?.() === false) return;
+      if (!this.coming()) return this.callOff();
       try {
       Equipment.replace(this);
       Shared.clearItems(player);

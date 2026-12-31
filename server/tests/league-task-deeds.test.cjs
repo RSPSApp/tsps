@@ -1921,6 +1921,40 @@ test("gather-with: logs chopped with the axe named (Chop Some Logs With a Rune A
   assert.ok(!done(f, "chop-some-logs-with-a-steel-axe"));
 });
 
+// A variable-yield cut (the infected roots: tear, log, both, or nothing) credits "chop logs
+// with a rune axe" only when this cut actually produced logs, through the registered consumer.
+for (const row of [
+  { name: "nothing", rolls: [0.999, 0.999], credited: false },
+  { name: "a tear only", rolls: [0, 0.999], credited: false },
+  { name: "a log", rolls: [0.999, 0], credited: true },
+]) {
+  test("gather-with roots credit: " + row.name, async (t) => {
+    const f = pactsCharacter(t, [1292, 9515, 1], EVERY_AREA);
+    const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "the_final_dawn");
+    quest.setStage(f.player, quest.completionValue);
+    const skills = f.player.getSkillManager();
+    skills.setMaxLevel(core.Skill.WOODCUTTING, 80);
+    skills.setCurrentLevel(core.Skill.WOODCUTTING, 80);
+    f.player.getInventory().add(new core.Item(item("Rune axe")), true);
+    core.RegionManager.loadMapFiles(1289, 9515);
+    const queue = [...row.rolls];
+    t.mock.method(Math, "random", () => {
+      const stack = new Error().stack;
+      if (/rollYield/.test(stack)) return queue.length ? queue.shift() : 0.999;
+      if (/rollLog/.test(stack)) return 0;
+      return 0.999;
+    });
+    for (let i = 0; i < 10 && f.player.busy(); i++) await ticks(f, 1);
+    await send(f, { type: "object_option", id: 56780, x: 1289, y: 9515, clickType: 1 }, 20);
+    const I = core.ItemIdentifiers;
+    for (let i = 0; i < 40 && f.player.getInventory().getAmount(I.LOGS) + f.player.getInventory().getAmount(I.DEMON_TEAR) === 0; i++) await ticks(f, 1);
+    await ticks(f, 6);
+    if (row.credited) assert.ok(f.player.getInventory().getAmount(I.LOGS) >= 1, "the roots gave a log: " + JSON.stringify(f.messages));
+    else assert.equal(f.player.getInventory().getAmount(I.LOGS), 0, "the roots gave no log");
+    assert.equal(done(f, "chop-some-logs-with-a-rune-axe"), row.credited, row.name + " credits the rune-axe logs task only when logs were made");
+  });
+}
+
 // A successful felling action without its resource must not increment log-production tasks.
 // These are real native Yew chops through the existing league character fixture, not
 // hand-emitted woodcutting events or calls to the league consumer helper.

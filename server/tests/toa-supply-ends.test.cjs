@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/toa-supply-ends.test.cjs
 // The Tombs' supplies that last: what they say as they are used and as they wear off, and on which tick after the click. rsprox.net 101:
 // scarab at t20907 (over at t20947) and t21329 (over at t21369), silk dressing at t21323 (over at t21423). Liquid adrenaline ends as the
-// player leaves: 3280 t6868 and 3431 t1313. Smelling salts, nearly over after 775 ticks and over after 800: 1844 t3376, t4151 and t4176.
+// player leaves (3280 t6868 and 3431 t1313) or after 250 ticks (3429 t1298 and t1548). Smelling salts, nearly over after 775 ticks and over after 800: 1844 t3376, t4151 and t4176.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const h = require("./helpers/tombs-raid.cjs")("toa-supply-ends");
@@ -27,6 +27,15 @@ async function use(client, id, count, look) {
   return { told, seen };
 }
 
+/** Every value of varbit `id` that `player` is sent from now on. */
+function sent(t, player, id) {
+  const values = [];
+  const sender = player.getPacketSender();
+  const send = sender.sendVarbit;
+  t.mock.method(sender, "sendVarbit", function (varbit, value) { if (varbit === id) values.push(value); return send.apply(this, arguments); });
+  return values;
+}
+
 test("the scarab: nine times 8 prayer, 4 to 36 ticks after the click, and worn off at 40", async (t) => {
   const { party: [client] } = await fight(t, 1, "HET_PUZZLE");
   const { ItemIdentifiers: I, Skill } = h.core;
@@ -38,6 +47,49 @@ test("the scarab: nine times 8 prayer, 4 to 36 ticks after the click, and worn o
   });
   assert.deepEqual(told, [[0, "You crack the crystal in your hand."], [40, "The restoring effect of the crystal has worn off!"]]);
   assert.deepEqual(seen.flatMap((up, tick) => (tick > 0 && up !== 0 ? [[tick, up]] : [])), [4, 8, 12, 16, 20, 24, 28, 32, 36].map((tick) => [tick, 8]));
+});
+
+test("the scarab leaves prayer above the maximum as it is", async (t) => {
+  const { party: [client] } = await fight(t, 1, "HET_PUZZLE");
+  const { ItemIdentifiers: I, Skill } = h.core;
+  const skills = client.player.getSkillManager();
+  skills.setCurrentLevel(Skill.PRAYER, 123, false); // as after ambrosia
+  const { seen } = await use(client, I.BLESSED_CRYSTAL_SCARAB_2_, 10, () => skills.getCurrentLevel(Skill.PRAYER));
+  assert.equal(seen.every((level) => level >= 122), true, `${seen}`);
+});
+
+test("liquid adrenaline is over 250 ticks after the click", async (t) => {
+  const { party: [client] } = await fight(t, 1, "HET_PUZZLE");
+  const { Shared: { VARBIT } } = h;
+  const varbits = sent(t, client.player, VARBIT.ADRENALINE_ACTIVE);
+  const { told, seen } = await use(client, h.core.ItemIdentifiers.LIQUID_ADRENALINE_2_, 255, (_, tick) => varbits.splice(0).map((value) => [tick, value]));
+  assert.deepEqual(seen.flat(), [[0, 1], [250, 0]]);
+  assert.deepEqual(told, [[0, "You drink some of the potion, reducing the energy cost of your special attacks."], [250, "The energy cost of your special attacks has returned to normal."]]);
+});
+
+test("a death ends the smelling salts and says nothing of them; the adrenaline goes on", async (t) => {
+  const { party: [client, mate] } = await fight(t, 2, "HET_PUZZLE");
+  const { ItemIdentifiers: I, Skill } = h.core;
+  const { player } = client;
+  const { VARBIT } = h.Shared;
+  await use(client, I.LIQUID_ADRENALINE_2_, 4);
+  const timer = sent(t, player, VARBIT.SALTS_TIMER);
+  const adrenaline = sent(t, player, VARBIT.ADRENALINE_ACTIVE);
+  const attack = () => player.getSkillManager().getCurrentLevel(Skill.ATTACK);
+  const deaths = () => client.raid.member(player).deaths;
+  client.raid = h.Raid.raidOf(player);
+  let died = null;
+  const { told, seen } = await use(client, I.SMELLING_SALTS_2_, 80, (_, tick) => {
+    h.heal([mate]);
+    if (tick === 5) player.setHitpoints(0);
+    if (died === null && deaths() > 0) died = tick;
+    return [attack(), timer.at(-1)];
+  });
+  assert.equal(died > 5, true, `dead at ${died}`);
+  assert.deepEqual(told, [[0, "You crush the salts. Your heart rate increases."]]);
+  assert.deepEqual([seen[5], seen[died]], [[125, 32], [99, 0]]);
+  assert.deepEqual([...new Set(seen.slice(died).map(String))], ["99,0"], "and they don't come back");
+  assert.deepEqual(adrenaline, []);
 });
 
 test("smelling salts: nearly over 775 ticks after the click and over at 800", async (t) => {

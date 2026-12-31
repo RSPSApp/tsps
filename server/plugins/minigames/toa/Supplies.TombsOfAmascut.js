@@ -255,7 +255,7 @@ function tickEffects({ player }) {
   }
   if (counts(effects, "scarab")) {
     if (effects.scarab === 0) player.sendMessage("<col=ff3045>The restoring effect of the crystal has worn off!</col>");
-    else if (effects.scarab % SCARAB_INTERVAL === 0) restoreAbove(player, Skill.PRAYER, SCARAB_RESTORE);
+    else if (effects.scarab % SCARAB_INTERVAL === 0) restore(player, Skill.PRAYER, 0, SCARAB_RESTORE);
   }
   if (counts(effects, "silk")) {
     if (effects.silk % SILK_INTERVAL === 0) heal(player, SILK_HEAL, SILK_HEAL);
@@ -268,6 +268,18 @@ function tickEffects({ player }) {
     }
   }
   if (!effects.salts && !effects.scarab && !effects.silk && !effects.adrenaline) player.setAttribute(ATTR_EFFECTS, null);
+}
+
+/**
+ * A death ends the smelling salts, without a word (227/01753 tick 5082, 227/01759 tick 2664, 227/01762 ticks 18798 and 19948). The
+ * adrenaline goes on (235/03431: dead at tick 1307, over as they leave at 1313), and here the scarab and the dressing do.
+ */
+function died(player) {
+  const effects = player.getAttribute(ATTR_EFFECTS);
+  if (!effects || effects.salts <= 0) return;
+  effects.salts = 0;
+  effects.fresh.delete("salts");
+  sendSaltsTimer(player);
 }
 
 /** Leaving the tombs ends every supply effect; of the adrenaline the player is told (234/03280 tick 6868, 235/03431 tick 1313). */
@@ -298,3 +310,4 @@ module.exports = function registerTombsSupplies(api) {
 };
 module.exports.doses = doses;
 module.exports.hasAdrenaline = hasAdrenaline;
+module.exports.died = died;

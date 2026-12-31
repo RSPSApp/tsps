@@ -1274,7 +1274,7 @@ class WardensRoom extends WardenRoomBase {
       const { PrayerHandler } = Shared.core();
       for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
       player.sendMessage(kind.message);
-      player.sendMessage("<col=ff3045>Your protection prayers have been disabled!</col>");
+      Shared.filteredLine(player, "<col=ff3045>Your protection prayers have been disabled!</col>");
     }
     this.later(4, () => {
       if (!this.movingCanAttack) return;

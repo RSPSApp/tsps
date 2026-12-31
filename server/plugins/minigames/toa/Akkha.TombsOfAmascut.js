@@ -1142,11 +1142,11 @@ class AkkhaRoom extends Raid.Room {
     if (kind === "shadow") this.applyDarkness(player);
     else if (kind === "lightning") {
       const { PrayerHandler } = Shared.core();
-      player.sendMessage(`${Shared.highlight("red")}You have been struck by lightning and can't use protection prayers!</col>`);
+      Shared.filteredLine(player, `${Shared.highlight("red")}You have been struck by lightning and can't use protection prayers!</col>`);
       for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
       player.getCombat().getPrayerBlockTimer().start(5);
     } else {
-      player.sendMessage(`${Shared.highlight("red")}Your attacks have been slowed by some ice!</col>`);
+      Shared.filteredLine(player, `${Shared.highlight("red")}Your attacks have been slowed by some ice!</col>`);
       player.__toaIcedUntil = now + ICE_TICKS;
       this.later(ICE_TICKS, () => this.affected(player) && player.sendMessage(`${Shared.highlight("gre")}The ice around you melts away.</col>`));
     }
@@ -1155,7 +1155,7 @@ class AkkhaRoom extends Raid.Room {
   /** Wiki: low, rapid damage and every combat stat down by 3 (June 2025: combat stats only). */
   applyDarkness(player) {
     const { Skill } = Shared.core();
-    player.sendMessage(`${Shared.highlight("red")}You have been consumed by darkness!</col>`);
+    Shared.filteredLine(player, `${Shared.highlight("red")}You have been consumed by darkness!</col>`);
     const skills = player.getSkillManager();
     for (const skill of [Skill.ATTACK, Skill.DEFENCE, Skill.STRENGTH, Skill.RANGED, Skill.MAGIC]) {
       skills.setCurrentLevel(skill, Math.max(0, skills.getCurrentLevel(skill) - STAT_DRAIN), true);
@@ -1171,7 +1171,7 @@ class AkkhaRoom extends Raid.Room {
 
   /** A fire's lines go on the filtered channel: 47 of 47 on live. */
   fireLine(player, colour, text) {
-    player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, `${Shared.highlight(colour)}${text}</col>`);
+    Shared.filteredLine(player, `${Shared.highlight(colour)}${text}</col>`);
   }
 
   /** A hit starts a fire of five flames, also on somebody who burns; caught from a `flame` of `fire`, it goes on from there. */

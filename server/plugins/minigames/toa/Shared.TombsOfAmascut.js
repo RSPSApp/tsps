@@ -452,6 +452,11 @@ function pronoun(player) {
   return player.getAppearance?.()?.isMale?.() === false ? "her" : "him";
 }
 
+/** Live sends these on the filtered channel (type 105), not as ordinary game messages. */
+function filteredLine(player, text) {
+  player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, text);
+}
+
 function sound(player, id, delay = 0) {
   player.getPacketSender().sendSound(id, 1, delay);
 }
@@ -701,6 +706,7 @@ function isProtected(player, style) {
 }
 
 module.exports = {
+  filteredLine,
   walkStraight,
   skipAttackDelay,
   faceObject,

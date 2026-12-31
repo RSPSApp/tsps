@@ -72,7 +72,7 @@ function nectar(player) {
   const amount = Math.floor(manager.getMaxLevel(Skill.HITPOINTS) * 0.15) + 3;
   heal(player, amount, amount);
   for (const skill of combat) manager.decreaseCurrentLevel(skill, Math.floor(manager.getCurrentLevel(skill) / 20 + 5), 0);
-  player.sendMessage("You drink some of the nectar. It hurts! This was not made for mortals.");
+  Shared.filteredLine(player, "You drink some of the nectar. It hurts! This was not made for mortals.");
 }
 
 /**
@@ -161,7 +161,7 @@ function honeyLocust(player) {
   const { Skill } = Shared.core();
   heal(player, HONEY_LOCUST_HEAL, HONEY_LOCUST_HEAL);
   restoreAbove(player, Skill.PRAYER, Math.floor(player.getSkillManager().getMaxLevel(Skill.PRAYER) / 4) + 7);
-  player.sendMessage("It heals some health.");
+  Shared.filteredLine(player, "It heals some health.");
 }
 
 /** item name -> { effect, chain (most doses first), food } */
@@ -214,7 +214,7 @@ function consume(event) {
   supply.effect(player);
   // 223/00014: "You have 3 doses left." after each, once there are any left to count.
   const left = supply.next === -1 ? 0 : supply.chain.length - supply.chain.indexOf(supply.next);
-  if (left > 0) player.sendMessage(`You have ${left} dose${left === 1 ? "" : "s"} left.`);
+  if (left > 0) Shared.filteredLine(player, `You have ${left} dose${left === 1 ? "" : "s"} left.`);
   return true;
 }
 

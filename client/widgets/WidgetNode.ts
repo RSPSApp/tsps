@@ -165,6 +165,8 @@ export interface WidgetNode {
 
     // IF1 hover redirect
     mouseOverRedirect?: number; // IF1: same-group fileId to treat as hovered instead (-1 = none)
+    /** A hidden legacy layer shown for as long as the mouse-over names it (If1MouseOver). */
+    if1Shown?: boolean;
     graphicShadow?: number;
     shadowColor?: number; // alias used by some runtime paths for widget sprite shadow
     vFlip?: boolean;

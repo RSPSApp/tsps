@@ -98,6 +98,11 @@ export function processWidgetClickInput(
 
         if (!widgetInteraction.clickedWidget) {
             widgetInteraction.dragPassThroughWidget = null;
+            // A tap arrives with no hover before it: name what the press is over first,
+            // so a layer that only shows under the pointer can be pressed.
+            if (input.leftClickX >= 0) {
+                widgetManager.if1MouseOver?.update({ x: input.leftClickX, y: input.leftClickY }, widgetManager);
+            }
             // Find widget with click handlers
             const clickHits = collectFromAllRoots(input.leftClickX, input.leftClickY);
             input.pressWidgetHits = clickHits;
@@ -640,7 +645,10 @@ export function processWidgetClickInput(
                             // Confirm sends the OSRS appearance packet separately.
                             const groupId = (payload.widgetId >>> 16) & 0xffff;
                             const childId = payload.widgetId & 0xffff;
-                            if (groupId === 182 && childId === 3) {
+                            // A legacy close button closes the modal (IF_CLOSE); it is
+                            // never sent as a button click.
+                            const legacyClose = w.isIf3 === false && w.buttonType === 3;
+                            if (legacyClose || (groupId === 182 && childId === 3)) {
                                 deps.handleWidgetAction({
                                     widget: w,
                                     option,

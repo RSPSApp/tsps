@@ -218,3 +218,30 @@ test("Contact!: back down to the scarab its fight has its song again, and the ca
   ticks(f, 3);
   assert.deepEqual(heard(), ["615", "606"]);
 });
+
+async function encounter(t, stage = 100) {
+  const f = actor(t, [2116, 4366, 2]);
+  quest("contact").setStage(f.player, stage);
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  ticks(f, 8);
+  return f;
+}
+
+test("an uncredited scarab death retires just its fight and permits a retry", async (t) => {
+  const f = await encounter(t), other = await encounter(t);
+  ticks(f, 60);
+  const [boss] = bossesNear(f.player);
+  const helpers = [...core.World.getNpcs()].filter(n => n?.getOwner() === f.player && [799, 801].includes(n.getId()));
+  assert.deepEqual(helpers.map(n => n.getId()).sort(), [799, 801]);
+  boss.setHitpoints(0);
+  ticks(f, 10);
+  assert.deepEqual(xyz(f.player), CHASM_LANDING);
+  assert.equal(quest("contact").getStage(f.player), 100);
+  assert.equal(bossesNear(other.player).length, 1);
+  for (const n of core.World.getRemoveNPCQueue().splice(0)) core.World.getNpcs().remove(n);
+  assert.ok(helpers.every(n => !n.isRegistered()));
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  ticks(f, 8);
+  assert.equal(bossesNear(f.player).length, 1);
+  assert.notEqual(bossesNear(f.player)[0], boss);
+});

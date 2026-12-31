@@ -640,16 +640,31 @@ function createContactScenes(api, ctx) {
     return true;
   }
 
+  // NPCDeathTask skips the credited kill event when nobody earned the kill.
+  // Retire only this copy. A fresh descent at 100 retries the encounter.
+  function retryFight(player, state) {
+    const inside = state.scene.area.contains(player.getLocation());
+    Scenes.end(player, false);
+    if (inside && !gone(player) && !player.isLeavingWorld()) ctx.returnToChasm(player);
+  }
+
+  function scarabRemoved({ npc }) {
+    if (npc?.getId() !== NPC.BOSS) return;
+    const player = npc.getOwner();
+    const state = playing.get(player);
+    if (state?.fight && state.cast.boss === npc) retryFight(player, state);
+  }
+
   function fight(player, state) {
     state.fight = { summoned: 0, dying: false };
     state.cast.boss?.getCombat?.().attack(player);
     const tick = (count) => {
       at(player, state, 1, () => {
         const boss = state.cast.boss;
-        if (!boss) return;
+        if (state.fight.deadBoss) return;
+        if (!boss?.isRegistered()) return retryFight(player, state);
         if (!state.fight.dying && (boss.getHitpoints?.() ?? 1) <= 0) {
           bossFalls(player, state);
-          return;
         }
         if (!state.fight.dying && count > 0 && count % SUMMON_TICKS === 0) summon(player, state);
         tick(count + 1);
@@ -667,7 +682,9 @@ function createContactScenes(api, ctx) {
     npc.__skipDefaultRespawn = true;
     anim(npc, next.anim);
     player.getPacketSender().sendVarbit(VARBIT.GOT_SCARABS, 1).sendVarbit(next.varbit, 1);
-    at(player, state, 1, () => npc.getCombat?.().attack(player));
+    at(player, state, 1, () => {
+      if (!state.fight.dying && state.cast.boss?.getHitpoints() > 0 && npc.isRegistered()) npc.getCombat().attack(player);
+    });
   }
 
   /** The killing blow: its summons die with it and the swarm it was made of comes apart. */
@@ -859,7 +876,7 @@ function createContactScenes(api, ctx) {
   }
 
   return {
-    interruptBridge, settleContactBridges, playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, leaveCavern, osmanLeaves, handleLine, loggedOut, sourceOf,
+    interruptBridge, settleContactBridges, playBridge, playSpy, playCavern, startFight, enterFight, bossDied, scarabRemoved, kerisTile, leaveCavern, osmanLeaves, handleLine, loggedOut, sourceOf,
     isPlaying: (player) => playing.has(player),
     inFight: (player) => !!playing.get(player)?.fight,
     VARBIT, CAVERN,

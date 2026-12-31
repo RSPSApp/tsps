@@ -270,6 +270,7 @@ module.exports = function registerContactQuest(api) {
     spyFinished,
     fightStarted,
     bossKilled,
+    returnToChasm,
     osmanLeft,
   });
   /** Correct Prince Ali quiz answers so far, transient per conversation. */
@@ -983,6 +984,10 @@ module.exports = function registerContactQuest(api) {
     delete tracked[key];
   }
 
+  function returnToChasm(player) {
+    teleport(player, CAVERN_LADDER_LANDING);
+  }
+
   /** The scene's own scarab drops the Keris and brings Osman (Scenes.Contact.js). */
   function handleNpcDeath({ killer, npc, npcId }) {
     if (npcId !== GIANT_SCARAB_NPC_ID || !killer || !npc) return;
@@ -1521,6 +1526,7 @@ module.exports = function registerContactQuest(api) {
   api.onItemAction(handleItemAction);
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("npc:respawn-ticks", scenes.scarabRemoved);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDisconnect(scenes.interruptBridge);

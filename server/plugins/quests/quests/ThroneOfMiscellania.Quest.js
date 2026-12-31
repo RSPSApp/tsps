@@ -961,6 +961,9 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (npcId === ADVISOR_GHRIM_NPC_ID || npcId === NpcIdentifiers.ADVISOR_GHRIM_2) {
       return royalStarted ? null : { page: PAGE, variant: ghrimVariant(player) };
     }
+    // Etceteria's stalls: without a choice the page falls back to Miscellania's words and shop.
+    if (npcId === NpcIdentifiers.FISHMONGER) return { page: "Fishmonger", variant: "standard-dialogue-in-etceteria" };
+    if (npcId === NpcIdentifiers.GREENGROCER) return { page: "Greengrocer", variant: "standard-dialogue-etceteria" };
     if (quest.getStage(player) >= STAGE_COMPLETE && npcId === NpcIdentifiers.FISHMONGER_2) {
       return { page: "Fishmonger", variant: "standard-dialogue-in-miscellania-after-completing-throne-of-miscellania" };
     }

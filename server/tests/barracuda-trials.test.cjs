@@ -41,7 +41,7 @@ before(() => {
   content();
   require("../dist/game/definition/ObjectDefinition").ObjectDefinition.init();
   const real = PluginManager.createApi("BarracudaTrialsTest");
-  api = { ...real, persistAttribute() {}, sendMultiChatboxPrompt: (player, title, ...pairs) => { player.prompt = { title, pairs }; return true; } };
+  api = { ...real, persistAttribute() {} };
   scoreboard.setFile(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "bt-")), "barracuda-trials.json"));
   require("../plugins/skills/sailing/Panel.Sailing").register(api);
   require("../plugins/skills/sailing/Helm.Sailing").register({ ...api, onObjectInteraction() {}, onObjectRoute() {} });
@@ -63,8 +63,48 @@ function captain({ level = 99 } = {}) {
   let location = new Location(3035, 2920, 0);
   let sailing = emptySailingState();
   let current;
+  const mounts = new Map();
+  let camera, owner, presenting;
   const sender = new Proxy({}, {
     get: (_t, key) => (...args) => {
+      if (key === "isChatboxInterface") return mounts.get(CHAT)?.groupId === args[0];
+      if (key === "sendInterface") {
+        player.setInterfaceId(args[0]);
+        return sender.sendSubInterface(MAIN, args[0], 0);
+      }
+      if (key === "sendInterfaceRemoval") {
+        player.setInterfaceId(-1);
+        mounts.delete(MAIN);
+        mounts.delete(CHAT);
+      }
+      if (key === "getSubInterfaceAt") return mounts.get(args[0]);
+      if (key === "getChatboxGroupId") return mounts.get(CHAT)?.groupId ?? -1;
+      if (key === "getChatboxOwner") return owner;
+      if (key === "withChatboxOwner") {
+        const old = presenting;
+        presenting = args[0];
+        try { return args[1](); } finally { presenting = old; }
+      }
+      if (key === "closeChatboxFor" && owner === args[0] && mounts.get(CHAT) === args[1]) {
+        mounts.delete(CHAT);
+        owner = undefined;
+      }
+      if (key === "sendChatboxInterface") {
+        owner = presenting;
+        mounts.set(CHAT, { targetUid: CHAT, groupId: args[0] });
+      }
+      if (key === "mountSubInterface" || key === "sendSubInterface") {
+        mounts.set(args[0], { targetUid: args[0], groupId: args[1] });
+        sent.push(["sendSubInterface", ...args]);
+        return key === "mountSubInterface" ? mounts.get(args[0]) : sender;
+      }
+      if (key === "closeSubInterface") mounts.delete(args[0]);
+      if (key === "closeSubInterfaceMount" && mounts.get(args[0].targetUid) === args[0]) mounts.delete(args[0].targetUid);
+      if (key === "sendCameraTarget" || key === "sendCameraReset") camera = {};
+      if (key === "watchCamera") {
+        const state = camera;
+        return () => state === camera;
+      }
       if (key === "getVarbit") return varbits.get(args[0]) ?? 0;
       if (key === "getVarp") return varps.get(args[0]) ?? 0;
       if (key === "sendVarbit") varbits.set(args[0], args[1]);
@@ -74,7 +114,7 @@ function captain({ level = 99 } = {}) {
     },
   });
   Object.assign(player, {
-    varbits, varps, attributes, sent, xp, levels,
+    varbits, varps, attributes, sent, xp, levels, teleportSerial: 0,
     messages: () => sent.filter(([key]) => key === "sendMessage" || key === "sendTypedMessage").map((entry) => entry.at(-1)),
     getIndex: () => index,
     isPlayer: () => true,
@@ -100,6 +140,7 @@ function captain({ level = 99 } = {}) {
     getSkillManager: () => ({
       getCurrentLevel: (skill) => levels.get(skill.getName?.() ?? skill) ?? 1,
       getMaxLevel: (skill) => levels.get(skill.getName?.() ?? skill) ?? 1,
+      getExperience: () => xp.reduce((sum, amount) => sum + amount, 0),
       addExperiences: (skill, amount) => xp.push(amount),
     }),
     getEquipment: () => ({ get: () => undefined, getItems: () => [], contains: () => false, getAmount: () => 0 }),
@@ -113,7 +154,11 @@ function captain({ level = 99 } = {}) {
     getPacketSender: () => sender,
     getInterfaceId: () => player.interfaceId ?? -1,
     getStatus: () => null,
-    setInterfaceId: (id) => { player.interfaceId = id; },
+    getInterfaceOpens: () => player.opens ?? 0,
+    setInterfaceId: (id) => {
+      if (id >= 0 && id !== player.getInterfaceId()) player.opens = player.getInterfaceOpens() + 1;
+      player.interfaceId = id;
+    },
   });
   player.inventory = new Inventory(player);
   player.inventory.resetItems();
@@ -155,8 +200,8 @@ function begin(player, trial, rank) {
 }
 
 function leave(player) {
-  const current = common.runs.get(player);
-  if (current) common.runs.delete(player);
+  PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+  TaskManager.cancelTasks(player);
   Sailing.disembark(player, "the_pandemonium");
 }
 
@@ -336,8 +381,9 @@ test("the reset button: op2 restarts at once, op1 asks (rsprox)", () => {
     tick();
     assert.equal(player.messages().at(-1), "You reset your progress in the <col=0090bc>Tempor Tantrum</col>.");
     click(1);
-    assert.equal(player.prompt.title, "Restart this Barracuda Trial? Your progress will be lost.");
-    assert.deepEqual(player.prompt.pairs.filter((_, i) => i % 2 === 0),
+    const prompt = common.core().MultiChatboxPrompt.getPending(player);
+    assert.equal(prompt.title, "Restart this Barracuda Trial? Your progress will be lost.");
+    assert.deepEqual(prompt.options,
       ["Yes, restart the trial.", "No, exit the trial instead.", "No, remain in the trial."]);
   } finally {
     leave(player);
@@ -1305,3 +1351,567 @@ test("without room a trial reward and Ralph's two glasses stay with the master",
     assert.equal(player.refused, free !== 2, `${free} free: no "hands you" line when refused`);
   }
 });
+
+const CHAT = (162 << 16) | 568;
+const MAIN = (161 << 16) | 16;
+const HUD = (161 << 16) | 8;
+const FADE = (161 << 16) | 1;
+const selection = require("../plugins/skills/sailing/barracudatrials/Selection.BarracudaTrials");
+
+function play(player) {
+  player.getPacketSender().forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent?.();
+  PluginManager.emitCustomEvent("gameframe:ready", { player });
+}
+
+function reply(player, type, groupId, clickedMount) {
+  const packet = type === "widget_action" ? { type, groupId, childId: 6 } : { type, widgetId: (groupId << 16) | 6 };
+  const event = { player, packet, clickedMount, handled: false };
+  PluginManager.emitCustomEvent("player:input", event);
+  return event.handled;
+}
+
+for (const type of ["dialogue_continue", "widget_action"]) {
+  for (const [group, show] of [[932, selection.openSelection], [933, scoreboard.show]]) {
+    test(`Part 1: Play redraw and stale ${type} for ${group}`, () => {
+      const player = captain();
+      const out = player.getPacketSender();
+      show(player, TEMPOR());
+      const old = out.getSubInterfaceAt(MAIN);
+      play(player);
+      const fresh = out.getSubInterfaceAt(MAIN);
+      assert.notEqual(old, fresh);
+      assert.equal(fresh.groupId, group);
+      assert.equal(reply(player, type, group, old), true);
+      assert.equal(reply(player, type, group, fresh), false);
+      out.sendSubInterface(MAIN, 12, 0);
+      tick();
+      assert.equal(out.getSubInterfaceAt(MAIN).groupId, 12);
+    });
+  }
+
+  test(`Part 1: native redisplay retires both chat pages synchronously for ${type}`, () => {
+    const player = captain();
+    const { DialogueManager } = require("../dist/game/model/dialogues/DialogueManager");
+    const manager = new DialogueManager(player);
+    player.getDialogueManager = () => manager;
+    const out = player.getPacketSender();
+    openChest(player, "locked_chest_anglers_light");
+    const old = out.getSubInterfaceAt(CHAT);
+    play(player);
+    const fresh = out.getSubInterfaceAt(CHAT);
+    assert.notEqual(fresh, old);
+    out.sendChatboxInterface(229);
+    for (const mount of [old, fresh]) {
+      assert.equal(reply(player, type, 229, mount), true);
+      assert.equal(reply(player, type, 219, mount), false);
+    }
+    assert.equal(reply(player, type, 229, out.getSubInterfaceAt(CHAT)), false);
+  });
+}
+
+test("Part 1: Play replaces the HUD and its exit question without restarting the clock", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    const current = begin(player, TEMPOR(), 1);
+    const out = player.getPacketSender();
+    const old = out.getSubInterfaceAt(HUD);
+    const start = current.timerStart;
+    const click = (action) => PluginManager.emitInterfaceActionClick({
+      player, groupId: 931, childId: 7, buttonId: (931 << 16) | 7, action, slot: -1, clickedMount: old, handled: false,
+    });
+    click(3);
+    const question = out.getSubInterfaceAt(CHAT);
+    const title = common.core().MultiChatboxPrompt.getPending(player).title;
+    assert.ok(question);
+    play(player);
+    assert.notEqual(question, out.getSubInterfaceAt(CHAT));
+    assert.equal(common.core().MultiChatboxPrompt.getPending(player).title, title);
+    assert.notEqual(out.getSubInterfaceAt(HUD), old);
+    click(2);
+    assert.equal(common.runs.get(player), current);
+    assert.equal(current.timerStart, start);
+  } finally { leave(player); }
+});
+
+for (const [name, key, value] of [
+  ["death", "isDyingReturn", true], ["teleport", "isTeleportingReturn", true],
+  ["forced move", "getForceMovement", {}], ["leaving", "isLeavingWorld", true],
+  ["completed teleport", "getTeleportSerial", 42], ["completed forced move", "getForceMovementGeneration", 42],
+]) {
+  test(`Part 1: ${name} before the placement tick cancels the start`, () => {
+    const player = captain();
+    const boat = atTheHelm(player);
+    try {
+      const before = boat.teleportCount;
+      run.start(player, TEMPOR(), 1);
+      player[key] = () => value;
+      tick(3);
+      assert.equal(boat.teleportCount, before);
+      assert.equal(common.runs.has(player), false);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(FADE), undefined);
+      assert.equal(player.messages().some((line) => line.includes("prepare to begin")), false);
+    } finally { delete player[key]; leave(player); }
+  });
+}
+
+test("Part 1: interruption between fade and payout grants no PB, item or XP", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    const current = begin(player, TEMPOR(), 1);
+    run.finish(player, current);
+    tick(2);
+    player.isLeavingWorld = () => true;
+    tick(3);
+    assert.equal(common.trialProgress(player, TEMPOR()).count, 0);
+    assert.equal(player.inventory.getAmount(31732), 0);
+    assert.deepEqual(player.xp, []);
+    assert.equal(common.runs.has(player), false);
+  } finally { leave(player); }
+});
+
+test("Part 1: exit preserves replacement HUD and same-group fade mounts", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    const current = begin(player, TEMPOR(), 1);
+    const out = player.getPacketSender();
+    out.sendSubInterface(HUD, 931, 1);
+    const hud = out.getSubInterfaceAt(HUD);
+    run.exit(player, current);
+    tick();
+    out.sendSubInterface(FADE, 174, 1);
+    const fade = out.getSubInterfaceAt(FADE);
+    tick(4);
+    assert.equal(out.getSubInterfaceAt(HUD), hud);
+    assert.equal(out.getSubInterfaceAt(FADE), fade);
+  } finally { leave(player); }
+});
+
+test("Part 1: a new camera ends the tour without resetting the new scene", () => {
+  const player = captain();
+  player.getDialogueManager = () => ({ getCurrent: () => ({}) });
+  PluginManager.emitCustomEvent("barracuda-trials:intro", { player, trial: TEMPOR() });
+  showLine(player, TEMPOR().intro.start);
+  const out = player.getPacketSender();
+  out.sendCameraTarget({ x: 3200, y: 3200, level: 0 });
+  const still = out.watchCamera();
+  tick();
+  assert.equal(cutscene.tours.has(player), false);
+  assert.ok(still());
+  assert.equal(player.getPacketSender().getSubInterfaceAt(HUD), undefined);
+});
+
+test("Part 1: full inventory defers the reward line and collection log to a single reclaim", (t) => {
+  const player = captain();
+  atTheHelm(player);
+  const emit = api.emitCustomEvent;
+  const acquired = [];
+  t.mock.method(api, "emitCustomEvent", (name, event) => {
+    if (name === "collection-log:obtain" && event.player === player) acquired.push(event.itemId);
+    return emit(name, event);
+  });
+  try {
+    const current = begin(player, TEMPOR(), 1);
+    player.inventory.add(new Item(obj("bronze_dagger"), 28));
+    assert.equal(player.inventory.getFreeSlots(), 0);
+    run.finish(player, current);
+    tick(4);
+    assert.deepEqual(acquired, []);
+    assert.equal(player.messages().some((line) => line.startsWith("You receive a reward")), false);
+    assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
+    player.inventory.resetItems();
+    for (let i = 0; i < 2; i++) {
+      PluginManager.emitCustomEvent("npc-dialogue:action", {
+        player, npcId: 15096, kind: "message", text: "Rum-dashed Ralph hands you a trial reward: Stormy key.",
+      });
+    }
+    assert.equal(player.inventory.getAmount(31732), 1);
+    assert.deepEqual(acquired, [31732]);
+  } finally { leave(player); }
+});
+
+test("Part 1: a capped coupon stack cannot generate a false find message", (t) => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  try {
+    const current = begin(player, TEMPOR(), 0);
+    const id = TEMPOR().coupon.item;
+    player.inventory.add(new Item(id, 2147483647));
+    assert.equal(player.inventory.getAddableAmount(new Item(id, 1)), 0);
+    t.mock.method(Math, "random", () => 0);
+    sailOnto(boat, common.crateTiles(TEMPOR())[0]);
+    tick();
+    assert.equal(current.crates, 1);
+    assert.equal(player.messages().some((line) => line.includes("inside the crate")), false);
+  } finally { leave(player); }
+});
+
+test("Part 1: live reset mask, hint reset and both empty fade captions (856 t118-120)", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    run.start(player, TEMPOR(), 3);
+    tick(2);
+    const flags = player.sent.find(([key, widget]) => key === "sendInterfaceFlagsRange" && widget === ((931 << 16) | 7));
+    assert.deepEqual(flags.slice(2), [0, 1, 6]);
+    assert.equal(player.sent.filter(([key, text, widget]) => key === "sendString" && widget === ((174 << 16) | 4) && text === "").length, 2);
+    const hints = player.sent.filter(([key]) => key === "clearHintArrow" || key === "sendWorldEntityHint");
+    if (hints.length) assert.deepEqual(hints.map(([key]) => key), ["clearHintArrow", "sendWorldEntityHint"]);
+  } finally { leave(player); }
+});
+
+test("Part 1: board writes personal times before totals and server records (856 t606)", () => {
+  const player = captain();
+  scoreboard.show(player, TEMPOR());
+  assert.deepEqual(player.sent.filter(([key]) => key === "sendString").map(([, , uid]) => uid & 65535),
+    [7, 14, 16, 18, 10, 20, 12, 22, 24, 26, 28]);
+});
+
+test("Part 1: exit closes its own atmosphere on the third tick (3579 t234-236)", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    const current = begin(player, TEMPOR(), 1);
+    run.exit(player, current);
+    tick(2);
+    assert.equal(player.getPacketSender().getSubInterfaceAt(FADE).groupId, 174);
+    tick();
+    assert.equal(player.getPacketSender().getSubInterfaceAt(FADE), undefined);
+  } finally { leave(player); }
+});
+
+test("Part 1: Jubbly tour suspends steering and restores it after the last line (907 t7236-7405)", () => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  const trial = common.trialByKey("jubbly_jive");
+  try {
+    player.sent.length = 0;
+    PluginManager.emitCustomEvent("barracuda-trials:intro", { player, trial });
+    showLine(player, trial.intro.start);
+    showLine(player, "I see. Do you have any tips or tricks for me?");
+    assert.deepEqual(player.sent.filter(([key]) => /InteractionMode|sendHide(Npc|Obj)Ops/.test(key)), [
+      ["sendResetInteractionMode", boat.entityIndex], ["sendInteractionMode", -2, 1, 1],
+      ["sendHideNpcOps", true], ["sendHideObjOps", true],
+      ["sendHideNpcOps", false], ["sendHideObjOps", false],
+      ["sendInteractionMode", -2, 2, 1], ["sendInteractionMode", boat.entityIndex, 1, 1],
+    ]);
+  } finally { leave(player); }
+});
+
+test("Part 1: requested logout clears both clocks and the rank (3567 t198)", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    begin(player, TEMPOR(), 0);
+    PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+    assert.equal(common.runs.has(player), false);
+    assert.equal(player.varps.get(varp("sailing_bt_time_start")), 0);
+    assert.equal(player.varps.get(varp("sailing_bt_time_generated")), 0);
+    assert.equal(player.varbits.get(varbit("sailing_bt_in_trial")), 0);
+  } finally { leave(player); }
+});
+
+test("Part 1: shutdown drops the tour and the pending run without a late placement", () => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  const other = captain();
+  try {
+    const before = boat.teleportCount;
+    run.start(player, TEMPOR(), 1);
+    PluginManager.emitCustomEvent("barracuda-trials:intro", { player: other, trial: TEMPOR() });
+    showLine(other, TEMPOR().intro.start);
+    PluginManager.emitServerShutdown({});
+    tick(4);
+    assert.equal(boat.teleportCount, before);
+    assert.equal(common.runs.size, 0);
+    assert.equal(cutscene.tours.size, 0);
+  } finally { leave(player); }
+});
+
+test("Part 1: a final Gwenith portal yields to completion but cannot close a later overlay", () => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  const out = player.getPacketSender();
+  try {
+    const current = begin(player, GWENITH(), 1);
+    current.state.imbued.add("ithell").add("amlodd");
+    current.remaining.clear();
+    sailInto(boat, [2125, 3169]);
+    tick();
+    assert.equal(out.getSubInterfaceAt(FADE).groupId, 174);
+    tick(2);
+    out.sendSubInterface(FADE, 745, 1);
+    const replacement = out.getSubInterfaceAt(FADE);
+    tick(2);
+    assert.equal(out.getSubInterfaceAt(FADE), replacement);
+    assert.equal(common.runs.has(player), false);
+  } finally { leave(player); }
+});
+
+test("Part 1: logout removes the private jubbly before player tasks are cancelled", (t) => {
+  const player = captain();
+  atGurtob(player);
+  const removed = [];
+  const bird = {};
+  t.mock.method(api, "spawnNpc", () => bird);
+  t.mock.method(api, "removeNpc", (npc) => removed.push(npc));
+  try {
+    const current = begin(player, JUBBLY(), 3);
+    assert.ok(current.state.birds.has(bird));
+    PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+    TaskManager.cancelTasks(player);
+    assert.deepEqual(removed, [bird]);
+    assert.equal(current.state.birds.size, 0);
+    assert.equal(current.state.timers.length, 0);
+    tick(5);
+    assert.deepEqual(removed, [bird]);
+  } finally { leave(player); }
+});
+
+test("Part 1: an end retires only the reset question that belongs to this run", () => {
+  for (const replace of [false, true]) {
+    const player = captain();
+    atTheHelm(player);
+    const out = player.getPacketSender();
+    try {
+      const current = begin(player, TEMPOR(), 0);
+      PluginManager.emitInterfaceActionClick({
+        player, groupId: 931, childId: 7, buttonId: (931 << 16) | 7, action: 1, slot: -1, handled: false,
+      });
+      assert.equal(out.getSubInterfaceAt(CHAT).groupId, 219);
+      if (replace) out.sendChatboxInterface(229);
+      const expected = replace ? out.getSubInterfaceAt(CHAT) : undefined;
+      run.finish(player, current);
+      tick(4);
+      assert.equal(out.getSubInterfaceAt(CHAT), expected);
+    } finally { leave(player); }
+  }
+});
+
+for (const type of ["dialogue_continue", "widget_action"]) {
+  test(`Part 1: queued ${type} Yes cannot remove a newer bank`, async () => {
+    const { ClientConnection } = require("../dist/net/NetworkBuilder");
+    const { PlayerSession } = require("../dist/net/PlayerSession");
+    const { Player } = require("../dist/game/entity/impl/player/Player");
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+      close() {}, onData() {}, onError() {}, onClose() {} };
+    const client = new ClientConnection(channel);
+    const player = new Player(new PlayerSession(channel));
+    client.player = player;
+    player.setUsername("captain").setDisplayName("captain");
+    player.setIndex(nextIndex++);
+    player.setRegistered(true);
+    const players = World.getPlayers();
+    const get = players.get;
+    players.get = (i) => i === player.getIndex() ? player : get.call(players, i);
+    try {
+      atTheHelm(player);
+      const current = begin(player, TEMPOR(), 1);
+      const out = player.getPacketSender();
+      PluginManager.emitInterfaceActionClick({
+        player, groupId: 931, childId: 7, buttonId: (931 << 16) | 7, action: 3, slot: -1, handled: false,
+      });
+      const old = out.getSubInterfaceAt(CHAT);
+      play(player);
+      assert.notEqual(out.getSubInterfaceAt(CHAT), old);
+      assert.equal(common.core().MultiChatboxPrompt.getPending(player).options[0], "Yes.");
+      const widgetId = (219 << 16) | 1;
+      await client.dispatch([type === "dialogue_continue" ? { type, widgetId, childIndex: 1 }
+        : { type, widgetId, groupId: 219, childId: 1, buttonNum: 1, slot: 1 }]);
+      out.sendInterface(12);
+      const bank = out.getSubInterfaceAt(MAIN);
+      client.processTurnPackets();
+      assert.equal(player.getInterfaceId(), 12);
+      assert.equal(out.getSubInterfaceAt(MAIN), bank);
+      assert.equal(current.finishing, false);
+      assert.equal(common.runs.get(player), current);
+      assert.equal(common.core().MultiChatboxPrompt.getPending(player), null);
+    } finally {
+      leave(player);
+      players.get = get;
+    }
+  });
+}
+
+for (const disabled of [0, 1]) {
+  test(`Part 1: delayed tour portal preserves the replacement atmosphere and HUD, fade disabled ${disabled}`, () => {
+    const player = captain();
+    player.getDialogueManager = () => ({ getCurrent: () => ({}) });
+    const out = player.getPacketSender();
+    out.sendVarbit(varbit("settings_colourful_fade_disabled"), disabled);
+    PluginManager.emitCustomEvent("barracuda-trials:intro", { player, trial: GWENITH() });
+    try {
+      showLine(player, GWENITH().intro.start);
+      showLine(player, "The portals you're looking for");
+      tick(14);
+      out.sendSubInterface(FADE, 777, 1);
+      const replacement = out.getSubInterfaceAt(FADE);
+      play(player);
+      const hud = out.getSubInterfaceAt(HUD);
+      assert.equal(hud.groupId, 931);
+      for (const delay of [1, 5]) {
+        tick(delay);
+        assert.equal(out.getSubInterfaceAt(FADE), replacement);
+        assert.equal(out.getSubInterfaceAt(HUD), hud);
+      }
+    } finally { cutscene.interrupt({ player }); }
+  });
+}
+
+for (const close of [false, true]) {
+  test(`Part 1: bank before placement cancels the start, closed before tick ${close}`, () => {
+    const player = captain();
+    const boat = atTheHelm(player);
+    try {
+      const before = boat.teleportCount;
+      run.start(player, TEMPOR(), 1);
+      player.getPacketSender().sendInterface(12);
+      if (close) player.getPacketSender().sendInterfaceRemoval();
+      tick(6);
+      assert.equal(boat.teleportCount, before);
+      assert.equal(common.runs.has(player), false);
+      assert.equal(player.getInterfaceId(), close ? -1 : 12);
+    } finally { leave(player); }
+  });
+}
+
+test("Part 1: bank interrupts the tour and keeps the main slot", () => {
+  const player = captain();
+  player.getDialogueManager = () => ({ getCurrent: () => ({}) });
+  PluginManager.emitCustomEvent("barracuda-trials:intro", { player, trial: TEMPOR() });
+  try {
+    showLine(player, TEMPOR().intro.start);
+    player.getPacketSender().sendInterface(12);
+    tick(6);
+    assert.equal(cutscene.tours.has(player), false);
+    assert.equal(player.getPacketSender().getSubInterfaceAt(MAIN).groupId, 12);
+    assert.equal(player.getPacketSender().getSubInterfaceAt(HUD), undefined);
+  } finally { cutscene.interrupt({ player }); }
+});
+
+test("Part 1: bank prevents delayed chest delivery and dialogue", () => {
+  const player = captain();
+  player.inventory.add(new Item(obj("stormy_key"), 1));
+  openChest(player, "locked_chest_pandemonium");
+  player.getPacketSender().sendInterface(12);
+  tick(6);
+  assert.equal(player.inventory.getAmount(obj("coins")), 0);
+  assert.equal(player.inventory.getAmount(obj("stormy_key")), 1);
+  assert.equal(player.getDialogueManager().getCurrent(), undefined);
+  assert.equal(player.getPacketSender().getSubInterfaceAt(MAIN).groupId, 12);
+});
+
+test("Part 1: bank at finish keeps the earned rank and XP with the key left for reclaim", () => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  try {
+    const current = begin(player, TEMPOR(), 1);
+    const before = boat.teleportCount;
+    run.finish(player, current);
+    tick(2);
+    const out = player.getPacketSender();
+    out.sendInterface(12);
+    tick(6);
+    assert.equal(player.inventory.getAmount(31732), 0);
+    assert.equal(boat.teleportCount, before);
+    assert.equal(out.getSubInterfaceAt(MAIN).groupId, 12);
+    assert.equal(out.getSubInterfaceAt(FADE), undefined);
+    assert.equal(common.runs.has(player), false);
+    assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
+    assert.deepEqual(player.xp, [1385]);
+    out.sendInterfaceRemoval();
+    PluginManager.emitCustomEvent("npc-dialogue:action", {
+      player, npcId: 15096, kind: "message", text: "Rum-dashed Ralph hands you a trial reward: Stormy key.",
+    });
+    assert.equal(player.inventory.getAmount(31732), 1);
+  } finally { leave(player); }
+});
+
+test("Part 1: reopened chest excludes a hat acquired during the loot delay", (t) => {
+  const player = captain();
+  common.updateProgress(player, TEMPOR(), (saved) => { saved.extra = { keyUsed: true }; });
+  const obtained = [];
+  const emit = api.emitCustomEvent;
+  t.mock.method(api, "emitCustomEvent", (name, event) => {
+    if (name === "collection-log:obtain" && event.player === player) obtained.push(event.itemId);
+    return emit(name, event);
+  });
+  openChest(player, "locked_chest_pandemonium");
+  player.inventory.add(new Item(TEMPOR_OUTFIT[0], 1));
+  tick(3);
+  assert.equal(player.inventory.getAmount(TEMPOR_OUTFIT[0]), 1);
+  assert.deepEqual(obtained, TEMPOR_OUTFIT.slice(1));
+  assert.equal(player.getDialogueManager().getCurrent().constructor.name, "ItemStatementDialogue");
+});
+
+for (const initial of [0, 200000000, 199999500]) {
+  test(`Part 1: no full bonus announcement with locked or capped XP at ${initial}`, () => {
+    const { SkillManager } = require("../dist/game/content/skill/SkillManager");
+    const { Skill } = common.core();
+    const player = captain();
+    atTheHelm(player);
+    try {
+      const current = begin(player, TEMPOR(), 1);
+      const skills = new SkillManager(player);
+      player.getSkillManager = () => skills;
+      player.setAttribute(SkillManager.XP_LOCKED_ATTRIBUTE, initial === 0);
+      skills.setMaxLevel(Skill.SAILING, 99);
+      skills.setExperiences(Skill.SAILING, initial, false);
+      assert.equal(skills.canGainExperience(Skill.SAILING, 1385), initial === 199999500);
+      run.finish(player, current);
+      tick(4);
+      assert.equal(skills.getExperience(Skill.SAILING), initial ? 200000000 : 0);
+      assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
+      assert.equal(player.inventory.getAmount(31732), 1);
+      assert.equal(player.messages().some((line) => line.includes("receive an additional")), false);
+    } finally { leave(player); }
+  });
+}
+
+for (const cancel of [true, false]) {
+  test(`Part 1: ${cancel ? "cancelled" : "successful"} shutdown clears pillars and crystals before persistence`, async (t) => {
+    const bird = captain();
+    const crystal = captain();
+    atGurtob(bird);
+    BoatManager.teleport(atTheHelm(crystal), GWENITH().start);
+    t.mock.method(api, "spawnNpc", () => ({}));
+    const remove = t.mock.method(api, "removeNpc", () => {});
+    const exit = t.mock.method(process, "exit", () => {});
+    const state = () => [
+      ...Array.from({ length: 8 }, (_, i) => bird.varbits.get(varbit(`sailing_bt_jubbly_jive_pillar_${i}_state_player`))),
+      ...GWENITH().clans.map((clan) => crystal.varbits.get(crystalBit(clan))),
+    ];
+    let snapshot, persisted = false;
+    t.mock.method(World, "savePlayers", () => {
+      snapshot = state();
+      return { failed: 0 };
+    });
+    try {
+      const current = begin(bird, JUBBLY(), 3);
+      begin(crystal, GWENITH(), 3);
+      assert.equal(state()[3], 3);
+      assert.equal(crystal.varbits.get(crystalBit("ithell")), 1);
+      await Server.gracefulShutdown("trial test", "exit", { afterPersist() {
+        persisted = true;
+        if (cancel) throw new Error("cancel test shutdown");
+      } });
+      assert.ok(persisted);
+      assert.equal(exit.mock.callCount(), cancel ? 0 : 1);
+      assert.equal(Server.isShuttingDown(), !cancel);
+      if (!cancel) Server.resumeWorld();
+      tick(5);
+      assert.deepEqual(snapshot, Array(16).fill(0));
+      assert.deepEqual(state(), snapshot);
+      assert.equal(common.runs.size, 0);
+      assert.equal(current.state.timers.length, 0);
+      assert.equal(remove.mock.callCount(), 1);
+    } finally {
+      if (Server.isShuttingDown()) Server.resumeWorld();
+      leave(bird);
+      leave(crystal);
+    }
+  });
+}

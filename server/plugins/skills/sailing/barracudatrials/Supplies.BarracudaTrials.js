@@ -50,9 +50,11 @@ function take(player, run, k, crate) {
   player.getSkillManager().addExperiences(Skill.SAILING, run.trial.crateXp);
   const coupon = run.trial.coupon;
   if (coupon && Math.random() < coupon.chance) {
+    const item = new Item(coupon.item, 1);
+    if (player.getInventory().getAddableAmount(item) < 1) return;
+    player.getInventory().addItem(item);
     const name = common.core().CacheDefinitions.getItem(coupon.item)?.name ?? "Sawmill coupon";
     out.sendTypedMessage(ChatType.SPAM, `You find something inside the crate: ${name}!`);
-    player.getInventory().addItem(new Item(coupon.item, 1));
   }
 }
 

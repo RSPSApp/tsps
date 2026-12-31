@@ -1,6 +1,7 @@
 import { Plugin, type PluginClass } from "./Plugin";
 import { releaseApi } from "./releaseApi";
-import publicKey from "./releaseKey.json";
+import legacyPublicKey from "./releaseKey.json";
+import unifiedPublicKey from "./unifiedReleaseKey.json";
 
 export const RAW_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-plugins";
 export const LEGACY_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins";
@@ -146,8 +147,9 @@ function openRelease(data: Release, base: string, preview: boolean) {
         keep: async (_complete: boolean): Promise<void> => {} };
 }
 
-async function openSignedRelease(signed: SignedRelease, key: JsonWebKey) {
-    await verifyRelease(signed.data, signed.signature, key);
+async function openSignedRelease(signed: SignedRelease, key: JsonWebKey, legacyKey: JsonWebKey) {
+    // Saved catalogues from before the migration have no origin flag.
+    await verifyRelease(signed.data, signed.signature, signed.unified ? key : legacyKey);
     return openRelease(signed.data, (signed.unified ? RAW_HUB : LEGACY_HUB) + "/" + signed.data.build, false);
 }
 
@@ -184,7 +186,7 @@ export function isPluginPreview(): boolean {
         new URLSearchParams(window.location.search).has("plugin-preview");
 }
 
-export async function fetchHubRelease(key: JsonWebKey = publicKey) {
+export async function fetchHubRelease(key: JsonWebKey = unifiedPublicKey, legacyKey: JsonWebKey = legacyPublicKey) {
     if (isPluginPreview()) {
         const local = window.location.origin + "/plugin-preview";
         return openRelease(await (await download(local + "/catalogue.json", 3000)).json(), local, true);
@@ -197,14 +199,14 @@ export async function fetchHubRelease(key: JsonWebKey = publicKey) {
         const unified = response.status !== 404;
         if (unified && !response.ok) throw new Error("Plugin hub HTTP " + response.status);
         const signed: SignedRelease = { ...await (unified ? response : await download(RELEASE_URL, 3000)).json(), unified };
-        const release = await openSignedRelease(signed, key);
+        const release = await openSignedRelease(signed, key, legacyKey);
         return { ...release, keep: (complete: boolean) => keepRelease(signed, complete) };
     } catch (error) {
         // Keep installed plugins working while GitHub is unreachable. A saved
         // catalogue passes the same signature check as a fresh one.
         const saved = await readSavedRelease();
         if (!saved) throw error;
-        const release = await openSignedRelease(saved, key);
+        const release = await openSignedRelease(saved, key, legacyKey);
         console.warn("Plugin hub unavailable, using the saved catalogue", error);
         return release;
     }

@@ -1,6 +1,6 @@
 {
   "item": "Consumables/Potions",
-  "note": "2026-12-31, branch fix/effect-end-sounds: the lines that say an effect is about to end or has ended play their sound, as recorded: the poison and venom resistance of an antidote or antivenom, (super) antifire, divine potions, Goading, Prayer Regeneration, the Chambers of Xeric's overload and prayer enhance, the saturated heart, the Charge spell, and the warnings before a freeze or a hold on you ends, the Chaos druid's included. Only the stamina potion's lines had theirs. The \"almost run out\" lines and the hearts' \"regained its magical power\" stay silent, as recorded. Counts line by line: docs/effect-end-sounds.md. Verified by server/tests/effect-end-sounds.test.cjs: the real items clicked with every plugin loaded, the clock moved on, and the sound packets read. Task statuses unchanged.",
+  "note": "2026-12-31, branch fix/effect-end-sounds: the lines that say an effect is about to end or has ended play their sound, as recorded: the poison and venom resistance of an antidote or antivenom, (super) antifire, divine potions, Goading, Prayer Regeneration, the Chambers of Xeric's overload and prayer enhance, the saturated heart, the Charge spell, and the warnings before a freeze or a hold on you ends, the Chaos druid's included. The \"almost run out\" lines and the hearts' \"regained its magical power\" stay silent, as recorded. Counts line by line: docs/effect-end-sounds.md. Verified by server/tests/effect-end-sounds.test.cjs, charge-spell.test.cjs (the Charge spell) and chaos-druid.test.cjs (its hold): the first clicks the real items with every plugin loaded, moves the clock on, and reads the sound packets. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/combat/ChargeFade.plugin.js",
     "server/plugins/combat/DragonfireProtection.js",
@@ -104,6 +104,18 @@
               "Super antifire: 3120 three times with the warning (tick 4030), 2607 with the end (tick 4050)."
             ],
             "excerptRef": "https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=4030&to=4050#t4030"
+          },
+          {
+            "id": "4167",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-24",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The Charge spell's end: 1650 with the line, tick 1472."
+            ],
+            "excerptRef": "https://rsprox.net/download/4167"
           },
           {
             "id": "3347",

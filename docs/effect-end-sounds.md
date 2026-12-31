@@ -2,9 +2,9 @@
 
 Live OSRS plays a sound with most chat lines that say an effect is about to end or has ended. It comes in the tick of the
 line, for the player alone. The counts are the lines in 562 rsprox recordings, and how many of them had the sound. The last
-column is one of them, on a normal world unless it names another; numbers are rsprox.net's.
+column is an example, one of those or not, on a normal world unless it names another; numbers are rsprox.net's.
 
-| Line | Sound (loops) | Recorded | One of them |
+| Line | Sound (loops) | Recorded | Example |
 | --- | --- | --- | --- |
 | Your (super) antifire potion is about to expire. | 3120 `clock_tick_1` (3) | 156 of 156 | rsprox.com [`f0d893de` t4030](https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=4030&to=4030#t4030), rev 241 |
 | Your (super) antifire potion has expired. | 2607 `dragon_potion_finished` | 111 of 111 | rsprox.com [`f0d893de` t4050](https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=4050&to=4050#t4050), rev 241 |
@@ -19,7 +19,7 @@ column is one of them, on a normal world unless it names another; numbers are rs
 | The effects of overload have worn off, and you feel normal again. | 2607 | 4 of 4 | 234/820 tick 6757, Grid Master |
 | Your prayer enhance effect has worn off. | 2607 | 1 of 1 | 234/3285 tick 15777, Grid Master |
 | The effects of the saturated heart have worn off. | 228 `wave_wand` | 15 of 15 | 226/1702 tick 7362 |
-| Your magical charge fades away. | 1650 | 1 of 1 | 235/3347 tick 260, Grid Master |
+| Your magical charge fades away. | 1650 | 1 of 1 | 238/4167 tick 1472 |
 | The freeze cast upon you is beginning to thaw. | 2380 `bell1` | 16 of 16 | 233/451 tick 275 |
 | The holding effect is beginning to fade. | 2380 | 18 of 18 | rsprox.com [`1a3c5b91` t966](https://rsprox.com/recordings/1a3c5b91a91a4375af6c31303e1e9fd5/?from=966&to=966#t966), rev 243, a [Chaos druid](chaos-druids.md)'s |
 

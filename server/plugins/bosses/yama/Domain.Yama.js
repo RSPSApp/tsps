@@ -7,6 +7,7 @@
  * (Voice.Yama).
  */
 const Common = require("./Common.Yama");
+const Records = require("./Records.Yama");
 
 const CHUNK = 8;
 
@@ -245,6 +246,7 @@ function countDeath({ victim: player }) {
   const session = sessionOf(player);
   if (!session) return;
   session.died = true;
+  Records.died();
   player.setAttribute(Common.SOUL_DEBT_ATTRIBUTE, Common.count(player, Common.SOUL_DEBT_ATTRIBUTE) + 1);
   if (session.fight) player.setAttribute(Common.LAST_RESULT_ATTRIBUTE, "defeated");
 }

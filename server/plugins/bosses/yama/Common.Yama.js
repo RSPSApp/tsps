@@ -16,6 +16,8 @@ const CONTRACT_SIGNED_ATTRIBUTE = "yama:contract-signed";
 const LAST_RESULT_ATTRIBUTE = "yama:last-result";
 /** Yama's "kill count" is a success count, and deaths to him are soul debt (Wiki). */
 const SUCCESS_COUNT_ATTRIBUTE = "yama:success-count";
+/** The player's fastest kill, in fight ticks. */
+const BEST_TICKS_ATTRIBUTE = "yama:best-ticks";
 const SOUL_DEBT_ATTRIBUTE = "yama:soul-debt";
 /** What the Voice still holds from a death in an older save (none is added): { items: [[id, amount, meta]] }. */
 const HELD_ITEMS_ATTRIBUTE = "yama:held-items";
@@ -153,7 +155,7 @@ module.exports = {
   init, later, toLocation, facing, travel, playMusic, count, rulesFor, rules, fade,
   OVERLAY_ATMOSPHERE_UID,
   INSIDE_ATTRIBUTE, VOICE_PROGRESS_ATTRIBUTE, CONTRACT_OFFERED_ATTRIBUTE, CONTRACT_SIGNED_ATTRIBUTE,
-  LAST_RESULT_ATTRIBUTE, SUCCESS_COUNT_ATTRIBUTE, SOUL_DEBT_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE,
+  LAST_RESULT_ATTRIBUTE, SUCCESS_COUNT_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, SOUL_DEBT_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

@@ -24,11 +24,12 @@ const Judge = require("./Judge.Yama");
 const PhaseThree = require("./PhaseThree.Yama");
 const Contracts = require("./Contracts.Yama");
 const CombatAchievements = require("./CombatAchievements.Yama");
+const Records = require("./Records.Yama");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
 const SUCCESS_VARP = 4701;
-const BEST_TICKS_ATTRIBUTE = "yama:best-ticks";
+const BEST_TICKS_ATTRIBUTE = Common.BEST_TICKS_ATTRIBUTE;
 const BOSS_NAME = "Yama";
 const LOC_SHAPE = 10;
 /** Read by demonbane weapons and spells (Wiki: Yama 120%). */
@@ -357,6 +358,7 @@ class Fight {
 
   count(ticks) {
     const { player } = this;
+    Records.completed(ticks);
     const successes = Common.count(player, Common.SUCCESS_COUNT_ATTRIBUTE) + 1;
     player.setAttribute(Common.SUCCESS_COUNT_ATTRIBUTE, successes);
     player.setAttribute(Common.LAST_RESULT_ATTRIBUTE, "victorious");

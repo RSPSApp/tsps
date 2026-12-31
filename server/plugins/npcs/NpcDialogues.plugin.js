@@ -1840,7 +1840,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           }
         }
         if (step.type === "action" && step.action === "slayer_assignment") {
-          const request = { player, master: step.target, npcId, definitionId: definition?.getId?.(), npcName: definition?.getName?.(), line: null };
+          const request = { player, master: step.target, npc: event.npc, npcId, definitionId: definition?.getId?.(), npcName: definition?.getName?.(), line: null };
           api.emitCustomEvent("slayer:assignment", request);
           if (request.line) return run([{ npc: request.line }, ...rest], currentRecord);
         }

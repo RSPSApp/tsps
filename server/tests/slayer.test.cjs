@@ -46,6 +46,7 @@ Slayer.register({
   onNpcDeath: (fn) => handlers.death.push(fn),
   onCanAttack: (fn) => handlers.canAttack.push(fn),
   onNpcInteraction() {},
+  onNpcsInteraction() {},
   onAnyNpcInteraction() {},
   onNpcDialogueCondition() {},
   onItemAction: (...args) => PluginManager.createApi("SlayerTest").onItemAction(...args),

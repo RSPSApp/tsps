@@ -324,8 +324,16 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - Item perks the loot gives: tome of water charging, fish barrel, tackle box, spirit flakes'
   extra fish (if not already in tsps).
 - Harpoon special attacks.
-- The Retired sailor's Exchange menu (the item-on exchange is in), the hosts' Talk-to variants in
-  the cove.
+- The Retired sailor's Exchange menu, the hosts' Talk-to variants in the cove.
++
++## The Retired sailor's exchange
+
+Using an item on the Retired sailor (npc 10612 at the Ruins of Unkah) trades it for 25 soaked
+pages with its box - "You exchange a barrel for 25 soaked pages.", "You exchange a tackle box
+for 25 soaked pages.", "You exchange a tome for 25 soaked pages." (empty tome) and, in the same
+wording, a big harpoonfish, whose box the transcript does not give (Wiki, Transcript:Retired
+sailor). Anything else gets his "No thank you.". His Exchange menu (cache op3) opens the same
+trades as an interface; that interface is not built yet.
 
 ## The Spirit Angler stats board
 

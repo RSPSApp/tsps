@@ -1,11 +1,11 @@
 // Run after `yarn build`: node --test tests/theatre-sotetseg-maze.test.cjs
-// When Sotetseg's maze is over and what happens then: the runners come home by the portal one by one, and he is back once everybody
-// alive is past the maze, on a beat of 4 ticks that both mazes of a fight keep.
+// When Sotetseg's maze is over and what happens then: he is back once everybody alive in the arena is past it, on a beat of 4 ticks that
+// both mazes of a fight keep. The runners come home by the portal one by one, also after that.
 const h = require("./helpers/theatre-raid.cjs")("theatre-sotetseg-maze");
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Shared, FULL, at, fight, heal, hitpoints, stand, ticks } = h;
+const { Shared, FULL, at, fight, heal, hitpoints, reconnect, stand, ticks } = h;
 
 const { NPC, OBJECT } = require("../plugins/minigames/tob/Sotetseg.TheatreOfBlood");
 const HARD = { WAITING: 10867, FIGHTING: 10868 };
@@ -27,7 +27,7 @@ async function sotetseg(t, size, mode = "normal") {
   t.mock.method(room, "tickTornadoes", () => {});
   const lights = [];
   const setMazeFloor = room.setMazeFloor.bind(room);
-  t.mock.method(room, "setMazeFloor", (id) => { if (id === OBJECT.LIGHT) lights.push(Shared.cycle()); setMazeFloor(id); });
+  t.mock.method(room, "setMazeFloor", (id, box) => { if (id === OBJECT.LIGHT && !box) lights.push(Shared.cycle()); setMazeFloor(id, box); });
   const drains = [];
   const drain = room.drain.bind(room);
   t.mock.method(room, "drain", (player) => { drains.push([Shared.cycle(), party.findIndex((client) => client.player === player)]); drain(player); });
@@ -81,15 +81,63 @@ test("the runner is back first: the maze goes on until the others are across, th
   assert.deepEqual(attacks.slice(before[0], before[0] + 2), [end + 1, end + 6], "he attacks on the next tick, and every 5 from then on");
 });
 
-test("the runner is the last: it is over when they are back", async (t) => {
-  const { room, tick, begin, over } = await sotetseg(t, 2);
+/** The floor objects of the realm and how many of its tiles have each. */
+function realmFloor(room) {
+  const { REALM } = require("../plugins/minigames/tob/Sotetseg.TheatreOfBlood");
+  const last = new Map();
+  for (const object of room.objects) {
+    const at = object.getLocation();
+    if (at.getZ() === REALM.z && object.getType() === 22) last.set(`${at.getX()},${at.getY()}`, object.getId());
+  }
+  const count = {};
+  for (const id of last.values()) count[id] = (count[id] ?? 0) + 1;
+  return count;
+}
+
+test("a runner still in the realm doesn't hold it: they are drained there on a light floor until they take the portal", async (t) => {
+  // rsprox.net 582: over at t1314, drained at t1305, t1312 and t1319, home at t1323.
+  const { room, party, drains, tick, begin, over } = await sotetseg(t, 2);
   const { runners: [runner], waiting: [other] } = begin();
+  assert.deepEqual(realmFloor(room), { [OBJECT.DARK]: 210 - room.maze.path.length, [OBJECT.RED]: room.maze.path.length });
   stand(other, ACROSS);
-  tick(9);
-  assert.equal(room.maze !== null, true);
+  over(5);
+  assert.deepEqual([form(room), at(runner), realmFloor(room)], [NPC.FIGHTING, REALM_START, { [OBJECT.LIGHT]: 210 }]);
+  drains.length = 0;
+  tick(14);
+  assert.deepEqual([drains.length, drains[1][0] - drains[0][0], drains[0][1]], [2, 7, party.indexOf(runner)]);
   await portal(runner);
-  over(6);
-  assert.deepEqual(at(runner), HOME);
+  drains.length = 0;
+  tick(14);
+  assert.deepEqual([at(runner), drains], [HOME, []]);
+});
+
+test("while they are in the realm his attacks are for those in the arena", async (t) => {
+  const { room, party } = await fight(t, 2, "SOTETSEG");
+  t.mock.method(room, "tickTornadoes", () => {});
+  room.sotetseg.setHitpoints(Math.floor(room.sotetseg.getMaxHitpoints() * 0.6));
+  ticks(4);
+  const runner = party.find(({ player }) => room.maze.runners.includes(player));
+  const other = party.find((client) => client !== runner);
+  stand(other, ACROSS);
+  const targets = [];
+  const { projectile } = Shared;
+  t.mock.method(Shared, "projectile", (area, from, to, ...rest) => { targets.push(party.findIndex(({ player }) => player === to)); return projectile(area, from, to, ...rest); });
+  for (let i = 0; i < 60; i++) { heal(party); ticks(1); }
+  assert.deepEqual([room.maze, at(runner), new Set(targets)], [null, REALM_START, new Set([party.indexOf(other)])]);
+});
+
+test("the next maze, and the win, find a runner still in the realm: neither leaves them there", async (t) => {
+  const { raid, room, party, tick, begin, over } = await sotetseg(t, 3);
+  const first = begin();
+  for (const client of first.waiting) stand(client, ACROSS);
+  over(5);
+  const { runners: [runner], waiting } = begin();
+  for (const client of waiting) stand(client, ACROSS);
+  over(5);
+  assert.deepEqual([at(runner), room.mazesDone], [REALM_START, 2]);
+  room.sotetseg.setHitpoints(0);
+  tick(8);
+  assert.deepEqual([room.isCompleted(), at(runner), party.map(({ player }) => raid.member(player).jailed)], [true, HOME, [false, false, false]]);
 });
 
 test("both mazes of a fight end on one beat of 4 ticks and drain on one of 7, whenever they began", async (t) => {
@@ -109,21 +157,38 @@ test("both mazes of a fight end on one beat of 4 ticks and drain on one of 7, wh
   }
 });
 
-test("a solo runner's maze is over once they are back", async (t) => {
-  const { room, tick, begin, over } = await sotetseg(t, 1);
+test("alone in Entry the runner comes home beside him, and it is over", async (t) => {
+  // rsprox.net 101 t26719 and t26770.
+  const { room, tick, begin, over } = await sotetseg(t, 1, "entry");
   const { runners: [runner] } = begin();
   tick(9);
-  assert.equal(room.maze !== null, true);
+  assert.equal(room.maze !== null, true, "nobody is in the arena yet");
   await portal(runner);
   over(6);
-  assert.deepEqual([at(runner), form(room)], [HOME, NPC.FIGHTING]);
+  assert.deepEqual(at(runner), HOME);
 });
 
-test("Hard: each runner comes home alone, is drained no more, and the last one ends the maze", async (t) => {
+test("alone in the fight the runner comes to the near end, and has the maze still to cross", async (t) => {
+  // rsprox.net 3285 t25517 and t25610, alone in the raid; 3299 t5492 and t5605, their partner dead.
+  for (const partner of [false, true]) {
+    const { room, tick, begin, over } = await sotetseg(t, partner ? 2 : 1);
+    const { runners: [runner], waiting: [other] } = begin();
+    if (partner) { Shared.damage(other.player, 2 * FULL); ticks(1); heal([runner]); }
+    tick(9);
+    assert.equal(room.maze !== null, true, "nobody is in the arena yet");
+    await portal(runner);
+    tick(8);
+    assert.deepEqual([at(runner), room.maze !== null], [PULLED_TO, true], `partner ${partner}`);
+    stand(runner, ACROSS);
+    over(5);
+    assert.equal(form(room), NPC.FIGHTING);
+  }
+});
+
+test("Hard: each runner comes home alone, is drained no more, and the last one doesn't hold it", async (t) => {
   const { room, party, drains, tick, begin, over } = await sotetseg(t, 3, "hard");
   const { runners, waiting } = begin();
   assert.deepEqual([runners.length, waiting.length], [2, 1]);
-  stand(waiting[0], ACROSS);
   const [first, last] = runners;
   await portal(first);
   await portal(first); // a second click changes nothing
@@ -132,9 +197,30 @@ test("Hard: each runner comes home alone, is drained no more, and the last one e
   drains.length = 0;
   tick(15);
   assert.deepEqual([new Set(drains.map(([, who]) => who)), form(room)], [new Set([party.indexOf(last)]), HARD.WAITING], "only the one still there");
+  stand(waiting[0], ACROSS);
+  over(5);
+  assert.deepEqual([at(last), form(room)], [REALM_START, HARD.FIGHTING]);
   await portal(last);
-  over(6);
-  assert.deepEqual([at(last), form(room)], [HOME, HARD.FIGHTING]);
+  tick(2);
+  assert.deepEqual(at(last), HOME);
+});
+
+test("a runner who is home and then dies, leaves or loses the connection ends nothing", async (t) => {
+  for (const how of ["dies", "leaves", "is cut off"]) {
+    const { raid, room, party, tick, begin, over } = await sotetseg(t, 3);
+    const { runners: [runner], waiting } = begin();
+    await portal(runner);
+    tick(3);
+    if (how === "dies") Shared.damage(runner.player, 2 * FULL);
+    else if (how === "leaves") raid.leave(runner.player, "");
+    else await reconnect(runner);
+    for (let i = 0; i < 12; i++) { heal(waiting); ticks(1); }
+    assert.deepEqual([room.maze !== null, waiting.map(at)], [true, [PULLED_TO, PULLED_TO]], how);
+    for (const client of waiting) stand(client, ACROSS);
+    over(5);
+    for (const player of [...raid.players]) raid.leave(player, "");
+    ticks(12);
+  }
 });
 
 test("nobody waits for the dead or for somebody who has left", async (t) => {
@@ -155,7 +241,7 @@ test("nobody waits for the dead or for somebody who has left", async (t) => {
   }
 });
 
-test("ours: with no runner left alive it is over at once, wherever the others are", async (t) => {
+test("ours: with every runner dead in the realm it is over at once, wherever the others are", async (t) => {
   const { room, begin } = await sotetseg(t, 3);
   const { runners: [runner], waiting } = begin();
   Shared.damage(runner.player, 2 * FULL);

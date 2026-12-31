@@ -51,6 +51,7 @@ test("nobody is hurt where the maze finds them, before it moves them", async (t)
     ticks(2);
     assert.equal(hitpoints(waiting) < FULL && marked > 0, true, "a wrong tile hurts after the move");
     room.endMaze();
+    for (const client of party) stand(client, IN_THE_MAZE); // the realm drains whoever is still in it
     ticks(3);
     marked = 0;
   }

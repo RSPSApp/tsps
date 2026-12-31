@@ -53,7 +53,8 @@ function harness({ npcDrops = false, nativeNpc = false, refuseNpcId = null, pend
         return npc;
       }
       let area, at = new core.Location(definition.x, definition.y, definition.z);
-      const npc = { ...definition, getId: () => definition.id, getArea: () => area, setArea: value => { area = value; },
+      const npc = { ...definition, attributes: new Map(), getId: () => definition.id, getArea: () => area, setArea: value => { area = value; },
+        getAttribute: key => npc.attributes.get(key), setAttribute: (key, value) => npc.attributes.set(key, value),
         getSize: () => 3, isPlayer: () => false,
         getMovementQueue: () => ({ reset() { return this; }, setBlockMovement: noop }),
         getHitpoints: () => 58, getLocation: () => at, moveTo: value => { at = value; }, exactMove: value => { at = value; },
@@ -268,6 +269,7 @@ test('Demonic Brutus is a post-quest, Desert Treasure II-gated potato upgrade in
   assert.equal(regular.removed, true);
   assert.equal(demonic.getId(), N.DEMONIC_BRUTUS);
   assert.equal(demonic.getArea(), arena);
+  assert.equal(demonic.getAttribute('combat:enchanted-bolt-immune'), true, 'the upgrade flags enchanted-bolt immunity (Mobile.setAttribute on a real NPC)');
 
   h.hooks.onNpcDeath[0]({ killer: p, npc: demonic, npcId: N.DEMONIC_BRUTUS });
   assert.equal(h.eventCounts.get('combat-achievements:kill') ?? 0, 0, 'the hard variant does not report a standard Brutus kill');

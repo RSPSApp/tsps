@@ -125,6 +125,56 @@ test("rapid re-clicks during a sequence answer nothing extra", async (t) => {
   assert.equal(gramophoneState(f), 2);
 });
 
+test("a Music-tab track picked during the full tune is resumed on turn-off, not the saved area track", async (t) => {
+  const f = actor(t);
+  await clickGramophone(f);
+  h.ticks(f, 6);
+  await clickGramophone(f); // the kick
+  h.ticks(f, 8);
+  assert.equal(gramophoneState(f), 2);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "silenced under the gramophone");
+
+  // What Music.plugin's tab selection does (Music.plugin.js selectMusicTrack): the choice is
+  // recorded, put in the session and sent, switching Area mode to Single.
+  const chosen = 177;
+  f.player.setAttribute("music:selected-track", chosen);
+  f.player.getSession().setCurrentMusicTrack(chosen);
+  f.player.getPacketSender().sendSong(chosen);
+  const songMark = f.songs.length;
+
+  await clickGramophone(f); // turn-off
+  h.ticks(f, 6);
+  assert.equal(gramophoneState(f), 0);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), chosen, "the player's own choice stays selected");
+  assert.equal(f.songs.at(-1).args[0], chosen, `resume sends the chosen track ${JSON.stringify(f.songs.slice(songMark))}`);
+  assert.ok(!f.songs.slice(songMark).some((s) => s.args[0] === f.areaSong), "the saved area track is not sent back over the choice");
+});
+
+test("dying in the kick's settling morph resets to the static morph and the next wind-up works", async (t) => {
+  const f = actor(t);
+  await clickGramophone(f);
+  h.ticks(f, 6);
+  await clickGramophone(f); // the kick
+  h.ticks(f, 3); // varbit 3 has landed; the settle to 2 (kick+5) has not
+  assert.equal(gramophoneState(f), 3);
+
+  f.player.setHitpoints(0);
+  h.ticks(f, 12);
+  assert.ok(f.player.getHitpoints() > 0, "the death task respawned and healed the player");
+  assert.equal(gramophoneState(f), 0, "death cleared the kicked morph instead of stranding it at varbit 3");
+  assert.ok(f.player.getSession().getCurrentMusicTrack() >= 0, "respawn put a real track in the session, not the gramophone silence");
+
+  h.ticks(f, 4); // past the kick's settle tick: nothing revives the sequence
+  assert.equal(gramophoneState(f), 0);
+
+  f.player.setLocation(new h.core.Location(2904, 3473, 0)); // back beside the gramophone from respawn
+  h.ticks(f, 2);
+  await clickGramophone(f); // usable again without relogging
+  h.ticks(f, 6);
+  assert.equal(gramophoneState(f), 1);
+  assert.equal(heard(f).filter((m) => m === ON_MESSAGE).length, 2, heard(f).join(" / "));
+});
+
 test("logging out mid-tune resets the gramophone and puts the area song back in the session", async (t) => {
   const f = actor(t);
   await clickGramophone(f);

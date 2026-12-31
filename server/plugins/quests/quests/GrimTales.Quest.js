@@ -1185,13 +1185,32 @@ module.exports = function registerGrimTalesQuest(api) {
    *  area track is the start-up's alone: at the kick the session is already silenced. */
   function silenceForGramophone(player, saveTrack) {
     if (saveTrack) gramophoneSavedTracks.set(player, player.getSession().getCurrentMusicTrack());
+    else {
+      // A track picked in the Music tab after wind-up fills the silenced session slot again;
+      // it is the player's choice, so resume that instead of the wind-up's area track.
+      const current = player.getSession().getCurrentMusicTrack();
+      if (Number.isInteger(current) && current >= 0) gramophoneSavedTracks.set(player, current);
+    }
     player.getPacketSender().sendSong(api.core.Music.SILENCE_TRACK, SONG_NO_FADES);
     player.getSession().setCurrentMusicTrack(-1);
   }
 
+  /** The track to resume after the gramophone: a post-wind-up Music-tab choice already
+   *  playing (session track >= 0) wins over the area track saved at wind-up. */
+  function gramophoneResumeTrack(player) {
+    const current = player.getSession()?.getCurrentMusicTrack?.();
+    if (Number.isInteger(current) && current >= 0) return current;
+    return gramophoneSavedTracks.get(player);
+  }
+
   /** The area's song again (t1198), as the piano's close restores it. */
   function restoreGramophoneMusic(player) {
-    const track = gramophoneSavedTracks.get(player);
+    const current = player.getSession().getCurrentMusicTrack();
+    if (Number.isInteger(current) && current >= 0) {
+      gramophoneSavedTracks.delete(player);
+      return;
+    }
+    const track = gramophoneResumeTrack(player);
     gramophoneSavedTracks.delete(player);
     if (!Number.isInteger(track) || track < 0) return;
     player.getSession().setCurrentMusicTrack(track);
@@ -1204,7 +1223,7 @@ module.exports = function registerGrimTalesQuest(api) {
     if (!player) return;
     const wasBusy = gramophoneBusy.has(player);
     gramophoneBusy.delete(player);
-    const track = gramophoneSavedTracks.get(player);
+    const track = gramophoneResumeTrack(player);
     gramophoneSavedTracks.delete(player);
     if (Number.isInteger(track) && track >= 0) player.getSession()?.setCurrentMusicTrack?.(track);
     if (wasBusy || Number.isInteger(track) || gramophoneState(player) !== 0) {
@@ -1220,6 +1239,7 @@ module.exports = function registerGrimTalesQuest(api) {
     gramophoneBusy.add(player);
     player.performAnimation(new Animation(GRAMOPHONE_WINDUP_ANIMATION, GRAMOPHONE_ANIMATION_DELAY));
     TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
       gramophoneBusy.delete(player);
       if (!gramophoneStill(player, 0)) return;
       const sender = player.getPacketSender();
@@ -1238,11 +1258,13 @@ module.exports = function registerGrimTalesQuest(api) {
     silenceForGramophone(player, false);
     sender.sendJingle(GRAMOPHONE_KICKED_JINGLE_ID, 33000);
     TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
       if (!gramophoneStill(player, 1)) { gramophoneBusy.delete(player); return; }
       sender.sendVarbit(GRAMOPHONE_VARBIT, 3);
       player.sendMessage(GRAMOPHONE_KICK_MESSAGE);
     }));
     TaskManager.submit(new CountdownTask(player, 5, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
       gramophoneBusy.delete(player);
       if (!gramophoneStill(player, 3)) return;
       sender.sendVarbit(GRAMOPHONE_VARBIT, 2);
@@ -1254,6 +1276,7 @@ module.exports = function registerGrimTalesQuest(api) {
     player.performAnimation(new Animation(GRAMOPHONE_OFF_ANIMATION, GRAMOPHONE_ANIMATION_DELAY));
     const sender = player.getPacketSender();
     TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
       if (!gramophoneStill(player, 2)) { gramophoneBusy.delete(player); return; }
       sender.sendVarbit(GRAMOPHONE_VARBIT, 0);
       player.sendMessage(GRAMOPHONE_OFF_MESSAGE);
@@ -1261,6 +1284,7 @@ module.exports = function registerGrimTalesQuest(api) {
       sender.sendJingle(GRAMOPHONE_OFF_JINGLE_ID, 1000);
     }));
     TaskManager.submit(new CountdownTask(player, 3, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
       gramophoneBusy.delete(player);
       if (!player.isRegistered() || player.getHitpoints() <= 0) return;
       restoreGramophoneMusic(player);
@@ -1849,6 +1873,12 @@ module.exports = function registerGrimTalesQuest(api) {
     shrinking.logout(player);
   }
 
+  /** Dying mid-sequence (e.g. in the kick's varbit-3 morph, which offers no op) clears the
+   *  sequence back to the static morph, so the gramophone is usable again without relogging. */
+  function handlePlayerDeath({ player }) {
+    resetGramophone(player);
+  }
+
   // ---------------------------------------------------------------------------
   // Registration (attach-only)
   // ---------------------------------------------------------------------------
@@ -1896,6 +1926,7 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onCustomEvent("destroy-item:destroyed", handleItemDestroyed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDeath(handlePlayerDeath);
   api.onInterfaceActionButton([...PIANO_BUTTON_NOTES.keys(), PIANO_DEMO_BUTTON, PIANO_OPEN_BUTTON, PIANO_SEARCH_BUTTON, PIANO_CLOSE_BUTTON], handlePianoButton);
   api.onCustomEvent("interface:closed", handlePianoClosed);
   api.persistAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);

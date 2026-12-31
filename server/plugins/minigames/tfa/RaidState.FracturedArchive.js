@@ -1229,6 +1229,10 @@ class Raid {
 
   /** A logout in a challenge counts as a death (estimate, as the Theatre of Blood); else it's safe. */
   onLogout(player) {
+    if (this.member(player).gaveUp) {
+      this.remove(player); // there is no way back into the raid they are leaving
+      return;
+    }
     // Before the save that follows, as in `remove`.
     this.room?.onPlayerGone?.(player);
     const member = this.member(player);

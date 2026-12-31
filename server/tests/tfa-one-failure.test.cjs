@@ -1,5 +1,6 @@
 // Run after `yarn build`: node --test tests/tfa-one-failure.test.cjs
-// The Alliance records: a raid counts as one failure at most, also for somebody who gives up as the party is being wiped.
+// The Alliance records: a raid counts as one failure at most, also for somebody who gives up as the party is being wiped, or who
+// logs out right after giving up.
 // Every plugin loaded, real logins, clicks on the Passageway and its questions, and World ticks.
 const cox = require("./helpers/cox-party.cjs");
 const assert = require("node:assert/strict");
@@ -78,6 +79,26 @@ test("giving up counts one failure, and none for the others", async (t) => {
   cox.ticks(8);
   assert.deepEqual([leader, other].map(counted), [{ failures: 0, wipes: 0 }, { failures: 1, wipes: 0 }]);
   assert.deepEqual([raid.players.length, Raid.raidOf(other.player) ?? null], [1, null]);
+});
+
+test("who gives up and logs out before the move out is out of the raid as well, with one failure", async (t) => {
+  for (const wait of [1, 2, 3]) { // the answer is taken on the first
+    const { raid, clients: [leader, other] } = await inside(t, 2);
+    await askToLeave(other, wayOut(raid, other));
+    await sayYes(other);
+    cox.ticks(wait);
+    assert.equal(counted(other).failures, 1);
+    await cox.logout(other);
+    const back = cox.comeBack(other);
+    assert.deepEqual([Raid.raidOf(back.player) === null, Parties.partyOf(back.player) === null, Shared.inLobby(back.player.getLocation())],
+      [true, true, true], `${wait} ticks after giving up`);
+    raid.room.start();
+    cox.ticks(2);
+    leader.player.setHitpoints(0);
+    cox.until(() => raid.over);
+    cox.ticks(6);
+    assert.deepEqual([leader, back].map(counted), [{ failures: 1, wipes: 1 }, { failures: 1, wipes: 0 }]);
+  }
 });
 
 test("giving up in the last moments of a raid that is wiped counts one failure, on whichever tick", async (t) => {

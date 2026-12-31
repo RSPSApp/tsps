@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { analysePlugin, declaringType, parseJavaTypes } from "../../scripts/lib/javaUsage";
 import { coverage, currentReport, readOurApi, type OurApi, type UsageData } from "../../scripts/runelite-api-coverage";
@@ -94,6 +95,21 @@ const real = readOurApi();
 assert.ok(real.events.has("GameTick") && real.services.has("ConfigManager"));
 assert.ok(real.types.get("Client")!.members.has("getVarbitValue"));
 assert.ok(real.types.get("Perspective")!.members.size > 0, "a static helper object's functions are its members");
+
+const made = mkdtempSync(join(tmpdir(), "runelite-api-"));
+try {
+    for (const dir of ["api/events", "client", "awt"]) mkdirSync(join(made, "runelite", dir), { recursive: true });
+    writeFileSync(join(made, "runelite/api/events/index.ts"), "const EVENT_CLASSES = { ItemSpawned };");
+    writeFileSync(join(made, "runelite/api/events/ItemEvents.ts"), `
+        abstract class ItemEvent<T> { getItem(): T { return this.item; } }
+        export class ItemSpawned extends ItemEvent<TileItem> {}`);
+    const { types } = readOurApi(made);
+    assert.ok(!types.has("ItemEvent"), "a base class that isn't exported is no type of ours");
+    const [parent] = types.get("ItemSpawned")!.extends;
+    assert.ok(types.get(parent)!.members.has("getItem"), "but its methods are inherited");
+} finally {
+    rmSync(made, { recursive: true });
+}
 
 // --- The committed report ------------------------------------------------------------------------
 const committed = readFileSync(join(__dirname, "..", "..", "docs", "runelite-api-coverage.md"), "utf8");

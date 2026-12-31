@@ -5,8 +5,8 @@
  * and his bow is charged, then he fires a purple arrow for 50+ that turns the prayers off, unless the player is behind
  * one of the four pillars. A player who stays there is brought back to him. The values marked "ours" have no source.
  *
- * His ordinary arrows also hit partly through Protect from Missiles (Wiki, Dragon Slayer II), handled by
- * `ordinaryArrowsThroughPrayer` below.
+ * His ordinary arrows also hit partly through Protect from Missiles (Wiki, Dragon Slayer II): his ranged
+ * method below lets the prayer through for half an accurate arrow.
  */
 const TIMING = Object.freeze({
   every: 42, // "approximately every twenty-five seconds", shout to shout
@@ -23,22 +23,26 @@ const SPOT = Object.freeze({ launch: 1475, travel: 1476 }); // ds2_robert_spec_l
 const FLIGHT = Object.freeze({ start: 41, endBase: 46, perTile: 5, startHeight: 40.75, endHeight: 36.5, angle: 15, progress: 11 });
 
 module.exports = function createRobertSpecial(api, { arena }) {
-  const { Animation, CombatFactory, CombatMethod, CombatType, Graphic, GraphicHeight, Location, NpcIdentifiers, PendingHit, PrayerHandler, Projectile, RegionManager } = api.core;
+  const { Animation, CombatFactory, CombatMethod, CombatType, Graphic, GraphicHeight, Location, NpcIdentifiers, PendingHit, PrayerHandler, Projectile, RangedCombatMethod, RegionManager } = api.core;
 
   const ROBERT_ID = NpcIdentifiers.ROBERT_THE_STRONG_2;
+  /** Of an ordinary arrow Protect from Missiles lets through. Ours: the Wiki says only "partially". */
+  const PRAYER_SHARE = 0.5;
 
   /**
-   * His ordinary arrows hit partly through Protect from Missiles (Wiki, Dragon Slayer II): the prayer
-   * does not negate an accurate arrow, though his accuracy and the player's defence still roll first.
-   * Ours: the Wiki gives no amount, and this is the reading the hit-roll hook gives other bosses whose
-   * attacks land through their protection prayer (Grotesque Guardians' Dusk, Scurrius' rats).
+   * His ordinary arrows, as the generic ranged method rolls them, except that the protection prayer
+   * lets half of an accurate arrow through instead of negating it (Wiki, Dragon Slayer II: he hits
+   * partly through Protect from Missiles; the Grotesque Guardians' Dusk likewise halves a protected
+   * ranged hit). The prayer is still read on the landing tick, as for every NPC arrow.
    */
-  function ordinaryArrowsThroughPrayer(roll) {
-    if (roll.attacker?.getId?.() !== ROBERT_ID || roll.combatType !== CombatType.RANGED) return;
-    if (!roll.target?.isPlayer?.()) return;
-    roll.bypassProtectionPrayer = true;
+  class RobertRangedMethod extends RangedCombatMethod {
+    hits(character, target) {
+      const hits = super.hits(character, target);
+      for (const hit of hits) hit.setProtectionShare(PRAYER_SHARE);
+      return hits;
+    }
   }
-  api.onCombatHitRoll?.(ordinaryArrowsThroughPrayer);
+  api.registerNpcCombatMethodProvider?.([ROBERT_ID], RobertRangedMethod, { singleton: false });
 
   /** Gives the arrow its style, and turns the prayers off as it lands. */
   const strongArrow = new (class StrongArrow extends CombatMethod {
@@ -153,5 +157,5 @@ module.exports = function createRobertSpecial(api, { arena }) {
     }
   }
 
-  return { process, TIMING, DAMAGE, SEQ, SPOT, SHOUT, PULL, ordinaryArrowsThroughPrayer, ROBERT_ID };
+  return { process, TIMING, DAMAGE, SEQ, SPOT, SHOUT, PULL, createRangedMethod: () => RobertRangedMethod, PRAYER_SHARE, ROBERT_ID };
 };

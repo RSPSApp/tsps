@@ -34,8 +34,9 @@ Barrier ends the special and starts the count again.
 - The special's sounds.
 
 His ordinary arrows hit partly through Protect from Missiles (Wiki, Dragon Slayer II: "he is able to hit
-partially through Protection from Missiles prayer"): an accurate ordinary arrow is not negated by the prayer,
-though his accuracy and the player's defence still roll first. The Wiki gives no amount; **ours** is that the
-prayer is ignored for his ranged hits, the reading the hit-roll hook gives the other bosses whose attacks land
-through their protection prayer. It is his ordinary arrows only: the special above already bypasses prayer,
-and melee (he has none in the dream) is untouched.
+partially through Protection from Missiles prayer"; Robert the Strong: his damage "is only partially reduced
+by Protect from Missiles"): his own ranged method lets the prayer through for half of an accurate arrow
+(`setProtectionShare(0.5)`, read on the landing tick as for every NPC arrow, so a last-tick flick still
+counts). The Wiki gives no amount; **ours** is a half, as the Grotesque Guardians' Dusk likewise halves a
+protected ranged hit. It is his ordinary arrows only: the special above already bypasses prayer, and he has
+no melee in the dream.

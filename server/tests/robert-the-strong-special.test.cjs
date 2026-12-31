@@ -170,18 +170,28 @@ test("a player who comes back out after the arrow is not pulled", async (t) => {
 
 test("his ordinary arrows hit partly through Protect from Missiles (Wiki, Dragon Slayer II)", async (t) => {
   const g = await fight(t);
+  // The method the server selects for him is his own, and its hits carry the partial share (ours: a half).
+  const method = core.CombatFactory.getMethod(g.robert);
+  const [rolled] = method.hits(g.robert, g.player);
+  assert.equal(rolled.getProtectionShare(), 0.5, "an accurate ordinary arrow is halved by the prayer, not negated or ignored");
   pray(g);
-  let damage = 0, last = g.player.getHitpoints();
-  // Before his first shout only ordinary arrows can land; the special has not fired yet.
-  for (let i = 0; i < 40 && !g.said.some(({ text }) => text === SHOUT); i++) {
+  let landed = 0, hardest = 0, last = g.player.getHitpoints();
+  // Before his first shout only ordinary arrows can land; the special has not fired yet. Heal after each
+  // landed arrow so several can be gathered without dying.
+  for (let i = 0; i < 60 && !g.said.some(({ text }) => text === SHOUT); i++) {
     g.tick();
     const hp = g.player.getHitpoints();
-    if (hp < last) damage += last - hp;
-    last = hp;
-    if (damage > 0) break; // one landed arrow is the fact under test; no need to risk a death
+    if (hp < last) {
+      landed++;
+      hardest = Math.max(hardest, last - hp);
+      g.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+      last = 99;
+    } else last = hp;
   }
   assert.equal(g.arrows().length, 0, "no special arrow before the shout");
-  assert.ok(damage > 0, `an ordinary arrow landed through Protect from Missiles (${damage} damage)`);
+  assert.ok(landed > 0, "an ordinary arrow landed through Protect from Missiles");
+  assert.ok(hardest > 0 && hardest <= 17, `prayed hits are halved (hardest ${hardest} of his 34 max)`);
+  assert.ok(hardest < 34, "below the unprayed maximum");
   assert.equal(praying(g), true, "the prayer itself stays up: only the special turns it off");
 });
 

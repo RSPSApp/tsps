@@ -120,3 +120,26 @@ for (const type of ["dialogue_continue", "widget_action"]) for (const native of 
     assert.ok(p.getLocation().equals(new core.Location(3082, 3476, 0)));
   });
 }
+
+test("a stopped ForceMovementTask expires a queued portal exit but allows a fresh retry", async t => {
+  const p = W.player(t, [2206, 2858]), out = p.getPacketSender();
+  const from = p.getLocation().clone();
+  await leave(p, 1);
+  assert.ok(W.until(() => out.isChatboxInterface(219), 10));
+  await answer(p);
+  const movement = new core.ForceMovement(from.clone(), new core.Location(1, 0, 0), 0, 30, 0, -1);
+  const task = new core.ForceMovementTask(p, 4, movement);
+  core.TaskManager.submit(task);
+  assert.equal(p.getForceMovement(), movement);
+  task.stop();
+  assert.equal(p.getForceMovement(), null);
+  W.tick();
+  assert.ok(p.getLocation().equals(from));
+  assert.equal(out.isChatboxInterface(219), false);
+
+  await leave(p, 1);
+  assert.ok(W.until(() => out.isChatboxInterface(219), 10));
+  await answer(p);
+  W.tick();
+  assert.ok(p.getLocation().equals(new core.Location(3082, 3476, 0)));
+});

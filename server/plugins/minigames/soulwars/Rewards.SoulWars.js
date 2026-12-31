@@ -75,6 +75,7 @@ function close({ player }) {
   const shop = shops.get(player);
   if (!shop) return;
   shops.delete(player);
+  shop.task.stop();
   choices.delete(player);
   if (shop.action && player.getEnteredAmountAction?.() === shop.action) player.setEnteredAmountAction(null);
   if (shop.mount) player.getPacketSender().closeSubInterfaceMount(shop.mount);
@@ -112,7 +113,9 @@ function open(player) {
   sender.sendInterfaceFlagsRange(uid("confirm_imbue"), 0, enumOf("imbueCost").size - 1, OP1);
   sender.sendInterfaceFlagsRange(uid("confirm_other"), 0, 12, OP1);
   sender.sendInterfaceFlagsRange(uid("other_rewards"), 0, 64, OP1 | OP5);
-  shops.set(player, { ...Sessions.snapshot(player), mount: sender.getSubInterfaceAt?.(mainModal()) });
+  const shop = { ...Sessions.snapshot(player), mount: sender.getSubInterfaceAt?.(mainModal()) };
+  shops.set(player, shop);
+  shop.task = Common.every(() => checkShop(shop));
   choices.set(player, { xpTokens: 0, quantity: 1 });
   sender.sendConfig(rewards().xpAmountVarp, 0);
   sender.sendConfig(rewards().quantityVarp, 1);
@@ -370,7 +373,6 @@ function attachRewards(api) {
   api.onCustomEvent("openable-items:rolled", spoilsRolled);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
   api.onCanShop(canShop);
-  api.onPlayerProcess?.(checkShop);
   api.onPlayerLogout(close);
   api.onPlayerDeath(close);
   api.onServerShutdown?.(shutdown);

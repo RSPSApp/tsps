@@ -18,6 +18,7 @@ function snapshot(player) {
   const sender = player.getPacketSender();
   return {
     player, serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
+    force: player.getForceMovementGeneration?.() ?? 0,
     block: player.getMovementQueue?.().getBlockMovementGeneration?.(), busy: sender.getBusyWrites?.(),
     opens: sender.getInterruptibleInterfaceOpens?.(), main: player.getInterfaceOpens?.(),
   };
@@ -27,6 +28,7 @@ function present(session) {
   const { player } = session;
   return available(player) && session.serial === player.getTeleportSerial?.()
     && session.starts === player.getTeleportStarts?.()
+    && session.force === (player.getForceMovementGeneration?.() ?? 0)
     && session.block === player.getMovementQueue?.().getBlockMovementGeneration?.();
 }
 
@@ -42,12 +44,14 @@ function track(owner, player) {
   owner.mount = player.getPacketSender().getSubInterfaceAt?.(CHATBOX);
   if (owner.mount) dialogueMounts.add(owner.mount);
   questions.set(player, owner);
+  owner.task = Common.every(() => check(owner));
 }
 
 function retire({ player }) {
   const owner = questions.get(player);
   if (!owner) return;
   questions.delete(player);
+  owner.task.stop();
   const sender = player.getPacketSender(), manager = player.getDialogueManager();
   if (owner.prompt && sender.getChatboxOwner?.() === owner) Common.core.MultiChatboxPrompt.forget(player);
   sender.closeChatboxFor?.(owner, owner.mount);
@@ -69,6 +73,7 @@ function check({ player }) {
 function take(player, owner) {
   if (questions.get(player) !== owner || !check({ player })) return false;
   questions.delete(player);
+  owner.task.stop();
   return true;
 }
 
@@ -92,7 +97,6 @@ function shutdown() {
 
 function attach(api) {
   api.onCustomEvent("player:input", onInput);
-  api.onPlayerProcess?.(check);
   api.onPlayerLogout(retire);
   api.onPlayerDeath(retire);
   api.onServerShutdown?.(shutdown);

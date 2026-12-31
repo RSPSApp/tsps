@@ -16,6 +16,7 @@
  * offer down, the poison refusal and the guide. Leaving early (Leave-tutorial, the portal,
  * logging out) starts the demonstration over; only finishing it lets a player wait for a game.
  */
+const { sceneLayers, holds, OVERLAY_ATMOSPHERE_UID } = require("../../world/AtmosphereOverlay");
 const Sessions = require("./Sessions.SoulWars");
 const Common = require("./Common.SoulWars");
 
@@ -146,6 +147,11 @@ function areaClass() {
       return attackRule(attacker, target);
     }
 
+    process(mobile) {
+      super.process(mobile);
+      if (mobile.isPlayer?.() && !Sessions.available(mobile)) interruptTutorial({ player: mobile });
+    }
+
     /** Logging out mid-demonstration saves the player in the lobby, to start over. */
     postLeave(mobile, logout) {
       const player = mobile.isPlayer?.() ? mobile.getAsPlayer?.() ?? mobile : null;
@@ -202,36 +208,27 @@ function sender(player) {
   return player.getPacketSender();
 }
 
-const fades = new WeakMap();
 const arrivals = new Map();
 const returns = new Map();
 const hudMounts = new WeakMap();
 const instructions = new WeakMap();
 
-function overlay(player) {
-  return sender(player).getSubInterfaceAt?.(Common.component("toplevel_osrs_stretch:overlay_atmosphere"));
-}
-
-function fade(player, out, effect = {}) {
-  const mount = overlay(player);
-  if (mount && mount !== fades.get(player)?.mount) return null;
-  sender(player).sendSubInterface(Common.component("toplevel_osrs_stretch:overlay_atmosphere"), FADE.overlay, 1, {
+function openFade(player, out) {
+  const packets = sender(player);
+  packets.sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE.overlay, 1, {
     postScripts: [{ scriptId: FADE.script, args: out ? FADE.out : FADE.in }],
   });
-  effect.mount = overlay(player);
-  fades.set(player, effect);
-  return effect;
+  return packets.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID);
 }
 
-function fadeIn(player, effect) {
-  if (!effect || fades.get(player) !== effect || overlay(player) !== effect.mount) return;
-  fade(player, false, effect);
+function fadeOut(player) {
+  const screen = stateOf(player)?.screen ?? sceneLayers(player);
+  screen.darken(() => openFade(player, true));
+  return screen;
 }
 
-function closeFade(player, effect = fades.get(player)) {
-  if (!effect || fades.get(player) !== effect) return;
-  if (effect.mount && overlay(player) === effect.mount) sender(player).closeSubInterfaceMount(effect.mount);
-  fades.delete(player);
+function fadeIn(player, screen) {
+  screen.lift(() => openFade(player, false), false);
 }
 
 function openHud(player) {
@@ -410,7 +407,7 @@ function teleportIn(player) {
   function advance(tick) {
     if (arrivals.get(player) !== trip) return;
     if (!Sessions.present(trip)) return abortArrival({ player });
-    if (tick === 2) trip.effect = fade(player, true);
+    if (tick === 2) trip.effect = fadeOut(player);
     if (tick < 5) return Common.later(1, () => advance(tick + 1));
     arrivals.delete(player);
     enter(player, trip.effect);
@@ -427,7 +424,7 @@ function abortArrival({ player }) {
   const trip = arrivals.get(player);
   if (!trip) return;
   arrivals.delete(player);
-  closeFade(player);
+  trip.effect?.close();
   if (trip.block === player.getMovementQueue?.().getBlockMovementGeneration?.() && !player.isTeleportingReturn?.()
       && !player.isDyingReturn?.() && !player.getForceMovement?.()) endPose(player);
   release(player, trip.block);
@@ -439,10 +436,6 @@ function interruptTutorial({ player }) {
   if (!player.isDyingReturn?.() && !player.isTeleportingReturn?.() && !player.getForceMovement?.()) {
     player.moveTo(Common.toLocation(tut().lobbyExit));
   }
-}
-
-function checkConnection(event) {
-  if (states.has(event.player) && !Sessions.available(event.player)) interruptTutorial(event);
 }
 
 function shutdown() {
@@ -479,15 +472,14 @@ function admissionChanged(player) {
   if (!restricted(player)) return false;
   endPose(player);
   player.getMovementQueue?.().setBlockMovement?.(false);
-  closeFade(player);
   player.sendMessage(Common.message("restricted"));
   return true;
 }
 
-function enter(player, effect) {
-  if (admissionChanged(player)) return;
+function enter(player, effect = sceneLayers(player)) {
+  if (admissionChanged(player)) return effect.close();
   const area = instance();
-  states.set(player, { area, imp: null, cutscene: true, block: player.getMovementQueue?.().getBlockMovementGeneration?.() });
+  states.set(player, { area, screen: effect, imp: null, cutscene: true, block: player.getMovementQueue?.().getBlockMovementGeneration?.() });
   setStep(player, 0);
   for (const [name, value] of ARRIVAL_VARBITS) Common.varbit(player, name, value);
   area.enter(player);
@@ -509,7 +501,7 @@ function introCutscene(player, effect) {
   });
   later(player, 3, () => fadeIn(player, effect));
   later(player, 4, () => {
-    closeFade(player, effect);
+    effect.close();
     openHud(player);
   });
   later(player, 7, () => player.forceChat("Huh?"));
@@ -544,7 +536,7 @@ function introCutscene(player, effect) {
 /** Recorded after a talk: the HUD and the chat close, the fade, and the Nomad gone on ahead. */
 function moveOn(player, step, hint) {
   closeHud(player);
-  const effect = fade(player, true);
+  const effect = fadeOut(player);
   later(player, 2, () => sound(player, tut().sounds.teleOtherLand));
   later(player, 3, () => {
     setStep(player, step);
@@ -552,7 +544,7 @@ function moveOn(player, step, hint) {
   });
   later(player, 4, () => fadeIn(player, effect));
   later(player, 5, () => {
-    closeFade(player, effect);
+    effect.close();
     openHud(player);
     instruct(player, step);
   });
@@ -728,7 +720,7 @@ function angryTalk(player, npc) {
       graphic(player, tut().spotanims.teleport, 0, 92);
       sound(player, tut().sounds.teleOtherLand);
       closeHud(player);
-      const effect = fade(player, true);
+      const effect = fadeOut(player);
       state.cutscene = true;
       later(player, 3, () => {
         setStep(player, 13);
@@ -738,7 +730,7 @@ function angryTalk(player, npc) {
       });
       later(player, 6, () => fadeIn(player, effect));
       later(player, 7, () => {
-        closeFade(player, effect);
+        effect.close();
         openHud(player);
       });
       later(player, 10, () => {
@@ -782,7 +774,7 @@ function redBaseTalk(player, npc) {
       let effect;
       later(player, 6, () => {
         closeHud(player);
-        effect = fade(player, true);
+        effect = fadeOut(player);
       });
       later(player, 9, () => {
         setStep(player, 14);
@@ -792,7 +784,7 @@ function redBaseTalk(player, npc) {
       });
       later(player, 10, () => fadeIn(player, effect));
       later(player, 11, () => {
-        closeFade(player, effect);
+        effect.close();
         openHud(player);
         instruct(player, 14);
         hintNomad(player, 14);
@@ -847,7 +839,7 @@ function cleanUp(player) {
   if (player.getEquipment().getItems?.()[tut().iconSlot]?.getId?.() === tut().items.icon) wear(player, tut().iconSlot, -1);
   sender(player).clearHintArrow();
   closeHud(player);
-  closeFade(player);
+  state.screen.close();
   closeInstructions(player);
   sender(player).sendMultiIcon(0);
   sender(player).sendCameraReset();
@@ -871,22 +863,19 @@ function leave(player) {
   const done = finished(player) && stepOf(player) >= 16;
   closeHud(player);
   closeInstructions(player);
-  const effect = fade(player, true);
+  const effect = fadeOut(player);
   stateOf(player).cutscene = true;
   later(player, 3, () => {
-    const owned = effect && fades.get(player) === effect && overlay(player) === effect.mount;
+    const owned = holds(player, effect.black());
     cleanUp(player);
     player.moveTo(Common.toLocation(tut().lobbyExit));
     const trip = Sessions.snapshot(player);
-    // Cleanup closes the outgoing fade. Only reclaim its still-empty slot.
-    if (owned && !overlay(player)) {
-      trip.effect = { mount: overlay(player) };
-      fades.set(player, trip.effect);
-    }
+    // Cleanup closed our black layer. The return may only use an empty slot.
+    if (owned) trip.effect = sceneLayers(player);
     returns.set(player, trip);
     Common.later(2, () => {
       if (returns.get(player) === trip && Sessions.present(trip)) {
-        fadeIn(player, trip.effect);
+        trip.effect?.show(() => openFade(player, false));
       }
     });
     Common.later(4, () => {
@@ -901,7 +890,7 @@ function leave(player) {
 
 function endReturn({ player }) {
   const trip = returns.get(player);
-  if (returns.delete(player) && trip.effect) closeFade(player, trip.effect);
+  if (returns.delete(player)) trip.effect?.close();
 }
 
 function guideTalk(player) {
@@ -1026,7 +1015,6 @@ function loggedIn({ player }) {
 
 function attachTutorial(api) {
   Sessions.attach(api);
-  api.onPlayerProcess?.(checkConnection);
   api.onPlayerDeath(interruptTutorial);
   api.onPlayerLogout(endReturn);
   api.onPlayerDeath(endReturn);

@@ -7,7 +7,7 @@ const ENTRANA = [2809, 3354, 0], TAVERLEY = [2941, 3420], LOG = 1511, MAP = 469;
 
 before(async () => {
   h.key = "enlightened_journey";
-  await h.setup([ENTRANA, TAVERLEY, [3222, 3218], [3212, 3424]], { definitions: true });
+  await h.setup([ENTRANA, TAVERLEY, [3296, 3481], [2459, 3110], [3222, 3218], [3212, 3424]], { definitions: true });
 });
 after(h.teardown);
 
@@ -1006,3 +1006,77 @@ for (const tick of [0, 1, 2, 3, 4, 5]) {
     if (exit !== "logout") assert.ok(Travel.openMap(p, Common.stationAt(p.getLocation())));
   });
 }
+
+const BUSY = 12393, MINIMAP = 6719, FADE_TEXT = 174 << 16 | 4;
+for (const [from, destination, marker, button, animation, fare, landing] of [
+  [[2939, 3424], "Castle Wars", 21, 13, 5126, 1515, [2459, 3110]],
+  [[3298, 3482], "Taverley", 20, 17, 5122, LOG, TAVERLEY],
+]) test("Recorded repeat trip to " + destination, async t => {
+  const { encodeVarbit, encodeWidgetSetModel, encodeWidgetSetAnimation, encodePlaySong,
+    encodePlayJingle, SONG_NO_FADES, encodeWidgetSetText } = require("../dist/net/protocol/ClientProtocol");
+  const f = passenger(t), p = f.player, out = sender(f);
+  p.moveTo(new h.core.Location(...from, 0));
+  p.setAttribute(Common.ROUTES_ATTRIBUTE, 63);
+  Common.sendRoutes(p);
+  h.PM.emitCustomEvent("player:bootstrap-complete", { player: p });
+  p.getInventory().delete(LOG, 2);
+  p.getInventory().adds(fare, 1);
+  h.ticks(f, 2);
+  const frames = t.mock.method(p.getSession(), "sendClientPacket");
+  const packets = () => frames.mock.calls.map(call => call.arguments[0]);
+  const index = expected => packets().findIndex(packet => packet.equals(expected));
+  if (marker === 21) {
+    f.npc = h.spawn(f, 4723, [2939, 3423, 0]);
+    f.npc.getMovementQueue().setBlockMovement(true);
+    await h.converse(f, () => h.talk(f, f.npc));
+    assert.equal(out.getVarbit(BUSY), 1);
+    await h.choose(f, "Yes.");
+    h.tick(f);
+  } else {
+    assert.equal(h.core.ObjectDefinition.forPlayer(19143, p).getName(), "Basket");
+    await h.clickObject(f, 19143, [3296, 3481], 1);
+  }
+  assert.equal(p.getInterfaceId(), MAP);
+  h.tick(f);
+  assert.ok(index(encodeWidgetSetModel(MAP << 16 | marker, 19485)) >= 0);
+  assert.equal(out.getVarbit(BUSY), 1);
+  await send(f, widget(MAP, button, { slot: -1, opId: 1 }));
+  assert.equal(p.getInventory().getAmount(fare), 0);
+  const silence = index(encodePlaySong(147, SONG_NO_FADES));
+  assert.ok(silence >= 0);
+  assert.equal(index(encodePlayJingle(118, 12230)), silence + 1);
+  assert.ok(index(encodeWidgetSetText(FADE_TEXT, "")) > silence);
+  assert.ok(index(encodeWidgetSetAnimation(MAP << 16 | 12, animation)) > silence);
+  for (const child of [24, 21, 19, 20, 23, 22]) assert.ok(index(encodeWidgetSetModel(MAP << 16 | child, 16238)) > silence);
+  const overlay = out.getSubInterfaceAt(FADE);
+  assert.equal(overlay.groupId, 174);
+  h.ticks(f, 4);
+  assert.deepEqual(at(f), landing);
+  assert.ok(f.messages.some(m => m.text === "You board the balloon and fly to " + destination + "."));
+  h.tick(f);
+  assert.notEqual(out.getSubInterfaceAt(FADE), overlay);
+  assert.equal(out.getSubInterfaceAt(FADE).groupId, 174);
+  assert.equal(out.getVarbit(BUSY), 1);
+  h.tick(f);
+  clear(f);
+  const busy = [0, 1].map(value => encodeVarbit(BUSY, value));
+  assert.deepEqual(packets().map(p => busy.findIndex(b => p.equals(b))).filter(i => i >= 0), [1, 0]);
+});
+
+test("Repeat trip preserves successor busy, minimap, music and fade message", async () => {
+  for (let tick = 0; tick < 6; tick++) await each(async t => {
+    const f = await airborne(t, tick), out = sender(f);
+    assert.equal(out.getVarbit(BUSY), 1);
+    const next = out.mountSubInterface(FADE, 174, 1);
+    out.sendString("Next scene", FADE_TEXT);
+    out.sendVarbit(BUSY, 1);
+    out.sendVarbit(MINIMAP, 2);
+    f.player.setAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, true);
+    const writes = [out.getBusyWrites(), out.getMinimapStateWrites()];
+    h.ticks(f, 9);
+    assert.deepEqual([out.getBusyWrites(), out.getMinimapStateWrites()], writes);
+    assert.equal(out.getSubInterfaceAt(FADE), next);
+    assert.equal(f.calls.findLast(c => c.name === "sendString" && c.args[1] === FADE_TEXT).args[0], "Next scene");
+    assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), true);
+  });
+});

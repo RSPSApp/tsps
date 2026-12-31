@@ -99,6 +99,43 @@ const openMaps = new Map();
 const flights = new Map();
 /** Arrival payloads created only by a passenger flight that completed its landing. */
 const passengerArrivals = new WeakSet();
+const BUSY = 12393;
+const FADE_MESSAGE = (174 << 16) | 4;
+const passengers = new Map();
+
+// Stan t758 and the Varrock basket t7261: busy starts one tick after opening,
+// spans the map swap and ends with the overlay. Never reclaim a later write.
+function trackBusy(player, immediate = false) {
+  const sender = player.getPacketSender();
+  if (!sender.getBusyWrites) return;
+  const existing = passengers.get(player);
+  if (existing) {
+    if (immediate) existing.begin();
+    return;
+  }
+  const before = sender.getBusyWrites();
+  let write;
+  function begin() {
+    if (write !== undefined || sender.getBusyWrites() !== before || sender.getVarbit(BUSY)) return;
+    sender.sendVarbit(BUSY, 1);
+    write = sender.getBusyWrites();
+  }
+  function close() {
+    passengers.delete(player);
+    if (write !== undefined && sender.getBusyWrites() === write) sender.sendVarbit(BUSY, 0);
+  }
+  function watch() {
+    if (passengers.get(player) !== state) return;
+    if (!questions.get(player)?.transcript && !pendingMaps.has(player) && !openMaps.has(player)
+        && !flights.has(player) && !landings.has(player)) return close();
+    begin();
+    Common.later(1, watch);
+  }
+  const state = { begin, close };
+  passengers.set(player, state);
+  if (immediate) begin();
+  Common.later(1, watch);
+}
 
 function flying(player) {
   return flights.has(player) || Controls.inFlight(player);
@@ -178,6 +215,7 @@ function openMap(player, from, npcId = null) {
   sender.sendInterfaceRawModel(Common.ids.markers[Common.data.stations.indexOf(from)], Common.data.flight.balloonModel);
   const pending = { from, npcId, at: tileOf(player), window: mapWindow(player) };
   openMaps.set(player, pending);
+  trackBusy(player);
   Common.later(1, () => watchMap(player, pending));
   return true;
 }
@@ -201,7 +239,10 @@ function talk({ player, npc, npcId }) {
   const request = { player, npc, npcId: npcId ?? npc.getId(), handled: false, beforeSelect };
   Common.api.emitCustomEvent("npc-dialogue:start", request);
   const owner = player.getPacketSender().getChatboxOwner();
-  if (request.handled && owner) pin(player, owner, null, true);
+  if (request.handled && owner) {
+    pin(player, owner, null, true);
+    trackBusy(player);
+  }
   return request.handled;
 }
 
@@ -241,6 +282,7 @@ function chooseDestination(event) {
   cancelMap(event);
   if (!current || !Common.questComplete(event.player) || !Common.opened(event.player, pending.from)) return;
   travel(event.player, pending.from, to, pending.npcId, pending.at);
+  if (!flights.has(event.player)) passengers.get(event.player)?.close();
 }
 
 /** The checks for a trip, then the flight (opening the route first from Entrana). `at`: the tile the map was opened on. */
@@ -334,7 +376,6 @@ function showJourney(player, from, to) {
   sender.sendInterfaceRawModel(ids.balloon, flight.balloonModel);
   const journey = from ? ids.journeys.get(`${from.key}>${to.key}`) : undefined;
   if (journey !== undefined) sender.sendInterfaceAnimation(ids.balloon, journey);
-  sender.sendSong(flight.song);
 }
 
 /**
@@ -361,8 +402,12 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
   movement.setBlockMovement(true);
   const hold = movement.getBlockMovementGeneration?.();
   movement.reset();
-  sender.sendJingle(timing.jingle, timing.jingleLength);
+  trackBusy(player, true);
   Storage.tellPaid(player, to, source);
+  // Area mode sends zero-fade silence first. Other modes keep their own playlist.
+  sender.sendJingle(timing.jingle, timing.jingleLength, { silenceFirst: true });
+  player.getSession?.()?.holdAreaMusicForWindow?.();
+  sender.sendString?.("", FADE_MESSAGE);
   let overlay = Common.fade(player, timing.fadeStart);
   showJourney(player, originStation, to);
   const window = mapWindow(player, true);
@@ -379,6 +424,7 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
   function clear() {
     landings.delete(player);
     window.close();
+    passengers.get(player)?.close();
     if (overlay) sender.closeSubInterfaceMount(overlay);
   }
 
@@ -420,6 +466,7 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
       if (landings.get(player) !== clear) return;
       if (!landed() || !window.visible() || fadeAt() !== overlay || movement.isMovementBlocked?.()) return clear();
       window.close();
+      sender.sendString?.("", FADE_MESSAGE);
       overlay = Common.fade(player, timing.fadeEnd);
       Common.later(timing.overlayCloseAt - timing.closeAt, () => {
         if (landings.get(player) === clear) clear();
@@ -442,6 +489,7 @@ function logout({ player }) {
   cancelMap({ player });
   flights.get(player)?.land(true, true);
   landings.get(player)?.();
+  passengers.get(player)?.close();
 }
 
 /** A server stop saves everyone without a logout: the flights land, and the map and the fade go. */
@@ -450,6 +498,7 @@ function landEveryone() {
   for (const player of openMaps.keys()) cancelMap({ player });
   for (const flight of [...flights.values()]) flight.land(true);
   for (const clear of [...landings.values()]) clear();
+  for (const state of passengers.values()) state.close();
 }
 
 function login({ player }) {

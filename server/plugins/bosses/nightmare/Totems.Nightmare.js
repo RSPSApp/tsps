@@ -91,7 +91,11 @@ function charged(fight, totem) {
     fight.totemsCharged();
     return;
   }
-  if (fight.phosani) for (const player of fight.players()) player.sendMessage(messages.totemFull.replace("[corner]", totem.spec.name));
+  if (!fight.phosani) return;
+  for (const player of fight.players()) {
+    player.sendMessage(messages.totemFull.replace("[corner]", totem.spec.name));
+    Common.sounds(player, Common.data.totems.chargedSounds);
+  }
 }
 
 /** A parasite drains the least charged totem that has any charge. */

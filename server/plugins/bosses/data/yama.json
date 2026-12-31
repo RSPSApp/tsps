@@ -1283,6 +1283,7 @@
       ]
     ],
     "farValue": 2,
+    "fadeSound": 5062,
     "messages": {
       "absorb": {
         "fire": "<col=ff8e32>You absorb a Glyph of Fire.",

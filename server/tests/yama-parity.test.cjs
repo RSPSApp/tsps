@@ -53,6 +53,7 @@ function fakeFight(position) {
       getLocation() { return this.at; },
       sendMessage: (text) => messages.push(text),
       performAnimation(animation) { this.animations.push(animation.id); },
+      getPacketSender: () => ({ sendSound() {} }),
       animations: [],
     },
     messages,

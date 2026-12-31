@@ -399,6 +399,7 @@
     "fireTicks": 0,
     "projectile": { "id": 1768, "start": 30, "end": 92, "angle": 2, "progress": 64, "startHeight": 137, "endHeight": 76 },
     "impact": { "id": 1769, "height": 42, "delay": 90 },
+    "chargedSounds": [[4254, 0]],
     "sounds": [[4254, 0], [4032, 30], [4031, 90]],
     "hitTicks": 3,
     "leaveTicks": 4,

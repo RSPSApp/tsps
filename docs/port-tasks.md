@@ -55,7 +55,8 @@ Code: `server/plugins/skills/sailing/PortTasks.Sailing.js` and its units in `por
    The last completes the task: Sailing XP, a port coin bag (4 in 5) or the destination's reward bag (1 in 5),
    sized by the task's base XP (tiny below 400, small 1,000, medium 2,500, large 6,000, else
    huge), shark paint 1 in 36 with "@mes_hl_pur@You've received some paint!" (after its
-   collection log line, before the counters: rsprox 242/912183 t1742), `port_tasks_completed` (varp 5207) and
+   collection log line, before the counters: rsprox 242/912183 t1742) and sound 6765 with delay 30, ahead of the
+   task's own 10791 (8 of 8 on normal worlds: 235/3467 and rsprox.com 03862d04807c4a489bed412d7e80b6a3 t1742), `port_tasks_completed` (varp 5207) and
    `port_tasks_completed_today` count up, the slot clears, "You have finished the <task> port
    task and been given 1 x Tiny port coin bag as payment." (a task that pays nothing stops at
    "port task.", rsprox 235/03455 t1113) and "You deliver the crate of <cargo> and complete your courier task!". With a full

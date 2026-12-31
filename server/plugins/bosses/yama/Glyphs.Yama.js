@@ -92,6 +92,7 @@ function process(fight) {
       fight.immunity[element] = 0;
       (fight.faded ??= {})[element] = fight.tick;
       player.sendMessage(Common.data.glyphs.messages.fade[element]);
+      player.getPacketSender().sendSound(Common.data.glyphs.fadeSound, 100, 0);
     }
   }
 }

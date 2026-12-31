@@ -25,7 +25,7 @@ const Tethers = require("./Tethers.Tempoross");
 const Attacks = require("./Attacks.Tempoross");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
-const { DATA, NPC, VARBIT, SCRIPT, INTERFACE, JINGLE, MUSIC, ANIM } = Shared;
+const { DATA, NPC, VARBIT, SCRIPT, INTERFACE, JINGLE, MUSIC, ANIM, SOUND } = Shared;
 const F = DATA.fight;
 
 const HUD_DELAY = 3;
@@ -198,6 +198,7 @@ class Fight {
     this.setBoss(NPC.BOSS_SUBMERGED);
     Shared.animate(this.boss, ANIM.BOSS_READY_TO_WHIRL);
     this.cove.message(`<col=${Shared.CYAN}>Tempoross is vulnerable!</col>`);
+    this.cove.sound(SOUND.VULNERABLE);
     this.hostsSay("Tempoross has submerged, fish from the whirlpools!");
     this.attacks.onSubmerge();
     this.spots.onSubmerge();

@@ -1,0 +1,109 @@
+{
+  "item": "Minigames/Blast Furnace",
+  "note": "2026-12-30: Funded dwarf-operated iron and steel loads show production and Smithing XP one tick after landing. For a gloved smith already waiting to Take, the server infers cooling on production for stacks and one tick later for a lone bar. The last receipt keeps the dispenser cooled until dismissal unless a new pour starts. Packet tests cover stale furnace replies over replacement dialogue, movement holds and logout. All four task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "core-smelting-loop-and-mechanics",
+        "rsprox": [
+          {
+            "id": "rsprox.com:aaf0f478a9954e2ea02b5c8ce10c21a0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t167 iron lands, t168 steel and iron counts rise with Smithing XP, cooled dispenser and Take menu."
+            ]
+          },
+          {
+            "id": "rsprox.com:a18434ddad2b4e5394e5bf4303464e57",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t177 iron lands, t178 steel and Smithing XP, t180 hot, t182 Take cools and opens the menu."
+            ]
+          },
+          {
+            "id": "rsprox.com:4b72f2d7a9a941dfa076718969478247",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 386",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t65 landing, t66 iron and steel with Smithing XP and cooled menu."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Preference lifetime across logins, travel for other confirmed metals, smelting timing, mixed load sounds, manual machinery, failures and recovery need further comparison."
+        ],
+        "uncovered": [
+          "Preference lifetime, other confirmed travel and smelting recipes, mixed sounds, manual operation, failure and recovery remain partial."
+        ],
+        "notes": "The one-tick production delay is observed for automated iron and steel. Applying it to other automated recipes is inferred."
+      },
+      {
+        "id": "bars-xp-and-points",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e5f91789ff874b0d9e54d05941f559c6",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 495",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t169 landing, t170 bars, Smithing XP, 936 from 1 to 3 and menu. Busy rises t171, iron receipt t172, 936 goes 3 to 2 to 3 and busy clears as Take reopens t175."
+            ]
+          },
+          {
+            "id": "rsprox.com:4b72f2d7a9a941dfa076718969478247",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 386",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t69 receipt for 26 iron replaced by the single steel receipt t72."
+            ]
+          },
+          {
+            "id": "rsprox.com:5945a72c34dc45bfabd57e19aabd124a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 466",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3220 one steel and receipt, t3221 busy, t3224 Continue clears busy and 936 with the receipt."
+            ]
+          },
+          {
+            "id": "rsprox.com:779bb0871f9d4f009bdf3ef55b998d92",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2078 Take, t2080 landing, t2081 one iron and Smithing XP, t2082 cooling and receipt, t2083 busy, t2087 936 goes 3 to 2 to 0 and busy clears on Continue."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Live can retain the cooled dispenser until the receipt closes. The server clears the empty dispenser immediately. Other metals and full-pack limits on direct collection are unverified."
+        ],
+        "uncovered": [
+          "Other metals, full packs, glove swaps and the cause of different cooling delays remain unverified."
+        ],
+        "notes": "Stack size is an inference. Early clicks alone do not establish when a smith arrived. The server writes hot before cooling a waiting stack where e5f91789 t170 shows 1 to 3. It omits transient hot states on reopening at t175 and dismissal in 779bb087 t2087. Cancellation, mount checks and busy ownership are local safeguards."
+      }
+    ]
+  }
+}

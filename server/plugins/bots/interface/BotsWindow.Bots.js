@@ -203,7 +203,10 @@ function makeHandlers(ctx) {
         try {
           entries = control("plan-parameters", { id: row.plan.id, variables: draft.params, rows: changed ?? undefined });
           rows = entries.flatMap((entry) => [
-            {
+            entry.density ? {
+              kind: "info", label: `${entry.row + 1}. ${entry.name}`,
+              value: entry.density[0].toUpperCase() + entry.density.slice(1),
+            } : {
               kind: "rowcount", row: entry.row, label: `${entry.row + 1}. ${entry.name}`,
               value: entry.players ? `${entry.players.length} players` : entry.countVariable ? `${entry.count} (${entry.countVariable})` : `${entry.count} bots`,
               variable: entry.countVariable, fixed: !!entry.players,

@@ -9,6 +9,7 @@
  */
 const { gone } = require("../../world/ScopedTalks");
 
+const DIALOGUE_GROUPS = new Set([231, 217, 229, 193]);
 const CHATBOX_TARGET = (162 << 16) | 568;
 /** The interface types that hold the main screen: a modal, and one the client also closes by itself. */
 const MODAL_TYPES = new Set([0, 3]);
@@ -22,6 +23,16 @@ module.exports = function createTalks(api, page) {
   const latest = new WeakMap();
   /** The talk whose first events are being answered: they come before "npc-dialogue:start" returns. */
   let starting = null;
+  let epoch = 0;
+
+  function onShutdown() {
+    epoch++;
+  }
+
+  function onClear({ player }) {
+    const talk = latest.get(player);
+    if (talk?.garden && !talk.over) end(talk);
+  }
 
   /** Whether another chatbox, or an amount or text prompt, is up in the talk's place. */
   function displaced(talk) {
@@ -46,7 +57,9 @@ module.exports = function createTalks(api, page) {
 
   function interrupted(talk) {
     const { player } = talk;
-    return player.isLoggingOut() || player.getTeleportStarts() !== talk.teleports
+    return (talk.garden && (player.isLeavingWorld?.() || player.getForceMovementGeneration?.() !== talk.forced
+      || talk.epoch !== epoch || player.getPacketSender().getMinimapStateWrites() !== talk.map))
+      || player.isLoggingOut() || player.getTeleportStarts() !== talk.teleports
       || player.getInterfaceOpens() !== talk.modals
       || player.getPacketSender().getBusyWrites() !== talk.busy
       || player.getMovementQueue().getBlockMovementGeneration() !== talk.blocks;
@@ -61,7 +74,7 @@ module.exports = function createTalks(api, page) {
     const { player, owner } = talk, sender = player.getPacketSender(), manager = player.getDialogueManager();
     const mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
     if (sender.getChatboxOwner() === owner && mount !== talk.mount
-      && (talk.verdict || ((talk.question || talk.mount?.groupId === MENU) && mount?.groupId === talk.mount.groupId))) {
+      && (talk.garden || talk.verdict || ((talk.question || talk.mount?.groupId === MENU) && mount?.groupId === talk.mount.groupId))) {
       sender.closeChatboxFor(owner, talk.mount);
       talk.cancel?.();
     } else if (sender.getChatboxOwner() === owner && sender.getSubInterfaceAt(CHATBOX_TARGET) && !mounted(sender)) {
@@ -132,9 +145,16 @@ module.exports = function createTalks(api, page) {
 
   /** Runs before a Continue is answered: one on a box that took the talk's place is that box's own. */
   function endBeforeContinue(event) {
-    const { player, clickedMount } = event;
-    endIfLost(player);
+    const { player, clickedMount, groupId } = event;
+    // Both Continue and ordinary widget clicks arrive here. Pending menus guard their own replies.
+    if (groupId === MENU ? MultiChatboxPrompt.getPending(player) : !DIALOGUE_GROUPS.has(groupId)) return;
     const talk = latest.get(player);
+    if (talk?.garden && clickedMount !== undefined && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
+      event.handled = true;
+      endIfLost(player);
+      return;
+    }
+    endIfLost(player);
     if (!talk?.diplomacy || talk.over || talk.owner !== player.getPacketSender().getChatboxOwner()) return;
     if (clickedMount !== undefined && clickedMount !== talk.mount) {
       event.handled = true;
@@ -167,7 +187,7 @@ module.exports = function createTalks(api, page) {
     const talk = latest.get(player);
     // mountSubInterface emits this event even when it reuses the group and
     // leaves the logical owner intact. Native dialogue presentations do not.
-    if (talk?.verdict && !talk.over && targetUid === CHATBOX_TARGET) return end(talk);
+    if ((talk?.verdict || talk?.garden) && !talk.over && targetUid === CHATBOX_TARGET) return end(talk);
     if (talk && !talk.over && MODAL_TYPES.has(type) && displaced(talk)) end(talk);
   }
 
@@ -183,6 +203,7 @@ module.exports = function createTalks(api, page) {
         sender.afterInterfaceRemoval(() => { if (talk.covered) releaseCovered(talk); });
       }
     }
+    if (talk.garden && (packet.type === "dialogue_amount" || packet.type === "dialogue_input")) endIfLost(player);
     if (packet.type !== "dialogue_continue") return;
     if (!talk?.owner || sender.getChatboxOwner() !== talk.owner || packet.widgetId >>> 16 !== sender.getChatboxGroupId()) return;
     if (!talk.over && !lost(talk)) return;
@@ -198,6 +219,8 @@ module.exports = function createTalks(api, page) {
       api.onCustomEvent("npc-dialogue:choice", refusePick);
       api.onCustomEvent("interface:opened", endUnderWindow);
       api.onCustomEvent("player:input", beforeReply);
+      api.onCustomEvent("player:interaction-cleared", onClear);
+      api.onServerShutdown(onShutdown);
       api.onInterfaceActionClick(endBeforeContinue);
     },
     consumeVerdict(player, owner) {
@@ -247,10 +270,16 @@ module.exports = function createTalks(api, page) {
         },
       };
     },
-    play(player, npcId, variant, npc, { select, diplomacy = false } = {}) {
-      if (gone(player)) return false;
+    play(player, npcId, variant, npc, { select, diplomacy = false, garden = false } = {}) {
+      if (gone(player) || (garden && player.isLeavingWorld?.())) return false;
       const talk = { player, tile: player.getLocation().clone(), serial: player.getTeleportSerial(), owner: undefined, cancel: undefined, over: false };
-      if (diplomacy) {
+      if (garden) {
+        talk.garden = true;
+        talk.forced = player.getForceMovementGeneration?.();
+        talk.epoch = epoch;
+        talk.map = player.getPacketSender().getMinimapStateWrites();
+      }
+      if (diplomacy || garden) {
         talk.diplomacy = true;
         talk.teleports = player.getTeleportStarts();
         talk.modals = player.getInterfaceOpens();

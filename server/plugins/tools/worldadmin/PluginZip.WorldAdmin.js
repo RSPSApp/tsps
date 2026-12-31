@@ -12,7 +12,10 @@ const PACKAGE_VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 const RELEASES = "https://github.com/RSPSApp/tsps-plugins/releases/download";
 
 function parseManifest(text) {
-  const { format, id, name, version, description, config, category, cache, resources, requiredClientPlugins } = JSON.parse(text);
+  const { format, id, name, version, description, config, category, cache, assetPack, resources, requiredClientPlugins } = JSON.parse(text);
+  if (assetPack !== undefined && (!assetPack || !/^[a-f0-9]{64}$/.test(assetPack.hash) ||
+      !Number.isSafeInteger(assetPack.size) || assetPack.size < 0 || assetPack.size > MAX_PLUGIN_BYTES ||
+      !assetPack.assets || typeof assetPack.assets !== "object" || Array.isArray(assetPack.assets))) throw new Error("Invalid asset pack");
   if (resources !== undefined && (!resources || typeof resources !== "object" || Array.isArray(resources) ||
     !Object.entries(resources).every(([key, kind]) => /^[a-z0-9][a-z0-9_-]*$/.test(key) && ["skill", "quest", "shop", "interface"].includes(kind)))) throw new Error("Invalid plugin resources");
   if (requiredClientPlugins !== undefined) validateClientPlugins(requiredClientPlugins);
@@ -25,7 +28,7 @@ function parseManifest(text) {
   if (cache !== undefined && (!cache || typeof cache !== "object" || Array.isArray(cache) ||
       !Object.values(cache).every(group => group && typeof group === "object" && !Array.isArray(group) && Object.values(group).every(file => typeof file === "string")))) throw new Error("Invalid cache paths");
   const schema = config && typeof config === "object" && !Array.isArray(config) ? config : undefined;
-  return { format, id, name, version, description, ...(resources && { resources }), ...(requiredClientPlugins && { requiredClientPlugins }), ...(cache && { cache }), ...(schema && { config: schema }), ...(typeof category === "string" && category.trim() && category.length <= 80 && { category: category.trim() }) };
+  return { format, id, name, version, description, ...(assetPack && { assetPack }), ...(resources && { resources }), ...(requiredClientPlugins && { requiredClientPlugins }), ...(cache && { cache }), ...(schema && { config: schema }), ...(typeof category === "string" && category.trim() && category.length <= 80 && { category: category.trim() }) };
 }
 
 function readEntry(entry) {
@@ -40,38 +43,24 @@ function readEntry(entry) {
   return data;
 }
 
-const extensions = { items: ".json", npcs: ".json", objects: ".json", models: ".dat", sprites: ".png" };
-const folders = {
-  animations: ["seq.dat", /^(?:seq\.dat|keyframes\.dat|framemap-\d+\.dat|frames\/\d+-\d+\.dat|info\.json)$/],
-  graphics: ["spotanim.dat", /^(?:spotanim\.dat|graphic\.json|info\.json)$/],
-};
-
 function readAssets(cache = {}, entries) {
   const assets = new Map();
-  function take(name) {
-    const entry = entries.get(name);
-    if (!entry) throw new Error(`Missing ${name}`);
-    entries.delete(name);
-    assets.set(name, readEntry(entry));
-  }
   for (const [group, declarations] of Object.entries(cache)) {
-    if (!Object.hasOwn(extensions, group) && !Object.hasOwn(folders, group)) throw new Error("Invalid cache group");
+    if (["models", "sprites", "animations", "graphics"].includes(group)) {
+      throw new HttpError(400, "This ZIP embeds legacy visuals. Rebuild from source with the unified Plugin Hub and install the new ZIP.");
+    }
+    if (!["items", "npcs", "objects"].includes(group)) throw new Error("Invalid cache group");
     for (const [alias, relative] of Object.entries(declarations)) {
       if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias) ||
           !relative.split("/").every(part => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part) && !part.endsWith("."))) {
         throw new Error("Invalid cache declaration");
       }
       const name = "cache/" + relative;
-      if (Object.hasOwn(extensions, group)) {
-        if (!name.endsWith(extensions[group])) throw new Error("Invalid asset type");
-        take(name);
-      } else {
-        const [required, pattern] = folders[group];
-        take(name + "/" + required);
-        for (const key of entries.keys()) {
-          if (key.startsWith(name + "/") && pattern.test(key.slice(name.length + 1))) take(key);
-        }
-      }
+      if (!name.endsWith(".json")) throw new Error("Invalid asset type");
+      const entry = entries.get(name);
+      if (!entry) throw new Error("Missing " + name);
+      entries.delete(name);
+      assets.set(name, readEntry(entry));
     }
   }
   if (entries.size) throw new Error("Unexpected files");
@@ -102,7 +91,8 @@ function readPluginZip(body) {
     const assets = readAssets(manifest.cache, entries);
     new Script(wrap(source), { filename: file });
     return { manifest, file, source, assets };
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     throw new HttpError(400, "Invalid plugin ZIP. Include plugin.json, its matching .plugin.js and only declared cache assets. Maximum 64 MiB compressed and expanded.");
   }
 }

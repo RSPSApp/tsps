@@ -1,8 +1,8 @@
 # Custom content
 
 The server can add items, models, NPCs and interfaces that aren't in the OSRS cache. The client
-receives them at login in the `GAMEMODE_DATA` packet and resolves them alongside cache data, so
-the server package sends only data. Client code belongs in a separate client plugin. [Architecture](ARCHITECTURE.md#custom-content) explains
+loads plugin visuals from the Hub and receives definitions and runtime IDs at login.
+Client code belongs in the plugin’s optional client component. [Architecture](ARCHITECTURE.md#custom-content) explains
 the pipeline; this page covers custom items and pets, and [what a plugin can add beyond the
 cache](#skills-quests-and-other-content): skills, quests, crops, orbs and views. What needs its own code in the browser is in a [client plugin](#client-hooks).
 
@@ -15,13 +15,13 @@ Other custom definitions:
 
 ## Bundling a plugin's cache assets
 
-Keep the files beside the plugin. This layout and the animation support adapt
+Use a single optional root `cache/` alongside `server/` and `client/`. A cache-only plugin needs neither code directory. The Hub generates its registration entry. This layout and the animation support adapt
 [JP-oss23's cache work in #10236](https://github.com/RSPSApp/tsps/pull/10236).
 
 ```text
-server/plugins/bosses/frost-king/
-  FrostKing.plugin.js
+plugins/frost-king/
   plugin.json
+  server/FrostKing.plugin.js
   cache/
     items/sword.json
     items/key.json
@@ -41,11 +41,13 @@ plugins can both declare a sword. Include only the groups you use.
 
 ```json
 {
-  "format": 1,
   "id": "frost-king",
-  "name": "FrostKing",
+  "name": "Frost King",
+  "author": "Sasha",
+  "category": "Community",
   "version": "1.0.0",
   "description": "Adds the Frost King encounter.",
+  "server": { "name": "FrostKing" },
   "cache": {
     "items": { "sword": "items/sword.json", "key": "items/key.json" },
     "npcs": { "boss": "npcs/boss.json" },
@@ -81,7 +83,7 @@ For example, `cache/items/sword.json` copies a base item and gives it a new name
 An item file can also have `stats`: the server's own numbers for the item (value, weight, bonuses,
 equipment slot), in the shape of the server's item definitions. `fields` is what the client is sent.
 
-For skills, quests, shops and interfaces, declare local names in the optional `resources` map in
+For skills, quests, shops and interfaces, declare local names in the optional `server.resources` map in
 `plugin.json`. A resource-only package can omit both `cache` and the cache directory.
 
 ```json
@@ -147,10 +149,26 @@ first. If occupied, a bank item goes back into its tab and carried or worn items
 inventory slot. If the inventory is full, they stay saved until a later login. Group storage that needs
 a missing plugin stays closed until it returns.
 
-Restart the server after asset changes. The browser receives definitions, models, animations
-and graphics at login and requests sprites when first displayed. No plugin code is sent.
-The [Plugin Hub packager](https://github.com/RSPSApp/tsps-plugins#optional-cache-assets)
-includes the declared files in the release ZIP. The server installs the entire bundle together.
+### Upgrading older visual plugins
+
+Before upgrading a world, check installed plugin manifests for `models`, `sprites`,
+`animations` or `graphics` inside `cache`. Move the original assets to the plugin's
+root `cache/` and declare them in the root manifest as above. Keep IDs and aliases
+unchanged. Build a new version with the unified Hub, publish its pack, then replace
+the old installation on the updated server before players log in. Restart the world
+and use the updated client. Older installers discard pack metadata. Definition-only
+ZIPs still work unchanged.
+
+Rebuild and reinstall the ZIP after changes. The Hub publishes a binary pack keyed
+by SHA-256. The Hub validates visuals at build time. Only definitions and pack metadata accompany the server code in the ZIP. The selected world's
+`/api/login-screen` advertises pack hashes. The browser downloads missing packs from
+the Hub in the background, verifies cached and downloaded bytes, and shows progress
+if login has to wait. The world supplies authoritative definitions, remapped sequences
+and graphic definitions, and byte ranges for models, sprites, frames and frame maps.
+No client code is required for an asset-only component. Use `yarn plugin:dev frost-king`
+with the local client’s `?plugin-preview` for unpublished assets. Production clients
+require a published pack. Cache editor assets and custom-items.json use their existing paths.
+
 Both the ZIP and its combined expanded files must fit within 64 MiB. Missing files,
 undeclared files in `cache/`, links and unsafe paths are rejected. Plugins without assets
 can omit both the `cache` property and directory and keep their existing two-file ZIP.
@@ -346,7 +364,7 @@ mouse, `needs`, what a product takes, and `aimedSprite`, the picture while its b
 
 ### Client hooks
 
-Implement custom rendering and controls in a [client plugin](https://github.com/RSPSApp/tsps-client-plugins).
+Implement custom rendering and controls in a [client plugin](https://github.com/RSPSApp/tsps-plugins).
 RuneLite attaches active plugins to [ClientPluginManager](https://github.com/RSPSApp/tsps/blob/main/client/game/plugins/ClientPluginManager.ts).
 Declare the optional hooks directly on the plugin. The manager stops calling them when the plugin stops.
 

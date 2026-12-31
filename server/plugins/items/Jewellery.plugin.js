@@ -123,10 +123,11 @@ function teleport(player, item, destination) {
     return;
   }
   const castId = item.getId();
-  TeleportHandler.confirm(player, target, (carried) => TeleportHandler.teleport(player, target, TeleportType.NORMAL, false, () => {
-    useCharge(player, carried, castId);
+  const confirmation = choices.confirmation(player, item);
+  TeleportHandler.confirm(player, target, () => TeleportHandler.teleport(player, target, TeleportType.NORMAL, false, () => {
+    useCharge(player, confirmation.selected, castId);
     pluginApi.emitCustomEvent("jewellery:teleport-arrival", { player, key: piece.key, label: destination.label });
-  }), wildernessLevel, { item });
+  }), wildernessLevel, confirmation);
 }
 
 function questComplete(player, key) {
@@ -286,7 +287,7 @@ function emitAction(player, item, action, equipped) {
 
 function handleJewelleryAction(event) {
   const entry = JEWELLERY_BY_ITEM.get(event.itemId);
-  if (!entry || !event.item) return;
+  if (!entry || !event.item || choices.unavailable(event.player)) return;
   const { player, item } = event;
   const { piece } = entry;
   const equipped = event.interfaceId === Equipment.INVENTORY_INTERFACE_ID;

@@ -23,6 +23,7 @@ function api() {
     onInterfaceActionClick: noop,
     onItemAction: noop,
     onCustomEvent: noop,
+    onServerShutdown: noop,
     onPlayerLogin: noop,
     onPlayerLogout: noop,
     onPlayerDisconnect: noop,

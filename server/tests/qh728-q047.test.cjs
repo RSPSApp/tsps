@@ -33,7 +33,7 @@ function harness() {
   const hooks = {}, events = {}, tasks = [], npcs = [], removed = [];
   const taskManager = { submit(task) { task.setRunning(true); tasks.push(task); }, cancelTasks(key) { tasks.filter(task => task.key === key).forEach(task => task.stop()); } };
   const api = new Proxy({
-    core: { ...core, World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: taskManager,
+    core: { ...core, World: { ...core.World, getRemovePlayerQueue: () => [], getNpcsNear: () => npcs }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt },
       ObjectManager: { register: noop, deregister: noop } },
     getTaskManager: () => taskManager,
@@ -94,7 +94,7 @@ function harness() {
       return event;
     },
     itemOnObject(p, itemId, objectId, x, y) {
-      const event = { player: p, itemId, objectId, location: new core.Location(x, y, 0) };
+      const event = { player: p, itemId, itemSlot: p.inventory.getItems().findIndex(item => item.getId() === itemId), objectId, location: new core.Location(x, y, 0) };
       (hooks.onItemOnObject ?? []).forEach(fn => fn(event));
       return event;
     },
@@ -146,6 +146,11 @@ function container(size, ground = []) {
       if (this.contains(item.getId()) || this.getFreeSlots() > 0) this.adds(item.getId(), item.getAmount());
       else ground.push(item.clone());
     },
+    deletedItem(item, slot) {
+      assert.equal(items[slot].getId(), item.getId());
+      assert.equal(items[slot].getAmount(), item.getAmount());
+      items[slot] = new core.Item(-1, 0);
+    },
     deleteNumber(id, amount) {
       const i = items.findIndex(item => item.getId() === id);
       assert.ok(i >= 0, `missing item ${id}`);
@@ -166,6 +171,8 @@ function player() {
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; },
     sendVarbit(id, value) { varbits.set(id, value); return packet; },
+    getBusyWrites: () => 0, getMinimapStateWrites: () => 0, getInterruptibleInterfaceOpens: () => 0,
+    hasInputPrompt: () => false,
     getVarbit: id => varbits.get(id) ?? 0,
     getVarp: id => configs.get(id) ?? 0,
     sendString(value) { text = value; return packet; },
@@ -177,7 +184,10 @@ function player() {
     getInventory: () => inventory, getEquipment: () => equipment, getBank: tab => banks[tab], getBanks: () => banks,
     getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99 }),
-    getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; return this; }, setBlockMovement() { return this; } }),
+    getForceMovementGeneration: () => 0, isLeavingWorld: () => false,
+    getInterfaceOpens: () => 0, getTeleportStarts: () => 0, getTeleportSerial: () => 0, isLoggingOut: () => false,
+    getMovementQueue: () => ({ isMovementBlocked: () => false, getBlockMovementGeneration: () => 0,
+      reset() { return this; }, addSteps(to) { location = to; return this; }, addCheckpoint(to) { location = to; return this; }, setBlockMovement() { return this; } }),
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => null, getPrivateArea: () => null, setArea: noop,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getUsername: () => 'q047', getDisplayName: () => 'q047', getIndex: () => p.index, setUntargetable: noop, setPositionToFace: noop,
@@ -265,10 +275,14 @@ function plantRoute(h, p) {
 
   p.inventory.clear();
   h.choice(p, N.DANTAERA, 'Unless you allow me to do this she will die anyway.');
+  assert.equal(p.varbits.get(976) ?? 0, 0);
+  h.line(p, N.DANTAERA, 'Do so with my blessing.').before();
+  assert.equal(p.varbits.get(976), 1);
+  p.inventory.adds(I.SECATEURS, 1);
   h.itemOnObject(p, I.SECATEURS, 9263, 3007, 3497);
   h.condition(p, 'cjBRaq', N.DANTAERA);
-  h.action(p, N.DANTAERA, 'GsLa9l'); // the cut message sets varbit 976
-  h.action(p, N.DANTAERA, 'qr_hUI');
+  h.action(p, N.DANTAERA, 'VrMQkw');
+  flush(h);
   assert.equal(p.varbits.get(976), 2);
   assert.equal(p.inventory.getAmount(I.WHITE_TREE_SHOOT), 1);
 
@@ -311,18 +325,21 @@ function plantRoute(h, p) {
 
   p.inventory.adds(I.FISHING_ROD, 1);
   // The cast's timing and odds are in the capture test; here a roll that comes up at once.
-  require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test.well().fish(p, () => 0);
+  require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test.well().fish(p, p.inventory.getItems().findIndex(item => item.getId() === I.FISHING_ROD), I.FISHING_ROD, () => 0);
   flush(h);
   assert.equal(p.inventory.getAmount(I.RING_OF_CHAROS_A_), 1, 'ring fished back');
   assert.equal(p.varbits.get(966), 0);
 
   p.inventory.clear();
-  p.inventory.adds(I.PLANT_CURE, 2);
+  p.inventory.adds(I.PLANT_CURE, 1);
+  p.inventory.adds(I.PLANT_CURE, 1);
   h.choice(p, N.BERNALD, 'I accept the deal.');
   h.itemOnObject(p, I.PLANT_CURE, 9254, 2914, 3534);
   flush(h);
   assert.equal(p.varbits.get(988), 2);
   h.choice(p, N.ALAIN, 'Are you sure there\'s nothing you can suggest?');
+  assert.equal(p.varbits.get(988), 2);
+  h.line(p, N.ALAIN, 'You know of that?!?').before();
   assert.equal(p.varbits.get(988), 3);
   // Making the strong cure (hammer, pestle, mix) is in garden-of-tranquillity-capture.test.cjs.
   p.inventory.adds(I.PLANT_CURE_3, 1);

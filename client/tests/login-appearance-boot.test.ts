@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { resolveAssetRows } from "../custom/PluginAssets";
 import { test } from "node:test";
 import { LoginRenderer } from "../game/login/LoginRenderer";
 import { drawTitleBackgroundToCtx } from "../game/login/renderer/render/background";
@@ -48,7 +50,24 @@ test("boot appearance applies settings and falls back on errors, timeout and sta
 
         let finish!: (response: Response) => void;
         globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
+        const hash = createHash("sha256").update("model").digest("hex");
+        const appearance = select();
+        await new Promise(resolve => setImmediate(resolve));
+        let release!: (response: Response) => void;
+        let requests = 0;
+        globalThis.fetch = () => new Promise(resolve => { requests++; release = resolve; });
+        const rows = [{ hash, assets: [{ kind: "model", id: 5000000, range: [0, 5] }] }];
+        const mapping = resolveAssetRows(rows, () => {});
+        finish(Response.json({ assetPacks: [hash] }));
+        await appearance;
+        assert.equal(requests, 1);
+        release(new Response("model"));
+        assert.deepEqual((await mapping)[0].rows, [{ id: 5000000, data: btoa("model") }]);
+
+        const oldMapping = resolveAssetRows(rows, () => {});
+        globalThis.fetch = () => new Promise(resolve => { finish = resolve; });
         const stale = select();
+        await assert.rejects(oldMapping, /abort/i);
         await new Promise(resolve => setImmediate(resolve));
         globalThis.fetch = async () => Response.json({ clientProfile: { name: "Invalid", required: ["../bad"] } });
         await select();

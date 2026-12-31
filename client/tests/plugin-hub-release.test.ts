@@ -1,9 +1,12 @@
 import { strict as assert } from "node:assert";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { HUB_PLUGINS, prepareHubPlugins } from "@runelite/client/plugins/hub";
+import { HUB_PLUGINS, isStandalone, prepareHubPlugins } from "@runelite/client/plugins/hub";
 import { fetchHubRelease, fetchPackage, packageLoader, verifyPackage, verifyRelease } from "@runelite/client/plugins/hubRelease";
 
 async function main() {
+    assert.equal(isStandalone({}), true);
+    assert.equal(isStandalone({ mode: "required" }), false);
+    assert.equal(isStandalone({ mode: "optional" }), false);
     const bytes = new TextEncoder().encode("plugin");
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     await verifyPackage(bytes.buffer, sha256);
@@ -68,6 +71,28 @@ async function main() {
     await assert.rejects(fetchHubRelease(key), /offline/, "nothing is saved before the first online start");
 
     const signed = JSON.stringify({ data, signature });
+    const legacyPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const legacyKey = legacyPair.publicKey.export({ format: "jwk" });
+    const legacySigned = JSON.stringify({ data, signature: sign("sha256", Buffer.from(JSON.stringify(data)), {
+        key: legacyPair.privateKey, dsaEncoding: "ieee-p1363",
+    }).toString("base64") });
+    globalThis.fetch = async () => new Response(legacySigned);
+    await assert.rejects(fetchHubRelease(key, legacyKey), /signature/, "legacy key cannot sign unified releases");
+    globalThis.fetch = async url => String(url).includes("/tsps-plugins/")
+        ? new Response(null, { status: 404 }) : new Response(signed);
+    await assert.rejects(fetchHubRelease(key, legacyKey), /signature/, "new key cannot sign legacy releases");
+    globalThis.fetch = async url => String(url).includes("/tsps-plugins/")
+        ? new Response(null, { status: 404 }) : new Response(legacySigned);
+    const legacy = await fetchHubRelease(key, legacyKey);
+    assert.match(legacy.base, /\/tsps-client-plugins\//);
+    await legacy.keep(true);
+    globalThis.fetch = offline;
+    assert.equal((await fetchHubRelease(key, legacyKey)).base, legacy.base);
+    const savedUrl = [...storage.keys()].find(url => url.endsWith("release.json"))!;
+    storage.set(savedUrl, new Response(legacySigned));
+    assert.equal((await fetchHubRelease(key, legacyKey)).base, legacy.base, "pre-migration saves have no origin flag");
+    globalThis.fetch = async () => new Response(signed);
+    assert.match((await fetchHubRelease(key)).base, /\/tsps-plugins\//);
     globalThis.fetch = async url => new Response(String(url).endsWith("release.json") ? signed : "plugin");
     await fetchPackage("https://example.com/test.mjs", sha256, false, await caches.open(""));
     await (await fetchHubRelease(key)).keep(true);
@@ -106,7 +131,7 @@ async function main() {
     assert.deepEqual((await fetchHubRelease(key)).plugins, data.plugins, "a bad catalogue does not replace the saved one");
 
     const [savedKey] = [...storage.keys()].filter(url => url.endsWith("release.json"));
-    storage.set(savedKey, new Response(JSON.stringify({ data: { ...data, revision: "c".repeat(40) }, signature })));
+    storage.set(savedKey, new Response(JSON.stringify({ unified: true, data: { ...data, revision: "c".repeat(40) }, signature })));
     globalThis.fetch = offline;
     await assert.rejects(fetchHubRelease(key), /signature/, "a changed saved catalogue is refused");
 }

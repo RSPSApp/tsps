@@ -473,4 +473,28 @@ test("a respiratory system takes no melee but a halberd's (Wiki: Respiratory sys
   const halberd = meleeHit(3);
   Lungs.lungHit({ npc, hit: halberd.hit });
   assert.equal(halberd.splat.getDamage(), 21, "a halberd's melee hits, raised to half its rolled maximum");
+  // A crystal halberd has no HALBERD weapon interface; its name still reaches the lung.
+  player.getWeapon = () => "unarmed";
+  player.getEquipment = () => ({ getItems: () => ({ [Equipment.WEAPON_SLOT]: { getId: () => 23987 } }) });
+  const crystal = meleeHit(3);
+  Lungs.lungHit({ npc, hit: crystal.hit });
+  assert.equal(crystal.splat.getDamage(), 21, "a crystal halberd's melee hits by name");
+});
+
+test("the chamber refuses other melee on a respiratory system before it swings (Wiki: Respiratory system)", () => {
+  const lungId = Common.data.npcs.lung;
+  const player = {
+    isPlayer: () => true, getAsPlayer() { return this; },
+    getWeapon: () => "longsword",
+    getEquipment: () => ({ getItems: () => ({ [Equipment.WEAPON_SLOT]: { getId: () => 123 } }) }),
+  };
+  const lung = { getId: () => lungId };
+  const melee = { type: () => CombatType.MELEE };
+  const ranged = { type: () => CombatType.RANGED };
+  assert.equal(Lungs.deniesLungMelee(player, lung, melee), false, "a sword's melee is refused");
+  assert.equal(Lungs.deniesLungMelee(player, lung, ranged), null, "ranged is untouched");
+  assert.equal(Lungs.deniesLungMelee(player, { getId: () => Common.data.npcs.awake }, melee), null, "other NPCs are untouched");
+  player.getWeapon = () => "unarmed";
+  player.getEquipment = () => ({ getItems: () => ({ [Equipment.WEAPON_SLOT]: { getId: () => 23987 } }) });
+  assert.equal(Lungs.deniesLungMelee(player, lung, melee), null, "a crystal halberd is allowed by name");
 });

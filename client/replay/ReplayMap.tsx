@@ -45,7 +45,6 @@ export function ReplayMap({ player, client, close }: { player: ReplayPlayer; cli
     const canvas = useRef<HTMLCanvasElement>(null);
     /** The tile in the middle, and pixels per tile. */
     const view = useRef<{ x: number; y: number; zoom: number }>(undefined);
-    const squares = useRef(new Map<string, HTMLCanvasElement>());
     const dots = useRef<Dot[]>([]);
     const press = useRef<{ x: number; y: number; moved: boolean }>(undefined);
     const [shown, setShown] = useState<Dot[]>([]);
@@ -90,18 +89,24 @@ export function ReplayMap({ player, client, close }: { player: ReplayPlayer; cli
             const top = (tileY: number) => element.height / 2 - (tileY - y) * zoom;
             context.fillStyle = "#000";
             context.fillRect(0, 0, element.width, element.height);
-            context.imageSmoothingEnabled = false;
-            // The squares of the world in view, 64 tiles each.
+            // Shrunk they are smoothed, enlarged their tiles stay sharp.
+            context.imageSmoothingEnabled = zoom < 4;
+            // The squares of the world in view, 64 tiles each, those in the middle first.
             const halfX = element.width / 2 / zoom;
             const halfY = element.height / 2 / zoom;
+            const squares: Array<{ mapX: number; mapY: number }> = [];
             for (let mapX = Math.floor((x - halfX) / 64); mapX <= Math.floor((x + halfX) / 64); mapX++) {
-                for (let mapY = Math.floor((y - halfY) / 64); mapY <= Math.floor((y + halfY) / 64); mapY++) {
-                    const image = squareImage(client, squares.current, mapX, mapY);
-                    if (!image) continue;
-                    const fromX = Math.floor(left(mapX * 64));
-                    const fromY = Math.floor(top((mapY + 1) * 64));
-                    context.drawImage(image, fromX, fromY, Math.ceil(left((mapX + 1) * 64)) - fromX, Math.ceil(top(mapY * 64)) - fromY);
-                }
+                for (let mapY = Math.floor((y - halfY) / 64); mapY <= Math.floor((y + halfY) / 64); mapY++) squares.push({ mapX, mapY });
+            }
+            const away = ({ mapX, mapY }: { mapX: number; mapY: number }) => Math.hypot(mapX * 64 + 32 - x, mapY * 64 + 32 - y);
+            squares.sort((a, b) => away(a) - away(b));
+            client.showWorldMapSquares(squares, zoom);
+            for (const { mapX, mapY } of squares) {
+                const image = squareImage(client, mapX, mapY);
+                if (!image) continue;
+                const fromX = Math.floor(left(mapX * 64));
+                const fromY = Math.floor(top((mapY + 1) * 64));
+                context.drawImage(image, fromX, fromY, Math.ceil(left((mapX + 1) * 64)) - fromX, Math.ceil(top(mapY * 64)) - fromY);
             }
             for (const dot of dots.current) {
                 const marked = dot.followed || dot.name === selectedNow.current;
@@ -126,7 +131,10 @@ export function ReplayMap({ player, client, close }: { player: ReplayPlayer; cli
             }
         };
         draw();
-        return () => cancelAnimationFrame(frame);
+        return () => {
+            cancelAnimationFrame(frame);
+            client.showWorldMapSquares([]);
+        };
     }, [player, client]);
 
     const zoom = (by: number) => {
@@ -216,18 +224,21 @@ export function ReplayMap({ player, client, close }: { player: ReplayPlayer; cli
     );
 }
 
+/** The picture of each square that the game holds, ready to draw; gone when the game drops it. */
+const pictures = new WeakMap<object, HTMLCanvasElement>();
+
 /** A map square's picture as the game's world map makes it; undefined while it is made. */
-function squareImage(client: OsrsClient, kept: Map<string, HTMLCanvasElement>, mapX: number, mapY: number): HTMLCanvasElement | undefined {
+function squareImage(client: OsrsClient, mapX: number, mapY: number): HTMLCanvasElement | undefined {
     const tile = client.getWorldMapSquare(mapX, mapY);
     if (!tile) return undefined;
-    let image = kept.get(tile.key);
+    let image = pictures.get(tile);
     if (!image && tile.pixels) {
         image = document.createElement("canvas");
         image.width = tile.width;
         image.height = tile.height;
         const pixels = new Uint8ClampedArray(tile.pixels.slice(0, tile.width * tile.height * 4));
         image.getContext("2d")?.putImageData(new ImageData(pixels, tile.width, tile.height), 0, 0);
-        kept.set(tile.key, image);
+        pictures.set(tile, image);
     }
     return image;
 }

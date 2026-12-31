@@ -7517,6 +7517,15 @@ export class OsrsClient {
         }
     }
 
+    /**
+     * For another map than the game's own: the squares it has on screen, nearest its middle first, and its pixels per tile.
+     * They are made at that size and kept while on screen, as the world map's are. No squares once it closes.
+     */
+    showWorldMapSquares(squares: Array<{ mapX: number; mapY: number }>, pixelsPerTile?: number): void {
+        this.worldMap.overlayZoom = pixelsPerTile;
+        this.worldMap.retainWorldMapImageTiles(squares);
+    }
+
     /** A map square's picture as the world map draws it; undefined while it is made. */
     getWorldMapSquare(mapX: number, mapY: number) {
         return this.worldMap.getWorldMapImageSource(mapX, mapY, 0, 0);

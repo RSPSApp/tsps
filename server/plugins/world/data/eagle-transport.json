@@ -68,7 +68,7 @@
   "_vine": "Wiki Growing_vine: an item stuck in by the young vine guides it; it grows within a couple of minutes, and is climbable after about 40 (the Wiki's figure), with the line below. Varbit eaglepeak_jungle_vine: 1 guided, 2 growing, 3 tall. The growing step is calibrated.",
   "vine": { "bankEveryTicks": 50, "growingTicks": 200, "tallTicks": 4000, "stages": { "guided": 1, "growing": 2, "tall": 3 } },
   "messages": {
-    "questIncomplete": "You must have completed the Eagles' Peak quest before you can try to lasso a giant eagle.",
+    "questIncomplete": "You must have completed the <col=000080>Eagles' Peak</col> quest before you can try to lasso a giant eagle.",
     "noRope": "You need a rope to lasso the eagle.",
     "vineGuided": "You stick the {item} into the ground beside the young vine.",
     "vineGrown": "Those vines should be worth checking on now.",

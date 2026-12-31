@@ -1,0 +1,59 @@
+{
+  "item": "World, NPCs & transport/Eagle transport",
+  "note": "2026-12-31: Eagle flights recheck the same reusable rope and quest completion until landing. Interrupted trips release their own fade and movement hold. The quest refusal highlights the quest name and rejects stale replies. All four task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/world/eagletransport/Flight.EagleTransport.js",
+    "server/plugins/world/eagletransport/Common.EagleTransport.js",
+    "server/plugins/world/data/eagle-transport.json",
+    "server/tests/eagle-transport.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "unlock",
+        "state": "wiki-verified",
+        "audit": {
+          "ref": "https://oldschool.runescape.wiki/w/Eagle_transport_system?oldid=15442934",
+          "date": "2026-12-31"
+        },
+        "notes": "Eagles' Peak completion unlocks the network. Rechecking completion up to the move is a local safeguard."
+      },
+      {
+        "id": "rope",
+        "state": "wiki-verified",
+        "audit": {
+          "ref": "https://oldschool.runescape.wiki/w/Desert_eagle?oldid=15381167",
+          "date": "2026-12-31"
+        },
+        "notes": "The eagle requires a rope. Exact slot and object checks through the move are local safeguards. Reuse is preserved, with no new packet evidence for consumption."
+      },
+      {
+        "id": "messages",
+        "audit": {
+          "ref": "https://oldschool.runescape.wiki/w/Transcript:Eagles%27_Peak?oldid=15263366",
+          "date": "2026-12-31"
+        },
+        "notes": "The transcript's giant eagle refusal highlights the quest name in navy. The existing grown-vine line was previously compared.",
+        "removeUncovered": [
+          "Only the vine line was compared with the Wiki."
+        ],
+        "uncovered": [
+          "No public flight refusal was confirmed. Verify the no-rope line, gate order and cave messages."
+        ]
+      },
+      {
+        "id": "ids",
+        "state": "cache-verified",
+        "audit": {
+          "ref": "server/tests/eagle-transport.test.cjs",
+          "date": "2026-12-31"
+        },
+        "notes": "Cache lookup tests resolve the six eagle IDs, boulder, cave and vine objects, rope 954, quest varbit 2780 and sequences 5210, 5311 and 576."
+      },
+      {
+        "id": "leaving",
+        "notes": "Local interruption tests cover death, disconnect, logout, moves, replacement actions and both shutdown outcomes. Live behaviour remains unverified."
+      }
+    ]
+  }
+}

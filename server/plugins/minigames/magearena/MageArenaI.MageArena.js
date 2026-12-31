@@ -395,15 +395,16 @@ function endDuelOnLogout({ player }) {
 // Shutdown saves without logout. Settle only won fights, also if saving is cancelled.
 function settleReturns() {
   for (const player of returning) {
-    if (inArena(player) && !Scenes.absent(player)) player.moveTo(new core.Location(...BANK_RETURN));
+    if (inArena(player) && !Scenes.gone(player)) player.moveTo(new core.Location(...BANK_RETURN));
     clearDuel({ player });
   }
 }
 
-// Settle an interrupted win only while the player is still here and free.
+// Settle an interrupted win while the player is still here and free. A lost connection ends the return
+// cast before the logout hook, so one on the way out is settled too.
 function interruptDuel(player, duel) {
   if (duels.get(player) !== duel) return;
-  if (returning.has(player) && inArena(player) && !Scenes.absent(player) && !ObstacleRunner.isBusy(player)) {
+  if (returning.has(player) && inArena(player) && !Scenes.gone(player) && !ObstacleRunner.isBusy(player)) {
     player.moveTo(new core.Location(...BANK_RETURN));
   }
   clearDuel({ player });
@@ -420,7 +421,10 @@ function later(player, duel, ticks, action) {
       this.stop();
       duel.tasks.delete(this);
       if (duels.get(player) !== duel) return;
-      if (Scenes.absent(player) || !inArena(player) || !Scenes.uninterrupted(duel.transition)) {
+      // Only the trip back gives way to a window or another hold. An unfinished fight goes on: nothing
+      // but a new visit would bring him back.
+      if (Scenes.absent(player) || !inArena(player)
+        || (returning.has(player) && !Scenes.uninterrupted(duel.transition))) {
         if (duel.transition.trip) return Scenes.end(duel.transition);
         return interruptDuel(player, duel);
       }

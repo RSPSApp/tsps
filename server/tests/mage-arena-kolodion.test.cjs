@@ -1052,17 +1052,16 @@ for (const [reason, interrupt] of [
   ["same-tile move", player => player.moveTo(player.getLocation().clone())],
 ]) {
   for (const [phase, delay] of [["before smoke", 0], ["before spawn", 4], ["before engagement", 6]]) {
-    test("Arena ownership: " + reason + " " + phase + " retires the encounter", t => {
+    test("Arena ownership: " + reason + " " + phase + " leaves the fight to go on", t => {
       const player = visitor(t, 1);
       player.setLocation(new core.Location(3105, 3934, 0));
       PluginManager.updatePlayerZones(player);
       ticks(delay);
-      const effects = [];
-      player.getPacketSender().sendGraphic = graphic => effects.push(graphic.getId());
       interrupt(player);
       ticks(8);
-      assert.deepEqual(effects, []);
-      assert.ok(![...core.World.getNpcs()].some(npc => npc?.getOwner() === player));
+      const opponents = [...core.World.getNpcs()].filter(npc => npc?.getOwner() === player);
+      assert.deepEqual(opponents.map(npc => npc.getId()), [1605]);
+      assert.ok(opponents[0].getCombat().getTarget() === player);
       if (reason === "bank") assert.equal(player.getInterfaceId(), 12);
     });
   }

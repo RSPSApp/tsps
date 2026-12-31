@@ -242,4 +242,4 @@ function register(api) {
   api.onServerShutdown(shutdown);
 }
 
-module.exports = { register, absent, capture, uninterrupted, begin, remember, current, takeMenu, travel, play, answer, end };
+module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, takeMenu, travel, play, answer, end };

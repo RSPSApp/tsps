@@ -140,7 +140,7 @@ test("an item from an interface click: the popup on the line's tick, as before",
   assert.equal(lines(f).length, 1, "the line once");
   assert.equal(popups(f).length, 1, "the popup once");
   assert.equal(popups(f)[0][1], lines(f)[0], "on the line's tick (227/00091 t20343)");
-  assert.deepEqual(f.sounds, [], "a new entry has no sound of its own (235/01043 t330, 224/01463 t2140)");
+  assert.deepEqual(f.sounds, [], "a new entry has no sound of its own (226/01683 t22-23)");
 });
 
 test("several items from one loc option: every line on the tick, the popups queue from the next", async (t) => {

@@ -161,6 +161,8 @@ The client reads the log straight from its cache too. It used to override these 
 | 5 ticks later | The total, highscore and tab counts, and the recent items shifted down |
 | 13 ticks after the popup opened | The popup is closed |
 
+A new entry has no sound or jingle of its own: rsprox 226/01683 t22-23 (Revenant ether) and rsprox.com 1f86153809d04363b7e19df79e79e102 t8290 (Hespori seed, rev 241) have the line and the popup and neither. What is heard in that tick belongs to what gave the item.
+
 **When the popup opens.** Every recording with a "New item added to your collection log" line was checked: 1,140 lines in 464 recordings. In 914 of them a popup (660, script 3343) followed. Of those, 890 had no popup already showing, and in all 890 the popup came on the line's tick or one tick after it. Grouped by where the item came from (the tick's client input, then the line's neighbours):
 
 | Where the item came from | Live: same tick | Live: 1 tick later | Ours before | Ours now |

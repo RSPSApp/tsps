@@ -5,6 +5,7 @@ import * as HitsplatID from "@runelite/api/HitsplatID";
 import { KitType } from "@runelite/api/kit/KitType";
 import { MenuAction } from "@runelite/api/MenuAction";
 import type { Actor, NPC, Player } from "@runelite/api/Client";
+import { Perspective } from "@runelite/api/Perspective";
 import { GameTick, NpcChanged, NpcDespawned, NpcSpawned } from "@runelite/api/events";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin } from "@runelite/client/plugins/Plugin";
@@ -13,6 +14,7 @@ import { applyActorUpdate, notifyActorGraphic, notifyActorHealth, notifyActorHit
 import { ClientState } from "../game/ClientState";
 import { createNpcEcs } from "../game/ecs/createNpcEcs";
 import { PlayerEcs } from "../game/ecs/PlayerEcs";
+import { NpcMovementSync } from "../game/movement/NpcMovementSync";
 import { PlayerMovementSync } from "../game/movement/PlayerMovementSync";
 import { PlayerAnimController } from "../game/PlayerAnimController";
 import { NpcUpdateDecoder } from "../game/sync/NpcUpdateDecoder";
@@ -32,6 +34,7 @@ import { createNpcSyncState, encodeNpcSync } from "../../server/src/main/typescr
 const ME = 5, OTHER = 6;
 const GOBLIN = 655, GUARD = 700, CORP = 319;
 const HITPOINTS_BAR = 0, SHIELD_BAR = 11;
+const TEAM_CAPE = 4315;
 Object.assign(ClientState, { baseX: 3200, baseY: 3200, plane: 0, localPlayerIndex: ME });
 
 const types: Record<number, object> = {
@@ -43,6 +46,8 @@ const seqTypeLoader: any = { load: () => ({ priority: 1, forcedPriority: 5, rest
 const bus = new EventBus();
 const boat = new WorldView(3, 8, 8, { regionX: 800, regionY: 100 });
 const gfx = new GfxManager({} as any);
+/** The health bars drawn over NPCs, by server index. */
+const health = new Map<number, { ratio: number; scale: number }>();
 let client: any, api: ClientImpl, source: ActorEventSource, players: PlayerSyncManager;
 let decodeState = createNpcSyncState(), decoder = new NpcUpdateDecoder(), tick = 0;
 
@@ -55,31 +60,29 @@ before(async () => {
         require.extensions[extension] = (module: any, file: string) => { module.exports = file; };
     }
     const { OsrsClient } = await import("../game/OsrsClient");
-    const playerEcs = new PlayerEcs();
+    const npcEcs = createNpcEcs(() => undefined, () => {}), playerEcs = new PlayerEcs();
     const animations = new PlayerAnimController(playerEcs, seqTypeLoader, {} as any);
     const movementSync = new PlayerMovementSync(playerEcs, animations, undefined, undefined, undefined, () => 0);
     client = Object.assign(Object.create(OsrsClient.prototype), {
         npcModelOverrides: new Map(), npcSlotOverrides: new Map(), npcTypeCustomisations: new Map(), npcInstances: { instanceMap: new Map() },
-        npcEcs: createNpcEcs(() => undefined, () => {}), playerEcs, npcTypeLoader: { load: (id: number) => types[id] }, varManager: {},
+        npcEcs, playerEcs, npcTypeLoader: { load: (id: number) => types[id] }, varManager: {},
         clientPlugins: { onHealthBar() {}, npcOverheadText: (_: number, text: string) => text }, hitsplatFlush: { queueHitsplat() {}, queueNpcHealthBar() {} },
-        controlledPlayerServerId: ME, localPlayerName: "Me", worldViewManager: { getWorldView: (id: number) => id === 3 ? boat : undefined },
+        controlledPlayerServerId: ME, localPlayerName: "Me", worldViewManager: { getWorldView: (id: number) => id === 3 ? boat : undefined, addNpcToWorldView() {}, removeNpcFromWorldView() {} },
         cs2Vm: { context: { friendList: [{ name: "Other One" }], clanMembers: [], clanSettings: { memberNames: ["Me"] } } },
         sceneGeometry: {
             npcHeight: () => 150,
-            actorHealth: (type: string, id: number) => type === "npc" && id === 7 ? { ratio: 12, scale: 30 } : undefined,
+            actorHealth: (type: string, id: number) => type === "npc" ? health.get(id) : undefined,
             actorGraphics: (type: "npc" | "player", id: number) => gfx.getActorInstances(type, id),
         },
-        // Building the model is not this test's: the store is what the events read.
-        spawnNpcBinary(spawn: any) {
-            const size = (types[spawn.typeId] as any).size;
-            const slot = this.npcEcs.createNpc(spawn.tileX >> 6, spawn.tileY >> 6, spawn.typeId, size,
-                (spawn.tileX & 63) * 128 + size * 64, (spawn.tileY & 63) * 128 + size * 64, 0, 0, 0, 0);
-            this.npcEcs.setWorldViewId(slot, spawn.worldViewId ?? -1);
-            this.npcEcs.setServerMapping(slot, spawn.npcId);
-        },
+        renderer: { clearNpcHealthBars: (id: number) => health.delete(id) },
+        npcMovementSync: new NpcMovementSync(npcEcs), npcOwnerMap: (x: number, y: number) => ({ mapX: x >> 6, mapY: y >> 6 }),
+        // Building the models is not this test's.
+        upsertNpcInstanceFromBinary() {},
+        objTypeLoader: { load: (id: number) => ({ team: id === TEAM_CAPE ? 1 : 0 }) }, widgetManager: { getInterfaceParentContainerUid: () => undefined },
+        buildPlayerAppearanceFromPayload: (look: PlayerAppearance) => look,
     });
     players = new PlayerSyncManager({
-        ecs: playerEcs, movementSync, animController: animations, npcEcs: client.npcEcs,
+        ecs: playerEcs, movementSync, animController: animations, npcEcs,
         onSpotAnimation: ({ serverId, spotId, slot, startCycle }) => {
             if (spotId >= 0) gfx.spawnAttachedToPlayer(spotId, serverId, "ground", undefined, false, startCycle, slot);
             else gfx.clearAttachedSlotPlayer(serverId, slot);
@@ -321,6 +324,57 @@ test("an actor is one object until it leaves, then keeps its last values while i
     assert.equal(api.getNpcByIndex(8)!.getOverheadText(), null, "an old reference can't change the new one");
 });
 
+test("in its own despawn event an actor is still the same object, with its last values", () => {
+    reset();
+    serverPlayers({}, { spawns: [spawn(ME), spawn(OTHER)] });
+    source.gameTick();
+    serverNpcs({ index: 7 });
+    serverPlayers({ [ME]: { faceEntity: 7 } });
+    health.set(7, { ratio: 0, scale: 30 });
+    const goblin = api.getNpcByIndex(7), seen: unknown[] = [];
+    let found: NPC | undefined;
+    withPlugin({
+        onNpcDespawned(event) {
+            found = api.getNpcs()[0];
+            seen.push(event.getNpc() === goblin, found === goblin, api.getLocalPlayer()!.getInteracting() === goblin, event.getNpc().getHealthRatio());
+        },
+        onPlayerDespawned: (event) => seen.push(event.getPlayer().getAnimation(), event.getPlayer().getWorldLocation().getX(), event.getPlayer() === api.getPlayers()[1]),
+    }, () => {
+        serverNpcs();
+        assert.deepEqual(seen.splice(0), [true, true, true, 0]);
+        serverNpcs({ index: 8, typeId: GUARD });
+        serverNpcs();
+        assert.equal(found!.getName(), "Guard", "one nobody asked for before, too");
+        serverNpcs({ index: 9, typeId: GOBLIN });
+        assert.notEqual(api.getNpcByIndex(9), found);
+        assert.equal(found!.getName(), "Guard");
+
+        seen.length = 0;
+        serverPlayers({ [OTHER]: { animation: { seqId: 829, delay: 0 } } },
+            { movements: [{ index: OTHER, mode: "run", tile: { x: 3212, y: 3211, level: 0 }, directions: [4, 4], traversals: [2, 2] }] as any });
+        serverPlayers({}, { removals: [{ index: OTHER }] });
+        assert.deepEqual(seen.splice(0), [829, 3212, true], "the server's tile, not the one it was drawn on");
+        client.playerEcs.reset();
+        assert.deepEqual(seen, [], "never for our own player");
+    });
+});
+
+test("a new NPC's place and a player's new look are complete when they are reported", () => {
+    reset();
+    serverPlayers({}, { spawns: [spawn(ME)] });
+    const seen: unknown[] = [];
+    withPlugin({
+        onNpcSpawned: (event) => seen.push(event.getNpc().getWorldView().getId(), event.getNpc().getLocalLocation().getX(), event.getNpc().getWorldLocation().getX()),
+        onPlayerChanged: (event) => seen.push(event.getPlayer().getTeam()),
+    }, () => {
+        client.spawnNpcBinary({ npcId: 7, typeId: GOBLIN, tileX: 6402, tileY: 803, level: 0, rot: 0, teleport: false, worldViewId: 3 }, 0);
+        const look = new PlayerAppearance(0, [0, 0, 0, 0, 0], []);
+        look.equip[1] = TEAM_CAPE;
+        client.applyBitstreamAppearance(ME, { appearance: Object.assign(look, { headIcons: {} }) });
+        assert.deepEqual(seen, [3, 2 * 128 + 64, 6402, 1]);
+    });
+});
+
 test("where an actor is", () => {
     reset();
     serverPlayers({}, { spawns: [spawn(ME, 3210, 3211)] });
@@ -330,6 +384,10 @@ test("where an actor is", () => {
     const local = (actor: Actor) => { const at = actor.getLocalLocation(); return [at.getX(), at.getY(), at.getWorldView()]; };
     assert.deepEqual(tile(goblin), [3270, 3205, 0], "in the second map square");
     assert.deepEqual(local(goblin), [70 * 128 + 64, 5 * 128 + 64, -1]);
+    client.sceneGeometry.tileHeight = () => 0;
+    client.sceneGeometry.worldToScreen = (x: number, _height: number, y: number) => [x, y];
+    assert.deepEqual(Perspective.getActorTilePoly(client, goblin)?.points[0], [3270, 3205]);
+    assert.deepEqual(Perspective.getActorImageLocation(client, goblin, { width: 0, height: 0 }, 0), { x: 3270.5, y: 3205.5 });
     assert.deepEqual(tile(corp), [3204, 3205, 0], "a large NPC's south-west tile");
     assert.deepEqual(local(corp), [4 * 128 + 5 * 64, 5 * 128 + 5 * 64, -1], "and its middle");
     assert.deepEqual([tile(me), local(me)], [[3210, 3211, 0], [10 * 128 + 64, 11 * 128 + 64, -1]]);
@@ -348,6 +406,7 @@ test("what an actor is", () => {
     reset();
     serverPlayers({}, { spawns: [spawn(ME), spawn(OTHER)] });
     serverNpcs({ index: 7 });
+    health.set(7, { ratio: 12, scale: 30 });
     const goblin = api.getNpcByIndex(7)!, me = api.getLocalPlayer()!, other: Player = api.getPlayers()[1];
     assert.deepEqual([goblin.getHealthRatio(), goblin.getHealthScale(), goblin.getLogicalHeight(), goblin.getCombatLevel()], [12, 30, 150, 2]);
     assert.deepEqual([me.getHealthRatio(), me.getHealthScale(), me.getLogicalHeight()], [-1, -1, 200]);

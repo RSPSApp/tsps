@@ -5777,7 +5777,6 @@ export class OsrsClient {
             if (isLocalPlayer && this.widgetManager.getInterfaceParentContainerUid(679) !== undefined) {
                 this.playerDesign?.preserveDraftAppearance(pa);
             }
-            this.playerEcs.setAppearance(ecsIndex, pa);
             // Keep the dedicated icon array in lockstep with the decoded
             // appearance for remote players as well as the local player.
             this.playerEcs.setHeadIconPrayer(ecsIndex, pa.headIcons.prayer ?? -1);
@@ -5797,6 +5796,8 @@ export class OsrsClient {
                 }
             } catch {}
             this.playerEcs.setTeam(ecsIndex, team);
+            // Last: this reports the change, whose listeners read the rest too.
+            this.playerEcs.setAppearance(ecsIndex, pa);
             if (isLocalPlayer) {
                 // expose local gender to CS2 via player_design_bodytype varbit.
                 // This varbit is read by scripts like proc 3755 (PlayerDesign A/B button state).
@@ -8954,11 +8955,12 @@ export class OsrsClient {
             localTileY,
             rotSpeed,
         );
-        this.npcEcs.setServerMapping(ecsId, serverId);
         if ((spawn as any).worldViewId !== undefined && (spawn as any).worldViewId >= 0) {
             this.npcEcs.setWorldViewId(ecsId, (spawn as any).worldViewId);
             this.worldViewManager.addNpcToWorldView((spawn as any).worldViewId, ecsId);
         }
+        // This reports the spawn, so its place is known first.
+        this.npcEcs.setServerMapping(ecsId, serverId);
         this.npcEcs.setTargetRot(ecsId, spawn.rot | 0);
         this.npcEcs.setRotation(ecsId, drawnRot);
         this.npcEcs.setOccTile(ecsId, localTileX, localTileY, spawn.level | 0);
@@ -9351,15 +9353,16 @@ export class OsrsClient {
         this.npcModelOverrides.delete(sid);
         this.npcSlotOverrides.delete(sid);
         this.npcTypeCustomisations.delete(sid);
-        try {
-            (this.renderer as any)?.clearNpcHealthBars?.(sid);
-        } catch {}
         const ecsId = this.npcEcs.getEcsIdForServer(sid);
         if (ecsId !== undefined) {
             const worldViewId = this.npcEcs.getWorldViewId(ecsId) | 0;
             if (worldViewId >= 0) this.worldViewManager.removeNpcFromWorldView(worldViewId, ecsId);
             this.npcEcs.destroyNpc(ecsId);
         }
+        // After the store reported the despawn, whose listeners read its last health.
+        try {
+            (this.renderer as any)?.clearNpcHealthBars?.(sid);
+        } catch {}
         this.npcInstances.instanceMap.delete(instanceKey);
         if (existingInstance) {
             const mapId = this.getNpcInstanceRenderMapId(existingInstance);

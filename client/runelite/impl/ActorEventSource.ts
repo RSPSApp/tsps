@@ -75,7 +75,7 @@ export class ActorEventSource {
             if (!(actor.isDead() && actor instanceof NpcImpl && actor.getId() === CORPOREAL_BEAST)) actor.setDead(false);
         } else if (!actor.isDead() && DEATH_BARS.has(bar)) {
             actor.setDead(true);
-            this.bus.post(new ActorDeath(actor));
+            if (this.bus.hasSubscribers(ActorDeath)) this.bus.post(new ActorDeath(actor));
         }
     }
 
@@ -103,7 +103,7 @@ export class ActorEventSource {
                 this.changed[type]?.delete(slot);
                 if (type === "npc") {
                     if (this.bus.hasSubscribers(NpcDespawned)) this.bus.post(new NpcDespawned(actor() as NpcImpl));
-                } else if (!this.newPlayers.delete(slot) && this.bus.hasSubscribers(PlayerDespawned)) {
+                } else if (!this.newPlayers.delete(slot) && !this.actors.isLocalPlayer(slot) && this.bus.hasSubscribers(PlayerDespawned)) {
                     // One who left before PlayerSpawned was posted was never there.
                     this.bus.post(new PlayerDespawned(actor() as PlayerImpl));
                 }

@@ -145,7 +145,7 @@ Model types live in `api/`: `Actor`, `Player`, `NPC`, `NPCComposition`, `ItemCom
 The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and Maps for as long as the NPC is spawned. So:
 
 - **One wrapper per spawn.** `actorsOf(client)` keeps them by store slot. It makes one when somebody first asks for it, and lets go of it when the store reports the despawn. Every `ClientImpl` over the same client gives the same objects.
-- **Every getter reads the store live** until the despawn. Then the wrapper keeps its last values, so `NpcDespawned` handlers and old references still read the actor that left, and not the next one in its slot.
+- **Every getter reads the store live** until the despawn. Then the wrapper keeps its last values, also when a handler of the despawn looks it up again, so `NpcDespawned` handlers and old references still read the actor that left, and not the next one in its slot.
 - `getWorldLocation()` is the tile the server has the actor on, and a large NPC's is its south-west tile. `getLocalLocation()` is where it is drawn, from the corner of its own world view: a boat's for an actor on a deck.
 - `getHealthRatio()`, `getGraphic()` and `getSpotAnims()` come from the active renderer (`SceneGeometry.actorHealth`, `actorGraphics`).
 - `NPC.getComposition()` is the type after var transforms, as `getTransformedComposition()`.
@@ -156,8 +156,8 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 - **`InteractingChanged`, then `AnimationChanged`**: after a whole player or NPC update is applied, once per actor that changed. A change between updates, such as an animation that ends, is posted at once.
 - **`HitsplatApplied`, `ActorDeath`, `GraphicChanged`, `OverheadTextChanged`, `PlayerChanged`**: while the update is applied. A graphic that runs out posts nothing. A repeated line posts again; text the chat filter hides posts nothing.
 - **`ActorDeath`**: when a hitpoints bar arrives empty, once until it is above zero again. A shield's bar doesn't count. During `HitsplatApplied` and `ActorDeath`, `getHealthRatio()` is still the one from before the hit.
-- **`PlayerSpawned`**: just before the `GameTick`, when the name and look are known. `PlayerDespawned` is posted at once. A player who comes and goes between two ticks posts neither. Our own player, made at login, waits until the server has placed it.
-- **Known differences:** the same animation or target sent again posts nothing, where RuneLite posts again. Our client applies a player update kind by kind (all animations, then all graphics, and so on) and RuneLite player by player, so events of different players come in another order.
+- **`PlayerSpawned`**: just before the `GameTick`, when the name and look are known. `PlayerDespawned` is posted at once. A player who comes and goes between two ticks posts neither. Our own player, made at login, waits until the server has placed it, and never posts `PlayerDespawned`.
+- **Known differences:** the same animation or target sent again posts nothing, where RuneLite posts again. An NPC the server turns into another type arrives as a removal and an add, so it posts `NpcDespawned` and `NpcSpawned` for a new object, where RuneLite keeps the object and posts `NpcChanged`. Our client applies a player update kind by kind (all animations, then all graphics, and so on) and RuneLite player by player, so events of different players come in another order.
 
 ### 4.6 Coordinates and Perspective — `api/coords/`, `api/Perspective.ts`
 

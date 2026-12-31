@@ -2,7 +2,7 @@ import type { Actor, Player } from "../Client";
 import type { Hitsplat } from "../Hitsplat";
 
 /** An event about one actor. */
-abstract class ActorEvent {
+export abstract class ActorEvent {
     constructor(private readonly actor: Actor) {}
 
     getActor(): Actor {
@@ -58,7 +58,7 @@ export class InteractingChanged {
     }
 }
 
-abstract class PlayerEvent {
+export abstract class PlayerEvent {
     constructor(private readonly player: Player) {}
 
     getPlayer(): Player {

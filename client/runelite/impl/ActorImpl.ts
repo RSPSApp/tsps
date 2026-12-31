@@ -65,6 +65,7 @@ export abstract class ActorImpl implements Actor {
 
     /** Freezes the getters at their last values: the slot is about to be another actor's. */
     despawn(): void {
+        if (this.gone) return;
         const self = this as unknown as Record<string, (() => unknown) | undefined>;
         const values = KEPT.filter((name) => self[name]).map((name) => [name, self[name]!()] as const);
         for (const [name, value] of values) self[name] = () => value;

@@ -44,13 +44,16 @@ class Wrappers<T extends ActorImpl> {
             return;
         }
         // The slot is another actor's next, so the wrapper keeps the last values and is let go.
-        let actor = this.bySlot.get(slot);
-        actor?.despawn();
-        this.bySlot.delete(slot);
-        this.changed(mutation, () => {
-            if (!actor) (actor = this.make(slot)).despawn();
+        // Not before the listeners ran: the store still has the actor, and they can look it up.
+        const freeze = (): T => {
+            const actor = this.at(slot);
+            actor.despawn();
             return actor;
-        });
+        };
+        if (this.bySlot.has(slot)) freeze();
+        this.changed(mutation, freeze);
+        if (this.bySlot.has(slot)) freeze();
+        this.bySlot.delete(slot);
     };
 }
 
@@ -94,6 +97,10 @@ export class Actors {
 
     isServerNpc(slot: number): boolean {
         return this.client.npcEcs.isLinked(slot);
+    }
+
+    isLocalPlayer(playerSlot: number): boolean {
+        return this.client.playerEcs.getServerIdForIndex(playerSlot) === this.client.controlledPlayerServerId;
     }
 
     /** The login makes our own player before the server says where it is. */

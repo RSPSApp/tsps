@@ -158,3 +158,103 @@ test("players leaving the world or teleporting cannot lose their catch at the de
   assert.equal(player.getAttribute(Shared.REWARD_ATTRIBUTE), catchInNet);
   assert.equal(Sea.atSea(), false);
 });
+
+// A second plugin owns the replacement. Observe both packet routes after the trawler handler.
+const otherBoxes = new WeakMap();
+function answerOther(input) {
+  const box = otherBoxes.get(input.player);
+  if (input.handled || !box || input.clickedMount !== box.mount) return;
+  box.answers++;
+  input.player.getPacketSender().closeChatboxFor(box, box.mount);
+  input.handled = true;
+}
+
+before(() => {
+  PM.createApi("OtherNotice").onCustomEvent("player:input", answerOther);
+});
+
+const CHAT = (162 << 16) | 568;
+const team = "Trawler will leave in 1 minute.<br>If you have a team get them on board now!";
+const reply = type => type === "dialogue_continue" ? { type, widgetId: (229 << 16) | 4, childIndex: -1 }
+  : { type, widgetId: (229 << 16) | 4, groupId: 229, childId: 4, buttonNum: 1, slot: -1 };
+
+test("the team reminder sends the recorded mesbox and Continue without holding departure", async t => {
+  const { player, frames, sender, client } = board(t);
+  tick();
+  const { encodeWidgetSetText } = require("../dist/net/protocol/ClientProtocol");
+  for (const expected of [
+    encodeChatMessage("game", team.replace("<br>", " "), "", "", -1, core.ChatType.MESBOX),
+    encodeWidgetSetText((229 << 16) | 3, team),
+    encodeWidgetSetText((229 << 16) | 4, "Click here to continue"),
+  ]) assert.ok(frames.some(frame => frame.equals(expected)));
+  const mount = sender.getSubInterfaceAt(CHAT), deadline = Lobby.lobby.departAt;
+  assert.equal(mount.groupId, 229);
+  player.getInventory().adds(995, 50);
+  for (const [groupId, childId] of [[239, 15], [161, 62]]) {
+    const packet = { type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, slot: -1 };
+    await client.dispatch([packet]);
+    client.processTurnPackets();
+    tick();
+    assert.ok(sender.getSubInterfaceAt(CHAT) === mount);
+  }
+  await client.dispatch([reply("dialogue_continue")]);
+  client.processTurnPackets();
+  assert.equal(sender.getChatboxGroupId(), -1);
+  assert.equal(Lobby.lobby.departAt, deadline);
+});
+
+for (const type of ["dialogue_continue", "widget_action"]) {
+  for (const delay of [0, 1]) {
+    test(type + ": a queued team reply leaves a replacement alone after " + delay + " ticks", async t => {
+      const { player, sender, client } = board(t);
+      tick();
+      assert.equal(sender.getChatboxGroupId(), 229);
+      await client.dispatch([reply(type)]);
+      const owner = { answers: 0 };
+      sender.withChatboxOwner(owner, () => core.StatementDialogue.send(player, "Another message."));
+      const replacement = sender.getSubInterfaceAt(CHAT);
+      owner.mount = replacement;
+      otherBoxes.set(player, owner);
+      if (delay) tick();
+      client.processTurnPackets();
+      assert.ok(sender.getSubInterfaceAt(CHAT) === replacement);
+      assert.ok(sender.getChatboxOwner() === owner);
+      assert.equal(owner.answers, 0);
+      await client.dispatch([reply(type)]);
+      client.processTurnPackets();
+      assert.equal(owner.answers, 1);
+      assert.equal(sender.getChatboxGroupId(), -1);
+    });
+  }
+}
+
+test("a prior box, a covering prompt and a deck exit keep their own owners", async t => {
+  const { player, sender, client } = board(t);
+  const other = {};
+  sender.withChatboxOwner(other, () => core.StatementDialogue.send(player, "Busy."));
+  tick();
+  assert.ok(sender.getChatboxOwner() === other);
+  sender.closeChatboxFor(other);
+  for (const delay of [0, 1]) {
+    deck.leave(player, false);
+    deck.enter(player);
+    tick();
+    assert.equal(sender.getChatboxGroupId(), 229);
+    let amount;
+    player.setEnteredAmountAction({ execute: n => { amount = n; } });
+    sender.sendEnterAmountPrompt("Amount?");
+    if (delay) tick();
+    await client.dispatch([{ type: "dialogue_amount", amount: 3 }]);
+    client.processTurnPackets();
+    assert.equal(amount, 3);
+    assert.equal(sender.getChatboxGroupId(), -1);
+  }
+  deck.leave(player, false);
+  deck.enter(player);
+  tick();
+  assert.equal(sender.getChatboxGroupId(), 229);
+  player.setLocation(new Location(2674, 3170, 0));
+  tick();
+  assert.equal(sender.getChatboxGroupId(), -1);
+  assert.equal(Lobby.lobby.task, null);
+});

@@ -9,6 +9,7 @@
  */
 
 const Shared = require("./Shared.FishingTrawler");
+const Notice = require("./Notice.FishingTrawler");
 const Sea = require("./Sea.FishingTrawler");
 const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
@@ -42,10 +43,12 @@ function announce(aboard, left) {
   const line = Shared.message("departIn", { time });
   for (const player of aboard) {
     player.sendMessage(line);
+    if (first) Notice.show(player, line);
   }
 }
 
 function resetCountdown() {
+  Notice.closeAll();
   lobby.task?.stop();
   lobby.task = null;
   lobby.departAt = null;
@@ -64,6 +67,7 @@ function ensureTicking() {
 
 /** Once a tick while anyone waits: sail when the countdown runs out and the sea is clear. */
 function tickLobby() {
+  Notice.check();
   const aboard = waiting();
   if (aboard.length === 0 || Sea.atSea()) {
     resetCountdown();
@@ -78,6 +82,7 @@ function tickLobby() {
     return true;
   }
   lobby.departAt = null;
+  Notice.closeAll();
   depart(aboard);
   return true;
 }
@@ -145,6 +150,7 @@ function createArea() {
 
     postLeave(mobile) {
       if (!mobile.isPlayer?.()) return;
+      Notice.close(mobile);
       // Even a new arrival in the same cycle must get a full wait after the last player leaves.
       if (this.getPlayers().length === 0) resetCountdown();
     }
@@ -181,6 +187,7 @@ function attachLobby(api) {
   Shared.bind(api);
   api.onCustomEvent("ladders:climb", claimGangplank);
   api.onServerShutdown(shutdown);
+  Notice.attach(api);
   lobby.area = createArea();
   api.registerArea(lobby.area);
   Sea.onOver(onVoyageOver);

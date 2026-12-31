@@ -38,9 +38,10 @@
  *   burstRock).
  * In game (player report): larvae path around rocks rather than crawling through them, and a
  *   larva reaching the Doom hurts the player at most 12 (20 from delve 8, 30 for a giant).
+ * Wiki: a larva walled in by rocks (no way to the Doom) despawns after about 20 seconds,
+ *   like one left behind when the Doom burrows elsewhere.
  * Guesses: a giant larva one time in three at delve 8, adding one charge; one more piece of rock
- *   a delve after delve 5; a larva walled in by rocks crawls
- *   straight on, through them.
+ *   a delve after delve 5.
  */
 
 const Shared = require("./Shared.DoomOfMokhaiotl");
@@ -278,8 +279,12 @@ class HazardSet {
     // Capture: every larva, melee ones included, crawls a tile every 2 ticks.
     if (this.run.ticks - state.movedAt < LARVA.crawlTicks) return;
     state.movedAt = this.run.ticks;
-    const next = this.larvaStep(larva, centre)
-      ?? at.transform(step(at.getX(), centre.getX()), step(at.getY(), centre.getY()));
+    const next = this.larvaStep(larva, centre);
+    if (!next) {
+      // Wiki: walled in by rocks, it gives up after about 20 seconds instead of crawling through.
+      if (this.run.ticks - state.born > LARVA.lifetime) this.removeLarva(larva);
+      return;
+    }
     const movement = larva.getMovementQueue();
     movement.reset();
     movement.addSteps?.(next);

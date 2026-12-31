@@ -66,7 +66,8 @@
     "deathArea2": 538,
     "deathSynth": [542],
     "minionMelee": 537,
-    "minionMageImpact": 227
+    "minionMageSplash": 227,
+    "minionMageSplashGraphic": 85
   },
   "instance": {
     "fee": 25000,

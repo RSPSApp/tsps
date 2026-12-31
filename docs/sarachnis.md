@@ -116,10 +116,13 @@ A threshold is only consumed when its wave actually appears (crossing it with an
 room keeps the wave), and a room left empty for a while resets to a fresh fight so the
 next group is not met by stale minions plus full new waves.
 Minion visuals come from `npc-combat-defs.json` (8147, 4410 with bolt 1682). Their attack
-sounds land with their hits (3932 isolated ticks, one attacker only: the melee spawn's
-537 on 562/562 swings; the mage spawn's bolt lands with 227 after a flight of 56-126
-client cycles - 46 + 10 a tile - so 227 goes out at impact, not the cast). 543 in those
-ticks is the family's hit sound (kilrag_hit, on Sarachnis since the start), not a cast.
+feedback lands with their hits (3932 isolated ticks, one attacker only: the melee spawn's
+537 on 562/562 swings). The mage spawn's 227 is SPELL_FAIL_SPLASH, not a bolt impact
+sound: a splashed bolt schedules it with the failedspell_impact graphic (85) at the cast
+for the landing tick (both on 1088 ticks; 212 landed bolts with neither, 13 with the sound
+alone), so here 227 and graphic 85 at height 124 go out only when the bolt fails to land.
+543 in those ticks is the family's hit sound (kilrag_hit, on Sarachnis since the start),
+not a cast.
 - **Leaving ends the fight:** stepping out of the tomb breaks combat both ways (boss and
 minions drop the leaver, the leaver drops them), and nothing out there re-aggros her.
 - **Sprint:** 2 tiles a tick to one of four lair nodes - (1835, 9895), (1844, 9895),

@@ -684,21 +684,29 @@ test("a death in a rented instance leaves its grave outside the thick web (Wiki,
   assert.equal(ask({ owner }).tile, null, "another plugin's instance is not hers");
 });
 
-test("the spawns' attack sounds land with their hits (rsprox 3932 isolated ticks)", () => {
+test("the spawns' attack feedback lands with their hits (rsprox 3932 isolated ticks)", () => {
   assert.ok(hitResolvedHandlers.includes(Fight.minionHitSound), "the fight registers the sound handler");
   const sent = [];
+  const graphics = [];
   const player = {
     isPlayer: () => true,
     getAsPlayer: () => ({ getPacketSender: () => ({ sendSound: (id, loops, delay) => sent.push([id, loops, delay]) }) }),
+    performGraphic: (graphic) => graphics.push([graphic.getId(), graphic.getDelay(), graphic.getHeight()]),
   };
   const meleeSpawn = { isNpc: () => true, getId: () => Common.MELEE_SPAWN_ID };
   const mageSpawn = { isNpc: () => true, getId: () => Common.MAGE_SPAWN_ID };
   const boss = { isNpc: () => true, getId: () => Common.BOSS_ID };
-  Fight.minionHitSound({ attacker: meleeSpawn, target: player, hit: {} });
-  Fight.minionHitSound({ attacker: mageSpawn, target: player, hit: {} });
-  Fight.minionHitSound({ attacker: boss, target: player, hit: {} });
-  // 537 on the melee spawn's swing (562/562 isolated swings) and 227 as the bolt lands.
+  const landed = { isAccurate: () => true };
+  const splashed = { isAccurate: () => false };
+  Fight.minionHitSound({ attacker: meleeSpawn, target: player, hit: landed });
+  Fight.minionHitSound({ attacker: mageSpawn, target: player, hit: landed });
+  Fight.minionHitSound({ attacker: mageSpawn, target: player, hit: splashed });
+  Fight.minionHitSound({ attacker: boss, target: player, hit: splashed });
+  // 537 on the melee spawn's swing (562/562 isolated swings). 227 is SPELL_FAIL_SPLASH:
+  // only the splashed bolt sounds, with failedspell_impact (85) at height 124; a landed
+  // bolt sends neither (212 such bolts in 3932).
   assert.deepEqual(sent, [[537, 1, 0], [227, 1, 0]]);
+  assert.deepEqual(graphics, [[85, 0, 124]]);
 });
 
 test("Sarachnis hit sound is 543 and death area sounds play at minion corpses only", () => {

@@ -411,18 +411,24 @@ function defineCombatMethod() {
 }
 
 /**
- * The spawns' own attack sounds, played when their hit lands (rsprox 3932, isolated
- * ticks: the melee spawn's 537 on 562/562 of its swings; the mage spawn's bolt lands
- * with 227 after a flight of 56-126 cycles, so it goes out at impact, not at the
- * cast). 543 in the same ticks is the family's hit sound, not a cast sound.
+ * The spawns' attack feedback, played when their hit lands (rsprox 3932, isolated
+ * ticks: the melee spawn's 537 on 562/562 of its swings). The mage spawn's 227 is
+ * SPELL_FAIL_SPLASH, not a bolt impact sound: it goes out only on a splashed bolt,
+ * with the failedspell_impact graphic (85, height 124) the capture schedules at the
+ * cast for the landing tick (1088 ticks with both, 212 landed bolts with neither);
+ * a landed bolt sends neither here. 543 in the same ticks is the family's hit
+ * sound, not a cast sound.
  */
-function minionHitSound({ attacker, target }) {
+function minionHitSound({ attacker, target, hit }) {
   if (!attacker?.isNpc?.() || !target?.isPlayer?.()) return;
   const id = attacker.getId?.();
-  const sound = id === Common.MELEE_SPAWN_ID ? SOUND.minionMelee
-    : id === Common.MAGE_SPAWN_ID ? SOUND.minionMageImpact : null;
-  if (sound == null) return;
-  target.getAsPlayer()?.getPacketSender()?.sendSound(sound, 1, 0);
+  if (id === Common.MELEE_SPAWN_ID) {
+    target.getAsPlayer()?.getPacketSender()?.sendSound(SOUND.minionMelee, 1, 0);
+    return;
+  }
+  if (id !== Common.MAGE_SPAWN_ID || hit?.isAccurate?.() === true) return;
+  target.getAsPlayer()?.getPacketSender()?.sendSound(SOUND.minionMageSplash, 1, 0);
+  target.performGraphic?.(new core.Graphic(SOUND.minionMageSplashGraphic, 0, 124));
 }
 
 function attach(pluginApi) {

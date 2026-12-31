@@ -1,4 +1,4 @@
-import { encodeBase64 } from "../common/network/ChunkedPluginMessages";
+import { encodeBase64, decodeBase64, inflateBounded } from "../common/network/ChunkedPluginMessages";
 import { isPluginPreview, RAW_HUB, verifiedDownload } from "../runelite/client/plugins/hubRelease";
 
 const limit = 64 * 1024 * 1024;
@@ -16,7 +16,7 @@ async function download(hash: string, pack: Pack, signal: AbortSignal) {
     pack.bytes = new Uint8Array(bytes);
 }
 
-async function readPack(url: string, pack: Pack, signal: AbortSignal) {
+async function readPack(url: string, pack: { progress: number }, signal: AbortSignal, maxBytes = limit) {
     const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), credentials: "omit" });
     if (!response.ok || !response.body) throw new Error("Asset pack unavailable");
     const reader = response.body.getReader();
@@ -27,7 +27,7 @@ async function readPack(url: string, pack: Pack, signal: AbortSignal) {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > limit || total > limit) {
+        if (size > maxBytes || total > maxBytes) {
             await reader.cancel();
             throw new Error("Oversized asset pack");
         }
@@ -54,7 +54,51 @@ function getPack(hash: string): Pack {
     return pack;
 }
 
+// The login screen may precede a world restart. Only use the snapshot the game socket confirms.
+type InterfacePack = { hash: string; progress: number; definitions?: Map<number, any>; pending?: Promise<void> };
+let interfaces: InterfacePack | undefined;
+let confirmedHash: string | undefined;
+
+export function confirmInterfacePack(hash?: string): void {
+    confirmedHash = hash;
+}
+
+export function preloadedInterface(id: number) {
+    if (interfaces && interfaces.hash === confirmedHash) return interfaces.definitions?.get(id);
+}
+
+export function prefetchInterfaces(hash: unknown, source: string | ((path: string) => Promise<unknown>)) {
+    if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) return;
+    const path = "/api/interfaces/preload/" + hash;
+    const pack: InterfacePack = { hash, progress: 0 };
+    interfaces = pack;
+    const signal = selection.signal;
+    pack.pending = (async () => {
+        const cache = typeof caches !== "undefined" ? await caches.open("tsps-interfaces-v1").catch(() => undefined) : undefined;
+        const bytes = await verifiedDownload(path, hash, cache, async () => {
+            signal.throwIfAborted();
+            const data = typeof source === "string"
+                ? JSON.parse(new TextDecoder().decode(await readPack(source + path, pack, signal, 3_000_000)))
+                : await source(path);
+            if (typeof data !== "string" || data.length > 3_000_000) throw new Error("Invalid interface pack");
+            return decodeBase64(data).buffer;
+        });
+        signal.throwIfAborted();
+        const rows = JSON.parse(new TextDecoder().decode(inflateBounded(new Uint8Array(bytes), 16 * 1024 * 1024)));
+        if (!Array.isArray(rows)) throw new Error("Invalid interface definitions");
+        pack.definitions = new Map(rows.map(row => {
+            if (!Number.isInteger(row?.groupId) || !Array.isArray(row.widgets)) throw new Error("Invalid interface group");
+            return [row.groupId, row];
+        }));
+    })().catch(error => {
+        if (!signal.aborted) console.warn("[interfaces] Preload failed, using individual requests", error);
+    }).finally(() => { pack.pending = undefined; });
+    return pack.pending;
+}
+
 export function resetAssetPacks(): void {
+    interfaces = undefined;
+    confirmedHash = undefined;
     selection.abort();
     selection = new AbortController();
     packs.clear();
@@ -71,13 +115,29 @@ export function prefetchAssetPacks(hashes: unknown): void {
 }
 
 export function waitForAssets(progress: (percent: number) => void): Promise<void> | undefined {
-    if (![...packs.values()].some(pack => !pack.bytes)) return;
+    const snapshot = interfaces;
+    const pending = snapshot?.pending;
+    if (!pending && ![...packs.values()].some(pack => !pack.bytes)) return;
     const signal = selection.signal;
     const required = [...packs.keys()].map(getPack);
-    const update = () => progress(Math.floor(100 * required.reduce((sum, p) => sum + (p.bytes ? 1 : p.progress), 0) / required.length));
+    // Interface loading is optional. Keep fetching in the background on a slow link.
+    let done = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const preload = pending && Promise.race([
+        pending,
+        new Promise<void>(resolve => { timeout = setTimeout(resolve, 750); }),
+    ]).then(() => { done = true; });
+    const update = () => {
+        const loaded = required.reduce((sum, p) => sum + (p.bytes ? 1 : p.progress), 0);
+        const extra = pending && snapshot ? (done ? 1 : snapshot.progress) : 0;
+        progress(Math.floor(100 * (loaded + extra) / (required.length + Number(!!pending))));
+    };
     update();
     const timer = setInterval(update, 100);
-    return Promise.all(required.map(p => p.pending)).then(() => signal.throwIfAborted()).finally(() => clearInterval(timer));
+    return Promise.all([preload, ...required.map(p => p.pending)]).then(() => signal.throwIfAborted()).finally(() => {
+        clearInterval(timer);
+        clearTimeout(timeout);
+    });
 }
 
 function slice(bytes: Uint8Array, [offset, length]: [number, number]) {

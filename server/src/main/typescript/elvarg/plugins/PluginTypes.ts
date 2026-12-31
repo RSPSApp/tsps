@@ -1497,9 +1497,8 @@ export interface PluginApi {
     handler: (query: URLSearchParams, segments: string[]) => unknown
   ): void;
   /**
-   * Defines an interface that does not exist in the cache. The definition is served at
-   * /api/interfaces/<groupId>; the client fetches it the first time the interface is
-   * opened, so opening one only needs the usual sub-interface packet.
+   * Registers a public layout for login preload and individual /api/interfaces/<groupId>
+   * requests. Open it with the usual sub-interface packet.
    */
   registerCustomInterface(definition: {
     groupId: number;

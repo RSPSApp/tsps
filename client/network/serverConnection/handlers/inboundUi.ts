@@ -1,4 +1,4 @@
-import { resolveAssetRows } from "../../../custom/PluginAssets";
+import { confirmInterfacePack, resolveAssetRows } from "../../../custom/PluginAssets";
 import { installPluginSprite } from "../../../custom/sprites/ServerSprites";
 import { getCustomDefinitionKey } from "../../../custom/definitions/CustomDefinitionStore";
 import { assembleCustomItemBatches, isDefinitionDataset, loadFromPayload } from "../../../common/gamemode/GamemodeContentStore";
@@ -293,6 +293,10 @@ export function handleInboundUi(msg: any): boolean {
     if (msg.type === "gamemode_data") {
         const incoming = msg.payload?.datasets;
         if (!Array.isArray(incoming)) return true;
+        if (incoming.length === 1 && incoming[0].key === "interfacePack") {
+            confirmInterfacePack(incoming[0].rows?.[0]);
+            return true;
+        }
         const packed = incoming.flatMap(dataset => dataset.key === "pluginAssets" ? dataset.rows :
             dataset.key === "customAnimations" ? dataset.rows.filter((row: any) => row.pack) : []);
         if (packed.length) {

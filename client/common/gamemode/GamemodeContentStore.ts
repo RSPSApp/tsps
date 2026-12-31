@@ -687,6 +687,11 @@ export function setCustomInterface(definition: any): boolean {
     return true;
 }
 
+export function clearCustomInterfaces(): void {
+    dynamicWidgetGroups = null;
+    customInterfaces = null;
+}
+
 export function getCustomInterface(groupId: number): any | undefined {
     return customInterfaces?.get(groupId | 0);
 }

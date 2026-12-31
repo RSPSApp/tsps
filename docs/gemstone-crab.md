@@ -69,7 +69,7 @@ Ticks are counted from the burrow animation.
 | 29 | The next crab rises at mine 1 (1271, 3171) with 12481 and graphic 3454. Its lifetime was 1073 ticks. |
 
 - The shell's blocker stays until the shell goes.
-- At burrow + 4 ticks, eligible players also receive `varp 4825` (`total_gemstone_crab_kills`, incremented by 1 and synced on login; confirmed in [rev 243 `e6a7fb89742846ab9310683e0a033f3b@1386`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=1380&to=1420#t1386) and [rev 241 `598f5cc8f41148bda65c723b8fa1995b@2113`](https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=2108&to=2145#t2113)). A "Gemstone crab director" (14782, `notimer`) also spawns; director dialogue is not built yet.
+- At burrow + 4 ticks, eligible players also receive `varp 4825` (`total_gemstone_crab_kills`, incremented by 1 and synced on login; confirmed in [rev 243 `e6a7fb89742846ab9310683e0a033f3b@1386`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=1380&to=1420#t1386) and [rev 241 `598f5cc8f41148bda65c723b8fa1995b@2113`](https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=2108&to=2145#t2113)). A "Gemstone crab director" also spawns at the burrow (Ru Merald at each mine, Directions below); his talk is built.
 - Crawling into mine 1's cave landed at (1277, 3168), mine 2's at (1352, 3122), and mine 3's at (1246, 3038).
 
 ## Guessed rather than captured
@@ -91,4 +91,5 @@ Ticks are counted from the burrow animation.
 
 ## Not built yet
 
-- The director's dialogue.
+- Nothing here: the "director" at each mine is Ru Merald (npc 14781), whose Directions talk
+  answers where the crab is from the player's mine (`GemstoneCrab.plugin.js`, `ruMeraldCondition`).

@@ -294,7 +294,7 @@ class SotetsegRoom extends Raid.Room {
     return !this.maze && this.mazesDone === mazes && this.reaches(player);
   }
 
-  /** The balls that split on this tick: not one on which a maze begins or he is beaten for good (0 of 13). */
+  /** The balls that split on this tick: not one on which a maze begins or he is beaten for good (0 of 12). */
   splitBalls() {
     const now = Shared.cycle();
     const due = this.splits.filter(({ at }) => at <= now);

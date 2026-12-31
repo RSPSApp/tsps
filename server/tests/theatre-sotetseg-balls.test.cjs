@@ -88,7 +88,7 @@ test("it splits only to raiders within 9 tiles of the one it is about to hit (37
   }
 });
 
-test("on the tick a maze begins, or the room is won, nothing splits (0 of 13); a tick before it does", async (t) => {
+test("on the tick a maze begins, or the room is won, nothing splits (0 of 12); a tick before it does", async (t) => {
   const HP = { maze: (npc) => npc.setHitpoints(Math.floor(npc.getMaxHitpoints() * 0.6)), win: (npc) => npc.setHitpoints(0) };
   // The win comes four ticks after the one that sees him without hitpoints.
   for (const [what, on, split] of [["maze", 5, 0], ["maze", 6, 0], ["maze", 7, 2], ["win", 1, 0], ["win", 2, 0], ["win", 3, 2]]) {

@@ -170,6 +170,39 @@ for (const [name, id, at] of pilots) {
   });
 }
 
+for (const interrupt of [false, true]) {
+  test("Klemfoodle's post-quest flight checks rum before " + (interrupt ? "a cancelled handoff" : "opening the map"), async t => {
+    const f = h.actor(t, { at: [2969, 2973, 0], stage: STAGE_COMPLETE });
+    const npc = h.spawn(f, 6092, [2970, 2973, 0]);
+    npc.getMovementQueue().setBlockMovement(true);
+    const rum = h.core.ItemIdentifiers.KARAMJAN_RUM;
+    const inventory = f.player.getInventory();
+    inventory.add(new h.core.Item(rum, 1), false);
+    h.ticks(f, 2);
+    await h.talk(f, npc, npc.getCurrentDefinition(f.player).getActions().indexOf("Talk-to") + 1);
+    await h.choose(f, "Can you take me on the glider?");
+    await h.continueLine(f);
+    assert.match(h.shown(f).text, /Of course!/);
+    await h.continueLine(f);
+    h.ticks(f, 2);
+    assert.match(h.shown(f).text, /rum/);
+    assert.equal(inventory.getAmount(rum), 1);
+    for (let i = 0; i < 5; i++) await h.continueLine(f);
+    assert.match(h.shown(f).text, /optical illusion/);
+    assert.equal(inventory.getAmount(rum), 0);
+    await f.connection.dispatch([finalContinue(f)]);
+    f.connection.processTurnPackets();
+    assert.equal(f.player.getInterfaceId(), -1);
+    if (interrupt) {
+      const queue = f.player.getMovementQueue();
+      queue.setBlockMovement(true);
+      queue.setBlockMovement(false);
+    }
+    h.ticks(f, 3);
+    assert.equal(f.player.getInterfaceId(), interrupt ? -1 : GLIDER_MAP);
+  });
+}
+
 for (const type of ["dialogue_continue", "widget_action"]) {
   test(type + " queued before the pilot replies cannot skip the new line", async t => {
     const { f, npc } = actor(t, STAGE_COMPLETE);

@@ -259,16 +259,30 @@ below 10%."). `Warmth.hurt` asks the RingOfLife plugin through `ring-of-life:act
 their respawn point (leaving the prison, so the round's points are lost), and as they land destroys the ring and sends
 "Your ring of life saves you and is destroyed in the process." Tele Block still stops it. Exactly 10% does not
 activate it, and a hit that takes warmth to 0 is the death below. The Wiki does not say whether warmth is
-restored on activation; the meter resets on leaving the prison. No capture shows it at the Wintertodt, so the message
-and teleport are the ring's ordinary ones, both recorded (a locator orb's damage,
-`rsprox_transcripts/224/01503.txt:11757`, a normal world). A worn Defence cape takes the same path as in combat; the Wiki's Wintertodt page does not mention it.
+restored on activation; the meter resets on leaving the prison. The message and teleport are the
+ring's ordinary ones, seen at the Wintertodt in rsprox.com
+[3eaa47f8](https://rsprox.com/recordings/3eaa47f8a8124226a4ab7f289dc070b0/?from=976&to=982#t978) t978-981 (revision 243, a normal
+world) and on a locator orb's damage (`rsprox_transcripts/224/01503.txt:11757`, a normal world). A worn Defence cape takes the
+same path as in combat (Jagex, [9 October 2024](https://oldschool.runescape.wiki/w/Update:Wintertodt_Updates_%26_Varlamore_Drop_Rates)).
 
 **At 20% or less:** a worn phoenix necklace is used up and gives warmth back, before a ring of life is asked (Wiki,
 [Warmth](https://oldschool.runescape.wiki/w/Warmth): "a Phoenix Necklace will also activate at 20% or less and restore the
 warmth meter"; [Phoenix necklace](https://oldschool.runescape.wiki/w/Phoenix_necklace): it activates before the ring).
-`Warmth.hurt` asks the PhoenixNecklace plugin through `phoenix-necklace:activate`. Ours: 30% of the meter, the share of
-Hitpoints the necklace heals, because no source says how much, and the necklace's ordinary message. No capture of it at
-the Wintertodt was found on rsprox.net or rsprox.com. A hit that takes warmth to 0 is still the death below.
+Jagex's [post of 9 October 2024](https://oldschool.runescape.wiki/w/Update:Wintertodt_Updates_%26_Varlamore_Drop_Rates) has
+it below 20%; we take the Wiki's limit, which is also the necklace's own for Hitpoints. `Warmth.hurt` asks the PhoenixNecklace
+plugin through `phoenix-necklace:activate`. The post says it is the necklace's own effect that goes off, and neither it nor the
+Wiki says how much warmth comes back, so 30% of the meter is ours: the share of Hitpoints it heals. For the same reason
+the other blows of that tick are dropped (an area attack often lands with the ordinary cold), as the necklace clears the attacks
+still on their way in a fight, and somebody who is dying of something else keeps it. The message is the necklace's
+ordinary one. No capture of it at the Wintertodt was found on rsprox.net or rsprox.com. A hit that takes warmth to 0 is still the
+death below.
+
+**Inactivity:** an escape crystal with Auto-afk on takes the player out before a blow lands, once they have been idle for its
+delay (Wiki, [Wintertodt](https://oldschool.runescape.wiki/w/Wintertodt): "The inactivity auto-tele feature of an Escape
+crystal will also activate if enabled."). `Warmth.hurt` asks the EscapeCrystal plugin through `escape-crystal:struck`. As on a
+hit elsewhere it doesn't answer a blow that would kill, and nothing lands when it does. Ours: it takes them to their respawn
+point, as the ring does, because the page doesn't say where; its other uses (Teleport, acting as a ring of life) don't work
+there, because the page names only this one. No capture of it there was found.
 
 **At 0:** "<col=ef1020>The cold of the Wintertodt has overcome you!" and a hit for all your hitpoints (capture). It is an ordinary, unsafe death.
 

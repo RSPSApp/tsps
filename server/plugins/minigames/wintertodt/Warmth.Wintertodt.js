@@ -162,9 +162,15 @@ function damageFor(player, kind) {
   return hitsplatFor(warmthDamageFor(player, kind));
 }
 
+/** The tick each player's phoenix necklace last answered the cold. */
+const warmedAt = new WeakMap();
+
 /** Takes warmth for one of the Wintertodt's attacks; at 0 the cold kills. */
 function hurt(player, kind, message, { spam = false } = {}) {
+  // An area attack often lands with the ordinary cold. The necklace clears what is still on its way (Wiki, Phoenix necklace).
+  if (warmedAt.get(player) === Shared.core().World.getProcessCycle()) return 0;
   const warmthLoss = warmthDamageFor(player, kind);
+  if (warmthLoss < warmthOf(player) && savedByCrystal(player)) return 0;
   const damage = hitsplatFor(warmthLoss);
   if (message && spam) Shared.spam(player, message);
   else if (message) player.sendMessage(message);
@@ -179,8 +185,17 @@ function hurt(player, kind, message, { spam = false } = {}) {
 function warmedByNecklace(player, warmth) {
   const request = { player, remaining: warmth, max: Shared.MAX_WARMTH, restored: 0 };
   Shared.api().emitCustomEvent("phoenix-necklace:activate", request);
-  if (request.restored > 0) restore(player, request.restored);
-  return request.restored > 0;
+  if (!(request.restored > 0)) return false;
+  warmedAt.set(player, Shared.core().World.getProcessCycle());
+  restore(player, request.restored);
+  return true;
+}
+
+/** The EscapeCrystal plugin answers: with Auto-afk on, an idle player is out of the prison before the blow lands. */
+function savedByCrystal(player) {
+  const request = { player, saved: false };
+  Shared.api().emitCustomEvent("escape-crystal:struck", request);
+  return request.saved === true;
 }
 
 /** The RingOfLife plugin answers: it teleports the player out when a ring or cape saves them. */

@@ -19,6 +19,8 @@
  *   game mode says so (`escape-crystal:anywhere` { player, allowed }: a Hardcore World). It takes
  *   the player to their respawn point (`player:respawn` { player, escape: true }, else the world's
  *   spawn).
+ * The Wintertodt's cold takes warmth and is no hit, so it asks `escape-crystal:struck` { player, saved } before each
+ * blow: there Auto-afk alone fires (Wiki, Wintertodt), and takes the player to their respawn point.
  * After a save, `escape-crystal:escaped` { player, cause } (a Hardcore World cures poison, venom
  * and burn on it).
  * UNVERIFIED: the refusal elsewhere, "You can't use the crystal here." (ours), and that the
@@ -146,6 +148,12 @@ function damageApplied({ target, hit }) {
   hit?.markEscaped?.();
 }
 
+/** "escape-crystal:struck" { player, saved }: a blow that is no hit is about to land on somebody it won't kill. */
+function struck(request) {
+  const { player } = request;
+  if (player.getHitpoints() > 0 && Common.afkFires(player)) request.saved = toRespawnPoint(player, "afk");
+}
+
 function loggedIn({ player }) {
   Common.loggedIn(player);
 }
@@ -154,6 +162,7 @@ module.exports = function attach(api) {
   api.onPlayerLogin(loggedIn);
   api.onItemAction("Escape crystal", { Teleport: teleport });
   api.onCustomEvent("combat:damage-apply", damageApplied);
+  api.onCustomEvent("escape-crystal:struck", struck);
 };
 
-Object.assign(module.exports, { SAVED, NOT_HERE, activate, teleport, damageApplied, worksHere, toRespawnPoint });
+Object.assign(module.exports, { SAVED, NOT_HERE, activate, teleport, damageApplied, struck, worksHere, toRespawnPoint });

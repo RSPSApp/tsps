@@ -10,7 +10,7 @@
  *
  * Inside the Wintertodt's prison warmth stands in for Hitpoints, and the necklace answers it the same way
  * (Wiki, Warmth: it "will also activate at 20% or less and restore the warmth meter"): the Wintertodt asks
- * through "phoenix-necklace:activate" and puts back the share it is given.
+ * through "phoenix-necklace:activate", puts back the share it is given and drops the blows still to land.
  *
  * It does nothing where food cannot be eaten (a duel with No Food, the Tombs of Amascut's On a
  * Diet invocation, answered by `onCanEat`) or in the Bounty Hunter arena (it answers
@@ -85,6 +85,9 @@ function onHitLanded({ target, hit }) {
 function onMeterLow(request) {
   const { player, remaining, max } = request;
   const necklace = wornNecklace(player);
+  if (player.getHitpoints() <= 0) {
+    return; // dying of something else: the necklace saves nobody
+  }
   if (!necklace || !isLowEnough(remaining, max) || !spend(player, necklace)) {
     return;
   }

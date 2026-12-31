@@ -1,5 +1,0 @@
-{
-  "item": "Bosses/Wintertodt",
-  "note": "2026-12-31: a worn phoenix necklace is used up when the cold leaves 20% warmth or less and gives warmth back, before a ring of life is asked (Wiki: Warmth, Phoenix necklace). How much it gives is ours: 30% of the meter, the share of Hitpoints it heals, because no source says. A blow that takes the warmth to 0 still kills. Verified by server/tests/wintertodt-phoenix-necklace.test.cjs; docs/wintertodt.md has the sources. No recording of it was found, and there was no rendered-client check.",
-  "implementedIn": ["server/plugins/items/PhoenixNecklace.plugin.js", "server/plugins/minigames/wintertodt/Warmth.Wintertodt.js", "server/tests/wintertodt-phoenix-necklace.test.cjs"]
-}

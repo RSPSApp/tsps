@@ -164,7 +164,7 @@ const ZAMORAK_GRAPE_CTS = [
 ];
 function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0, attas = false, sulphurous = false, blessing = false) {
     let low, high;
-    if (crop.type === "HERB") { low = HERB_LOW[crop.key]; high = 80; }
+    if (crop.type === "HERB") { low = HERB_LOW[crop.key] ?? crop.low; high = 80; }
     else if (CORAL_CTS[crop.key]) { [low, high] = CORAL_CTS[crop.key]; }
     else if (crop.type === "SEAWEED") { low = 150; high = 210; }
     else if (crop.key === "CACTUS") { low = -76; high = 178; }

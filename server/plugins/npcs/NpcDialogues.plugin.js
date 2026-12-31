@@ -1280,6 +1280,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // variants already has them (the Monkey minder's quest-time menu repeats his two usual questions).
         const optionSteps = Array.isArray(choice.steps) ? choice.steps : option.steps || [];
         run([...optionSteps, ...(own === menu ? rest : own.rest || []), ...tail], recordOption(option));
+        event.afterSelect?.();
       }];
     });
     // `notice.select`: one of the offered options plays at once, as if chosen, and no menu is drawn (live skips a menu
@@ -1593,7 +1594,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             };
           }
           held ??= dialogue;
-          if (!autoAdvance) chain.add(dialogue);
+          if (!autoAdvance) {
+            // Let a line handler observe each native page, including wrapped continuations.
+            request.onPage?.(dialogue);
+            chain.add(dialogue);
+          }
         }
         // `pauseTicks` (set by a line handler): after the line the chatbox closes and the
         // conversation waits that many ticks while a scene plays, then carries on.
@@ -2070,6 +2075,7 @@ module.exports = {
      * Plays one named variant of an NPC's transcript outside Talk-to (a door that has the
      * guard speak, an item used on an NPC): { player, npc?, npcId, variant, select?, exact?, handled }.
      * `select(steps)` can narrow the variant to the steps that apply (a right-click shortcut).
+     * `beforeSelect` can reject a choice before menu removal. `afterSelect` sees the first box after the branch runs.
      * A missing variant plays the NPC's default transcript unless `exact` is set.
      * `steps` instead of a variant: talk the NPC has no page for (NPC Contact's), in the transcripts' own step types plus
      * { type: "play", play(player) }, whose steps are worked out when the talk gets there. No page's conditions apply.
@@ -2108,7 +2114,8 @@ module.exports = {
       if (request.npcId == null && typeof request.variant?.page === "string") return startPage(request);
       const definition = NpcDefinition.forId(request.npcId);
       if (!request.player || !definition) return;
-      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking, beforeSelect: request.beforeSelect };
+      const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking,
+        beforeSelect: request.beforeSelect, afterSelect: request.afterSelect };
       if (Array.isArray(request.steps)) {
         if (!request.steps.length) return;
         request.cancel = startDialogue(api, event, request.steps, undefined, { pages: [], speakerIdByName: load().speakerIdByName });

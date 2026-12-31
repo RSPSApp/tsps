@@ -1,10 +1,11 @@
-import { CLIENT_VERSION } from "../../ClientVersion.generated";
+import { WIRE_PROTOCOL_VERSION } from "../protocol/WireProtocolVersion";
 import { RTCDataChannel, RTCPeerConnection } from "node-datachannel/polyfill";
 import { WebSocket } from "ws";
 import { getWorldDefinition, hasGlobalWorldTag } from "../../game/definition/WorldDefinition";
 import type { BinaryChannel } from "../BinaryChannel";
 import { DataChannelBinaryChannel } from "./DataChannelBinaryChannel";
 import { ContentApi } from "../http/ContentApi";
+import { GatewayTarget } from "../http/GatewayTarget";
 
 type SignalDescription = { type: "offer" | "answer"; sdp: string };
 type SignalCandidate = {
@@ -120,7 +121,8 @@ export class WebRtcGameConnector {
         type: "register",
         worldId: this.worldId,
         name: this.worldName,
-        clientVersion: CLIENT_VERSION,
+        protocolVersion: WIRE_PROTOCOL_VERSION,
+        cacheRevision: GatewayTarget.revision(),
         playerCount: this.playerCount(),
         ...(this.webSocketUrl ? { webSocketUrl: this.webSocketUrl } : {}),
         token: this.token,

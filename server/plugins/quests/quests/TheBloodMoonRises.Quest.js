@@ -46,6 +46,10 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   // Quest Helper's actual sub-progress varbits (primary-captured, not hints).
   const IVAN_GIVEN_PICKAXE_VARBIT = 15469;
   const IVAN_HIDEOUT_PROGRESS_VARBIT = 15473;
+  // myq6_sarius_guile_vis: Sarius shows at the Slepe graveyard while the start runs to the hideout search (p1 ticks 239-240).
+  const SARIUS_VIS_VARBIT = 15466;
+  // myq6_ivan_mentioned_pickaxe: Ivan's spare-pickaxe line at the tomb blockage (p1 tick 2013).
+  const IVAN_MENTIONED_PICKAXE_VARBIT = 15486;
   const VELIAF_HIDEOUT_PROGRESS_VARBIT = 15474;
   const SANGVESTI_SUPPLY_WARNING_VARBIT = 15481;
   const IN_VAMPYRIUM_VARBIT = 15482;
@@ -287,6 +291,8 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const CASTLE_VENATOR_IDS = [16213, 16214, 16215, 16216, 16217];
   const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
   require("../bmr/VenatorScreech.TheBloodMoonRises")({ api, venatorIds: CASTLE_VENATOR_IDS });
+  // The castle Sanguidae's bleed at 4 damage taken from them (bmr/Sanguidae.TheBloodMoonRises).
+  require("../bmr/Sanguidae.TheBloodMoonRises")({ api });
   const { CASTLE_ROOM, CASTLE_DOOR_TRANSITIONS } = require("../bmr/CastleDoors.TheBloodMoonRises")(ItemIdentifiers);
   const castleRooms = require("../bmr/CastleRooms.TheBloodMoonRises")(CASTLE_ROOM);
   // Where the prisoners' scene leaves the player, inside the cell room (rsprox 4288 ticks 6531-6580).
@@ -670,6 +676,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       : prep.vanesculaTalkComplete ? 2 : prep.veliafFirstTalkComplete ? 1 : 0;
     const inVampyrium = isInVampyriumRealm(player);
     sender.sendVarbit(IVAN_GIVEN_PICKAXE_VARBIT, refineryProgress.borrowedPickaxe ? 1 : 0);
+    // Sarius Guile shows at the graveyard through the start (native stages 2 and 4) and is gone from
+    // the hideout search on (6): p1 tick 240 sets 15464 4->6 with 15466 1->0 on the same tick. TSPS
+    // spawns the visible child (15839) directly, which has no multivar, so this never hides him here.
+    sender.sendVarbit(SARIUS_VIS_VARBIT,
+      stage(player) === STAGE.STARTED && nativeStage(STAGE.STARTED, player) < 6 ? 1 : 0);
+    // Ivan has mentioned his spare pickaxe only if his line at the tomb blockage actually played
+    // (recorded in the refinery progress at the line; p1 tick 2013). Later phases alone do not prove
+    // it: bringing your own pickaxe reaches "mined" without the line ever showing.
+    sender.sendVarbit(IVAN_MENTIONED_PICKAXE_VARBIT, refineryProgress.mentionedPickaxe ? 1 : 0);
     sender.sendVarbit(IVAN_HIDEOUT_PROGRESS_VARBIT, ivanProgress);
     sender.sendVarbit(VELIAF_HIDEOUT_PROGRESS_VARBIT, veliafProgress);
     sender.sendVarbit(SANGVESTI_SUPPLY_WARNING_VARBIT, hunt.suppliesClaimed ? 1 : 0);
@@ -3125,6 +3140,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!player.isRegistered() || !looking()) return;
       player.setAttribute(HIDEOUT_SEARCHED, true);
       player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+      // p1 tick 240: 15464 4->6 and myq6_sarius_guile_vis 1->0 on the same tick, before Ivan's empty hideout line.
+      player.getPacketSender().sendVarbit(SARIUS_VIS_VARBIT, 0);
       startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-in-the-myreque-hideout");
     }));
   }
@@ -7225,6 +7242,20 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         };
       }
     }
+    // Ivan mentioning his spare pickaxe sets myq6_ivan_mentioned_pickaxe (15486) on the line's tick,
+    // just before the line shows (p1 tick 2013), and records the mention in the refinery progress so
+    // the login publisher sends the same value instead of deriving it from the phase (which the
+    // bring-your-own-pickaxe route also reaches, without this line).
+    if (isQuestLine(request, "the-truth-hurtz-investigating-the-blockage",
+      "Good job I brought one then! Just come grab it if you need it.", "Ivan Strom")) {
+      const beforeLine = request.before;
+      request.before = () => {
+        beforeLine?.();
+        player.setAttribute("the-blood-moon-rises:refinery-progress",
+          { ...(player.getAttribute("the-blood-moon-rises:refinery-progress") ?? {}), mentionedPickaxe: true });
+        player.getPacketSender().sendVarbit(IVAN_MENTIONED_PICKAXE_VARBIT, 1);
+      };
+    }
     if (stage(player) === STAGE.BLOOD_HUNT && sotfaForest.state(player)?.pending &&
       isQuestLine(request, "blood-hunt-after-dealing-enough-damage-to-lowerniel", "Veliaf?")) {
       // Continued at 4288 tick 19505-19506; the camp loads at 19508-19510.
@@ -9538,6 +9569,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         }
       }, "No.", () => {});
       return;
+    } else if (name === "anvil" && prepObjectAt(event, 3179, 7842, 1) &&
+      !(inventory.contains(PREP.enhancedSickle) && inventory.contains(PREP.marks) &&
+        inventory.contains(PREP.blisterwoodFlail) && inventory.contains(PREP.hammer))) {
+      // Without the full flail set the hideout anvil never falls through to generic smithing: live
+      // answers with this mesbox (Blood_moon_rises_p2 tick 1420, after the click at 1416).
+      event.handled = true;
+      boxes.box(player, "To create an upgraded flail, you'll need a blisterwood flail, an enhanced blisterwood sickle, some hallowed marks and a hammer.");
+      return;
     }
     if (changed === null) {
       event.handled = true;
@@ -9637,7 +9676,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (stakesRecipe) {
       player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), stakes: true });
       publishHelperVarbits(player);
-      player.sendMessage("You cut the blisterwood logs into five stakes.");
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You carefully cut the wood into some stakes.");
     } else if (pair.has(PREP.diamondSickle)) {
       player.sendMessage("You enchant the diamond sickle.");
     } else if (pair.has(PREP.enchantedSickle)) {

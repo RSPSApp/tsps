@@ -42,6 +42,7 @@ const SCRIPT_MAINMODAL_OPEN = 2524;
 /** chatdefault_restoreinput: the chatbox's input back after the menu, as the game sends it. */
 const SCRIPT_RESTORE_INPUT = 2158;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
+const HP_HUD_UID = (161 << 16) | 2;
 const FADE_OVERLAY = 174;
 const FADE_OVERLAY_MESSAGE = (FADE_OVERLAY << 16) | 4;
 const FADE_SCRIPT = 948;
@@ -62,8 +63,8 @@ const openMenus = new WeakMap();
 const openMenuPlayers = new Set();
 /** Active crawls keyed by player: { task }. */
 const activeCrawls = new Map();
-/** Players whose busy varbit (12393) is currently held by this plugin. */
-const busyHeld = new WeakSet();
+/** The write that claimed busy (12393). Even another write of 1 transfers ownership. */
+const busyHeld = new WeakMap();
 /** A close can precede TeleportHandler claiming busy in the same call stack. */
 const pendingReleases = new Map();
 /** Watch the menu for prompts even after the initial busy write. */
@@ -108,17 +109,20 @@ function deferRelease(player) {
 
 function setBusy(player) {
   pendingReleases.delete(player);
-  if (busyHeld.has(player)) return;
-  busyHeld.add(player);
-  if (!anotherBusyHolder(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+  if (busyHeld.has(player) || anotherBusyHolder(player)) return;
+  const sender = player.getPacketSender();
+  sender.sendVarbit(BUSY_VARBIT, 1);
+  busyHeld.set(player, sender.getBusyWrites?.());
 }
 
 function clearBusy(player) {
   pendingReleases.delete(player);
   if (!busyHeld.has(player)) return;
+  const write = busyHeld.get(player);
   busyHeld.delete(player);
   if (!player.isRegistered?.() || anotherBusyHolder(player)) return;
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  const sender = player.getPacketSender();
+  if (sender.getBusyWrites?.() === write) sender.sendVarbit(BUSY_VARBIT, 0);
 }
 
 function cancelMenuBusyTask(player) {
@@ -136,8 +140,16 @@ function dropMenu(player, { keepBusy = false } = {}) {
   if (!keepBusy) clearBusy(player);
 }
 
+// A short forced step or movement hold can begin and end between two packets.
+const forceGeneration = player => player.getForceMovementGeneration?.() ?? 0;
+const blockGeneration = player => player.getMovementQueue?.()?.getBlockMovementGeneration?.() ?? 0;
+const unavailable = player => player.isLeavingWorld?.() || player.isForceMoving?.()
+  || player.getForceMovement?.() != null;
+const blocked = player => unavailable(player) || player.getMovementQueue?.()?.isMovementBlocked?.();
+
 function menuStillActive(player, session) {
   if (!session || openMenus.get(player) !== session) return false;
+  if (blocked(player) || session.force !== forceGeneration(player) || session.block !== blockGeneration(player)) return false;
   if (player.getInterfaceId?.() !== INTERFACE) return false;
   const sender = player.getPacketSender?.();
   if (sender?.getInterruptibleInterfaceOpens?.() !== session.opens) return false;
@@ -179,12 +191,17 @@ function scheduleMenuBusy(player, session) {
   TaskManager.submit(task);
 }
 
-function fade(player, out) {
+function fade(player, out, hud) {
   const sender = player.getPacketSender();
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
   sender.sendString("", FADE_OVERLAY_MESSAGE);
-  sender.sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
-  return sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID) ?? null;
+  const mount = sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  if (sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID) !== mount) return mount;
+  // Login supplies 303. Never reset a replacement slot or a HUD shown between fades.
+  if (!sender.getSubInterfaceAt(HP_HUD_UID) && (out || hud.generation != null)) {
+    api.emitCustomEvent("boss-hud:reset", { player, scope: hud });
+  }
+  return mount;
 }
 
 function discovered(player, index) {
@@ -201,21 +218,30 @@ function discover(player, index) {
 
 function useMushtree(event) {
   const { player, object } = event;
-  if (activeCrawls.has(player)) return;
+  if (activeCrawls.has(player) || blocked(player)) return;
   if (died(player) || (player.getHitpoints?.() ?? 1) <= 0 || player.isTeleportingReturn?.() === true) return;
   const sender = player.getPacketSender();
   const here = mushtreeAt(object.getLocation());
   if (here < 0) return;
+  // At Use the recorded target is sized (80a08834 t9967). PlayerSession sends
+  // an angle, so aim at the footprint centre. The crawl faces the anchor instead.
+  const definition = object.getDefinition?.();
+  if (definition?.getSizeX() === 2 && definition.getSizeY() === 2) {
+    const [x, y, z] = mushtrees[here].tree;
+    player.setPositionToFace?.(new core.Location(x + 0.5, y + 0.5, z));
+  }
   discover(player, here);
   cancelMenuBusyTask(player);
   player.setAttribute(MENU_ATTRIBUTE, here);
   const fromTile = tileOf(player);
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(INTERFACE);
-  sender.sendSubInterface(MAIN_MODAL, INTERFACE, 0);
-  const mount = sender.getSubInterfaceAt?.(MAIN_MODAL) ?? null;
+  const mount = sender.mountSubInterface(MAIN_MODAL, INTERFACE, 0);
   pendingReleases.delete(player);
-  const session = { from: here, fromTile, mount, opens: sender.getInterruptibleInterfaceOpens?.() };
+  const session = {
+    from: here, fromTile, mount, opens: sender.getInterruptibleInterfaceOpens?.(),
+    force: forceGeneration(player), block: blockGeneration(player),
+  };
   openMenus.set(player, session);
   openMenuPlayers.add(player);
   mushtrees.forEach(({ name }, index) => {
@@ -230,17 +256,20 @@ function crawlTo(player, fromTree, landing) {
   const { Task, TaskManager, Animation, Location } = core;
   const sender = player.getPacketSender();
   setBusy(player);
-  if (fromTree) player.setPositionToFace?.(new Location(fromTree[0], fromTree[1], fromTree[2]));
+  const facing = new Location(...fromTree);
+  player.setPositionToFace?.(facing);
   player.performAnimation(new Animation(CRAWL_ANIMATION));
   sender.sendInterfaceScript(SCRIPT_RESTORE_INPUT);
   sender.sendSound(CRAWL_SOUND, 1, 0);
   const layers = sceneLayers(player);
-  layers.darken(() => fade(player, true));
+  const hud = {};
+  layers.darken(() => fade(player, true, hud));
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
-  const holdGeneration = movement.getBlockMovementGeneration?.();
+  const force = forceGeneration(player);
+  const holdGeneration = blockGeneration(player);
   const releaseHold = () => {
-    if (holdGeneration === undefined || movement.getBlockMovementGeneration?.() === holdGeneration) {
+    if (blockGeneration(player) === holdGeneration) {
       movement.setBlockMovement(false);
     }
   };
@@ -257,7 +286,9 @@ function crawlTo(player, fromTree, landing) {
     || died(player)
     || (player.getHitpoints?.() ?? 1) <= 0
     || player.isTeleportingReturn?.() === true
-    || player.getForceMovement?.() != null;
+    || unavailable(player)
+    || forceGeneration(player) !== force
+    || (tick <= FADE_IN_TICKS && blockGeneration(player) !== holdGeneration);
 
   const interruptedBeforeLanding = () => takenAway()
     || (player.getPrivateArea?.() ?? null) !== startArea
@@ -284,6 +315,7 @@ function crawlTo(player, fromTree, landing) {
       if (tick === MOVE_TICKS) {
         player.moveTo(new Location(landing[0], landing[1], landing[2]));
         player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        if (player.getPositionToFace?.() === facing) player.setPositionToFace(null);
         landed = true;
         landedArea = player.getPrivateArea?.() ?? null;
         landedSerial = player.getTeleportSerial?.();
@@ -292,7 +324,7 @@ function crawlTo(player, fromTree, landing) {
         releaseHold();
         clearBusy(player);
         player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        layers.lift(() => fade(player, false), true);
+        layers.lift(() => fade(player, false, hud), true);
       }
       if (tick >= CLOSE_OVERLAY_TICKS) {
         finished = true;
@@ -327,12 +359,13 @@ function chooseMushtree(event) {
   const from = session?.from ?? player.getAttribute(MENU_ATTRIBUTE);
   if (index < 0 || from === null || from === undefined) return;
   event.handled = true;
+  if (session?.mount && event.clickedMount !== undefined && event.clickedMount !== session.mount) return;
   if (activeCrawls.has(player)) return;
   if (!menuStillActive(player, session)) {
     closeOwnMenu(player, session, { restoreInput: false });
     return;
   }
-  if (player.getForceMovement?.() != null || !maySetOff(player, { from: session.fromTile, menu: INTERFACE })) {
+  if (!maySetOff(player, { from: session.fromTile, menu: INTERFACE })) {
     closeOwnMenu(player, session);
     return;
   }
@@ -348,7 +381,7 @@ function chooseMushtree(event) {
   const allowed = core.TeleportHandler?.destinationAllowed
     ? core.TeleportHandler.destinationAllowed(player, new core.Location(target[0], target[1], target[2]))
     : true;
-  if (!allowed) {
+  if (!allowed || !menuStillActive(player, session)) {
     closeOwnMenu(player, session);
     return;
   }

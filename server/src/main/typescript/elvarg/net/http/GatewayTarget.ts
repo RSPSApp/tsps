@@ -54,7 +54,7 @@ export class GatewayTarget {
     }
 
     /** The revision of the cache this server runs: the active one, or `target.txt`'s before it loads. */
-    private static revision(): number {
+    public static revision(): number {
         if (CachePipeline.isInitialized()) return CachePipeline.getActive().revision;
         return parseCacheTarget(fs.readFileSync(path.join(process.cwd(), "target.txt"), "utf8").trim()).revision;
     }

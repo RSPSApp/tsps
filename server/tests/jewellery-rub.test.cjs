@@ -599,3 +599,149 @@ test("Ring of the elements reads finite numbers and unsigned digit strings, floo
     await send(f, { type: "interface_close" });
   }
 });
+
+const drainStaleReply = require("./helpers/queued-teleport-reply.cjs");
+const routes = [
+  ["Dueling", 2554, rub(2554), "Arena"],
+  ["Burning", burning, { ...rub(burning), subOpId: 3 }, "Okay,"],
+  ["Elements", 26818, rubElements(), "Air Altar"],
+  ["Wealth", 11980, rub(11980), "Grand Exchange"],
+];
+
+function cancelForce(p) {
+  const { ForceMovementTask, ForceMovement, Location, TaskManager } = h.core;
+  const task = new ForceMovementTask(p, 3, new ForceMovement(p.getLocation().clone(), new Location(1, 0), 0, 150, 1, 819));
+  TaskManager.submit(task);
+  task.stop();
+  assert.ok(!p.getForceMovement());
+}
+
+async function offer(f, click, text) {
+  h.tick(f);
+  await send(f, click);
+  const index = h.MultiChatboxPrompt.getPending(f.player)?.options.findIndex(option => option.includes(text));
+  assert.ok(index >= 0, text);
+  return answer(index + 1);
+}
+
+for (const [name, id, click, text] of routes) {
+  for (const reason of ["same tick", "between passes", "leaving"]) {
+    test(name + " ignores an interrupted answer: " + reason, async t => {
+      const f = actor(t, id), p = f.player;
+      p.setAttribute(elementCharges, 2);
+      const reply = await offer(f, click, text);
+      if (reason === "between passes") {
+        h.core.TaskManager.submit(new h.core.CountdownTask({}, 1, () => cancelForce(p)));
+        h.ticks(f, 2);
+        assert.ok(p.getForceMovementGeneration() > 0);
+      }
+      await f.connection.dispatch([reply]);
+      if (reason === "same tick") cancelForce(p);
+      if (reason === "leaving") p.setRemovingNow();
+      f.connection.processTurnPackets();
+      assert.equal(p.getTeleportStarts(), 0);
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      assert.equal(p.getPacketSender().getVarbit(busy), 0);
+      assert.equal(p.getInventory().getItems()[0].getId(), id);
+      assert.equal(p.getAttribute(elementCharges), 2);
+      if (reason === "leaving") return;
+      h.ticks(f, 2);
+      await send(f, await offer(f, click, text));
+      assert.equal(p.getTeleportStarts(), 1);
+    });
+  }
+
+  for (const reply of [answer(1), button(219, 1, 1, 1)]) {
+    test("Native replacement ignores " + reply.type + " from " + name, async t => {
+      const f = actor(t, id), { player: p, connection: conn } = f;
+      p.setAttribute(elementCharges, 2);
+      await offer(f, click, text);
+      await conn.dispatch([reply]);
+      let selections = 0;
+      const chain = new h.core.DialogueChainBuilder().add(new h.core.OptionDialogue(0, {
+        executeOption() { selections++; },
+      }, "Yes", "No"));
+      p.getDialogueManager().startDialogues(chain, {});
+      conn.processTurnPackets();
+      assert.equal(selections, 0);
+      await send(f, reply);
+      assert.equal(selections, 1);
+    });
+  }
+
+  test(name + " leaves stale group 219 replies to the prompt dispatcher", async t => {
+    const f = actor(t, id), p = f.player;
+    p.setAttribute(elementCharges, 2);
+    const reply = await offer(f, click, text);
+    await f.connection.dispatch([reply]);
+    let selected = false;
+    h.PM.createApi("Replacement").sendMultiChatboxPrompt(p, "New?", "Yes", () => { selected = true; }, "No", () => {});
+    drainStaleReply(t, f.connection, 219);
+    assert.equal(selected, false);
+    await send(f, answer(1));
+    assert.equal(selected, true);
+  });
+}
+
+for (const [id, inventory, worn, slot] of [
+  [2554, { ...rub(2554), subOpId: 1 }, button(387, 24, 2), 12],
+  [burning, { ...rub(burning), subOpId: 3 }, lava, 2],
+  [26818, { ...rubElements(), subOpId: 1 }, button(387, 24, 3), 12],
+  [11980, { ...rub(11980), subOpId: 2 }, button(387, 24, 3), 12],
+]) {
+  for (const equipped of [false, true]) test(id + " ignores departing " + (equipped ? "worn" : "inventory") + " clicks", async t => {
+    const f = h.actor(t, { at: [3222, 3218, 0], items: equipped ? [] : [id] }), p = f.player;
+    if (equipped) p.getEquipment().setItem(slot, new h.core.Item(id, 1));
+    p.setAttribute(elementCharges, 2);
+    h.tick(f);
+    await f.connection.dispatch([equipped ? worn : inventory]);
+    p.setRemovingNow();
+    f.connection.processTurnPackets();
+    assert.equal(p.getTeleportStarts(), 0);
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  });
+}
+
+async function stopCalledOff(t, beforeShutdown) {
+  const { Server } = require("../dist/Server");
+  const saves = require("../dist/game/GameConstants").GameConstants.PLAYER_PERSISTENCE;
+  const exit = t.mock.method(process, "exit", () => {});
+  const refused = t.mock.method(saves, "refusedAtShutdown", () => Promise.reject(new Error("write failed")));
+  const error = console.error;
+  const log = t.mock.method(console, "error", (...args) => {
+    if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args);
+  });
+  try {
+    await Server.gracefulShutdown("test", "exit", { beforeShutdown });
+  } finally {
+    log.mock.restore();
+    refused.mock.restore();
+    exit.mock.restore();
+  }
+  assert.deepEqual([refused.mock.callCount(), exit.mock.callCount(), Server.isShuttingDown()], [1, 0, false]);
+}
+
+test("a cancelled graceful shutdown retires jewellery and permits fresh choices", async t => {
+  const pending = [];
+  for (const [, id, click, text] of routes) {
+    const f = actor(t, id);
+    f.player.setAttribute(elementCharges, 2);
+    pending.push({ f, click, text, reply: await offer(f, click, text) });
+  }
+  // A handler already running in the last turn can still answer before shutdown hooks run.
+  let attempted = 0;
+  await stopCalledOff(t, () => {
+    for (const { f, reply } of pending) {
+      h.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.player, buttonId: reply.widgetId, slot: reply.childIndex });
+      attempted++;
+    }
+  });
+  assert.equal(attempted, pending.length);
+  for (const { f, click, text, reply } of pending) {
+    await send(f, reply);
+    assert.equal(f.player.getTeleportStarts(), 0);
+    assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+    await send(f, await offer(f, click, text));
+    assert.equal(f.player.getTeleportStarts(), 1);
+  }
+});

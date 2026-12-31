@@ -3,6 +3,7 @@ import { MapFileIndex, getMapSquareId } from "../rs/map/MapFileIndex";
 import { Scene } from "../rs/scene/Scene";
 import { Camera } from "./Camera";
 import { ClientState } from "./ClientState";
+import { viewCorner } from "../content/Views";
 
 // Returns squared distance (no sqrt needed for sorting)
 function getMapDistanceSq(x: number, z: number, mapX: number, mapY: number): number {
@@ -524,6 +525,20 @@ export class MapManager<T extends MapSquare> {
         this.activeGridMaxMapY = -1;
     }
 
+    /** Reserve the last percent for the scene swap and a valid ground height. */
+    loginProgress(frameCount: number): number {
+        if (ClientState.inInstance) return this.isSceneReady(frameCount) ? 99 : 0;
+        let required = 0;
+        let ready = 0;
+        for (let i = 0; i < this.gridMapCount; i++) {
+            const id = this.gridMapIds[i];
+            if (!this.gatesScene(id)) continue;
+            required++;
+            if (this.isTargetMapReady(id, frameCount)) ready++;
+        }
+        return required ? Math.min(99, Math.floor(100 * ready / required)) : 0;
+    }
+
     isSceneReady(frameCount: number): boolean {
         if (ClientState.inInstance) {
             // Applying an instance clears the normal grid before installing its composed scene.
@@ -751,6 +766,12 @@ export class MapManager<T extends MapSquare> {
             return;
         }
 
+        // Who looks from afar gets the map there.
+        const looked = viewCorner();
+        if (looked) {
+            sceneBaseX = looked.x;
+            sceneBaseY = looked.y;
+        }
         const baseX = Number(sceneBaseX) | 0;
         const baseY = Number(sceneBaseY) | 0;
         const baseFiniteAndPositive =

@@ -546,6 +546,7 @@ module.exports = {
     FOOD_EATEN_ATTRIBUTE,
   },
   register(api) {
+    api.onCustomEvent("food:query-item", answerContent);
     init(api);
     api.persistAttribute(FOOD_EATEN_ATTRIBUTE);
     api.onPlayerLogin(sendFoodEaten);
@@ -553,3 +554,7 @@ module.exports = {
     api.onCustomEvent("food:container", answerContainer);
   },
 };
+
+function answerContent(request) {
+  request.food = isFoodItem(request.id);
+}

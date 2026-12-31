@@ -37,7 +37,7 @@ for (const backend of ["WebGL", "WebGPU"]) {
                     getIndexForServerId: () => 0, size: () => 1,
                     getX: () => 64, getY: () => 64, getLevel: () => 0, getWorldViewId: () => -1,
                 },
-                clientPlugins: { handleCameraFollow: () => false, hdEnabled: () => false, isStretchingResizable: () => false },
+                clientPlugins: { cameraFollowTarget: () => undefined, handleCameraFollow: () => false, hdEnabled: () => false, isStretchingResizable: () => false },
             },
             playerPosUni: new Float32Array(2), mapDataLoadedNotified: true,
             mapManager: { getMapForWorldTile: () => undefined },
@@ -102,8 +102,12 @@ for (const backend of ["WebGL", "WebGPU"]) {
                     getX: () => 1625 * 128 + 64, getY: () => 4827 * 128 + 64,
                     getLevel: () => 0, getWorldViewId: () => -1,
                 },
-                clientPlugins: { handleCameraFollow: () => assert.fail("cutscene must retain camera control") },
+                clientPlugins: {
+                    cameraFollowTarget: () => undefined,
+                    handleCameraFollow: () => assert.fail("cutscene must retain camera control"),
+                },
             },
+            scenePipelinesReady: false,
             playerPosUni: new Float32Array(2),
             stats: { frameCount: 1 },
             getControlledPlayerEcsIndex: () => 0,
@@ -129,6 +133,11 @@ for (const backend of ["WebGL", "WebGPU"]) {
         frame(13);
         assert.equal(completions, 0, "a complete scene still needs the player's ground");
         terrainReady = true;
+        if (backend === "WebGPU") {
+            frame(14);
+            assert.equal(completions, 0, "the title must stay while scene pipelines compile");
+            renderer.scenePipelinesReady = true;
+        }
         frame(14);
         frame(15);
         assert.equal(completions, 1, "map readiness must not wait for a camera-reset packet");
@@ -153,6 +162,7 @@ test("WebGPU plugin camera focus distance is measured in 3D to the player", () =
                 getLevel: () => 0, getWorldViewId: () => -1,
             },
             clientPlugins: {
+                cameraFollowTarget: () => undefined,
                 // A raised plugin camera: 10 tiles behind and 10 tiles above the player.
                 handleCameraFollow: ({ camera, playerX, playerZ }: any) => {
                     camera.snapToPosition(playerX, -10, playerZ + 10);
@@ -186,7 +196,7 @@ test("WebGPU stock follow camera focus distance is its 3D distance to the player
                 getX: () => 1625 * 128 + 64, getY: () => 4827 * 128 + 64,
                 getLevel: () => 0, getWorldViewId: () => -1,
             },
-            clientPlugins: { handleCameraFollow: () => false, hdEnabled: () => false, isStretchingResizable: () => false },
+            clientPlugins: { cameraFollowTarget: () => undefined, handleCameraFollow: () => false, hdEnabled: () => false, isStretchingResizable: () => false },
         },
         playerPosUni: new Float32Array(2), mapDataLoadedNotified: true, stats: { frameCount: 1 },
         mapManager: { getMapForWorldTile: () => map, isSceneReady: () => true },

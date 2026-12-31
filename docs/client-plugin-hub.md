@@ -38,26 +38,29 @@ additional service. Their individual READMEs describe supported settings and lim
 
 | Plugin | What players get | Limits |
 | --- | --- | --- |
-| [Sailing](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/sailing) | Navigation, trim prompts, rapids, chart markers and menu options | The chart shows starting locations. Weather and duck solvers are not included. |
-| [Guardians of the Rift](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/guardiansoftherift) | Altar, energy and portal timers, highlights and alerts | Portal timing arrives when the portal opens. |
-| [Tombs of Amascut](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/toa) | Apmeken, Kephri and Akkha aids, Quick Proceed and raid timing | Shadow health comes from visible bars. Puzzle solvers are not included. |
-| [The Gauntlet](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/gauntlet) | Preparation timer, resource count, minimap markers and NPC outlines | A timer needs the run-start event. |
-| [Zulrah](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/zulrah) | Rotation tracking, next phase and prayer prompts | Forecasts need the opening phase. No manual route diagrams. |
-| [Mahogany Homes](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/mahoganyhomes) | Assignment, furniture, remaining materials and hand-in guidance | The work list arrives near the house. After a restart, request a reminder. |
-| [Tempoross](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/tempoross) | Encounter panel, wave warnings, hazard and double-spot highlights | First sighting can be later than spawn, so timings are estimates. |
-| [Easy Giants' Foundry](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/giantsfoundry) | Mould recommendations, alloy, heat and machine guidance | Remaining action counts depend on cooling and bonuses. |
-| [Mastering Mixology](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/masteringmixology) | Recipes, lever and station highlights, digweed and quick-action cues | Inventory updates omit finished potion processing modifiers. |
-| [Wilderness Player Alarm](https://github.com/RSPSApp/tsps-client-plugins/tree/main/plugins/wildernessplayeralarm) | Range-based flash and notifications with social filters | Only visible players can trigger alerts. |
+| [Sailing](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/sailing/client) | Navigation, trim prompts, rapids, chart markers and menu options | The chart shows starting locations. Weather and duck solvers are not included. |
+| [Guardians of the Rift](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/guardians-of-the-rift-helper/client) | Altar, energy and portal timers, highlights and alerts | Portal timing arrives when the portal opens. |
+| [Tombs of Amascut](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/tombs-of-amascut/client) | Apmeken, Kephri and Akkha aids, Quick Proceed and raid timing | Shadow health comes from visible bars. Puzzle solvers are not included. |
+| [The Gauntlet](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/the-gauntlet/client) | Preparation timer, resource count, minimap markers and NPC outlines | A timer needs the run-start event. |
+| [Zulrah](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/zulrah-helper/client) | Rotation tracking, next phase and prayer prompts | Forecasts need the opening phase. No manual route diagrams. |
+| [Mahogany Homes](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/mahogany-homes/client) | Assignment, furniture, remaining materials and hand-in guidance | The work list arrives near the house. After a restart, request a reminder. |
+| [Tempoross](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/tempoross/client) | Encounter panel, wave warnings, hazard and double-spot highlights | First sighting can be later than spawn, so timings are estimates. |
+| [Easy Giants' Foundry](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/easy-giantsfoundry/client) | Mould recommendations, alloy, heat and machine guidance | Remaining action counts depend on cooling and bonuses. |
+| [Mastering Mixology](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/mastering-mixology/client) | Recipes, lever and station highlights, digweed and quick-action cues | Inventory updates omit finished potion processing modifiers. |
+| [Wilderness Player Alarm](https://github.com/RSPSApp/tsps-plugins/tree/main/plugins/wilderness-player-alarm/client) | Range-based flash and notifications with social filters | Only visible players can trigger alerts. |
 
 ## Packaging and lifecycle
 
-GitHub Actions checks and packages [tsps-client-plugins](https://github.com/RSPSApp/tsps-client-plugins).
-Successful builds on main publish to GitHub Releases and the same repository's
-`packages-v1` branch. The browser reads the [signed catalogue](https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins/packages-v1/release.json)
+GitHub Actions checks and packages [tsps-plugins](https://github.com/RSPSApp/tsps-plugins).
+Once publishing is enabled, successful builds on main publish to GitHub Releases and the same repository's
+`packages-v1` branch. The browser reads the [signed catalogue](https://raw.githubusercontent.com/RSPSApp/tsps-plugins/packages-v1/release.json)
 from the raw GitHub mirror because direct release downloads lack browser CORS support.
 
-On refresh the client checks the catalogue signature against `releaseKey.json`, validates
-dependencies and pins the page to one build commit. It verifies each module's SHA-256
+On refresh the client checks the unified catalogue against `unifiedReleaseKey.json`.
+Only a missing unified catalogue (HTTP 404) selects the previous mirror. That mirror
+and saved catalogues from before the migration use `releaseKey.json`. Each origin has
+its own signing key. A bad signature never triggers a retry with the other key.
+The client validates dependencies and pins the page to one build commit. It verifies each module's SHA-256
 before executing it, including cache hits. Cache Storage keys use the signed SHA-256,
 so identical packages survive new releases. The client removes obsolete hashes when
 it reads a new catalogue. Runtime assets still use the selected build URL. Local
@@ -76,8 +79,10 @@ plugin that was never downloaded, icons and remote plugin assets still need one.
 saved copy the client starts with core features only and preserves saved preferences.
 Reload to try the catalogue again.
 A failed module download can be retried in Configuration. The client includes the
-host API and shared renderer, input and worker support. It has no local plugin catalogue,
-implementation packages or alternate download path.
+host API and shared renderer, input and worker support. It has no local plugin catalogue
+or implementation packages. While the unified mirror returns HTTP 404, the client
+uses the previous signed mirror and pins all assets to that release. A signature
+failure never triggers a retry against the previous mirror.
 
 `PluginManager` downloads on install or when restoring an enabled plugin. On enable it constructs the implementation with the
 existing injector, starts it, then registers its events. Engine hooks attach when the
@@ -90,20 +95,22 @@ Download and startup failures appear in the list with a **Retry** button.
 ## Local preview
 
 Run `yarn start` in the TSPS checkout. From the plugin repository, run
-`node scripts/preview.mjs ../tsps/client` with the path to that checkout's client.
-Open the printed localhost URL with `?plugin-preview`. Re-run the preview command
+`yarn plugin:dev <id>` with `TSPS_CLIENT` set to the client directory if needed.
+Open the TSPS localhost URL with `?plugin-preview`. Re-run the preview command
 after edits and refresh. Confirm requests for `/plugin-preview/catalogue.json` and
 the edited module in the browser network panel. Preview shares local preferences
 and only accepts unsigned builds in development on loopback.
 
 ## Relationship to the public hub
 
-The current [RSPSApp/tsps-plugins catalogue](https://github.com/RSPSApp/tsps-plugins)
-and [public Plugin Hub](https://rsps.app/plugins/) distribute server plugin ZIPs.
-Client contributions go through pull requests in the client plugin repository.
-The website does not yet display them. If that catalogue gains client entries, discovery metadata can point to
-reviewed listings here; catalogue data must never choose an arbitrary script URL or
-send a server ZIP to the browser loader.
+The [public Plugin Hub](https://rsps.app/plugins/) lists client and server components
+from [one repository](https://github.com/RSPSApp/tsps-plugins). Server installers
+use the server-only index. Only the signed client release supplies executable modules.
+
+A paired plugin defaults to a required client companion. Its server ZIP declares the
+client ID in `requiredClientPlugins`. The server combines registered requirements
+with the world's manual choices. Only standalone plugins appear for new installs.
+Companions remain available to the world loader by ID.
 
 ## Verification
 
@@ -113,7 +120,7 @@ contain no `plugin-*.chunk.js` entries or plugin asset directories. Block
 `raw.githubusercontent.com` and reload: installed plugins start from the saved copy. Clear the
 site's data and reload again to check the unavailable message and core-only startup.
 
-Test plugin implementations in the [hub repository](https://github.com/RSPSApp/tsps-client-plugins/blob/main/CONTRIBUTING.md).
+Test plugin implementations in the [hub repository](https://github.com/RSPSApp/tsps-plugins/blob/main/README.md).
 To verify downloads in a browser, open Configuration, install Optimal Quest Guide
 and look for `optimal-quest-guide.mjs` in the network panel. Enable the plugin and
 check that its panel appears. Remove it and reload to check that it stays removed.

@@ -137,6 +137,7 @@ function fakePlayer(name, location = new Location(1234, 3566, 0)) {
         closeSubInterface: (uid) => { p.subs.push([uid, -1]); return sender; },
         sendClientScript: (id, ...args) => { p.scripts.push([id, ...args]); return sender; },
         sendInterfaceFlagsRange: () => sender,
+        sendTab: (tab) => sender.sendClientScript(915, tab),
         sendSound: () => sender,
         sendInventory: () => sender,
         sendAreaSound: () => sender,

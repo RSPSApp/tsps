@@ -1,0 +1,34 @@
+{
+  "item": "Minigames/Tai Bwo Wannai Cleanup",
+  "note": "2026-12-30, branch fix/tai-bwo-wannai-cleanup-part4-rsprox-parity: Rionasta checks the original parcel window and movement before accepting a reply. Native village Continue packets cannot answer replacement offers. Safta Doc and stick claims recheck interrupted trades. Skewer recipes require the complete result to fit. Verified by server/tests/tai-bwo-wannai-cleanup.test.cjs and server/tests/tai-bwo-wannai-cleanup-rewards.test.cjs. All four tasks remain done.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-scoring-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7518ba2c9d134dc38dd784322449a64d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 621",
+            "qualifiesForTargetMode": true,
+            "covered": ["Murcaily at t1024-1029. One stick arrives at t1029 and the favour balance falls from 19 to 18 points."]
+          },
+          {
+            "id": "rsprox.com:29c42fecf9e141ac9cfedad730f56934",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": ["Murcaily at t8974-8982. The inventory and item box show 62 sticks at t8982 and favour falls from 612 to 550 points."]
+          }
+        ],
+        "notes": "The two payouts show one point spent per stick. The current formula gives 38 before modifiers at 612 points. No formula change inferred. Rionasta revision 15310502 prices parcels per unit. Window ownership and crafting capacity are server safety checks.",
+        "uncovered": ["Repeat payout formula, clothing and other modifiers, parcel interruptions, shop settlement and full-inventory crafting require further comparison."]
+      }
+    ]
+  }
+}

@@ -361,4 +361,4 @@ module.exports = function registerCoxGuardians(api) {
   api.registerNpcCombatMethodProvider(NPC.GUARDIANS, guardianCombat(api));
 };
 
-Object.assign(module.exports, { GuardiansRoom, guardianHitpoints, pickaxeFactor, maxHitOf, missedDrain });
+Object.assign(module.exports, { GuardiansRoom, guardianHitpoints, pickaxeFactor, maxHitOf, missedDrain, NPC, OBJECT, GUARDIAN_TILES, ROCK: 645 });

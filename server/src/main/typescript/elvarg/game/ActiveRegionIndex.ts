@@ -59,6 +59,7 @@ export class ActiveRegionIndex {
     /**
      * `alsoAt` gives a second place a player keeps awake: the main-world tile under a player on a
      * boat deck, so the sea round a sailing player (storm clouds, ships' crews) is processed too.
+     * `lookouts` are tiles that stay awake without anybody there (RemoteView).
      */
     update(
         players: Iterable<Player>,
@@ -67,6 +68,7 @@ export class ActiveRegionIndex {
         nowMs: number,
         alsoAt?: (player: Player) => { getX(): number; getY(): number; getZ(): number } | undefined,
         allPlanes = false,
+        lookouts: Iterable<{ x: number; y: number; z: number }> = [],
     ): ActiveRegionSnapshot {
         const nextKeys = new Set<string>();
         const mark = (location: { getX(): number; getY(): number; getZ(): number }) => {
@@ -95,6 +97,8 @@ export class ActiveRegionIndex {
                 mark(other);
             }
         }
+
+        for (const { x, y, z } of lookouts) mark({ getX: () => x, getY: () => y, getZ: () => z });
 
         this.currentRegionKeys = nextKeys;
         this.processCycle = processCycle;

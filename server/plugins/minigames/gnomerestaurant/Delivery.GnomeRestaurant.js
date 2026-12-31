@@ -108,7 +108,7 @@ function npcNameOf(event) {
 function deliver(event) {
   const session = Orders.sessionOf(event.player);
   if (!session) return;
-  if (!DISH_IDS.has(event.itemId)) return;
+  if (Talk.waiting.has(event.player) || !DISH_IDS.has(event.itemId)) return;
   if (npcNameOf(event) !== session.npcName) return;
   event.handled = true;
   if (Date.now() >= session.deadline) {
@@ -175,11 +175,16 @@ function talk(event) {
     return Talk.line(player, new core.StatementDialogue(0, text));
   }
   const text = `You hand over your delivery of a ${session.itemName.toLowerCase()} to ${session.npcName}`;
-  Talk.line(player, new core.StatementDialogue(0, text), () => {
+  function ready() {
     if (Orders.sessionOf(player) !== session || !dish.present() || !box.present() ||
-        !npc.isRegistered() || npc.getCurrentDefinition(player)?.getName() !== session.npcName) return;
-    if (Date.now() >= session.deadline) return Orders.expire(player, session);
-    player.performAnimation(new core.Animation(ALUFT_PLAYER_HANDING_OVER));
+        !npc.isRegistered() || npc.getCurrentDefinition(player)?.getName() !== session.npcName ||
+        !npc.getLocation().isWithinDistance(player.getLocation(), 1)) return false;
+    if (Date.now() < session.deadline) return true;
+    Orders.expire(player, session);
+    return false;
+  }
+  function finish() {
+    if (!ready()) return;
     inv.deleteAtSlot(dish.slot, 1, false);
     inv.deleteAtSlot(box.slot);
     const count = pay(player, session, true);
@@ -187,6 +192,11 @@ function talk(event) {
       const thanks = new core.NpcDialogue(0, npc.getId(), "Hee Hee Hee. It worked! Thanks mister.", "Froono", HAPPY);
       Talk.line(player, thanks, () => credits(player, count));
     } else credits(player, count);
+  }
+  Talk.line(player, new core.StatementDialogue(0, text), () => {
+    if (Talk.waiting.has(player) || !ready()) return;
+    player.performAnimation(new core.Animation(ALUFT_PLAYER_HANDING_OVER));
+    Talk.delay(player, 1, finish);
   });
 }
 

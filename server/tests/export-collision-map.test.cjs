@@ -8,7 +8,7 @@ const path = require("node:path");
 const AdmZip = require("adm-zip");
 
 const SCRIPT = path.join(__dirname, "..", "scripts", "export-collision-map.cjs");
-// Uncompressed region hashes from the Shortest Path package in tsps-client-plugins.
+// Uncompressed region hashes from the Shortest Path package in tsps-plugins.
 const { createHash } = require("node:crypto");
 const REGION_HASHES = {
   "50_50": "a97b7828d9bbaa019ed2c42502c3e878b06a5c8728769faf97461b7046353500",
@@ -40,7 +40,7 @@ test("a rerun writes identical bytes, matching the committed collision map", () 
     assert.deepEqual(names, ["50_50", "50_51", "50_53"]);
     for (const name of names) {
       assert.equal(createHash("sha256").update(exported.getEntry(name).getData()).digest("hex"), REGION_HASHES[name],
-        `${name} changed: review the exported map in tsps-client-plugins`);
+        `${name} changed: review the exported map in tsps-plugins`);
     }
 
     const lumbridge = exported.getEntry("50_50").getData();

@@ -567,6 +567,7 @@ const STYLES = { larry_weiss: larryWeiss, larry_iceberg: larryIceberg, ship_jour
 function canGo(player, routeName) {
   if (Common.dying(player)) return false;
   const route = Common.route(routeName);
+  if (route?.gate && !Common.passes(player, route.gate)) return false;
   if (!route?.to) return true;
   return Common.core.TeleportHandler.destinationAllowed(player, Common.toLocation(route.to));
 }

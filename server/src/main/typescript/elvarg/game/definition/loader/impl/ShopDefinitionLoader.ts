@@ -1,4 +1,5 @@
 import * as fs from "fs";
+import { pluginAliases } from "../../../cache/PluginAliases";
 import { GameConstants } from "../../../GameConstants";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import {
@@ -79,6 +80,12 @@ export class ShopDefinitionLoader extends DefinitionLoader {
             for (const raw of source.definitions) {
                 const definition = this.toDefinition(raw, source.name);
                 if (!definition) {
+                    invalid++;
+                    continue;
+                }
+                const owner = pluginAliases.owner("shop", definition.getId());
+                if (owner && owner !== source.owner) {
+                    console.warn(`[shops] Shop ${definition.getId()} belongs to ${owner}, rejected ${source.owner}`);
                     invalid++;
                     continue;
                 }

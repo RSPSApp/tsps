@@ -772,3 +772,199 @@ test("\"Yes, teleport away and don't ask this again.\" teleports and unticks the
   assert.notEqual(MultiChatboxPrompt.getPending(f.p)?.title, TeleportWarning.QUESTION);
   assert.equal(f.teleports.length, 2, "the next one goes at once");
 });
+
+const drainStaleReply = require("./helpers/queued-teleport-reply.cjs");
+const boatContinue = { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 };
+const boatYes = { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 };
+const chargesKey = "ring-of-elements:charges";
+
+async function replyToBoat(f, reply) {
+  await f.conn.dispatch([reply]);
+  f.conn.processTurnPackets();
+}
+
+for (const [piece, destination, slot, spent] of [
+  ["AMULET_OF_GLORY_4_", "Edgeville", "AMULET_SLOT", "AMULET_OF_GLORY_3_"],
+  ["RING_OF_WEALTH_5_", "Grand Exchange", "RING_SLOT", "RING_OF_WEALTH_4_"],
+  ["RING_OF_THE_ELEMENTS_4", "Air Altar", "RING_SLOT", "RING_OF_THE_ELEMENTS"],
+]) {
+  function open(f) {
+    use(f, I[piece], "Rub");
+    pick(f, new RegExp("^" + destination));
+    assert.ok(boatBox(f));
+  }
+
+  function start(t) {
+    const f = actor(t);
+    f.p.setAttribute(chargesKey, 1);
+    give(f, I[piece]);
+    open(f);
+    return f;
+  }
+
+  const button = { type: "widget_action", groupId: 219, childId: 1, widgetId: boatYes.widgetId,
+    slot: 1, itemId: -1, buttonNum: 1, opId: 1 };
+  const continueButton = { ...button, groupId: 229, childId: 4, widgetId: boatContinue.widgetId, slot: -1 };
+  for (const reply of [boatContinue, continueButton]) {
+    test(piece + " leaves a replacement statement open after queued " + reply.type, async t => {
+      const f = start(t), { p, conn } = f;
+      const sender = p.getPacketSender();
+      const chatbox = () => sender.getSubInterfaceAt((162 << 16) | 568);
+      const warning = chatbox();
+      await conn.dispatch([reply]);
+      p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+        new core.StatementDialogue(0, "Unrelated statement"),
+        new core.EndDialogue(1),
+      ));
+      const replacement = chatbox();
+      assert.equal(replacement.groupId, 229);
+      assert.notEqual(replacement, warning);
+      conn.processTurnPackets();
+      assert.equal(chatbox(), replacement);
+      await replyToBoat(f, boatContinue);
+      assert.notEqual(sender.getChatboxGroupId(), 229);
+      assert.equal(f.teleports.length, 0);
+    });
+  }
+
+  for (const reply of [boatYes, button]) {
+    test("Native replacement ignores " + reply.type + " from " + piece, async t => {
+      const f = start(t), { p, conn } = f;
+      await replyToBoat(f, boatContinue);
+      await conn.dispatch([reply]);
+      let selections = 0;
+      const chain = new core.DialogueChainBuilder().add(new core.OptionDialogue(0, {
+        executeOption() { selections++; },
+      }, "Yes", "No"));
+      p.getDialogueManager().startDialogues(chain, {});
+      conn.processTurnPackets();
+      assert.equal(selections, 0);
+      await replyToBoat(f, reply);
+      assert.equal(selections, 1);
+    });
+  }
+
+  for (const group of [229, 219]) {
+    const statement = group === 229;
+    const reply = statement ? boatContinue : boatYes;
+    for (const worn of [false, true]) {
+      for (const transfer of [false, true]) {
+        const action = transfer ? "moves" : "disappears";
+        test("Boat spare stays intact when " + piece + " " + action + " from " +
+          (worn ? "equipment" : "inventory") + " at " + group, async t => {
+          const f = actor(t), { p } = f;
+          const id = I[piece], equipment = p.getEquipment(), inventory = p.getInventory();
+          const index = core.Equipment[slot];
+          p.setAttribute(chargesKey, 2);
+          if (!worn) give(f, id);
+          give(f, id);
+          const spare = inventory.getItems()[worn ? 0 : 1];
+          if (worn) {
+            equipment.setItem(index, new core.Item(id, 1));
+            PM.emitItemAction({ player: p, itemId: id, item: equipment.get(index), slot: index,
+              interfaceId: core.Equipment.INVENTORY_INTERFACE_ID, option: destination,
+              clickType: 3, handled: false });
+            assert.ok(boatBox(f));
+          } else open(f);
+          if (!statement) await replyToBoat(f, boatContinue);
+          await f.conn.dispatch([reply]);
+          if (worn) equipment.setItem(index, new core.Item(-1, 0));
+          else inventory.deleteNumber(id, 1);
+          const target = worn ? inventory : equipment, targetSlot = worn ? 1 : index;
+          if (transfer) target.setItem(targetSlot, new core.Item(id, 1));
+          f.conn.processTurnPackets();
+          if (statement && transfer) await replyToBoat(f, boatYes);
+          assert.equal(f.teleports.length, transfer ? 1 : 0);
+          settle();
+          assert.ok(inventory.getItems().includes(spare));
+          assert.equal(spare.getId(), id);
+          const elements = piece === "RING_OF_THE_ELEMENTS_4";
+          assert.equal(p.getAttribute(chargesKey), elements && transfer ? 1 : 2);
+          if (transfer) assert.equal(target.get(targetSlot).getId(), elements ? id : I[spent]);
+          else assert.equal(MultiChatboxPrompt.getPending(p), null);
+        });
+      }
+    }
+
+    test(piece + " keeps a replacement boat prompt usable at " + group, async t => {
+      const f = start(t);
+      if (!statement) await replyToBoat(f, boatContinue);
+      await f.conn.dispatch([reply]);
+      open(f);
+      if (!statement) f.p.getDialogueManager().advance();
+      drainStaleReply(t, f.conn, group);
+      assert.equal(f.teleports.length, 0);
+      if (statement) {
+        assert.ok(boatBox(f));
+        await replyToBoat(f, boatContinue);
+      }
+      assert.equal(MultiChatboxPrompt.getPending(f.p)?.title, TeleportWarning.QUESTION);
+      await replyToBoat(f, boatYes);
+      assert.equal(f.teleports.length, 1);
+    });
+
+    for (const reason of ["force", "leaving", "shutdown", "duplicate", "lost item"]) {
+      test(piece + " rejects a boat reply at " + group + " after " + reason, async t => {
+        const f = start(t), { p } = f;
+        if (!statement) await replyToBoat(f, boatContinue);
+        assert.equal(p.getPacketSender().getChatboxGroupId(), group);
+        await f.conn.dispatch([statement ? reply : { ...reply, childIndex: 2 }]);
+        if (reason === "force") {
+          const task = new core.ForceMovementTask(p, 3,
+            new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0), 0, 150, 1, 819));
+          core.TaskManager.submit(task);
+          task.stop();
+        }
+        if (reason === "leaving") p.setRemovingNow();
+        if (reason === "shutdown") PM.emitServerShutdown({});
+        if (reason === "lost item") p.getInventory().deleteNumber(I[piece], 1);
+        if (reason === "duplicate") p.getInventory().setItem(0, new core.Item(I[piece], 1));
+        f.conn.processTurnPackets();
+        assert.equal(MultiChatboxPrompt.getPending(p), null);
+        assert.equal(boatBox(f), false);
+        assert.equal(f.teleports.length, 0);
+        assert.ok(TeleportWarning.warns(p));
+        assert.equal(p.getInventory().getAmount(I[piece]), reason === "lost item" ? 0 : 1);
+        assert.equal(p.getAttribute(chargesKey), 1);
+      });
+    }
+  }
+
+  test(piece + " pays from the worn copy after accepting the boat warning", async t => {
+    const f = start(t), { p } = f;
+    await replyToBoat(f, boatContinue);
+    p.getInventory().deleteNumber(I[piece], 1);
+    p.getEquipment().setItem(core.Equipment[slot], new core.Item(I[piece], 1));
+    await replyToBoat(f, boatYes);
+    assert.equal(f.teleports.length, 1);
+    settle();
+    assert.equal(p.getEquipment().get(core.Equipment[slot]).getId(), I[spent]);
+  });
+}
+
+test("an altar cannot spend a refunded charge at the boat warning", async t => {
+  const f = actor(t), id = I.RING_OF_THE_ELEMENTS_4;
+  f.p.setAttribute(chargesKey, 1);
+  give(f, id);
+  use(f, id, "Rub");
+  pick(f, /^Air Altar/);
+  await replyToBoat(f, boatContinue);
+  f.p.setAttribute(chargesKey, 0);
+  await replyToBoat(f, boatYes);
+  assert.equal(f.teleports.length, 0);
+});
+
+test("the boat warning survives the Burning amulet releasing busy", async t => {
+  const f = actor(t), id = give(f, I.BURNING_AMULET_5_);
+  use(f, id, "Rub");
+  pick(f, /Lava Maze/);
+  pick(f, /^Okay/);
+  assert.ok(boatBox(f));
+  settle(2);
+  await replyToBoat(f, boatContinue);
+  assert.equal(MultiChatboxPrompt.getPending(f.p)?.title, TeleportWarning.QUESTION);
+  await replyToBoat(f, boatYes);
+  assert.equal(f.teleports.length, 1);
+  settle();
+  assert.equal(f.p.getInventory().getAmount(I.BURNING_AMULET_4_), 1);
+});

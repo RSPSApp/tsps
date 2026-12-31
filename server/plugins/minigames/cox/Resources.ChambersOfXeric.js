@@ -735,4 +735,4 @@ module.exports = function registerCoxResources(api) {
   Raid.onTick(tickFarming);
 };
 
-Object.assign(module.exports, { FISH, BATS, HERBS, ResourcesRoom, plant, growPatches, patchesOf, KINDLING_CAP });
+Object.assign(module.exports, { FISH, BATS, HERBS, ResourcesRoom, plant, growPatches, patchesOf, KINDLING_CAP, OBJECT });

@@ -223,7 +223,7 @@ function realDispatchPlayer(shieldStage, ds2Stage, heroesStage, extra = {}) {
   let packet;
   // An action runs from the line it follows, whose chatbox is up and belongs to the talk (The Golem looks).
   let owner;
-  const shown = { getChatboxGroupId: () => 231, getChatboxOwner: () => owner, withChatboxOwner: (_, present) => present() };
+  const shown = { getVarbit: () => 0, getChatboxGroupId: () => 231, getChatboxOwner: () => owner, withChatboxOwner: (_, present) => present() };
   packet = new Proxy({}, { get: (_, method) => shown[method] ?? ((...args) => { state.packets.push([method, ...args]); return packet; }) });
   const inventory = {
     getAmount: (id) => items.get(id) || 0,
@@ -235,6 +235,7 @@ function realDispatchPlayer(shieldStage, ds2Stage, heroesStage, extra = {}) {
   };
   const p = {
     attributes, items,
+    getTeleportSerial: () => 0,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,

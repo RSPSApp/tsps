@@ -887,7 +887,7 @@ function releasePet(request) {
   player.setAttribute(CURRENT_PET_ATTRIBUTE, null);
   player.setAttribute(LAST_PET_ATTRIBUTE, null);
   player.setAttribute(ACTIVE_PET_ATTRIBUTE, null);
-  if (pet.puppy) Dogs.forget(player, pet);
+  if (pet.puppy) Dogs.letGo(player, pet);
   Dogs.stop(player);
   syncFollowerIndex(player, null);
   request.released = true;
@@ -1808,12 +1808,15 @@ function onCatOwnerDeath({ player }) {
 }
 
 /**
- * "player:died": a grown dog runs off on an unsafe death (Wiki "Dog", Loss), a raid's wipe with them (Talk:Dog, 7 October
- * 2026), and stays on a safe one. A puppy always waits (Wiki "Puppy": "not lost on death and will respawn with the player").
+ * "player:died": a grown dog runs off on an unsafe death (Wiki "Dog", Loss; "including TOA wipes", Talk:Dog, 7 October 2026)
+ * and stays on a safe one. Dangerous is what its content says (`player:death-dangerous`: the Theatre, the Tombs, the Archive and
+ * the Gauntlet, as their pages do). Ours: also when the party survives the death, and at a logout that counts as one
+ * ("player:died-away", at the next login, with the dog out again or not yet). A puppy always waits (Wiki "Puppy":
+ * "not lost on death and will respawn with the player").
  */
 function onDogOwnerDied({ player, itemsLost, dangerous = itemsLost }) {
   const npc = player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
-  const pet = getPetByNpcId(npc?.getId?.());
+  const pet = npc ? getPetByNpcId(npc.getId()) : getPetForItemId(player?.getAttribute?.(ACTIVE_PET_ATTRIBUTE));
   if (dangerous && pet?.dog && !PlayerDeathTask.costsNothing(player)) runOff(player, npc, pet);
 }
 
@@ -2732,6 +2735,7 @@ module.exports = {
     api.onPlayerLogin(onPetPlayerLogin);
     api.onPlayerDeath(onCatOwnerDeath);
     api.onCustomEvent("player:died", onDogOwnerDied);
+    api.onCustomEvent("player:died-away", onDogOwnerDied);
     RiftGuardian.attach(api, {pets: PETS, skill: Skill.RUNECRAFTING, world: World, currentAttribute: CURRENT_PET_ATTRIBUTE,
       activeAttribute: ACTIVE_PET_ATTRIBUTE, lastAttribute: LAST_PET_ATTRIBUTE, getPetByNpcId, setStoredVariant, recordOwnership, syncFollowerIndex});
     Beaver.attach(api, {getPetForItemId, recordOwnership, setStoredVariant, transformFollower, isOwnFollower});

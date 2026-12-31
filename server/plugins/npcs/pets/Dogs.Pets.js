@@ -86,6 +86,12 @@ function forget(player, pet) {
   player.setAttribute(PUPPIES_ATTRIBUTE, Object.keys(others).length ? others : null);
 }
 
+/** Grown or released: its age is gone, from the client's varbits too. */
+function letGo(player, pet) {
+  forget(player, pet);
+  show(player, { grown: 0, fed: 0 });
+}
+
 /** A follower came out: a puppy's clock runs from here. */
 function track(player, pet) {
   if (!pet.puppy) return;
@@ -114,8 +120,7 @@ function minute(player) {
 
 function growUp(player, npc, pet) {
   const dog = grownOf.get(pet.itemId);
-  forget(player, pet);
-  show(player, { grown: 0, fed: 0 });
+  letGo(player, pet);
   services.replaceFollowerNpc(player, npc, dog.petId, dog.itemId);
   player.sendMessage(GREW_UP);
 }
@@ -145,4 +150,4 @@ function attach(pluginApi, helpers) {
   api.onCustomEvent("pets:puppy-adopted", onAdopted);
 }
 
-module.exports = { attach, rows, track, feed, forget, stop: clock.stop };
+module.exports = { attach, rows, track, feed, letGo, stop: clock.stop };

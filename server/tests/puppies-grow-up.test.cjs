@@ -423,7 +423,7 @@ test("a saved value with damaged parts: those start at 0, the sound ones stay, a
   }
 });
 
-test("a transformed player's puppy waits, and so does one whose owner is dead", async (t) => {
+test("a transformed player's puppy waits, and so does one whose owner lies dead as the minute ends", async (t) => {
   const f = await walking(t, { grown: 50, fed: 12 });
   f.player.setNpcTransformationId(3223);
   await f.minutes(4);
@@ -431,6 +431,16 @@ test("a transformed player's puppy waits, and so does one whose owner is dead", 
   f.player.setNpcTransformationId(-1);
   await f.minutes(1);
   assert.deepEqual(age(f), { grown: 51, fed: 13 });
+
+  const g = await walking(t, { grown: 50, fed: 12 });
+  for (let i = 0; i < MINUTE && age(g).grown === 50; i++) await g.ticks(1); // from here a minute ends every 100 ticks
+  await g.ticks(97);
+  g.player.setHitpoints(0);
+  g.player.appendDeath();
+  await g.ticks(4);
+  assert.deepEqual([g.player.getHitpoints(), age(g)], [0, { grown: 51, fed: 13 }], "the minute has ended with its owner dead");
+  await g.ticks(100);
+  assert.deepEqual([g.player.getHitpoints() > 0, age(g)], [true, { grown: 52, fed: 14 }], "the next one counts");
 });
 
 test("its owner's death leaves a puppy theirs and its age as it was; a dog runs off", async (t) => {
@@ -461,7 +471,7 @@ test("a safe death, in Ferox Enclave's free-for-all arena, loses no dog; one a r
   await f.ticks(20);
   assert.ok(f.player.getHitpoints() > 0, "respawned");
   assert.deepEqual([f.out(), f.follower().isRegistered(), f.messages.includes("Your pet runs off.")], [DOG_NPC, true, false]);
-  // A raid keeps the items itself and calls the wipe dangerous: the event as PlayerDeath.ts sends it, not a raid played.
+  // A raid keeps the items itself and calls its deaths dangerous: the event as PlayerDeath.ts sends it. A raid played: grown-dog-raid-death.test.cjs.
   PM.emitCustomEvent("player:died", { player: f.player, killer: null, itemsLost: false, dangerous: true, groupDangerous: true, area: null });
   assert.deepEqual([f.out(), f.messages.at(-1)], [null, "Your pet runs off."]);
 });
@@ -507,6 +517,7 @@ test("letting a puppy go forgets its age; a new one from Chase starts at 0", asy
   for (let i = 0; i < 6 && f.box(); i++) await f.goOn();
   await f.ticks(3);
   assert.deepEqual([f.out(), f.messages.at(-1), f.player.getAttribute(PUPPIES)], [null, "Your puppy has run away.", null]);
+  assert.deepEqual(f.varbits(), [0, 0], "and the client forgets it too");
   f.player.setAttribute(PUPPIES, { [BLACK_LABRADOR]: { grown: 90, fed: 3 } });
   // One lost another way leaves its minutes behind: the next of its coat doesn't take them over, but a second beside a live one does.
   const chase = f.core.NPC.create(f.core.NpcIdentifiers.CHASE, new f.core.Location(3222, 3219, 0));

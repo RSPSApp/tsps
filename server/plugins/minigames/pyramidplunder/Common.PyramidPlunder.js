@@ -17,6 +17,7 @@
  * pick and push holds the `busy` varbit while it runs.
  */
 
+const { gone } = require("../../world/ScopedTalks");
 const DATA = require("./data/pyramid-plunder.json");
 
 const RUN_ATTRIBUTE = "pyramid-plunder:run";
@@ -292,7 +293,7 @@ function resetRoomVarbits(player) {
   armTrap(player);
   for (const id of v.doors) send(player, id, 0);
   send(player, v.sarcophagusPush, 0);
-  send(player, v.busy, 0);
+  busy(player, false);
 }
 
 /** Entering a room arms its speartrap (ntk_trap_active 1, as live sets it on entry). */
@@ -316,9 +317,70 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(getCore().ChatType.SPAM, text);
 }
 
+const busyWrites = new WeakMap();
+const searches = new Map();
+
+/** A panel pull or trap disarm can only continue on the original tile, in the same action. */
+function beginSearch(player) {
+  const queue = player.getMovementQueue();
+  const sender = player.getPacketSender();
+  if (searches.has(player) || gone(player) || player.isLeavingWorld?.() || queue.isMovementBlocked?.()
+      || getCore().Server?.isShuttingDown?.() || varbitOf(player, ids().varbit.busy)) return null;
+  const at = player.getLocation();
+  const x = at.getX(), y = at.getY(), z = at.getZ();
+  const moved = queue.getLastMoveCycle?.();
+  const blocked = queue.getBlockMovementGeneration?.();
+  const forced = player.getForceMovementGeneration?.();
+  const serial = player.getTeleportSerial?.();
+  const opened = sender.getInterruptibleInterfaceOpens?.();
+  let writes = sender.getBusyWrites?.();
+  let animation = player.getAnimationGeneration?.();
+  const search = {
+    hold() {
+      busy(player, true);
+      writes = sender.getBusyWrites?.();
+    },
+    pull() {
+      player.performAnimation(new (getCore().Animation)(ids().anim.pick));
+      animation = player.getAnimationGeneration?.();
+    },
+    current() {
+      if (searches.get(player) !== search) return false;
+      const now = player.getLocation();
+      if (!gone(player) && !player.isLeavingWorld?.() && !getCore().Server?.isShuttingDown?.()
+          && now.getX() === x && now.getY() === y && now.getZ() === z
+          && moved === queue.getLastMoveCycle?.() && blocked === queue.getBlockMovementGeneration?.()
+          && forced === player.getForceMovementGeneration?.() && serial === player.getTeleportSerial?.()
+          && opened === sender.getInterruptibleInterfaceOpens?.() && writes === sender.getBusyWrites?.()
+          && animation === player.getAnimationGeneration?.()) return true;
+      search.finish();
+      return false;
+    },
+    finish() {
+      if (searches.get(player) !== search) return;
+      searches.delete(player);
+      busy(player, false);
+    },
+  };
+  searches.set(player, search);
+  return search;
+}
+
+function cancelSearch(player) {
+  searches.get(player)?.finish();
+}
+
 /** The client's `busy` varbit, held while a search, pick or push runs. */
 function busy(player, on) {
-  send(player, ids().varbit.busy, on ? 1 : 0);
+  const sender = player.getPacketSender();
+  if (on) {
+    send(player, ids().varbit.busy, 1);
+    busyWrites.set(player, sender.getBusyWrites?.());
+  } else if (busyWrites.has(player)) {
+    const ours = busyWrites.get(player);
+    busyWrites.delete(player);
+    if (ours === sender.getBusyWrites?.()) send(player, ids().varbit.busy, 0);
+  }
 }
 
 /** The room varbits; ntk_current_room_level runs one ahead of the room (2 in room 1, as captured). */
@@ -404,6 +466,7 @@ function enterRoom(player, run, room) {
  * is already being moved) they land in front of the northern panel. Loot already taken stays.
  */
 function endRun(player, { silent = false, keepPosition = false, timedOut = false } = {}) {
+  cancelSearch(player);
   const run = sessions.get(player);
   for (const npc of run?.hostiles ?? []) {
     if (!silent && npc.isRegistered?.() !== false && npc.getHitpoints?.() > 0) {
@@ -522,6 +585,9 @@ function claim(run, key) {
 }
 
 module.exports = {
+  beginSearch,
+  cancelSearch,
+  searches,
   armTrap,
   sound,
   areaSound,

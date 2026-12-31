@@ -221,6 +221,38 @@ test("normal world 343: the HUD counts from the second tick through Quick-leave"
   assert.equal(mounted, replacement, "a fresh mount of the same group belongs to its opener");
 });
 
+test("a displaced panel pull cannot move the player or clear another busy write", () => {
+  const p = player();
+  let writes = 0;
+  const sender = p.getPacketSender();
+  sender.getBusyWrites = () => writes;
+  p.getPacketSender = () => sender;
+  const panel = { player: p, objectId: ids().outerPanels[0] };
+  T.Entrance.searchPanel(panel);
+  T.Entrance.searchPanel(panel);
+  flush(1);
+  assert.equal(p.anims.length, 2);
+  writes++;
+  flush(3);
+  assert.deepEqual(p.at, C.DATA.outside);
+  assert.equal(p.varbits.get(ids().varbit.busy), 1);
+  sender.sendVarbit(ids().varbit.busy, 0);
+  T.Entrance.searchPanel(panel);
+  flush(1);
+  T.Session.onPlayerLogout({ player: p });
+  flush(3);
+  assert.deepEqual(p.at, C.DATA.outside);
+  assert.equal(p.varbits.get(ids().varbit.busy), 0);
+  T.Entrance.searchPanel(panel);
+  flush(1);
+  T.Session.onServerShutdown();
+  flush(3);
+  assert.deepEqual(p.at, C.DATA.outside);
+  T.Entrance.searchPanel(panel);
+  flush(3);
+  assert.notDeepEqual(p.at, C.DATA.outside);
+});
+
 // --- Entry, rooms and the timer
 
 test("21 Thieving and Icthlarin's Little Helper started are needed to play", () => {

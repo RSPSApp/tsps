@@ -16,6 +16,20 @@ Content inventory, delivery evidence and agent update instructions:
 - [`client/`](client/) — browser client (Forked from [xRSPS](https://github.com/xrsps/xrsps-typescript))
 - [`server/`](server/) — game server (Official continuation of our [Elvarg](https://github.com/RSPSApp/elvarg-rsps) fork - Ported to TypeScript)
 
+## Play on your own computer
+
+Just want to play, on Windows, Linux or Mac? You don't need any of the developer steps below.
+
+1. Clone this repository, or choose **Code > Download ZIP** and unpack it.
+2. Run Setup for your system. It gets what it needs (about 5 GB of free space), builds the game and opens
+   it in your browser. It can add Quest Helper too, and RuneLite on Windows and Linux.
+   - Windows: double-click `play\windows\Setup.cmd`
+   - Linux: run `sh play/linux/Setup.sh`
+   - Mac: double-click `play/mac/Setup.command`
+
+After that, use Play, Stop, Update and World-Settings in the same folder.
+[play/README.txt](play/README.txt) explains each file, backups and removing it.
+
 ## Quick start
 
 Install [Node.js 22.16 or later](https://nodejs.org/en/download) first, then Yarn 4.12.0, which the `yarn` commands need:

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Fairytale I - Growing Pains",
+  "note": "2026-12-31: Fairy Nuff heals for a cut gem before the quest: 4 hitpoints for an opal, 5 for a sapphire or jade, 7 for an emerald or red topaz, 9 for a ruby, 11 for a diamond (Wiki: Fairy Nuff). What follows \"All right.\" is from the RuneScape Wiki's transcript of the same talk: the gem goes and the player is healed, with no line. No recording has it. Which gem goes when a player holds both of a price, and that a player who isn't hurt can pay, are ours. Verified by server/tests/fairy-nuff-gem-healing.test.cjs. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/quests/quests/FairytaleIGrowingPains.Quest.js",
+    "server/tests/fairy-nuff-gem-healing.test.cjs"
+  ]
+}

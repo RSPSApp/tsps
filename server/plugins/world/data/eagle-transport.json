@@ -49,6 +49,11 @@
   },
   "_flight": "Every flight in the Eagles' Peak capture: swing_lasso 5 cycles in with the lasoo sound (2629) and no line; the fade out three ticks on over 15 cycles; the move a tick later (M), the lasso stopping; then the fade back over 25 cycles and the overlay closing with the player let go a tick after it. When the fade back comes depends on where the flight lands: M+2 into the polar and jungle eyries (t2828-2835, t2965-2972), M+3 into the Peak (t2905-2913, t2955-2963), and M+1 into the desert eyrie (t2920-2926, its one recording). The arrival tiles are the capture's (t2832, t2909, t2924, t2959, t2969).",
   "flight": { "moveTicks": 4, "lassoDelay": 5, "lassoSound": 2629, "fadeOut": { "after": 3, "cycles": 15 }, "fadeIn": { "after": 2, "cycles": 25 }, "endAfter": 3,
+    "_ropeArrivals": "Rope on Jungle (rsprox.com 888beb96ea6949b4b459fade9565a747 t857-859) and Polar (a1fdb92f8c2844ee8f8a8271eb6a9b68 t1303-1305). One observed tile per route. The direct move still skips the flight scene between the two fades.",
+    "ropeArrivals": {
+      "jungle": { "tile": [2521, 9321, 0], "fadeInAfter": 1, "endAfter": 2 },
+      "polar": { "tile": [2728, 10204, 0], "fadeInAfter": 1, "endAfter": 2 }
+    },
     "arrivals": { "peak": { "fadeInAfter": 3, "endAfter": 4 }, "desert": { "fadeInAfter": 1, "endAfter": 2 } } },
   "_caveTicks": "Into or out of an eyrie's cave: the line and the move a tick after reaching it, with no fade (the Eagles' Peak capture, t2863-2866, t3183-3184, t3195-3198). The vine's climb is not captured; it keeps a fade over two ticks (Ours).",
   "caveTicks": 1,

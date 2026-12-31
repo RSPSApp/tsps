@@ -342,7 +342,7 @@ test('the quest must be complete, and a rope carried', () => {
   used.item = used.player.getInventory().getItems()[0];
   Flight.ropeOnEagle(used);
   advance(8);
-  assert.deepEqual(at(used.player), Common.data.eyries.polar.arrive);
+  assert.deepEqual(at(used.player), [2728, 10204, 0]);
   assert.equal(used.handled, true, 'a rope used on the eagle works too');
   const elsewhere = { player: fakePlayer(), itemId: 954, target: npc(1, 0, 0), handled: false };
   Flight.ropeOnEagle(elsewhere);
@@ -673,6 +673,7 @@ test('a swapped or depleted rope and lost completion abort before diary credit',
     advance(5);
     assert.deepEqual(at(player), [2022, 4960, 3]);
     assert.ok(!movement.isMovementBlocked());
+    assert.equal(sender.getVarbit(12393), 0);
     assert.ok(!sender.getSubInterfaceAt(atmosphere));
   }
 });
@@ -952,6 +953,7 @@ for (const cancelled of [true, false]) {
         assert.ok(!f.player.__eagleTravelling);
         assert.ok(!f.movement.isMovementBlocked());
         assert.ok(!f.sender.getSubInterfaceAt(atmosphere));
+        assert.equal(f.sender.getVarbit(12393), 0);
         assert.ok(tiles[i].equals(f.player.getLocation()));
       }
       if (cancelled) {
@@ -1000,4 +1002,63 @@ test('Play redraws only the current flight fade without restarting the trip', (t
   advance(2);
   assert.equal(sender.getSubInterfaceAt(atmosphere), other);
   assert.ok(!movement.isMovementBlocked());
+});
+
+test('rope flights match the jungle and polar busy edges, walkable landings and final fades', (t) => {
+  // Normal worlds 344 t841-859 and 471 t1287-1305. The intermediate flyover is still skipped.
+  for (const [target, tile] of [
+    [npc(1488, 2023, 4960, 3), [2521, 9321, 0]],
+    [npc(1489, 2026, 4962, 3), [2728, 10204, 0]],
+  ]) {
+    const { player, sender, movement } = rider(t);
+    core.RegionManager.loadMapFiles(tile[0], tile[1]);
+    assert.equal(core.RegionManager.blocked(loc(...tile), null), false);
+    const item = player.getInventory().getItems()[0];
+    const mounts = t.mock.method(sender, 'mountSubInterface');
+    Flight.ropeOnEagle({ player, target, item, itemId: 954, slot: 0 });
+    assert.equal(sender.getVarbit(12393), 0);
+    advance(1);
+    assert.equal(sender.getVarbit(12393), 1);
+    advance(2);
+    assert.deepEqual(mounts.mock.calls.at(-1).arguments[3].postScripts[0].args, [0, 255, 0, 0, 15]);
+    advance(1);
+    assert.deepEqual(at(player), tile);
+    advance(1);
+    assert.deepEqual(mounts.mock.calls.at(-1).arguments[3].postScripts[0].args, [0, 0, 0, 255, 25]);
+    assert.equal(sender.getVarbit(12393), 1);
+    advance(1);
+    assert.equal(sender.getVarbit(12393), 0);
+    assert.ok(!sender.getSubInterfaceAt(atmosphere));
+    assert.ok(!movement.isMovementBlocked());
+    assert.equal(player.getInventory().getItems()[0], item);
+  }
+});
+
+test('busy acquired after boarding survives cancellation, including a repeated write of one', (t) => {
+  for (const tick of [0, 1, 3, 4]) {
+    const { player, sender, movement } = rider(t);
+    Flight.fly(player, eagle);
+    advance(tick);
+    sender.sendVarbit(12393, 1);
+    const writes = sender.getBusyWrites();
+    advance(1);
+    assert.equal(sender.getBusyWrites(), writes);
+    assert.equal(sender.getVarbit(12393), 1);
+    assert.ok(!movement.isMovementBlocked());
+    assert.ok(!player.__eagleTravelling);
+  }
+});
+
+test('an interrupted flight clears its own busy flag before a new departure', (t) => {
+  const { player, sender } = rider(t);
+  Flight.fly(player, eagle);
+  advance(1);
+  assert.equal(sender.getVarbit(12393), 1);
+  player.moveTo(player.getLocation().clone());
+  advance(1);
+  assert.equal(sender.getVarbit(12393), 0);
+  Flight.fly(player, eagle);
+  advance(6);
+  assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
+  assert.equal(sender.getVarbit(12393), 0);
 });

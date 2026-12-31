@@ -38,8 +38,8 @@ function destinationEyrie(npc) {
 }
 
 /** The flight's fades and release: the common schedule, with its landing eyrie's own timing where it differs. */
-function schedule(flight, eyrie) {
-  const landing = flight.arrivals?.[eyrie] ?? {};
+function schedule(flight, eyrie, arrival) {
+  const landing = arrival ?? flight.arrivals?.[eyrie] ?? {};
   return {
     fadeOut: flight.fadeOut,
     fadeIn: { ...flight.fadeIn, after: landing.fadeInAfter ?? flight.fadeIn.after },
@@ -65,14 +65,14 @@ function unavailable(player) {
  * A save can therefore take the current location at any point, including during shutdown.
  */
 class Flight {
-  constructor(player, eyrie, to, slot, rope) {
+  constructor(player, eyrie, to, slot, rope, arrival) {
     this.player = player;
     this.eyrie = eyrie;
-    this.to = to;
+    this.to = arrival?.tile ?? to;
     this.slot = slot;
     this.rope = rope;
     this.tick = 0;
-    this.timing = schedule(Common.data.flight, eyrie);
+    this.timing = schedule(Common.data.flight, eyrie, arrival);
     this.layers = sceneLayers(player);
     this.sender = player.getPacketSender();
     this.session = player.getSession();
@@ -167,6 +167,12 @@ class Flight {
     if (this.interrupted()) return this.cancel();
     const { fadeOut, fadeIn, endAfter } = this.timing;
     const afterMove = ++this.tick - Common.data.flight.moveTicks;
+    // Rope on Jungle t841-842 and Polar t1287-1288. Use the same hold for Quick-travel.
+    if (this.tick === 1) {
+      this.sender.sendVarbit(BUSY, 1);
+      this.busyWrites = this.sender.getBusyWrites?.();
+      this.busy = true;
+    }
     if (this.tick === fadeOut.after) this.fade(true, fadeOut.cycles);
     if (afterMove === 0) {
       this.at = Common.toLocation(to);
@@ -191,6 +197,10 @@ class Flight {
     player.__eagleTravelling = null;
     if (this.task?.isRunning()) this.task.stop();
     this.layers.close();
+    // Even a second write of 1 transfers the flag to its new writer.
+    if (this.busy && this.sender.getBusyWrites?.() === this.busyWrites && !this.sender.isBusyModal?.()) {
+      this.sender.sendVarbit(BUSY, 0);
+    }
     if (!player.isDyingReturn?.() && player.getHitpoints() > 0) {
       this.stopLasso();
       if (this.hold === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
@@ -266,7 +276,9 @@ function fly(player, npc, use = null) {
     rememberRefusal(player);
     return true;
   }
-  new Flight(player, destinationEyrie(npc), to, slot, rope).start(npc);
+  const eyrie = destinationEyrie(npc);
+  const arrival = use ? Common.data.flight.ropeArrivals[eyrie] : null;
+  new Flight(player, eyrie, to, slot, rope, arrival).start(npc);
   return true;
 }
 

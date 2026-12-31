@@ -276,5 +276,4 @@ The roll (Wiki: Unsired):
 
 ## Not done
 
-- Melee on the lungs with a halberd (Wiki) isn't special-cased. They are attacked like any NPC in reach.
-- The Unsired pre-roll in `npc-drops.json` has no `out_of`, so NpcDrops never rolls it. 113 other pre-roll entries share the problem; that fix belongs in NpcDrops, in its own PR.
+- The occupied-chamber eye line above remains ours: no capture or transcript has been found for it.

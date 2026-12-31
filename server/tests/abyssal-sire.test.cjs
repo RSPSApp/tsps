@@ -50,6 +50,7 @@ before(() => {
       HitMask: { BLUE: 0, RED: 1, GREEN: 2 },
       CombatFactory: { poisonEntity: (entity, severity) => events.push({ name: "poison", severity }) },
       Equipment,
+      WeaponInterfaces: { HALBERD: "halberd" },
       Skill: { SLAYER: "slayer" },
       GameObject: class { constructor(id, tile) { this.id = id; this.tile = tile; } },
       ObjectManager: { register: (object) => events.push({ name: "loc", id: object.id }), deregister: () => {} },
@@ -441,4 +442,35 @@ test("a lung destroyed by a demonbane hit shows a max hit, stays the killing tic
   assert.deepEqual(events.filter((event) => event.name === "loc").map((event) => event.id), [Common.data.locs.ventDying]);
   for (let i = 0; i < 7; i++) runTasks();
   assert.deepEqual(events.filter((event) => event.name === "loc").map((event) => event.id), [Common.data.locs.ventDying, Common.data.locs.ventDead]);
+});
+
+test("a respiratory system takes no melee but a halberd's (Wiki: Respiratory system)", () => {
+  const lungId = Common.data.npcs.lung;
+  const lung = { tile: new Location(3122, 4779, 0), rotation: 2, vent: null, dead: false };
+  const player = {
+    getWeapon: () => "longsword",
+    getEquipment: () => ({ getItems: () => ({ [Equipment.WEAPON_SLOT]: { getId: () => 123 } }) }),
+    getCombat: () => ({ getSelectedSpell: () => null }),
+  };
+  const fight = { player, tick: 0, lair: { tentacles: [] } };
+  const lair = { lungs: [lung], fight };
+  const npc = { __sireLair: lair, getId: () => lungId, getHitpoints: () => 50, isRegistered: () => true };
+  lung.npc = npc;
+  const meleeHit = (damage) => {
+    const splat = new HitDamage(damage, HitMask.RED).setRolledMaximum(41);
+    return {
+      splat,
+      hit: {
+        getAttacker: () => player, isAccurate: () => true, getHits: () => [splat],
+        getTotalDamage: () => splat.getDamage(), updateTotalDamage() {}, getCombatType: () => CombatType.MELEE,
+      },
+    };
+  };
+  const sword = meleeHit(30);
+  Lungs.lungHit({ npc, hit: sword.hit });
+  assert.equal(sword.splat.getDamage(), 0, "a sword's melee lands for nothing");
+  player.getWeapon = () => "halberd";
+  const halberd = meleeHit(3);
+  Lungs.lungHit({ npc, hit: halberd.hit });
+  assert.equal(halberd.splat.getDamage(), 21, "a halberd's melee hits, raised to half its rolled maximum");
 });

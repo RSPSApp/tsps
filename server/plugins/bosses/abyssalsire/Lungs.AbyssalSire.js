@@ -1,5 +1,6 @@
 /**
  * The respiratory systems (Wiki: Respiratory system), as captured:
+ * - only magic, ranged or a halberd can hurt them: other melee lands for nothing;
  * - while the tentacles guard them, a hit does 0-3 whatever it rolled, with "You can't deal much
  *   damage with those tentacles getting in the way.";
  * - with the Sire stunned, a hit does at least half the player's maximum hit, and a demonbane
@@ -16,6 +17,12 @@ const { attackWeaponName } = require("../../combat/effects/AttackWeapon");
 const HOLY_WATER = "holy water";
 /** Ticks between the tentacles message, so a fast weapon doesn't flood the chat. */
 const MESSAGE_TICKS = 5;
+
+/** A halberd is the one melee weapon that reaches a respiratory system (Wiki: Respiratory system). */
+function isHalberd(player) {
+  const { WeaponInterfaces } = Common.core;
+  return Boolean(WeaponInterfaces) && player?.getWeapon?.() === WeaponInterfaces.HALBERD;
+}
 
 function lungOf(npc) {
   const lair = npc?.__sireLair;
@@ -47,6 +54,10 @@ function lungHit({ npc, hit }) {
     return;
   }
   fight.lastHitAt = fight.tick;
+  if (hit.getCombatType?.() === Common.core.CombatType.MELEE && !isHalberd(attacker)) {
+    setDamage(hit, 0);
+    return;
+  }
   const guarded = fight.lair.tentacles.some((tentacle) => tentacle.state === "active");
   if (guarded) {
     setDamage(hit, Math.min(npc.getHitpoints(), Common.randomInt(...Common.data.phase1.blockedDamage)));

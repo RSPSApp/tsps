@@ -815,3 +815,20 @@ test("roaming density is shared, stable while occupied, and limited by player sl
   fill(Date.now());
   assert.equal(positions.size, 2048 - players.length - queue.length - 10, "past 845 with queued logins and ten slots reserved");
 });
+
+test("bots logged out by hand leave their run: one of the same name in a later run has that run's team", () => {
+  control("plan-save", { plan: { id: "team", name: "Team", rows: [{ script: "roam", count: 3, params: {}, prefix: "Mate", location: { x: 1, y: 1, z: 0 } }] } });
+  const { entryOf, entryList } = Host;
+  control("plan-deploy", { id: "team" });
+  assert.deepEqual(Plans.teamOf("Mate1"), ["Mate2", "Mate3"]);
+  Object.assign(Host, { entryList: () => spawned.map(({ name }) => ({ username: name })), entryOf: (name) => ({ username: name }) });
+  try {
+    control("remove", { username: "Mate3" });
+    assert.deepEqual(Plans.teamOf("Mate1"), ["Mate2"]);
+    control("removeall");
+  } finally { Object.assign(Host, { entryOf, entryList }); }
+  spawned.length = 0;
+  control("plan-deploy", { id: "team" });
+  assert.deepEqual(Plans.teamOf("Mate1"), ["Mate2", "Mate3"]);
+  assert.deepEqual(control("plans").find((plan) => plan.id === "team").instances.map((run) => run.bots.length), [0, 3]);
+});

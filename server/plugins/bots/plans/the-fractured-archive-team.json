@@ -1,7 +1,7 @@
 {
   "id": "the-fractured-archive-team",
   "name": "The Fractured Archive team",
-  "description": "A party that forms at the Grouping Board outside the Fractured Archive, brings down the Archive Guardian, Ezekiel, the Dreadnoth, Xarth and Ocellus, takes what it won out of the vault and packs again for the next raid.",
+  "description": "A party that forms at the Grouping Board outside the Fractured Archive, brings down the Archive Guardian, Ezekiel, the Dreadnoth, Xarth and Ocellus, takes what it won out of the vault and packs again for the next raid. Set Real players to raid with them yourself: apply at the Grouping Board, then follow the leader in.",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -11,10 +11,17 @@
   "variables": {
     "bots": {
       "type": "number",
-      "label": "Players in the party",
+      "label": "Bots in the party (with the players at least 3)",
       "default": 5,
-      "min": 3,
+      "min": 1,
       "max": 5
+    },
+    "players": {
+      "type": "number",
+      "label": "Real players who join their party",
+      "default": 0,
+      "min": 0,
+      "max": 4
     }
   },
   "onDeath": false,
@@ -25,7 +32,8 @@
       "params": {
         "boss": "the-fractured-archive",
         "skill": "expert",
-        "party": "$bots"
+        "party": "$bots",
+        "guests": "$players"
       },
       "location": {
         "x": 4130,

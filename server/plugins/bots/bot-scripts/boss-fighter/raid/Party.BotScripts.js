@@ -11,6 +11,9 @@ const SIGHT = 32;
 const CHAT_LINES = 60;
 /** How long making a party may take, and how long the way in after that. */
 const PARTY_TICKS = 600;
+/** The same with guests to wait for: they come when they come. */
+const GUEST_TICKS = 3000;
+const STRAGGLER_TICKS = 300;
 const ENTER_TICKS = 100;
 /** Between two clicks on the board's lists, and how long an application is given. */
 const LIST_TICKS = 4;
@@ -22,6 +25,12 @@ const PASS_TICKS = 5;
 const GATHER_TILES = 5;
 
 const plain = (text) => String(text).replace(/<[^>]*>/g, "").replaceAll("\u00a0", " ").trim();
+
+/** How many go in together: the team, and those who join it on their own. */
+const sizeOf = ({ party, guests = 0 }) => party + guests;
+/** How long those in a room wait there for the last of the party (`ticks` among themselves): people take longer. */
+const waitOf = ({ guests = 0 }, ticks) => (guests > 0 ? STRAGGLER_TICKS : ticks);
+const patienceOf = ({ guests = 0 }) => (guests > 0 ? GUEST_TICKS : PARTY_TICKS);
 
 /** Answers what is asked on the way: the first of these it can say, and reads on past the rest. True when something was asked. */
 function answer({ read, write }, says) {
@@ -64,16 +73,20 @@ function make({ sdk, params }, party, memory) {
   const { read, write } = sdk.client;
   const tick = read.tick();
   const me = read.getPlayer();
-  const size = Math.min(party.most, params.party);
+  const size = Math.min(party.most, sizeOf(params));
   const due = (every = LIST_TICKS) => {
     if (tick - (memory.clicked ?? -Infinity) < every) return false;
     memory.clicked = tick;
     return true;
   };
-  for (const { name } of read.getNearbyPlayers({ radius: SIGHT })) memory.team.add(plain(name));
+  const near = read.getNearbyPlayers({ radius: SIGHT }).map(({ name }) => plain(name));
+  for (const name of near) memory.team.add(name);
   if (read.getVarbit(party.state) > 0) {
     const names = namesOf(sdk.client, party);
-    const whole = names.length >= size;
+    // A guest is still in the party of the raid before this one, wherever they are.
+    const team = params.briefing?.team ?? [];
+    const away = params.guests > 0 && read.getVarbit(party.state) !== party.inside && names.some((name) => name !== plain(me.name) && !team.includes(name.toLowerCase()) && !near.includes(name));
+    const whole = names.length >= size && !away;
     // Whoever leads is named first: also in a party that was there before.
     if (party.mode && names[0] === plain(me.name)) memory.leads = true;
     if (!memory.leads && party.mode?.tag) return whole && rightMode(sdk.client, party);
@@ -154,11 +167,11 @@ function mayFollow(sdk, party, since) {
 
 /** From the board into the raid with the whole party; `says`: what it answers at the door. "stop" when it did not come to that. */
 async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
-  const { sdk, state, log } = ctx;
+  const { sdk, state, params, log } = ctx;
   const { read, write, actions } = sdk.client;
   const memory = { team: new Set(), passed: new Set() };
   let whole = null;
-  for (let tick = 0; tick < PARTY_TICKS + ENTER_TICKS; tick++) {
+  for (let tick = 0; tick < patienceOf(params) + ENTER_TICKS; tick++) {
     lookAfter(ctx);
     if (state.diedAt !== null) return undefined;
     if (fight.inLair(sdk, boss)) {
@@ -237,4 +250,4 @@ function collect({ sdk, state, params, log }, boss, fight, { landing, loot, on }
   if (!waits?.()) follow(sdk.client, visit, fight, on, tick);
 }
 
-module.exports = { PASS_TICKS, SIGHT, answer, collect, follow, goIn, namesOf, plain };
+module.exports = { PASS_TICKS, SIGHT, answer, collect, follow, goIn, namesOf, patienceOf, plain, sizeOf, waitOf };

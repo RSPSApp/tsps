@@ -144,6 +144,17 @@ function harder(settings) {
   assert.ok(settings.raidLevel > 0);
 }
 
+test("whoever leads goes on without those who have not come, when it is asked", () => {
+  const { Raid } = require("../plugins/minigames/toa/RaidState.TombsOfAmascut");
+  const Shared = require("../plugins/minigames/toa/Shared.TombsOfAmascut");
+  const { yes } = require("../plugins/minigames/toa/Facts.TombsOfAmascut").bossFight(core).tombs;
+  let options = [];
+  const { options: ask } = Shared;
+  Shared.options = (_player, _title, ...pairs) => { options = pairs.filter((pair) => typeof pair === "string"); };
+  try { Raid.prototype.abandonPrompt.call({ room: null }, { sendMessage() {} }, "Go on", () => {}); } finally { Shared.options = ask; }
+  assert.deepEqual(options.filter((option) => yes.includes(option)), ["Yes, abandon any stragglers."]);
+});
+
 test("it applies to a party without invocations, past one with some on the same board", async (t) => {
   const [Parties] = content("Parties");
   const parties = [];
@@ -166,6 +177,27 @@ test("a party it makes itself has none, whatever its leader played last", async 
   await bot.runScript("boss_fighter", fighter(3), { maxTicks: 200, until: () => { levels.push(Parties.stateOf(bot.player).current?.settings.raidLevel); return levels.at(-1) === 0; } });
   assert.ok(levels.some((level) => level > 0), "it began with its leader's");
   assert.equal(levels.at(-1), 0);
+});
+
+test("whoever leads waits outside while a guest who is in its party is still away", async (t) => {
+  const [Parties, Shared] = content("Parties", "Shared");
+  const params = { ...fighter(1), guests: 1 };
+  const guest = await scenario(t, { at: [3222, 3218] });
+  const bot = await bossScenario(t, { at: BOARD, params });
+  const { minX, maxX, minY, maxY } = Shared.TOMBS_REGION;
+  const inside = () => { const at = bot.player.getLocation(); return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY; };
+  let ticks = 0;
+  await bot.runScript("boss_fighter", params, { maxTicks: 300, until: () => {
+    const party = Parties.stateOf(bot.player).current;
+    if (party && ++ticks === 5) party.addPlayer(guest.player);
+    if (ticks === 80) {
+      assert.equal(party.players.length, 2);
+      assert.equal(inside(), false, "not without the guest");
+      guest.player.moveTo(new core.Location(...BOARD, 0));
+    }
+    return inside();
+  } });
+  assert.ok(ticks > 80 && inside(), "and in once they are there");
 });
 
 test("a member goes in after its leader only when the raid is still without invocations", async (t) => {

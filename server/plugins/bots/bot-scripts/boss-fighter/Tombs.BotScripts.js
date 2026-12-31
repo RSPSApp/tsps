@@ -40,14 +40,14 @@ function wasSo(sdk, { began, won, lost }, words, { title }) {
 }
 
 /** On to the next room: the first of the party goes when all are here, the others once it has gone. */
-function goOn({ sdk, state }, boss, fight, way, known, tick) {
+function goOn({ sdk, state, params }, boss, fight, way, known, tick) {
   const { read, write } = sdk.client;
   const { tombs } = boss;
   const slots = tombs.slots.map((id) => read.getVarbit(id));
   const mine = read.getVarbit(tombs.mySlot);
   known.leaves ??= tick;
   // Those on the way are here by their orb before they are.
-  const together = tick - known.leaves > LAST_TICKS || (!slots.includes(tombs.elsewhere) && read.getNearbyPlayers({ radius: Party.SIGHT }).length + 1 >= slots.filter(Boolean).length);
+  const together = tick - known.leaves > Party.waitOf(params, LAST_TICKS) || (!slots.includes(tombs.elsewhere) && read.getNearbyPlayers({ radius: Party.SIGHT }).length + 1 >= slots.filter(Boolean).length);
   if (!way.anyone && (mine === 1 ? !together : slots[mine - 1] !== tombs.elsewhere)) return;
   if (answer(sdk.client, tombs.yes)) return;
   if (tick - (known.clicked ?? -Infinity) < FADE_TICKS && read.getPlayer().moving === false) return;

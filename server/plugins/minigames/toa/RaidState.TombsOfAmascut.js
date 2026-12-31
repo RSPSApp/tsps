@@ -1066,7 +1066,7 @@ class Raid {
     player.sendMessage("Some of your party don't seem to have arrived yet. If you proceed, they will be abandoned.");
     Shared.options(player, `${action}?`,
       "No, wait for any stragglers.", () => {},
-      "Yes, abandon any stragglers.", () => {
+      Shared.ABANDON, () => {
         if (!this.stillIn(player, room)) return;
         for (const straggler of [...this.players]) {
           if (this.member(straggler).roomKey === this.roomKey) continue;

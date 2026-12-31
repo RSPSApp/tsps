@@ -471,6 +471,7 @@ const bossFighter = {
     delves: { type: "number", label: "How deep to go where a boss waits level after level (0 = as deep as the skill level can)", default: 0, min: 0, max: 8 },
     minFood: { type: "number", label: "Leave between kills with less food than this", default: 4, min: 1, max: 28 },
     party: { type: "number", label: "Go in together with so many players (1 = alone)", default: 1, min: 1, max: 40 },
+    guests: { type: "number", label: "Others who join its party for a raid on their own, besides those: it waits at the board until they have", default: 0, min: 0, max: 7 },
     lootValue: { type: "number", label: "Least value (coins) of loot to pick up", default: 1000, min: 0 },
     restock: { type: "boolean", label: "Restock at a bank and go back; off ends after one trip", default: true },
     briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },

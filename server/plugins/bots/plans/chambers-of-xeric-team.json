@@ -1,7 +1,7 @@
 {
   "id": "chambers-of-xeric-team",
   "name": "Chambers of Xeric team",
-  "description": "A party that forms in the lobby on Mount Quidamortem, fights and puzzles its way down whatever floors the raid is made of, brings down the Great Olm, opens its chest and packs again for the next raid.",
+  "description": "A party that forms in the lobby on Mount Quidamortem, fights and puzzles its way down whatever floors the raid is made of, brings down the Great Olm, opens its chest and packs again for the next raid. Set Real players to raid with them yourself: join the chat-channel its leader calls out, then follow the leader in.",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -11,10 +11,17 @@
   "variables": {
     "bots": {
       "type": "number",
-      "label": "Players in the party",
+      "label": "Bots in the party (with the players at least 4)",
       "default": 5,
-      "min": 4,
+      "min": 1,
       "max": 5
+    },
+    "players": {
+      "type": "number",
+      "label": "Real players who join their party",
+      "default": 0,
+      "min": 0,
+      "max": 4
     }
   },
   "onDeath": false,
@@ -25,7 +32,8 @@
       "params": {
         "boss": "chambers-of-xeric",
         "skill": "expert",
-        "party": "$bots"
+        "party": "$bots",
+        "guests": "$players"
       },
       "location": {
         "x": 1246,

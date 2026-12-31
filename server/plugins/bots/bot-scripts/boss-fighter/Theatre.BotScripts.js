@@ -139,7 +139,7 @@ function turn(ctx, boss, skill, fight) {
     return;
   }
   const here = stage.players.filter(gathered).length + 1;
-  if (here < partyNames(sdk.client, theatre).length && tick - known.since < LAST_TICKS) return;
+  if (here < partyNames(sdk.client, theatre).length && tick - known.since < Party.waitOf(ctx.params, LAST_TICKS)) return;
   if (me.hitpoints < me.maxHitpoints * 0.75) Supplies.eat(sdk);
   if (room.gate) go(sdk.client, visit, fight, [theatre.barrier], room.gate, ["Pass"], tick);
   else if (Stage.rank(stage) === 0 && fight.clickDue(visit, "talk", tick, TALK_TICKS)) {

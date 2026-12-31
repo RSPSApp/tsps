@@ -256,6 +256,19 @@ async function atTheBoard(lines, { parties }) {
   return { inside, joined };
 }
 
+test("whoever leads begins the raid once the guests are in as well", () => {
+  const begins = (players, params, waited = 0) => {
+    let clicked = false;
+    const read = { getVarbit: (id) => ({ [facts.begin.leads]: 1, [facts.begin.players]: players }[id] ?? 0), getDialog: () => null };
+    PartyOf.begun({ sdk: { client: { read, write: { clickComponent: () => { clicked = true; } } } }, params }, facts, { waits: 100 - waited }, 100);
+    return clicked;
+  };
+  assert.deepEqual([4, 5].map((players) => begins(players, { party: 4, guests: 1 })), [false, true]);
+  assert.equal(begins(4, { party: 4, guests: 0 }), true);
+  assert.equal(begins(4, { party: 4, guests: 1 }, 3000), true, "a guest who never comes in is not waited for forever");
+  assert.equal(begins(3, { party: 4, guests: 0 }, 3000), false);
+});
+
 test("a raider follows a call said aloud by somebody there, and not for good one with no party behind it", async () => {
   assert.deepEqual(await atTheBoard([{ at: 104, from: "Bea" }], { parties: ["Bea"] }), { inside: true, joined: ["Bea"] });
   const others = [{ at: 102, from: "Aaron", type: "private" }, { at: 102, from: "Aaron", type: "clan" }, { at: 103, from: "Far away" }, { at: 103, from: "Aaron", text: "Chambers anyone?" }];

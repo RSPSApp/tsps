@@ -116,6 +116,26 @@ test("it applies to a party of the mode it plays, past one of another on the sam
   assert.equal(Parties.applicationOf(bot.player)?.mode, "normal");
 });
 
+test("with a guest to come it goes to the board without them, and in only once they have joined its party", async (t) => {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const params = { ...fighter(1), guests: 1 };
+  const guest = await scenario(t, { at: BOARD });
+  const bot = await bossScenario(t, { at: BOARD, params });
+  const within = () => Shared.inTheatre(bot.player.getLocation());
+  t.after(() => Parties.partyOf(bot.player)?.dispose());
+  let made = 0;
+  await bot.runScript("boss_fighter", params, { maxTicks: 300, until: () => {
+    const party = Parties.partyOf(bot.player);
+    if (party && ++made === 60) {
+      assert.equal(within(), false, "not without the guest");
+      party.apply(guest.player);
+    }
+    return within();
+  } });
+  assert.ok(Parties.partyOf(bot.player)?.has(guest.player), "it let the guest in");
+  assert.ok(within(), "and then went in");
+});
+
 test("a party it makes itself is of that mode, whatever its leader plays otherwise", async (t) => {
   const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
   const bot = await bossScenario(t, { at: BOARD, params: fighter(3) });

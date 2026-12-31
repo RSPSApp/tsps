@@ -585,6 +585,11 @@ runs on your own player with your own gear; a new bot's kit and bank come from `
 - **A team** (`party`) waits at the way in until that many are there, and never goes in short of them: a bot counts the players its plan
   names as its `team` (the briefing), on this side of the way in or gone in ahead of it; your own player counts who stands beside it. After three waits of
   about five minutes it says how many came and stops.
+- **Real players in a raid** (`guests`): so many more join the party on their own, over the `party` its plan logs in. Nobody waits for
+  them at the way in: whoever leads makes the party on the board (in the Chambers: calls everyone into their chat-channel) and waits up to half an hour
+  until bots and guests are all in it and the guests are nearby: after a raid they stay in its party, and may be off to the bank. Inside, the bots
+  give stragglers three minutes at each door, then go on. A guest can make the party as well: the bots nearby apply to it. The four raid plans have it as `players`:
+  `::bot plan run theatre-of-blood-team bots 4 players 1`.
 - **Everywhere**, also walking, it eats and cures poison, and it puts back on gear knocked off it.
 - **`kills`** ends the script after that many. A plan starts a finished script again on its bots, so there it ends a visit, not the run.
 - **What is covered**, for bosses, minigames and raids: [docs/bot-coverage.json](../../../docs/bot-coverage.json), checked by

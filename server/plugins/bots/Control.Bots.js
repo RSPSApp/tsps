@@ -187,8 +187,11 @@ function run({ username, code, script, params = {}, sandbox = true, sandboxBlock
   return event.execution;
 }
 
+/** Logs a bot out, also out of its run: a later bot of the same name is of its own run's team. */
 function remove({ username }) {
-  Host.remove(username);
+  const { username: name } = Host.entryOf(username);
+  Host.remove(name);
+  Plan.forgetBot(name);
   return { removed: username };
 }
 
@@ -211,7 +214,7 @@ const actions = {
   describe: ({ username }) => describe(Host.entryOf(username)),
   removeall: () => {
     const removed = Host.entryList().map((entry) => entry.username);
-    for (const username of removed) Host.remove(username);
+    for (const username of removed) remove({ username });
     return { removed };
   },
   play: (args) => play(args),

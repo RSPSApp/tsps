@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/toa-baba-rock.test.cjs
 // Ba-Ba's rock in a raid of three: cover keeps the whole of it off whoever stands behind it, and takes nothing off a raider
-// beside them (rsprox.net 1852 ticks 28034 and 28238, 1838 tick 1532: all of it, 3 of 3). And the rounding of a hit's maximum.
+// beside them (rsprox.net 1852 tick 28034: all of it). And the rounding of a hit's maximum.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const h = require("./helpers/tombs-raid.cjs")("toa-baba-rock");

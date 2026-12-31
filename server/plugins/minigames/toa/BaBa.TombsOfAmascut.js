@@ -723,7 +723,7 @@ class BaBaRoom extends Raid.Room {
   /**
    * The rock lands on everyone. Beside cover it does nothing at the cover's expense (Wiki: since
    * June 2025 "always split completely"); two without cover beside each other share it. One behind cover takes no share: the
-   * raider beside them took all of it, 3 of 3 (rsprox 1852 t28034 and t28238, 1838 t1532).
+   * raider beside them took all of it (rsprox 1852 t28034; of 2024, before that update).
    */
   landRock(players) {
     // In a party live shows 57, 58, 59 and 60 at path levels 3 to 6: 67 to 70 less the leagues' 15% (docs, "The cap on

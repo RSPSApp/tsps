@@ -1,0 +1,351 @@
+// Run from server after yarn build. Real object packets, plugins, scheduler and rev 243 cache.
+const assert = require("node:assert/strict");
+const { before, after, afterEach, test } = require("node:test");
+require("./helpers/isolated-plugin-runtime.cjs")("star-mining");
+if (process.platform === "win32") {
+  delete process.env.TSPS_WORLD_ADMIN_SOCKET;
+  process.env.WORLD_ADMIN_PORT = "0";
+}
+const h = require("./quest-capture-harness.cjs");
+const VARBIT = 42; // ServerPackets.ts (const enum)
+const Common = require("../plugins/skills/shootingstars/Common.ShootingStars");
+const Mining = require("../plugins/skills/shootingstars/Mining.ShootingStars");
+const Star = require("../plugins/skills/shootingstars/Star.ShootingStars");
+const Board = require("../plugins/skills/shootingstars/Noticeboard.ShootingStars");
+const { DATA, world } = Common;
+const site = DATA.sites.find(s => s.x === 2705 && s.y === 3333);
+const mine = { type: "object_option", id: 41223, x: site.x, y: site.y, clickType: 1 };
+
+before(async () => {
+  Board.resetForTests();
+  await h.setup([[site.x, site.y]], { definitions: true });
+  Board.resetForTests();
+});
+afterEach(() => {
+  if (world.star) Star.remove(world.star);
+  const { World } = h.core;
+  for (const npc of World.getRemoveNPCQueue().splice(0)) World.getNpcs().remove(npc);
+  assert.equal([...World.getNpcs()].some(npc => npc?.getId() === DATA.npcs.headbar), false);
+  assert.equal(Mining.sessions.size, 0);
+});
+after(() => h.teardown());
+
+function fixture(t, { level = 70, equipped = true, discovered = true } = {}) {
+  const f = h.actor(t, { at: [2705, 3332, 0], done: [], items: equipped ? [h.core.ItemIdentifiers.DRAGON_PICKAXE] : [] });
+  f.player.getSkillManager().setLevel(h.core.Skill.MINING, level);
+  const star = Star.land(site, 7, DATA.sites.indexOf(site));
+  h.ticks(f, DATA.landingTicks);
+  assert.ok(Star.isLanded(star));
+  if (discovered) star.discoveredBy = "another";
+  return f;
+}
+
+async function start(f, count = 1) {
+  await f.connection.dispatch(Array(count).fill(mine));
+  for (let i = 0; i < 3 && !Mining.sessions.has(f.player); i++) h.tick(f);
+  assert.ok(Mining.sessions.has(f.player), "the star owns the click: " + JSON.stringify(f.messages));
+}
+
+test("Legends' Guild t6102-6103 sends the site and two swings with one spam line", async t => {
+  const f = fixture(t);
+  const frames = [];
+  const session = f.player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  t.mock.method(session, "sendClientPacket", frame => {
+    if (frame[0] === VARBIT) frames.push([frame.readUInt16BE(1), frame.readInt32BE(3)]);
+    return send(frame);
+  });
+  await start(f);
+  const age = world.tick - world.star.landedTick;
+  assert.deepEqual(frames.filter(([id]) => [11886, 15353, 15352, 15354].includes(id)).map(([id]) => id),
+    [11886, 15353, 15352, 15354]);
+  assert.deepEqual(frames.filter(([id]) => id >= 15352 && id <= 15354), [[15353, 7], [15352, 48], [15354, age]]);
+  const swings = () => f.animations.filter(a => a.id === 7140).map(a => a.tick);
+  const lines = () => f.messages.filter(m => m.text === "You swing your pick at the star.");
+  const began = f.tick;
+  assert.deepEqual(swings(), [began]);
+  assert.equal(lines().length, 0);
+  h.tick(f);
+  assert.deepEqual(swings(), [began, began + 1]);
+  assert.deepEqual(lines().map(m => [m.tick, m.type]), [[began + 1, h.core.ChatType.SPAM]]);
+  assert.equal(f.player.getPacketSender().getVarp(4009), ((age + 1) << 14) + 7216);
+});
+
+test("a second rock takes over the star's swing", async t => {
+  const f = fixture(t);
+  await start(f);
+  h.tick(f);
+  await f.connection.dispatch([{ ...mine, id: 11366, y: 3331 }]);
+  h.ticks(f, 3);
+  assert.ok(f.messages.some(m => m.text === "You swing your pick at the rock."));
+  assert.equal(Mining.sessions.has(f.player), false);
+});
+
+test("two Mine clicks leave one swing line and one pending roll", async t => {
+  const f = fixture(t);
+  await start(f, 2);
+  h.tick(f);
+  assert.equal(f.messages.filter(m => m.text === Mining.SWING_MESSAGE).length, 1);
+  assert.equal(Mining.sessions.size, 1);
+});
+
+for (const [name, interrupt] of Object.entries({
+  "a departure before disconnect": p => p.setRemovingNow(),
+  "a death": p => p.setHitpoints(0),
+  "a step still adjacent": p => p.setLocation(new h.core.Location(2706, 3332, 0)),
+  "a teleport back to the same tile": p => p.moveTo(p.getLocation()),
+  "a cancelled teleport": p => { p.setTeleporting(true); p.setTeleporting(false); },
+  "a teleport in flight": p => p.setTeleporting(true),
+  "a completed forced move": p => { p.setForceMovement({}); p.setForceMovement(null); },
+  "a released movement block": p => { p.getMovementQueue().setBlockMovement(true).setBlockMovement(false); },
+  "an agility lock": p => p.setAttribute("agility.obstacle", true),
+  "a new busy write": p => p.getPacketSender().sendVarbit(12393, 1),
+  "a prompt opened and closed": p => { p.getPacketSender().sendEnterAmountPrompt("Amount"); p.getPacketSender().abortInputPrompt(); },
+  "a new statement": p => Common.mesbox(p, "Replacement"),
+  "a lost pickaxe": p => p.getInventory().delete(h.core.ItemIdentifiers.DRAGON_PICKAXE, 1),
+  "a drained level": p => p.getSkillManager().setCurrentLevel(h.core.Skill.MINING, 69, false),
+  "logout": p => h.PM.emitPlayerLogout({ player: p, username: p.getUsername() }),
+  "disconnect": p => h.PM.emitPlayerDisconnect({ player: p, username: p.getUsername(), source: "removed" }),
+})) {
+  test(name + " cancels before the layer or the roll advances", async t => {
+    const f = fixture(t), p = f.player;
+    await start(f);
+    h.tick(f);
+    const star = world.star;
+    star.percentTicks = DATA.layerPercentTicks - 1;
+    Mining.sessions.get(p).nextAttemptTick = world.tick + 1;
+    interrupt(p);
+    const busy = p.getPacketSender().getBusyWrites();
+    const dialogue = p.getDialogueManager().getCurrent();
+    h.tick(f);
+    assert.equal(Mining.sessions.has(p), false);
+    assert.equal(star.percent, 0);
+    assert.equal(p.getInventory().getAmount(h.core.ItemIdentifiers.STARDUST), 0);
+    assert.equal(p.getPacketSender().getBusyWrites(), busy);
+    assert.equal(p.getDialogueManager().getCurrent(), dialogue);
+  });
+}
+
+test("a replacement swing of the same id belongs to its new action", async t => {
+  const f = fixture(t);
+  await start(f);
+  h.tick(f);
+  f.player.performAnimation(new h.core.Animation(7140));
+  const generation = f.player.getAnimationGeneration();
+  h.tick(f);
+  assert.equal(Mining.sessions.has(f.player), false);
+  assert.equal(f.player.getAnimationGeneration(), generation);
+});
+
+test("a walk packet ends mining", async t => {
+  const f = fixture(t);
+  await start(f);
+  await f.connection.dispatch([{ type: "move", worldX: 2706, worldY: 3332, modifierFlags: 0, run: false }]);
+  h.ticks(f, 2);
+  assert.equal(Mining.sessions.has(f.player), false);
+});
+
+test("discovery needs neither level nor tool and awards the bonus only once", async t => {
+  const f = fixture(t, { level: 1, equipped: false, discovered: false });
+  await f.connection.dispatch([mine]);
+  h.ticks(f, 2);
+  assert.equal(Common.bonusDust(f.player), 300);
+  assert.equal(f.player.getAttribute(Common.STARS_FOUND_ATTRIBUTE), 1);
+  await f.connection.dispatch([mine]);
+  h.ticks(f, 2);
+  assert.equal(f.player.getAttribute(Common.STARS_FOUND_ATTRIBUTE), 1);
+  assert.equal(Mining.sessions.size, 0);
+});
+
+
+test("a stale layer, plane or distant player cannot discover or inspect the star", t => {
+  const { player } = fixture(t, { discovered: false });
+  const prospect = require("../plugins/skills/shootingstars/Prospect.ShootingStars").prospect;
+  const location = { x: site.x, y: site.y, z: 0 };
+  for (const action of [Mining.mine, prospect]) {
+    assert.equal(action({ player, objectId: 41224, location }), false);
+    assert.equal(action({ player, objectId: mine.id, location: { ...location, z: 1 } }), false);
+  }
+  player.setLocation(new h.core.Location(2705, 3328, 0));
+  assert.equal(Mining.mine({ player, objectId: mine.id, location }), false);
+  assert.equal(world.star.discoveredBy, null);
+  assert.equal(Common.bonusDust(player), 0);
+  assert.equal(h.shown({ player }), null);
+});
+
+test("Prospect replaces Mine and leaves the statement to the dialogue manager", async t => {
+  const f = fixture(t);
+  await start(f);
+  await f.connection.dispatch([{ ...mine, clickType: 2 }]);
+  h.ticks(f, 3);
+  assert.equal(Mining.sessions.size, 0);
+  assert.match(h.shown(f).text, /This is a size-7 star/);
+});
+
+async function openJournal(f) {
+  await f.connection.dispatch([{ type: "widget_action", groupId: 259, widgetId: (259 << 16) | 2,
+    childId: 2, slot: 1, buttonNum: 1, opId: 1, itemId: -1 }]);
+  f.connection.processTurnPackets();
+}
+
+for (const promptFirst of [false, true]) {
+  test(`a transient prompt ${promptFirst ? "before" : "after"} the journal in one turn ends mining`, async t => {
+    const f = fixture(t), sender = f.player.getPacketSender();
+    await start(f);
+    h.tick(f);
+    if (!promptFirst) await openJournal(f);
+    sender.sendEnterAmountPrompt("Amount");
+    sender.abortInputPrompt();
+    if (promptFirst) await openJournal(f);
+    h.tick(f);
+    assert.equal(sender.isBusyModal(), true);
+    assert.equal(Mining.sessions.has(f.player), false);
+    await f.connection.dispatch([{ type: "interface_close" }]);
+    h.ticks(f, 4);
+    assert.equal(f.animations.filter(a => a.id === 7140).length, 2);
+  });
+}
+
+test("a busy journal pauses, then restarts without repeating the line", async t => {
+  const f = fixture(t), sender = f.player.getPacketSender();
+  await start(f);
+  h.tick(f);
+  await openJournal(f);
+  h.tick(f);
+  assert.equal(sender.isBusyModal(), true);
+  const progress = world.star.percentTicks;
+  h.ticks(f, 5);
+  assert.equal(world.star.percentTicks, progress);
+  const count = f.animations.length;
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  assert.equal(sender.isBusyModal(), false);
+  h.ticks(f, 2);
+  assert.equal(f.animations.length, count + 1);
+  assert.equal(f.messages.filter(m => m.text === Mining.SWING_MESSAGE).length, 1);
+  assert.equal(Mining.sessions.has(f.player), true);
+});
+
+test("a pending amount prompt survives the abandoned roll", async t => {
+  const f = fixture(t), p = f.player;
+  await start(f);
+  const answer = () => {};
+  p.setEnteredAmountAction(answer);
+  p.getPacketSender().sendEnterAmountPrompt("Quantity");
+  h.tick(f);
+  assert.equal(Mining.sessions.has(p), false);
+  assert.equal(p.getEnteredAmountAction(), answer);
+});
+
+const cap = 2_147_483_647;
+for (const [name, amount, bonus, extra] of [
+  ["a capped dust stack", cap, 0, 0],
+  ["one space for double discovery dust", cap - 1, 300, 0],
+  ["a points modifier exceeding stack capacity", cap - 2, 300, 1],
+]) {
+  test(`${name} stops mining without a partial award`, async t => {
+    const f = fixture(t), p = f.player, inv = p.getInventory();
+    await start(f);
+    h.tick(f);
+    inv.adds(h.core.ItemIdentifiers.STARDUST, amount);
+    Common.setBonusDust(p, bonus);
+    const xp = p.getSkillManager().getExperience(h.core.Skill.MINING);
+    const progress = world.star.percentTicks;
+    const emit = Common.api.emitCustomEvent.bind(Common.api);
+    const events = [];
+    t.mock.method(Common.api, "emitCustomEvent", (name, payload) => {
+      if (name === "minigame:points") payload.points += extra;
+      events.push(name);
+      return emit(name, payload);
+    });
+    Mining.sessions.get(p).nextAttemptTick = 0;
+    Mining.tick(() => 0.1);
+    assert.equal(Mining.sessions.has(p), false);
+    assert.equal(events.includes("minigame:points"), extra > 0);
+    if (!extra) assert.equal(world.star.percentTicks, progress);
+    assert.equal(inv.getAmount(h.core.ItemIdentifiers.STARDUST), amount);
+    assert.equal(Common.bonusDust(p), bonus);
+    assert.equal(p.getSkillManager().getExperience(h.core.Skill.MINING), xp);
+    for (const event of ["mining:count-ore", "mining:success", "shooting-stars:mined"]) {
+      assert.equal(events.includes(event), false);
+    }
+  });
+}
+
+test("a full pack accepts the last two dust, then stops at the cap", async t => {
+  const f = fixture(t), p = f.player, inv = p.getInventory();
+  inv.adds(h.core.ItemIdentifiers.STARDUST, cap - 2);
+  inv.adds(h.core.ItemIdentifiers.BRONZE_PICKAXE, inv.getFreeSlots());
+  assert.ok(inv.isFull());
+  Common.setBonusDust(p, 300);
+  await start(f);
+  h.tick(f);
+  Mining.sessions.get(p).nextAttemptTick = 0;
+  Mining.tick(() => 0.1);
+  assert.equal(inv.getAmount(h.core.ItemIdentifiers.STARDUST), cap);
+  assert.equal(Common.bonusDust(p), 299);
+  Mining.tick(() => 0.1);
+  assert.equal(Mining.sessions.has(p), false);
+});
+
+test("a cancelled approach cannot discover a star", async t => {
+  const f = fixture(t, { discovered: false });
+  f.player.setLocation(new h.core.Location(2698, 3332, 0));
+  await f.connection.dispatch([mine]);
+  h.tick(f);
+  assert.ok(f.player.getMovementQueue().size() > 0);
+  await f.connection.dispatch([{ type: "move", worldX: 2698, worldY: 3332, modifierFlags: 0, run: false }]);
+  h.ticks(f, 12);
+  assert.equal(world.star.discoveredBy, null);
+  assert.equal(Common.bonusDust(f.player), 0);
+});
+
+test("a paused miner and an active miner share one clock, then only the paused miner remains", async t => {
+  const first = fixture(t);
+  const second = h.actor(t, { at: [2705, 3332, 0], done: [], items: [h.core.ItemIdentifiers.RUNE_PICKAXE] });
+  h.ticks(second, 4);
+  second.player.getSkillManager().setLevel(h.core.Skill.MINING, 70);
+  await start(first);
+  await start(second);
+  first.player.getPacketSender().setBusyModal(true);
+  const progress = world.star.percent;
+  h.ticks(first, DATA.layerPercentTicks);
+  assert.equal(world.star.percent, progress + 1);
+  second.player.moveTo(second.player.getLocation());
+  h.ticks(first, DATA.layerPercentTicks);
+  assert.equal(world.star.percent, progress + 1);
+  assert.equal(Mining.sessions.has(first.player), true);
+  assert.equal(Mining.sessions.has(second.player), false);
+});
+
+test("shutdown drops the miner, cancelled saves retain exactly one world clock, teardown removes the star", async t => {
+  const f = fixture(t);
+  await start(f);
+  const star = world.star, npc = star.headbarNpc;
+  const shutdown = h.PM.serverShutdownHooks.find(hook => hook.pluginName === "ShootingStars");
+  const startup = h.PM.serverStartupHooks.find(hook => hook.pluginName === "ShootingStars");
+  assert.ok(shutdown && startup);
+  const saving = t.mock.method(h.core.Server, "isShuttingDown", () => true);
+  shutdown.handler({});
+  assert.equal(Mining.sessions.size, 0);
+  const tick = world.tick;
+  h.tick(f);
+  assert.equal(world.tick, tick);
+  saving.mock.restore();
+  shutdown.handler({ stopCalledOff: true });
+  startup.handler({});
+  h.tick(f);
+  assert.equal(world.tick, tick + 1);
+  assert.equal(world.star, star);
+  shutdown.handler({});
+  h.tick(f);
+  assert.equal(world.tick, tick + 1);
+  assert.equal(world.star, null);
+  assert.equal(star.object, null);
+  assert.equal(star.headbarNpc, null);
+  assert.ok(!npc.isRegistered() || h.core.World.getRemoveNPCQueue().includes(npc));
+  startup.handler({});
+  h.tick(f);
+  assert.equal(world.tick, tick + 2);
+  assert.equal(world.star, null);
+});

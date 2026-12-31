@@ -737,6 +737,9 @@ function takenIn(t) {
   scene.wake();
   const { fight, until } = scene;
   const [client] = scene.clients;
+  // Below every tile they rise on, so that each arrives.
+  const [x, y, z] = Common.data.arena.arrival;
+  client.player.moveTo(scene.dream.tile([x, y - 7, z]));
   fight.phase = fight.phaseCount;
   fight.blastForm(true);
   until(() => fight.stage === "desperate", () => { for (const npc of fight.walkers) npc.setHitpoints(0); heal(client); });
@@ -951,6 +954,32 @@ function readyThralls({ player }) {
     player.getInventory().addItem(new Item(ItemIdentifiers[name], amount));
   }
 }
+
+test("Crush Hour: a thrall's hit that leaves a husk alive loses it (Wiki)", (t) => {
+  const scene = dreamOf(t, { phosani: true });
+  const [client] = scene.clients;
+  scene.wake();
+  readyThralls(client);
+  assert.ok(ArceuusSpells.handleSpell(client.player, "resurrect greater ghost"));
+  scene.run(6);
+  const [husk, other] = husks(scene).pair;
+  const full = husk.getHitpoints();
+  const three = t.mock.method(core.Misc, "getRandom", () => 3);
+  client.lines.length = 0;
+  // A miss of the player's own draws the thrall and loses nothing.
+  const miss = () => {
+    const hit = new core.PendingHit(client.player, husk, Common.styleMethod("melee"), { damage: 0, rollAccuracy: false, experience: false });
+    hit.isAccurate = () => false;
+    core.CombatFactory.addPendingHit(hit);
+  };
+  scene.until(() => husk.getHitpoints() < full, () => { heal(client); miss(); }, 40);
+  three.mock.restore();
+  assert.equal(husk.getHitpoints(), full - 3);
+  assert.deepEqual(client.lines.filter((line) => line.startsWith("You have failed Crush")), ["You have failed Crush Hour: You didn't kill a Husk in one hit."]);
+  strike(client, [husk, other], 99);
+  kill(scene);
+  assert.equal(has(client, "Crush Hour"), false);
+});
 
 const breakShield = ({ fight, until }, client) => until(() => fight.stage === "totems", () => fight.stage === "shield" && strike(client, fight.boss, 500));
 

@@ -671,13 +671,23 @@ function crushOnMinions(event) {
   event.forceMaxHit = true;
 }
 
+/** A hit that leaves one of Phosani's husks or parasites alive loses Crush Hour. */
+function crushHour(fight, npc, damage) {
+  if (!fight.phosani || !(npc.__nightmareHusk || npc.__nightmareParasite) || damage >= npc.getHitpoints()) return;
+  CombatAchievements.crushHourFailed(fight, npc.__nightmareHusk ? "Husk" : "Parasite");
+}
+
+/** "combat:damage-apply": a thrall's hit passes no hit hook, and loses Crush Hour like its owner's (Wiki, Crush Hour). */
+function thrallHit({ target, hit }) {
+  if (hit.getOrigin() !== "thrall" || hit.getDamage() <= 0) return;
+  const fight = fightOf(target);
+  if (fight) crushHour(fight, target, hit.getDamage());
+}
+
 function modifyHit({ npc, hit }) {
   const fight = fightOf(npc);
   if (!fight) return;
-  if (fight.phosani && hit.isAccurate?.() && (npc.__nightmareHusk || npc.__nightmareParasite) &&
-      hit.getTotalDamage() < npc.getHitpoints()) {
-    CombatAchievements.crushHourFailed(fight, npc.__nightmareHusk ? "Husk" : "Parasite");
-  }
+  if (hit.isAccurate?.()) crushHour(fight, npc, hit.getTotalDamage());
   if (npc === fight.boss) fight.hitBoss(hit);
   else if (Number.isInteger(npc.__nightmareTotem)) Totems.hit(fight, npc, hit);
 }
@@ -758,6 +768,7 @@ function attachFight(api) {
   api.registerNpcCombatOption("Charge", npcs.totems.flatMap(({ ready, charged }) => [ready, charged]));
   api.onNpcHitModify(modifyHit);
   api.onCustomEvent("combat:locked-damage", directDamage);
+  api.onCustomEvent("combat:damage-apply", thrallHit);
   api.onCombatHitResolved(hitResolved);
   api.onCombatHitRoll(crushOnMinions);
   api.onCanAttack(canAttack);

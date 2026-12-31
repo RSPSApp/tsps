@@ -10,7 +10,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
-const { boostSkill } = require("../../items/ConsumableEffects");
+const { boostSkill, curePoisonAndVenom } = require("../../items/ConsumableEffects");
 
 const CONSUME_ANIMATION = 829;
 const ATTR_EFFECTS = "toa:supply-effects";
@@ -26,6 +26,8 @@ const SILK_HEAL = 5;
 const ADRENALINE_DURATION = 250;
 const HONEY_LOCUST_HEAL = 20;
 const SALTS_RUN_ENERGY = 25;
+/** Wiki (Ambrosia): acts as a dose of antidote++ — 12 minutes of poison immunity, the first 36 seconds of it venom immunity too. */
+const AMBROSIA_IMMUNITY_SECONDS = 720;
 
 function skills() {
   const { Skill } = Shared.core();
@@ -112,8 +114,9 @@ function ambrosia(player) {
   manager.setCurrentLevels(Skill.PRAYER, Math.max(manager.getCurrentLevel(Skill.PRAYER), prayer) + Math.floor(prayer * 0.2) + 5);
   player.setRunEnergy(100);
   player.getPacketSender().sendRunEnergy?.();
-  player.setPoisonDamage?.(0);
-  player.setVenomed?.(false);
+  curePoisonAndVenom(player);
+  const immunity = player.getCombat().getPoisonImmunityTimer();
+  if (immunity.secondsRemaining() < AMBROSIA_IMMUNITY_SECONDS) immunity.start(AMBROSIA_IMMUNITY_SECONDS);
   player.sendMessage("You drink the ambrosia. You feel reinvigorated.");
 }
 

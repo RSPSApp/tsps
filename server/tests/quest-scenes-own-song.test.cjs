@@ -13,7 +13,7 @@ const FORGE = 41411, DIMINTHEIS = 5215;
 const DREAM_JINGLE = 304;
 let api;
 before(async () => {
-  await h.setup([[2958, 5809], [3214, 3425], [3536, 4571], [3562, 4592], [2630, 2985], [2653, 2962]], { definitions: true });
+  await h.setup([[2958, 5809], [3214, 3425], [3536, 4571], [3562, 4592], [2630, 2985], [2653, 2962], [2774, 4256], [2537, 3166]], { definitions: true });
   api = h.PM.createApi("QuestScenesOwnSongTest");
 });
 after(() => h.teardown());
@@ -130,3 +130,23 @@ test("in Area mode the music stops as Skrach Uglogwee's tree falls, and the area
   assert.equal(ids.at(-2), silence);
   assert.equal(f.player.getSession().getCurrentMusicTrack(), ids.at(-1));
 });
+
+for (const mode of MODES) for (const scene of ["diary", "reveal"]) {
+  test(`Path of Glouphrie ${scene} keeps the player's own song in ${mode} mode`, async (t) => {
+    const { openDiary, startReveal, assertFree } = require("./helpers/path-of-glouphrie-scenes.cjs");
+    h.key = "the_path_of_glouphrie";
+    let check;
+    const listen = (player) => { check = ownSong(player, mode); };
+    const f = scene === "diary" ? await openDiary(t, 0, listen) : await startReveal(t, listen);
+    h.ticks(f, 6);
+    assert.ok(f.player.getPrivateArea());
+    for (let i = 0; i < 100 && f.player.getPrivateArea(); i++) {
+      if (h.shown(f)?.text) await h.continueLine(f);
+      else h.tick(f);
+    }
+    h.ticks(f, 6);
+    assertFree(f);
+    assert.equal(f.player.getPacketSender().getVarbit(scene === "diary" ? 15291 : 15294), scene === "diary" ? 1 : 2);
+    check();
+  });
+}

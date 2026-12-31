@@ -1,0 +1,85 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-31: Bolrie's diary plays each chapter in a private scene and reopens the lectern. The machine takes the player to the village to see Dumpling change. The lever saves the solution immediately and the reveal updates the watcher. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/pathofglouphrie/Diary.PathOfGlouphrie.js",
+    "server/plugins/quests/pathofglouphrie/Reveal.PathOfGlouphrie.js",
+    "server/plugins/quests/pathofglouphrie/Stage.PathOfGlouphrie.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:2325d95e5ef64b31aebeca3c6ba4ca78",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 394",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Diary cameras at t3957, t4048, t4093, t4171 and t4190. Chapters count at t4037, t4081 and t4250. Dumpling changes at t4503-t4506 and the watcher updates at t4513."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=3740&to=6489"
+          },
+          {
+            "id": "1694",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The lectern reopens at t3110, t3143 and t3245. The village reveal runs from t3306 to t3330."
+            ]
+          }
+        ],
+        "notes": "The chapters count at their last recorded step. The machine shows stage 18 at the lever and 20 with watcher 2 at the reveal.",
+        "removeUncovered": [
+          "The machine has a return shot but no trip to the village (t4493-t4517). The diary (t3954-t4250) and nightmare (t5496-t5512) lack full staging."
+        ],
+        "uncovered": [
+          "The nightmare (t5496-t5512) still lacks full staging.",
+          "The older machine scene reports a jingle at t3310. Revision 243 has none at t4497. The scene follows revision 243.",
+          "Interruptions during the diary and reveal (no public recording)."
+        ]
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "rsprox": [
+          {
+            "id": "rsprox.com:2325d95e5ef64b31aebeca3c6ba4ca78",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 394",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bolrie's narration and the three chapters at t3954-t4250."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=3439&to=6603"
+          },
+          {
+            "id": "1694",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The diary lines, expressions and pauses at t3059-t3245."
+            ]
+          }
+        ],
+        "notes": "Bolrie narrates the three chapters, including the exchange with Argenthorg and the advisor.",
+        "removeUncovered": [
+          "The nightmare and diary still lack their full scenes and recorded heads."
+        ],
+        "uncovered": [
+          "The nightmare still lacks its full scene and recorded heads."
+        ]
+      }
+    ]
+  }
+}

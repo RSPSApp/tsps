@@ -10,7 +10,9 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { gone } = require("../../world/ScopedTalks");
 
 /** Where every chatbox is mounted, a make menu (group 270) included. */
-const CHATBOX_TARGET = (162 << 16) | 568;
+const CHATBOX = 162, OPTIONS = 219;
+const CHATBOX_TARGET = (CHATBOX << 16) | 568;
+const LINES = new Set([231, 217, 229, 193]);
 /** A sub-interface of these types takes the player's clicks; an overlay is another type. */
 const MODAL_TYPES = new Set([0, 3]);
 
@@ -21,7 +23,7 @@ const questMounts = new WeakSet();
 
 function rememberMount(talk, mount) {
   talk.mount = mount;
-  if (mount && mount.groupId !== 219) questMounts.add(mount);
+  if (mount && LINES.has(mount.groupId)) questMounts.add(mount);
 }
 
 /** Whether a window is up over the chatbox. */
@@ -47,7 +49,7 @@ function mounted(player, talk) {
 
 function over(player, talk) {
   const sender = player.getPacketSender();
-  return gone(player) || player.getTeleportSerial() !== talk.serial
+  return gone(player) || player.isLeavingWorld?.() || player.getTeleportSerial() !== talk.serial
     || player.getInterfaceOpens() !== talk.interfaceOpens
     // A forced walk can move one tile per tick without a ForceMovement. The tree's own scene also blocks movement.
     || ObstacleRunner.isBusy(player)
@@ -73,8 +75,8 @@ function end(player, talk) {
 
 function checkContinue(event, group = event.groupId) {
   const { player } = event, sender = player.getPacketSender(), talk = talks.get(player);
-  if (group !== sender.getChatboxGroupId()) return;
-  if (group !== 219 && event.clickedMount !== undefined && questMounts.has(event.clickedMount)
+  if ((!LINES.has(group) && group !== OPTIONS) || group !== sender.getChatboxGroupId()) return;
+  if (LINES.has(group) && event.clickedMount !== undefined && questMounts.has(event.clickedMount)
     && event.clickedMount !== sender.getSubInterfaceAt(CHATBOX_TARGET)) {
     event.handled = true;
     return;
@@ -88,7 +90,7 @@ function checkContinue(event, group = event.groupId) {
     return;
   }
   // MultiChatboxPrompt checks the mount for menu picks. A repeated Continue belongs to the previous line.
-  if (group !== 219 && owner === talk.owner && event.clickedMount !== undefined && event.clickedMount !== talk.mount) {
+  if (LINES.has(group) && owner === talk.owner && event.clickedMount !== undefined && event.clickedMount !== talk.mount) {
     event.handled = true;
   }
 }
@@ -102,7 +104,7 @@ function handleInput(input) {
     return;
   }
   if (packet?.type === "dialogue_continue" || packet?.type === "widget_action") {
-    const group = packet.widgetId >>> 16;
+    const group = packet.type === "widget_action" ? packet.groupId ?? (packet.widgetId >>> 16) : packet.widgetId >>> 16;
     checkContinue(input, group);
     const talk = talks.get(player), sender = player.getPacketSender();
     if (!input.handled && talk && group === sender.getChatboxGroupId()) {
@@ -241,4 +243,4 @@ function createTalks(api) {
   return { play, showBox, ask, free, register };
 }
 
-module.exports = { createTalks };
+module.exports = { createTalks, CHATBOX_TARGET, rememberMount, covered };

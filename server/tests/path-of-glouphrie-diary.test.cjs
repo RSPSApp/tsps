@@ -1,0 +1,322 @@
+"use strict";
+
+/** The Path of Glouphrie: the three chapters of Bolrie's diary as scenes, as rsprox.net 1694 times them (ticks 3059 to 3245). */
+const { after, before, test } = require("node:test");
+const assert = require("node:assert/strict");
+const h = require("./quest-capture-harness.cjs");
+const s = require("./helpers/path-of-glouphrie-scenes.cjs");
+const { refusesTeleports } = require("./helpers/eyes-of-glouphrie-teleports.cjs");
+
+const DIARY = 854, CHAPTER_VARBITS = [15291, 15292, 15293];
+const AT = [2776, 4253, 0];
+const KING = "King Bolrie", NARRATOR = "Bolrie", TRAITOR = "Glouphrie the Untrusted";
+
+const LINES = [[
+  [NARRATOR, "When I became King", 590], [NARRATOR, "Human activity in the area", 589], [NARRATOR, "Fearing the worst", 590],
+  ["Advisor", "My King, we have received word", 592], [KING, "Finally! How long", 567], ["Advisor", "He will not be sending", 593],
+  [KING, "What? But can't he see", 615], ["Advisor", "I have conversed with the spirit trees", 594], [KING, "Healthorg has become a weak old fool!", 615],
+  ["Advisor", "All may not be lost.", 594], [KING, "They'll almost certainly pick his son", 616], ["Advisor", "Then perhaps they need", 593],
+  [KING, "Yes... perhaps they do.", 592],
+], [
+  [NARRATOR, "And so the reign", 589], [NARRATOR, "With Healthorg gone", 590], [NARRATOR, "But my advisor and I", 588],
+], [
+  [NARRATOR, "Despite our best attempts", 589], [NARRATOR, "Healthorg was a great king", 590], [NARRATOR, "We needed to show them the truth.", 590],
+  ["Advisor", "Argenthorg... this is human food!", 592], [KING, "So it's true!", 615], ["Argenthorg", "I don't understand!", 571],
+  [KING, "The truth is out now", 615], ["Argenthorg", "This is all a lie!", 614], ["Advisor", "The evidence is right", 592],
+  ["Argenthorg", "Wait... I know what this is!", 615], [KING, "What are you on about?", 575], ["Argenthorg", "Guards! Seek out Yewnock", 615],
+  ["Argenthorg", "Glouphrie!", 614], [KING, "No! I don't believe it.", 571], [TRAITOR, "As you should have.", 593], [KING, "Liar! You deceived me!", 614],
+  [TRAITOR, "No, I simply told you", 593],
+  [NARRATOR, "There ended my campaign", 590], [NARRATOR, "I don't know what the gnomes", 590], [NARRATOR, "And so I am preparing", 590],
+  [NARRATOR, "As for the one who chooses", 589],
+]];
+
+h.key = "the_path_of_glouphrie";
+before(() => h.setup([[2774, 4256], [2537, 3166], [2460, 3476], [2335, 5417], [2391, 9825]], { definitions: true }));
+after(() => h.teardown());
+
+const { press, openDiary: open } = s;
+s.testControls(test, "diary", (t) => open(t, 0));
+const read = (f, chapter) => s.varbit(f, CHAPTER_VARBITS[chapter]) === 1;
+
+/** From the last continue: the tick the chapter counts, the way back, and the diary open again. */
+function finish(f, chapter, wait) {
+  const last = f.tick;
+  while (!read(f, chapter) && f.tick < last + 40) h.tick(f);
+  assert.equal(f.tick - last, wait);
+  h.ticks(f, 2);
+  assert.deepEqual(s.where(f.player), AT);
+  h.ticks(f, 2);
+  s.assertFree(f);
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), DIARY, "the diary opens again");
+}
+
+for (const [chapter, waits, wait] of [
+  [0, [6, 0, 0, 8, ...Array(9).fill(0)], 0], // 3065, 3086 to 3093
+  [1, [6, 0, 0], 16], // 3118, 3121 to 3137
+  [2, [6, 0, 0, 23, ...Array(8).fill(0), 34, 0, 0, 0, 0, 5, 0, 0, 0], 0], // 3151, 3154 to 3177, 3187 to 3221, 3227 to 3232
+]) {
+  test(`chapter ${chapter + 1}: its lines, heads and the ticks between them`, async (t) => {
+    const f = await open(t, chapter);
+    assert.deepEqual(await s.play(f, LINES[chapter]), waits);
+    finish(f, chapter, wait);
+    assert.equal(h.stage(f), chapter === 2 ? 16 : 14, "the last one readies the machine");
+  });
+}
+
+test("chapter 1: the advisor walks up to his king, who turns to him", async (t) => {
+  const f = await open(t, 0);
+  h.ticks(f, 2);
+  assert.deepEqual([s.where(f.player), s.where(s.cast(f, 12471)), s.where(s.cast(f, 12474))], [[2537, 3166, 1], [2536, 3166, 1], [2540, 3163, 1]]);
+  await s.play(f, LINES[0].slice(0, 3));
+  s.until(f, "My King, we have received word");
+  assert.deepEqual(s.where(s.cast(f, 12474)), [2536, 3165, 1]);
+  assert.deepEqual(s.sent(f, f.start, "move", "look", "overlay"), [[3, "move", 2528, 3166, 480], [3, "look", 2538, 3166, 300], [3, "overlay", 857]]);
+});
+
+test("chapter 2: the statue, the posters and their sounds", async (t) => {
+  const f = await open(t, 1);
+  await s.play(f, LINES[1]);
+  const last = f.tick;
+  h.ticks(f, 16);
+  assert.deepEqual(s.sent(f, last, "overlay", "sound"), [[0, "overlay", 853], [0, "sound", 7519, 20], [0, "sound", 7498, 220], [12, "overlay", 856]]);
+});
+
+test("chapter 3: the saboteur, the workshop and the advisor's true face", async (t) => {
+  const f = await open(t, 2);
+  await s.play(f, LINES[2].slice(0, 3));
+  h.ticks(f, 6);
+  assert.deepEqual(s.where(s.cast(f, 1426)), [2336, 5416, 0], "at the tables at 3160");
+  h.ticks(f, 1);
+  assert.deepEqual(s.sent(f, f.tick, "loc"), [[0, "loc", 49603, 10464], [0, "loc", 49604, 10464], [0, "loc", 49602, 10461]]);
+  s.until(f, "Argenthorg... this is human food!");
+  assert.equal(s.cast(f, 1426), undefined);
+  assert.deepEqual([12471, 12474, 12475].map((id) => s.where(s.cast(f, id))), [[2338, 5415, 0], [2337, 5415, 0], [2338, 5417, 0]]);
+  await s.play(f, LINES[2].slice(3, 12));
+  h.ticks(f, 3);
+  assert.deepEqual([s.where(f.player), s.where(s.cast(f, 12470))], [[2391, 9825, 0], [2390, 9825, 0]], "Yewnock's workshop");
+  s.until(f, "Glouphrie!");
+  assert.deepEqual([s.where(f.player), s.cast(f, 12474), s.where(s.cast(f, 4645))], [[2335, 5417, 0], undefined, [2337, 5415, 0]]);
+});
+
+for (const [chapter, ticks] of [[0, 4], [1, 4], [2, 4]]) for (const way of s.WAYS_OUT) {
+  test(`${way} in chapter ${chapter + 1} lets the player go, and it can be read again`, async (t) => {
+    const f = await open(t, chapter);
+    h.ticks(f, ticks);
+    s.until(f, LINES[chapter][0][1]);
+    s.takeOut(f, way);
+    assert.deepEqual([read(f, chapter), h.stage(f)], [false, 14]);
+    f.player.moveTo(new h.core.Location(...AT));
+    h.ticks(f, 2);
+    await h.dispatch(f, { type: "object_option", id: 49673, x: 2776, y: 4252, clickType: 1 });
+    h.ticks(f, 8);
+    await press(f, chapter);
+    s.until(f, LINES[chapter][0][1]);
+  });
+}
+
+test("a teleport out of the workshop, the scene's second map, lets the player go too", async (t) => {
+  const f = await open(t, 2);
+  await s.play(f, LINES[2].slice(0, 12));
+  h.ticks(f, 6);
+  s.takeOut(f, s.WAYS_OUT[0]);
+  assert.equal(read(f, 2), false);
+});
+
+test("teleports are refused, and a logout is saved at the lectern", async (t) => {
+  const f = await open(t, 0);
+  s.until(f, LINES[0][0][1]);
+  await refusesTeleports(f, h.tick);
+  assert.deepEqual(s.logOut(f), AT);
+  s.logIn(f);
+  assert.deepEqual([read(f, 0), h.stage(f)], [false, 14]);
+});
+
+const chatTarget = (162 << 16) | 568;
+const button = (groupId, childId) => ({ type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1, slot: -1, itemId: -1 });
+
+function redraw({ player }) {
+  const sender = player.getPacketSender(), old = sender.getSubInterfaceAt(chatTarget);
+  sender.forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent();
+  h.PM.createApi("DiaryPlay").emitCustomEvent("gameframe:ready", { player });
+  assert.notEqual(sender.getSubInterfaceAt(chatTarget), old);
+  assert.equal(sender.getSubInterfaceAt(chatTarget)?.groupId, 231);
+}
+
+for (const chapter of LINES.keys()) {
+  test(`Play redraw keeps diary chapter ${chapter + 1} readable`, async (t) => {
+    const f = await open(t, chapter);
+    s.until(f, LINES[chapter][0][1]);
+    const area = f.player.getPrivateArea();
+    redraw(f);
+    h.tick(f);
+    assert.ok(f.player.getPrivateArea() === area);
+    await s.play(f, LINES[chapter]);
+    finish(f, chapter, chapter === 1 ? 16 : 0);
+  });
+
+  test(`shutdown immediately after Play redraw closes diary chapter ${chapter + 1}`, async (t) => {
+    const f = await open(t, chapter);
+    s.until(f, LINES[chapter][0][1]);
+    redraw(f);
+    h.PM.emitServerShutdown({});
+    assert.equal(f.player.getPacketSender().getSubInterfaceAt(chatTarget), undefined);
+    assert.equal(read(f, chapter), false);
+    s.assertFree(f);
+  });
+}
+
+test("split widget actions reject retired diary mounts at player input", async (t) => {
+  const f = await open(t, 0), { player } = f;
+  s.until(f, LINES[0][0][1]);
+  const clickedMount = player.getPacketSender().getSubInterfaceAt(chatTarget);
+  redraw(f);
+  const input = { player, clickedMount, packet: { ...button(231, 5), widgetId: 0 }, handled: false };
+  h.PM.createApi("DiaryPlay").emitCustomEvent("player:input", input);
+  assert.equal(input.handled, true);
+  h.PM.emitServerShutdown({});
+});
+
+test("a raw replacement after Play redraw is not another diary line", async (t) => {
+  const f = await open(t, 0), sender = f.player.getPacketSender();
+  s.until(f, LINES[0][0][1]);
+  redraw(f);
+  const replacement = sender.mountSubInterface(chatTarget, 231, 3);
+  h.tick(f);
+  assert.equal(sender.getSubInterfaceAt(chatTarget), replacement);
+  assert.equal(f.player.getPrivateArea(), null);
+});
+
+for (const packet of [button(231, 5), { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 }]) {
+  for (const chapter of [null, ...LINES.keys()]) for (const wait of [0, 1]) {
+    const when = chapter === null ? "" : ` after Play redraw of chapter ${chapter + 1}`;
+    test(`retired diary ${packet.type}${when} leaves a new line usable after ${wait} ticks`, async (t) => {
+      const f = await open(t, chapter ?? 0);
+      s.until(f, LINES[chapter ?? 0][0][1]);
+      if (chapter !== null) redraw(f);
+      const sender = f.player.getPacketSender();
+      await f.connection.dispatch([packet]);
+      const other = new h.core.NpcDialogue(0, 1422, "Somebody else.", "Hazelmere", 588);
+      f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(other));
+      const mount = sender.getSubInterfaceAt(chatTarget);
+      if (wait) h.tick(f);
+      else f.connection.processTurnPackets();
+      assert.equal(sender.getSubInterfaceAt(chatTarget), mount);
+      assert.equal(h.shown(f).text, "Somebody else.");
+      await h.continueLine(f);
+      assert.equal(h.shown(f), null);
+      assert.equal(read(f, chapter ?? 0), false);
+      assert.equal(f.player.getPrivateArea(), null);
+    });
+  }
+}
+
+test("Music and Quests both answer their own buttons with an occupied inventory", async (t) => {
+  const f = await open(t, 0);
+  s.until(f, LINES[0][0][1]);
+  f.player.getInventory().adds(995, 1);
+  assert.equal(f.player.getInventory().getAmount(995), 1);
+  f.player.setAudioSetting(18, 0);
+  await h.dispatch(f, button(239, 15));
+  assert.equal(f.player.getAudioSettings()[18], 1);
+  await h.dispatch(f, button(161, 62));
+  assert.match(h.shown(f).text, /When I became King/);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /Human activity/);
+});
+
+for (const [reason, replace] of [
+  ["movement hold", (player) => player.getMovementQueue().setBlockMovement(true)],
+  ["forced move", (player) => {
+    player.setForceMovement(new h.core.ForceMovement(player.getLocation().clone(), new h.core.Location(0, -1, 0), 0, 60, 2, 0));
+    player.setForceMovement(null);
+  }],
+  ["busy", (player) => player.getPacketSender().sendVarbit(12393, 1)],
+  ["main window", (player) => player.getPacketSender().sendInterface(12)],
+  ["amount prompt", (player) => { player.setEnteredAmountAction({ execute() {} }); player.getPacketSender().sendEnterAmountPrompt("How many?"); }],
+  ["text prompt", (player) => { player.setEnteredSyntaxAction({ execute() {} }); player.getPacketSender().sendEnterInputPrompt("Which?"); }],
+]) test(`a newer ${reason} interrupts the chapter without claiming it`, async (t) => {
+  const f = await open(t, 0);
+  s.until(f, LINES[0][0][1]);
+  const { player } = f, sender = player.getPacketSender();
+  replace(player);
+  await h.continueLine(f);
+  h.ticks(f, 8);
+  assert.equal(player.getPrivateArea(), null);
+  assert.equal(read(f, 0), false);
+  if (reason === "movement hold") assert.ok(player.getMovementQueue().isMovementBlocked());
+  if (reason === "busy") assert.equal(sender.getVarbit(12393), 1);
+  if (reason === "main window") assert.equal(player.getInterfaceId(), 12);
+  if (reason.endsWith("prompt")) assert.ok(sender.hasInputPrompt());
+});
+
+test("a new camera, minimap and picture survive the workshop and the return", async (t) => {
+  const f = await open(t, 2);
+  s.until(f, LINES[2][0][1]);
+  const sender = f.player.getPacketSender(), slot = (161 << 16) | 1;
+  sender.sendCameraReset();
+  const current = sender.watchCamera();
+  sender.sendVarbit(6719, 2);
+  const writes = sender.getMinimapStateWrites();
+  const picture = sender.mountSubInterface(slot, 857, 1);
+  await s.play(f, LINES[2]);
+  h.ticks(f, 10);
+  assert.equal(read(f, 2), true);
+  assert.ok(current());
+  assert.equal(sender.getMinimapStateWrites(), writes);
+  assert.equal(sender.getSubInterfaceAt(slot), picture);
+});
+
+test("walk, Escape, run, emote and tab clicks leave the chapter usable", async (t) => {
+  const f = await open(t, 0);
+  s.until(f, LINES[0][0][1]);
+  const { CLICKS, send } = require("./helpers/enakhras-lament-exits.cjs");
+  for (const packet of [CLICKS["a walk"](f), CLICKS.Escape(), CLICKS["the run orb"](f), CLICKS["an emote"](), button(399, 1)]) {
+    await send(f, packet);
+    h.tick(f);
+    assert.match(h.shown(f).text, /When I became King/);
+  }
+  await s.play(f, LINES[0]);
+  finish(f, 0, 0);
+  await press(f, 0);
+  assert.match(f.messages.at(-1).text, /already read/);
+});
+
+for (const reply of [{ type: "dialogue_amount", amount: 8 }, { type: "dialogue_input", value: "eight" }]) {
+  test(`same-turn ${reply.type} retires the scene while answering its own prompt`, async (t) => {
+    const f = await open(t, 0);
+    s.until(f, LINES[0][0][1]);
+    const sender = f.player.getPacketSender();
+    let answered = 0;
+    const action = { execute() { answered++; } };
+    if (reply.type === "dialogue_amount") {
+      f.player.setEnteredAmountAction(action);
+      sender.sendEnterAmountPrompt("How many?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      sender.sendEnterInputPrompt("What?");
+    }
+    const { send } = require("./helpers/enakhras-lament-exits.cjs");
+    await send(f, reply);
+    await send(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+    h.tick(f);
+    assert.equal(answered, 1);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.equal(read(f, 0), false);
+  });
+}
+
+test("switching worlds does not carry Music or Quests switches into the next world", () => {
+  const { resolvePluginEnabled } = require("../dist/plugins/PluginManager");
+  const plugins = [require("../plugins/quests/Quests.plugin"), require("../plugins/world/Music.plugin")];
+  const enabled = (world) => plugins.map(({ name, enabled }) =>
+    resolvePluginEnabled(world.switches, world.defaultEnabled, name, name, enabled));
+  const both = h.PM.parsePluginSwitches({ plugins: { Quests: true, Music: true } });
+  assert.deepEqual(enabled(both), [true, true]);
+  const quiet = h.PM.parsePluginSwitches({ plugins: { Music: false } });
+  assert.deepEqual(enabled(quiet), [true, false]);
+  assert.deepEqual(enabled(h.PM.parsePluginSwitches({ plugins: { Quests: false } })), [false, true]);
+  assert.deepEqual(enabled(both), [true, true]);
+  assert.deepEqual(enabled(quiet), [true, false]);
+});

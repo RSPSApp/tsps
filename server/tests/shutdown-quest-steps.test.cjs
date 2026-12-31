@@ -715,3 +715,30 @@ test("Gnome Ball releases its shot camera when a shutdown is called off", async 
   assert.equal(sender.getVarbit(8387), 0);
   assert.ok(GnomeBall.beginGame(player));
 });
+
+test("Bolrie's diary can be read again when a shutdown is called off", async t => {
+  const at = [2776, 4253, 0], key = "the_path_of_glouphrie";
+  const client = await enter({ key, stage: 14, at, attributes: { "the-path-of-glouphrie:migration": 2, "quest.the_path_of_glouphrie.bits": 2 } });
+  const { player, connection } = client;
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  await ticks(2);
+  const read = async () => {
+    await connection.dispatch([{ type: "object_option", id: 49673, x: 2776, y: 4252, clickType: 1 }]);
+    await ticks(6);
+    assert.equal(player.getInterfaceId(), 854);
+    await connection.dispatch([{ type: "widget_action", widgetId: (854 << 16) | 5, groupId: 854, childId: 5, buttonNum: 1, slot: -1, itemId: -1 }]);
+    await ticks(10);
+    assert.ok(player.getPrivateArea());
+    assert.equal(player.getPacketSender().getChatboxGroupId(), 231);
+  };
+  await read();
+  await stopCalledOff(t);
+  await ticks(4);
+  assert.deepEqual(where(player), at);
+  assert.equal(player.getPacketSender().getVarbit(15291), 0);
+  assert.equal(player.getPacketSender().getCameraState().mode, "follow");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  await read();
+});

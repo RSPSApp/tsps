@@ -157,6 +157,8 @@ function standsIn(area, player) {
 
 /** Players whose side tabs a scene has closed: true when `controls` closed them and gives them back itself. */
 const closedTabs = new WeakMap();
+// A later factory can take over a cinematic without closing the tabs a second time.
+const cinematicOwners = new WeakMap();
 
 /** For a quest with its own scene and controls: closes the side tabs, once however often it is called. */
 function closeSideTabs(player) {
@@ -514,18 +516,32 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
     if (active) adopt(player);
   }
 
-  /** Movement and the minimap; `cutscene` also sets cutscene_status and stops attacks on the player. */
-  function controls(player, active, cutscene = false) {
-    noteHeld(player, active);
+  /** Movement and the minimap. A scene that supplies its own hold and minimap generations can also
+   * provide rules.releaseControls(player) for an unexpected exit, including logout. */
+  function controls(player, active, cutscene = false, ownership = null) {
+    const sender = player.getPacketSender();
+    if (active && cutscene) cinematicOwners.set(player, ownership ?? controls);
+    // Callers without an ownership token retain their unconditional release.
+    const cinematic = active || !ownership || cinematicOwners.get(player) === ownership;
+    if (cinematic) noteHeld(player, active);
     if (active && cutscene) {
       closeSideTabs(player);
-    } else if (!active && closedTabs.get(player) === true) {
-      restoreTabs(player);
+    } else if (!active && cinematic) {
+      cinematicOwners.delete(player);
+      if (closedTabs.get(player) === true) {
+        const slots = ownership ? ALL_SIDE_TABS.filter(slot => sender.isSubInterfaceClosed((TOPLEVEL << 16) | slot)) : ALL_SIDE_TABS;
+        closedTabs.delete(player);
+        restoreSideTabs(player, slots);
+      }
     }
-    holdMovement(player, active);
-    player.setUntargetable(active && cutscene);
-    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
-    if (cutscene || !active) {
+    // A caller keeping its own generations can release each control independently.
+    if (!ownership || ownership.hold === player.getMovementQueue().getBlockMovementGeneration?.()) holdMovement(player, active);
+    if (cinematic) player.setUntargetable(active && cutscene);
+    if (!ownership || ownership.minimap === sender.getMinimapStateWrites?.()) {
+      sender.sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
+      if (ownership) ownership.minimap = sender.getMinimapStateWrites?.();
+    }
+    if (cinematic && (cutscene || !active)) {
       cinematicState(player, active && cutscene);
       for (const [varbit, value] of cutsceneVarbits?.(scenes.get(player) ?? null) ?? []) {
         player.getPacketSender().sendVarbit(varbit, active ? value : 0);
@@ -718,10 +734,13 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
       copy.destroy();
       if (!logout && from && copy.contains(player.getLocation())) player.moveTo(from);
     }
-    if (logout) closedTabs.delete(player);
+    if (logout && !scene.rules.releaseControls) closedTabs.delete(player);
     if (release || logout) {
-      controls(player, false);
-      player.getPacketSender().sendCameraReset();
+      if (scene.rules.releaseControls) scene.rules.releaseControls(player);
+      else {
+        controls(player, false);
+        player.getPacketSender().sendCameraReset();
+      }
     }
     onEnd?.(player, scene, logout);
   }

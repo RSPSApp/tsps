@@ -23,7 +23,7 @@ const Scene = require("../plugins/player-sdk/client/mirror/Scene.PlayerSdk");
 const Replays = require("../plugins/agent/mcp/Replays.AgentMcp");
 
 const AT = { x: 3222, y: 3230 };
-const CHUNKED = 130; // ticks: more than one chunk
+const CHUNKED = 130; // ticks: more than one block
 const made = [];
 let core;
 before(async () => {
@@ -60,24 +60,32 @@ function bot(name, dx) {
 }
 const tick = (n) => { for (let i = 0; i < n; i++) core.World.process(); };
 
+const OVERVIEW = 0xffff;
+
+/** Unpacked blocks as the ticks of each stream, the area's own one last. */
+function unpack(blocks, players) {
+  const streams = new Map([...players.keys(), OVERVIEW].map((place) => [place, []]));
+  for (const packed of blocks) {
+    const block = zlib.zstdDecompressSync(packed, { params: { [zlib.constants.ZSTD_d_windowLogMax]: 25 } });
+    for (let i = 0; i < block.length;) {
+      const size = block.readUInt32BE(i + 7);
+      streams.get(block.readUInt16BE(i)).push({ at: block.readUInt32BE(i + 2), start: block[i + 6] === 1, data: block.subarray(i + 11, i + 11 + size) });
+      i += 11 + size;
+    }
+  }
+  if (streams.get(OVERVIEW).length === 0) streams.delete(OVERVIEW);
+  return [...streams.values()];
+}
+
 function read(name) {
   const file = Buffer.from(Replays.endpoint(null, [name], true).data, "base64");
   const bodyAt = 4 + file.readUInt32BE(0);
   const header = JSON.parse(file.subarray(4, bodyAt));
   let at = bodyAt + header.content;
   const content = zlib.gunzipSync(file.subarray(bodyAt, at));
-  const streams = header.streams.map((chunks) => chunks.flatMap((length) => {
-    const chunk = zlib.gunzipSync(file.subarray(at, (at += length)));
-    const ticks = [];
-    for (let i = 0; i < chunk.length;) {
-      const size = chunk.readUInt32BE(i + 5);
-      ticks.push({ at: chunk.readUInt32BE(i), start: chunk[i + 4] === 1, data: chunk.subarray(i + 9, i + 9 + size) });
-      i += 9 + size;
-    }
-    return ticks;
-  }));
+  const blocks = header.blocks.map((length) => file.subarray(at, (at += length)));
   assert.equal(at, file.length, "nothing else in the file");
-  return { header, content, streams };
+  return { header, content, blocks, streams: unpack(blocks, header.players) };
 }
 
 /** A tick's bytes as the server's separate packets. */
@@ -169,7 +177,70 @@ test("an area recording holds the place from start to stop, and whoever came int
   assert.deepEqual(read("area").streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [2, 3, 4, 5], [0, 1, 2, 3, 4, 5]]);
   assert.equal(read("area").header.overview, true);
   assert.deepEqual(read("area").header.players, ["ReplayOne", "ReplayTwo"]);
+  assert.deepEqual(read("area").header.present, [[0, 6], [2, 6]]);
   assert.throws(() => Replays.start(core, { players: [], area: { fromX: 3000, fromY: 3000, toX: 3097, toY: 3000 }, maxMinutes: 5 }), /at most 97/);
+});
+
+test("with followOutside false an area recording holds players only while they are in it", () => {
+  const second = made[1];
+  const move = (dx) => {
+    second.setLocation(new core.Location(AT.x + dx, AT.y, 0));
+    Replays.playerMoved({ player: second });
+    tick(2);
+  };
+  const area = { fromX: AT.x - 5, fromY: AT.y - 5, toX: AT.x + 5, toY: AT.y + 5 };
+  Replays.start(core, { players: [], area, followOutside: false, range: "client", name: "inside", maxMinutes: 5 });
+  for (const dx of [1, 24, 1, 24]) move(dx);
+  Replays.stop("inside");
+  const { header, streams } = read("inside");
+  assert.deepEqual(streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 4, 5], [0, 1, 2, 3, 4, 5, 6, 7]]);
+  assert.deepEqual(streams[0].filter((entry) => entry.start).map((entry) => entry.at), [0, 4], "a new start when they come back");
+  assert.deepEqual(header.present, [[0, 2, 4, 6]]);
+});
+
+test("a recording under way is watched live, from any tick on, and is the same as its file afterwards", () => {
+  const live = (from) => Replays.endpoint(new URLSearchParams({ from }), ["live", "live"], true);
+  const ticksOf = ({ info, blocks }) => unpack(blocks.map((block) => Buffer.from(block, "base64")), info.players);
+  Replays.start(core, { players: [made[0]], range: 40, name: "live", maxMinutes: 5 });
+  assert.equal(live(0), undefined, "nothing yet");
+  tick(CHUNKED);
+  assert.deepEqual(Replays.endpoint(null, [], true).recording.map(({ name, ticks }) => [name, ticks]), [["live", CHUNKED]]);
+  assert.equal(Replays.endpoint(null, ["live"], true), undefined, "no file yet");
+  const first = live(0);
+  assert.equal(first.info.ticks, CHUNKED);
+  assert.ok(zlib.gunzipSync(Buffer.from(first.content, "base64")).length > 0);
+  const [early] = ticksOf(first);
+  tick(5);
+  const more = live(CHUNKED);
+  assert.equal(more.content, undefined);
+  const [late] = ticksOf(more);
+  assert.deepEqual(late.map((entry) => entry.at), [0, 1, 2, 3, 4].map((i) => CHUNKED + i), "only what is new");
+  assert.deepEqual(live(CHUNKED + 5).blocks, []);
+  Replays.stop("live");
+  assert.equal(live(0), undefined);
+  assert.deepEqual([...early, ...late], read("live").streams[0]);
+});
+
+test("a saved replay is renamed, also in its file, and deleted; nothing else is touched", () => {
+  const change = (name, action, query = {}) => Replays.change(new URLSearchParams(query), [name, action]);
+  const names = () => Replays.list().map((entry) => entry.name).sort();
+  const before = read("live");
+  const others = names().filter((name) => name !== "live");
+  assert.match(change("live", "rename", { to: "Area" }).error, /already a replay named area/);
+  assert.match(change("live", "rename", { to: "../" }).error, /letter or a number/);
+  assert.deepEqual(change("live", "rename", { to: "../My Fight!" }), { name: "my-fight" });
+  assert.deepEqual(names(), [...others, "my-fight"].sort());
+  const after = read("my-fight");
+  assert.deepEqual(after, { ...before, header: { ...before.header, name: "my-fight" } });
+  assert.equal(change("../secrets", "delete"), undefined);
+  assert.equal(change("my-fight", "copy"), undefined);
+  assert.deepEqual(change("my-fight", "delete"), { name: null });
+  assert.deepEqual(names(), others);
+  Replays.start(core, { players: [made[0]], range: "client", name: "stopped", maxMinutes: 5 });
+  tick(1);
+  assert.equal(change("stopped", "delete"), undefined, "a recording under way is not deleted");
+  assert.deepEqual(change("stopped", "stop"), { name: "stopped" });
+  assert.equal(read("stopped").header.ticks, 1);
 });
 
 test("a place with nobody near is awake while it is recorded, its effects reach the recording and nobody is in it", () => {
@@ -210,7 +281,7 @@ test("a recording is saved when the last recorded player leaves, and only record
   assert.equal(Replays.endpoint(null, ["missing"], true), undefined);
 });
 
-test("only this computer can read the recordings: not a tunnel, another machine or another site's page", () => {
+test("only this computer can read or change the recordings: not a tunnel, another machine or another site's page", () => {
   const { isLocalRequest } = require("../dist/net/http/ContentApi");
   const from = (remoteAddress, headers) => isLocalRequest({ socket: { remoteAddress }, headers });
   assert.equal(from("::ffff:127.0.0.1", { host: "localhost:43594", origin: "http://localhost:3000" }), true);
@@ -220,4 +291,11 @@ test("only this computer can read the recordings: not a tunnel, another machine 
   assert.equal(from("127.0.0.1", { host: "localhost:43594", origin: "https://example.com" }), false);
   assert.equal(from("127.0.0.1", { host: "localhost:43594", "x-forwarded-for": "8.8.8.8" }), false);
   assert.equal(Replays.endpoint(null, [], false), undefined);
+  const { ContentApi } = require("../dist/net/http/ContentApi");
+  ContentApi.register("replays", Replays.endpoint, Replays.change); // as the agent plugin does with AGENT_MCP=1
+  assert.equal(ContentApi.resolve("POST", "/api/replays/area/delete", undefined, false).status, 405);
+  assert.equal(ContentApi.resolve("GET", "/api/replays/area/delete", undefined, true).status, 200, "a GET only reads");
+  assert.equal(ContentApi.resolve("POST", "/api/replays/area/delete", undefined, true).status, 200);
+  assert.equal(ContentApi.resolve("GET", "/api/replays/area", undefined, true).status, 404);
+  assert.equal(ContentApi.resolve("POST", "/api/world-info", undefined, true).status, 405, "nothing else can be changed");
 });

@@ -124,7 +124,7 @@ async function handleRequest(core, port, request, response) {
 
 function startMcpServer(api) {
   if (process.env.AGENT_MCP !== "1") return;
-  api.registerContentEndpoint("replays", Replays.endpoint);
+  api.registerContentEndpoint("replays", Replays.endpoint, Replays.change);
   api.onPlayerLogin(Replays.playerJoined);
   api.onPlayerProcess(Replays.playerMoved);
   api.onPlayerLogout(Replays.playerLeft);

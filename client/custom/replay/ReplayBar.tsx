@@ -66,7 +66,7 @@ export function ReplayBar({ player, client, toList }: {
     const replay = player.replay!;
     const { info } = replay;
     const last = info.ticks;
-    const ended = !player.playing && player.position >= last;
+    const ended = !player.playing && !replay.live && player.position >= last;
     const [menu, setMenu] = useState<MenuName>();
     const [full, setFull] = useState(false);
     const [idle, setIdle] = useState(false);
@@ -182,7 +182,7 @@ export function ReplayBar({ player, client, toList }: {
 
     return (
         <div ref={bar} className={`replay-bar${full && idle && player.playing && !menu ? " idle" : ""}`} role="toolbar" aria-label="Replay">
-            <Timeline key={info.recordedAt} position={player.position} last={last} worldTick={info.worldTick} seconds={seconds} seek={(tick) => void player.seek(tick)} />
+            <Timeline key={info.recordedAt} position={player.atLive ? last : player.position} last={last} worldTick={info.worldTick} seconds={seconds} seek={(tick) => void player.seek(tick)} />
             <div className="replay-controls">
                 <button type="button" title="All replays" aria-label="All replays" onClick={toList}><Icon name="back" /></button>
                 <button type="button" title={`${player.playing ? "Pause" : ended ? "Play again" : "Play"} (space)`}
@@ -194,7 +194,9 @@ export function ReplayBar({ player, client, toList }: {
                         key: String(speed), label: speed === 1 ? "1x (normal)" : `${speed}x`, chosen: speed === player.speed, choose: () => player.setSpeed(speed),
                     })) }]} /> : null}
                 </div>
-                <span className="replay-time">{clock(seconds(player.position))} / {clock(seconds(last))}</span>
+                <span className="replay-time">{clock(seconds(player.position))}{player.atLive ? "" : ` / ${clock(seconds(last))}`}</span>
+                {replay.live ? <button type="button" className={`replay-live${player.atLive ? "" : " behind"}`} title={player.atLive ? "You see what happens now" : "Back to what happens now"}
+                    onClick={() => void player.goLive()}>{player.atLive ? "LIVE" : "GO LIVE"}</button> : null}
                 <TickField label="World tick" title="The server's own tick number: type one to jump to it, or step with the up and down keys"
                     first={info.worldTick} last={info.worldTick + last - 1} value={info.worldTick + player.position - 1}
                     jump={(tick) => void player.seek(tick - info.worldTick)} />

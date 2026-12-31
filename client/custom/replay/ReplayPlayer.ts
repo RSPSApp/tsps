@@ -4,6 +4,7 @@ import { GameState } from "../../game/login/GameState";
 import { initServerConnection } from "../../network/serverConnection/connection/init";
 import { state } from "../../network/serverConnection/state";
 import type { GfxManager } from "../../render/gfx/GfxManager";
+import { keepLive } from "./ReplayApi";
 import type { Replay, ReplayTick } from "./ReplayFile";
 import { ReplaySocket } from "./ReplaySocket";
 import { MenuTargetType } from "../../rs/MenuEntry";
@@ -33,6 +34,13 @@ const ZOOM_MAX = 1200;
 /** Tiles above the ground: over a player's head, its health bar and its name. */
 const LABEL_HEIGHT = 2;
 const NOTICE_MS = 6000;
+/** Ticks: a live view further behind than this runs a little faster until it has caught up. */
+const LIVE_BUFFER = 1;
+const CATCH_UP = 0.8;
+/** Ticks: a view that is live and falls this far behind (a page in the background, a slow computer) jumps on. */
+const LIVE_LAG = 6;
+/** Asked for this close to the end of a recording under way, a moment is "now". */
+const LIVE_NEAR = 3;
 
 /**
  * Who is followed. A recorded player (the place in `replay.info.players`) is seen in their own stream: their interface, and the
@@ -54,6 +62,8 @@ export class ReplayPlayer {
     position = 0;
     playing = false;
     seeking = false;
+    /** Stays with what happens now, of a recording that is still under way. */
+    atLive = false;
     error?: string;
     speed = 1;
     /** Undefined: the free camera, over the whole area if one was recorded. */
@@ -138,7 +148,9 @@ export class ReplayPlayer {
         this.following = { place: watched };
         this.playing = true;
         this.socket = undefined;
-        await this.seek(0);
+        this.atLive = replay.live;
+        if (replay.live) void keepLive(replay, () => this.replay === replay, () => this.recorded());
+        await this.moveTo(replay.live ? replay.info.ticks - 1 : 0);
         if (this.replay !== replay) return;
         if (this.inOverview) {
             this.following = undefined;
@@ -216,7 +228,8 @@ export class ReplayPlayer {
 
     setPlaying(playing: boolean): void {
         this.playing = playing;
-        if (playing && this.replay && this.position >= this.replay.info.ticks) {
+        if (!playing) this.atLive = false;
+        if (playing && this.replay && !this.replay.live && this.position >= this.replay.info.ticks) {
             void this.seek(0);
             return;
         }
@@ -226,7 +239,38 @@ export class ReplayPlayer {
 
     setSpeed(speed: number): void {
         this.speed = speed;
+        if (speed < 1) this.atLive = false;
         this.applyClock();
+        this.onChange();
+    }
+
+    /** Jumps to a tick; close to the end of a recording under way, to now. */
+    async seek(tick: number): Promise<void> {
+        const { replay } = this;
+        if (!replay) return;
+        if (replay.live && tick >= replay.info.ticks - LIVE_NEAR) return this.goLive();
+        this.atLive = false;
+        await this.moveTo(tick);
+    }
+
+    async goLive(): Promise<void> {
+        const { replay } = this;
+        if (!replay?.live) return;
+        this.atLive = this.playing = true;
+        this.speed = 1;
+        await this.moveTo(replay.info.ticks - 1);
+    }
+
+    /** More of a recording under way has come in, or it has ended. */
+    private recorded(): void {
+        const { replay } = this;
+        if (!replay) return;
+        if (!replay.live) {
+            this.atLive = false;
+            this.setNotice("The recording has ended");
+        } else if (this.atLive && !this.seeking && this.client.gameState === GameState.LOGGED_IN && replay.info.ticks - this.position > LIVE_LAG) {
+            void this.moveTo(replay.info.ticks - 1);
+        }
         this.onChange();
     }
 
@@ -234,7 +278,7 @@ export class ReplayPlayer {
      * Jumps so that `tick` is the last tick played. Back, or to another player, means playing their stream again from its start,
      * unseen. Someone who came later is shown from when they came.
      */
-    async seek(tick: number): Promise<void> {
+    private async moveTo(tick: number): Promise<void> {
         const { replay, ticks } = this;
         if (!replay) return;
         const target = Math.max(ticks[0].at, Math.min(replay.info.ticks - 1, Math.trunc(tick)));
@@ -283,7 +327,7 @@ export class ReplayPlayer {
         this.setNotice(undefined);
         this.seeking = false;
         this.replay = undefined;
-        this.playing = false;
+        this.playing = this.atLive = false;
         this.applyClock();
         this.onChange();
     }
@@ -301,9 +345,9 @@ export class ReplayPlayer {
         if (replay.overview === undefined) {
             for (let place = 0; place < players.length; place++) {
                 if (place === this.watched) continue;
-                const ticks = await replay.stream(place);
+                const there = await replay.present(place, this.position - 1);
                 if (run !== this.viewRun) return;
-                if (ticks[0].at < this.position && ticks[ticks.length - 1].at >= this.position - 1) return this.follow({ place }, ended);
+                if (there) return this.follow({ place }, ended);
             }
         }
         return this.free(ended);
@@ -349,7 +393,7 @@ export class ReplayPlayer {
         this.shownRun = run;
         this.ticks = ticks;
         this.socket = undefined;
-        await this.seek(this.position - 1);
+        await this.moveTo(this.position - 1);
         return run === this.viewRun;
     }
 
@@ -392,12 +436,22 @@ export class ReplayPlayer {
     private cycle(): void {
         // The scene of the first tick is still loading: the next ticks wait for it.
         if (!this.playing || this.seeking || !this.replay || this.client.gameState !== GameState.LOGGED_IN) return;
-        if (++this.cycles < this.cyclesPerTick()) return;
+        const behind = this.atLive && this.replay.info.ticks - this.position > LIVE_BUFFER;
+        if (++this.cycles < this.cyclesPerTick() * (behind ? CATCH_UP : 1)) return;
+        if (this.position >= this.replay.info.ticks) {
+            // Now, of a recording under way: the next tick has yet to come. Otherwise it ended here meanwhile.
+            if (!this.replay.live) this.setPlaying(false);
+            else if (!this.atLive) {
+                this.atLive = true;
+                this.setSpeed(1);
+            }
+            return;
+        }
         this.cycles = 0;
         // Nothing for a while the player was away.
         if (this.ticks[this.next]?.at === this.position) this.deliver();
         this.position++;
-        if (this.position >= this.replay.info.ticks) {
+        if (this.position >= this.replay.info.ticks && !this.replay.live) {
             this.playing = false;
             this.applyClock();
         }

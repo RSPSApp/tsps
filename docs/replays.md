@@ -1,7 +1,8 @@
 # Replays
 
 A replay is a recording of the game that plays in the game client itself, in 3D: pause it, change its speed, jump in time, fly around
-and follow anyone. The agent MCP makes them; the client opens them at `<client>/?replay`, without logging in.
+and follow anyone. The agent MCP makes them; the client opens them at `<client>/?replay`, without logging in, also live while they are
+still being recorded.
 
 ## Recording
 
@@ -9,15 +10,16 @@ With `AGENT_MCP=1`:
 
 | Tool | What it does |
 | --- | --- |
-| `replay_start` | Follows `players` (names, or `"all"` for the whole world), or records a place: `area` (`fromX`, `fromY`, `toX`, `toY`, `level`) |
+| `replay_start` | Returns the link right away, to watch live. Follows `players` (names, or `"all"` for the whole world), or records a place: `area` (`fromX`, `fromY`, `toX`, `toY`, `level`) |
 | `replay_stop` | Saves it and returns the link |
-| `replay_list` | Saved replays with their links, and the recordings that run now |
+| `replay_list` | Saved replays and the recordings that run now, with their links |
 
 - One recording is one file, with a stream for each player. For a file per player, start a recording for each.
 - `range` is what is recorded around each player: `"client"` (what their own client sees) or a number of tiles up to 64 (default 32).
 - With `"all"`, players who log in later are recorded too.
 - An area is recorded from start to stop, also with nobody there, and everyone who comes into it from their own view too, from then
-  until they log out, also after they leave: a death ends in Lumbridge. It is at most 97 by 97 tiles, what the client can draw at once;
+  until they log out, also after they leave: a death ends in Lumbridge. With `followOutside: false` they are recorded only while they
+  are in it, and again when they come back: a smaller file, without what they do elsewhere. An area is at most 97 by 97 tiles, what the client can draw at once;
   record a larger place as several areas. A busy crossing fills the file with everyone who passed.
 - A player is in one recording at a time. "all" and areas pass over who is already being recorded.
 - A recording saves itself when the last named player logs out, after `maxMinutes`, at 200 MB, and when the server stops.
@@ -25,14 +27,18 @@ With `AGENT_MCP=1`:
   it is awake while it is recorded, so its NPCs walk about as with a player near.
 
 Files are in `exports/replays/` (not in git). They hold what the player's client was sent, **private chat and bank included**: share
-them with that in mind. The server gives them only to a client on the computer it runs on; elsewhere, open the file.
+them with that in mind. The server gives them only to a client on the computer it runs on, and only that one can rename, delete or
+stop them; elsewhere, open the file.
+
+Everyone is packed together, a minute at a time (Zstandard), as players near each other are sent much the same: 3.5 minutes with 60
+players is about 1.5 MB. Replays from before that (format 1) still open.
 
 ## Watching
 
 | | |
 | --- | --- |
-| `?replay` | All saved replays; a `.tsreplay` file can be opened or dropped here too |
-| `?replay=<name>` | Opens one directly |
+| `?replay` | The recordings that run now, to watch live or to stop and save, and all saved replays, to open, rename, download or delete. A `.tsreplay` file can be opened or dropped here too |
+| `?replay=<name>` | Opens one directly, also one that is still being recorded. After a rename the old link no longer works |
 | Space, K | Play or pause |
 | J and L (or `,` and `.`) | 10 seconds back or on |
 | `<` and `>` | Slower or faster |
@@ -43,6 +49,10 @@ them with that in mind. The server gives them only to a client on the computer i
 | E, Q | Up and down, while flying |
 | Scroll wheel | Zoom in or out; with Free, move closer or further |
 
+A recording under way opens at what happens now, a second or two behind the game, with a red **LIVE** in the bar. Pause it, go back or
+slow it down as any replay, while the recording goes on: **GO LIVE** returns to now. When the recording stops it stays open, as the
+saved replay.
+
 The bar switches between two views:
 
 | | Follow | Free |
@@ -52,7 +62,7 @@ The bar switches between two views:
 | Shows | What was near the followed player | The whole recorded area. Without one: what was near the player followed last |
 
 With Free, click a recorded player to follow them. Follow goes back to who was followed last. When a player's recording ends (they logged
-out), the bar says so and the view goes to Free, or without an area to another player who is still there.
+out, or left an area with `followOutside: false`), the bar says so and the view goes to Free, or without an area to another player who is still there.
 
 **World tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
 can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. Over
@@ -70,7 +80,8 @@ Known limits:
 - **Server:** `net/ClientRecorder.ts` gives a player's `PlayerSession` a second stream with its own sync state, so it holds complete
   packets whatever the player's client already knew. It starts with what a login sends (`clientSnapshot`). A plugin that sends custom
   content at login also answers the `client:content` event. `plugins/agent/mcp/Replays.AgentMcp.js` turns the ticks into the file; its
-  top comment describes the format.
+  top comment describes the format. Who watches live asks it twice a second for what is new (`/api/replays/<name>/live?from=<tick>`).
+  The page changes recordings with a POST, which `registerContentEndpoint` answers only for this computer.
 - **Area:** `recordArea` puts an observer in the world (`World.addObserver`): a viewer without a character, outside the player list, that
   is sent what a player there would be. Its stream has no interface.
 - **Client:** `custom/replay/ReplayPlayer.ts` hands a tick's packets to the normal connection code through a socket of its own

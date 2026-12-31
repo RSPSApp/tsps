@@ -1,21 +1,37 @@
 // Recordings of players to watch in the game client (docs/replays.md): files in exports/replays, made with the replay_* tools and
-// opened at <client>/?replay (all of them) or <client>/?replay=<name>.
+// opened at <client>/?replay (all of them) or <client>/?replay=<name>, also while they are still being recorded.
 //
 // A recording holds a stream for each recorded player: what a client watching that player would have been sent, tick by
-// tick (core's ClientRecorder), so the client plays it with the code it plays the game with. A recording of an area has one more,
-// the last (`overview`): the place itself, seen by nobody. The file:
-//   header length (u32 BE), header JSON, the custom content (gzip), then every stream's chunks (gzip each) in the header's order.
-//   A chunk is ticks: number since the recording began (u32 BE), start flag (u8), length (u32 BE), bytes.
+// tick (core's ClientRecorder), so the client plays it with the code it plays the game with. A recording of an area has one more
+// (`overview`): the place itself, seen by nobody. The file:
+//   header length (u32 BE), header JSON, the custom content (gzip), then the blocks (zstd each) in the header's order.
+//   A block is a minute of everyone together, as players near each other are sent much the same. It is entries, in the order of
+//   the ticks: stream (u16 BE: place in the header's `players`, or OVERVIEW), tick since the recording began (u32 BE), start flag
+//   (u8), length (u32 BE), bytes.
+// Format 1 kept each stream apart, in gzip chunks; the client still reads it.
 const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const { clientUrl, exportsRoot } = require("./Vision.AgentMcp");
 
-const FORMAT = 1;
+const FORMAT = 2;
 const EXTENSION = ".tsreplay";
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
-/** Ticks packed together: a minute. Until then they wait uncompressed. */
-const CHUNK_TICKS = 100;
+const OVERVIEW = 0xffff;
+/** A block ends after a minute, or sooner when it is this large: the client unpacks a whole one at a time. */
+const BLOCK_TICKS = 100;
+const BLOCK_BYTES = 16 * 1024 * 1024;
+/** Finds what is the same anywhere in a block. */
+const packing = (level) => ({ params: {
+  [zlib.constants.ZSTD_c_compressionLevel]: level,
+  [zlib.constants.ZSTD_c_windowLog]: 25,
+  [zlib.constants.ZSTD_c_enableLongDistanceMatching]: 1,
+} });
+const SMALL = packing(9);
+/** For who watches live: made on the game's thread. */
+const FAST = packing(1);
+/** One answer to who watches live holds about this much; they ask on from there. */
+const LIVE_BYTES = 8 * 1024 * 1024;
 // A recording lives in memory until it stops: both limits end it by themselves.
 const MAX_BYTES = 200 * 1024 * 1024;
 const LIMIT_CHECK_MS = 5000;
@@ -61,56 +77,40 @@ function normalized({ fromX, fromY, toX, toY, level }) {
 
 /** One player's stream. It goes on when the player logs in, or enters the area, again. */
 class Stream {
-  constructor(player) {
+  constructor(player, place) {
     this.player = player;
-    this.ticks = 0;
-    this.chunks = [];
-    this.pending = [];
+    /** The number of the stream in the file; a player's is given with their first tick. */
+    this.place = place;
     this.recorder = null;
-  }
-
-  add(at, start, data) {
-    const head = Buffer.alloc(9);
-    head.writeUInt32BE(at, 0);
-    head[4] = start ? 1 : 0;
-    head.writeUInt32BE(data.length, 5);
-    this.pending.push(head, data);
-    if (++this.ticks % CHUNK_TICKS === 0) this.pack();
-  }
-
-  /** Off the game's thread: with many players their chunks fill on the same tick. */
-  pack() {
-    const chunk = { raw: Buffer.concat(this.pending), packed: null };
-    this.pending = [];
-    this.chunks.push(chunk);
-    zlib.gzip(chunk.raw, (error, packed) => {
-      if (error || !chunk.raw) return;
-      chunk.packed = packed;
-      chunk.raw = null;
-    });
-  }
-
-  packed() {
-    if (this.pending.length) {
-      this.chunks.push({ raw: Buffer.concat(this.pending), packed: null });
-      this.pending = [];
-    }
-    return this.chunks.map((chunk) => chunk.packed ?? zlib.gzipSync(chunk.raw));
-  }
-
-  bytes() {
-    return this.chunks.reduce((sum, chunk) => sum + (chunk.packed ?? chunk.raw).length, 0)
-      + this.pending.reduce((sum, part) => sum + part.length, 0);
+    /** When it was recorded, as ticks: from, until, from, until, ... */
+    this.present = [];
   }
 }
 
+const joined = (entries) => Buffer.concat(entries.flatMap(({ parts }) => parts));
+
+/** Writes a replay's file and, beside it, what the list shows of it. */
+function write(header, body) {
+  const json = Buffer.from(JSON.stringify(header));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(json.length);
+  const file = Buffer.concat([length, json, ...body]);
+  fs.mkdirSync(folder(), { recursive: true });
+  fs.writeFileSync(fileOf(header.name), file);
+  const { content, blocks, streams, present, ...listed } = header;
+  const saved = { ...listed, bytes: file.length };
+  fs.writeFileSync(headerOf(header.name), JSON.stringify(saved));
+  return saved;
+}
+
 class Recording {
-  constructor(core, { name, world, area, players, range, maxMinutes }) {
+  constructor(core, { name, world, area, followOutside = true, players, range, maxMinutes }) {
     this.core = core;
     this.name = name;
     this.world = world;
-    /** Part of the world: the place itself is recorded, and whoever comes into it, from then on. */
+    /** Part of the world: the place itself is recorded, and whoever comes into it; with `followOutside` also after they leave it. */
     this.area = area;
+    this.followOutside = followOutside;
     /** Lower-case names wanted, without `world` or `area`. */
     this.wanted = new Set(players.map(keyOf));
     this.range = range;
@@ -121,7 +121,15 @@ class Recording {
     this.firstTick = null;
     this.ticks = 0;
     this.content = null;
+    /** Lower-case name -> Stream */
     this.streams = new Map();
+    /** The streams' players, by place. */
+    this.players = [];
+    /** { end: the tick after its last, raw or packed } */
+    this.blocks = [];
+    /** The entries of the block under way: { at, parts }. */
+    this.open = [];
+    this.openBytes = 0;
     /** The place itself, with `area`. */
     this.overview = area ? this.recordPlace(area) : null;
     for (const player of players) this.join(player);
@@ -135,7 +143,7 @@ class Recording {
 
   recordPlace({ fromX, fromY, toX, toY, level = 0 }) {
     const centre = { x: (fromX + toX) >> 1, y: (fromY + toY) >> 1, level };
-    const stream = new Stream(null);
+    const stream = new Stream(null, OVERVIEW);
     stream.recorder = this.core.recordArea(centre, Math.max(toX - centre.x, toY - centre.y), (tick) => this.add(stream, tick));
     this.content = zlib.gzipSync(stream.recorder.content());
     return stream;
@@ -144,18 +152,79 @@ class Recording {
   add(stream, { tick, start, data }) {
     this.firstTick ??= tick;
     const at = tick - this.firstTick;
+    if (this.open.length && at !== this.open[this.open.length - 1].at
+      && (at - this.open[0].at >= BLOCK_TICKS || this.openBytes >= BLOCK_BYTES)) this.closeBlock();
+    if (stream.place === undefined) {
+      stream.place = this.players.length;
+      this.players.push(stream);
+    }
+    if (stream.present[stream.present.length - 1] === at) stream.present[stream.present.length - 1] = at + 1;
+    else stream.present.push(at, at + 1);
     this.ticks = Math.max(this.ticks, at + 1);
-    stream.add(at, start, data);
+    const head = Buffer.alloc(11);
+    head.writeUInt16BE(stream.place, 0);
+    head.writeUInt32BE(at, 2);
+    head[6] = start ? 1 : 0;
+    head.writeUInt32BE(data.length, 7);
+    this.open.push({ at, parts: [head, data] });
+    this.openBytes += head.length + data.length;
+  }
+
+  /** Packed off the game's thread. */
+  closeBlock() {
+    const block = { end: this.open[this.open.length - 1].at + 1, raw: joined(this.open), packed: null };
+    this.open = [];
+    this.openBytes = 0;
+    this.blocks.push(block);
+    zlib.zstdCompress(block.raw, SMALL, (error, packed) => {
+      if (error || !block.raw) return;
+      block.packed = packed;
+      block.raw = null;
+    });
   }
 
   all() {
     return this.overview ? [...this.streams.values(), this.overview] : [...this.streams.values()];
   }
 
+  /** What the list shows. */
+  info() {
+    return {
+      format: FORMAT, name: this.name, players: this.players.map((stream) => stream.player), world: this.world, area: this.area,
+      overview: this.overview !== null, range: this.range,
+      tickMs: this.tickMs, ticks: this.ticks, worldTick: this.firstTick, recordedAt: this.startedAt,
+    };
+  }
+
+  /** For who plays it, too: when each player was there. */
+  header() {
+    return { ...this.info(), present: this.players.map((stream) => stream.present) };
+  }
+
+  /** What was recorded from this tick on, to watch before it is saved. `ticks` is how far it goes; a block can begin earlier. */
+  live(from) {
+    if (this.ticks === 0) return undefined;
+    const blocks = [];
+    const answer = (ticks) => ({
+      info: { ...this.header(), ticks }, content: from === 0 ? this.content.toString("base64") : undefined,
+      blocks: blocks.map((block) => block.toString("base64")),
+    });
+    let bytes = 0;
+    for (const { end, raw, packed } of this.blocks) {
+      if (end <= from) continue;
+      blocks.push(packed ?? zlib.zstdCompressSync(raw, FAST));
+      bytes += blocks[blocks.length - 1].length;
+      if (bytes >= LIVE_BYTES) return answer(end);
+    }
+    const fresh = this.open.filter(({ at }) => at >= from);
+    if (fresh.length) blocks.push(zlib.zstdCompressSync(joined(fresh), FAST));
+    return answer(this.ticks);
+  }
+
   join(player) {
     const key = keyOf(player);
     if (this.streams.get(key)?.recorder || player.getSession().isRecorded()) return;
-    const stream = this.streams.get(key) ?? new Stream(player.getUsername());
+    const stream = this.streams.get(key) ?? new Stream(player.getUsername(), undefined);
     stream.recorder = this.core.recordClient(player, this.range === "client" ? null : this.range, (tick) => this.add(stream, tick));
     this.content ??= zlib.gzipSync(stream.recorder.content());
     this.streams.set(key, stream);
@@ -170,8 +239,7 @@ class Recording {
   }
 
   check() {
-    let bytes = 0;
-    for (const stream of this.all()) bytes += stream.bytes();
+    const bytes = this.blocks.reduce((sum, { raw, packed }) => sum + (packed ?? raw).length, this.openBytes);
     if (this.ticks >= this.maxTicks || bytes >= MAX_BYTES) this.saveQuietly();
   }
 
@@ -180,25 +248,10 @@ class Recording {
     running.delete(this.name);
     clearInterval(this.timer);
     for (const stream of this.all()) stream.recorder?.stop();
-    const streams = this.all().filter((stream) => stream.ticks > 0);
-    if (streams.length === 0) return null;
-    const packed = streams.map((stream) => stream.packed());
-    const listed = {
-      format: FORMAT, name: this.name, players: streams.flatMap((stream) => stream.player ?? []), world: this.world, area: this.area,
-      overview: this.overview !== null, range: this.range,
-      tickMs: this.tickMs, ticks: this.ticks, worldTick: this.firstTick, recordedAt: this.startedAt,
-    };
-    const json = Buffer.from(JSON.stringify({
-      ...listed, content: this.content.length, streams: packed.map((chunks) => chunks.map((chunk) => chunk.length)),
-    }));
-    const length = Buffer.alloc(4);
-    length.writeUInt32BE(json.length);
-    const file = Buffer.concat([length, json, this.content, ...packed.flat()]);
-    fs.mkdirSync(folder(), { recursive: true });
-    fs.writeFileSync(fileOf(this.name), file);
-    const saved = { ...listed, bytes: file.length };
-    fs.writeFileSync(headerOf(this.name), JSON.stringify(saved));
-    return saved;
+    if (this.ticks === 0) return null;
+    if (this.open.length) this.closeBlock();
+    const blocks = this.blocks.map(({ raw, packed }) => packed ?? zlib.zstdCompressSync(raw, SMALL));
+    return write({ ...this.header(), content: this.content.length, blocks: blocks.map((block) => block.length) }, [this.content, ...blocks]);
   }
 
   saveQuietly() {
@@ -207,14 +260,14 @@ class Recording {
 }
 
 /** Starts a recording of `players` (Player objects); `world` and `area` also take in who comes later. */
-function start(core, { players, world = false, area, range, name, maxMinutes }) {
+function start(core, { players, world = false, area, followOutside, range, name, maxMinutes }) {
   if (area) area = normalized(area);
   // Named players only: "all" and an area pass over who is in another recording.
   if (!world && !area) for (const player of players) {
     if (player.getSession().isRecorded()) throw new Error(`${player.getUsername()} is already being recorded: stop that recording first`);
   }
   const fallback = `${world ? "world" : area ? "area" : players[0].getUsername()}-${new Date().toISOString().slice(0, 16)}`;
-  const recording = new Recording(core, { name: freeName(name ?? fallback), world, area, players, range, maxMinutes });
+  const recording = new Recording(core, { name: freeName(name ?? fallback), world, area, followOutside, players, range, maxMinutes });
   running.set(recording.name, recording);
   return recording;
 }
@@ -236,26 +289,63 @@ function list() {
     .sort((a, b) => String(b.recordedAt).localeCompare(String(a.recordedAt)));
 }
 
+function remove(name) {
+  fs.rmSync(fileOf(name), { force: true });
+  fs.rmSync(headerOf(name), { force: true });
+}
+
+/** The name is in the file as well: whoever gets the file sees it. */
+function rename(name, wanted) {
+  const to = slug(wanted);
+  if (!to) throw new Error("A name needs a letter or a number");
+  if (to === name) return to;
+  if (fs.existsSync(fileOf(to)) || running.has(to)) throw new Error(`There is already a replay named ${to}`);
+  const file = fs.readFileSync(fileOf(name));
+  const bodyAt = 4 + file.readUInt32BE(0);
+  write({ ...JSON.parse(file.toString("utf8", 4, bodyAt)), name: to }, [file.subarray(bodyAt)]);
+  remove(name);
+  return to;
+}
+
+const saved = (name) => name !== undefined && NAME.test(name) && fs.existsSync(fileOf(name));
+
 /**
- * GET /api/replays: the list. GET /api/replays/<name>: { data }, the file in base64. Only for this computer: a recording holds
- * what its player saw, private messages included.
+ * GET /api/replays: { replays, recording }, the list and what is being recorded now. GET /api/replays/<name>: { data }, the file in
+ * base64. GET /api/replays/<name>/live?from=<tick>: a recording under way, from that tick on. Only for this computer: a recording
+ * holds what its player saw, private messages included.
  */
-function endpoint(_query, segments, local) {
+function endpoint(query, segments, local) {
   if (!local) return undefined;
-  if (segments.length === 0) return { replays: list() };
-  const [name] = segments;
-  if (!NAME.test(name) || !fs.existsSync(fileOf(name))) return undefined;
-  return { data: fs.readFileSync(fileOf(name)).toString("base64") };
+  if (segments.length === 0) return { replays: list(), recording: [...running.values()].map((recording) => recording.info()) };
+  const [name, live] = segments;
+  if (live === "live") return running.get(name)?.live(Math.max(0, Math.trunc(Number(query?.get("from"))) || 0));
+  return saved(name) ? { data: fs.readFileSync(fileOf(name)).toString("base64") } : undefined;
+}
+
+/** POST /api/replays/<name>/delete, /rename?to=<name> or /stop, from the page with the list: the replay's name now, or what was wrong. */
+function change(query, [name, action]) {
+  try {
+    if (action === "stop" && running.has(name)) return { name: stop(name)?.name ?? null };
+    if (!saved(name)) return undefined;
+    if (action === "rename") return { name: rename(name, query.get("to")) };
+    if (action !== "delete") return undefined;
+    remove(name);
+    return { name: null };
+  } catch (error) {
+    return { error: error.message };
+  }
 }
 
 function playerJoined({ player }) {
   for (const recording of running.values()) if (recording.wants(player)) recording.join(player);
 }
 
-/** Each tick: who comes into a recorded part of the world is recorded, and stays so wherever they go: a death ends in Lumbridge. */
+/** Each tick: who comes into a recorded area is recorded, and with `followOutside` stays so wherever they go: a death ends in Lumbridge. */
 function playerMoved({ player }) {
   for (const recording of running.values()) {
-    if (recording.area && recording.wants(player)) recording.join(player);
+    if (!recording.area) continue;
+    if (recording.wants(player)) recording.join(player);
+    else if (!recording.followOutside) recording.leave(player);
   }
 }
 
@@ -286,13 +376,16 @@ function registerReplayTools(ctx) {
     "Start recording online players or bots, a place, or everyone in the world as one replay: a small file the person opens in the game client, where they switch between "
       + "the recorded players (and the overview of a place), pause, change speed, jump in time, fly a free camera and follow anyone. Prefer it to vision_clip to show "
       + "a fight or a bot script. Recording changes nothing for the players or their scripts. Ends with replay_stop, when the "
-      + "last of the named players logs out, or after maxMinutes. Several can run at once: start one for each player for separate files.",
+      + "last of the named players logs out, or after maxMinutes. Several can run at once: start one for each player for separate files. "
+      + "Give the person the returned link right away: it shows the recording live, and the saved replay later.",
     {
       area: z.object({
         fromX: z.number().int(), fromY: z.number().int(), toX: z.number().int(), toY: z.number().int(),
         level: z.number().int().min(0).max(3).optional(),
       }).optional().describe(`Instead of players: a place of at most ${MAX_AREA_TILES} by ${MAX_AREA_TILES} tiles. Everything there is recorded from start to stop, also with no player near, and everyone who comes there `
-        + "from their own view too, interface included, from then until they log out, also after they leave (a death ends in Lumbridge). Its NPCs are awake as with a player near. level: the floor (default: seen from 0, players of every floor)."),
+        + "from their own view too, interface included, from then until they log out (see followOutside). Its NPCs are awake as with a player near. level: the floor (default: seen from 0, players of every floor)."),
+      followOutside: z.boolean().default(true).describe("With area: players stay recorded after they leave it (a death ends in Lumbridge). "
+        + "false records them only while they are in it: a smaller file, without what they do elsewhere."),
       players: z.union([z.literal("all"), z.array(z.string().min(1).max(12)).min(1).max(200)]).optional()
         .describe("Usernames of online players or bots, or \"all\": everyone in the world, also who logs in later (each costs the server as much as a connected client)."),
       range: z.union([z.literal("client"), z.number().int().min(1).max(64)]).default(32)
@@ -306,7 +399,7 @@ function registerReplayTools(ctx) {
       const chosen = area || world ? everyone().filter((player) => !area || inside(normalized(area), player.getLocation()))
         : [...new Set(players.map(online))];
       const recording = start(core, { ...options, world, area, players: chosen });
-      return { recording: recording.name, area: recording.area, players: [...recording.streams.values()].map((stream) => stream.player), range: recording.range };
+      return { recording: recording.name, area: recording.area, players: [...recording.streams.values()].map((stream) => stream.player), range: recording.range, link: linkOf(recording.name) };
     }
   );
 
@@ -322,12 +415,12 @@ function registerReplayTools(ctx) {
     }
   );
 
-  tool("replay_list", "The saved replays with their links, and what is being recorded now.", {}, async () => ({
+  tool("replay_list", "The saved replays, and what is being recorded now, with their links: a recording can be watched live.", {}, async () => ({
     replays: list().map((replay) => ({ ...replay, link: linkOf(replay.name) })),
     recording: [...running.values()].map(({ name, world, area, streams, ticks, firstTick }) =>
-      ({ name, world, area, players: [...streams.values()].map((stream) => stream.player), ticks, worldTick: firstTick })),
+      ({ name, world, area, players: [...streams.values()].map((stream) => stream.player), ticks, worldTick: firstTick, link: linkOf(name) })),
     allReplays: `${clientUrl()}/?replay`,
   }));
 }
 
-module.exports = Object.assign(registerReplayTools, { endpoint, playerJoined, playerMoved, playerLeft, stopAll, start, stop, list });
+module.exports = Object.assign(registerReplayTools, { endpoint, change, playerJoined, playerMoved, playerLeft, stopAll, start, stop, list });

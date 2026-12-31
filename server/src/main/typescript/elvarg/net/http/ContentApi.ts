@@ -15,7 +15,7 @@ import type { IncomingMessage } from "http";
  * Resources are public and read-only by design: everything served here is cache-derived
  * data the client can already read out of its own cache. Anything player-specific or
  * privileged belongs on the game socket, where the session is already authenticated, or
- * answers only `local` requests.
+ * answers only `local` requests. Only a resource registered with `change` can be changed.
  */
 export type ContentApiHandler = (
     query: URLSearchParams,
@@ -53,18 +53,23 @@ export type ContentApiResponse = {
 export class ContentApi {
     public static readonly PREFIX = "/api/";
     private static readonly handlers = new Map<string, ContentApiHandler>();
+    private static readonly changes = new Map<string, ContentApiHandler>();
 
-    public static register(name: string, handler: ContentApiHandler): void {
+    /** `change` answers a POST, only from this computer (isLocalRequest). It takes no body: what to do is in the address. */
+    public static register(name: string, handler: ContentApiHandler, change?: ContentApiHandler): void {
         const normalized = String(name ?? "").trim().toLowerCase();
         if (!/^[a-z0-9-]+$/.test(normalized)) {
             throw new Error(`Invalid content resource name: ${String(name)}`);
         }
         this.handlers.set(normalized, handler);
+        if (change) this.changes.set(normalized, change);
+        else this.changes.delete(normalized);
     }
 
     /** Plugins re-register on reload; clearing keeps stale handlers from lingering. */
     public static clear(): void {
         this.handlers.clear();
+        this.changes.clear();
     }
 
     /**
@@ -94,7 +99,8 @@ export class ContentApi {
 
         // Read-only resources: anything but a read is a client mistake, not a 404.
         const verb = String(method ?? "GET").toUpperCase();
-        if (verb !== "GET" && verb !== "HEAD") {
+        const change = verb === "POST" && local ? this.changes.get(name) : undefined;
+        if (!change && verb !== "GET" && verb !== "HEAD") {
             return {
                 ...this.json(405, { error: "method not allowed" }),
                 headers: { "Content-Type": "application/json", Allow: "GET, HEAD" },
@@ -103,7 +109,7 @@ export class ContentApi {
 
         let payload: unknown;
         try {
-            payload = handler(parsed.searchParams, segments.map((segment) => segment.toLowerCase()), local);
+            payload = (change ?? handler)(parsed.searchParams, segments.map((segment) => segment.toLowerCase()), local);
         } catch (error) {
             console.error(`[content-api] ${name} failed`, error);
             return this.json(500, { error: "handler failed" });

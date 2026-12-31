@@ -4650,12 +4650,12 @@ export class PluginManager {
           },
         });
       },
-      registerContentEndpoint: (name, handler) => {
+      registerContentEndpoint: (name, handler, change) => {
         if (typeof name !== "string" || typeof handler !== "function") {
           return;
         }
         try {
-          ContentApi.register(name, handler);
+          ContentApi.register(name, handler, change);
         } catch (error) {
           console.error(`[plugins] ${pluginName} content endpoint rejected`, error);
         }

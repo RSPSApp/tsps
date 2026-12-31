@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
-import { fetchContent } from "../../network/serverConnection/contentApi";
 import { GameState } from "../../game/login/GameState";
 import type { OsrsClient } from "../../game/OsrsClient";
-import { fromBase64, Replay, type ReplayInfo } from "./ReplayFile";
-import { clock, ReplayBar } from "./ReplayBar";
+import { openReplay } from "./ReplayApi";
+import { ReplayBar } from "./ReplayBar";
+import { Replay } from "./ReplayFile";
+import { ReplayList } from "./ReplayList";
 import { ReplayPlayer } from "./ReplayPlayer";
 import { replayUrl, requestedReplay } from "./ReplayUrl";
 import "./ReplayPage.css";
@@ -11,17 +12,6 @@ import "./ReplayPage.css";
 /** The client looks what is under the mouse once a frame. */
 const POINTED_MS = 80;
 const DRAG_PX = 5;
-
-function size(bytes: number | undefined): string {
-    if (!bytes) return "";
-    return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-function playersText({ world, area, players }: ReplayInfo): string {
-    if (world) return `Whole world (${players.length})`;
-    if (area) return `Area ${area.fromX}, ${area.fromY} to ${area.toX}, ${area.toY} (${players.length})`;
-    return players.length > 3 ? `${players.slice(0, 3).join(", ")} and ${players.length - 3} more` : players.join(", ");
-}
 
 function useClientReady(client: OsrsClient | undefined): boolean {
     const [ready, setReady] = useState(false);
@@ -43,8 +33,6 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
     const ready = useClientReady(client);
     const [player, setPlayer] = useState<ReplayPlayer>();
     const [, redraw] = useState(0);
-    const [replays, setReplays] = useState<ReplayInfo[]>();
-    const [listError, setListError] = useState<string>();
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
     const [dropping, setDropping] = useState(false);
@@ -58,23 +46,12 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
         return () => { created.unload(); client.onClientCycle = undefined; };
     }, [client, ready]);
 
-    const refresh = useCallback(() => {
-        fetchContent("/api/replays").then((result) => {
-            setReplays(result.replays);
-            setListError(undefined);
-        }).catch(() => {
-            setReplays([]);
-            setListError("The game server gives no replays: it has to run with AGENT_MCP=1, on this computer. A replay file still opens from here.");
-        });
-    }, []);
-    useEffect(refresh, [refresh]);
-
-    const open = useCallback(async (read: () => Promise<ArrayBuffer>, name?: string) => {
+    const open = useCallback(async (read: () => Promise<Replay>, name?: string) => {
         if (!player) return;
         setBusy(true);
         setError(undefined);
         try {
-            await player.load(await Replay.read(await read()));
+            await player.load(await read());
             window.history.replaceState(null, "", replayUrl(name));
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : String(cause));
@@ -82,11 +59,7 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
         setBusy(false);
     }, [player]);
 
-    const openSaved = useCallback((name: string) => open(async () => {
-        const saved = await fetchContent(`/api/replays/${encodeURIComponent(name)}`)
-            .catch(() => { throw new Error(`There is no replay "${name}" on this server.`); });
-        return fromBase64(saved.data);
-    }, name), [open]);
+    const openSaved = useCallback((name: string) => open(() => openReplay(name), name), [open]);
 
     useEffect(() => {
         const name = requestedReplay();
@@ -99,7 +72,7 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
     useEffect(() => { client?.renderer?.setUiHidden(uiHidden); }, [client, uiHidden, replay]);
 
     const importFile = (file: File | undefined) => {
-        if (file) void open(() => file.arrayBuffer());
+        if (file) void open(async () => Replay.read(await file.arrayBuffer()));
     };
     const onDrop = (event: DragEvent) => {
         event.preventDefault();
@@ -120,24 +93,7 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
                         onChange={(event) => { importFile(event.target.files?.[0]); event.target.value = ""; }} />
                     {error ? <p className="replay-error" role="alert">{error}</p> : null}
                     <p role="status">{busy ? "Opening the replay…" : !player ? "Loading the game…" : "Pick a recording, or drop a replay file on this page."}</p>
-                    {listError ? <p>{listError}</p> : null}
-                    {replays?.length === 0 && !listError
-                        ? <p>Nothing is recorded yet. The agent MCP records with <code>replay_start</code> and <code>replay_stop</code>.</p> : null}
-                    {replays?.length ? (
-                        <table>
-                            <thead><tr><th>Name</th><th>Players</th><th>Length</th><th>Recorded</th><th>Size</th></tr></thead>
-                            <tbody>{replays.map((saved) => (
-                                <tr key={saved.name}>
-                                    <td><button type="button" className="replay-link" disabled={!player || busy}
-                                        onClick={() => void openSaved(saved.name)}>{saved.name}</button></td>
-                                    <td>{playersText(saved)}</td>
-                                    <td>{clock((saved.ticks * saved.tickMs) / 1000)}</td>
-                                    <td>{new Date(saved.recordedAt).toLocaleString()}</td>
-                                    <td>{size(saved.bytes)}</td>
-                                </tr>
-                            ))}</tbody>
-                        </table>
-                    ) : null}
+                    <ReplayList disabled={!player || busy} open={(name) => void openSaved(name)} />
                 </div>
             </div>
         );
@@ -147,7 +103,6 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
         player.unload();
         if (document.fullscreenElement) void document.exitFullscreen();
         window.history.replaceState(null, "", replayUrl());
-        refresh();
     };
     return <>
         {!player.following ? <PointedPlayer player={player} /> : null}

@@ -1481,11 +1481,13 @@ export interface PluginApi {
    * Public and cache-derived only - anything player-specific belongs on the game socket.
    * `segments` holds any path after the resource name, e.g. ["30002"] for /api/foo/30002.
    * `local` is true for a request from the server's own computer: answer undefined to others
-   * when the data is not public.
+   * when the data is not public. `change` answers a POST to the same address, and only one from the
+   * server's own computer: for a page there that manages files of this server.
    */
   registerContentEndpoint(
     name: string,
-    handler: (query: URLSearchParams, segments: string[], local: boolean) => unknown
+    handler: (query: URLSearchParams, segments: string[], local: boolean) => unknown,
+    change?: (query: URLSearchParams, segments: string[], local: boolean) => unknown
   ): void;
   /**
    * Defines an interface that does not exist in the cache. The definition is served at

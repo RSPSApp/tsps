@@ -16,6 +16,9 @@ rearms the trap and closes the overlay at 3505. The five-minute deadline is unch
 The speartrap shows work at 3467 and 3469, busy from 3468, success at 3471 and both
 busy and the trap off with 10 Thieving XP at 3473. World 515 repeats the two pulls
 at 1919 and 1921, success at 1923 and XP at 1925. The server retains its forced walk.
+Open starts a sarcophagus push on the next tick (3485 to 3486 and 1937 to 1938).
+The lid moves at 3494 and 1941, five ticks before the diary update in each run.
+
 Interruption, replacement and shutdown behaviour is covered by server tests only.
 
 ## Earlier seasonal captures

@@ -50,3 +50,40 @@ test("a stopped disarm rejects a same-tick Pass and permits a fresh attempt afte
   h.tick(f);
   assert.equal(player.getLocation().getY(), 4471);
 });
+
+for (const interruption of ["ANCIENT teleport", "zero HP", "logout", "full-pack logout"]) {
+  test("no lid payment after " + interruption, t => {
+    const { World, Skill, TeleportHandler, TeleportType, Location } = h.core;
+    const full = interruption === "full-pack logout";
+    const { f, C, Containers, sender, v, xp } = start(t, Skill.STRENGTH, full ? Array(28).fill(4151) : []);
+    const { player } = f;
+    const inventory = player.getInventory();
+    const slots = full ? 0 : 28;
+    assert.equal(inventory.getFreeSlots(), slots);
+    const diary = t.mock.method(C.getApi(), "emitCustomEvent");
+    const open = () => Containers.openSarcophagus({
+      player, objectId: C.ids().sarcophagus, location: { x: 1927, y: 4464, z: 0 },
+    }, () => 0.5);
+    open();
+    h.ticks(f, 6);
+    assert.equal(sender.getVarbit(v.sarcophagus), 2);
+    assert.deepEqual(xp(), [20]);
+    const before = new Set(World.getItems());
+    if (interruption.endsWith("logout")) {
+      World.getRemovePlayerQueue().push(player);
+      World.process();
+      assert.equal(player.isRegistered(), false);
+    } else {
+      if (interruption === "zero HP") player.setHitpoints(0);
+      else TeleportHandler.teleport(player, new Location(3222, 3218, 0), TeleportType.ANCIENT, false);
+      h.tick(f);
+    }
+    assert.equal(inventory.getFreeSlots(), slots);
+    assert.equal(World.getItems().filter(item => !before.has(item) && !item.isPendingRemoval()
+      && item.getOwner() === player.getUsername()).length, 0);
+    assert.ok(!diary.mock.calls.some(c => c.arguments[0] === "pyramid-plunder:sarcophagus-opened"));
+    assert.equal(sender.getVarbit(v.sarcophagusPush), 0);
+    assert.equal(sender.getVarbit(v.busy), 0);
+    assert.deepEqual(xp(), [20]);
+  });
+}

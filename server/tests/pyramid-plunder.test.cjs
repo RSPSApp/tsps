@@ -342,6 +342,26 @@ test("only opening the closed Guardian panel earns 20 XP, with 21 Thieving", () 
   assert.equal(p.xp.THIEVING, 20);
 });
 
+test("a displaced sarcophagus push cannot open the lid or overwrite a replacement animation", () => {
+  const p = player();
+  C.startRun(p);
+  let animation = 0;
+  p.getAnimationGeneration = () => animation;
+  const event = { player: p, ...objectAt(1, ids().sarcophagus) };
+  T.Containers.openSarcophagus(event, () => 0.5);
+  flush(1);
+  assert.equal(p.varbits.get(ids().varbit.sarcophagusPush), 1);
+  animation++;
+  flush(8);
+  assert.equal(p.anims.length, 1);
+  assert.equal(p.xp.STRENGTH, 0);
+  assert.equal(p.varbits.get(ids().varbit.sarcophagusPush), 0);
+  T.Containers.openSarcophagus(event, () => 0.5);
+  flush(7);
+  assert.equal(p.xp.STRENGTH, 20);
+  assert.equal(artefactCount(p), 1);
+});
+
 // --- Entry, rooms and the timer
 
 test("21 Thieving and Icthlarin's Little Helper started are needed to play", () => {
@@ -1086,16 +1106,17 @@ test("captured sarcophagus: a push every tick, the lid with area sound 1218 and 
   // Two failed pushes (each also rolls the sceptre), then the lid moves; 0.5 afterwards: no mummy, no sceptre.
   const random = () => (++rolls <= 4 ? 0.999 : 0.5);
   T.Containers.openSarcophagus({ player: p, ...objectAt(1, ids().sarcophagus) }, random);
-  const ticks = watch(p, 10);
-  assert.ok(has(ticks[0], ids().varbit.busy, 1));
-  assert.deepEqual(ticks[1].anims, [seq("ntk_tomb_push_loop")]);
-  assert.ok(has(ticks[1], ids().varbit.sarcophagusPush, 1));
-  assert.deepEqual([ticks[2].anims, ticks[3].anims], [[seq("ntk_tomb_push_loop")], [seq("ntk_tomb_push_loop")]]);
-  assert.deepEqual(ticks[4].anims, [seq("ntk_tomb_open")]);
-  assert.deepEqual(ticks[4].area, [1218]);
-  assert.ok(has(ticks[4], ids().varbit.sarcophagus, 2));
+  const ticks = watch(p, 9);
+  assert.ok(!has(ticks[0], ids().varbit.busy, 1));
+  assert.deepEqual(ticks[0].anims, [seq("ntk_tomb_push_loop")]);
+  assert.ok(has(ticks[0], ids().varbit.sarcophagusPush, 1));
+  assert.deepEqual([ticks[1].anims, ticks[2].anims], [[seq("ntk_tomb_push_loop")], [seq("ntk_tomb_push_loop")]]);
+  assert.deepEqual(ticks[3].anims, [seq("ntk_tomb_open")]);
+  assert.ok(has(ticks[3], ids().varbit.busy, 1));
+  assert.deepEqual(ticks[3].area, [1218]);
+  assert.ok(has(ticks[3], ids().varbit.sarcophagus, 2));
   assert.equal(artefactCount(p), 1);
-  assert.ok(has(ticks[9], ids().varbit.sarcophagus, 1) && has(ticks[9], ids().varbit.sarcophagusPush, 0));
+  assert.ok(has(ticks[8], ids().varbit.sarcophagus, 1) && has(ticks[8], ids().varbit.sarcophagusPush, 0));
   assert.deepEqual(p.messages, [], "no message");
   C.endRun(p);
 });

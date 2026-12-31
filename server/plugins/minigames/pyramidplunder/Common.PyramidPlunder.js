@@ -320,7 +320,7 @@ function spam(player, text) {
 const busyWrites = new WeakMap();
 const searches = new Map();
 
-/** A panel pull or trap disarm can only continue on the original tile, in the same action. */
+/** A panel pull, trap disarm or sarcophagus push can only continue on the original tile, in the same action. */
 function beginSearch(player) {
   const queue = player.getMovementQueue();
   const sender = player.getPacketSender();
@@ -333,15 +333,17 @@ function beginSearch(player) {
   const forced = player.getForceMovementGeneration?.();
   const serial = player.getTeleportSerial?.();
   const opened = sender.getInterruptibleInterfaceOpens?.();
+  let held = false;
   let writes = sender.getBusyWrites?.();
   let animation = player.getAnimationGeneration?.();
   const search = {
     hold() {
+      held = true;
       busy(player, true);
       writes = sender.getBusyWrites?.();
     },
-    pull() {
-      player.performAnimation(new (getCore().Animation)(ids().anim.pick));
+    pull(sequence = ids().anim.pick) {
+      player.performAnimation(new (getCore().Animation)(sequence));
       animation = player.getAnimationGeneration?.();
     },
     current() {
@@ -359,7 +361,7 @@ function beginSearch(player) {
     finish() {
       if (searches.get(player) !== search) return;
       searches.delete(player);
-      busy(player, false);
+      if (held) busy(player, false);
     },
   };
   searches.set(player, search);

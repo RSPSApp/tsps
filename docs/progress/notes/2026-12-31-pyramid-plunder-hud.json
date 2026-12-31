@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Pyramid Plunder",
-  "note": "2026-12-31: Pyramid Plunder awards 20 Thieving XP for opening the Guardian panel, resolves the speartrap at +4 with XP at +6, updates the room timer every tick after the initial delay, and restores the armed trap on exit. Panel searches and speartrap crossings release only their own state. Normal worlds 343 and 515, revision 243. See server/tests/pyramid-plunder.test.cjs and pyramid-plunder-disabled.test.cjs. No task status changes.",
+  "note": "2026-12-31: Pyramid Plunder awards 20 Thieving XP for opening the Guardian panel, resolves the speartrap at +4 with XP at +6, updates the room timer every tick after the initial delay, and restores the armed trap on exit. Sarcophagus pushes begin one tick after Open. Panel searches and speartrap crossings release only their own state. Normal worlds 343 and 515, revision 243. See server/tests/pyramid-plunder.test.cjs and pyramid-plunder-disabled.test.cjs. No task status changes.",
   "implementedIn": [
     "server/tests/pyramid-plunder-disabled.test.cjs"
   ],
@@ -75,6 +75,43 @@
         "notes": "The server keeps its forced walk. Interruption, failure timing and shutdown are inferred.",
         "uncovered": [
           "Failed disarms, forced movement replacement, death, logout, teleport and shutdown were not captured."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 343",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Open t3485, pushes t3486-3493, lid and 20 Strength XP t3494, busy off and diary t3499."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=3467&to=3505"
+          },
+          {
+            "id": "rsprox.com:d251ec96c8b642439e72bbc663bae3c8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Sarcophagus Open t1937, pushes t1938-1940, lid and area sound t1941, diary t1946."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/d251ec96c8b642439e72bbc663bae3c8/?from=1871&to=1951"
+          }
+        ],
+        "notes": "Room 1 only. Rolls and loot probabilities are unchanged.",
+        "uncovered": [
+          "Urns, chest traps, summoned enemies, sceptre drops and Simon exchanges need normal-world evidence."
         ],
         "removeUncovered": [
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."

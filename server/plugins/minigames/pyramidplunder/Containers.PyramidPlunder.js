@@ -25,8 +25,8 @@
  * click: an urn search plays urn_search (busy on) at 1, the result at 2 (urn_search_success and
  * "You successfully loot the urn!", or urn_search_bit), then a loot's synth 1217 at 4 and the
  * artefact and the urn's varbit at 5 (busy off), or a bite's damage, synth 797 and line at 4.
- * The Grand Gold Chest opens a tick after the click. The sarcophagus: busy at 1, the first push
- * at 2 (ntk_sarcophagus_push on), a push every tick until the lid moves (ntk_tomb_open, area
+ * The Grand Gold Chest opens a tick after the click. The sarcophagus: the first push
+ * at 1 (ntk_sarcophagus_push on), a push every tick until the lid moves (ntk_tomb_open, area
  * sound 1218, state 2), and the artefact five ticks later (state 1, push off), with no message.
  *
  * Wiki: https://oldschool.runescape.wiki/w/Urn_(Pyramid_Plunder),
@@ -42,8 +42,8 @@ const SARCOPHAGUS = { CLOSED: 0, OPEN: 1, OPENING: 2 };
 /** Ticks between sarcophagus pushes, and the most a single Open keeps pushing. */
 const PUSH_TICKS = 1;
 const MAX_PUSHES = 20;
-/** The captured sarcophagus: busy a tick after the click, the first push a tick later, the loot five ticks after the lid. */
-const LID = { busyAt: 1, firstPushAt: 2, lootAfter: 5 };
+/** Normal worlds 343 and 515: push on the next tick, busy only while the lid opens. */
+const LID = { firstPushAt: 1, lootAfter: 5 };
 /** Ticks a snake check or a chest search takes. */
 const SEARCH_TICKS = 3;
 /** The captured urn search, in ticks after the click. */
@@ -256,12 +256,11 @@ function openSarcophagus(event, random = Math.random) {
     player.sendMessage(Common.MESSAGES.sarcophagusWeak);
     return true;
   }
-  run.pushing = true;
-  const at = player.getLocation();
-  const tile = { x: at.getX(), y: at.getY() };
+  const search = Common.beginSearch(player);
+  if (!search) return true;
+  run.pushing = search;
   const lid = { x: event.location.x, y: event.location.y, z: event.location.z };
-  Common.later(LID.busyAt, () => Common.sessionOf(player) === run && Common.busy(player, true));
-  Common.later(LID.firstPushAt, () => push(player, run, tile, lid, 0, random));
+  Common.later(LID.firstPushAt, () => push(player, run, search, lid, 0, random));
   return true;
 }
 
@@ -274,10 +273,10 @@ function searchOpenSarcophagus(event) {
 
 /** Stops pushing: walked off, gave up or the run ended. */
 function stopPushing(player, run) {
+  run.pushing.finish();
   run.pushing = false;
   if (Common.sessionOf(player) !== run) return;
   Common.send(player, Common.ids().varbit.sarcophagusPush, 0);
-  Common.busy(player, false);
 }
 
 /**
@@ -285,10 +284,9 @@ function stopPushing(player, run) {
  * only pushes (and sets ntk_sarcophagus_push); each later tick rolls, and a hit opens the lid
  * instead of pushing again.
  */
-function push(player, run, tile, lid, attempt, random) {
-  if (Common.sessionOf(player) !== run || !run.pushing) return;
-  const at = player.getLocation();
-  if (at.getX() !== tile.x || at.getY() !== tile.y) {
+function push(player, run, search, lid, attempt, random) {
+  if (Common.sessionOf(player) !== run || run.pushing !== search) return;
+  if (!search.current()) {
     stopPushing(player, run);
     return;
   }
@@ -308,30 +306,38 @@ function push(player, run, tile, lid, attempt, random) {
     stopPushing(player, run);
     return;
   }
-  animate(player, Common.ids().anim.push);
+  search.pull(Common.ids().anim.push);
   if (attempt === 0) {
     Common.send(player, Common.ids().varbit.sarcophagusPush, 1);
-    Common.busy(player, false);
   }
-  Common.later(PUSH_TICKS, () => push(player, run, tile, lid, attempt + 1, random));
+  Common.later(PUSH_TICKS, () => push(player, run, search, lid, attempt + 1, random));
 }
 
 /** The lid moves (state 2, Strength XP); the artefact comes five ticks later with the open lid (state 1). */
 function lidOff(player, run, lid, random) {
   const v = Common.ids().varbit;
-  run.pushing = false;
-  if (!Common.claim(run, "sarcophagus")) return;
+  run.pushing.finish();
+  // Claim once at the XP tick. A cancelled lid cannot be pushed again for more XP.
+  const opening = Common.beginSearch(player);
+  if (!opening || !Common.claim(run, "sarcophagus")) {
+    opening?.finish();
+    stopPushing(player, run);
+    return;
+  }
+  run.pushing = opening;
   const room = run.room;
   Common.send(player, v.sarcophagus, SARCOPHAGUS.OPENING);
-  animate(player, Common.ids().anim.lidOff);
+  opening.pull(Common.ids().anim.lidOff);
   Common.areaSound(player, Common.ids().sound.lidArea, lid);
-  Common.busy(player, true);
+  opening.hold();
   Common.addXp(player, "STRENGTH", Common.roomData(room).sarcophagusXp);
   Common.later(LID.lootAfter, () => {
-    if (!inRoom(player, run, room)) return;
+    if (!inRoom(player, run, room) || run.pushing !== opening) return;
+    const at = player.getLocation();
+    const complete = opening.current() && Common.roomAt(at.getX(), at.getY(), at.getZ()) === room;
+    stopPushing(player, run);
+    if (!complete) return;
     Common.send(player, v.sarcophagus, SARCOPHAGUS.OPEN);
-    Common.send(player, v.sarcophagusPush, 0);
-    Common.busy(player, false);
     const artefact = Common.rollSarcophagusArtefact(room, random);
     if (Common.roll(room / MUMMY_CHANCE_DIVISOR, random)) {
       Common.spam(player, Common.MESSAGES.mummy);

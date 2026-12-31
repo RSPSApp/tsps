@@ -86,6 +86,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const createList = require("../garden/List.GardenOfTranquillity");
   const createPatches = require("../garden/Patches.GardenOfTranquillity");
   const createStatues = require("../garden/Statues.GardenOfTranquillity");
+  const { gone } = require("../../world/ScopedTalks");
   const createWell = require("../garden/Well.GardenOfTranquillity");
   const createCures = require("../garden/Cures.GardenOfTranquillity");
   const createFaladorScene = require("../garden/Falador.GardenOfTranquillity");
@@ -394,7 +395,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // Wiki annotations that should not surface in game.
   const SILENT_ACTION_IDS = new Set(["SOKMDa", "ASuVin"]);
   const SHOOT_CUT_STEP = "VrMQkw";
-  const SHOOT_CUT_MESSAGE = "GsLa9l";
   const SHOOT_CUT_SEQ = 2570; // garden_cut_shoot
   const SHOOT_CUT_SOUND = 2440; // farming_prune
   const SHOOT_CUT_TICKS = 4;
@@ -413,6 +413,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const RETAKE_LINE = "Well, if you think it will do any good ... here goes then-";
   const WISE_OLD_MAN_VARIANT = "talking-to-the-wise-old-man";
   const RING_STORY_LINE = "Charos rose to power under the rule of Lord Drakan";
+  // Heads on the recorded gardener routes. Use a line prefix so leaving and
+  // re-entering a menu cannot advance an expression counter.
+  const QUESTION = 554, HAPPY = 567, PLEASED = 569, SURPRISED = 574;
+  const NEUTRAL = 588, THOUGHTFUL = 590, SAD = 612, TEARFUL = 613, ANGRY = 614, FURIOUS = 617;
   const CALM = 589, NEAR_TEARS = 598, DEFAULT_EXPRESSION = 591, DISTRESSED = 596;
   const ASK_VERDICT = 555, EVIL = 592, CONGRATULATIONS = 568;
 
@@ -525,6 +529,100 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     .filter(([seed, varbit]) => seedsLost(player, seed, varbit)).map(([seed]) => seed);
   const roomForOrchidSeeds = (player) => player.getInventory().getFreeSlots() >= orchidSeedsLacking(player).length;
 
+  // Missing entries are the initial state. Never coerce a malformed saved value
+  // into permission to consume an item or award a quest object.
+  function gardenStep(player, id, max) {
+    const values = stateOf(player).v;
+    const saved = Object.hasOwn(values, id) ? values[id] : 0;
+    const value = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
+    return Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
+  }
+
+  const BUSY_VARBIT = 12393;
+  const attempts = new WeakMap();
+  const holds = new Map();
+  let shutdown = 0;
+
+  function cancelAttempt({ player }) {
+    holds.get(player)?.();
+    attempts.delete(player);
+  }
+
+  function closeAttempt({ player, packet }) {
+    if (packet.type === "interface_close") cancelAttempt({ player });
+  }
+
+  function stopAttempts() {
+    shutdown++;
+    for (const release of holds.values()) release();
+  }
+
+  // Keep the exact non-stackable object used, even when another of the same
+  // kind is put back in the slot before the result.
+  function beginAttempt(player, slot, id, delay, removed = () => false, onLoss) {
+    cancelAttempt({ player });
+    const item = player.getInventory().getItems()[slot];
+    const current = stage(player);
+    if (!item || item.getId() !== id || item.getAmount() !== 1
+      || ![STAGE_BUILDING, STAGE_FETCH_ROALD, STAGE_COMPLETE].includes(current)) return;
+    const tile = player.getLocation().clone(), sender = player.getPacketSender();
+    const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
+    const modals = player.getInterfaceOpens(), opens = sender.getInterruptibleInterfaceOpens();
+    let busy = sender.getBusyWrites();
+    const map = sender.getMinimapStateWrites();
+    const movement = player.getMovementQueue(), epoch = shutdown;
+    const forced = player.getForceMovementGeneration?.();
+    if (movement.isMovementBlocked() || sender.getVarbit(BUSY_VARBIT)) return;
+    let blocks = movement.getBlockMovementGeneration();
+    const valid = () => attempts.get(player) === valid && epoch === shutdown
+      && !player.isLeavingWorld?.() && player.getForceMovementGeneration?.() === forced
+      && !gone(player) && !player.isLoggingOut() && !api.core.World.getRemovePlayerQueue().includes(player) && stage(player) === current
+      && tile.equals(player.getLocation()) && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
+      && player.getInterfaceOpens() === modals && sender.getInterruptibleInterfaceOpens() === opens
+      && !sender.hasInputPrompt() && sender.getBusyWrites() === busy && sender.getMinimapStateWrites() === map
+      && player.getMovementQueue().getBlockMovementGeneration() === blocks
+      && (removed() || (player.getInventory().getItems()[slot] === item && item.getId() === id && item.getAmount() === 1));
+    attempts.set(player, valid);
+    if (!valid()) {
+      attempts.delete(player);
+      return;
+    }
+    movement.setBlockMovement(true);
+    blocks = movement.getBlockMovementGeneration();
+    let claimed = false;
+    function release(completed = false) {
+      if (holds.get(player) !== release) return;
+      holds.delete(player);
+      if (movement.getBlockMovementGeneration() === blocks) {
+        movement.setBlockMovement(false);
+        blocks = movement.getBlockMovementGeneration();
+      }
+      if (claimed && sender.getBusyWrites() === busy) {
+        sender.sendVarbit(BUSY_VARBIT, 0);
+        busy = sender.getBusyWrites();
+      }
+      if (!completed && attempts.get(player) === valid) {
+        attempts.delete(player);
+        onLoss?.();
+      }
+    }
+    holds.set(player, release);
+    // A lost hold cannot become valid again when the interrupt ends.
+    for (let tick = 1; tick <= delay; tick++) {
+      TaskManager.submit(new CountdownTask(player, tick, () => {
+        if (holds.get(player) !== release) return;
+        if (!valid()) return release();
+        if (tick === 1) {
+          sender.sendVarbit(BUSY_VARBIT, 1);
+          busy = sender.getBusyWrites();
+          claimed = true;
+        }
+        if (tick === delay) release(true);
+      }));
+    }
+    return valid;
+  }
+
   function stage(player) {
     return quest.getStage(player);
   }
@@ -611,7 +709,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function hasWhiteTreeShoot(player) {
-    for (const itemId of WHITE_TREE_SHOOT_ITEMS) if (held(player, itemId)) return true;
+    for (const itemId of WHITE_TREE_SHOOT_ITEMS) if (Bank.owns(player, itemId)) return true;
     return false;
   }
 
@@ -1187,11 +1285,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "HszfnZ": return ctx.kind === "althric-talk";
       case "fmSO5r": return ctx.kind === "althric-pick" && carriesRing(player);
       case "Ks4RFG": return ctx.kind === "althric-pick" && !carriesRing(player);
-      case "mALSSB": return ctx.kind === "althric-well" && ctx.use === "ring" && vget(player, VARBIT_ALTHRIC) < 1;
-      case "N0eqXG": return ctx.kind === "althric-well" && ctx.use === "ring" && vget(player, VARBIT_ALTHRIC) >= 1 && vget(player, VARBIT_RING_IN_WELL) !== 1;
-      case "96Yxsb": return ctx.kind === "althric-well" && ctx.use === "rod" && (vget(player, VARBIT_ALTHRIC) < 1 || vget(player, VARBIT_RING_IN_WELL) !== 1);
+      case "mALSSB": return ctx.kind === "althric-well" && ctx.use === "ring" && ctx.althric < 1;
+      case "N0eqXG": return ctx.kind === "althric-well" && ctx.use === "ring" && ctx.althric >= 1 && ctx.inWell !== 1;
+      case "96Yxsb": return ctx.kind === "althric-well" && ctx.use === "rod" && (ctx.althric < 1 || ctx.inWell !== 1);
       case "L-9bWw": return ctx.kind === "althric-well" && ctx.use === "oily";
-      case "-T8hZe": return ctx.kind === "althric-well" && ctx.use === "rod" && vget(player, VARBIT_RING_IN_WELL) === 1;
+      case "-T8hZe": return ctx.kind === "althric-well" && ctx.use === "rod" && ctx.inWell === 1;
       case "82BstK": return ctx.kind === "althric-well" && ctx.cast === true;
       case "r7-V0a": return ctx.kind === "althric-well" && ctx.cast === false;
       case "HAhsGB": return ctx.kind === "althric-pick" && ctx.bush === "red";
@@ -1286,8 +1384,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         if (current === STAGE_SENT_TO_WOM) quest.setStage(player, STAGE_RING_WANTED);
         return;
       case "PZVJvu":
-        if (!hasWhiteTreeShoot(player)) give(player, WHITE_TREE_SHOOT, 1);
-        vset(player, VARBIT_DANTAERA, 2);
+        if (gardenStep(player, VARBIT_DANTAERA, 2) === 2 && !hasWhiteTreeShoot(player)
+          && !player.getInventory().isFull()) give(player, WHITE_TREE_SHOOT, 1);
         return;
       case "yb-ee9":
         if (current < STAGE_FETCH_ROALD) quest.setStage(player, STAGE_FETCH_ROALD);
@@ -1318,7 +1416,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       const own = Gardeners.menu(name)[0].options.find((entry) => entry.text === option);
       if (!own) return;
       // The advice returns to the menu, as the Farming talk does: here the quest's menu, with its own options.
-      const variant = option === Gardeners.ADVICE ? choice.pages.find((entry) => entry?.page === PAGE)?.variants?.[0] : null;
+      const variant = option === Gardeners.ADVICE ? gardenerTalkVariant(player, npcId) : null;
       if (variant && startTranscript(api, player, npcId, PAGE, variant, (raw) => {
         const menu = (variant === ELSTAN_LATER ? elstanLaterMenu(raw) : raw).find((step) => (step?.options ?? []).some((entry) => entry?.text === Gardeners.ADVICE));
         // The tip ends with a jump to the gardener page's first menu; here that menu is the quest's.
@@ -1338,10 +1436,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (npcId === BERNALD_NPC_ID && text.includes("i accept the deal")) {
       if (vget(player, VARBIT_BERNALD) === 0) vset(player, VARBIT_BERNALD, 1);
-      return;
-    }
-    if (npcId === ALAIN_NPC_ID && text.includes("nothing you can suggest")) {
-      if (vget(player, VARBIT_BERNALD) === 2) vset(player, VARBIT_BERNALD, 3);
       return;
     }
     if (npcId === ELSTAN_NPC_ID && text.includes("grow you some marigolds")) {
@@ -1366,10 +1460,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         vset(player, VARBIT_KRAGEN, 1);
         scheduleCropNotice(player);
       }
-      return;
-    }
-    if (npcId === DANTAERA_NPC_ID && text.includes("she will die anyway")) {
-      if (vget(player, VARBIT_DANTAERA) === 0) vset(player, VARBIT_DANTAERA, 1);
       return;
     }
     if (KING_ROALD_NPC_IDS.has(npcId) && text.includes("the queen asked me to bring you")) {
@@ -1429,8 +1519,50 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   /** Roald's last line of the Charm branch: its continue starts the finale (recording tick 7831). */
   const ROALD_LEAD_ON = "Now that's a different matter. Lead on, peasant";
 
+  const gardenHeads = new Map([
+    [LYRA_NPC_ID, [
+      ["That's a deal - I'll grow", NEUTRAL], ["Speak to me when they are fully grown", THOUGHTFUL],
+    ]],
+    [KRAGEN_NPC_ID, [
+      ["Do you have any snowdrop", QUESTION], ["No I don't, as it happens", ANGRY],
+      ["You seem to be a little", NEUTRAL], ["Oh, you think so", ANGRY],
+      ["I don't like to see", NEUTRAL], ["I must say, you don't", CALM],
+      ["So what ails you", NEUTRAL], ["All these people", SAD],
+      ["Well, is there anything", NEUTRAL], ["Oh, that's very kind", PLEASED],
+      ["So what can I do", NEUTRAL], ["I'd like just for once", THOUGHTFUL],
+      ["How about some potatoes", NEUTRAL], ["Nah, there's a whole", THOUGHTFUL],
+      ["Cabbages? Sounds good", CALM], ["Oh, in one of these", THOUGHTFUL],
+      ["That's a deal - I'll let", CONGRATULATIONS],
+    ]],
+    [DANTAERA_NPC_ID, [
+      ["Do so with my blessing", THOUGHTFUL], ["Here is the shoot", SAD],
+    ]],
+    [BROTHER_ALTHRIC_NPC_ID, [
+      ["Nonsense, you reek", FURIOUS], ["Are you messing about", ANGRY],
+      ["Er ... no", EVIL], ["Ah, I sense", DEFAULT_EXPRESSION],
+      ["I threw it down", NEUTRAL], ["That is good", DEFAULT_EXPRESSION],
+      ["I hope I haven't", NEUTRAL], ["Oh no, I definitely", EVIL],
+    ]],
+    [BERNALD_NPC_ID, [
+      ["I accept the deal", NEUTRAL], ["Oh thank you", CONGRATULATIONS],
+      ["My vines are cured", PLEASED], ["Yes, here you go", NEUTRAL],
+    ]],
+    [ALAIN_NPC_ID, [
+      ["I need to ask you about strong", NEUTRAL], ["Well, you have come", THOUGHTFUL],
+      ["Bernald up in Burthorpe", THOUGHTFUL], ["Ah, so is this", QUESTION],
+      ["The very one", NEUTRAL], ["I'm afraid that my researches", TEARFUL],
+      ["Er, I did have", EVIL], ["I see. Well, if it involves", THOUGHTFUL],
+      ["Are you sure there's nothing", NEUTRAL], ["Well...", NEUTRAL],
+      ["There is one thing", DEFAULT_EXPRESSION], ["Do you mean the rune", NEUTRAL],
+      ["You know of that?!?", SURPRISED], ["Thank you Alain", HAPPY],
+    ]],
+  ]);
+
   function handleDialogueLine(event) {
     event.text = fillPlaceholders(event.player, event.text);
+    if (event.npcId === LYRA_NPC_ID) event.text = event.text.replace(" \u2013 ", " - ");
+    const head = gardenHeads.get(event.npcId)?.find(([prefix]) => event.text.startsWith(prefix));
+    if (head) event.expression = head[1];
     // The Wiki writes some of her lines as "Ellamaria:"; live's name label is always "Queen Ellamaria" (e.g. tick 6880).
     if (event.step?.speaker === "Ellamaria") event.speakerName = "Queen Ellamaria";
     // The Wiki writes the Queen's "One suggests you learn a little patience" outside its conditions; live says it only
@@ -1439,6 +1571,17 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (String(event.text).startsWith(PATIENCE_LINE) && unfinishedPatches(event.player).length === 0 && statuesPlaced(event.player)) {
       event.skip = true;
       return;
+    }
+    if (event.npcId === ALAIN_NPC_ID && event.text.startsWith("You know of that?!?")) {
+      event.before = () => {
+        if (!event.player.isLeavingWorld?.() && gardenStep(event.player, VARBIT_BERNALD, 5) === 2) vset(event.player, VARBIT_BERNALD, 3);
+      };
+    }
+    // The permission changes on Dantaera's blessing, after the player asks again.
+    if (event.npcId === DANTAERA_NPC_ID && event.text.startsWith("Do so with my blessing")) {
+      event.before = () => {
+        if (!event.player.isLeavingWorld?.() && gardenStep(event.player, VARBIT_DANTAERA, 2) === 0) vset(event.player, VARBIT_DANTAERA, 1);
+      };
     }
     // Brother Althric's varbit goes to 1 as his Charm answer shows (recording tick 2560).
     if (event.npcId === BROTHER_ALTHRIC_NPC_ID && String(event.text).startsWith(ALTHRIC_NONSENSE) && vget(event.player, VARBIT_ALTHRIC) < 1) {
@@ -1585,19 +1728,22 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     // farming_prune; 4 ticks later the game message, varbit 976 and the shoot.
     if (stepId === SHOOT_CUT_STEP) {
       event.handled = true;
-      event.wait = (resume) => {
-        player.performAnimation(new Animation(SHOOT_CUT_SEQ));
-        player.getPacketSender().sendSound(SHOOT_CUT_SOUND, 1, 0);
-        TaskManager.submit(new CountdownTask(player, SHOOT_CUT_TICKS, () => {
-          if (player.isRegistered?.() !== false) resume();
-        }));
-      };
-      return;
-    }
-    if (stepId === SHOOT_CUT_MESSAGE) {
-      event.handled = true;
-      player.sendMessage(String(event.text ?? event.step?.text ?? ""));
-      vset(player, VARBIT_DANTAERA, 2);
+      event.end = true;
+      const { slot, itemId, tool, result } = ctxOf(player);
+      const inventory = player.getInventory();
+      const eligible = () => gardenStep(player, VARBIT_DANTAERA, 2) === 1
+        && stage(player) === STAGE_BUILDING && !hasWhiteTreeShoot(player) && !inventory.isFull();
+      if (result !== "first" || !eligible() || inventory.getItems()[slot] !== tool) return;
+      const valid = beginAttempt(player, slot, itemId, SHOOT_CUT_TICKS);
+      if (!valid) return;
+      player.performAnimation(new Animation(SHOOT_CUT_SEQ));
+      player.getPacketSender().sendSound(SHOOT_CUT_SOUND, 1, 0);
+      TaskManager.submit(new CountdownTask(player, SHOOT_CUT_TICKS, () => {
+        if (!valid() || !eligible()) return;
+        give(player, WHITE_TREE_SHOOT, 1);
+        player.sendMessage("You cut a shoot from the White Tree.");
+        vset(player, VARBIT_DANTAERA, 2);
+      }));
       return;
     }
     switch (stepId) {
@@ -1642,10 +1788,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         event.handled = true;
         give(player, VINE_SEED, 4);
         vset(player, VARBIT_BERNALD, 5);
-        return;
-      case "qr_hUI": // after GsLa9l, which sets varbit 976
-        event.handled = true;
-        if (!hasWhiteTreeShoot(player)) give(player, WHITE_TREE_SHOOT, 1);
         return;
       case "UV3jly":
         event.handled = true; // Statues.place hands the trolley back
@@ -1706,6 +1848,19 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
 
+    if (option === "talk-to" && npcId === BERNALD_NPC_ID && stage(player) >= STAGE_BUILDING) {
+      if (player.isLeavingWorld?.()) {
+        event.handled = true;
+        return;
+      }
+      const variant = selectVariant(event);
+      if (variant) {
+        event.handled = true;
+        talks.play(player, npcId, variant, npc, { garden: true });
+      }
+      return;
+    }
+
     if (option === "talk-to" && WISE_OLD_MAN_NPC_IDS.has(npcId) && stage(player) < STAGE_BUILDING) {
       const variant = selectVariant(event);
       if (variant && talks.play(player, npcId, variant, npc, { diplomacy: true })) event.handled = true;
@@ -1747,6 +1902,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     event.handled = true;
     interaction.delete(player);
     refreshGrowth(player);
+    if (npcId !== ELSTAN_NPC_ID) {
+      talks.play(player, npcId, variant, npc, { garden: true });
+      return;
+    }
     startTranscript(api, player, npcId, PAGE, variant, variant === ELSTAN_LATER ? elstanLaterMenu : undefined, npc ?? null);
   }
 
@@ -1850,13 +2009,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function useItemOnVines(event) {
     const { player, itemId } = event;
-    const value = vget(player, VARBIT_BERNALD);
+    const value = gardenStep(player, VARBIT_BERNALD, 5);
     if (itemId === PLANT_CURE && value === 1) {
       event.handled = true;
       cures.treat(player, event.itemSlot ?? -1, false);
       return;
     }
-    if (itemId === STRONG_PLANT_CURE && value >= 3 && value < 5) {
+    if (itemId === STRONG_PLANT_CURE && value === 3) {
       event.handled = true;
       cures.treat(player, event.itemSlot ?? -1, true);
     }
@@ -1867,31 +2026,28 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (!SECATEURS_ITEMS.has(itemId)) return;
     if (stage(player) < STAGE_BUILDING) return;
     event.handled = true;
-    const value = vget(player, VARBIT_DANTAERA);
-    let result = "first";
-    if (value >= 2) result = hasWhiteTreeShoot(player) ? "have" : "again";
-    setCtx(player, { kind: "shoot", result });
-    startTranscript(api, player, DANTAERA_NPC_ID, PAGE, "talking-to-dantaera-getting-the-white-tree-shoot");
+    const value = gardenStep(player, VARBIT_DANTAERA, 2);
+    if (!value || stage(player) !== STAGE_BUILDING) return;
+    const slot = event.itemSlot, tool = player.getInventory().getItems()[slot];
+    if (tool?.getId() !== itemId) return;
+    const result = hasWhiteTreeShoot(player) ? "have" : value === 2 ? "again" : "first";
+    setCtx(player, { kind: "shoot", result, slot, tool, itemId });
+    talks.play(player, DANTAERA_NPC_ID, "talking-to-dantaera-getting-the-white-tree-shoot", null, { garden: true });
   }
 
   /** The ring down the well and fishing it back play as recorded (Well unit); the refusals stay the Wiki's lines. */
   function useItemOnWell(event) {
     const { player, itemId } = event;
-    const ringInWell = vget(player, VARBIT_RING_IN_WELL) === 1;
-    if (itemId === RING_OF_CHAROS || itemId === RING_OF_CHAROS_A) {
-      event.handled = true;
-      if (vget(player, VARBIT_ALTHRIC) >= 1 && !ringInWell) return well.throwRing(player, itemId);
-      setCtx(player, { kind: "althric-well", use: "ring" });
-    } else if (FISHING_RODS.has(itemId)) {
-      event.handled = true;
-      if (ringInWell && vget(player, VARBIT_ALTHRIC) >= 1) return well.fish(player);
-      setCtx(player, { kind: "althric-well", use: "rod" });
-    } else if (itemId === OILY_FISHING_ROD) {
-      event.handled = true;
-      setCtx(player, { kind: "althric-well", use: "oily" });
-    } else {
-      return;
-    }
+    const ring = itemId === RING_OF_CHAROS || itemId === RING_OF_CHAROS_A;
+    if (!ring && !FISHING_RODS.has(itemId) && itemId !== OILY_FISHING_ROD) return;
+    event.handled = true;
+    const inWell = gardenStep(player, VARBIT_RING_IN_WELL, 1);
+    const althric = gardenStep(player, VARBIT_ALTHRIC, 2);
+    if (inWell === undefined || althric === undefined) return;
+    const use = ring ? "ring" : itemId === OILY_FISHING_ROD ? "oily" : "rod";
+    if (althric >= 1 && use === "ring" && !inWell) return well.throwRing(player, itemId, event.itemSlot);
+    if (althric >= 1 && use === "rod" && inWell) return well.fish(player, event.itemSlot, itemId);
+    setCtx(player, { kind: "althric-well", use, inWell, althric });
     startTranscript(api, player, BROTHER_ALTHRIC_NPC_ID, PAGE, "talking-to-brother-althric-the-edgeville-well");
   }
 
@@ -2128,6 +2284,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     talks.stop(player);
     removeTrolley(player);
     statues.stop(player);
+    cancelAttempt({ player });
     well.stop(player);
     stopWhiteTreeFruitTask(player);
     patches.stop(player);
@@ -2138,6 +2295,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleDisconnect({ player }) {
+    well.stop(player);
+    cancelAttempt({ player });
     passed.delete(player);
     talks.stop(player);
     stopWhiteTreeFruitTask(player);
@@ -2292,13 +2451,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   });
   finale = createFinaleScene(api, {});
   cures = createCures(api, {
-    vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
+    beginAttempt, gardenStep, vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
     items: {
       PLANT_CURE, STRONG_PLANT_CURE, VIAL: ItemIdentifiers.VIAL, RUNE_ESSENCE, PURE_ESSENCE, HAMMER, PESTLE_AND_MORTAR,
       RUNE_SHARDS, RUNE_DUST,
     },
   });
-  well = createWell(api, { vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
+  well = createWell(api, { beginAttempt, gardenStep, VARBIT_ALTHRIC, vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
   statues = createStatues(api, {
     sites: { saradomin: STATUE_SARADOMIN, king: STATUE_KING, byCargo: (cargo) => STATUE_BY_VARBIT.get(cargo) },
     vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
@@ -2308,8 +2467,13 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     patches: GARDEN_PATCHES, stateOf, saveState, vget, vset, patchTimer, setPatchTimer, refreshPatchObjects, held,
     onGrowth: refreshGrowth,
   });
+  api.onCustomEvent("player:world-input", cancelAttempt);
+  api.onCustomEvent("player:interaction-cleared", cancelAttempt);
+  api.onCustomEvent("player:input", closeAttempt);
+  api.onServerShutdown(stopAttempts);
   api.onCustomEvent("player:world-input", patches.cancelRake);
-  api.onCustomEvent("player:world-input", (event) => well.cancel(event));
+  api.onCustomEvent("player:world-input", well.cancel);
+  api.onCustomEvent("player:interaction-cleared", well.cancel);
   api.onCustomEvent("player:interaction-cleared", patches.cancelRake);
 
   quest = registerQuest(api, {

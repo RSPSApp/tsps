@@ -8,6 +8,8 @@ const assert = require("node:assert/strict");
 const { before, beforeEach, after, test } = require("node:test");
 const { CRYSTAL_LINE, Round, Warmth, crystals, freeze, heard, hold, inside, setDice, wears, withCrystal } = require("./helpers/wintertodt-cold.cjs");
 
+const { PluginManager } = require("../dist/plugins/PluginManager");
+
 const NECKLACE_LINE = "Your phoenix necklace heals you, but is destroyed in the process.";
 const RING_LINE = "Your ring of life saves you and is destroyed in the process.";
 
@@ -138,4 +140,19 @@ test("an open window doesn't stop the crystal: it is closed, as the ring of life
   await s.ticks(60);
   assert.deepEqual([await freeze(s), crystals(s), heard(s, CRYSTAL_LINE)], [[], 0, 1]);
   assert.deepEqual([Round.inPrison(s.player), s.player.busy()], [false, false]);
+});
+
+test("in the Demonic Pacts League, where Lumbridge stays locked, the crystal takes an idle player to the league's home", async (t) => {
+  const s = await withCrystal(t);
+  const { player } = s, Leagues = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+  player.setProfile("league");
+  player.setAttribute("league:type", 6);
+  // Varlamore, open from the start, and Kourend with the Wintertodt.
+  player.setAttribute("league:areas", [...Leagues.league(6).defaults, [...Leagues.areas.values()].find((area) => /Kourend/.test(area.name)).id]);
+  require("../plugins/modes/leaguepacts/Common.LeaguePacts").forgetLeague(player);
+  const home = { player, tile: s.core.GameConstants.DEFAULT_LOCATION };
+  PluginManager.emitCustomEvent("league:respawn-tile", home);
+  assert.notEqual(home.tile, s.core.GameConstants.DEFAULT_LOCATION, "not Lumbridge");
+  assert.deepEqual([await freeze(s), crystals(s), heard(s, CRYSTAL_LINE)], [[], 0, 1]);
+  assert.equal(player.getLocation().equals(home.tile), true, String(player.getLocation()));
 });

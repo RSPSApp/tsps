@@ -77,7 +77,10 @@ function toRespawnPoint(player, cause) {
   const { TeleportHandler, GameConstants } = Common.core();
   const request = { player, location: null };
   Common.api().emitCustomEvent("respawn-point:location", request);
-  const destination = request.location ?? GameConstants.DEFAULT_LOCATION.clone();
+  // A league may land that respawn elsewhere (`league:respawn-tile`): Demonic Pacts never opens Lumbridge.
+  const landing = { player, tile: request.location ?? GameConstants.DEFAULT_LOCATION.clone() };
+  Common.api().emitCustomEvent("league:respawn-tile", landing);
+  const destination = landing.tile;
   if (!TeleportHandler.checkReqs(player, destination, Common.WILDERNESS_LIMIT)) return false;
   if (cause !== "teleport") return escapeTo(player, destination, cause);
   let escaped = false;

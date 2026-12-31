@@ -173,9 +173,12 @@ function emit(name, payload) {
   emitter?.emitCustomEvent?.(name, payload);
 }
 
-/** Lets a worn shield absorb the breath; returns `messages` with any lines it added. */
-function emitDragonfireBreath(attacker, player, messages) {
-  emit(DRAGONFIRE_BREATH_EVENT, { attacker, player, messages });
+/**
+ * Lets a worn shield absorb the breath, a dragon's or a wyvern's icy one; returns `messages` with any lines it added. `slot`
+ * is the player's spotanim slot for the shield's own graphic, for a breath whose impact is in slot 0.
+ */
+function emitDragonfireBreath(attacker, player, messages, slot = 0) {
+  emit(DRAGONFIRE_BREATH_EVENT, { attacker, player, messages, slot });
   return messages;
 }
 

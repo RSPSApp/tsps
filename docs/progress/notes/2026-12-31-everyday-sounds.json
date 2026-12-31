@@ -1,19 +1,18 @@
 {
   "item": "Client & interfaces/Audio & music",
-  "note": "2026-12-31, branch fix/everyday-sounds: lines that were silent, or missing, now come as recorded. A full inventory at a rock and full coin pouches have their sound, a STASH unit has one when filled and one when emptied, and Karamja's easy to hard diary tasks have their tier's. The full-inventory box names the metal (\"iron\", not \"iron ore\"). A Grand Exchange buy that the bank pays for says so. Verified by server/tests/everyday-action-sounds.test.cjs and grand-exchange-bank-coins.test.cjs in the full game loop. Task statuses unchanged.",
+  "note": "2026-12-31, branch fix/everyday-sounds: lines that were silent now have their recorded sound. A full inventory at a rock and full coin pouches have their sound, a STASH unit has one when filled and one when emptied, and Karamja's easy to hard diary tasks have their tier's. The full-inventory box names the metal (\"iron\", not \"iron ore\"). Verified by server/tests/everyday-action-sounds.test.cjs in the full game loop. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/Mining.plugin.js",
     "server/plugins/skills/thieving/Pickpocket.Thieving.js",
     "server/plugins/treasuretrails/trails/Stash.TreasureTrails.js",
     "server/plugins/achievements/diaries/Progress.AchievementDiaries.js",
-    "server/plugins/interface/GrandExchange.plugin.js",
     "server/tests/everyday-action-sounds.test.cjs"
   ],
   "parity": {
     "aspects": [
       {
         "id": "everyday-line-sounds",
-        "name": "Sounds and lines of a full inventory, full pouches, STASH units, Karamja's diary and bank-paid offers",
+        "name": "Sounds of a full inventory, full pouches, STASH units and Karamja's diary",
         "state": "rsprox-partial",
         "rsprox": [
           {
@@ -65,6 +64,30 @@
             "excerptRef": "https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=15044&to=15045#t15045"
           },
           {
+            "id": "rsprox.com:86c02ac8957541919d5ae5831030ae45",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The last easy Karamja task: 3602 delayed 212."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/86c02ac8957541919d5ae5831030ae45/?from=12259&to=12259#t12259"
+          },
+          {
+            "id": "rsprox.com:77c983cd23be420689c5e3ae1b978bdd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 341",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An elite Karamja task: silent."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/77c983cd23be420689c5e3ae1b978bdd/?from=273&to=273#t273"
+          },
+          {
             "id": "rsprox.com:3800017d92d34e6ea60c906c2e69962d",
             "visibility": "public",
             "revision": 241,
@@ -87,18 +110,6 @@
               "A hard Karamja task: 3603 delayed 255."
             ],
             "excerptRef": "https://rsprox.com/recordings/0a424708159e4db09f8971965a4b668a/?from=1739&to=1740#t1740"
-          },
-          {
-            "id": "1636",
-            "visibility": "public",
-            "revision": 226,
-            "captureDate": "2024-10-20",
-            "worldActivity": "normal world 367",
-            "qualifiesForTargetMode": true,
-            "covered": [
-              "Grand Exchange buys paid from the bank: both lines (ticks 120 and 4519)."
-            ],
-            "excerptRef": "https://rsprox.net/download/1636"
           },
           {
             "id": "1858",

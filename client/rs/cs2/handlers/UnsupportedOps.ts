@@ -68,8 +68,6 @@ const SIGNATURES: Signature[] = [
     [6861, "obj_revealtime", [], ["int"]],
     [6863, "obj_owner", [], ["objowner"]],
     [6900, "p_name", [], ["string"]],
-    [6902, "p_routelength", [], ["int"]],
-    [6903, "p_route", ["int"], ["coord"]],
     [6904, "uid", [], ["player_uid"]],
     [6905, "self_player_uid", [], ["player_uid"]],
     [6951, "tile_find", ["coord"], ["boolean"]],

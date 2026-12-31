@@ -399,7 +399,41 @@ function elapsedTicks(run) {
 
 // World 343: overlay at 3461, count 1 at 3463, then one per tick. The run still expires at 500.
 function sendTimer(player, run) {
-  send(player, ids().varbit.timer, Math.max(0, Math.min(DATA.timerTicks, elapsedTicks(run) - 1)));
+  const count = Math.max(0, Math.min(DATA.timerTicks, elapsedTicks(run) - 1));
+  if (run.timerCount === count || (run.overlay && !ownsHud(player, run))) return;
+  run.timerCount = count;
+  send(player, ids().varbit.timer, count);
+}
+
+function ownsHud(player, run) {
+  const sender = player.getPacketSender();
+  return !sender.getSubInterfaceAt || sender.getSubInterfaceAt(OVERLAY_HUD_UID) === run.overlay;
+}
+
+/** Only the live overlay needs per-tick updates. The area still owns the five-minute deadline. */
+function watchHud(player, run) {
+  const { Task, TaskManager } = getCore();
+  class PlunderTimer extends Task {
+    execute() {
+      if (sessionOf(player) !== run || !ownsHud(player, run) || player.isLeavingWorld?.()
+          || player.isRegistered?.() === false || elapsedTicks(run) >= DATA.timerTicks) {
+        this.stop();
+        return;
+      }
+      sendTimer(player, run);
+    }
+  }
+  run.timer = new PlunderTimer(1, run, false);
+  TaskManager.submit(run.timer);
+}
+
+function onServerShutdown() {
+  for (const player of searches.keys()) cancelSearch(player);
+  for (const player of sessions.keys()) {
+    const at = player.getLocation();
+    const inside = roomAt(at.getX(), at.getY(), at.getZ()) !== 0;
+    endRun(player, { silent: true, keepPosition: !inside });
+  }
 }
 
 // --- Exits
@@ -448,6 +482,7 @@ function startRun(player, random = Math.random) {
   const sender = player.getPacketSender();
   if (sender.mountSubInterface) run.overlay = sender.mountSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
   else sender.sendSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
+  watchHud(player, run);
   player.moveTo(location(roomData(1).entry));
   return run;
 }
@@ -473,6 +508,7 @@ function enterRoom(player, run, room) {
 function endRun(player, { silent = false, keepPosition = false, timedOut = false } = {}) {
   cancelSearch(player);
   const run = sessions.get(player);
+  run?.timer?.stop();
   for (const npc of run?.hostiles ?? []) {
     if (!silent && npc.isRegistered?.() !== false && npc.getHitpoints?.() > 0) {
       spam(player, npc.getId?.() === ids().npc.scarabs ? MESSAGES.scarabsLeave : MESSAGES.mummyVanishes);
@@ -489,7 +525,7 @@ function endRun(player, { silent = false, keepPosition = false, timedOut = false
   send(player, ids().varbit.level, roomData(1).level);
   for (const id of ids().varbit.outerPanels) send(player, id, 0);
   const sender = player.getPacketSender();
-  if (run && (!sender.getSubInterfaceAt || sender.getSubInterfaceAt(OVERLAY_HUD_UID) === run.overlay)) {
+  if (run && ownsHud(player, run)) {
     sender.closeSubInterface(OVERLAY_HUD_UID);
   }
   if (timedOut) player.setAttribute(TIMED_OUT_ATTRIBUTE, true);
@@ -598,8 +634,7 @@ function claim(run, key) {
 
 module.exports = {
   beginSearch,
-  cancelSearch,
-  searches,
+  onServerShutdown,
   armTrap,
   sound,
   areaSound,

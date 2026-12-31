@@ -15,6 +15,8 @@
 const Common = require("./Common.PyramidPlunder");
 const Passages = require("./Passages.PyramidPlunder");
 
+/** The client extrapolates the bar; resend the elapsed time now and then to keep it exact. */
+const TIMER_RESYNC_TICKS = 50;
 const ROOMS_AREA = { minX: 1918, maxX: 1985, minY: 4416, maxY: 4482, z: 0 };
 
 function inRooms(player) {
@@ -34,7 +36,7 @@ function tick(player) {
     Common.endRun(player, { timedOut: true });
     return;
   }
-  if (elapsed > 1) Common.sendTimer(player, run);
+  if (elapsed % TIMER_RESYNC_TICKS === 0) Common.sendTimer(player, run);
   guardTrap(player, run);
 }
 
@@ -85,22 +87,15 @@ function onPlayerLogin(event) {
   if (player.getAttribute(Common.PLAYED_ATTRIBUTE) === true) Common.send(player, Common.ids().varbit.playedBefore, 1);
 }
 
-// The shutdown save bypasses logout. A called-off stop must also leave no delayed pull.
-function onServerShutdown() {
-  for (const player of Common.searches.keys()) Common.cancelSearch(player);
-  for (const player of Common.sessions.keys()) Common.endRun(player, { silent: true, keepPosition: !inRooms(player) });
-}
-
 module.exports = function registerSession(api) {
   Common.bind(api);
   api.persistAttribute(Common.PLAYED_ATTRIBUTE, false);
   api.persistAttribute(Common.TIMED_OUT_ATTRIBUTE, false);
   api.registerArea(createArea());
-  api.onServerShutdown(onServerShutdown);
   api.onPlayerLogout(onPlayerLogout);
   api.onPlayerDisconnect(onPlayerLogout);
   api.onPlayerDeath(onPlayerDeath);
   api.onPlayerLogin(onPlayerLogin);
 };
 
-module.exports._test = { onServerShutdown, ROOMS_AREA, tick, guardTrap, createArea, onPlayerLogout, onPlayerDeath, onPlayerLogin };
+module.exports._test = { TIMER_RESYNC_TICKS, ROOMS_AREA, tick, guardTrap, createArea, onPlayerLogout, onPlayerDeath, onPlayerLogin };

@@ -23,7 +23,7 @@ let questStarted = true;
 const petRolls = [];
 
 afterEach(() => {
-  T.Session.onServerShutdown?.();
+  C.onServerShutdown?.();
   clock.tasks.length = 0;
 });
 
@@ -207,6 +207,7 @@ test("normal world 343: the HUD counts from the second tick through Quick-leave"
   const run = C.startRun(p);
   for (let elapsed = 1; elapsed <= 43; elapsed++) {
     clock.cycle++;
+    run.timer?.execute();
     T.Session.tick(p);
     assert.equal(p.varbits.get(v.timer), elapsed - 1);
   }
@@ -250,7 +251,7 @@ test("a displaced panel pull cannot move the player or clear another busy write"
   assert.equal(p.varbits.get(ids().varbit.busy), 0);
   T.Entrance.searchPanel(panel);
   flush(1);
-  T.Session.onServerShutdown();
+  C.onServerShutdown();
   flush(3);
   assert.deepEqual(p.at, C.DATA.outside);
   T.Entrance.searchPanel(panel);
@@ -286,7 +287,7 @@ test("interrupted disarms give no XP, damage or walk, including after a called-o
     p => { p.at.z++; },
     p => { T.Session.onPlayerLogout({ player: p }); },
     p => { T.Session.onPlayerDeath({ player: p }); },
-    p => { T.Session.onServerShutdown(); },
+    p => { C.onServerShutdown(); },
   ]) {
     const p = player();
     const { trap } = C.roomData(1);
@@ -360,6 +361,22 @@ test("a displaced sarcophagus push cannot open the lid or overwrite a replacemen
   flush(7);
   assert.equal(p.xp.STRENGTH, 20);
   assert.equal(artefactCount(p), 1);
+});
+
+test("a replacement HUD stops both the tick counter and area resync", () => {
+  const p = player();
+  const sender = p.getPacketSender();
+  let mount;
+  sender.mountSubInterface = () => (mount = {});
+  sender.getSubInterfaceAt = () => mount;
+  p.getPacketSender = () => sender;
+  const run = C.startRun(p);
+  mount = {};
+  clock.cycle += 50;
+  run.timer?.execute();
+  T.Session.tick(p);
+  assert.equal(p.varbits.get(ids().varbit.timer), 0);
+  C.endRun(p);
 });
 
 // --- Entry, rooms and the timer

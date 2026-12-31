@@ -130,6 +130,7 @@ function onDialogueAction(request) {
 
 module.exports = function registerEntrance(api) {
   Common.bind(api);
+  api.onServerShutdown(Common.onServerShutdown);
   api.onObjectInteraction("An anonymous looking door", { Search: searchPanel, Enter: searchPanel });
   api.onNpcInteraction("Guardian mummy", { "Talk-to": talk, "Start-minigame": startMinigame });
   api.onNpcDialogueVariant(onDialogueVariant);

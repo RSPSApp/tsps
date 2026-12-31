@@ -1174,6 +1174,20 @@ module.exports = function registerGrimTalesQuest(api) {
   const GRAMOPHONE_OFF_MESSAGE = "You turn the gramophone off. You can't seem to get that tune out of your head..."; // t1197
   /** The area track silenced under the gramophone, restored when it is turned off. */
   const gramophoneSavedTracks = new WeakMap();
+  /** Music-tab state (mode + playlist) at wind-up. The gramophone's own silence also leaves
+   *  the session at -1, so a change from this baseline with the session still silenced is
+   *  the tab deliberately stopping playback (an empty playlist), not the gramophone's doing. */
+  const GRAMOPHONE_MUSIC_MODE_VARP = 18; // musicplay: 0 Area, 1 Shuffle, 2 Single (Music.plugin)
+  const GRAMOPHONE_MUSIC_PLAYLIST_SHIFT = 14; // playlist field of the music settings varp (Music.plugin)
+  const gramophoneMusicBaselines = new WeakMap();
+
+  function gramophoneMusicState(player) {
+    const settings = player.getAudioSettings?.();
+    return {
+      mode: settings?.[GRAMOPHONE_MUSIC_MODE_VARP] ?? 0,
+      playlist: api.core.Music.setting(settings, GRAMOPHONE_MUSIC_PLAYLIST_SHIFT, 4),
+    };
+  }
   /** Mid-sequence (wind-up, kick or turn-off): a rapid second click answers nothing. */
   const gramophoneBusy = new WeakSet();
 
@@ -1184,7 +1198,10 @@ module.exports = function registerGrimTalesQuest(api) {
   /** Song 147 under the gramophone's jingle, as recorded at t1153/t1184/t1197. Saving the
    *  area track is the start-up's alone: at the kick the session is already silenced. */
   function silenceForGramophone(player, saveTrack) {
-    if (saveTrack) gramophoneSavedTracks.set(player, player.getSession().getCurrentMusicTrack());
+    if (saveTrack) {
+      gramophoneSavedTracks.set(player, player.getSession().getCurrentMusicTrack());
+      gramophoneMusicBaselines.set(player, gramophoneMusicState(player));
+    }
     else {
       // A track picked in the Music tab after wind-up fills the silenced session slot again;
       // it is the player's choice, so resume that instead of the wind-up's area track.
@@ -1196,10 +1213,17 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   /** The track to resume after the gramophone: a post-wind-up Music-tab choice already
-   *  playing (session track >= 0) wins over the area track saved at wind-up. */
+   *  playing (session track >= 0) wins over the area track saved at wind-up; a mode or
+   *  playlist change since wind-up with the session silenced is the tab deliberately
+   *  stopping playback (empty playlist), so nothing resumes (-1). */
   function gramophoneResumeTrack(player) {
     const current = player.getSession()?.getCurrentMusicTrack?.();
     if (Number.isInteger(current) && current >= 0) return current;
+    const baseline = gramophoneMusicBaselines.get(player);
+    if (baseline) {
+      const now = gramophoneMusicState(player);
+      if (now.mode !== baseline.mode || now.playlist !== baseline.playlist) return -1;
+    }
     return gramophoneSavedTracks.get(player);
   }
 
@@ -1208,10 +1232,12 @@ module.exports = function registerGrimTalesQuest(api) {
     const current = player.getSession().getCurrentMusicTrack();
     if (Number.isInteger(current) && current >= 0) {
       gramophoneSavedTracks.delete(player);
+      gramophoneMusicBaselines.delete(player);
       return;
     }
     const track = gramophoneResumeTrack(player);
     gramophoneSavedTracks.delete(player);
+    gramophoneMusicBaselines.delete(player);
     if (!Number.isInteger(track) || track < 0) return;
     player.getSession().setCurrentMusicTrack(track);
     player.getPacketSender().sendSong(track, SONG_NO_FADES);
@@ -1225,6 +1251,7 @@ module.exports = function registerGrimTalesQuest(api) {
     gramophoneBusy.delete(player);
     const track = gramophoneResumeTrack(player);
     gramophoneSavedTracks.delete(player);
+    gramophoneMusicBaselines.delete(player);
     if (Number.isInteger(track) && track >= 0) player.getSession()?.setCurrentMusicTrack?.(track);
     if (wasBusy || Number.isInteger(track) || gramophoneState(player) !== 0) {
       player.getPacketSender().sendVarbit(GRAMOPHONE_VARBIT, 0);

@@ -8,6 +8,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const MusicPlugin = require("../plugins/world/Music.plugin");
 
 const GRAMOPHONE = 24882;
 const GRAMOPHONE_VARBIT = 3700;
@@ -148,6 +149,28 @@ test("a Music-tab track picked during the full tune is resumed on turn-off, not 
   assert.equal(f.player.getSession().getCurrentMusicTrack(), chosen, "the player's own choice stays selected");
   assert.equal(f.songs.at(-1).args[0], chosen, `resume sends the chosen track ${JSON.stringify(f.songs.slice(songMark))}`);
   assert.ok(!f.songs.slice(songMark).some((s) => s.args[0] === f.areaSong), "the saved area track is not sent back over the choice");
+});
+
+test("an empty playlist picked during the tune stays silent on turn-off", async (t) => {
+  const f = actor(t);
+  await clickGramophone(f);
+  h.ticks(f, 6);
+  await clickGramophone(f); // the kick
+  h.ticks(f, 8);
+  assert.equal(gramophoneState(f), 2);
+
+  // The Music tab's playlist dropdown (Music.plugin choosePlaylist, playlist 2, empty):
+  // switches to Shuffle and deliberately stops playback.
+  MusicPlugin._test.choosePlaylist({ player: f.player, slot: 2 * 2 + 1, opId: 1 });
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "the empty playlist stopped playback");
+  assert.equal(f.player.getAudioSettings()[18], 1, "Shuffle, as the dropdown sets it");
+  const songMark = f.songs.length;
+
+  await clickGramophone(f); // turn-off
+  h.ticks(f, 6);
+  assert.equal(gramophoneState(f), 0);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "the deliberate silence survives turn-off");
+  assert.ok(f.songs.slice(songMark).every((s) => s.args[0] === 147), JSON.stringify(f.songs.slice(songMark)));
 });
 
 test("dying in the kick's settling morph resets to the static morph and the next wind-up works", async (t) => {

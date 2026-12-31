@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { addEvent, changeEventText, deleteEvent } from "./ReplayApi";
 import type { ReplayEvent, ReplayInfo } from "./ReplayFile";
 import { highlightKey, highlightName } from "./ReplayHighlights";
@@ -106,6 +106,7 @@ export function NewEvent({ player, close }: { player: ReplayPlayer; close: () =>
     const [saving, setSaving] = useState(false);
     const before = useRef({ playing: player.playing, live: player.atLive });
     const picks = player.picks ?? [];
+    const { form, handle } = useDraggable();
 
     useEffect(() => {
         const { playing, live } = before.current;
@@ -135,8 +136,9 @@ export function NewEvent({ player, close }: { player: ReplayPlayer; close: () =>
     };
     return <>
         {player.showsInterface ? null : <Pointer player={player} />}
-        <form className="replay-new-event" onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
-            <b>New event here</b>
+        <form ref={form} className="replay-new-event" onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+            <header title="Drag to move" {...handle}><b>New event here</b>
+                <svg viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1h2v2H1zM5 1h2v2H5zM1 6h2v2H1zM5 6h2v2H5zM1 11h2v2H1zM5 11h2v2H5z" /></svg></header>
             <p>{timeOf(info, moment.at)} · world tick {info.worldTick + moment.at}{moment.player ? ` · ${moment.player}` : ""}</p>
             <input autoFocus aria-label="What happens here" placeholder="What happens here?" maxLength={MAX_TEXT} value={text} onChange={({ target }) => setText(target.value)} />
             {picks.length ? <>
@@ -156,6 +158,51 @@ export function NewEvent({ player, close }: { player: ReplayPlayer; close: () =>
             </div>
         </form>
     </>;
+}
+
+/** Lets a window be dragged by its handle, and keeps it on the screen. It starts where the style puts it. */
+function useDraggable() {
+    const form = useRef<HTMLFormElement>(null);
+    /** Where in the window it is held. */
+    const grip = useRef<{ x: number; y: number } | undefined>(undefined);
+    const place = (left: number, top: number) => {
+        const { current } = form;
+        if (!current) return;
+        const { width, height } = current.getBoundingClientRect();
+        const clamp = (value: number, size: number, screen: number) => `${Math.max(0, Math.min(value, screen - size))}px`;
+        Object.assign(current.style, { left: clamp(left, width, window.innerWidth), top: clamp(top, height, window.innerHeight), bottom: "auto" });
+    };
+    useEffect(() => {
+        const resized = () => {
+            const { current } = form;
+            if (!current?.style.top) return;
+            const { left, top } = current.getBoundingClientRect();
+            place(left, top);
+        };
+        window.addEventListener("resize", resized);
+        // Highlights make it taller.
+        const grown = new ResizeObserver(resized);
+        grown.observe(form.current!);
+        return () => {
+            window.removeEventListener("resize", resized);
+            grown.disconnect();
+        };
+    }, []);
+    const handle = {
+        onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+            if (event.button !== 0 || !form.current) return;
+            // The text field keeps the focus.
+            event.preventDefault();
+            const { left, top } = form.current.getBoundingClientRect();
+            grip.current = { x: event.clientX - left, y: event.clientY - top };
+            event.currentTarget.setPointerCapture(event.pointerId);
+        },
+        onPointerMove: ({ clientX, clientY }: ReactPointerEvent) => {
+            if (grip.current) place(clientX - grip.current.x, clientY - grip.current.y);
+        },
+        onLostPointerCapture: () => { grip.current = undefined; },
+    };
+    return { form, handle };
 }
 
 /** The outlines in the interface. While an event is placed also around what is under the mouse, and a click highlights that. */

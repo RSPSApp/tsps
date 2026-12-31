@@ -78,7 +78,7 @@ from the Events list, which also copies, renames and deletes them. Each has a nu
 event 3 in general-graardor". The agent reads the text, the world tick, who was followed and where they stood, and what was highlighted, not the picture; it is not told of
 a new event, it looks when asked. Events are kept in the replay file, so they come along with a shared one; there they can be read, not changed.
 
-An event can **highlight** things. While the form of a new event is open, click an NPC, player, object or tile in the world to give it a blue
+An event can **highlight** things. The form can be dragged by its title when it is in the way. While the form of a new event is open, click an NPC, player, object or tile in the world to give it a blue
 outline, and click it again to undo that; when things overlap, the game's right-click menu has a line for each (with an interface on the
 screen, so while following a player). The agent does the same with `highlight`. Whoever jumps to the event sees the outlines and its text, until about three seconds after the replay plays on.
 

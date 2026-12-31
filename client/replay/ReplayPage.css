@@ -168,6 +168,9 @@
     position: fixed; left: 12px; bottom: 72px; z-index: 3900; box-sizing: border-box; width: 372px; max-width: calc(100vw - 24px); padding: 14px;
     border: 1px solid var(--replay-line); border-radius: 8px; color: var(--replay-text); background: var(--replay-panel); box-shadow: 0 4px 24px #0009;
 }
+.replay-new-event header { display: flex; align-items: center; justify-content: space-between; cursor: grab; user-select: none; touch-action: none; }
+.replay-new-event header:active { cursor: grabbing; }
+.replay-new-event header svg { width: 8px; height: 14px; fill: var(--replay-muted); }
 .replay-new-event p { margin: 4px 0 10px; font-size: 12px; color: var(--replay-muted); }
 .replay-new-event p b { color: var(--replay-text); }
 .replay-new-event input + p { margin-top: 10px; }

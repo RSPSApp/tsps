@@ -278,7 +278,7 @@ The colour rows of Activities work as the chat colours do: the picker on the str
 
 - The cache's row listener applies the tile colours when the varp arrives. For 262 it only redraws the row, so the server also runs script 6684, which gives the highlight its style again.
 - **Clear your highlighted tiles** (117) runs script 4764 and **Clear your highlighted NPCs** (267) script 6686. They empty the highlight slot of the player's own marks, tags by kind included. The client keeps the marks, and no script of the cache runs these two.
-- **Not done**, in the client: it never starts the cache's scripts for a new hovered tile (5197), a step of the player (5203) or a new destination (5209), so the hovered and destination tiles don't show and the current tile's highlight stays where the player logged in. The compost overlay needs `entityoverlay_create_loc`, which the client doesn't have. The four colours are saved for when they are drawn.
+- **Not done**, in the client: it never starts the cache's scripts for a new hovered tile (5197), a step of the player (5203) or a new destination (5209), so the hovered and destination tiles don't show, and the current tile's highlight doesn't follow the player: it marks where they stood at login and each time a tile highlight setting was changed, until it is switched off. The compost overlay needs `entityoverlay_create_loc`, which the client doesn't have. The four colours are saved for when they are drawn.
 - Ours: when 6684, 4764 and 6686 are sent. No recording on rsprox.net or rsprox.com has these rows clicked.
 - Tests: `server/tests/settings-highlight-colours.test.cjs` (the rows, clicked) and `client/tests/highlight-colour-settings.test.ts` (the cache's scripts).
 

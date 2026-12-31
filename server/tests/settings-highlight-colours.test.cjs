@@ -83,7 +83,7 @@ test("each colour row opens the picker on its default, keeps the colour chosen a
   scripts.length = 0;
   await clickRow(262);
   await pick(it, 0x102030);
-  assert.equal(scripts.filter(([ran]) => ran === 6684).length, 1, "the tagged NPCs' highlight is styled again: no script of the cache watches its colour");
+  assert.equal(scripts.filter(([ran]) => ran === 6684).length, 1, "the tagged NPCs' highlight is styled again: no listener of the cache applies its colour");
   await clickRow(113);
   await pick(it, -1);
   assert.equal(sender.getVarp(3108), 0, "Default goes back to the cache's colour");

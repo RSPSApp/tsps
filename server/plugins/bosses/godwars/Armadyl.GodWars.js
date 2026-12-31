@@ -11,9 +11,11 @@
  * 6981, never seen in rsprox-801 because his fights there are always targeted; max hit 25 from
  * the Wiki infobox). His wind attacks "can knock the player back a tile unless they are standing
  * in the corners" (Wiki, Kree'arra/Strategies): rsprox-801 shows the knock as a one-tile teleport
- * with the stunned animation (848) and spotanim (80) on the attack tick, east from the south row
- * where south is the door wall — ours pushes away from him along the larger axis and falls back
- * to the other when that tile is blocked, so a corner (both blocked) is not knocked.
+ * with the stunned animation (848) and spotanim (80) on the attack tick — 66 of his 313 wind
+ * attacks in that capture, independent of the damage dealt (47 of the 66 are followed only by
+ * 0 hitsplats) — so each wind attack rolls about 1 in 5 per victim as it starts. Ours pushes
+ * away from him along the larger axis and falls back to the other when that tile is blocked,
+ * so a corner (both blocked) is not knocked.
  */
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
@@ -36,16 +38,17 @@ function targetedByAnyone(npc, target) {
   return Combat.chamberPlayers(npc).some((player) => player.getCombat?.()?.getTarget?.() === npc);
 }
 
+/** A pick stands only while its targeting condition still holds (see Combat.GodWars stillValid). */
+function clawStillValid(attack, npc, target) {
+  return attack.style === "MELEE" ? !targetedByAnyone(npc, target) : targetedByAnyone(npc, target);
+}
+
 /**
- * A landed wind hit knocks its player a tile away from Kree'arra, with the captured stunned
- * animation and spotanim; nothing when both tiles away are blocked (a corner). No knock on a
- * hit that dealt no damage (rsprox-801: the attacks that knock are the ones that deal damage).
+ * Knocks its player a tile away from Kree'arra, with the captured stunned animation and
+ * spotanim; nothing when both tiles away are blocked (a corner).
  */
-function knockback(attack, hit) {
-  if (!attack?.room) return;
-  const npc = hit.getAttacker?.();
-  const player = hit.getTarget?.();
-  if (!npc?.isNpc?.() || !player?.isPlayer?.() || !(Number(hit.getTotalDamage?.() ?? 0) > 0)) return;
+function knockback(npc, player) {
+  if (!player?.isPlayer?.()) return;
   const { Location, RegionManager } = Common.core;
   const at = npc.getLocation(), size = npc.getSize?.() ?? 1;
   const to = player.getLocation();
@@ -86,7 +89,22 @@ function chooseKreeArra(npc, target) {
 function attachArmadyl(api) {
   const faction = Common.factionByKey("armadyl");
   const [skree, geerin, kilisa] = faction.bodyguards;
-  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({ choose: chooseKreeArra, reach: REACH, reachFor: (attack) => (attack.style === "MELEE" ? 1 : REACH), onHit: knockback }), { singleton: false });
+  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({
+    choose: chooseKreeArra,
+    reach: REACH,
+    reachFor: (attack) => (attack.style === "MELEE" ? 1 : REACH),
+    stillValid: clawStillValid,
+    // On the attack tick, as captured: about 1 in 5 wind attacks (66 of 313 in rsprox-801)
+    // knocks each victim a tile, whatever damage the attack goes on to deal.
+    onAttack: (npc, attack, target) => {
+      if (!attack.room) return;
+      const players = Combat.chamberPlayers(npc);
+      const victims = players.includes(target) ? players : [target, ...players];
+      for (const victim of victims) {
+        if (Common.core.Misc.randomInclusive(0, 4) === 0) knockback(npc, victim);
+      }
+    },
+  }), { singleton: false });
   api.registerNpcCombatMethodProvider(skree, Combat.single(SKREE, REACH), { singleton: false });
   api.registerNpcCombatMethodProvider(geerin, Combat.single(GEERIN, REACH), { singleton: false });
   api.registerNpcCombatMethodProvider(kilisa, Combat.single(KILISA, 1), { singleton: false });

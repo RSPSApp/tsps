@@ -125,6 +125,8 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
       Sound: class {},
       Sounds: { sendSound: () => {} },
       Misc: { randomInclusive: () => 0 },
+      // Kree'arra's knockback roll succeeds on 0 here: block every tile away so it never moves.
+      RegionManager: { canMoveIsBlocked: () => true },
       Projectile: {
         centreOf: Projectile.centreOf,
         ticksToLand: Projectile.ticksToLand,
@@ -257,6 +259,8 @@ test("an untargeted Kree'arra flies in and claws; targeted, she throws wind (Wik
       Sound: class {},
       Sounds: { sendSound: () => {} },
       Misc: { randomInclusive: () => 0 },
+      // The wind knockback roll succeeds on 0: block every tile away so it never moves anyone here.
+      RegionManager: { canMoveIsBlocked: () => true },
       Projectile: {
         centreOf: Projectile.centreOf, ticksToLand: Projectile.ticksToLand,
         createProjectile: () => chain,
@@ -277,7 +281,7 @@ test("an untargeted Kree'arra flies in and claws; targeted, she throws wind (Wik
       };
       const target = {
         getLocation: () => new Location(2839, 5296, 2), getSize: () => 1, getHitpoints: () => 99,
-        performGraphic: () => {}, isPlayer: () => true,
+        performGraphic: () => {}, performAnimation: () => {}, moveTo: () => {}, isPlayer: () => true,
         getCombat: () => ({ getTarget: () => (targeting ? npc : null) }),
       };
       return { npc, target };
@@ -300,17 +304,37 @@ test("an untargeted Kree'arra flies in and claws; targeted, she throws wind (Wik
     method.start(npc, target);
     assert.equal(anims.at(-1), 6980);
     assert.equal(method.attack.room, true);
+    // The pick is re-evaluated while it is pending: she does not claw a player who started
+    // targeting her after the pick (a walk click on the pick tick clears-then-restores that).
+    let targeting = false;
+    const live = rig(false);
+    live.target.getCombat = () => ({ getTarget: () => (targeting ? live.npc : null) });
+    live.npc.getCombat = () => ({ getTarget: () => live.target });
+    method = new Method();
+    assert.equal(method.attackDistance(live.npc), 1, "claw picked while untargeted");
+    targeting = true;
+    assert.equal(method.attackDistance(live.npc), 8, "re-picked as wind once targeted");
+    method.start(live.npc, live.target);
+    assert.equal(anims.at(-1), 6980, "wind, not the locked-in claw");
+    // And the reverse at start itself: wind picked while targeted, untargeted by the swing.
+    targeting = true;
+    method = new Method();
+    assert.equal(method.attackDistance(live.npc), 8);
+    targeting = false;
+    method.start(live.npc, live.target);
+    assert.equal(anims.at(-1), 6981, "claw, not the locked-in wind");
   } finally {
     Common.init({ core: previous });
   }
 });
 
-test("K'ril's melee is walked into, not swung from 8 tiles (Wiki); the flames reach from range", () => {
+test("K'ril's magic only reaches players in melee range (Wiki strategies): both attacks reach 1", () => {
   const { Projectile } = require("../dist/game/model/Projectile");
   const { Location } = require("../dist/game/model/Location");
   const previous = Common.core;
   const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
   const anims = [];
+  let rolls = [];
   Common.init({
     core: {
       ...previous,
@@ -322,7 +346,7 @@ test("K'ril's melee is walked into, not swung from 8 tiles (Wiki); the flames re
       Graphic: class {},
       Sound: class {},
       Sounds: { sendSound: () => {} },
-      Misc: { randomInclusive: () => 1 },
+      Misc: { randomInclusive: () => rolls.shift() ?? 0 },
       PrayerHandler: { isActivated: () => false, PROTECT_FROM_MELEE: "melee" },
       Projectile: {
         centreOf: Projectile.centreOf, ticksToLand: Projectile.ticksToLand,
@@ -350,17 +374,19 @@ test("K'ril's melee is walked into, not swung from 8 tiles (Wiki); the flames re
       npc.getCombat = () => ({ getTarget: () => target });
       return { npc, target };
     };
-    // Beside his footprint the melee branch is picked (6948) and the reach is 1, so he walks in.
-    let { npc, target } = rig(-1);
+    // From any distance his reach is 1, flames included: he walks into melee range first.
+    let { npc, target } = rig(-6);
     let method = new Method();
     assert.equal(method.attackDistance(npc), 1);
+    // Beside him the rolls are the usual 2/3 melee (6948), 1/3 flames (6950).
+    ({ npc, target } = rig(-1));
+    rolls = [1];
+    method = new Method();
     method.start(npc, target);
     assert.equal(anims.at(-1), 6948);
     assert.equal(method.attack.style, "MELEE");
-    // Five tiles off only the flames (6950) are picked, from the full reach.
-    ({ npc, target } = rig(-6));
+    rolls = [0];
     method = new Method();
-    assert.equal(method.attackDistance(npc), 8);
     method.start(npc, target);
     assert.equal(anims.at(-1), 6950);
     assert.equal(method.attack.style, "MAGIC");
@@ -369,10 +395,12 @@ test("K'ril's melee is walked into, not swung from 8 tiles (Wiki); the flames re
   }
 });
 
-test("Kree'arra's wind knockback pushes a tile away, east off the door wall, and not in a corner (rsprox-801)", () => {
+test("Kree'arra's wind knockback rolls ~1 in 5 on the attack tick, east off the door wall, not in a corner (rsprox-801)", () => {
   const { Location } = require("../dist/game/model/Location");
   const previous = Common.core;
   const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
+  let rolls = [];
+  let allBlocked = false;
   Common.init({
     core: {
       ...previous,
@@ -384,9 +412,9 @@ test("Kree'arra's wind knockback pushes a tile away, east off the door wall, and
       Graphic: class {},
       Sound: class {},
       Sounds: { sendSound: () => {} },
-      Misc: { randomInclusive: () => 0 },
-      // South is the door wall from the Armadyl room's southern row.
-      RegionManager: { canMoveIsBlocked: (tile, direction) => direction === 6 },
+      Misc: { randomInclusive: () => rolls.shift() ?? 0 },
+      // South is the door wall from the Armadyl room's southern row, unless allBlocked (a corner).
+      RegionManager: { canMoveIsBlocked: (tile, direction) => allBlocked || direction === 6 },
       Projectile: { centreOf: () => ({ getDistance: () => 1 }), ticksToLand: () => 1, createProjectile: () => chain },
     },
   });
@@ -395,7 +423,8 @@ test("Kree'arra's wind knockback pushes a tile away, east off the door wall, and
   try {
     require("../plugins/bosses/godwars/Armadyl.GodWars").attachArmadyl(api);
     const Method = providers.get(Common.factionByKey("armadyl").general);
-    const rig = (damage) => {
+    // Rolls: the wind pick (0 = tornado), then the knockback roll (0 of 0-4 knocks).
+    const rig = (knockRoll) => {
       const npc = {
         isNpc: () => true,
         getLocation: () => new Location(2832, 5302, 2), getSize: () => 5,
@@ -413,26 +442,22 @@ test("Kree'arra's wind knockback pushes a tile away, east off the door wall, and
         moveTo: (loc) => moves.push([loc.getX(), loc.getY()]),
       };
       npc.getCombat = () => ({ getTarget: () => target });
+      rolls = [0, knockRoll];
       const method = new Method();
       method.start(npc, target);
-      return { method, npc, target, moves, anims, damage };
+      return { method, npc, target, moves, anims };
     };
-    const hit = ({ npc, target, damage }) => ({
-      getAttacker: () => npc, getTarget: () => target, getTotalDamage: () => damage,
-    });
-    // The captured geometry: pushed east, with the stunned animation.
-    let r = rig(20);
-    r.method.handleAfterHitEffects(hit(r));
+    // The captured geometry, on the attack tick itself (no hit has landed yet): pushed east
+    // off the door wall, with the stunned animation.
+    let r = rig(0);
     assert.deepEqual(r.moves, [[2840, 5296]]);
     assert.deepEqual(r.anims, [848]);
-    // A hit that dealt no damage does not knock (rsprox-801).
-    r = rig(0);
-    r.method.handleAfterHitEffects(hit(r));
+    // The other four rolls do not knock, whatever damage the attack goes on to deal.
+    r = rig(4);
     assert.deepEqual(r.moves, []);
     // Both tiles away blocked (a corner): no knock.
-    Common.init({ core: { ...Common.core, RegionManager: { canMoveIsBlocked: () => true } } });
-    r = rig(20);
-    r.method.handleAfterHitEffects(hit(r));
+    allBlocked = true;
+    r = rig(0);
     assert.deepEqual(r.moves, []);
   } finally {
     Common.init({ core: previous });

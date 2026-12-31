@@ -282,17 +282,17 @@ const ROCKS = [
   // Wiki Rubium rocks: stackable splinters, two a success from 72; at least two before the rock goes,
   // then a 1/6 chance on each. 35.4 s respawn. The chart is an estimate from the Wiki's splinter rates.
   { objectName: "Rubium rocks", level: 48, xp: 30, oreId: ItemIdentifiers.RUBIUM_SPLINTERS, chance: [107, 230], gems: true, respawnTicks: 59, yield: { min: 2, chance: 1 / 6 }, doubleFromLevel: 72, oreMessage: "You manage to mine some rubium splinters." },
-  // Wiki Sunstone rocks: 50 Mining, 5.4 s respawn. A success starts momentum for 5 ticks. A later
-  // success inside that window pays 28 Mining XP and has a 20% chance of one more sunstone. The
-  // success chart stays the Wiki's momentum rate (75% at 53, 100% at 80); that curve is marked
-  // unconfirmed. No gem pre-roll on the Wiki page.
-  { objectName: "Sunstone rocks", level: 50, xp: 23, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [69, 301], respawnTicks: 9 },
-  // Wiki Sunstone monolith: 50 Mining, 15 XP, never depletes, no momentum, and Mining enhancers
+  // Wiki Sunstone rocks: 5.4 s respawn. A success starts momentum for 5 ticks. A later success
+  // inside that window pays 28 Mining XP and has a 20% chance of one more sunstone. The success
+  // chart stays the Wiki's momentum rate (75% at 53, 100% at 80); that curve is marked unconfirmed.
+  // No gem pre-roll on the Wiki page.
+  { objectName: "Sunstone rocks", level: 53, xp: 23, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [69, 301], respawnTicks: 9 },
+  // Wiki Sunstone monolith: 53 Mining, 15 XP, never depletes, no momentum, and Mining enhancers
   // apply. Its success chart is unpublished ("Needs skilling success chart"); [20, 70] is an
   // estimate fitted to the only recorded data point (one success in four rolls at level 86 in
   // recording 1002257), rolled at the pickaxe's interval and with its recorded swing line.
   // Clue geodes and the rock golem use the Wiki's 741,600 base.
-  { objectName: "Sunstone monolith", objectIds: [ObjectIdentifiers.SUNSTONE_MONOLITH], level: 50, xp: 15, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [20, 70], respawnTicks: 0, infinite: true, momentum: false, enhancers: true, swingMessage: "You swing your pick at the monolith." },
+  { objectName: "Sunstone monolith", objectIds: [ObjectIdentifiers.SUNSTONE_MONOLITH], level: 53, xp: 15, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [20, 70], respawnTicks: 0, infinite: true, momentum: false, enhancers: true, swingMessage: "You swing your pick at the monolith." },
   // Wiki Infernal shale rocks: one of ten XP values per shale, 9-tick respawn, no mining enhancers.
   // "Between iron and coal" to mine: the chart is an estimate.
   {

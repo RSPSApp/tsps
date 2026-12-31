@@ -16,6 +16,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const runtime = require("../plugins/quests/QuestRuntime");
+const { EquipmentRequirements } = require("../dist/game/model/equipment/EquipmentRequirements");
 
 let core;
 let next = 17500;
@@ -103,6 +104,18 @@ test("Between a Rock...: the offer is refused only by its prerequisite quests, n
   assert.equal(blockedHook.end, true, "without Fishing Contest the offer is refused");
   accept(blocked.player);
   assert.equal(stageOf("between_a_rock", blocked.player), 0);
+
+  // Wearing the golden helmet: the Wiki's boost exception, so current 30 Defence wears
+  // it below a real 30, current 29 does not, and a real 30 wears it as before.
+  const helmet = core.ItemDefinition.forId(core.ItemIdentifiers.GOLD_HELMET);
+  const wearCase = (max, current) => {
+    const f = actor(t);
+    setLevels(f.player, core.Skill.DEFENCE, max, current);
+    return EquipmentRequirements.getUnmet(f.player, helmet);
+  };
+  assert.equal(wearCase(29, 30), null, "boosted to 30 Defence wears the golden helmet");
+  assert.deepEqual(wearCase(29, 29), { label: "Defence", level: 30 }, "at 29 Defence the helmet is refused");
+  assert.equal(wearCase(30, 30), null, "a real 30 Defence wears the golden helmet");
 });
 
 test("The Giant Dwarf: the boatman does not refuse a player below the wiki skills", (t) => {

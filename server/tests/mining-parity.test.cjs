@@ -868,10 +868,10 @@ test("each rock rolls the Wiki skilling success chart", () => {
   }
 });
 
-test("sunstone monolith: 50 Mining, 15 XP, pickaxe-speed rolls with an estimated chart, never depletes, no momentum, enhancers apply", () => {
+test("sunstone monolith: 53 Mining, 15 XP, pickaxe-speed rolls with an estimated chart, never depletes, no momentum, enhancers apply", () => {
   const rock = Mining.ROCKS.find((entry) => entry.objectName === "Sunstone monolith");
   assert.deepEqual([rock.level, rock.xp, rock.oreId, rock.petBase, rock.chance, rock.infinite, rock.momentum, rock.enhancers],
-    [50, 15, core.ItemIdentifiers.SUNSTONE, 741600, [20, 70], true, false, true]);
+    [53, 15, core.ItemIdentifiers.SUNSTONE, 741600, [20, 70], true, false, true]);
   assert.equal(rock.fixedRollTicks, undefined, "the pickaxe sets the roll interval");
   assert.equal(rock.swingMessage, "You swing your pick at the monolith.");
   assert.deepEqual(rock.objectIds, [core.ObjectIdentifiers.SUNSTONE_MONOLITH]);
@@ -923,7 +923,7 @@ test("sunstone monolith: 50 Mining, 15 XP, pickaxe-speed rolls with an estimated
   assert.deepEqual([countBy(ItemIds.BRONZE_PICKAXE), countBy(ItemIds.RUNE_PICKAXE)], [2, 4]);
 
   const enhanced = harness({ emit: (key, request) => { if (key === "mining:extra-ore") request.bonuses.push({ message: "extra" }); } });
-  const miner = createPlayer({ level: 50 });
+  const miner = createPlayer({ level: 53 });
   withRandom(0, () => {
     const { restore } = mineRock(enhanced, miner, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
     try {
@@ -936,13 +936,13 @@ test("sunstone monolith: 50 Mining, 15 XP, pickaxe-speed rolls with an estimated
   });
 
   const low = harness();
-  const tooLow = createPlayer({ level: 49 });
+  const tooLow = createPlayer({ level: 52 });
   withRandom(0, () => {
     const { restore } = mineRock(low, tooLow, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
     try {
       low.tick(11);
       assert.deepEqual(tooLow.added, []);
-      assert.ok(tooLow.dialogues.some((chain) => String(chain.getDialogues().get(0)?.getText?.()).includes("Mining level of 50")));
+      assert.ok(tooLow.dialogues.some((chain) => String(chain.getDialogues().get(0)?.getText?.()).includes("Mining level of 53")));
     } finally {
       restore();
     }

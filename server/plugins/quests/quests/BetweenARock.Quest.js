@@ -632,8 +632,8 @@ module.exports = function registerBetweenARockQuest(api) {
   // Wiki: 50 Smithing, 40 Mining and 30 Defence are all boostable and not required to start,
   // so Dondakan does not refuse the offer over them. Each is gated at the step that needs it:
   // the gold vein's 40 Mining (Mining plugin), the golden helmet's current-level 50 Smithing
-  // (smithGoldHelmet) and the 30 Defence needed to wear that helmet. Only the prerequisite
-  // quests gate the start.
+  // (smithGoldHelmet) and the 30 Defence needed to wear that helmet, where boosts count for
+  // this helmet (helmetDefenceWaived). Only the prerequisite quests gate the start.
   const REQUIRED_QUESTS = [
     { key: "dwarf_cannon", name: "Dwarf Cannon" },
     { key: "fishing_contest", name: "Fishing Contest" },
@@ -1720,6 +1720,17 @@ module.exports = function registerBetweenARockQuest(api) {
   Schematics.attach(api, context);
   Mine.attach(api, context);
 
+  /**
+   * The golden helmet is the Wiki's named exception to the usual Defence wear rule:
+   * boosts count for it ("Gold helmet" page), so a current Defence at the requirement
+   * wears it even below a real 30. Only ever waives; mode waivers registered elsewhere stand.
+   */
+  function helmetDefenceWaived(query) {
+    if (query.definition?.getId() !== GOLD_HELMET_ITEM || query.skill !== Skill.DEFENCE) return;
+    const required = query.definition.getRequirements()?.[Skill.DEFENCE.getIndex()] ?? 30;
+    if (query.wearer.getSkillManager().getCurrentLevel?.(Skill.DEFENCE) >= required) query.waived = true;
+  }
+
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcInteraction("Dondakan the Dwarf", { "Talk-to": talkDondakan });
   api.onNpcDialogueCondition(answerCondition);
@@ -1728,6 +1739,7 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("smithing:anvil-smith", smithAtAnvil);
+  api.onCustomEvent("equipment:skill-requirement", helmetDefenceWaived);
   api.onCustomEvent("skill-level-up:hold", holdRewardLevelUps);
   api.onItemAction(handleItemAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

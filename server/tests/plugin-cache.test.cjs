@@ -263,3 +263,19 @@ test("resource aliases are deterministic, skip occupied IDs and need no cache fo
   }
   assert.match(errors.mock.calls[0].arguments[0], /bad: Invalid resource/);
 });
+
+test("ZIP import rejects legacy visuals before installation and preserves definition-only packages", () => {
+  const AdmZip = require("adm-zip");
+  const { readPluginZip } = require("../plugins/tools/worldadmin/PluginZip.WorldAdmin");
+  const zip = new AdmZip();
+  const cache = { items: { key: "key.json" } };
+  const manifest = { format: 1, id: "demo", name: "Demo", version: "1.0.0", description: "Demo", cache };
+  zip.addFile("Demo.plugin.js", Buffer.from("module.exports = {};"));
+  zip.addFile("cache/key.json", Buffer.from("{}"));
+  zip.addFile("plugin.json", Buffer.from(JSON.stringify(manifest)));
+  assert.equal(readPluginZip(zip.toBuffer()).assets.size, 1);
+  cache.sprites = { icon: "icon.png" };
+  zip.addFile("cache/icon.png", Buffer.from("png"));
+  zip.updateFile("plugin.json", Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => readPluginZip(zip.toBuffer()), /Rebuild from source/);
+});

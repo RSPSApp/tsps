@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { resolveAssetRows, selectAssetPacks, waitForAssets } from "../custom/PluginAssets";
+import { resolveAssetRows, prefetchAssetPacks, resetAssetPacks, waitForAssets } from "../custom/PluginAssets";
 
 async function run() {
     const bytes = Buffer.from("modelpngframe");
@@ -17,7 +17,7 @@ async function run() {
         requests++;
         return new Response(bytes);
     };
-    selectAssetPacks([hash, hash, "../escape"]);
+    prefetchAssetPacks([hash, hash, "../escape"]);
     const progress: number[] = [];
     await waitForAssets(value => progress.push(value));
     assert.equal(progress[0], 0);
@@ -29,20 +29,22 @@ async function run() {
     assert.deepEqual(images, [btoa("png")]);
     assert.deepEqual(result[0].rows, [{ id: 5000000, data: btoa("model") }]);
     assert.deepEqual(result[1].rows, [{ id: 60000, kind: "seq", frames: [btoa("frame")], framemaps: { 1: btoa("model") } }]);
-    selectAssetPacks([hash]);
+    resetAssetPacks();
+    prefetchAssetPacks([hash]);
     await waitForAssets(() => {});
     assert.equal(requests, 1, "another world reuses verified bytes");
     await assert.rejects(resolveAssetRows([{ hash, assets: [{ kind: "model", id: 5000000, range: [0, 999] }] }], () => {}), /range/);
     cached.clear();
     const good = globalThis.fetch;
     globalThis.fetch = async () => new Response("corrupt");
-    selectAssetPacks([hash]);
+    resetAssetPacks();
+    prefetchAssetPacks([hash]);
     await assert.rejects(waitForAssets(() => {})!, /hash mismatch/);
     globalThis.fetch = good;
     await waitForAssets(() => {});
     assert.equal(requests, 2, "login retries a failed prefetch");
     const pending = resolveAssetRows(rows, () => assert.fail("used old sprite"));
-    selectAssetPacks([]);
+    resetAssetPacks();
     await assert.rejects(pending, /abort/i);
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

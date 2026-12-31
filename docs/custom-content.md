@@ -149,6 +149,16 @@ first. If occupied, a bank item goes back into its tab and carried or worn items
 inventory slot. If the inventory is full, they stay saved until a later login. Group storage that needs
 a missing plugin stays closed until it returns.
 
+### Upgrading older visual plugins
+
+Before upgrading a world, check installed plugin manifests for `models`, `sprites`,
+`animations` or `graphics` inside `cache`. Move the original assets to the plugin's
+root `cache/` and declare them in the root manifest as above. Keep IDs and aliases
+unchanged. Build a new version with the unified Hub, publish its pack, then replace
+the old installation on the updated server before players log in. Restart the world
+and use the updated client. Older installers discard pack metadata. Definition-only
+ZIPs still work unchanged.
+
 Rebuild and reinstall the ZIP after changes. The Hub publishes a binary pack keyed
 by SHA-256. The Hub validates visuals at build time. Only definitions and pack metadata accompany the server code in the ZIP. The selected world's
 `/api/login-screen` advertises pack hashes. The browser downloads missing packs from

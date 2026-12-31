@@ -54,10 +54,13 @@ function getPack(hash: string): Pack {
     return pack;
 }
 
-export function selectAssetPacks(hashes?: unknown): void {
+export function resetAssetPacks(): void {
     selection.abort();
     selection = new AbortController();
     packs.clear();
+}
+
+export function prefetchAssetPacks(hashes: unknown): void {
     if (!Array.isArray(hashes)) return;
     for (const hash of hashes) {
         if (typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash)) {

@@ -504,7 +504,9 @@ function gathered({ player, itemId, amount }) {
 }
 
 function chopped({ player, logId, logAmount = 1 }) {
-  if (player) count(player, "produce", itemName(logId), logAmount);
+  // Production credit needs a positive amount of the output actually produced: a cut that made
+  // nothing (or only a non-log item) still reports its attempt, but credits no produce.
+  if (player && Number(logAmount) > 0) count(player, "produce", itemName(logId), logAmount);
 }
 
 /** A combination craft makes one rune of each essence it `bound`; a bind that failed made none. */
@@ -833,9 +835,13 @@ const EVENT_KINDS = new Map([
   ["random-event", (trigger, event) => trigger.events.includes(event.event)],
   ["totem", (trigger, event) => trigger.woods.includes(String(event.wood).toLowerCase())],
   ["dummy", () => true],
+  // A positive amount of the matching output: an empty cut credits nothing, and a woodcutting
+  // cut whose output is not logs does not credit a chop-logs task that names no items.
   ["gather-with", (trigger, event) => trigger.skill === event.gatherSkill
+    && Number(event.amount ?? event.logAmount ?? 1) > 0
     && trigger.tools.some((tool) => key(tool) === key(itemName(event.toolId)))
-    && (!trigger.items || trigger.items.some((each) => key(each) === key(itemName(event.itemId))))],
+    && (trigger.items ? trigger.items.some((each) => key(each) === key(itemName(event.itemId)))
+      : event.gatherSkill !== "woodcutting" || /logs$/i.test(itemName(event.itemId) ?? ""))],
   ["bird-nest", () => true],
   ["alch", (trigger, event) => Number(event.coins) >= Number(trigger.coins)],
   ["prayer-restore", (trigger, event) => Number(event.restored) >= Number(trigger.amount)],
@@ -1131,7 +1137,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("agility:obstacle", onEvent("shortcut"));
   // Gathered with a tool: the logs or ore and the axe or pickaxe the success events carry.
   const gatheredWith = onEvent("gather-with");
-  api.onCustomEvent("woodcutting:success", (event) => gatheredWith({ ...event, gatherSkill: "woodcutting", toolId: event.axeId, itemId: event.logId }));
+  api.onCustomEvent("woodcutting:success", (event) => gatheredWith({ ...event, gatherSkill: "woodcutting", toolId: event.axeId, itemId: event.itemId ?? event.logId }));
   api.onCustomEvent("mining:success", (event) => gatheredWith({ ...event, gatherSkill: "mining", toolId: event.pickaxeId }));
   api.onCustomEvent("farming:check-health", checkedHealth);
   api.onCustomEvent("collection-log:slot-filled", logged);

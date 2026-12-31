@@ -2,9 +2,8 @@
 
 /**
  * The trawler docked at Port Khazard (Wiki: Fishing Trawler): its deck is the waiting area.
- * The first player aboard starts a one-minute countdown, with "Trawler will leave in 20 seconds."
- * and "... 10 seconds." to everyone aboard (captured); when it runs out the trawler sails with
- * everyone on deck. Only one trawler is at sea per world: while it is out, players wait
+ * Murphy calls out every 16 ticks from the first tick after boarding. Six intervals later
+ * the trawler sails with eligible passengers. Only one trawler is at sea per world: while it is out, players wait
  * aboard and the countdown starts again when it is back. Sailing destroys any catch a player
  * left uncollected in the net, as the Wiki warns.
  */
@@ -13,24 +12,49 @@ const Shared = require("./Shared.FishingTrawler");
 const Sea = require("./Sea.FishingTrawler");
 const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
+const { gone } = require("../../world/ScopedTalks");
+
+const MAIN_MODAL = (161 << 16) | 16;
 const lobby = { area: null, departAt: null, task: null };
 
 function waiting() {
-  return lobby.area ? lobby.area.getPlayers().filter((player) => player.isRegistered?.() !== false) : [];
+  return lobby.area ? lobby.area.getPlayers().filter(isCurrentParticipant) : [];
 }
 
 function now() {
   return Shared.core().World.getProcessCycle();
 }
 
-function startCountdown() {
-  lobby.departAt = now() + Shared.DATA.timing.departTicks;
-  ensureTicking();
+/** Both rev 243 departures (82b648e3 t1809 and f918e129 t1909) count from the first call. */
+function announce(aboard, left) {
+  const { departTicks, callTicks } = Shared.DATA.timing;
+  if (left <= 0 || left % callTicks !== 0) return;
+  const first = left === departTicks;
+  const seconds = left / callTicks * 10;
+  const time = first ? "1 minute" : seconds + " seconds";
+  const murphy = lobby.area.getNpcs().find((npc) =>
+    npc.getId() === Shared.core().NpcIdentifiers.MURPHY_5 && npc.isRegistered()
+    && !npc.getPrivateArea?.() && Shared.inBounds(Shared.DATA.lobby.bounds, npc.getLocation()));
+  murphy?.forceChat(Shared.message("shipLeaves", { time }));
+
+  // The 50 and 40 second warnings are overhead only.
+  if (!first && seconds > 30) return;
+  const line = Shared.message("departIn", { time });
+  for (const player of aboard) {
+    player.sendMessage(line);
+  }
 }
 
-/** Boarding while a trawler is out: the wait is for the next one. */
-function tellCountdown(player) {
-  if (Sea.atSea()) player.sendMessage(Shared.message("boardBusy"));
+function resetCountdown() {
+  lobby.task?.stop();
+  lobby.task = null;
+  lobby.departAt = null;
+}
+
+function shutdown(event) {
+  // A graceful stop can fail. Its game loop resumes with the same passengers and deadline.
+  if (event?.stopCalledOff || Shared.core().Server?.isShuttingDown()) return;
+  resetCountdown();
 }
 
 function ensureTicking() {
@@ -41,25 +65,27 @@ function ensureTicking() {
 /** Once a tick while anyone waits: sail when the countdown runs out and the sea is clear. */
 function tickLobby() {
   const aboard = waiting();
-  if (aboard.length === 0) {
-    lobby.departAt = null;
-    lobby.task = null;
+  if (aboard.length === 0 || Sea.atSea()) {
+    resetCountdown();
     return false;
   }
-  if (Sea.atSea()) return true;
-  if (lobby.departAt === null) startCountdown();
-  const left = lobby.departAt - now();
-  for (const warning of Shared.DATA.timing.departWarnings) {
-    if (left === warning.ticksLeft) for (const player of aboard) player.sendMessage(Shared.message("departIn", { seconds: warning.seconds }));
+  const cycle = now();
+  lobby.departAt ??= (cycle + Shared.DATA.timing.departTicks) & 0x7fffffff;
+  // World wraps its process cycle at 31 bits. A past deadline still sails on the next tick.
+  const left = (lobby.departAt - cycle) << 1 >> 1;
+  if (left > 0) {
+    announce(aboard, left);
+    return true;
   }
-  if (left > 0) return true;
   lobby.departAt = null;
   depart(aboard);
   return true;
 }
 
 function depart(players) {
-  const participants = [...new Set(players)].filter(isCurrentParticipant);
+  // The journey opens in the main slot. Leave its current owner and any pending catch alone.
+  const participants = [...new Set(players)].filter(player =>
+    isCurrentParticipant(player) && !player.getPacketSender?.()?.getSubInterfaceAt(MAIN_MODAL));
   if (participants.length === 0) return;
   for (const player of participants) {
     if (player.getAttribute(Shared.REWARD_ATTRIBUTE)) {
@@ -79,15 +105,15 @@ function depart(players) {
 }
 
 function isCurrentParticipant(player) {
-  if (!player || player.isRegistered?.() !== true || player.getPrivateArea?.() !== null) return false;
-  if (player.getHitpoints?.() <= 0 || player.isDyingReturn?.() === true) return false;
+  if (!player || player.getPrivateArea?.() !== null) return false;
+  if (gone(player) || player.isLeavingWorld?.()) return false;
   const location = player.getLocation?.();
   return Boolean(location && Shared.inBounds(Shared.DATA.lobby.bounds, location));
 }
 
 /** The sea is clear again: anyone still waiting gets a fresh countdown. */
 function onVoyageOver() {
-  if (waiting().length > 0) startCountdown();
+  if (waiting().length > 0) ensureTicking();
 }
 
 function createArea() {
@@ -113,9 +139,19 @@ function createArea() {
       if (!mobile.isPlayer?.()) return;
       // Boarding warns that sailing throws a waiting catch back (Wiki).
       if (mobile.getAttribute(Shared.REWARD_ATTRIBUTE)) mobile.sendMessage(Shared.message("rewardWaiting"));
-      if (lobby.departAt === null && !Sea.atSea()) startCountdown();
-      else tellCountdown(mobile);
-      ensureTicking();
+      if (Sea.atSea()) mobile.sendMessage(Shared.message("boardBusy"));
+      else ensureTicking();
+    }
+
+    postLeave(mobile) {
+      if (!mobile.isPlayer?.()) return;
+      // Even a new arrival in the same cycle must get a full wait after the last player leaves.
+      if (this.getPlayers().length === 0) resetCountdown();
+    }
+
+    process(mobile) {
+      // Re-arm after a cancelled move or failed departure without making a global player hook.
+      if (!lobby.task && mobile.isPlayer?.() && !Sea.atSea() && isCurrentParticipant(mobile)) ensureTicking();
     }
 
     canAttack() {
@@ -144,6 +180,7 @@ function claimGangplank(request) {
 function attachLobby(api) {
   Shared.bind(api);
   api.onCustomEvent("ladders:climb", claimGangplank);
+  api.onServerShutdown(shutdown);
   lobby.area = createArea();
   api.registerArea(lobby.area);
   Sea.onOver(onVoyageOver);

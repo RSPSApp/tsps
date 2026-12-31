@@ -52,8 +52,8 @@ const DISBANDED = "Your party has disbanded.";
 const JAILED_LINE = "If your party survives the wave, you will respawn.";
 /** On the screen of everybody the end of the wave lets out of the jail (rsprox 1852 t1110 and t1935, 1837 t3044, 1758 t167). */
 const RELEASED_LINE = "The wave ended, so you're released.";
-/** How long one whose death ends after the win waits in a cell: 1, 1, 2, 2 and 3 ticks in the five recorded; ours: always 2. */
-const LATE_RELEASE = 2;
+/** Every how many ticks a raider is let out of the jail of a won room (`freeOnBeat`). */
+const RELEASE_EVERY = 3;
 
 const STAGE = { IDLE: "idle", STARTED: "started", COMPLETED: "completed" };
 
@@ -140,8 +140,12 @@ class Member {
     /** The last wave's line, for one who was logged out as Verzik fell: their completion waits for their return. */
     this.wonAway = null;
     this.jailed = false;
-    /** The cell they wait in, while jailed (`freeCell`). */
+    /** The cell they wait in, while jailed (`freeCell`), the room it belongs to and the tick they got there. */
     this.cell = null;
+    this.cellRoom = null;
+    this.jailedAt = 0;
+    /** The tick they first came in: the jail lets them out by it (`freeOnBeat`). */
+    this.arrivedAt = null;
     this.inFight = false;
     this.deaths = 0;
     this.hud = new Map();
@@ -323,8 +327,8 @@ class Room {
       // What reached them earlier this tick hasn't been taken off yet: it comes before the restore, not after.
       player.getCombat().getHitQueue().clear();
       raid.restore(player);
-      if (raid.member(player).jailed) raid.freeAfterWave(player, this);
     }
+    raid.freeOnBeat();
     // Those logged out for now have won it too: like their chest, it waits for them while the raid lasts (rejoin).
     if (this.def.next === "REWARDS") for (const { member } of raid.away.values()) if (member.tookPart) member.wonAway = wave;
     this.onComplete();
@@ -655,6 +659,7 @@ class Raid {
     const member = this.member(player);
     if (player.getArea?.() !== this.area) this.area.enter(player);
     player.moveTo(Shared.loc(room.def.entrance));
+    member.arrivedAt ??= Shared.cycle();
     member.roomKey = room.key;
     member.inFight = false;
     // Too late once Verzik has fallen: the roster is set then.
@@ -727,6 +732,7 @@ class Raid {
     if (now === this.lastCycle || this.over) return;
     this.lastCycle = now;
     if (this.room && !this.room.destroyed) this.room.tick();
+    this.freeOnBeat();
     Shared.api().emitCustomEvent("tob:raid-tick", { raid: this });
     this.refreshHealthBars();
     this.refreshStatuses();
@@ -856,7 +862,10 @@ class Raid {
     }
     if (!this.isFighting(player)) {
       if (room && member.roomKey !== room.key) this.arrive(player, room);
-      else if (fellAtWin && room?.isCompleted()) this.jailAfterWin(player, room);
+      else if (fellAtWin && room?.isCompleted()) {
+        Shared.fade(player, 255, JAILED_LINE);
+        this.jail(player, room);
+      }
       else player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
       return;
     }
@@ -900,7 +909,7 @@ class Raid {
   jail(player, room) {
     const member = this.member(player);
     const tile = room.freeCell() ?? room.def.entrance;
-    member.cell = tile;
+    Object.assign(member, { cell: tile, cellRoom: room, jailedAt: Shared.cycle() });
     member.jailed = true;
     member.inFight = false;
     player.moveTo(Shared.loc(tile, tile.z ?? room.def.entrance.z));
@@ -912,20 +921,21 @@ class Raid {
     this.closeJailTabs(player);
   }
 
-  jailAfterWin(player, room) {
-    const member = this.member(player);
-    Shared.fade(player, 255, JAILED_LINE);
-    this.jail(player, room);
-    Shared.later(player, LATE_RELEASE, () => {
-      if (this.over || this.members.get(player) !== member || !member.jailed) return;
-      this.freeAfterWave(player, room);
-      if (this.room && this.room !== room) this.arrive(player, this.room);
-    });
-  }
-
-  freeAfterWave(player, room) {
-    this.release(player, room);
-    Shared.fade(player, 255, RELEASED_LINE);
+  /**
+   * The dead of a won room get out one by one: each raider on every third tick, counted from the one they came into the Theatre on
+   * (52 of 55 recorded; 38 of 38 raiders let out again kept their beat, over up to six rooms, docs/theatre-of-blood.md). The tick of
+   * the win counts, the tick they reach the cell doesn't. The party may have gone on to the next room by then.
+   */
+  freeOnBeat() {
+    const now = Shared.cycle();
+    for (const player of [...this.players]) {
+      const member = this.member(player);
+      if (!member.jailed || !member.cellRoom?.isCompleted() || member.jailedAt === now) continue;
+      if ((now - member.arrivedAt - 1) % RELEASE_EVERY !== 0) continue;
+      this.release(player, member.cellRoom);
+      Shared.fade(player, 255, RELEASED_LINE);
+      if (this.room && this.room !== member.cellRoom) this.arrive(player, this.room);
+    }
   }
 
   closeJailTabs(player) {
@@ -1147,8 +1157,8 @@ class Raid {
       this.room.onMemberGone?.(player);
     }
     // Once the raid has failed, the dead have paid: their items are in the chest already. Once the room is won, nobody is dead,
-    // also in the cell of a room the party has gone on from meanwhile (`jailAfterWin`).
-    const jailed = member.jailed && member.roomKey === this.room?.key && !this.room.isCompleted();
+    // though they may still wait in its cell for a moment (`freeOnBeat`).
+    const jailed = member.jailed && !member.cellRoom.isCompleted();
     const died = !this.failed && (fight || jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
     this.away.set(player.getUsername(), { fight: died, member, player });

@@ -190,40 +190,63 @@ const UP = { BLOAT: Object.values(Shared.ROOMS.BLOAT.getUp) };
 const WAIT = "If your party survives the wave, you will respawn.";
 const RELEASED = "The wave ended, so you're released.";
 
-test("the end of the wave lets the dead out, and their screen says so", async (t) => {
-  // rsprox.net 1852 t1935, 1837 t3044 and 1758 t167.
-  const { raid, room, party: [alive, dead] } = await quiet(t, 2, "BLOAT");
-  fall(dead);
+/** `client` came in so long ago that their next third tick, on which a won room lets them out, is `n` ticks from now. */
+const beat = (raid, client, n) => { raid.member(client.player).arrivedAt = Shared.cycle() + n - 1 - 300; };
+
+test("the end of the wave lets each of the dead out on their own third tick, and their screen says so", async (t) => {
+  // rsprox.net 1852: won at t1933, one out at t1934 and two at t1935; 1837 t3044, on the tick of the win.
+  const { raid, room, party: [alive, ...dead] } = await quiet(t, 4, "BLOAT");
+  const came = raid.member(alive.player).arrivedAt;
+  assert.ok(came > 0);
+  dead.forEach((client, i) => { raid.member(client.player).arrivedAt = came + i; });
+  fall(...dead);
   ticks(10);
-  assert.deepEqual(state(raid, dead), [RECORDED.BLOAT[0], true, true]);
-  const [theirs, others] = [dead, alive].map((client) => watchScreen(t, client));
+  assert.deepEqual(dead.map((client) => raid.member(client.player).jailed), [true, true, true]);
+  const screens = [...dead, alive].map((client) => watchScreen(t, client));
   room.complete();
-  assert.deepEqual([state(raid, dead), theirs, others], [[UP.BLOAT, false, false], [[0, RELEASED]], []]);
+  const won = Shared.cycle();
+  const out = dead.map(() => null);
+  for (let after = 0; after < 5; after++) {
+    if (after > 0) ticks(1);
+    dead.forEach((client, i) => { if (out[i] === null && !raid.member(client.player).jailed) out[i] = after; });
+  }
+  assert.deepEqual([...out].sort(), [0, 1, 2]);
+  assert.deepEqual(out.map((after, i) => (won + after - came - i) % 3), [1, 1, 1]);
+  assert.deepEqual(dead.map((client) => state(raid, client)), dead.map(() => [UP.BLOAT, false, false]));
+  assert.deepEqual(screens, [...out.map((after) => [[after, RELEASED]]), []]);
+  // The same third tick in the next room, and after a lost connection.
+  again(raid, [alive, ...dead], "NYLOCAS");
+  await reconnect(alive);
+  assert.deepEqual([...raid.members.values()].map(({ arrivedAt }) => arrivedAt).sort(), [came, came, came + 1, came + 2]);
 });
 
-test("a death that ends after the win goes by the first free cell, for two ticks", async (t) => {
-  // rsprox.net 1852: no hitpoints left at t1099, won at t1102, the cell and the line at t1108, out at t1110.
-  const { raid, room, party: [, dead, dying] } = await quiet(t, 3, "BLOAT");
-  fall(dead);
-  ticks(6);
-  fall(dying);
-  ticks(1);
-  const screen = watchScreen(t, dying);
-  ticks(3);
-  assert.deepEqual([raid.member(dead.player).jailed, raid.member(dying.player).jailed], [true, false]);
-  room.complete();
-  ticks(4);
-  assert.equal(raid.member(dying.player).jailed, false);
-  ticks(1);
-  assert.deepEqual([state(raid, dying), hitpoints(dying)], [[RECORDED.BLOAT[0], true, true], FULL], "the other's cell is free again");
-  ticks(1);
-  assert.deepEqual(state(raid, dying), [RECORDED.BLOAT[0], true, true]);
-  ticks(1);
-  assert.deepEqual([state(raid, dying), screen], [[UP.BLOAT, false, false], [[8, WAIT], [10, RELEASED]]]);
-  assert.deepEqual([raid.deaths, raid.member(dying.player).deaths, raid.failed], [2, 1, false]);
+test("a death that ends after the win goes by the first free cell, until their next third tick", async (t) => {
+  // rsprox.net 1852: no hitpoints left at t1099, won at t1102, the cell and the line at t1108, out at t1110. 1833: in the cell on
+  // a third tick of their own, t6643, and out at the next, t6646.
+  for (const wait of [1, 2, 3]) {
+    const { raid, room, party: [, dead, dying] } = await quiet(t, 3, "BLOAT");
+    fall(dead);
+    ticks(6);
+    fall(dying);
+    ticks(1);
+    const screen = watchScreen(t, dying);
+    ticks(3);
+    beat(raid, dead, 1);
+    beat(raid, dying, 4 + wait + 1);
+    room.complete();
+    ticks(4);
+    assert.deepEqual([dead, dying].map((client) => raid.member(client.player).jailed), [false, false]);
+    ticks(1);
+    assert.deepEqual([state(raid, dying), hitpoints(dying)], [[RECORDED.BLOAT[0], true, true], FULL], "the other's cell is free again");
+    ticks(wait - 1);
+    assert.deepEqual(state(raid, dying), [RECORDED.BLOAT[0], true, true]);
+    ticks(1);
+    assert.deepEqual([state(raid, dying), screen], [[UP.BLOAT, false, false], [[8, WAIT], [8 + wait, RELEASED]]]);
+    assert.deepEqual([raid.deaths, raid.member(dying.player).deaths, raid.failed], [2, 1, false]);
+  }
 });
 
-/** One of two dying as the Bloat is beaten, in the cell for its first tick. */
+/** One of two dying as the Bloat is beaten, in the cell for three ticks more. */
 async function inTheCellAfterTheWin(t) {
   const { raid, room, party } = await quiet(t, 2, "BLOAT");
   fall(party[1]);
@@ -231,6 +254,7 @@ async function inTheCellAfterTheWin(t) {
   room.complete();
   ticks(5);
   assert.deepEqual([state(raid, party[1]), room.isCompleted()], [[RECORDED.BLOAT[0], true, true], true]);
+  beat(raid, party[1], 3);
   return { raid, room, alive: party[0], dying: party[1] };
 }
 
@@ -246,11 +270,17 @@ test("one gone from the cell after the win is alive as they come back, and isn't
 });
 
 test("one gone from the cell after the win loses nothing if the raid is over before they are back", async (t) => {
-  const { raid, alive, dying } = await inTheCellAfterTheWin(t);
-  dying.player.getInventory().adds(4151, 1);
-  const back = await reconnect(dying, () => { raid.leave(alive.player, ""); ticks(4); });
-  ticks(4);
-  assert.deepEqual([raid.players.includes(back.player), at(back), back.player.getInventory().getAmount(4151)], [false, OUTSIDE, 1]);
+  for (const goesOn of [false, true]) {
+    const { raid, alive, dying } = await inTheCellAfterTheWin(t);
+    if (goesOn) {
+      raid.buildRoom("NYLOCAS"); // the passage, used at once
+      raid.arrive(alive.player, raid.room);
+    }
+    dying.player.getInventory().adds(4151, 1);
+    const back = await reconnect(dying, () => { raid.leave(alive.player, ""); ticks(4); });
+    ticks(4);
+    assert.deepEqual([raid.players.includes(back.player), at(back), back.player.getInventory().getAmount(4151)], [false, OUTSIDE, 1], `${goesOn}`);
+  }
 });
 
 test("the party goes on, or the raider leaves, while they wait in the cell after the win", async (t) => {
@@ -265,19 +295,14 @@ test("the party goes on, or the raider leaves, while they wait in the cell after
   assert.deepEqual([at(other.dying), other.dying.player.getMovementQueue().blockMovement], [OUTSIDE, false]);
 });
 
-test("a logout in the cell of a won room is no death, also once the party has gone on", async (t) => {
-  for (const goOn of [false, true]) {
-    const { raid, alive, dying } = await inTheCellAfterTheWin(t);
-    const deaths = raid.deaths;
-    if (goOn) {
-      raid.buildRoom("NYLOCAS"); // the passage, used at once
-      raid.arrive(alive.player, raid.room);
-    }
-    assert.equal(raid.member(dying.player).jailed, true, "still in the cell");
-    const back = await reconnect(dying);
-    assert.deepEqual([raid.players.includes(back.player), raid.member(back.player).jailed, raid.deaths], [true, false, deaths], `${goOn}`);
-    assert.ok(back.player.getHitpoints() > 0 && !back.player.getMovementQueue().blockMovement);
-  }
+test("one gone from the cell after the win isn't among the dead of the next fight", async (t) => {
+  const { raid, alive, dying } = await inTheCellAfterTheWin(t);
+  const next = again(raid, [alive], "NYLOCAS");
+  t.mock.method(next, "tick", () => {});
+  assert.deepEqual([next.isStarted(), raid.member(dying.player).jailed], [true, true], "still in the cell");
+  const back = await reconnect(dying);
+  assert.deepEqual([raid.players.includes(back.player), raid.member(back.player).jailed, raid.deaths], [true, false, 1]);
+  assert.ok(back.player.getHitpoints() > 0 && !back.player.getMovementQueue().blockMovement);
 });
 
 test("a server stop finishes a death from any of its ticks", async (t) => {

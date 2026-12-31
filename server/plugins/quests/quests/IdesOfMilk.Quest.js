@@ -227,11 +227,29 @@ module.exports = function registerIdesOfMilkQuest(api) {
     // The recording's charge is cardinal; choose the facing axis before the four-tile dash.
     const dx = Math.abs(deltaX) > Math.abs(deltaY) ? Math.sign(deltaX) : 0;
     const dy = dx ? 0 : Math.sign(deltaY) || 1;
+    const insideField = (end) => npc.getArea().getBoundaries().some(boundary => boundary.inside(end) &&
+      boundary.inside(end.transform(size - 1, size - 1)));
+    if (ignoreWalls) {
+      // The anti-safespot charge passes through obstacles on the way, but it must land clean: the longest dash
+      // (down to one tile) whose whole footprint is inside the field and free of solid tiles and wall edges
+      // (RegionManager.BLOCKED_MASK 0x12c0100 plus the directional wall bits 0xff), so he never finishes
+      // straddling a fence he then cannot walk out of. No clean landing, no charge.
+      for (let len = CHARGE_TILES; len >= 1; len--) {
+        const end = new Location(at.getX() + len * dx, at.getY() + len * dy, at.getZ());
+        if (!insideField(end)) continue;
+        let clean = true;
+        for (let x = end.getX(); x < end.getX() + size && clean; x++) {
+          for (let y = end.getY(); y < end.getY() + size; y++) {
+            if ((RegionManager.getClipping(x, y, at.getZ(), npc.getArea()) & 0x12c01ff) !== 0) { clean = false; break; }
+          }
+        }
+        if (clean) return end;
+      }
+      return null;
+    }
     const end = new Location(at.getX() + CHARGE_TILES * dx, at.getY() + CHARGE_TILES * dy, at.getZ());
     // Keep the whole bull in its private field, including at the instance's southern edge.
-    if (!npc.getArea().getBoundaries().some(boundary => boundary.inside(end) &&
-        boundary.inside(end.transform(size - 1, size - 1)))) return null;
-    if (ignoreWalls) return end;
+    if (!insideField(end)) return null;
     // Walls on the entering edge, including their diagonal corners; furniture may be crossed.
     const wallMask = dx > 0 ? 0xc1 : dx < 0 ? 0x1c : dy > 0 ? 0x70 : 0x7;
     for (let step = 1; step <= CHARGE_TILES; step++) {
@@ -256,7 +274,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
       if (!(arena instanceof BullArena) || !player) return null;
       const at = npc.getLocation(), target = player.getLocation();
       const distance = Math.max(at.getX() - target.getX(), target.getX() - at.getX() - 2, at.getY() - target.getY(), target.getY() - at.getY() - 2);
-      // Out of his range for 15 ticks, he charges through obstacles to reach the player (Wiki).
+      // Out of his range for 15 ticks, he charges through obstacles toward the player (Wiki), landing clean.
       if (distance > 1) arena.outOfRangeSince ??= World.getProcessCycle();
       else arena.outOfRangeSince = null;
       const attack = arena.stompsRemaining > 0 ? "stomp" : distance > 1 ? "charge" : arena.meleeRemaining > 0 ? null : arena.nextSpecial;

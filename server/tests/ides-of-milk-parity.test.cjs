@@ -532,15 +532,23 @@ test('a charge can pass through the field plant while distant blocked charges re
   assert.equal(blocked.method.attackDistance(blocked.npc), 1, 'the normal combat cycle must pursue instead of attacking from sixteen tiles');
 });
 
-test('after 15 ticks out of range Brutus charges through obstacles to a safespotted player (Wiki: Brutus/Strategies)', () => {
+test('after 15 ticks out of range Brutus charges through obstacles toward a safespotted player, landing clean (Wiki: Brutus/Strategies)', () => {
   const { h, p, npc, arena, method } = fight();
-  npc.moveTo(new core.Location(3261, 3287, 0)); p.moveTo(new core.Location(3265, 3288, 0));
+  // The player stands east of the pen's east fence, where the 3x3 bull can never walk (probed on the cache
+  // collision map: canMove east from (3265, 3287) is false); pursuit cannot reach him there.
+  npc.moveTo(new core.Location(3261, 3287, 0)); p.moveTo(new core.Location(3267, 3288, 0));
+  assert.equal(core.RegionManager.canMove(3265, 3287, 3266, 3287, 0, 3, 3, arena), false, 'the east fence bars the bull');
   arena.meleeRemaining = 0; arena.nextSpecial = 'charge';
   assert.equal(method.nextAttack(npc, p), null, 'first sighting: the blocked charge is still refused');
   arena.outOfRangeSince = core.World.getProcessCycle() - 15;
   assert.equal(method.nextAttack(npc, p), 'charge', '15 ticks out of range: the charge goes through the obstacle');
   method.start(npc, p); h.tick(4);
-  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [3265, 3287], 'the dash lands across the fence');
+  const at = [npc.getLocation().getX(), npc.getLocation().getY()];
+  assert.equal(at[1], 3287, 'the dash stays on its eastward line');
+  assert.ok(at[0] > 3261 && at[0] < 3265, `the dash lands short of the fence, at ${at[0]}: never straddling it`);
+  for (const [dx, dy, label] of [[-1, 0, 'west'], [0, 1, 'north'], [0, -1, 'south']]) {
+    assert.equal(core.RegionManager.canMove(at[0], at[1], at[0] + dx, at[1] + dy, 0, 3, 3, arena), true, `he is not wedged: he can still move ${label} from the landing`);
+  }
 });
 
 test('a valid sidestep cannot pull Brutus out of his charge windup', () => {

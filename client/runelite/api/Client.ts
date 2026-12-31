@@ -6,11 +6,12 @@ import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { Point } from "./Point";
+import type { WorldView } from "./WorldView";
 import type { Widget } from "./widgets/Widget";
 import { WorldPoint } from "./coords/WorldPoint";
 
 export { WorldPoint };
-export type { Point };
+export type { Point, WorldView };
 
 /** An NPC type, as far as ported plugins read it (RuneLite's `NPCComposition`). */
 export interface NPCComposition {
@@ -86,6 +87,8 @@ export interface Client {
     getNpcs(): NPC[];
     /** The NPC with a server index (RuneLite's getCachedNPCs()[index]), or null when none is in the scene. */
     getNpcByIndex(index: number): NPC | null;
+    /** The main world's scene (not a boat's). */
+    getTopLevelWorldView(): WorldView;
     /** The plane the player is on, 0-3. */
     getPlane(): number;
     /** The mouse on the canvas in pixels, or (-1, -1) when unknown. */

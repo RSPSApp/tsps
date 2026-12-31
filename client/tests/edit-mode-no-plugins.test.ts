@@ -37,6 +37,26 @@ for (const [index, eventClass] of [BeforeRender, ClientTick, PostClientTick].ent
     assert.equal(posted.length, count, "removing the last subscriber stops empty dispatches again");
 }
 
+// Queued client-thread work runs before ClientTick, and tick-end work before PostClientTick.
+{
+    const { ClientThread } = require("../runelite/client/callback/ClientThread");
+    const { OverlayManager } = require("../runelite/client/ui/overlay/OverlayManager");
+    const injector = runeLite.pluginManager.getInjector();
+    const thread = injector.get(ClientThread);
+    assert.equal(injector.get(OverlayManager), runeLite.overlayManager);
+    const order: string[] = [];
+    const stop = [
+        runeLite.eventBus.subscribe(ClientTick, () => order.push("ClientTick")),
+        runeLite.eventBus.subscribe(PostClientTick, () => order.push("PostClientTick")),
+    ];
+    thread.invokeAtTickEnd(() => order.push("tick end"));
+    thread.invokeLater(() => void order.push("later"));
+    runeLite.postClientTick();
+    runeLite.postPostClientTick();
+    assert.deepEqual(order, ["later", "ClientTick", "tick end", "PostClientTick"]);
+    for (const unsubscribe of stop) unsubscribe();
+}
+
 // With none loaded every hook is a no-op the renderer can call unguarded.
 assert.equal(clientPlugins.gpuSettings(), undefined);
 assert.equal(clientPlugins.hdEnabled(), false);

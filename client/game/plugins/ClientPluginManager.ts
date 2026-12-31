@@ -824,9 +824,13 @@ export class ClientPluginManager {
     }
 
     widgetOverlays(): WidgetOverlay[] {
+        // In plugin order: tooltips and the overlay renderer come last and must draw last.
+        const single = new Set(this.implementing("widgetOverlay")), several = new Set(this.implementing("widgetOverlays"));
         const overlays: WidgetOverlay[] = [];
-        for (const plugin of this.implementing("widgetOverlay")) if (plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
-        for (const plugin of this.implementing("widgetOverlays")) overlays.push(...plugin.widgetOverlays!());
+        for (const plugin of this.plugins) {
+            if (single.has(plugin) && plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
+            if (several.has(plugin)) overlays.push(...plugin.widgetOverlays!());
+        }
         return overlays;
     }
 

@@ -15,11 +15,13 @@ import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui
 import { setManagedMenus } from "../../ui/menu/menuTransforms";
 import { ConfigManager } from "./config/ConfigManager";
 import { watchNotificationSettings } from "./Notifier";
+import { ClientThread } from "./callback/ClientThread";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
 import { MenuManager } from "./menus/MenuManager";
 import { EventBus } from "./eventbus/EventBus";
 import { PluginManager } from "./plugins/PluginManager";
 import { ClientToolbar } from "./ui/ClientToolbar";
+import { OverlayManager } from "./ui/overlay/OverlayManager";
 import { OverlayRenderer } from "./ui/overlay/OverlayRenderer";
 import { WorldMapPointManager } from "./ui/overlay/worldmap/WorldMapPointManager";
 import { bindPortraitSettings } from "../../game/plugins/portraitmode/PortraitLayout";
@@ -27,6 +29,7 @@ import { bindOverlayFonts } from "./ui/overlay/OverlayFonts";
 import { CLIENT_TOKEN } from "./plugins/PluginInjector";
 import { CORE_PLUGINS, LEGACY_CONFIG_MIGRATIONS, TooltipPlugin } from "./plugins";
 import { HUB_PLUGINS } from "./plugins/hub";
+import { GameState } from "../api/GameState";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { bindNpcEvents } from "../impl/NpcEventSource";
@@ -51,6 +54,10 @@ export class RuneLite {
     readonly pluginManager: PluginManager;
     /** The sidebar's buttons, added by plugins (`inject(ClientToolbar)`). */
     readonly clientToolbar: ClientToolbar;
+    /** Work queued for a client tick (`inject(ClientThread)`). */
+    readonly clientThread = new ClientThread();
+    /** Overlays plugins add (`inject(OverlayManager)`). */
+    readonly overlayManager: OverlayManager;
     /** Lays out movable overlays and lets the player Alt-drag them. */
     readonly overlayRenderer: OverlayRenderer;
     /** Plugin prompts in the chatbox (`inject(ChatboxPanelManager)`). */
@@ -73,6 +80,7 @@ export class RuneLite {
         bindPortraitSettings(this.configManager);
         this.pluginManager = new PluginManager(this.eventBus, this.configManager);
         this.clientToolbar = this.pluginManager.getInjector().get(ClientToolbar);
+        this.overlayManager = new OverlayManager(() => toRuneLiteGameState(client.gameState) === GameState.LOGGED_IN);
         this.overlayRenderer = new OverlayRenderer(client, this.configManager);
         this.chatboxPanelManager = new ChatboxPanelManager(client, undefined,
             (tick) => this.eventBus.subscribe(ClientTick, tick));
@@ -98,10 +106,12 @@ export class RuneLite {
     }
 
     postClientTick(): void {
+        this.clientThread.runInvokes();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
     postPostClientTick(): void {
+        this.clientThread.runInvokesAtTickEnd();
         if (this.eventBus.hasSubscribers(PostClientTick)) this.eventBus.post(new PostClientTick());
     }
 
@@ -118,6 +128,8 @@ export class RuneLite {
         const injector = this.pluginManager.getInjector();
         injector.provide(CLIENT_TOKEN, this.client);
         injector.provide(ChatboxPanelManager, this.chatboxPanelManager);
+        injector.provide(ClientThread, this.clientThread);
+        injector.provide(OverlayManager, this.overlayManager);
         injector.provide(MenuManager, this.menuManager);
         injector.provide(WorldMapPointManager, this.worldMapPointManager);
         this.eventBus.subscribe(GameStateChanged, (event) => this.chatboxPanelManager.onGameStateChanged(event));
@@ -171,6 +183,8 @@ export class RuneLite {
         const desktop = getDesktopProfile() ? [new DesktopPlugin()] : [];
         const attachPlugins = (): void => {
             this.client.clientPlugins.replace([
+                // First, so tooltips an overlay asks for while rendering still make this frame.
+                this.overlayManager,
                 // Graphics plugins must also unwind shader changes after they stop.
                 ...this.pluginManager.getPlugins().filter(plugin => plugin.isStarted() || plugin.sceneProgramsReady),
                 ...desktop,

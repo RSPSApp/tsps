@@ -1,10 +1,11 @@
-import type { Actor, Client, NPC, NPCComposition, Player, Point } from "@runelite/api/Client";
+import type { Actor, Client, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { GameState } from "@runelite/api/GameState";
 import { ItemContainer } from "@runelite/api/Item";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
+import type { PerspectiveClient } from "@runelite/api/Perspective";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
@@ -17,13 +18,31 @@ import { getEnum, getItemDefinition, getObjectDefinition } from "./ClientDefinit
 import { clearHintArrow, hintArrowNpcIndex, setHintArrow } from "./ClientHintArrows";
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { getWidget } from "./WidgetImpl";
+import { topLevelWorldView } from "./WorldViewImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
 const CLIENT_TICK_LENGTH = 20;
 
 /** The RuneLite `Client` facade over our engine. */
-export class ClientImpl implements Client {
+export class ClientImpl implements Client, PerspectiveClient {
     constructor(private readonly osrsClient: OsrsClient) {}
+
+    // What Perspective reads, so it takes this facade as RuneLite's takes its Client.
+    get sceneGeometry() {
+        return this.osrsClient.sceneGeometry;
+    }
+
+    get minimapGeometry() {
+        return this.osrsClient.minimapGeometry;
+    }
+
+    get npcEcs() {
+        return this.osrsClient.npcEcs;
+    }
+
+    get npcTypeLoader() {
+        return this.osrsClient.npcTypeLoader;
+    }
 
     getGameState(): GameState {
         return toRuneLiteGameState(this.osrsClient.gameState);
@@ -207,6 +226,10 @@ export class ClientImpl implements Client {
         let type = client.npcTypeLoader?.load(id | 0);
         if (type?.transforms && client.varManager) type = type.transform(client.varManager, client.npcTypeLoader) ?? type;
         return type ? { getName: () => type.name, getActions: () => type.actions ?? [] } : null;
+    }
+
+    getTopLevelWorldView(): WorldView {
+        return topLevelWorldView;
     }
 
     getPlane(): number {

@@ -155,7 +155,14 @@ The ECS reuses indices, while RuneLite plugins keep `NPC` references in Sets and
 
 ### 4.7 Overlays — `client/runelite/client/ui/overlay/`
 
-RuneLite overlays draw with immediate-mode `Graphics2D`. Our existing overlays are WebGL. The plan keeps both:
+**Built, without a second canvas.** `Overlay.render(graphics)` is recorded once a frame and replayed through the GL widget pass, which repaints only when the recording changed. `inject(OverlayManager).add(overlay)` shows one. Differences from RuneLite:
+
+- `super(name, position)` takes the overlay's name, because published plugins are minified and the class name would change.
+- Placed panels draw above the interfaces unless their layer is `ABOVE_SCENE`; `DYNAMIC` overlays follow their layer.
+- `ALWAYS_ON_TOP` stays under the right-click menu.
+- Not there yet: `WidgetItemOverlay`, `drawAfterInterface`, `drawAfterLayer`, resizing, the `TOOLTIP` position and `OverlayMenuClicked`.
+
+The original plan, for the parts still to do:
 
 - A new **2D overlay canvas**: a transparent `<canvas>` (`CanvasRenderingContext2D`, DPR-aware) stacked above the GL canvas inside `GameContainer`. It is cleared and redrawn every rendered frame, after the GL present (`RenderPhase.PostPresent` timing).
 - `abstract class Overlay implements LayoutableRenderableEntity`: `render(g: Graphics2D): Dimension | null`, `setPosition(OverlayPosition)`, `setLayer(OverlayLayer)`, `setPriority(number|PRIORITY_*)`, `setMovable`, `setResizable`, `setSnappable`, `setPreferredSize`, `getBounds`, `addMenuEntry`, `drawAfterInterface(InterfaceID…)`, `drawAfterLayer`, `getName`, `getPlugin`.
@@ -192,7 +199,7 @@ This is kept to the subset RuneLite plugins touch:
 
 | Service | Implementation |
 |---|---|
-| `ClientThread` | queue drained at end of client tick (20ms cycle) |
+| `ClientThread` | Built. `invoke` runs at once; `invokeLater` before the next `ClientTick`, `invokeAtTickEnd` before `PostClientTick`; a task returning false runs again next tick |
 | `ItemManager` | `getItemComposition` (cache ObjType), `getItemPrice` (GE price we already use for ground items/market), `getItemStack`, `getImage(itemId, qty, stackable)` (render item icon via existing `ui/item` icon renderer into `BufferedImage`), `canonicalize` |
 | `Notifier` | `notify(msg)` / `notify(Notification, msg)`: in-game chat message plus browser `Notification` (after permission is granted) plus optional sound/tray flash. Config lives in the `runelite` group as in RuneLite. |
 | `ChatMessageManager` | `queue(QueuedMessage)`, `ChatMessageBuilder`; per-type chat colours from config |

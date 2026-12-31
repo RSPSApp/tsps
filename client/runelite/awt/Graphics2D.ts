@@ -1,5 +1,5 @@
 import { Color } from "./Color";
-import type { Shape } from "./Shapes";
+import { Rectangle, type Shape, shapePoints } from "./Shapes";
 
 /** The measurements ported components ask a font for (java.awt.FontMetrics). */
 export interface FontMetrics {
@@ -37,6 +37,18 @@ export type RecordedRect = { x: number; y: number; width: number; height: number
 export type RecordedString = { text: string; x: number; y: number; color: number; font: FontHandle };
 export type RecordedShape = { kind: "draw" | "fill"; shape: Shape; color: number; strokeWidth: number };
 export type RecordedImage = { image: HTMLCanvasElement; x: number; y: number };
+
+/** Rects `coverage` returns at most. */
+const MAX_COVERAGE = 24;
+
+/** Numbers canvases, so a signature tells two images of the same size apart. */
+const imageIds = new WeakMap<object, number>();
+let nextImageId = 1;
+function imageId(image: HTMLCanvasElement): number {
+    let id = imageIds.get(image);
+    if (id === undefined) imageIds.set(image, (id = nextImageId++));
+    return id;
+}
 
 /**
  * A Graphics2D that records what was drawn instead of drawing it: the measuring pass before a
@@ -157,9 +169,45 @@ export class RecordingGraphics2D implements Graphics2D {
         for (const command of this.commands) command(target);
     }
 
+    isEmpty(): boolean {
+        return this.commands.length === 0;
+    }
+
     /** A stable description of everything recorded, for overlay signatures. */
     signature(): string {
-        const image = (i: RecordedImage) => `${i.image.width}x${i.image.height}@${i.x},${i.y}`;
-        return JSON.stringify([this.rects, this.strings, this.shapes.map((s) => [s.kind, s.color, s.strokeWidth, s.shape.getBounds()]), this.ovals, this.images.map(image)]);
+        const image = (i: RecordedImage) => `${imageId(i.image)}:${i.image.width}x${i.image.height}@${i.x},${i.y}`;
+        return JSON.stringify([this.rects, this.strings, this.shapes.map((s) => [s.kind, s.color, s.strokeWidth, shapePoints(s.shape)]), this.ovals, this.images.map(image)]);
+    }
+
+    /** The rects everything recorded lies in, overlapping ones joined. */
+    coverage(): { x: number; y: number; w: number; h: number }[] {
+        const covered: Rectangle[] = [];
+        const add = (x: number, y: number, width: number, height: number) => {
+            let area = new Rectangle(x, y, width, height);
+            for (let i = covered.length - 1; i >= 0; i--) {
+                const other = covered[i];
+                // The last slot takes whatever is left, so scattered drawing stays cheap to repaint.
+                if (!area.intersects(other) && !(i === 0 && covered.length >= MAX_COVERAGE)) continue;
+                const left = Math.min(area.x, other.x), top = Math.min(area.y, other.y);
+                area = new Rectangle(left, top, Math.max(area.x + area.width, other.x + other.width) - left,
+                    Math.max(area.y + area.height, other.y + other.height) - top);
+                covered.splice(i, 1);
+            }
+            covered.push(area);
+        };
+        for (const r of this.rects) add(r.x - 1, r.y - 1, r.width + 2, r.height + 2);
+        for (const o of this.ovals) add(o.x - 1, o.y - 1, o.width + 2, o.height + 2);
+        for (const i of this.images) add(i.x, i.y, i.image.width, i.image.height);
+        for (const { shape, strokeWidth } of this.shapes) {
+            const b = shape.getBounds();
+            add(b.x - strokeWidth, b.y - strokeWidth, b.width + 2 * strokeWidth, b.height + 2 * strokeWidth);
+        }
+        for (const s of this.strings) {
+            const metrics = this.getFontMetrics(s.font);
+            const height = metrics.getHeight();
+            // From a line above the baseline to below the deepest descender, with room for the glyph box.
+            add(s.x - 2, s.y - height, metrics.stringWidth(s.text) + 6, height * 1.5);
+        }
+        return covered.map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
     }
 }

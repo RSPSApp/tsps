@@ -103,6 +103,12 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
   1552-1564, y 3033-3053 in the cache map) the meat goes into the inventory silently; with no room the
   inventory-full line is ours. The bank panel's op9 (param 595 "Empty") puts it in the bank, "You
   deposit some meat into your bank." (spam), sound 2285. The fur pouch empties only into the bank (Wiki).
+  - It doesn't go into the inventory beside Eniola (Ourania Cave), Odovacar (Tarn's Lair) or Emerald Benedict (Rogues' Den)
+    (Wiki, [Large meat pouch](https://oldschool.runescape.wiki/w/Large_meat_pouch)), nor anywhere in Mor Ul Rek (Wiki,
+    [Small meat pouch](https://oldschool.runescape.wiki/w/Small_meat_pouch); its map squares, x 2368-2559, y 5056-5183).
+    Ours: the line is the captured one for "away from a bank".
+  - Near Emerald Benedict it still empties, because the bank chest three tiles from him serves (Wiki) and we count a bank
+    within 8 tiles. How close live wants the player isn't known.
 - **Destroy:** "If you destroy this item, you will lose all contents stored within."
 
 ## Events
@@ -379,7 +385,6 @@ rev 238; the pouch has no league rule of its own).
 ## Not done
 
 - The Ultimate Ironman bank-booth emptying of the fish barrel.
-- The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).
 
 ## Huntsman's kit
 

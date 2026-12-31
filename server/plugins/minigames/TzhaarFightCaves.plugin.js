@@ -95,6 +95,12 @@ const BOUNDS = { minX: 2368, maxX: 2431, minY: 5056, maxY: 5119 };
 const ENTRY = { x: 2411, y: 5114 };
 const WALK_IN = { x: 2399, y: 5089 };
 const RESUME = { x: 2400, y: 5088 }; // "you will spawn in the middle of the room"
+// TzHaar-Mej-Jal's chathead on 231:2 (RSProx 0a424708159e4db09f8971965a4b668a, ticks 0, 5817 and 6191).
+const ENTRY_ANIMATION = 615;
+const JAD_WARNING_ANIMATION = 614;
+const CAPE_ANIMATION = 569;
+// The consolation line in 86c02ac8957541919d5ae5831030ae45, tick 12296.
+const CONSOLATION_ANIMATION = 610;
 // Live's line breaks, as recorded (RSProx, rev 243).
 const ENTRY_LINE = "You're on your own now JalYt, prepare to fight for<br>your life!";
 // The run's first wave comes as the entry line closes, but never sooner than this after the player is put in (live):
@@ -173,10 +179,10 @@ function tile({ x, y }) {
 }
 
 // owner: a token the dialogue manager holds while this line is open (getOwner), to tell when it is closed.
-function say(player, text, owner) {
+function say(player, text, animation, owner) {
   const { DialogueChainBuilder, EndDialogue, NpcDialogue, NpcIdentifiers } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, NpcIdentifiers.TZHAAR_MEJ_JAL, text),
+    new NpcDialogue(0, NpcIdentifiers.TZHAAR_MEJ_JAL, text, undefined, animation),
     new EndDialogue(1),
   ), owner);
 }
@@ -279,7 +285,7 @@ function spawnWave(player, session) {
   if (session.wavesStarted++ > 0) player.getPacketSender().sendJingle(WAVE_JINGLE);
   if (session.wave === FINAL_WAVE) {
     player.sendMessage(FINAL_WAVE_MESSAGE);
-    say(player, "Look out, here comes TzTok-Jad!");
+    say(player, "Look out, here comes TzTok-Jad!", JAD_WARNING_ANIMATION);
     session.jad = spawn(session, player, Npcs.TZTOK_JAD, jadSpawn(session.rotation));
     session.jad?.getCombat().setAttackDelay(JAD_FIRST_ATTACK_TICKS);
     return;
@@ -609,9 +615,9 @@ function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
     player.getPacketSender().sendJingle(WAVE_JINGLE);
     give(player, Items.FIRE_CAPE, 1);
     api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.FIRE_CAPE, amount: 1 });
-    say(player, CAPE_LINE);
+    say(player, CAPE_LINE, CAPE_ANIMATION);
   } else if (wavesCleared === 0) {
-    say(player, "Well I suppose you tried... better luck next time.");
+    say(player, "Well I suppose you tried... better luck next time.", CONSOLATION_ANIMATION);
   } else {
     say(player, "Well done in the cave, here take TokKul as reward.");
   }
@@ -668,7 +674,7 @@ function enterCave({ player }) {
 // The entry line, which holds the run's next wave until it is closed (by its continue or any click that closes it).
 function openIntro(player, session) {
   session.intro = {};
-  say(player, ENTRY_LINE, session.intro);
+  say(player, ENTRY_LINE, ENTRY_ANIMATION, session.intro);
 }
 
 /**

@@ -138,6 +138,24 @@ function fakePlayer() {
   return player;
 }
 
+// Send the actual NpcDialogue so a cache override of the requested animation is visible here too.
+function assertMejJalAnimation(player, expected) {
+  const line = player.dialogues.at(-1).getDialogues().get(0);
+  const animations = [];
+  const sender = {
+    sendTypedMessage() {},
+    sendChatboxInterface() { return this; },
+    sendNpcHeadOnInterface() { return this; },
+    sendInterfaceAnimation(component, id) { animations.push([component, id]); return this; },
+    sendString() { return this; },
+    sendClientScript() { return this; },
+    sendInterfaceFlagsRange() { return this; },
+  };
+  assert.equal(line.getNpcId(), 2180);
+  line.send({ getPacketSender: () => sender });
+  assert.deepEqual(animations, [[(231 << 16) | 2, expected]]);
+}
+
 /** In through the entrance, the entry line closed: wave 1 is up, 6 ticks in (no sooner, as recorded). */
 function enterAndStart(player, step) {
   hooks.enter({ player });
@@ -212,6 +230,7 @@ test('with Jad down every logout click waits for the exit, which pays the cape a
   cycle++; hooks.process({ player });
   assert.equal(cycle - fell, 10, 'out 10 ticks after the killing hit, as recorded');
   assert.ok(player.jingles.includes(76), 'with the jingle');
+  assertMejJalAnimation(player, 569);
   assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.FIRE_CAPE), 'the Fire cape is paid');
   assert.ok(player.inventory.some(([id]) => id === core.ItemIdentifiers.TOKKUL), 'and the Tokkul');
   assert.equal(player.attributes['tzhaar:fight-cave-wave'], null, 'no wave left to resume');
@@ -322,6 +341,7 @@ test('the entry line closed early: wave 1 still waits 6 ticks from being put in 
   const player = fakePlayer();
   const tick = () => { cycle++; hooks.process({ player }); };
   hooks.enter({ player });
+  assertMejJalAnimation(player, 615);
   // Live: the line up on tick 60, closed by a walk click on 63, wave 1 on 66; up on 12, closed on 17, wave 1 on 18.
   for (let i = 0; i < 3; i++) tick();
   player.closeDialogue();
@@ -346,6 +366,7 @@ test('logged back in, the entry line closed early: the saved wave waits 11 ticks
   hooks.login({ player });
   for (const handler of hooks.custom['player:bootstrap-complete']) handler({ player });
   const tick = () => { cycle++; hooks.process({ player }); };
+  assertMejJalAnimation(player, 615);
   // Two live log-ins: the line closed by a walk click 5 ticks in, wave 2 came 11 ticks in.
   for (let i = 0; i < 5; i++) tick();
   player.closeDialogue();
@@ -458,6 +479,7 @@ test('wave 63 says "Final Challenge!" after its wave line', (t) => {
   const player = fakePlayer();
   Plugin.setNextWave({ player, parts: ['fightcavewave', '63'] });
   enterAndStart(player, () => { cycle++; hooks.process({ player }); });
+  assertMejJalAnimation(player, 614);
   assert.deepEqual(player.messages.slice(-2), ['<col=ef1020>Wave: 63</col>', '<col=ef1020>Final Challenge!</col>']);
   hooks.leave({ player });
 });
@@ -530,6 +552,7 @@ test('going back in right after leaving is never refused', () => {
   const player = fakePlayer();
   hooks.enter({ player });
   hooks.leave({ player });
+  assertMejJalAnimation(player, 610);
   const before = player.dialogues.length;
   hooks.enter({ player });
   assert.equal(player.dialogues.length, before + 1, 'the second entry spoke once');

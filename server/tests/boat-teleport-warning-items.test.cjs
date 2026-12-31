@@ -968,3 +968,193 @@ test("the boat warning survives the Burning amulet releasing busy", async t => {
   settle();
   assert.equal(f.p.getInventory().getAmount(I.BURNING_AMULET_4_), 1);
 });
+
+// A confirmation belongs to the click, including across a Welcome Play redraw.
+function playAgain(player) {
+  player.getPacketSender().forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent("gameframe:ready", { player });
+}
+
+function chatMount(player) {
+  return player.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+}
+
+for (const [name, option] of [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["TELEPORT_CRYSTAL_1_", "Lletya"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+]) {
+  for (const change of ["replace", "move"]) {
+    test(`Travel custody: ${change} ${name} before Yes`, async t => {
+      const f = actor(t), id = give(f, I[name]);
+      use(f, id, option);
+      await replyToBoat(f, boatContinue);
+      assert.equal(pending(f)?.title, TeleportWarning.QUESTION);
+      const inv = f.p.getInventory(), original = inv.getItems()[0];
+      if (change === "move") inv.swap(0, 2);
+      else inv.setItem(0, new core.Item(id, 1));
+      await replyToBoat(f, boatYes);
+      settle();
+      assert.equal(f.teleports.length, 0);
+      assert.equal(inv.getAmount(id), 1);
+      if (change === "move") assert.equal(inv.getItems()[2], original);
+      assert.equal(MultiChatboxPrompt.getPending(f.p), null);
+    });
+  }
+}
+
+for (const reply of [boatContinue, { type: "widget_action", groupId: 229, childId: 4,
+    slot: -1, itemId: -1, buttonNum: 1, opId: 1 }]) {
+  test("Travel custody: Play redraw and replacement statement via " + reply.type, async t => {
+    const f = actor(t), { p, conn } = f;
+    use(f, give(f, I.VARROCK_TELEPORT, 2), "Break");
+    const first = chatMount(p);
+    await conn.dispatch([reply]);
+    playAgain(p);
+    const second = chatMount(p);
+    assert.notEqual(second, first);
+    drainStaleReply(t, conn, 229);
+    assert.equal(chatMount(p), second);
+    await conn.dispatch([reply]);
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+      new core.StatementDialogue(0, "Another statement"), new core.EndDialogue(1)));
+    const replacement = chatMount(p);
+    drainStaleReply(t, conn, 229);
+    settle(2);
+    assert.equal(chatMount(p), replacement);
+    await replyToBoat(f, boatContinue);
+    assert.notEqual(chatMount(p), replacement);
+    assert.equal(f.teleports.length, 0);
+  });
+}
+
+for (const reply of [boatYes, { type: "widget_action", groupId: 219, childId: 1,
+    slot: 1, itemId: -1, buttonNum: 1, opId: 1 }]) {
+  test("Travel custody: Play redraws the live tablet question via " + reply.type, async t => {
+    const f = actor(t), { p, conn } = f;
+    const id = give(f, I.VARROCK_TELEPORT, 2);
+    use(f, id, "Break");
+    playAgain(p);
+    await replyToBoat(f, boatContinue);
+    const menu = chatMount(p);
+    assert.equal(menu.groupId, 219);
+    await conn.dispatch([reply]);
+    playAgain(p);
+    assert.notEqual(chatMount(p), menu);
+    const emit = t.mock.method(PM, "emitCustomEvent");
+    conn.processTurnPackets();
+    const inputs = emit.mock.calls.filter(call => call.arguments[0] === "player:input");
+    emit.mock.restore();
+    assert.equal(inputs.length, 1);
+    assert.equal(inputs[0].arguments[1].clickedMount, menu);
+    assert.equal(inputs[0].arguments[1].handled, false);
+    assert.equal(f.teleports.length, 0);
+    await replyToBoat(f, boatYes);
+    assert.equal(f.teleports.length, 1);
+    settle(1);
+    assert.equal(p.getInventory().getAmount(id), 2);
+    settle(1);
+    assert.equal(p.getInventory().getAmount(id), 1);
+    settle(2);
+    assert.equal(p.isTeleportingReturn(), false);
+    settle(2);
+    assert.equal(core.TaskManager.hasActiveTask(p), false);
+  });
+}
+
+for (const [reason, interrupt] of [
+  ["force", p => new core.ForceMovementTask(p, 3,
+    new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0, 0), 0, 150, 1, 819)).stop()],
+  ["logout", p => p.requestLogout()],
+  ["death", p => { p.isDying = true; }],
+  ["task cancellation", p => core.TaskManager.cancelTasks(p)],
+  ["teleport", p => { p.setTeleporting(true); p.setTeleporting(false); }],
+  ["modal", p => { p.setInterfaceId(12); p.setInterfaceId(-1); }],
+]) {
+  test("Travel custody: pending tablet ends on " + reason, t => {
+    const f = actor(t), { p } = f;
+    const id = give(f, I.VARROCK_TELEPORT);
+    use(f, id, "Break");
+    assert.equal(pending(f)?.title, TeleportWarning.QUESTION);
+    interrupt(p);
+    settle(2);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+    assert.equal(f.teleports.length, 0);
+    assert.equal(p.getInventory().getAmount(id), 1);
+    assert.equal(core.TaskManager.hasActiveTask(p), false);
+  });
+}
+
+for (const [name, option] of [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+  ["TELEPORT_CRYSTAL_2_", "Lletya"],
+]) {
+  for (const packed of [false, true]) {
+    const click = { type: "widget_action", groupId: 229, childId: 4, slot: -1, itemId: -1, buttonNum: 1, opId: 1 };
+    if (packed) click.widgetId = boatContinue.widgetId;
+    const label = name + (packed ? " packed" : " omitted");
+    test("Travel custody: queued 229 preserves bank " + label, async t => {
+      const f = actor(t), { p, conn } = f;
+      use(f, give(f, I[name]), option);
+      assert.equal(chatMount(p).groupId, 229);
+      await conn.dispatch([click]);
+      p.getPacketSender().sendInterface(12);
+      conn.processTurnPackets();
+      assert.equal(p.getInterfaceId(), 12);
+      assert.equal(MultiChatboxPrompt.getPending(p), null);
+      assert.equal(f.teleports.length, 0);
+      assert.equal(core.TaskManager.hasActiveTask(p, "TeleportQuestion"), false);
+    });
+    test("Travel custody: fresh 229 after Play " + label, async t => {
+      const f = actor(t), { p } = f;
+      use(f, give(f, I[name]), option);
+      const first = chatMount(p);
+      playAgain(p);
+      assert.notEqual(chatMount(p), first);
+      assert.equal(chatMount(p).groupId, 229);
+      await replyToBoat(f, click);
+      assert.equal(chatMount(p)?.groupId, 219);
+      assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+      assert.equal(f.teleports.length, 0);
+      await replyToBoat(f, boatYes);
+      assert.equal(f.teleports.length, 1);
+      settle();
+    });
+  }
+}
+
+for (const childIndex of [1, 2]) {
+  test("Travel custody: missing scroll queued Yes " + childIndex, async t => {
+    const f = actor(t), { p, conn } = f;
+    use(f, give(f, I.NARDAH_TELEPORT), "Teleport");
+    await replyToBoat(f, boatContinue);
+    await conn.dispatch([{ ...boatYes, childIndex }]);
+    p.getInventory().deleteNumber(I.NARDAH_TELEPORT, 1);
+    const remove = t.mock.method(p.getPacketSender(), "sendInterfaceRemoval");
+    conn.processTurnPackets();
+    assert.equal(p.getPacketSender().getVarbit(16620), 0);
+    assert.equal(remove.mock.callCount(), 0, "reject before closing interfaces");
+    assert.ok(f.messages.includes("You no longer have the item you were teleporting with."));
+    assert.equal(f.teleports.length, 0);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+    assert.equal(core.TaskManager.hasActiveTask(p, "TeleportQuestion"), false);
+  });
+}
+
+test("Travel custody: scroll withdrawn before Play", async t => {
+  const f = actor(t), { p } = f;
+  use(f, give(f, I.NARDAH_TELEPORT), "Teleport");
+  await replyToBoat(f, boatContinue);
+  assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+  p.getInventory().deleteNumber(I.NARDAH_TELEPORT, 1);
+  playAgain(p);
+  assert.equal(MultiChatboxPrompt.getPending(p), null);
+  settle(6);
+  assert.equal(core.TaskManager.hasActiveTask(p, "TeleportQuestion"), false);
+  assert.equal(f.messages.includes("You no longer have the item you were teleporting with."), false);
+  assert.equal(f.teleports.length, 0);
+});

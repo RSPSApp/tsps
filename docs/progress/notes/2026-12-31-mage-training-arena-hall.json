@@ -1,0 +1,33 @@
+{
+  "item": "Minigames/Mage Training Arena",
+  "note": "2026-12-31, branch fix/mage-training-arena-rsprox-parity: The garden around the hall no longer opens the Pizazz totals. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-room-rules",
+        "notes": "World 619 skirts the building without opening group 553. Interior boundaries are inferred from revision 243 collision, doorway 10721 and the four portals.",
+        "uncovered": [
+          "The exact indoor trigger tiles on both floors still need a normal-world entry."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:e71d17421bb2438c9afb093e934aac93",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 619",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2329-2334 Entrance Guardian appears on approach. t2335-2352 runs from (3366,3296) around the east side to (3370,3324) without opening the lobby overlay."
+            ]
+          }
+        ],
+        "state": "rsprox-partial"
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/mage-training-arena-rewards.test.cjs",
+    "server/tests/mage-training-arena-switches.test.cjs"
+  ]
+}

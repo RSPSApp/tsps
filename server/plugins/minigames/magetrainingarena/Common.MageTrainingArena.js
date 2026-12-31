@@ -20,6 +20,16 @@ let data = null;
 let ids = null;
 const rooms = new Map();
 
+// The garden is within the map envelope used by the bot. The HUD belongs
+// inside doorway 10721, along the stairs and passage to the portal room.
+// Cache 243 collision and world 619 t2335-2352 (see the hall note).
+const HALL_INTERIOR = [
+  [3361, 3365, 3300, 3302],
+  [3357, 3369, 3303, 3307],
+  [3362, 3364, 3308, 3313],
+  [3359, 3367, 3314, 3322],
+];
+
 function resolve(names, lookup, kind) {
   const out = {};
   for (const [key, name] of Object.entries(names)) {
@@ -255,7 +265,7 @@ function attach(api) {
 module.exports = {
   init, later, attach, registerRoom, roomAt, message, formatNumber, mesbox, spam, boxOpen, runeList, giveRunes, gainMagicXp, carriesClue, refuseClues,
   toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, closeOverlay,
-  POINT_TYPES, POINTS_ATTRIBUTE, HAT_GIVEN_ATTRIBUTE, PEACHES_UNLOCKED_ATTRIBUTE,
+  HALL_INTERIOR, POINT_TYPES, POINTS_ATTRIBUTE, HAT_GIVEN_ATTRIBUTE, PEACHES_UNLOCKED_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

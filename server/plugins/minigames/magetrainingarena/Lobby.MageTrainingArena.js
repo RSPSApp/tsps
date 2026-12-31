@@ -54,10 +54,10 @@ function exit({ player, objectId }) {
 
 function defineArea() {
   const { Area, Boundary } = Common.core;
-  const [minX, maxX, minY, maxY] = Common.data.lobby.bounds;
+  const { levels } = Common.data.lobby;
   return class MageTrainingArenaHall extends Area {
     constructor() {
-      super(Common.data.lobby.levels.map((z) => new Boundary(minX, maxX, minY, maxY, z)));
+      super(levels.flatMap((z) => Common.HALL_INTERIOR.map((box) => new Boundary(...box, z))));
     }
 
     getName() {

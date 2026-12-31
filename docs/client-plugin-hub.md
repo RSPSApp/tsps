@@ -57,9 +57,9 @@ Once publishing is enabled, successful builds on main publish to GitHub Releases
 from the raw GitHub mirror because direct release downloads lack browser CORS support.
 
 On refresh the client checks the unified catalogue against `unifiedReleaseKey.json`.
-Only a missing unified catalogue (HTTP 404) selects the previous mirror. That mirror
-and saved catalogues from before the migration use `releaseKey.json`. Each origin has
-its own signing key. A bad signature never triggers a retry with the other key.
+If the Hub is unavailable, the client can use a saved catalogue verified with that
+same key. It never requests another repository. Installed preferences and cached
+packages survive the update. A device with only a pre-migration catalogue needs one online start.
 The client validates dependencies and pins the page to one build commit. It verifies each module's SHA-256
 before executing it, including cache hits. Cache Storage keys use the signed SHA-256,
 so identical packages survive new releases. The client removes obsolete hashes when
@@ -94,11 +94,11 @@ Download and startup failures appear in the list with a **Retry** button.
 
 ## Local preview
 
-Run `yarn start` in the TSPS checkout. From the plugin repository, run
-`yarn plugin:dev <id>` with `TSPS_CLIENT` set to the client directory if needed.
-Open the TSPS localhost URL with `?plugin-preview`. Re-run the preview command
-after edits and refresh. Confirm requests for `/plugin-preview/catalogue.json` and
-the edited module in the browser network panel. Preview shares local preferences
+Run `yarn start` in TSPS and `yarn plugin:dev <id>` in tsps-plugins, in either order.
+Open the normal localhost URL. The development client detects the watcher and reloads
+after successful builds. Server ZIP changes also restart the local world, disconnecting
+players. Stop the watcher with Ctrl+C to return to installed plugins and the signed Hub.
+Only one watcher can target a checkout at once. Preview uses the same local preferences
 and only accepts unsigned builds in development on loopback.
 
 ## Relationship to the public hub

@@ -118,3 +118,4 @@ server/src/main/typescript/elvarg/ClientVersion.generated.ts
 
 # Private tools, backups and logs of the easy setup (play/)
 /.tsps/
+/.plugin-preview/

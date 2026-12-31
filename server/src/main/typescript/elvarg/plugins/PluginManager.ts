@@ -730,6 +730,20 @@ export class PluginManager {
       PluginManager.MAX_PLUGIN_DEPTH
     );
 
+    const preview = process.env.TSPS_DEV_PLUGINS;
+    if (preview && process.env.TSPS_RESTARTER === "nodemon") {
+      const files = PluginManager.discoverPluginFiles(preview, PluginManager.MAX_PLUGIN_DEPTH);
+      for (const file of files) {
+        const name = pluginNameFromFile(file).toLowerCase();
+        if (pluginFiles.some(existing => pluginNameFromFile(existing).toLowerCase() === name)) {
+          console.warn(`[plugins] Skipping duplicate plugin ${name}`);
+          continue;
+        }
+        console.info(`[plugins] Loading local preview of ${pluginNameFromFile(file)}`);
+        pluginFiles.push(file);
+      }
+    }
+
     if (pluginFiles.length === 0) {
       console.info(
         `[plugins] no plugin files found in ${pluginDirectory} (max depth ${PluginManager.MAX_PLUGIN_DEPTH})`

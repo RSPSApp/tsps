@@ -166,7 +166,7 @@ the Hub in the background, verifies cached and downloaded bytes, and shows progr
 if login has to wait. The world supplies authoritative definitions, remapped sequences
 and graphic definitions, and byte ranges for models, sprites, frames and frame maps.
 No client code is required for an asset-only component. Use `yarn plugin:dev frost-king`
-with the local client’s `?plugin-preview` for unpublished assets. Production clients
+alongside `yarn start` to preview unpublished assets on localhost. Production clients
 require a published pack. Cache editor assets and custom-items.json use their existing paths.
 
 Both the ZIP and its combined expanded files must fit within 64 MiB. Missing files,

@@ -319,11 +319,16 @@ function createObjectIndex(api, options = {}) {
     let objectCount = 0;
     for (const [regionId, objects] of placed) objectCount += indexRegion(regionId, objects, trackedObjectIds);
 
-    const payload = serializeIndexData();
-    fs.mkdirSync(path.dirname(persistentIndexPath), { recursive: true });
-    const tempPath = `${persistentIndexPath}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(payload));
-    fs.renameSync(tempPath, persistentIndexPath);
+    // The file only spares the next start this work: the index is whole without it.
+    try {
+      const payload = serializeIndexData();
+      fs.mkdirSync(path.dirname(persistentIndexPath), { recursive: true });
+      const tempPath = `${persistentIndexPath}.tmp`;
+      fs.writeFileSync(tempPath, JSON.stringify(payload));
+      fs.renameSync(tempPath, persistentIndexPath);
+    } catch (error) {
+      api?.log?.("object_index_save_failed", { path: persistentIndexPath, message: error?.message ?? String(error) });
+    }
     return {
       regionCount: objectsByRegion.size,
       objectCount,
@@ -854,8 +859,8 @@ function startObjectIndex(api) {
 }
 
 /**
- * Reads the map for every search of the world's objects now, so the first one does not hold up the game: a second or two each for
- * this index and for the sites by name (MapIcons). For the server's start, once its regions are there. What cannot be read now is
+ * Reads the map for every search of the world's objects now, so the first one does not hold up the game: about two seconds for
+ * this index and the sites by name (MapIcons). For the server's start, once its regions are there. What cannot be read now is
  * tried again by the first search.
  */
 function readWorldMap() {

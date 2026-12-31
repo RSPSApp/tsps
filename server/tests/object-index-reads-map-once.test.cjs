@@ -9,6 +9,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 const ObjectIndex = require("../plugins/player-sdk/data/ObjectIndex.PlayerSdk");
+const MapIcons = require("../plugins/player-sdk/data/MapIcons.PlayerSdk");
 const Host = require("../plugins/bots/Host.Bots");
 
 const TREE = 1276, OAK = 10820, ALTAR = 409, WIDE = 300000; // the last: an id past 18 bits, as a content pack may add
@@ -105,24 +106,58 @@ test("before the world has its regions a new kind waits, and is found once they 
   assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
 });
 
-for (const allowed of [true, false]) test(`the world's start ${allowed ? "reads the map once, though the index's file is out of date" : "leaves the map alone with bots off"}`, async (t) => {
-  const { index, map, reads } = smallWorld(t), find = await finder(t);
-  const regions = [...map], { api, started } = Host.host, off = process.env.DISABLE_PLAYER_BOTS, shared = ObjectIndex.objectIndex();
+/** Starts the bots' host over an index made before the world had its regions; the times it read the icons and started the bots' tick. */
+function start(t, { index, map }, { allowed = true, regions = true } = {}) {
+  const all = [...map], { api, started } = Host.host, off = process.env.DISABLE_PLAYER_BOTS, shared = ObjectIndex.objectIndex(), { readMapIcons } = MapIcons;
   t.after(() => {
     Object.assign(Host.host, { api, started });
     process.env.DISABLE_PLAYER_BOTS = off;
     ObjectIndex.setObjectIndex(shared);
+    MapIcons.readMapIcons = readMapIcons;
   });
   map.clear();
   assert.equal(index.initializePersistentIndex(), false, "plugins load before the regions");
-  for (const [id, objects] of regions) map.set(id, objects);
+  if (regions) for (const [id, objects] of all) map.set(id, objects);
   ObjectIndex.setObjectIndex(index);
-  Object.assign(Host.host, { started: false, api: { core: { Task: class {}, TaskManager: { submit() {} } } } });
+  const done = { icons: 0, ticks: 0 };
+  MapIcons.readMapIcons = () => { done.icons++; };
+  Object.assign(Host.host, { started: false, api: { core: { Task: class {}, TaskManager: { submit() { done.ticks++; } } } } });
   process.env.DISABLE_PLAYER_BOTS = allowed ? "0" : "1";
   Host.startWorld();
-  assert.deepEqual(reads.splice(0), allowed ? [LUMBRIDGE, VARROCK] : []);
-  if (!allowed) return;
+  return done;
+}
+
+test("the world's start reads the map once, though the index's file is out of date, and the icons", async (t) => {
+  const world = smallWorld(t), { index, reads } = world, find = await finder(t);
+  assert.deepEqual(start(t, world), { icons: 1, ticks: 1 });
+  assert.deepEqual(reads.splice(0), [LUMBRIDGE, VARROCK]);
   assert.deepEqual(find(index, TREE), at(LUMBRIDGE, 5, 6));
   assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
   assert.deepEqual(reads, []);
+});
+
+test("the world's start leaves the map alone with bots off, or before there are regions", (t) => {
+  for (const options of [{ allowed: false }, { regions: false }]) {
+    const world = smallWorld(t);
+    assert.deepEqual(start(t, world, options), { icons: 0, ticks: 1 });
+    assert.deepEqual(world.reads, []);
+  }
+});
+
+test("a map that cannot be read at the start does not stop the bots' tick, and the first search reads it", async (t) => {
+  const world = smallWorld(t), find = await finder(t), { readTemplateRegion } = world.api.core;
+  t.mock.method(console, "error", () => {});
+  world.api.core.readTemplateRegion = () => { throw new Error("a damaged region"); };
+  assert.equal(start(t, world).ticks, 1);
+  world.api.core.readTemplateRegion = readTemplateRegion;
+  t.mock.method(Date, "now", () => 8e12); // past the wait before another try
+  assert.deepEqual(find(world.index, TREE), at(LUMBRIDGE, 5, 6));
+});
+
+test("an index whose file cannot be written still works, read once", async (t) => {
+  const { index, reads } = smallWorld(t), find = await finder(t);
+  t.mock.method(fs, "renameSync", () => { throw new Error("read-only"); });
+  assert.equal(index.initializePersistentIndex(), true);
+  assert.deepEqual(find(index, TREE), at(LUMBRIDGE, 5, 6));
+  assert.deepEqual(reads, [LUMBRIDGE, VARROCK]);
 });

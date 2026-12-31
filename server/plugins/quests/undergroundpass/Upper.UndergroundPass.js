@@ -484,23 +484,23 @@ function createHandlers(api, common) {
     });
   }
 
-  /**
-   * `amount` of `from` become `to`: in `from`'s slot when the whole stack is used (t570, t583), else added. False
-   * (and nothing changed, with the full-inventory line) when part of a stack would need a slot the pack hasn't got.
-   */
-  function convert(player, from, to, amount) {
+  /** Check the output before consuming anything. A new stack can reuse the arrows' slot or a cloth's slot. */
+  function convert(player, from, to, amount, wrapping = false) {
     const inventory = player.getInventory();
-    const slot = inventory.getSlotForItemId(from);
-    const whole = inventory.getAmount(from) <= amount && inventory.getAmount(to) === 0;
-    if (!whole && inventory.getAmount(to) === 0 && common.freeSlots(player) <= 0) {
+    const existing = inventory.getAmount(to) > 0;
+    const whole = !existing && inventory.getAmount(from) === amount;
+    const count = existing ? inventory.getAddableAmount(new Item(to, amount)) : amount;
+    if (!count || (!existing && !whole && !wrapping && common.freeSlots(player) <= 0)) {
       inventory.full();
-      return false;
+      return 0;
     }
-    inventory.delete(from, amount);
-    if (whole && slot >= 0) inventory.set(slot, new Item(to, amount));
-    else inventory.add(new Item(to, amount), false);
+    const slot = inventory.getSlotForItemId(from);
+    if (wrapping) inventory.delete(ITEM.DAMP_CLOTH, count);
+    inventory.delete(from, count);
+    if (whole) inventory.set(slot, new Item(to, count));
+    else inventory.add(new Item(to, count), false);
     inventory.refreshItems();
-    return true;
+    return count;
   }
 
   /** No menu when only one can be made (rsprox.com 8034ff95 t734-743, c8df92f4 t2818-2827). Ours: one picked from it reads the same. */
@@ -510,11 +510,10 @@ function createHandlers(api, common) {
     const max = Math.min(player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
     if (max <= 0) return;
     const wrap = (amount) => {
-      const count = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
-      if (count <= 0) return;
-      // The cloth (one per slot) goes first, so the wrapped arrows always have room.
-      player.getInventory().delete(ITEM.DAMP_CLOTH, count);
-      convert(player, arrowId, unlit, count);
+      const available = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
+      if (available <= 0) return;
+      const count = convert(player, arrowId, unlit, available, true);
+      if (!count) return;
       common.message(player, count === 1 ? TEXT.WRAP_ONE : TEXT.WRAP);
     };
     if (max === 1) return wrap(1);
@@ -531,9 +530,10 @@ function createHandlers(api, common) {
       const items = player.getInventory().getItems();
       if (items[arrowSlot]?.getId() !== unlit) return;
       if (tinderboxSlot !== null && items[tinderboxSlot]?.getId() !== ITEM.TINDERBOX) return;
-      const count = Math.min(amount, items[arrowSlot].getAmount());
-      if (count <= 0) return;
-      if (!convert(player, unlit, lit, count)) return;
+      const available = Math.min(amount, items[arrowSlot].getAmount());
+      if (available <= 0) return;
+      const count = convert(player, unlit, lit, available);
+      if (!count) return;
       common.message(player, count === 1 ? TEXT.LIGHT_ONE : TEXT.LIGHT);
       common.sound(player, SFX.FIRE_LIT);
     };

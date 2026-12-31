@@ -852,13 +852,20 @@ function createHandlers(api, common) {
     const token = hold(player);
     const iban = nearestNpc([NPC.IBAN], player.getLocation(), 15);
     heldBox(player, "You throw the doll of Iban into the pit.");
+    // The reward precedes the move by a tick. Wait for the final tile before dropping overflow.
+    let overflow;
+    const dropStaff = () => {
+      if (!overflow) return;
+      api.getItemOnGroundManager().registerLocation(player, overflow, player.getLocation().clone());
+      overflow = null;
+    };
     const ending = () => {
       if (stage(player) >= STAGE.DOLL) return;
       common.advance(player, STAGE.DOLL);
       common.koftik(player, { end: 0, temple: 1, outside: 0 });
       const staff = new Item(ITEM.STAFF, 1);
       if (common.freeSlots(player) > 0) player.getInventory().add(staff);
-      else api.getItemOnGroundManager?.()?.registerLocation(player, staff, at(IBAN_THROWN_TO)); // Ours
+      else overflow = staff;
     };
     const sender = player.getPacketSender();
     let ownsCamera;
@@ -884,6 +891,7 @@ function createHandlers(api, common) {
       [10, () => {
         heldBox(player, "You're thrown from the temple platform and down into the depths...");
         common.moveTo(player, IBAN_THROWN_TO);
+        dropStaff();
         releaseCamera();
       }],
       [15, () => {
@@ -896,14 +904,17 @@ function createHandlers(api, common) {
       }],
     ], () => {
       // The doll is in the pit: Iban's end stands wherever the player is now, and nothing moves them.
-      throwing.delete(player);
       ending();
+      if (throwing.delete(player)) dropStaff();
       common.minimap(player, false);
       releaseCamera();
       cutShort(token)(player);
     }, UNDER_BOX);
     throwing.set(player, () => {
+      // On logout or shutdown, settle runs the cancellation callback before the possible move.
+      throwing.delete(player);
       if (settle() && !player.getLocation().equals(at(IBAN_THROWN_TO))) common.moveTo(player, IBAN_THROWN_TO);
+      dropStaff();
     });
   }
 

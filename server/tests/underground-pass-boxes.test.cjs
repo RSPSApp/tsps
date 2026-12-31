@@ -449,6 +449,52 @@ test("queued cloth amount cannot be claimed between logout request and removal",
   assert.ok(!f.player.getEnteredAmountAction());
 });
 
+for (const [action, input, output, success] of [
+  ["wrapping", ITEM.STEEL_ARROW, ITEM.STEEL_UNLIT, [Upper.TEXT.WRAP_ONE, Upper.TEXT.WRAP]],
+  ["lighting", ITEM.STEEL_UNLIT, ITEM.STEEL_LIT, [Upper.TEXT.LIGHT_ONE, Upper.TEXT.LIGHT]],
+]) {
+  const box = BOXES[`the ${action} menu`];
+  const wrap = action === "wrapping";
+  const cap = 0x7fffffff;
+  for (const amount of [1, 3]) {
+    test(`${action} ${amount} in a full pack respects arrow capacity`, async (t) => {
+      // Fill the destination after opening the menu so the reply must check again.
+      for (const room of amount === 1 ? [null, 0] : [null, 1, 0]) {
+        const items = [[input, amount], ...(wrap ? Array(amount).fill(ITEM.DAMP_CLOTH) : [ITEM.TINDERBOX])];
+        if (room !== null) items.push([output, amount === 1 ? cap : 1]);
+        while (items.length < 28) items.push(ITEM.BUCKET);
+        const f = player(t, { stage: STAGE.BRIDGE, at: box.at, items });
+        const inv = f.player.getInventory(), slot = inv.getSlotForItemId(input);
+        assert.equal(inv.getFreeSlots(), 0);
+        await box.open(f);
+        step(f, 2);
+        assert.equal(isUp(f, "make"), amount > 1);
+        if (amount > 1) {
+          if (!wrap && room === null) {
+            await exits.send(f, answerOf(f, "make"));
+            step(f, 3);
+            assert.equal(inv.getAmount(input), amount);
+            assert.equal(inv.getAmount(output), 0);
+            await box.open(f);
+            step(f, 2);
+          }
+          if (room !== null) inv.set(inv.getSlotForItemId(output), new core.Item(output, cap - room));
+          await exits.send(f, { ...answerOf(f, "make"), childIndex: amount });
+          step(f, 3);
+        }
+        const made = room ?? amount;
+        assert.equal(inv.getAmount(input), amount - made);
+        assert.equal(inv.getAmount(output), room === null ? amount : cap);
+        assert.equal(inv.getAmount(ITEM.DAMP_CLOTH), wrap ? amount - made : 0);
+        assert.equal(inv.getAmount(ITEM.TINDERBOX), wrap ? 0 : 1);
+        if (room === null) assert.equal(inv.getItems()[slot].getId(), output);
+        assert.deepEqual(f.messages.map(({ text }) => text).filter((line) => success.includes(line)),
+          made ? [success[made === 1 ? 0 : 1]] : []);
+      }
+    });
+  }
+}
+
 for (const change of ["removed", "replaced with coins"]) {
   test(`lighting rechecks the tinderbox when ${change} and allows a retry`, async (t) => {
     const box = BOXES["the lighting menu"], f = await opened(t, box);

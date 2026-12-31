@@ -361,6 +361,40 @@ test("the doll into the well: stage 10, the Koftik bits, the staff and the cave 
   assert.ok(f.animations.some((entry) => entry.id === 534));
 });
 
+for (const tick of [2, 9]) {
+  test(`overflow staff follows relocation on throw tick ${tick}`, async (t) => {
+    const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+    const before = new Set(core.World.getItems());
+    const drops = () => core.World.getItems().filter((item) => !before.has(item) && item.getItem().getId() === ITEM.STAFF);
+    t.after(() => {
+      for (const item of drops()) ItemOnGroundManager.deregister(item);
+      ItemOnGroundManager.process();
+      assert.equal(drops().length, 0);
+    });
+    for (const interrupt of [false, true]) {
+      const f = player(t, { stage: STAGE.TEMPLE, bits: ALL_ELEMENTS, at: [2138, 4647, 1],
+        items: [ITEM.DOLL, ...Array(27).fill(ITEM.BUCKET)] });
+      await f.connection.dispatch([{ type: "item_on_object", objectId: LOC.ALTAR, x: 2136, y: 4647,
+        itemId: ITEM.DOLL, slot: 0, widgetId: core.Inventory.INTERFACE_ID }]);
+      for (let i = 0; i < 10 && count(f, ITEM.DOLL); i++) H.tick(f);
+      assert.equal(count(f, ITEM.DOLL), 0);
+      f.player.getInventory().add(new core.Item(ITEM.BUCKET, 1));
+      assert.equal(count(f, ITEM.BUCKET), 28);
+      H.ticks(f, tick);
+      assert.equal(stage(f), tick === 9 ? STAGE.DOLL : STAGE.TEMPLE);
+      const destination = interrupt ? [2327, 9799, 0] : [2482, 9607, 0];
+      if (interrupt) f.player.moveTo(new core.Location(...destination));
+      H.ticks(f, 16);
+      assert.equal(stage(f), STAGE.DOLL);
+      assert.equal(count(f, ITEM.STAFF), 0);
+      assert.deepEqual(H.xy(f.player.getLocation()), destination);
+      assert.deepEqual(drops().map((item) => H.xy(item.getPosition())), [destination]);
+      ItemOnGroundManager.deregister(drops()[0]);
+      ItemOnGroundManager.process();
+    }
+  });
+}
+
 test("the cat used on the witch's door knocks as Open with the cat does (Wiki quick guide, Quest Helper)", async (t) => {
   const f = player(t, { stage: STAGE.NILOOF, at: [2158, 4567, 1], items: [ITEM.CAT] });
   await H.useOnObject(f, ITEM.CAT, LOC.WITCH_DOOR, [2158, 4566]);

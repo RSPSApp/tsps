@@ -200,7 +200,7 @@ test('an infernal axe burning the log reports only the tear it kept', async (t) 
   // The infernal axe (which cuts like a dragon axe) must be the one in hand, not the dragon axe beside it.
   const inv = f.player.getInventory();
   const dragonSlot = inv.getItems().findIndex((i) => i?.getId() === I.DRAGON_AXE);
-  if (dragonSlot >= 0) inv.setItem(dragonSlot, null);
+  if (dragonSlot >= 0) inv.deleteAtSlot(dragonSlot);
   const fm = f.player.getSkillManager();
   fm.setMaxLevel(h.core.Skill.FIREMAKING, 85);
   fm.setCurrentLevel(h.core.Skill.FIREMAKING, 85, false);

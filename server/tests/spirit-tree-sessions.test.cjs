@@ -5,6 +5,8 @@ const h = require("./quest-capture-harness.cjs");
 if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\spirit-trees-" + process.pid;
 const { Server } = require("../dist/Server");
 const { GameConstants } = require("../dist/game/GameConstants");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { CustomInterfaceRegistry } = require("../dist/game/interfaces/CustomInterfaceRegistry");
 
 const MAIN = (161 << 16) | 16, CHAT = (162 << 16) | 568;
 const BUSY = 12393, MINIMAP = 6719;
@@ -127,11 +129,11 @@ for (const type of ["dialogue_continue", "widget_action"]) {
       const owner = {};
       f.sender.withChatboxOwner(owner, () => f.sender.sendChatboxInterface(group));
       const replacement = f.sender.getSubInterfaceAt(CHAT);
-      h.ticks(f, 2);
+      h.ticks(f, 3);
       assert.equal(f.sender.getSubInterfaceAt(CHAT), replacement);
       assert.equal(f.sender.getChatboxOwner(), owner);
       assert.equal(f.queue.isMovementBlocked(), false);
-      assert.equal(f.player.getLocation().getX(), phase === "landed" ? 2555 : START[0]);
+      assert.equal(f.player.getLocation().getX(), phase === "greeting" ? START[0] : 2555);
     });
   }
 }
@@ -172,7 +174,7 @@ for (const abort of [true, false]) {
     await send(f, { ...menu(), childIndex: 3 });
     assert.equal(f.sender.getVarbit(20252), 4);
     const before = trips().length;
-    if (abort) await send(f, { type: "interface_close" });
+    if (abort) h.core.TaskManager.cancelTasks(f.player);
     h.ticks(f, 4);
     assert.equal(f.player.getLocation().equals(from), abort);
     assert.equal(trips().length, abort ? 0 : 1);
@@ -214,7 +216,7 @@ test("Talk-to survives Inventory and Music, and opens a usable list", async t =>
   assert.ok(f.queue.isMovementBlocked());
 });
 
-for (const exit of ["move", "force", "hold", "cancel", "logout", "prompt", "bank", "death", "escape"]) {
+for (const exit of ["move", "force", "hold", "cancel", "logout", "death"]) {
   test(exit + " interrupts the reach before landing", async t => {
     const f = await start(t);
     const { player, sender, queue } = f;
@@ -227,14 +229,6 @@ for (const exit of ["move", "force", "hold", "cancel", "logout", "prompt", "bank
     if (exit === "hold") queue.setBlockMovement(true);
     if (exit === "cancel") h.core.TaskManager.cancelTasks(player);
     if (exit === "logout") player.requestLogout();
-    if (exit === "prompt") {
-      let answer;
-      player.setEnteredAmountAction({ execute: n => { answer = n; } });
-      sender.sendEnterAmountPrompt("How many?");
-      await send(f, { type: "dialogue_amount", amount: 7 });
-      assert.equal(answer, 7);
-    }
-    if (exit === "bank") sender.sendInterface(12);
     if (exit === "death") {
       const items = h.core.World.getItems();
       const before = new Set(items);
@@ -254,14 +248,42 @@ for (const exit of ["move", "force", "hold", "cancel", "logout", "prompt", "bank
       assert.equal(sender.getVarbit(BUSY), 0);
       return;
     }
-    if (exit === "escape") await send(f, { type: "interface_close" });
     h.ticks(f, 3);
     assert.equal(player.getLocation().getX(), START[0]);
     assert.equal(queue.isMovementBlocked(), exit === "hold");
     if (exit === "hold") queue.setBlockMovement(false);
-    if (exit === "bank") assert.equal(player.getInterfaceId(), 12);
     assert.notEqual(sender.getChatboxGroupId(), 193);
     if (exit === "logout") h.core.World.process();
+  });
+}
+
+for (const what of ["equipment stats", "equipment stats, closed again", "All Settings", "bank", "prompt", "escape"]) {
+  test(what + " during the reach leaves the landing alone", async t => {
+    const f = await start(t);
+    const { player, sender, queue } = f;
+    const press = hex => f.connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex"))).then(() => f.connection.processTurnPackets());
+    if (what.startsWith("equipment")) {
+      await press("5b01830001ffffffff01");
+      if (what.endsWith("again")) await press("37");
+    }
+    if (what === "All Settings") await send(f, settingsButton()[0]);
+    if (what === "bank") sender.sendInterface(12);
+    if (what === "escape") await press("37");
+    if (what === "prompt") {
+      let answer;
+      player.setEnteredAmountAction({ execute: n => { answer = n; } });
+      sender.sendEnterAmountPrompt("How many?");
+      await send(f, { type: "dialogue_amount", amount: 7 });
+      assert.equal(answer, 7);
+    }
+    const window = player.getInterfaceId();
+    h.ticks(f, 3);
+    assert.equal(player.getLocation().getX(), 2555);
+    assert.equal(queue.isMovementBlocked(), false);
+    assert.equal(player.getInterfaceId(), window, "their window is left as it was");
+    sender.sendInterfaceRemoval();
+    h.tick(f);
+    assert.equal(sender.getVarbit(BUSY), 0);
   });
 }
 
@@ -347,4 +369,102 @@ test("cancelled shutdown releases each phase, and travel works again", async t =
     }
     await start(t);
   } finally { console.error = previous; }
+});
+
+// Native frames, as the client sends them: a button with no slot, and a pause button.
+const frame = (opcode, widgetId, ...shorts) => {
+  const bytes = Buffer.alloc(5 + shorts.length * 2, 0xff);
+  bytes[0] = opcode;
+  bytes.writeInt32BE(widgetId, 1);
+  return decodeClientPackets(bytes);
+};
+const settingsButton = () => frame(23, (116 << 16) | 32, 0xffff, 0xffff);
+
+/** Ticks in which the player also walks. */
+const walkTicks = (f, count) => { for (let i = 0; i < count; i++) h.worldTick(f); };
+
+/** Puts the player where a walk to the tree starts, placed as after an update. */
+const farOff = player => {
+  player.moveTo(new h.core.Location(2538, 3172, 0));
+  player.needsPlacement = false;
+  player.setRunning(false);
+};
+
+/** Clicks the tree's option from a few tiles off and has `open` run on the way. */
+async function walkUp(f, option, open) {
+  farOff(f.player);
+  const clickType = h.core.ObjectDefinition.forPlayer(1293, f.player).getInteractions().indexOf(option) + 1;
+  await f.connection.dispatch([{ type: "object_option", id: 1293, x: 2543, y: 3168, clickType }]);
+  walkTicks(f, 2);
+  assert.ok(f.queue.size() > 0, "still on the way");
+  await open();
+}
+
+for (const [name, group] of [["All Settings", 134], ["a panel that allows play", 64123], ["a bank", 12]]) {
+  const plays = group !== 12;
+  test(name + " opened on the walk " + (plays ? "leaves" : "refuses") + " Talk-to and Last-destination", async t => {
+    if (group === 64123) {
+      CustomInterfaceRegistry.register({ groupId: group, widgets: [], lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
+      t.after(() => CustomInterfaceRegistry.unregister?.(group));
+    }
+    const f = actor(t);
+    const open = async () => {
+      if (group === 134) {
+        await f.connection.dispatch(settingsButton());
+        f.connection.processTurnPackets();
+      } else f.sender.sendInterface(group);
+      assert.equal(f.player.getInterfaceId(), group);
+    };
+    await walkUp(f, "Talk-to", open);
+    walkTicks(f, 14);
+    assert.equal(f.sender.getChatboxGroupId(), plays ? 231 : -1);
+    if (plays) {
+      await send(f, chat(231));
+      assert.equal(f.player.getInterfaceId(), 187, "Continue opens the list");
+      await send(f, { ...menu(), childIndex: 14 });
+    }
+    f.sender.sendInterfaceRemoval();
+    f.player.setAttribute("spirit-trees:last-destination", "Battlefield of Khazard");
+    await walkUp(f, "Last-destination", open);
+    walkTicks(f, 16);
+    assert.equal(f.player.getLocation().getX() === 2555, plays);
+    assert.equal(f.queue.isMovementBlocked(), false);
+  });
+}
+
+test("All Settings opened over the greeting still ends it", async t => {
+  const f = actor(t);
+  await open(f, "Talk-to");
+  h.tick(f);
+  await f.connection.dispatch(settingsButton());
+  h.ticks(f, 2);
+  assert.notEqual(f.sender.getChatboxGroupId(), 231);
+  assert.equal(f.player.getInterfaceId(), 134);
+});
+
+test("the fairy mushroom's list stays up through a walk already under way", async t => {
+  const f = actor(t), { player } = f, mushroom = h.core.ItemIdentifiers.FAIRY_MUSHROOM;
+  const emit = h.PM.emitCustomEvent;
+  t.mock.method(h.PM, "emitCustomEvent", function (name, event) {
+    const result = emit.call(this, name, event);
+    if (name === "gridmaster:relics" && event.player === player) event.keys = ["fairys-flight"];
+    return result;
+  });
+  player.getInventory().add(new h.core.Item(mushroom, 1), false);
+  farOff(player);
+  await send(f, { type: "move", worldX: 2542, worldY: 3171, modifierFlags: 0, run: false });
+  h.worldTick(f);
+  const slot = player.getInventory().getSlotForItemId(mushroom);
+  await send(f, { type: "inventory_action", itemId: mushroom, slot, widgetId: 149 << 16, option: "Teleport", optionIndex: 2 });
+  const options = h.MultiChatboxPrompt.getPending(player).options;
+  await send(f, { type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: options.indexOf("Spirit trees.") + 1 });
+  assert.equal(player.getInterfaceId(), 187);
+  const from = player.getLocation().clone();
+  walkTicks(f, 3);
+  assert.equal(player.getLocation().equals(from), false, "the walk goes on");
+  assert.equal(player.getInterfaceId(), 187, "and the list stays");
+  await send(f, menu());
+  walkTicks(f, 5);
+  assert.equal(player.getLocation().getX(), 2555);
+  assert.equal(f.sender.getVarbit(BUSY), 0);
 });

@@ -177,17 +177,25 @@ function rememberPlace(session) {
   session.step = player.getMovementQueue().getLastMoveCycle?.();
 }
 
+/** Chosen and held still, not yet landed: a window that opens or closes meanwhile doesn't call the trip off. */
+const reaching = (session) => session.trip != null && session.trip.ticks < MOVE_TICKS;
+
 function current(session) {
   const { player, sender, mount, menu } = session;
   const movement = player.getMovementQueue();
-  if (sessions.get(player) !== session || unavailable(player) || !isThere(player, { from: session.at })
-      || session.serial !== player.getTeleportSerial?.() || session.step !== movement.getLastMoveCycle?.()
-      || session.force !== player.getForceMovementGeneration?.() || session.block !== movement.getBlockMovementGeneration?.()
-      || session.opens !== sender.getInterruptibleInterfaceOpens?.() || sender.hasInputPrompt() === true
+  // An item's click leaves a walk under way: only a tree's own list needs the player to stay beside it.
+  const stay = !menu?.relic;
+  if (sessions.get(player) !== session || unavailable(player) || (stay && !isThere(player, { from: session.at }))
+      || session.serial !== player.getTeleportSerial?.() || (stay && session.step !== movement.getLastMoveCycle?.())
+      || session.force !== player.getForceMovementGeneration?.() || session.block !== movement.getBlockMovementGeneration?.()) return false;
+  if (reaching(session)) return !player.isTeleportingReturn();
+  if (session.opens !== sender.getInterruptibleInterfaceOpens?.() || sender.hasInputPrompt() === true
       || player.getCreationMenu?.() != null) return false;
   if (menu) return player.getInterfaceId() === MENU && sender.getSubInterfaceAt(MAIN_MODAL) === mount
     && sender.hasModalInterface(MENU) !== true && !player.getDialogueManager().isActive();
-  return player.getInterfaceId() < 0 && sender.getSubInterfaceAt(CHATBOX_MODAL) === mount
+  // All Settings, or a panel that allows play, may stay open behind the box if it was there first.
+  const open = player.getInterfaceId();
+  return (open < 0 || (open === session.window && !player.busy())) && sender.getSubInterfaceAt(CHATBOX_MODAL) === mount
     && sender.getChatboxOwner() === session;
 }
 
@@ -262,7 +270,7 @@ function finish(session) {
     if (manager.getOwner() === session) manager.reset();
   }
   if (session.busy !== undefined && sender.getBusyWrites?.() === session.busy
-      && sender.isBusyModal() !== true && !player.isTeleportingReturn() && player.isRegistered()) {
+      && sender.isBusyModal() !== true && player.isRegistered()) {
     sender.sendVarbit(BUSY, 0);
   }
 }
@@ -270,7 +278,7 @@ function finish(session) {
 function begin(player) {
   finish(sessions.get(player));
   const sender = player.getPacketSender();
-  const session = { player, sender, force: player.getForceMovementGeneration?.(),
+  const session = { player, sender, window: player.getInterfaceId(), force: player.getForceMovementGeneration?.(),
     block: player.getMovementQueue().getBlockMovementGeneration?.(), opens: sender.getInterruptibleInterfaceOpens?.() };
   rememberPlace(session);
   sessions.set(player, session);
@@ -305,7 +313,7 @@ function speak(player, head, text, then) {
 function guardReply(input) {
   const { player, packet, clickedMount } = input;
   const session = sessions.get(player);
-  if (session && (packet.type === "dialogue_input" || packet.type === "dialogue_amount")
+  if (session && !reaching(session) && (packet.type === "dialogue_input" || packet.type === "dialogue_amount")
       && session.sender.hasInputPrompt() === true) return finish(session);
   if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
   const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
@@ -359,6 +367,7 @@ function openMenu(player, from, head, relic = null, at = tileOf(player)) {
   const grown = grownPatches(player);
   const choices = trees.map((tree) => ({ tree, to: destination(player, tree, grown) }));
   const labels = choices.map(({ tree, to }) => (to ? label(player, tree) : `${GREY}${label(player, tree)}</col>`));
+  session.window = -1;
   session.menu = { from: from?.name ?? null, at, head, choices, relic };
   player.setAttribute(MENU_ATTRIBUTE, session.menu);
   const sender = player.getPacketSender();
@@ -593,7 +602,7 @@ function interfaceClosed({ player, interfaceId }) {
   const session = sessions.get(player);
   if (!session) return;
   if (interfaceId === MENU && session.menu) finish(session);
-  else if (!session.menu && session.mount?.groupId === interfaceId
+  else if (!session.menu && !reaching(session) && session.mount?.groupId === interfaceId
       && session.sender.getChatboxOwner() !== session) finish(session);
 }
 

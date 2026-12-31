@@ -716,7 +716,8 @@ test("a real queued hit through PendingHit spends a primed corruption only again
   queuedSpecial(f, "dragon_warhammer", 10);
   assert.equal(player.getAttribute("arceuus:corruption"), 12, "unaccepted form keeps the prime");
   assert.equal(fight.shield, 75);
-  // Shielded form: PendingHit spends the prime and the drains land 2/4/6 at +10/+20/+30.
+  // Shielded form: PendingHit spends the prime and the drains land 2/4/6 at +5/+10/+15
+  // (the prime carries the Mark, which halves the interval).
   fight.setForm("shielded");
   fight.shield = 75;
   fight.events.length = 0;
@@ -724,7 +725,7 @@ test("a real queued hit through PendingHit spends a primed corruption only again
   assert.ok(!player.getAttribute("arceuus:corruption"), "PendingHit spent the prime");
   assert.ok(!player.getAttribute("arceuus:corruption-marked"));
   assert.equal(fight.shield, 75, "the hit itself drains nothing with Smite off");
-  runDue([10, 20, 30]);
+  runDue([5, 10, 15]);
   assert.equal(fight.shield, 75 - 2 - 4 - 6, "greater corruption drains through the real hit");
   assert.ok(fight.achievements.drains.has("corruption spells"));
 });

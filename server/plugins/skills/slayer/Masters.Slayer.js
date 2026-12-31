@@ -180,9 +180,16 @@ function offersChoice(player, master) {
   return Offer.offerFor(player, master) != null;
 }
 
-/** Shows that choice once the talk has closed (closing it closes every interface, the menu included). */
-function offerLater(player, master, npcId, npc) {
-  queueMicrotask(() => Offer.open(player, master, npcId, npc ?? null));
+/** Opens something once the talk has closed (closing it closes every interface), unless the player has died or the two have parted. */
+function afterTalk(player, npc, open) {
+  queueMicrotask(() => {
+    if (stillTalking(player, npc ?? null)) open();
+  });
+}
+
+/** Shows that choice after the talk; `given` as Offer.open has it. */
+function offerLater(player, master, npcId, npc, given = null) {
+  afterTalk(player, npc, () => Offer.open(player, master, npcId, npc ?? null, given));
 }
 
 /** Mortimer's task choice, or his line when he has none to offer. */
@@ -272,52 +279,55 @@ function firstTalkClick(event) {
 
 /**
  * The master's answer to an assignment asked for with no task held, as transcript steps: the
- * task line (or `said(line)`, the steps that say it in its place) and the menu after it, or the
- * refusal. Null when content offers a choice of tasks instead (the caller shows it once the talk
- * has closed).
+ * task line and the menu after it, or the refusal. `first`, the first talk's lines from the one that
+ * names the task, are said in the line's place, and the gem comes with the task. Null when content
+ * offers a choice of tasks instead (the caller shows it once the talk has closed).
  */
-function assignmentSteps(player, master, praise, said = (line) => [{ npc: praise ? `${PRAISE} ${line}` : line }]) {
+function assignmentSteps(player, master, praise, first = null) {
   const end = { type: "end" };
   if (waitingElsewhere(player, master)) return [{ npc: CHOICE_WAITING }, end];
   if (!Tasks.meetsMaster(player, master)) return [{ npc: tooWeak(player, master) }, end];
   if (offersChoice(player, master)) return null;
   const result = Tasks.assign(player, master);
   if (!result.line) return [{ npc: result.refused }, end];
-  const offer = tzhaarOfferSteps(player, master, result.line);
-  if (offer) return offer;
-  return [...said(result.line), afterTaskMenu(player, master)];
+  if (!first) return tzhaarOfferSteps(player, master, [{ npc: result.line }]) ?? [{ npc: praise ? `${PRAISE} ${result.line}` : result.line }, afterTaskMenu(player, master)];
+  giveGem(player);
+  const [named, ...lines] = first;
+  const { count, task } = Tasks.current(player);
+  // Turael's page has blanks for both, Chaeldar's the writer's own "cows".
+  const said = [{ npc: named.npc.replace(/hunting .+?, you'll need to kill \S+ /, `hunting ${Tasks.taskName(task)}, you'll need to kill ${count} `) }, ...lines];
+  return tzhaarOfferSteps(player, master, said, lines) ?? [...said, afterTaskMenu(player, master)];
 }
 
-/** The words for a first task, `lines` being the transcript's from the one that names it, and the gem handed over with it. */
+/** The gem a first task comes with. Recorded with a free slot; that a full pack has it dropped is ours, as for a quest's reward. */
+function giveGem(player) {
+  player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.ENCHANTED_GEM, 1));
+}
+
+/** The first task, `lines` being the transcript's from the one that names it. */
 function firstTaskSteps(player, master, lines) {
   // A Slayer partner's assignment can give the player one during the talk: then the later talk's line for a held task.
   const held = Tasks.current(player);
   if (held) return [{ npc: `You're still hunting ${Tasks.taskName(held.task)}, you have ${held.count} to go.` }, { type: "end" }];
-  return assignmentSteps(player, master, false, () => {
-    const { count, task } = Tasks.current(player);
-    // Recorded with a free slot; that a full pack has it dropped is ours, as for a quest's reward.
-    player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.ENCHANTED_GEM, 1));
-    const [first, ...rest] = lines;
-    // Turael's page has blanks for both, Chaeldar's the writer's own "cows".
-    return [{ npc: first.npc.replace(/hunting .+?, you'll need to kill \S+ /, `hunting ${Tasks.taskName(task)}, you'll need to kill ${count} `) }, ...rest];
-  });
+  return assignmentSteps(player, master, false, lines);
 }
 
 /**
- * Hot Stuff's offer for the TzHaar task just set (Tasks.tzhaarOffer), in place of its `line`: the master's
+ * Hot Stuff's offer for the TzHaar task just set (Tasks.tzhaarOffer), in place of its line (`said`): the master's
  * line and the menu (rsprox 198: "Switch task to TzKal-Zuk.", "Switch task to TzTok-Jad.", "Keep current
  * Tzhaar task."). The task is already TzHaar's, so leaving the talk keeps it. Null when there is no offer.
- * Ours: Talk-to's praise is left out, as the recordings' Assignment says the line alone.
+ * Ours: Talk-to's praise is left out, as the recordings' Assignment says the line alone; `lines`, those about
+ * a first task's gem, follow either answer.
  */
-function tzhaarOfferSteps(player, master, line) {
+function tzhaarOfferSteps(player, master, said, lines = []) {
   const offered = Tasks.tzhaarOffer(player);
   if (offered.length === 0) return null;
   const names = offered.map((taskId) => Data.get().taskById.get(taskId)?.displayName ?? "");
   const options = names.map((name) => ({
     text: `Switch task to ${name}.`,
-    steps: [{ type: "action", action: SWAP_ACTION, target: name }],
+    steps: [{ type: "action", action: SWAP_ACTION, target: name, lines }],
   }));
-  options.push({ text: KEEP_TZHAAR, steps: [{ npc: line }, afterTaskMenu(player, master)] });
+  options.push({ text: KEEP_TZHAAR, steps: [...said, afterTaskMenu(player, master)] });
   return [{ npc: TZHAAR_OFFER.replace("{bosses}", [...names].reverse().join(" or ")) }, { type: "choice", options }];
 }
 
@@ -335,21 +345,22 @@ function swapAction(request, master) {
   }
   const max = Tasks.tzhaarBossMax(player);
   if (max <= 1) {
-    request.steps = swappedSteps(player, master, Tasks.takeTzhaarOffer(player, taskId, 1));
+    request.steps = swappedSteps(player, master, Tasks.takeTzhaarOffer(player, taskId, 1), request.step.lines);
     return;
   }
   request.end = true;
   const npcId = request.npcId ?? request.definition.getId();
   const npc = request.npc ?? null;
-  queueMicrotask(() => {
+  const { lines } = request.step;
+  afterTalk(player, npc, () => {
     // acceptsZero/acceptsNegative: 0 or less is out of range and says so, as Offer.Slayer.js's count does.
-    player.setEnteredAmountAction({ acceptsZero: true, acceptsNegative: true, execute: (count) => swapCount(player, master, taskId, npcId, npc, count) });
+    player.setEnteredAmountAction({ acceptsZero: true, acceptsNegative: true, execute: (count) => swapCount(player, master, taskId, npcId, npc, lines, count) });
     player.getPacketSender().sendEnterAmountPrompt(`How many would you like to slay? (1-${max})`);
   });
 }
 
 /** The count typed for a swap: out of range says so and keeps the TzHaar task; else the swap and the talk's rest. */
-function swapCount(player, master, taskId, npcId, npc, count) {
+function swapCount(player, master, taskId, npcId, npc, lines, count) {
   if (!stillTalking(player, npc)) return;
   const max = Tasks.tzhaarBossMax(player);
   const amount = Math.floor(Number(count));
@@ -359,16 +370,16 @@ function swapCount(player, master, taskId, npcId, npc, count) {
   }
   const line = Tasks.takeTzhaarOffer(player, taskId, amount);
   if (!line) return;
-  if (playSteps(player, master, npc, npcId, () => swappedSteps(player, master, line))) return;
+  if (playSteps(player, master, npc, npcId, () => swappedSteps(player, master, line, lines))) return;
   const definition = core.NpcDefinition.forId(npcId);
   if (definition) say(player, definition, line);
   else player.sendMessage(line);
 }
 
-/** "Good luck!", the new task's line and the menu; just the end when the swap did not happen. */
-function swappedSteps(player, master, line) {
+/** "Good luck!", the new task's line, `lines` and the menu; just the end when the swap did not happen. */
+function swappedSteps(player, master, line, lines) {
   if (!line) return [{ type: "end" }];
-  return [{ npc: SWAPPED }, { npc: line }, afterTaskMenu(player, master)];
+  return [{ npc: SWAPPED }, { npc: line }, ...lines, afterTaskMenu(player, master)];
 }
 
 /** Whether this master's Talk-to assignment starts with the praise (Konar and Krystilia word theirs apart). */
@@ -392,10 +403,11 @@ function afterTaskMenu(player, master) {
     { type: "end" },
   ];
   const options = [{ text: TIPS_OPTION, steps: tips }];
-  if (State.varbit(player, "slayer_points") >= Rewards.cancelPrice(player)) {
+  const price = Rewards.cancelPrice(player);
+  if (State.varbit(player, "slayer_points") >= price) {
     // Konar's transcript has the player ask; at the other masters the master answers the option.
     const ask = master.locations ? [{ player: "Can I cancel that task?" }] : [];
-    options.push({ text: `Can I cancel that task? (${Rewards.cancelCost(player)} Points)`, steps: [...ask, { type: "action", action: CANCEL_ACTION, target: master.names[0] }] });
+    options.push({ text: `Can I cancel that task? (${price} Points)`, steps: [...ask, { type: "action", action: CANCEL_ACTION, target: master.names[0] }] });
   }
   if (master.locations) options.push({ text: AREA_OPTION, steps: [{ player: AREA_OPTION }, tip, ...okaySteps(master)] });
   options.push({ text: OKAY_OPTION, steps: okaySteps(master) });
@@ -622,18 +634,18 @@ function chosenLine(task, text) {
     .replace(/\[task monster\]/g, task.task?.displayName ?? "");
 }
 
-/** The stage directions that give or take a task. */
-const TASK_ACTIONS = new Set(["slayer_assignment", FIRST_TASK_ACTION, SWAP_ACTION, CANCEL_ACTION]);
+/** The stage directions that give or take a task, or open the shop or the Rewards window. */
+const ACTIONS_BESIDE = new Set(["slayer_assignment", FIRST_TASK_ACTION, SWAP_ACTION, CANCEL_ACTION, "open_shop"]);
 
-/** Plays the assignment's steps in the action's place; without any, the talk ends in content's choice of tasks. */
-function giveTask(request, master, steps) {
+/** Plays the assignment's steps in the action's place; without any, the talk ends in content's choice of tasks (`given` as Offer.open has it). */
+function giveTask(request, master, steps, given = null) {
   request.handled = true;
   if (steps) {
     request.steps = steps;
     return;
   }
   request.end = true;
-  offerLater(request.player, master, request.npcId ?? request.definition.getId(), request.npc);
+  offerLater(request.player, master, request.npcId ?? request.definition.getId(), request.npc, given);
 }
 
 function action(request) {
@@ -643,7 +655,7 @@ function action(request) {
   const text = String(request.text ?? "");
   const replacing = step?.type === "missing" && player.getAttribute(REPLACE_ATTRIBUTE) === master.id;
   // The chatbox stays open for a player who has died or been moved off, and when the master has left.
-  if ((replacing || TASK_ACTIONS.has(request.action)) && !stillTalking(player, request.npc ?? null)) {
+  if ((replacing || ACTIONS_BESIDE.has(request.action)) && !stillTalking(player, request.npc ?? null)) {
     request.handled = true;
     request.end = true;
     return;
@@ -654,7 +666,10 @@ function action(request) {
     return;
   }
   if (request.action === FIRST_TASK_ACTION) {
-    giveTask(request, master, firstTaskSteps(player, master, step.lines));
+    giveTask(request, master, firstTaskSteps(player, master, step.lines), () => {
+      giveGem(player);
+      return step.lines.slice(1);
+    });
     return;
   }
   if (request.action === SWAP_ACTION) {
@@ -669,10 +684,9 @@ function action(request) {
     return;
   }
   if (request.action === "open_shop" && request.target === "Slayer Rewards") {
-    // End the talk first: closing it closes every interface, the Rewards one included.
     request.handled = true;
     request.end = true;
-    queueMicrotask(() => api.emitCustomEvent("slayer:open-rewards", { player, master: master.id }));
+    afterTalk(player, request.npc, () => api.emitCustomEvent("slayer:open-rewards", { player, master: master.id }));
     return;
   }
   if (/provides the correspond\w* (Slayer )?(area|task tip)|provides the correspoding area/.test(text)) {
@@ -710,7 +724,7 @@ function mortimerAction(request, master) {
     request.handled = true;
     request.end = true;
     const npcId = request.npcId ?? request.definition.getId();
-    queueMicrotask(() => offerChoice(player, master, request.definition, npcId, request.npc));
+    afterTalk(player, request.npc, () => offerChoice(player, master, request.definition, npcId, request.npc));
     return true;
   }
   const task = Tasks.current(player);

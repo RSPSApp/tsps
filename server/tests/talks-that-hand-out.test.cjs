@@ -13,17 +13,21 @@ const YANILLE = [2551, 3099, 0];
 const [TIPS, OKAY, ASSIGNMENT, TEACH] = ["Got any tips for me?", "Okay, great!", "I need another assignment.", "Wow, can you teach me?"];
 const GOOD_LUCK = "Good luck! Don't forget to come back when you need a new assignment.";
 
-/** Players whose masters answer as content has them: `tzhaar` (Hot Stuff, TzHaar the only task), `offer` (a league's choice of two tasks), `elite` (Bert's diary). */
+/** Players whose masters answer as content has them: `tzhaar` (TzHaar the only task), `several` (Hot Stuff's boss may be slain more than once), `offer` (a league's choice of two tasks; "master": with the master's own count), `free` (a relic's free cancelling), `elite` (Bert's diary). */
 const content = new Map();
 let core, State, Tasks, Data, Choice;
 before(async () => {
   await h.setup([HERE, YANILLE]);
   core = h.core;
+  const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+  assert.equal(new ShopDefinitionLoader().load(), true, "the server's shops");
+  core.ShopManager.initialize();
   const api = h.PM.createApi("TalksThatHandOut");
   const answers = {
     "slayer:task-available": (request, { tzhaar }) => { if (tzhaar && request.task?.id !== Tasks.TZHAAR_TASK_ID) request.available = false; },
-    "combat-achievements:tier": (request, { tzhaar }) => { if (tzhaar) Object.assign(request, { claimed: true, currentThresholdMet: true }); },
-    "slayer:task-offer": (request, { offer }) => { if (offer) Object.assign(request, { choices: 2, amount: { min: 5, max: 200 } }); },
+    "combat-achievements:tier": (request, { several }) => { if (several) Object.assign(request, { claimed: true, currentThresholdMet: true }); },
+    "slayer:reward-cost": (request, { free }) => { if (free && request.kind === "cancel") request.cost = 0; },
+    "slayer:task-offer": (request, { offer }) => { if (offer) Object.assign(request, { choices: 2, amount: offer === "master" ? offer : { min: 5, max: 200 } }); },
     "diary:is-complete": (request, { elite }) => { if (elite && request.diary === "ardougne") request.complete = true; },
   };
   for (const [name, answer] of Object.entries(answers)) api.onCustomEvent(name, (request) => { if (content.has(request.player)) answer(request, content.get(request.player)); });
@@ -60,9 +64,10 @@ async function openMortimer(scene) {
 }
 
 /** Picks the first task of his choice, whose modifier is `modifier`; the talk that follows shows its first line. */
-async function pickFromMortimer(t, { has, modifier = null }) {
+async function pickFromMortimer(t, { has, modifier = null, free = false }) {
   const scene = beside(t, "slayer_master_mortimer_vis");
   const { f, player } = scene;
+  content.set(player, { free });
   State.setVarbit(player, "slayer_points", has);
   if (modifier) {
     const mortimer = Data.get().masters.get(Data.MORTIMER);
@@ -115,6 +120,14 @@ test("the line for each of Mortimer's modifiers is the transcript's, and the men
     await h.continueLine(f);
     assert.deepEqual(menu(), [TIPS, OKAY], name);
   }
+});
+
+test("where cancelling is free the masters say so, to a player without points too", async (t) => {
+  const { f, player, menu } = await pickFromMortimer(t, { has: 0, free: true });
+  await h.continueLine(f);
+  assert.deepEqual(menu(), [TIPS, "Can I cancel that task? (0 Points)", OKAY]);
+  assert.equal((await h.converse(f, () => h.choose(f, "Can I cancel that task? (0 Points)")))[0], "Mortimer: Your task has been cancelled.");
+  assert.deepEqual([Tasks.current(player), points(player)], [null, 0]);
 });
 
 const DIFFICULTY = "Let's talk about the difficulty of my assignments.";
@@ -302,6 +315,89 @@ test("a full pack: the first task's gem is dropped", async (t) => {
   assert.ok(Tasks.current(player));
 });
 
+// Hot Stuff can be unlocked before a first task where a league gives its points; its offer takes the first line's place.
+test("a TzHaar task first with Hot Stuff: the gem comes with it, whether it is kept, swapped or left at the offer", async (t) => {
+  for (const pick of [null, "Keep current Tzhaar task.", "Switch task to TzTok-Jad."]) {
+    for (const tier of pick?.startsWith("Switch") ? [true, false] : [true]) {
+      const scene = beside(t, 6797);
+      const { f, npc, player, menu } = scene;
+      hotStuff(player, tier);
+      await h.talk(f, npc);
+      for (const picks = [NEVER, TEACH]; !Tasks.current(player);) await (menu() ? h.choose(f, picks.shift()) : h.continueLine(f));
+      const { count, task } = Tasks.current(player);
+      assert.deepEqual([task.id, gems(player)], [Tasks.TZHAAR_TASK_ID, 1]);
+      assert.match(h.shown(f).text, /^Ah\.\.\. Tzhaar\.\.\. /);
+      await h.continueLine(f);
+      if (!pick) {
+        player.getPacketSender().sendInterfaceRemoval();
+        h.ticks(f, 3);
+        assert.deepEqual([Tasks.current(player).count, gems(player)], [count, 1]);
+        const again = await h.converse(f, () => h.talk(f, npc), [ASSIGNMENT]);
+        assert.equal(again[0], "Nieve: 'Ello, and what are you after then?");
+      } else {
+        await h.choose(f, pick);
+        if (pick.startsWith("Keep")) assert.equal(h.shown(f).text, `We'll start you off hunting ${Tasks.taskName(task)}, you'll need to kill ${count} of them.`);
+        else {
+          if (tier) await typeAmount(f, 2);
+          assert.equal(h.shown(f).text, "Good luck!");
+          await h.continueLine(f);
+          assert.equal(h.shown(f).text, `Your new task is to kill ${tier ? 2 : 1} TzTok-Jad.`);
+        }
+        await h.continueLine(f);
+        assert.match(h.shown(f).text, GEM_LINE);
+        await h.continueLine(f);
+        assert.deepEqual(menu(), [TIPS, OKAY]);
+      }
+      assert.equal(gems(player), 1);
+      content.delete(player);
+    }
+  }
+});
+
+test("where a league offers a choice of tasks the first one comes with the gem, once, when it is picked", async (t) => {
+  const scene = beside(t, "slayer_master_1_tureal");
+  const { f, player, menu } = scene;
+  const teach = async (at = scene) => {
+    await h.talk(at.f, at.npc);
+    for (const picks = [NEVER, TEACH]; !(at.menu() && picks.length === 0);) await (at.menu() ? h.choose(at.f, picks.shift()) : h.continueLine(at.f));
+    assert.equal(at.menu().length, 2);
+  };
+  content.set(player, { offer: true });
+  await teach();
+  player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 3);
+  assert.deepEqual([Tasks.current(player), gems(player)], [null, 0]);
+  await teach();
+  await h.choose(f, menu()[0]);
+  await typeAmount(f, 500);
+  assert.deepEqual([Tasks.current(player), gems(player)], [null, 0]);
+  await teach();
+  await h.choose(f, menu()[0]);
+  await typeAmount(f, 50);
+  const { task } = Tasks.current(player);
+  assert.equal(gems(player), 1);
+  assert.equal(h.shown(f).text, `Your new task is to kill 50 ${task.displayName}.`);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, GEM_LINE);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  Tasks.clear(player);
+  await toOffer(scene);
+  await h.choose(f, menu()[0]);
+  await typeAmount(f, 50);
+  assert.ok(Tasks.current(player));
+  assert.equal(gems(player), 1);
+
+  const counted = beside(t, "slayer_master_1_tureal");
+  content.set(counted.player, { offer: "master" });
+  await teach(counted);
+  await h.choose(counted.f, counted.menu()[0]);
+  assert.ok(Tasks.current(counted.player));
+  assert.equal(gems(counted.player), 1);
+  assert.match(h.shown(counted.f).text, /^Your new task is to kill /);
+  for (const { player: who } of [scene, counted]) content.delete(who);
+});
+
 /** Vannaka's first talk up to the lines before the task: the player has asked to be taught. */
 async function askedToTeach(t) {
   const scene = beside(t, 403);
@@ -360,13 +456,17 @@ function clickOption(f, option) {
 const typeAmount = (f, count) => h.dispatch(f, { type: "dialogue_amount", amount: count });
 const hadTask = ({ player }) => State.varbit(player, "slayer_master") || State.setVarbit(player, "slayer_master", 3);
 
-/** Assignment up to Hot Stuff's menu, for a player who may slay several of the boss. */
+/** Hot Stuff, with TzHaar the only task there is; `several`: the player may slay more than one of the boss. */
+function hotStuff(player, several = true) {
+  content.set(player, { tzhaar: true, several });
+  const { bit } = [...Data.get().unlocks.values()].find((unlock) => unlock.name === "Hot Stuff");
+  State.setVarp(player, "slayer_rewards_unlocks", 1 << bit);
+}
+/** Assignment up to Hot Stuff's menu. */
 async function toSwapMenu(scene) {
   const { f, npc, player, menu } = scene;
   hadTask(scene);
-  content.set(player, { tzhaar: true });
-  const { bit } = [...Data.get().unlocks.values()].find((unlock) => unlock.name === "Hot Stuff");
-  State.setVarp(player, "slayer_rewards_unlocks", 1 << bit);
+  hotStuff(player);
   await h.talk(f, npc, optionOf(scene, "Assignment"));
   await h.continueLine(f);
   assert.ok(menu().includes("Switch task to TzTok-Jad."));
@@ -434,6 +534,18 @@ const LATE = {
     async to(scene) { await toOffer(scene); await h.choose(scene.f, scene.menu()[0]); },
     then: ({ f }) => typeAmount(f, 50),
   },
+  "Mortimer's roll": {
+    id: "slayer_master_mortimer_vis",
+    async to(scene) {
+      const { f, npc, player, menu } = scene;
+      State.update(player, { mortimer_introduction: 1, slayer_master: 3 });
+      await h.talk(f, npc);
+      while (!menu()) await h.continueLine(f);
+      await h.choose(f, ASSIGNMENT);
+      assert.equal(h.shown(f).text, ASSIGNMENT);
+    },
+    then: ({ f }) => h.continueLine(f),
+  },
   "Mortimer's choice": { id: "slayer_master_mortimer_vis", to: openMortimer, then: ({ f }) => pickFirst(f) },
   "Mortimer's cancelled task": {
     id: "slayer_master_mortimer_vis",
@@ -448,7 +560,7 @@ const LATE = {
 };
 const held = ({ player }) => {
   const task = Tasks.current(player);
-  return { task: task?.taskId ?? null, count: task?.count ?? 0, points: points(player), streak: State.varbit(player, "slayer_tasks_completed") };
+  return { task: task?.taskId ?? null, count: task?.count ?? 0, points: points(player), rolled: State.varbit(player, "slayer_choose_rolled_master"), streak: State.varbit(player, "slayer_tasks_completed") };
 };
 
 for (const [what, { id, to, then }] of Object.entries(LATE)) {
@@ -466,6 +578,22 @@ for (const [what, { id, to, then }] of Object.entries(LATE)) {
     }
   });
 }
+
+const [REWARDS, SHOP] = [426, 300];
+for (const [option, window] of [["Look at rewards.", REWARDS], ["Look at shop.", SHOP]]) test(`"${option}" opens its window, but not for a player who dies, is moved away or is left by the master first`, async (t) => {
+  for (const [why, disturb] of [["is undisturbed", null], ...Object.entries(DISTURB)]) {
+    const scene = beside(t, 403);
+    const { f, npc, player, menu } = scene;
+    hadTask(scene);
+    await h.talk(f, npc);
+    while (!menu()) await h.continueLine(f);
+    await h.choose(f, "Have you any rewards for me, or anything to trade?");
+    while (!menu()) await h.continueLine(f);
+    disturb?.(scene);
+    await clickOption(f, option);
+    assert.equal(player.getInterfaceId() === window, !disturb, why);
+  }
+});
 
 for (const [why, disturb] of Object.entries(DISTURB)) {
   test(`a player who ${why} during the first talk gets no task and no gem, on any line before it`, async (t) => {

@@ -390,7 +390,6 @@ module.exports = {
   unlock,
   extendAll,
   cancel,
-  cancelCost,
   cancelPrice,
   block,
   blockNow,

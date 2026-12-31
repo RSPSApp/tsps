@@ -138,8 +138,8 @@ Krystilia: not the Abyssal Sire or the King Black Dragon).
 - **Completing:** his tasks add to his own streak and give their points modifier, with no streak
   multiplier.
 - **Talk:** his transcript's assignment opens the choice; after the pick he says the line for the
-  task's modifier, then offers tips, cancelling (100 points, only to a player who has them) or "Okay,
-  great!". Cancelling takes the points and the task, then "Your task has been cancelled.", "Okay, great!" and
+  task's modifier, then offers tips, cancelling (100 points, only to a player who has them; "(0 Points)"
+  where a league's relic makes it free, as at every master) or "Okay, great!". Cancelling takes the points and the task, then "Your task has been cancelled.", "Okay, great!" and
   the other masters' "Good luck! Don't forget to come back when you need a new assignment." (the Wiki has "when
   you when a new assignment" there, and the usual words two lines below).
 
@@ -880,16 +880,19 @@ Konar's lines are the Wiki's.
     Pacts nobody is too weak, so the cape changes nothing there; the leagues that ask combat 5 still refuse a player of 3 or 4;
   - a full pack has the enchanted gem dropped (the recordings had room);
   - if a Slayer partner's assignment gives the player a task meanwhile, the master says the "still hunting" line instead;
-  - where content offers a choice of tasks (`slayer:task-offer`), it ends in that choice, without the gem, and that player
-    gets none later either.
+  - where content offers a choice of tasks (`slayer:task-offer`), it ends in that choice; the gem and the line about it come
+    with the picked task;
+  - a TzHaar task that Hot Stuff has an offer for comes with the gem too, before the offer. "Keep current Tzhaar task." says
+    the talk's own line ("We'll start you off hunting tzhaar, ..."), a swap the usual ones, then either the line about the gem.
 - **Spria's cancelled task** (Wiki: she cancels one that "requires access to Morytania", "for free"): the tasks meant are
   those the masters hold back without Priest in Peril. Masters give none of them now, so it is one from an older save or
   a listener's. Before her quest any other player hears "I've only recently moved in and I'm still getting unpacked. Could
   you come back later?" (rsprox.com, rev 241, normal world 662, `554f05c8cb2a47e583ba6ae4fca47675` t471).
 - **Combat level:** "Stop checking my combat level" and "In future, please don't give anything too tough." count as they
   are clicked, at every master. Mortimer's page has no stage direction for them.
-- **A late answer:** a task given, replaced, swapped, picked or cancelled asks first whether the player is alive and, but
-  for NPC Contact, still within five tiles of the master; if not, nothing changes and nothing is said.
+- **A late answer:** a task given, replaced, swapped, picked or cancelled, Mortimer's roll of a new choice and the Rewards
+  window or shop opened from a talk ask first whether the player is alive and, but for NPC Contact, still within five tiles of the
+  master; if not, nothing changes and nothing is said.
 - **Task storage:** the stored task's count, area and Slayer XP so far (no varp holds them) are kept
   in the `slayer:stored-task` attribute.
 - **Task list:** blocking the current task from the list also ends it, as the Tasks tab's Block

@@ -37,6 +37,8 @@ export type ReplayInfo = {
     overview?: boolean;
     /** Tiles around each player, or "client": what their own client saw. */
     range: number | "client";
+    /** false: recorded without sound. */
+    sound?: boolean;
     tickMs: number;
     ticks: number;
     /** The server's own number of the first tick. */

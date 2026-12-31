@@ -1,4 +1,5 @@
 import { setClientClockSpeed } from "../common/utils/ClientClock";
+import { setAudioSuspended } from "../game/audio/audioContext";
 import type { OsrsClient } from "../game/OsrsClient";
 import { GameState } from "../game/login/GameState";
 import { initServerConnection } from "../network/serverConnection/connection/init";
@@ -620,6 +621,8 @@ export class ReplayPlayer {
     private applyClock(): void {
         const loading = this.client.gameState !== GameState.LOGGED_IN;
         setClientClockSpeed(this.seeking ? 0 : loading ? 1 : this.playing ? this.speed : 0);
+        // The animations and the scenery sound too, without the recording saying so.
+        setAudioSuspended(this.seeking || !this.playing || this.replay?.info.sound === false);
         if (loading && this.replay && !this.seeking) setTimeout(() => this.applyClock(), 100);
     }
 

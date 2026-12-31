@@ -18,6 +18,7 @@ const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
 const { clientSnapshot } = require("../dist/net/NetworkBuilder");
 const Scene = require("../plugins/player-sdk/client/mirror/Scene.PlayerSdk");
 const Replays = require("../plugins/agent/mcp/Replays.AgentMcp");
@@ -314,6 +315,36 @@ test("a place with nobody near is awake while it is recorded, its effects reach 
   const graphic = encodeTileSpotAnim(86, at.x + 38, at.y, 0, 0, 0);
   assert.ok(streams[0].some(({ data }) => data.includes(graphic)), "an effect at the edge of the area is recorded");
   PM.removeNpc(npc);
+});
+
+test("sound is recorded, with the song that already plays; without it nothing that sounds is, and the scene is the same", () => {
+  const player = bot("Repsound", 0);
+  player.getPacketSender().sendSong(98);
+  const kinds = { 131: "sound", 132: "jingle", 133: "song" };
+  const heard = (sound) => {
+    const ticks = [];
+    const recorder = core.recordClient(player, 32, ({ data }) => ticks.push(data), sound);
+    tick(2);
+    player.getPacketSender().sendSoundEffect(2566, 1, 0, 0);
+    player.getPacketSender().sendJingle(90);
+    tick(1);
+    recorder.stop();
+    const found = [];
+    let others = 0;
+    for (const data of ticks) for (let i = 0; i < data.length;) {
+      const length = SERVER_PACKET_LENGTHS[data[i]];
+      const head = length === -1 ? 2 : length === -2 ? 3 : 1;
+      if (kinds[data[i]]) found.push(kinds[data[i]]); else others++;
+      i += head + (length === -1 ? data[i + 1] : length === -2 ? data.readUInt16BE(i + 1) : length);
+    }
+    return { found, others };
+  };
+  const loud = heard(true);
+  assert.equal(loud.found[0], "song", "the song that was playing");
+  assert.ok(loud.found.includes("sound") && loud.found.includes("jingle"));
+  const silent = heard(false);
+  assert.deepEqual(silent.found, []);
+  assert.ok(silent.others > 0);
 });
 
 test("a recording is saved when the last recorded player leaves, and only recordings are served", () => {

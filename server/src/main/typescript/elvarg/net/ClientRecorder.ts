@@ -3,10 +3,13 @@ import { RegionManager } from "../game/collision/RegionManager";
 import { Location } from "../game/model/Location";
 import { World } from "../game/World";
 import { BotPlayerSession } from "./BotPlayerSession";
-import { clientContent, clientSnapshot, sceneOnlySnapshot } from "./NetworkBuilder";
+import { clientContent, clientSnapshot, sceneOnlySnapshot, soundSnapshot } from "./NetworkBuilder";
+import { ServerPacketId } from "./protocol/ServerPackets";
 
 /** Everyone further off is outside the scene the client holds. */
 const MAX_RADIUS = 64;
+
+const SOUND_OPCODES = new Set<number>([ServerPacketId.SOUND, ServerPacketId.PLAY_JINGLE, ServerPacketId.PLAY_SONG]);
 
 /**
  * What a client is sent for one world tick. `start` marks a whole new stream (the first tick, or the player got another
@@ -24,15 +27,15 @@ export type ClientRecorder = {
 /**
  * Records `player` as a client watching them would be sent, from the next tick: a stream of its own, so neither their client, their
  * script nor their view changes. Players and NPCs within `radius` tiles are in it, also those the player does not see; null records
- * what the player's client sees.
+ * what the player's client sees. Without `sound`, sound effects, jingles and songs are left out.
  */
-export function recordClient(player: Player, radius: number | null, onTick: (tick: RecordedTick) => void): ClientRecorder {
+export function recordClient(player: Player, radius: number | null, onTick: (tick: RecordedTick) => void, sound = true): ClientRecorder {
   if (player.getSession().isRecorded()) throw new Error(`${player.getUsername()} is already being recorded`);
-  return record(player, radius, onTick, clientSnapshot);
+  return record(player, radius, onTick, clientSnapshot, sound);
 }
 
 function record(
-  player: Player, radius: number | null, onTick: (tick: RecordedTick) => void, snapshot: (player: Player) => Buffer[],
+  player: Player, radius: number | null, onTick: (tick: RecordedTick) => void, snapshot: (player: Player) => Buffer[], sound: boolean,
 ): ClientRecorder {
   let frames: Buffer[] = [];
   let start = false;
@@ -41,9 +44,11 @@ function record(
     radius: radius === null ? null : Math.max(1, Math.min(MAX_RADIUS, Math.trunc(radius))),
     onStart: () => {
       start = true;
-      frames = snapshot(player);
+      frames = sound ? [...snapshot(player), ...soundSnapshot(player)] : snapshot(player);
     },
-    onFrame: (frame) => frames.push(frame),
+    onFrame: (frame) => {
+      if (sound || !SOUND_OPCODES.has(frame[0])) frames.push(frame);
+    },
     onTickEnd: (tick) => {
       onTick({ tick, start, data: Buffer.concat(frames) });
       start = false;
@@ -66,14 +71,14 @@ export const MAX_AREA_RADIUS = 48;
  * Records a place, with nobody there as well: what a client would be sent whose player stood at `centre`, unseen, and saw everything
  * within `radius` tiles; without an interface, as it is nobody's. The place is awake while it is recorded, as with a player near.
  */
-export function recordArea(centre: { x: number; y: number; level: number }, radius: number, onTick: (tick: RecordedTick) => void): ClientRecorder {
+export function recordArea(centre: { x: number; y: number; level: number }, radius: number, onTick: (tick: RecordedTick) => void, sound = true): ClientRecorder {
   if (!(radius >= 0 && radius <= MAX_AREA_RADIUS)) throw new RangeError(`A recorded area reaches at most ${MAX_AREA_RADIUS} tiles from its middle`);
   RegionManager.loadMapFiles(centre.x, centre.y);
   const observer = new Player(new BotPlayerSession(), new Location(centre.x, centre.y, centre.level));
   observer.setUsername("Area");
   observer.setAppearanceHidden(true);
   observer.setNpcViewDistance(radius);
-  const recorder = record(observer, radius, onTick, sceneOnlySnapshot);
+  const recorder = record(observer, radius, onTick, sceneOnlySnapshot, sound);
   World.addObserver(observer);
   return {
     content: recorder.content,

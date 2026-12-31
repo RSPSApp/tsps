@@ -18,6 +18,9 @@ With `AGENT_MCP=1`:
 
 - One recording is one file, with a stream for each player. For a file per player, start a recording for each.
 - `range` is what is recorded around each player: `"client"` (what their own client sees) or a number of tiles up to 64 (default 32).
+- `sound` (default on) records sound effects, jingles and music as each recorded player hears them, at their own volumes: a player who
+  muted the game gives a silent replay. It adds very little to the file. The song that plays when the recording starts begins from its start.
+  `sound: false` makes a silent replay. Pausing pauses the sound.
 - With `"all"`, players who log in later are recorded too.
 - An area is recorded from start to stop, also with nobody there, and everyone who comes into it from their own view too, from then
   until they log out, also after they leave: a death ends in Lumbridge. With `followOutside: false` they are recorded only while they

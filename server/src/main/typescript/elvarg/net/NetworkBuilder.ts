@@ -4,6 +4,7 @@ import { GameConstants } from "../game/GameConstants";
 import { World } from "../game/World";
 import { Server } from "../Server";
 import { CrossFloor } from "../game/CrossFloor";
+import { Music } from "../game/Music";
 import { Player } from "../game/entity/impl/player/Player";
 import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PlayerSave } from "../game/entity/impl/player/persistence/PlayerSave";
@@ -54,9 +55,11 @@ import {
   encodeGameframeBootstrap,
   encodeHandshake,
   encodeLoginResponse,
+  encodePlaySong,
   encodeVarp,
   encodeWelcome,
   PlayerAppearance,
+  SONG_NO_FADES,
   resolveGameframeRoot,
   encodePluginMessage,
   encodeTriggerOnDialogAbort,
@@ -210,6 +213,19 @@ export function clientSnapshot(player: Player): Buffer[] {
     MapRegionReplacementManager.sendVisibleReplacementsToPlayer(player, tile.getX(), tile.getY());
     for (const [id, value] of sent) frames.push(encodeVarp(id, value));
   });
+}
+
+/** The volume varps: music, sound effects, area sounds and master. */
+const VOLUME_VARPS = [168, 169, 872, 3796];
+
+/** What a client that starts watching `player` needs to hear them: their volumes, and the song that already plays, from its start. */
+export function soundSnapshot(player: Player): Buffer[] {
+  const settings = player.getAudioSettings();
+  const song = player.getSession().getSentSong();
+  return [
+    ...VOLUME_VARPS.map((varp) => encodeVarp(varp, settings[varp])),
+    ...(song >= 0 && song !== Music.SILENCE_TRACK ? [encodePlaySong(song, SONG_NO_FADES)] : []),
+  ];
 }
 
 function playerAppearance(player: Player): PlayerAppearance {

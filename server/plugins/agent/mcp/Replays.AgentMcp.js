@@ -109,7 +109,7 @@ function write(header, body) {
 }
 
 class Recording {
-  constructor(core, { name, world, area, followOutside = true, players, range, maxMinutes }) {
+  constructor(core, { name, world, area, followOutside = true, players, range, sound = true, maxMinutes }) {
     this.core = core;
     this.name = name;
     this.world = world;
@@ -119,6 +119,7 @@ class Recording {
     /** Lower-case names wanted, without `world` or `area`. */
     this.wanted = new Set(players.map(keyOf));
     this.range = range;
+    this.sound = sound;
     this.tickMs = core.GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE;
     this.maxTicks = Math.ceil((maxMinutes * 60000) / this.tickMs);
     this.startedAt = new Date().toISOString();
@@ -152,7 +153,7 @@ class Recording {
   recordPlace({ fromX, fromY, toX, toY, level = 0 }) {
     const centre = { x: (fromX + toX) >> 1, y: (fromY + toY) >> 1, level };
     const stream = new Stream(null, OVERVIEW);
-    stream.recorder = this.core.recordArea(centre, Math.max(toX - centre.x, toY - centre.y), (tick) => this.add(stream, tick));
+    stream.recorder = this.core.recordArea(centre, Math.max(toX - centre.x, toY - centre.y), (tick) => this.add(stream, tick), this.sound);
     this.content = zlib.gzipSync(stream.recorder.content());
     return stream;
   }
@@ -199,7 +200,7 @@ class Recording {
   info() {
     return {
       format: FORMAT, name: this.name, players: this.players.map((stream) => stream.player), world: this.world, area: this.area,
-      overview: this.overview !== null, range: this.range,
+      overview: this.overview !== null, range: this.range, sound: this.sound,
       tickMs: this.tickMs, ticks: this.ticks, worldTick: this.firstTick, recordedAt: this.startedAt,
     };
   }
@@ -233,7 +234,7 @@ class Recording {
     const key = keyOf(player);
     if (this.streams.get(key)?.recorder || player.getSession().isRecorded()) return;
     const stream = this.streams.get(key) ?? new Stream(player.getUsername(), undefined);
-    stream.recorder = this.core.recordClient(player, this.range === "client" ? null : this.range, (tick) => this.add(stream, tick));
+    stream.recorder = this.core.recordClient(player, this.range === "client" ? null : this.range, (tick) => this.add(stream, tick), this.sound);
     this.content ??= zlib.gzipSync(stream.recorder.content());
     this.streams.set(key, stream);
   }
@@ -268,14 +269,14 @@ class Recording {
 }
 
 /** Starts a recording of `players` (Player objects); `world` and `area` also take in who comes later. */
-function start(core, { players, world = false, area, followOutside, range, name, maxMinutes }) {
+function start(core, { players, world = false, area, followOutside, range, sound, name, maxMinutes }) {
   if (area) area = normalized(area);
   // Named players only: "all" and an area pass over who is in another recording.
   if (!world && !area) for (const player of players) {
     if (player.getSession().isRecorded()) throw new Error(`${player.getUsername()} is already being recorded: stop that recording first`);
   }
   const fallback = `${world ? "world" : area ? "area" : players[0].getUsername()}-${new Date().toISOString().slice(0, 16)}`;
-  const recording = new Recording(core, { name: freeName(name ?? fallback), world, area, followOutside, players, range, maxMinutes });
+  const recording = new Recording(core, { name: freeName(name ?? fallback), world, area, followOutside, players, range, sound, maxMinutes });
   running.set(recording.name, recording);
   return recording;
 }
@@ -508,6 +509,8 @@ function registerReplayTools(ctx) {
         .describe("Usernames of online players or bots, or \"all\": everyone in the world, also who logs in later (each costs the server as much as a connected client)."),
       range: z.union([z.literal("client"), z.number().int().min(1).max(64)]).default(32)
         .describe("What is recorded around each player: \"client\" what their own client sees (15 tiles), or a number of tiles, also what the player does not see."),
+      sound: z.boolean().default(true).describe("Sound effects, jingles and music, as each recorded player hears them (a player who muted the game gives a silent replay). "
+        + "Adds very little to the file. false: a silent replay."),
       name: z.string().min(1).max(50).optional().describe("Name in the list and the link, e.g. inferno-zuk (default: player and time)."),
       maxMinutes: z.number().int().min(1).max(240).default(120).describe("The recording saves itself after this long."),
     },
@@ -517,7 +520,7 @@ function registerReplayTools(ctx) {
       const chosen = area || world ? everyone().filter((player) => !area || inside(normalized(area), player.getLocation()))
         : [...new Set(players.map(online))];
       const recording = start(core, { ...options, world, area, players: chosen });
-      return { recording: recording.name, area: recording.area, players: [...recording.streams.values()].map((stream) => stream.player), range: recording.range, link: linkOf(recording.name) };
+      return { recording: recording.name, area: recording.area, players: [...recording.streams.values()].map((stream) => stream.player), range: recording.range, sound: recording.sound, link: linkOf(recording.name) };
     }
   );
 

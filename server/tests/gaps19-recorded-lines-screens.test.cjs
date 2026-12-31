@@ -120,6 +120,42 @@ test("a butterfly another player is after refuses, and frees up when they stop t
   assert.deepEqual(second.messages.map((m) => m.text), ["You catch and release the ruby harvest butterfly."]);
 });
 
+test("a butterfly claim frees when the first player's retry stops, though they still face it", (t) => {
+  const { core } = h;
+  const I = core.ItemIdentifiers;
+  const first = h.actor(t, { at: [2346, 3547, 0], done: [] });
+  const second = h.actor(t, { at: [2345, 3547, 0], done: [] });
+  for (const f of [first, second]) {
+    f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 99).setCurrentLevel(core.Skill.HUNTER, 99);
+    f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(I.INSECT_NET));
+  }
+  const butterfly = h.spawn(first, core.NpcIdentifiers.RUBY_HARVEST, [2346, 3547, 0]);
+  butterfly.setRegistered(true);
+  butterfly.setNeedsPlacement(false);
+  const clickType = butterfly.getCurrentDefinition(first.player).getActions().indexOf("Catch") + 1;
+  assert.notEqual(clickType, 0, "the butterfly has a Catch option in the cache");
+  const attempt = (f) => {
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    f.messages.length = 0;
+    f.player.setMobileInteraction(butterfly);
+    return h.PM.emitNpcInteraction({ player: f.player, npc: butterfly, npcId: butterfly.getId(), clickType, handled: false });
+  };
+  let roll = 1;
+  t.mock.method(Math, "random", () => roll);
+  assert.equal(attempt(first), true, "the first player's throw misses and schedules a retry");
+  assert.deepEqual(first.messages, []);
+  assert.equal(attempt(second), true);
+  assert.deepEqual(second.messages.map((m) => m.text), ["Someone else is trying to catch that."], "still claimed while the retry is pending");
+  // The first player stops the attempt by putting the net away; the scheduled retry then
+  // stops without throwing, even though their interaction with the butterfly is unchanged.
+  first.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(-1, 0));
+  assert.ok(first.player.getInteractingMobile() === butterfly, "the first player still faces the butterfly");
+  h.ticks(second, 6);
+  roll = 0;
+  assert.equal(attempt(second), true);
+  assert.deepEqual(second.messages.map((m) => m.text), ["You catch and release the ruby harvest butterfly."]);
+});
+
 test("the rabbit hole without a ferret refuses as recorded", (t) => {
   const { core } = h;
   const f = h.actor(t, { at: [2329, 3538, 0], done: ["eagles_peak", "lost_city", "nature_spirit"] });
@@ -134,24 +170,37 @@ test("the rabbit hole without a ferret refuses as recorded", (t) => {
   assert.deepEqual(f.messages.map((m) => m.text), ["I'm too big to get in there to scare the rabbits out myself."]);
 });
 
-test("the sail cloth with nobody at the helm uses the cloth's own refusal line", (t) => {
+test("the sail cloth with nobody at the helm answers short on a raft, long on a crewed boat", (t) => {
   const { core } = h;
   const { Sailing } = require("../dist/game/content/sailing/Sailing");
-  const f = h.actor(t, { at: [3069, 2987, 0], done: [] });
-  Sailing.giveBoat(f.player, "skiff", "the_pandemonium");
-  assert.equal(Sailing.board(f.player, "the_pandemonium"), null);
-  t.after(() => Sailing.disembark(f.player, "the_pandemonium"));
-  assert.ok(Sailing.instanceAboard(f.player), "aboard, but nobody at the helm");
-  const at = f.player.getLocation();
-  const object = { getId: () => 29506, getLocation: () => at, getType: () => 10 };
-  const definition = { getName: () => "Sails", getInteractions: () => ["Trim", "Set", "Un-set"] };
-  const click = (clickType) => h.PM.emitObjectInteraction({ player: f.player, object, objectId: 29506, definition, clickType,
-    location: { x: at.getX(), y: at.getY(), z: at.getZ() }, sourceLocation: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false });
-  f.messages.length = 0;
-  assert.equal(click(1), true, "Trim is handled");
-  assert.deepEqual(f.messages.map((m) => m.text), ["You must be navigating at the helm to adjust the sails."]);
-  // Ours (inferred split): the side-panel path keeps the longer line.
-  f.messages.length = 0;
-  assert.equal(click(2), true, "Set is handled");
-  assert.deepEqual(f.messages.map((m) => m.text), ["You or a crewmate must be navigating at the helm to adjust the sails."]);
+  const { BoatManager } = require("../dist/game/content/sailing/BoatManager");
+  const aboard = (type) => {
+    const f = h.actor(t, { at: [3069, 2987, 0], done: [] });
+    Sailing.giveBoat(f.player, type, "the_pandemonium");
+    assert.equal(Sailing.board(f.player, "the_pandemonium"), null);
+    t.after(() => Sailing.disembark(f.player, "the_pandemonium"));
+    assert.ok(Sailing.instanceAboard(f.player), "aboard, but nobody at the helm");
+    const boat = Sailing.instanceAboard(f.player);
+    const loc = BoatManager.getSpec(boat).locs.find((l) => l.part === "sails");
+    const definition = core.ObjectDefinition.forPlayer(loc.id, f.player);
+    const at = { x: boat.deckBaseX + loc.x, y: boat.deckBaseY + loc.y, z: loc.level };
+    const object = { getId: () => loc.id, getLocation: () => new core.Location(at.x, at.y, at.z), getType: () => loc.shape };
+    const click = (option) => {
+      const clickType = core.CacheDefinitions.getObject(loc.id).actions.findIndex((s) => s?.toLowerCase() === option.toLowerCase()) + 1;
+      assert.notEqual(clickType, 0, `the ${type}'s cloth has a ${option} option in the cache`);
+      f.messages.length = 0;
+      assert.equal(h.PM.emitObjectInteraction({ player: f.player, object, objectId: loc.id, definition, clickType,
+        location: at, sourceLocation: { x: f.player.getLocation().getX(), y: f.player.getLocation().getY(), z: f.player.getLocation().getZ() }, handled: false }), true, `${option} is handled`);
+      return f.messages.map((m) => m.text);
+    };
+    return click;
+  };
+  const SHORT = "You must be navigating at the helm to adjust the sails.";
+  const LONG = "You or a crewmate must be navigating at the helm to adjust the sails.";
+  const raftClick = aboard("raft");
+  assert.deepEqual(raftClick("Set"), [SHORT], "rsprox pandemonium t661: Set on the raft's cloth, nobody navigating");
+  assert.deepEqual(raftClick("Trim"), [SHORT], "Trim takes the same refusal on the raft");
+  const skiffClick = aboard("skiff");
+  assert.deepEqual(skiffClick("Set"), [LONG], "rsprox-3467 t1568: Set on a crewed boat, nobody navigating");
+  assert.deepEqual(skiffClick("Trim"), [LONG]);
 });

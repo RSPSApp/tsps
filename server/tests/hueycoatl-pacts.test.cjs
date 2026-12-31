@@ -73,8 +73,8 @@ function pactsCharacter(t, pacts) {
 }
 
 /** A registered head in a fight of `phase`, the tail up or not. */
-function fightHead(phase, tailUp = false) {
-  const head = new NPC(Shared.NPC.HEAD, new core.Location(1509, 3290, 0));
+function fightHead(phase, tailUp = false, id = Shared.NPC.HEAD) {
+  const head = new NPC(id, new core.Location(1509, 3290, 0));
   head.setRegistered(true);
   head.setScriptedMovement(true);
   head.setMaxHitpoints(1500);
@@ -135,6 +135,24 @@ test("shield reflect sends a feather back to the head whole", (t) => {
   assert.equal(player.getHitpoints(), 99, "reflected whole");
   land(head);
   assert.equal(head.getHitpoints(), 1488);
+});
+
+test("a thrall's hits take nothing on the shielded head or the sunken tail, and land elsewhere", (t) => {
+  const player = pactsCharacter(t, {});
+  const thrallHit = (target, damage) => {
+    const hit = new core.HitDamage(damage, core.HitMask.RED).setSource(player).setOrigin("thrall");
+    target.getCombat().getHitQueue().addPendingDamage([hit]);
+    land(target);
+  };
+  const shielded = fightHead("tail", true, Shared.NPC.HEAD_SHIELDED);
+  thrallHit(shielded.head, 5);
+  assert.equal(shielded.head.getHitpoints(), 1500, "the shielded head takes no thrall damage");
+  const sunken = fightHead("tail", false, Shared.NPC.TAIL);
+  thrallHit(sunken.head, 5);
+  assert.equal(sunken.head.getHitpoints(), 1500, "the sunken tail takes no thrall damage");
+  const open = fightHead("head");
+  thrallHit(open.head, 5);
+  assert.equal(open.head.getHitpoints(), 1495, "a thrall still hurts her while she can be hurt");
 });
 
 test("tail up: a feather is plain damage, and nothing answers it", (t) => {

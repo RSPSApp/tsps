@@ -45,12 +45,12 @@ test("repository plugins have unique qualified aliases within each kind", () => 
   }
 });
 
-test("enabled plugins contribute validated cache data to the normal login and sprite handlers", async t => {
+test("plugin visuals use Hub ranges while definitions and aliases remain server-owned", async t => {
   const root = temporary(t);
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const hooks = new Map(), endpoints = new Map(), logins = [];
   const api = {
-    root, core: { Item: require("../dist/game/model/Item").Item, CacheDefinitions, CachePipeline, CacheIndexDat2, ItemDefinition, encodeContentData, WorldDefinition: {} },
+    root, core: { Item: require("../dist/game/model/Item").Item, CacheDefinitions, CachePipeline, CacheIndexDat2, ItemDefinition, encodeContentData, WorldDefinition: { getWorldClientProfile() {} } },
     onCustomEvent(name, fn) { hooks.set(name, [...hooks.get(name) ?? [], fn]); },
     emitCustomEvent(name, event) { for (const fn of hooks.get(name) ?? []) fn(event); },
     registerContentEndpoint(name, fn) { endpoints.set(name, fn); },
@@ -81,8 +81,6 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   fs.rmSync(path.join(directory, "cache/items/door.json"));
   manifest({
     items: { key: "items/key.json" }, npcs: { npc: "npcs/crab.json" }, objects: { door: "objects/door.json" },
-    models: { key: "models/ice.dat" }, sprites: { icon: "sprites/icon.png" },
-    animations: { walk: "animations/walk" }, graphics: { trail: "graphics/trail" },
   });
   rejected(/Missing cache\/items\/key.json/);
   const graphic = path.resolve(__dirname, "../data/models/zamorak-godsword-special/graphic");
@@ -101,11 +99,27 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   const beforeAnimations = endpoints.get("custom-animations")();
   const register = t.mock.method(CacheDefinitions, "registerCustomDefinitions");
   write(root, "data/definitions/custom-definitions.json", { rows: [], assets: [{ kind: "model", id: 5000000 }] });
-  add("graphics/trail/graphic.json", { model: 5000002 });
+  const { buildPack } = require("../scripts/build-plugin-pack.cjs");
+  const source = path.join(directory, "cache");
+  const { metadata, bytes: pack } = buildPack(source, {
+    models: { key: "models/ice.dat" }, sprites: { icon: "sprites/icon.png" },
+    animations: { walk: "animations/walk" }, graphics: { trail: "graphics/trail" },
+  }, CacheDefinitions);
+  for (const folder of ["models", "sprites", "animations", "graphics"]) fs.rmSync(path.join(source, folder), { recursive: true });
+  const installed = JSON.parse(fs.readFileSync(path.join(directory, "plugin.json")));
+  const install = () => write(directory, "plugin.json", { ...installed, assetPack: metadata });
+  const original = metadata.assets.models.key;
+  metadata.assets.models.key = [metadata.size, 1];
+  install();
+  rejected(/Invalid asset range/);
+  metadata.assets.models.key = original;
+  metadata.assets.graphics.trail.model = 5000002;
+  install();
   rejected(/not a model asset/);
   assert.equal(register.mock.callCount(), 0, "even the last asset is checked before registration");
   register.mock.restore();
-  add("graphics/trail/graphic.json", { model: "one:key", animation: "one:walk" });
+  Object.assign(metadata.assets.graphics.trail, { model: "one:key", animation: "one:walk" });
+  install();
   assert.deepEqual(CacheDefinitions.getCustomDefinitions(), beforeRows);
   assert.deepEqual(CacheDefinitions.getCustomModels(), beforeModels);
   assert.deepEqual(endpoints.get("sprites")(null, []), beforeSprites);
@@ -134,14 +148,24 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   assert.equal(CacheDefinitions.getNpc(id("one:npc")).walkSeqId, id("one:walk"));
   assert.equal(CacheDefinitions.getObject(id("one:door")).name, "Ice door");
   assert.equal(CacheDefinitions.getSpotanim(id("one:trail")).modelId, id("one:key", "model"));
-  assert.ok(CacheDefinitions.getCustomModels().some(model => model.id === id("one:key", "model")));
+  assert.deepEqual(CacheDefinitions.getCustomModels(), beforeModels);
   const sent = [];
   for (const login of logins) login({ player: { getSession: () => true, getPacketSender: () => ({
     sendContentData(source, datasets) { encodeContentData(source, datasets); sent.push(...datasets); },
   }) } });
   assert.ok(sent.some(set => set.key === "customDefinitionsAppend" && set.rows.some(row => row.fields.model === id("one:key", "model"))));
   assert.ok(sent.some(set => set.rows.some(row => row.kind === "seq" && row.id === id("one:walk"))));
-  assert.equal(endpoints.get("sprites")(null, [String(id("one:icon"))]).png, png.toString("base64"));
+  assert.equal(endpoints.get("sprites")(null, [String(id("one:icon"))]), undefined);
+  const [hash] = endpoints.get("login-screen")(null, []).assetPacks;
+  const refs = sent.find(set => set.key === "pluginAssets").rows[0];
+  assert.equal(refs.hash, hash);
+  assert.equal(require("node:crypto").createHash("sha256").update(pack).digest("hex"), hash);
+  const [offset, length] = refs.assets.find(a => a.kind === "sprite").range;
+  assert.deepEqual(pack.subarray(offset, offset + length), png);
+  const seq = sent.flatMap(set => set.rows).find(row => row.kind === "seq");
+  assert.equal(seq.pack, hash);
+  assert.equal(seq.frames[0].length, 2);
+  assert.ok(!JSON.stringify(sent).includes(png.toString("base64")));
 });
 
 test("item records are restored by kind and unavailable items wait for space", () => {
@@ -218,7 +242,7 @@ test("resource aliases are deterministic, skip occupied IDs and need no cache fo
     ShopDefinition: { forId: () => undefined }, Item: require("../dist/game/model/Item").Item,
   };
   PluginCache.register({
-    root, core, onCustomEvent: (_, hook) => { collect = hook; },
+    root, core, onPlayerLogin() {}, onCustomEvent: (_, hook) => { collect = hook; },
     emitCustomEvent(name, event) {
       if (name === "cache:collect") event.bundles.push(...bundles);
       if (name === "cache:ready") resolve = event.idOf;
@@ -238,4 +262,20 @@ test("resource aliases are deterministic, skip occupied IDs and need no cache fo
     assert.throws(() => resolve("bad:aaa"), /Unknown/);
   }
   assert.match(errors.mock.calls[0].arguments[0], /bad: Invalid resource/);
+});
+
+test("ZIP import rejects legacy visuals before installation and preserves definition-only packages", () => {
+  const AdmZip = require("adm-zip");
+  const { readPluginZip } = require("../plugins/tools/worldadmin/PluginZip.WorldAdmin");
+  const zip = new AdmZip();
+  const cache = { items: { key: "key.json" } };
+  const manifest = { format: 1, id: "demo", name: "Demo", version: "1.0.0", description: "Demo", cache };
+  zip.addFile("Demo.plugin.js", Buffer.from("module.exports = {};"));
+  zip.addFile("cache/key.json", Buffer.from("{}"));
+  zip.addFile("plugin.json", Buffer.from(JSON.stringify(manifest)));
+  assert.equal(readPluginZip(zip.toBuffer()).assets.size, 1);
+  cache.sprites = { icon: "icon.png" };
+  zip.addFile("cache/icon.png", Buffer.from("png"));
+  zip.updateFile("plugin.json", Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => readPluginZip(zip.toBuffer()), /Rebuild from source/);
 });

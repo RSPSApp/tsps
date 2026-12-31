@@ -15,6 +15,7 @@ const FILE_NAME = /^(\d+)(?:-[a-z0-9-]+)?\.png$/;
 const WELCOME_BANNER_SPRITE = 30000;
 let getWorldClientProfile;
 let requiredClientPlugins = [];
+let assetPacks = [];
 
 function pluginsLoaded({ files = [] } = {}) {
   requiredClientPlugins = clientRequirements(files);
@@ -49,11 +50,12 @@ function loginScreenResource(_query, segments) {
   if (segments.length) return undefined;
   const jpg = readArtwork("background");
   const clientProfile = getWorldClientProfile(requiredClientPlugins);
-  return { ...readLoginScreenSettings(), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
+  return { ...readLoginScreenSettings(), ...(assetPacks.length && { assetPacks }), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
 }
 
 function provideSprites(event) {
   event.sprites = sprites;
+  event.setPacks = hashes => { assetPacks = hashes; };
 }
 
 module.exports = {
@@ -62,6 +64,7 @@ module.exports = {
   _test: { loadSprites, spritesResource },
   register(api) {
     getWorldClientProfile = api.core.WorldDefinition.getWorldClientProfile;
+    assetPacks = [];
     sprites = loadSprites();
     api.onCustomEvent("plugins:loaded", pluginsLoaded);
     api.onCustomEvent("cache:providers", provideSprites);

@@ -554,6 +554,7 @@ export class LoginState {
 
     /** Loading progress percentage (0-100) */
     loadingPercent: number = 10;
+    assetProgress?: number;
 
     /** Loading status text */
     loadingText: string = "";

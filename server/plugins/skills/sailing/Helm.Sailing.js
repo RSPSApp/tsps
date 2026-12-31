@@ -26,6 +26,7 @@ const {
   boatAnim,
   modelType,
   suppliedBoatAboard,
+  boatType,
 } = require("./SailingContent.Sailing");
 const { windFor, canTrim, trimSails, isTrimmed, helmOperator } = require("./Trim.Helm");
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
@@ -60,6 +61,11 @@ const SOUND_SPEED_LOWER = 10834;
 const SOUND_SAILS_UNSET_HALF = 10835;
 const SOUND_SAILS_UNSET_FULL = 10833;
 const NOBODY_NAVIGATING = "You or a crewmate must be navigating at the helm to adjust the sails.";
+// A boat with no crewmate slots (raft: table 166 crew_capacity 0) says it shorter — the short
+// line is recorded on the raft's linen cloth at rsprox pandemonium_quest t661 (oploc2, Set),
+// while crewed boats (skiff 2, sloop 5) keep the longer line on the same cloth options
+// (rsprox-3467 t1568, rsprox-4152 t731). Ours: both Trim and Set/Un-set take this line.
+const NOBODY_NAVIGATING_SOLO = "You must be navigating at the helm to adjust the sails.";
 /** All Settings 461 "Stop the boat when leaving the helm": ticked while 0. */
 const VARBIT_STOP_WHEN_LEAVING_HELM_DISABLED = 18135;
 /** All Settings 462 `sailing_start_boat_when_setting_heading`: First time only, Always, Never. */
@@ -544,7 +550,7 @@ function adjustSails(mode) {
     keepFacingBow(player, boat);
     const helmsman = boat.helmPlayerId === player.getIndex() ? player : helmOperator(boat)?.player;
     if (!helmsman || boatUsedBy(helmsman) !== boat) {
-      player.sendMessage(NOBODY_NAVIGATING);
+      player.sendMessage(nobodyNavigating(boat));
       return;
     }
     const moveMode = getVarbit(helmsman, VARBIT.SIDEPANEL_BOAT_MOVE_MODE);
@@ -562,6 +568,15 @@ function keepFacingBow(player, boat) {
   if (boat.helmPlayerId === player.getIndex()) faceBow(player);
 }
 
+/** The refusal line for a sail adjustment with nobody navigating, by the boat's crew capacity. */
+function nobodyNavigating(boat) {
+  const cache = pluginApi?.core?.CacheDefinitions;
+  const row = boatType(BoatManager.getSpec(boat)?.type)?.sidepanelBoatType;
+  const column = cache && row != null ? cache.getDbColumn(166, "crew_capacity") : null;
+  const capacity = column != null ? cache.getDbRow(row)?.int(column, 0) : undefined;
+  return capacity === 0 ? NOBODY_NAVIGATING_SOLO : NOBODY_NAVIGATING;
+}
+
 /** The sail cloth's Trim: catches a gust for whoever is at the helm (Trim.Helm.js). */
 function trim({ player }) {
   const boat = boatUsedBy(player);
@@ -570,7 +585,7 @@ function trim({ player }) {
   keepFacingBow(player, boat);
   const operator = helmOperator(boat);
   if (!operator || boatUsedBy(operator.player) !== boat) {
-    player.sendMessage(NOBODY_NAVIGATING);
+    player.sendMessage(nobodyNavigating(boat));
     return;
   }
   // The helm's trim animation plays on whoever holds it, a crewmate too.

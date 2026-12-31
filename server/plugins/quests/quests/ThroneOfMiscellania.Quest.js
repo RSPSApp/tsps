@@ -1583,7 +1583,16 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     questPoints: 1,
     // Wiki (Throne of Miscellania, Rewards; Changes, 3 November 2026): 1,000 experience in each.
     xpRewards: THRONE_XP.map(([skill, amount]) => ({ skillId: skill.getIndex(), amount, label: skill.getName() })),
-    otherRewards: ["Access to Managing Miscellania", "10,000 coins in the Miscellania coffers"],
+    // The recorded scroll (Leagues V rsprox-91 rev 227 t19883) sets only these lines after the
+    // points: "1 Quest Point" (the runtime's own line), "Management of Miscellania", then blank;
+    // the pen model 3898 at zoom 400, position (78, 128), jingle 152 (6,325 ms). The XP lines
+    // above postdate that capture (3 November 2026 change, cited above) and stay.
+    otherRewards: ["Management of Miscellania"],
+    scrollItemId: GIANT_PEN_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     buildJournal,
     journalAsSent: true,
     onReward: (player) => {

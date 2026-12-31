@@ -4,9 +4,9 @@
 // recruiting board and calls the others into it, then goes in first and begins the raid from its tab once everyone is inside.
 
 const Cues = require("../Cues.BotScripts");
-const { SIGHT, answer, plain } = require("../raid/Party.BotScripts");
+const { SIGHT, answer, isMate, isOurs, patienceOf, plain, rosterOf, sizeOf } = require("../raid/Party.BotScripts");
+const { gap } = require("../raid/Stage.BotScripts");
 
-const PARTY_TICKS = 600;
 const CALL_TICKS = 15;
 const HEARD_TICKS = 2;
 /** Who is this near hears it, and whoever gets here soon after it was called goes by it, too. */
@@ -29,10 +29,10 @@ function every(memory, name, tick, ticks, click) {
 }
 
 /** Who calls for a party aloud nearby: whoever's channel the player is in already, else the last of them. One the game knows no party of is not heard until they call again. */
-function callerOf({ read }, party, { since, refused }, me) {
+function callerOf({ read }, party, { since, refused }, me, params) {
   const near = new Set(read.getNearbyPlayers({ radius: SIGHT }).map(({ name }) => plain(name)));
   const callers = read.getChat({ types: ["public"], limit: CHAT_LINES }).map(({ tick, text, from }) => ({ tick, text: plain(text), from: plain(from ?? "") }))
-    .filter(({ tick, text, from }) => text === party.says && from !== plain(me.name) && near.has(from) && tick >= since - RECENT_TICKS && tick > (refused.get(from) ?? -Infinity)).map(({ from }) => from);
+    .filter(({ tick, text, from }) => text === party.says && from !== plain(me.name) && near.has(from) && isOurs(params, from) && tick >= since - RECENT_TICKS && tick > (refused.get(from) ?? -Infinity)).map(({ from }) => from);
   const owner = plain(read.getChatChannel()?.owner ?? "");
   return callers.includes(owner) ? owner : callers.at(-1) ?? null;
 }
@@ -70,8 +70,8 @@ function make(sdk, party, memory, tick) {
 function gather({ sdk, params }, party, memory, tick) {
   const { read, write } = sdk.client;
   const me = read.getPlayer();
-  for (const { name } of read.getNearbyPlayers({ radius: SIGHT })) memory.team.add(plain(name));
-  const caller = memory.leads ? null : callerOf(sdk.client, party, memory, me);
+  for (const { name } of read.getNearbyPlayers({ radius: SIGHT })) if (isMate(params, name)) memory.team.add(plain(name));
+  const caller = memory.leads ? null : callerOf(sdk.client, party, memory, me, params);
   if (caller) {
     const channel = read.getChatChannel();
     if (channel && plain(channel.owner) === caller) return channel.members.length > 0;
@@ -94,9 +94,12 @@ function gather({ sdk, params }, party, memory, tick) {
   if (!ownChannel(sdk, me, memory, tick) || !make(sdk, party, memory, tick)) return false;
   // They stay in the channel after a raid: all of them are ready only once they are back here, and none comes in before a call.
   const members = new Set(read.getChatChannel().members.map(({ name }) => plain(name)));
-  const here = read.getNearbyPlayers({ radius: HEARS_TILES }).filter(({ name }) => members.has(plain(name))).length + 1;
-  if (here >= params.party && memory.clicks.call !== undefined && tick - memory.clicks.call >= HEARD_TICKS && memory.all) return true;
-  if (here >= params.party && !memory.all) {
+  // Whoever heard an earlier call waits at the way in by now. The bank is near neither, and who is there is not ready.
+  const door = { x: party.door.tile[0], y: party.door.tile[1] };
+  const back = read.getNearbyPlayers({ radius: SIGHT }).filter((player) => Math.min(gap(player, me), gap(player, door)) <= HEARS_TILES).map(({ name }) => plain(name));
+  const { whole } = rosterOf(params, back.filter((name) => members.has(name)), me.name);
+  if (whole && memory.clicks.call !== undefined && tick - memory.clicks.call >= HEARD_TICKS && memory.all) return true;
+  if (whole && !memory.all) {
     memory.all = true;
     delete memory.clicks.call;
   }
@@ -106,12 +109,12 @@ function gather({ sdk, params }, party, memory, tick) {
 
 /** From the recruiting board into the raid. "stop" when it did not come to that. */
 async function goIn(ctx, boss, fight, lookAfter) {
-  const { sdk, state, log } = ctx;
+  const { sdk, state, params, log } = ctx;
   const { read, write, actions } = sdk.client;
   const { party, yes } = boss.chambers;
   const memory = { since: read.tick(), team: new Set(), passed: new Set(), refused: new Map(), clicks: {}, leads: false };
   let ready = false;
-  for (let waited = 0; waited < PARTY_TICKS; waited++) {
+  for (let waited = 0; waited < patienceOf(params); waited++) {
     lookAfter(ctx);
     if (state.diedAt !== null) return undefined;
     if (fight.inLair(sdk, boss)) {
@@ -147,7 +150,12 @@ function begun({ sdk, params }, { begin, yes }, known, tick) {
   const { read, write } = sdk.client;
   if (read.getVarbit(begin.stage) > 0) return true;
   if (read.getVarbit(begin.leads) !== 1 || answer(sdk.client, yes)) return false;
-  if (read.getVarbit(begin.players) < params.party || tick - (known.asked ?? -Infinity) < CLICK_TICKS) return false;
+  // A guest who does not come in is not waited for forever.
+  known.waits ??= tick;
+  // A guest may look around in there; its own team stands where it came in.
+  const mates = params.briefing?.team ? rosterOf(params, read.getNearbyPlayers({ radius: SIGHT }).map(({ name }) => name), read.getPlayer().name).mates.length + 1 : params.party;
+  const all = (read.getVarbit(begin.players) >= sizeOf(params) && mates >= params.party) || (params.guests > 0 && tick - known.waits >= patienceOf(params));
+  if (!all || tick - (known.asked ?? -Infinity) < CLICK_TICKS) return false;
   known.asked = tick;
   write.clickComponent(begin.button, 1);
   return false;

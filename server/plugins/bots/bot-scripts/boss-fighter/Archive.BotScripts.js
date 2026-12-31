@@ -94,7 +94,7 @@ function turn(ctx, boss, skill, fight) {
     return;
   }
   const here = stage.players.filter(gathered).length + 1;
-  if (here < slots.filter(Boolean).length && tick - known.since < LAST_TICKS) return;
+  if (here < slots.filter(Boolean).length && tick - known.since < Party.waitOf(ctx.params, LAST_TICKS)) return;
   if (me.hitpoints < me.maxHitpoints * 0.75) Supplies.eat(sdk);
   if (!room.start.npc || Stage.rank(stage) === 0) follow(sdk.client, visit, fight, room.start, tick);
 }

@@ -467,6 +467,12 @@ only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_
 The test for any read you are about to add to `sdk`: *could a player see it on screen, the minimap, the world map or in an
 interface, or work it out from what is shown?* If not, it is insider knowledge: it belongs to the plan and arrives as an argument.
 
+### Parameters that do not go together
+
+A parameter's own limits are in its spec. When two of them are too much together, the script declares `fits(params, data)`: a sentence that says why, or
+`null`. `data` is `sdk.data`, so the limit comes from the game's own facts (`boss_fighter`: how many a raid's party holds). The plan asks it for every row
+before anyone logs in, in the preview, and before a running copy takes new rows or parameters; it refuses them with that sentence.
+
 ### How a plan talks to a running script
 
 A script cannot ask the server and cannot hear another bot except as a player does. The plan talks to it, through `sdk.plan`:
@@ -585,6 +591,13 @@ runs on your own player with your own gear; a new bot's kit and bank come from `
 - **A team** (`party`) waits at the way in until that many are there, and never goes in short of them: a bot counts the players its plan
   names as its `team` (the briefing), on this side of the way in or gone in ahead of it; your own player counts who stands beside it. After three waits of
   about five minutes it says how many came and stops.
+- **Real players in a raid** (`guests`): so many more join the party on their own, over the `party` its plan logs in. Nobody waits for
+  them at the way in: whoever leads makes the party on the board (in the Chambers: calls everyone into their chat-channel) and waits up to half an hour
+  until bots and guests are all in it and the guests are nearby: after a raid they stay in its party, and may be off to the bank. Inside, the bots
+  give stragglers three minutes at each door, then go on. A guest can make the party as well: the bots nearby apply to it, and
+  make their own when it does not let them in (somebody else's party, then). The four raid plans have it as `players`:
+  `::bot plan run theatre-of-blood-team bots 4 players 1`. Bots and players are counted apart, by the briefing: another plan's bot gets no place, and
+  whoever leads checks once more at the door. More than the raid holds is refused before anyone logs in (`fits`), also in the preview.
 - **Everywhere**, also walking, it eats and cures poison, and it puts back on gear knocked off it.
 - **`kills`** ends the script after that many. A plan starts a finished script again on its bots, so there it ends a visit, not the run.
 - **What is covered**, for bosses, minigames and raids: [docs/bot-coverage.json](../../../docs/bot-coverage.json), checked by
@@ -811,6 +824,8 @@ the spec. Scoping is the same as for any variable: a group's or row's own `crew`
 
 A row with `keep: true` holds its count while the plan is deployed: a bot that dies or logs out is
 replaced at the row's location (a new bot logs in; it is not walked back from where it respawned).
+One taken out by hand (`::bot remove`, `::bot removeall`) is not: its place stays empty until the row
+is deployed again or its count goes up.
 A `near: "wilderness-players"` row rolls one target per occupied 64×64 Wilderness square. Players
 share that target until the square empties. Set `density` to `empty` (0), `quiet` (1–5), `moderate`
 (6–12), `busy` (13–25, default), `packed` (61–120) or `mayhem` (121–200). On /host the last two

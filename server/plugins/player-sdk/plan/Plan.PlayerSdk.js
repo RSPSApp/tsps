@@ -25,6 +25,7 @@ const Brain = require("./Brain.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
 const FillAreas = require("./FillAreas.PlayerSdk"); // the built-in fill-areas trigger
 const Prompt = require("./Prompt.PlayerSdk");
+const { getScript, resolveParams } = require("../runtime/Script.PlayerSdk");
 
 const fail = (message) => {
   throw new Error(message);
@@ -102,6 +103,19 @@ function known() {
   return { scripts: new Set(need().scripts().keys()), triggers: new Set(Triggers.list().map((trigger) => trigger.id)), checkArgs: (id, args) => Triggers.triggerById(id)?.check?.(args) };
 }
 
+/** Why a row's script cannot play with its parameters (a wrong one, or the script's own `fits`), or null. */
+function misfit({ script: id, params }) {
+  const script = getScript(id); // the host's list only describes them
+  if (!script?.fits) return null;
+  let resolved;
+  try {
+    resolved = resolveParams(script, params ?? {});
+  } catch (error) {
+    return error.message;
+  }
+  return script.fits(resolved, require("../data/DataBuckets.PlayerSdk").dataOf()) ?? null;
+}
+
 const coerce = (id, variables) => Plans.coerceVariables(Plans.get(id), variables ?? {});
 const askOf = (ask) => (ask === undefined || ask === null ? undefined : ask === true || ask === "yes");
 
@@ -169,10 +183,14 @@ function update(id, changes, { applyToRuns = false } = {}) {
   if (!applyToRuns) return plan;
   const saved = Plans.get(id);
   const runs = [];
-  for (const [name, record] of Plans.instancesOf(saved.id)) {
-    const specs = Plans.allSpecs(saved);
+  const specs = Plans.allSpecs(saved);
+  const next = Plans.instancesOf(saved.id).map(([name, record]) => {
     const values = Plans.resolveVariables(saved, Object.fromEntries(Object.entries(record.values ?? {}).filter(([name]) => specs[name])));
     const rows = Plans.expand(saved, values);
+    Plans.checkFit(rows, misfit, `Saved, but run ${name} stays as it is: `);
+    return { name, record, values, rows };
+  });
+  for (const { name, record, values, rows } of next) {
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
     record.onDeath = saved.onDeath ?? null;
     record.onKill = saved.onKill ?? null;
@@ -235,7 +253,7 @@ function deploy(id, { location, variables, players: names, rows, source = "plan"
   return Plans.deploy(id, {
     location, source: spec ? "trigger" : source, variables: values, trigger: spec,
     rows: named ? Plans.onPlayers(id, names, values, rows, minutes ?? null) : rows ?? null,
-    deploy: deployBots,
+    deploy: deployBots, misfit,
     play: (args) => need().play(args),
     setup: setUpPlayer,
   });
@@ -245,7 +263,7 @@ function deploy(id, { location, variables, players: names, rows, source = "plan"
 function preview(id, { location, variables, players: names, rows, trigger, ask } = {}) {
   const values = coerce(id, variables);
   return Plans.preview(id, {
-    location, variables: values, scripts: known().scripts, trigger: names?.length ? null : triggerSpec(Plans.get(id), trigger, ask, Plans.resolveVariables(Plans.chosen(Plans.get(id), rows), values)), setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
+    location, variables: values, scripts: known().scripts, misfit, trigger: names?.length ? null : triggerSpec(Plans.get(id), trigger, ask, Plans.resolveVariables(Plans.chosen(Plans.get(id), rows), values)), setupOf: (row) => expandSetup({ script: row.script, params: row.params, setup: row.setup, players: !!row.players }),
     rows: names?.length ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
   });
 }
@@ -303,12 +321,15 @@ function setParams(id, { params = {}, rows, bots, replace = false, restart = fal
   const wantedRows = Array.isArray(rows) && rows.length ? new Set(rows.map(Number)) : null;
   const wantedBots = Array.isArray(bots) && bots.length ? new Set(bots.map((name) => String(name).toLowerCase())) : null;
   const result = { runs: [], changed: [], skipped: [] };
-  for (const [name, record] of found) {
-    const chosen = (index) => !wantedRows || wantedRows.has(index);
-    if (!wantedBots) {
-      record.rows = record.rows.map((row, index) => (chosen(index) && row.script
-        ? { ...row, params: replace ? { ...params } : { ...(row.params ?? {}), ...params } } : row));
-    }
+  const chosen = (index) => !wantedRows || wantedRows.has(index);
+  const changed = found.map(([name, record]) => {
+    const next = record.rows.map((row, index) => (chosen(index) && row.script
+      ? { ...row, params: replace ? { ...params } : { ...(row.params ?? {}), ...params } } : row));
+    Plans.checkFit(next, misfit, `Run ${name} `);
+    return next;
+  });
+  for (const [at, [name, record]] of found.entries()) {
+    if (!wantedBots) record.rows = changed[at];
     for (const bot of record.bots) {
       if (!chosen(record.rowOf.get(bot)) || (wantedBots && !wantedBots.has(bot.toLowerCase()))) continue;
       try {
@@ -610,7 +631,7 @@ function start(S) {
 }
 
 /** A bot logged out some other way: it is no longer part of its plan. */
-const forgetBot = (name) => Plans.forget(name);
+const forgetBot = (name, options) => Plans.forget(name, options);
 
 /** What the supervisor does when this bot's script fails: `{ max, backoffSeconds }` from its row, its plan or the script's default plan (a plan's `retry`). */
 const retryOf = (username) => Plans.retryOf(username);

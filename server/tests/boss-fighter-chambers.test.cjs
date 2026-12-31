@@ -1,7 +1,9 @@
 // The Chambers of Xeric as the boss fighter plays them: turned rooms, the crabs' orb, latecomers and the way to the chest.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { boot } = require("./helpers/scenario.cjs");
+const { boot, scenario } = require("./helpers/scenario.cjs");
+const { bossScenario } = require("./helpers/seeded-fights.cjs");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const Crabs = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Crabs.BotScripts");
 const Errand = require("../plugins/bots/bot-scripts/boss-fighter/chambers/Errand.BotScripts");
 const Frame = require("../plugins/bots/bot-scripts/boss-fighter/raid/Frame.BotScripts");
@@ -13,9 +15,9 @@ let facts;
 let Thieving;
 let templateTile;
 
+let core;
 test.before(async () => {
-  const core = await boot();
-  require("../plugins/minigames/cox/Shared.ChambersOfXeric").bind({ core, emitCustomEvent() {} });
+  core = await boot();
   facts = require("../plugins/minigames/cox/Facts.ChambersOfXeric").bossFight(core).chambers;
   Thieving = require("../plugins/minigames/cox/Thieving.ChambersOfXeric");
   ({ templateTile } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk").shared);
@@ -256,6 +258,19 @@ async function atTheBoard(lines, { parties }) {
   return { inside, joined };
 }
 
+test("whoever leads begins the raid once the guests are in as well", () => {
+  const begins = (players, params, waited = 0) => {
+    let clicked = false;
+    const read = { getVarbit: (id) => ({ [facts.begin.leads]: 1, [facts.begin.players]: players }[id] ?? 0), getDialog: () => null };
+    PartyOf.begun({ sdk: { client: { read, write: { clickComponent: () => { clicked = true; } } } }, params }, facts, { waits: 100 - waited }, 100);
+    return clicked;
+  };
+  assert.deepEqual([4, 5].map((players) => begins(players, { party: 4, guests: 1 })), [false, true]);
+  assert.equal(begins(4, { party: 4, guests: 0 }), true);
+  assert.equal(begins(4, { party: 4, guests: 1 }, 3000), true, "a guest who never comes in is not waited for forever");
+  assert.equal(begins(3, { party: 4, guests: 0 }, 3000), false);
+});
+
 test("a raider follows a call said aloud by somebody there, and not for good one with no party behind it", async () => {
   assert.deepEqual(await atTheBoard([{ at: 104, from: "Bea" }], { parties: ["Bea"] }), { inside: true, joined: ["Bea"] });
   const others = [{ at: 102, from: "Aaron", type: "private" }, { at: 102, from: "Aaron", type: "clan" }, { at: 103, from: "Far away" }, { at: 103, from: "Aaron", text: "Chambers anyone?" }];
@@ -293,4 +308,50 @@ test("put out of a raid with another weapon in hand, its gear is not taken for l
   assert.equal(swapped.state.diedAt, null);
   assert.equal(swapped.state.needsRestock, true);
   assert.equal((await after([])).said, "stop", "one that is nowhere is gone");
+});
+
+test("the raid does not begin with somebody else in the place of one of its team", () => {
+  const begins = (names) => {
+    let clicked = false;
+    const read = { getVarbit: (id) => ({ [facts.begin.leads]: 1, [facts.begin.players]: 3 }[id] ?? 0), getDialog: () => null, getPlayer: () => ({ name: "Bot 1" }), getNearbyPlayers: () => names.map((name) => ({ name })) };
+    PartyOf.begun({ sdk: { client: { read, write: { clickComponent: () => { clicked = true; } } } }, params: { party: 2, guests: 1, briefing: { team: ["bot 2"], bots: ["bot 1", "bot 2"] } } }, facts, {}, 100);
+    return clicked;
+  };
+  assert.deepEqual([["Ann", "Ben"], ["Ann", "Bot 2"], ["Bot 2"]].map(begins), [false, true, true], "a guest may be out of sight in there");
+});
+
+test("a guest who joins once the others wait at the way in is still the last it takes", async (t) => {
+  const BOARD = [1246, 3560];
+  const params = { boss: "chambers-of-xeric", skill: "expert", kills: 1, party: 2, guests: 1 };
+  const [one, two] = [await bossScenario(t, { at: BOARD, params }), await bossScenario(t, { at: BOARD, params })];
+  const guest = await scenario(t, { at: BOARD });
+  const team = [one, two];
+  const names = team.map(({ player }) => player.getUsername().toLowerCase());
+  const briefed = (n) => ({ ...params, briefing: { team: [names[1 - n]], bots: names } });
+  const channelOf = ({ sdk }) => sdk.client.read.getChatChannel();
+  const inside = ({ player }) => player.getLocation().getX() > 6400; // instances lie past the map
+  const mate = two.startScript("boss_fighter", briefed(1));
+  let since = null;
+  let out = null;
+  await one.runScript("boss_fighter", briefed(0), { maxTicks: 400, team: [mate], until: () => {
+    const tick = core.World.getProcessCycle();
+    if (channelOf(one)?.members.length > 1) since ??= tick;
+    if (since !== null && tick === since + 30) {
+      out = team.map(inside);
+      PM.emitCustomEvent("friends-chat:join", { player: guest.player, owner: channelOf(one).owner });
+    }
+    return team.every(inside);
+  } });
+  assert.deepEqual(out, [false, false], "not without the guest");
+  assert.ok(team.every(inside), "and in once they have joined");
+});
+
+test("between two rooms a missing guest is given three minutes, a missing bot less", () => {
+  const { rested } = require("../plugins/bots/bot-scripts/boss-fighter/Chambers.BotScripts");
+  const goesOn = (guests, waited) => {
+    const read = { getNearbyPlayers: () => [], getVarbit: () => 5, getInventory: () => [], getPlayer: () => ({ prayerPoints: 99, maxPrayerPoints: 99, runEnergy: 100, running: true }), tick: () => 1000, self: () => 1, runEnergy: () => 100, runToggled: () => true, getVarp: () => 0, getActivePrayers: () => [], getSkill: () => ({ level: 99, current: 99 }), getSkills: () => ({}) };
+    const sdk = { client: { read, write: {}, queries: {}, actions: {} }, data: {} };
+    return rested({ sdk, params: { party: 4, guests } }, { chambers: facts }, { fought: true, done: 1000 - waited }, { eatAtRatio: 0.5 }, { hitpoints: 99, maxHitpoints: 99, prayerPoints: 99, maxPrayerPoints: 99, runEnergy: 100, running: true }, 1000);
+  };
+  assert.deepEqual([[0, 59], [0, 60], [1, 60], [1, 299], [1, 300]].map(([guests, waited]) => goesOn(guests, waited)), [false, true, false, false, true]);
 });

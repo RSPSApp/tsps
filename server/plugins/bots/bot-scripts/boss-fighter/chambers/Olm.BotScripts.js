@@ -5,7 +5,7 @@
 
 const Gear = require("../../pvp-fighter/Gear.BotScripts");
 const { act, gap, inside, keepUp, key, CYCLES_PER_TICK } = require("../raid/Stage.BotScripts");
-const { answer, collect, plain } = require("../raid/Party.BotScripts");
+const { answer, collect, plain, waitOf } = require("../raid/Party.BotScripts");
 const { thrown } = require("./Room.BotScripts");
 
 const COST = { trapped: 25, singed: 9, falling: 25, shadow: 25, near: 14, pool: 9, burning: 14, cluster: 30, bolt: 28, siphon: 30, tileApart: 5, crowd: 3 };
@@ -157,9 +157,9 @@ function fightOn(stage) {
 }
 
 /** Whether the player leads the raid and has others still in it, in view or not: without a leader the game puts them out, with what is theirs still in the chest. */
-function last({ read, known, tick }, { begin }) {
+function last({ read, known, tick }, { begin }, params) {
   known.goes ??= tick;
-  return read.getVarbit(begin.leads) === 1 && read.getVarbit(begin.players) > 1 && tick - known.goes < LAST_TICKS;
+  return read.getVarbit(begin.leads) === 1 && read.getVarbit(begin.players) > 1 && tick - known.goes < waitOf(params, LAST_TICKS);
 }
 
 /** One tick at the bottom of the chambers, on either side of the barrier. */
@@ -171,7 +171,7 @@ function turn(ctx, boss, stage, { rested, fight }) {
   const chest = locs.some(({ id }) => id === room.rewards.chest);
   if (inChamber && chest) {
     fight.pray(stage.sdk, stage.state, { style: null, fighting: false }, "melee", stage.skill);
-    collect(ctx, boss, fight, room.rewards, tick, () => ({ locs: [room.rewards.chest], options: room.rewards.options }), chambers.yes, "the Chambers'", () => last(stage, chambers));
+    collect(ctx, boss, fight, room.rewards, tick, () => ({ locs: [room.rewards.chest], options: room.rewards.options }), chambers.yes, "the Chambers'", () => last(stage, chambers, ctx.params));
     return;
   }
   if (inChamber) {

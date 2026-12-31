@@ -397,6 +397,9 @@ function npcSay(player, npcId, text) {
   ));
 }
 
+/** What going on without those who have not come yet is called when it asks. */
+const ABANDON = "Yes, abandon any stragglers.";
+
 /** A chatbox choice: options("Title?", "Yes.", onYes, "No.", onNo). */
 function options(player, title, ...pairs) {
   const args = [];
@@ -701,6 +704,7 @@ function isProtected(player, style) {
 }
 
 module.exports = {
+  ABANDON,
   walkStraight,
   skipAttackDelay,
   faceObject,

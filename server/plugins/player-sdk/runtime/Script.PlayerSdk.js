@@ -40,7 +40,8 @@ function checkParamSpec(name, spec) {
 
 /**
  * Declare a bot script. Returns the frozen definition plugins register.
- * `{ id, name, description, members?, params?, tasks? | run? | tick?, onStart?, onStop? }`
+ * `{ id, name, description, members?, params?, tasks? | run? | tick?, onStart?, onStop?, fits? }`
+ * (`fits(params, data)`: why these parameters do not go together, or null; the plan asks before anyone logs in, `data` is sdk.data)
  * A script has no `setup`: the account a bot starts with (skills, items, quests...) is a plan's,
  * the script's default plan (`default-<id>` in the shipped plans) and the row that deploys it.
  *
@@ -63,7 +64,7 @@ function defineBotScript(definition) {
   if (definition.accounts !== undefined) fail(`Script ${id}: a script does not say who logs in; a plan row does (persistent saved accounts, a setup generate)`);
   if (definition.traits !== undefined && (!Array.isArray(definition.traits) || definition.traits.some((key) => !(key in params)))) fail(`Script ${id}: traits are names of its parameters`);
   if (definition.answersPlayers !== undefined && typeof definition.answersPlayers !== "boolean") fail(`Script ${id}: answersPlayers is true or false`);
-  for (const hook of ["next", "turn", "leave", "onParams"]) {
+  for (const hook of ["next", "turn", "leave", "onParams", "fits"]) {
     if (definition[hook] !== undefined && typeof definition[hook] !== "function") fail(`Script ${id}: ${hook} must be a function`);
   }
   if (tasks !== undefined && (!Array.isArray(tasks) || !tasks.length

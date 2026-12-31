@@ -1,7 +1,7 @@
 {
   "id": "theatre-of-blood-team",
   "name": "Theatre of Blood team",
-  "description": "A party that forms at the notice board in Ver Sinhaza, clears all six rooms of the Theatre of Blood from the Maiden to Verzik Vitur, shares the supply chests on the way, takes what it won out of the vault and packs again in Ver Sinhaza for the next raid.",
+  "description": "A party that forms at the notice board in Ver Sinhaza, clears all six rooms of the Theatre of Blood from the Maiden to Verzik Vitur, shares the supply chests on the way, takes what it won out of the vault and packs again in Ver Sinhaza for the next raid. Set Real players to raid with them yourself: apply at the notice board, then follow the leader in.",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -11,10 +11,17 @@
   "variables": {
     "bots": {
       "type": "number",
-      "label": "Players in the party",
+      "label": "Bots in the party (with the players at least 4)",
       "default": 5,
-      "min": 4,
+      "min": 1,
       "max": 5
+    },
+    "players": {
+      "type": "number",
+      "label": "Real players who join their party (with the bots at most 5)",
+      "default": 0,
+      "min": 0,
+      "max": 4
     }
   },
   "onDeath": false,
@@ -25,7 +32,8 @@
       "params": {
         "boss": "theatre-of-blood",
         "skill": "expert",
-        "party": "$bots"
+        "party": "$bots",
+        "guests": "$players"
       },
       "location": {
         "x": 3662,

@@ -1,7 +1,7 @@
 {
   "id": "tombs-of-amascut-team",
   "name": "Tombs of Amascut team",
-  "description": "A party that forms at the Grouping Obelisk under the Jaltevas Pyramid, walks the paths of Crondis, Scabaras, Apmeken and Het, brings down Zebak, Kephri, Ba-Ba, Akkha and the Wardens, opens its chests and packs again for the next raid.",
+  "description": "A party that forms at the Grouping Obelisk under the Jaltevas Pyramid, walks the paths of Crondis, Scabaras, Apmeken and Het, brings down Zebak, Kephri, Ba-Ba, Akkha and the Wardens, opens its chests and packs again for the next raid. Set Real players to raid with them yourself: apply at the Grouping Obelisk, then follow the leader in.",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -11,10 +11,17 @@
   "variables": {
     "bots": {
       "type": "number",
-      "label": "Players in the party",
+      "label": "Bots in the party (with the players at least 2)",
       "default": 5,
-      "min": 2,
+      "min": 1,
       "max": 5
+    },
+    "players": {
+      "type": "number",
+      "label": "Real players who join their party (with the bots at most 8)",
+      "default": 0,
+      "min": 0,
+      "max": 4
     }
   },
   "onDeath": false,
@@ -25,7 +32,8 @@
       "params": {
         "boss": "tombs-of-amascut",
         "skill": "expert",
-        "party": "$bots"
+        "party": "$bots",
+        "guests": "$players"
       },
       "location": {
         "x": 3358,

@@ -60,6 +60,7 @@ function buildTree(ItemIds, ObjectIds) {
   rootIds = new Set([MULTILOC_ID, ObjectIds.INFECTED_ROOT, ObjectIds.STRANGE_ROOT]);
   return Object.freeze({
     name: "infected root",
+    members: true,
     objectNames: ["Infected root"],
     action: "Chop",
     requiredLevel: 80,

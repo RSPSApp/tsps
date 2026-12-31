@@ -15,7 +15,7 @@ const Wardens = require("./Wardens.TombsOfAmascut");
 const Zebak = require("./Zebak.TombsOfAmascut");
 const Lobby = require("./Lobby.TombsOfAmascut");
 
-const { INTERFACE, SCRIPT, VARBIT, ROOMS, PATHS, MAX_PARTY_SIZE } = Shared;
+const { ABANDON, INTERFACE, SCRIPT, VARBIT, ROOMS, PATHS, MAX_PARTY_SIZE } = Shared;
 /** Where a player reads the Grouping Obelisk from. */
 const OBELISK_SIDE = [3358, 9118, 0];
 const QUICK = ["Quick-Enter", "Enter"];
@@ -261,7 +261,7 @@ function bossFight(core) {
       },
       // What each raider's orb shows: nothing for no raider, up to 27 for their health, or one of these.
       slots: Array.from({ length: MAX_PARTY_SIZE }, (_, slot) => VARBIT.HUD_PLAYER_BASE + slot), mySlot: VARBIT.HUD_PLAYER_ME, dead: 30, elsewhere: 31,
-      yes: ["Yes, and don't ask again.", "Yes."],
+      yes: ["Yes, and don't ask again.", "Yes.", ABANDON],
       began: "Challenge started:", won: "Challenge complete:", lost: "Your party failed to complete the challenge",
       rooms: {
         // The doors in the order they are taken in: a path that is done, or not the one chosen, has another door.

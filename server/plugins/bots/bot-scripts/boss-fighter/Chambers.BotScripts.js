@@ -4,7 +4,7 @@
 // passage lets anyone on, and the Great Olm below (chambers/). A room is played as it lies on the map (raid/Frame), however it was turned.
 
 const Frame = require("./raid/Frame.BotScripts");
-const { SIGHT, answer, plain } = require("./raid/Party.BotScripts");
+const { SIGHT, answer, plain, waitOf } = require("./raid/Party.BotScripts");
 const Stage = require("./raid/Stage.BotScripts");
 const Olm = require("./chambers/Olm.BotScripts");
 const Party = require("./chambers/Party.BotScripts");
@@ -98,7 +98,7 @@ function open({ sdk }, { room, box }, name) {
 }
 
 /** Between two rooms: whoever fought here waits for the others, and mends. True once it goes on. */
-function rested({ sdk, state }, { chambers }, known, skill, me, tick) {
+function rested({ sdk, params }, { chambers }, known, skill, me, tick) {
   const { read } = sdk.client;
   known.done ??= tick;
   if (!known.fought) return true;
@@ -107,7 +107,7 @@ function rested({ sdk, state }, { chambers }, known, skill, me, tick) {
   if (me.hitpoints < me.maxHitpoints * skill.eatAtRatio && waited < REST_TICKS) Supplies.eat(sdk);
   Supplies.restorePrayer(sdk);
   Supplies.keepRunning(sdk);
-  return waited >= LAST_TICKS || (together && (waited >= REST_TICKS || me.hitpoints >= me.maxHitpoints * WELL_RATIO));
+  return waited >= waitOf(params, LAST_TICKS) || (together && (waited >= REST_TICKS || me.hitpoints >= me.maxHitpoints * WELL_RATIO));
 }
 
 /** Takes what the room left for the player that mends, while there is a slot for it; true while it is at it. */
@@ -177,4 +177,4 @@ function turn(here, boss, skill, fight) {
   if (ready) goOn(ctx, boss, fight, at, tick, me);
 }
 
-module.exports = { goIn, turn };
+module.exports = { goIn, rested, turn };

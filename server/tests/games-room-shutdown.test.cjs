@@ -1,0 +1,155 @@
+// Run after `yarn build`: node --test tests/games-room-shutdown.test.cjs
+// A server stop saves players without their logout hooks (docs/player-saves.md). What an activity holds for them then
+// is in that save, and nothing is given twice when the stop is called off. Real client messages, the real shutdown,
+// SQLite saves, logins and game engine, with every plugin loaded.
+process.env.DISABLE_PLAYER_BOTS = "1";
+process.env.NODE_ENV = "test";
+require("./helpers/isolated-plugin-runtime.cjs")("games-room-shutdown");
+require("./helpers/clean-hook-log.cjs");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, beforeEach, afterEach, test } = require("node:test");
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { World } = require("../dist/game/World");
+const { GameEngine } = require("../dist/game/GameEngine");
+const { GameConstants } = require("../dist/game/GameConstants");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+
+let core, engine, exit;
+let next = 0;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("./helpers/without-tutorial-island.cjs")();
+  new NpcDefinitionLoader().load();
+  core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+  engine = new GameEngine();
+  engine.scheduleNextRun = () => {}; // ticks are driven by hand
+});
+beforeEach((t) => {
+  // The process lives on here after a stop, so it may not end and the world keeps its objects and NPCs.
+  exit = t.mock.method(process, "exit", () => {});
+  t.mock.method(core.ObjectManager, "removePluginObjects", () => 0);
+  t.mock.method(PM, "removeUnownedPluginNpcs", () => 0);
+});
+afterEach(async () => {
+  goOn();
+  for (const player of [...World.getPlayers()]) if (player) await leave(player);
+  await saves().flush();
+});
+
+const saves = () => GameConstants.PLAYER_PERSISTENCE;
+const ticks = async (n) => { for (let i = 0; i < n; i++) await engine.run(); };
+
+/** After a stop: the world goes on. */
+function goOn() {
+  Server.shuttingDown = false;
+  saves().resumeSaves();
+}
+
+async function leave(player) {
+  player.getSession().getChannel().close();
+  for (let i = 0; i < 200 && player.isRegistered(); i++) { player.getCombat().reset(); await engine.run(); }
+  assert.equal(player.isRegistered(), false);
+}
+
+function connect(name, save) {
+  const listeners = [];
+  const connection = new ClientConnection({
+    kind: "test", remoteAddress: "127.0.0.1", readyState: 1, connected: true,
+    isOpen() { return this.readyState === 1; },
+    send() { return true; }, onData() {}, onError() {}, onClose(listener) { listeners.push(listener); },
+    close() {
+      if (this.readyState !== 1) return;
+      this.readyState = 3;
+      this.connected = false;
+      for (const listener of listeners) listener(1006, "");
+    },
+    disconnect() { this.close(); },
+  });
+  connection.pending = {
+    username: name, credentialName: name, isNewLoginAccount: !save, profile: "main",
+    passwordHash: "x", save, loginTokens: null, reconnect: false,
+  };
+  connection.enterWorld(0, 0);
+  return { name, connection, player: connection.player };
+}
+
+async function enter({ at }) {
+  const client = connect(`activity${next++}`, null);
+  const { player } = client;
+  const skill = core.Skill.HITPOINTS;
+  player.getSkillManager().setExperience(skill, core.SkillManager.getExperienceForLevel(80)).setMaxLevels(skill, 80, false).setCurrentLevel(skill, 80, false);
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  core.RegionManager.loadMapFiles(at[0], at[1], true);
+  player.moveTo(new core.Location(...at));
+  player.needsPlacement = false;
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  player.getInventory().resetItems();
+  player.getEquipment().resetItems();
+  await ticks(2);
+  return client;
+}
+
+for (const cancelled of [true, false]) test(`Games Room lifecycle: ${cancelled ? "cancelled" : "completed"} shutdown frees both boards and the table`, async (t) => {
+  const room = require("../plugins/minigames/gamesroom/Runtime.GamesRoom");
+  const access = require("../plugins/minigames/gamesroom/Access.GamesRoom");
+  const a = await enter({ at: [2200, 4960, 0] }), b = await enter({ at: [2201, 4960, 0] });
+  async function send(client, packet) {
+    await client.connection.dispatch([packet]);
+    await ticks(2);
+  }
+  async function click(client, name) {
+    const widgetId = core.CacheDefinitions.getComponentId(name);
+    await send(client, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1 });
+  }
+  async function start() {
+    await send(a, { type: "player_option", index: b.player.getIndex(), option: 4 });
+    if (a.player.getInterfaceId() === core.CacheDefinitions.getInterfaceId("boardgames_challenge")) {
+      await click(a, "boardgames_challenge:runelink");
+      await click(a, "boardgames_challenge:select");
+    }
+    await click(a, "boardgames_runelink_options:challenge");
+    await send(b, { type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 });
+    await click(b, "boardgames_runelink_options:challenge");
+    const match = room.matchOf(a.player);
+    assert.ok(match && room.matchOf(b.player) === match);
+    return match;
+  }
+  const match = await start();
+  const reasons = [];
+  const options = cancelled ? {
+    afterPersist() { throw new Error("cancel games stop"); },
+    onCancelled(reason) { reasons.push(reason); },
+  } : {};
+  const report = console.error;
+  const log = t.mock.method(console, "error", (...args) => {
+    if (args[1]?.message !== "cancel games stop") report(...args);
+  });
+  try { await Server.gracefulShutdown("test", "exit", options); }
+  finally { log.mock.restore(); }
+  if (cancelled) assert.match(reasons.join(), /cancel games stop/);
+  assert.equal(exit.mock.callCount(), cancelled ? 0 : 1);
+  assert.equal(match.finished, true);
+  assert.equal(match.state.result.winner, null);
+  for (const { player, name } of [a, b]) {
+    assert.equal(room.matchOf(player), undefined);
+    assert.equal(player.getInterfaceId(), -1);
+    assert.equal(player.getRenderAnimations(), null);
+    assert.equal(access.roomGame(saves().load(name).getPosition()), "runelink");
+  }
+  if (cancelled) {
+    await ticks(2);
+    const next = await start();
+    assert.equal(next.allocation.table, match.allocation.table);
+    await click(a, "boardgames_runelink:resign");
+  }
+});

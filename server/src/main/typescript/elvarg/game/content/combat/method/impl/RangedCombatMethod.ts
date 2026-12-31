@@ -18,6 +18,7 @@ import { Equipment } from "../../../../model/container/impl/Equipment";
 import { PluginManager } from "../../../../../plugins/PluginManager";
 import type { Player } from "../../../../entity/impl/player/Player";
 import type { ProjectileProfile } from "../../WeaponProfile";
+import type { NpcProjectileArc } from "../../../../definition/NpcDefinition";
 export class RangedCombatMethod extends CombatMethod {
     private static readonly DEFAULT_PLAYER_PROJECTILE: ProjectileProfile = { delay: 41, lengthAdjustment: 5, stepMultiplier: 5, startHeight: 43, endHeight: 31 };
     /** Bronze arrow; used when an npc has no projectile configured. */
@@ -100,11 +101,25 @@ export class RangedCombatMethod extends CombatMethod {
 
     /** Ticks until an NPC's shot lands, so its hit shows when the arrow arrives. */
     public static npcHitDelay(character: Mobile, target: Mobile): number {
-        return Projectile.arrivalTicks(character, target, RangedCombatMethod.NPC_PROJECTILE_END_BASE, RangedCombatMethod.NPC_PROJECTILE_CYCLES_PER_TILE);
+        const end = RangedCombatMethod.npcProjectileEnd(character, target);
+        return RangedCombatMethod.npcArc(character, target)?.hitsOnLandingTick ? Math.max(1, Math.floor(end / 30)) : Projectile.ticksToLand(end);
+    }
+
+    /** Some npcs shoot at other npcs without a visible projectile (npc-combat-defs.json `againstNpcs`). */
+    private static hidesShot(character: Mobile, target: Mobile): boolean {
+        return target.isNpc() && character.getAsNpc().getCurrentDefinition().getAgainstNpcs?.()?.projectile === false;
+    }
+
+    /** The npc's recorded flight (npc-combat-defs.json `projectileArc`). A hidden shot has the shared one's timing. */
+    private static npcArc(character: Mobile, target: Mobile): NpcProjectileArc | null {
+        if (RangedCombatMethod.hidesShot(character, target)) return null;
+        return character.getAsNpc().getCurrentDefinition().getProjectileArc?.() ?? null;
     }
 
     private static npcProjectileEnd(character: Mobile, target: Mobile): number {
-        return Projectile.arrivalCycles(character, target, RangedCombatMethod.NPC_PROJECTILE_END_BASE, RangedCombatMethod.NPC_PROJECTILE_CYCLES_PER_TILE);
+        const arc = RangedCombatMethod.npcArc(character, target);
+        return Math.max(arc?.minEnd ?? 0, Projectile.arrivalCycles(character, target,
+            arc?.end ?? RangedCombatMethod.NPC_PROJECTILE_END_BASE, arc?.perTile ?? RangedCombatMethod.NPC_PROJECTILE_CYCLES_PER_TILE));
     }
 
     /**
@@ -171,21 +186,22 @@ export class RangedCombatMethod extends CombatMethod {
         }
 
         if (character.isNpc()) {
+            if (RangedCombatMethod.hidesShot(character, target)) return;
             // NPCs have no ranged weapon or ammo. Give them the projectile configured
             // in npc-combat-defs.json, falling back to a generic arrow so the shot is
             // at least visible.
             const configured = character.getAsNpc().getCurrentDefinition().getProjectileId();
             const projectileId = configured >= 0 ? configured : RangedCombatMethod.DEFAULT_NPC_PROJECTILE;
-            // An archer draws the arrow on its bow on the shot's tick (#3610). Only npcs whose
-            // draw spotanim was captured carry one (npc-combat-defs.json `launchGraphic`).
+            // An archer draws the arrow on its bow on the shot's tick (#3610), a thrower troll lifts its rock. Only
+            // npcs whose spotanim was captured carry one (npc-combat-defs.json `launchGraphic`).
             const launchGraphic = character.getAsNpc().getCurrentDefinition().getLaunchGraphicId();
             if (launchGraphic >= 0) {
-                character.performGraphic(new Graphic(launchGraphic, 0, GraphicHeight.ARCHER_DRAW));
+                const height = character.getAsNpc().getCurrentDefinition().getLaunchGraphicHeight?.() ?? GraphicHeight.ARCHER_DRAW;
+                character.performGraphic(Graphic.atHeight(launchGraphic, height));
             }
             const end = RangedCombatMethod.npcProjectileEnd(character, target);
-            // An NPC recorded with its own flight carries it (npc-combat-defs.json `projectileArc`).
-            const arc = character.getAsNpc().getCurrentDefinition().getProjectileArc?.() ?? null;
-            Projectile.createProjectile(character, target, projectileId, RangedCombatMethod.NPC_PROJECTILE_DELAY, end,
+            const arc = RangedCombatMethod.npcArc(character, target);
+            Projectile.createProjectile(character, target, projectileId, arc?.delay ?? RangedCombatMethod.NPC_PROJECTILE_DELAY, end,
                 arc?.startHeight ?? RangedCombatMethod.NPC_PROJECTILE_START_HEIGHT, arc?.endHeight ?? RangedCombatMethod.NPC_PROJECTILE_END_HEIGHT)
                 .withAngle(arc?.angle ?? RangedCombatMethod.NPC_PROJECTILE_ANGLE)
                 .withProgress(arc?.progress ?? RangedCombatMethod.NPC_PROJECTILE_PROGRESS)

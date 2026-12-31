@@ -1,9 +1,12 @@
 import { strict as assert } from "node:assert";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { HUB_PLUGINS, prepareHubPlugins } from "@runelite/client/plugins/hub";
+import { HUB_PLUGINS, isStandalone, prepareHubPlugins } from "@runelite/client/plugins/hub";
 import { fetchHubRelease, fetchPackage, packageLoader, verifyPackage, verifyRelease } from "@runelite/client/plugins/hubRelease";
 
 async function main() {
+    assert.equal(isStandalone({}), true);
+    assert.equal(isStandalone({ mode: "required" }), false);
+    assert.equal(isStandalone({ mode: "optional" }), false);
     const bytes = new TextEncoder().encode("plugin");
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     await verifyPackage(bytes.buffer, sha256);
@@ -68,6 +71,15 @@ async function main() {
     await assert.rejects(fetchHubRelease(key), /offline/, "nothing is saved before the first online start");
 
     const signed = JSON.stringify({ data, signature });
+    globalThis.fetch = async url => String(url).includes("/tsps-plugins/")
+        ? new Response(null, { status: 404 }) : new Response(signed);
+    const legacy = await fetchHubRelease(key);
+    assert.match(legacy.base, /\/tsps-client-plugins\//);
+    await legacy.keep(true);
+    globalThis.fetch = offline;
+    assert.equal((await fetchHubRelease(key)).base, legacy.base);
+    globalThis.fetch = async () => new Response(signed);
+    assert.match((await fetchHubRelease(key)).base, /\/tsps-plugins\//);
     globalThis.fetch = async url => new Response(String(url).endsWith("release.json") ? signed : "plugin");
     await fetchPackage("https://example.com/test.mjs", sha256, false, await caches.open(""));
     await (await fetchHubRelease(key)).keep(true);

@@ -346,7 +346,7 @@ mouse, `needs`, what a product takes, and `aimedSprite`, the picture while its b
 
 ### Client hooks
 
-Implement custom rendering and controls in a [client plugin](https://github.com/RSPSApp/tsps-client-plugins).
+Implement custom rendering and controls in a [client plugin](https://github.com/RSPSApp/tsps-plugins).
 RuneLite attaches active plugins to [ClientPluginManager](https://github.com/RSPSApp/tsps/blob/main/client/game/plugins/ClientPluginManager.ts).
 Declare the optional hooks directly on the plugin. The manager stops calling them when the plugin stops.
 

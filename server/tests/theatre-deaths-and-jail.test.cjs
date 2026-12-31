@@ -21,16 +21,18 @@ const RECORDED = {
 /** What `client` is told of deaths and shown of their own from now on, by the tick: lines without their colours, animations by id. */
 function watch(t, client, from = Shared.cycle()) {
   const lines = [];
+  const restored = [];
   const animations = [];
   const { player } = client;
   const [send, animate] = [player.sendMessage.bind(player), player.performAnimation.bind(player)];
   t.mock.method(player, "sendMessage", (line) => {
     const text = String(line).replace(/<[^>]*>/g, "");
-    if (/ died\. /.test(text)) lines.push([Shared.cycle() - from, text]);
+    if (/ died\. |Oh dear/.test(text)) lines.push([Shared.cycle() - from, text]);
+    if (/^You feel refreshed|^The Vampyres/.test(text)) restored.push([Shared.cycle() - from, text.split(" ").slice(0, 3).join(" ")]);
     return send(line);
   });
   t.mock.method(player, "performAnimation", (animation) => { animations.push([Shared.cycle() - from, animation.getId()]); return animate(animation); });
-  return { lines, animations };
+  return { lines, restored, animations };
 }
 
 /** Ticks until `client` is moved, at most 15. */
@@ -230,11 +232,15 @@ test("a death that ends after the win goes by the first free cell, until their n
     fall(dying);
     ticks(1);
     const screen = watchScreen(t, dying);
+    const { lines, restored } = watch(t, dying);
     ticks(3);
     beat(raid, dead, 1);
     beat(raid, dying, 4 + wait + 1);
     room.complete();
-    ticks(4);
+    for (let tick = 0; tick < 4; tick++) {
+      assert.equal(hitpoints(dying), 0, "none until they are in the cell");
+      ticks(1);
+    }
     assert.deepEqual([dead, dying].map((client) => raid.member(client.player).jailed), [false, false]);
     ticks(1);
     assert.deepEqual([state(raid, dying), hitpoints(dying)], [[RECORDED.BLOAT[0], true, true], FULL], "the other's cell is free again");
@@ -242,8 +248,22 @@ test("a death that ends after the win goes by the first free cell, until their n
     assert.deepEqual(state(raid, dying), [RECORDED.BLOAT[0], true, true]);
     ticks(1);
     assert.deepEqual([state(raid, dying), screen], [[UP.BLOAT, false, false], [[8, WAIT], [8 + wait, RELEASED]]]);
+    ticks(2);
+    assert.deepEqual(lines.filter(([, line]) => /^(You|Oh)/.test(line)), [[8, "You have died. Death count: 2."]]);
+    assert.deepEqual(restored, [[9, "You feel refreshed"], [9, "The Vampyres are"]]);
     assert.deepEqual([raid.deaths, raid.member(dying.player).deaths, raid.failed], [2, 1, false]);
   }
+});
+
+test("a developer's ::tobroom doesn't leave anybody in the cell of a room that is never won", async (t) => {
+  const { raid, party: [alive, dead] } = await quiet(t, 2, "BLOAT");
+  fall(dead);
+  ticks(12);
+  assert.equal(raid.member(dead.player).jailed, true);
+  raid.buildRoom("XARPUS");
+  for (const player of [...raid.players]) raid.follow(player);
+  ticks(5);
+  assert.deepEqual([raid.member(dead.player).jailed, dead.player.getMovementQueue().blockMovement, at(dead)[2]], [false, false, at(alive)[2]]);
 });
 
 /** One of two dying as the Bloat is beaten, in the cell for three ticks more. */

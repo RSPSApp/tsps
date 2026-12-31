@@ -155,7 +155,7 @@ class Member {
     /** Per room key: damage dealt and deaths, for the supply chest's grading. */
     this.rooms = {};
     /** Fell as a room was won: that death has been counted, and is told as they get up. */
-    this.fellAtWin = false;
+    this.fellAtWin = null; // the room won while they were falling in it
   }
 
   roomStats(key) {
@@ -326,7 +326,8 @@ class Room {
       Shared.api().emitCustomEvent("tob:room-won", { raid, room: this, player });
       // What reached them earlier this tick hasn't been taken off yet: it comes before the restore, not after.
       player.getCombat().getHitQueue().clear();
-      raid.restore(player);
+      // One who is falling has no hitpoints until they get up, and is told a tick later (onPlayerDied).
+      if (!raid.member(player).fellAtWin) raid.restore(player);
     }
     raid.freeOnBeat();
     // Those logged out for now have won it too: like their chest, it waits for them while the raid lasts (rejoin).
@@ -451,10 +452,13 @@ class Room {
       this.objects = this.objects.filter((object) => object !== this.supplyChest);
     }
     this.supplyChest = this.placeObject(Shared.OBJECT.SUPPLY_CHEST_OPEN, { ...chest, z: this.def.entrance.z }, 10, chest.face);
-    for (const player of this.roomPlayers()) {
-      // Captured: Entry Mode's chest holds bandages rather than points.
-      player.sendMessage(`The Vampyres are impressed by your prowess. <col=ff0000>Check the chest</col> to see ${this.raid.isEntry ? "what they've sent you" : "how many points they've granted you"}.`);
-    }
+    for (const player of this.roomPlayers()) if (!this.raid.member(player).fellAtWin) this.tellOfChest(player);
+  }
+
+  /** Captured: Entry Mode's chest holds bandages rather than points. */
+  tellOfChest(player) {
+    if (!this.def.chest) return;
+    player.sendMessage(`The Vampyres are impressed by your prowess. <col=ff0000>Check the chest</col> to see ${this.raid.isEntry ? "what they've sent you" : "how many points they've granted you"}.`);
   }
 
   destroy() {
@@ -834,7 +838,7 @@ class Raid {
     for (const player of this.fightMembers()) {
       const member = this.member(player);
       if (member.jailed || !player.isDyingReturn?.()) continue;
-      member.fellAtWin = true;
+      member.fellAtWin = room;
       member.deaths++;
       this.deaths++;
       this.hadDeath = true;
@@ -857,8 +861,14 @@ class Raid {
     const room = this.room;
     const { fellAtWin } = member;
     if (fellAtWin) {
-      member.fellAtWin = false;
+      member.fellAtWin = null;
       this.tellDeath(player);
+      // In the cell at rsprox 1852 t1108 with all their hitpoints, and both lines at t1109.
+      Shared.later(player, 1, () => {
+        if (!this.players.includes(player)) return;
+        this.restore(player);
+        if (this.room === fellAtWin) fellAtWin.tellOfChest(player);
+      });
     }
     if (!this.isFighting(player)) {
       if (room && member.roomKey !== room.key) this.arrive(player, room);
@@ -923,18 +933,21 @@ class Raid {
 
   /**
    * The dead of a won room get out one by one: each raider on every third tick, counted from the one they came into the Theatre on
-   * (52 of 55 recorded; 38 of 38 raiders let out again kept their beat, over up to six rooms, docs/theatre-of-blood.md). The tick of
-   * the win counts, the tick they reach the cell doesn't. The party may have gone on to the next room by then.
+   * (all 56 recorded, up to six times in one raid, docs/theatre-of-blood.md). The tick of the win counts, the tick they reach the cell
+   * doesn't. The party may have gone on to the next room by then.
    */
   freeOnBeat() {
     const now = Shared.cycle();
     for (const player of [...this.players]) {
       const member = this.member(player);
-      if (!member.jailed || !member.cellRoom?.isCompleted() || member.jailedAt === now) continue;
+      const { cellRoom } = member;
+      // A developer's ::tobroom takes the party on from a room that is then never won.
+      const over = cellRoom?.isCompleted() || (cellRoom && this.room && cellRoom !== this.room);
+      if (!member.jailed || !over || member.jailedAt === now) continue;
       if ((now - member.arrivedAt - 1) % RELEASE_EVERY !== 0) continue;
-      this.release(player, member.cellRoom);
+      this.release(player, cellRoom);
       Shared.fade(player, 255, RELEASED_LINE);
-      if (this.room && this.room !== member.cellRoom) this.arrive(player, this.room);
+      if (this.room && this.room !== cellRoom) this.arrive(player, this.room);
     }
   }
 
@@ -1190,7 +1203,7 @@ class Raid {
     if (away.member) this.members.set(player, away.member);
     this.add(player);
     // The jail is entered anew below, if their fight is still on.
-    Object.assign(this.member(player), { jailed: false, inFight: false, fellAtWin: false });
+    Object.assign(this.member(player), { jailed: false, inFight: false, fellAtWin: null });
     if (this.party.members.every((member) => member.getUsername() !== player.getUsername())) this.party.members.push(player);
     else this.party.members = this.party.members.map((member) => (member.getUsername() === player.getUsername() ? player : member));
     this.area.enter(player);

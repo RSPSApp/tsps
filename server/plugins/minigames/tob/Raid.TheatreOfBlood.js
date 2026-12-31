@@ -124,7 +124,11 @@ function dangerousInTheatre(death) {
 const RESPAWN_DELAY_TICKS = 5;
 
 function fallInTheatre(death) {
-  if (raidIn(death.player)) death.respawnDelay = RESPAWN_DELAY_TICKS;
+  const raid = raidIn(death.player);
+  if (!raid) return;
+  death.respawnDelay = RESPAWN_DELAY_TICKS;
+  // "You have died. Death count: 1." is all the chat says of a death in a fight (19 of 19: rsprox 1764, 1779, 1837, 1852, 3299, 1162).
+  if (raid.isFighting(death.player)) death.announce = false;
 }
 
 function dieInTheatre(event) {

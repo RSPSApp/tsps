@@ -601,6 +601,7 @@ test('the leader starts the fight at the barrier; the dead wait in the jail unti
   assert.equal(ann.render[0], 8070);
   raid.room.passBarrier(bob, barrier);
   assert.ok(bob.messages.includes('You must stay and fight!'));
+  Object.assign(raid.member(ann), { arrivedAt: Shared.cycle() - 1, jailedAt: Shared.cycle() - 1 }); // the third tick that lets them out
   raid.room.complete();
   assert.equal(raid.member(ann).jailed, false);
   assert.deepEqual([ann.location.getX(), ann.location.getY()], [3191, 4445], "up on the room's own tile");

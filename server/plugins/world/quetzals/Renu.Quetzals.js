@@ -276,9 +276,11 @@ function pet({ player, npc }) {
   };
   petting.add(player);
   const aligned = distance === 0;
+  const sender = player.getPacketSender();
+  const initialWrite = sender.getBusyWrites?.();
   let releaseBusy;
   function acquireBusy() {
-    const sender = player.getPacketSender();
+    if (sender.getBusyWrites?.() !== initialWrite) return;
     Common.busy(player, true);
     const write = sender.getBusyWrites?.();
     releaseBusy = () => {

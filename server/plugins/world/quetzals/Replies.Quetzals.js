@@ -5,11 +5,9 @@ const Boarding = require("./Boarding.Quetzals");
 const CHAT = (162 << 16) | 568;
 const retired = new WeakSet();
 const talks = new Map();
-const options = new WeakSet();
 
 function remember(mount) {
-  if (mount.groupId === 219) options.add(mount);
-  else retired.add(mount);
+  if (mount.groupId !== 219) retired.add(mount);
 }
 
 function retire({ player, targetUid }) {
@@ -88,17 +86,6 @@ function input(event) {
       && packet.widgetId >>> 16 === talk.mount.groupId)) event.handled = true;
 }
 
-// Core has already offered the click to MultiChatboxPrompt. Only guard the
-// native option fallback against an answer queued on a Quetzal menu.
-function nativeOption(event) {
-  const { player, groupId, clickedMount } = event;
-  if (groupId !== 219 || clickedMount?.targetUid !== CHAT) return;
-  // A menu may have opened and been replaced between watcher ticks.
-  if (!talks.has(player) && !options.has(clickedMount)) return;
-  if (clickedMount !== player.getPacketSender().getSubInterfaceAt(CHAT)
-      && player.getDialogueManager().getCurrent() instanceof Common.core.OptionDialogue) event.handled = true;
-}
-
 function cover({ player, targetUid, type }) {
   if (targetUid === CHAT || type === 0 || type === 3) retire({ player, targetUid });
 }
@@ -109,7 +96,6 @@ function shutdown() {
 
 function attach(api) {
   api.onCustomEvent("player:input", input);
-  api.onInterfaceActionClick(nativeOption);
   api.onCustomEvent("interface:opened", cover);
   api.onPlayerDeath(retire);
   api.onPlayerLogout(retire);

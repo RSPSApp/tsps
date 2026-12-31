@@ -37,8 +37,7 @@ const BOUGHT_LINE = "Here you go, one Perfected quetzal whistle with unlimited c
 
 const isPitri = (definition) => definition?.getName?.() === PITRI;
 function fed(player) {
-  const amount = player.getAttribute(FED_ATTRIBUTE);
-  return Number.isInteger(amount) && amount >= 0 && amount <= NEEDED ? amount : 0;
+  return Common.savedCounter(player.getAttribute(FED_ATTRIBUTE), NEEDED);
 }
 const remaining = (player) => Math.max(0, NEEDED - fed(player));
 const received = (player) => player.getAttribute(RECEIVED_ATTRIBUTE) === true;

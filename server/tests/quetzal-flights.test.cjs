@@ -359,6 +359,15 @@ for (const busyVarbit of [true, false]) {
   });
 }
 
+test("Pet leaves a busy-only write before delayed acquisition untouched", t => {
+  const f = petRenu(t), { s } = f;
+  s.sendVarbit(12393, 1);
+  const writes = s.getBusyWrites();
+  h.ticks(f, 6);
+  assert.equal(s.getBusyWrites(), writes);
+  assert.equal(s.getVarbit(12393), 1);
+});
+
 test("Pet preserves a newer busy write before acquisition and at normal completion", t => {
   for (const early of [true, false]) {
     const f = petRenu(t), { player, s } = f;
@@ -668,10 +677,34 @@ test("whistle maps preserve covering interfaces and instant answers", async t =>
   }
 });
 
+test("decimal counters survive a PlayerSave round trip and count toward an imbue", t => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { Imbue } = require("../plugins/world/Quetzals.plugin")._test;
+  const { player } = h.actor(t, { at: [1697, 3140, 0] });
+  player.setAttribute(Whistle.CHARGES_ATTRIBUTE, { basic: "05", enhanced: "20", perfected: "50" });
+  player.setAttribute(Imbue.FED_ATTRIBUTE, "9999");
+  const save = PlayerSave.fromPlayer(player);
+  save.attributes = JSON.parse(JSON.stringify(save.attributes));
+  const restored = h.actor(t, { at: [1697, 3140, 0] }).player;
+  save.applyToPlayer(restored);
+  for (const tier of Whistle.whistles().filter(w => w.charges != null)) {
+    assert.equal(Whistle.chargesOf(restored, tier), tier.charges);
+  }
+  Imbue.countCharging(restored, 1);
+  assert.equal(restored.getAttribute(Imbue.FED_ATTRIBUTE), 10000);
+});
+
+test("updating enhanced charges preserves decimal progress on other tiers as numbers", t => {
+  const { player } = h.actor(t, { at: [1697, 3140, 0] });
+  player.setAttribute(Whistle.CHARGES_ATTRIBUTE, { basic: "4", enhanced: 12, perfected: "49" });
+  Whistle.setCharges(player, Whistle.whistles().find(w => w.tier === "enhanced"), 13);
+  assert.deepEqual(player.getAttribute(Whistle.CHARGES_ATTRIBUTE), { basic: 4, enhanced: 13, perfected: 49 });
+});
+
 test("malformed saved charges and destinations cannot grant travel or write unrelated varps", t => {
   const { player } = h.actor(t, { at: [1697, 3140, 0] });
   for (const whistle of Whistle.whistles().filter(w => w.charges !== null)) {
-    for (const bad of [-1, 1.5, "4", true, whistle.charges + 1, {}, null]) {
+    for (const bad of [-1, 1.5, " 4", "+4", "4.0", "4e0", "0x4", true, whistle.charges + 1, String(whistle.charges + 1), [4], {}, null]) {
       player.setAttribute(Whistle.CHARGES_ATTRIBUTE, { [whistle.tier]: bad });
       assert.equal(Whistle.chargesOf(player, whistle), 0);
     }
@@ -679,9 +712,14 @@ test("malformed saved charges and destinations cannot grant travel or write unre
   const { Imbue } = require("../plugins/world/Quetzals.plugin")._test;
   const id = Common.obj("hg_quetzalwhistle_perfected");
   player.getInventory().add(new h.core.Item(id, 1), false);
+  for (const bad of ["10001", "1e4", "10000 ", [10000], true, {}, 10001]) {
+    player.setAttribute(Imbue.FED_ATTRIBUTE, bad);
+    Imbue.upgrade(player);
+    assert.ok(player.getInventory().contains(id));
+  }
   player.setAttribute(Imbue.FED_ATTRIBUTE, "10000");
   Imbue.upgrade(player);
-  assert.ok(player.getInventory().contains(id));
+  assert.ok(!player.getInventory().contains(id));
   const s = player.getPacketSender(), { baseVar, startBit } = h.core.CacheDefinitions.getVarbit(9950);
   s.sendVarbit(9950, 15);
   player.setAttribute(Common.VARPS_ATTRIBUTE, { [baseVar]: 15 << startBit, 3077: -1 });
@@ -789,9 +827,10 @@ for (const native of [true, false]) {
   });
 }
 
-for (const group of [219, 229, 231, 217]) {
-  test("retired Quetzal replies leave a fresh native dialogue usable in group " + group, async t => {
+for (const [group, action] of [[219, false], [219, true], [229], [231], [217]]) {
+  test("retired Quetzal replies leave a fresh native dialogue usable in group " + group + (action ? " via widget_action" : ""), async t => {
     const f = await question(t, group);
+    if (action) f.reply = () => widget(219, 1, 1);
     const { player, connection, s } = f;
     await connection.dispatch([f.reply()]);
     let answers = 0;

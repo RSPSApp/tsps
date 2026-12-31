@@ -48,7 +48,7 @@ function whistleOf(itemId) {
 function chargesOf(player, whistle) {
   if (whistle.charges == null) return Infinity;
   const charges = player.getAttribute(CHARGES_ATTRIBUTE)?.[whistle.tier];
-  return Number.isInteger(charges) && charges >= 0 && charges <= whistle.charges ? charges : 0;
+  return Common.savedCounter(charges, whistle.charges);
 }
 
 function setCharges(player, whistle, charges) {

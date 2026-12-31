@@ -353,6 +353,11 @@ function box(player, text) {
   player.getDialogueManager().startDialogues(chain, {});
 }
 
+function savedCounter(value, limit) {
+  if (typeof value === "string" && /^\d+$/.test(value)) value = Number(value);
+  return Number.isInteger(value) && value >= 0 && value <= limit ? value : 0;
+}
+
 function message(key, values = {}) {
   return data.messages[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ""));
 }
@@ -366,7 +371,7 @@ function questComplete(player, key) {
 module.exports = {
   init, forced, varbitId, varbit, varp, obj, landingSites, siteById, save, setVarbits, setVarbit, restore,
   siteBuilt, markBuilt, siteUsable, renuUnlocked, fade, minimap, busy, later, timeline, endTimeline, shutdown, box, message,
-  questComplete, menu, openMenu, clickedSite, closeMenu,
+  savedCounter, questComplete, menu, openMenu, clickedSite, closeMenu,
   VARPS_ATTRIBUTE, SITE_VARBITS, BASE_APPEARANCE, LAST_DESTINATION, MAIN_MODAL, OVERLAY_ATMOSPHERE_UID,
   VARLAMORE_VISITED, FIRST_TRIP_STATE,
   get api() { return api; },

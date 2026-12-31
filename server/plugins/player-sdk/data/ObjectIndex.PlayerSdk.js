@@ -311,8 +311,8 @@ function createObjectIndex(api, options = {}) {
     return true;
   }
 
-  function buildPersistentIndexByScanningMap() {
-    placed = null;
+  function buildPersistentIndexByScanningMap(forceRescan) {
+    if (forceRescan) placed = null;
     readMap();
     objectsByRegion.clear();
     addedIds.clear();
@@ -371,7 +371,7 @@ function createObjectIndex(api, options = {}) {
     }
 
     try {
-      const scanned = buildPersistentIndexByScanningMap();
+      const scanned = buildPersistentIndexByScanningMap(forceRescan);
       indexInitialized = true;
       nextInitAttemptAtMs = 0;
       api?.log?.("object_index_built", {
@@ -392,6 +392,14 @@ function createObjectIndex(api, options = {}) {
       });
       return false;
     }
+  }
+
+  /** Reads the map and finishes the index with it, so nothing is left to read once people play. False before the world has its regions. */
+  function readNow() {
+    if (RegionManager.regions.size === 0) return false;
+    readMap();
+    nextInitAttemptAtMs = 0; // the regions were not there when the index was started
+    return ensurePersistentIndex();
   }
 
   function ensurePersistentIndex() {
@@ -816,7 +824,7 @@ function createObjectIndex(api, options = {}) {
     trackObjectId,
     trackObjectIds,
     initializePersistentIndex,
-    readMap,
+    readNow,
     schedulePersistentIndexInitialization,
   };
 }
@@ -847,11 +855,15 @@ function startObjectIndex(api) {
 
 /**
  * Reads the map for every search of the world's objects now, so the first one does not hold up the game: a second or two each for
- * this index and for the sites by name (MapIcons). For the server's start, once its regions are there.
+ * this index and for the sites by name (MapIcons). For the server's start, once its regions are there. What cannot be read now is
+ * tried again by the first search.
  */
 function readWorldMap() {
-  shared?.readMap();
-  require("./MapIcons.PlayerSdk").readMapIcons();
+  try {
+    if (shared?.readNow()) require("./MapIcons.PlayerSdk").readMapIcons();
+  } catch (error) {
+    console.error("[PlayerSdk] could not read the world's map at the start", error);
+  }
 }
 
 /** The shared object index (null until the PlayerSdk plugin has started it). */

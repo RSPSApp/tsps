@@ -9,6 +9,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 const ObjectIndex = require("../plugins/player-sdk/data/ObjectIndex.PlayerSdk");
+const Host = require("../plugins/bots/Host.Bots");
 
 const TREE = 1276, OAK = 10820, ALTAR = 409, WIDE = 300000; // the last: an id past 18 bits, as a content pack may add
 const LUMBRIDGE = 12850, VARROCK = 12853;
@@ -102,4 +103,26 @@ test("before the world has its regions a new kind waits, and is found once they 
   assert.equal(find(index, OAK), null);
   for (const [id, objects] of regions) first.map.set(id, objects);
   assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
+});
+
+for (const allowed of [true, false]) test(`the world's start ${allowed ? "reads the map once, though the index's file is out of date" : "leaves the map alone with bots off"}`, async (t) => {
+  const { index, map, reads } = smallWorld(t), find = await finder(t);
+  const regions = [...map], { api, started } = Host.host, off = process.env.DISABLE_PLAYER_BOTS, shared = ObjectIndex.objectIndex();
+  t.after(() => {
+    Object.assign(Host.host, { api, started });
+    process.env.DISABLE_PLAYER_BOTS = off;
+    ObjectIndex.setObjectIndex(shared);
+  });
+  map.clear();
+  assert.equal(index.initializePersistentIndex(), false, "plugins load before the regions");
+  for (const [id, objects] of regions) map.set(id, objects);
+  ObjectIndex.setObjectIndex(index);
+  Object.assign(Host.host, { started: false, api: { core: { Task: class {}, TaskManager: { submit() {} } } } });
+  process.env.DISABLE_PLAYER_BOTS = allowed ? "0" : "1";
+  Host.startWorld();
+  assert.deepEqual(reads.splice(0), allowed ? [LUMBRIDGE, VARROCK] : []);
+  if (!allowed) return;
+  assert.deepEqual(find(index, TREE), at(LUMBRIDGE, 5, 6));
+  assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
+  assert.deepEqual(reads, []);
 });

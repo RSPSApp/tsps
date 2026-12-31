@@ -3,8 +3,9 @@
 // Where things are in the world, as a player looks them up on the wiki or the world map: every placed object that has a name and
 // something to click, anywhere (a bank booth, an anvil, an altar, a fishing-guild range), and the world map's icons. The positions
 // come from the server's own map (the region templates), so they are always the world's current ones, never a copy. Static: it
-// says where a thing is placed, not whether it is there now. Built once, when the world starts with bots allowed, else on first use (a second or more), then kept in memory. A named
-// loc with nothing to click (one a player uses an item on) is found by its exact name, on request (unclickableSites).
+// says where a thing is placed, not whether it is there now. Built once, when the world starts with bots allowed, else on first
+// use (a second or more), then kept in memory. A named loc with nothing to click (one a player uses an item on) is found by its
+// exact name, on request (unclickableSites).
 
 const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 

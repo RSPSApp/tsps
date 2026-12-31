@@ -19,6 +19,7 @@ import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
 import type { MenuActionData } from "../../ui/menu/menuEvents";
 import type { FontLoader } from "../../widgets/components/TextRenderer";
 import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
+import { subscribesTo } from "@runelite/api/events";
 import type { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import type { Cs2Vm } from "../../rs/cs2/Cs2Vm";
 import type {
@@ -521,7 +522,7 @@ export class ClientPluginManager {
 
     private implementing(hook: keyof ClientPlugin): ClientPlugin[] {
         let plugins = this.implementers.get(hook);
-        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined)));
+        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined && !subscribesTo(plugin, hook))));
         return plugins;
     }
 

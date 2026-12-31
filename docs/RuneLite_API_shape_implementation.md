@@ -86,6 +86,7 @@ client/runelite/
 ### 4.1 EventBus — `client/runelite/client/eventbus/EventBus.ts`
 
 - `register(subscriber)`: walks the prototype chain, binds every `on<EventName>` method whose `<EventName>` is a known event class, and sorts by priority (higher first, as in RuneLite).
+- **Newer events are opt-in.** Those in `OPT_IN_EVENT_CLASSES` (`client/runelite/api/events/index.ts`) are bound only when the class lists the handler, as RuneLite's `@Subscribe` does: `static subscribe = { onVarbitChanged: {} }`. Published plugins already have methods such as `onScriptPreFired` that are `ClientPlugin` hooks with other arguments, so every event added from now on goes there. A listed handler is an event only: `ClientPluginManager` no longer calls it as a hook.
 - `unregister(subscriber)`, `post(event)`, and `subscribe(EventClass, handler, priority)`, which returns an unsubscribe function for non-plugin code.
 - Dispatch is keyed by the event's constructor and uses no string lookups in the hot path. Each subscriber call is wrapped in try/catch, so one throwing plugin is logged with its name and does not break dispatch (RuneLite behaves the same way).
 - Profiling hook: with `profiler.enabled`, record time per subscriber (reuse `render/PerformanceProfiler`).
@@ -229,8 +230,8 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ClientTick, BeforeRender, PostClientTick | client cycle loop (`render/render/tick*.ts`) and frame start | ClientTick is the 20ms cycle, not the render frame |
 | GameStateChanged | `GameStateMachine` transition listener | Uses the mapped RuneLite enum |
 | ChatMessage | message ingest **before** it reaches chat history | Mutable (`setMessage`, `getMessageNode().setValue`), then `refreshChat()`. Needs a pre-insert hook, not `subscribeChatMessages` (which runs after). |
-| VarbitChanged | `VarManager.onVarpChange` → change to a listener list | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
-| VarClientIntChanged / VarClientStrChanged | VarManager varc setters | |
+| VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
+| VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
 | ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
@@ -241,8 +242,8 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | scene build plus `getWorldLocChanges`/loc-change packets | Phase 4. Scene build posts a spawn for every loc in the scene, as RuneLite does on region load. |
 | WorldViewLoaded / WorldViewUnloaded | scene rebuild (`subscribeRebuildRegion/Normal/WorldEntity`) | |
 | WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
-| ScriptPreFired / ScriptPostFired | `Cs2Vm.execute` entry/exit (+ `runScriptEvent`) | Only post when a subscriber exists (VM hot path) |
-| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode, and `ClientPlugin.onScriptCallback` gets it. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
+| ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
+| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
 | MenuEntryAdded, MenuOpened, PostMenuSort, MenuOptionClicked | §4.9 | |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |

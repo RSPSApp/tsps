@@ -445,9 +445,12 @@ function dynamicComponentId(w: any): number {
 
 export class Cs2Vm {
     readonly scriptCallbackListeners = new Set<(script: Script, eventName: string) => void>();
-    readonly scriptPreListeners = new Set<(id: number, event: ScriptEvent | null) => void>();
-    readonly scriptPostListeners = new Set<(id: number) => void>();
+    /** `getArgs` gives a top-level script's id and arguments; a called script, whose arguments are on the stacks, has none. */
+    readonly scriptPreListeners = new Set<(id: number, event: ScriptEvent | null, getArgs?: () => readonly unknown[]) => void>();
+    /** `failed` when the script was cut short by an error. */
+    readonly scriptPostListeners = new Set<(id: number, failed?: boolean) => void>();
     private sourceScriptEvent: ScriptEvent | null = null;
+    private sourceArguments: readonly unknown[] | undefined;
 
     // Configuration constants
     static readonly MAX_OPCOUNT = 500_000;
@@ -1319,6 +1322,8 @@ export class Cs2Vm {
         objectArgs?: any[],
         maxOpcount: number = Cs2Vm.MAX_OPCOUNT,
         longArgs?: bigint[],
+        /** The arguments in the order they were sent, for listeners: the lists above split them by type. */
+        sentArgs?: readonly unknown[],
     ): void {
         // For non-event top-level runs (no active widget context),
         // clear any previous event context so opcodes don't see stale event_* values.
@@ -1338,6 +1343,7 @@ export class Cs2Vm {
         this.context.widgetManager.beginBatch();
 
         try {
+            this.sourceArguments = sentArgs;
             this.executeInternal(script, intArgs, objectArgs, longArgs);
         } finally {
             this.isExecuting = false;
@@ -1549,7 +1555,13 @@ export class Cs2Vm {
     /** Execute a script - internal method that supports nesting */
     private executeInternal(script: Script, intArgs?: number[], objectArgs?: any[], longArgs?: bigint[]): void {
         this.context.onScriptPre?.(script.id, undefined, intArgs, objectArgs);
-        for (const listener of this.scriptPreListeners) listener(script.id, this.sourceScriptEvent);
+        if (this.scriptPreListeners.size > 0) {
+            // A script run from inside another's opcode is not what the source event started.
+            const event = this.sourceScriptEvent?.args[0] === script.id ? this.sourceScriptEvent : null;
+            const sent = this.sourceArguments;
+            const getArgs = () => event?.args ?? [script.id, ...(sent ?? [...(intArgs ?? []), ...(objectArgs ?? []), ...(longArgs ?? [])])];
+            for (const listener of this.scriptPreListeners) listener(script.id, event, getArgs);
+        }
         this.traceScriptEnter(script);
         const rootScript = script;
         const prevLocalStrings = this.currentLocalStrings;
@@ -1982,9 +1994,9 @@ export class Cs2Vm {
         }
         const aborted = this.executionState === ExecutionState.ABORTED;
         if (aborted) {
-            for (const listener of this.scriptPostListeners) listener(currentScript.id);
+            for (const listener of this.scriptPostListeners) listener(currentScript.id, true);
             for (let i = this.callStackDepth - 1; i >= 0; i--) {
-                for (const listener of this.scriptPostListeners) listener(this.callStack[i].script.id);
+                for (const listener of this.scriptPostListeners) listener(this.callStack[i].script.id, true);
             }
         }
         cleanupFrames();

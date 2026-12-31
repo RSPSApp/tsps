@@ -33,6 +33,8 @@ import { GameState } from "../api/GameState";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { bindNpcEvents } from "../impl/NpcEventSource";
+import { bindScriptEvents } from "../impl/ScriptEventSource";
+import { VarEventSource } from "../impl/VarEventSource";
 import { syncWorldMapPoints } from "./ui/overlay/worldmap/worldMapLayout";
 import { bindContainerEvents, WidgetSourceBinder } from "../impl/ContainerEventSource";
 import { runLegacyConfigMigrations } from "../impl/LegacyConfigMigration";
@@ -67,6 +69,8 @@ export class RuneLite {
     /** Plugin markers on the world map (`inject(WorldMapPointManager)`); the world map draws them. */
     readonly worldMapPointManager: WorldMapPointManager;
     private readonly widgetSources: WidgetSourceBinder;
+    private readonly varEvents = new VarEventSource(this.eventBus);
+    private boundVm?: OsrsClient["cs2Vm"];
 
     private constructor(
         private readonly client: OsrsClient,
@@ -97,6 +101,24 @@ export class RuneLite {
     /** Binds the widget-manager event sources; the client calls this once its widget manager exists. */
     bindWidgetSources(): void {
         this.widgetSources.bind();
+    }
+
+    /** Binds the variable events. The client calls this whenever it makes a VarManager. */
+    bindVarSources(): void {
+        this.varEvents.bind(this.client.varManager);
+    }
+
+    /** Binds the script events. The client calls this whenever it makes a script VM. */
+    bindScriptSources(): void {
+        const vm = this.client.cs2Vm;
+        if (!vm || vm === this.boundVm) return;
+        this.boundVm = vm;
+        bindScriptEvents(vm, () => this.client.widgetManager, this.eventBus);
+    }
+
+    /** A login cleared the varps without notice: posts the ones that changed. */
+    syncVarps(): void {
+        this.varEvents.sync();
     }
 
     /** Posts a CommandExecuted for a "::" chat line: the first word is the command, the rest its arguments. */
@@ -160,6 +182,8 @@ export class RuneLite {
         // messages ("<name>|<text>"), as RuneLite sees them. Both read the widget manager, which the
         // client creates after this constructor-time load and then calls bindWidgetSources().
         this.bindWidgetSources();
+        this.bindVarSources();
+        this.bindScriptSources();
 
         // state.tickListeners fire after the tick's packets are applied.
         subscribeTick(() => this.eventBus.post(new GameTick()));

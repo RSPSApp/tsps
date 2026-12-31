@@ -1,1 +1,8 @@
-{}
+{
+    "event:ScriptCallbackEvent": "client/tests/runelite-script-events.test.ts",
+    "event:ScriptPostFired": "client/tests/runelite-script-events.test.ts",
+    "event:ScriptPreFired": "client/tests/runelite-script-events.test.ts",
+    "event:VarClientIntChanged": "client/tests/runelite-var-events.test.ts",
+    "event:VarClientStrChanged": "client/tests/runelite-var-events.test.ts",
+    "event:VarbitChanged": "client/tests/runelite-var-events.test.ts"
+}

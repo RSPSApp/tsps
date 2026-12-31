@@ -2706,6 +2706,7 @@ export class OsrsClient {
             },
         });
 
+        this.runeLite?.bindScriptSources();
         this.cs2Vm.scriptCallbackListeners.add((_script, eventName) =>
             this.clientPlugins.onScriptCallback({ eventName, vm: this.cs2Vm }),
         );
@@ -3602,7 +3603,7 @@ export class OsrsClient {
                     };
                     if (script) {
                         try {
-                            this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs);
+                            this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs, args);
                         } finally {
                             if (scriptId === SCRIPT_LOGIN_BOOTSTRAP) afterLoginBootstrap();
                         }
@@ -3610,7 +3611,7 @@ export class OsrsClient {
                         void this.clientScripts.loadWithRetry(scriptId).then((loaded) => {
                             try {
                                 if (loaded && this.cs2Vm) {
-                                    this.cs2Vm.run(loaded, intArgs, stringArgs, undefined, longArgs);
+                                    this.cs2Vm.run(loaded, intArgs, stringArgs, undefined, longArgs, args);
                                 }
                             } finally {
                                 afterLoginBootstrap();
@@ -6530,6 +6531,7 @@ export class OsrsClient {
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
         this.varManager.resetVarps();
+        this.runeLite?.syncVarps();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();
@@ -7848,6 +7850,7 @@ export class OsrsClient {
                 this.loaderFactory.getVarBitTypeLoader(),
                 this.loaderFactory.getVarcIntTypeLoader(),
             );
+            this.runeLite?.bindVarSources();
             this.varcPersistence.initStorageKey(cache.info);
             this.varcPersistence.restoreFromBrowser();
             this.accountTypeVarbitAvailable = undefined;

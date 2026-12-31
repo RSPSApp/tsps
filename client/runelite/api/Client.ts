@@ -59,6 +59,13 @@ export interface Client {
     getLocalPlayer(): Player | null;
     getVarpValue(varpId: number): number;
     getVarbitValue(varbitId: number): number;
+    /** As the server last sent it, before anything a client script predicted. */
+    getServerVarpValue(varpId: number): number;
+    getServerVarbitValue(varbitId: number): number;
+    getVarcIntValue(varcId: number): number;
+    getVarcStrValue(varcId: number): string;
+    setVarcIntValue(varcId: number, value: number): void;
+    setVarcStrValue(varcId: number, value: string): void;
     getRealSkillLevel(skill: SkillId): number;
     getBoostedSkillLevel(skill: SkillId): number;
     /** Whether the game is in a resizable layout (not the fixed 765x503 one). */
@@ -72,8 +79,14 @@ export interface Client {
     /** Client ticks (20 ms) since the last key press. */
     getKeyboardIdleTicks(): number;
     /** Runs a cache client script; its return values are left on the int stack. */
-    runScript(scriptId: number, ...args: number[]): void;
-    getIntStack(): ArrayLike<number>;
+    runScript(scriptId: number, ...args: (number | string)[]): void;
+    /** The script stacks, live. Only the first `get...StackSize()` entries mean anything. */
+    getIntStack(): Int32Array;
+    getIntStackSize(): number;
+    setIntStackSize(size: number): void;
+    getObjectStack(): unknown[];
+    getObjectStackSize(): number;
+    setObjectStackSize(size: number): void;
     /** The loaded component `(group << 16) | child`, or null. */
     getWidget(componentId: number): Widget | null;
     /** The backpack (93), worn equipment (94) or bank (95), or null for any other id. */

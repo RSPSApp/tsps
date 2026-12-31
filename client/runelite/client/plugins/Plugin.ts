@@ -1,5 +1,6 @@
 import type { ClientPlugin } from "../../../game/plugins/ClientPluginManager";
 import type { ReactNode } from "react";
+import type { ScriptPreFired } from "@runelite/api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { inject } from "./PluginInjector";
 import { PluginManager } from "./PluginManager";
@@ -103,4 +104,7 @@ export abstract class Plugin {
 
 // Merge the engine hook interface into Plugin so hooks can be called on the
 // base type, while subclasses only declare the ones they implement.
-export interface Plugin extends ClientPlugin {}
+export interface Plugin extends ClientPlugin {
+    /** The hook, or the ScriptPreFired event when `static subscribe` lists it: the class declares the one it wants. */
+    onScriptPreFired?(script: number | ScriptPreFired, ...hookOnly: any[]): void;
+}

@@ -142,6 +142,31 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.varManager?.getVarbit(varbitId) ?? 0;
     }
 
+    getServerVarpValue(varpId: number): number {
+        return this.osrsClient.varManager?.serverValues[varpId] ?? 0;
+    }
+
+    getServerVarbitValue(varbitId: number): number {
+        return this.osrsClient.varManager?.getServerVarbit(varbitId) ?? 0;
+    }
+
+    getVarcIntValue(varcId: number): number {
+        return this.osrsClient.varManager?.getVarcInt(varcId) ?? -1;
+    }
+
+    getVarcStrValue(varcId: number): string {
+        const value = this.osrsClient.varManager?.getVarcString(varcId);
+        return typeof value === "string" ? value : "";
+    }
+
+    setVarcIntValue(varcId: number, value: number): void {
+        this.osrsClient.varManager?.setVarcInt(varcId, value | 0);
+    }
+
+    setVarcStrValue(varcId: number, value: string): void {
+        this.osrsClient.varManager?.setVarcString(varcId, value);
+    }
+
     getRealSkillLevel(skill: SkillId): number {
         return this.osrsClient.cs2Vm?.context?.getStatBase?.(skill) ?? 1;
     }
@@ -177,16 +202,38 @@ export class ClientImpl implements Client, PerspectiveClient {
      * (a top-level run would reset that script's stacks). RuneLite runs scripts only on the
      * client thread, between scripts, so it never meets the second case.
      */
-    runScript(scriptId: number, ...args: number[]): void {
+    runScript(scriptId: number, ...args: (number | string)[]): void {
         const vm = this.osrsClient.cs2Vm;
         if (!vm || vm.isRunning()) throw new Error(`Client script ${scriptId} can't run now`);
         const script = vm.context?.loadScript?.(scriptId | 0);
         if (!script) throw new Error(`Client script ${scriptId} is not in the cache`);
-        vm.run(script, args, []);
+        const ints = args.filter((arg) => typeof arg === "number");
+        const strings = args.filter((arg) => typeof arg === "string");
+        vm.run(script, ints, strings, undefined, undefined, args);
     }
 
-    getIntStack(): ArrayLike<number> {
+    getIntStack(): Int32Array {
         return this.osrsClient.cs2Vm.intStack;
+    }
+
+    getIntStackSize(): number {
+        return this.osrsClient.cs2Vm.intStackSize;
+    }
+
+    setIntStackSize(size: number): void {
+        this.osrsClient.cs2Vm.intStackSize = size;
+    }
+
+    getObjectStack(): unknown[] {
+        return this.osrsClient.cs2Vm.stringStack;
+    }
+
+    getObjectStackSize(): number {
+        return this.osrsClient.cs2Vm.stringStackSize;
+    }
+
+    setObjectStackSize(size: number): void {
+        this.osrsClient.cs2Vm.stringStackSize = size;
     }
 
     getWidget(componentId: number): Widget | null {

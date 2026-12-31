@@ -1,5 +1,6 @@
 /**
- * Dom Onion's Reward Shop, the rewards chest's Search (rsprox 234/03279 [19576]-[19584]; the cache's
+ * Dom Onion's Reward Shop, the rewards chest's Search (rsprox.com 6fc84458df884a7280e476c905a52600,
+ * revision 241, ticks 1218-1222; the cache's
  * scripts 248, 302-306 and 275; nightmare-zone.json `rewards`):
  * - the chest opens nzone_rewards (206) with inv 464 (Resources and Benefits, count = points) and
  *   inv 108 (imbue prices, count = points / 1000); the client draws the tabs and the points (varp
@@ -9,12 +10,14 @@
  *   doses; herb boxes 15 a day, not for ironmen (Wiki);
  * - Upgrades: the imbuable items carried (enum 815, sub = 2 x the backpack slot): Imbue swaps the
  *   item for its imbued form for its price (a recoloured slayer helmet costs the helmet's), or says
- *   "<item>: This item costs N points to imbue." when the points fall short (recorded with none).
+ *   "<item>: This item costs N points to imbue." when the points fall short (Grid Master, 234/03279).
  * Not recorded: a purchase, an imbue with the points for it, and every line but the price one.
  */
 const Common = require("./Common.NightmareZone");
 const Potions = require("./Potions.NightmareZone");
+const Shop = require("./ShopSession.NightmareZone");
 
+const IMBUE = 1;
 const OPS_1_TO_5_AND_10 = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 10);
 const OP1_AND_10 = (1 << 1) | (1 << 10);
 const CHEST = "nzone_lobby_chest";
@@ -73,8 +76,9 @@ function priceInventory(rows) {
   return rows.map(([id, amount]) => ({ id, amount }));
 }
 
-/** Recorded [19576]: the invs, the modal, the panes' ops and the side panel on the inventory. */
+/** Recorded [1222]: the invs, the modal, the panes' ops and the side panel on the inventory. */
 function open({ player }) {
+  if (!Shop.canOpen(player)) return true;
   const sender = player.getPacketSender();
   const { stockInv, imbueInv, openScript, sideScript } = rewards();
   const { resourcePrices, benefitPrices, imbueThousands } = rewards();
@@ -83,7 +87,9 @@ function open({ player }) {
   sender.sendInventory(stockInv, goods.length, goods);
   sender.sendInventory(imbueInv, imbues.length, imbues);
   sender.sendInterfaceScript(openScript, [-1, -1]);
-  sender.sendSubInterface(Common.component("toplevel_osrs_stretch:mainmodal"), Common.core.CacheDefinitions.getInterfaceId(rewards().interface), 0);
+  const target = Common.component("toplevel_osrs_stretch:mainmodal");
+  const group = Common.core.CacheDefinitions.getInterfaceId(rewards().interface);
+  if (!Shop.mountShop(player, target, group)) return true;
   sender.sendInterfaceFlagsRange(uid("resources"), 0, 25, OPS_1_TO_5_AND_10);
   sender.sendInterfaceFlagsRange(uid("benefits"), 0, 10, OPS_1_TO_5_AND_10);
   sender.sendInterfaceFlagsRange(uid("upgrades"), 0, 55, OP1_AND_10);
@@ -110,10 +116,7 @@ function examine(player, id) {
 function buyOp(player, opId, buy) {
   const count = rewards().buyOps[String(opId)];
   if (count) return buy(count);
-  if (opId === rewards().buyXOp) {
-    player.setEnteredAmountAction?.({ execute: (amount) => buy(Math.max(0, Math.floor(Number(amount) || 0))) });
-    player.getPacketSender().sendEnterAmountPrompt(Common.message("buyX"));
-  }
+  if (opId === rewards().buyXOp) Shop.buyX(player, buy);
   return true;
 }
 
@@ -144,17 +147,14 @@ function buyResource(player, id, count) {
     count = Math.min(count, left);
   }
   const inventory = player.getInventory();
-  const stacks = id !== plain || Common.core.ItemDefinition.forId(id)?.isStackable?.() === true;
-  const room = stacks ? (inventory.getAmount(id) > 0 || inventory.getFreeSlots() > 0) : inventory.getFreeSlots() > 0;
-  if (!room) {
+  // Count only what fits, including the last few places in an existing stack.
+  count = inventory.getAddableAmount(new Common.core.Item(id, count));
+  if (!count) {
     player.sendMessage(Common.message("noRoom"));
     return true;
   }
-  if (!stacks) count = Math.min(count, inventory.getFreeSlots());
   if (!spend(player, price * count)) return true;
-  if (stacks) inventory.add(new Common.core.Item(id, count));
-  else for (let i = 0; i < count; i++) inventory.add(new Common.core.Item(id, 1));
-  inventory.refreshItems?.();
+  inventory.add(new Common.core.Item(id, count));
   if (plain === rewards().herbBox) player.setAttribute(HERB_BOX_COUNT_ATTRIBUTE, (Number(player.getAttribute(HERB_BOX_COUNT_ATTRIBUTE)) || 0) + count);
   return true;
 }
@@ -175,18 +175,6 @@ function buyBenefit(player, id, count) {
   return true;
 }
 
-/**
- * The shop's buttons answer only while it is open (mounted in the main modal): a click on them with the shop closed,
- * anywhere in the world, bought and imbued with no reward chest there.
- */
-function whileOpen(handler) {
-  return function openShopOnly(event) {
-    const group = Common.core.CacheDefinitions.getInterfaceId(rewards().interface);
-    if (!event?.player?.getPacketSender?.()?.isSubInterfaceOpen?.(group)) return true;
-    return handler(event);
-  };
-}
-
 function resources({ player, slot, opId }) {
   const id = enumOf("resources").get(Math.floor(slot / 2));
   if (id == null || slot % 2 !== 0) return true;
@@ -204,11 +192,21 @@ function benefits({ player, slot, opId }) {
 // ---------------------------------------------------------------- imbuing
 
 /** Imbue: the backpack slot is sub / 2 (script 306); the item becomes its enum 815 form. */
-function upgrades({ player, slot, opId }) {
-  const at = Math.floor(slot / 2);
+function upgrades({ player, slot, opId, itemId }, shop) {
+  // Script 306 puts the two ops on the item, never its adjacent decoration.
+  if (opId !== IMBUE && opId !== rewards().examineOp) return true;
+  if (!Number.isInteger(slot) || slot < 0 || slot % 2 !== 0) return true;
+  const at = slot / 2;
   const inventory = player.getInventory();
   const item = inventory.getItems()[at];
   const id = item?.getId?.();
+  // Only button clicks have a shop. A packet may omit the ID or name an identical replacement.
+  const shown = shop?.upgrades[at];
+  if (shop && (!shown || shown.item !== item || shown.id !== id)) {
+    shop.upgrades[at] = null;
+    return true;
+  }
+  if (itemId != null && itemId !== id) return true;
   const imbued = id == null ? null : enumOf("imbues").get(id);
   if (imbued == null) return true;
   if (opId === rewards().examineOp) return examine(player, id), true;
@@ -219,6 +217,7 @@ function upgrades({ player, slot, opId }) {
     player.sendMessage(Common.message("imbuePrice", { name, points: Common.commas(price) }));
     return true;
   }
+  if (shop) shop.upgrades[at] = null;
   Common.addPoints(player, -price);
   // The item keeps what it carries (a ring of suffering's charges, a preset's restriction).
   const meta = item.getMeta?.();
@@ -259,12 +258,13 @@ function search(event) {
 }
 
 function attachRewards(api) {
+  Shop.attachShopSessions(api);
   api.persistAttribute(HERB_BOX_DAY_ATTRIBUTE, 0);
   api.persistAttribute(HERB_BOX_COUNT_ATTRIBUTE, 0);
   api.onObjectInteraction("Rewards chest", { Search: search });
-  api.onInterfaceActionButton(uid("resources"), whileOpen(resources));
-  api.onInterfaceActionButton(uid("benefits"), whileOpen(benefits));
-  api.onInterfaceActionButton(uid("upgrades"), whileOpen(upgrades));
+  api.onInterfaceActionButton(uid("resources"), Shop.whileOpen(resources));
+  api.onInterfaceActionButton(uid("benefits"), Shop.whileOpen(benefits));
+  api.onInterfaceActionButton(uid("upgrades"), Shop.whileOpen(upgrades));
   api.onCustomEvent("nightmare-zone:refund-imbue", refundImbue);
 }
 

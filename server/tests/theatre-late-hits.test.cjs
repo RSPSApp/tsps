@@ -469,8 +469,8 @@ test("the realm's drain doesn't follow a runner out of the raid", async (t) => {
     beginMaze(room);
     const runner = party.find(({ player }) => player === room.maze.runners[0]);
     // It is taken on every 7th tick, and hurts 2 ticks later.
-    for (let tick = 0; tick < 20 && room.maze.drain !== 6 - early; tick++) ticks(1);
-    assert.deepEqual([at(runner), room.maze.drain], [REALM, 6 - early]);
+    for (let tick = 0; tick < 20 && !(at(runner)[2] === REALM[2] && room.clock % 7 === 6 - early); tick++) ticks(1);
+    assert.deepEqual([at(runner), room.clock % 7], [REALM, 6 - early]);
     await getsOut(raid, runner, `clicked ${early} ticks early`);
   }
 });

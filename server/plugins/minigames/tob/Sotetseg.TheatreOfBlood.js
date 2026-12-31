@@ -37,7 +37,7 @@
  *   its Hard Mode page says only that enemies "have more health"); Entry 560 solo, 1064 for two.
  * Estimates: half-and-half melee or magic beside it, the tornado's 35-45, the solo big ball's 70, the big
  * ball between the Wiki's 121 and 188, sections for three runners, Entry's hitpoints for three or more,
- * the maze ending as the first runner takes the portal (1 Hard sample), every Hard big ball's size.
+ * every Hard big ball's size.
  * Captures show smaller big balls (35 each for a Normal duo sharing): the Wiki decides.
  */
 
@@ -99,7 +99,15 @@ const BIG_BALL = {
   count: { hard: 2, normal: 1, entry: 1 },
 };
 const MAZE_PHASES = [0.666, 0.333];
+/** Every 7 ticks from the fight's start on, both mazes on one beat (each fight of `MAZE_END_EVERY`'s; ours: which one). */
 const REALM_DRAIN = { every: 7, min: 1, max: 3 };
+/**
+ * A maze is over once everybody alive is past it, seen every 4 ticks: 63 of 69 mazes in 35 fights ended 0 to 5 ticks after the last
+ * of them, whoever it was, both mazes of a fight on one beat (ours: which one, from the fight's start), and in the other 6 all who
+ * were short of it were dead. In 21, others were still on their way as the first runner was back. rsprox 101, 553, 554, 582, 1758,
+ * 1764, 1779, 1833, 1837 and 1852 (revision 227, Leagues V), 788 and 3299 (revision 234, Grid Master).
+ */
+const MAZE_END_EVERY = 4;
 const WRONG_TILE = { share: 0.0667, flat: { entry: 11, normal: 15 } };
 const TORNADO = { min: 35, max: 45 };
 /** Captured for one and two players in Entry, and three to five in Hard; see the header. */
@@ -135,6 +143,7 @@ class SotetsegRoom extends Raid.Room {
     if (!npc) return;
     npc.setNpcTransformationId?.(this.ids.FIGHTING);
     this.ticks = 0;
+    this.clock = 0;
     this.balls = 0;
     this.beaten = false;
   }
@@ -157,6 +166,7 @@ class SotetsegRoom extends Raid.Room {
       else this.later(WIN_TICKS, () => this.win()).type = Shared.core().TaskType.WALK_TO;
       return;
     }
+    this.clock++;
     if (this.anyDeath && !this.deathNoted) {
       this.deathNoted = true;
       this.raid.failTask("A Timely Snack", "Someone died.");
@@ -309,7 +319,7 @@ class SotetsegRoom extends Raid.Room {
     const maze = {
       runners, path, sections, solo: fighters.length === 1, begun: false,
       pathKeys: new Set(path.map(key)), realTiles: new Set(path.map((tile) => key(toReal(tile)))),
-      glows: new Map(), wrong: new Map(), tornadoes: new Map(), drain: 0,
+      glows: new Map(), wrong: new Map(), tornadoes: new Map(), home: new Set(),
     };
     this.maze = maze;
     this.sotetseg.setNpcTransformationId?.(this.ids.WAITING);
@@ -347,38 +357,40 @@ class SotetsegRoom extends Raid.Room {
   tickMaze() {
     const maze = this.maze;
     const alive = maze.runners.filter((runner) => this.raid.players.includes(runner) && !this.raid.member(runner).jailed && runner.getHitpoints() > 0);
-    if (alive.length === 0) {
+    // Ours, as no recorded maze lost all its runners with somebody left in the arena: it ends there and then.
+    if (alive.length === 0 || (maze.begun && this.clock % MAZE_END_EVERY === 0 && this.fighters().every(isPast))) {
       this.endMaze();
       return;
     }
-    if (++maze.drain >= REALM_DRAIN.every) {
-      maze.drain = 0;
-      for (const runner of alive) {
-        runner.performGraphic(Shared.gfx(GRAPHIC.DRAIN));
-        this.later(2, () => {
-          if (this.reaches(runner)) Shared.damage(runner, Shared.random(REALM_DRAIN.min, REALM_DRAIN.max));
-        });
-      }
-    }
     // Everyone stands where they fought until the move. Captured (3299): no tile is wrong before it.
     if (!maze.begun) return;
+    const inRealm = alive.filter((runner) => !maze.home.has(runner));
+    if (this.clock % REALM_DRAIN.every === 0) for (const runner of inRealm) this.drain(runner);
     for (const runner of alive) this.mirrorRunner(runner);
-    const arena = this.fighters().filter((player) => !alive.includes(player) && Shared.tileOf(player).z === MAZE.z);
+    const arena = this.fighters().filter((player) => !inRealm.includes(player) && Shared.tileOf(player).z === MAZE.z);
     this.punishWrongTiles(arena, MAZE.z, (at) => at.z === MAZE.z && inBox(at, MAZE) && !maze.realTiles.has(key(at)));
     // Hard: the realm has wrong tiles of its own (captured); the Normal runner's are free.
-    if (this.raid.isHard) this.punishWrongTiles(alive, REALM.z, (at) => at.z === REALM.z && inBox(at, REALM) && !maze.pathKeys.has(key(at)));
-    this.tickTornadoes(alive, arena);
+    if (this.raid.isHard) this.punishWrongTiles(inRealm, REALM.z, (at) => at.z === REALM.z && inBox(at, REALM) && !maze.pathKeys.has(key(at)));
+    this.tickTornadoes(inRealm, arena);
   }
 
-  /** The runner's tile glows red on the real maze. */
+  drain(runner) {
+    runner.performGraphic(Shared.gfx(GRAPHIC.DRAIN));
+    this.later(2, () => {
+      if (this.reaches(runner)) Shared.damage(runner, Shared.random(REALM_DRAIN.min, REALM_DRAIN.max));
+    });
+  }
+
+  /** The runner's tile glows red on the real maze, and none does once they are off the path's end (554 t1040). */
   mirrorRunner(runner) {
     const maze = this.maze;
     const at = Shared.tileOf(runner);
-    if (at.z !== REALM.z || !inBox(at, REALM)) return;
-    const real = toReal(at);
+    const real = at.z === REALM.z && inBox(at, REALM) ? toReal(at) : null;
     const glow = maze.glows.get(runner);
-    if (glow && key(glow) === key(real)) return;
+    if (glow && real && key(glow) === key(real)) return;
     if (glow) this.placeObject(OBJECT.DARK, glow, 22, 0);
+    maze.glows.delete(runner);
+    if (!real) return;
     maze.glows.set(runner, real);
     this.placeObject(OBJECT.RED, real, 22, 0);
   }
@@ -465,36 +477,47 @@ class SotetsegRoom extends Raid.Room {
     Shared.walkStraight(entry.npc, { x: next.x - 1, y: next.y - 1, z: next.z });
   }
 
-  /** A runner takes the portal home; the maze is over for all of them and its Defence comes back. */
+  /** A runner takes the portal home, on their own: the maze goes on until everybody is past it (`tickMaze`). */
   leaveRealm(player) {
-    if (!this.maze || !this.maze.runners.includes(player)) return false;
-    this.endMaze();
+    const { maze } = this;
+    if (!maze || !maze.runners.includes(player)) return false;
+    if (!maze.home.has(player)) this.sendHome(player);
     return true;
   }
 
+  sendHome(runner) {
+    this.maze.home.add(runner);
+    runner.getPacketSender().sendClientScript(Shared.SCRIPT.FADE_WHITE, "");
+    this.later(TELEPORT.outMove, () => {
+      if (Shared.tileOf(runner).z === REALM.z) runner.moveTo(Shared.loc(RETURN));
+    });
+    this.later(TELEPORT.outFade, () => this.fadeIn(runner, ""));
+  }
+
+  /** The floor is light again on the tick he is back in his fighting form (554 t1044), and he attacks on the next (70 of 70). */
   endMaze() {
     const maze = this.maze;
-    this.maze = null;
-    this.mazesDone++;
     for (const { npc } of maze.tornadoes.values()) if (npc) this.despawn(npc);
     for (const tile of maze.path) this.placeObject(OBJECT.DARK, tile, 22, 0);
-    for (const tile of maze.wrong.values()) this.placeObject(OBJECT.DARK, tile, 22, 0);
-    this.later(TELEPORT.outMove, () => this.setMazeFloor(OBJECT.LIGHT));
+    for (const tile of maze.wrong.values()) if (tile.z === REALM.z) this.placeObject(OBJECT.DARK, tile, 22, 0);
+    this.setMazeFloor(OBJECT.LIGHT);
+    for (const runner of maze.runners) {
+      if (!maze.home.has(runner) && this.raid.players.includes(runner) && !this.raid.member(runner).jailed) this.sendHome(runner);
+    }
+    this.maze = null;
+    this.mazesDone++;
     if (this.sotetseg) {
       this.sotetseg.setNpcTransformationId?.(this.ids.FIGHTING);
       Shared.restoreDefence(this.sotetseg);
     }
-    // Captured: it attacks again the tick after the runner is back.
-    this.ticks = ATTACK_TICKS - TELEPORT.outMove - 1;
-    for (const runner of maze.runners) {
-      if (!this.raid.players.includes(runner) || this.raid.member(runner).jailed) continue;
-      runner.getPacketSender().sendClientScript(Shared.SCRIPT.FADE_WHITE, "");
-      this.later(TELEPORT.outMove, () => {
-        if (Shared.tileOf(runner).z === REALM.z) runner.moveTo(Shared.loc(RETURN));
-      });
-      this.later(TELEPORT.outFade, () => this.fadeIn(runner, ""));
-    }
+    this.ticks = ATTACK_TICKS - 1;
   }
+}
+
+/** Whether a raider is over the maze: at his end of the arena, on foot or by the portal. */
+function isPast(player) {
+  const at = Shared.tileOf(player);
+  return at.z === MAZE.z && at.y > MAZE.maxY;
 }
 
 function tileKey(tile) {

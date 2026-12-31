@@ -254,7 +254,7 @@ changes or on another branch is left untouched; the RSProx file edit keeps other
 removes secrets; Stop doesn't report success without a confirmed save or while a recovery file is waiting.
 
 By hand on a clean Windows 11 machine with none of the tools (Windows Sandbox or a virtual machine;
-Sandbox isn't enabled on the user's PC today):
+Sandbox isn't enabled on most PCs):
 
 1. Setup with neither extra, once from a clone and once from a ZIP, then log in and play.
 2. Setup interrupted during a download and during a build, then run again.

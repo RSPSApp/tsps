@@ -8,7 +8,7 @@ const { backup } = require("./backup.cjs");
 const build = require("./build.cjs");
 const { checkPc } = require("./checks.cjs");
 const { gitIn } = require("./git.cjs");
-const { readInstall, writeInstall } = require("./layout.cjs");
+const { layout, readInstall, writeInstall } = require("./layout.cjs");
 const { PlayerError, step } = require("./report.cjs");
 const { newestDeployed, relation, halfConverted, zipToClone, isClone, developmentReasons } = require("./source.cjs");
 const { shortcut } = require("./shortcut.cjs");
@@ -47,10 +47,11 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given, 
   build.refuseIfRunning(root, "Setup");
   await finishInterrupted(root);
   const installed = readInstall(root);
-  const { errors, warnings } = checkPc({ ...pc, installed: Boolean(installed.revision) });
+  const { errors, warnings } = checkPc({ ...pc, installed: fs.existsSync(layout(root).installFile) });
   if (errors.length) throw new PlayerError(errors.join("\n"), { step: "Checking your computer" });
   for (const warning of warnings) if (!await ask(`${warning}\nContinue here anyway?`, true)) throw new PlayerError("Setup stopped. Nothing was changed.");
 
+  writeInstall(root, {}); // From here on part of the space is used by us, so a next try asks for less.
   const wanted = [];
   for (const [key, extra] of Object.entries(EXTRAS)) if (!installed[key] && (key !== "runelite" || offerRunelite) && await ask(extra.question, extra.preset)) wanted.push(key);
 

@@ -171,3 +171,14 @@ test("a cut-off update is finished first, even when the computer no longer passe
   await assert.rejects(setup(c.root, { ask: async () => true, pc: { platform: "win32", arch: "x64", build: 26100, freeBytes: 0, root: "C:\\tsps" } }), /free space/);
   assert.equal(fs.existsSync(path.join(c.root, ".tsps/update.json")), false);
 });
+
+test("a first Setup that stopped halfway isn't asked for the full space again", async t => {
+  const c = checkout(t);
+  const pc = freeGb => ({ platform: "win32", arch: "x64", build: 26100, freeBytes: freeGb * 2 ** 30, root: "C:\\tsps" });
+  const parts = { tools: async () => {}, dependencies: async () => { throw new PlayerError("the server is down"); } };
+  const run = freeGb => setup(c.root, { ask: async () => false, parts, pc: pc(freeGb), source: { newestDeployed: async () => null } });
+  await assert.rejects(run(3.5), /5 GB/);
+  await assert.rejects(run(6), /server is down/);
+  await assert.rejects(run(3.5), /server is down/);
+  await assert.rejects(run(0.5), /1 GB/);
+});

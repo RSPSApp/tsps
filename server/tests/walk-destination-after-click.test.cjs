@@ -96,6 +96,20 @@ test("a second click on the same tile keeps the destination, one on an NPC besid
   assert.deepEqual(next(it).flat().at(-1), NONE);
 });
 
+test("a click held until an animation ends keeps its tile until then, one dropped by a scene doesn't", async (t) => {
+  const it = player(t);
+  it.getCombat().setAnimationStall(3);
+  await walk(it, 3226, 3218);
+  assert.deepEqual(next(it, 2), [[], []], "held");
+  assert.deepEqual(next(it, 2).flat()[0], [3226, 3218], "and then walked");
+  boss.tick(5);
+  it.getCombat().holdFullStall(false);
+  await walk(it, 3222, 3218);
+  assert.deepEqual(next(it, 2), [[NONE], []], "dropped");
+  it.getCombat().releaseFullStall();
+  assert.deepEqual(where(it), [3226, 3218]);
+});
+
 test("without a click nothing is sent", (t) => {
   const it = player(t);
   assert.deepEqual(next(it, 3), [[], [], []]);

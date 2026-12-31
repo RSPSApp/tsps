@@ -86,6 +86,7 @@ function login(t, [x, y, z]) {
   wrap('sendConfig', (id, value) => log.push([clock.now, 'varp', id, value]));
   wrap('sendCameraMoveTo', (cx, cy, h, r) => log.push([clock.now, 'move', ...source(cx, cy), h, r.rate, r.rate2]));
   wrap('sendCameraLookAt', (cx, cy, h, r) => log.push([clock.now, 'look', ...source(cx, cy), h, r.rate, r.rate2]));
+  for (const name of ['sendHideNpcOps', 'sendHideObjOps']) wrap(name, hidden => log.push([clock.now, 'menu', name, hidden]));
   wrap('sendCameraReset', () => log.push([clock.now, 'camera-reset']));
   wrap('sendSong', (id) => log.push([clock.now, 'song', id]));
   // With the track the jingle goes out after (sendJingle sends the current track first).
@@ -594,4 +595,95 @@ for (const mode of MODES) {
       check(jingle);
     }
   });
+}
+
+for (const when of [178, 186, 187, 188]) {
+  test('the real-map handoff cannot start the Queen exchange after relocation at +' + when, t => {
+    const { p, tick, done, log } = playFinale(t);
+    tick(when);
+    p.moveTo(new core.Location(3228, 3475, 0));
+    tick(12);
+    assert.equal(finale.isPlaying(p), false);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(p.getPacketSender().getVarbit(12393), 0);
+    assert.deepEqual(done, []);
+    assert.deepEqual(of(log, 'chat').filter(([at]) => at >= 189), []);
+  });
+}
+
+for (const when of [177, 178, 186, 187]) {
+  for (const replacement of ['chat', 'minimap', 'movement']) {
+    test('finale leaves replacement ' + replacement + ' intact at +' + when, async t => {
+      const { p, tick, cont, log } = playFinale(t);
+      const sender = p.getPacketSender(), queue = p.getMovementQueue();
+      tick(when);
+      if (replacement === 'chat') {
+        p.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+          .add(new core.NpcDialogue(0, npcId('king_roald'), 'First'))
+          .add(new core.NpcDialogue(1, npcId('king_roald'), 'Second')));
+      }
+      if (replacement === 'minimap') sender.sendVarbit(6719, 1);
+      if (replacement === 'movement') queue.setBlockMovement(true);
+      const mount = sender.getSubInterfaceAt(uid(162, 568));
+      const blocks = queue.getBlockMovementGeneration(), writes = sender.getMinimapStateWrites();
+      tick(16);
+      assert.equal(finale.isPlaying(p), false);
+      assert.equal(sender.getVarbit(12393), 0);
+      assert.equal(queue.isMovementBlocked(), replacement === 'movement');
+      if (replacement === 'movement') assert.equal(queue.getBlockMovementGeneration(), blocks);
+      assert.equal(sender.getVarbit(6719), replacement === 'minimap' ? 1 : 0);
+      if (replacement === 'minimap') assert.equal(sender.getMinimapStateWrites(), writes);
+      assert.deepEqual(of(log, 'chat').filter(([at]) => at >= 189), []);
+      if (replacement === 'chat') {
+        assert.equal(sender.getSubInterfaceAt(uid(162, 568)), mount);
+        await cont();
+        assert.equal(sender.getChatboxGroupId(), 231);
+        assert.equal(p.getDialogueManager().getCurrent().getText(), 'Second');
+      } else assert.equal(sender.getChatboxGroupId(), -1);
+    });
+  }
+}
+
+for (const when of [177, 178, 186, 187]) {
+  for (const replacement of ['camera', 'magic', 'sound', 'scene', 'combined']) {
+    test('finale handoff preserves ' + replacement + ' at +' + when, t => {
+      const { p, tick, log } = playFinale(t);
+      const sender = p.getPacketSender(), magic = uid(161, 82), inventory = uid(161, 79);
+      const sound = varp('option_areasounds_override');
+      const replaces = key => replacement === key || replacement === 'combined';
+      tick(when);
+      if (replaces('scene')) {
+        const other = require('../plugins/quests/QuestScenes').createQuestScenes(PM.createApi('OtherScene'));
+        other.controls(p, true, true);
+        other.hideTabs(p);
+      }
+      if (replaces('camera')) sender.sendCameraTarget({ x: 3224, y: 3471, level: 0 });
+      if (replaces('magic')) sender.sendMagicTabInterface(522);
+      if (replaces('sound')) sender.sendConfig(sound, 17);
+      const current = sender.watchCamera(), mount = sender.getSubInterfaceAt(magic);
+      const blocks = p.getMovementQueue().getBlockMovementGeneration();
+      const menus = of(log, 'menu').length;
+      tick(193 - when);
+      if (replaces('camera')) assert.ok(current());
+      else assert.equal(sender.getCameraState().mode, 'follow');
+      if (replaces('magic')) {
+        assert.equal(sender.getSubInterfaceAt(magic), mount);
+        assert.equal(mount.groupId, 522);
+      } else if (replaces('scene')) assert.ok(sender.isSubInterfaceClosed(magic));
+      else assert.equal(sender.getSubInterfaceAt(magic)?.groupId, 218);
+      assert.equal(sender.getVarp(sound), replaces('sound') ? 17 : 0);
+      assert.equal(sender.isSubInterfaceClosed(inventory), replaces('scene'));
+      assert.equal(p.isUntargetable(), replaces('scene'));
+      assert.equal(sender.getVarbit(542), Number(replaces('scene')));
+      assert.equal(p.getMovementQueue().isMovementBlocked(), replaces('scene'));
+      if (replaces('scene')) {
+        assert.equal(of(log, 'menu').length, menus);
+        assert.equal(p.getMovementQueue().getBlockMovementGeneration(), blocks);
+        assert.notEqual(sender.getVarbit(6719), 0);
+      }
+      assert.equal(finale.isPlaying(p), false);
+      assert.equal(sender.getVarbit(12393), 0);
+      assert.deepEqual(of(log, 'chat').filter(([at]) => at >= 189), []);
+    });
+  }
 }

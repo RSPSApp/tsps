@@ -157,6 +157,13 @@ function standsIn(area, player) {
 
 /** Players whose side tabs a scene has closed: true when `controls` closed them and gives them back itself. */
 const closedTabs = new WeakMap();
+// Factories share the same gameframe. Even an already-hidden tab can be claimed by a later scene.
+const cinematicOwners = new WeakMap();
+
+function watchCinematic(player) {
+  const owner = cinematicOwners.get(player);
+  return () => cinematicOwners.get(player) === owner;
+}
 
 /** For a quest with its own scene and controls: closes the side tabs, once however often it is called. */
 function closeSideTabs(player) {
@@ -515,17 +522,18 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
   }
 
   /** Movement and the minimap; `cutscene` also sets cutscene_status and stops attacks on the player. */
-  function controls(player, active, cutscene = false) {
+  function controls(player, active, cutscene = false, { keepMinimap = false, keepCinematic = false } = {}) {
     noteHeld(player, active);
     if (active && cutscene) {
+      cinematicOwners.set(player, {});
       closeSideTabs(player);
-    } else if (!active && closedTabs.get(player) === true) {
+    } else if (!active && !keepCinematic && closedTabs.get(player) === true) {
       restoreTabs(player);
     }
     holdMovement(player, active);
-    player.setUntargetable(active && cutscene);
-    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
-    if (cutscene || !active) {
+    if (!keepCinematic) player.setUntargetable(active && cutscene);
+    if (!keepMinimap) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
+    if (!keepCinematic && (cutscene || !active)) {
       cinematicState(player, active && cutscene);
       for (const [varbit, value] of cutsceneVarbits?.(scenes.get(player) ?? null) ?? []) {
         player.getPacketSender().sendVarbit(varbit, active ? value : 0);
@@ -535,13 +543,18 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
 
   /** For a scene that closes and reopens the side tabs at its own ticks; `controls` then leaves them to it. */
   function hideTabs(player) {
+    cinematicOwners.set(player, {});
     if (!closedTabs.has(player)) hideSideTabs(player);
     closedTabs.set(player, false);
   }
 
-  function restoreTabs(player) {
+  function restoreTabs(player, { vacantOnly = false } = {}) {
     closedTabs.delete(player);
-    restoreSideTabs(player);
+    const slots = vacantOnly
+      ? ALL_SIDE_TABS.filter(slot => player.getPacketSender().isSubInterfaceClosed((TOPLEVEL << 16) | slot))
+      : ALL_SIDE_TABS;
+    restoreSideTabs(player, slots);
+    if (vacantOnly) return slots.length === ALL_SIDE_TABS.length;
   }
 
   const cycle = () => api.core.World?.getProcessCycle?.() ?? 0;
@@ -755,7 +768,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
 
   return {
     CAMERA_RATES, song, stopSong: (player, fades) => stopSong(api, player, fades), later, cancel, fade, closeFade, controls, adopt, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
-    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, prop,
+    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, watchCinematic, prop,
   };
 }
 

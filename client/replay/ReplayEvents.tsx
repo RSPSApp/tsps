@@ -104,18 +104,18 @@ export function NewEvent({ player, close }: { player: ReplayPlayer; close: () =>
     const [moment] = useState(() => player.moment());
     const [error, setError] = useState<string>();
     const [saving, setSaving] = useState(false);
-    const before = useRef({ playing: player.playing, live: player.atLive });
+    const wasPlaying = useRef(player.playing);
     const picks = player.picks ?? [];
     const { form, handle } = useDraggable();
 
     useEffect(() => {
-        const { playing, live } = before.current;
+        const playing = wasPlaying.current;
         player.setPlaying(false);
         player.startPicking(moment.player);
         return () => {
             player.stopPicking();
-            if (live) void player.goLive();
-            else if (playing) player.setPlaying(true);
+            // From this tick on, also from live: what came in meanwhile is still to be seen.
+            if (playing) player.setPlaying(true);
         };
     }, [player, moment]);
 

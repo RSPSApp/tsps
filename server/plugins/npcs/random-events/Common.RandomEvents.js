@@ -44,6 +44,7 @@ const MAX_DISTANCE = 15;
 const CATCH_UP_DISTANCE = 6;
 const DEFINITIONS_EVENT = "random-events:definitions";
 const Locations = require("./Locations.RandomEvents");
+const Lamp = require("./GenieLamp.RandomEvents");
 const Gift = require("./GiftRewards.RandomEvents");
 const Certer = require("./Certer.RandomEvents");
 const Teleports = require("./Teleports.RandomEvents");
@@ -432,6 +433,7 @@ function processLeaving(state, now) {
 }
 
 function processPlayer({ player }) {
+  Lamp.check({ player });
   if (!api) return;
   let state = players.get(player);
   if (!state) {

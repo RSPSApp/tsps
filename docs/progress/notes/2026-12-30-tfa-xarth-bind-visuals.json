@@ -1,0 +1,5 @@
+{
+  "item": "Raids/The Fractured Archive",
+  "note": "2026-12-30, branch fix/gaps20-tfa: Xarth's phase-one AoE bind now plays the cache's root animation (xarth_attack_root_01) and stun graphic (vfx_xarth_aoe_stunanim_01) on each bound player, where previously only the freeze timer held them. Evidence: cache gamevals seq 14991 and spotanim 4377 (named in #8585); the bind itself was already implemented and tested. Audited the remaining #8585/#8060 items (fire shield, burn stacks, prayer piercing, Ezekiel dodge energy and sword bleed, the Guardian's shared beam, Dreadnoth's prayer-piercing melee and jelly prayer drain, Ocellus' uncollected-fragment heal, the Smorks' volley bleed, custodian stalkers, strange creatures and Sanguidae bleeds) and found each already on main from its merged PR; the burn's own ticking damage and the AoE's second projectile stay unfixed for lack of evidence that settles them. Task statuses unchanged.",
+  "implementedIn": ["server/tests/tfa-xarth-burn-bind.test.cjs"]
+}

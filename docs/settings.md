@@ -259,7 +259,27 @@ The chat colour rows (type 9) open the colour picker as the quest-list rows do (
 
 Split private chat: Private 91 → varp 3008, Broadcast 96 → 3009. The reset rows clear their group's varps: 107 opaque, 108 transparent, 109 split. `server/tests/settings-chat-colours.test.cjs` checks every row against script 4181 and its struct.
 
-- **Not done**: the other colour pickers (type 9), the Activities overlay colours (113, 174, 177, 180, 262, 263, 266, 504).
+- **Not done**: the Ground Items Overlay's six colours (322-327). Our client doesn't draw that overlay (rows 321 and 333-339 below).
+
+## Highlight colours and clear buttons
+
+The colour rows of Activities work as the chat colours do: the picker on the struct's default, colour + 1 in the varp script 4181 reads, saved and sent again at login. Each needs its highlight switched on to show, as its text says.
+
+| Row | Id | Varp | Default | What draws it |
+| --- | --- | --- | --- | --- |
+| Tile highlight colour | 113 | 3108 | `00ff00` | tiles marked with "Mark tile" (script 4763) |
+| Highlight hovered tile - Colour | 174 | 3155 | `beba6e` | script 5202 |
+| Highlight current tile - Colour | 177 | 3156 | `9a9733` | script 5208 |
+| Highlight destination tile - Colour | 180 | 3157 | `a9a753` | script 5214 |
+| NPC highlight - Highlighting colour | 262 | 3540 | `05f8f8` | the outline and tile of tagged NPCs (script 6687) |
+| NPC highlight - Text colour | 263 | 3541 | `05f8f8` | the name above a tagged NPC (`npcHighlightDraw.ts`) |
+| NPC names text colour | 266 | 3542 | `05f8f8` | every NPC's name (`npcHighlightDraw.ts`) |
+| Farming compost overlay text colour | 504 | 5745 | `ffffff` | script 9899 |
+
+- The cache's row listener applies the tile colours when the varp arrives. For 262 it only redraws the row, so the server also runs script 6684, which gives the highlight its style again.
+- **Clear your highlighted tiles** (117) runs script 4764 and **Clear your highlighted NPCs** (267) script 6686. They empty the highlight slot of the player's own marks, tags by kind included. The client keeps the marks, and no script of the cache runs these two.
+- Ours: when 6684, 4764 and 6686 are sent. No recording on rsprox.net or rsprox.com has these rows clicked.
+- Tests: `server/tests/settings-highlight-colours.test.cjs` (the rows, clicked) and `client/tests/highlight-colour-settings.test.ts` (the cache's scripts).
 
 ## Quest list preferences (cache 241)
 
@@ -746,7 +766,7 @@ These All Settings rows were in no list: the browser client's toggle script (396
 | Farming compost overlay | 503 | varbit 15913 `farming_patch_overlay_enabled` |
 
 - **Not done:**
-  - Colour rows with no `COLOUR_SETTINGS` entry (113, 174, 177, 180, 262, 263, 266, 322-327, 504) and number rows with no prompt (200, 233, 328-332, 350) still do nothing.
+  - Colour rows with no `COLOUR_SETTINGS` entry (322-327) and number rows with no prompt (200, 233, 328-332, 350) still do nothing.
   - The Group Ironman broadcast rows (200-204) have no All Settings struct.
   - Rows the desktop list doesn't show (191, 303, 304, 320, 396, 397, 399-401, 403, 404) are left out, as is Minimenu reordering (406, see above).
   - The music rows on varp 19 (33, 348, 479-481, 484) are kept by `Music.plugin.js` from the varp the client transmits.

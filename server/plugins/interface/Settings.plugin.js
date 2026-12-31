@@ -246,17 +246,28 @@ const TRANSPARENT_CHAT_COLOURS = {
   435: [4698, 0xffff00],
 };
 const SPLIT_CHAT_COLOURS = { 91: [3008, 0x00ffff], 96: [3009, 0xffff00] };
+// Marked, hovered, current and destination tiles; tagged NPCs' highlight and name, and every NPC's name; the Farming
+// compost overlay's text. The client redraws each one when its varp changes, and at login.
+const OVERLAY_COLOURS = {
+  113: [3108, 0x00ff00], 174: [3155, 0xbeba6e], 177: [3156, 0x9a9733], 180: [3157, 0xa9a753],
+  262: [3540, 0x05f8f8], 263: [3541, 0x05f8f8], 266: [3542, 0x05f8f8], 504: [5745, 0xffffff],
+};
 const COLOUR_SETTINGS = {
-  ...OPAQUE_CHAT_COLOURS, ...TRANSPARENT_CHAT_COLOURS, ...SPLIT_CHAT_COLOURS,
+  ...OPAQUE_CHAT_COLOURS, ...TRANSPARENT_CHAT_COLOURS, ...SPLIT_CHAT_COLOURS, ...OVERLAY_COLOURS,
   224: [3410, 0xff0000], 225: [3409, 0xffff00], 226: [3411, 901389], 227: [3412, 10461087],
   485: [5235, 0xff0000], 486: [5236, 901389], 487: [5401, 3991270], 488: [5237, 10461087],
 };
+// The one colour that no script of the cache watches: 6684 gives the tagged NPCs' highlight its style again.
+const COLOUR_REFRESH_SCRIPTS = { 262: 6684 };
 const varpsOf = (rows) => Object.values(rows).map(([varp]) => varp);
 // "Reset ... colours" rows and the colour varps each one clears.
 const COLOUR_RESETS = {
   107: varpsOf(OPAQUE_CHAT_COLOURS), 108: varpsOf(TRANSPARENT_CHAT_COLOURS), 109: varpsOf(SPLIT_CHAT_COLOURS),
   228: [3409, 3410, 3411, 3412], 489: [5235, 5236, 5401, 5237],
 };
+// "Clear your highlighted tiles" and "Clear your highlighted NPCs": the client keeps the marks, and these scripts of the
+// cache empty them. No script there runs them, so the server does.
+const CLEAR_HIGHLIGHT_SCRIPTS = { 117: 4764, 267: 6686 };
 // The picker (colour_pallet) opens as an overlay in All Settings' popup layer, which script 4185
 // sizes it against. Its palette swatches and custom-colour buttons need op1 to be clickable;
 // a swatch or Ok sends the colour as a count reply, Cancel or close sends CANCEL_COLOUR.
@@ -643,6 +654,10 @@ function clickSetting({ player, slot, argsData, scriptTrigger }) {
     for (const id of COLOUR_RESETS[settingId]) setSettingVar(player, `varp:${id}`, 0);
     return true;
   }
+  if (CLEAR_HIGHLIGHT_SCRIPTS[settingId] !== undefined) {
+    player.getPacketSender().sendClientScript(CLEAR_HIGHLIGHT_SCRIPTS[settingId]);
+    return true;
+  }
   if (player.getAttribute("settings-view") === SEARCH_VIEW) {
     setSettingVar(player, `varbit:${SETTINGS_CATEGORY_VARBIT}`, catalog(player).settings.get(settingId).category);
   }
@@ -938,6 +953,7 @@ function openColour(player, settingId) {
     if (value === CANCEL_COLOUR) return;
     if (!Number.isInteger(value) || value < -1 || value > 0xffffff) return;
     setSettingVar(player, `varp:${varp}`, value + 1);
+    if (COLOUR_REFRESH_SCRIPTS[settingId] !== undefined) sender.sendClientScript(COLOUR_REFRESH_SCRIPTS[settingId]);
     selectSetting(player, 0);
   } };
   pendingColours.set(player, action);

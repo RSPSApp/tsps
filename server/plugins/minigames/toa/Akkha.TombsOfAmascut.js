@@ -250,10 +250,23 @@ const ELEMENT_HIT = { min: 12, max: 16 };
 const PRAYER_THROUGH = { melee: 0.25, ranged: 0.15, magic: 0.15 };
 const UNSTABLE_PRAYER_THROUGH = 0.75;
 const SHADOW_TIMER = 50;
-const TRAIL_TICKS = 22;
+/**
+ * His specials, never the same one twice in a row (Wiki) and otherwise at random: of the 88 that followed another in 20 group fights,
+ * each of the six changes came 12 to 18 times. rsprox 581, 1753, 1759, 1838, 1844, 1845 and 1852 (revision 227, Leagues V).
+ * With Double Trouble two at once, under the animation of the first: 1753 ticks 4936, 4889 and 4996 (one fight).
+ */
+const SPECIALS = {
+  single: [["MEMORY"], ["TRAIL"], ["DETONATION"]],
+  pairs: [["MEMORY", "TRAIL"], ["TRAIL", "DETONATION"], ["DETONATION", "MEMORY"]],
+};
+/**
+ * From the animation that starts a special to its message, two ticks (16 of 16 in rsprox 1753), and one for the room's own turn,
+ * which comes after his attack in the same tick.
+ */
+const SPECIAL_LEAD = 3;
 const TRAIL_START = 20;
-/** Ticks from his animation to the mark, and from the mark to the blast: 2 fewer for every second path level, twice at most. */
-const DETONATION_MARK = 2;
+const TRAIL_TICKS = SPECIAL_LEAD + TRAIL_START;
+/** Ticks from the mark to the blast: 2 fewer for every second path level, twice at most. */
 const DETONATION_FUSE = 8;
 const DETONATION_FASTER = 2;
 /** The white tint covers the wait: 30 client cycles a tick, and 5 more. */
@@ -314,7 +327,7 @@ class AkkhaRoom extends Raid.Room {
     this.stayVigilant = settings.isActive("STAY_VIGILANT");
     this.feelingSpecial = settings.isActive("FEELING_SPECIAL");
     this.autosLeft = this.stayVigilant ? AUTOS_VIGILANT : AUTOS;
-    this.specialIndex = Shared.random(0, 2);
+    this.lastSpecial = null;
     this.lastStyleChange = 0;
     this.memory = [];
     this.memoryDelay = 0;
@@ -670,23 +683,17 @@ class AkkhaRoom extends Raid.Room {
     if (attacked || !this.stayVigilant) this.changeStyle();
   }
 
+  /** Any of his specials but the last one (`SPECIALS`); alone with Double Trouble he has only the one. */
   runSpecial() {
+    const alone = this.challengePlayers().length < 2;
+    const open = SPECIALS[this.doubleTrouble ? "pairs" : "single"].filter((special) => !alone || !special.includes("DETONATION"));
+    const special = Shared.randomOf(open.length > 1 ? open.filter((other) => other !== this.lastSpecial) : open);
+    this.lastSpecial = special;
     const { Animation } = Shared.core();
-    const players = this.challengePlayers().length;
-    if (this.doubleTrouble) {
-      this.specialIndex %= players < 2 ? 1 : 2;
-      if (this.specialIndex === 0) this.memoryBlast();
-      else this.startDetonation();
-      this.trailTicks = TRAIL_TICKS;
-    } else {
-      this.specialIndex %= players < 2 ? 2 : 3;
-      if (this.specialIndex === 0) this.memoryBlast();
-      else if (this.specialIndex === 1) {
-        this.akkha.performAnimation(new Animation(ANIMATION.TRAIL));
-        this.trailTicks = TRAIL_TICKS;
-      } else this.startDetonation();
-    }
-    this.specialIndex++;
+    this.akkha.performAnimation(new Animation(ANIMATION[special[0]]));
+    if (special.includes("MEMORY")) this.memoryBlast();
+    if (special.includes("TRAIL")) this.trailTicks = TRAIL_TICKS;
+    if (special.includes("DETONATION")) this.startDetonation();
   }
 
   /**
@@ -760,9 +767,7 @@ class AkkhaRoom extends Raid.Room {
   }
 
   startDetonation() {
-    const { Animation } = Shared.core();
-    this.akkha.performAnimation(new Animation(ANIMATION.DETONATION));
-    this.detonationTicks = DETONATION_MARK + this.detonationFuse;
+    this.detonationTicks = SPECIAL_LEAD + this.detonationFuse;
   }
 
   /** Three tiles out from every player in a plus (or with Feeling Special, maybe an x). */
@@ -806,7 +811,6 @@ class AkkhaRoom extends Raid.Room {
     akkha.getCombat().reset();
     akkha.getMovementQueue().reset();
     akkha.getMovementQueue().setBlockMovement(true);
-    akkha.performAnimation(new Animation(ANIMATION.MEMORY));
     const iterations = this.memoryIterations;
     // Wiki: each lit quadrant is next to the last, never across from it.
     const order = [Shared.random(0, 3)];
@@ -851,7 +855,7 @@ class AkkhaRoom extends Raid.Room {
       this.aggroNearest();
     }]);
     this.memory = steps;
-    this.memoryDelay = 2;
+    this.memoryDelay = SPECIAL_LEAD;
   }
 
   tickMemory() {

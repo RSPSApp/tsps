@@ -668,6 +668,17 @@ full-inventory line, which no capture shows.
   from the last blow.
 - **His next target** after a special is the player closest to his centre tile; of several as close, the one with the
   highest single defence bonus, half as much again with Dinh's bulwark on, then the first in the party (Wiki, Mod Ash).
+- **His specials** come at random, never the same one twice in a row (Wiki). Of the 88 that followed another in 20 group
+  fights, each of the six changes came 12 to 18 times; here they used to go round in one order. [581](https://rsprox.net/download/581),
+  [1753](https://rsprox.net/download/1753), [1759](https://rsprox.net/download/1759), [1838](https://rsprox.net/download/1838),
+  [1844](https://rsprox.net/download/1844), [1845](https://rsprox.net/download/1845) and [1852](https://rsprox.net/download/1852)
+  (revision 227, Leagues V). With Double Trouble he picks among the three pairs the same way, and alone he has only the memory
+  and the orbs (Wiki). The pair of the detonation and the memory never came here. Two at once go under one animation: the
+  memory's with the orbs, the orbs' with the detonation, the detonation's with the memory (1753 ticks 4936, 4889 and 4996, the
+  one recorded group fight with Double Trouble).
+- **A special starts two ticks after its animation**: the message two ticks after (16 of 16 in 1753), and with the memory he is
+  gone after three (7 of 7) and back after 18. Everything came a tick early here, as the room's own turn follows his attack in
+  the same tick.
 - **A full attack cycle after the memory blast.** He reappears and attacks 6 ticks later (one cycle), where the room
   attacked 1-2 ticks later, which is the "too fast after a special" a player feels.
 - **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hitsplat that

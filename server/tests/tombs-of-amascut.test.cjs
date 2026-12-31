@@ -6714,7 +6714,7 @@ test('his detonation goes off sooner every second path level, and the white tint
   // levels" and "capping at four".
   const expected = [[8, 245], [8, 245], [6, 185], [6, 185], [4, 125], [4, 125], [4, 125]];
   for (const [level, [fuse, cycles]] of expected.entries()) {
-    const { room, raid, player, graphics } = akkhaFixture(t);
+    const { room, raid, player, graphics, Shared } = akkhaFixture(t);
     raid.pathLevels = [level, level, level, level];
     room.build();
     const raiders = [player, ...['second', 'third'].map((name) =>
@@ -6725,10 +6725,12 @@ test('his detonation goes off sooner every second path level, and the white tint
       raider.tint = (tint) => raider.tints.push(tint);
     }
     room.challengePlayers = (filter) => raiders.filter(filter ?? (() => true));
-    room.specialIndex = 2;
+    const special = t.mock.method(Shared, 'randomOf', (specials) => specials.find((kinds) => kinds.includes('DETONATION')));
     room.runSpecial();
+    special.mock.restore();
     assert.deepEqual(room.akkha.animations, [9776], `level ${level}: his special is the detonation`);
     const at = { mark: 0, blast: 0 };
+    room.tickTimers(); // the room's own turn, after his attack in the same tick
     for (let tick = 1; tick <= 12; tick++) {
       room.tickTimers();
       if (!at.mark && raiders[0].messages.length > 0) at.mark = tick;

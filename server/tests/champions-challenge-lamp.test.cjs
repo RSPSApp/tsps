@@ -3,6 +3,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const h = require("./quest-capture-harness.cjs");
 const Common = require("../plugins/minigames/championschallenge/Common.ChampionsChallenge");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const { lamp } = Common.DATA.items;
 const giant = Common.byKey.get("giant");
 const chat = (162 << 16) | 568;
@@ -56,13 +57,13 @@ test("Proceed consumes just the clicked duplicate and sets the Giant bit exactly
   assert.ok(xp(f).every((value, i) => value > before[i]));
 });
 
-for (const gate of ["locked", "locked during prompt", "both capped", "Slayer capped", "Hitpoints capped"]) {
-  test("lamp requires both XP gains: " + gate, async t => {
+for (const gate of ["locked", "locked during prompt", "both capped", "locked, Slayer capped"]) {
+  test("lamp is kept while its XP cannot land: " + gate, async t => {
     const f = actor(t), skills = f.player.getSkillManager();
     const original = f.player.getInventory().get(0);
-    if (gate === "locked") f.player.setAttribute("skills:xp-locked", true);
-    if (gate === "both capped" || gate === "Slayer capped") skills.setExperience(h.core.Skill.SLAYER, 200000000);
-    if (gate === "both capped" || gate === "Hitpoints capped") skills.setExperience(h.core.Skill.HITPOINTS, 200000000);
+    if (gate === "locked" || gate === "locked, Slayer capped") f.player.setAttribute("skills:xp-locked", true);
+    if (gate.endsWith("capped")) skills.setExperience(h.core.Skill.SLAYER, 200000000);
+    if (gate === "both capped") skills.setExperience(h.core.Skill.HITPOINTS, 200000000);
     const before = xp(f);
     await ask(f);
     if (gate === "locked during prompt") f.player.setAttribute("skills:xp-locked", true);
@@ -77,10 +78,132 @@ for (const gate of ["locked", "locked during prompt", "both capped", "Slayer cap
       await send(f, choice());
       assert.ok(Common.hasRubbed(f.player, giant));
       assert.equal(Common.holdsLamp(f.player), false);
-      assert.deepEqual(xp(f), before.map(value => value + 2800));
+      assert.deepEqual(xp(f), before.map(value => value === 200000000 ? value : value + 2800));
     }
   });
 }
+
+for (const [full, other] of [["SLAYER", "HITPOINTS"], ["HITPOINTS", "SLAYER"]]) {
+  test(full + " at 200,000,000 XP still leaves the other skill its share", async t => {
+    const f = actor(t), skills = f.player.getSkillManager(), { Skill } = h.core;
+    skills.setExperience(Skill[full], 200000000);
+    const before = skills.getExperience(Skill[other]);
+    await ask(f);
+    await send(f, choice());
+    assert.equal(skills.getExperience(Skill[full]), 200000000);
+    assert.equal(skills.getExperience(Skill[other]), before + 2800);
+    assert.ok(Common.hasRubbed(f.player, giant));
+    assert.equal(Common.holdsLamp(f.player), false);
+    assert.equal(h.shown(f).text, `You gain 2,800 XP in ${other === "SLAYER" ? "Slayer" : "Hitpoints"}.`);
+  });
+}
+
+// Clicks as the official client sends them (IF_BUTTON1 and IF_BUTTON2).
+const wire = {
+  "All Settings": "1700740020ffffffff",
+  "equipment stats": "1701830001ffffffff",
+  "items kept on death": "1701830005ffffffff",
+};
+const windows = {
+  "All Settings": 134, "equipment stats": 84, "items kept on death": 4, "XP drops setup": 137,
+};
+const frame = (opcode, uid, slot, item) => {
+  const bytes = Buffer.alloc(9);
+  bytes[0] = opcode;
+  bytes.writeUInt32BE(uid, 1);
+  bytes.writeUInt16BE(slot, 5);
+  bytes.writeUInt16BE(item, 7);
+  return bytes;
+};
+const rubFrame = () => decodeClientPackets(frame(25, 149 << 16, 0, lamp));
+const openWindow = async (f, name) => {
+  const bytes = wire[name] ? Buffer.from(wire[name], "hex")
+    : frame(25, h.core.CacheDefinitions.getComponentId("orbs:xp_drops"), 0xffff, 0xffff);
+  await f.connection.dispatch(decodeClientPackets(bytes));
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), windows[name]);
+};
+const step = (f, packets) => f.connection.dispatch(packets).then(() => h.tick(f));
+
+for (const name of Object.keys(windows)) for (const when of ["before the rub", "on the item box", "on the question"]) {
+  test(`${name} opened ${when} leaves the lamp usable`, async t => {
+    const f = actor(t), before = xp(f);
+    if (when === "before the rub") await openWindow(f, name);
+    await step(f, rubFrame());
+    assert.equal(mount(f)?.groupId, 193);
+    if (when === "on the item box") await openWindow(f, name);
+    h.ticks(f, 3);
+    await step(f, [{ ...line }]);
+    if (when === "on the question") await openWindow(f, name);
+    h.ticks(f, 3);
+    assert.ok(pending(f));
+    await step(f, [choice(), choice()]);
+    assert.ok(Common.hasRubbed(f.player, giant));
+    assert.equal(Common.holdsLamp(f.player), false);
+    assert.deepEqual(xp(f), before.map(value => value + 2800));
+  });
+}
+
+test("a bank refuses the rub, and one opened over the question ends it", async t => {
+  const f = actor(t), before = xp(f);
+  f.player.getBank(0).open();
+  await step(f, rubFrame());
+  assert.equal(mount(f), undefined);
+  sender(f).sendInterfaceRemoval();
+  await step(f, rubFrame());
+  await step(f, [{ ...line }]);
+  f.player.getBank(0).open();
+  await step(f, [choice()]);
+  assert.equal(f.player.getInterfaceId(), 12);
+  assert.equal(pending(f), null);
+  assert.ok(Common.holdsLamp(f.player));
+  assert.deepEqual(xp(f), before);
+});
+
+test("the lamp can be rubbed on the way somewhere, and a new walk closes it", async t => {
+  const f = actor(t), walk = y => [{ type: "move", worldX: 3222, worldY: y, modifierFlags: 0 }];
+  await f.connection.dispatch(walk(3225));
+  await step(f, rubFrame());
+  assert.ok(f.player.getMovementQueue().size() > 0);
+  assert.equal(mount(f)?.groupId, 193);
+  h.ticks(f, 8);
+  assert.equal(f.player.getLocation().getY(), 3225);
+  await step(f, [{ ...line }]);
+  assert.ok(pending(f));
+  await step(f, walk(3223));
+  assert.equal(pending(f), null);
+  await step(f, [choice()]);
+  assert.ok(Common.holdsLamp(f.player));
+  h.ticks(f, 4);
+  await step(f, rubFrame());
+  await step(f, [{ ...line }]);
+  await step(f, [choice()]);
+  assert.ok(Common.hasRubbed(f.player, giant));
+});
+
+test("All Settings opened on the way to the chest keeps its lamp coming", async t => {
+  const f = actor(t, []);
+  f.player.moveTo(new h.core.Location(3168, 9768, 0));
+  h.tick(f);
+  f.player.needsPlacement = false;
+  Common.sendVarp(f.player);
+  const [x, y] = Common.DATA.tiles.chest;
+  await step(f, [{ type: "object_option", id: Common.DATA.locs.chest, x, y, clickType: 1 }]);
+  await openWindow(f, "All Settings");
+  h.ticks(f, 12);
+  assert.equal(f.player.getInventory().getAmount(lamp), 1);
+  assert.match(h.shown(f)?.text ?? "", /Here's a reward for you/);
+});
+
+test("busy left on or changing does not stop the lamp", async t => {
+  const f = actor(t);
+  sender(f).sendVarbit(12393, 1);
+  await ask(f);
+  sender(f).sendVarbit(12393, 0);
+  h.tick(f);
+  await send(f, choice());
+  assert.ok(Common.hasRubbed(f.player, giant));
+});
 
 for (const group of [193, 219]) {
   test("contradictory widgets leave lamp page " + group + " usable", async t => {
@@ -131,13 +254,11 @@ const interrupts = {
   "lost eligibility": p => p.setAttribute(Common.DEFEATED_ATTRIBUTE, 0),
   "different champion": p => p.setAttribute(Common.DEFEATED_ATTRIBUTE, 36),
   "same tile teleport": p => p.moveTo(p.getLocation().clone()),
-  walk: p => p.getMovementQueue().addFirstStep(new h.core.Location(3223, 3218, 0)),
   "released lock": p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   "forced move": p => {
     p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
     p.setForceMovement(null);
   },
-  busy: p => { p.getPacketSender().sendVarbit(12393, 1); p.getPacketSender().sendVarbit(12393, 0); },
   death: p => p.setHitpoints(0),
   disconnect: player => h.PM.emitPlayerDisconnect({ player, username: player.getUsername(), source: "removed" }),
   logout: player => h.PM.emitPlayerLogout({ player, username: player.getUsername() }),

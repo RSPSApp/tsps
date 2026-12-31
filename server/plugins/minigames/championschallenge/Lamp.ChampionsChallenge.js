@@ -4,19 +4,40 @@ const Common = require("./Common.ChampionsChallenge");
 const { gone } = require("../../world/ScopedTalks");
 
 const CHATBOX = (162 << 16) | 568;
+const MAIN_MODAL = (161 << 16) | 16;
 const ITEM_BOX = 193;
-const BUSY = 12393;
+const BANK = 12;
+const ALL_SETTINGS = 134;
+const EQUIPMENT_STATS = 84;
+const ITEMS_KEPT_ON_DEATH = 4;
+const XP_DROPS_SETUP = 137;
+/** Screens that only show or set something: the lamp can be answered beside one. */
+const BESIDE_LAMP = new Set([ALL_SETTINGS, EQUIPMENT_STATS, ITEMS_KEPT_ON_DEATH, XP_DROPS_SETUP]);
 const LAMP = Common.DATA.items.lamp;
 const active = new Map();
 // Queued replies can outlive both the lamp and its player session.
 const boxes = new WeakSet();
 const boxUsers = new WeakSet();
 
+/** A walk under way or an open window other than the bank stops neither the lamp nor the chest. */
 function available(player) {
-  const queue = player.getMovementQueue(), sender = player.getPacketSender();
   return !gone(player) && !player.isLeavingWorld?.() && player.getDisconnectSource() == null
-    && !Common.core.Server.isShuttingDown() && !player.isLocked() && !queue.isMovementBlocked()
-    && !queue.size() && player.getInterfaceId() < 0 && !sender.hasInputPrompt() && !sender.getVarbit(BUSY);
+    && !Common.core.Server.isShuttingDown() && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
+    && player.getInterfaceId() !== BANK;
+}
+
+function besideLamp(groupId) {
+  return BESIDE_LAMP.has(groupId)
+    || Common.core.CustomInterfaceRegistry.get(groupId)?.lifecycle?.blocksGameplay === false;
+}
+
+/** "interface:opened": one of those screens over the lamp is not an interruption. Any other window still is. */
+function windowOpened({ player, groupId, targetUid }) {
+  const state = active.get(player);
+  if (!state || targetUid !== MAIN_MODAL || player.getInterfaceId() !== groupId || !besideLamp(groupId)) return;
+  state.opens++;
+  if (state.window !== groupId) state.main++;
+  state.window = groupId;
 }
 
 function remember(player, state) {
@@ -46,11 +67,11 @@ function held(player, claim) {
 
 function current(player, state) {
   const sender = player.getPacketSender();
-  return active.get(player) === state && available(player)
-    && state.tile.equals(player.getLocation()) && state.area === player.getPrivateArea()
+  return active.get(player) === state && available(player) && !sender.hasInputPrompt()
+    && state.area === player.getPrivateArea()
     && state.serial === player.getTeleportSerial() && state.force === player.getForceMovementGeneration?.()
     && state.block === player.getMovementQueue().getBlockMovementGeneration?.()
-    && state.busy === sender.getBusyWrites?.() && state.main === player.getInterfaceOpens()
+    && state.main === player.getInterfaceOpens()
     && sender.getChatboxOwner() === state && state.mount === sender.getSubInterfaceAt(CHATBOX)
     && state.opens === sender.getInterruptibleInterfaceOpens()
     && (state.question ? !player.getDialogueManager().isActive() : player.getDialogueManager().getOwner() === state)
@@ -78,10 +99,12 @@ function show(player, text, claim = null) {
   retire({ player });
   const { Task, TaskManager, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = Common.core;
   const sender = player.getPacketSender();
+  // The box takes the place of a prompt that was waiting, as it does when the click itself closes the prompt.
+  if (sender.hasInputPrompt()) sender.abortInputPrompt();
   const state = {
-    claim, tile: player.getLocation().clone(), area: player.getPrivateArea(), serial: player.getTeleportSerial(),
+    claim, area: player.getPrivateArea(), serial: player.getTeleportSerial(),
     force: player.getForceMovementGeneration?.(), block: player.getMovementQueue().getBlockMovementGeneration?.(),
-    busy: sender.getBusyWrites?.(), main: player.getInterfaceOpens(),
+    window: player.getInterfaceId(), main: player.getInterfaceOpens(),
   };
   const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, LAMP, text));
   chain.add(new ActionDialogue(1, { execute() {
@@ -150,6 +173,7 @@ function shutdown() {
 function attach(api) {
   api.onCustomEvent("player:input", input);
   api.onCustomEvent("gameframe:ready", redraw);
+  api.onCustomEvent("interface:opened", windowOpened);
   api.onPlayerLogout(retire);
   api.onPlayerDisconnect(retire);
   api.onServerShutdown(shutdown);

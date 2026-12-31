@@ -117,18 +117,20 @@ function rubLamp({ player, item, slot }) {
   const claim = { item, slot, champion, xp, award() {
     // The prompt closes before its callback. Recheck custody after the close hooks too.
     if (!Lamp.held(player, claim)) return;
-    // The lamp promises both skills. Even one capped skill preserves the whole claim.
-    const skills = player.getSkillManager(), { Skill } = Common.core;
-    const slayer = skills.canGainExperience(Skill.SLAYER, amount, true);
-    const hitpoints = skills.canGainExperience(Skill.HITPOINTS, amount, true);
-    if (!slayer || !hitpoints) {
-      player.sendMessage("You must be able to gain XP in both Slayer and Hitpoints to use this lamp.");
+    // Kept while something withholds the XP. A full skill never empties, so the other one still gets its share.
+    const skills = player.getSkillManager(), { Skill, SkillManager } = Common.core;
+    const rewards = [["Slayer", Skill.SLAYER], ["Hitpoints", Skill.HITPOINTS]];
+    const gained = rewards.filter(([, skill]) => skills.canGainExperience(skill, amount, true));
+    const withheld = rewards.some((reward) => !gained.includes(reward)
+      && skills.getExperience(reward[1]) < SkillManager.MAX_EXPERIENCE);
+    if (withheld || !gained.length) {
+      player.sendMessage("You cannot gain experience in Slayer and Hitpoints right now.");
       return;
     }
     player.getInventory().deleteAtSlot(slot, 1);
     Common.setRubbed(player, champion);
     giveXp(player, amount);
-    Lamp.show(player, `You gain ${xp} XP in Slayer and Hitpoints.`);
+    Lamp.show(player, `You gain ${xp} XP in ${gained.map(([name]) => name).join(" and ")}.`);
   } };
   if (Lamp.held(player, claim)) {
     Lamp.show(player, `Well done, you defeated the ${Common.title(champion)}! This lamp will award you ${xp} XP in Slayer and Hitpoints.`, claim);

@@ -69,7 +69,7 @@ function defineArea() {
     }
 
     postLeave(mobile) {
-      if (mobile?.isPlayer?.()) Common.closeOverlay(mobile.getAsPlayer());
+      if (mobile?.isPlayer?.()) Common.closeHallDisplay(mobile.getAsPlayer());
     }
   };
 }

@@ -97,3 +97,29 @@ test('the garden route on world 619 never opens the hall points display', (t) =>
   core.AreaManager.process(player);
   assert.equal(sender.isSubInterfaceOpen(Common.ids.interfaces.lobby), false);
 });
+
+test('the hall and each room release only their own display, including a same-group replacement', (t) => {
+  const hud = (161 << 16) | 8;
+  for (const [name, tile] of Object.entries({ hall: Common.data.lobby.arrive, ...roomArrivals() })) {
+    const player = playerAt(t, tile, portalSetup(name));
+    const sender = player.getPacketSender();
+    const original = sender.getSubInterfaceAt(hud);
+    assert.ok(original, name);
+    const other = sender.mountSubInterface(hud, original.groupId, 1);
+    player.getArea().leave(player, true);
+    player.setArea(null);
+    assert.equal(sender.getSubInterfaceAt(hud), other, name);
+    sender.closeSubInterfaceMount(other);
+  }
+});
+
+test('a maze display opened before hall departure stays up until the maze ends', (t) => {
+  const player = playerAt(t, Common.data.lobby.arrive);
+  Telekinetic.startSession(player, 0);
+  t.after(() => Telekinetic.removeSession(player));
+  player.getArea().leave(player, false);
+  player.setArea(null);
+  assert.ok(player.getPacketSender().isSubInterfaceOpen(Common.data.telekinetic.interface));
+  Telekinetic.removeSession(player);
+  assert.equal(player.getPacketSender().isSubInterfaceOpen(Common.data.telekinetic.interface), false);
+});

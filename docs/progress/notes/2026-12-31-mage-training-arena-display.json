@@ -1,0 +1,15 @@
+{
+  "item": "Minigames/Mage Training Arena",
+  "note": "2026-12-31, branch fix/mage-training-arena-rsprox-parity: Leaving the hall or a room now closes only the points display it opened, preserving a replacement in the same slot. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "room-state-machine",
+        "notes": "Revision 243 hall and room HUD lifetimes use the exact PacketSender mount. This is a local ownership fix.",
+        "uncovered": [
+          "Replacement HUD ordering is inferred, with no qualifying transition capture found."
+        ]
+      }
+    ]
+  }
+}

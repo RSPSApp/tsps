@@ -87,6 +87,9 @@ function fakePlayer(x = 3363, y = 9644, z = 0) {
     getRunEnergy: () => player.runEnergy,
     setRunEnergy: (value) => { player.runEnergy = value; },
     getPacketSender: () => ({
+      mountSubInterface(targetUid, groupId) { return player.overlay = { targetUid, groupId }; },
+      getSubInterfaceAt: () => player.overlay,
+      closeSubInterfaceMount(mount) { if (mount === player.overlay) delete player.overlay; },
       sendSubInterface() {}, closeSubInterface() {}, sendSound() {}, sendSoundEffect() {}, sendRunEnergy() {},
       sendTypedMessage: (type, text) => player.typed.push([type, text]),
       getChatboxGroupId: () => player.chatbox,

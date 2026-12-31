@@ -223,12 +223,27 @@ function ownsHat(player) {
 
 // --- Overlays
 
+// A maze may open its HUD before the hall's leave hook runs. A different
+// activity may also have reused the same slot, even with the same group.
+const hallDisplays = new WeakMap();
+const roomDisplays = new WeakMap();
+
 function sendOverlay(player, interfaceId) {
-  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, interfaceId, 1);
+  const sender = player.getPacketSender();
+  const overlays = interfaceId === ids.interfaces.lobby ? hallDisplays : roomDisplays;
+  const mount = sender.mountSubInterface(OVERLAY_HUD_UID, interfaceId, 1);
+  if (sender.getSubInterfaceAt(OVERLAY_HUD_UID) === mount) overlays.set(player, mount);
 }
 
-function closeOverlay(player) {
-  player.getPacketSender().closeSubInterface?.(OVERLAY_HUD_UID);
+function closeOverlay(player, overlays = roomDisplays) {
+  const mount = overlays.get(player);
+  if (!mount) return;
+  overlays.delete(player);
+  player.getPacketSender().closeSubInterfaceMount(mount);
+}
+
+function closeHallDisplay(player) {
+  closeOverlay(player, hallDisplays);
 }
 
 function registerRoom(name, area) {
@@ -264,7 +279,7 @@ function attach(api) {
 
 module.exports = {
   init, later, attach, registerRoom, roomAt, message, formatNumber, mesbox, spam, boxOpen, runeList, giveRunes, gainMagicXp, carriesClue, refuseClues,
-  toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, closeOverlay,
+  toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, closeHallDisplay, closeOverlay,
   HALL_INTERIOR, POINT_TYPES, POINTS_ATTRIBUTE, HAT_GIVEN_ATTRIBUTE, PEACHES_UNLOCKED_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

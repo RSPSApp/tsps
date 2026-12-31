@@ -54,6 +54,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = QuestRuntime;
   const { buildLines } = require("../fairytalei/Journal.FairytaleIGrowingPains");
   const Gardeners = require("../../skills/farming/Gardeners.Farming");
+  const { stillTalking } = require("../../npcs/StillTalking");
   const createFairytaleIScenes = require("../fairytalei/Scenes.FairytaleIGrowingPains");
 
   const PAGE = "Fairytale I - Growing Pains";
@@ -304,7 +305,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   ];
   const NUFF_AGREED_LINE = "All right.";
   const NUFF_SORRY_LINE = "Whoops, sorry.";
-  /** The price Nuff last named to a player. */
+  /** The price Nuff last named to a player, and whether they have paid it. */
   const nuffQuotes = new WeakMap();
   const NATURE_SPIRIT_LOST_VARIANT = "in-the-nature-grotto-talking-to-the-nature-spirit-after-losing-the-secateurs";
 
@@ -637,14 +638,17 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   function handleNuffHealing(event, text) {
     const { player } = event;
     const quoted = NUFF_PRICES.find(({ quote }) => quote === text);
-    if (quoted) nuffQuotes.set(player, quoted);
+    if (quoted) nuffQuotes.set(player, { ...quoted, paid: false });
     const price = nuffQuotes.get(player);
-    if (!price || gemFor(player, price) === undefined) return;
-    if (text === price.refusal || text === NUFF_SORRY_LINE) event.skip = true;
+    if (!price) return;
+    // The refusal is worked out after the gem has gone, which may have been the only one.
+    if (text === price.refusal || text === NUFF_SORRY_LINE) event.skip = price.paid || gemFor(player, price) !== undefined;
     if (text !== NUFF_AGREED_LINE) return;
+    const { npc } = event;
     event.after = () => {
       const gem = gemFor(player, price);
-      if (gem === undefined || player.getHitpoints() <= 0) return;
+      if (gem === undefined || !stillTalking(player, npc)) return;
+      price.paid = true;
       player.getInventory().deleteNumber(gem, 1);
       player.heal(price.heals);
     };

@@ -110,7 +110,9 @@ meeting, set after her "What do you do around here?" talk (1602).
   sapphire or jade, 7 for an emerald or red topaz, 9 for a ruby, 11 for a diamond
   ([Fairy Nuff](https://oldschool.runescape.wiki/w/Fairy_Nuff), "Healing service"). The OSRS transcript only has the
   refusals. The [RuneScape Wiki's](https://runescape.wiki/w/Transcript:Fairy_Nuff), which is the same talk, shows the gem
-  going and the healing after "All right.", with no line. No recording has it.
+  going and the healing after "All right.", with no line. I found no recording of it on rsprox.net or rsprox.com. She still
+  offers it during the quest: rsprox.com b85fec742e26406f99241ade6214c86a (rev 241, normal world 662) has the option at t1581,
+  after stage 40 at t1573, although the Wiki's page says "Prior to starting Fairytale I".
 
 ## Recorded differences and not covered
 

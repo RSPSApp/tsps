@@ -105,12 +105,17 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
   - A bank chest and most bankers serve on the 5 by 5 tiles around them (Wiki, [Bank-use item](https://oldschool.runescape.wiki/w/Bank-use_item),
     "Bank tile mechanics"). rsprox [4051](https://rsprox.net/download/4051) (rev 237, Leagues VI) has it at the Hunters' Guild's chest, 1542,3039:
     refused at 1550,3042 (t1277), emptied silently at 1542,3040 (t1286). All four levels of the Ferox Enclave serve (same page).
-  - The floor of a bank building serves ("any game square within the physical structure of a bank building", same page). Ours: that is
-    the eight tiles around a booth, since the page lists no tiles. Of the bank buildings the Wiki outlines on their own pages three reach
-    further than that, and their floors are given apart: Shilo Village's and Neitiznot's, which have no booth, and Keldagrim's back row.
-  - Not built: the page's exceptions (the basement of Varrock's west bank, Ardougne's top floor, the Legends' Guild's middle floor, some
-    deposit boxes and poll booths), and the tiles around the Culinaromancer's Chest, Jatizso's banker and the chest built on Fossil
-    Island, which `league:near-bank` doesn't recognise.
+  - The floor of a bank building serves ("any game square within the physical structure of a bank building", same page). Ours:
+    that is the eight tiles around a booth, since the page lists no tiles. Of the banks the Wiki outlines, on their own pages or
+    in [List of banks](https://oldschool.runescape.wiki/w/List_of_banks), six reach further than that, and their floors are given
+    apart: Shilo Village's, Neitiznot's, the Woodcutting Guild's, Mount Karuulm's and the Wintertodt's, which have no booth, and
+    Keldagrim's back row. So is the bank room of the Legends' Guild, which has no outline. A chest inside some other building, as
+    the Hunters' Guild's, serves on its 5 by 5 tiles alone (4051).
+  - Not built: the additional floors of bank buildings, which the page gives bank tiles too, all but a few; the tiles next to some
+    deposit boxes and poll booths; and the banks that depend on the player, which `league:near-bank` doesn't recognise, such as
+    the Culinaromancer's Chest, Jatizso's banker, the banks of Corsair Cove, Ape Atoll and Burgh de Rott, and the chests a player
+    builds, Fossil Island's among them. The larger cave around the Mage Arena's bank chest refuses outside the 5 by 5 tiles; no
+    source says whether it counts.
   - It doesn't go into the inventory beside Eniola (Ourania Cave), Odovacar (Tarn's Lair) or Emerald Benedict (Rogues' Den)
     (Wiki, [Large meat pouch](https://oldschool.runescape.wiki/w/Large_meat_pouch)): they have no bank tiles (Wiki,
     Bank-use item), so the line is the one for "away from a bank". The bank chest

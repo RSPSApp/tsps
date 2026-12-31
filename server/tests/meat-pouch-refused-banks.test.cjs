@@ -69,7 +69,6 @@ test("a banker serves two tiles around too, a booth the bank's floor, and the Fe
   assert.deepEqual(await emptiedAt(t, [3182, 3440]), { held: 3, refused: 0 }, "Varrock's west bank, away from its booths");
   assert.deepEqual(await emptiedAt(t, [3145, 3630]), { held: 3, refused: 0 }, "the Ferox Enclave, away from its chest");
   assert.deepEqual(await emptiedAt(t, [3143, 3638, 1]), { held: 3, refused: 0 }, "and up its stairs");
-  assert.deepEqual(await emptiedAt(t, [3182, 3440, 1]), { held: 0, refused: 1 }, "but not above another bank");
 });
 
 test("the bank buildings whose booths or bankers don't reach everywhere serve on their whole floor, and not outside", async (t) => {
@@ -80,4 +79,12 @@ test("the bank buildings whose booths or bankers don't reach everywhere serve on
   assert.deepEqual(await emptiedAt(t, [2336, 3803]), { held: 0, refused: 1 }, "outside it");
   assert.deepEqual(await emptiedAt(t, [2837, 10215]), { held: 3, refused: 0 }, "Keldagrim's back row, nine tiles from its booths");
   assert.deepEqual(await emptiedAt(t, [2837, 10217]), { held: 0, refused: 1 }, "outside it");
+});
+
+test("so do the bank rooms with a chest alone: the Legends' Guild's, the Woodcutting Guild's, Mount Karuulm's and the Wintertodt's", async (t) => {
+  assert.deepEqual(await emptiedAt(t, [2732, 3376, 2]), { held: 3, refused: 0 }, "the Legends' Guild's, by the ladder");
+  assert.deepEqual(await emptiedAt(t, [1591, 3480]), { held: 3, refused: 0 }, "the Woodcutting Guild's, five tiles from its chest");
+  assert.deepEqual(await emptiedAt(t, [1591, 3482]), { held: 0, refused: 1 }, "outside it");
+  assert.deepEqual(await emptiedAt(t, [1324, 3822]), { held: 3, refused: 0 }, "Mount Karuulm's");
+  assert.deepEqual(await emptiedAt(t, [1638, 3944]), { held: 3, refused: 0 }, "the Wintertodt's");
 });

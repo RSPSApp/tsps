@@ -20,7 +20,7 @@
  * - Wiki (Large meat pouch): it doesn't empty into the inventory at Emerald Benedict, Eniola or Odovacar, but does at the
  *   bank chest near Benedict. They have no bank tiles (Bank-use item), so the line is the one for "away from a bank".
  * - Bank chests and other bankers serve on the 5 by 5 tiles around them (Bank-use item): in rsprox 4051 the pouch is refused
- *   eight tiles from the guild's bank chest (t1277) and empties next to it (t1286). Three banks have their own
+ *   eight tiles from the guild's bank chest (t1277) and empties next to it (t1286). Seven banks have their own
  *   floor here (BANK_FLOORS), and all four levels of the Ferox Enclave serve.
  * - Destroy: "If you destroy this item, you will lose all contents stored within."
  * The fur pouches weren't captured: their lines follow the meat pouches' with "fur" (ours), and as the
@@ -41,8 +41,9 @@ const DESTROY_WARNING = "If you destroy this item, you will lose all contents st
 const GUILD_TOP_FLOOR = { minX: 1552, maxX: 1564, minY: 3033, maxY: 3053, z: 2 };
 
 /**
- * The floors of the three bank buildings whose booths, bankers or chests don't reach all of it (Wiki: Bank-use item, "any game
- * square within the physical structure of a bank building"; the outlines on the banks' own pages, inside the cache map's walls).
+ * The floors of the banks whose booths, bankers or chests don't reach all of it (Wiki: Bank-use item, "any game square within
+ * the physical structure of a bank building"; the outlines on the banks' own pages and in List of banks, inside the cache map's
+ * walls). A chest in some other building, as the Hunters' Guild's (4051), serves on its 5 by 5 tiles alone.
  */
 const BANK_FLOORS = [
   { minX: 2843, maxX: 2861, minY: 2953, maxY: 2956, z: 0 }, // Shilo Village's two wings,
@@ -50,6 +51,10 @@ const BANK_FLOORS = [
   { minX: 2850, maxX: 2854, minY: 2951, maxY: 2957, z: 0 }, // and the hall between them
   { minX: 2334, maxX: 2339, minY: 3805, maxY: 3808, z: 0 }, // Neitiznot's
   { minX: 2834, maxX: 2841, minY: 10207, maxY: 10215, z: 0 }, // Keldagrim's, in front of its booths
+  { minX: 1589, maxX: 1593, minY: 3475, maxY: 3480, z: 0 }, // the Woodcutting Guild's
+  { minX: 1321, maxX: 1327, minY: 3822, maxY: 3826, z: 0 }, // Mount Karuulm's
+  { minX: 1638, maxX: 1641, minY: 3942, maxY: 3946, z: 0 }, // the Wintertodt's
+  { minX: 2731, maxX: 2733, minY: 3374, maxY: 3382, z: 2 }, // the Legends' Guild's (its room; the page gives no outline)
 ];
 
 /** Bankers a meat pouch isn't emptied beside (Wiki: Large meat pouch). */

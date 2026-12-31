@@ -15,6 +15,8 @@
  *   a minute plus 1% per warm item.
  * - At 0% the cold kills you outright. A ring of life (or Defence cape) activates when warmth
  *   drops below 10% ("Wintertodt": "A ring of life will activate if warmth drops below 10%").
+ *   A phoenix necklace goes first, at 20% or less, and puts warmth back ("Warmth"); how much is
+ *   not said, so it is the necklace's own 30%.
  * Captures: the hitsplat is 75 (76 to others) with health bar 79; regeneration came every 100
  * ticks; at 0 "<col=ef1020>The cold of the Wintertodt has overcome you!" and a hit for all
  * your hitpoints.
@@ -168,9 +170,17 @@ function hurt(player, kind, message, { spam = false } = {}) {
   else if (message) player.sendMessage(message);
   const warmth = setWarmth(player, warmthOf(player) - warmthLoss);
   player.showHitsplat?.(damage, Shared.COLD_SPLAT, { current: warmth, max: Shared.MAX_WARMTH, bar: Shared.WARMTH_BAR });
-  if (warmth > 0 && warmth < RING_OF_LIFE_WARMTH) saveFromCold(player);
   if (warmth <= 0) overcome(player);
+  else if (!warmedByNecklace(player, warmth) && warmth < RING_OF_LIFE_WARMTH) saveFromCold(player);
   return damage;
+}
+
+/** The PhoenixNecklace plugin answers: a worn necklace breaks at 20% or less and says how much warmth it gives. */
+function warmedByNecklace(player, warmth) {
+  const request = { player, remaining: warmth, max: Shared.MAX_WARMTH, restored: 0 };
+  Shared.api().emitCustomEvent("phoenix-necklace:activate", request);
+  if (request.restored > 0) restore(player, request.restored);
+  return request.restored > 0;
 }
 
 /** The RingOfLife plugin answers: it teleports the player out when a ring or cape saves them. */

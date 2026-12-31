@@ -261,7 +261,14 @@ their respawn point (leaving the prison, so the round's points are lost), and as
 activate it, and a hit that takes warmth to 0 is the death below. The Wiki does not say whether warmth is
 restored on activation; the meter resets on leaving the prison. No capture shows it at the Wintertodt, so the message
 and teleport are the ring's ordinary ones, both recorded (a locator orb's damage,
-`rsprox_transcripts/224/01503.txt:11757`, a normal world). A worn Defence cape takes the same path as in combat; the Wiki's Wintertodt page does not mention it. The phoenix necklace's warmth restore is not implemented here.
+`rsprox_transcripts/224/01503.txt:11757`, a normal world). A worn Defence cape takes the same path as in combat; the Wiki's Wintertodt page does not mention it.
+
+**At 20% or less:** a worn phoenix necklace is used up and gives warmth back, before a ring of life is asked (Wiki,
+[Warmth](https://oldschool.runescape.wiki/w/Warmth): "a Phoenix Necklace will also activate at 20% or less and restore the
+warmth meter"; [Phoenix necklace](https://oldschool.runescape.wiki/w/Phoenix_necklace): it activates before the ring).
+`Warmth.hurt` asks the PhoenixNecklace plugin through `phoenix-necklace:activate`. Ours: 30% of the meter, the share of
+Hitpoints the necklace heals, because no source says how much, and the necklace's ordinary message. No capture of it at
+the Wintertodt was found on rsprox.net or rsprox.com. A hit that takes warmth to 0 is still the death below.
 
 **At 0:** "<col=ef1020>The cold of the Wintertodt has overcome you!" and a hit for all your hitpoints (capture). It is an ordinary, unsafe death.
 

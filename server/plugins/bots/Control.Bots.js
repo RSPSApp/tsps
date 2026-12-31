@@ -148,6 +148,7 @@ function setup({ username, setup: given, restart = true }) {
   const applied = plans.map(describeSetup).join("; ");
   const at = player.getLocation();
   if (!entry) return { username: player.getUsername(), at: { x: at.getX(), y: at.getY(), z: at.getZ() }, applied };
+  if (!entry.ready) return { ...describe(entry), applied, pending: true };
   if (restart) emit("sdk:stop", { username: player.getUsername(), kind: "restart", message: "New account setup" });
   return { ...describe(entry), applied };
 }

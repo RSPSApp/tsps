@@ -412,7 +412,15 @@ function turnHere(entry, nowMs) {
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
     const ours = !loaded || ownsAccount(player) || !!player.getAttribute(POOL_ATTRIBUTE);
     if (loaded && ours && !player.getAttribute(Kit.KIT_ATTRIBUTE)) Kit.open(player, host.api.core);
-    for (const plan of entry.setup ?? []) Kit.giving(player, host.api.core, plan, () => applySetup(player, plan, host.api.core));
+    for (const plan of entry.setup ?? []) {
+      try {
+        Kit.giving(player, host.api.core, plan, () => applySetup(player, plan, host.api.core));
+      } catch (error) {
+        // Its login goes on: one that stopped here would also take the turns of the bots after it.
+        entry.lastError = error.message;
+        host.api.log?.("bot_scripts_setup_failed", { username: entry.username, script: entry.script.id, error: error.message });
+      }
+    }
     if (!loaded) Kit.open(player, host.api.core);
     // The end of a login, as a player's client gets it (NetworkBuilder.sendPlayerBootstrap): the quests and others send what this account
     // is to be shown (who stands where, what is open). After the setup, which decides it. A bot can share its name with a player who is

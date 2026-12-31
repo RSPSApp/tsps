@@ -74,6 +74,22 @@ test("a setup given to a bot in line to log in comes after its row's own", (t) =
   assert.equal(last.player.getSkillManager().getMaxLevel(core.Skill.MINING), 40);
 });
 
+test("a setup that fails when a bot logs in stops neither its login nor the turns of the bots after it", (t) => {
+  const finished = [], emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = function (name, event) {
+    if (name === "player:bootstrap-complete") finished.push(event.username);
+    return emit.call(this, name, event);
+  };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  const entries = deploy(t, 3, "Failing");
+  const full = { inventory: Array.from({ length: 28 }, () => "Bronze axe") };
+  Control.actions.setup({ username: entries[0].username, setup: full });
+  assert.equal(Control.actions.setup({ username: entries[0].username, setup: { ensure: ["Bronze pickaxe"] } }).pending, true);
+  for (let i = 0; i < 2; i++) World.process();
+  assert.match(entries[0].lastError, /room/);
+  assert.deepEqual(finished, entries.map(({ username }) => username));
+});
+
 test("a bot its plan logs out while it waits never enters the world", (t) => {
   const entries = deploy(t, A_TICK + 2, "Leaver"), last = entries.at(-1);
   Host.remove(last.username);

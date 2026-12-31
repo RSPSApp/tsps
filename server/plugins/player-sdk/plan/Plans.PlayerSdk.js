@@ -1269,9 +1269,9 @@ function keepRow(S, deps, record, index, regions, nowMs) {
   const inLine = new Map(World.getAddPlayerQueue().map((player) => [player.getUsername?.().toLowerCase(), player.getLocation?.()]));
   const perSquare = new Map();
   mine = mine.filter((name) => {
-    const handle = S.playerNamed(name);
-    const waiting = handle ? null : inLine.get(name.toLowerCase());
-    const at = handle ? S.location(handle) : waiting ? { x: waiting.getX(), y: waiting.getY(), z: waiting.getZ() } : null;
+    const waiting = inLine.get(name.toLowerCase());
+    const handle = waiting ? null : S.playerNamed(name);
+    const at = waiting ? { x: waiting.getX(), y: waiting.getY(), z: waiting.getZ() } : handle ? S.location(handle) : null;
     const key = at ? regionKey(at) : null;
     if (key && regions.near.has(key)) record.nearAt.set(name, nowMs);
     if (nowMs - (record.nearAt.get(name) ?? nowMs) > EMPTY_REGION_MS) {

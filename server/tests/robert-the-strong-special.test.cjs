@@ -168,6 +168,23 @@ test("a player who comes back out after the arrow is not pulled", async (t) => {
   assert.deepEqual(g.at(), [1822, 5220]);
 });
 
+test("his ordinary arrows hit partly through Protect from Missiles (Wiki, Dragon Slayer II)", async (t) => {
+  const g = await fight(t);
+  pray(g);
+  let damage = 0, last = g.player.getHitpoints();
+  // Before his first shout only ordinary arrows can land; the special has not fired yet.
+  for (let i = 0; i < 40 && !g.said.some(({ text }) => text === SHOUT); i++) {
+    g.tick();
+    const hp = g.player.getHitpoints();
+    if (hp < last) damage += last - hp;
+    last = hp;
+    if (damage > 0) break; // one landed arrow is the fact under test; no need to risk a death
+  }
+  assert.equal(g.arrows().length, 0, "no special arrow before the shout");
+  assert.ok(damage > 0, `an ordinary arrow landed through Protect from Missiles (${damage} damage)`);
+  assert.equal(praying(g), true, "the prayer itself stays up: only the special turns it off");
+});
+
 test("leaving through the barrier or killing him while he charges ends it", async (t) => {
   const g = await fight(t);
   g.until(g.shouted);

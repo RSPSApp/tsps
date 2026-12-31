@@ -32,4 +32,10 @@ Barrier ends the special and starts the count again.
 - The lightning bolt that strikes his bow: no graphic in the cache could be matched to it. `ds2_robert_spec_1` to `_3`
   (7874-7876) are animations for other models than his, and no graphic, NPC or scenery uses them.
 - The special's sounds.
-- His ordinary arrows hitting partly through Protect from Missiles (Wiki; it does not say how much).
+
+His ordinary arrows hit partly through Protect from Missiles (Wiki, Dragon Slayer II: "he is able to hit
+partially through Protection from Missiles prayer"): an accurate ordinary arrow is not negated by the prayer,
+though his accuracy and the player's defence still roll first. The Wiki gives no amount; **ours** is that the
+prayer is ignored for his ranged hits, the reading the hit-roll hook gives the other bosses whose attacks land
+through their protection prayer. It is his ordinary arrows only: the special above already bypasses prayer,
+and melee (he has none in the dream) is untouched.

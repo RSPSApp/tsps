@@ -4,6 +4,9 @@
  * No recording of the fight exists, so this follows the OSRS Wiki (Dragon Slayer II): about every 25 seconds he shouts
  * and his bow is charged, then he fires a purple arrow for 50+ that turns the prayers off, unless the player is behind
  * one of the four pillars. A player who stays there is brought back to him. The values marked "ours" have no source.
+ *
+ * His ordinary arrows also hit partly through Protect from Missiles (Wiki, Dragon Slayer II), handled by
+ * `ordinaryArrowsThroughPrayer` below.
  */
 const TIMING = Object.freeze({
   every: 42, // "approximately every twenty-five seconds", shout to shout
@@ -20,7 +23,22 @@ const SPOT = Object.freeze({ launch: 1475, travel: 1476 }); // ds2_robert_spec_l
 const FLIGHT = Object.freeze({ start: 41, endBase: 46, perTile: 5, startHeight: 40.75, endHeight: 36.5, angle: 15, progress: 11 });
 
 module.exports = function createRobertSpecial(api, { arena }) {
-  const { Animation, CombatFactory, CombatMethod, CombatType, Graphic, GraphicHeight, Location, PendingHit, PrayerHandler, Projectile, RegionManager } = api.core;
+  const { Animation, CombatFactory, CombatMethod, CombatType, Graphic, GraphicHeight, Location, NpcIdentifiers, PendingHit, PrayerHandler, Projectile, RegionManager } = api.core;
+
+  const ROBERT_ID = NpcIdentifiers.ROBERT_THE_STRONG_2;
+
+  /**
+   * His ordinary arrows hit partly through Protect from Missiles (Wiki, Dragon Slayer II): the prayer
+   * does not negate an accurate arrow, though his accuracy and the player's defence still roll first.
+   * Ours: the Wiki gives no amount, and this is the reading the hit-roll hook gives other bosses whose
+   * attacks land through their protection prayer (Grotesque Guardians' Dusk, Scurrius' rats).
+   */
+  function ordinaryArrowsThroughPrayer(roll) {
+    if (roll.attacker?.getId?.() !== ROBERT_ID || roll.combatType !== CombatType.RANGED) return;
+    if (!roll.target?.isPlayer?.()) return;
+    roll.bypassProtectionPrayer = true;
+  }
+  api.onCombatHitRoll?.(ordinaryArrowsThroughPrayer);
 
   /** Gives the arrow its style, and turns the prayers off as it lands. */
   const strongArrow = new (class StrongArrow extends CombatMethod {
@@ -135,5 +153,5 @@ module.exports = function createRobertSpecial(api, { arena }) {
     }
   }
 
-  return { process, TIMING, DAMAGE, SEQ, SPOT, SHOUT, PULL };
+  return { process, TIMING, DAMAGE, SEQ, SPOT, SHOUT, PULL, ordinaryArrowsThroughPrayer, ROBERT_ID };
 };

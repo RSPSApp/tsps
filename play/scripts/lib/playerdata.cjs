@@ -17,9 +17,12 @@ function takeOut(root, { git, target }) {
   const from = git.text("rev-parse", "HEAD");
   const changed = new Set(git.names("diff", "--name-only", "-z", "HEAD", "--", SAVES, ...GAME_DATA));
   // Not the shipped save files the player never changed: the new version's are right. Not the ones git
-  // ignores, characters included: a checkout never touches them, so there is nothing to put back.
+  // ignores, characters included: a checkout leaves them, so there is nothing to put back. Unless the new
+  // version ships a file of that name: then the checkout does replace it.
   const unknown = git.names("ls-files", "--others", "--exclude-standard", "-z", "--", SAVES);
-  const files = [...changed, ...unknown].filter(file => fs.existsSync(path.join(root, file)));
+  const shipped = new Set(git.names("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", SAVES));
+  const arriving = git.names("ls-tree", "-r", "-z", "--name-only", target, "--", SAVES).filter(file => !shipped.has(file));
+  const files = [...new Set([...changed, ...unknown, ...arriving])].filter(file => fs.existsSync(path.join(root, file)));
   for (const file of files) copySafely(path.join(root, file), path.join(folder, "files", file));
   const carried = { from, target, files };
   writeJson(path.join(folder, "carried.json"), carried);

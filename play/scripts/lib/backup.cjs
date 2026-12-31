@@ -42,16 +42,21 @@ function backup(root, { reason, now = new Date(), keep = KEEP }) {
   const folder = path.join(backups, now.toISOString().replace(/[:.]/g, "-"));
   const partial = `${folder}.partial`;
   fs.rmSync(partial, { recursive: true, force: true });
-  fs.mkdirSync(path.join(partial, SAVES), { recursive: true });
-  if (fs.existsSync(database)) copyDatabase(database, path.join(partial, SAVES, "players.sqlite"));
-  for (const name of fs.readdirSync(saves)) {
-    if (name === "players.sqlite" || /\.(pid|tmp)$|-(wal|shm)$/.test(name)) continue;
-    copySafely(path.join(saves, name), path.join(partial, SAVES, name));
+  try {
+    fs.mkdirSync(path.join(partial, SAVES), { recursive: true });
+    if (fs.existsSync(database)) copyDatabase(database, path.join(partial, SAVES, "players.sqlite"));
+    for (const name of fs.readdirSync(saves)) {
+      if (name === "players.sqlite" || /\.(pid|tmp)$|-(wal|shm)$/.test(name)) continue;
+      copySafely(path.join(saves, name), path.join(partial, SAVES, name));
+    }
+    for (const name of ALSO) if (fs.existsSync(path.join(root, name))) copySafely(path.join(root, name), path.join(partial, name));
+    copyGameData(root, partial);
+    writeJson(path.join(partial, "backup.json"), { created: now.toISOString(), reason, revision: readInstall(root).revision ?? null });
+    fs.renameSync(partial, folder);
+  } catch (error) {
+    try { fs.rmSync(partial, { recursive: true, force: true }); } catch {}
+    throw error;
   }
-  for (const name of ALSO) if (fs.existsSync(path.join(root, name))) copySafely(path.join(root, name), path.join(partial, name));
-  copyGameData(root, partial);
-  writeJson(path.join(partial, "backup.json"), { created: now.toISOString(), reason, revision: readInstall(root).revision ?? null });
-  fs.renameSync(partial, folder);
   prune(backups, keep);
   return folder;
 }

@@ -35,14 +35,20 @@ function Get-PrivateNode([bool]$MayDownload) {
     # Not Invoke-WebRequest: its -OutFile reads [ ] in a folder name as a wildcard.
     (New-Object Net.WebClient).DownloadFile($entry.url, $partial)
   } catch { throw "Node could not be downloaded. Check your internet connection, then run Setup again. ($($_.Exception.Message))" }
-  if ((Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash -ne $entry.sha256) {
+  # Not Get-FileHash: started from PowerShell 7, this older PowerShell looks for it in the newer one's modules.
+  $stream = [IO.File]::OpenRead($partial)
+  try { $sum = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($stream)).Replace('-', '') } finally { $stream.Dispose() }
+  if ($sum -ne $entry.sha256) {
     Remove-Item -LiteralPath $partial -Force
     throw 'The Node download did not match what was expected, so it was deleted. If you are on public Wi-Fi, sign in to it in your browser, then run Setup again.'
   }
   if (Test-Path -LiteralPath $unpacked) { Remove-Item -LiteralPath $unpacked -Recurse -Force }
   [void](New-Item -ItemType Directory -Path $unpacked)
-  & $tar -xf $partial -C $unpacked
+  # From inside the folder: tar can't read a full path with letters from another alphabet.
+  Push-Location -LiteralPath $tools
+  try { & $tar -xf node.partial -C node.unpacking } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { throw 'Node could not be unpacked. Check that the disk is not full, then run Setup again.' }
+  if (Test-Path -LiteralPath $home_) { Remove-Item -LiteralPath $home_ -Recurse -Force } # Its program is gone.
   Move-Item -LiteralPath (Join-Path $unpacked $entry.folder) -Destination $home_
   Remove-Item -LiteralPath $partial, $unpacked -Recurse -Force
   return $exe

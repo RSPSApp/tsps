@@ -3,9 +3,10 @@ const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 const { tempDir, serve, put, read } = require("./helpers.cjs");
-const { play, stop, status } = require("../scripts/lib/control.cjs");
+const { play, stop, status, openWorldSettings } = require("../scripts/lib/control.cjs");
 const { layout } = require("../scripts/lib/layout.cjs");
 
 const repo = path.join(__dirname, "../..");
@@ -130,4 +131,32 @@ test("the control port refuses callers without the token", async t => {
   const { port } = JSON.parse(fs.readFileSync(layout(w.root).stateFile, "utf8"));
   assert.equal((await fetch(`http://127.0.0.1:${port}/stop`, { method: "POST" })).status, 403);
   assert.equal((await status(w.root)).running, true);
+});
+
+test("Stop says so when no backup could be made", async t => {
+  const w = await world(t, { "server/data/saves/players.sqlite": "not a database" });
+  fs.cpSync(path.join(repo, "play"), path.join(w.root, "play"), { recursive: true });
+  await w.play();
+  const { stdout, status: code } = spawnSync(process.execPath, [path.join(w.root, "play/scripts/cli.cjs"), "stop"], { encoding: "utf8", input: "", timeout: 60000 });
+  assert.equal(code, 0);
+  assert.match(stdout, /is saved/);
+  assert.match(stdout, /no backup could be made/);
+});
+
+test("World settings opens only the game's own page, and never hands the token to another program", async t => {
+  const admin = await freePort();
+  const w = await world(t, { "server/data/definitions/world-admin.token": "secret\n" });
+  fs.appendFileSync(path.join(w.root, ".env"), `WORLD_ADMIN_PORT=${admin}\n`);
+  const opened = [];
+  const open = () => openWorldSettings(w.root, { open: url => opened.push(url), tries: 2 });
+  await assert.rejects(open(), /isn't available/);
+  const other = await listen(admin);
+  await assert.rejects(open(), /isn't available/);
+  await new Promise(resolve => other.close(resolve));
+  assert.deepEqual(opened, []);
+  const page = http.createServer((_, res) => { res.statusCode = 401; res.end(); });
+  await new Promise(resolve => page.listen(admin, "127.0.0.1", resolve));
+  t.after(() => page.close());
+  await open();
+  assert.deepEqual(opened, [`http://127.0.0.1:${admin}/?token=secret`]);
 });

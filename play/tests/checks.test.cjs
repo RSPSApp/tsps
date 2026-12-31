@@ -30,3 +30,13 @@ for (const [name, root] of [["OneDrive", "C:\\Users\\x\\OneDrive\\Documents\\Git
     const { errors, warnings } = checkPc({ ...good, root });
     assert.deepEqual([errors.length, warnings.length], [0, 1]);
   });
+
+test("a world that is already installed can be repaired with much less free space", () => {
+  assert.deepEqual(checkPc({ ...good, installed: true, freeBytes: 2 * 2 ** 30 }).errors, []);
+  assert.match(checkPc({ ...good, installed: true, freeBytes: 2 ** 29 }).errors.join(), /1 GB/);
+});
+
+test("a folder named in another alphabet is a warning on Windows", () => {
+  assert.equal(checkPc({ ...good, root: "C:\\игры\\tsps" }).warnings.length, 1);
+  assert.deepEqual(checkPc({ ...good, root: "C:\\Jeux d'été\\tsps" }).warnings, []);
+});

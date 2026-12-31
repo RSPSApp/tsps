@@ -45,13 +45,12 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given, 
   const source = { newestDeployed, relation, zipToClone, moveTo, ...given };
   const run = { ...defaultParts, ...parts };
   build.refuseIfRunning(root, "Setup");
-  const { errors, warnings } = checkPc(pc);
+  await finishInterrupted(root);
+  const installed = readInstall(root);
+  const { errors, warnings } = checkPc({ ...pc, installed: Boolean(installed.revision) });
   if (errors.length) throw new PlayerError(errors.join("\n"), { step: "Checking your computer" });
   for (const warning of warnings) if (!await ask(`${warning}\nContinue here anyway?`, true)) throw new PlayerError("Setup stopped. Nothing was changed.");
 
-  await finishInterrupted(root);
-
-  const installed = readInstall(root);
   const wanted = [];
   for (const [key, extra] of Object.entries(EXTRAS)) if (!installed[key] && (key !== "runelite" || offerRunelite) && await ask(extra.question, extra.preset)) wanted.push(key);
 

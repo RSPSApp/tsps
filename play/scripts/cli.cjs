@@ -22,10 +22,11 @@ async function restoreWaiting() {
 async function stopGame() {
   if (!(await control.status(root)).running && waitingCharacters(root).length) return restoreWaiting();
   console.log("Saving every character and stopping the game...");
-  const { saved, waiting, backup: folder } = await control.stop(root);
+  const { saved, waiting, backup: folder, backupError } = await control.stop(root);
   if (saved) console.log("Everything is saved. The game is stopped.");
   else if (!waiting.length) console.log("The game stopped with an error, so the last few minutes may not be saved. The log is .tsps/logs/game.log.");
   if (folder) console.log(`Backup: ${folder}`);
+  if (backupError) console.log(`But no backup could be made (${backupError}). Check that the disk is not full, then use Backup.`);
   await restoreWaiting();
 }
 

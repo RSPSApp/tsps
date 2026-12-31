@@ -89,3 +89,18 @@ test("commands get the private tools without changing this process", t => {
   for (const key of ["npm_config_cache", "YARN_GLOBAL_FOLDER", "YARN_CACHE_FOLDER", "GRADLE_USER_HOME"]) assert.ok(env[key].startsWith(path.join(tools, "cache")), key);
   assert.equal(JSON.stringify(process.env), before);
 });
+
+test("a tool whose program is gone is fetched again", async t => {
+  const root = tempDir(t);
+  const { manifest } = await serve(t);
+  const exe = await ensureTool(root, "demo", { manifest });
+  fs.writeFileSync(path.join(path.dirname(exe), "left.txt"), "left");
+  fs.rmSync(exe);
+  assert.equal(fs.readFileSync(await ensureTool(root, "demo", { manifest }), "utf8"), "program");
+  assert.deepEqual(fs.readdirSync(path.dirname(exe)), ["demo.exe"]);
+});
+
+test("a tool is unpacked in a folder named in another alphabet", async t => {
+  const { manifest } = await serve(t);
+  assert.equal(fs.readFileSync(await ensureTool(tempDir(t, "игры 日本"), "demo", { manifest }), "utf8"), "program");
+});

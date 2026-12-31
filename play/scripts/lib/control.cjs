@@ -121,7 +121,7 @@ async function updateAvailable(root) {
 
 /** The characters are saved by now, so a backup that fails must not look like a failed stop. */
 function tryBackup(root) {
-  try { return backup(root, { reason: "stop" }); } catch { return null; }
+  try { return { backup: backup(root, { reason: "stop" }) }; } catch (error) { return { backup: null, backupError: error.message }; }
 }
 
 /** Saves and stops. `saved` is only true when the server said so and no character was left out. */
@@ -134,20 +134,26 @@ async function stop(root, { saveMs = 45000 } = {}) {
     { fix: "Try Stop again in a minute. Don't switch the computer off yet if you can avoid it.", logFile: path.join(layout(root).logs, "game.log") });
   for (let i = 0; i < 50 && fs.existsSync(layout(root).stateFile); i++) await pause(100);
   const waiting = waitingCharacters(root);
-  return { saved: answer.exitCode === 0 && waiting.length === 0, waiting, backup: tryBackup(root) };
+  return { saved: answer.exitCode === 0 && waiting.length === 0, waiting, ...tryBackup(root) };
 }
 
 const startGateway = (root, command) => order(root, "POST", "/gateway", { body: JSON.stringify(command), timeoutMs: 90000 });
 
-async function openWorldSettings(root, { open = openUrl } = {}) {
+/** Whether the settings page is there. It refuses a visitor without the token, which another program on its port wouldn't. */
+const settingsAnswer = async port => { try { return (await fetch(`http://127.0.0.1:${port}/`, { redirect: "manual", signal: AbortSignal.timeout(1500) })).status === 401; } catch { return false; } };
+
+async function openWorldSettings(root, { open = openUrl, tries = 20 } = {}) {
   await play(root, { browser: false });
   const file = path.join(root, "server/data/definitions/world-admin.token");
-  let token = envFor(root, "server").WORLD_ADMIN_TOKEN;
-  for (let i = 0; !token && i < 30; i++) {
-    try { token = fs.readFileSync(file, "utf8").trim(); } catch { await pause(1000); }
+  const { adminPort } = readSettings(root);
+  let token;
+  for (let i = 0; !token && i < tries; i++) {
+    if (i) await pause(1000);
+    if (!await settingsAnswer(adminPort)) continue;
+    try { token = envFor(root, "server").WORLD_ADMIN_TOKEN || fs.readFileSync(file, "utf8").trim(); } catch {}
   }
-  if (!token) throw new PlayerError("The settings page isn't available.", { fix: "The WorldAdmin plugin may be switched off in world.local.json.", logFile: path.join(layout(root).logs, "game.log") });
-  await open(`http://127.0.0.1:${readSettings(root).adminPort}/?token=${encodeURIComponent(token)}`);
+  if (!token) throw new PlayerError("The settings page isn't available.", { fix: `The WorldAdmin plugin may be switched off in world.local.json, or another program may be using port ${adminPort}.`, logFile: path.join(layout(root).logs, "game.log") });
+  await open(`http://127.0.0.1:${adminPort}/?token=${encodeURIComponent(token)}`);
 }
 
 module.exports = { play, updateAvailable, stop, status, startGateway, openWorldSettings, refuseTakenPort };

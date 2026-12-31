@@ -66,10 +66,14 @@ const addedFiles = (from, to, { git }) => git.names("diff", "--name-only", "--no
 const fold = file => process.platform === "linux" ? file : file.toLowerCase();
 const folded = files => new Set(files.map(fold));
 
-/** Files of the player's that the new version would overwrite: it has a file at that place and the old one doesn't. */
+/** Files of the player's that the new version would overwrite: it has a file or folder at that place and the old one doesn't. */
 function inTheWay(root, sha, { git }) {
   const ours = folded(git.names("ls-tree", "-r", "-z", "--name-only", "HEAD"));
-  return addedFiles("HEAD", sha, { git }).filter(file => !ours.has(fold(file)) && fs.existsSync(path.join(root, file)));
+  const added = addedFiles("HEAD", sha, { git });
+  const folders = new Set();
+  for (const file of added) for (let up = path.posix.dirname(file); up !== "." && !folders.has(up); up = path.posix.dirname(up)) folders.add(up);
+  const isFile = place => { const found = fs.lstatSync(path.join(root, place), { throwIfNoEntry: false }); return found !== undefined && !found.isDirectory(); };
+  return [...added.filter(file => fs.existsSync(path.join(root, file))), ...[...folders].filter(isFile)].filter(file => !ours.has(fold(file)));
 }
 
 // Folders the game writes for the player. Converting a ZIP leaves what is in them alone.

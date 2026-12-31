@@ -74,9 +74,12 @@ async function ensureTool(root, name, { fetch, manifest = readManifest() } = {})
   try {
     fs.mkdirSync(unpacking);
     const tar = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
-    const { code } = await exec(tar, ["-xf", partial, "-C", unpacking], { log: path.join(logs, "tools.log") });
+    // From inside the folder: Windows' tar can't read a full path with letters from another alphabet.
+    const { code } = await exec(tar, ["-xf", path.basename(partial), "-C", path.basename(unpacking)], { cwd: tools, log: path.join(logs, "tools.log") });
     if (code !== 0) throw new PlayerError("A download could not be unpacked.", { fix: "Check that the disk is not full, then try again.", logFile: path.join(logs, "tools.log") });
-    await moveInto(path.join(unpacking, entry.folder), toolPath(root, name, entry));
+    // A folder that is there already has lost its program, to an antivirus for example.
+    const replace = (from, to) => { fs.rmSync(to, { recursive: true, force: true }); fs.renameSync(from, to); };
+    await moveInto(path.join(unpacking, entry.folder), toolPath(root, name, entry), { rename: replace });
   } finally {
     fs.rmSync(partial, { force: true });
     fs.rmSync(unpacking, { recursive: true, force: true });

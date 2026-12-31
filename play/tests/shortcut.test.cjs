@@ -30,3 +30,14 @@ test("the Mac shortcut runs Play from a folder with a quote in its name", { skip
   fs.writeFileSync(file, macShortcut(root));
   assert.equal(spawnSync("sh", [file], { encoding: "utf8" }).stdout, "played\n");
 });
+
+test("the Windows shortcut starts Play; one Windows can't make is an error, not a dead icon", { skip: process.platform !== "win32" && "needs Windows" }, async t => {
+  const desktop = tempDir(t);
+  const root = tempDir(t);
+  put(root, { "play/windows/Play.cmd": "" });
+  await shortcut(root, { desktop });
+  assert.deepEqual(fs.readdirSync(desktop), ["Play TSPS.lnk"]);
+  const other = tempDir(t);
+  await assert.rejects(shortcut(path.join(tempDir(t), "игры 日本"), { desktop: other }));
+  assert.deepEqual(fs.readdirSync(other), []);
+});

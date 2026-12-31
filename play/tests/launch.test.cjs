@@ -23,11 +23,11 @@ function install(t, withNode) {
   return root;
 }
 /** As a double-click does it: Windows runs cmd /c ""<file>" ". */
-function click(root, name, args = "") {
+function click(root, name, args = "", env = process.env) {
   const file = path.join(root, "play", folder, `${name}${extension}`);
   return windows
-    ? spawnSync(process.env.ComSpec, ["/d", "/s", "/c", `""${file}" ${args}"`], { encoding: "utf8", windowsVerbatimArguments: true, input: "", timeout: 60000 })
-    : spawnSync(file, args ? [args] : [], { encoding: "utf8", input: "", timeout: 60000 });
+    ? spawnSync(process.env.ComSpec, ["/d", "/s", "/c", `""${file}" ${args}"`], { encoding: "utf8", windowsVerbatimArguments: true, input: "", env, timeout: 60000 })
+    : spawnSync(file, args ? [args] : [], { encoding: "utf8", input: "", env, timeout: 60000 });
 }
 
 test("a file works from a folder with spaces, & and brackets", t => {
@@ -36,8 +36,8 @@ test("a file works from a folder with spaces, & and brackets", t => {
   assert.match(result.stdout, /Stop/);
 });
 
-test("Setup fetches Node into such a folder, and refuses one that isn't what was expected", t => {
-  const root = install(t, false);
+/** A small archive with Node in it, and a tools.json that names it. */
+function offerNode(t, root) {
   const source = tempDir(t);
   putNode(path.join(source, "node-x"));
   const archive = path.join(path.dirname(source), windows ? "node.zip" : "node.tar.gz");
@@ -46,14 +46,52 @@ test("Setup fetches Node into such a folder, and refuses one that isn't what was
   const file = path.join(root, "play/scripts/tools.json");
   const entry = sha256 => `    "${process.platform}-${process.arch}": ${JSON.stringify({ url: String(pathToFileURL(archive)), sha256, folder: "node-x", exe }).replaceAll('":"', '": "')}`;
   const pin = sha256 => fs.writeFileSync(file, `{\n  "node": {\n    "version": "0",\n${entry(sha256)}\n  }\n}\n`);
+  return { pin, sha256: crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex") };
+}
+
+test("Setup fetches Node into such a folder, and refuses one that isn't what was expected", t => {
+  const root = install(t, false);
+  const { pin, sha256 } = offerNode(t, root);
   pin("0".repeat(64));
   const refused = click(root, "Setup", "--help");
   assert.notEqual(refused.status, 0);
   assert.match(refused.stdout, /did not match/);
-  pin(crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex"));
+  pin(sha256);
   const result = click(root, "Setup", "--help");
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /Setup:/);
+});
+
+test("Setup gets Node again when an antivirus took it out of its folder", t => {
+  const root = install(t, false);
+  const { pin, sha256 } = offerNode(t, root);
+  pin(sha256);
+  fs.mkdirSync(path.join(root, ".tsps/tools", `node-0-${process.platform}-${process.arch}`, "left"), { recursive: true });
+  const result = click(root, "Setup", "--help");
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(click(root, "Stop", "--help").stdout, /Stop:/);
+});
+
+test("Setup works in a folder named in another alphabet", t => {
+  const root = path.join(tempDir(t, "игры 日本"), "tsps");
+  fs.cpSync(play, path.join(root, "play"), { recursive: true });
+  const { pin, sha256 } = offerNode(t, root);
+  pin(sha256);
+  const result = click(root, "Setup", "--help");
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test("Setup works when started from PowerShell 7, whose modules Windows PowerShell can't load", { skip: !windows && "needs Windows" }, t => {
+  const root = install(t, false);
+  const { pin, sha256 } = offerNode(t, root);
+  pin(sha256);
+  const modules = tempDir(t, "modules"); // No brackets: PowerShell would read them as a wildcard here.
+  fs.mkdirSync(path.join(modules, "Microsoft.PowerShell.Utility"), { recursive: true });
+  fs.writeFileSync(path.join(modules, "Microsoft.PowerShell.Utility", "Microsoft.PowerShell.Utility.psd1"),
+    "@{ ModuleVersion='7.0.0.0'; GUID='1DA87E53-152B-403E-98DC-74D7B4D63D59'; PowerShellVersion='3.0'; CompatiblePSEditions=@('Core'); NestedModules=@('Microsoft.PowerShell.Commands.Utility.dll'); FunctionsToExport=@(); CmdletsToExport=@('Get-FileHash','ConvertFrom-Json','Write-Host','New-Object') }");
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== "PSMODULEPATH"));
+  const result = click(root, "Setup", "--help", { ...env, PSModulePath: `${modules};${process.env.PSModulePath ?? ""}` });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
 test("a folder brought from another system doesn't count as set up", t => {

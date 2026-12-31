@@ -60,7 +60,7 @@ yes/no questions, and is standing in the game. The next day they double-click Pl
 - The gateway needs revision-243 clients through RSProx. RSProx is third-party, with its own installer
   and no published checksums.
 - On Windows a Node process can't be sent SIGTERM and shut down cleanly; it is just killed. A safe stop
-  needs a message to the server process, as `Play/runtime/game-process.cjs` does today.
+  needs a message to the server process.
 
 ## Approaches
 
@@ -151,8 +151,8 @@ The scripts put these tools on PATH only for the processes they start, and pass 
 
 ### Running
 
-One Node supervisor, based on `Play/runtime/control.cjs`, starts and watches the game, the website
-and, for Play-RuneLite, the gateway. It keeps these behaviours from the Play folder:
+One Node supervisor starts and watches the game, the website
+and, for Play-RuneLite, the gateway. Its behaviour:
 
 - Refuses to start on an occupied port, and names the port.
 - Starts in the background; Play waits until both the website and game answer, then opens the browser.
@@ -168,9 +168,9 @@ and, for Play-RuneLite, the gateway. It keeps these behaviours from the Play fol
 - Sets `TSPS_SUPERVISED=1` and restarts on exit code 75, so "Save and restart" on the World Settings
   page works. Five restarts in ten minutes stops the loop.
 
-It drops the Play folder's `local-only.cjs` network block, which would break publishing a world and
-installing plugins from the hub. It also drops `quest-helper.cjs`, because the server now starts a
-built bridge itself.
+It has no extra network block, which would break publishing a world and
+installing plugins from the hub. The server starts a
+built Quest Helper bridge itself.
 
 ### Quest Helper
 

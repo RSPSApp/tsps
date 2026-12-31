@@ -1,5 +1,7 @@
 # Windows Player Setup Implementation Plan
 
+> **History, not instructions.** This is the plan as first written, for Windows only. `windows/` became `play/` and `.windows/` became `.tsps/` when Linux and Mac were added. For how it works now, read `play/README.txt` and the code in `play/scripts`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A player who has cloned or unpacked tsps on Windows double-clicks `windows\Setup.cmd` and ends up in their own running world, with double-click files for everything after that.
@@ -10,7 +12,7 @@
 
 **Spec:** `2026-12-30-windows-player-setup-design.md`, beside this file. Both move to `docs/superpowers/` in Task 1.
 
-**Starting point:** a new worktree of `RSPSApp/tsps` from current `origin/main` under `OSRS-Local/Testing/`, branch `windows-player-setup`. Not the `Play` clone: its updater deletes untracked files.
+**Starting point:** a new worktree of `RSPSApp/tsps` from current `origin/main`, branch `windows-player-setup`.
 
 ## Global Constraints
 
@@ -85,7 +87,7 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
   - Every `.cmd` is exactly this line with its own command name:
     `@powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\run.ps1" play %* && exit /b 0 || exit /b 1`
   - `run.ps1` reads the Node entry in `tools.json`, downloads to `<name>.partial`, checks the hash with `Get-FileHash`, unpacks with `tar.exe` into a temporary folder, then renames it to `.windows\tools\node-<version>`. Only `setup` may download; other commands say to run Setup first. On a non-zero exit it waits for Enter.
-  - Pin Node **26.15.1** win-x64, the version the existing Play folder already builds and runs tsps with. Take the hash from `https://nodejs.org/dist/v26.15.1/SHASUMS256.txt`.
+  - Pin Node **26.15.1** win-x64. Take the hash from `https://nodejs.org/dist/v26.15.1/SHASUMS256.txt`.
 - [ ] **Step 4:** Run the same command. Expected: PASS.
 - [ ] **Step 5:** Copy the design and this plan into `docs/superpowers/specs/` and `docs/superpowers/plans/`, and commit: `Windows setup: double-click files and error reports`.
 
@@ -129,7 +131,7 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
   - the same row changed on both sides: the new version is in place, `replaced` names the file, and `savedAs` holds the player's copy
   - `backup` of an open WAL database contains the last committed row; the 21st backup removes the oldest; a folder without our `backup.json` is never removed
 - [ ] **Step 2:** Run both files. Expected: FAIL.
-- [ ] **Step 3: Implement.** Reuse the `VACUUM INTO` approach from `Play/runtime/control.cjs`. Merge with `git merge-file -p <player> <old> <new>`, then `JSON.parse` the result. Backup contents are the list under "Backups" in the design; leave out `*.pid`, `-wal` and `-shm`.
+- [ ] **Step 3: Implement.** Reuse the `VACUUM INTO` approach (SQLite makes the copy itself). Merge with `git merge-file -p <player> <old> <new>`, then `JSON.parse` the result. Backup contents are the list under "Backups" in the design; leave out `*.pid`, `-wal` and `-shm`.
 - [ ] **Step 4:** Run both files. Expected: PASS.
 - [ ] **Step 5:** Commit: `Windows setup: backups and keeping player data`.
 
@@ -172,12 +174,12 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
   - a state file with this test's own process ID and a dead port: `status` is not running, and `stop` leaves the process alive
   - `offerRestore` runs the preview before asking; it adds `--repair` only when the preview asks for it; it never passes `--force` or `--dismiss`
 - [ ] **Step 2:** Run both files. Expected: FAIL.
-- [ ] **Step 3: Implement**, starting from `Play/runtime/control.cjs` (`createStop`, restart handling, state file).
+- [ ] **Step 3: Implement**.
   - The server runs with the variables and Node flags in `server/package.json`'s `start:prod`, plus `TSPS_SUPERVISED=1`, over an IPC channel. `run-with-env.mjs` can't be used, because it hides that channel, so load `.env` with the same precedence it does.
   - `game-process.cjs` calls `Server.main(["1"])`, and `Server.shutdown(...)` on the `shutdown` message.
   - Ready means both the website and `http://127.0.0.1:<gamePort>/regions` answer, within 120 seconds.
   - Recovery uses `unusedRecoveryFiles` and `ownerOf` from `server/plugins/persistence/RecoveryFile.js`, and runs `server/scripts/recover-saves.mjs` from `server/` with the game stopped.
-  - World Settings follows `Play/Open-World-Settings.ps1`, using `WORLD_ADMIN_TOKEN` when set. The token is never logged.
+  - World Settings uses `WORLD_ADMIN_TOKEN` when set. The token is never logged.
   - After opening the browser, Play checks for an update with a 3-second limit and prints one line if there is one (`newestDeployed`, added in Task 6; leave the call out until then).
 - [ ] **Step 4:** Run both files. Expected: PASS. Then, in the worktree on free ports with a gitignored `world.local.json`: Play, log in, "Save and restart" from World Settings, Stop, Play, and confirm the character is where it was.
 - [ ] **Step 5:** Commit: `Windows setup: play, stop and world settings`.

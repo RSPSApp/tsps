@@ -179,3 +179,23 @@ for (const stage of ["carry", "moving", "moved", "reset"]) test(`an update cut o
   assert.deepEqual([w.head(), w.snapshot()], [w.old, before]);
   assert.equal(await finishInterrupted(w.root, { say: () => {}, parts: {} }), false);
 });
+
+test("a save git ignores, which the new version ships, stays the player's", async t => {
+  const CLANS = "server/data/saves/recovery/clans.json";
+  for (const fail of [undefined, "client"]) {
+    const w = world(t, { next: { ".gitignore": IGNORE.replace("recovery/\n", ""), [CLANS]: "shipped" }, fail });
+    put(w.root, { [CLANS]: "my clans" });
+    const before = w.snapshot();
+    if (fail) { await assert.rejects(w.run(), /old version is back/); assert.deepEqual(w.snapshot(), before); }
+    else { await w.run(); assert.equal(w.head(), w.to); }
+    assert.equal(read(w.root, CLANS), "my clans");
+  }
+});
+
+test("a file of the player's where the new version has a folder stops the update", async t => {
+  const w = world(t, { next: { "server/plugins/mine/x.js": "new" } });
+  put(w.root, { "server/plugins/mine": "my notes" });
+  await assert.rejects(w.run(), /server\/plugins\/mine,/);
+  assert.equal(read(w.root, "server/plugins/mine"), "my notes");
+  assert.equal(w.head(), w.old);
+});

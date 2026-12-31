@@ -58,3 +58,10 @@ test("the 21st backup removes the oldest, and never a folder we didn't make", t 
   assert.ok(made.slice(1).every(folder => fs.existsSync(folder)));
   assert.equal(read(root, ".tsps/backups/2000-my own copy/players.sqlite"), "mine");
 });
+
+test("a backup that fails leaves nothing half made", t => {
+  const root = tempDir(t);
+  put(root, { "server/data/saves/players.sqlite": "not a database" });
+  assert.throws(() => backup(root, { reason: "test" }));
+  assert.deepEqual(fs.readdirSync(path.join(root, ".tsps/backups")), []);
+});

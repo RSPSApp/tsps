@@ -48,7 +48,8 @@ if [ ! -x "$node" ]; then
       rm -f "$partial"
       stop "The Node download did not match what was expected, so it was deleted. If you are on public Wi-Fi, sign in to it in your browser, then run Setup again."
     fi
-    mkdir "$tools/node.unpacking" && tar -xzf "$partial" -C "$tools/node.unpacking" && mv "$tools/node.unpacking/$(field folder)" "$tools/node-$version-$system-$cpu" \
+    # A folder that is there already has lost its program, and mv would put the new one inside it.
+    mkdir "$tools/node.unpacking" && tar -xzf "$partial" -C "$tools/node.unpacking" && rm -rf "$tools/node-$version-$system-$cpu" && mv "$tools/node.unpacking/$(field folder)" "$tools/node-$version-$system-$cpu" \
       || stop "Node could not be unpacked. Check that the disk is not full, then run Setup again."
     rm -rf "$partial" "$tools/node.unpacking"
   fi

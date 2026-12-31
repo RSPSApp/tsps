@@ -164,3 +164,10 @@ test("someone's edited clone is never moved to another version", async t => {
   await assert.rejects(c.run({ newestDeployed: async () => ({ sha: UP }), moveTo: () => assert.fail("moved") }), /client broke/);
   assert.ok(!c.questions().some(question => /last version/.test(question)));
 });
+
+test("a cut-off update is finished first, even when the computer no longer passes the checks", async t => {
+  const c = checkout(t);
+  put(c.root, { ".tsps/update.json": { from: c.head, to: c.head, stage: "carry" } });
+  await assert.rejects(setup(c.root, { ask: async () => true, pc: { platform: "win32", arch: "x64", build: 26100, freeBytes: 0, root: "C:\\tsps" } }), /free space/);
+  assert.equal(fs.existsSync(path.join(c.root, ".tsps/update.json")), false);
+});

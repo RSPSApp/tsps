@@ -403,6 +403,7 @@ trigger's own plan that runs the script (each Pest Control lander, each Last Man
 is left out) and waits like any run. Places, counts and parameters come from those rows; your `params`
 apply to every row except the ones the rows set differently (the lander, the mode), and a given `count`
 applies to a script with one row. Without a trigger it logs bots in at once.
+The world lets 10 new bots in each tick (`BOT_LOGINS_PER_TICK`), so 200 take 20 ticks; players who log in go ahead of the bots still waiting.
 
 ## Insider knowledge goes through the plan, as arguments
 

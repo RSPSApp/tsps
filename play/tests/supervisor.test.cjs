@@ -4,7 +4,7 @@ const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 const { test } = require("node:test");
-const { tempDir, put, read } = require("./helpers.cjs");
+const { tempDir, serve, put, read } = require("./helpers.cjs");
 const { play, stop, status } = require("../scripts/lib/control.cjs");
 const { layout } = require("../scripts/lib/layout.cjs");
 
@@ -112,7 +112,8 @@ test("a state file left by a crash is ignored, and the program now using its pro
 });
 
 test("Play refuses while yarn start already runs this world", async t => {
-  const w = await world(t, { "server/data/saves/players.sqlite.pid": String(process.pid) });
+  const w = await world(t);
+  put(w.root, { "server/data/saves/players.sqlite.pid": String(serve(t, w.root)) });
   await assert.rejects(w.play(), /already running/);
 });
 

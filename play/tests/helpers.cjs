@@ -13,7 +13,7 @@ function tempDir(t, name = "a b & (c) [d]") {
 
 module.exports = { tempDir };
 
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 function git(cwd, ...args) {
   const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false", ...args], { cwd, encoding: "utf8" });
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
@@ -37,4 +37,15 @@ function commit(root, files, message = "change") {
 const read = (root, name) => fs.readFileSync(path.join(root, name), "utf8");
 const readJson = (root, name) => JSON.parse(read(root, name));
 
-Object.assign(module.exports, { git, put, commit, read, readJson });
+/** A Node program running in this world's server folder, as both Play and yarn start leave it. */
+function serve(t, root) {
+  fs.mkdirSync(path.join(root, "server"), { recursive: true });
+  // Windows would keep the folder from being deleted, and its check doesn't look at it.
+  const cwd = process.platform === "win32" ? undefined : path.join(root, "server");
+  const server = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { cwd, stdio: "ignore", windowsHide: true });
+  const gone = new Promise(resolve => server.once("exit", resolve));
+  t.after(async () => { server.kill(); await gone; });
+  return server.pid;
+}
+
+Object.assign(module.exports, { serve, git, put, commit, read, readJson });

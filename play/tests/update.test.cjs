@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { test } = require("node:test");
-const { tempDir, git, put, commit, read } = require("./helpers.cjs");
+const { tempDir, serve, git, put, commit, read } = require("./helpers.cjs");
 const { update, finishInterrupted } = require("../scripts/lib/update.cjs");
 const { PlayerError } = require("../scripts/lib/report.cjs");
 
@@ -76,12 +76,12 @@ for (const [name, prepare, expected, options] of [
   ["another branch is checked out", w => git(w.root, "checkout", "-qb", "feature"), /feature/],
   ["code was edited", w => put(w.root, { "server/a.js": "mine" }), /server\/a\.js/],
   ["a file of theirs is where a new one goes", w => put(w.root, { "server/b.js": "mine" }), /server\/b\.js/, { next: { "server/b.js": "new" } }],
-  ["the game is running", w => put(w.root, { "server/data/saves/players.sqlite.pid": String(process.pid) }), /running/],
+  ["the game is running", (w, t) => put(w.root, { "server/data/saves/players.sqlite.pid": String(serve(t, w.root)) }), /running/],
   ["a character is waiting to be restored", w => put(w.root, { "server/data/saves/recovery/2026-12-30T10-00-00-000Z-0123456789abcdef.json": "{\n  \"key\": \"zezima\",\n}" }), /zezima/],
   ["the new version has no Windows files", () => {}, /try again later/i, { next: { "play/scripts/cli.cjs": null } }],
 ]) test(`Update changes nothing when ${name}`, async t => {
   const w = world(t, options);
-  prepare(w);
+  prepare(w, t);
   const before = w.snapshot();
   await assert.rejects(w.run(), error => error instanceof PlayerError && expected.test(`${error.message} ${error.fix}`));
   assert.deepEqual([w.head(), w.snapshot(), w.events], [w.old, before, []]);

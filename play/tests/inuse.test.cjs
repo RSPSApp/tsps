@@ -3,21 +3,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { test } = require("node:test");
-const { tempDir, put } = require("./helpers.cjs");
+const { tempDir, put, serve } = require("./helpers.cjs");
 const { serverInUse } = require("../scripts/lib/inuse.cjs");
 
 const PID = "server/data/saves/players.sqlite.pid";
-/** A Node program running in this world's server folder, as both Play and yarn start leave it. */
-function serve(t, root) {
-  fs.mkdirSync(path.join(root, "server"), { recursive: true });
-  // Windows would keep the folder from being deleted, and its check doesn't look at it.
-  const cwd = process.platform === "win32" ? undefined : path.join(root, "server");
-  const server = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { cwd, stdio: "ignore", windowsHide: true });
-  const gone = new Promise(resolve => server.once("exit", resolve));
-  t.after(async () => { server.kill(); await gone; });
-  return server.pid;
-}
-
 test("a server that is running counts, and one that is gone doesn't", t => {
   const root = tempDir(t);
   assert.equal(serverInUse(root), null);

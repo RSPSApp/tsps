@@ -149,10 +149,11 @@ test("a folder in a ZIP with a repository of its own is moved aside whole", asyn
 });
 
 test("files that lost or gained their run permission don't look changed", { skip: process.platform === "win32" && "Windows has no such permission" }, async t => {
-  const { root, convert } = zip(t);
+  const { root, convert } = zip(t, {});
   for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) if (entry.isFile()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
   await convert();
-  assert.equal(aside(root)?.length > 0 && fs.existsSync(path.join(root, `.tsps/backups/${aside(root)}/play/scripts/cli.cjs`)), false);
+  const copies = path.join(root, ".tsps/backups");
+  assert.equal(fs.existsSync(copies) && fs.existsSync(path.join(copies, aside(root) ?? "-", "play/scripts/cli.cjs")), false);
   fs.chmodSync(path.join(root, "play/scripts/cli.cjs"), 0o777);
   assert.deepEqual(developmentReasons(root, { git: gitIn(root) }), []);
 });

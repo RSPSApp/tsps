@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
-const { tempDir, git, put, commit, read } = require("./helpers.cjs");
+const { tempDir, serve, git, put, commit, read } = require("./helpers.cjs");
 const { setup } = require("../scripts/lib/setup.cjs");
 const { writeDefaultEnv } = require("../scripts/lib/build.cjs");
 const { readInstall } = require("../scripts/lib/layout.cjs");
@@ -113,7 +113,7 @@ test("run again with nothing to add, it repairs the build", async t => {
 
 test("Setup refuses while a server uses the saves, however it was started", async t => {
   const c = checkout(t);
-  put(c.root, { "server/data/saves/players.sqlite.pid": String(process.pid) });
+  put(c.root, { "server/data/saves/players.sqlite.pid": String(serve(t, c.root)) });
   await assert.rejects(c.run(), /running/);
   assert.deepEqual(c.events, []);
 });

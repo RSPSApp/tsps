@@ -185,7 +185,8 @@ test("animating mithril armour plays out as live's: box, sounds, the step back, 
   advance();
   assert.deepEqual([armour.getLocation().getX(), armour.getLocation().getY()], [ANIMATOR.x, ANIMATOR.y + 1]);
   assert.equal(armour.getForcedChat(), "I'm ALIVE!");
-  assert.deepEqual(sent.removals, [4]);
+  assert.deepEqual(sent.removals, [], "no blanket interface removal");
+  assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
   assert.equal(armour.getCombat().getTarget(), null, "not attacking yet");
   assert.equal(p.getCombat().isAnimationStalled(), true, "still held");
 
@@ -453,4 +454,202 @@ test("the heavy door: the step no longer happens once the player has left", (t) 
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3222, 3218]);
   assert.deepEqual(sent.messages, []);
   assert.deepEqual(xp, []);
+});
+
+// Normal world 513 e9407be0 t1893-1897, t1932. Interruptions below are local ownership checks.
+const { OVERLAY_ATMOSPHERE_UID } = require("../plugins/world/AtmosphereOverlay");
+const BUSY = 12393;
+const METAL = 2251;
+const LOST = "warriors-guild:lost-armour";
+
+function startBlack(t) {
+  const { p, sent } = actor(t, ANIMATOR.x, ANIMATOR.y + 1, 0);
+  const out = p.getPacketSender();
+  const I = core.ItemIdentifiers;
+  const set = [I.BLACK_FULL_HELM, I.BLACK_PLATEBODY, I.BLACK_PLATELEGS];
+  const start = () => {
+    set.forEach((id, slot) => p.getInventory().setItem(slot, new core.Item(id, 1)));
+    Animator._test.useAnimator({ player: p, location: ANIMATOR });
+  };
+  t.after(() => {
+    Animator._test.animated.delete(p);
+    for (const queue of [core.World.getAddNPCQueue(), core.World.getRemoveNPCQueue()]) {
+      for (const npc of [...queue]) if (npc.getOwner?.() === p) queue.splice(queue.indexOf(npc), 1);
+    }
+    for (const npc of ownedNpcs(p)) if (npc.isRegistered()) core.World.getNpcs().remove(npc);
+    assert.equal(ownedNpcs(p).length, 0);
+  });
+  start();
+  return { p, out, set, start, sent };
+}
+
+test("black armour sets busy at placement, metal at rise and releases them independently", (t) => {
+  const { p, out } = startBlack(t);
+  const bits = () => [out.getVarbit(BUSY), out.getVarbit(METAL)];
+  assert.deepEqual(bits(), [1, 0]);
+  out.sendVarbit(2248, 6);
+  advance(2);
+  assert.deepEqual(bits(), [1, 0]);
+  advance();
+  assert.deepEqual(bits(), [1, 4]);
+  const [npc] = ownedNpcs(p);
+  assert.equal(npc.getId(), core.NpcIdentifiers.ANIMATED_BLACK_ARMOUR);
+  advance();
+  assert.deepEqual(bits(), [0, 4]);
+  advance();
+  PM.emitNpcDeath({ npc, player: p, npcId: npc.getId(), killer: p });
+  assert.deepEqual(bits(), [0, 0]);
+  assert.equal(out.getVarbit(2248), 6, "defender tier shares the backing varp");
+  assert.equal(p.getAttribute(LOST), undefined);
+});
+
+for (const at of [0, 1, 2, 3, 4]) {
+  test("a replacement statement survives the animator at +" + at, (t) => {
+    const { p, out, sent, set } = startBlack(t);
+    advance(at);
+    const count = sent.sounds.length;
+    core.StatementDialogue.send(p, "Another action");
+    const target = core.CacheDefinitions.getComponentId("chatbox:chatmodal");
+    const replacement = out.getSubInterfaceAt(target);
+    advance(6);
+    assert.equal(out.getSubInterfaceAt(target), replacement);
+    assert.equal(sent.sounds.length, count);
+    assert.equal(out.getVarbit(BUSY), 0);
+    assert.equal(out.getVarbit(METAL), 0);
+    assert.deepEqual(p.getAttribute(LOST), [set]);
+    assert.equal(ownedNpcs(p).length, 0);
+  });
+}
+
+test("only queued replies from the held statement are consumed, including after retirement", (t) => {
+  const { p, out } = startBlack(t);
+  const target = core.CacheDefinitions.getComponentId("chatbox:chatmodal");
+  const old = out.getSubInterfaceAt(target);
+  core.StatementDialogue.send(p, "New statement");
+  advance();
+  for (const type of ["widget_action", "dialogue_continue"]) {
+    for (const [groupId, clickedMount, expected] of [[229, old, true], [229, out.getSubInterfaceAt(target), false],
+      [219, old, false], [161, old, false], [239, old, false]]) {
+      const packet = { type, groupId, widgetId: type === "widget_action" ? 4 : (groupId << 16) | 4 };
+      const input = { player: p, clickedMount, packet, handled: false };
+      PM.emitCustomEvent("player:input", input);
+      assert.equal(input.handled, expected, type + " " + groupId);
+    }
+  }
+});
+
+for (const [reason, interrupt] of [
+  ["new overlay", p => p.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, 115, 1)],
+  ["new animation", p => p.performAnimation(new core.Animation(827), true)],
+  ["same-tile teleport", p => p.moveTo(p.getLocation().clone())],
+  ["movement", p => p.setLocation(new core.Location(2853, 3537, 0))],
+  ["forced movement replaced and cleared", p => { p.setForceMovement(p.getForceMovement()); p.setForceMovement(null); }],
+  ["block and unblock", p => { p.getMovementQueue().setBlockMovement(true); p.getMovementQueue().setBlockMovement(false); }],
+  ["death", (p, t) => t.mock.method(p, "isDyingReturn", () => true)],
+  ["world exit", (p, t) => t.mock.method(p, "isLeavingWorld", () => true)],
+  ["disconnect", (p, t) => t.mock.method(p.getSession().getChannel(), "isOpen", () => false)],
+  ["logout", p => PM.emitPlayerLogout({ player: p, username: p.getUsername() })],
+  ["Play redraw", p => {
+    p.getPacketSender().forgetClosedSubInterfaces();
+    p.getDialogueManager().refreshCurrent();
+    PM.emitCustomEvent("gameframe:ready", { player: p });
+  }],
+]) {
+  test(reason + " during the backwards step leaves one set with Shanomi", (t) => {
+    const { p, set, out } = startBlack(t);
+    advance();
+    interrupt(p, t);
+    advance(6);
+    assert.equal(Animator._test.animated.has(p), false);
+    assert.deepEqual(p.getAttribute(LOST), [set]);
+    assert.equal(ownedNpcs(p).length, 0);
+    assert.equal(out.getVarbit(BUSY), 0);
+  });
+}
+
+test("a new busy write, hint and overlay survive cancellation", (t) => {
+  const { p, out, set } = startBlack(t);
+  advance(3);
+  out.sendVarbit(BUSY, 1);
+  out.sendPlayerHint(p);
+  const hint = out.getHintArrowGeneration();
+  const overlay = out.mountSubInterface(OVERLAY_ATMOSPHERE_UID, 115, 1);
+  advance(5);
+  assert.equal(out.getVarbit(BUSY), 1);
+  assert.equal(out.getHintArrowGeneration(), hint);
+  assert.equal(out.getSubInterfaceAt(overlay.targetUid), overlay);
+  assert.deepEqual(p.getAttribute(LOST), [set]);
+});
+
+test("a called-off shutdown at each summon step allows another attempt", (t) => {
+  for (let i = 0; i < 5; i++) {
+    const { p, set, out, start } = startBlack(t);
+    advance(i);
+    Animator._test.shutdown();
+    advance(6);
+    assert.deepEqual(p.getAttribute(LOST), [set]);
+    assert.equal(out.getVarbit(BUSY), 0);
+    assert.equal(ownedNpcs(p).length, 0);
+    start();
+    advance(3);
+    assert.equal(ownedNpcs(p).length, 1);
+    Animator._test.shutdown();
+  }
+});
+
+test("busy ownership changes even when its value stays one", (t) => {
+  const { p, out, set } = startBlack(t);
+  out.sendVarbit(BUSY, 1);
+  advance(6);
+  assert.deepEqual(p.getAttribute(LOST), [set]);
+  assert.equal(out.getVarbit(BUSY), 1);
+  assert.equal(ownedNpcs(p).length, 0);
+});
+
+test("a new hint before rise is neither displaced nor cleared on logout", (t) => {
+  const { p, out } = startBlack(t);
+  out.sendPlayerHint(p);
+  const hint = out.getHintArrowGeneration();
+  advance(3);
+  assert.equal(ownedNpcs(p).length, 1);
+  assert.equal(out.getHintArrowGeneration(), hint, "rise leaves the new arrow alone");
+  // Other plugins clear hints on world exit. Check this handler's own writes in isolation.
+  Animator._test.logoutArmour({ player: p });
+  advance(3);
+  assert.equal(out.getHintArrowGeneration(), hint);
+  assert.equal(out.getVarbit(METAL), 0);
+});
+
+for (const immediate of [false, true]) {
+  test("an amount prompt keeps its reply over the animator, immediate=" + immediate, (t) => {
+    const { p, out, set } = startBlack(t);
+    const action = { execute() {} };
+    p.setEnteredAmountAction(action);
+    out.sendEnterAmountPrompt("Amount?");
+    if (!immediate) advance();
+    const input = { player: p, packet: { type: "dialogue_amount", amount: 1 }, clickedAmount: action, handled: false };
+    PM.emitCustomEvent("player:input", input);
+    assert.equal(input.handled, false);
+    assert.equal(p.getEnteredAmountAction(), action);
+    p.setEnteredAmountAction(null);
+    advance(6);
+    assert.deepEqual(p.getAttribute(LOST), [set]);
+    assert.equal(ownedNpcs(p).length, 0);
+  });
+}
+
+test("the 500th tick including rise returns the set once and preserves a newer hint", (t) => {
+  const { p, out, set } = startBlack(t);
+  advance(3);
+  out.sendPlayerHint(p);
+  const hint = out.getHintArrowGeneration();
+  advance(498);
+  assert.equal(ownedNpcs(p).length, 1);
+  assert.equal(out.getVarbit(METAL), 4);
+  advance();
+  assert.equal(ownedNpcs(p).length, 0);
+  assert.equal(out.getVarbit(METAL), 0);
+  assert.equal(out.getHintArrowGeneration(), hint);
+  PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+  assert.deepEqual(p.getAttribute(LOST), [set]);
 });

@@ -94,12 +94,12 @@ async function send(f, packet) {
 }
 
 /** Takes the real packet, then plays what it opens to the end with real continues. */
-async function play(f, packet, choices = []) {
+async function play(f, packet, choices = [], wait = 60) {
   tick(f);
   await send(f, packet);
   const manager = f.p.getDialogueManager();
   let idle = 0;
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 400; i++) {
     const pending = core.MultiChatboxPrompt.getPending(f.p);
     const current = manager.getCurrent();
     const options = pending ? pending.options : current instanceof core.OptionDialogue ? current.getOptions() : null;
@@ -118,7 +118,7 @@ async function play(f, packet, choices = []) {
       tick(f);
       idle = 0;
     } else {
-      if (++idle > 60) return;
+      if (++idle > wait) return;
       tick(f);
     }
   }
@@ -162,6 +162,7 @@ test("A Tail of Two Cats: Bob's cutscene brings the player back though R4ng3rNo0
   const bob = spawn(f, 4113, 2924, 3565);
   const actions = bob.getCurrentDefinition(f.p).getActions();
   t.diagnostic(`4113 shows ${bob.getCurrentDefinition(f.p).getId()}, offers ${JSON.stringify(actions)}`);
-  await play(f, { type: "npc_option", index: bob.getIndex(), clickType: actions.indexOf("Talk-to") + 1 });
+  // From the lair to the ship the scene goes on for a hundred ticks with nothing to continue.
+  await play(f, { type: "npc_option", index: bob.getIndex(), clickType: actions.indexOf("Talk-to") + 1 }, [], 130);
   assert.ok(entry.getStage(f.p) >= 60, `the cutscene ends and the quest moves on, at stage ${entry.getStage(f.p)}: ${f.messages}`);
 });

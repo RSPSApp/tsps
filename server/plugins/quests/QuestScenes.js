@@ -42,6 +42,8 @@
  * else has taken since (the player was moved out of the scene and held there) stays. `adopt(player)` makes the hold a player
  * is in already the scene's.
  *
+ * With `managesView: true` the caller sets and restores the minimap and camera, including on logout.
+ *
  * `cutsceneVarbits: (scene) => [[varbit, value], ...]`: varbits a quest's recordings set and clear with cutscene_status, on
  * top of the shared ones; `scene` is null for a cutscene without one.
  */
@@ -276,7 +278,7 @@ function stopSong(api, player, fades) {
 /** Floor items that are a scene's own. */
 const floorProps = new WeakSet();
 
-function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cutsceneVarbits = null } = {}) {
+function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, managesView = false, cutsceneVarbits = null } = {}) {
   init(api.core);
   if (api.emitCustomEvent) emit = api.emitCustomEvent;
   const {
@@ -524,7 +526,8 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
     }
     holdMovement(player, active);
     player.setUntargetable(active && cutscene);
-    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
+    // A scene managing its own view checks for replacement writes before restoring the map and camera.
+    if (!managesView) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
     if (cutscene || !active) {
       cinematicState(player, active && cutscene);
       for (const [varbit, value] of cutsceneVarbits?.(scenes.get(player) ?? null) ?? []) {
@@ -721,7 +724,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
     if (logout) closedTabs.delete(player);
     if (release || logout) {
       controls(player, false);
-      player.getPacketSender().sendCameraReset();
+      if (!managesView) player.getPacketSender().sendCameraReset();
     }
     onEnd?.(player, scene, logout);
   }

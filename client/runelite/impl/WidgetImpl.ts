@@ -17,6 +17,7 @@ export type WidgetSource = Pick<WidgetManager, "getWidgetByUid"> &
             | "getDynamicChildrenByParent"
             | "getStaticChildrenByParentUid"
             | "isEffectivelyHidden"
+            | "isLoadedForLookup"
             | "findComponentChild"
             | "getInterfaceParentContainerUid"
             | "getSubInterface"
@@ -53,6 +54,9 @@ export class WidgetImpl implements Widget {
         readonly manager: WidgetSource,
         readonly node: WidgetNode,
     ) {}
+
+    /** A plugin changed its size, which the size it was last drawn at doesn't show. */
+    private resized = false;
 
     private get widgets(): WidgetManager {
         return this.manager as WidgetManager;
@@ -205,9 +209,7 @@ export class WidgetImpl implements Widget {
     isHidden(): boolean {
         if (this.isSelfHidden() || this.manager.isEffectivelyHidden?.(this.node.uid | 0) === true) return true;
         // An interface a script only looked something up in is loaded without being open.
-        const group = this.node.uid >>> 16;
-        return !!this.manager.getInterfaceParentContainerUid && group !== this.manager.rootInterface &&
-            this.manager.getInterfaceParentContainerUid(group) === undefined;
+        return this.manager.isLoadedForLookup?.(this.node.uid >>> 16) === true;
     }
 
     setHidden(hidden: boolean): Widget {
@@ -241,11 +243,13 @@ export class WidgetImpl implements Widget {
     }
 
     getWidth(): number {
-        return Math.round((this.node.width | 0) * this.scale("_absScaleX"));
+        const drawn = this.resized ? undefined : this.node._absWidth;
+        return drawn ?? Math.round((this.node.width | 0) * this.scale("_absScaleX"));
     }
 
     getHeight(): number {
-        return Math.round((this.node.height | 0) * this.scale("_absScaleY"));
+        const drawn = this.resized ? undefined : this.node._absHeight;
+        return drawn ?? Math.round((this.node.height | 0) * this.scale("_absScaleY"));
     }
 
     getLayoutWidth(): number {
@@ -274,6 +278,7 @@ export class WidgetImpl implements Widget {
     }
 
     revalidate(): void {
+        this.resized = true;
         revalidate(this.widgets, this.node);
         this.widgets.ensureLayout(this.node);
     }
@@ -477,10 +482,12 @@ export class WidgetImpl implements Widget {
     }
 
     setWidth(width: number): void {
+        this.resized = true;
         this.look({ width });
     }
 
     setHeight(height: number): void {
+        this.resized = true;
         this.look({ height });
     }
 

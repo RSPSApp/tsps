@@ -135,7 +135,7 @@ test("hidden counts what it is in, and an interface that isn't open", () => {
     api.getWidget(MAIN)!.setHidden(false);
     title().setHidden(true);
     assert.deepEqual([title().isHidden(), title().isSelfHidden()], [true, true]);
-    manager.getGroup(LOOKED_UP);
+    manager.loadGroupForLookup(LOOKED_UP);
     assert.equal(api.getWidget(LOOKED_UP, 2)!.isSelfHidden(), false);
     assert.equal(api.getWidget(LOOKED_UP, 2)!.isHidden(), true, "loaded by a script that looked something up in it");
 });
@@ -278,6 +278,14 @@ test("bounds are canvas pixels, also with the interface scaled", () => {
     assert.equal(child.contains({ x: 130, y: 69 }), false);
     child.setOriginalWidth(60).revalidate();
     assert.equal(child.getWidth(), 120, "the new size, before it is drawn");
+
+    Object.assign(nodeOf(title()), { _absWidth: 151, _absHeight: 31, _absScaleX: 1.5, _absScaleY: 1.5 });
+    assert.deepEqual([title().getWidth(), title().getHeight()], [151, 31], "as it was drawn, on whole pixels");
+    title().revalidate();
+    assert.deepEqual([title().getWidth(), title().getHeight()], [150, 30]);
+    Object.assign(nodeOf(list()), { _absWidth: 801 });
+    list().setWidth(50);
+    assert.equal(list().getWidth(), 100);
 });
 
 test("a change of looks is drawn, the same value again isn't", () => {

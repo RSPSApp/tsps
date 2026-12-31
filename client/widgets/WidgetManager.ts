@@ -2135,6 +2135,11 @@ export class WidgetManager {
         }
     }
 
+    /** Whether a CS2 lookup loaded the group and nothing opened it since. */
+    isLoadedForLookup(groupId: number): boolean {
+        return this.groupsLoadedForLookup.has(groupId);
+    }
+
     /** A group a CS2 lookup loaded is opened for the first time: that open is its load. */
     private notifyLookupLoadedGroupOpened(groupId: number): void {
         if (!this.groupsLoadedForLookup.delete(groupId)) return;

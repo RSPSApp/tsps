@@ -456,7 +456,7 @@ export function processWidgetClickInput(
                     const varManager = deps.getVarManager?.();
                     if (varManager) applyIf1ButtonVarp(w, varManager);
                     // A widget a plugin built (RuneLite's JavaScriptCallback op listener).
-                    if (runWidgetJsOp({ widget: w, ...primaryAction })) {
+                    if (runWidgetJsOp({ widget: actionWidget, ...primaryAction })) {
                         widgetInteraction.clickedWidgetHandled = true;
                         break;
                     }

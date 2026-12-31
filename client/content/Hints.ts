@@ -14,7 +14,7 @@ type Box = { widget: any; lines?: string[]; needs?: Needs };
 
 /** The look of the box that the game shows over a skill. */
 const FACE = new Color(255, 255, 160), BLACK = new Color(0, 0, 0), FONT = { id: 494, scale: 1 };
-const LINE = 13, EDGE = 4, LETTER = 5.6, BELOW = 20;
+const LINE = 13, EDGE = 4, BELOW = 20;
 /** And of the one with what something needs: up to four items in a row. */
 const NEEDS = { wide: 180, row: 4, step: 43, high: 48, line: 14, face: new Color(0x2e, 0x2b, 0x23), edge: new Color(0x0e, 0x0e, 0x0c), inner: new Color(0x72, 0x64, 0x51), title: new Color(255, 152, 31), text: new Color(255, 152, 31), enough: new Color(0, 255, 0), short: new Color(255, 0, 0) };
 const TITLE_FONT = { id: 495, scale: 1 };
@@ -56,11 +56,18 @@ class Hints implements ClientPlugin {
     };
 
     private drawLines(context: WidgetOverlayDrawContext, lines: string[]) {
-        const { x, y } = buttons.pointer(), { width, height } = client()?.renderer?.canvas ?? { width: 0, height: 0 };
-        const size = context.inputScale?.() ?? { x: 1, y: 1 }, wide = Math.ceil(Math.max(...lines.map(({ length }) => length)) * LETTER) + 2 * EDGE, high = lines.length * LINE + 2 * EDGE - 2;
-        const w = wide * size.x, h = high * size.y, below = y + BELOW * size.y;
-        const area = { x: Math.max(0, Math.min(x - w / 2, width - w)), y: below + h > height ? y - h - 4 : below, w, h };
-        const graphics = new GLGraphics2D(context, { x: area.x, y: area.y, scaleX: size.x, scaleY: size.y }, FONT);
+        const { x, y } = buttons.pointer(), { width, height } = context.renderer.canvas;
+        const { x: scaleX, y: scaleY } = context.overlayTextScale?.() ?? { x: 1, y: 1 };
+        const measure = new GLGraphics2D(context).getFontMetrics(FONT);
+        const wide = Math.max(0, ...lines.map(line => measure.stringWidth(line))) + 2 * EDGE;
+        const high = lines.length * LINE + 2 * EDGE - 2;
+        const w = Math.round(wide * scaleX), h = Math.round(high * scaleY), below = y + BELOW * scaleY;
+        const area = {
+            x: Math.max(0, Math.min(Math.round(x - w / 2), width - w)),
+            y: Math.max(0, Math.round(below + h > height ? y - h - EDGE * scaleY : below)),
+            w, h,
+        };
+        const graphics = new GLGraphics2D(context, { x: area.x, y: area.y, scaleX, scaleY }, FONT);
         graphics.setColor(BLACK);
         graphics.fillRect(0, 0, wide, high);
         graphics.setColor(FACE);

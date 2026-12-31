@@ -12,6 +12,7 @@ import type { WidgetNode } from "./WidgetNode";
 interface WidgetLookup {
     getWidgetByUid(uid: number): WidgetNode | undefined;
     isEffectivelyHidden(uid: number): boolean;
+    isClippedAt(uid: number, x: number, y: number): boolean;
     invalidateWidgetRender(w: WidgetNode, source?: string): void;
 }
 
@@ -46,7 +47,7 @@ export class If1MouseOver {
         let source: WidgetNode | null = null;
         if (point) {
             for (const w of this.drawn) {
-                if (lookup(w.uid) === w && visibleAt(w, point.x, point.y, lookup) && !hidden(w.uid)) source = w;
+                if (lookup(w.uid) === w && visibleAt(w, point.x, point.y, widgets) && !hidden(w.uid)) source = w;
             }
         }
         const redirect = source?.mouseOverRedirect ?? -1;
@@ -67,22 +68,11 @@ export class If1MouseOver {
     }
 }
 
-/** Inside the component's drawn box and the boxes of the layers around it. */
-function visibleAt(
-    w: WidgetNode,
-    x: number,
-    y: number,
-    lookup: (uid: number) => WidgetNode | undefined,
-): boolean {
-    let node: WidgetNode | undefined = w;
-    while (node) {
-        const left = node._absX ?? 0;
-        const top = node._absY ?? 0;
-        if (x < left || y < top || x >= left + (node._absWidth ?? 0) || y >= top + (node._absHeight ?? 0)) {
-            return false;
-        }
-        const parent: number | undefined = node.parentUid;
-        node = parent === undefined || parent === -1 ? undefined : lookup(parent);
+/** Inside the component's drawn box, and not cut off by the layers or the mount around it. */
+function visibleAt(w: WidgetNode, x: number, y: number, widgets: WidgetLookup): boolean {
+    // Never placed on screen: there is nothing to point at.
+    if (w._absX === undefined || w._absY === undefined || w._absWidth === undefined || w._absHeight === undefined) {
+        return false;
     }
-    return true;
+    return !widgets.isClippedAt(w.uid, x, y);
 }

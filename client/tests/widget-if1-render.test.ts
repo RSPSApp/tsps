@@ -89,6 +89,7 @@ async function main() {
     mouseOver.update({ x: 205, y: 15 }, {
         getWidgetByUid: (id) => drawnParts.find((w) => w.uid === id),
         isEffectivelyHidden: () => false,
+        isClippedAt: () => false,
         invalidateWidgetRender: noop,
     });
     assert.equal(mouseOver.uid, uid(2), "the pointer on the drawn button names its layer");

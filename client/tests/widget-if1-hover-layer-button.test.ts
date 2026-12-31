@@ -62,6 +62,15 @@ for (const [group, sprite, button, layer] of [
     manager.if1MouseOver.update({ x: 0, y: 0 }, manager);
     assert.equal(manager.isEffectivelyHidden(close.uid), true, `${group}: hidden again`);
     assert.ok(!hits().includes(close.uid), `${group}: and not hit`);
+
+    // Mounted in a container that cuts the sprite off: only the part inside it can be pointed at.
+    const container = { uid: (548 << 16) | 1, parentUid: -1, _absX: 0, _absY: 0, _absWidth: close._absX! + 4, _absHeight: 1000 };
+    (manager as any).widgetByUid.set(container.uid, container);
+    (manager as any).groupToContainerUid.set(group, container.uid);
+    manager.if1MouseOver.update({ x: close._absX! + 5, y: point.y }, manager);
+    assert.equal(manager.if1MouseOver.uid, null, `${group}: past the clip nothing is named`);
+    manager.if1MouseOver.update(point, manager);
+    assert.equal(manager.if1MouseOver.uid, get(layer).uid, `${group}: inside the clip the layer is named`);
 }
 
 console.log("widget-if1-hover-layer-button: ok");

@@ -269,6 +269,8 @@ module.exports = function registerContactQuest(api) {
     releaseBusy: talks.release,
     bridgeFinished,
     afterBridge,
+    afterSpy,
+    trackBoxes,
     spyFinished,
     fightStarted,
     bossKilled,
@@ -402,6 +404,13 @@ module.exports = function registerContactQuest(api) {
   function afterBridge(player, writes) {
     const event = { player, npcId: NpcIdentifiers.HIGH_PRIEST_2 };
     if (quest.getStage(player) !== STAGE_CUTSCENE_1_DONE || !talks.play(event, VARIANTS.AFTER_BRIDGE, afterSteps, true, writes)) {
+      talks.release(player, writes);
+    }
+  }
+
+  function afterSpy(player, writes) {
+    const event = { player, npcId: OSMAN_NPC_ID };
+    if (quest.getStage(player) !== STAGE_CAVES || !talks.play(event, VARIANTS.SPY, steps => steps.slice(3), true, writes)) {
       talks.release(player, writes);
     }
   }
@@ -617,6 +626,12 @@ module.exports = function registerContactQuest(api) {
     if (MAISA_NPC_IDS.has(npcId) && inDungeon(npc) && stage === STAGE_JEX_TOLD) return true;
     if (MAISA_NPC_IDS.has(npcId) && stage === STAGE_BODY_SEARCHED) {
       return talks.play(event, selectMaisaVariant(player, npc));
+    }
+    if (npcId === OSMAN_NPC_ID && ((stage === STAGE_OSMAN_AGREED && near(npc, SOPHANEM_OSMAN.x, SOPHANEM_OSMAN.y))
+      || (stage === STAGE_BOSS_DEAD && inDungeon(npc)))) {
+      if (!talks.play(event, selectOsmanVariant(player, npc), undefined, true)) return false;
+      trackBoxes(player, player.getPacketSender().getChatboxOwner());
+      return true;
     }
     if (npcId === OSMAN_NPC_ID && stage >= STAGE_COMPLETE && !inDungeon(npc)) {
       if (!talks.play(event, { page: "Osman", variant: selectOsmanVariant(player, npc) })) return false;
@@ -1559,6 +1574,8 @@ module.exports = function registerContactQuest(api) {
   api.onCustomEvent("npc:respawn-ticks", scenes.scarabRemoved);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDisconnect(scenes.interruptScene);
+  api.onServerShutdown(scenes.settleScenes);
   api.onPlayerDisconnect(scenes.interruptBridge);
   api.onServerShutdown(scenes.settleContactBridges);
   // The dungeon's spike and spear traps (Evade/Disable, stepping on them).

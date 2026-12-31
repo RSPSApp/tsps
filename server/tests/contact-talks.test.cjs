@@ -749,3 +749,45 @@ for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_
     assert.equal(p.getInventory().getAmount(10581), 1);
   });
 }
+
+const SPY = { id: 6166, at: [3289, 2818, 0], stage: 70 };
+test("Osman's meeting stays busy through the spy copy and the yawn outside", async t => {
+  const f = actor(t, SPY);
+  await h.talk(f, f.agent);
+  for (let i = 0; i < 120 && !h.shown(f)?.text.includes("gone for hours"); i++) {
+    if (h.shown(f)?.text) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.equal(h.stage(f), 90);
+  assert.match(h.shown(f).text, /gone for hours/);
+  assert.equal(sender(f).getVarbit(12393), 1);
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(sender(f).getVarbit(12393), 0);
+});
+
+test("a completed force move retires the outside Osman line before a same-turn Continue", async t => {
+  const f = actor(t, SPY), p = f.player;
+  await h.talk(f, f.agent);
+  const packet = reply(f);
+  p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+  p.setForceMovement(null);
+  await send(f, packet);
+  f.connection.processTurnPackets();
+  assert.equal(group(f), -1);
+  assert.equal(h.stage(f), 70);
+});
+
+test("a foreign spy overlay survives from the meeting through the yawn", async t => {
+  const f = actor(t, SPY);
+  await h.talk(f, f.agent);
+  const slot = (161 << 16) | 1;
+  const other = sender(f).mountSubInterface(slot, 174, 1);
+  for (let i = 0; i < 120 && !h.shown(f)?.text.includes("gone for hours"); i++) {
+    if (h.shown(f)?.text) await h.continueLine(f);
+    else h.tick(f);
+    assert.ok(sender(f).getSubInterfaceAt(slot) === other);
+  }
+  assert.equal(h.stage(f), 90);
+  assert.match(h.shown(f).text, /gone for hours/);
+});

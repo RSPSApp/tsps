@@ -315,3 +315,131 @@ test("the credited scarab drops one private Keris for 18000 ticks in the copy", 
   assert.ok(!core.World.getItems().includes(pile));
   p.getPrivateArea().remove(bystander);
 });
+
+async function postKill(t) {
+  const f = await encounter(t);
+  const [boss] = bossesNear(f.player);
+  boss.getCombat().addDamage(f.player, 100);
+  boss.setHitpoints(0);
+  for (let i = 0; i < 12 && quest("contact").getStage(f.player) === 100; i++) tick(f);
+  assert.equal(quest("contact").getStage(f.player), 110);
+  assert.equal(f.player.getPacketSender().getVarbit(12393), 1);
+  return f;
+}
+
+for (const way of ["force", "block", "busy", "window", "one step", "walking back", "an answered amount prompt"]) {
+  test("delayed Osman talk yields to " + way, async t => {
+    const f = await postKill(t), p = f.player, sender = p.getPacketSender();
+    if (way === "force") {
+      p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+      p.setForceMovement(null);
+    }
+    if (way === "block") p.getMovementQueue().setBlockMovement(true);
+    if (way === "busy") sender.sendVarbit(12393, 1);
+    if (way === "window") sender.sendInterface(12);
+    if (way === "one step" || way === "walking back") {
+      const start = p.getLocation().clone();
+      const walk = worldX => f.connection.dispatch([{ type: "move", worldX, worldY: start.getY(), modifierFlags: 0, run: false }]);
+      await walk(start.getX() - 1);
+      ticks(f, 2);
+      assert.equal(p.getLocation().getX(), start.getX() - 1);
+      if (way === "walking back") {
+        await walk(start.getX());
+        ticks(f, 2);
+        assert.ok(start.equals(p.getLocation()));
+      }
+    }
+    if (way === "an answered amount prompt") {
+      const answers = [];
+      p.setEnteredAmountAction({ execute(value) { answers.push(value); } });
+      sender.sendEnterAmountPrompt("Amount?");
+      await f.connection.dispatch([{ type: "dialogue_amount", amount: 7 }]);
+      f.connection.processTurnPackets();
+      assert.deepEqual(answers, [7]);
+      assert.ok(!sender.hasInputPrompt());
+    }
+    ticks(f, 8);
+    assert.equal(sender.getChatboxGroupId(), -1);
+    assert.equal(sender.getVarbit(12393), way === "busy" ? 1 : 0);
+    if (way === "window") sender.sendInterfaceRemoval();
+    if (way === "block") p.getMovementQueue().setBlockMovement(false);
+    if (way === "busy") sender.sendVarbit(12393, 0);
+    const osman = [...core.World.getNpcs()].find(n => n?.getId() === 11568 && n.getPrivateArea() === p.getPrivateArea());
+    assert.ok(osman);
+    p.moveTo(osman.getLocation().transform(1, 0));
+    ticks(f, 2);
+    await f.connection.dispatch([{ type: "npc_option", index: osman.getIndex(), clickType: 1 }]);
+    ticks(f, 3);
+    assert.equal(sender.getChatboxGroupId(), 231);
+  });
+}
+
+for (const when of ["before", "during"]) {
+  test("Osman preserves a foreign fade mounted " + when + " departure", async t => {
+    const f = await postKill(t), sender = f.player.getPacketSender();
+    ticks(f, 6);
+    assert.equal(sender.getChatboxGroupId(), 231);
+    const mount = () => sender.mountSubInterface(FADE_UID, FADE_GROUP, 1);
+    let other;
+    if (when === "before") other = mount();
+    for (let i = 0; i < 60 && quest("contact").getStage(f.player) === 110; i++) {
+      await continueChat(f);
+      if (!other && sender.getSubInterfaceAt(FADE_UID)?.groupId === FADE_GROUP) other = mount();
+    }
+    ticks(f, 5);
+    assert.equal(quest("contact").getStage(f.player), 120);
+    assert.ok(other);
+    assert.ok(sender.getSubInterfaceAt(FADE_UID) === other);
+  });
+}
+
+test("busy covers the collapse, clears for the fight, and returns until Osman speaks", async t => {
+  const f = await encounter(t, 90);
+  const busy = () => f.player.getPacketSender().getVarbit(12393);
+  assert.equal(busy(), 1);
+  for (let i = 0; i < 100 && quest("contact").getStage(f.player) === 90; i++) await continueChat(f);
+  assert.equal(quest("contact").getStage(f.player), 100);
+  tick(f);
+  assert.equal(busy(), 0);
+  const [boss] = bossesNear(f.player);
+  boss.getCombat().addDamage(f.player, 100);
+  boss.setHitpoints(0);
+  for (let i = 0; i < 12 && quest("contact").getStage(f.player) === 100; i++) tick(f);
+  assert.equal(quest("contact").getStage(f.player), 110);
+  assert.equal(busy(), 1);
+  ticks(f, 5);
+  assert.equal(busy(), 0);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231);
+  for (let i = 0; i < 60 && quest("contact").getStage(f.player) === 110; i++) await continueChat(f);
+  assert.equal(quest("contact").getStage(f.player), 120);
+});
+
+for (const way of ["move", "busy", "force", "block", "logout", "death", "disconnect", "shutdown"]) {
+  test("the cave fade stops before opening on " + way, async t => {
+    const f = actor(t, [2116, 4366, 2]), p = f.player;
+    quest("contact").setStage(p, 90);
+    // Light the chasm so the darkness overlay leaves the fade slot free.
+    p.getInventory().adds(core.ItemIdentifiers.BULLSEYE_LANTERN_3, 1);
+    const fade = watchFade(t, p);
+    await click(f, CHASM_LADDER, CHASM_LADDER.at);
+    for (let i = 0; i < 6 && !fade.open; i++) tick(f);
+    assert.ok(fade.open);
+    if (way === "move") p.moveTo(p.getLocation().clone());
+    if (way === "busy") p.getPacketSender().sendVarbit(12393, 1);
+    if (way === "force") {
+      p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+      p.setForceMovement(null);
+    }
+    if (way === "block") p.getMovementQueue().setBlockMovement(true);
+    if (way === "shutdown") PM.emitServerShutdown({});
+    if (way === "logout") PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    if (way === "disconnect") PM.emitPlayerDisconnect({ player: p, username: p.getUsername(), source: "removed" });
+    if (way === "death") { p.setHitpoints(0); p.appendDeath(); }
+    ticks(f, 10);
+    assert.equal(fade.open, false);
+    assert.ok(xyz(p)[0] < 6400);
+    assert.equal(quest("contact").getStage(p), 90);
+    assert.equal(p.getPacketSender().getVarbit(12393), way === "busy" ? 1 : 0);
+    if (way === "block") assert.ok(p.getMovementQueue().isMovementBlocked());
+  });
+}

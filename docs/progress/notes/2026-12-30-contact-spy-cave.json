@@ -1,0 +1,29 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-30, branch fix/contact-part4-rsprox-parity: Busy spans the spy meeting at t2047-2135 and the cave at t2403-2456. It returns at t2538 until Osman speaks at t2543 and on the renewed conversation at t2551-2609. Keep the spy and cave holds scoped to their scene. Release only the busy write and fade owned by this encounter. Checked with server/tests/contact-cavern-ladder.test.cjs against rsprox.com:7539c31931d0430dbba4779a72d1d18c. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7539c31931d0430dbba4779a72d1d18c",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-09",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Busy spans the spy meeting at t2047-2135 and the cave at t2403-2456. It returns at t2538 until Osman speaks at t2543 and on the renewed conversation at t2551-2609."
+            ]
+          }
+        ],
+        "notes": "Keep the spy and cave holds scoped to their scene. Release only the busy write and fade owned by this encounter.",
+        "uncovered": [
+          "Cancellation, interrupted movement and replacement dialogues need live comparison."
+        ]
+      }
+    ]
+  }
+}

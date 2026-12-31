@@ -2,9 +2,8 @@
  * Sleepwalkers, as captured: two ticks after she takes her blast form, the message and sleepwalkers
  * rising by the totems, walking to her from their fourth tick (95 of 95), those of Phosani's last wave and of her desperation
  * from their seventh (68 of 68, rsprox 553, 554, 1148, 1156, 1764, 3284, 3346, 3389); one that reaches her is absorbed.
- * She blasts once the last of them is gone: a tick after the last one's death animation, or three
- * after the last one is absorbed (it's removed two ticks after that animation) - 7 to 16 ticks after
- * they rise (rsprox 3350, 14 of 14 phases; 1875 14700, 16978). The blast lands on everyone two ticks
+ * She blasts once the last of them is gone: three ticks after the hit that killed it, or after it is
+ * absorbed (it's removed two ticks after that animation) - 7 to 16 ticks after they rise (1875 14700, 16978). The blast lands on everyone two ticks
  * after its graphic, and nine ticks after her animation she restores her shield.
  *
  * Any damage kills one (they have 10 hitpoints; Phosani's always take a max hit, Wiki). The blast
@@ -57,7 +56,7 @@ function summon(fight, done) {
     fight.at(sleepwalkers.latestBlastTicks, () => {
       if (fight.sleepwalkState !== state || state.blasted) return;
       state.dying = [];
-      for (const npc of fight.walkers.filter((walker) => !walker.__nightmareWalker?.desperate)) absorb(fight, npc);
+      for (const { __nightmareWalker: walker } of fight.walkers) if (!walker.desperate) walker.reached = true;
     });
   });
 }
@@ -100,14 +99,20 @@ function animated(fight, state) {
 }
 
 /**
- * One that hasn't set off falls on the killing hit's own tick (117 of 117 in fourteen recordings), one that walks two ticks after it
- * (386 of 386). The engine's own times, a tick after and three, are those as she dies (clear).
+ * One that hasn't set off falls on the killing hit's own tick, also if it was to take its first step on it (117 of 117 in fourteen
+ * recordings), one that walks two ticks after it (386 of 386). Neither steps on the tick of the hit. Her blast comes three ticks after
+ * the last hit however it falls (112 of 144 waves; two in the other 32, all of ones that walked). The engine's own times, a tick after and three, are those as she dies (clear).
  */
 function walkerDying(event) {
   const { npc } = event;
   const walker = npc?.__nightmareWalker;
   if (!walker || walker.withHer) return;
-  if (!walker.walked) {
+  const fight = npc.__nightmareFight;
+  if (walker.stopped === undefined) {
+    npc.getMovementQueue().reset();
+    if (fight.walkers.includes(npc)) hold(fight, npc, 3);
+  }
+  if (walker.setOffAt === undefined || (walker.setOffAt === fight.tick && walker.stopped === undefined)) {
     event.animateNow = true;
     return;
   }
@@ -115,7 +120,7 @@ function walkerDying(event) {
   event.preventDeath = !walker.stopped;
   if (walker.stopped !== undefined) return;
   walker.stopped = false;
-  npc.__nightmareFight.at(1, () => {
+  fight.at(1, () => {
     walker.stopped = true;
     if (npc.isRegistered()) npc.appendDeath();
   });
@@ -143,6 +148,11 @@ function deathAnimated({ npc }) {
 /** One left the walk: the blast waits a tick after a death animation, three after an absorb. */
 function gone(fight, npc, ticks) {
   fight.walkers = fight.walkers.filter((other) => other !== npc);
+  hold(fight, npc, ticks);
+}
+
+/** Her blast waits `ticks` from now at least, for `npc` of the wave. */
+function hold(fight, npc, ticks) {
   const state = fight.sleepwalkState;
   if (state && !npc.__nightmareWalker?.desperate) state.readyAt = Math.max(state.readyAt, fight.tick + ticks);
 }
@@ -177,10 +187,6 @@ function blastDamage(absorbed, spawned) {
 
 /** One reached her: absorbed, gone two ticks later. */
 function absorb(fight, npc) {
-  if (!npc.isRegistered() || npc.getHitpoints() <= 0) {
-    gone(fight, npc, 1);
-    return;
-  }
   gone(fight, npc, Common.data.sleepwalkers.absorbBlastTicks);
   npc.performAnimation(Common.animation(Common.data.sleepwalkers.absorbAnim));
   const desperate = npc.__nightmareWalker?.desperate;
@@ -195,7 +201,19 @@ function absorb(fight, npc) {
   fight.at(2, () => npc.isRegistered() && Common.api.removeNpc(npc));
 }
 
-/** They walk a tile a tick to her, and she takes in any that reach her. */
+/**
+ * The turn of one that has reached her, which starts with its hits: she takes it in unless one of them has killed it (26 of 26, for
+ * example rsprox 553 tick 3106, 3346 tick 1256 and 1156 tick 29589).
+ */
+function reachedTurn(npc) {
+  const walker = npc.__nightmareWalker;
+  const fight = npc.__nightmareFight;
+  if (!walker?.reached || !fight.walkers.includes(npc)) return;
+  walker.reached = false;
+  if (npc.getHitpoints() > 0) absorb(fight, npc);
+}
+
+/** They walk a tile a tick to her, and she takes in any that reach her (reachedTurn). */
 function process(fight) {
   if (fight.walkers.length === 0) {
     blastWhenClear(fight);
@@ -213,13 +231,13 @@ function process(fight) {
     const x = at.getX();
     const y = at.getY();
     if (x >= body.minX - 1 && x <= body.maxX + 1 && y >= body.minY - 1 && y <= body.maxY + 1) {
-      absorb(fight, npc);
+      walker.reached = true;
       continue;
     }
     const dx = x < body.minX ? 1 : x > body.maxX ? -1 : 0;
     const dy = y < body.minY ? 1 : y > body.maxY ? -1 : 0;
     npc.getMovementQueue().walkStep(dx, dy);
-    walker.walked = true;
+    walker.setOffAt ??= fight.tick;
   }
   blastWhenClear(fight);
 }
@@ -279,4 +297,4 @@ function attachSleepwalkers(api) {
   api.onNpcDeathAnimation(deathAnimated);
 }
 
-module.exports = { summon, process, desperation, clear, attachSleepwalkers, blastDamage, howMany };
+module.exports = { summon, process, reachedTurn, desperation, clear, attachSleepwalkers, blastDamage, howMany };

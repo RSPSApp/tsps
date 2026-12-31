@@ -1,6 +1,9 @@
 // Run after `yarn build`: node --test tests/phosani-last-sleepwalkers.test.cjs
 // When the sleepwalkers set off: on their fourth tick, those of Phosani's last wave and of her desperation on their seventh.
 const assert = require("node:assert/strict");
+const { mkdtempSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
 const { after, before, test } = require("node:test");
 const Boss = require("./helpers/boss-world.cjs");
 require("./helpers/clean-hook-log.cjs");
@@ -9,6 +12,9 @@ const Common = require("../plugins/bosses/nightmare/Common.Nightmare");
 const { Dream } = require("../plugins/bosses/nightmare/Dream.Nightmare");
 const Fight = require("../plugins/bosses/nightmare/Fight.Nightmare");
 const Sleepwalkers = require("../plugins/bosses/nightmare/Sleepwalkers.Nightmare");
+
+// The kills here go to a scoreboard of their own.
+require("../plugins/bosses/nightmare/Scoreboard.Nightmare")._useFile(join(mkdtempSync(join(tmpdir(), "phosani-walkers-")), "board.json"));
 
 const SHURA = [3808, 9752, 1];
 let core;
@@ -166,15 +172,17 @@ function falls(t, fight, npcs) {
   return at;
 }
 
-for (const [how, after, falling] of [["that hasn't set off falls on the tick of the hit", 1, 0], ["that walks falls two ticks after the hit", 8, 2]]) {
-  test(`a sleepwalker ${how}, and her blast comes a tick later`, (t) => {
-    // rsprox.net: 108 of 108 and 322 of 322 in twelve recordings.
+/** The last wave's: they set off on the 7th tick after they rise and reach her on the 13th. */
+for (const [on, how, falling] of [[2, "hit before it sets off falls at once", 0], [7, "hit as it is to set off falls at once", 0],
+  [9, "hit on its way falls two ticks later", 2], [13, "hit as it reaches her isn't taken in and falls two ticks later", 2]]) {
+  test(`a sleepwalker ${how}, without another step, and her blast comes three ticks after the hit`, (t) => {
+    // rsprox.net: falls 108 of 108 and 322 of 322 in twelve recordings; the blast 4 of 4 and 140 of 140; hit as they reach her 26 of 26.
     const { fight, player, tick } = dreaming(t, true);
     const { CombatFactory, PendingHit } = core;
     fight.phase = 3;
     fight.blastForm(true);
     while (fight.walkers.length === 0) tick();
-    for (let i = 0; i < after; i++) tick();
+    for (let i = 2; i < on; i++) tick();
     const walkers = [...fight.walkers];
     assert.equal(walkers.length, 4);
     const fell = falls(t, fight, walkers);
@@ -190,8 +198,15 @@ for (const [how, after, falling] of [["that hasn't set off falls on the tick of 
       if (animation.getId() === Common.data.sleepwalkers.blastAnim) blast = fight.tick;
       return animate(animation);
     });
-    for (let i = 0; i < 9; i++) tick();
-    assert.deepEqual([walkers.map((npc) => fell.get(npc) - hit), blast - hit], [Array(4).fill(falling), falling + 1]);
+    const hurt = shownTo(t, fight, player);
+    tick(); // the hits are on their way
+    assert.equal(hit, null);
+    const stood = walkers.map(spot);
+    tick();
+    assert.deepEqual([hit, walkers.map(spot)], [fight.tick, stood]);
+    for (let i = 0; i < 12; i++) tick();
+    assert.deepEqual([walkers.map((npc) => fell.get(npc) - hit), blast - hit], [Array(4).fill(falling), 3]);
+    assert.deepEqual(hurt.map(([, what]) => what), ["petals", 5], "the least her blast does");
     assert.deepEqual([walkers.some((npc) => npc.isRegistered()), fight.sleepwalkState?.absorbed ?? 0], [false, 0]);
   });
 }
@@ -201,7 +216,7 @@ test("those still out as she dies fall too: with her if they stand, two ticks af
   const { fight, tick } = desperate(t);
   while (fight.walkers.length < 2) tick();
   const out = [...fight.walkers];
-  assert.deepEqual(out.map((npc) => npc.__nightmareWalker.walked === true), [true, false]);
+  assert.deepEqual(out.map((npc) => npc.__nightmareWalker.setOffAt !== undefined), [true, false]);
   const fell = falls(t, fight, out);
   let hers = null;
   const animate = fight.boss.performAnimation.bind(fight.boss);

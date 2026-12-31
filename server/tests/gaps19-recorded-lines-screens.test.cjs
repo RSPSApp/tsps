@@ -90,8 +90,9 @@ test("a butterfly another player is after refuses, and frees up when they stop t
   const second = h.actor(t, { at: [2345, 3547, 0], done: [] });
   for (const f of [first, second]) {
     f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 99).setCurrentLevel(core.Skill.HUNTER, 99);
+    // Both net: a netted catch resolves on the click, a barehanded one does not.
+    f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(I.INSECT_NET));
   }
-  first.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(I.INSECT_NET));
   const butterfly = h.spawn(first, core.NpcIdentifiers.RUBY_HARVEST, [2346, 3547, 0]);
   butterfly.setRegistered(true);
   butterfly.setNeedsPlacement(false);

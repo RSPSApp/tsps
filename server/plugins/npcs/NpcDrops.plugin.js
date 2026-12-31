@@ -86,6 +86,10 @@ const QUEST_REQUIREMENT_BY_ITEM = new Map([
   // Sunstone crystal: "always drops if the bank chest is not built and a crystal is not already
   // owned" (Wiki, Mad Angel); Fallen From Grace answers the verdict.
   [34032, { key: "fallen_from_grace", mode: "Owed" }],
+  // Ancient blood ornament kit: each awakened Forgotten Four boss answers
+  // `npc-drops:quest-item` for it (ForgottenFour.OrnamentKit) once all four
+  // awakened bosses have been beaten and no kit is already held.
+  [28336, { key: "forgotten_four_awakened", mode: "Owed" }],
 ]);
 /**
  * The dumper's quest condition for a row, still free text until the export carries it as a

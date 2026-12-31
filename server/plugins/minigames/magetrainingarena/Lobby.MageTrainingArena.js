@@ -6,6 +6,7 @@
  * - every room's Exit Teleport brings the player back to the hall.
  */
 const Entering = require("../../combat/EnteringInCombat");
+const Rewards = require("./Rewards.MageTrainingArena");
 const Common = require("./Common.MageTrainingArena");
 
 /** Main hall doorway: loc animation3024 and the two tiles either side (rsprox1757). */
@@ -68,8 +69,15 @@ function defineArea() {
       if (mobile?.isPlayer?.()) sendLobbyOverlay(mobile.getAsPlayer());
     }
 
+    process(mobile) {
+      if (mobile?.isPlayer?.()) Rewards.current(mobile.getAsPlayer());
+    }
+
     postLeave(mobile) {
-      if (mobile?.isPlayer?.()) Common.closeHallDisplay(mobile.getAsPlayer());
+      if (!mobile?.isPlayer?.()) return;
+      const player = mobile.getAsPlayer();
+      Rewards.forget({ player });
+      Common.closeHallDisplay(player);
     }
   };
 }

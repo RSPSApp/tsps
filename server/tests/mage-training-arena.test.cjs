@@ -1496,7 +1496,11 @@ function shopPlayer() {
   const player = fakePlayer(3362, 3318, 1);
   player.getEquipment = () => ({ get: () => null, getAmount: () => 0, set() {}, refreshItems() {} });
   player.varbitsSent = [];
-  player.getPacketSender = () => ({ sendConfig() {}, sendSubInterface() {}, sendInterfaceFlagsRange() {}, sendString() {}, sendInterfaceDisplayState() {},
+  player.getPacketSender = () => ({ sendConfig() {},
+    mountSubInterface(targetUid, groupId) { return player.mount = { targetUid, groupId }; },
+    getSubInterfaceAt: () => player.shopOpen === false ? undefined : player.mount,
+    closeSubInterfaceMount(mount) { if (mount === player.mount) delete player.mount; },
+    sendInterfaceFlagsRange() {}, sendString() {}, sendInterfaceDisplayState() {},
     sendVarbit: (id, value) => player.varbitsSent.push([id, value]), isSubInterfaceOpen: () => player.shopOpen !== false });
   player.setAttribute(Common.HAT_GIVEN_ATTRIBUTE, true);
   return player;

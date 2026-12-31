@@ -4,6 +4,7 @@
 // A full stall holds item transfers until each snapshot's save has actually finished writing.
 const Shared = require("./Shared.Gauntlet");
 const { besideInventory, hold } = require("../../interface/WindowItems");
+const { taken } = require("../../world/Landing");
 const ESCROW_ATTRIBUTE = "gauntlet:equipment-escrow";
 const LEGACY_ECHO_ATTRIBUTE = "gauntlet:echo-equipment-escrow";
 const pending = new WeakMap();
@@ -52,6 +53,10 @@ function failed(player, error) {
   player.sendMessage("Your Gauntlet items could not be saved. They remain protected; please reconnect to recover them.");
 }
 
+/**
+ * The player puts their things aside for a run and, once that is saved, `enter` runs. Whoever isn't `run.coming` any more by
+ * then has no run, whether the save worked or not: nothing was taken from them.
+ */
 function begin(run, enter) {
   const { player } = run;
   if (has(player)) throw new Error("Gauntlet equipment is already stored or recovering");
@@ -72,14 +77,30 @@ function begin(run, enter) {
     pending.delete(player);
     // Logout already snapshots this safe escrow. Never write again from a removed old session.
     if (player.isRegistered?.() === false) { run.end("entry-failed", { fade: false, restore: false }); lock(player, false); return; }
+    if (run.calledOff) return letGo(player);
     if (state.cancelled || run.stage === "ended") return recover(player);
+    if (!run.coming()) return run.callOff();
     enter();
   }, error => {
     pending.delete(player);
     if (player.isRegistered?.() === false) { run.end("entry-failed", { fade: false, restore: false }); lock(player, false); return; }
+    if (run.calledOff) return letGo(player);
+    if (!run.coming()) return run.callOff();
     run.end("entry-failed", { fade: false });
     failed(player, error);
   });
+}
+
+/**
+ * No run after all, before the kit replaced anything: what the player carries is all theirs and stays as it is, and so does
+ * where they are. A death or a teleport that has them frees their movement itself.
+ */
+function letGo(player) {
+  player.setAttribute(ESCROW_ATTRIBUTE, null);
+  player.setAttribute(require("./RunState.Gauntlet").ATTR_RUN, null);
+  if (!locked.delete(player)) return;
+  player.getCombat().releaseFullStall();
+  if (!taken(player)) player.getMovementQueue().setBlockMovement(false);
 }
 
 /** What the player came by since the save the escrow is from: all they have now that no run hands out. */
@@ -238,4 +259,4 @@ function register(api) {
 
 function holdPlayer(player) { lock(player, true); }
 
-module.exports = { ESCROW_ATTRIBUTE, LEGACY_ECHO_ATTRIBUTE, snapshot, decode, has, begin, replace, recover, entered, hold: holdPlayer, snapshotSave, register };
+module.exports = { ESCROW_ATTRIBUTE, LEGACY_ECHO_ATTRIBUTE, snapshot, decode, has, begin, letGo, replace, recover, entered, hold: holdPlayer, snapshotSave, register };

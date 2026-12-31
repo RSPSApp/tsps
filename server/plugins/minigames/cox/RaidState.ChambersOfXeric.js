@@ -987,10 +987,9 @@ class Raid {
     player.setAttribute(ATTR_RAID, null);
     // Kept through a logout: the player is saved inside, and login puts them back out.
     if (!logout) player.setAttribute(Shared.ATTR.INSIDE, null);
-    // Until the move out, a death is still the raid's.
     if (!logout) {
       leaving.set(player, this);
-      if (player.isFinishingDeath?.() === true) raidDeaths.add(player);
+      keepDeath(player);
     }
     // Out of the raid: stats go back to base. Not on a logout: the raider may rejoin, and login resets them if not.
     if (!logout) Shared.restoreStats(player);
@@ -1065,10 +1064,20 @@ class Raid {
   }
 }
 
-/** The fade's move out: a death already under way stays the raid's wherever it finishes. */
+/** Let go and still on the raid's map: a death is the raid's until the move out. One let go in the fade in was never there. */
+function stillInside(player) {
+  return leaving.get(player)?.map?.contains?.(player.getLocation()) === true;
+}
+
+/** A death already under way in the raid stays the raid's wherever it finishes. */
+function keepDeath(player) {
+  if (stillInside(player) && player.isFinishingDeath?.() === true) raidDeaths.add(player);
+}
+
+/** The fade's move out. */
 function movedOut(player) {
+  keepDeath(player);
   leaving.delete(player);
-  if (player.isFinishingDeath?.() === true) raidDeaths.add(player);
 }
 
 function all() {
@@ -1082,4 +1091,4 @@ function takeRejoin(username) {
   return raid && !raid.destroyed && (raid.original.has(username) || raid.party.leader === username) ? raid : null;
 }
 
-module.exports = { raidDeaths, leaving, reloading, ATTR_RAID, STAGE, DEATH, POINTS_PER_DAMAGE, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onReturn, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, keepsItemsAtLogout, roomTypes, _test: { rejoining } };
+module.exports = { raidDeaths, leaving, stillInside, reloading, ATTR_RAID, STAGE, DEATH, POINTS_PER_DAMAGE, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onReturn, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, keepsItemsAtLogout, roomTypes, _test: { rejoining } };

@@ -961,10 +961,10 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     if (npcId === ADVISOR_GHRIM_NPC_ID || npcId === NpcIdentifiers.ADVISOR_GHRIM_2) {
       return royalStarted ? null : { page: PAGE, variant: ghrimVariant(player) };
     }
-    if (quest.getStage(player) >= STAGE_COMPLETE && npcId === NpcIdentifiers.FISHMONGER) {
+    if (quest.getStage(player) >= STAGE_COMPLETE && npcId === NpcIdentifiers.FISHMONGER_2) {
       return { page: "Fishmonger", variant: "standard-dialogue-in-miscellania-after-completing-throne-of-miscellania" };
     }
-    if (quest.getStage(player) >= STAGE_COMPLETE && npcId === NpcIdentifiers.GREENGROCER) {
+    if (quest.getStage(player) >= STAGE_COMPLETE && npcId === NpcIdentifiers.GREENGROCER_2) {
       return { page: "Greengrocer", variant: "standard-dialogue-miscellania-after-throne-of-miscellania" };
     }
     return null;

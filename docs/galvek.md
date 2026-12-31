@@ -1,8 +1,29 @@
 # Galvek
 
 Code: `server/plugins/quests/quests/DragonSlayerII.Quest.js` (`processGalvek` and the helpers after
-it). The quest's final fight and the Pool of Dreams rematch share it. Tests:
-`server/tests/galvek-specials.test.cjs`.
+it) for the specials, and `server/plugins/quests/dragonslayerii/GalvekCombat.DragonSlayerII.js` for his
+ordinary attacks. The quest's final fight and the Pool of Dreams rematch share both. Tests:
+`server/tests/galvek-specials.test.cjs`, `server/tests/galvek-combat.test.cjs`.
+
+## Ordinary attacks
+
+He had no combat method of his own, so the fallback gave him the definition's first attack type (slash)
+in every phase: he only ever swung in melee, however far away the player stood. He now attacks as the
+Wiki's infobox and phase texts describe, in all four forms (Slash, Ranged, Magic and Dragonfire, max hit
+28 apart from dragonfire; the cache NPC definitions carry attack 632, magic 160 and ranged 246 for each
+form): melee (`galvek_grounded_slash` / `galvek_flight_crunch`) beside the player, his dragonfire breath
+(`galvek_grounded_breath` / `galvek_flight_breath`: the orange variant, and a pink one that disables the
+player's prayers as it lands, for half his breaths), and a spit (grounded `galvek_spit`; the flying forms
+have no spit animation in the cache's lists, so they use `galvek_flight_breath`) firing
+`galvek_fire_proj`. The breath goes through the shared chromatic-dragonfire protection tiers (shield,
+Protect from Magic, antifire and super antifire), with unprotected maxima of 66 orange and 51 pink read
+from the Wiki's dragonfire table. Phase I is melee and magic beside him, magic at range; phase II is
+ranged and magic at random, no melee at range; phase III uses ranged much more commonly; phase IV leans
+on dragonfire, and a player his earth special has just bound gets dragonfire next attack ("he almost
+always uses [dragonfire] if he is successful in binding the player"). **Ours:** the style weights, the
+projectiles and flight, the pink share, and those maxima, as no recording gives them. The prayer
+extinguishing that used to fire on every fourth special launch, whatever happened, is gone: the pink
+breath does it on impact, when it burns.
 
 No recording of the fight exists in the captures (no Galvek NPC, seq or spotanim appears in any of
 them), so this follows the OSRS Wiki, with ids from the cache's gamevals.

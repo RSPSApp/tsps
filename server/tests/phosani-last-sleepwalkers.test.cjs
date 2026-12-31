@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const Boss = require("./helpers/boss-world.cjs");
 require("./helpers/clean-hook-log.cjs");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const Common = require("../plugins/bosses/nightmare/Common.Nightmare");
 const { Dream } = require("../plugins/bosses/nightmare/Dream.Nightmare");
 const Fight = require("../plugins/bosses/nightmare/Fight.Nightmare");
@@ -11,7 +12,10 @@ const Sleepwalkers = require("../plugins/bosses/nightmare/Sleepwalkers.Nightmare
 
 const SHURA = [3808, 9752, 1];
 let core;
-before(async () => { ({ core } = await Boss.start([SHURA])); });
+before(async () => {
+  ({ core } = await Boss.start([SHURA]));
+  new NpcDefinitionLoader().load(); // their death animation and how long it lasts
+});
 after(() => Boss.stop());
 
 /** A dream with one player away from her body, her fight on, and no attack of hers. */
@@ -28,12 +32,13 @@ function dreaming(t, phosani) {
   fight.playerArrived(player);
   const tick = () => {
     fight.nextAttackTick = Infinity;
+    Object.assign(fight, { clawChain: null, claws: [] });
     player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
     Boss.tick();
   };
   for (let i = 0; i < 200 && fight.stage !== "shield"; i++) tick();
   assert.equal(fight.stage, "shield");
-  return { fight, tick };
+  return { fight, player, tick };
 }
 
 const spot = (npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
@@ -53,6 +58,20 @@ function firstSteps(fight, tick, limit, rose = []) {
   return [...seen.values()].map(({ step }) => step);
 }
 
+/** Phosani's desperation, come to as in the game: from her last blast form, its four killed. */
+function desperate(t) {
+  const dream = dreaming(t, true);
+  const { fight, tick } = dream;
+  fight.phase = fight.phaseCount;
+  fight.blastForm(true);
+  for (let i = 0; i < 60 && fight.stage !== "desperate"; i++) {
+    for (const npc of fight.walkers) npc.setHitpoints(0);
+    tick();
+  }
+  assert.equal(fight.stage, "desperate");
+  return dream;
+}
+
 for (const [phase, steps] of [[1, [4, 4]], [2, [4, 4, 4]], [3, [7, 7, 7, 7]]]) {
   test(`Phosani's wave ${phase} sets off on tick ${steps[0]}`, (t) => {
     const { fight, tick } = dreaming(t, true);
@@ -63,12 +82,49 @@ for (const [phase, steps] of [[1, [4, 4]], [2, [4, 4, 4]], [3, [7, 7, 7, 7]]]) {
 }
 
 test("those of her desperation set off on tick 7, one every 8 ticks", (t) => {
-  const { fight, tick } = dreaming(t, true);
-  fight.phase = fight.phaseCount;
-  fight.desperation();
+  const { fight, tick } = desperate(t);
   const rose = [];
   const steps = firstSteps(fight, tick, 25, rose);
   assert.deepEqual([steps, rose.map((at) => at - rose[0])], [[7, 7, 7], [0, 8, 16]]);
+});
+
+/** What `player` is shown from now on, by the fight's tick: her petals, and each hit's damage. */
+function shownTo(t, fight, player) {
+  const seen = [];
+  const graphic = player.performGraphic.bind(player);
+  t.mock.method(player, "performGraphic", (shown) => { if (shown.getId() === Common.data.sleepwalkers.impact) seen.push([fight.tick, "petals"]); return graphic(shown); });
+  const show = player.addTickHit.bind(player);
+  t.mock.method(player, "addTickHit", (hit) => { seen.push([fight.tick, hit.getDamage()]); return show(hit); });
+  return seen;
+}
+
+/** Ticks until one of the sleepwalkers has reached her: the fight's tick then. */
+function absorbed(fight, tick) {
+  for (let i = 0; i < 40; i++) {
+    const out = [...fight.walkers];
+    tick();
+    if (out.some((npc) => npc.getHitpoints() > 0 && !fight.walkers.includes(npc))) return fight.tick;
+  }
+  return assert.fail("none reached her");
+}
+
+test("one of them that reaches her hurts four ticks later, the petals two before the hit", (t) => {
+  // rsprox.net 1156 ticks 29581, 29583 and 29585; 1148 ticks 7186, 7188 and 7190.
+  const { fight, player, tick } = desperate(t);
+  const seen = shownTo(t, fight, player);
+  const at = absorbed(fight, tick);
+  for (let i = 0; i < 6; i++) tick();
+  assert.deepEqual(seen.map(([when, what]) => [when - at, what]), [[2, "petals"], [4, 15]]);
+});
+
+test("nothing comes of one that reached her just before she dies", (t) => {
+  // rsprox.net 553 ticks 3325 and 3326.
+  const { fight, player, tick } = desperate(t);
+  const seen = shownTo(t, fight, player);
+  absorbed(fight, tick);
+  fight.dying();
+  for (let i = 0; i < 6; i++) tick();
+  assert.deepEqual(seen, []);
 });
 
 test("The Nightmare's own set off on tick 4 in her last phase too", (t) => {
@@ -95,4 +151,69 @@ test("Phosani's last wave, left alone, is absorbed by her latest blast, 16 ticks
     if (rose === null && fight.walkers.length > 0) rose = fight.tick;
   }
   assert.deepEqual([blast - rose, fight.sleepwalkState.absorbed], [16, 4]);
+});
+
+/** When each of `npcs` plays its death animation from now on, by the fight's tick. */
+function falls(t, fight, npcs) {
+  const at = new Map();
+  for (const npc of npcs) {
+    const animate = npc.performAnimation.bind(npc);
+    t.mock.method(npc, "performAnimation", (animation) => {
+      if (animation.getId() === Common.data.sleepwalkers.deathAnim) at.set(npc, fight.tick);
+      return animate(animation);
+    });
+  }
+  return at;
+}
+
+for (const [how, after, falling] of [["that hasn't set off falls on the tick of the hit", 1, 0], ["that walks falls two ticks after the hit", 8, 2]]) {
+  test(`a sleepwalker ${how}, and her blast comes a tick later`, (t) => {
+    // rsprox.net: 108 of 108 and 322 of 322 in twelve recordings.
+    const { fight, player, tick } = dreaming(t, true);
+    const { CombatFactory, PendingHit } = core;
+    fight.phase = 3;
+    fight.blastForm(true);
+    while (fight.walkers.length === 0) tick();
+    for (let i = 0; i < after; i++) tick();
+    const walkers = [...fight.walkers];
+    assert.equal(walkers.length, 4);
+    const fell = falls(t, fight, walkers);
+    let hit = null;
+    let blast = null;
+    for (const npc of walkers) {
+      const show = npc.addTickHit.bind(npc);
+      t.mock.method(npc, "addTickHit", (shown) => { hit = fight.tick; return show(shown); });
+      CombatFactory.addPendingHit(new PendingHit(player, npc, CombatFactory.RANGED_COMBAT, { damage: 10, delay: 1, rollAccuracy: false, experience: false }));
+    }
+    const animate = fight.boss.performAnimation.bind(fight.boss);
+    t.mock.method(fight.boss, "performAnimation", (animation) => {
+      if (animation.getId() === Common.data.sleepwalkers.blastAnim) blast = fight.tick;
+      return animate(animation);
+    });
+    for (let i = 0; i < 9; i++) tick();
+    assert.deepEqual([walkers.map((npc) => fell.get(npc) - hit), blast - hit], [Array(4).fill(falling), falling + 1]);
+    assert.deepEqual([walkers.some((npc) => npc.isRegistered()), fight.sleepwalkState?.absorbed ?? 0], [false, 0]);
+  });
+}
+
+test("those still out as she dies fall too: with her if they stand, two ticks after if they walk", (t) => {
+  // rsprox.net: 58 of 58 in twelve recordings, for example 3389 ticks 2228, 2422 and 2613.
+  const { fight, tick } = desperate(t);
+  while (fight.walkers.length < 2) tick();
+  const out = [...fight.walkers];
+  assert.deepEqual(out.map((npc) => npc.__nightmareWalker.walked === true), [true, false]);
+  const fell = falls(t, fight, out);
+  let hers = null;
+  const animate = fight.boss.performAnimation.bind(fight.boss);
+  t.mock.method(fight.boss, "performAnimation", (animation) => {
+    if (animation.getId() === Common.data.kill.deathAnim) hers = fight.tick;
+    return animate(animation);
+  });
+  fight.dying();
+  const gone = new Map();
+  for (let i = 0; i < 9; i++) {
+    tick();
+    for (const npc of out) if (!gone.has(npc) && !npc.isRegistered()) gone.set(npc, fight.tick);
+  }
+  assert.deepEqual(out.map((npc) => [fell.get(npc) - hers, gone.get(npc) - fell.get(npc)]), [[2, 3], [0, 3]]);
 });

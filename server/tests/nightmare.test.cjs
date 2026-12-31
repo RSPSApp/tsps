@@ -741,7 +741,7 @@ test("her blast waits for the last sleepwalker's death animation, then blasts a 
   const { fight, packets, tick, until } = sporeFight(t);
   let deathAnimated = null;
   Sleepwalkers.attachSleepwalkers({
-    onCombatHitRoll() {}, onNpcHitModify() {}, onNpcDeath() {},
+    onCombatHitRoll() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onNpcDeath() {},
     onNpcDeathAnimation(handler) { deathAnimated = handler; },
   });
   const walker = {

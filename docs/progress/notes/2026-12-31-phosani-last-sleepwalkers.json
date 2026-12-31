@@ -1,6 +1,6 @@
 {
   "item": "Bosses/The Nightmare",
-  "note": "2026-12-31, branch fix/phosani-last-sleepwalkers: the four sleepwalkers of Phosani's last wave and those of her desperation set off on their seventh tick instead of their fourth, as all 68 recorded do (rsprox.net 553, 554 and 1764, revision 227, Leagues V; 3284, revision 234, 3346 and 3389, revision 235, Grid Master; 1148 and 1156, revision 237, Leagues VI). Verified by server/tests/phosani-last-sleepwalkers.test.cjs. Existing task statuses are unchanged.",
+  "note": "2026-12-31, branch fix/phosani-last-sleepwalkers: the four sleepwalkers of Phosani's last wave and those of her desperation set off on their seventh tick instead of their fourth, as all 68 recorded do (rsprox.net 553, 554 and 1764, revision 227, Leagues V; 3284, revision 234, 3346 and 3389, revision 235, Grid Master; 1148 and 1156, revision 237, Leagues VI). One that reaches her in her desperation hurts four ticks later, with the petals two before the hit (9 of 9 in 1148 and 1156), where it hurt at once. A killed one falls on the tick of the hit if it hasn't set off and two ticks after it if it walks, where both came a tick late, and those still out as she dies fall too, where they vanished (twelve recordings, with 559, 563 and 564, revision 227, Leagues V, and 3350, revision 235, Grid Master). Verified by server/tests/phosani-last-sleepwalkers.test.cjs. Existing task statuses are unchanged.",
   "parity": {
     "aspects": [
       {

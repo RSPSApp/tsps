@@ -1,0 +1,25 @@
+{
+  "item": "World, NPCs & transport/Charter ships",
+  "note": "2026-12-30, branch fix/charter-ships-part4-rsprox-parity: Restore chat once when Trade closes the charter map, before opening the Trading Post. See cb49e38e67da4cf9895ab29063b09a3d t23111-23112 and server/tests/charter-port-stock.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "Trade from an active map now restores chat between map closure and shop opening. The walk and stock packet order are not asserted to match.",
+        "rsprox": [
+          {
+            "id": "rsprox.com:cb49e38e67da4cf9895ab29063b09a3d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Port Khazard t23111-23112, Trade on crew 1330 closes 72 and 885, restores chat with 2158, then opens 300 and 301."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

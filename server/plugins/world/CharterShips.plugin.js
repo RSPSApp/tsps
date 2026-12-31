@@ -737,9 +737,27 @@ function answerFare(event) {
   manager.handleResume(event.buttonId, event.slot ?? event.action);
 }
 
+// The world click closes the map before the walk to the shop. Only a trader's Trade
+// requests the recorded restore (cb49e38e t23112), never a generic modal teardown.
+function tradeFromMap({ player, packet, handled }) {
+  if (handled || packet.type !== "npc_option") return;
+  const choice = choices.get(player);
+  if (!choice?.side || !currentChoice(player, choice)) return;
+  const definition = core.World.getNpcs().get(packet.index)?.getCurrentDefinition(player);
+  if (TRADERS.includes(definition?.getName()) && definition.getActions()[packet.clickType - 1] === "Trade") {
+    choice.tradeCycle = core.World.getProcessCycle();
+  }
+}
+
 /** Closing the map closes its list and frees the player. */
 function mapClosed({ player, interfaceId }) {
-  if (interfaceId === mapInterface() && choices.get(player)?.side) retireChoice(player);
+  const choice = choices.get(player);
+  if (!choice?.side || interfaceId !== mapInterface()) return;
+  retireChoice(player);
+  const sender = player.getPacketSender();
+  if (choice.tradeCycle !== undefined && choice.tradeCycle === core.World.getProcessCycle() && !sender.hasInputPrompt() && !sender.hasModalInterface()) {
+    sender.sendClientScript(RESTORE_CHAT_INPUT);
+  }
 }
 
 /** Talk-to's "Charter ship" step (crew) or charter map step (Trader Stan) opens the map. */
@@ -843,6 +861,7 @@ module.exports = {
     api.onNpcsInteraction(TRADERS, { Charter: charter, Trade: openTradingPost });
     api.onNpcInteraction(charterToLast);
     api.onCustomEvent("player:input", beforeReply);
+    api.onCustomEvent("player:world-input", tradeFromMap);
     api.onInterfaceActionClick(chooseOnMap);
     api.onInterfaceActionClick(answerFare);
     api.onCustomEvent("interface:closed", mapClosed);

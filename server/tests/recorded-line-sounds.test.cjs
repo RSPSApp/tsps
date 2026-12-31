@@ -34,13 +34,16 @@ function listener(t, tile) {
   for (const name of ["sendMessage", "sendTypedMessage"]) {
     const send = sender[name].bind(sender);
     sender[name] = (...args) => {
-      player.lines.push([core.World.getProcessCycle(), String(name === "sendMessage" ? args[0] : args[1]).replace(/<[^>]*>|@[^@]*@/g, "")]);
+      player.lines.push([core.World.getProcessCycle(), String(name === "sendMessage" ? args[0] : args[1]).replace(/<[^>]*>|@[^@]*@/g, ""), name === "sendMessage" ? 0 : args[0]]);
       return send(...args);
     };
   }
   return player;
 }
 const ticksOf = (player, line) => player.lines.filter(([, text]) => line.test(text)).map(([tick]) => tick);
+const FILTERABLE = 105;
+/** Every one of the lines goes out as the type the Game filter hides. */
+const filterable = (player, line) => assert.deepEqual([...new Set(player.lines.filter(([, text]) => line.test(text)).map(([, , type]) => type))], [FILTERABLE], `${line}`);
 const played = (player, id) => player.heard.filter(([, each]) => each === id).map(([tick, , delay]) => [tick, delay]);
 /** The sound came once for each of the lines, on its tick and with this delay, and at no other time. */
 function together(player, line, id, { delay = 0, times = 1 } = {}) {
@@ -98,7 +101,7 @@ test("a glyph's protection is heard fading, fire and shadow alike", (t) => {
   Domain.enter(player);
   world.tick(3);
   const session = Domain.sessionOf(player);
-  assert.equal(player.getPrivateArea(), session.area, "in the domain");
+  assert.equal(player.getPrivateArea() === session.area, true, "in the domain");
   player.setNeedsPlacement(false);
   player.getPacketSender().sendVarbit(Common.data.varbits.busy, 0);
   Fight.challenge(session);
@@ -115,6 +118,7 @@ test("a glyph's protection is heard fading, fire and shadow alike", (t) => {
     }, 20), element);
   }
   together(player, /^The Glyph of (Fire|Shadow) fades away\.$/, GLYPH_FADES, { times: 2 });
+  filterable(player, /^The Glyph of (Fire|Shadow) fades away\.$/);
 });
 
 // ------------------------------------------------------------------ The Nightmare
@@ -162,6 +166,7 @@ test("each of Phosani's totems is heard as it is charged, the last one with the 
   charge(1);
   together(player, /totems? (is|are) fully charged\.$/, TOTEM, { times: 4 });
   assert.equal(ticksOf(player, ALL_FULL).length, 1);
+  filterable(player, /totems? (is|are) fully charged\.$/);
 });
 
 test("the last two of Phosani's totems charged on one tick are heard twice on it", (t) => {
@@ -173,12 +178,16 @@ test("the last two of Phosani's totems charged on one tick are heard twice on it
   assert.equal(ticksOf(player, ALL_FULL)[0], ticksOf(player, TOTEM_FULL)[2], "on one tick");
 });
 
-test("the group Nightmare says nothing of a single totem, and plays nothing", (t) => {
+test("the group Nightmare's totems have the line and the sound too", (t) => {
   const { player, charge } = totems(t, false);
-  charge(3);
-  assert.deepEqual([ticksOf(player, TOTEM_FULL), played(player, TOTEM)], [[], []]);
+  for (let i = 1; i <= 3; i++) {
+    charge(1);
+    together(player, TOTEM_FULL, TOTEM, { times: i });
+  }
   charge(1);
-  together(player, ALL_FULL, TOTEM);
+  together(player, /totems? (is|are) fully charged\.$/, TOTEM, { times: 4 });
+  assert.equal(ticksOf(player, ALL_FULL).length, 1);
+  filterable(player, /totems? (is|are) fully charged\.$/);
 });
 
 // ------------------------------------------------------------------ Tempoross

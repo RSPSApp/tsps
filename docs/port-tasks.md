@@ -178,7 +178,7 @@ owned by the batch coordinator; targeted/native checks do not claim exhaustive p
 - A reward bag at 0 free slots uses the chat "Not enough space in your inventory." refusal; no
   recording shows a reward bag opened at full inventory.
 - With a full inventory the payment and paint lines are the usual ones; no recording shows a
-  task finished with one, nor paint from a bounty.
+  task finished with one, nor paint from a bounty. Its sound with a bounty is worked out from the courier tasks'.
 - Task 91 has no XP on the Wiki: 3194 is twice the reverse delivery's (task 90), as a round
   trip gives double.
 - A board only redraws an entry once its task is done; live also changes a board over time.

@@ -87,13 +87,12 @@ function charged(fight, totem) {
   transform(totem, totem.spec.charged);
   const { messages } = Common.data.fight;
   if (fight.totems.every((other) => other.charged)) {
-    for (const player of fight.players()) player.sendMessage(messages.allCharged);
+    for (const player of fight.players()) player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, messages.allCharged);
     fight.totemsCharged();
     return;
   }
-  if (!fight.phosani) return;
   for (const player of fight.players()) {
-    player.sendMessage(messages.totemFull.replace("[corner]", totem.spec.name));
+    player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, messages.totemFull.replace("[corner]", totem.spec.name));
     Common.sounds(player, Common.data.totems.chargedSounds);
   }
 }

@@ -53,24 +53,55 @@ function sendProjectile(npc, target, projectile) {
 }
 
 /**
- * A combat method that plays `choose(npc, target)`'s attack. `reach` is how far the NPC attacks
- * from (melee only: 1); `onAttack(npc, attack)` runs as an attack starts.
+ * Footprint-to-footprint distance between two mobiles (1 is beside each other), for picks that
+ * turn on melee range. Sizes fall back to 1 where a mock omits them.
  */
-function createMethod({ choose, reach = 1, onHit = null, onAttack = null }) {
+function footprintDistance(a, b) {
+  const at = a.getLocation(), to = b.getLocation();
+  const sizeA = a.getSize?.() ?? 1, sizeB = b.getSize?.() ?? 1;
+  const dx = Math.max(0, at.getX() - (to.getX() + sizeB - 1), to.getX() - (at.getX() + sizeA - 1));
+  const dy = Math.max(0, at.getY() - (to.getY() + sizeB - 1), to.getY() - (at.getY() + sizeA - 1));
+  return Math.max(dx, dy);
+}
+
+/**
+ * A combat method that plays `choose(npc, target)`'s attack. `reach` is how far the NPC attacks
+ * from (melee only: 1); `onAttack(npc, attack)` runs as an attack starts. `reachFor(attack)` makes
+ * the reach follow the attack about to be used: the pick is made (and kept) the first time the
+ * reach is asked with a target in hand, so a melee pick walks the NPC in instead of swinging from
+ * `reach` tiles away, while an attack picked that reaches further is used from there. The pick is
+ * spent by `start` and dropped when the combat ends.
+ */
+function createMethod({ choose, reach = 1, reachFor = null, onHit = null, onAttack = null }) {
   const { CombatMethod, CombatType, CombatFactory, PendingHit, Animation } = Common.core;
   return class GodWarsCombatMethod extends CombatMethod {
     constructor() {
       super();
       this.attack = null;
+      this.pending = null;
       this.landing = new Map();
     }
 
     type() {
-      return CombatType[this.attack?.style ?? "MELEE"];
+      return CombatType[(this.attack ?? this.pending)?.style ?? "MELEE"];
     }
 
-    attackDistance() {
+    attackDistance(npc) {
+      if (!reachFor) return reach;
+      if (!this.pending) {
+        const target = npc?.getCombat?.()?.getTarget?.();
+        if (!target) return reach;
+        this.pending = choose(npc, target);
+      }
+      return reachFor(this.pending);
+    }
+
+    aggressionReach() {
       return reach;
+    }
+
+    onCombatEnded() {
+      this.pending = null;
     }
 
     accuracyDefenceType(type) {
@@ -78,7 +109,8 @@ function createMethod({ choose, reach = 1, onHit = null, onAttack = null }) {
     }
 
     start(npc, target) {
-      const attack = choose(npc, target);
+      const attack = this.pending ?? choose(npc, target);
+      this.pending = null;
       this.attack = attack;
       this.landing.clear();
       if (!attack) return;
@@ -196,4 +228,4 @@ function deniesMelee(attacker, target, method) {
   return false;
 }
 
-module.exports = { createMethod, single, engage, deniesMelee, chamberPlayers };
+module.exports = { createMethod, single, engage, deniesMelee, chamberPlayers, footprintDistance };

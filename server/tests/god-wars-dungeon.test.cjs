@@ -148,11 +148,13 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
           getLocation: () => new Location(2900, 5200, 0), getSize: () => 1,
           performAnimation: () => {}, performGraphic: () => {}, forceChat: () => {},
           getDefinition: () => ({ getMaxHit: () => 10 }),
-          __godwarsChamber: { area: { getPlayers: () => [] } },
+          __godwarsChamber: { area: { getPlayers: () => [target] } },
         };
         const target = {
           getLocation: () => new Location(2900 + tiles, 5200, 0), getSize: () => 1, getHitpoints: () => 99,
           performGraphic: () => {}, isPlayer: () => true,
+          // Targeting the general: an untargeted Kree'arra claws instead of throwing wind.
+          getCombat: () => ({ getTarget: () => npc }),
         };
         const method = new Method();
         method.start(npc, target);
@@ -232,6 +234,206 @@ test("K'ril's prayer smash always lands 35-49 (Wiki: \"always dealing 35-49 dama
     assert.equal(applied[0].maxHit, 49);
     assert.equal(applied[0].options.minHit, 35);
     assert.equal(applied[0].options.bypassProtectionPrayer, true, "it hits through Protect from Melee");
+  } finally {
+    Common.init({ core: previous });
+  }
+});
+
+test("an untargeted Kree'arra flies in and claws; targeted, she throws wind (Wiki)", () => {
+  const { Projectile } = require("../dist/game/model/Projectile");
+  const { Location } = require("../dist/game/model/Location");
+  const previous = Common.core;
+  const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
+  const anims = [];
+  Common.init({
+    core: {
+      ...previous,
+      CombatMethod: class {},
+      CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
+      CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
+      PendingHit: class { constructor(attacker, target, method, delay) { this.delay = delay; } },
+      Animation: class { constructor(id) { this.id = id; } },
+      Graphic: class {},
+      Sound: class {},
+      Sounds: { sendSound: () => {} },
+      Misc: { randomInclusive: () => 0 },
+      Projectile: {
+        centreOf: Projectile.centreOf, ticksToLand: Projectile.ticksToLand,
+        createProjectile: () => chain,
+      },
+    },
+  });
+  const providers = new Map();
+  const api = { registerNpcCombatMethodProvider: (id, Method) => providers.set(id, Method) };
+  try {
+    require("../plugins/bosses/godwars/Armadyl.GodWars").attachArmadyl(api);
+    const Method = providers.get(Common.factionByKey("armadyl").general);
+    const rig = (targeting) => {
+      const npc = {
+        getLocation: () => new Location(2832, 5302, 2), getSize: () => 5,
+        performAnimation: (anim) => anims.push(anim.id), performGraphic: () => {}, forceChat: () => {},
+        getDefinition: () => ({ getMaxHit: () => 69 }),
+        __godwarsChamber: { area: { getPlayers: () => [target] } },
+      };
+      const target = {
+        getLocation: () => new Location(2839, 5296, 2), getSize: () => 1, getHitpoints: () => 99,
+        performGraphic: () => {}, isPlayer: () => true,
+        getCombat: () => ({ getTarget: () => (targeting ? npc : null) }),
+      };
+      return { npc, target };
+    };
+    // Nobody targeting her: the claw swipe (cache seq 6981), reached at melee range only.
+    let { npc, target } = rig(false);
+    let method = new Method();
+    npc.getCombat = () => ({ getTarget: () => target });
+    assert.equal(method.attackDistance(npc), 1, "she flies up to her target");
+    assert.equal(method.aggressionReach(npc), 8);
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6981);
+    assert.equal(method.attack.style, "MELEE");
+    assert.equal(method.attack.maxHit, 25);
+    // Targeted: the wind attacks from 8 tiles, as before.
+    ({ npc, target } = rig(true));
+    npc.getCombat = () => ({ getTarget: () => target });
+    method = new Method();
+    assert.equal(method.attackDistance(npc), 8);
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6980);
+    assert.equal(method.attack.room, true);
+  } finally {
+    Common.init({ core: previous });
+  }
+});
+
+test("K'ril's melee is walked into, not swung from 8 tiles (Wiki); the flames reach from range", () => {
+  const { Projectile } = require("../dist/game/model/Projectile");
+  const { Location } = require("../dist/game/model/Location");
+  const previous = Common.core;
+  const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
+  const anims = [];
+  Common.init({
+    core: {
+      ...previous,
+      CombatMethod: class {},
+      CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
+      CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
+      PendingHit: class { constructor(attacker, target, method, delay) { this.delay = delay; } },
+      Animation: class { constructor(id) { this.id = id; } },
+      Graphic: class {},
+      Sound: class {},
+      Sounds: { sendSound: () => {} },
+      Misc: { randomInclusive: () => 1 },
+      PrayerHandler: { isActivated: () => false, PROTECT_FROM_MELEE: "melee" },
+      Projectile: {
+        centreOf: Projectile.centreOf, ticksToLand: Projectile.ticksToLand,
+        createProjectile: () => chain,
+      },
+    },
+  });
+  const providers = new Map();
+  const api = { registerNpcCombatMethodProvider: (id, Method) => providers.set(id, Method) };
+  try {
+    require("../plugins/bosses/godwars/Zamorak.GodWars").attachZamorak(api);
+    const Method = providers.get(Common.factionByKey("zamorak").general);
+    const rig = (dx) => {
+      const npc = {
+        getLocation: () => new Location(2925, 5324, 2), getSize: () => 5,
+        performAnimation: (anim) => anims.push(anim.id), performGraphic: () => {}, forceChat: () => {},
+        getDefinition: () => ({ getMaxHit: () => 46 }),
+        getPlayersWithinDistance: () => [],
+      };
+      const target = {
+        getLocation: () => new Location(2925 + dx, 5324, 2), getSize: () => 1, getHitpoints: () => 99,
+        performGraphic: () => {}, isPlayer: () => true,
+        getCombat: () => ({ getTarget: () => npc }),
+      };
+      npc.getCombat = () => ({ getTarget: () => target });
+      return { npc, target };
+    };
+    // Beside his footprint the melee branch is picked (6948) and the reach is 1, so he walks in.
+    let { npc, target } = rig(-1);
+    let method = new Method();
+    assert.equal(method.attackDistance(npc), 1);
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6948);
+    assert.equal(method.attack.style, "MELEE");
+    // Five tiles off only the flames (6950) are picked, from the full reach.
+    ({ npc, target } = rig(-6));
+    method = new Method();
+    assert.equal(method.attackDistance(npc), 8);
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6950);
+    assert.equal(method.attack.style, "MAGIC");
+  } finally {
+    Common.init({ core: previous });
+  }
+});
+
+test("Kree'arra's wind knockback pushes a tile away, east off the door wall, and not in a corner (rsprox-801)", () => {
+  const { Location } = require("../dist/game/model/Location");
+  const previous = Common.core;
+  const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
+  Common.init({
+    core: {
+      ...previous,
+      CombatMethod: class {},
+      CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
+      CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
+      PendingHit: class { constructor(attacker, target, method, delay) { this.delay = delay; } },
+      Animation: class { constructor(id) { this.id = id; } },
+      Graphic: class {},
+      Sound: class {},
+      Sounds: { sendSound: () => {} },
+      Misc: { randomInclusive: () => 0 },
+      // South is the door wall from the Armadyl room's southern row.
+      RegionManager: { canMoveIsBlocked: (tile, direction) => direction === 6 },
+      Projectile: { centreOf: () => ({ getDistance: () => 1 }), ticksToLand: () => 1, createProjectile: () => chain },
+    },
+  });
+  const providers = new Map();
+  const api = { registerNpcCombatMethodProvider: (id, Method) => providers.set(id, Method) };
+  try {
+    require("../plugins/bosses/godwars/Armadyl.GodWars").attachArmadyl(api);
+    const Method = providers.get(Common.factionByKey("armadyl").general);
+    const rig = (damage) => {
+      const npc = {
+        isNpc: () => true,
+        getLocation: () => new Location(2832, 5302, 2), getSize: () => 5,
+        performAnimation: () => {}, performGraphic: () => {}, forceChat: () => {},
+        getDefinition: () => ({ getMaxHit: () => 69 }),
+        __godwarsChamber: { area: { getPlayers: () => [target] } },
+      };
+      const moves = [], anims = [];
+      const target = {
+        isPlayer: () => true,
+        getLocation: () => new Location(2839, 5296, 2), getSize: () => 1, getHitpoints: () => 99,
+        performGraphic: () => {}, performAnimation: (anim) => anims.push(anim.id),
+        getPrivateArea: () => null,
+        getCombat: () => ({ getTarget: () => npc }),
+        moveTo: (loc) => moves.push([loc.getX(), loc.getY()]),
+      };
+      npc.getCombat = () => ({ getTarget: () => target });
+      const method = new Method();
+      method.start(npc, target);
+      return { method, npc, target, moves, anims, damage };
+    };
+    const hit = ({ npc, target, damage }) => ({
+      getAttacker: () => npc, getTarget: () => target, getTotalDamage: () => damage,
+    });
+    // The captured geometry: pushed east, with the stunned animation.
+    let r = rig(20);
+    r.method.handleAfterHitEffects(hit(r));
+    assert.deepEqual(r.moves, [[2840, 5296]]);
+    assert.deepEqual(r.anims, [848]);
+    // A hit that dealt no damage does not knock (rsprox-801).
+    r = rig(0);
+    r.method.handleAfterHitEffects(hit(r));
+    assert.deepEqual(r.moves, []);
+    // Both tiles away blocked (a corner): no knock.
+    Common.init({ core: { ...Common.core, RegionManager: { canMoveIsBlocked: () => true } } });
+    r = rig(20);
+    r.method.handleAfterHitEffects(hit(r));
+    assert.deepEqual(r.moves, []);
   } finally {
     Common.init({ core: previous });
   }

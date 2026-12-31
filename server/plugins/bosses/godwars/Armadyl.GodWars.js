@@ -5,6 +5,15 @@
  * a ranged tornado or a magic blast (equally often in the captures) at every player in the
  * chamber; the magic one rolls against Ranged defence (Wiki). Melee only reaches them with a
  * halberd or salamander (Combat.GodWars deniesMelee).
+ *
+ * Wiki (Kree'arra, Fight overview): "if no one is targeting Kree'arra, he will fly up to players
+ * to use Melee attacks as well" — the claw swipe (cache seq godwars_armadyl_avatar_claw_attack
+ * 6981, never seen in rsprox-801 because his fights there are always targeted; max hit 25 from
+ * the Wiki infobox). His wind attacks "can knock the player back a tile unless they are standing
+ * in the corners" (Wiki, Kree'arra/Strategies): rsprox-801 shows the knock as a one-tile teleport
+ * with the stunned animation (848) and spotanim (80) on the attack tick, east from the south row
+ * where south is the door wall — ours pushes away from him along the larger axis and falls back
+ * to the other when that tile is blocked, so a corner (both blocked) is not knocked.
  */
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
@@ -14,6 +23,44 @@ const WIND = { start: 51, base: 60, perTile: 8, angle: 15, progress: 64, startHe
 
 const TORNADO = { style: "RANGED", anim: 6980, sound: 3870, projectile: { id: 1199, ...WIND }, room: true, maxHit: 69 };
 const BLAST = { style: "MAGIC", anim: 6980, sound: 3870, projectile: { id: 1200, ...WIND }, room: true, maxHit: 21, accuracyAs: "RANGED" };
+const CLAW = { style: "MELEE", anim: 6981, maxHit: 25 };
+
+/** canMoveIsBlocked's directions for a straight step. */
+const STEP_DIRECTION = { "0,1": 1, "-1,0": 3, "1,0": 4, "0,-1": 6 };
+const KNOCKBACK_ANIM = 848;
+const KNOCKBACK_GFX = 80;
+
+/** Whether anyone in the chamber is attacking Kree'arra (Wiki: until then he uses melee). */
+function targetedByAnyone(npc, target) {
+  if (target?.getCombat?.()?.getTarget?.() === npc) return true;
+  return Combat.chamberPlayers(npc).some((player) => player.getCombat?.()?.getTarget?.() === npc);
+}
+
+/**
+ * A landed wind hit knocks its player a tile away from Kree'arra, with the captured stunned
+ * animation and spotanim; nothing when both tiles away are blocked (a corner). No knock on a
+ * hit that dealt no damage (rsprox-801: the attacks that knock are the ones that deal damage).
+ */
+function knockback(attack, hit) {
+  if (!attack?.room) return;
+  const npc = hit.getAttacker?.();
+  const player = hit.getTarget?.();
+  if (!npc?.isNpc?.() || !player?.isPlayer?.() || !(Number(hit.getTotalDamage?.() ?? 0) > 0)) return;
+  const { Location, RegionManager } = Common.core;
+  const at = npc.getLocation(), size = npc.getSize?.() ?? 1;
+  const to = player.getLocation();
+  const cx = at.getX() + (size - 1) / 2, cy = at.getY() + (size - 1) / 2;
+  const horizontal = Math.abs(to.getX() - cx) >= Math.abs(to.getY() - cy);
+  const awayX = Math.sign(to.getX() - cx) || 1, awayY = Math.sign(to.getY() - cy) || 1;
+  const tries = horizontal ? [[awayX, 0], [0, awayY]] : [[0, awayY], [awayX, 0]];
+  for (const [dx, dy] of tries) {
+    if (RegionManager.canMoveIsBlocked(to, STEP_DIRECTION[`${dx},${dy}`], player.getPrivateArea?.())) continue;
+    player.moveTo(new Location(to.getX() + dx, to.getY() + dy, to.getZ()));
+    player.performAnimation(new Common.core.Animation(KNOCKBACK_ANIM));
+    player.performGraphic(Common.graphic(KNOCKBACK_GFX, { height: 124 }));
+    return;
+  }
+}
 
 const SKREE = {
   style: "MAGIC",
@@ -31,14 +78,15 @@ const GEERIN = {
 };
 const KILISA = { style: "MELEE", anim: 6957 };
 
-function chooseKreeArra() {
+function chooseKreeArra(npc, target) {
+  if (!targetedByAnyone(npc, target)) return CLAW;
   return Common.core.Misc.randomInclusive(0, 1) === 0 ? TORNADO : BLAST;
 }
 
 function attachArmadyl(api) {
   const faction = Common.factionByKey("armadyl");
   const [skree, geerin, kilisa] = faction.bodyguards;
-  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({ choose: chooseKreeArra, reach: REACH }), { singleton: false });
+  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({ choose: chooseKreeArra, reach: REACH, reachFor: (attack) => (attack.style === "MELEE" ? 1 : REACH), onHit: knockback }), { singleton: false });
   api.registerNpcCombatMethodProvider(skree, Combat.single(SKREE, REACH), { singleton: false });
   api.registerNpcCombatMethodProvider(geerin, Combat.single(GEERIN, REACH), { singleton: false });
   api.registerNpcCombatMethodProvider(kilisa, Combat.single(KILISA, 1), { singleton: false });

@@ -119,11 +119,11 @@ Animations, spot animations, projectiles and sounds are from the captures. Proje
 | --- | --- |
 | General Graardor | 2/3 melee (7018, sound 3871, 60); 1/3 a ground slam (7021, spot 1203, projectile 1202) on everyone in the chamber, 15-35, only in melee range (Wiki). |
 | Sergeants | Strongstack melee (6154, sound 469); Steelwill magic (7071, spot 1216, projectile 1217, sound 3868); Grimspike ranged (7073, spot 1219, projectile 1220, sound 3841). |
-| Kree'arra | One animation (6980, sound 3870) throwing a ranged tornado (1199, 69) or a magic blast (1200, 21, against Ranged defence) at everyone in the chamber; the captures show them equally often. |
+| Kree'arra | One animation (6980, sound 3870) throwing a ranged tornado (1199, 69) or a magic blast (1200, 21, against Ranged defence) at everyone in the chamber; the captures show them equally often. A landed wind hit can knock its player a tile back, away from him, unless both tiles away are blocked (a corner): rsprox-801 (t905 and 64 more) shows the one-tile teleport east off the door wall, with the stunned animation (848) and spotanim (80); ours falls back to the other axis when the first is blocked. While nobody in the chamber is targeting him he flies up and claws instead (6981, the cache's `godwars_armadyl_avatar_claw_attack`; max 25, Wiki infobox — the strategies page says 26), walking into melee range first. No capture shows the claw: in 801 he is always targeted. |
 | Flock | Skree magic (6955, spot 1194, projectile 1201, impact 1195); Geerin ranged (6956, projectile 1192); Kilisa melee (6957). Melee only reaches them with a halberd or salamander: see "Flying monsters" below. |
 | Commander Zilyana | Melee range only; half melee (6967, sound 2503, 27), half a magic strike (6970, sound 3856, target spot 1221) for 10-20 (Wiki). |
 | Her bodyguards | Starlight melee (6376, sound 3888); Growler magic (7037, spot 1182, projectile 1183); Bree ranged (7026, spot 1185, projectile 1190). |
-| K'ril Tsutsaroth | 2/3 melee (6948, sound 3866, 46), 1/3 magic (6950, spot 1224, projectile 1225, 10-30). Against Protect from Melee, one melee attack in nine is "YARRRRRRR!": 35-49 through the prayer, half the Prayer points drained (Wiki). |
+| K'ril Tsutsaroth | 2/3 melee (6948, sound 3866, 46), 1/3 magic (6950, spot 1224, projectile 1225, 10-30). He walks up to his target for the melee (Wiki): from further off only the flames are used, and the melee reach is walked into rather than swung from the flames' range (rsprox a3e3932: swipes at footprint distance 1, flames also from 2). Against Protect from Melee, one melee attack in nine is "YARRRRRRR!": 35-49 through the prayer, half the Prayer points drained (Wiki; the drain line itself is recorded in a3e3932). |
 | His demons | Tstanon melee (64, sound 397); Zakl'n ranged (7077, spot 1222, projectile 1223); Balfrug magic (4630, spot 1226, projectile 1227). |
 
 `npc-combat-defs.json` had the human punch and block (422/424) for Kree'arra, Zilyana and K'ril and a generic death sound; they now have their own animations and captured death sounds (Graardor 3838, Kree'arra 3839, Zilyana 3860, K'ril 3864, the sergeants 471). Wingman Skree's attack is the cannon (6955), not Geerin's spear.
@@ -152,4 +152,4 @@ Ours, with nothing to go by: a kill is judged as of the killing hit, so what lan
 
 ## Not done
 
-- Kree'arra's melee (only when nobody attacks him, per the Wiki) and his knock-back.
+- Kree'arra's battle cries ("Skreeeee!", "Kraaaw!"): recorded three times in rsprox-801 while others fought in the room, but neither the trigger nor the rate is known.

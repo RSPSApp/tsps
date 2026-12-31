@@ -42,6 +42,9 @@ const BALFRUG = {
 
 function chooseKril(npc, target) {
   const { Misc, PrayerHandler } = Common.core;
+  // Wiki: he walks up to his target to attack in melee; from further off only the flames reach
+  // (rsprox a3e3932: every swipe is at footprint distance 1, the flames also from 2).
+  if (Combat.footprintDistance(npc, target) > 1) return FLAMES;
   if (Misc.randomInclusive(0, 2) === 0) return FLAMES;
   const protecting = target.isPlayer?.() && PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MELEE);
   return protecting && Misc.randomInclusive(0, 8) === 0 ? SLAM : SWIPE;
@@ -63,7 +66,7 @@ function drainOnSlam(attack, hit) {
 function attachZamorak(api) {
   const faction = Common.factionByKey("zamorak");
   const [tstanon, zakln, balfrug] = faction.bodyguards;
-  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({ choose: chooseKril, onHit: drainOnSlam, onAttack: (npc, attack) => attack.special && krilUsesSpecial(npc) }), { singleton: false });
+  api.registerNpcCombatMethodProvider(faction.general, Combat.createMethod({ choose: chooseKril, reach: REACH, reachFor: (attack) => (attack.style === "MELEE" ? 1 : REACH), onHit: drainOnSlam, onAttack: (npc, attack) => attack.special && krilUsesSpecial(npc) }), { singleton: false });
   api.registerNpcCombatMethodProvider(tstanon, Combat.single(TSTANON, 1), { singleton: false });
   api.registerNpcCombatMethodProvider(zakln, Combat.single(ZAKLN, REACH), { singleton: false });
   api.registerNpcCombatMethodProvider(balfrug, Combat.single(BALFRUG, REACH), { singleton: false });

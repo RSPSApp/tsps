@@ -149,7 +149,7 @@ function wearsAvarice(player) {
 }
 
 /** Rolls and gives the loot, counts the open and tells the listeners. */
-function reward(chest, player) {
+function reward(chest, player, tell) {
   const rules = [];
   // "drops:chance" { player, source, rules }: a league's boosted drops for this chest's pre-rolls.
   if (chest.loot.preRolls.length) api.emitCustomEvent("drops:chance", { player, source: chest.name, rules });
@@ -158,20 +158,22 @@ function reward(chest, player) {
   api.emitCustomEvent("drops:rolled", { player, source: chest.name, drops });
   if (chest.avariceNotes && wearsAvarice(player)) for (const entry of drops) if (!entry.preRoll) entry.noted = true;
   Loot.give(player, drops);
+  if (chest.count) player.setAttribute(OPENED_ATTRIBUTES[chest.key], opened(chest, player) + 1);
+  // What a chest says about its loot stands before the collection log's line (rsprox 820, 821).
+  tell?.(drops);
   // `noLog`: items this chest gives that don't count towards the collection log (moon chest's splinters and huasca seeds).
   for (const { itemId, amount } of drops) {
     if (!chest.noLogIds?.has(itemId)) api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
   }
-  if (chest.count) player.setAttribute(OPENED_ATTRIBUTES[chest.key], opened(chest, player) + 1);
   if (chest.diaryTask) api.emitCustomEvent("diary:task", { player, ...chest.diaryTask });
   // "chests:opened" { player, chest }: a key chest opened, by its name (a league's "Open the Crystal Chest").
   api.emitCustomEvent("chests:opened", { player, chest: chest.name, key: chest.key });
   return drops;
 }
 
-/** Takes the key and gives the loot; null when the key is gone. */
-function unlock(chest, player) {
-  return takeKey(chest, player) ? reward(chest, player) : null;
+/** Takes the key and gives the loot, with `tell` for its lines; null when the key is gone. */
+function unlock(chest, player, tell) {
+  return takeKey(chest, player) ? reward(chest, player, tell) : null;
 }
 
 /**
@@ -279,7 +281,7 @@ function openTreasureChest(chest, player, object) {
     if (chest.poison) poison(chest, player);
     // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
     if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
-    const drops = unlock(chest, player);
+    const drops = unlock(chest, player, (loot) => { if (chest.announceWithin) announce(chest, player, object, loot); });
     if (!drops) return done();
     if (chest.findLines) for (const drop of drops) player.sendMessage(findLine(drop));
     playSound(player, chest.sounds?.loot);
@@ -294,15 +296,25 @@ function openTreasureChest(chest, player, object) {
   });
 }
 
-/** "<name> received a drop: 183 x Gold ore", to everyone within `announceWithin` tiles of the chest, on any floor. */
+/** "<name> received a drop: 183 x Gold ore" */
+function dropLine(player, { itemId, amount }) {
+  const name = core.ItemDefinition.forId(itemId).getName();
+  return `<col=${ANNOUNCE_COLOUR}>${player.getDisplayName()} received a drop: ${amount > 1 ? `${amount.toLocaleString("en-US")} x ${name}` : name}</col>`;
+}
+
+/**
+ * The loot, to everyone within `announceWithin` tiles of the chest, on any floor. With `valuableInstead` the opener reads
+ * "Valuable drop" in its place where their loot notifications have one (the brimstone chest: rsprox 819, 820, 821).
+ */
 function announce(chest, player, object, drops) {
   const at = object.getLocation();
   const near = [...core.World.getPlayers()].filter((other) => other && other.getPrivateArea() === player.getPrivateArea()
     && Math.max(Math.abs(other.getLocation().getX() - at.getX()), Math.abs(other.getLocation().getY() - at.getY())) <= chest.announceWithin);
-  for (const { itemId, amount } of drops) {
-    const name = core.ItemDefinition.forId(itemId).getName();
-    const what = amount > 1 ? `${amount.toLocaleString("en-US")} x ${name}` : name;
-    for (const other of near) other.sendMessage(`<col=${ANNOUNCE_COLOUR}>${player.getDisplayName()} received a drop: ${what}</col>`);
+  for (const drop of drops) {
+    for (const other of near) if (other !== player || !chest.valuableInstead) other.sendMessage(dropLine(player, drop));
+  }
+  if (chest.valuableInstead) {
+    api.emitCustomEvent("drops:notices", { player, drops, unnoticed: (drop) => player.sendMessage(dropLine(player, drop)) });
   }
 }
 
@@ -315,11 +327,12 @@ function openSlayerChest(chest, player, object) {
     const close = showOpen(chest, player, object);
     later(1, () => {
       player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.loot, 1, 0);
-      const drops = unlock(chest, player);
-      if (drops) {
+      unlock(chest, player, (drops) => {
         if (chest.announceWithin) announce(chest, player, object, drops);
         player.sendMessage(countMessage(chest, player));
-      }
+        // "Valuable drop", after the count (rsprox 820, 821).
+        api.emitCustomEvent("drops:received", { player, source: chest.name, drops });
+      });
       close?.();
       finish(player);
     });

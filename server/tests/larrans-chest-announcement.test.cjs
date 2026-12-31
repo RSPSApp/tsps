@@ -1,14 +1,26 @@
 // Run after `yarn build`: node --test tests/larrans-chest-announcement.test.cjs
-// Larran's big chest tells everyone around its ship who opened it and what came out (Wiki: Larran's big chest; the words are
-// rsprox 820's and 821's, docs/key-chests.md). Real clicks in a headless world with every plugin loaded.
+// Larran's big chest and the Brimstone chest tell the players around them who opened them and what came out (Wiki: Larran's big
+// chest, Brimstone chest; the lines and their order are rsprox 819's, 820's, 821's and 2962's, docs/key-chests.md). Real clicks in
+// a headless world with every plugin loaded.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
+const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const BESIDE_BIG = [3018, 3956, 1];
 /** On the ground by the hideout: 24 tiles east of the chest. */
 const HIDEOUT = [3042, 3950, 0];
 const DROP = /^<col=005f00>(.+) received a drop: (?:([\d,]+) x )?(.+)<\/col>$/;
+
+/** Beside the Brimstone chest at 1309,3783. */
+const BESIDE_BRIMSTONE = [1309, 3784, 0];
+const VALUABLE = /^<col=ef1020>Valuable drop: (.+) \([\d,]+ coins\)<\/col>$/;
+
+/** Loot drop notifications for anything worth `coins` or more. */
+function notifyFrom(s, coins) {
+  s.player.getPacketSender().sendVarbit(5399, 1);
+  s.player.getPacketSender().sendVarbit(5400, coins);
+}
 
 const messages = (s) => s.sdk.client.read.takeMessages().map((line) => (typeof line === "string" ? line : line.text));
 const drops = (lines) => lines.filter((line) => line.includes("received a drop"));
@@ -70,4 +82,56 @@ test("the small chest tells nobody", async (t) => {
   assert.ok(own.includes("You have opened Larran's small chest once."), own.join("\n"));
   assert.deepEqual(drops(own), []);
   assert.deepEqual(drops(messages(other)), []);
+});
+
+test("a new Dagon'hai piece: the drop line, the count, the valuable drop and the collection log, in that order", async (t) => {
+  const opener = await scenario(t, { at: BESIDE_BIG, name: "dagonhai", inventory: [["Larran's key", 1]] });
+  const other = await scenario(t, { at: HIDEOUT, name: "hearsonly" });
+  PluginManager.createApi("DagonhaiTest").onCustomEvent("drops:chance", ({ player, rules }) => {
+    if (player === opener.player) rules.push({ pattern: /dagon'hai/i, multiplier: 1000 });
+  });
+  notifyFrom(opener, 100_000);
+  notifyFrom(other, 100_000);
+  opener.player.setAttribute("collection-log:notifications", 1); // the collection log's line in the chat, no pop-up
+  messages(opener);
+  messages(other);
+  await unlock(opener, "Larran's big chest");
+  const own = messages(opener);
+  const from = own.findIndex((line) => DROP.test(line));
+  const item = DROP.exec(own[from])?.[3];
+  assert.match(String(item), /^Dagon'hai /, own.join("\n"));
+  assert.equal(own[from + 1], "You have opened Larran's big chest once.");
+  assert.equal(VALUABLE.exec(own[from + 2])?.[1], item, own.join("\n"));
+  assert.equal(own[from + 3], `New item added to your collection log: <col=ff0000>${item}</col>`);
+  const heard = messages(other);
+  assert.equal(drops(heard).length, 1);
+  assert.ok(!heard.some((line) => VALUABLE.test(line)), "the value is told to the opener only");
+});
+
+test("the Brimstone chest: those within 15 tiles read the drop line, the opener that or the valuable drop", async (t) => {
+  const keys = 6;
+  const opener = await scenario(t, { at: BESIDE_BRIMSTONE, seed: 5, name: "brimstone", inventory: [["Brimstone key", keys]] });
+  const near = await scenario(t, { at: [1309, 3783 + 15, 0], name: "nearby" });
+  const far = await scenario(t, { at: [1309, 3783 + 16, 0], name: "faraway" });
+  for (let n = 1; n <= keys; n++) {
+    const valued = n % 2 === 0;
+    notifyFrom(opener, valued ? 1 : 2_000_000_000);
+    for (const s of [opener, near, far]) messages(s);
+    opener.player.getInventory().getItems().forEach((item) => {
+      if (item && item.getId() > 0 && item.getDefinition().getName() !== "Brimstone key") opener.player.getInventory().deleteNumber(item.getId(), item.getAmount());
+    });
+    await unlock(opener, "Brimstone chest");
+    const own = messages(opener);
+    const heard = drops(messages(near));
+    assert.equal(heard.length, 1, "one line a drop");
+    const [, name, amount = "1", item] = DROP.exec(heard[0]);
+    assert.equal(name, opener.player.getDisplayName());
+    assert.equal(Number(amount.replaceAll(",", "")), held(opener, item), heard[0]);
+    const after = own[own.indexOf("You find some treasure in the chest!") + 1];
+    if (valued) assert.equal(VALUABLE.exec(after)?.[1], amount === "1" ? item : `${amount} x ${item}`, own.join("\n"));
+    else assert.equal(after, heard[0], own.join("\n"));
+    assert.equal(own.filter((line) => DROP.test(line) || VALUABLE.test(line)).length, 1, "one of the two, not both");
+    assert.ok(own.indexOf(after) < own.indexOf(`You have opened the Brimstone chest ${n === 1 ? "once" : `${n} times`}.`), own.join("\n"));
+    assert.deepEqual(drops(messages(far)), []);
+  }
 });

@@ -382,7 +382,7 @@ test("Kovac's pay lies at an Ultimate Ironman's feet when their pack has no room
   assert.equal(Shared.wornPreform(p), false, "the sword is handed over");
   const coins = h.core.ItemOnGroundManager.ownedBy(p.getUsername()).map((entry) => [entry.getItem().getId(), entry.getItem().getAmount()]);
   assert.deepEqual(coins, [[h.core.ItemIdentifiers.COINS, 2 * 4380]]);
-  assert.ok(f.messages.some((m) => m.text === "Your inventory is full, so the rest of your payment has been placed on the ground."));
+  assert.ok(f.messages.some((m) => m.text === "You don't have enough inventory space, so your payment has been placed on the ground."));
 });
 
 test("a full bank without coins gives Kovac's pay by hand, and he deposits nothing", async t => {
@@ -399,13 +399,16 @@ test("a full bank without coins gives Kovac's pay by hand, and he deposits nothi
   assert.equal(f.messages.some((m) => /deposits/.test(m.text)), false);
 });
 
-test("Kovac's pay fills a bank's coin stack to its limit and gives the rest by hand", async t => {
+test("Kovac's pay fills a bank's coin stack to its limit and gives the rest by hand, then on the ground", async t => {
   const f = savedSword(t, [1, 2], 62), p = f.player, { Item, ItemIdentifiers: { COINS } } = h.core;
   p.getInventory().resetItems();
   p.getBank(0).resetItems();
   p.getBank(0).add(new Item(COINS, 2147483647 - 1000), false);
+  p.getInventory().adds(COINS, 2147483647 - 500);
   await h.talk(f, f.npc, 3);
   await h.continueLine(f);
   assert.equal(p.getBank(0).getAmount(COINS), 2147483647);
-  assert.equal(p.getInventory().getAmount(COINS), 2 * 4380 - 1000);
+  assert.equal(p.getInventory().getAmount(COINS), 2147483647);
+  assert.deepEqual(h.core.ItemOnGroundManager.ownedBy(p.getUsername()).map((entry) => entry.getItem().getAmount()), [2 * 4380 - 1500]);
+  assert.ok(f.messages.some((m) => m.text === "You don't have enough inventory space, so the rest of your payment has been placed on the ground."));
 });

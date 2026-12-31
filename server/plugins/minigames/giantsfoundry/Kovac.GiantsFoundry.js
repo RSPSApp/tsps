@@ -299,7 +299,8 @@ function pay(player, coins) {
   if (carried > 0) player.getInventory().adds(COINS, carried);
   if (carried < rest) {
     ItemOnGroundManager.registerLocation(player, new Item(COINS, rest - carried), player.getLocation().clone());
-    player.sendMessage("Your inventory is full, so the rest of your payment has been placed on the ground.");
+    const what = banked + carried > 0 ? "the rest of your payment" : "your payment";
+    player.sendMessage(`You don't have enough inventory space, so ${what} has been placed on the ground.`);
   }
   player.getInventory().refreshItems();
 }

@@ -47,6 +47,8 @@ const MANAGEMENT = {
 const OBELISK = { LOC: 46068, ENTRY: 46089 };
 const VIEW = { NON_MEMBER: 0, MEMBER: 1, LEADER: 2, APPLICANT: 3, DECLINED: 4 };
 const pendingPartyHandover = new WeakMap();
+/** The numbers asked for on the details panel. */
+const completionPrompts = new WeakSet();
 
 const REWARD_POTENTIAL_INFO = "Reward Potential|"
   + "Before entering a raid, you can customise the difficulty of the challenges you'll face by using <col=ffffff>Invocations</col>. "
@@ -769,19 +771,34 @@ function clickManagementButton(event) {
 }
 
 function promptCompletions(player, party) {
-  player.setEnteredAmountAction({
+  const action = {
     // "(or 0 to clear it)".
     acceptsZero: true,
     execute: (value) => {
-      // The panel can still be used behind the prompt: they may have left it, or the party, meanwhile.
-      if (!atObelisk(player) || !party.isLeader(player) || !viewingManagement(player, party)) return;
+      if (!atObelisk(player) || !party.isLeader(player)) return;
       party.settings.kcRequirement = Math.max(0, Math.min(100, value | 0));
       party.saveBoard(player);
       refreshPartyViewers(party);
       refreshManagement(player);
     },
-  });
+  };
+  completionPrompts.add(action);
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt("Set a preferred number of completions up to 100 (or 0 to clear it):");
+}
+
+/** The panel can be used behind the prompt, which ends once they leave it (Back, or another screen in its place). */
+function endCompletionsPrompt({ player, interfaceId }) {
+  if (interfaceId !== INTERFACE.PARTY_MANAGEMENT) return;
+  if (completionPrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();
+}
+
+/** "player:input": a number answers the prompt it was typed into, not one that took its place in the same tick. */
+function dropLateNumber(input) {
+  const { player, packet, clickedAmount } = input;
+  if (packet?.type !== "dialogue_amount" || !("clickedAmount" in input)) return;
+  const current = player.getEnteredAmountAction();
+  if (clickedAmount !== current && (completionPrompts.has(clickedAmount) || completionPrompts.has(current))) input.handled = true;
 }
 
 function toggleInvocation(player, party, key) {
@@ -1040,6 +1057,8 @@ function registerTombsLobby(api) {
   for (const tab of SCOREBOARD.TABS) api.onInterfaceActionButton(uid(SCOREBOARD.INTERFACE, tab.component), clickScoreboardTab);
   api.onCustomEvent("interface:closed", closeScoreboard);
   api.onCustomEvent("interface:closed", partyHandoverClosed);
+  api.onCustomEvent("interface:closed", endCompletionsPrompt);
+  api.onCustomEvent("player:input", dropLateNumber);
   api.persistAttribute(Raid.ATTR_STATS);
   api.onZoneEnter(Shared.LOBBY, enterLobby);
   api.onZoneExit(Shared.LOBBY, leaveLobby);

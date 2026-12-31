@@ -298,6 +298,55 @@ test("Tombs of Amascut: a number for a party they no longer look at, or that is 
   assert.deepEqual([value(party), partyOf(raid, leader) === null, screenOf(leader)], [7, true, raid.list.screen]);
 });
 
+test("Tombs of Amascut: a number asked for before they left the panel sets nothing once they are back on it", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [leader] = await visitors(t, raid, 1);
+  const party = await myParty(raid, leader);
+  const [[button, , value]] = raid.preferences;
+  await press(leader, raid.party.buttons, button);
+  await answer(leader, 7);
+  for (const late of [0, 3]) {
+    await press(leader, raid.party.buttons, button);
+    await press(leader, raid.party.buttons, 0); // Back
+    await press(leader, raid.list.buttons, raid.list.mine);
+    await answer(leader, late);
+    assert.deepEqual([value(party), screenOf(leader)], [7, raid.party.screen], `${late} typed`);
+  }
+  await press(leader, raid.party.buttons, button);
+  await cox.press(leader, 387, 1); // "View equipment stats" takes the panel's place
+  const stats = screenOf(leader);
+  await answer(leader, 3);
+  assert.deepEqual([value(party), screenOf(leader) === stats, stats === raid.party.screen], [7, true, false]);
+  await myParty(raid, leader);
+  await press(leader, raid.party.buttons, button);
+  await answer(leader, 0);
+  assert.equal(value(party), 0, "asked for on this panel");
+});
+
+test("Tombs of Amascut: a number typed before the preference was asked for again isn't the new prompt's", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [leader, applicant] = await visitors(t, raid, 2);
+  const party = await myParty(raid, leader);
+  const [[button, , value]] = raid.preferences;
+  await press(leader, raid.party.buttons, button);
+  await answer(leader, 7);
+  for (const late of [0, 3]) {
+    await press(leader, raid.party.buttons, button);
+    await leader.connection.dispatch([
+      { type: "dialogue_continue", widgetId: raid.party.buttons, childIndex: button },
+      { type: "dialogue_amount", amount: late },
+    ]);
+    cox.ticks(1);
+    assert.equal(value(party), 7, `${late} typed`);
+    // The new prompt is still up, also after the panel is drawn again.
+    await applyTo(raid, party, applicant);
+    await pressPrimary(raid, applicant); // withdraws
+    await press(leader, raid.party.buttons, raid.party.refresh);
+    await answer(leader, late === 0 ? 7 : 0);
+    assert.deepEqual([value(party), screenOf(leader)], [late === 0 ? 7 : 0, raid.party.screen]);
+  }
+});
+
 test("Tombs of Amascut: applying to a full party leaves an earlier application as it was", async (t) => {
   const raid = BOARDS["Tombs of Amascut"];
   const [first, second, asking, ...others] = await visitors(t, raid, 11);

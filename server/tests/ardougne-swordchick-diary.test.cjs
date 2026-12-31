@@ -34,6 +34,8 @@ before(async () => {
     persistAttribute() {},
     onPlayerLogin() {},
     onServerStartup() {},
+    onObjectRoute() {},
+    onPlayerDisconnect() {},
     onItemOnObject() {},
     onObjectInteraction() {},
     onNpcDeath(handler) { deathHandlers.push(handler); },
@@ -73,7 +75,7 @@ function actor() {
   player.setAttribute(Progress.TASKS_ATTRIBUTE, {});
   const varbits = new Map();
   const sender = new Proxy({}, {
-    get: (_target, key) => key === 'sendVarbit'
+    get: (_target, key) => ['hasInputPrompt', 'isBusyModal'].includes(key) ? () => false : key === 'sendVarbit'
       ? (id, value) => { varbits.set(id, value); return sender; }
       : () => sender,
   });

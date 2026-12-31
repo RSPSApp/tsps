@@ -5,6 +5,7 @@
 // Room and arena tiles were read from the cache's collision map for region 9552.
 // Since 25 March 2026 TzHaar-Mej-Kah's Talk-to can disable combat experience inside the pit.
 const Entering = require("../combat/EnteringInCombat");
+const { gone } = require("../world/ScopedTalks");
 
 let core;
 let api;
@@ -46,15 +47,83 @@ const TOKKUL_LINE = ["Well done in the pit, here take TokKul as reward.", 567];
 const state = {
   phase: "idle", // idle | countdown | active
   ticks: 0,
-  lastCycle: -1,
   champion: DEFAULT_CHAMPION,
   participants: new Set(),
   defeatedLevels: 0,
   monsters: new Set(),
 };
 const present = new Set();
-const shown = new WeakMap();
-/** Champion -> the process cycle their skull goes. The skull is its own: it never touches the real skull timer. */
+const displays = new WeakMap();
+const retired = new WeakSet();
+const BUSY = 12393;
+
+// A countdown can outlive a trip, a movement lock or a busy action, even one
+// that started and ended between pit ticks. Play only redraws the display.
+const entrants = new Map();
+const stopped = new Set();
+let pitTask;
+
+function checkpoint(player) {
+  return {
+    teleport: player.getTeleportSerial?.(),
+    forced: player.getForceMovementGeneration?.(),
+    blocked: player.getMovementQueue?.().getBlockMovementGeneration?.(),
+    opened: player.getPacketSender().getInterruptibleInterfaceOpens?.(),
+    busy: player.getPacketSender().getBusyWrites?.(),
+  };
+}
+
+function ready(player) {
+  if (gone(player) || player.isLeavingWorld?.() || player.isQueuedToLeave?.() ||
+      player.busy?.() || player.hasBlockingInterface?.() ||
+      player.getMovementQueue?.().isMovementBlocked?.() || player.getPacketSender().getVarbit?.(BUSY)) return false;
+  const before = entrants.get(player);
+  if (!before) return true;
+  const now = checkpoint(player);
+  return before.teleport === now.teleport && before.forced === now.forced &&
+    before.blocked === now.blocked && before.busy === now.busy && before.opened === now.opened;
+}
+
+function retireDisplay(player) {
+  const display = displays.get(player);
+  displays.delete(player);
+  if (display) retired.add(display.mount);
+  return display;
+}
+
+function ownsDisplay(player, display) {
+  return display && !retired.has(display.mount) &&
+    player.getPacketSender().getSubInterfaceAt(OVERLAY_HUD_UID) === display.mount;
+}
+
+function showDisplay(player) {
+  const sender = player.getPacketSender();
+  if ((sender.getSubInterfaceAt?.(OVERLAY_HUD_UID) || sender.isSubInterfaceOpen?.(OVERLAY)) &&
+      !ownsDisplay(player, displays.get(player))) return;
+  retireDisplay(player);
+  const mount = sender.mountSubInterface?.(OVERLAY_HUD_UID, OVERLAY, 1);
+  if (mount) displays.set(player, { mount, view: null });
+}
+
+function redrawPit({ player }) {
+  if (core.Server?.isShuttingDown?.() || !present.has(player) || !ownsDisplay(player, displays.get(player)) || player.isLeavingWorld?.() ||
+      !(inside(player, WAITING) || inside(player, ARENA))) return;
+  showDisplay(player);
+  syncOverlay(player);
+}
+
+function forgetPlayer(player) {
+  present.delete(player);
+  entrants.delete(player);
+  if (state.phase === "countdown" && present.size < MIN_PLAYERS) {
+    entrants.clear();
+    state.phase = "idle";
+  }
+  const display = retireDisplay(player);
+  if (display && player.isRegistered?.() !== false) player.getPacketSender().closeSubInterfaceMount(display.mount);
+}
+
+/** Champion -> expiry task, independent of the pit being occupied. The skull is its own: it never touches the real skull timer. */
 const champions = new WeakMap();
 /** The target state of the toggle prompt the player is looking at (true = enable). */
 const pendingXpToggle = new WeakMap();
@@ -104,7 +173,7 @@ function randomArenaTile() {
 
 function alive() {
   return [...state.participants].filter((player) =>
-    player.isRegistered() && player.getHitpoints() > 0 && inside(player, ARENA));
+    !player.isLeavingWorld?.() && player.isRegistered() && player.getHitpoints() > 0 && inside(player, ARENA));
 }
 
 function startGame(waiting, arena) {
@@ -151,14 +220,13 @@ function runGame() {
  * next game.
  */
 function restoreFighter(player) {
-  present.delete(player);
+  forgetPlayer(player);
   // A logout hook runs after MobileList has already unregistered the player, but the move still
   // decides where the save places them; only the packets are pointless once they have gone.
   if (inside(player, ARENA)) player.moveTo(tile(WAITING_DROP));
   if (player.isRegistered?.() === false) return;
   const sender = player.getPacketSender?.();
   sender?.sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
-  sender?.closeSubInterface(OVERLAY_HUD_UID);
 }
 
 /**
@@ -168,7 +236,11 @@ function restoreFighter(player) {
  */
 function forfeitFight(player) {
   if (state.phase !== "active" || !state.participants.delete(player)) return;
-  restoreFighter(player);
+  if (core.Server?.isShuttingDown?.()) {
+    shutdown();
+    return;
+  }
+  if (inside(player, ARENA)) restoreFighter(player);
   const remaining = alive();
   if (remaining.length <= 1) endGame(remaining[0] ?? null);
 }
@@ -203,7 +275,12 @@ function endGame(winner) {
   say(winner, WIN_LINE);
   // Wiki (Skull (status)): the champion's skull "is purely cosmetic and has no effect on gameplay or items kept on
   // death", so it is drawn on its own and never sets (or, going, clears) a real PvP skull.
-  champions.set(winner, core.World.getProcessCycle() + CHAMPION_SKULL_TICKS);
+  champions.get(winner)?.stop();
+  const expiry = new (class extends core.Task {
+    execute() { dropChampionSkull({ player: winner }); }
+  })(CHAMPION_SKULL_TICKS);
+  champions.set(winner, expiry);
+  core.TaskManager.submit(expiry);
   winner.setSkullIconOverride(FIGHT_PIT_SKULL_ICON, true);
 }
 
@@ -221,57 +298,93 @@ function collectTokkul({ player }) {
 }
 
 function syncOverlay(player) {
+  const display = displays.get(player);
+  if (!ownsDisplay(player, display)) return;
   const fighters = state.phase === "active" ? alive() : [];
   const foes = state.participants.has(player) ? Math.max(0, fighters.length - 1) : fighters.length;
   const view = `${foes}|${state.champion}`;
-  if (shown.get(player) === view) return;
-  shown.set(player, view);
-  player.getPacketSender()
-    .sendConfig(FOES_VARP, foes)
-    .sendString(`Current Champion: ${state.champion}`, CHAMPION_TEXT_UID);
+  if (display.view === view) return;
+  display.view = view;
+  player.getPacketSender().sendConfig(FOES_VARP, foes);
+  if (ownsDisplay(player, display)) player.getPacketSender().sendString(`Current Champion: ${state.champion}`, CHAMPION_TEXT_UID);
+}
+
+function countdown() {
+  const eligible = [...present].filter(ready);
+  if (eligible.length < MIN_PLAYERS) {
+    state.phase = "idle";
+    entrants.clear();
+    return;
+  }
+  if (state.phase === "idle") {
+    state.phase = "countdown";
+    state.ticks = START_DELAY_TICKS;
+    for (const player of eligible) entrants.set(player, checkpoint(player));
+    return;
+  }
+  // Late arrivals can join, but an interrupted entry cannot inherit its old clearance.
+  for (const player of eligible) {
+    if (!entrants.has(player)) entrants.set(player, checkpoint(player));
+  }
+  if (--state.ticks > 0) return;
+  entrants.clear();
+  startGame(eligible.filter((player) => inside(player, WAITING)), eligible.filter((player) => inside(player, ARENA)));
 }
 
 function tick() {
   for (const player of present) {
-    if (!player.isRegistered() || !(inside(player, WAITING) || inside(player, ARENA))) present.delete(player);
+    if (!player.isRegistered() || player.isLeavingWorld?.() ||
+        !(inside(player, WAITING) || inside(player, ARENA))) forgetPlayer(player);
   }
-  const waiting = [...present].filter((player) => inside(player, WAITING));
-  const arena = [...present].filter((player) => inside(player, ARENA));
-  if (state.phase === "active") {
-    runGame();
-  } else if (waiting.length + arena.length < MIN_PLAYERS) {
-    state.phase = "idle";
-  } else if (state.phase === "idle") {
-    state.phase = "countdown";
-    state.ticks = START_DELAY_TICKS;
-  } else if (--state.ticks <= 0) {
-    startGame(waiting, arena);
-  }
+  if (state.phase === "active") runGame();
+  else countdown();
   present.forEach(syncOverlay);
 }
 
-// Hooked per player but run once per game cycle: the pit is shared, and only matters while
-// somebody is in it.
-function processPits({ player }) {
-  const cycle = core.World.getProcessCycle();
-  if (champions.has(player) && cycle >= champions.get(player)) dropChampionSkull({ player });
-  if (!present.has(player) || state.lastCycle === cycle) return;
-  state.lastCycle = cycle;
-  tick();
+// One clock for the occupied pit. A cancelled shutdown can leave players
+// on their original waiting tile, so their zone entry will not run again.
+function processPits() {
+  if (core.Server?.isShuttingDown?.()) return;
+  for (const player of stopped) {
+    if (!player.isRegistered() || player.isLeavingWorld?.() || !(inside(player, WAITING) || inside(player, ARENA))) {
+      stopped.delete(player);
+    } else if (inside(player, WAITING) && !gone(player)) {
+      enterPit({ player });
+    }
+  }
+  if (present.size) tick();
+  if (!present.size && !stopped.size) pitTask?.stop();
+}
+
+function startClock() {
+  if (pitTask?.isRunning()) return;
+  pitTask = new (class extends core.Task {
+    execute() { processPits(); }
+  })();
+  core.TaskManager.submit(pitTask);
 }
 
 function enterPit({ player }) {
-  if (present.has(player)) return;
+  if (present.has(player) || player.isLeavingWorld?.() || core.Server?.isShuttingDown?.()) return;
+  startClock();
   present.add(player);
-  shown.delete(player);
-  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, OVERLAY, 1);
-  api.emitCustomEvent("fight-pits:entered", { player });
+  showDisplay(player);
+  if (!stopped.delete(player)) api.emitCustomEvent("fight-pits:entered", { player });
 }
 
 function leavePit({ player }) {
   if (inside(player, WAITING) || inside(player, ARENA)) return;
-  present.delete(player);
-  player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
+  stopped.delete(player);
+  forgetPlayer(player);
+  // The last two fighters can both leave between passes. With no observer
+  // left there would be no further pit tick to retire the live monsters.
+  if (state.phase !== "active") return;
+  state.participants.delete(player);
+  finishEmptyRound();
+}
+
+function finishEmptyRound() {
+  if (state.phase === "active" && !present.size && !alive().length) endGame(null);
 }
 
 function enterArena(event) {
@@ -366,6 +479,7 @@ function blockFightPitXp(event) {
 // damage - and here also on leaving Mor Ul Rek.
 function dropChampionSkull({ player }) {
   if (!champions.has(player)) return;
+  champions.get(player).stop();
   champions.delete(player);
   player.setSkullIconOverride(null);
 }
@@ -397,8 +511,43 @@ function championHitByMonster({ attacker, target }) {
 // Runs before the logout save: a fighter logging out or disconnecting forfeits and comes back
 // in the waiting room, not mid-fight in the arena.
 function leavePitsOnLogout({ player }) {
+  stopped.delete(player);
+  pendingXpToggle.delete(player);
+  dropChampionSkull({ player });
+  forgetPlayer(player);
   forfeitFight(player);
+  finishEmptyRound();
   if (inside(player, ARENA)) restoreFighter(player);
+}
+
+function falling(player) {
+  return player.getHitpoints() <= 0 || player.isFinishingDeath?.() || player.isDyingReturn?.();
+}
+
+// Safe deaths are excluded from ShutdownDeaths. Change only the saved tile:
+// a refused save must leave the live death task in the arena for pitDeath.
+function saveFallingFighter({ player, save }) {
+  if (stopped.has(player) && core.Server.isShuttingDown() && inside(player, ARENA) && falling(player)) {
+    save.setPosition(tile(WAITING_DROP));
+  }
+}
+
+function shutdown() {
+  const players = new Set([...present, ...state.participants]);
+  state.phase = "idle";
+  state.participants.clear();
+  state.defeatedLevels = 0;
+  state.ticks = 0;
+  entrants.clear();
+  for (const npc of state.monsters) api.removeNpc(npc);
+  state.monsters.clear();
+  for (const player of players) {
+    stopped.add(player);
+    pendingXpToggle.delete(player);
+    dropChampionSkull({ player });
+    if (inside(player, ARENA) && !falling(player)) restoreFighter(player);
+    else forgetPlayer(player);
+  }
 }
 
 /**
@@ -444,14 +593,15 @@ module.exports = {
     pluginApi.onZoneExit(ARENA, leaveArena);
     pluginApi.onZoneExit(TZHAAR, dropChampionSkull);
     pluginApi.onBeforeObjectInteraction(askDoors);
-    pluginApi.onPlayerProcess(processPits);
     pluginApi.onPlayerDeath(pitDeath);
     pluginApi.onShouldDropItemsOnDeath(keepItemsInPit);
     pluginApi.onCanAttack(pitCanAttack);
     pluginApi.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
     pluginApi.onCustomEvent("combat:safe-pvp", describeSafePvp);
     pluginApi.onCustomEvent("presets:can-use", noPresetsInPits);
-    pluginApi.onPlayerLogout(dropChampionSkull);
+    pluginApi.onServerShutdown(shutdown);
+    pluginApi.onCustomEvent("persistence:snapshot", saveFallingFighter);
+    pluginApi.onCustomEvent("gameframe:ready", redrawPit);
     pluginApi.onPlayerLogout(leavePitsOnLogout);
     pluginApi.onPlayerDisconnect(leavePitsOnLogout);
     pluginApi.onCanTeleport(championTeleports);

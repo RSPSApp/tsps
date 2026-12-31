@@ -25,9 +25,20 @@ const retrieval = createItemRetrieval({
 
 let core = null;
 
+/** The shared service reads both old tuples and current records, with empty slots after a take. */
+function validEntry(entry) {
+  if (entry == null) return true;
+  const [id, amount] = Array.isArray(entry) ? entry : [entry.id, entry.amount];
+  return Number.isSafeInteger(id) && id > 0 && Number.isSafeInteger(amount) && amount > 0
+    && amount <= 2147483647 && core.CacheDefinitions.hasItem(id);
+}
+
 /** Collect: the interface, or the Stranger's line when he holds nothing (Transcript). */
 function collect({ player, npc, definition }) {
   if (!Tools.isStranger(npc)) return false;
+  const lot = player.getAttribute(RETRIEVAL_ATTRIBUTE);
+  if (lot != null && (!Array.isArray(lot.items) || typeof lot.paid !== "boolean"
+      || !lot.items.every(validEntry))) return true;
   if (retrieval.held(player)) {
     retrieval.open(player);
     return true;

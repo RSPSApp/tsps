@@ -83,10 +83,21 @@ function talkTo({ player }) {
   return true;
 }
 
+const casts = new WeakMap();
+
+// NetworkBuilder supplies the live slot at dispatch. This checks hook arguments only.
+function consume({ player, item, itemId, slot }, id) {
+  const bag = player.getInventory();
+  if (!Number.isInteger(slot) || !bag.isSlotOccupied(slot) || bag.get(slot) !== item
+      || itemId !== id || item.getId() !== id || !Common.journey(player)()) return false;
+  bag.deleteAtSlot(slot, 1);
+  return true;
+}
+
 /** Activate on a crystal shard: back to the lobby, ending a run; outside one the teleport rules apply. */
 function activateShard(event) {
   const { player } = event;
-  const { Animation, TeleportHandler, TeleportType } = Common.core;
+  const { Animation, TeleportHandler } = Common.core;
   const run = Run.runOf(player);
   if (!run && !questDone(player)) {
     player.sendMessage(Common.message("needQuest"));
@@ -94,24 +105,26 @@ function activateShard(event) {
   }
   const destination = Common.toLocation(Common.data.lobby.shardTile);
   if (!run && TeleportHandler?.checkReqs && !TeleportHandler.checkReqs(player, destination)) return true;
-  player.getInventory().delete(Common.data.items.shard, 1);
+  if (casts.get(player)?.isRunning() || run?.transitioning || !consume(event, Common.data.items.shard)) return true;
+  const valid = Common.journey(player);
   Common.animate(player, "castTeleport");
   Common.graphic(player, "teleportCasting", 92);
   player.getPacketSender().sendSound(Common.data.sounds.shardTeleport, 1, 0);
   player.getMovementQueue().reset();
-  Common.later(SHARD_TICKS, () => {
-    if (!player.isRegistered?.()) return;
-    const current = Run.runOf(player);
-    if (current) current.toLobby(Common.data.lobby.shardTile);
+  casts.set(player, Common.later(player, SHARD_TICKS, () => {
+    casts.delete(player);
+    if (!valid() || Run.runOf(player) !== run) return;
+    if (run) run.toLobby(Common.data.lobby.shardTile);
     else player.moveTo(destination);
     player.performAnimation(new Animation(-1));
     Common.song(player, "lobby");
-  });
+  }, run?.tasks));
   return true;
 }
 
 /** Activate on a Hallowed token (Wiki): one more minute, inside and before the timer runs out. */
-function activateToken({ player }) {
+function activateToken(event) {
+  const { player } = event;
   const run = Run.runOf(player);
   if (!run) {
     player.sendMessage(Common.message("tokenOutside"));
@@ -121,7 +134,7 @@ function activateToken({ player }) {
     player.sendMessage(Common.message("tokenExpired"));
     return true;
   }
-  player.getInventory().delete(Common.data.items.token, 1);
+  if (run.transitioning || !consume(event, Common.data.items.token)) return true;
   run.addTime(Common.data.timer.token);
   player.sendMessage(Common.message("tokenUsed"));
   return true;
@@ -129,44 +142,73 @@ function activateToken({ player }) {
 
 // ------------------------------------------------------------------ obelisks
 
-/** Wearing another god's item (the Wiki: only Saradomin's followers may use the obelisks). */
-function faithless(player) {
-  const others = /\b(zamorak|guthix|armadyl|bandos|ancient|zaros)/i;
-  for (const item of player.getEquipment().getItems?.() ?? []) {
-    const name = item?.getId?.() > 0 ? Common.core.CacheDefinitions.getItem(item.getId())?.name : null;
-    if (name && others.test(name)) return true;
-  }
-  return false;
+/** Wiki: Magical Obelisk. God Wars already identifies worn faction gear, including aliases. */
+function wears(player, god) {
+  const query = { player, god, count: 0 };
+  Common.api.emitCustomEvent("godwars:god-items", query);
+  return query.count > 0;
 }
 
-/** Activate: recorded +1 pray, +3 the restore (or the refusal). */
-function activateObelisk({ player }) {
-  if (!Run.runOf(player)) return false;
-  Common.later(1, () => Common.animate(player, "pray"));
-  Common.later(3, () => {
-    if (faithless(player)) {
-      player.sendMessage(Common.message("obeliskFaithless"));
-      return;
-    }
-    Common.graphic(player, "obelisk", 92);
-    player.getPacketSender().sendSound(Common.data.sounds.obelisk, 1, 0);
-    player.setRunEnergy?.(100);
-    // The tick only sends energy while it is below full, so the full orb is sent here.
-    player.getPacketSender().sendRunEnergy?.();
-    player.sendMessage(Common.message("obeliskLoyal"));
+// God Wars counts four factions. Supplement them with the god book table and
+// the Wiki affiliation lists (Guthix 15445184, Zaros 15424491).
+const { Guthix, Zaros } = require("../../items/data/god-books.json").gods;
+// Ancient equipment prevents restoration. No documented Zaros damage value.
+function affiliated(player, book, names) {
+  return player.getEquipment().getItems().some((item) => {
+    const worn = item?.getId();
+    if (!(worn > 0)) return false;
+    const id = Common.core.ItemAliases?.baseOf?.(worn) ?? worn;
+    return id === book.damaged || id === book.complete || book.ornamented.some((row) => row.id === id)
+      || names.test(Common.core.CacheDefinitions.getItem(id)?.name);
   });
+}
+
+function obelisk(player, exiting) {
+  const { HitDamage, HitMask } = Common.core;
+  const zamorak = wears(player, "zamorak");
+  const rival = zamorak || wears(player, "armadyl") || wears(player, "bandos")
+    || affiliated(player, Guthix, /\bguthix|^peaceful blessing$/i);
+  if (rival) {
+    // Strategies confirms automatic restoration on exit, not automatic damage.
+    if (exiting) return;
+    player.setRunEnergy(zamorak ? 0 : Math.max(0, player.getRunEnergy() - 25));
+    player.addTickHit(player.decrementHealth(new HitDamage(zamorak ? 3 : 1, HitMask.RED)));
+    player.sendMessage(Common.message("obeliskFaithless"));
+  } else if (wears(player, "saradomin") && !affiliated(player, Zaros, /\bzaros|^ancient /i)) {
+    player.setRunEnergy(100);
+    if (!exiting) {
+      Common.graphic(player, "obelisk", 92);
+      player.getPacketSender().sendSound(Common.data.sounds.obelisk, 1, 0);
+      player.sendMessage(Common.message("obeliskLoyal"));
+    }
+  } else return;
+  player.getPacketSender().sendRunEnergy();
+}
+
+function activateObelisk({ player }) {
+  const run = Run.runOf(player);
+  if (!run) return false;
+  if (!run.act(3)) return true;
+  const valid = Common.journey(player);
+  run.schedule(1, () => { if (valid()) Common.animate(player, "pray"); });
+  run.schedule(3, () => { if (valid()) obelisk(player, false); });
   return true;
+}
+
+function leave(run, credit) {
+  if (credit) obelisk(run.player, true);
+  run.leave(credit && run.paused);
 }
 
 /** Exit: "Are you sure you wish to leave?", then the floor credited if it was finished. */
 function exit({ player }, credit = true) {
   const run = Run.runOf(player);
   if (!run) return false;
-  if (run.transitioning) return true;
+  if (run.transitioning || player.getMovementQueue().isMovementBlocked?.() || !Common.journey(player)()) return true;
   Common.menu(player, Common.message("exitQuestion"), [
     [Common.message("exitYes"), () => {
       Common.closeChat(player);
-      if (Run.runOf(player) === run && !run.transitioning) run.leave(credit && run.paused);
+      if (Run.runOf(player) === run && !run.transitioning) leave(run, credit);
     }],
     [Common.message("exitNo"), () => Common.closeChat(player)],
   ]);
@@ -177,12 +219,13 @@ function exit({ player }, credit = true) {
 function quickExit({ player }, credit = true) {
   const run = Run.runOf(player);
   if (!run) return false;
-  if (run.transitioning) return true;
+  if (run.transitioning || player.getMovementQueue().isMovementBlocked?.() || !Common.journey(player)()) return true;
   run.transitioning = true;
-  Common.later(1, () => {
+  run.travel = Common.journey(player);
+  run.schedule(1, () => {
     if (Run.runOf(player) !== run) return;
     run.transitioning = false;
-    run.leave(credit && run.paused);
+    leave(run, credit);
   });
   return true;
 }
@@ -216,7 +259,7 @@ const RUN_STEP = 2;
  * that newer hold stays.
  */
 function pass(player, tile, fadeInAt, face) {
-  if (passing.has(player)) return true;
+  if (passing.has(player) || !Common.journey(player)() || player.getMovementQueue().isMovementBlocked?.()) return true;
   const steps = Common.data.mausoleum;
   const { Task, TaskManager } = Common.core;
   const queue = player.getMovementQueue();
@@ -240,7 +283,7 @@ function pass(player, tile, fadeInAt, face) {
     if (locked && queue.getBlockMovementGeneration?.() === generation) queue.setBlockMovement?.(false);
     locked = false;
   };
-  const alive = () => player.isRegistered?.() !== false && player.isDyingReturn?.() !== true;
+  let alive;
   /**
    * Before the move: still by the door (movement is held). After it the player may walk off as the
    * fade in plays, so only a jump further than a run step in one tick (a teleport) counts.
@@ -262,21 +305,18 @@ function pass(player, tile, fadeInAt, face) {
     execute() {
       this.elapsed++;
       if (!alive() || !inPlace()) {
-        // Displaced or dying: not moved; our hold goes only if nothing else has taken it since.
-        if (player.isRegistered?.() !== false) {
-          if (player.isDyingReturn?.() !== true) unlock();
-          closeOwn();
-        }
-        locked = false;
         return this.stop();
       }
-      if (this.elapsed === steps.fadeOutAt) mount = Common.fade(player, true);
+      if (this.elapsed === steps.fadeOutAt && !sender().getSubInterfaceAt(Common.OVERLAY_ATMOSPHERE_UID)) {
+        mount = Common.fade(player, true);
+      }
       if (this.elapsed === steps.moveAt) {
         player.moveTo(landing);
         player.setPositionToFace?.(Common.toLocation([tile[0], tile[1] + face, tile[2]]));
         moved = true;
         last = landing;
         unlock();
+        alive = Common.journey(player);
         passing.delete(player);
       }
       if (this.elapsed === fadeInAt) {
@@ -295,7 +335,8 @@ function pass(player, tile, fadeInAt, face) {
       done = true;
       if (passing.get(player) === token) passing.delete(player);
       // Cancelled (a logout) before the move: give back the hold if it is still ours.
-      if (!moved && alive()) unlock();
+      unlock();
+      closeOwn();
     }
   })();
   const token = task;
@@ -303,6 +344,7 @@ function pass(player, tile, fadeInAt, face) {
   queue.reset();
   queue.setBlockMovement?.(true);
   generation = queue.getBlockMovementGeneration?.();
+  alive = Common.journey(player);
   TaskManager.submit(task);
   return true;
 }
@@ -335,7 +377,17 @@ function restoreVarbits({ player }) {
   if (grandChests) Common.varbit(player, "hallowed_final_chest_count", grandChests);
 }
 
+function stopLobby({ player }) {
+  casts.get(player)?.stop();
+  casts.delete(player);
+  passing.get(player)?.stop();
+}
+
+function returnByStairs(event) { return exit(event, false); }
+function quickReturnByStairs(event) { return quickExit(event, false); }
+
 function attachLobby(api) {
+  api.onPlayerLogout(stopLobby);
   api.onObjectClick(Common.data.lobby.stairs, 1, climbDown);
   api.onObjectClick(Common.data.mausoleum.door, 1, enterMausoleum);
   api.onObjectClick(Common.data.mausoleum.stairs, 1, climbToDarkmeyer);
@@ -343,13 +395,13 @@ function attachLobby(api) {
   api.onItemAction("Hallowed crystal shard", { Activate: activateShard });
   api.onItemAction("Hallowed token", { Activate: activateToken });
   api.onObjectClick(Common.data.obelisk, 1, activateObelisk);
-  api.onObjectClick(Common.data.obelisk, 2, (event) => exit(event));
-  api.onObjectClick(Common.data.obelisk, 3, (event) => quickExit(event));
+  api.onObjectClick(Common.data.obelisk, 2, exit);
+  api.onObjectClick(Common.data.obelisk, 3, quickExit);
   // The stairs back up at each floor's start (hallowed_stairs_return, not recorded): the same
   // way out, crediting nothing.
-  api.onObjectClick(Common.data.returnStairs, 1, (event) => exit(event, false));
-  api.onObjectClick(Common.data.returnStairs, 2, (event) => quickExit(event, false));
+  api.onObjectClick(Common.data.returnStairs, 1, returnByStairs);
+  api.onObjectClick(Common.data.returnStairs, 2, quickReturnByStairs);
   api.onPlayerLogin(restoreVarbits);
 }
 
-module.exports = { attachLobby, faithless };
+module.exports = { attachLobby };

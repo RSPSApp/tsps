@@ -35,6 +35,7 @@ const BRIDGE_PLANKS = 2;
  * (recorded without the symbol: 5 ticks from arrival). The Wiki's Hallowed symbol, worn, makes it
  * 4 ticks; ours: the busy hold is the tick it saves (no recording with the symbol worn).
  */
+const BUSY_VARBIT = 12393;
 const BARRIER_DELAY = 1;
 const BARRIER_BUSY = 2;
 const BARRIER_BUSY_SYMBOL = 1;
@@ -149,7 +150,8 @@ function pillar(event) {
   if (stepping) {
     const step = () => {
       const at = run.area.at(from);
-      ObstacleRunner.run({ player, object: event.object }, [{ walk: [[at.getX(), at.getY()]], arrive: true }], { agility: true });
+      run.crossing = ObstacleRunner.run({ player, object: event.object }, [{ walk: [[at.getX(), at.getY()]], arrive: true }], { agility: true });
+      run.motion = Common.journey(player);
     };
     if (stepAt) run.schedule(stepAt, step);
     else step();
@@ -474,10 +476,17 @@ function barrier(event) {
       return;
     }
     const at = run.area.at(to);
-    ObstacleRunner.run({ player, object: event.object }, [
+    // A later BUSY write, even another 1, belongs to its own interaction.
+    const sender = player.getPacketSender();
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    const writes = sender.getBusyWrites?.();
+    function onFinish() {
+      if (sender.getBusyWrites?.() === writes) sender.sendVarbit(BUSY_VARBIT, 0);
+    }
+    run.crossing = ObstacleRunner.run({ player, object: event.object }, [
       { walk: [[at.getX(), at.getY()]], tilesPerTick: 2, traversalType: 1, arrive: true },
       { wait: busy },
-    ], { busyVarbit: true, agility: true });
+    ], { onFinish, agility: true });
     crossingXp(run, "prayer", floorXp(Common.data.xp.barrier)(run));
   });
   return true;

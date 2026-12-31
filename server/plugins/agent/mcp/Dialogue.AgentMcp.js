@@ -58,7 +58,9 @@ module.exports = function registerDialogueTools(ctx) {
       if (p.getDialogueManager().getCurrent() instanceof ActionDialogue) {
         throw new Error("An automatic dialogue action is running; wait with wait_ticks.");
       }
-      send(p, { type: "dialogue_continue", widgetId: p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 });
+      const group = p.getPacketSender().getChatboxGroupId();
+      const child = group === 217 || group === 231 ? 5 : group === 229 ? 4 : 0;
+      send(p, { type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: -1 });
       await sleepTicks(1);
       return { dialogue: read(find(username)), ...status(find(username)) };
     }

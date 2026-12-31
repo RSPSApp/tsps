@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Hallowed Sepulchre",
+  "note": "2026-12-31, branch fix/hallowed-sepulchre-rsprox-parity: Magical Obelisk activation requires worn Saradomin gear for restoration. Recognised rival equipment takes precedence and drains energy and hitpoints. Obelisk exits also restore eligible players (OSRS Wiki, Magical Obelisk and Hallowed Sepulchre/Strategies). Equipment coverage is partial. No normal-world capture verified these effects. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/hallowedsepulchre/Lobby.HallowedSepulchre.js",
+    "server/tests/hallowed-sepulchre.test.cjs"
+  ]
+}

@@ -313,7 +313,9 @@ function chatboxGroup(p) {
 
 /** "Click here to continue" on the chatbox dialogue shown now. */
 function continueDialogue(p) {
-  return { type: "dialogue_continue", widgetId: chatboxGroup(p) << 16, childIndex: -1 };
+  const group = chatboxGroup(p);
+  const child = group === 217 || group === 231 ? 5 : group === 229 ? 4 : 0;
+  return { type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: -1 };
 }
 
 // The skillmulti production list (group 270): item i is child 15 + i, and a click sends the chosen

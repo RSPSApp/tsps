@@ -24,6 +24,7 @@ before(async () => {
 
 function setup() {
   const player = new Player(null), messages = [], scripts = [];
+  player.setRegistered(true);
   player.setUsername('hallowedtools');
   player.getSession = () => ({ sendClientPacket: () => true });
   player.sendMessage = (text) => messages.push(text);
@@ -126,4 +127,103 @@ test('nothing moves once the player walks off or the screen is closed', () => {
   f.click('hallowed_tool_side:symbol');
   assert.equal(f.has('hallowed_symbol'), 1);
   assert.equal(f.bit('hallowed_storage_symbol'), 0);
+});
+
+
+test('Sepulchre storage rejects malformed counts without replacing the save', () => {
+  for (const value of [{ token: 1001 }, { token: '4' }, { ring: 2 }, { token: -1 }, [1]]) {
+    const f = setup();
+    f.player.setAttribute('hallowed:stored-tools', value);
+    f.exchange();
+    f.click('hallowed_tools:withdrawal_all');
+    assert.equal(f.player.getInventory().getFreeSlots(), 28);
+    assert.equal(f.player.getAttribute('hallowed:stored-tools'), value);
+  }
+});
+
+test('Sepulchre storage validates packed components and unused slots', () => {
+  const f = setup();
+  f.player.getInventory().adds(f.item('hallowed_token'), 5);
+  f.exchange();
+  const buttonId = c.getComponentId('hallowed_tool_side:token');
+  const send = extra => PM.emitInterfaceActionClick({ player: f.player, buttonId, opId: 1, action: 1, handled: false, ...extra });
+  for (const extra of [{ slot: 0 }, { groupId: 666 }, { widgetId: buttonId + 1 }, { childId: 999 }]) send(extra);
+  assert.equal(f.has('hallowed_token'), 5);
+  for (const slot of [null, -1]) send({ slot, widgetId: buttonId, groupId: buttonId >>> 16, childId: buttonId & 65535 });
+  assert.equal(f.has('hallowed_token'), 3);
+});
+
+test('Sepulchre Store-X cannot take replacement items or answer under a new modal', () => {
+  for (const replace of ['item', 'modal', 'travel']) {
+    const f = setup(), bag = f.player.getInventory(), id = f.item('hallowed_token');
+    bag.adds(id, 1);
+    f.exchange();
+    f.click('hallowed_tool_side:token', 3);
+    const action = f.player.getEnteredAmountAction();
+    if (replace === 'item') bag.setItem(0, new core.Item(id, 1));
+    if (replace === 'modal') f.sender.sendInterface(c.getInterfaceId('hallowed_tools'));
+    if (replace === 'travel') {
+      f.player.moveTo(f.player.getLocation().clone());
+      f.player.setNeedsPlacement(false);
+    }
+    action.execute(1);
+    assert.equal(bag.getAmount(id), 1, replace);
+    assert.equal(f.bit('hallowed_storage_token'), 0);
+  }
+});
+
+test('Sepulchre menu rejects stale replies before removing a newer window', () => {
+  const Common = require('../plugins/minigames/hallowedsepulchre/Common.HallowedSepulchre');
+  for (const changed of ['none', 'busy', 'window', 'bank', 'teleport', 'leave']) {
+    const { player, sender } = setup();
+    let accepted = false;
+    Common.menu(player, 'Enter?', [['Yes', () => { accepted = true; }], ['No', () => {}]]);
+    if (changed === 'window') sender.sendInterface(84);
+    if (changed === 'bank') sender.sendInterface(12);
+    if (changed === 'teleport') player.moveTo(player.getLocation().clone());
+    if (changed === 'busy') sender.sendVarbit(12393, 1);
+    if (changed === 'leave') player.isLeavingWorld = () => true;
+    core.MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: (219 << 16) | 1, slot: 1 });
+    assert.equal(accepted, ['none', 'busy', 'window'].includes(changed), changed);
+    if (changed === 'bank') assert.ok(sender.isSubInterfaceOpen(12));
+  }
+});
+
+test('Sepulchre continued boxes cannot act after another chatbox takes the mount', () => {
+  const Common = require('../plugins/minigames/hallowedsepulchre/Common.HallowedSepulchre');
+  const { player, sender } = setup();
+  let accepted = false;
+  Common.box(player, 'Enter?', () => { accepted = true; });
+  sender.sendChatboxInterface(219, true);
+  player.getDialogueManager().advance();
+  assert.equal(accepted, false);
+  assert.ok(sender.isChatboxInterface(219));
+});
+
+test('Sepulchre Stranger declines malformed lots and accepts legacy tuples', () => {
+  const Retrieval = require('../plugins/minigames/hallowedsepulchre/Retrieval.HallowedSepulchre');
+  for (const [paid, entry] of [[true, [995, -1]], ['false', [995, 7]], [false, { id: 995, amount: 0.5 }]]) {
+    const { player, npc, sender } = setup();
+    const lot = { paid, items: [entry] };
+    player.setAttribute(Retrieval.ATTR, lot);
+    assert.equal(Retrieval.collect({ player, npc }), true);
+    assert.equal(sender.isSubInterfaceOpen(602), false);
+    assert.equal(player.getAttribute(Retrieval.ATTR), lot);
+  }
+  const { player, npc, sender } = setup();
+  player.setAttribute(Retrieval.ATTR, { paid: false, items: [[995, 7], null] });
+  Retrieval.collect({ player, npc });
+  assert.ok(sender.isSubInterfaceOpen(602));
+  assert.deepEqual(Retrieval.held(player).items, [{ id: 995, amount: 7 }]);
+});
+
+test('Sepulchre invalid cache item never opens or normalizes a paid lot', () => {
+  const Retrieval = require('../plugins/minigames/hallowedsepulchre/Retrieval.HallowedSepulchre');
+  const { player, npc, sender } = setup();
+  const lot = { paid: true, items: [[99999999, 1]] };
+  player.setAttribute(Retrieval.ATTR, lot);
+  Retrieval.collect({ player, npc });
+  assert.equal(sender.isSubInterfaceOpen(602), false);
+  assert.equal(player.getAttribute(Retrieval.ATTR), lot);
+  assert.deepEqual(lot.items, [[99999999, 1]]);
 });

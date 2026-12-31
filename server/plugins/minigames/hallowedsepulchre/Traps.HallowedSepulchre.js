@@ -499,40 +499,42 @@ function hit(run, tier, tile, standing = false) {
     player.addTickHit(player.decrementHealth(new HitDamage(Common.randomInt(low, high), HitMask.RED)));
   }
   // Already on the way out (a ring of life, their own teleport): no checkpoint takes them back.
-  if (player.isTeleportingReturn?.()) return;
+  if (player.isTeleportingReturn?.() || player.isDyingReturn?.() || player.getHitpoints() <= 0) return;
   player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement?.(true);
+  run.block();
   if (protectedByRing) {
     // The ring saves recovery time. Reuse the modeled checkpoint and omit the
     // normal death/fade sequence; exact retail timing is not captured here.
     player.moveTo(run.area.at(to));
+    run.travel = Common.journey(player);
     traps.here = to;
     traps.prev = to;
     traps.recovering = false;
     if (!traps.stunned) {
       player.performAnimation(new Common.core.Animation(-1));
-      player.getMovementQueue().setBlockMovement?.(false);
+      run.release();
     }
     return;
   }
   run.schedule(respawn.deathAt, () => {
     Common.animate(player, respawn.deathSeq);
-    Common.closeHud(player);
-    Common.legacyFade(player);
+    run.closeHud();
+    run.fade(true, true);
   });
   run.schedule(respawn.moveAt, () => {
     if (run.traps !== traps) return;
     player.moveTo(run.area.at(to));
+    run.travel = Common.journey(player);
     traps.here = to;
     traps.prev = to;
     player.performAnimation(new Common.core.Animation(-1));
     Common.clearGraphic(player);
   });
-  run.schedule(respawn.fadeInAt, () => Common.fade(player, false));
+  run.schedule(respawn.fadeInAt, () => run.fade(false));
   run.schedule(respawn.hudAt, () => {
-    Common.closeFade(player);
-    if (!run.expired) Common.openHud(player);
-    player.getMovementQueue().setBlockMovement?.(false);
+    run.closeFade();
+    if (!run.expired) run.openHud();
+    run.release();
     traps.recovering = false;
   });
 }
@@ -544,14 +546,14 @@ function stunPlayer(run) {
   Common.animate(player, lightning.stunSeq);
   player.performGraphic(new Common.core.Graphic(lightning.stunGraphic, 0, 124));
   player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement?.(true);
+  run.block();
   run.traps.stunned = true;
   const traps = run.traps;
   // Recorded: the stun's spotanim is cleared 2 ticks on.
   run.schedule(lightning.stunTicks, () => Common.clearGraphic(player));
   run.schedule(lightning.stunTicks + 1, () => {
     traps.stunned = false;
-    if (!traps.recovering) player.getMovementQueue().setBlockMovement?.(false);
+    if (!traps.recovering) run.release();
   });
 }
 
@@ -588,7 +590,8 @@ function tick(run) {
   tickLightning(run, stun);
   tickPads(run);
   traps.prev = here;
-  if (traps.recovering || run.transitioning || run.ended || run.ticks < run.busyUntil) return;
+  if (traps.recovering || run.transitioning || run.ended || run.ticks < run.busyUntil
+      || (run.hold == null && run.player.getMovementQueue().isMovementBlocked?.())) return;
 
   // After a pad's push the player can't be hit, by a trap stood in, stepped into or already on its way.
   const immune = traps.tick < (traps.immuneUntil ?? 0);

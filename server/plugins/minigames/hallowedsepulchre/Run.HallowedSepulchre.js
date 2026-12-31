@@ -93,6 +93,10 @@ class Run {
     this.moving = false;
     this.ended = false;
     this.generation = 0;
+    this.tasks = new Set();
+    this.hud = null;
+    this.fadeMount = null;
+    this.hold = null;
     this.looted = new Set();
     this.xpEarned = new Map();
     this.states = {};
@@ -108,7 +112,9 @@ class Run {
    * an Agility obstacle, which pauses run energy recovery while it plays (Wiki: Energy).
    */
   act(ticks, { agility = false } = {}) {
-    if (this.transitioning || this.ticks < this.busyUntil || Traps.holding(this)) return false;
+    if (this.ended || this.transitioning || this.ticks < this.busyUntil || Traps.holding(this)
+        || this.player.getMovementQueue().isMovementBlocked?.() || !Common.journey(this.player)()) return false;
+    this.motion = Common.journey(this.player);
     this.busyUntil = this.ticks + ticks;
     if (agility) this.crossAgilityObstacle(ticks);
     return true;
@@ -122,10 +128,81 @@ class Run {
   /** Runs `action` later unless the run has moved on (or ended) since. */
   schedule(ticks, action) {
     const generation = this.generation;
-    Common.later(ticks, () => {
-      if (this.ended || generation !== this.generation || !this.player.isRegistered?.()) return;
+    const { player } = this;
+    const obstacle = Boolean(this.motion);
+    Common.later(player, ticks, () => {
+      if (this.ended || generation !== this.generation) return;
+      if (Common.disconnected(player)) return endOnLogout({ player });
+      if (player.isDyingReturn?.() || player.getHitpoints() <= 0) return;
+      if (player.isTeleportingReturn?.() || (this.travel && !this.travel())
+          || (obstacle && this.motion && !this.motion())) {
+        this.interrupt();
+        return;
+      }
       action();
-    });
+    }, this.tasks);
+  }
+
+  interrupt() {
+    if (!this.area) return this.finish();
+    // Between the centre move and trap setup, never release an occupied instance.
+    if (!this.traps) {
+      if (!this.area.contains(this.player.getLocation())) return this.finish();
+      if (!this.player.isTeleportingReturn?.() && !this.player.getForceMovement?.()
+          && !this.player.getMovementQueue().getDestination?.()) return this.toLobby(Common.data.lobby.exitTile);
+      // Let the new movement finish. The area tick retries if the player remains inside.
+      this.cancelTasks();
+      this.interruptedEntry = true;
+      this.closeFade();
+      Common.minimap(this.player, false);
+      return;
+    }
+    this.generation++;
+    this.cancelTasks();
+    this.transitioning = this.leaving = false;
+    this.release();
+    this.closeFade();
+    Common.minimap(this.player, false);
+    if (this.traps) this.traps.recovering = this.traps.stunned = false;
+    this.running = !this.expired;
+    this.openHud();
+  }
+
+  block() {
+    const queue = this.player.getMovementQueue();
+    queue.setBlockMovement(true);
+    this.hold = queue.getBlockMovementGeneration();
+    this.motion = null;
+    this.travel = Common.journey(this.player);
+  }
+
+  release() {
+    const queue = this.player.getMovementQueue();
+    if (this.hold !== null && queue.getBlockMovementGeneration() === this.hold) queue.setBlockMovement(false);
+    this.hold = null;
+    this.motion = this.travel = null;
+  }
+
+  fade(out, legacy = false) {
+    const mounted = this.player.getPacketSender().getSubInterfaceAt(Common.OVERLAY_ATMOSPHERE_UID);
+    if (mounted && mounted !== this.fadeMount) return;
+    this.fadeMount = legacy ? Common.legacyFade(this.player) : Common.fade(this.player, out);
+  }
+
+  closeFade() {
+    if (this.fadeMount) this.player.getPacketSender().closeSubInterfaceMount(this.fadeMount);
+    this.fadeMount = null;
+  }
+
+  openHud() {
+    const sender = this.player.getPacketSender();
+    if (this.expired || this.expiring || sender.getSubInterfaceAt(Common.OVERLAY_HUD_UID)) return;
+    this.hud = sender.mountSubInterface(Common.OVERLAY_HUD_UID, Common.data.interfaces.overlay, 1);
+  }
+
+  closeHud() {
+    if (this.hud) this.player.getPacketSender().closeSubInterfaceMount(this.hud);
+    this.hud = null;
   }
 
   get floorNumber() {
@@ -145,6 +222,8 @@ class Run {
     const { player } = this;
     this.running = false;
     this.generation++;
+    this.motion = null;
+    this.travel = Common.journey(player);
     this.schedule(1, () => Common.minimap(player, true));
     this.schedule(2, () => {
       if (!this.stillHere()) {
@@ -152,10 +231,12 @@ class Run {
         return;
       }
       this.move(floor, variant, variant.centre ?? floor.centre);
+      this.travel = Common.journey(player);
     });
     this.schedule(3, () => {
       if (this.ended || this.floor !== floor) return;
       player.moveTo(this.area.at(variant.start));
+      this.travel = null;
       Common.face(player, variant.face);
     });
     this.schedule(4, () => {
@@ -181,13 +262,13 @@ class Run {
       player.sendMessage(Common.message(first ? "venture" : "ventureFurther"));
       Common.song(player, "inside");
       Common.minimap(player, false);
-      Common.fade(player, false);
+      this.fade(false);
     });
     // Recorded: the HUD two ticks after the floor starts, the first tick off the timer the next
     // (tasks run before players each tick, so the timer's first tick is the one it is set on).
     this.schedule(6, () => {
-      Common.closeFade(player);
-      Common.openHud(player);
+      this.closeFade();
+      this.openHud();
     });
     this.schedule(7, () => {
       this.running = true;
@@ -207,7 +288,7 @@ class Run {
   move(floor, variant, tile = variant.start) {
     const previous = this.area;
     Traps.clear(this);
-    this.player.getMovementQueue?.().setBlockMovement?.(false);
+    this.release();
     const area = new (areaClass())(this, floor);
     this.moving = true;
     area.enter(this.player);
@@ -215,6 +296,7 @@ class Run {
     this.moving = false;
     this.area = area;
     this.floor = floor;
+    this.credited = false;
     this.variant = variant;
     // A fresh instance has the cache's solid barriers.
     this.barriersActive = true;
@@ -226,7 +308,11 @@ class Run {
 
   tick(area) {
     if (area !== this.area || this.ended) return;
+    if (Common.disconnected(this.player)) return endOnLogout({ player: this.player });
+    if (this.player.isDyingReturn?.() || this.player.getHitpoints() <= 0 || this.player.isTeleportingReturn?.()) return;
+    if (this.interruptedEntry) return this.interrupt();
     this.ticks++;
+    if (this.ticks >= this.busyUntil) this.motion = null;
     Traps.tick(this);
     if (this.expiring) {
       this.expiring = false;
@@ -248,7 +334,7 @@ class Run {
     // Recorded: the timer stops at 1 and the floor is sealed the tick after.
     if (this.remaining === 1) {
       this.expiring = true;
-      Common.closeHud(player);
+      this.closeHud();
     }
   }
 
@@ -292,6 +378,8 @@ class Run {
 
   /** The floor's completion lines and XP; `timed` adds the time and personal best lines. */
   credit(timed) {
+    if (this.credited) return;
+    this.credited = true;
     const { player } = this;
     const number = this.floorNumber;
     const completions = Common.record(player, "completions");
@@ -327,8 +415,8 @@ class Run {
     this.transitioning = true;
     this.running = false;
     this.credit(true);
-    Common.closeHud(player);
-    Common.fade(player, true);
+    this.closeHud();
+    this.fade(true);
     Common.song(player, "silence");
     Common.jingle(player, "floorComplete");
     this.descend(this.floorNumber + 1);
@@ -338,7 +426,7 @@ class Run {
 
   /**
    * Back to the lobby, as live after the obelisk's Exit: the floor credited if it was finished,
-   * the fade, +1 minimap off, +2 the reset and the lobby, +3 the fade in and the lobby music.
+   * the fade, +1 minimap off, +2 the reset, lobby and music.
    */
   leave(credit) {
     if (this.ended || (this.transitioning && this.leaving)) return;
@@ -348,21 +436,18 @@ class Run {
     this.running = false;
     this.generation++;
     if (credit) this.credit(false);
-    Common.closeHud(player);
-    Common.fade(player, true);
+    this.closeHud();
+    this.fade(true);
     Common.song(player, "silence");
     if (credit) Common.jingle(player, "floorComplete");
+    this.motion = null;
+    this.travel = Common.journey(player);
     this.schedule(1, () => Common.minimap(player, true));
     this.schedule(2, () => {
       this.toLobby(Common.data.lobby.exitTile);
+      Common.song(player, "lobby");
       player.sendMessage(Common.message("exited"));
     });
-    this.schedule(3, () => {
-      Common.minimap(player, false);
-      Common.fade(player, false);
-      Common.song(player, "lobby");
-    });
-    this.schedule(5, () => Common.closeFade(player));
   }
 
   /** Puts the player in the lobby and ends the run. */
@@ -373,22 +458,30 @@ class Run {
     this.finish();
   }
 
+  cancelTasks() {
+    for (const task of this.tasks) task.stop();
+    this.tasks.clear();
+    this.crossing?.stop();
+    this.crossing = null;
+  }
+
   /** Clears the run and its varbits; the player is already wherever they end up. */
   finish() {
     if (this.ended) return;
     this.ended = true;
     this.running = false;
     this.generation++;
+    this.cancelTasks();
     runs.delete(this.player);
     const { player } = this;
     player.setAttribute(Common.data.attributes.return, null);
     Traps.clear(this);
     // An obstacle cut short (a teleport mid-drop) is no longer being crossed: energy recovers again.
     ObstacleRunner.holdAgilityCrossing(player, 0);
-    player.getMovementQueue?.().setBlockMovement?.(false);
+    this.release();
     for (const name of Common.data.runVarbits) Common.varbit(player, name, 0);
-    Common.closeHud(player);
-    Common.closeFade(player);
+    this.closeHud();
+    this.closeFade();
     Common.minimap(player, false);
     const area = this.area;
     this.area = null;
@@ -419,8 +512,9 @@ function start(player, delay = 2) {
   runOf(player)?.finish();
   const run = new Run(player);
   runs.set(player, run);
+  run.travel = Common.journey(player);
   const go = () => {
-    Common.fade(player, true);
+    run.fade(true);
     run.descend(1);
   };
   if (delay > 0) run.schedule(delay, go);
@@ -431,7 +525,26 @@ function start(player, delay = 2) {
 /** Logging out before the first floor's instance (the entry's first ticks) ends the run too. */
 function endOnLogout({ player }) {
   const run = runOf(player);
-  if (run && !run.area) run.finish();
+  if (!run) return;
+  if (run.area) player.setLocation(Common.toLocation(Common.data.lobby.exitTile));
+  run.finish();
+}
+
+/** A cancelled shutdown leaves the actual instance, clock and player untouched. */
+function snapshot({ player, save }) {
+  if (!runOf(player)?.area || player.isDyingReturn?.()) return;
+  save.setPosition(Common.toLocation(Common.data.lobby.exitTile));
+  const key = Common.data.attributes.return;
+  delete save.attributes[key];
+  if (save.attributePlaces) delete save.attributePlaces[key];
+}
+
+function redraw({ player }) {
+  const run = runOf(player);
+  if (!run?.hud || run.transitioning || Common.disconnected(player)
+      || player.getPacketSender().getSubInterfaceAt(Common.OVERLAY_HUD_UID)) return;
+  run.openHud();
+  player.getPacketSender().sendClientScript(run.paused ? Common.data.scripts.timerPause : Common.data.scripts.timerUpdate, run.remaining);
 }
 
 /** A player saved mid-run (the server stopped) comes back in the lobby. */
@@ -442,6 +555,8 @@ function recoverOnLogin({ player }) {
 }
 
 function attachRun(api) {
+  api.onCustomEvent("persistence:snapshot", snapshot);
+  api.onCustomEvent("gameframe:ready", redraw);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogout?.(endOnLogout);
 }

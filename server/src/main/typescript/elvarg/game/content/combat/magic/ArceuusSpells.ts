@@ -597,14 +597,20 @@ export class ArceuusSpells {
     }
 
     /**
-     * The same primed spell against an NPC (Wiki, Phantom Muspah): an NPC has no Prayer to drain,
-     * so the infliction is announced and the owning plugin drains whatever counts as the target's
-     * prayer (the Muspah's shield) over the same 10/5-tick schedule, 1/2/3 (lesser) or 2/4/6 (greater).
+     * The same primed spell against an NPC (Wiki, Phantom Muspah): most NPCs cannot be corrupted
+     * at all, so a plugin first accepts the target ("combat:corruptible-npc"); only then is the
+     * spell spent, and the infliction announced for the owning plugin to drain whatever counts
+     * as the target's prayer (the Muspah's shield) over the same 10/5-tick schedule, 1/2/3
+     * (lesser) or 2/4/6 (greater). An unaccepted hit leaves the prime in place, as a hit that
+     * cannot corrupt does for a warded player.
      */
     public static applyCorruptionToNpc(caster: Player, npc: NPC): void {
         const total = Number(caster.getAttribute(this.CORRUPTION) ?? 0);
         if (total <= 0 || !npc.isRegistered() || npc.getHitpoints() <= 0) return;
         const marked = caster.getAttribute(this.CORRUPTION_MARKED) === true;
+        const request = { player: caster, npc, total, marked, corruptible: false };
+        PluginManager.emitCustomEvent("combat:corruptible-npc", request);
+        if (!request.corruptible) return;
         if (!ArceuusSpells.spendCorruption(caster, total)) return;
         npc.performGraphic(new Graphic(total === 6 ? 1879 : 1880));
         PluginManager.emitCustomEvent("combat:corrupted-npc", { player: caster, npc, total, marked });

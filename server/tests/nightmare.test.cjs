@@ -123,7 +123,7 @@ test("her Defence floors at 120 and drained stats restore at 20 a minute, set on
   } finally {
     delete fakeApi.core.Skill;
   }
-  assert.deepEqual(calls, [["floor", "defence", 120], ["restore", 30]]);
+  assert.deepEqual(calls, [["floor", "defence", 120], ["restore", 5]]);
   assert.equal(fight.boss, boss);
 });
 

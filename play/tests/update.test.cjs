@@ -79,6 +79,25 @@ for (const [relationship, stops] of [["identical", 0], ["ahead", 1]]) test(`a ru
   assert.deepEqual([stopped, w.head()], [stops, stops ? w.to : w.old]);
 });
 
+for (const [name, change, expected] of [
+  ["edits code", w => put(w.root, { "server/a.js": "mine" }), /server\/a\.js/],
+  ["switches branch", w => git(w.root, "checkout", "-qb", "feature"), /feature/],
+  ["commits", w => commit(w.root, { "server/a.js": "mine" }), /changed while/],
+]) test(`Update changes nothing when the player ${name} while it waits for an answer`, async t => {
+  const w = world(t);
+  let changed;
+  await assert.rejects(w.run({ stopFirst: async () => { change(w); changed = [w.head(), git(w.root, "branch", "--show-current"), w.snapshot()]; } }),
+    error => error instanceof PlayerError && expected.test(error.message));
+  assert.deepEqual([[w.head(), git(w.root, "branch", "--show-current"), w.snapshot()], w.events], [changed, []]);
+});
+
+test("a download that fails leaves a running game running", async t => {
+  const w = world(t);
+  let stopped = 0;
+  await assert.rejects(w.run({ url: path.join(w.root, "no-such-place"), stopFirst: async () => { stopped++; } }), PlayerError);
+  assert.deepEqual([stopped, w.head(), w.events], [0, w.old, []]);
+});
+
 test("a cut-off update is finished with the game stopped, even when there is no new version", async t => {
   const w = world(t, { relationship: "identical" });
   put(w.root, { ".tsps/update.json": { from: w.old, to: w.to, stage: "carry", dependencies: false } });

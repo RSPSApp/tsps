@@ -110,6 +110,10 @@ function score(selection, words) {
   return total;
 }
 
+function eligibleSelection(player, selection) {
+  return selection.every((index, tab) => canUse(player, tab, part(tab, index)));
+}
+
 function selectionOf(player) {
   return TABS.map((tab) => Shared.get(player, tab.varbit));
 }
@@ -210,6 +214,7 @@ function setupJig({ player }) {
 /** "Check" on a jig already set up shows the setup again (no capture of this option). */
 function checkJig({ player }) {
   if (!canSetup(player)) return false;
+  if (require("./Crucible.GiantsFoundry").flowing(player)) return true;
   open(player);
   return true;
 }
@@ -249,7 +254,7 @@ function setMould(event) {
     return;
   }
   const selection = selectionOf(player);
-  if (selection.some((index, tab) => !canUse(player, tab, part(tab, index)))) return;
+  if (!eligibleSelection(player, selection)) return;
   Shared.set(player, Shared.VARBIT.MOULD_STATE, 1);
   player.getPacketSender().sendInterfaceRemoval();
   Shared.step(player, "mould-set");
@@ -278,5 +283,5 @@ const SCREEN = { tabs: COMPONENT.SIDE_MENU, list: COMPONENT.CONTENT, set: COMPON
 
 Object.assign(module.exports, {
   SCREEN, TABS, allParts, part, unlockVarbit, isUnlocked, wordScore, score, selectionOf, playerScore, clearSelection,
-  hasCommission, MESSAGE,
+  eligibleSelection, hasCommission, MESSAGE,
 });

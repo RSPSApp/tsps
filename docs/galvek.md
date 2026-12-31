@@ -13,17 +13,20 @@ Wiki's infobox and phase texts describe, in all four forms (Slash, Ranged, Magic
 28 apart from dragonfire; the cache NPC definitions carry attack 632, magic 160 and ranged 246 for each
 form): melee (`galvek_grounded_slash` / `galvek_flight_crunch`) beside the player, his dragonfire breath
 (`galvek_grounded_breath` / `galvek_flight_breath`: the orange variant, and a pink one that disables the
-player's prayers as it lands, for half his breaths), and a spit (grounded `galvek_spit`; the flying forms
-have no spit animation in the cache's lists, so they use `galvek_flight_breath`) firing
-`galvek_fire_proj`. The breath goes through the shared chromatic-dragonfire protection tiers (shield,
-Protect from Magic, antifire and super antifire), with unprotected maxima of 66 orange and 51 pink read
-from the Wiki's dragonfire table. Phase I is melee and magic beside him, magic at range; phase II is
-ranged and magic at random, no melee at range; phase III uses ranged much more commonly; phase IV leans
-on dragonfire, and a player his earth special has just bound gets dragonfire next attack ("he almost
-always uses [dragonfire] if he is successful in binding the player"). **Ours:** the style weights, the
-projectiles and flight, the pink share, and those maxima, as no recording gives them. The prayer
+player's prayers on impact, even when the breath deals no damage; half his breaths are pink, **ours**),
+and a spit (grounded `galvek_spit`; the flying forms have no spit animation in the cache's lists, so they
+use `galvek_flight_breath`) firing `galvek_fire_proj`. His breath is typeless — the Wiki (Dragonfire)
+lists Galvek among the sources unaffected by Protect from Magic — so it has its own resolver on the
+Wiki's Galvek table (Dragonfire/Galvek), one maximum table for both colours, split by the player's
+accuracy roll: unprotected 66 (roll lost) / 42 (won), anti-dragon shield 18, antifire 51 / 27, super
+antifire 46 / 22, shield and antifire 3, shield and super antifire 0. The breath event still fires, so a
+worn dragonfire shield absorbs its charge. Phase I is melee and magic beside him, magic at range; phase
+II is ranged and magic at random, no melee at range; phase III uses ranged much more commonly; phase IV
+leans on dragonfire, and a player his earth special has just bound gets dragonfire next attack ("he
+almost always uses [dragonfire] if he is successful in binding the player"). **Ours:** the style
+weights, the projectiles and flight, and the pink share, as no recording gives them. The prayer
 extinguishing that used to fire on every fourth special launch, whatever happened, is gone: the pink
-breath does it on impact, when it burns.
+breath does it on impact.
 
 No recording of the fight exists in the captures (no Galvek NPC, seq or spotanim appears in any of
 them), so this follows the OSRS Wiki, with ids from the cache's gamevals.

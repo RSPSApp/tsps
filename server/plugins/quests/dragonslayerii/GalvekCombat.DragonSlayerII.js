@@ -13,13 +13,45 @@
  * Ours, as no source gives them: how often each style is picked (the weights below, guided by those
  * phase texts), the spit and breath projectiles (galvek_fire_proj for both, the only travel graphic
  * the cache names for him apart from his specials'), the flying forms' ranged and magic cast (they
- * have no spit animation in the cache's lists, so they use galvek_flight_breath), the breath's split
- * between its orange and pink variants (half and half), and the pink breath's maxima (the Wiki's
- * dragonfire table read as 66 orange and 51 pink unprotected). His defence returning to its base
+ * have no spit animation in the cache's lists, so they use galvek_flight_breath), and the breath's
+ * split between its orange and pink variants (half and half). His defence returning to its base
  * value on the phase II transition is the quest plugin's transformation, not this method's.
+ *
+ * His breath is typeless: the Wiki (Dragonfire) lists Galvek among the sources unaffected by Protect
+ * from Magic, so the shared chromatic resolver (which caps a prayed breath at 10) cannot be used. The
+ * maxima below are the Wiki's Galvek dragonfire table (Dragonfire/Galvek), split by the player's
+ * accuracy roll — failed: 66 unprotected, 51 on a plain antifire, 46 on a super antifire; won: 42, 27
+ * and 22 — with the shield rows single-valued (18 alone, 3 with an antifire, 0 with a super antifire).
+ * One table for both colours: the split is accuracy, not orange against pink.
  */
-const { resolveChromaticDragonfireDamage, sendDragonfireMessages, initDragonfireProtectionCoreAccess } =
-  require("../../combat/DragonfireProtection");
+const {
+  DragonfireProtectionTier,
+  emitDragonfireBreath,
+  getDragonfireProtectionTier,
+  sendDragonfireMessages,
+  initDragonfireProtectionCoreAccess,
+} = require("../../combat/DragonfireProtection");
+
+/** The Wiki's Galvek breath maxima by protection and accuracy roll (`failed` = the player lost the roll). */
+const BREATH_MAXIMA = Object.freeze({
+  unprotected: Object.freeze({ failed: 66, won: 42 }),
+  shield: 18,
+  antifire: Object.freeze({ failed: 51, won: 27 }),
+  superAntifire: Object.freeze({ failed: 46, won: 22 }),
+  shieldAntifire: 3,
+  shieldSuperAntifire: 0,
+});
+
+/** The breath's maximum for a protection state. Protect from Magic never appears: his fire is typeless. */
+function breathMax({ shield, tier }, playerWonRoll) {
+  if (shield && tier >= DragonfireProtectionTier.SUPER_ANTIFIRE) return BREATH_MAXIMA.shieldSuperAntifire;
+  if (shield && tier >= DragonfireProtectionTier.ANTIFIRE) return BREATH_MAXIMA.shieldAntifire;
+  if (shield) return BREATH_MAXIMA.shield;
+  const row = tier >= DragonfireProtectionTier.SUPER_ANTIFIRE ? BREATH_MAXIMA.superAntifire
+    : tier >= DragonfireProtectionTier.ANTIFIRE ? BREATH_MAXIMA.antifire
+    : BREATH_MAXIMA.unprotected;
+  return playerWonRoll ? row.won : row.failed;
+}
 
 const STYLE = Object.freeze({ MELEE: "melee", RANGED: "ranged", MAGIC: "magic", DRAGONFIRE: "dragonfire" });
 /** Cache forms: 8095 galvek_fire, 8097 galvek_wind (air), 8096 galvek_water, 8098 galvek_earth. */
@@ -32,8 +64,13 @@ const ANIM = Object.freeze({
 });
 const PROJECTILE = 1495; // galvek_fire_proj
 const FLIGHT = Object.freeze({ delay: 40, perTile: 10, startHeight: 31, endHeight: 43 }); // the dragons' breath flight
-const DRAGONFIRE_MAX = Object.freeze({ orange: 66, pink: 51 }); // ours: the Wiki table's unprotected maxima
 const PINK_MESSAGE = "Galvek's purple dragonfire extinguishes your prayers!";
+const BREATH_MESSAGES = Object.freeze({
+  burnt: "You're horribly burnt by the dragon fire!",
+  resisted: "You manage to resist some of the dragon fire!",
+  shield: "Your shield absorbs most of the dragon fire!",
+  antifire: "Your antifire potion helps to protect you from the dragon's breath!",
+});
 /** Set by DragonSlayerII.Quest.js when his earth special binds the player: his next attack is dragonfire. */
 const BIND_DRAGONFIRE_ATTRIBUTE = "galvek:bind-dragonfire";
 
@@ -58,7 +95,25 @@ function chooseStyle(phase, canMelee, roll) {
 }
 
 module.exports = function createGalvekCombat(api) {
-  const { Animation, CombatFactory, CombatMethod, CombatRange, CombatType, PendingHit, PrayerHandler, Projectile } = api.core;
+  const { AccuracyFormulasDpsCalc, Animation, CombatEquipment, CombatFactory, CombatMethod, CombatRange, CombatType, Misc, PendingHit, PrayerHandler, Projectile } = api.core;
+
+  /**
+   * One breath against a player, by the Wiki's Galvek table above. The accuracy roll is only rolled
+   * where the table splits on it (no shield); the shield rows are single maxima. The breath event is
+   * still emitted, so a worn dragonfire shield absorbs its charge as from any dragon.
+   */
+  function resolveGalvekDragonfire(character, player) {
+    const shield = CombatEquipment.hasDragonProtectionGear(player);
+    const tier = getDragonfireProtectionTier(player);
+    const needsRoll = !shield;
+    const playerWonRoll = needsRoll ? !AccuracyFormulasDpsCalc.rollAccuracy(character, player, CombatType.MAGIC) : false;
+    const damage = Misc.randomInclusive(0, breathMax({ shield, tier }, playerWonRoll));
+    const messages = [];
+    if (shield) messages.push({ text: BREATH_MESSAGES.shield, spam: true });
+    else messages.push({ text: playerWonRoll ? BREATH_MESSAGES.resisted : BREATH_MESSAGES.burnt, spam: false });
+    if (tier >= DragonfireProtectionTier.ANTIFIRE) messages.push({ text: BREATH_MESSAGES.antifire, spam: true });
+    return { damage, playerWonRoll, messages: emitDragonfireBreath(character, player, messages) };
+  }
 
   function phaseOf(character) {
     const form = character?.getNpcTransformationId?.() ?? character?.getId?.();
@@ -122,9 +177,7 @@ module.exports = function createGalvekCombat(api) {
         return [hit];
       }
       const player = target.getAsPlayer();
-      const breath = resolveChromaticDragonfireDamage(character, player, {
-        maxHit: this.pink ? DRAGONFIRE_MAX.pink : DRAGONFIRE_MAX.orange,
-      });
+      const breath = resolveGalvekDragonfire(character, player);
       this.breath = breath;
       hit.setTotalDamage(breath.damage);
       // The resolver already applied the player's protection; generic impact protection must not cut it twice.
@@ -133,9 +186,9 @@ module.exports = function createGalvekCombat(api) {
       return [hit];
     }
 
-    /** The pink breath turns the prayers off as it lands (Wiki), when it actually burns. */
+    /** The pink breath disables prayers on impact (Wiki), even when the breath itself deals no damage. */
     handleAfterHitEffects(hit) {
-      if (this.style !== STYLE.DRAGONFIRE || !this.pink || !(this.breath?.damage > 0)) return;
+      if (this.style !== STYLE.DRAGONFIRE || !this.pink) return;
       const target = hit?.getTarget?.();
       if (!target?.isPlayer?.() || target.getHitpoints() <= 0) return;
       PrayerHandler.deactivatePrayers(target.getAsPlayer());
@@ -150,7 +203,8 @@ module.exports = function createGalvekCombat(api) {
 
   return {
     createMethod: () => GalvekCombatMethod,
-    chooseStyle, STYLE, PHASE_OF_FORM, GALVEK_IDS, ANIM, PROJECTILE, DRAGONFIRE_MAX,
+    chooseStyle, breathMax, resolveGalvekDragonfire,
+    STYLE, PHASE_OF_FORM, GALVEK_IDS, ANIM, PROJECTILE, BREATH_MAXIMA, BREATH_MESSAGES,
     BIND_DRAGONFIRE_ATTRIBUTE, PINK_MESSAGE, WEIGHTS,
   };
 };

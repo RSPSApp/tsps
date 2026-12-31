@@ -1,7 +1,7 @@
 {
   "id": "wilderness-pvp",
   "name": "Wilderness PvP",
-  "description": "PKers kept in each Wilderness hotspot (player-sdk/plan/pvp/data/hotspots.json), and 16 roaming around every player elsewhere in the Wilderness.",
+  "description": "Keeps PKers at Wilderness hotspots and adds roamers in each region occupied by players.",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -67,12 +67,11 @@
     },
     {
       "script": "pvp_fighter",
-      "count": 845,
       "params": {
         "hotspot": "roaming"
       },
       "near": "wilderness-players",
-      "perRegion": 16,
+      "density": "busy",
       "prefix": "Pker"
     }
   ]

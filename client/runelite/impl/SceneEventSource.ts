@@ -31,13 +31,8 @@ export class SceneEventSource {
             if (bus.hasSubscribers(Event)) bus.post(new Event(tile, object));
         };
         bus.subscribe(GameStateChanged, (event) => {
-            if (event.getGameState() === GameState.LOADING) this.leave();
+            if (event.getGameState() === GameState.LOADING) this.scenes.takeDown();
         });
-    }
-
-    /** RuneLite says nothing about what a scene had when it goes: the next one posts all of its own. */
-    leave(): void {
-        this.scenes.takeDown();
     }
 
     /** Before the tick's own event, so its handlers find the scene the server put them in. */

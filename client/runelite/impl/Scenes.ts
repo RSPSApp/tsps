@@ -40,6 +40,7 @@ class Square {
     readonly baseY: number;
     readonly span: number;
     locs: Locs;
+    private objects = new Map<string, TileObjectImpl>();
     /** A boat's deck: all of it is always in its scene. */
     readonly deck?: Window;
     /** By plane, the locs larger than a tile under each world tile they cover. Built when first asked for. */
@@ -49,7 +50,6 @@ class Square {
         private readonly client: OsrsClient,
         readonly view: WorldView,
         readonly map: LocSquare,
-        private readonly objects = new Map<string, TileObjectImpl>(),
     ) {
         this.baseX = map.getRenderBaseTileX?.() ?? map.mapX * 64;
         this.baseY = map.getRenderBaseTileY?.() ?? map.mapY * 64;
@@ -58,10 +58,14 @@ class Square {
         if (!view.isTopLevel()) this.deck = windowOf(view);
     }
 
-    /** This square after the renderer built it again: what stayed on it is the same object. */
-    rebuiltAs(map: LocSquare): Square | undefined {
-        const next = new Square(this.client, this.view, map, this.objects);
-        return next.baseX === this.baseX && next.baseY === this.baseY && next.span === this.span ? next : undefined;
+    /** The part of the world it draws. A renderer that builds a square again gives it a new map. */
+    get key(): string {
+        return `${this.view.getId()}:${this.baseX}:${this.baseY}:${this.span}`;
+    }
+
+    /** Takes over what plugins hold of the same square before it was built again: what stayed is the same object. */
+    adopt(before: Square): void {
+        this.objects = before.objects;
     }
 
     get hasObjects(): boolean {
@@ -127,10 +131,11 @@ class Square {
         this.objects.clear();
     }
 
-    /** The locs whose south-west tile this is, then the larger ones that only reach over it. */
+    /** The locs whose south-west tile this is, then the larger ones that only reach over it, also from the next square. */
     over(plane: number, x: number, y: number): Loc[] {
         const localX = x - this.baseX, localY = y - this.baseY;
-        const own = localX >= 0 && localY >= 0 && localX < this.span && localY < this.span ? localY * this.span + localX : -1;
+        if (localX < 0 || localY < 0) return [];
+        const own = localX < this.span && localY < this.span ? localY * this.span + localX : -1;
         const here = own < 0 ? [] : Square.at(this.locs, plane, own);
         const large = (this.large[plane] ??= this.findLarge(plane)).get(tileKey(x, y));
         return large ? [...here, ...large] : here;
@@ -169,6 +174,8 @@ type Tiles = { baseX: number; baseY: number; tiles: Tile[][][] };
 /** The tiles and objects of every world view, read from the map squares the renderer has loaded. */
 export class Scenes {
     private readonly squares = new Map<MapSquare, { square: Square; changed: () => void }>();
+    /** By key, the squares that went since the last `update()`. */
+    private readonly gone = new Map<string, Square>();
     private readonly tilesByView = new Map<number, Tiles>();
     private bound?: MapManager<MapSquare>;
     /** What the main world showed when it was last looked at; undefined while no scene is up. */
@@ -197,16 +204,27 @@ export class Scenes {
     /** Moves the main scene to where the server's last region load put it, or takes it down after a logout. */
     update(): void {
         this.bind();
+        // Unset from a logout or a lost connection until the next login has placed the player.
+        if (!ClientState.scenePositionReady) {
+            this.takeDown();
+            return;
+        }
+        this.reportGone();
         this.moveMain();
+    }
+
+    private reportGone(): void {
+        const gone = [...this.gone.values()];
+        this.gone.clear();
+        for (const square of gone) {
+            // A boat that sailed off takes its deck along without a word, as in RuneLite.
+            if (square.deck && !this.client.worldViewManager?.getWorldView(square.view.getId())) continue;
+            this.report(square, square.locs, NO_LOCS, this.shown(square), undefined);
+        }
     }
 
     private moveMain(): void {
         const old = this.main;
-        // Unset from a logout or a lost connection until the next login has placed the player.
-        if (!ClientState.scenePositionReady) {
-            if (old) this.takeDown();
-            return;
-        }
         if (old?.x === ClientState.baseX && old.y === ClientState.baseY) return;
         this.main = windowOf(actorsOf(this.client).worldView(TOPLEVEL_WORLD_VIEW));
         for (const { square } of this.squares.values()) {
@@ -220,35 +238,34 @@ export class Scenes {
      */
     takeDown(): void {
         this.main = undefined;
+        this.gone.clear();
         for (const { square } of this.squares.values()) if (!square.deck) square.forgetAll();
     }
 
     private readonly onAdded = (map: MapSquare, replaced?: MapSquare): void => {
-        this.moveMain();
+        if (replaced) this.onRemoved(replaced);
         const boat = this.client.worldViewManager?.getWorldViewByOverlayMapId(getMapSquareId(map.mapX, map.mapY));
-        const view = actorsOf(this.client).worldView(boat?.id ?? TOPLEVEL_WORLD_VIEW);
-        const before = replaced && this.squares.get(replaced)?.square;
-        const rebuilt = before?.view === view ? before.rebuiltAs(map) : undefined;
-        if (before && rebuilt) this.unfollow(before);
-        else if (replaced) this.onRemoved(replaced);
-        const square = rebuilt ?? new Square(this.client, view, map);
+        const square = new Square(this.client, actorsOf(this.client).worldView(boat?.id ?? TOPLEVEL_WORLD_VIEW), map);
         const changed = (): void => this.report(square, square.refresh(), square.locs, this.shown(square), this.shown(square));
         square.map.locDataChangedListeners?.add(changed);
         this.squares.set(map, { square, changed });
-        this.report(square, before && rebuilt ? before.locs : NO_LOCS, square.locs, this.shown(square), this.shown(square));
+        const before = this.gone.get(square.key);
+        this.gone.delete(square.key);
+        if (before) square.adopt(before);
+        this.report(square, before?.locs ?? NO_LOCS, square.locs, this.shown(square), this.shown(square));
     };
 
+    /**
+     * Not reported yet: a renderer that builds a square or a whole instance again can take the old
+     * one away first, and only what differs then came or went.
+     */
     private readonly onRemoved = (map: MapSquare): void => {
-        const square = this.squares.get(map)?.square;
-        if (!square) return;
-        this.unfollow(square);
-        this.report(square, square.locs, NO_LOCS, this.shown(square), undefined);
-    };
-
-    private unfollow({ map }: Square): void {
-        map.locDataChangedListeners?.delete(this.squares.get(map)!.changed);
+        const known = this.squares.get(map);
+        if (!known) return;
         this.squares.delete(map);
-    }
+        known.square.map.locDataChangedListeners?.delete(known.changed);
+        this.gone.set(known.square.key, known.square);
+    };
 
     private shown(square: Square): Window | undefined {
         return square.deck ?? this.main;
@@ -259,8 +276,7 @@ export class Scenes {
         const wanted = this.isWanted();
         // Nobody listens and nobody holds an object of this square.
         if (!wanted && !square.hasObjects) return;
-        const changes: ObjectChange[] = [];
-        const gone: Loc[] = [];
+        const went: Loc[] = [], came: Loc[] = [];
         for (let plane = 0; plane < PLANES; plane++) {
             const before = old.offsets[plane], after = now.offsets[plane];
             const tiles = Math.max(before?.length ?? 1, after?.length ?? 1) - 1;
@@ -269,27 +285,22 @@ export class Scenes {
                 if (!had && !has) continue;
                 const were = had ? Square.at(old, plane, tile).filter((loc) => square.isPlaced(loc, oldWindow)) : [];
                 const are = has ? Square.at(now, plane, tile).filter((loc) => square.isPlaced(loc, window)) : [];
-                for (const loc of were) {
-                    if (are.some((other) => same(loc, other))) continue;
-                    gone.push(loc);
-                    if (wanted) changes.push(square.change(this, false, loc));
-                }
-                if (!wanted) continue;
-                for (const loc of are) if (!were.some((other) => same(loc, other))) changes.push(square.change(this, true, loc));
+                went.push(...were.filter((loc) => !are.some((other) => same(loc, other))));
+                if (wanted) came.push(...are.filter((loc) => !were.some((other) => same(loc, other))));
             }
         }
         // Told when all of it is in place, so a handler that looks at the scene finds the new one.
-        for (const loc of gone) square.forget(loc);
+        const changes = wanted ? [...went.map((loc) => square.change(this, false, loc)), ...came.map((loc) => square.change(this, true, loc))] : [];
+        for (const loc of went) square.forget(loc);
         for (const change of changes) this.listener?.(change);
     }
 
     /** The objects of one kind on a tile, the ones with their corner there first. */
     objects(view: WorldView, plane: number, x: number, y: number, kind: ObjectKind): TileObjectImpl[] {
         this.bind();
-        const out: TileObjectImpl[] = [];
+        const out: TileObjectImpl[] = [], window = windowOf(view);
         for (const { square } of this.squares.values()) {
             if (square.view !== view) continue;
-            const window = square.deck ?? windowOf(view);
             for (const loc of square.over(plane, x, y)) {
                 if (objectKind(loc.typeRot & 0x3f) === kind && square.isPlaced(loc, window)) out.push(square.object(loc));
             }
@@ -300,7 +311,7 @@ export class Scenes {
     tiles(view: WorldView): Tile[][][] {
         const baseX = view.getBaseX(), baseY = view.getBaseY(), sizeX = view.getSizeX(), sizeY = view.getSizeY();
         let known = this.tilesByView.get(view.getId());
-        if (!known || known.baseX !== baseX || known.baseY !== baseY || known.tiles[0].length !== sizeX) {
+        if (!known || known.baseX !== baseX || known.baseY !== baseY || known.tiles[0].length !== sizeX || known.tiles[0][0]?.length !== sizeY) {
             const row = (plane: number, x: number) => Array.from({ length: sizeY }, (_, y) => new TileImpl(this, view, plane, baseX + x, baseY + y));
             known = {
                 baseX, baseY,

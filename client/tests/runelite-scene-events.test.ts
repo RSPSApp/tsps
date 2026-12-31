@@ -128,6 +128,8 @@ test("a square that loads posts its objects, tile by tile, each as its own kind"
         `GameObjectSpawned ${DOOR}`, `GameObjectSpawned ${DOOR}`,
     ], "a diagonal wall and a roof stand on the ground");
     maps.removeMap(50, 50);
+    assert.deepEqual([plugin.take(), tileAt(3210, 3210).getWallObject()], [[], null], "it can still come back built anew");
+    source.tick();
     assert.equal(plugin.take().filter((line) => line.includes("Despawned")).length, 6);
 });
 
@@ -171,8 +173,79 @@ test("a door that turns is a new object, the same scene built again is not", () 
     assert.deepEqual(plugin.take(), [`WallObjectDespawned ${DOOR}`, `WallObjectSpawned ${DOOR}`, `GameObjectSpawned ${TREE}`, `GameObjectDespawned ${TREE}`]);
 });
 
-test("only what is wholly in the 104x104 scene counts, and a region load moves it", () => {
+test("what a renderer takes away and builds again only posts what differs", () => {
+    const scene: Loc[] = [[DOOR, WALL, 3210, 3210], [TREE, NORMAL, 3220, 3220]];
+    load(50, 50, scene);
+    const plugin = watch(), door = tileAt(3210, 3210).getWallObject();
+    // A whole square on WebGPU, and an instance or a deck on both renderers.
+    maps.removeMap(50, 50);
+    load(50, 50, [scene[0], [STUMP, NORMAL, 3215, 3215]]);
+    source.tick();
+    assert.deepEqual(plugin.take(), [`GameObjectDespawned ${TREE}`, `GameObjectSpawned ${STUMP}`]);
+    assert.ok(tileAt(3210, 3210).getWallObject() === door);
+
+    maps.removeMap(50, 50);
+    ClientState.baseX = 3212;
+    load(50, 50, [[STUMP, NORMAL, 3215, 3215]]);
+    source.tick();
+    assert.deepEqual(plugin.take(), [`WallObjectDespawned ${DOOR}`], "also when the scene moved meanwhile");
+
+    maps.removeMap(50, 50);
+    load(50, 50, [[STUMP, NORMAL, 3215, 3215]], { baseX: 3192, span: 104 });
+    source.tick();
+    assert.deepEqual(plugin.take(), [`GameObjectSpawned ${STUMP}`, `GameObjectDespawned ${STUMP}`], "a square drawn elsewhere is another one");
+
+    maps.removeMap(50, 50);
+    ClientState.baseX = 3264;
+    source.tick();
+    assert.deepEqual(plugin.take(), [`GameObjectDespawned ${STUMP}`], "it stood in the scene before this one");
+});
+
+test("the client's own ticks post them", async () => {
+    for (const extension of [".css", ".png", ".jpg", ".webp", ".wasm", ".cs2"]) require.extensions[extension] = (module: any) => { module.exports = ""; };
+    const { RuneLite } = await import("../runelite/client/RuneLite");
+    const { state } = await import("../network/serverConnection/state");
+    Object.assign(client, { stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} } });
+    const runeLite = RuneLite.start(client, false);
+    bus = runeLite.eventBus;
     const plugin = watch();
+    load(50, 50, [[STUMP, NORMAL, 3210, 3210]]);
+    runeLite.postClientTick();
+    assert.deepEqual(plugin.take(), [`GameObjectSpawned ${STUMP}`]);
+    ClientState.baseX = 3300;
+    for (const tick of state.tickListeners) tick(1, 0);
+    assert.deepEqual(plugin.take(), [`GameObjectDespawned ${STUMP}`], "a region load, before that tick's GameTick");
+    ClientState.baseX = 3200;
+    runeLite.postClientTick();
+    plugin.take();
+    maps.removeMap(50, 50);
+    runeLite.postClientTick();
+    assert.deepEqual(plugin.take(), [`GameObjectDespawned ${STUMP}`]);
+});
+
+test("everything that went is told before anything that came", () => {
+    const { change } = load(50, 50, [[DOOR, WALL, 3211, 3210]]);
+    const plugin = watch();
+    change([[DOOR, WALL, 3210, 3210]]);
+    assert.deepEqual(plugin.take(), [`WallObjectDespawned ${DOOR}`, `WallObjectSpawned ${DOOR}`]);
+});
+
+test("objects read without a subscriber stay the same, and are let go when they despawn", () => {
+    const { change } = load(50, 50, [[TREE, NORMAL, 3210, 3210]]);
+    const tree = tileAt(3210, 3210).getGameObjects()[0];
+    change([]);
+    change([[TREE, NORMAL, 3210, 3210]]);
+    assert.ok(tileAt(3210, 3210).getGameObjects()[0] !== tree);
+});
+
+test("a tile shows its objects before the first tick", () => {
+    load(50, 50, [[STUMP, NORMAL, 3210, 3210]]);
+    api = new ClientImpl({ ...client });
+    assert.equal(tileAt(3210, 3210).getGameObjects().length, 1);
+});
+
+test("only what is wholly in the 104x104 scene counts, and a region load moves it", () => {
+    const plugin = watch(({ tile, object }) => assert.deepEqual(at(tile.getWorldLocation()), at(object.getWorldLocation())));
     load(50, 50, [[STUMP, NORMAL, 3203, 3210], [STUMP, NORMAL, 3230, 3210]]);
     load(51, 50, [[STUMP, NORMAL, 3303, 3210], [TREE, NORMAL, 3303, 3220], [TREE, NORMAL, 3305, 3230]]);
     assert.deepEqual(plugin.take(), Array(3).fill(`GameObjectSpawned ${STUMP}`), "the trees reach over the edge");
@@ -184,6 +257,7 @@ test("only what is wholly in the 104x104 scene counts, and a region load moves i
     assert.deepEqual(plugin.seen.map(({ what, object }) => [what, ...at(object.getWorldLocation())]), [
         ["GameObjectDespawned", 3203, 3210, 0], ["GameObjectSpawned", 3303, 3220, 0], ["GameObjectSpawned", 3305, 3230, 0],
     ]);
+    plugin.take();
     assert.equal(tileAt(3230, 3210).getGameObjects()[0], kept, "what stays is the same object");
     assert.equal(kept.getSceneMinLocation().x, 22, "at its new place in the scene");
     assert.notEqual(api.getScene().getTiles(), tiles);
@@ -213,11 +287,16 @@ test("a login posts everything after LOADING, and a logout nothing", () => {
     assert.notEqual(tileAt(3210, 3210).getGameObjects()[0], stump);
 
     // A logout empties the world first, and only then forgets where the scene was.
-    source.leave();
+    const last = tileAt(3210, 3210).getGameObjects()[0];
     maps.removeMap(50, 50);
     ClientState.scenePositionReady = false;
     source.tick();
     assert.deepEqual(plugin.take(), []);
+    load(50, 50, [[STUMP, NORMAL, 3210, 3210]]);
+    ClientState.scenePositionReady = true;
+    source.tick();
+    assert.deepEqual(plugin.take(), [`GameObjectSpawned ${STUMP}`]);
+    assert.ok(tileAt(3210, 3210).getGameObjects()[0] !== last);
 });
 
 test("another renderer takes the scene over", () => {
@@ -241,9 +320,15 @@ test("what is on a tile, also when it is a larger object's", () => {
     const house = tileAt(3262, 3210).getGameObjects()[0];
     // 4x3 turned a quarter is 3x4, and reaches into the next map square.
     assert.deepEqual([house.sizeX(), house.sizeY()], [3, 4]);
-    for (const [x, y] of [[3263, 3211], [3264, 3213]]) assert.deepEqual(tileAt(x, y).getGameObjects(), [house]);
-    for (const [x, y] of [[3265, 3210], [3262, 3214], [3261, 3210]]) assert.deepEqual(tileAt(x, y).getGameObjects(), []);
+    for (const [x, y] of [[3263, 3211], [3264, 3213]]) {
+        const objects = tileAt(x, y).getGameObjects();
+        assert.ok(objects.length === 1 && objects[0] === house, `${x}, ${y}`);
+    }
+    for (const [x, y] of [[3265, 3210], [3262, 3214], [3261, 3210]]) assert.equal(tileAt(x, y).getGameObjects().length, 0, `${x}, ${y}`);
     assert.deepEqual(tileAt(3262, 3210, 1).getGameObjects(), []);
+    ClientState.baseX = 3263;
+    assert.equal(tileAt(3264, 3213).getGameObjects().length, 0, "it reaches out of the scene now");
+    ClientState.baseX = 3200;
     const tile = tileAt(3263, 3211);
     assert.deepEqual([tile.getGroundObject()?.getId(), tile.getWallObject()?.getId(), tile.getDecorativeObject()?.getId()], [FLOWERS, DOOR, TORCH]);
     assert.equal(tileAt(3262, 3210).getWallObject(), null);
@@ -269,8 +354,8 @@ test("where an object is and how it stands", () => {
     assert.deepEqual([3230, 3231, 3232].map((x) => [wall(x).getOrientationA(), wall(x).getOrientationB()]), [[8, 1], [4, 0], [32, 0]]);
     const bits = (hash: bigint, from: number, size: number) => Number(hash >> BigInt(from) & (1n << BigInt(size)) - 1n);
     const hash = (object: TileObject) => [[52, 12], [20, 32], [19, 1], [16, 3], [14, 2], [7, 7], [0, 7]].map(([from, size]) => bits(object.getHash(), from, size));
-    assert.deepEqual(hash(house), [4095, HOUSE, 1, 2, 0, 12, 10]);
-    assert.deepEqual(hash(tree), [4095, TREE, 0, 2, 1, 20, 20]);
+    assert.deepEqual(hash(house), [0, HOUSE, 1, 2, 0, 12, 10]);
+    assert.deepEqual(hash(tree), [0, TREE, 0, 2, 1, 20, 20]);
     assert.equal(house.getWorldView(), api.getTopLevelWorldView());
 });
 
@@ -329,11 +414,26 @@ test("a boat's deck is a scene of its own", () => {
     ClientState.baseX = 3208;
     source.tick();
     assert.deepEqual(plugin.take(), [], "the main scene's move is not the boat's");
+    Object.assign(ClientState, { baseX: 6400, baseY: 800 });
+    source.tick();
+    assert.deepEqual([plugin.take(), tileAt(6402, 803).getGameObjects().length], [[], 0], "nor is what stands on it the main scene's");
     maps.removeMap(203, 203);
+    source.tick();
     assert.deepEqual(plugin.take(), [`GameObjectDespawned ${BOOTH}`]);
+    load(203, 203, [[BOOTH, NORMAL, 6402, 803]], { baseX: 6400 - 48, baseY: 800 - 48, span: 104 });
+    plugin.take();
+    maps.removeMap(203, 203);
     client.worldViewManager.removeWorldView(3);
+    source.tick();
+    assert.deepEqual(plugin.take(), [], "a boat takes its deck along");
     assert.equal(api.getWorldView(3), null);
-    assert.equal(api.getWorldView(-1), api.getTopLevelWorldView());
+    assert.ok(api.getWorldView(0) === api.getTopLevelWorldView());
+
+    // Its number goes to a longer boat.
+    client.worldViewManager.createWorldView(3, 104, 104, { regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 16 });
+    assert.deepEqual(api.getWorldView(3)!.getScene().getTiles()[0].map((column) => column.length), Array(8).fill(16));
+    client.worldViewManager.createWorldView(3, 104, 104, { regionX: 800, regionY: 100, sizeXEntity: 16, sizeZEntity: 16 });
+    assert.equal(api.getWorldView(3)!.getScene().getTiles()[0].length, 16);
 });
 
 test("world tiles from the scene, in and out of an instance", () => {
@@ -363,11 +463,20 @@ test("world tiles from the scene, in and out of an instance", () => {
 
 test("the tile under the mouse", () => {
     assert.equal(api.getSelectedSceneTile(), null);
-    client.hoveredTile = { tileX: 3210, tileY: 3220, plane: 1 };
+    const input = { mouseX: 300, mouseY: 200, locked: false, isPointerLock: () => input.locked };
+    client.inputManager = input;
+    client.camera = { containsScreenPoint: (x: number) => x < 500 };
+    client.sceneGeometry = { tileAt: (x: number, y: number) => ({ tileX: 3180 + x / 10, tileY: 3200 + y / 10, plane: 1 }) };
+    assert.ok(api.getSelectedSceneTile() === tileAt(3210, 3220, 1));
+    input.locked = true;
+    assert.equal(api.getSelectedSceneTile(), null, "no mouse on the screen");
+    input.locked = false;
     client.menuTile = { tileX: 3211, tileY: 3221 };
-    assert.equal(api.getSelectedSceneTile(), tileAt(3210, 3220, 1));
     client.menuOpen = true;
-    assert.equal(api.getSelectedSceneTile(), tileAt(3211, 3221), "the menu's, while it is open");
+    assert.ok(api.getSelectedSceneTile() === tileAt(3211, 3221), "the menu's, while it is open");
     client.menuTile = { tileX: 3100, tileY: 3221 };
     assert.equal(api.getSelectedSceneTile(), null);
+    client.menuOpen = false;
+    input.mouseX = 600;
+    assert.equal(api.getSelectedSceneTile(), null, "beside the game view");
 });

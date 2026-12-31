@@ -167,7 +167,7 @@ export interface Client {
     getPlayers(): Player[];
     /** The main world's scene (not a boat's). */
     getTopLevelWorldView(): WorldView;
-    /** The main world (-1) or a boat's view, or null when that boat is not in the scene. */
+    /** The main world (0) or a boat's view, or null when that boat is not in the scene. */
     getWorldView(id: number): WorldView | null;
     /** The main world's, as its WorldView has them. */
     getScene(): Scene;

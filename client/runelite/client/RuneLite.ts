@@ -135,11 +135,6 @@ export class RuneLite {
         if (command) this.eventBus.post(new CommandExecuted(command, args));
     }
 
-    /** The world is about to be emptied (a logout or a lost connection), which plugins hear from the game state. */
-    leaveScene(): void {
-        this.sceneEvents.leave();
-    }
-
     postClientTick(): void {
         this.clientThread.runInvokes();
         this.menus.clientTick();

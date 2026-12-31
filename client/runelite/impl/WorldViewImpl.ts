@@ -75,10 +75,16 @@ export class WorldViewImpl implements WorldView {
 
     getSelectedSceneTile(): Tile | null {
         const { client } = this;
-        const at = (client.menuOpen && client.menuTile) || client.hoveredTile;
+        const at = client.menuOpen ? client.menuTile : this.tileUnderMouse();
         if (!at) return null;
         const x = at.tileX - this.getBaseX(), y = at.tileY - this.getBaseY();
         return this.scene.getTiles()[at.plane ?? this.getPlane()]?.[x]?.[y] ?? null;
+    }
+
+    private tileUnderMouse() {
+        const { inputManager: input, camera, sceneGeometry } = this.client;
+        if (!input || input.isPointerLock() || !camera.containsScreenPoint(input.mouseX, input.mouseY)) return undefined;
+        return sceneGeometry?.tileAt(input.mouseX, input.mouseY);
     }
 
     isInstance(): boolean {

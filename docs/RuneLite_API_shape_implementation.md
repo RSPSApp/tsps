@@ -254,9 +254,10 @@ This constructs the singletons and the injector, binds `impl/` emitters to engin
 **The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
 
 - **A map square that loads** posts a spawn for each of its objects: tile by tile, and on a tile the wall, its decoration, the ground object, then the game objects.
-- **A change** posts the old object's despawn, then the new one's spawn. The scene already has all of the change when the first handler runs.
-- **`GameState.LOADING`** forgets the scene without despawns, as plugins clear their lists there. Everything spawns again when the server has placed the player.
-- **Nothing is worked out** while no plugin subscribes to any of the eight.
+- **A change** posts all of its despawns, then its spawns. The scene already has all of the change when the first handler runs.
+- **A map square that goes** posts its despawns at the next client tick. A renderer that builds a square or an instance again can take the old one away first; when it is back by then, only what differs is posted.
+- **A logout and `GameState.LOADING`** forget the scene without despawns, as plugins clear their lists there. Everything spawns again when the server has placed the player.
+- **Nothing is worked out** while no plugin subscribes to any of the eight, except on a square whose objects a plugin has read: those that go must not come back as the same object.
 - **Known differences:** our client doesn't post `LOADING` on a region load. Instead, what leaves the scene despawns, what enters it spawns, and the rest posts nothing. An object the server sends again unchanged posts nothing, where RuneLite posts both events. A change is posted when the renderer has rebuilt the square, a fraction of a second after the packet, so it can come after that tick's `GameTick`.
 
 ---

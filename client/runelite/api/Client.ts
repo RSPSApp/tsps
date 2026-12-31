@@ -4,6 +4,7 @@ import type { EnumComposition } from "./EnumComposition";
 import type { GameState } from "./GameState";
 import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
+import type { Menu, MenuEntry } from "./Menu";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { Point } from "./Point";
 import type { WorldView } from "./WorldView";
@@ -106,6 +107,13 @@ export interface Client {
     getPlane(): number;
     /** The mouse on the canvas in pixels, or (-1, -1) when unknown. */
     getMouseCanvasPosition(): Point;
+    /** The menu being built or open, else the one under the mouse. See `Menu` for when it can be changed. */
+    getMenu(): Menu;
+    /** `getMenu()`'s entries, bottom first. */
+    getMenuEntries(): MenuEntry[];
+    setMenuEntries(entries: readonly MenuEntry[]): void;
+    createMenuEntry(idx: number): MenuEntry;
+    isMenuOpen(): boolean;
     setHintArrow(target: NPC | WorldPoint): void;
     clearHintArrow(): void;
     /** The NPC the hint arrow points at, or null when the hint is not on an NPC. */

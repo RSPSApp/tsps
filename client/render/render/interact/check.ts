@@ -89,6 +89,7 @@ import { worldEntriesToSimple } from "../../../ui/menu/MenuBridge";
 import type { MenuClickContext, SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
 import { chooseDefaultMenuEntry, shouldLeftClickOpenMenu } from "../../../ui/menu/MenuEngine";
 import { MenuOpcode } from "../../../ui/menu/MenuState";
+import { clickMenuEntry } from "../../../ui/menu/menuEvents";
 import { Model2DRenderer } from "../../../ui/model/Model2DRenderer";
 import {
     canTargetGroundItem,
@@ -1667,26 +1668,28 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 const xy = host.toGLClickXY();
                 const idx = defaultEntry.menuStateIndex;
                 // For "Walk here", handle directly using clicked tile (menu coords may be stale)
-                const isWalk = defaultEntry.option === "Walk here";
+                const isWalk = defaultEntry.option === "Walk here" || act === MenuAction.WalkHere;
                 if (isWalk && clicked) {
-                    try {
-                        if (isServerConnected()) sendInteractStop();
-                    } catch {}
-                    menuAction(
-                        ((clicked.tileX | 0) - (ClientState.baseX | 0)) | 0,
-                        ((clicked.tileY | 0) - (ClientState.baseY | 0)) | 0,
-                        MenuOpcode.WalkHere,
-                        0,
-                        -1,
-                        "Walk here",
-                        "",
-                        xy.sx,
-                        xy.sy,
-                    );
-                    // No client prediction on click - wait for server
-                    try {
-                        host.spawnClickCross(clicked, xy, "yellow");
-                    } catch {}
+                    clickMenuEntry(defaultEntry, () => {
+                        try {
+                            if (isServerConnected()) sendInteractStop();
+                        } catch {}
+                        menuAction(
+                            ((clicked.tileX | 0) - (ClientState.baseX | 0)) | 0,
+                            ((clicked.tileY | 0) - (ClientState.baseY | 0)) | 0,
+                            MenuOpcode.WalkHere,
+                            0,
+                            -1,
+                            "Walk here",
+                            "",
+                            xy.sx,
+                            xy.sy,
+                        );
+                        // No client prediction on click - wait for server
+                        try {
+                            host.spawnClickCross(clicked, xy, "yellow");
+                        } catch {}
+                    }, xy.sx, xy.sy);
                     host.osrsClient.closeMenu();
                 } else if (isWalk) {
                     // No tile under the click, such as the void around a dungeon: there is
@@ -1701,7 +1704,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     } catch {}
                 } else if (typeof defaultEntry.onClick === "function") {
                     try {
-                        defaultEntry.onClick(xy.sx, xy.sy);
+                        clickMenuEntry(defaultEntry, () => defaultEntry.onClick!(xy.sx, xy.sy), xy.sx, xy.sy);
                     } catch {}
                 }
             } else if (clicked) {

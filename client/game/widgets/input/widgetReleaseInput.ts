@@ -1,3 +1,4 @@
+import { clickMenuEntry } from "../../../ui/menu/menuEvents";
 import { sendWidgetDrag } from "../../../network/ServerConnection";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { jsListeners } from "../../../widgets/custom/dynamicWidgets";
@@ -292,7 +293,7 @@ export function processWidgetReleaseInput(
                 // The action saved at the press, as natively; worked out now only if none was.
                 const pickup = widgetInteraction.pickupAction;
                 widgetInteraction.pickupAction = null;
-                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu } =
+                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu, entry } =
                     pickup && pickup.widget === actionWidget ? pickup.action : getPrimaryWidgetAction(actionWidget);
                 if (opensMenu && deps.openWidgetMenuAt) {
                     // A draggable widget's click waits for the release; the menu opens where it was pressed.
@@ -302,7 +303,7 @@ export function processWidgetReleaseInput(
                     deps.openWidgetMenuAt(pressX, pressY);
                     return;
                 }
-                deps.handleWidgetAction({
+                clickMenuEntry(entry, () => deps.handleWidgetAction({
                     widget: actionWidget,
                     option,
                     target,
@@ -313,7 +314,7 @@ export function processWidgetReleaseInput(
                     itemId,
                     opIndex,
                     opSubIndex,
-                });
+                }));
             }
 
             // Fire onRelease, unless the press already ended when the cursor slid off the widget.

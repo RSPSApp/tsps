@@ -306,6 +306,7 @@ export function worldEntriesToSimple(
                 actionIndex: entry.actionIndex,
                 opcode: entry.opcode,
                 handler: entry.onClick,
+                source: entry,
             });
             entry.menuStateIndex = idx;
         }

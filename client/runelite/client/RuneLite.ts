@@ -12,6 +12,7 @@ import { BeforeRender } from "@runelite/api/events/BeforeRender";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { subscribeTick } from "../../network/serverConnection/timing";
 import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui";
+import { setMenuEventHooks } from "../../ui/menu/menuEvents";
 import { setManagedMenus } from "../../ui/menu/menuTransforms";
 import { ConfigManager } from "./config/ConfigManager";
 import { watchNotificationSettings } from "./Notifier";
@@ -32,6 +33,7 @@ import { HUB_PLUGINS } from "./plugins/hub";
 import { GameState } from "../api/GameState";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
+import { MenuEventSource } from "../impl/MenuEventSource";
 import { bindNpcEvents } from "../impl/NpcEventSource";
 import { bindScriptEvents } from "../impl/ScriptEventSource";
 import { VarEventSource } from "../impl/VarEventSource";
@@ -68,6 +70,8 @@ export class RuneLite {
     readonly menuManager = new MenuManager();
     /** Plugin markers on the world map (`inject(WorldMapPointManager)`); the world map draws them. */
     readonly worldMapPointManager: WorldMapPointManager;
+    /** The menu events, and the menu `client.getMenu()` returns. */
+    readonly menus: MenuEventSource;
     private readonly widgetSources: WidgetSourceBinder;
     private readonly varEvents = new VarEventSource(this.eventBus);
     private boundVm?: OsrsClient["cs2Vm"];
@@ -79,6 +83,7 @@ export class RuneLite {
         this.configManager = new ConfigManager(this.eventBus);
         watchNotificationSettings(this.configManager);
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
+        this.menus = new MenuEventSource(client, this.eventBus);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
@@ -129,6 +134,7 @@ export class RuneLite {
 
     postClientTick(): void {
         this.clientThread.runInvokes();
+        this.menus.clientTick();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
@@ -184,6 +190,7 @@ export class RuneLite {
         this.bindWidgetSources();
         this.bindVarSources();
         this.bindScriptSources();
+        setMenuEventHooks(this.menus);
 
         // state.tickListeners fire after the tick's packets are applied.
         subscribeTick(() => this.eventBus.post(new GameTick()));

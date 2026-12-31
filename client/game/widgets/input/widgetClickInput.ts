@@ -1,3 +1,4 @@
+import { postMenuEntryClick, withPostedClick } from "../../../ui/menu/menuEvents";
 import { sendResumeNameDialog, sendWidgetAction, sendWidgetActionMessage } from "../../../network/ServerConnection";
 import { ClientPacketId, createPacket, queuePacket } from "../../../network/packet";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
@@ -452,6 +453,10 @@ export function processWidgetClickInput(
                         deps.openWidgetMenuAt(menuX, menuY);
                         break;
                     }
+                    if (postMenuEntryClick(primaryAction.entry)) {
+                        widgetInteraction.clickedWidgetHandled = true;
+                        break;
+                    }
                     // A legacy toggle or select button shows its new state at once.
                     const varManager = deps.getVarManager?.();
                     if (varManager) applyIf1ButtonVarp(w, varManager);
@@ -649,7 +654,7 @@ export function processWidgetClickInput(
                             // never sent as a button click.
                             const legacyClose = w.isIf3 === false && w.buttonType === 3;
                             if (legacyClose || (groupId === 182 && childId === 3)) {
-                                deps.handleWidgetAction({
+                                withPostedClick(() => deps.handleWidgetAction({
                                     widget: w,
                                     option,
                                     target,
@@ -659,7 +664,7 @@ export function processWidgetClickInput(
                                     slot,
                                     itemId,
                                     opIndex,
-                                });
+                                }));
                                 break;
                             }
                             if ((groupId | 0) === 679) {

@@ -13,6 +13,7 @@ import { PostClientTick } from "./PostClientTick";
 import { StatChanged } from "./StatChanged";
 import { ItemContainerChanged } from "./ItemContainerChanged";
 import { WidgetLoaded } from "./WidgetLoaded";
+import { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 import { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
 import { VarbitChanged } from "./VarbitChanged";
 import { VarClientIntChanged, VarClientStrChanged } from "./VarClientChanged";
@@ -32,6 +33,7 @@ export { PostClientTick } from "./PostClientTick";
 export { StatChanged } from "./StatChanged";
 export { ItemContainerChanged } from "./ItemContainerChanged";
 export { WidgetLoaded } from "./WidgetLoaded";
+export { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 export { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
 export { VarbitChanged } from "./VarbitChanged";
 export { VarClientIntChanged, VarClientStrChanged } from "./VarClientChanged";
@@ -54,6 +56,11 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     ScriptPreFired,
     ScriptPostFired,
     ScriptCallbackEvent,
+    MenuEntryAdded,
+    PostMenuSort,
+    MenuOpened,
+    MenuShouldLeftClick,
+    MenuOptionClicked,
 };
 
 /** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */

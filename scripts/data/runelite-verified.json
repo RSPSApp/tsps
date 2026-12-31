@@ -1,4 +1,9 @@
 {
+    "event:MenuEntryAdded": "client/tests/runelite-menu-events.test.ts",
+    "event:MenuOpened": "client/tests/runelite-menu-events.test.ts",
+    "event:MenuOptionClicked": "client/tests/runelite-menu-events.test.ts",
+    "event:MenuShouldLeftClick": "client/tests/runelite-menu-events.test.ts",
+    "event:PostMenuSort": "client/tests/runelite-menu-events.test.ts",
     "event:ScriptCallbackEvent": "client/tests/runelite-script-events.test.ts",
     "event:ScriptPostFired": "client/tests/runelite-script-events.test.ts",
     "event:ScriptPreFired": "client/tests/runelite-script-events.test.ts",

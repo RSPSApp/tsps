@@ -190,9 +190,20 @@ This is kept to the subset RuneLite plugins touch:
 
 ### 4.9 Menus
 
-- `MenuEntry` (api interface) is a view over one row of `MenuState`'s parallel arrays, exposing `getOption/setOption`, `getTarget/setTarget`, `getIdentifier`, `getType()/setType(MenuAction)`, `getParam0/getParam1`, `getItemId`, `isDeprioritized/setDeprioritized`, `onClick(cb)`, `getNpc()/getPlayer()/getActor()`, `getWidget()`, `createSubMenu()`, `setForceLeftClick`.
-- `MenuEntryAdded`: posted whenever an entry is inserted while the menu is built, the equivalent of RuneLite's `insertMenuItem` callback. **Phase 3 spike:** confirm whether world and widget menus all go through `MenuState` (`ui/menu/MenuState.ts`) or are also built as `SimpleMenuEntry[]` in `WorldMenuBuilder`/`widgets/menu`. Whichever path builds them, the event must see every entry once.
-- `MenuOpened` (entries snapshot, `setMenuEntries` allowed), `PostMenuSort` (right after sort and before display; this is where the left-click swap lives), and `MenuOptionClicked` (posted at the top of `menuAction()` with `consume()`; a consumed click sends no packet). The existing `tests/menu-click-consumption.test.ts` covers the consume path.
+- **`Menu` and `MenuEntry`** (`runelite/api/Menu.ts`) have RuneLite's methods, bottom entry first. `getPlayer()` and `getActor()` are missing until there is a `Player` wrapper.
+- **`MenuEntryAdded`** posts for each entry the game adds, from the bottom of the menu up. `client.getMenu()` holds the entries so far. It is not posted for an entry a plugin creates.
+- **`PostMenuSort`** posts when the menu is complete, with entries whose type is over 1000 (Examine, Cancel, a plugin's own `RUNELITE`) below the rest. Reorder here to change the left click: the last entry is the one a left click runs.
+- **`MenuOpened`** posts once as the right-click menu opens, before it is measured. Entries and submenus can still be added.
+- **`MenuShouldLeftClick`** posts for a left click that would run the top entry. It is skipped when the menu opens anyway.
+- **`MenuOptionClicked`** posts for a click with either button, before anything happens. Then the entry's own `onClick` runs, then the game's action unless the event was consumed. Client-only types (`RUNELITE*`) have no game action. A renamed entry still does what it did; one with a new type, identifier, param or item does the new thing.
+- **Where they come from:** `runelite/impl/MenuEventSource.ts`, through the hooks in `ui/menu/menuEvents.ts`. Entries (`runelite/impl/MenuImpl.ts`) wrap a copy of each `SimpleMenuEntry`. With no subscriber the lists pass through untouched.
+- **Differences from RuneLite:**
+  - RuneLite builds one menu a client tick. We build the world's each frame and that of the interface element under the mouse each tick, and build again for a click or to open. `MenuEntryAdded` and `PostMenuSort` can therefore post more than once a tick, so handlers must not count them.
+  - A change to `getMenu()` outside `MenuEntryAdded`, `PostMenuSort` and `MenuOpened` is lost.
+  - "Walk here" has the scene tile in `getParam0/1`; RuneLite's has the mouse position.
+  - An item slot's `getWidget().getId()` is the slot's own id. `getParam1()` is its component, as in RuneLite.
+  - The older `transformMenuEntries` hooks run between `MenuEntryAdded` and `PostMenuSort`.
+  - A click the event consumes does not reach the older `onMenuOptionClicked` hooks.
 - `client.createMenuEntry(idx)`, `getMenuEntries()`, `setMenuEntries()` and `getMenu()` run during the event cycle.
 - Once Phase 4 ports `menuentryswapper` on the new events, `transformMenuEntries` is deleted.
 
@@ -244,7 +255,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
 | ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
-| MenuEntryAdded, MenuOpened, PostMenuSort, MenuOptionClicked | §4.9 | |
+| MenuEntryAdded, PostMenuSort, MenuOpened, MenuShouldLeftClick, MenuOptionClicked | `ui/menu/menuEvents.ts` hooks | §4.9 |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |
 | ClientShutdown | `beforeunload` | |

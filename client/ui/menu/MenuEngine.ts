@@ -32,6 +32,9 @@ export type SimpleMenuEntry = {
     subOp?: number; // a loc sub-menu row's own 1-based cache sub-op (a fairy ring favourite's slot)
     swapPinned?: boolean; // A swap's chosen left-click on the top row (a shift-click swap, an object's 5th op); after Cast/Use
     opSubIndex?: number; // 1-based submenu row of a widget op; a pinned row's left-click sends it
+    gameOption?: string; // the game's own text of a row a plugin renamed, which its click handlers know it by
+    gameTarget?: string;
+    menuEntry?: object; // the RuneLite MenuEntry over this row (runelite/impl/MenuImpl.ts); copies of the row keep it
     opIndex?: number; // a widget entry's op (1-10); an inventory item's ops are INVENTORY_OBJ_OP_WIDGET_OPS
 };
 

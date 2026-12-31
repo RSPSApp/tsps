@@ -1,6 +1,7 @@
 import type { ClientPlugin } from "../../../game/plugins/ClientPluginManager";
 import type { ReactNode } from "react";
-import type { ScriptPreFired } from "@runelite/api/events";
+import type { MenuActionData } from "../../../ui/menu/menuEvents";
+import type { MenuOptionClicked, ScriptPreFired } from "@runelite/api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { inject } from "./PluginInjector";
 import { PluginManager } from "./PluginManager";
@@ -107,4 +108,6 @@ export abstract class Plugin {
 export interface Plugin extends ClientPlugin {
     /** The hook, or the ScriptPreFired event when `static subscribe` lists it: the class declares the one it wants. */
     onScriptPreFired?(script: number | ScriptPreFired, ...hookOnly: any[]): void;
+    /** The hook, which returns true to consume the click, or the event. */
+    onMenuOptionClicked?(click: MenuActionData | MenuOptionClicked): any;
 }

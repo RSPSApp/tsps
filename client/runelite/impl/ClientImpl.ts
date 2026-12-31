@@ -4,6 +4,7 @@ import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { GameState } from "@runelite/api/GameState";
 import { ItemContainer } from "@runelite/api/Item";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
+import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { PerspectiveClient } from "@runelite/api/Perspective";
 import type { Widget } from "@runelite/api/widgets/Widget";
@@ -287,6 +288,27 @@ export class ClientImpl implements Client, PerspectiveClient {
         const input = this.osrsClient.inputManager;
         const x = Number(input?.mouseX), y = Number(input?.mouseY);
         return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: -1, y: -1 };
+    }
+
+    getMenu(): Menu {
+        return this.osrsClient.runeLite.menus.getMenu();
+    }
+
+    getMenuEntries(): MenuEntry[] {
+        return this.getMenu().getMenuEntries();
+    }
+
+    setMenuEntries(entries: readonly MenuEntry[]): void {
+        this.getMenu().setMenuEntries(entries);
+    }
+
+    createMenuEntry(idx: number): MenuEntry {
+        return this.getMenu().createMenuEntry(idx);
+    }
+
+    isMenuOpen(): boolean {
+        const canvas = this.osrsClient.renderer?.canvas as { __ui?: { menu?: { open?: boolean } } } | undefined;
+        return this.osrsClient.menuOpen === true || canvas?.__ui?.menu?.open === true;
     }
 
     setHintArrow(target: NPC | WorldPoint): void {

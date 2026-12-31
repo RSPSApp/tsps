@@ -15,6 +15,7 @@
  * half-hour boundary and lasts five minutes. Gang members do not respawn after the meeting.
  */
 
+const { gone } = require("./ScopedTalks");
 const MEETINGS = require("./data/gang-meetings.json");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../interface/npccontact/Contacts.NpcContact");
 
@@ -76,7 +77,7 @@ function status(now = Date.now()) {
 }
 
 function statusLine(info) {
-  if (info.active) return "We believe the meeting is in progress now.";
+  if (info.active) return "The meeting is expected to be in progress now.";
   if (info.minutes <= 1) return "The meeting is expected to start imminently.";
   return `The meeting is expected to start in ${info.minutes} minutes.`;
 }
@@ -90,29 +91,161 @@ function noteSlot(item) {
 /** The board deletes inventory notes that do not match the current meeting; banked notes are kept (Wiki). */
 function removeNote(player, currentSlot) {
   const inventory = player.getInventory();
-  if (typeof inventory.getItems !== "function") {
-    const held = inventory.getAmount(GANG_MEETING_INFO);
-    if (held > 0) inventory.deleteNumber(GANG_MEETING_INFO, held);
-    return;
-  }
   inventory.getItems().forEach((item, slot) => {
     if (item?.getId?.() === GANG_MEETING_INFO && noteSlot(item) !== currentSlot) inventory.deleteAtSlot(slot, item.getAmount());
   });
 }
 
-/** Reading a note shows what was recorded when it was taken, even after that meeting has concluded (Wiki transcript). */
+// Only the note and the board refusal have their own Continue. Native option
+// replies belong to the dialogue manager. A redraw can retire a box before
+// the next input, so remember each presentation, including the first.
+const CHATBOX = (162 << 16) | 568;
+const OPTION_BOX = 219;
+const MESSAGE_BOX = 229;
+const NPC_BOX = 231;
+const CONTINUE = new Map([[MESSAGE_BOX, 4], [NPC_BOX, 5]]);
+const boxes = new WeakSet();
+const prompts = new WeakMap();
+const deliveries = new WeakMap();
+let shutdowns = 0;
+
+function available(player) {
+  const sender = player.getPacketSender();
+  return !gone(player) && !player.isLeavingWorld() && !core.Server.isShuttingDown()
+    && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
+    && player.getInterfaceId() < 0 && !sender.hasInputPrompt() && !sender.isBusyModal();
+}
+
+function snapshot(player) {
+  const sender = player.getPacketSender();
+  return {
+    player, shutdowns, at: player.getLocation().clone(), serial: player.getTeleportSerial(),
+    starts: player.getTeleportStarts(), forced: player.getForceMovementGeneration(),
+    blocked: player.getMovementQueue().getBlockMovementGeneration(),
+    opens: player.getInterfaceOpens(), interruptions: sender.getInterruptibleInterfaceOpens(),
+    writes: sender.getBusyWrites(),
+  };
+}
+
+function uninterrupted(state) {
+  const { player } = state, sender = player.getPacketSender();
+  return !state.interrupted && available(player) && state.shutdowns === shutdowns && state.at.equals(player.getLocation())
+    && state.serial === player.getTeleportSerial() && state.starts === player.getTeleportStarts()
+    && state.forced === player.getForceMovementGeneration()
+    && state.blocked === player.getMovementQueue().getBlockMovementGeneration()
+    && state.opens === player.getInterfaceOpens() && state.interruptions === sender.getInterruptibleInterfaceOpens()
+    && state.writes === sender.getBusyWrites();
+}
+
+function dismiss(state) {
+  const { player } = state;
+  if (prompts.get(player) !== state) return;
+  prompts.delete(player);
+  player.getPacketSender().closeChatboxFor(state, state.mount);
+  if (player.getDialogueManager().getOwner() === state) player.getDialogueManager().reset();
+}
+
+function leave({ player }) {
+  deliveries.delete(player);
+  const state = prompts.get(player);
+  if (state) dismiss(state);
+}
+
+function remember(state, box) {
+  const sender = state.player.getPacketSender();
+  if (sender.getChatboxOwner() !== state) return;
+  state.interruptions++;
+  if (!box) return;
+  state.mount = sender.getSubInterfaceAt(CHATBOX);
+  if (state.mount) boxes.add(state.mount);
+}
+
+function present(state, entry, box) {
+  const { player } = state;
+  prompts.set(player, state);
+  const redraw = entry.redisplay.bind(entry);
+  entry.redisplay = function redisplay(viewer) {
+    // Play reopens this dialogue. A completed input prompt between draws still interrupts it.
+    if (state.interruptions !== viewer.getPacketSender().getInterruptibleInterfaceOpens()) state.interrupted = true;
+    redraw(viewer);
+    remember(state, box);
+  };
+  const chain = new core.DialogueChainBuilder().add(entry);
+  if (box) chain.add(new core.EndDialogue(1));
+  player.getDialogueManager().startDialogues(chain, state);
+  remember(state, box);
+}
+
+function showBox(player, entry) {
+  if (available(player)) present(snapshot(player), entry, true);
+}
+
+function continueBox(event) {
+  const { player, packet, clickedMount } = event;
+  const widget = packet.type === "widget_action";
+  if (event.handled || (!widget && packet.type !== "dialogue_continue")) return;
+  const packed = packet.widgetId >>> 16, child = packet.widgetId & 0xffff;
+  const group = widget ? packet.groupId : packed;
+  if (widget && (group === OPTION_BOX || packed === OPTION_BOX)) {
+    const menu = prompts.get(player);
+    if (menu?.choices && player.getPacketSender().getChatboxOwner() === menu && player.getDialogueManager().getOwner() === menu) {
+      if (group !== OPTION_BOX || packet.childId !== 1 || packet.widgetId !== core.OptionDialogue.OPTIONS_WIDGET_ID
+          || packet.buttonNum !== 1 || !Number.isInteger(packet.slot) || packet.slot < 1 || packet.slot > menu.choices) {
+        event.handled = true;
+        return;
+      }
+      // Keep the original packet as the key for core's queued option check.
+      packet.type = "dialogue_continue";
+      packet.childIndex = packet.slot;
+      return;
+    }
+  }
+  if (!CONTINUE.has(group) && !CONTINUE.has(packed)) return;
+  const state = prompts.get(player), sender = player.getPacketSender();
+  const ours = state?.mount && sender.getChatboxOwner() === state && sender.getSubInterfaceAt(CHATBOX) === state.mount;
+  if (!ours && !boxes.has(clickedMount)) return;
+  event.handled = true;
+  // The SDK sends a plain Continue with child zero. Widget buttons must match the exact component.
+  if (!ours || (clickedMount !== undefined && clickedMount !== state.mount)
+      || group !== state.mount.groupId || packed !== group
+      || (child !== CONTINUE.get(group) && (widget || child !== 0))
+      || (widget && (packet.childId !== CONTINUE.get(group) || packet.buttonNum !== 1
+        || (packet.slot != null && packet.slot !== -1 && packet.slot !== 65535)))) return;
+  if (!uninterrupted(state) || player.getDialogueManager().getOwner() !== state) return dismiss(state);
+  prompts.delete(player);
+  player.getDialogueManager().handleResume(packet.widgetId, packet.childIndex ?? -1);
+}
+
+function ask(player, title, labels, answer) {
+  if (!available(player)) return;
+  const state = snapshot(player);
+  state.choices = labels.length;
+  const entry = new core.OptionDialogue(0, {
+    executeOption(option) {
+      if (prompts.get(player) !== state || player.getDialogueManager().getOwner() !== state) return;
+      const valid = player.getPacketSender().getChatboxOwner() === state && uninterrupted(state);
+      dismiss(state);
+      if (valid) answer(option);
+    },
+  }, ...labels).setTitle(title);
+  present(state, entry, false);
+}
+
+function clicked({ player, slot, item }, id) {
+  const items = player.getInventory().getItems();
+  const held = items[slot];
+  if (!Number.isInteger(slot) || held?.getId() !== id || item !== held || held.getAmount() <= 0) return null;
+  return { slot, item: held };
+}
+
+/** The note keeps its location even after that meeting has concluded. */
 function readNote(event) {
-  const { player } = event;
-  const item = event.item?.getId?.() === GANG_MEETING_INFO ? event.item
-    : typeof player.getInventory().getItems === "function"
-      ? player.getInventory().getItems().find((entry) => entry?.getId?.() === GANG_MEETING_INFO)
-      : null;
-  const recorded = noteSlot(item);
+  const note = clicked(event, GANG_MEETING_INFO);
+  if (!note) return;
+  const recorded = noteSlot(note.item);
   const location = recorded === null ? status().location : MEETINGS[recorded % MEETINGS.length];
-  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-    new core.StatementDialogue(0, `${location.message}<br><br>Information was correct at the time of writing, but will go out of date.`),
-    new core.EndDialogue(1),
-  ));
+  showBox(event.player, new core.StatementDialogue(0,
+    location.message + "<br><br>Information was correct at the time of writing, but will go out of date."));
 }
 
 function hasTalked(player) {
@@ -124,33 +257,29 @@ function checkBoard(event) {
   if (event.objectId !== INFORMATION) return false;
   if (!hasTalked(player)) {
     // She calls the player over herself (transcript): her dialogue box, not a game message.
-    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-      new core.NpcDialogue(0, GINEA, "Come over here and talk to me before you mess around with that."),
-      new core.EndDialogue(1),
-    ));
+    showBox(player, new core.NpcDialogue(0, GINEA, "Come over here and talk to me before you mess around with that."));
     event.handled = true;
     return true;
   }
+  event.handled = true;
+  if (!available(player)) return true;
   const info = status();
   removeNote(player, info.slot);
   player.sendMessage(info.location.message);
   player.sendMessage(statusLine(info));
   const inventory = player.getInventory();
-  // A note for this meeting is only handed out when none is left in the pack: checking again
-  // in the same slot gives the information, not another note (Wiki: bank each note first).
-  const hasCurrentNote = typeof inventory.getItems === "function"
-    && inventory.getItems().some((entry) => entry?.getId?.() === GANG_MEETING_INFO && noteSlot(entry) === info.slot);
-  if (!hasCurrentNote) {
-    if (inventory.isFull()) {
-      inventory.full();
-    } else {
+  // Transcript:Information, revision 14975880. A reply belongs to the
+  // report shown, even if the meeting changes before the player answers.
+  if (!inventory.getAmount(GANG_MEETING_INFO)) {
+    ask(player, "Take a note to remind you of the location?", ["Yes, take a note.", "No, leave it."], (choice) => {
+      if (choice !== 1 || status().slot !== info.slot || inventory.getAmount(GANG_MEETING_INFO)) return;
+      if (inventory.isFull()) return inventory.full();
       const note = new core.Item(GANG_MEETING_INFO, 1);
-      note.setMetaValue?.(NOTE_SLOT_META, info.slot);
+      note.setMetaValue(NOTE_SLOT_META, info.slot);
       inventory.addItem(note);
       player.sendMessage("You take a note.");
-    }
+    });
   }
-  event.handled = true;
   return true;
 }
 
@@ -222,23 +351,21 @@ function trainingXp(level) {
 }
 
 /** Reading the manual offers one combat skill; the chosen one gains the table XP for its base level and the manual is used up. Base, not current: drained or boosted stats (and Hitpoints health left) must not change the reward. */
-function readManual({ player }) {
-  const inventory = player.getInventory();
-  if (inventory.getAmount(TRAINING_MANUAL) <= 0) return;
-  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-    new core.OptionDialogue(0, {
-      executeOption(option) {
-        // Close the menu on any choice, so a repeated click cannot spend a second manual.
-        player.getPacketSender().sendInterfaceRemoval();
-        const skill = core.Skill[MANUAL_SKILLS[Number(option) - 1]];
-        if (!skill) return;
-        if (player.getInventory().getAmount(TRAINING_MANUAL) <= 0) return;
-        player.getInventory().deleteNumber(TRAINING_MANUAL, 1);
-        const level = player.getSkillManager().getMaxLevel(skill);
-        player.getSkillManager().addExperiences(skill, trainingXp(level));
-      },
-    }, ...MANUAL_LABELS),
-  ));
+function readManual(event) {
+  const { player } = event, manual = clicked(event, TRAINING_MANUAL);
+  if (!manual) return;
+  // Transcript:Training manual, revision 14694648.
+  ask(player, "What kind of training will you pursue?", MANUAL_LABELS, (choice) => {
+    const inventory = player.getInventory(), skills = player.getSkillManager();
+    const name = MANUAL_SKILLS[choice - 1];
+    if (!name || !clicked({ player, ...manual }, TRAINING_MANUAL)) return;
+    const skill = core.Skill[name], xp = trainingXp(skills.getMaxLevel(skill));
+    if (!skills.canGainExperience(skill, xp)) return;
+    inventory.deleteAtSlot(manual.slot, 1);
+    skills.addExperiences(skill, xp);
+    player.sendMessage(name === "HITPOINTS" ? "You improve your stamina."
+      : "You learn some " + MANUAL_LABELS[choice - 1] + " techniques.");
+  });
 }
 
 function deliveryText(count) {
@@ -246,32 +373,56 @@ function deliveryText(count) {
     + ` for ${count === 1 ? "a training manual" : "training manuals"}.`;
 }
 
-function onDialogueVariant(context) {
-  if (!isGinea(context.npcId)) return null;
-  context.player.setAttribute?.(TALKED_ATTRIBUTE, true);
-  return held(context.player) > 0 ? DELIVERING_VARIANT : null;
+// Both entry routes exchange the whole pack (Transcript:Captain Ginea,
+// revision 14975881). The delivery message is the first transcript step.
+function offer(player) {
+  const documents = [];
+  player.getInventory().getItems().forEach((item, slot) => {
+    if (item?.getId() === INTELLIGENCE) documents.push({ item, slot });
+  });
+  deliveries.delete(player);
+  if (!documents.length || !available(player)) return null;
+  deliveries.set(player, { ...snapshot(player), documents });
+  return DELIVERING_VARIANT;
+}
+
+function onDialogueVariant({ player, npcId }) {
+  if (!isGinea(npcId)) return null;
+  if (!available(player)) return null;
+  player.setAttribute(TALKED_ATTRIBUTE, true);
+  return offer(player);
 }
 
 function onItemOnNpc(event) {
   if (event.handled || !isGinea(event.npcId) || event.itemId !== INTELLIGENCE) return;
   event.handled = true;
+  if (!clicked(event, INTELLIGENCE) || !offer(event.player)) return;
   api.emitCustomEvent("npc-dialogue:start", {
     player: event.player, npc: event.target, npcId: event.npcId, variant: DELIVERING_VARIANT, handled: false,
   });
 }
 
 function onDialogueAction(request) {
-  if (!isGinea(request.npcId) || request.stepId !== DELIVER_STEP) return;
-  const count = held(request.player);
-  if (count <= 0) return;
-  const inventory = request.player.getInventory();
-  inventory.deleteNumber(INTELLIGENCE, count);
-  for (let i = 0; i < count; i++) inventory.addItem(new core.Item(TRAINING_MANUAL, 1));
-  request.player.sendMessage(deliveryText(count));
+  if (request.handled || !isGinea(request.npcId) || request.stepId !== DELIVER_STEP) return;
+  const { player } = request, state = deliveries.get(player);
+  deliveries.delete(player);
   request.handled = true;
-  api.emitCustomEvent("intelligence-gathering:delivered", {
-    player: request.player, npcId: request.npcId, count,
-  });
+  if (!state || !uninterrupted(state) || state.documents.length !== held(player)
+      || !state.documents.every((doc) => clicked({ player, ...doc }, INTELLIGENCE) && doc.item.getAmount() === 1)) {
+    request.end = true;
+    return;
+  }
+  // Both items are unstackable. Replace in place, with no overflow path to the floor.
+  const inventory = player.getInventory(), count = state.documents.length;
+  for (const { slot } of state.documents) inventory.setItem(slot, new core.Item(TRAINING_MANUAL, 1));
+  inventory.refreshItems();
+  player.sendMessage(deliveryText(count));
+  api.emitCustomEvent("intelligence-gathering:delivered", { player, npcId: request.npcId, count });
+}
+
+function shutdown() {
+  shutdowns++;
+  despawn();
 }
 
 function answerCondition({ npcId, text }) {
@@ -324,7 +475,10 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, pluginApi, CONTACTS.CAPTAIN_GINEA, contacted));
   pluginApi.onItemOnNpc(onItemOnNpc);
   pluginApi.onCustomEvent("npc-dialogue:action", onDialogueAction);
-  pluginApi.onServerShutdown(despawn);
+  pluginApi.onCustomEvent("player:input", continueBox);
+  pluginApi.onPlayerDisconnect(leave);
+  pluginApi.onPlayerLogout(leave);
+  pluginApi.onServerShutdown(shutdown);
   pluginApi.getTaskManager().submit(new (class GangMeetingTask extends core.Task {
     constructor() { super(CHECK_TICKS); }
     execute() { tick(); }

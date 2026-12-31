@@ -98,6 +98,8 @@ test("a butterfly another player is after refuses, and frees up when they stop t
   const clickType = butterfly.getCurrentDefinition(first.player).getActions().indexOf("Catch") + 1;
   assert.notEqual(clickType, 0, "the butterfly has a Catch option in the cache");
   const attempt = (f) => {
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    f.messages.length = 0;
     f.player.setMobileInteraction(butterfly);
     return h.PM.emitNpcInteraction({ player: f.player, npc: butterfly, npcId: butterfly.getId(), clickType, handled: false });
   };

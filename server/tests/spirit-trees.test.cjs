@@ -60,6 +60,8 @@ function traveller(at) {
   const mounts = new Map();
   const sender = new Proxy({}, {
     get: (target, key) => {
+      if (key === "withChatboxOwner") return (_, present) => present();
+      if (key === "closeChatboxFor") return () => sender.closeSubInterface((162 << 16) | 568);
       if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${JSON.stringify(args)}`), sender);
       if (key === "sendSubInterface") return (uid, id) => (mounts.set(uid, { targetUid: uid, groupId: id }), log(`open ${id}`), sender);
       if (key === "mountSubInterface") return (uid, id) => {
@@ -387,4 +389,37 @@ test("a landing the player may not go to (a league's locked area) is refused bef
   } finally {
     refuse = false;
   }
+});
+
+test("a checked patch removed after opening or during the reach cannot receive a traveller", () => {
+  quests = [];
+  for (const duringReach of [false, true]) {
+    grown = [{ x: 3059, y: 3257, z: 0 }];
+    const visit = traveller([3185, 3508, 0]);
+    SpiritTrees._test.travelOption({ player: visit.player, object: tree(3184, 3509) });
+    if (!duringReach) grown = [];
+    choose(visit, 187, 3, 6);
+    grown = [];
+    runTicks(visit, 3);
+    assert.equal(visit.ticks.flat().some(line => line.startsWith("move ")), false);
+    assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(visit.ticks.flat().includes("anim 828"), duringReach);
+  }
+});
+
+test("Farming Guild accepts a boost to 85 and checks it again at landing", () => {
+  quests = [];
+  grown = [{ x: 1253, y: 3750, z: 0 }];
+  for (const level of [84, 85]) {
+    const visit = traveller([3185, 3508, 0]);
+    const skills = visit.player.getSkillManager();
+    skills.setMaxLevel(core.Skill.FARMING, 83).setCurrentLevel(core.Skill.FARMING, 85, false);
+    SpiritTrees._test.travelOption({ player: visit.player, object: tree(3184, 3509) });
+    choose(visit, 187, 3, 10);
+    assert.ok(visit.ticks.flat().includes("anim 828"));
+    skills.setCurrentLevel(core.Skill.FARMING, level, false);
+    runTicks(visit, 3);
+    assert.equal(visit.ticks.flat().includes("move 1252,3750,0"), level === 85);
+  }
+  grown = [];
 });

@@ -41,7 +41,7 @@ const TRIP_ATTRIBUTE = "spirit-trees:trip";
 const MENU = 187;
 const MENU_CHOICES = 3;
 const MAIN_MODAL = (161 << 16) | 16;
-const CHATBOX_MODAL = (162 << 16) | 566;
+const CHATBOX_MODAL = (162 << 16) | 568;
 const OBJECTBOX = 193;
 const OBJECTBOX_UNIVERSE = OBJECTBOX << 16;
 const OBJECTBOX_ITEM = (OBJECTBOX << 16) | 1;
@@ -100,7 +100,10 @@ function questComplete(player, name, stage) {
 function hasSkills(player, skills) {
   return Object.entries(skills ?? {}).every(([name, level]) => {
     const skill = core.Skill.values().find((candidate) => candidate.getName() === name);
-    return !skill || player.getSkillManager().getMaxLevel(skill) >= level;
+    if (!skill) return true;
+    const skills = player.getSkillManager();
+    // Spirit tree, oldid 15402282: boost to 85 on each trip to the Guild.
+    return (skill === core.Skill.FARMING ? skills.getCurrentLevel(skill) : skills.getMaxLevel(skill)) >= level;
   });
 }
 
@@ -131,6 +134,13 @@ function grownPatches(player) {
   const request = { player, patches: [] };
   pluginApi.emitCustomEvent("spirit-trees:grown", request);
   return request.patches;
+}
+
+/** A known tree keeps its resolver even when the player can no longer travel there. */
+function relicTarget(request) {
+  if (!request?.player || !request.name) return;
+  const tree = trees.find(candidate => candidate.name === request.name);
+  if (tree) request.target = () => destination(request.player, tree, grownPatches(request.player));
 }
 
 /** "spirit-trees:destinations" { player, list }: the trees the player can travel to now, as { name, location } (a league relic's fairy mushroom). */
@@ -182,7 +192,7 @@ function canUseNetwork(player, from) {
 /**
  * Opens the menu with every tree, greying out those the player can't travel to now. With `relic` (a
  * league relic's fairy mushroom, "spirit-trees:menu"), the same menu, as live opens it from the
- * mushroom (rsprox 234/3275); a pick goes to `relic.choose({ name, to })` (`to` the tile, "house" or
+ * mushroom (rsprox 234/3275); a pick goes to `relic.choose({ name, to, canLand })` (`to` the tile, "house" or
  * null for a greyed tree), which teleports its own way. `at`: the tile the tree was asked on.
  */
 function openMenu(player, from, head, relic = null, at = tileOf(player)) {
@@ -247,17 +257,18 @@ function leftOwnTree(player, to) {
  * The captured travel: the bark box and the reach, the move two ticks later, then the box again
  * with its continue button. The house hands off to its loading instead, and has no second box.
  */
-function travel(player, tree, to) {
+function travel(player, tree, to, origin) {
   const { Task, TaskManager, Animation, Location } = core;
   const sender = player.getPacketSender();
   player.setAttribute(LAST_DESTINATION_ATTRIBUTE, tree.name);
   sendPrevious(player);
-  sendBark(player, false);
+  const trip = {};
+  sender.withChatboxOwner(trip, () => sendBark(player, false));
+  const bark = sender.getSubInterfaceAt(CHATBOX_MODAL);
   player.performAnimation(new Animation(REACH_ANIMATION, REACH_DELAY));
   // A grown tree is one of this player's own checked patches (Farming's "spirit-trees:grown").
   pluginApi.emitCustomEvent("spirit-trees:travelled", { player, tree: tree.name, planted: Boolean(tree.grown), fromPlanted: leftOwnTree(player, tree) });
   const movement = player.getMovementQueue();
-  const trip = {};
   player.setAttribute(TRIP_ATTRIBUTE, trip);
   const task = new (class extends Task {
     constructor() {
@@ -271,8 +282,12 @@ function travel(player, tree, to) {
         this.stop();
       } else if (!player.isRegistered() || player.getHitpoints() <= 0) {
         this.stop();
+      } else if (this.ticks === MOVE_TICKS && (!canUseNetwork(player, origin)
+        || !stillAvailable(player, tree, to, origin))) {
+        sender.closeChatboxFor(trip, bark);
+        this.stop();
       } else if (this.ticks === MOVE_TICKS && to === "house") {
-        sender.closeSubInterface(CHATBOX_MODAL);
+        sender.closeChatboxFor(trip, bark);
         // The house's loading holds the player still from here on.
         movement.setBlockMovement(false);
         this.handedOff = true;
@@ -317,9 +332,19 @@ function travel(player, tree, to) {
   }
 }
 
+// A patch can be cleared, a house remodelled or a boost lost while the list or bark is up.
+function stillAvailable(player, tree, to, origin) {
+  const grown = grownPatches(player);
+  if (origin?.grown && !grown.some(patch => near(origin.grown, patch.x, patch.y, patch.z, 3))) return false;
+  const now = destination(player, tree, grown);
+  return now === to || (Array.isArray(now) && now.every((value, i) => value === to[i]));
+}
+
 /** A choice from the menu, or Last-destination: the tree speaks when it can't take them there. */
 function goTo(player, choice, menu) {
-  if (!choice.to) {
+  const origin = trees.find(tree => tree.name === menu.from);
+  if (!canUseNetwork(player, origin)) return;
+  if (!choice.to || !stillAvailable(player, choice.tree, choice.to, origin)) {
     speak(player, menu.head, CANNOT_TRAVEL);
     return;
   }
@@ -331,7 +356,7 @@ function goTo(player, choice, menu) {
   // Demonic_Pacts_League/Areas: such transport needs the destination unlocked); the house is open.
   if (Array.isArray(choice.to) && !core.TeleportHandler.destinationAllowed(player, new core.Location(...choice.to))) return;
   if (menu.at && !maySetOff(player, { from: menu.at })) return;
-  travel(player, choice.tree, choice.to);
+  travel(player, choice.tree, choice.to, origin);
 }
 
 function travelOption(event) {
@@ -407,8 +432,10 @@ function chooseTree(event) {
   player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
   player.setInterfaceId(-1);
   const choice = menu.choices[Number(event.action)];
-  if (choice && menu.relic) menu.relic.choose({ name: choice.tree.name, to: choice.to });
-  else if (choice) goTo(player, choice, menu);
+  if (choice && menu.relic) {
+    const canLand = () => !!choice.to && stillAvailable(player, choice.tree, choice.to);
+    menu.relic.choose({ name: choice.tree.name, to: canLand() ? choice.to : null, canLand });
+  } else if (choice) goTo(player, choice, menu);
 }
 
 function menuClosed({ player, interfaceId }) {
@@ -441,6 +468,7 @@ module.exports = {
     api.onObjectInteraction("Spirit tree", { Travel: travelOption, "Talk-to": talkToOption, "Last-destination": lastDestinationOption });
     api.onObjectInteraction("Spirit Tree", { Travel: ownTreeTravel, "Talk-to": ownTreeTalkTo, "Last-destination": ownTreeLastDestination });
     api.onInterfaceActionClick(chooseTree);
+    api.onCustomEvent("spirit-trees:relic-target", relicTarget);
     api.onCustomEvent("spirit-trees:open", openFromPatch);
     api.onCustomEvent("spirit-trees:last-destination", lastDestinationFrom);
     api.onCustomEvent("spirit-trees:destinations", destinationsEvent);

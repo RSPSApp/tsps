@@ -44,6 +44,8 @@ function traveller({ owned = true, location = 6, tree = "SPIRIT_TREE_AND_FAIRY_R
   const log = (entry) => ticks[ticks.length - 1].push(entry);
   const sender = new Proxy({}, {
     get: (_target, key) => {
+      if (key === "withChatboxOwner") return (_, present) => present();
+      if (key === "closeChatboxFor") return () => sender.closeSubInterface((162 << 16) | 568);
       if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${JSON.stringify(args)}`), sender);
       if (key === "sendSubInterface") return (uid, id) => (log(`open ${id}`), sender);
       if (key === "closeSubInterface") return (uid) => (log(`close ${uid >>> 16}:${uid & 0xffff}`), sender);
@@ -110,7 +112,7 @@ test("travel into the house: the bark and reach, then two ticks later the house 
   runTicks(visit, 1);
   const house = House.houseFor(visit.player);
   assert.ok(house, "in the house two ticks after the choice");
-  assert.ok(visit.ticks[2].includes("close 162:566"), "the bark message closes");
+  assert.ok(visit.ticks[2].includes("close 162:568"), "the bark message closes");
   assert.ok(visit.ticks[2].includes("open 71"), "the house's loading screen");
   assert.ok(visit.ticks[2].some((line) => line.startsWith("jingle ")), "and its jingle");
   const trip = landed.find((event) => event.player === visit.player);

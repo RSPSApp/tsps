@@ -227,8 +227,8 @@ function startHomeTeleport(core, player, destination, onArrival, cast = chosenCa
  * An item's short cast commits immediately, stopping an existing walk rather than refusing it, and
  * plays its tick 0 as it starts, on the pick's own tick as live does (every recorded Evil eye cast).
  */
-function startItemTeleport(core, player, destination, onArrival, cast) {
-  return startCast(core, player, destination, onArrival, cast, true);
+function startItemTeleport(core, player, destination, onArrival, cast, canLand = null) {
+  return startCast(core, player, destination, onArrival, cast, true, canLand);
 }
 
 /** Closes an open window, menu or prompt, as the core's teleports do: an admin's panel stays. With none open nothing is sent. */
@@ -237,7 +237,7 @@ function closeWindows(player) {
   if (sender.hasModalInterface?.() || sender.hasInputPrompt?.()) sender.sendInterfaceRemoval(true);
 }
 
-function startCast(core, player, destination, onArrival, cast, itemCast) {
+function startCast(core, player, destination, onArrival, cast, itemCast, canLand = null) {
   const { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK } = cast;
   const combatInterrupts = cast.combatInterrupts !== false;
   const shutdown = shutdownGeneration;
@@ -384,6 +384,11 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         core.TeleportHandler.announceDestination(player, destination);
       }
       if (tick === LAND_TICK) {
+        if (canLand && !canLand()) {
+          this.stop();
+          resetCast();
+          return;
+        }
         if (itemCast || sender.getBusyWrites?.() === busyWrites) sender.sendVarbit(BUSY_VARBIT, 0);
         player.setTeleporting(false);
         if (itemCast || movement.getBlockMovementGeneration?.() === blockGeneration) movement.setBlockMovement(false).reset();

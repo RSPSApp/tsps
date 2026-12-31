@@ -328,6 +328,8 @@ Different from RuneLite:
 
 - `getBounds()`, `getWidth()` and `getHeight()` are canvas pixels, as an overlay needs. An interface can be drawn larger than its layout: `getLayoutWidth()` and `getLayoutHeight()` give the size in the units of `setOriginalWidth()`.
 - Listeners run without `setHasListener(true)`.
+- Click and op listeners on a backpack item don't run: the client sends those clicks itself.
+- `setChildren()` throws for a child given in another slot than its own.
 - A script a plugin runs may always send packets, also without `setCanSendPackets(true)`.
 
 ---

@@ -415,3 +415,46 @@ test('a purchase refreshes all four hall counters without rewriting a replacemen
   assert.equal(sender.getSubInterfaceAt(replacement.targetUid), replacement);
   assert.equal(packets.some((packet) => packet.equals(encodeWidgetSetText(Common.ids.components.lobbyTelekinetic, '996'))), false);
 });
+
+for (const room of ['enchanting', 'graveyard', 'telekinetic']) {
+  test(room + ' keeps the fitting runes and drops only the excess on the player tile', (t) => {
+    const Enchanting = require('../plugins/minigames/magetrainingarena/Enchanting.MageTrainingArena');
+    const player = newPlayer(t, room === 'telekinetic' ? roomArrivals().telekinetic : Common.data.lobby.arrive);
+    const { blood, water, law } = Common.ids.items;
+    const id = { enchanting: blood, graveyard: water, telekinetic: law }[room];
+    const inventory = player.getInventory();
+    const ground = core.ItemOnGroundManager;
+    // Flush removals queued by the preceding shutdown before measuring
+    // this award, then check the real world list (ownedBy hides pending piles).
+    ground.process();
+    const prior = new Set(core.World.getItems());
+    const mine = () => ground.ownedBy(player.getUsername());
+    t.after(() => {
+      for (const pile of mine()) ground.deregister(pile);
+      ground.process();
+      assert.equal(core.World.getItems().length, prior.size);
+      assert.ok(core.World.getItems().every((pile) => prior.has(pile) && !pile.isPendingRemoval()));
+    });
+    inventory.adds(id, 0x7ffffffe);
+    if (room === 'enchanting') {
+      player.setAttribute(Enchanting.ORBS_ATTRIBUTE, 20);
+      Enchanting.payRunes(player, () => 0);
+      assert.equal(player.getAttribute(Enchanting.ORBS_ATTRIBUTE), 0);
+    } else if (room === 'graveyard') {
+      inventory.adds(core.ItemIdentifiers.BRONZE_FULL_HELM, 27);
+      player.setAttribute(Graveyard.RUNES_OWED_ATTRIBUTE, 6);
+      Graveyard.payRunes(player);
+      assert.equal(player.getAttribute(Graveyard.RUNES_OWED_ATTRIBUTE), 0);
+      assert.equal(mine().length, 5);
+    } else {
+      player.setAttribute(Telekinetic.STREAK_ATTRIBUTE, 4);
+      Telekinetic.complete({ player, npc: null });
+      assert.equal(player.getAttribute(Telekinetic.STREAK_ATTRIBUTE), 0);
+    }
+    assert.equal(inventory.getAmount(id), 0x7fffffff);
+    const piles = mine().filter((pile) => pile.getItem().getId() === id);
+    assert.equal(piles.length, 1);
+    assert.equal(piles[0].getItem().getAmount(), { enchanting: 2, graveyard: 1, telekinetic: 9 }[room]);
+    for (const pile of mine()) assert.ok(pile.getPosition().equals(player.getLocation()));
+  });
+}

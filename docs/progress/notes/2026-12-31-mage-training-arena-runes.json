@@ -1,0 +1,15 @@
+{
+  "item": "Minigames/Mage Training Arena",
+  "note": "2026-12-31, branch fix/mage-training-arena-rsprox-parity: Enchantment, Graveyard and fifth-maze rune awards now fill a nearly capped stack and put the remaining runes at the player tile. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-scoring-and-rewards",
+        "notes": "Enchanting Chamber oldid 15379496, Creature Graveyard 15433780 and Telekinetic Theatre 15379495 give the rewards. The existing full-pack fallback now covers partial stacks.",
+        "uncovered": [
+          "Splitting overflow at the stack limit is inferred, without a normal-world capture."
+        ]
+      }
+    ]
+  }
+}

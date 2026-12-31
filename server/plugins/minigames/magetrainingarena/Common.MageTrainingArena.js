@@ -106,8 +106,14 @@ function giveRunes(player, given) {
   for (const [rune, amount] of Object.entries(given)) {
     const id = ids.items[rune];
     const inventory = player.getInventory();
-    if (inventory.contains(id) || inventory.getFreeSlots() > 0) inventory.adds(id, amount);
-    else ItemOnGroundManager.registerLocation(player, new Item(id, amount), player.getLocation().clone());
+    // A free slot cannot take the excess of an existing stack. Check each
+    // kind separately as a previous rune may have taken the last free slot.
+    const room = inventory.getAddableAmount(new Item(id, amount));
+    if (room > 0) inventory.adds(id, room);
+    if (room < amount) {
+      const excess = new Item(id, amount - room);
+      ItemOnGroundManager.registerLocation(player, excess, player.getLocation().clone());
+    }
   }
 }
 

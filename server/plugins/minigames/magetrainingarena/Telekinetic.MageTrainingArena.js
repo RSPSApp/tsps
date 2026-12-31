@@ -294,14 +294,7 @@ function complete(session) {
     streak = 0;
     const bonus = Common.awardPoints(player, "telekinetic", telekinetic.bonusPoints);
     player.getSkillManager().addExperiences(Common.core.Skill.MAGIC, telekinetic.bonusXp);
-    const law = Common.ids.items.law;
-    const inventory = player.getInventory();
-    if (inventory.contains(law) || inventory.getFreeSlots() > 0) {
-      inventory.adds(law, telekinetic.bonusRunes);
-    } else {
-      const { Item, ItemOnGroundManager } = Common.core;
-      ItemOnGroundManager.registerLocation(player, new Item(law, telekinetic.bonusRunes), player.getLocation().clone());
-    }
+    Common.giveRunes(player, { law: telekinetic.bonusRunes });
     player.setRunEnergy?.(100);
     player.getPacketSender().sendRunEnergy?.();
     player.sendMessage(Common.message("mazeBonus", { points: bonus, runes: telekinetic.bonusRunes }));

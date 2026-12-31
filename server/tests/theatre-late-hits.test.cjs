@@ -240,8 +240,7 @@ test("a raider who falls just before the win or on its tick has died in the figh
         ticks(1);
       }
       const member = raid.member(dead.player);
-      assert.deepEqual([room.isCompleted(), member.jailed, member.deaths, member.roomStats("SOTETSEG").deaths, raid.hadDeath, room.anyDeath],
-        [true, false, 1, 1, true, true], when);
+      assert.deepEqual([room.isCompleted(), member.deaths, member.roomStats("SOTETSEG").deaths, raid.hadDeath, room.anyDeath], [true, 1, 1, true, true], when);
       ticks(12);
       assert.deepEqual([party.map(hitpoints), member.jailed, member.deaths, !!dead.player.isDyingReturn(), dead.player.getMovementQueue().blockMovement],
         [[FULL, FULL, FULL], false, 1, false, false], when);
@@ -382,6 +381,7 @@ test("a ball on the tick of the win reaches nobody who is in the jail, falling o
     room.later(8, () => { for (const hits of shown) hits.length = 0; });
   }, 9);
   assert.deepEqual(shown.map((hits) => hits.length), [1, 0, 0, 0]);
+  ticks(2); // the jail lets out on every third tick
   assert.deepEqual([raid.member(jailed.player).jailed, raid.member(falling.player).deaths, raid.players.length, hitpoints(stands)], [false, 1, 3, FULL]);
 });
 

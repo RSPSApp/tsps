@@ -40,7 +40,7 @@ function world(t, { next = {}, relationship = "ahead", fail } = {}) {
   const snapshot = () => Object.fromEntries(fs.readdirSync(root, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
     .filter(name => !/^\.(git|tsps)\//.test(name)).sort().map(name => [name, read(root, name)]));
-  return { root, old, to, events, snapshot, head: () => git(root, "rev-parse", "HEAD"), run: () => update(root, { fetch, url: upstream, parts, say: () => {} }) };
+  return { root, old, to, events, snapshot, head: () => git(root, "rev-parse", "HEAD"), run: options => update(root, { fetch, url: upstream, parts, say: () => {}, ...options }) };
 }
 
 test("an update brings the new version and keeps everything of the player's", async t => {
@@ -68,6 +68,24 @@ for (const relationship of ["behind", "identical"]) test(`nothing changes when t
   const result = await w.run();
   assert.equal(result.to, result.from);
   assert.deepEqual([w.head(), w.snapshot(), w.events], [w.old, before, []]);
+});
+
+for (const [relationship, stops] of [["identical", 0], ["ahead", 1]]) test(`a running game is ${stops ? "stopped once for a new version" : "left running when there is no new version"}`, async t => {
+  const w = world(t, { relationship });
+  const inUse = "server/data/saves/players.sqlite.pid";
+  put(w.root, { [inUse]: String(serve(t, w.root)) });
+  let stopped = 0;
+  await w.run({ stopFirst: async () => { stopped++; fs.rmSync(path.join(w.root, inUse)); } });
+  assert.deepEqual([stopped, w.head()], [stops, stops ? w.to : w.old]);
+});
+
+test("a cut-off update is finished with the game stopped, even when there is no new version", async t => {
+  const w = world(t, { relationship: "identical" });
+  put(w.root, { ".tsps/update.json": { from: w.old, to: w.to, stage: "carry", dependencies: false } });
+  const inUse = "server/data/saves/players.sqlite.pid";
+  put(w.root, { [inUse]: String(serve(t, w.root)) });
+  await w.run({ stopFirst: async () => fs.rmSync(path.join(w.root, inUse)) });
+  assert.equal(fs.existsSync(path.join(w.root, ".tsps/update.json")), false);
 });
 
 for (const [name, prepare, expected, options] of [

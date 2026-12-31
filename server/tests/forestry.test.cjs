@@ -892,6 +892,46 @@ test('Friendly Forester native NPC services', async (t) => {
     } finally { h.close(); }
   });
 
+  await t.test('legacy log counts add numerically, spend once and leave malformed balances untouched', async () => {
+    const h = harness({ mode: 'ultimate' });
+    try {
+      const inventory = h.player.getInventory();
+      const save = 'forestry:shop-logs';
+      inventory.adds(1521, 2);
+      inventory.adds(1522, 2);
+      h.player.setAttribute(save, { 1521: '0003', 1519: '5' });
+      await h.option('Log-storage'); await h.choose('Deposit all logs'); await h.choose('Yes, deposit all logs');
+      assert.deepEqual(h.player.getAttribute(save), { 1521: 7, 1519: '5' });
+      inventory.adds(28134, 41);
+      inventory.adds(1522, 2);
+      await h.option('Trade');
+      h.buy('forestry_shop_stock_1');
+      assert.equal(inventory.getAmount(28134), 41, 'seven plus two cannot pay ten');
+      inventory.adds(1522, 1);
+      h.buy('forestry_shop_stock_1');
+      assert.deepEqual(h.player.getAttribute(save), { 1521: 0, 1519: 0 });
+      assert.equal(inventory.getAmount(1522), 0);
+      assert.equal(inventory.getAmount(28159), 1);
+      inventory.adds(1522, 10);
+      for (const bad of [' 1 ', '+1', '-1', '1.5', '0x1', '1e0', '', {}, { toString: null }, null,
+        false, -1, 1.5, 2147483648, '2147483648']) {
+        h.player.setAttribute(save, { 1521: bad, 1519: 5 });
+        h.buy('forestry_shop_stock_1');
+        assert.equal(inventory.getAmount(28134), 21);
+        assert.equal(inventory.getAmount(1522), 10);
+        assert.deepEqual(h.player.getAttribute(save), { 1521: bad, 1519: 5 });
+      }
+      h.player.getPacketSender().sendInterfaceRemoval();
+      await h.option('Log-storage'); await h.choose('Deposit all logs'); await h.choose('Yes, deposit all logs');
+      assert.equal(inventory.getAmount(1522), 10);
+      assert.equal(h.player.getAttribute(save)[1521], '2147483648');
+      h.player.setAttribute(save, { 1521: '2147483646' });
+      await h.option('Log-storage'); await h.choose('Deposit all logs'); await h.choose('Yes, deposit all logs');
+      assert.equal(inventory.getAmount(1522), 9);
+      assert.equal(h.player.getAttribute(save)[1521], 2147483647);
+    } finally { h.close(); }
+  });
+
   await t.test('mixed saved logs and notes can pay in a full inventory without false capacity', async () => {
     const h = harness({ mode: 'ultimate' });
     try {

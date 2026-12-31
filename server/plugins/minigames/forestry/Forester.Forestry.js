@@ -45,7 +45,14 @@ function logCurrencies() {
 }
 
 function stored(player, log) {
-  return player.getAttribute(LOGS_ATTRIBUTE)?.[log] ?? 0;
+  const logs = player.getAttribute(LOGS_ATTRIBUTE);
+  if (logs === undefined) return 0;
+  if (!logs || typeof logs !== "object" || Array.isArray(logs)) return null;
+  if (!Object.hasOwn(logs, log)) return 0;
+  const raw = logs[log];
+  // Old saves can hold decimal strings. Never let + concatenate a deposit or a shop balance.
+  const count = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+  return Number.isInteger(count) && count >= 0 && count <= MAX_AMOUNT ? count : null;
 }
 
 function setStored(player, log, amount) {
@@ -55,7 +62,7 @@ function setStored(player, log, amount) {
 function sendLogs(player) {
   const logs = logCurrencies();
   player.getPacketSender().sendInventory(LOG_INVENTORY, logs.length,
-    logs.map(({ log }) => ({ id: log, amount: stored(player, log) })));
+    logs.map(({ log }) => ({ id: log, amount: stored(player, log) ?? 0 })));
 }
 
 function login({ player }) {
@@ -141,12 +148,19 @@ function currency(event) {
   if (!entry) return;
   const { player } = event;
   const inventory = player.getInventory();
-  event.balance = stored(player, entry.log) + inventory.getAmount(entry.note);
-  event.inventoryCost = (amount) => Math.max(0, amount - stored(player, entry.log));
+  const saved = stored(player, entry.log);
+  if (saved === null) {
+    // Claim the wallet with no funds so Omnishop cannot fall back to spending notes.
+    event.balance = 0;
+    event.set = () => {};
+    return;
+  }
+  event.balance = saved + inventory.getAmount(entry.note);
+  event.inventoryCost = (amount) => Math.max(0, amount - saved);
   event.set = (balance) => {
     const spend = event.balance - balance;
-    const fromStore = Math.min(stored(player, entry.log), spend);
-    setStored(player, entry.log, stored(player, entry.log) - fromStore);
+    const fromStore = Math.min(saved, spend);
+    setStored(player, entry.log, saved - fromStore);
     if (spend > fromStore) inventory.delete(entry.note, spend - fromStore);
     inventory.refreshItems();
     sendLogs(player);
@@ -188,12 +202,17 @@ function inReach(player, npc) {
 function deposit(player, npc, entries, requested = MAX_AMOUNT) {
   if (!inReach(player, npc)) return;
   const inventory = player.getInventory();
+  let changed = false;
   for (const { log, item } of entries) {
-    const count = Math.min(requested, inventory.getAmount(item), MAX_AMOUNT - stored(player, log));
+    const saved = stored(player, log);
+    if (saved === null) continue;
+    const count = Math.min(requested, inventory.getAmount(item), MAX_AMOUNT - saved);
     if (count <= 0) continue;
     inventory.delete(item, count);
-    setStored(player, log, stored(player, log) + count);
+    setStored(player, log, saved + count);
+    changed = true;
   }
+  if (!changed) return;
   inventory.refreshItems();
   sendLogs(player);
   Common.api.emitCustomEvent("persistence:save", { player, reason: "forestry-log-storage" });
@@ -201,7 +220,7 @@ function deposit(player, npc, entries, requested = MAX_AMOUNT) {
 
 function checkLogs(player, npc) {
   if (!inReach(player, npc)) return;
-  const lines = logCurrencies().map(({ log }) => `${Common.core.ItemDefinition.forId(log).getName()}: ${stored(player, log).toLocaleString("en-GB")}`);
+  const lines = logCurrencies().map(({ log }) => `${Common.core.ItemDefinition.forId(log).getName()}: ${stored(player, log)?.toLocaleString("en-GB") ?? "-"}`);
   const { DialogueChainBuilder, StatementDialogue } = Common.core;
   const builder = new DialogueChainBuilder();
   for (let index = 0; index < lines.length; index += 3) {

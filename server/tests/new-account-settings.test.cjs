@@ -44,7 +44,6 @@ const VARBITS = {
   5368: 0, // Show Activity Adviser
   236: 0, // Show warning when casting: Teleport to Target
   5412: 30000, 6091: 30000, // Drop item and Alchemy spells warning values
-  13981: 1, // Popout panel (mobile)
   14700: 0, // Buy offer price warning
   11519: 1, // Hiscores - In-world lookup
   14195: 2, // Max hit hitsplats threshold

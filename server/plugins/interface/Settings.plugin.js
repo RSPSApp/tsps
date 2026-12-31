@@ -225,7 +225,8 @@ const QUEST_LIST_SHOW_MIGRATED_ATTRIBUTE = "settings:quest-list-show-242";
 const GRAVESTONE_CONFIRM_KEY = "varbit:13113";
 const GRAVESTONE_CONFIRM_MIGRATED_ATTRIBUTE = "settings:gravestone-confirm-asks-at-0";
 const QUEST_SETTINGS = { 214:13772, 215:13778, 216:13779, 217:13776, 218:13775, 219:13777, 220:13773, 221:13774, 222:13780, 223:13781, 239:13889, 240:13890 };
-const SETTINGS = { ...require("./data/settings.json").settings, ...Object.fromEntries(Object.entries(QUEST_SETTINGS).map(([id, varbit]) => [id, { varbit }])) };
+const SETTINGS_DATA = require("./data/settings.json");
+const SETTINGS = { ...SETTINGS_DATA.settings, ...Object.fromEntries(Object.entries(QUEST_SETTINGS).map(([id, varbit]) => [id, { varbit }])) };
 const SETTINGS_SEARCH_OVERRIDE_SCRIPT = 5968;
 const QUEST_LIST_SEARCH = "Quest List";
 const QUEST_LIST_SETTINGS_BUTTON = (399 << 16) | 11;
@@ -283,7 +284,7 @@ const ALL_SETTINGS_VOLUME_VARPS = new Map([
   [31, 169], // sound effects
   [32, 872], // area sounds
 ]);
-// "Reset volume sliders to default" (a button row): every slider back to a new account's 100.
+// "Reset volume sliders to default" (a button row): every slider back to 100.
 const RESET_VOLUME_SETTING = 468;
 const DEFAULT_VOLUME = 100;
 // Interfaces > Minimenu options: "Minimenu spacing value" (a number row) and "Reset minimenu
@@ -598,18 +599,44 @@ function chooseSettingOption(player, settingId, option) {
     if (row.script !== undefined) player.getPacketSender().sendClientScript(row.script);
     return true;
   }
-  const entry = row.options[option];
-  if (!entry) return false;
-  for (const [id, value] of Object.entries(entry.varbits ?? {})) setSettingVar(player, `varbit:${id}`, value);
-  for (const [id, value] of Object.entries(entry.varps ?? {})) setSettingVar(player, `varp:${id}`, value);
+  if (!row.options[option]) return false;
+  for (const [key, value] of optionVars(row, option)) setSettingVar(player, key, value);
   return true;
+}
+
+/** The vars a dropdown's option sets, as [key, value]. */
+function optionVars(row, option) {
+  const { varbits = {}, varps = {} } = row.options[option];
+  return [
+    ...Object.entries(varbits).map(([id, value]) => [`varbit:${id}`, value]),
+    ...Object.entries(varps).map(([id, value]) => [`varp:${id}`, value]),
+  ];
+}
+
+/**
+ * A new account's first login: it starts with live's settings for new players, saved as its own choices, so an
+ * account made before keeps the ones it has. The answer about past experience on Tutorial Island comes later and
+ * changes some of them. RunAutoEnable and MaxHitThreshold give their own rows' values.
+ */
+function giveNewAccountSettings(player) {
+  const values = {};
+  for (const [settingId, value] of Object.entries(SETTINGS_DATA.newAccount)) {
+    const row = SETTINGS[settingId];
+    for (const [key, set] of row.options ? optionVars(row, value) : [[varKey(row), value]]) values[key] = set;
+  }
+  player.setAttribute(SETTINGS_VALUES_ATTRIBUTE, { ...values, ...savedSettings(player) });
+  for (const [varpId, volume] of Object.entries(SETTINGS_DATA.newAccountVolumes)) {
+    player.setAudioSetting(Number(varpId), volume);
+    player.getPacketSender().sendConfig(Number(varpId), volume);
+  }
 }
 
 /**
  * Login: the client starts from zero, so send every setting the player changed, and the rows
  * whose live default is not zero (`default` in settings.json) until the player chooses.
  */
-function restoreSettings({ player }) {
+function restoreSettings({ player, isNewAccount }) {
+  if (isNewAccount) giveNewAccountSettings(player);
   migrateQuestListShowSettings(player);
   migrateGravestoneConfirmSetting(player);
   const saved = savedSettings(player);
@@ -990,7 +1017,8 @@ function openKeybindings(player) {
   return true;
 }
 
-function syncXpDrops({ player }) {
+function syncXpDrops({ player, isNewAccount }) {
+  if (isNewAccount) player.setAttribute(XPDROPS_ENABLED_ATTRIBUTE, true);
   player.getPacketSender().sendVarbit(XPDROPS_ENABLED_VARBIT, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true ? 1 : 0);
 }
 
@@ -1150,7 +1178,8 @@ function saveXpDropsSetup(player, varpId, value) {
   player.setAttribute(XPDROPS_SETUP_ATTRIBUTE, { ...(player.getAttribute(XPDROPS_SETUP_ATTRIBUTE) ?? {}), [varpId]: value | 0 });
 }
 
-function restoreXpDropsSetup({ player }) {
+function restoreXpDropsSetup({ player, isNewAccount }) {
+  if (isNewAccount) for (const [varpId, value] of Object.entries(SETTINGS_DATA.newAccountXpDropsSetup)) saveXpDropsSetup(player, varpId, value);
   const saved = player.getAttribute(XPDROPS_SETUP_ATTRIBUTE);
   if (!saved || typeof saved !== "object") return;
   const varps = xpDropsSetupVarps();

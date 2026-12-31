@@ -2141,6 +2141,18 @@ test('a completed chest: shards and two (corrupted three) main rolls, the cape o
   assert.equal(Rewards.rollReward({ mode: 'regular', kind: 'incomplete' }, false, seeded(1)).length, 1);
 });
 
+// Wiki, Reward Chest (The Gauntlet) Tertiary: the elite clue is 1/25 (regular) and 1/20
+// (corrupted), and 5% likelier with the Elite Combat Achievements tier (1/23 and 1/19).
+// Each mode's draw lies inside its tiered odds but outside its base odds.
+test('the Elite Combat Achievements tier improves the chest elite clue odds', () => {
+  for (const [mode, draw] of [['regular', 0.042], ['corrupted', 0.051]]) {
+    const plain = Rewards.rollReward({ mode, kind: 'completed' }, false, () => draw);
+    assert.ok(!plain.some((item) => item.id === Rewards.ID.CLUE_ELITE), `${mode} clue misses at the base odds`);
+    const elite = Rewards.rollReward({ mode, kind: 'completed' }, false, () => draw, null, true);
+    assert.deepEqual(elite.filter((item) => item.id === Rewards.ID.CLUE_ELITE), [{ id: Rewards.ID.CLUE_ELITE, amount: 1 }], `${mode} clue hits with the tier`);
+  }
+});
+
 test('points come from kills, crafting and cooking', () => {
   bindPrep();
   const { player, run } = startedRun('Pointer', { random: seeded(13) });

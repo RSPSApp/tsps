@@ -464,8 +464,14 @@ function isFriend(player, other) {
   return player.getRelations?.()?.isFriendWith?.(other.getUsername()) === true;
 }
 
+/** The obelisk's screens are the lobby's: a click from anywhere else does nothing. */
+function atObelisk(player) {
+  return Shared.inLobby(player.getLocation());
+}
+
 function clickOverviewButton(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   switch (slotOf(event)) {
     case OVERVIEW.REFRESH:
       sendPartyList(player);
@@ -534,6 +540,7 @@ function takeIn(party, member) {
 
 function selectParty(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   const state = Parties.stateOf(player);
   const party = state.listed[slotOf(event)];
   // A raid can start after this viewer opened the list. Its old row no longer opens a panel.
@@ -715,6 +722,7 @@ function clickPartyArrow(player, slot) {
 
 function clickManagementButton(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   const slot = slotOf(event);
   if (slot >= MANAGEMENT.MOVE_UP_FIRST && slot <= MANAGEMENT.MOVE_DOWN_LAST) {
     clickPartyArrow(player, slot);
@@ -762,6 +770,8 @@ function clickManagementButton(event) {
 
 function promptCompletions(player, party) {
   player.setEnteredAmountAction({
+    // "(or 0 to clear it)".
+    acceptsZero: true,
     execute: (value) => {
       party.settings.kcRequirement = Math.max(0, Math.min(100, value | 0));
       party.saveBoard(player);
@@ -972,6 +982,7 @@ function sendPresetVarps(player) {
 
 function clickPreset(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   const party = viewingParty(player);
   const slot = slotOf(event);
   if (!party || !party.isLeader(player) || slot < 0 || slot >= Parties.PRESET_COUNT) return;

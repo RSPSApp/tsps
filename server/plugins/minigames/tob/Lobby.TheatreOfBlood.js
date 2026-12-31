@@ -225,8 +225,9 @@ function letGo({ player }) {
 
 // ---------------------------------------------------------------- 364: the party list
 
+/** Whether they have this party's screen open now. One they closed, or that a prompt took the place of, stays closed. */
 function isViewing(player, party) {
-  return player.getAttribute(ATTR.VIEWING) === party.id;
+  return player.getAttribute(ATTR.VIEWING) === party.id && player.getInterfaceId() === INTERFACE.PARTY_INFORMATION;
 }
 
 /** A row: the five names (the viewer's own leader in white), size, preferences, mode and age. */
@@ -366,9 +367,19 @@ function viewedParty(player) {
   return id ? Parties.byId(id) : null;
 }
 
-function promptNumber(player, title, maximum, apply) {
+/** Asks a party's leader for one of its preferences, then shows them the party again. */
+function promptPreference(player, party, title, maximum, apply) {
   player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({ execute: (value) => apply(Math.max(0, Math.min(maximum, value | 0))) });
+  player.setEnteredAmountAction({
+    // "(or 0 to clear it)".
+    acceptsZero: true,
+    execute: (value) => {
+      if (!party.isLeader(player)) return;
+      apply(Math.max(0, Math.min(maximum, value | 0)));
+      refreshParty(party);
+      openInformation(player, party);
+    },
+  });
   player.getPacketSender().sendEnterAmountPrompt(title);
 }
 
@@ -429,9 +440,9 @@ function apply(player, party) {
   enlist(party, player);
   if (letsStraightIn(party, player)) {
     acceptAsLeader(party, player);
-    return;
+  } else {
+    refreshParty(party);
   }
-  refreshParty(party);
   openInformation(player, party);
 }
 
@@ -514,15 +525,9 @@ function clickInformation(event) {
     party.blocked.clear();
     refreshParty(party);
   } else if (slot === INFO_BUTTON.SIZE && leader) {
-    promptNumber(player, "Set a preferred party size (or 0 to clear it)", Shared.MAX_PARTY_SIZE, (value) => {
-      party.preferredSize = value;
-      refreshParty(party);
-    });
+    promptPreference(player, party, "Set a preferred party size (or 0 to clear it)", Shared.MAX_PARTY_SIZE, (value) => { party.preferredSize = value; });
   } else if (slot === INFO_BUTTON.COMBAT && leader) {
-    promptNumber(player, "Set a preferred combat level (or 0 to clear it)", 126, (value) => {
-      party.preferredCombat = value;
-      refreshParty(party);
-    });
+    promptPreference(player, party, "Set a preferred combat level (or 0 to clear it)", 126, (value) => { party.preferredCombat = value; });
   } else if (slot === INFO_BUTTON.MODE && leader) {
     chooseMode(player, party);
   } else if (slot >= INFO_BUTTON.MEMBER_FIRST && slot < INFO_BUTTON.ACCEPT_FIRST && leader) {
@@ -556,8 +561,7 @@ function clickInformation(event) {
 function refreshPartyOrder(party, deferHudFor = null) {
   refreshParty(party, deferHudFor);
   for (const viewer of Shared.core().World.getPlayers()) {
-    if (viewer.getInterfaceId() === INTERFACE.PARTY_INFORMATION && isViewing(viewer, party)
-      && !party.has(viewer) && !party.applicants.includes(viewer)) {
+    if (isViewing(viewer, party) && !party.has(viewer) && !party.applicants.includes(viewer)) {
       openInformation(viewer, party);
     }
   }
@@ -575,6 +579,7 @@ function finishPartyHandover(player, request, accepted) {
 
   party.swap(0, 1);
   refreshPartyOrder(party, player);
+  openInformation(player, party);
   // 237/1162 ticks 15860–15861: the old leader's details redraw before their lobby HUD.
   Shared.later(player, 1, () => {
     if (Parties.partyOf(player) === party && !party.raid) refreshHud(player);
@@ -625,11 +630,15 @@ function clickPartyArrow(event) {
 
 /** A pause button on either interface: its parent and the child resumed. */
 function resumeButton(event) {
-  if (event.buttonId === LIST_BUTTONS_UID) clickListButton({ player: event.player, slot: event.action });
-  else if (event.buttonId === LIST_UID) selectRow({ player: event.player, slot: event.action });
-  else if (event.buttonId === INFO_UID) clickInformation({ player: event.player, slot: event.action });
-  else return;
+  const { player, buttonId } = event;
+  if (![LIST_BUTTONS_UID, LIST_UID, INFO_UID].includes(buttonId)) return;
   event.handled = true;
+  // The board is in Ver Sinhaza.
+  if (!Shared.inVerSinhaza(player.getLocation())) return;
+  const click = { player, slot: event.action };
+  if (buttonId === LIST_BUTTONS_UID) clickListButton(click);
+  else if (buttonId === LIST_UID) selectRow(click);
+  else clickInformation(click);
 }
 
 // ---------------------------------------------------------------- player groups (the Grouping plugin)

@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-30: 0 clears the preferred number of completions at the Grouping Obelisk, and its screens' buttons count in the lobby only. Real logins and clicks with every plugin loaded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/raid-party-boards.test.cjs"
+  ]
+}

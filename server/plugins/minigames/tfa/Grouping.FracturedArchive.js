@@ -71,7 +71,7 @@ function showPartyChange({ party }) {
   for (const member of party.members) {
     if (party.raid?.hasMember(member)) continue;
     refreshOverlay(member);
-    if (isViewing(member, party) && member.getInterfaceId() === Shared.id("iface", "PARTY_DETAILS")) openDetails(member, party);
+    if (isViewing(member, party)) openDetails(member, party);
   }
 }
 
@@ -113,8 +113,9 @@ function withdrawApplication(player) {
 
 // ---------------------------------------------------------------- 977: the party list
 
+/** Whether they have this party's screen open now. One they closed, or that a prompt took the place of, stays closed. */
 function isViewing(player, party) {
-  return player.getAttribute(ATTR.VIEWING) === party.id;
+  return player.getAttribute(ATTR.VIEWING) === party.id && player.getInterfaceId() === Shared.id("iface", "PARTY_DETAILS");
 }
 
 /** Completions, shown on the details screen: the overall count the Alliance records keep. */
@@ -271,7 +272,11 @@ function viewedParty(player) {
 
 function promptNumber(player, title, maximum, apply) {
   player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({ execute: (value) => apply(Math.max(0, Math.min(maximum, value | 0))) });
+  player.setEnteredAmountAction({
+    // "(or 0 to clear it)".
+    acceptsZero: true,
+    execute: (value) => apply(Math.max(0, Math.min(maximum, value | 0))),
+  });
   player.getPacketSender().sendEnterAmountPrompt(title);
 }
 
@@ -329,9 +334,9 @@ function apply(player, party) {
   }
   if (letsStraightIn(party, player)) {
     acceptAsLeader(party, player);
-    return;
+  } else {
+    refreshParty(party);
   }
-  refreshParty(party);
   openDetails(player, party);
 }
 
@@ -451,7 +456,7 @@ function askFirst(player, party, { question, stands, act, confirmed }) {
         tellChanged(player, party);
         return;
       }
-      player.setAttribute(ATTR.VIEWING, party.id);
+      openDetails(player, party);
       (confirmed ?? act)();
     },
     "No.", () => openPartyOrList(player, party));
@@ -480,12 +485,14 @@ function clickDetails(player, slot) {
       if (!party.isLeader(player)) return;
       party.preferredSize = value;
       refreshParty(party);
+      openDetails(player, party);
     });
   } else if (slot === DETAILS_BUTTON.COMPLETIONS && leader) {
     promptNumber(player, "Set a preferred number of completions (or 0 to clear it)", 9999, (value) => {
       if (!party.isLeader(player)) return;
       party.preferredCompletions = value;
       refreshParty(party);
+      openDetails(player, party);
     });
   } else if (slot === DETAILS_BUTTON.MEMBERS_TAB || slot === DETAILS_BUTTON.APPLICANTS_TAB) {
     player.setAttribute(ATTR.TAB, slot === DETAILS_BUTTON.MEMBERS_TAB ? TAB.MEMBERS : TAB.APPLICANTS);
@@ -504,13 +511,14 @@ function clickDetails(player, slot) {
   }
 }
 
-/** A pause button on either screen: the component and the child resumed. */
+/** A pause button on either screen: the component and the child resumed. They count in the lobby only, as the questions do. */
 function resumeButton(event) {
+  const { player, buttonId } = event;
   const slot = Number.isInteger(event.action) ? event.action : -1;
-  if (event.buttonId === Shared.id("component", "LIST_CONTENTS")) clickList(event.player, slot);
-  else if (event.buttonId === Shared.id("component", "LIST_ROWS")) selectRow(event.player, slot);
-  else if (event.buttonId === Shared.id("component", "DETAILS_BUTTONS")) clickDetails(event.player, slot);
-  else return;
+  const clicked = [["LIST_CONTENTS", clickList], ["LIST_ROWS", selectRow], ["DETAILS_BUTTONS", clickDetails]]
+    .find(([component]) => Shared.id("component", component) === buttonId);
+  if (!clicked) return;
+  if (Shared.inLobby(player.getLocation())) clicked[1](player, slot);
   event.handled = true;
 }
 

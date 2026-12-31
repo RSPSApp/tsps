@@ -47,8 +47,8 @@ const MANAGEMENT = {
 const OBELISK = { LOC: 46068, ENTRY: 46089 };
 const VIEW = { NON_MEMBER: 0, MEMBER: 1, LEADER: 2, APPLICANT: 3, DECLINED: 4 };
 const pendingPartyHandover = new WeakMap();
-/** The numbers asked for on the details panel. */
-const completionPrompts = new WeakSet();
+/** The numbers asked for on the details panel, each with the party it is for. */
+const completionPrompts = new WeakMap();
 
 const REWARD_POTENTIAL_INFO = "Reward Potential|"
   + "Before entering a raid, you can customise the difficulty of the challenges you'll face by using <col=ffffff>Invocations</col>. "
@@ -568,6 +568,9 @@ function selectParty(event) {
  * "Members (x)" and "Applicants (x)" (OpenRune reopens it the same way).
  */
 function openManagement(player) {
+  // A row of the list can still put another party on the panel, which then stays open: a number asked for on it was for the last one.
+  const askedFor = completionPrompts.get(player.getEnteredAmountAction?.());
+  if (askedFor && !viewingManagement(player, askedFor)) player.getPacketSender().abortInputPrompt();
   player.getPacketSender().sendInterface(INTERFACE.PARTY_MANAGEMENT);
   drawManagement(player);
 }
@@ -775,19 +778,19 @@ function promptCompletions(player, party) {
     // "(or 0 to clear it)".
     acceptsZero: true,
     execute: (value) => {
-      if (!atObelisk(player) || !party.isLeader(player)) return;
+      if (!atObelisk(player) || !party.isLeader(player) || !viewingManagement(player, party)) return;
       party.settings.kcRequirement = Math.max(0, Math.min(100, value | 0));
       party.saveBoard(player);
       refreshPartyViewers(party);
       refreshManagement(player);
     },
   };
-  completionPrompts.add(action);
+  completionPrompts.set(action, party);
   player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt("Set a preferred number of completions up to 100 (or 0 to clear it):");
 }
 
-/** The panel can be used behind the prompt, which ends once they leave it (Back, or another screen in its place). */
+/** The panel can be used behind the prompt, which ends once they leave it (Back, or another screen in its place). See openManagement for another party. */
 function endCompletionsPrompt({ player, interfaceId }) {
   if (interfaceId !== INTERFACE.PARTY_MANAGEMENT) return;
   if (completionPrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();

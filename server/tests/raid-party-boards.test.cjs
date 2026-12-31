@@ -377,6 +377,38 @@ test("Tombs of Amascut: a number asked for before they left the panel sets nothi
   assert.equal(value(party), 0, "asked for on this panel");
 });
 
+test("Tombs of Amascut: a number asked for on one party's panel sets nothing once another party is on it", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [leader, other] = await visitors(t, raid, 2);
+  const theirs = await myParty(raid, other);
+  const party = await myParty(raid, leader);
+  await myParty(raid, leader); // by a list with both parties on it
+  const [[button, , value]] = raid.preferences;
+  await press(leader, raid.party.buttons, button);
+  await answer(leader, 7);
+  const row = (of) => ({ type: "dialogue_continue", widgetId: raid.list.rows, childIndex: raid.listed(raid.Parties, of) });
+  const mine = { type: "dialogue_continue", widgetId: raid.list.buttons, childIndex: raid.list.mine };
+  const viewed = () => raid.Parties.stateOf(leader.player).viewing;
+  for (const late of [0, 3]) for (const [clicks, shown] of [[[row(theirs)], theirs], [[row(theirs), mine], party], [[row(theirs), row(party)], party]]) {
+    await press(leader, raid.party.buttons, button);
+    await leader.connection.dispatch(clicks); // the list's clicks still count behind the panel, which stays open
+    cox.ticks(1);
+    assert.deepEqual([screenOf(leader), viewed() === shown], [raid.party.screen, true]);
+    await answer(leader, late);
+    assert.deepEqual([value(party), value(theirs), screenOf(leader), viewed() === shown], [7, 0, raid.party.screen, true], `${late} typed`);
+    await leader.connection.dispatch([mine]);
+    cox.ticks(1);
+  }
+  // The same party drawn again, by its own row or "My party", leaves the prompt up.
+  for (const [click, typed] of [[row(party), 0], [mine, 3]]) {
+    await press(leader, raid.party.buttons, button);
+    await leader.connection.dispatch([click]);
+    cox.ticks(1);
+    await answer(leader, typed);
+    assert.deepEqual([value(party), screenOf(leader)], [typed, raid.party.screen]);
+  }
+});
+
 test("Tombs of Amascut: a number typed before the preference was asked for again isn't the new prompt's", async (t) => {
   const raid = BOARDS["Tombs of Amascut"];
   const [leader, applicant] = await visitors(t, raid, 2);

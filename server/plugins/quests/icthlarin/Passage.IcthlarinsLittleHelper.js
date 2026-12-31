@@ -6,6 +6,7 @@ const CHATBOX = (162 << 16) | 568;
 const DIALOGUE_GROUPS = new Set([231, 217, 229, 193]);
 const PRAYER_BOOK = 541;
 const MODAL = new Set([0, 3]);
+const ALL_SETTINGS = 134;
 
 /** A conversation and the short hold it hands off to each own their chatbox. */
 function createPassage(api, common) {
@@ -28,6 +29,12 @@ function createPassage(api, common) {
       if (job && job.owner === out.getChatboxOwner() && mount === out.getSubInterfaceAt(CHATBOX)) remember(job);
       previous?.(mount);
     };
+  }
+
+  /** As Player.busy(): the game goes on beside All Settings and a panel registered as not blocking it. */
+  function allowsPlay(windowId) {
+    return windowId < 0 || windowId === ALL_SETTINGS
+      || api.core.CustomInterfaceRegistry.get(windowId)?.lifecycle?.blocksGameplay === false;
   }
 
   function unavailable(player) {
@@ -55,15 +62,15 @@ function createPassage(api, common) {
   function valid(job) {
     const { player, owner } = job;
     if (active.get(player) !== job) return false;
-    const out = player.getPacketSender(), mount = out.getSubInterfaceAt(CHATBOX);
+    const out = player.getPacketSender(), mount = out.getSubInterfaceAt(CHATBOX), windowId = player.getInterfaceId();
     if (!unavailable(player) && player.getForceMovementGeneration?.() === job.forced && player.getTeleportStarts() === job.starts
       && player.getTeleportSerial() === job.serial && job.from.equals(player.getLocation()) && player.getPrivateArea() === job.area
       && player.getMovementQueue().getBlockMovementGeneration?.() === job.generation
-      && player.getInterfaceOpens() === job.windows && player.getInterfaceId() < 0
+      && player.getInterfaceOpens() === job.windows && allowsPlay(windowId)
       && out.getBusyWrites?.() === job.busyWrites
       && !out.isBusyModal() && !out.hasInputPrompt() && out.getChatboxOwner() === owner
       && mount?.groupId === out.getChatboxGroupId()
-      && !out.getOpenSubInterfaces().some(m => m.targetUid !== CHATBOX && MODAL.has(m.type))
+      && !out.getOpenSubInterfaces().some(m => m.targetUid !== CHATBOX && m.groupId !== windowId && MODAL.has(m.type))
       && (!job.ready || job.ready())) {
       remember(job);
       return true;

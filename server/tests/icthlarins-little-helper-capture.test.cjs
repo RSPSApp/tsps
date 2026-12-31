@@ -1438,6 +1438,84 @@ for (const [name, interrupt] of Object.entries(interrupts)) {
   });
 }
 
+test('ILH hypnosis starts over the fade a gemstone crab cave leaves up', async t => {
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const caves = [[1278, 3167, 1277, 3168], [1350, 3123, 1352, 3122]]; // the crab is at one of its mines, so one of two caves moves the player
+  const f = fixture(t), out = f.p.getPacketSender();
+  for (const [x, y, fromX, fromY] of caves) {
+    if (out.getSubInterfaceAt(atmosphere)) break;
+    RegionManager.loadMapFiles(x, y, true);
+    f.p.moveTo(new core.Location(fromX, fromY, 0));
+    f.step();
+    await f.clickLoc(57631, x, y);
+    f.step(20);
+  }
+  const left = out.getSubInterfaceAt(atmosphere);
+  assert.equal(left?.groupId, 174);
+  f.p.moveTo(new core.Location(3315, 2849, 0));
+  f.step();
+  setStage(f, 1);
+  f.p.setAttribute(VARS_KEY, { 397: 2 });
+  f.give(I().WATERSKIN_4_);
+  f.give(I().TINDERBOX);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk([], { stop: line => line[2] === "Don't blink..." });
+  assert.equal(out.getSubInterfaceAt(atmosphere), left);
+  await f.cont();
+  assert.notEqual(out.getSubInterfaceAt(atmosphere), left);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+  f.step(4);
+  assert.equal(stage(f), 3);
+  assert.equal(f.has(4679), 1);
+  f.step(8);
+  assert.equal(out.getSubInterfaceAt(atmosphere), undefined);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('ILH hypnosis goes on under another overlay and leaves it up', async t => {
+  const f = await blink(t, -1), out = f.p.getPacketSender();
+  const other = out.mountSubInterface(atmosphere, 146, 1);
+  await f.cont();
+  f.step(4);
+  assert.equal(stage(f), 3);
+  assert.equal(f.has(4679), 1);
+  f.step(8);
+  assert.equal(out.getSubInterfaceAt(atmosphere), other);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.varbit(6719), 0);
+});
+
+const decodedButton = uid => {
+  const frame = Buffer.alloc(9, 0xff);
+  frame[0] = 23; // native IF_BUTTON1, no slot or item
+  frame.writeInt32BE(uid, 1);
+  return require('../dist/net/protocol/ClientProtocol').decodeClientPackets(frame)[0];
+};
+
+for (const [name, open, allowed] of [
+  ['All Settings', f => f.send(decodedButton((116 << 16) | 32)), true],
+  ['a bank', f => f.p.getBank(0).open(), false],
+]) {
+  test('ILH hypnosis ' + (allowed ? 'plays beside' : 'ends under') + ' ' + name + ' opened on the way to the Wanderer', async t => {
+    const f = fixture(t, [3315, 2843, 0], true);
+    gertrudesCatDone(f);
+    setStage(f, 1);
+    f.p.setAttribute(VARS_KEY, { 397: 2 });
+    f.give(I().WATERSKIN_4_);
+    f.give(I().TINDERBOX);
+    await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+    core.World.process();
+    await open(f);
+    const window = f.p.getInterfaceId();
+    assert.equal(window, allowed ? 134 : 12);
+    for (let i = 0; i < 14; i++) core.World.process();
+    assert.equal(f.read() !== null, allowed);
+    for (let i = 0; i < 30 && stage(f) === 1; i++) { await f.cont(); core.World.process(); }
+    assert.equal(stage(f), allowed ? 3 : 1);
+    assert.equal(f.has(I().TINDERBOX), allowed ? 0 : 1);
+  });
+}
+
 for (const kind of ['amount', 'input']) {
   test('ILH hypnosis preserves held and instant ' + kind + ' replies', async t => {
     for (const wait of [0, 1]) {
@@ -1701,6 +1779,19 @@ test('ILH salt suntrap rejects a swapped bucket before Continue', async t => {
   assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
   assert.equal(f.has(I().PILE_OF_SALT), 0);
   assert.equal(saved(f)[419], undefined);
+});
+
+test('ILH salt suntrap pours beside All Settings opened on the way', async t => {
+  const f = saltFixture(t, [3305, 2761, 0], I().BUCKET_OF_SALTWATER, true);
+  await f.use(6606, 3305, 2756);
+  core.World.process();
+  await f.send(decodedButton((116 << 16) | 32));
+  assert.equal(f.p.getInterfaceId(), 134);
+  for (let i = 0; i < 12; i++) core.World.process();
+  assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+  await f.cont();
+  assert.equal(f.has(I().PILE_OF_SALT), 1);
+  assert.equal(f.items()[0], f.first);
 });
 
 for (const when of ['click', 'Continue']) {

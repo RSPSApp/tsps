@@ -1736,27 +1736,47 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       const freeSlots = player.getInventory().getFreeSlots();
       deliverLog(player, pendingLog);
       // A yield may give a second item beside its main one (an infected root's tear beside a log).
+      const extraAmount = rolled?.extraItemId ? rolled.extraAmount ?? 1 : 0;
       if (rolled?.extraItemId) {
-        const extra = prepareLog(player, rolled.extraItemId, 0, rolled.extraAmount ?? 1, state.tree.storage !== false);
+        const extra = prepareLog(player, rolled.extraItemId, 0, extraAmount, state.tree.storage !== false);
         deliverLog(player, extra.pendingLog);
       }
       if (!felling.skipLog && !burnt && isLog && !handOver.taker) {
         NatureOfferings.extraLog(player, state.tree.name, logId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
       }
-      pluginApi.emitCustomEvent("woodcutting:success", {
+      // Production credit follows what the cut actually produced, kept apart from the attempt above:
+      // a rolled yield that made nothing (or whose log burnt) reports no item and no amount, and a
+      // second item reports its own. Ordinary trees keep their historic report (a burnt or handed-over
+      // log still reports one, never the doubled amount; a felling skip reports none).
+      const success = (creditId, creditAmount, itemId = creditId) => pluginApi.emitCustomEvent("woodcutting:success", {
         player,
         skill: Skill.WOODCUTTING,
         petBase: state.tree.petBase,
         petRolled: petRoll.handled,
-        logId,
+        logId: creditId,
         // The yield by the name deed tasks match (a league's "Chop a Sulliuscep Cap"); none on a felling skip.
-        itemId: felling.skipLog ? null : logId,
+        itemId,
         location: state.location,
-        // Resource-count consumers distinguish a felling omission from the successful action.
-        // A log burnt or handed over still reports one (as before the headgear), never the doubled amount.
-        logAmount: felling.skipLog ? 0 : burnt || handOver.taker ? 1 : logAmount + bonusAmount,
+        logAmount: creditAmount,
         axeId: state.axe?.id ?? null,
       });
+      if (rolled) {
+        let credited = false;
+        if (!felling.skipLog && !handOver.taker && !burnt && logAmount > 0) {
+          success(logId, logAmount + bonusAmount);
+          credited = true;
+        }
+        if (rolled.extraItemId) {
+          success(rolled.extraItemId, extraAmount);
+          credited = true;
+        }
+        if (!credited) success(logId, 0, null);
+      } else if (felling.skipLog) {
+        success(logId, 0, null);
+      } else {
+        // Resource-count consumers distinguish a felling omission from the successful action.
+        success(logId, burnt || handOver.taker ? 1 : logAmount + bonusAmount);
+      }
       // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.
       Storage.sendAfter(after);
       ClueNests.rollClueNests(player, state.tree);

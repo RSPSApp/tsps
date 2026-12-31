@@ -41,6 +41,7 @@ function actor(t, { stage = 68, level = 80, yieldRolls = [], items = [] } = {}) 
     const stack = new Error().stack;
     if (/rollYield/.test(stack)) return queue.length ? queue.shift() : 0.999;
     if (/rollLog/.test(stack)) return 0;
+    if (/tryBurnLog/.test(stack)) return 0;
     return 0.999;
   });
   return f;
@@ -145,6 +146,70 @@ test('level 79 is refused with the level line after The Final Dawn', async (t) =
   assert.equal(tear(f) + logs(f), 0);
   assert.equal(xp(f) - before, 0);
   assert.ok(!Woodcutting._test.sessions().has(f.player));
+});
+
+// Production credit as a consumer of "woodcutting:success" sees it (the league tasks' chopped):
+// only what the cut actually made, never a cut that made nothing.
+function creditObserver(f) {
+  const credits = [];
+  h.PM.createApi(`RootsCredit${f.player.getIndex()}`).onCustomEvent('woodcutting:success', (e) => {
+    if (e.player === f.player) credits.push({ logId: e.logId, itemId: e.itemId, logAmount: e.logAmount });
+  });
+  return credits;
+}
+
+test('a cut that makes nothing supplies no production credit', async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, { yieldRolls: [0.999, 0.999] });
+  const credits = creditObserver(f);
+  await clickRoots(f);
+  until(f, () => said(f, SWING));
+  h.ticks(f, 10);
+  assert.equal(tear(f) + logs(f), 0);
+  assert.ok(credits.length >= 1, 'the attempt still reports');
+  assert.ok(credits.every((c) => c.itemId === null && c.logAmount === 0), 'no item made, no production credit');
+  assert.ok(Woodcutting._test.sessions().has(f.player), 'the attempt itself carries on');
+});
+
+test('a tear alone reports only the tear as produced', async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, { yieldRolls: [0, 0.999] });
+  const credits = creditObserver(f);
+  await clickRoots(f);
+  until(f, () => tear(f) >= 1);
+  h.ticks(f, 6);
+  assert.deepEqual(credits, [{ logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 }]);
+});
+
+test('both together report the log and the tear', async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, { yieldRolls: [0, 0] });
+  const credits = creditObserver(f);
+  await clickRoots(f);
+  until(f, () => logs(f) >= 1 && tear(f) >= 1);
+  h.ticks(f, 6);
+  assert.deepEqual(credits, [
+    { logId: I.LOGS, itemId: I.LOGS, logAmount: 1 },
+    { logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 },
+  ]);
+});
+
+test('an infernal axe burning the log reports only the tear it kept', async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, { yieldRolls: [0, 0], items: [I.INFERNAL_AXE] });
+  // The infernal axe (which cuts like a dragon axe) must be the one in hand, not the dragon axe beside it.
+  const inv = f.player.getInventory();
+  const dragonSlot = inv.getItems().findIndex((i) => i?.getId() === I.DRAGON_AXE);
+  if (dragonSlot >= 0) inv.setItem(dragonSlot, null);
+  const fm = f.player.getSkillManager();
+  fm.setMaxLevel(h.core.Skill.FIREMAKING, 85);
+  fm.setCurrentLevel(h.core.Skill.FIREMAKING, 85, false);
+  const credits = creditObserver(f);
+  await clickRoots(f);
+  until(f, () => tear(f) >= 1);
+  h.ticks(f, 6);
+  assert.equal(logs(f), 0, 'the log burnt');
+  assert.deepEqual(credits, [{ logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 }]);
 });
 
 test('before The Final Dawn is complete the roots refuse the chop', async (t) => {

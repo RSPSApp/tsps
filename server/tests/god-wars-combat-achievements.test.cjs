@@ -69,7 +69,10 @@ before(async () => {
 after(() => PluginManager.emitServerShutdown({}));
 
 beforeEach(() => {
-  dice = { player: 5, npcs: new Map(), attack: { 1: 1, 2: 1, 8: 1 } };
+  // 4: Kree'arra's wind knockback roll (0-4) never lands here: a knock interrupts the pinned
+  // loops below (a range-1 salamander user slid out of reach mid-kill), and knockback itself
+  // is covered in god-wars-dungeon.test.cjs. No other roll in these fights uses (0, 4).
+  dice = { player: 5, npcs: new Map(), attack: { 1: 1, 2: 1, 4: 4, 8: 1 } };
   deaths = [];
   attacks = [];
   errors = [];

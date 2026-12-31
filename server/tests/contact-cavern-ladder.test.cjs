@@ -412,6 +412,7 @@ test("busy covers the collapse, clears for the fight, and returns until Osman sp
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231);
   for (let i = 0; i < 60 && quest("contact").getStage(f.player) === 110; i++) await continueChat(f);
   assert.equal(quest("contact").getStage(f.player), 120);
+  assert.equal(f.player.getPacketSender().getVarbit(13843), 1);
 });
 
 for (const way of ["move", "busy", "force", "block", "logout", "death", "disconnect", "shutdown"]) {
@@ -441,5 +442,18 @@ for (const way of ["move", "busy", "force", "block", "logout", "death", "disconn
     assert.equal(quest("contact").getStage(p), 90);
     assert.equal(p.getPacketSender().getVarbit(12393), way === "busy" ? 1 : 0);
     if (way === "block") assert.ok(p.getMovementQueue().isMovementBlocked());
+  });
+}
+
+for (const [stage, sands, expected] of [[110, 0, 0], [120, 0, 1], [130, 0, 1], [130, 108, 0]]) {
+  test("excavation on login at Contact " + stage + " and Sands " + sands, t => {
+    const { player } = actor(t, [3281, 2771, 0]);
+    quest("contact").setStage(player, stage);
+    quest("beneath_cursed_sands").setStage(player, sands);
+    const saved = player.getAttribute("quest.beneath_cursed_sands.varp3421");
+    PM.emitPlayerLogin({ player, username: player.getUsername() });
+    PM.emitCustomEvent("player:bootstrap-complete", { player });
+    assert.equal(player.getPacketSender().getVarbit(13843), expected);
+    assert.equal(player.getAttribute("quest.beneath_cursed_sands.varp3421"), saved);
   });
 }

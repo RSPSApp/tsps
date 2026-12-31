@@ -461,6 +461,7 @@ module.exports = function registerContactQuest(api) {
   function osmanLeft(player) {
     if (quest.getStage(player) === STAGE_BOSS_DEAD) quest.setStage(player, STAGE_OSMAN_TALKED);
     sendPeopleVisible(player);
+    if (quest.getStage(player) === STAGE_OSMAN_TALKED) api.emitCustomEvent("contact:osman-left", { player });
     syncOsmanVisibility(player);
     syncMaisaVisibility(player);
   }
@@ -1344,6 +1345,11 @@ module.exports = function registerContactQuest(api) {
     sender.sendVarbit(VARBIT_CONTACT_BANKERS_VIS, quest.isComplete(player) ? 1 : 0);
   }
 
+  function reportDeparture(query) {
+    const stage = quest.getStage(query.player);
+    if (stage === STAGE_OSMAN_TALKED || stage === STAGE_COMPLETE) query.departed = true;
+  }
+
   function syncContactVarps({ player }) {
     sendPeopleVisible(player);
     sendLampWishes(player);
@@ -1565,6 +1571,7 @@ module.exports = function registerContactQuest(api) {
   api.onCanBank(refuseBank);
   api.onCustomEvent("bank:booth-closed", refuseItems);
   api.onCustomEvent("grand-exchange:can-open", refuseCollect);
+  api.onCustomEvent("contact:departure", reportDeparture);
   api.onCustomEvent("player:bootstrap-complete", syncContactVarps);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcRoute(widenMaisaTalkRange);

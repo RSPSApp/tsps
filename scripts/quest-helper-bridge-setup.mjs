@@ -56,9 +56,9 @@ if (changes().length) fail(`${source} differs from ${pinned}:\n${changes().slice
 
 const buildEnv = { ...process.env, JAVA_HOME: javaHome, ...(process.env.QUEST_HELPER_SOURCE ? { QUEST_HELPER_SOURCE: source } : {}) };
 if (platform() === "win32") {
-  // A .bat needs cmd. Its path is absolute and quoted: cmd may not search the working directory.
-  run(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `""${join(bridge, "gradlew.bat")}" installDist --no-daemon"`],
-    { cwd: bridge, env: buildEnv, windowsVerbatimArguments: true });
+  // Not gradlew.bat: it needs cmd, which breaks in a folder with & in its name.
+  run(join(javaHome, "bin", "java.exe"), ["-classpath", join(bridge, "gradle", "wrapper", "gradle-wrapper.jar"),
+    "org.gradle.wrapper.GradleWrapperMain", "installDist", "--no-daemon"], { cwd: bridge, env: buildEnv });
 } else {
   run(join(bridge, "gradlew"), ["installDist", "--no-daemon"], { cwd: bridge, env: buildEnv });
 }

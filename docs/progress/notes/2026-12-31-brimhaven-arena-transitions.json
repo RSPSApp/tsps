@@ -1,0 +1,20 @@
+{
+  "item": "Minigames/Brimhaven Agility Arena",
+  "note": "2026-12-31, branch fix/brimhaven-agility-arena-rsprox-parity: interrupted ladder climbs no longer move the player a tick later, and Pirate Jackie's delayed store opening yields to a newer interaction. Local ownership checks in server/tests/brimhaven-agility-arena-store.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-arena-rules",
+        "notes": "The Wiki documents the 200-coin fee. Rechecking admission on landing and cancelling an interrupted climb are local safeguards."
+      },
+      {
+        "id": "objectives-scoring-and-rewards",
+        "notes": "Pirate Jackie's transcript offers the store through dialogue. Cancelling a pending opening when another interaction takes over is a local safeguard."
+      },
+      {
+        "id": "arena-mechanics-and-cleanup",
+        "notes": "Pending climbs and shop openings are discarded on disconnect, logout, death or shutdown. Live interruption timing remains unverified."
+      }
+    ]
+  }
+}

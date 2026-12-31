@@ -262,8 +262,9 @@ function runPlan(given, { location, variables, trigger, ask, source = "run" } = 
   const plan = Plans.addAuto({ ...given, id, name: given.name ?? `${given.id ?? "plan"} (${source})`, description: given.description ?? `An unsaved plan run from ${source}` }, known());
   try {
     const result = deploy(plan.id, { location, variables, trigger, ask, source });
-    if (!result.waiting && !result.bots.length && !result.players.length) Plans.dropAuto(plan.id);
-    return { ...result, spawned: result.bots, ok: !!result.waiting || result.bots.length + result.players.length + result.setUp.length > 0 };
+    const active = Plans.instancesOf(result.instance).length > 0;
+    if (!active) Plans.dropAuto(plan.id);
+    return { ...result, spawned: result.bots, ok: active || result.setUp.length > 0 };
   } catch (error) {
     Plans.dropAuto(plan.id);
     throw error;

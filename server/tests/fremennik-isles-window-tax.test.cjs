@@ -57,7 +57,7 @@ const ids = () => ({ skuli: core.NpcIdentifiers.SKULI_MYRKA, hring: core.NpcIden
 const DUE = { skuli: 6000, hring: 8000, flosi: 5000, raum: 8000, vanligga: 5000, keepa: 5000 };
 
 /** Talks to someone through the whole conversation, typing `entered` (default the right amount) when the amount prompt opens; returns the tax taken. */
-function collect(t, p, name, entered) {
+function collect(t, p, name, entered, pick = /Pay up!/) {
   const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
   const npc = new NPC(ids()[name], new core.Location(SPOT.x, SPOT.y, 0));
   npc.setRegistered(true);
@@ -74,7 +74,7 @@ function collect(t, p, name, entered) {
     }
     const options = MultiChatboxPrompt.getPending(p)?.options;
     if (options) {
-      const index = options.findIndex((option) => /Pay up!/.test(option));
+      const index = options.findIndex((option) => pick.test(option));
       if (index < 0) break;
       MultiChatboxPrompt.handleInterfaceActionClick({ player: p, buttonId: (219 << 16) | 1, slot: index + 1 });
     } else if (p.getDialogueManager().isActive()) p.getDialogueManager().advance();
@@ -256,6 +256,46 @@ test("a lost bag returns with the collected total in the last slot, never on the
   }
 });
 
+test("each of the nine recorded receipts sounds once and updates only the carried bag", (t) => {
+  const { p } = actor(t, STAGE_WINDOW_TAX);
+  const inv = p.getInventory(), sender = p.getPacketSender();
+  const sounds = t.mock.method(sender, "sendSoundEffect");
+  inv.setItem(17, new core.Item(core.ItemIdentifiers.EMPTY_TAX_BAG, 1));
+  const rounds = [
+    ["keepa", "vanligga", "skuli", "hring"],
+    ["hring", "raum", "skuli", "keepa", "flosi"],
+  ];
+  let count = 0;
+  for (const [round, payers] of rounds.entries()) {
+    if (round) assert.equal(kingTalk(t, p), STAGE_WINDOW_PAID);
+    for (const name of payers) {
+      const previous = inv.get(17);
+      assert.equal(collect(t, p, name), round ? 1000 : DUE[name]);
+      const item = inv.get(17);
+      assert.equal(item.getId(), core.ItemIdentifiers[bag(p)], name);
+      if (previous.getId() === item.getId()) assert.ok(previous === item, "same weight leaves the slot untouched");
+      assert.equal(sounds.mock.calls.filter(c => c.arguments[0] === 3406).length, ++count);
+    }
+  }
+  assert.equal(collect(t, p, "keepa"), 0);
+  assert.equal(sounds.mock.calls.filter(c => c.arguments[0] === 3406).length, 9);
+});
+
+test("a merchant cannot create a missing bag or charge the same building twice", (t) => {
+  for (const stage of [STAGE_WINDOW_TAX, STAGE_WINDOW_PAID]) {
+    const { p } = actor(t, stage);
+    const seen = watch(t, p);
+    assert.equal(collect(t, p, "keepa"), 0);
+    assert.doesNotMatch(seen.said(), /into the tax bag/);
+    assert.equal(bag(p), "");
+    for (let i = 0; i < 28; i++) p.getInventory().setItem(i, new core.Item(core.ItemIdentifiers.LOGS, 1));
+    p.getInventory().setItem(20, new core.Item(core.ItemIdentifiers.EMPTY_TAX_BAG, 1));
+    assert.equal(collect(t, p, "keepa"), stage === STAGE_WINDOW_TAX ? 5000 : 1000);
+    assert.equal(collect(t, p, "keepa"), 0);
+    assert.equal(p.getInventory().get(20).getId(), core.ItemIdentifiers.LIGHT_TAX_BAG);
+  }
+});
+
 test("the King's replacement keeps a total older saves wrote as digits and starts an impossible one again", (t) => {
   // Flosi and Keepa each paid before the tax was one payment per building: 29,000 by the end of the round, then 34,000.
   const both = { "quest.the_fremennik_isles.window-taxes": 1 | 2 | 4 | 8 | 16 };
@@ -275,4 +315,54 @@ test("the King's replacement keeps a total older saves wrote as digits and start
     assert.equal(coins(p), total, `${stage} ${String(saved)}`);
     if (saved === -5000) assert.equal(sent.get(TASK), 0);
   }
+});
+
+test("an impossible saved total takes no payment, marks nobody paid and keeps the player's coins", (t) => {
+  for (const [stage, name, saved] of [
+    ...[-5000, "Infinity", Infinity, 1.5, "1.5", "5e3", " 5000", "", 19001, 24000].map((bad) => [STAGE_WINDOW_TAX, "vanligga", bad]),
+    ...[-1000, "Infinity", 28001, 29000].map((bad) => [STAGE_WINDOW_PAID, "keepa", bad]),
+  ]) {
+    const { p, sent } = actor(t, stage);
+    const inv = p.getInventory(), sounds = t.mock.method(p.getPacketSender(), "sendSoundEffect");
+    p.setAttribute("quest.the_fremennik_isles.tax", saved);
+    inv.adds(core.ItemIdentifiers.LIGHT_TAX_BAG, 1);
+    inv.adds(core.ItemIdentifiers.COINS, 5000);
+    const marked = paid(sent);
+    for (const pick of [/Pay up!/, /pay the tax for you/]) collect(t, p, name, undefined, pick);
+    assert.equal(inv.getAmount(core.ItemIdentifiers.COINS), 5000, String(saved));
+    assert.ok(Object.is(p.getAttribute("quest.the_fremennik_isles.tax"), saved), String(saved));
+    assert.equal(bag(p), "LIGHT_TAX_BAG", String(saved));
+    assert.deepEqual(paid(sent), marked, String(saved));
+    assert.equal(sounds.mock.calls.filter((c) => c.arguments[0] === 3406).length, 0);
+  }
+});
+
+test("a payment after the bag was lost lands on a readable total in both rounds", (t) => {
+  const window = STAGE_WINDOW_TAX, beard = STAGE_WINDOW_PAID;
+  for (const [stage, name, saved, total, weight] of [
+    [window, "vanligga", -5000, 5000, "LIGHT_TAX_BAG"], [window, "vanligga", "Infinity", 5000, "LIGHT_TAX_BAG"],
+    [window, "vanligga", "5000", 10000, "LIGHT_TAX_BAG"], [window, "vanligga", "19000", 24000, "NORMAL_TAX_BAG"],
+    [beard, "keepa", "Infinity", 1000, "LIGHT_TAX_BAG"], [beard, "keepa", "24000", 25000, "HEFTY_TAX_BAG"],
+  ]) {
+    const { p } = actor(t, stage);
+    const inv = p.getInventory();
+    p.setAttribute("quest.the_fremennik_isles.tax", saved);
+    inv.adds(core.ItemIdentifiers.COINS, 5000);
+    kingTalk(t, p);
+    collect(t, p, name, undefined, name === "vanligga" ? /pay the tax for you/ : undefined);
+    assert.equal(p.getAttribute("quest.the_fremennik_isles.tax"), total, String(saved));
+    assert.equal(bag(p), weight, String(saved));
+    assert.equal(inv.getAmount(core.ItemIdentifiers.COINS), name === "vanligga" ? 0 : 5000, String(saved));
+  }
+});
+
+test("a save from when Flosi and Keepa each paid can still finish the Window Tax", (t) => {
+  const { p } = actor(t, STAGE_WINDOW_TAX);
+  p.setAttribute("quest.the_fremennik_isles.window-taxes", 1 | 2 | 4 | 8);
+  p.setAttribute("quest.the_fremennik_isles.tax", 21000);
+  p.getInventory().adds(core.ItemIdentifiers.NORMAL_TAX_BAG, 1);
+  assert.equal(collect(t, p, "raum"), 8000);
+  assert.equal(kingTalk(t, p), STAGE_WINDOW_PAID);
+  assert.equal(collect(t, p, "keepa"), 1000);
+  assert.equal(coins(p), 30000);
 });

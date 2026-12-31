@@ -1,0 +1,32 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-31, branch fix/fremennik-isles-rsprox-parity: Merchant receipts play sound 3406 with the bag box. Only a change of weight replaces the carried bag in its slot. An impossible saved total takes no payment. Window payments t4962/5012/5064/5112 and Beard payments t5255/5301/5361/5428/5462 each show objectbox 193, zoom 400 and synth 3406. Slot 0 changes at t4962, t5112 and t5255 (rsprox.com 41540016e140460593ad99f3313e1091). Tested in server/tests/fremennik-isles-window-tax.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:41540016e140460593ad99f3313e1091",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Window payments t4962/5012/5064/5112 and Beard payments t5255/5301/5361/5428/5462 each show objectbox 193, zoom 400 and synth 3406. Slot 0 changes at t4962, t5112 and t5255"
+            ]
+          }
+        ],
+        "notes": "Merchant receipts play sound 3406 with the bag box. Only a change of weight replaces the carried bag in its slot.",
+        "uncovered": [
+          "Keeping a nonzero slot, refusing a missing bag and applying the same sound to alternate payers are inferences."
+        ],
+        "removeUncovered": [
+          "Only Hring's payment of the Window Tax was read again here. The other payers, the Beard Tax and the tax bag's names were not."
+        ]
+      }
+    ]
+  }
+}

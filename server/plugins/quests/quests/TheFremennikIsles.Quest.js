@@ -606,8 +606,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   function hasTaxBag(player) {
-    for (const itemId of TAX_BAG_IDS) if (hasItem(player, itemId)) return true;
-    return false;
+    return carriedBag(player) >= 0;
   }
 
   /**
@@ -622,22 +621,34 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return amount > 0 ? LIGHT_TAX_BAG : EMPTY_TAX_BAG;
   }
 
-  function updateTaxBag(player) {
-    for (const itemId of TAX_BAG_IDS) {
-      const amount = player.getInventory().getAmount(itemId);
-      if (amount > 0) player.getInventory().deleteNumber(itemId, amount);
-    }
-    player.getInventory().adds(taxBag(taxAmount(player)), 1);
+  const TAX_PAYMENT_SOUND = 3406;
+  function carriedBag(player) {
+    return player.getInventory().getItems().findIndex((item) => item?.getAmount() > 0 && TAX_BAG_IDS.has(item.getId()));
   }
 
-  /** `payment`: the transcript's "puts [amount]gp into the tax bag.", which live shows in a box with the bag. */
+  // The payment changes the bag in place only when it changes weight. In particular, no
+  // inventory write accompanies the second or third Window Tax receipt (t5012, t5064).
   function collectTax(player, amount, attribute, flag, payment) {
-    player.setAttribute(TAX_ATTRIBUTE, taxAmount(player) + amount);
+    const inventory = player.getInventory(), slot = carriedBag(player), saved = savedTax(player, amount);
+    const windows = attribute === WINDOW_TAXES_ATTRIBUTE;
+    if (slot < 0 || saved === null || (windows
+      ? stageOf(player) !== STAGE_WINDOW_TAX || windowTaxPaid(player, flag)
+      : stageOf(player) !== STAGE_WINDOW_PAID || hasFlag(player, attribute, flag))) {
+      if (payment) payment.handled = true;
+      return false;
+    }
+    const total = saved + amount, itemId = taxBag(total);
+    // One non-stackable bag replaces another, including in a full pack.
+    if (inventory.get(slot).getId() !== itemId) inventory.setItem(slot, new Item(itemId, 1)).refreshItems();
+    player.setAttribute(TAX_ATTRIBUTE, total);
     setFlag(player, attribute, flag);
-    updateTaxBag(player);
     publishTask(player);
     publishTaxes(player);
-    if (payment) payment.box = { items: [taxBag(taxAmount(player))] };
+    if (payment) {
+      player.getPacketSender().sendSoundEffect(TAX_PAYMENT_SOUND, 1, 0, 0);
+      payment.box = { items: [itemId] };
+    }
+    return true;
   }
 
   function trollKills(player) {
@@ -1561,8 +1572,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (npcId === VANLIGGA_GASTFRIHET) {
       if (option === "I suppose I could pay the tax for you." && hasItem(player, COINS, 5000)) {
+        if (!collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA)) {
+          event.end = true;
+          return;
+        }
         player.getInventory().deleteNumber(COINS, 5000);
-        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA);
         setFlag(player, VANLIGGA_ATTRIBUTE, 2);
         return;
       }
@@ -1671,8 +1685,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_KEEPA, event);
         return;
       case "wsGFGs":
-        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA, event);
-        player.setAttribute(VANLIGGA_ATTRIBUTE, 1);
+        if (collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA, event)) {
+          player.setAttribute(VANLIGGA_ATTRIBUTE, 1);
+        }
         return;
       case "IErB7_":
         collectTax(player, 6000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_SKULI, event);

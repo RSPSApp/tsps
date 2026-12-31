@@ -17,7 +17,7 @@ Usage is read from source without compiling it, so treat the counts as close, no
 | --- | --- | --- | --- | --- |
 | Events | 71 | 17 | 0 | 54% |
 | Classes and services | 271 | 58 | 0 | 51% |
-| Methods on types we have | 477 | 168 | 0 | 63% |
+| Methods on types we have | 505 | 189 | 0 | 63% |
 
 Plugins with everything they need: **0 of 101**.
 
@@ -90,7 +90,7 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `ClientThread` | 62 | 5,764,416 | 62 |
 | `Overlay` | 56 | 5,642,754 | 55 |
 | `OverlayLayer` | 51 | 5,399,137 | 46 |
-| `LocalPoint` | 41 | 4,326,044 | 31 |
+| `LocalPoint` | 42 | 4,394,412 | 31 |
 | `MenuEntry` | 41 | 4,042,754 | 33 |
 | `ItemManager` | 39 | 3,658,648 | 45 |
 | `WorldView` | 35 | 3,719,256 | 16 |
@@ -112,7 +112,7 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `IndexedObjectSet` | 14 | 1,810,230 | 6 |
 | `SpriteManager` | 14 | 1,493,579 | 16 |
 | `InfoBoxManager` | 14 | 1,484,665 | 24 |
-| `InfoBox` | 12 | 1,263,770 | 11 |
+| `InfoBox` | 12 | 1,263,770 | 12 |
 | `ScriptEvent` | 12 | 1,223,685 | 11 |
 | `AsyncBufferedImage` | 12 | 1,197,021 | 7 |
 | `OverlayPriority` | 12 | 1,094,411 | 0 |
@@ -160,10 +160,10 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Widget.revalidate` | 14 | 1,509,648 | 10 |
 | `Actor.getAnimation` | 14 | 1,221,408 | 12 |
 | `Actor.getLogicalHeight` | 13 | 1,522,700 | 8 |
-| `Client.setMenuEntries` | 13 | 1,295,362 | 5 |
 | `Widget.getChild` | 13 | 1,239,026 | 19 |
 | `Actor.isDead` | 13 | 1,204,880 | 4 |
 | `Widget.getBounds` | 12 | 1,365,203 | 11 |
+| `Client.setMenuEntries` | 12 | 1,165,802 | 5 |
 | `Client.isMenuOpen` | 12 | 1,136,807 | 10 |
 | `ConfigManager.setRSProfileConfiguration` | 12 | 1,083,238 | 8 |
 | `Widget.setHidden` | 11 | 1,212,852 | 14 |
@@ -173,12 +173,12 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Actor.getCanvasTextLocation` | 10 | 1,196,463 | 3 |
 | `Widget.setOriginalHeight` | 10 | 1,191,918 | 6 |
 | `NPCComposition.getSize` | 10 | 1,169,556 | 1 |
-| `Widget.setText` | 10 | 1,013,678 | 21 |
 | `Client.getMapRegions` | 10 | 866,292 | 10 |
 | `Widget.setOriginalWidth` | 9 | 1,092,422 | 6 |
 | `Widget.setOriginalY` | 9 | 1,092,422 | 6 |
 | `NPC.getTransformedComposition` | 9 | 1,063,701 | 6 |
 | `Widget.setTextColor` | 9 | 1,040,773 | 8 |
+| `Widget.setText` | 9 | 919,139 | 21 |
 | `Client.createMenuEntry` | 8 | 1,134,910 | 15 |
 | `Client.getGameCycle` | 8 | 1,025,054 | 7 |
 | `Widget.createChild` | 8 | 1,006,013 | 9 |
@@ -203,6 +203,7 @@ Only on types we have. A missing class above stands for all of its methods.
 | `WorldPoint.fromLocal` | 6 | 769,433 | 3 |
 | `Widget.setAction` | 6 | 679,020 | 7 |
 | `Widget.setOnOpListener` | 6 | 679,020 | 6 |
+| `Overlay.setLayer` | 6 | 608,688 | 1 |
 | `Client.playSoundEffect` | 6 | 507,461 | 7 |
 | `Client.getSelectedWidget` | 6 | 460,591 | 3 |
 | `Widget.getIndex` | 6 | 457,115 | 5 |
@@ -224,9 +225,8 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Actor.getInteracting` | 5 | 460,242 | 12 |
 | `Widget.getParentId` | 5 | 455,001 | 4 |
 | `Client.createProjectile` | 5 | 451,838 | 0 |
-| `Client.getProjectiles` | 5 | 451,838 | 1 |
 
-And 229 more, each used by 5 or fewer plugins.
+And 236 more, each used by 5 or fewer plugins.
 
 ## Events we have
 
@@ -263,33 +263,33 @@ Closest to ready first.
 | Left Click Dropper | Into Menu Entry Swapper | 60,029 | 4 of 17 | `MenuEntry`, `Client.getMenuEntries`, `Client.isMenuOpen`, `Client.setMenuEntries` |
 | Not Empty | Into Menu Entry Swapper | 56,146 | 4 of 10 | `MenuEntryAdded`, `MenuEntry`, `Client.getMenuEntries`, `Client.setMenuEntries` |
 | Detached Camera | Into Camera | 79,954 | 5 of 11 | `HotkeyListener`, `KeyManager`, `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
-| Vardorvis Projectiles | Into the projectile-override port | 68,368 | 5 of 10 | `ProjectileMoved`, `Projectile`, `Client.createProjectile`, `Client.getProjectiles`, `Deque` |
-| Fish Barrel | Port | 51,166 | 5 of 39 | `MenuOptionClicked`, `ClientThread`, `OverlayManager`, `WidgetItem`, `WidgetItemOverlay` |
+| Fish Barrel | Port | 51,166 | 5 of 41 | `MenuOptionClicked`, `ClientThread`, `OverlayManager`, `WidgetItem`, `WidgetItemOverlay` |
+| Vardorvis Projectiles | Into the projectile-override port | 68,368 | 6 of 11 | `ProjectileMoved`, `Projectile`, `Client.createProjectile`, `Client.getProjectiles`, `Deque`, `LocalPoint` |
 | Mastering Mixology Strategy | Into Mastering Mixology | 61,291 | 6 of 18 | `ScriptPostFired`, `ClientThread`, `WidgetType`, `Widget.getType`, `Widget.revalidate`, `Widget.setTextColor` |
 | Menu Swapper Extended | Into Menu Entry Swapper | 55,420 | 6 of 20 | `KeyCode`, `MenuEntry`, `Client.getMenuEntries`, `Client.isKeyPressed`, `Client.isMenuOpen`, `Client.setMenuEntries` |
 | Hunllef Helper | Into The Gauntlet | 114,672 | 7 of 31 | `AudioPlayer`, `HotkeyListener`, `ImageUtil`, `KeyListener`, `KeyManager`, `Actor.getLocalLocation` and 1 more |
 | Runecrafting Utilities | Into Menu Entry Swapper | 107,598 | 7 of 28 | `KeyCode`, `MenuEntry`, `WorldArea`, `Client.getMenuEntries`, `Client.isKeyPressed`, `Client.isMenuOpen` and 1 more |
 | RaidReloader | Into the cox-additions port | 60,310 | 7 of 29 | `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `ClientThread`, `ImageUtil`, `QueuedMessage` and 1 more |
-| Pyramid Plunder Counter | Port | 58,586 | 7 of 38 | `InteractingChanged`, `MenuOptionClicked`, `OverlayMenuClicked`, `OverlayManager`, `OverlayMenuEntry`, `NpcSpawned.getActor` and 1 more |
+| Pyramid Plunder Counter | Port | 58,586 | 7 of 37 | `InteractingChanged`, `MenuOptionClicked`, `OverlayMenuClicked`, `OverlayManager`, `OverlayMenuEntry`, `NpcSpawned.getActor` and 1 more |
 | Barrows Doors Highlighter | Port | 168,011 | 8 of 24 | `WallObjectDespawned`, `WallObjectSpawned`, `Overlay`, `OverlayLayer`, `OverlayManager`, `WallObject` and 2 more |
 | Projectile Override | Port | 83,571 | 8 of 18 | `ProjectileMoved`, `LocalPoint`, `Projectile`, `Client.createProjectile`, `Client.getProjectiles`, `Deque` and 2 more |
-| Clue steps | Into Clue Scroll | 54,909 | 8 of 40 | `MenuOptionClicked`, `ClientThread`, `FontManager`, `OverlayManager`, `WidgetItem`, `WidgetItemOverlay` and 2 more |
-| Plank Sack | Port | 97,203 | 9 of 28 | `ColorUtil`, `FontManager`, `ImageUtil`, `ItemManager`, `OverlayManager`, `WidgetItem` and 3 more |
+| Clue steps | Into Clue Scroll | 54,909 | 8 of 42 | `MenuOptionClicked`, `ClientThread`, `FontManager`, `OverlayManager`, `WidgetItem`, `WidgetItemOverlay` and 2 more |
+| Plank Sack | Port | 97,203 | 10 of 31 | `ColorUtil`, `FontManager`, `ImageUtil`, `ItemManager`, `OverlayManager`, `WidgetItem` and 4 more |
 | 1 Tick Flick | Port | 72,436 | 10 of 32 | `MenuOptionClicked`, `LocalPoint`, `Overlay`, `OverlayLayer`, `OverlayManager`, `Client.getServerVarbitValue` and 4 more |
 | Consumable Cooldowns | Port | 60,600 | 11 of 40 | `MenuOptionClicked`, `ColorUtil`, `ImageUtil`, `InfoBox`, `InfoBoxManager`, `ItemManager` and 5 more |
 | Visual Ticks | Into the visual-metronome port | 59,966 | 11 of 26 | `ProfileChanged`, `ClientThread`, `InputType`, `KeyListener`, `KeyManager`, `Overlay` and 5 more |
-| Crab Stun Timers | Into the cox-additions port | 106,269 | 12 of 31 | `GraphicChanged`, `LocalPoint`, `Overlay`, `OverlayLayer`, `OverlayManager`, `ProgressPieComponent` and 6 more |
+| Crab Stun Timers | Into the cox-additions port | 106,269 | 12 of 33 | `GraphicChanged`, `LocalPoint`, `Overlay`, `OverlayLayer`, `OverlayManager`, `ProgressPieComponent` and 6 more |
 | Crab Solver | Into the cox-additions port | 98,909 | 12 of 37 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `LocalPoint`, `Overlay`, `OverlayLayer` and 6 more |
 | Gauntlet Minimap | Into The Gauntlet | 78,320 | 12 of 36 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `Overlay`, `OverlayLayer`, `OverlayManager` and 6 more |
 | Corner Tile Indicators | Into Tile Indicators | 51,983 | 12 of 33 | `ProfileChanged`, `ColorUtil`, `LocalPoint`, `Overlay`, `OverlayLayer`, `OverlayManager` and 6 more |
 | Delve Calculator | Port | 50,354 | 12 of 52 | `ScriptPostFired`, `ClientThread`, `Entry`, `FontManager`, `ImageUtil`, `ItemManager` and 6 more |
 | Construction QOL | Into Menu Entry Swapper | 85,126 | 13 of 38 | `PostMenuSort`, `WidgetClosed`, `Menu`, `MenuEntry`, `WidgetUtil`, `Client.getMenu` and 7 more |
 | Monster Menu HP | Into the monster-hp-percentage port | 63,772 | 13 of 28 | `MenuEntryAdded`, `ColorUtil`, `MenuEntry`, `WildcardMatcher`, `WorldView`, `Client.getMenuEntries` and 7 more |
-| Gauntlet Map | Into The Gauntlet | 51,580 | 13 of 45 | `GameObjectDespawned`, `GameObjectSpawned`, `VarbitChanged`, `ClientThread`, `Entry`, `GameObject` and 7 more |
 | Loot Lookup | Port | 122,056 | 14 of 34 | `MenuOpened`, `FontManager`, `ImageUtil`, `KeyCode`, `LinkBrowser`, `MenuEntry` and 8 more |
 | Zalcano | Port | 83,047 | 14 of 39 | `HitsplatApplied`, `PlayerDespawned`, `PlayerSpawned`, `ScriptPreFired`, `OverlayManager`, `OverlayPriority` and 8 more |
-| Improved Tears Interface | Port | 82,660 | 14 of 41 | `ClientThread`, `ColorUtil`, `DecorativeObject`, `LocalPoint`, `Overlay`, `OverlayLayer` and 8 more |
+| Improved Tears Interface | Port | 82,660 | 14 of 44 | `ClientThread`, `ColorUtil`, `DecorativeObject`, `LocalPoint`, `Overlay`, `OverlayLayer` and 8 more |
 | Bank Memory | Port | 53,110 | 14 of 50 | `AsyncBufferedImage`, `ClientThread`, `FontManager`, `ImageUtil`, `ItemManager`, `MenuEntry` and 8 more |
+| Gauntlet Map | Into The Gauntlet | 51,580 | 14 of 46 | `GameObjectDespawned`, `GameObjectSpawned`, `VarbitChanged`, `ClientThread`, `Entry`, `GameObject` and 8 more |
 | Totem Fletching | Port | 183,431 | 15 of 52 | `GameObjectDespawned`, `GameObjectSpawned`, `VarbitChanged`, `DynamicObject`, `GameObject`, `LocalPoint` and 9 more |
 | One Click Summer Garden | Port | 89,641 | 15 of 44 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `InfoBox`, `InfoBoxManager`, `ItemManager` and 9 more |
 | Razor Kebbit Tracking | Port | 67,662 | 15 of 30 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned`, `MenuEntryAdded`, `VarbitChanged` and 9 more |
@@ -301,61 +301,61 @@ Closest to ready first.
 | Loot Logger | Into Loot Tracker | 57,376 | 18 of 52 | `AsyncBufferedImage`, `ClientThread`, `FontManager`, `ImageUtil`, `ItemManager`, `ItemStack` and 12 more |
 | Shooting Stars Tracking | Port | 54,089 | 19 of 44 | `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `ClientThread`, `FontManager`, `ImageUtil` and 13 more |
 | Visual Metronome | Port | 145,844 | 20 of 46 | `ColorUtil`, `FontManager`, `KeyListener`, `KeyManager`, `LocalPoint`, `Overlay` and 14 more |
-| Spell Reminder | Port | 132,626 | 20 of 62 | `ActorDeath`, `VarbitChanged`, `ChatMessageManager`, `EquipmentInventorySlot`, `InfoBox`, `InfoBoxManager` and 14 more |
+| Spell Reminder | Port | 132,626 | 20 of 61 | `ActorDeath`, `VarbitChanged`, `ChatMessageManager`, `EquipmentInventorySlot`, `InfoBox`, `InfoBoxManager` and 14 more |
 | Large Logout | Port | 109,894 | 20 of 34 | `ScriptPostFired`, `ClientThread`, `WidgetPositionMode`, `WidgetSizeMode`, `WorldType`, `Client.getWorldType` and 14 more |
-| Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 21 of 68 | `GameObjectSpawned`, `ChatMessageManager`, `GameObject`, `KeyListener`, `KeyManager`, `LocalPoint` and 15 more |
+| Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 21 of 67 | `GameObjectSpawned`, `ChatMessageManager`, `GameObject`, `KeyListener`, `KeyManager`, `LocalPoint` and 15 more |
 | CoX Light Colors | Into the cox-additions port | 50,599 | 21 of 44 | `GameObjectDespawned`, `GameObjectSpawned`, `VarbitChanged`, `ClientThread`, `GameObject`, `JagexColor` and 15 more |
 | Annoyance Mute | Port | 74,959 | 22 of 54 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AreaSoundEffectPlayed`, `GameObjectSpawned`, `SoundEffectPlayed`, `WidgetClosed` and 16 more |
 | Tree Despawn Timer | Port | 99,047 | 23 of 57 | `AnimationChanged`, `GameObjectDespawned`, `GameObjectSpawned`, `MenuOptionClicked`, `PlayerDespawned`, `PlayerSpawned` and 17 more |
 | Tree Count | Into the tree-despawn-timer port | 51,387 | 23 of 55 | `AnimationChanged`, `GameObjectDespawned`, `GameObjectSpawned`, `PlayerDespawned`, `PlayerSpawned`, `Angle` and 17 more |
 | Equipment Inspector | Port | 176,721 | 24 of 43 | `MenuEntryAdded`, `MenuOpened`, `MenuOptionClicked`, `AsyncBufferedImage`, `ClientThread`, `FontManager` and 18 more |
-| Stealing Artefacts | Port | 92,371 | 24 of 71 | `GameObjectDespawned`, `GameObjectSpawned`, `UsernameChanged`, `VarbitChanged`, `ClientThread`, `FontManager` and 18 more |
-| Easy Blast Furnace | Port | 71,467 | 24 of 86 | `GameObjectDespawned`, `GameObjectSpawned`, `MenuOptionClicked`, `OverlayMenuClicked`, `VarbitChanged`, `Bankmain` and 18 more |
-| Gemstone Crab | Port | 56,489 | 24 of 73 | `GameObjectDespawned`, `GameObjectSpawned`, `ChatMessageBuilder`, `ClientThread`, `GameObject`, `ImageComponent` and 18 more |
+| Stealing Artefacts | Port | 92,371 | 24 of 70 | `GameObjectDespawned`, `GameObjectSpawned`, `UsernameChanged`, `VarbitChanged`, `ClientThread`, `FontManager` and 18 more |
+| Easy Blast Furnace | Port | 71,467 | 24 of 88 | `GameObjectDespawned`, `GameObjectSpawned`, `MenuOptionClicked`, `OverlayMenuClicked`, `VarbitChanged`, `Bankmain` and 18 more |
+| Gemstone Crab | Port | 56,489 | 24 of 76 | `GameObjectDespawned`, `GameObjectSpawned`, `ChatMessageBuilder`, `ClientThread`, `GameObject`, `ImageComponent` and 18 more |
 | Collection Log Luck | Port | 78,560 | 25 of 61 | `ScriptPostFired`, `ChatCommandManager`, `ChatMessageBuilder`, `ChatMessageManager`, `ClientThread`, `ImageUtil` and 19 more |
-| Tithe Farm Improved | Port | 60,510 | 25 of 56 | `GameObjectSpawned`, `VarbitChanged`, `ChatMessageManager`, `ClientThread`, `DecorativeObject`, `GameObject` and 19 more |
 | Radius Markers | Port | 170,216 | 26 of 71 | `MenuEntryAdded`, `ClientThread`, `FontManager`, `ImageUtil`, `LocalPoint`, `MenuEntry` and 20 more |
 | Barracuda Trials Pathfinder | Port | 140,051 | 26 of 66 | `ClientThread`, `CollisionData`, `CollisionDataFlag`, `DecorativeObject`, `Entry`, `GameObject` and 20 more |
-| Motherlode Mine Improved | Port | 78,394 | 26 of 65 | `AnimationChanged`, `GameObjectDespawned`, `GameObjectSpawned`, `VarbitChanged`, `WallObjectDespawned`, `WallObjectSpawned` and 20 more |
-| Clue Juggling Timer | Into Clue Scroll | 75,525 | 26 of 57 | `ClientShutdown`, `ItemDespawned`, `ItemSpawned`, `MenuOpened`, `ClientThread`, `ColorUtil` and 20 more |
 | Ground Object Hider | Into Entity Hider | 71,023 | 26 of 50 | `GroundObjectSpawned`, `ChatMessageBuilder`, `ChatMessageManager`, `ClientThread`, `ClientUI`, `GroundObject` and 20 more |
 | Runedoku | Port | 70,183 | 26 of 48 | `CanvasSizeChanged`, `MenuEntryAdded`, `MenuOpened`, `MenuOptionClicked`, `WidgetClosed`, `AsyncBufferedImage` and 20 more |
-| Looting Bag | Port | 67,343 | 27 of 74 | `ItemDespawned`, `MenuOptionClicked`, `ProjectileMoved`, `VarClientIntChanged`, `WidgetClosed`, `ClientThread` and 21 more |
+| Tithe Farm Improved | Port | 60,510 | 26 of 57 | `GameObjectSpawned`, `VarbitChanged`, `ChatMessageManager`, `ClientThread`, `DecorativeObject`, `GameObject` and 20 more |
+| Motherlode Mine Improved | Port | 78,394 | 27 of 67 | `AnimationChanged`, `GameObjectDespawned`, `GameObjectSpawned`, `VarbitChanged`, `WallObjectDespawned`, `WallObjectSpawned` and 21 more |
+| Clue Juggling Timer | Into Clue Scroll | 75,525 | 27 of 58 | `ClientShutdown`, `ItemDespawned`, `ItemSpawned`, `MenuOpened`, `ClientThread`, `ColorUtil` and 21 more |
+| Looting Bag | Port | 67,343 | 27 of 76 | `ItemDespawned`, `MenuOptionClicked`, `ProjectileMoved`, `VarClientIntChanged`, `WidgetClosed`, `ClientThread` and 21 more |
 | Nyloer | Into the tobqol port | 59,420 | 28 of 86 | `PostMenuSort`, `VarbitChanged`, `ClientThread`, `ImageUtil`, `KeyCode`, `KeyListener` and 22 more |
-| Chompy Hunter | Port | 121,170 | 30 of 78 | `MenuEntryAdded`, `FontManager`, `ImageUtil`, `ItemManager`, `LocalPoint`, `Notifier` and 24 more |
+| Chompy Hunter | Port | 121,170 | 30 of 77 | `MenuEntryAdded`, `FontManager`, `ImageUtil`, `ItemManager`, `LocalPoint`, `Notifier` and 24 more |
 | Max Hit | Port | 87,388 | 30 of 88 | `GraphicChanged`, `HitsplatApplied`, `VarbitChanged`, `ClientThread`, `ColorUtil`, `DBTableID` and 24 more |
 | Herbi AFK | Port | 65,571 | 31 of 74 | `MenuEntryAdded`, `VarbitChanged`, `ColorUtil`, `HerbiboarPlugin`, `HighlightedNpc`, `LocalPoint` and 25 more |
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 32 of 81 | `ItemDespawned`, `ItemQuantityChanged`, `ItemSpawned`, `MenuOpened`, `PostMenuSort`, `ProfileChanged` and 26 more |
 | Skills Progress | Port | 192,527 | 33 of 50 | `ScriptPostFired`, `ScriptPreFired`, `ClientThread`, `Experience`, `JavaScriptCallback`, `Varp` and 27 more |
 | Target True Tile | Into NPC Indicators | 76,490 | 33 of 68 | `InteractingChanged`, `MenuOptionClicked`, `ClientThread`, `LocalPoint`, `MenuEntry`, `Model` and 27 more |
-| CoX Timers & Additions | Port | 143,587 | 34 of 87 | `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `HitsplatApplied`, `FontManager`, `GameObject` and 28 more |
-| Emote Clue Items | Into Clue Scroll | 60,372 | 34 of 89 | `WidgetClosed`, `AllRequirementsCollection`, `AnyRequirementCollection`, `AsyncBufferedImage`, `ClientThread`, `ClueScrollPlugin` and 28 more |
+| CoX Timers & Additions | Port | 143,587 | 34 of 88 | `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `HitsplatApplied`, `FontManager`, `GameObject` and 28 more |
+| Emote Clue Items | Into Clue Scroll | 60,372 | 34 of 94 | `WidgetClosed`, `AllRequirementsCollection`, `AnyRequirementCollection`, `AsyncBufferedImage`, `ClientThread`, `ClueScrollPlugin` and 28 more |
 | House Thieving Varlamore | Port | 157,578 | 35 of 87 | `SoundEffectPlayed`, `Direction`, `GameObject`, `HintArrowType`, `LocalPoint`, `Menu` and 29 more |
-| Bossing Info | Port | 94,539 | 36 of 74 | `HitsplatApplied`, `AsyncBufferedImage`, `ChatCommandManager`, `ChatMessageManager`, `ClientThread`, `Collection` and 30 more |
+| Bossing Info | Port | 94,539 | 35 of 75 | `HitsplatApplied`, `AsyncBufferedImage`, `ChatCommandManager`, `ChatMessageManager`, `ClientThread`, `Collection` and 29 more |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 37 of 68 | `MenuShouldLeftClick`, `ServerNpcLoot`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `ClientThread` and 31 more |
 | Collection Log Popup Enhanced | Port | 52,079 | 37 of 95 | `ItemDespawned`, `ItemSpawned`, `ScriptCallbackEvent`, `ScriptPostFired`, `ScriptPreFired`, `VarbitChanged` and 31 more |
-| Hunter Rumours | Port | 195,046 | 38 of 113 | `PlayerChanged`, `WidgetClosed`, `AsyncBufferedImage`, `Chatmenu`, `ClientThread`, `ColorUtil` and 32 more |
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 38 of 71 | `MenuEntryAdded`, `ClientThread`, `ImageUtil`, `KeyCode`, `LocalPoint`, `MenuEntry` and 32 more |
+| Hunter Rumours | Port | 195,046 | 39 of 118 | `PlayerChanged`, `WidgetClosed`, `AsyncBufferedImage`, `Chatmenu`, `ClientThread`, `ColorUtil` and 33 more |
 | Action Progress | Port | 59,178 | 42 of 105 | `AnimationChanged`, `HitsplatApplied`, `InteractingChanged`, `MenuOptionClicked`, `ResizeableChanged`, `ScriptPostFired` and 36 more |
 | Time Tracking Reminder | Port | 67,512 | 43 of 87 | `MenuOptionClicked`, `ScriptPreFired`, `AsyncBufferedImage`, `Collection`, `ColorUtil`, `Entry` and 37 more |
-| Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 43 of 99 | `AnimationChanged`, `GraphicChanged`, `HitsplatApplied`, `MenuOpened`, `MenuOptionClicked`, `ScriptPostFired` and 37 more |
+| Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 43 of 101 | `AnimationChanged`, `GraphicChanged`, `HitsplatApplied`, `MenuOpened`, `MenuOptionClicked`, `ScriptPostFired` and 37 more |
 | Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 45 of 120 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectSpawned`, `OverheadTextChanged`, `PostMenuSort`, `ScriptPostFired` and 39 more |
 | DT2 Boss Utilities | Port | 98,114 | 54 of 100 | `ActorDeath`, `AnimationChanged`, `GraphicChanged`, `GraphicsObjectCreated`, `HitsplatApplied`, `ProjectileMoved` and 48 more |
-| PvP Performance Tracker | Port | 57,984 | 54 of 124 | `AnimationChanged`, `ClientShutdown`, `FakeXpDrop`, `HitsplatApplied`, `InteractingChanged`, `MenuOptionClicked` and 48 more |
+| PvP Performance Tracker | Port | 57,984 | 54 of 126 | `AnimationChanged`, `ClientShutdown`, `FakeXpDrop`, `HitsplatApplied`, `InteractingChanged`, `MenuOptionClicked` and 48 more |
 | Teleport Maps | Port | 65,188 | 56 of 87 | `GameObjectSpawned`, `ScriptPreFired`, `WidgetClosed`, `ClientThread`, `FontID`, `ImageUtil` and 50 more |
-| Item Charges Improved | Port | 129,560 | 58 of 136 | `AnimationChanged`, `ClientShutdown`, `GraphicChanged`, `HitsplatApplied`, `ItemDespawned`, `MenuEntryAdded` and 52 more |
-| Wasted Bank Space | Port | 99,424 | 61 of 127 | `MenuOpened`, `MenuOptionClicked`, `RuneScapeProfileChanged`, `ScriptPostFired`, `ScriptPreFired`, `VarbitChanged` and 55 more |
+| Item Charges Improved | Port | 129,560 | 57 of 137 | `AnimationChanged`, `ClientShutdown`, `GraphicChanged`, `HitsplatApplied`, `ItemDespawned`, `MenuEntryAdded` and 51 more |
+| Wasted Bank Space | Port | 99,424 | 61 of 131 | `MenuOpened`, `MenuOptionClicked`, `RuneScapeProfileChanged`, `ScriptPostFired`, `ScriptPreFired`, `VarbitChanged` and 55 more |
 | Better NPC Highlight | Into NPC Indicators | 266,769 | 62 of 117 | `GraphicsObjectCreated`, `MenuEntryAdded`, `ClientThread`, `ColorUtil`, `GraphicsObject`, `Hooks` and 56 more |
 | Better Teleport Menu | Port | 99,496 | 65 of 96 | `MenuEntryAdded`, `MenuOptionClicked`, `PostStructComposition`, `ScriptPostFired`, `ScriptPreFired`, `ClientThread` and 59 more |
 | Larva Tracker | Port | 89,165 | 65 of 116 | `ActorDeath`, `FakeXpDrop`, `GameObjectSpawned`, `GraphicChanged`, `HitsplatApplied`, `InteractingChanged` and 59 more |
 | Port Tasks | Port | 191,979 | 67 of 157 | `GameObjectDespawned`, `GameObjectSpawned`, `MenuEntryAdded`, `VarbitChanged`, `WorldViewUnloaded`, `ChatMessageBuilder` and 61 more |
-| Fortis Colosseum | Port | 112,650 | 68 of 127 | `ActorDeath`, `MenuEntryAdded`, `ScriptPostFired`, `ScriptPreFired`, `ActorSpotAnim`, `ChatMessageManager` and 62 more |
+| Fortis Colosseum | Port | 112,650 | 68 of 128 | `ActorDeath`, `MenuEntryAdded`, `ScriptPostFired`, `ScriptPreFired`, `ActorSpotAnim`, `ChatMessageManager` and 62 more |
 | GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 70 of 167 | `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned` and 64 more |
-| Cox Additions | Into the cox-additions port | 104,336 | 74 of 146 | `ActorDeath`, `AnimationChanged`, `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `NpcLootReceived` and 68 more |
+| Cox Additions | Into the cox-additions port | 104,336 | 75 of 147 | `ActorDeath`, `AnimationChanged`, `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `NpcLootReceived` and 69 more |
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 77 of 155 | `MenuEntryAdded`, `MenuOpened`, `MenuOptionClicked`, `MenuShouldLeftClick`, `PostMenuSort`, `ProfileChanged` and 71 more |
-| Resource packs | Port | 115,140 | 80 of 128 | `MenuEntryAdded`, `MenuOptionClicked`, `PostMenuSort`, `ProfileChanged`, `ScriptPostFired`, `ScriptPreFired` and 74 more |
-| Ba Minigame | Port | 118,822 | 82 of 156 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned`, `ItemDespawned`, `ItemSpawned` and 76 more |
-| Watchdog (Custom Alerts) | Port | 58,451 | 100 of 209 | `AreaSoundEffectPlayed`, `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned` and 94 more |
+| Ba Minigame | Port | 118,822 | 83 of 159 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned`, `ItemDespawned`, `ItemSpawned` and 77 more |
+| Resource packs | Port | 115,140 | 84 of 132 | `MenuEntryAdded`, `MenuOptionClicked`, `PostMenuSort`, `ProfileChanged`, `ScriptPostFired`, `ScriptPreFired` and 78 more |
+| Watchdog (Custom Alerts) | Port | 58,451 | 100 of 217 | `AreaSoundEffectPlayed`, `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned` and 94 more |
 | ToB QoL | Port | 97,449 | 126 of 220 | `AnimationChanged`, `AreaSoundEffectPlayed`, `GameObjectDespawned`, `GameObjectSpawned`, `GraphicChanged`, `GraphicsObjectCreated` and 120 more |
 
 ## Plugins that don't count

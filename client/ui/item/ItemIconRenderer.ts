@@ -1,5 +1,6 @@
 import { clanMotifRevision } from "../../common/social/ClanMotif";
 import { COSINE, SINE } from "../../rs/MathConstants";
+import { getCustomDefinitionKey } from "../../custom/definitions/CustomDefinitionStore";
 import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { getDefinitionArchiveKey } from "../../custom/archives/ArchivedDefinitionStore";
@@ -28,6 +29,11 @@ export type ItemIconRenderOptions = {
     width?: number;
     height?: number;
 };
+
+/** Changes when an item's picture can: with a world's own items and models, and the colours. */
+export function itemPictureKey(): string {
+    return `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getCustomDefinitionKey()}:${getDefinitionArchiveKey()}:${getPaletteRevision()}:${clanMotifRevision()}`;
+}
 
 export class ItemIconRenderer {
     private contentKey = "";
@@ -254,7 +260,7 @@ export class ItemIconRenderer {
         const standardSize = sw === ItemIconRenderer.OSRS_SPRITE_W && sh === ItemIconRenderer.OSRS_SPRITE_H;
         // Widgets and the plugin createSprite API share this boundary. The
         // private model loader also holds same-id models across content swaps.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getPaletteRevision()}:${clanMotifRevision()}`;
+        const contentKey = itemPictureKey();
         if (contentKey !== this.contentKey) {
             this.itemSpriteCache.clear();
             this.objModel.clearCache();

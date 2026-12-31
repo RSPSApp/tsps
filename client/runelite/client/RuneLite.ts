@@ -20,6 +20,7 @@ import { watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
 import { ItemManager } from "./game/ItemManager";
 import { guidePrices } from "../../network/serverConnection/domain/itemPrices";
+import { itemPictureKey } from "../../ui/item/ItemIconRenderer";
 import { drawItem } from "../../ui/item/itemIconSource";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
 import { MenuManager } from "./menus/MenuManager";
@@ -100,7 +101,7 @@ export class RuneLite {
         const api = new ClientImpl(client);
         this.sizeEvents = new SizeEventSource(api, this.eventBus);
         this.itemManager = new ItemManager(api, this.clientThread, (itemId, quantity, outline, shadow, quantityMode) =>
-            drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices);
+            drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices, itemPictureKey);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
@@ -163,6 +164,7 @@ export class RuneLite {
     postClientTick(): void {
         this.clientThread.runInvokes();
         this.menus.clientTick();
+        this.itemManager.refresh();
         this.sceneEvents.tick();
         this.sizeEvents.tick();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());

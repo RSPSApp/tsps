@@ -63,7 +63,7 @@ function mapPixels(image: BufferedImage, change: (rgba: Uint8ClampedArray, at: n
 }
 
 function drawn(image: BufferedImage, width: number, height: number, draw: (to: CanvasRenderingContext2D, source: BufferedImage) => void): BufferedImage {
-    return derive(image, width, height, (source) => {
+    return derive(image, width || image.width, height || image.height, (source) => {
         const out = newImage(width || source.width, height || source.height);
         draw(context(out), source);
         return out;
@@ -87,7 +87,7 @@ function luminanceOffset(image: BufferedImage, offset: number): BufferedImage {
 
 function luminanceScale(image: BufferedImage, percentage: number): BufferedImage {
     return mapPixels(image, (rgba, at) => {
-        for (let i = 0; i < 3; i++) rgba[at + i] *= percentage;
+        for (let i = 0; i < 3; i++) rgba[at + i] = Math.trunc(rgba[at + i] * percentage);
     });
 }
 
@@ -104,7 +104,7 @@ function alphaOffset(image: BufferedImage, offset: number): BufferedImage {
 /** Java's `alphaOffset(image, float)`. */
 function alphaScale(image: BufferedImage, percentage: number): BufferedImage {
     return mapPixels(image, (rgba, at) => {
-        rgba[at + 3] *= percentage;
+        rgba[at + 3] = Math.trunc(rgba[at + 3] * percentage);
     });
 }
 
@@ -120,10 +120,11 @@ function grayscaleImage(image: BufferedImage): BufferedImage {
 function resizeImage(image: BufferedImage, newWidth: number, newHeight: number, preserveAspectRatio = false): BufferedImage {
     return derive(image, newWidth, newHeight, (source) => {
         let width = newWidth, height = newHeight;
-        if (preserveAspectRatio && source.width > source.height) height = Math.max(1, Math.round((source.height * newWidth) / source.width));
-        else if (preserveAspectRatio) width = Math.max(1, Math.round((source.width * newHeight) / source.height));
+        if (preserveAspectRatio && source.width > source.height) height = Math.max(1, Math.trunc((source.height * newWidth) / source.width));
+        else if (preserveAspectRatio) width = Math.max(1, Math.trunc((source.width * newHeight) / source.height));
         const out = newImage(width, height), to = context(out);
-        to.imageSmoothingEnabled = true;
+        // Enlarged pixels stay sharp.
+        to.imageSmoothingEnabled = width < source.width || height < source.height;
         to.imageSmoothingQuality = "high";
         to.drawImage(source, 0, 0, width, height);
         return out;
@@ -136,7 +137,7 @@ function resizeCanvas(image: BufferedImage, newWidth: number, newHeight: number)
     return drawn(image, newWidth, newHeight, (to, source) => to.drawImage(source, half(newWidth) - half(source.width), half(newHeight) - half(source.height)));
 }
 
-/** Turned about its middle, clockwise in radians. */
+/** Turned about its middle, clockwise in radians. It keeps its size, so corners can fall outside. */
 function rotateImage(image: BufferedImage, theta: number): BufferedImage {
     return drawn(image, 0, 0, (to, source) => {
         to.translate(source.width / 2, source.height / 2);

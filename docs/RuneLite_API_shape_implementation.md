@@ -361,6 +361,7 @@ Different from RuneLite:
 - `loadImageResource()` takes no class. An image that fails to load stays empty and is logged.
 - `alphaOffset(image, float)` is `alphaScale()`: JavaScript can't tell it from the int one.
 - `getItemComposition()` is null while the cache loads.
+- `rotateImage()` keeps the size of the image, so its corners can fall outside. Java makes it bigger on two sides.
 - Without `getItemStats()`, `ImageUtil.getImageSpritePixels()` and `AsyncBufferedImage.addTo()`, which is for Swing: put the canvas itself in a panel.
 
 ---

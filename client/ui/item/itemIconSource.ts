@@ -13,7 +13,7 @@ export function itemIconSource(host: IconHost | undefined): ItemIconRenderer | u
     return host.itemIconRenderer;
 }
 
-/** An item's icon: undefined while the client can't draw it yet, null when the item has no model at all. */
+/** An item's icon: undefined while the client can't draw it yet, null when there is nothing to draw. */
 export function drawItem(host: IconHost | undefined, itemId: number, quantity: number, options: ItemIconRenderOptions): HTMLCanvasElement | null | undefined {
     const icons = itemIconSource(host);
     const drawn = icons?.renderToCanvas(itemId, quantity, options);

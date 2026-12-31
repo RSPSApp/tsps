@@ -29,7 +29,7 @@ import type { Color } from "@runelite/awt/Color";
 import type { ClientThread } from "../callback/ClientThread";
 import { asyncBufferedImage, newImage, type AsyncBufferedImage, type BufferedImage } from "../util/AsyncBufferedImage";
 
-/** Draws an item: undefined while the client can't yet (its models load), null when there is no such item. */
+/** Draws an item: undefined while the client can't yet (its models load), null when there is nothing to draw. */
 export type ItemSprites = (itemId: number, quantity: number, outline: number, shadow: number, quantityMode: number) => BufferedImage | null | undefined;
 /** The world's guide prices by item id, or undefined while they load. */
 export type ItemPrices = () => ReadonlyMap<number, number> | undefined;
@@ -45,7 +45,8 @@ const ITEM_SPRITE_WIDTH = 36;
 const ITEM_SPRITE_HEIGHT = 32;
 /** RuneLite's SpritePixels.DEFAULT_SHADOW_COLOR. */
 const DEFAULT_SHADOW_COLOR = 0x302020;
-const MAX_IMAGES = 128;
+/** As many as the client's own item renderer keeps. An overlay of more items would draw them all again each frame. */
+const MAX_IMAGES = 2048;
 
 /** Worn items that lower the player's weight have another id than in the inventory. */
 const WORN_ITEMS: ReadonlyMap<number, number> = new Map([
@@ -138,32 +139,31 @@ const WORN_ITEMS: ReadonlyMap<number, number> = new Map([
     [ItemID.HUNTING_TROUSERS_POLAR_WORN, ItemID.HUNTING_TROUSERS_POLAR],
 ]);
 
-/** Keeps the images used last. */
-class ImageCache<T> {
-    private readonly images = new Map<string, T>();
-
-    get(key: string, load: () => T): T {
-        const image = this.images.get(key) ?? load();
-        this.images.delete(key);
-        this.images.set(key, image);
-        if (this.images.size > MAX_IMAGES) this.images.delete(this.images.keys().next().value!);
-        return image;
-    }
+/** A picture in the cache, and how to draw it. */
+interface Picture {
+    image: AsyncBufferedImage;
+    draw: () => BufferedImage | null | undefined;
+    /** The client has drawn it, or found nothing to draw. */
+    done?: boolean;
 }
 
 /** RuneLite's ItemManager: item definitions, prices and pictures. */
 export class ItemManager {
-    private readonly images = new ImageCache<AsyncBufferedImage>();
-    private readonly outlines = new ImageCache<AsyncBufferedImage>();
+    private readonly pictures = new Map<string, Picture>();
+    private drawnFor = "";
+    /** The names of the items with a price, for `search`. */
+    private names?: { prices: ReadonlyMap<number, number>; content: string; items: readonly (readonly [id: number, name: string])[] };
 
     constructor(
         private readonly client: Pick<Client, "getItemDefinition">,
         private readonly clientThread: Pick<ClientThread, "invoke">,
         private readonly sprites: ItemSprites,
         private readonly prices: ItemPrices,
+        /** Changes when the items' definitions or pictures do. */
+        private readonly content: () => string,
     ) {}
 
-    /** Null for an id the cache doesn't have. */
+    /** Null while the cache loads. An id it doesn't have gives an item called "null". */
     getItemComposition(itemId: number): ItemComposition | null {
         return this.client.getItemDefinition(itemId);
     }
@@ -187,39 +187,88 @@ export class ItemManager {
 
     /** The items with a guide price whose name has the text in it. */
     search(itemName: string): ItemPrice[] {
-        const text = itemName.toLowerCase(), found: ItemPrice[] = [];
-        for (const [id, price] of this.prices() ?? []) {
-            const name = this.getItemComposition(id)?.getName();
-            if (name?.toLowerCase().includes(text)) found.push({ getId: () => id, getName: () => name, getPrice: () => price });
+        const prices = this.prices();
+        if (!prices) return [];
+        const text = itemName.toLowerCase();
+        return this.namesOf(prices).filter(([, name]) => name.toLowerCase().includes(text))
+            .map(([id, name]) => ({ getId: () => id, getName: () => name, getPrice: () => prices.get(id)! }));
+    }
+
+    /** Kept, as reading thousands of definitions on each key press would stall the game. */
+    private namesOf(prices: ReadonlyMap<number, number>) {
+        const content = this.content();
+        if (this.names?.prices === prices && this.names.content === content) return this.names.items;
+        const items: [number, string][] = [];
+        let complete = true;
+        for (const id of prices.keys()) {
+            const item = this.getItemComposition(id);
+            if (item) items.push([id, item.getMembersName()]);
+            else complete = false;
         }
-        return found;
+        if (complete) this.names = { prices, content, items };
+        return items;
     }
 
     /** The item as the inventory shows it, 36x32. `stackable` draws the quantity on it. */
     getImage(itemId: number, quantity = 1, stackable = false): AsyncBufferedImage {
-        return this.images.get(`${itemId},${quantity},${stackable}`, () =>
-            this.load(() => this.sprites(itemId, quantity, 1, DEFAULT_SHADOW_COLOR, stackable ? 1 : 0)));
+        return this.picture(`${itemId},${quantity},${stackable}`, () =>
+            this.sprites(itemId, quantity, 1, DEFAULT_SHADOW_COLOR, stackable ? 1 : 0));
     }
 
     /** Only a line around the item, for drawing over it. */
     getItemOutline(itemId: number, quantity: number, color: Color): AsyncBufferedImage {
-        return this.outlines.get(`${itemId},${quantity},${color.getRGB()}`, () => this.load(() => {
+        return this.picture(`outline,${itemId},${quantity},${color.getRGB()}`, () => {
             const sprite = this.sprites(itemId, quantity, 1, 0, 0);
             return sprite && outlineOf(sprite, color);
-        }));
+        });
     }
 
-    /** An image that fills in when the client can draw it, which it is asked each client tick. */
-    private load(draw: () => BufferedImage | null | undefined): AsyncBufferedImage {
-        const image = asyncBufferedImage(ITEM_SPRITE_WIDTH, ITEM_SPRITE_HEIGHT);
+    private picture(key: string, draw: Picture["draw"]): AsyncBufferedImage {
+        let picture = this.pictures.get(key);
+        if (picture) {
+            this.pictures.delete(key);
+        } else {
+            if (this.pictures.size === 0) this.drawnFor = this.content();
+            picture = { image: asyncBufferedImage(ITEM_SPRITE_WIDTH, ITEM_SPRITE_HEIGHT), draw };
+            this.fill(picture);
+        }
+        this.pictures.set(key, picture);
+        if (this.pictures.size > MAX_IMAGES) this.dropOldest();
+        return picture.image;
+    }
+
+    /** One that still loads stays: asked for again, it would be loaded twice. */
+    private dropOldest(): void {
+        for (const [key, { done }] of this.pictures) {
+            if (!done) continue;
+            this.pictures.delete(key);
+            return;
+        }
+    }
+
+    /** Draws the picture when the client can, which it is asked each client tick. */
+    private fill(picture: Picture): void {
+        const { image, draw } = picture;
         this.clientThread.invoke(() => {
             const drawn = draw();
-            if (!drawn) return drawn === null;
+            if (drawn === undefined) return false;
+            picture.done = true;
+            if (!drawn) return true;
+            // Setting the size also empties it.
+            image.width = ITEM_SPRITE_WIDTH;
             image.getContext("2d")!.drawImage(drawn, 0, 0);
             image.loaded();
             return true;
         });
-        return image;
+    }
+
+    /** Draws the pictures again when a world's own items or the colours changed. The client calls this each client tick. */
+    refresh(): void {
+        if (this.pictures.size === 0) return;
+        const content = this.content();
+        if (content === this.drawnFor) return;
+        this.drawnFor = content;
+        for (const picture of this.pictures.values()) if (picture.done) this.fill(picture);
     }
 }
 

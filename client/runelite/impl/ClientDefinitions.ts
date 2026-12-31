@@ -26,7 +26,7 @@ export function itemComposition(type: ObjType): ItemComposition {
         getNote: () => (type.noteTemplate >= 0 ? type.noteTemplate : -1),
         isStackable: () => type.stackability === ObjStackability.ALWAYS,
         isMembers: () => type.isMembers === true,
-        getMembersName: () => type.name ?? "null",
+        getMembersName: () => type.membersName ?? type.name ?? "null",
         // As with notes: `placeholder` is the other half, `placeholderTemplate` marks the placeholder.
         getPlaceholderId: () => type.placeholder ?? -1,
         getPlaceholderTemplateId: () => type.placeholderTemplate ?? -1,

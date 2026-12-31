@@ -12,6 +12,7 @@ import { asyncBufferedImage, type BufferedImage } from "@runelite/client/util/As
 import { ImageUtil } from "@runelite/client/util/ImageUtil";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { ObjType } from "../rs/config/objtype/ObjType";
+import { PostProcessedObjTypeLoader } from "../rs/config/objtype/ObjTypeLoader";
 import { itemComposition } from "../runelite/impl/ClientDefinitions";
 import { drawItem, itemIconSource } from "../ui/item/itemIconSource";
 
@@ -38,6 +39,7 @@ class Canvas {
             place = (x, y) => then(...(step(x, y) as [number, number]));
         };
         return {
+            imageSmoothingEnabled: true,
             translate: (dx: number, dy: number) => first((x, y) => [x + dx, y + dy]),
             scale: (sx: number, sy: number) => first((x, y) => [x * sx, y * sy]),
             rotate: (by: number) => first((x, y) => [x * Math.cos(by) - y * Math.sin(by), x * Math.sin(by) + y * Math.cos(by)]),
@@ -45,6 +47,7 @@ class Canvas {
             getImageData: () => ({ width: canvas.width, height: canvas.height, data: canvas.data.slice() }),
             putImageData: ({ data }: { data: Uint8ClampedArray }) => canvas.data.set(data),
             drawImage(image: Canvas, x: number, y: number, width = image.width, height = image.height) {
+                if (arguments.length > 3) smoothed.push(this.imageSmoothingEnabled);
                 for (let py = 0; py < height; py++) for (let px = 0; px < width; px++) {
                     const from = (Math.floor((py * image.height) / height) * image.width + Math.floor((px * image.width) / width)) * 4;
                     const [tx, ty] = place(x + px + 0.5, y + py + 0.5).map((at) => Math.floor(at + 1e-9));
@@ -55,6 +58,8 @@ class Canvas {
     }
 }
 
+/** Whether each image drawn at another size was smoothed. */
+const smoothed: boolean[] = [];
 let loading: { onload(): void; onerror(): void; src: string; naturalWidth: number; naturalHeight: number; pixels: Canvas }[];
 beforeEach(() => {
     loading = [];
@@ -80,17 +85,17 @@ function pixels(from: BufferedImage): Rgba[][] {
 const shape = (from: BufferedImage) => pixels(from).map((row) => row.map(([, , , alpha]) => (alpha ? "#" : ".")).join(""));
 
 test("ImageUtil changes colours in a copy", () => {
-    const source = image([[100, 200, 30, 128], NONE]);
-    assert.deepEqual(pixels(ImageUtil.luminanceOffset(source, 100))[0][0], [200, 255, 130, 128]);
-    assert.deepEqual(pixels(ImageUtil.luminanceOffset(source, -50))[0][0], [50, 150, 0, 128]);
-    assert.deepEqual(pixels(ImageUtil.luminanceScale(source, 0.5))[0][0], [50, 100, 15, 128]);
-    assert.deepEqual(pixels(ImageUtil.alphaOffset(source, -100))[0], [[100, 200, 30, 28], NONE]);
-    assert.deepEqual(pixels(ImageUtil.alphaScale(source, 0.5))[0], [[100, 200, 30, 64], NONE]);
+    const source = image([[100, 200, 31, 129], NONE]);
+    assert.deepEqual(pixels(ImageUtil.luminanceOffset(source, 100))[0][0], [200, 255, 131, 129]);
+    assert.deepEqual(pixels(ImageUtil.luminanceOffset(source, -50))[0][0], [50, 150, 0, 129]);
+    assert.deepEqual(pixels(ImageUtil.luminanceScale(source, 0.5))[0][0], [50, 100, 15, 129]);
+    assert.deepEqual(pixels(ImageUtil.alphaOffset(source, -100))[0], [[100, 200, 31, 29], NONE]);
+    assert.deepEqual(pixels(ImageUtil.alphaScale(source, 0.75))[0], [[100, 200, 31, 96], NONE]);
     assert.deepEqual(pixels(ImageUtil.fillImage(source, new Color(1, 2, 3))), [[[1, 2, 3, 255], NONE]]);
-    assert.deepEqual(pixels(ImageUtil.recolorImage(source, new Color(0, 0, 0, 51)))[0][0], [80, 160, 24, 128], "a tint keeps the image's own transparency");
+    assert.deepEqual(pixels(ImageUtil.recolorImage(source, new Color(0, 0, 0, 51)))[0][0], [80, 160, 25, 129], "a tint keeps the image's own transparency");
     const [gray] = pixels(ImageUtil.grayscaleImage(source))[0];
-    assert.ok(gray[0] === gray[1] && gray[1] === gray[2] && gray[0] > 127 && gray[3] === 128, String(gray));
-    assert.deepEqual(pixels(source), [[[100, 200, 30, 128], NONE]], "the source stays as it was");
+    assert.ok(gray[0] === gray[1] && gray[1] === gray[2] && gray[0] > 127 && gray[3] === 129, String(gray));
+    assert.deepEqual(pixels(source), [[[100, 200, 31, 129], NONE]], "the source stays as it was");
 });
 
 test("ImageUtil changes sizes and shapes", () => {
@@ -99,6 +104,13 @@ test("ImageUtil changes sizes and shapes", () => {
     assert.deepEqual(size(ImageUtil.resizeImage(wide, 8, 8)), [8, 8]);
     assert.deepEqual(size(ImageUtil.resizeImage(wide, 8, 100, true)), [8, 4]);
     assert.deepEqual(size(ImageUtil.resizeImage(image([RED], [RED]), 100, 8, true)), [4, 8]);
+    const canvasOf = (width: number, height: number) => Object.assign(new Canvas(), { width, height }) as never;
+    assert.deepEqual(size(ImageUtil.resizeImage(canvasOf(25, 17), 16, 16, true)), [16, 10], "rounded down, as in Java");
+    assert.deepEqual(size(ImageUtil.resizeImage(canvasOf(11, 30), 16, 16, true)), [5, 16]);
+    assert.deepEqual(size(ImageUtil.resizeImage(canvasOf(100, 1), 16, 16, true)), [16, 1]);
+    smoothed.length = 0;
+    for (const [width, height] of [[8, 4], [4, 2], [2, 4], [8, 1]]) ImageUtil.resizeImage(wide, width, height);
+    assert.deepEqual(smoothed, [false, false, true, true], "enlarged pixels stay sharp");
     assert.deepEqual(shape(ImageUtil.resizeCanvas(wide, 6, 4)), ["......", ".#....", "......", "......"]);
     assert.deepEqual(shape(ImageUtil.flipImage(wide, true, false)), ["...#", "...."]);
     assert.deepEqual(shape(ImageUtil.flipImage(wide, false, true)), ["....", "#..."]);
@@ -129,6 +141,19 @@ test("an image can be loaded, resized and recoloured before it is there", async 
     assert.equal(told, 1, "later, as in RuneLite");
     await Promise.resolve();
     assert.equal(told, 2);
+});
+
+test("an image that still loads has its size, and one plugin's error doesn't stop another's", (t) => {
+    const icon = asyncBufferedImage(36, 32), blue = new Color(0, 0, 255);
+    const made = [ImageUtil.outlineImage(icon, blue), ImageUtil.rotateImage(icon, 1), ImageUtil.flipImage(icon, true, false), ImageUtil.fillImage(icon, blue)];
+    assert.deepEqual(made.map(({ width, height }) => [width, height]), Array(4).fill([36, 32]));
+    const errors = t.mock.method(console, "error", () => {});
+    const shared = asyncBufferedImage(1, 1);
+    shared.onLoaded(() => { throw new Error("plugin A"); });
+    const other = ImageUtil.resizeImage(shared, 2, 2) as typeof shared;
+    shared.loaded();
+    assert.ok(other.isLoaded());
+    assert.equal(errors.mock.callCount(), 1);
 });
 
 test("an overlay draws an image again when it has loaded", () => {
@@ -169,10 +194,10 @@ const items = new Map([
     item(ItemID.COINS, { name: "Coins", stackability: ObjStackability.ALWAYS }),
 ].map((type) => [type.id, type]));
 
-function manager(more: { sprite?(...args: unknown[]): BufferedImage | null | undefined; prices?: Map<number, number> } = {}) {
+function manager(more: { sprite?(...args: unknown[]): BufferedImage | null | undefined; prices?: Map<number, number>; content?(): string; read?(id: number): void } = {}) {
     const thread = new ClientThread();
-    const client = { getItemDefinition: (id: number) => (items.has(id) ? itemComposition(items.get(id)!) : null) };
-    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices) };
+    const client = { getItemDefinition: (id: number) => (more.read?.(id), itemComposition(items.get(id) ?? item(id, { name: "null" }))) };
+    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices, more.content ?? (() => "")) };
 }
 
 test("an item's definition has what RuneLite's has", () => {
@@ -197,7 +222,7 @@ test("ItemManager finds the item behind a note, a placeholder and worn gear, and
     assert.deepEqual([WHIP, NOTED_WHIP, ItemID.GRACEFUL_HOOD_WORN, ItemID.COINS, ItemID.PLATINUM, UNKNOWN].map((id) => manage.getItemPrice(id)),
         [1_500_000, 1_500_000, 7, 1, 1000, 0]);
     assert.deepEqual(manage.search("ABYSSAL").map((found) => [found.getId(), found.getName(), found.getPrice()]), [[WHIP, "Abyssal whip", 1_500_000]]);
-    assert.equal(manage.getItemComposition(UNKNOWN), null);
+    assert.equal(manage.getItemComposition(UNKNOWN)?.getName(), "null");
     const { items: early } = manager();
     assert.deepEqual([early.getItemPrice(WHIP), early.search("whip")], [0, []], "prices still loading");
 });
@@ -205,7 +230,7 @@ test("ItemManager finds the item behind a note, a placeholder and worn gear, and
 test("ItemManager's pictures fill in once the client can draw the item", () => {
     const asked: unknown[] = [];
     let ready = false;
-    const { items: manage, thread } = manager({ sprite: (...args) => (asked.push(args), args[0] === UNKNOWN ? null : ready ? image([RED, NONE]) : undefined) });
+    const { items: manage, thread } = manager({ sprite: (...args) => (asked.push(args), args[0] === -1 ? null : ready ? image([RED, NONE]) : undefined) });
     const whip = manage.getImage(WHIP);
     assert.deepEqual([whip.width, whip.height, whip.isLoaded()], [36, 32, false]);
     assert.equal(manage.getImage(WHIP), whip);
@@ -221,14 +246,87 @@ test("ItemManager's pictures fill in once the client can draw the item", () => {
     assert.deepEqual(asked.splice(0), [[ItemID.COINS, 500, 1, 0x302020, 1], [ItemID.COINS, 500, 1, 0x302020, 0]], "with and without the quantity");
     assert.notEqual(manage.getImage(ItemID.COINS, 5), manage.getImage(ItemID.COINS, 500), "a bigger pile");
     ready = false;
-    manage.getImage(UNKNOWN);
+    manage.getImage(-1);
     asked.length = 0;
     thread.runInvokes();
     assert.deepEqual(asked, [], "no use in asking again for an item there isn't");
 
+    const late = manage.getImage(1, 2);
     ready = true;
-    for (let id = 0; id < 128; id++) manage.getImage(id);
-    assert.notEqual(manage.getImage(WHIP), whip, "only the last 128 are kept");
+    for (let id = 0; id < 2040; id++) manage.getImage(id, 9);
+    assert.equal(manage.getImage(WHIP), whip, "an overlay can show thousands");
+    for (let id = 0; id < 10; id++) manage.getImage(id, 7);
+    assert.equal(manage.getImage(WHIP), whip, "the one used longest ago goes first");
+    for (let id = 0; id < 2050; id++) manage.getImage(id, 8);
+    assert.notEqual(manage.getImage(WHIP), whip, "only the last ones are kept");
+    assert.equal(manage.getImage(1, 2), late, "and one that still loads");
+    thread.runInvokes();
+    assert.ok(late.isLoaded());
+});
+
+test("pictures are drawn again when the world's own items arrive", () => {
+    let content = "cache", sprite: BufferedImage | undefined = image([RED]), draws = 0;
+    const { items: manage, thread } = manager({ sprite: () => (draws++, sprite), content: () => content });
+    const drawn = manage.getImage(WHIP), outline = manage.getItemOutline(WHIP, 1, new Color(0, 255, 0));
+    manage.refresh();
+    assert.equal(draws, 2, "nothing changed yet");
+    sprite = undefined;
+    const pending = manage.getImage(ItemID.COINS);
+    content = "world";
+    manage.refresh();
+    manage.refresh();
+    assert.deepEqual([pixels(drawn)[0][0], pending.isLoaded()], [RED, false], "the old one stays until the new one is there");
+    sprite = image([NONE, RED]);
+    draws = 0;
+    thread.runInvokes();
+    assert.equal(draws, 3, "each once");
+    assert.deepEqual(pixels(drawn)[0].slice(0, 2), [NONE, RED]);
+    assert.deepEqual(shape(outline)[0].slice(0, 4), "#...");
+    assert.ok(pending.isLoaded());
+    sprite = image([RED]);
+    manage.refresh();
+    thread.runInvokes();
+    assert.deepEqual(pixels(drawn)[0].slice(0, 2), [NONE, RED], "not without a change");
+});
+
+test("search reads the definitions once per price table", () => {
+    let content = "cache", reads = 0;
+    const prices = new Map([[WHIP, 5], [ItemID.GRACEFUL_HOOD, 7]]);
+    const more = { prices, content: () => content, read: () => void reads++ };
+    const { items: manage } = manager(more);
+    const names = (text: string) => manage.search(text).map((found) => found.getName());
+    assert.deepEqual([names("w"), names("grace"), names("")], [["Abyssal whip"], ["Graceful hood"], ["Abyssal whip", "Graceful hood"]]);
+    assert.equal(reads, 2);
+    content = "world";
+    names("w");
+    assert.equal(reads, 4, "the world's own items");
+    more.prices = new Map([[WHIP, 6]]);
+    assert.deepEqual([names("hood"), manage.search("whip")[0].getPrice()], [[], 6]);
+});
+
+test("search waits for definitions that are still loading", () => {
+    let there = false;
+    const prices = new Map([[WHIP, 5]]);
+    const early = new ItemManager({ getItemDefinition: (id) => (there ? itemComposition(items.get(id)!) : null) }, new ClientThread(),
+        () => undefined, () => prices, () => "");
+    assert.deepEqual(early.search("whip"), []);
+    there = true;
+    assert.equal(early.search("whip").length, 1);
+});
+
+test("a members item keeps its name on a free world", () => {
+    const base = new Map([[1, item(1, { name: "Whip", isMembers: true, note: 2 })], [2, item(2, { note: 1, noteTemplate: 3 })],
+        [3, item(3)], [4, item(4, { name: "Bread" })]]);
+    const loader = new PostProcessedObjTypeLoader({ load: (id: number) => base.get(id)!, getCount: () => 5, clearCache() {} } as never);
+    PostProcessedObjTypeLoader.membersWorld = false;
+    try {
+        const names = [1, 2, 4].map((id) => itemComposition(loader.load(id))).map((found) => [found.getName(), found.getMembersName()]);
+        assert.deepEqual(names, [["Members object", "Whip"], ["Members object", "Whip"], ["Bread", "Bread"]]);
+        const found = new ItemManager({ getItemDefinition: (id) => itemComposition(loader.load(id)) }, new ClientThread(), () => undefined, () => new Map([[1, 5]]), () => "");
+        assert.deepEqual(found.search("whip").map((price) => price.getName()), ["Whip"]);
+    } finally {
+        PostProcessedObjTypeLoader.membersWorld = true;
+    }
 });
 
 test("an item's outline is only the line around it", () => {
@@ -286,4 +384,9 @@ test("a plugin is given the client's own ItemManager", async () => {
     assert.equal(manage.getItemComposition(WHIP)?.getName(), "Abyssal whip");
     assert.ok(manage.getImage(WHIP, 5, true).isLoaded());
     assert.deepEqual(asked, [[WHIP, 5, { outline: 1, shadow: 0x302020, quantityMode: 1 }]]);
+    const { CustomItemRegistry } = await import("../custom/items/CustomItemRegistry");
+    CustomItemRegistry.replaceAll([]);
+    Object.assign(client, { worldViewManager: { getWorldViews: () => [] } });
+    runeLite.postClientTick();
+    assert.equal(asked.length, 2, "the world's items came");
 });

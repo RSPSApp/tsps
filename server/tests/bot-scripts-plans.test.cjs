@@ -694,6 +694,47 @@ test("plan-params changes a run's script parameters live: its bots, and the rows
   assert.equal(Plans.triggered().find((entry) => entry.name === waiting.instance || entry.plan === waiting.plan).rows[0].params.radius, 6);
 });
 
+test("a bot taken out by hand is not replaced on a kept row, one that dies still is", (t) => {
+  setup();
+  const { entryOf, entryList } = Host;
+  t.after(() => Object.assign(Host, { entryOf, entryList }));
+  const at = { x: 3090, y: 3531, z: 0 };
+  Host.entryOf = (name) => ({ username: name });
+  const rows = (count, params = {}) => [{ script: "roam", count, params, location: at, keep: true }];
+  Plans.save({ id: "by-hand", rows: rows(3) }, { scripts: new Set(["roam"]) });
+  const { bots, instance } = control("plan-deploy", { id: "by-hand" });
+  const deps = { deployBots: ({ count, prefix, location }) => ({ spawned: Host.deploy({ script: "roam", count, prefix, at: location }) }), removeBot: () => {}, setParams() {} };
+  const S = { core: {}, realPlayersInWilderness: () => [], log() {} };
+  const inRun = () => Plans._state.deployed.get(instance).bots.length;
+  const pass = () => { Plans.keepPlans(S, deps, 0); return inRun(); };
+  control("remove", { username: bots[0] });
+  assert.equal(pass(), 2);
+  Plans._keeper.died.add(bots[1].toLowerCase());
+  assert.equal(pass(), 2, "the dead one's place is filled");
+  assert.ok(!Plans._state.deployed.get(instance).bots.includes(bots[1]));
+  const change = (next) => { Plans.applyRows(instance, Plans.normalize({ id: "x", rows: next }, { scripts: new Set(["roam"]) }).rows, deps); return pass(); };
+  assert.equal(change(rows(3, { radius: 2 })), 2, "other parameters do not bring it back");
+  assert.equal(change(rows(4)), 3, "one more is one more");
+  assert.equal(change(rows(2)), 2, "the empty place is the first to go");
+  Host.entryList = () => Plans._state.deployed.get(instance).bots.map((username) => ({ username }));
+  assert.equal(control("removeall").removed.length, 2);
+  assert.equal(pass(), 0);
+});
+
+test("a row with a wrong parameter is named in the preview, which still shows the rest", (t) => {
+  setup();
+  const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
+  const fits = Scripts.defineBotScript({ id: "roam_fits", name: "Roam", params: { radius: { type: "number", default: 1, min: 0, max: 9 } }, fits: () => null, style: "tick", tick() {} });
+  Scripts.resetScripts();
+  Scripts.collectScripts((_, { register }) => register(fits));
+  t.after(() => Scripts.resetScripts());
+  Host.host.scripts.set(fits.id, fits);
+  Plans.save({ id: "wrong", rows: [{ script: "roam", count: 1 }, { script: "roam_fits", count: 1, params: { radios: 3 } }] }, { scripts: new Set(["roam", "roam_fits"]) });
+  const result = control("plan-preview", { id: "wrong", location: { x: 3200, y: 3200, z: 0 } });
+  assert.equal(result.rows.length, 2);
+  assert.match(result.problems.join(), /^row 2: .*radios/);
+});
+
 test("bot_plan op run runs a plan you give without saving it, and bot_plan op save keeps a run (its live-changed rows included) under a name", async () => {
   setup();
   const registerSdkTools = require("../plugins/agent/mcp/Sdk.AgentMcp");

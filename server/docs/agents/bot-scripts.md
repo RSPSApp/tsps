@@ -594,7 +594,8 @@ runs on your own player with your own gear; a new bot's kit and bank come from `
 - **Real players in a raid** (`guests`): so many more join the party on their own, over the `party` its plan logs in. Nobody waits for
   them at the way in: whoever leads makes the party on the board (in the Chambers: calls everyone into their chat-channel) and waits up to half an hour
   until bots and guests are all in it and the guests are nearby: after a raid they stay in its party, and may be off to the bank. Inside, the bots
-  give stragglers three minutes at each door, then go on. A guest can make the party as well: the bots nearby apply to it. The four raid plans have it as `players`:
+  give stragglers three minutes at each door, then go on. A guest can make the party as well: the bots nearby apply to it, and
+  make their own when it does not let them in (somebody else's party, then). The four raid plans have it as `players`:
   `::bot plan run theatre-of-blood-team bots 4 players 1`. Bots and players are counted apart, by the briefing: another plan's bot gets no place, and
   whoever leads checks once more at the door. More than the raid holds is refused before anyone logs in (`fits`), also in the preview.
 - **Everywhere**, also walking, it eats and cures poison, and it puts back on gear knocked off it.
@@ -823,6 +824,8 @@ the spec. Scoping is the same as for any variable: a group's or row's own `crew`
 
 A row with `keep: true` holds its count while the plan is deployed: a bot that dies or logs out is
 replaced at the row's location (a new bot logs in; it is not walked back from where it respawned).
+One taken out by hand (`::bot remove`, `::bot removeall`) is not: its place stays empty until the row
+is deployed again or its count goes up.
 A `near: "wilderness-players"` row rolls one target per occupied 64×64 Wilderness square. Players
 share that target until the square empties. Set `density` to `empty` (0), `quiet` (1–5), `moderate`
 (6–12), `busy` (13–25, default), `packed` (61–120) or `mayhem` (121–200). On /host the last two

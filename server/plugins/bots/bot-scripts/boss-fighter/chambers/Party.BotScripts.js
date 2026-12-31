@@ -5,6 +5,7 @@
 
 const Cues = require("../Cues.BotScripts");
 const { SIGHT, answer, isMate, isOurs, patienceOf, plain, rosterOf, sizeOf } = require("../raid/Party.BotScripts");
+const { gap } = require("../raid/Stage.BotScripts");
 
 const CALL_TICKS = 15;
 const HEARD_TICKS = 2;
@@ -93,7 +94,10 @@ function gather({ sdk, params }, party, memory, tick) {
   if (!ownChannel(sdk, me, memory, tick) || !make(sdk, party, memory, tick)) return false;
   // They stay in the channel after a raid: all of them are ready only once they are back here, and none comes in before a call.
   const members = new Set(read.getChatChannel().members.map(({ name }) => plain(name)));
-  const { whole } = rosterOf(params, read.getNearbyPlayers({ radius: HEARS_TILES }).map(({ name }) => plain(name)).filter((name) => members.has(name)), me.name);
+  // Whoever heard an earlier call waits at the way in by now. The bank is near neither, and who is there is not ready.
+  const door = { x: party.door.tile[0], y: party.door.tile[1] };
+  const back = read.getNearbyPlayers({ radius: SIGHT }).filter((player) => Math.min(gap(player, me), gap(player, door)) <= HEARS_TILES).map(({ name }) => plain(name));
+  const { whole } = rosterOf(params, back.filter((name) => members.has(name)), me.name);
   if (whole && memory.clicks.call !== undefined && tick - memory.clicks.call >= HEARD_TICKS && memory.all) return true;
   if (whole && !memory.all) {
     memory.all = true;

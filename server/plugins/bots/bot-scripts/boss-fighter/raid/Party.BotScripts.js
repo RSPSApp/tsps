@@ -52,6 +52,8 @@ function rosterOf({ party, guests = 0, briefing }, names, me) {
 /** Whether its plan would have this one along at all, a place left or not. */
 const isOurs = ({ guests = 0, briefing }, name) => !Array.isArray(briefing?.team) || briefing.team.some((mate) => keyOf(mate) === keyOf(name))
   || (guests > 0 && !(briefing.bots ?? []).some((bot) => keyOf(bot) === keyOf(name)));
+/** Whether it is a guest at most: with guests to come, anybody its plan does not name. */
+const isGuest = ({ guests = 0, briefing }, name) => guests > 0 && !(briefing?.team ?? []).some((mate) => keyOf(mate) === keyOf(name));
 const isMate = ({ briefing }, name) => !Array.isArray(briefing?.team) || briefing.team.some((mate) => keyOf(mate) === keyOf(name));
 
 /** How long those in a room wait there for the last of the party (`ticks` among themselves): people take longer. */
@@ -146,7 +148,12 @@ function make({ sdk, params }, party, memory) {
     press(sdk.client, party.details.buttons, wanted >= 0 ? party.details.accept + wanted : party.details.refresh);
     return false;
   }
-  if (memory.appliedAt !== undefined && tick - memory.appliedAt < APPLIED_TICKS) return false;
+  if (memory.appliedAt !== undefined) {
+    if (tick - memory.appliedAt < APPLIED_TICKS) return false;
+    // Somebody who does not let it in is there with a party of their own: no guest of this one.
+    if (isGuest(params, memory.asked)) memory.strangers.add(memory.asked);
+    memory.appliedAt = undefined;
+  }
   if (read.getDialog()) {
     write.continueDialog();
     return false;
@@ -164,10 +171,11 @@ function make({ sdk, params }, party, memory) {
     return false;
   }
   if (!due()) return false;
-  const theirs = listed(sdk.client, party, memory.refreshed ?? 0).find((row) => memory.team.has(row.leader) && row.size < party.most && row.mode === party.mode?.name);
+  const theirs = listed(sdk.client, party, memory.refreshed ?? 0).find((row) => memory.team.has(row.leader) && !memory.strangers.has(row.leader) && row.size < party.most && row.mode === party.mode?.name);
   memory.refreshed = tick + 1;
   if (theirs) {
     memory.asks = true;
+    memory.asked = theirs.leader;
     press(sdk.client, party.list.rows, theirs.row);
     return false;
   }
@@ -200,7 +208,7 @@ function mayFollow(sdk, party, since) {
 async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
   const { sdk, state, params, log } = ctx;
   const { read, write, actions } = sdk.client;
-  const memory = { team: new Set(), passed: new Set() };
+  const memory = { team: new Set(), passed: new Set(), strangers: new Set() };
   let whole = null;
   for (let tick = 0; tick < patienceOf(params) + ENTER_TICKS; tick++) {
     lookAfter(ctx);
@@ -216,7 +224,11 @@ async function goIn(ctx, boss, { party, says }, fight, lookAfter) {
     }
     // Until its raid has begun anyone can still leave, or log out: then it is back to the board.
     const now = whole === null || read.getVarbit(party.state) === party.inside ? null : gathered(ctx, party);
-    if (now && !now.whole) whole = null;
+    if (now && !now.whole) {
+      whole = null;
+      // What the door asks is not for the board to answer: a yes there would begin the raid without them.
+      await actions.closeInterface();
+    }
     // The raid before this one was begun before it went in there.
     const follows = whole === null || memory.leads || !party.mode || mayFollow(sdk, party, (state.wentIn ?? -Infinity) + 1);
     if (follows === false) {

@@ -286,6 +286,22 @@ test("another plan's bot and a guest too many get no place in the party, its own
   assert.deepEqual([mate, guest, extra, otherBot].map(({ player }) => party.has(player)), [true, true, false, false]);
 });
 
+test("somebody else's party that does not let it in is passed over: with a guest to come it makes its own", async (t) => {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const params = { ...fighter(1), guests: 1 };
+  const stranger = await scenario(t, { at: BOARD });
+  const theirs = Object.assign(Parties.create(stranger.player), { mode: "normal" });
+  const bot = await bossScenario(t, { at: BOARD, params });
+  t.after(() => { theirs.dispose(); Parties.partyOf(bot.player)?.dispose(); });
+  let applied = false;
+  await bot.runScript("boss_fighter", { ...params, briefing: { team: [], bots: [] } }, { maxTicks: 200, until: () => {
+    applied ||= !!Parties.applicationOf(bot.player);
+    return !!Parties.partyOf(bot.player);
+  } });
+  assert.ok(applied, "it could have been the guest's");
+  assert.ok(Parties.partyOf(bot.player) && Parties.partyOf(bot.player) !== theirs);
+});
+
 test("when a guest leaves on the way to the door it goes back to the board, and in once they have joined again", async (t) => {
   const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
   const params = { ...fighter(1), guests: 1 };

@@ -200,6 +200,31 @@ test("whoever leads waits outside while a guest who is in its party is still awa
   assert.ok(ticks > 80 && inside(), "and in once they are there");
 });
 
+test("a guest who leaves while the warning at the way in is open is waited for all the same", async (t) => {
+  const [Parties, Shared] = content("Parties", "Shared");
+  const params = { ...fighter(1), guests: 1 };
+  const guest = await scenario(t, { at: BOARD });
+  const bot = await bossScenario(t, { at: BOARD, params });
+  bot.player.setAttribute("toa:entry-warned", 0);
+  const { minX, maxX, minY, maxY } = Shared.TOMBS_REGION;
+  const inside = () => { const at = bot.player.getLocation(); return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY; };
+  let party;
+  let left = 0;
+  await bot.runScript("boss_fighter", { ...params, briefing: { team: [], bots: [] } }, { maxTicks: 500, until: () => {
+    party ??= Parties.stateOf(bot.player).current;
+    if (party && !left && !party.players.includes(guest.player)) party.addPlayer(guest.player);
+    if (!left && bot.sdk.client.read.getDialog()?.text?.includes("not a safe area")) {
+      party.leave(guest.player, true);
+      left = 1;
+    } else if (left && ++left === 60) {
+      assert.equal(inside(), false, "not without the guest");
+      party.addPlayer(guest.player);
+    }
+    return inside();
+  } });
+  assert.ok(left > 60 && inside(), `left ${left}`);
+});
+
 test("a member goes in after its leader only when the raid is still without invocations", async (t) => {
   const [Parties, Raid, Lobby, Shared] = content("Parties", "RaidState", "Lobby", "Shared");
   const inside = ({ player }) => { const at = player.getLocation(), { minX, maxX, minY, maxY } = Shared.TOMBS_REGION; return at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY; };

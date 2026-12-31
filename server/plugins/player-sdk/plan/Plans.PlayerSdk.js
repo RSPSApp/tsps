@@ -1085,12 +1085,23 @@ function unplayIfMine(record, username, unplay) {
   return true;
 }
 
-/** A bot logged out some other way: it is no longer part of its plan. */
-function forget(name) {
+/** A bot logged out some other way: it is no longer part of its plan. `byHand`: somebody took it out, so its row's place stays empty. */
+function forget(name, { byHand = false } = {}) {
   const lower = String(name).toLowerCase();
   Llm.revoke(name);
-  for (const record of state.deployed.values()) record.bots = record.bots.filter((bot) => bot.toLowerCase() !== lower);
+  for (const record of state.deployed.values()) {
+    const bot = record.bots.find((entry) => entry.toLowerCase() === lower);
+    if (!bot) continue;
+    record.bots = record.bots.filter((entry) => entry !== bot);
+    const index = record.rowOf.get(bot);
+    if (!byHand || index === undefined) continue;
+    record.emptied ??= new Map();
+    record.emptied.set(index, emptiedOf(record, index) + 1);
+  }
 }
+
+/** How many of a row's places stay empty: the bots somebody took out by hand. */
+const emptiedOf = (record, index) => record.emptied?.get(index) ?? 0;
 
 /** Logs `count` bots in on row `index` of a deployed plan at `at`, remembering their row. */
 function spawnRow(record, index, at, count, deployBots) {
@@ -1186,6 +1197,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
     if (before?.density !== row?.density) record.targets?.delete(index);
     try {
       if (!row) {
+        record.emptied?.delete(index);
         if (!waiting) for (const bot of botsOf(index)) dropBot(bot);
         for (const player of before?.players ?? []) { try { unplayIfMine(record, player, deps.unplay); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
         continue;
@@ -1207,6 +1219,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
       const mine = botsOf(index);
       if (!sameJson(identityOf(before), identityOf(row))) {
         for (const bot of mine) dropBot(bot);
+        record.emptied?.delete(index);
         grow(index, row, row.near ? 0 : row.count);
         done.restarted.push(...mine);
         continue;
@@ -1214,7 +1227,9 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
       let kept = mine;
       if (!row.near) {
         if (mine.length > row.count) { for (const bot of mine.slice(row.count)) dropBot(bot); kept = mine.slice(0, row.count); }
-        else grow(index, row, row.count - mine.length);
+        else grow(index, row, row.count - mine.length - emptiedOf(record, index));
+        // Fewer bots than before: the empty places go first.
+        if (row.count - mine.length < emptiedOf(record, index)) record.emptied.set(index, Math.max(0, row.count - mine.length));
       }
       if (!sameJson(before.params, row.params)) {
         for (const bot of kept) { deps.setParams(bot, row.params ?? {}, true); done.params.push(bot); }
@@ -1272,7 +1287,7 @@ function keepRow(S, deps, record, index, regions, nowMs) {
     else mine.push(name);
   }
   if (!row.near) {
-    const short = row.count - mine.length;
+    const short = row.count - mine.length - emptiedOf(record, index);
     const at = row.location ?? record.at;
     if (short > 0 && at) spawnRow(record, index, at, short, deps.deployBots);
     return;

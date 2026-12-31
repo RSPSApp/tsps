@@ -103,11 +103,17 @@ function known() {
   return { scripts: new Set(need().scripts().keys()), triggers: new Set(Triggers.list().map((trigger) => trigger.id)), checkArgs: (id, args) => Triggers.triggerById(id)?.check?.(args) };
 }
 
-/** Why a row's script cannot play with its parameters (the script's own `fits`), or null. */
+/** Why a row's script cannot play with its parameters (a wrong one, or the script's own `fits`), or null. */
 function misfit({ script: id, params }) {
   const script = getScript(id); // the host's list only describes them
   if (!script?.fits) return null;
-  return script.fits(resolveParams(script, params ?? {}), require("../data/DataBuckets.PlayerSdk").dataOf()) ?? null;
+  let resolved;
+  try {
+    resolved = resolveParams(script, params ?? {});
+  } catch (error) {
+    return error.message;
+  }
+  return script.fits(resolved, require("../data/DataBuckets.PlayerSdk").dataOf()) ?? null;
 }
 
 const coerce = (id, variables) => Plans.coerceVariables(Plans.get(id), variables ?? {});
@@ -625,7 +631,7 @@ function start(S) {
 }
 
 /** A bot logged out some other way: it is no longer part of its plan. */
-const forgetBot = (name) => Plans.forget(name);
+const forgetBot = (name, options) => Plans.forget(name, options);
 
 /** What the supervisor does when this bot's script fails: `{ max, backoffSeconds }` from its row, its plan or the script's default plan (a plan's `retry`). */
 const retryOf = (username) => Plans.retryOf(username);

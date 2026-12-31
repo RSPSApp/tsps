@@ -187,11 +187,11 @@ function run({ username, code, script, params = {}, sandbox = true, sandboxBlock
   return event.execution;
 }
 
-/** Logs a bot out, also out of its run: a later bot of the same name is of its own run's team. */
+/** Logs a bot out for good, also out of its run: a later bot of the same name is of its own run's team, and a kept row does not replace it. */
 function remove({ username }) {
   const { username: name } = Host.entryOf(username);
   Host.remove(name);
-  Plan.forgetBot(name);
+  Plan.forgetBot(name, { byHand: true });
   return { removed: username };
 }
 

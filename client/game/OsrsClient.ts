@@ -1,5 +1,5 @@
 import { clientNow } from "../common/utils/ClientClock";
-import { replayRequested } from "../custom/replay/ReplayUrl";
+import { replayRequested } from "../replay/ReplayUrl";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
@@ -7390,7 +7390,7 @@ export class OsrsClient {
         return cycle + pendingMs / OsrsClient.CLIENT_TICK_MS;
     }
 
-    /** After every client cycle; set by a replay (custom/replay), which plays its ticks by it. */
+    /** After every client cycle; set by a replay (replay), which plays its ticks by it. */
     onClientCycle?: () => void;
 
     runClientTicks(ticks: number): void {

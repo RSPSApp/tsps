@@ -243,6 +243,43 @@ test("a saved replay is renamed, also in its file, and deleted; nothing else is 
   assert.equal(read("stopped").header.ticks, 1);
 });
 
+test("events of the agent and the person are on one timeline, live and in the file, and keep their numbers", async () => {
+  const { z } = require("zod");
+  const tools = {};
+  Replays({ core, z, tool: (name, _description, schema, run) => { tools[name] = (args) => run(z.object(schema).parse(args)); } });
+  const post = (action, query) => Replays.change(new URLSearchParams(query), ["events", action]);
+  const recording = Replays.start(core, { players: [made[0]], range: 40, name: "events", maxMinutes: 5 });
+  await assert.rejects(tools.replay_event({ text: "early" }), /Nothing is recorded yet/);
+  tick(6);
+  const now = await tools.replay_event({ text: "  Fight\n starts ", player: made[0].getUsername().toUpperCase() });
+  const tile = made[0].getLocation();
+  assert.deepEqual([now.event, now.text, now.by, now.worldTick, now.player, now.x, now.y], [1, "Fight starts", "agent", recording.firstTick + 5, made[0].getUsername(), tile.getX(), tile.getY()]);
+  assert.match(now.link, /\?replay=events&event=1$/);
+  const { events } = post("event", { at: 2, text: "Stops eating?", player: "Someone", x: 5, y: 6, level: 0 });
+  assert.deepEqual(events.map(({ id, at, by }) => [id, at, by]), [[2, 2, "person"], [1, 5, "agent"]], "by time");
+  assert.deepEqual(Replays.endpoint(new URLSearchParams({ from: 0 }), ["events", "live"], true).info.events.length, 2);
+  Replays.stop("events");
+
+  const body = read("events");
+  await assert.rejects(tools.replay_event({ name: "events", text: "x" }), /Give the worldTick/);
+  await assert.rejects(tools.replay_event({ name: "events", text: "x", worldTick: 1e6 }), /has world ticks/);
+  await assert.rejects(tools.replay_event({ name: "events", text: "x", worldTick: recording.firstTick, player: "Nobody" }), /not recorded/);
+  assert.equal((await tools.replay_event({ name: "events", text: "Later", worldTick: recording.firstTick + 3 })).event, 3);
+  assert.deepEqual(await tools.replay_event({ name: "events", event: 3, remove: true }), { removed: 3 });
+  assert.equal((await tools.replay_event({ name: "events", text: "Again", worldTick: recording.firstTick })).event, 4, "a number is not used twice");
+  assert.match(post("event", { at: 1, text: " " }).error, /needs a text/);
+  assert.match(post("event-delete", { id: 9 }).error, /no event 9/);
+  post("event-text", { id: 2, text: "Stops eating at 40 hp" });
+  post("event-delete", { id: 4 });
+  const mine = await tools.replay_events({ name: "events", by: "person" });
+  assert.deepEqual(mine.events.map(({ event, text, player, x, y }) => [event, text, player, x, y]), [[2, "Stops eating at 40 hp", "Someone", 5, 6]]);
+  assert.deepEqual(Replays.endpoint(null, ["events", "events"], true).events.map(({ id }) => id), [2, 1]);
+  const after = read("events");
+  assert.deepEqual([after.streams, after.content], [body.streams, body.content], "the recording itself is untouched");
+  assert.equal(Replays.endpoint(null, ["events", "events"], false), undefined);
+  assert.equal(Replays.list().find(({ name }) => name === "events").events, undefined);
+});
+
 test("a place with nobody near is awake while it is recorded, its effects reach the recording and nobody is in it", () => {
   const at = { x: 2965, y: 3380 }; // Falador
   const { World, Location } = core;

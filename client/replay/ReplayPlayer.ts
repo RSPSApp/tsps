@@ -1,15 +1,15 @@
-import { setClientClockSpeed } from "../../common/utils/ClientClock";
-import type { OsrsClient } from "../../game/OsrsClient";
-import { GameState } from "../../game/login/GameState";
-import { initServerConnection } from "../../network/serverConnection/connection/init";
-import { state } from "../../network/serverConnection/state";
-import type { GfxManager } from "../../render/gfx/GfxManager";
+import { setClientClockSpeed } from "../common/utils/ClientClock";
+import type { OsrsClient } from "../game/OsrsClient";
+import { GameState } from "../game/login/GameState";
+import { initServerConnection } from "../network/serverConnection/connection/init";
+import { state } from "../network/serverConnection/state";
+import type { GfxManager } from "../render/gfx/GfxManager";
 import { keepLive } from "./ReplayApi";
-import type { Replay, ReplayTick } from "./ReplayFile";
+import type { Replay, ReplayEvent, ReplayTick } from "./ReplayFile";
 import { ReplaySocket } from "./ReplaySocket";
-import { MenuTargetType } from "../../rs/MenuEntry";
-import type { ClientPlugin } from "../../game/plugins/ClientPluginManager";
-import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
+import { MenuTargetType } from "../rs/MenuEntry";
+import type { ClientPlugin } from "../game/plugins/ClientPluginManager";
+import type { SimpleMenuEntry } from "../ui/menu/MenuEngine";
 
 /** WebGL keeps its graphics on the renderer, WebGPU with its actors. */
 type RendererGraphics = OsrsClient["renderer"] & { gfxManager?: GfxManager; getActorGfxManager?(): GfxManager | undefined };
@@ -41,6 +41,8 @@ const CATCH_UP = 0.8;
 const LIVE_LAG = 6;
 /** Asked for this close to the end of a recording under way, a moment is "now". */
 const LIVE_NEAR = 3;
+/** Ticks: while it plays, "previous event" passes over the one just jumped to. */
+const JUST_SEEN = 4;
 
 /**
  * Who is followed. A recorded player (the place in `replay.info.players`) is seen in their own stream: their interface, and the
@@ -253,6 +255,48 @@ export class ReplayPlayer {
         await this.moveTo(tick);
     }
 
+    /** This moment, for a new event: with who is followed and where they are. */
+    moment(): Omit<ReplayEvent, "id" | "text" | "by"> {
+        const { following } = this;
+        const at = Math.max(0, this.position - 1);
+        const player = !following || "npcServerId" in following ? undefined : "place" in following ? this.replay?.info.players[following.place] : following.name;
+        const tile = player === undefined ? undefined : this.positionOf(following!);
+        return tile ? { at, player, x: Math.floor(tile.x), y: Math.floor(tile.z), level: this.levelOf(following!) } : { at, player };
+    }
+
+    setEvents(events: ReplayEvent[]): void {
+        if (!this.replay) return;
+        this.replay.info.events = events;
+        this.onChange();
+    }
+
+    /** Jumps to an event; `opened`, or when someone is followed, with the camera on the player it is about. */
+    async showEvent(event: ReplayEvent, opened = false): Promise<void> {
+        const { replay } = this;
+        if (!replay) return;
+        const name = event.player?.toLowerCase();
+        const place = replay.info.players.findIndex((player) => player.toLowerCase() === name);
+        this.atLive = false;
+        if (place >= 0 && place !== this.watched && (opened || this.following) && await replay.present(place, event.at)) {
+            const run = this.viewRun;
+            await replay.stream(place);
+            if (run !== this.viewRun || this.replay !== replay) return;
+            // Their stream plays up to the event at once, instead of this one first.
+            this.position = event.at + 1;
+            return this.follow({ place });
+        }
+        await this.moveTo(event.at);
+    }
+
+    /** The event before or after this moment. */
+    async stepEvent(by: 1 | -1): Promise<void> {
+        const events = this.replay?.info.events ?? [];
+        const now = this.position - 1;
+        const event = by > 0 ? events.find(({ at }) => at > now)
+            : events.filter(({ at }) => at < now - (this.playing ? JUST_SEEN : 0)).pop();
+        if (event) await this.showEvent(event);
+    }
+
     async goLive(): Promise<void> {
         const { replay } = this;
         if (!replay?.live) return;
@@ -372,10 +416,11 @@ export class ReplayPlayer {
         check();
     }
 
-    private setNotice(notice: string | undefined): void {
+    setNotice(notice: string | undefined): void {
         clearTimeout(this.noticeTimer);
         this.notice = notice;
         if (notice) this.noticeTimer = setTimeout(() => { this.notice = undefined; this.onChange(); }, NOTICE_MS);
+        this.onChange();
     }
 
     /** Plays another stream, at the same moment; false when something else was asked for meanwhile. */
@@ -419,8 +464,19 @@ export class ReplayPlayer {
             const map = npcEcs.getMapId(id);
             return { x: (map >> 8) * 64 + npcEcs.getX(id) / 128, z: (map & 0xff) * 64 + npcEcs.getY(id) / 128 };
         }
-        const index = "playerServerId" in target ? playerEcs.getIndexForServerId(target.playerServerId) : undefined;
+        const index = this.playerIndex(target);
         return index === undefined ? undefined : { x: playerEcs.getX(index) / 128, z: playerEcs.getY(index) / 128 };
+    }
+
+    /** A recorded player is the client's own one, in their own stream. */
+    private playerIndex(target: ReplayTarget): number | undefined {
+        const id = "playerServerId" in target ? target.playerServerId : "place" in target ? this.client.controlledPlayerServerId : undefined;
+        return id === undefined ? undefined : this.client.playerEcs.getIndexForServerId(id);
+    }
+
+    private levelOf(target: ReplayTarget): number | undefined {
+        const index = this.playerIndex(target);
+        return index === undefined ? undefined : this.client.playerEcs.getLevel(index);
     }
 
     private inArea(at: { x: number; z: number } | undefined, margin = 0): boolean {

@@ -35,6 +35,7 @@ const LIVE_BYTES = 8 * 1024 * 1024;
 // A recording lives in memory until it stops: both limits end it by themselves.
 const MAX_BYTES = 200 * 1024 * 1024;
 const LIMIT_CHECK_MS = 5000;
+const MAX_EVENT_TEXT = 200;
 /** The client draws no more at once: core's recordArea refuses a place that reaches further from its middle than half of this. */
 const MAX_AREA_TILES = 97;
 
@@ -96,8 +97,10 @@ function write(header, body) {
   length.writeUInt32BE(json.length);
   const file = Buffer.concat([length, json, ...body]);
   fs.mkdirSync(folder(), { recursive: true });
-  fs.writeFileSync(fileOf(header.name), file);
-  const { content, blocks, streams, present, ...listed } = header;
+  // Whole or not at all: this also replaces a recording by itself with another event.
+  fs.writeFileSync(`${fileOf(header.name)}.tmp`, file);
+  fs.renameSync(`${fileOf(header.name)}.tmp`, fileOf(header.name));
+  const { content, blocks, streams, present, events, nextEvent, ...listed } = header;
   const saved = { ...listed, bytes: file.length };
   fs.writeFileSync(headerOf(header.name), JSON.stringify(saved));
   return saved;
@@ -130,6 +133,9 @@ class Recording {
     /** The entries of the block under way: { at, parts }. */
     this.open = [];
     this.openBytes = 0;
+    /** Moments the agent or the person marked: { id, at (tick since the recording began), text, by, player, x, y, level }. */
+    this.events = [];
+    this.nextEvent = 1;
     /** The place itself, with `area`. */
     this.overview = area ? this.recordPlace(area) : null;
     for (const player of players) this.join(player);
@@ -196,9 +202,9 @@ class Recording {
     };
   }
 
-  /** For who plays it, too: when each player was there. */
+  /** For who plays it, too: when each player was there, and the events. */
   header() {
-    return { ...this.info(), present: this.players.map((stream) => stream.present) };
+    return { ...this.info(), present: this.players.map((stream) => stream.present), events: this.events, nextEvent: this.nextEvent };
   }
 
   /** What was recorded from this tick on, to watch before it is saved. `ticks` is how far it goes; a block can begin earlier. */
@@ -300,31 +306,119 @@ function rename(name, wanted) {
   if (!to) throw new Error("A name needs a letter or a number");
   if (to === name) return to;
   if (fs.existsSync(fileOf(to)) || running.has(to)) throw new Error(`There is already a replay named ${to}`);
-  const file = fs.readFileSync(fileOf(name));
-  const bodyAt = 4 + file.readUInt32BE(0);
-  write({ ...JSON.parse(file.toString("utf8", 4, bodyAt)), name: to }, [file.subarray(bodyAt)]);
+  const { header, body } = readSaved(name);
+  write({ ...header, name: to }, [body]);
   remove(name);
   return to;
 }
 
 const saved = (name) => name !== undefined && NAME.test(name) && fs.existsSync(fileOf(name));
 
+function readSaved(name) {
+  const file = fs.readFileSync(fileOf(name));
+  const bodyAt = 4 + file.readUInt32BE(0);
+  return { header: JSON.parse(file.toString("utf8", 4, bodyAt)), body: file.subarray(bodyAt) };
+}
+
+/** Without the recording behind it, which can be large. */
+function savedHeader(name) {
+  const file = fs.openSync(fileOf(name), "r");
+  try {
+    const length = Buffer.alloc(4);
+    fs.readSync(file, length, 0, 4, 0);
+    const json = Buffer.alloc(length.readUInt32BE(0));
+    fs.readSync(file, json, 0, json.length, 4);
+    return JSON.parse(json.toString("utf8"));
+  } finally {
+    fs.closeSync(file);
+  }
+}
+
+const byTime = (a, b) => a.at - b.at || a.id - b.id;
+
+function eventsOf(name) {
+  return [...(running.get(name) ?? savedHeader(name)).events ?? []].sort(byTime);
+}
+
+/** Changes the events of a recording under way, or of a saved replay in its file. */
+function changeEvents(name, work) {
+  const recording = running.get(name);
+  if (recording) return work(recording);
+  const { header, body } = readSaved(name);
+  header.events ??= [];
+  header.nextEvent ??= 1;
+  const result = work(header);
+  write(header, [body]);
+  return result;
+}
+
+function eventText(text) {
+  const trimmed = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!trimmed) throw new Error("An event needs a text");
+  return trimmed.slice(0, MAX_EVENT_TEXT);
+}
+
+/** Its number is its own for good: "look at event 3" stays true when others come or go. */
+function addEvent(name, { at, text, ...details }) {
+  const event = { text: eventText(text), ...details };
+  return changeEvents(name, (replay) => {
+    const added = { id: replay.nextEvent++, at: Math.max(0, Math.min(replay.ticks - 1, at)), ...event };
+    replay.events.push(added);
+    return added;
+  });
+}
+
+/** Another text, or without one: gone. */
+function changeEvent(name, id, text) {
+  const wanted = text === undefined ? undefined : eventText(text);
+  return changeEvents(name, (replay) => {
+    const event = replay.events.find((other) => other.id === id);
+    if (!event) throw new Error(`There is no event ${id} in ${name}`);
+    if (wanted === undefined) replay.events.splice(replay.events.indexOf(event), 1);
+    else event.text = wanted;
+    return event;
+  });
+}
+
 /**
  * GET /api/replays: { replays, recording }, the list and what is being recorded now. GET /api/replays/<name>: { data }, the file in
- * base64. GET /api/replays/<name>/live?from=<tick>: a recording under way, from that tick on. Only for this computer: a recording
- * holds what its player saw, private messages included.
+ * base64. GET /api/replays/<name>/live?from=<tick>: a recording under way, from that tick on. GET /api/replays/<name>/events:
+ * { events }, as the agent can add some while the replay is watched. Only for this computer: a recording holds what its player saw, private messages included.
  */
 function endpoint(query, segments, local) {
   if (!local) return undefined;
   if (segments.length === 0) return { replays: list(), recording: [...running.values()].map((recording) => recording.info()) };
-  const [name, live] = segments;
-  if (live === "live") return running.get(name)?.live(Math.max(0, Math.trunc(Number(query?.get("from"))) || 0));
+  const [name, part] = segments;
+  if (part === "live") return running.get(name)?.live(Math.max(0, Math.trunc(Number(query?.get("from"))) || 0));
+  if (part === "events") return running.has(name) || saved(name) ? { events: eventsOf(name) } : undefined;
   return saved(name) ? { data: fs.readFileSync(fileOf(name)).toString("base64") } : undefined;
 }
 
-/** POST /api/replays/<name>/delete, /rename?to=<name> or /stop, from the page with the list: the replay's name now, or what was wrong. */
+/** The person's own events, from the page: the events there are now. */
+const EVENT_CHANGES = {
+  event: (name, query) => addEvent(name, {
+    at: whole(query, "at") ?? 0, text: query.get("text"), by: "person",
+    player: query.get("player")?.slice(0, 40) || undefined, x: whole(query, "x"), y: whole(query, "y"), level: whole(query, "level"),
+  }),
+  "event-text": (name, query) => changeEvent(name, whole(query, "id"), query.get("text") ?? ""),
+  "event-delete": (name, query) => changeEvent(name, whole(query, "id")),
+};
+
+function whole(query, key) {
+  const number = Number(query.get(key) ?? NaN);
+  return Number.isFinite(number) ? Math.trunc(number) : undefined;
+}
+
+/**
+ * POST /api/replays/<name>/delete, /rename?to=<name> or /stop, from the page with the list: the replay's name now, or what was wrong.
+ * /event, /event-text and /event-delete: see EVENT_CHANGES.
+ */
 function change(query, [name, action]) {
   try {
+    if (Object.hasOwn(EVENT_CHANGES, action ?? "") && (running.has(name) || saved(name))) {
+      EVENT_CHANGES[action](name, query);
+      return { events: eventsOf(name) };
+    }
     if (action === "stop" && running.has(name)) return { name: stop(name)?.name ?? null };
     if (!saved(name)) return undefined;
     if (action === "rename") return { name: rename(name, query.get("to")) };
@@ -412,6 +506,66 @@ function registerReplayTools(ctx) {
       if (!saved) throw new Error("Nothing was recorded: stopped before the next tick");
       return { ...saved, seconds: Math.round((saved.ticks * saved.tickMs) / 1000), file: fileOf(saved.name), link: linkOf(saved.name),
         allReplays: `${clientUrl()}/?replay` };
+    }
+  );
+
+  /** The replay a tool means: without a name the one that is being recorded. */
+  const replayNamed = (name) => {
+    const found = name === undefined && running.size === 1 ? [...running.keys()][0] : slug(name ?? "");
+    if (running.has(found) || saved(found)) return found;
+    throw new Error(name === undefined ? "Say which replay: replay_list has their names" : `There is no replay named ${name}`);
+  };
+  const described = (name, { worldTick, tickMs }, { id, at, by, ...event }) => ({
+    event: id, by, worldTick: worldTick + at, seconds: Math.round((at * tickMs) / 1000), ...event, link: `${linkOf(name)}&event=${id}`,
+  });
+  const infoOf = (name) => running.get(name)?.info() ?? savedHeader(name);
+  const replayName = z.string().optional().describe("The replay's name; not needed when only one is being recorded.");
+
+  tool(
+    "replay_event",
+    "Mark a moment of a replay as an event on its timeline, during the recording or later, so the person can jump to it and you can both refer to it by its number. "
+      + "Mark what matters (a phase, a death, something that looks wrong), not everything: a full timeline helps nobody. "
+      + "With event: change the text of that one, or remove it. Give the person the returned link: it opens the replay at the event.",
+    {
+      name: replayName,
+      text: z.string().min(1).max(MAX_EVENT_TEXT).optional().describe("What happens, short: \"Healer stops eating\"."),
+      worldTick: z.number().int().optional().describe("The world tick it happened on (default, while recording: now)."),
+      player: z.string().optional().describe("The recorded player it is about: the link opens on them."),
+      event: z.number().int().optional().describe("The number of an existing event to change."),
+      remove: z.boolean().default(false).describe("With event: remove it."),
+    },
+    async ({ name, text, worldTick, player, event, remove: gone }) => {
+      const replay = replayNamed(name);
+      const recording = running.get(replay);
+      const info = infoOf(replay);
+      if (event !== undefined) {
+        if (!gone && text === undefined) throw new Error("Give the new text, or remove: true");
+        const changed = changeEvent(replay, event, gone ? undefined : text);
+        return gone ? { removed: event } : described(replay, info, changed);
+      }
+      if (info.ticks === 0) throw new Error("Nothing is recorded yet: try again after the next tick");
+      if (worldTick === undefined && !recording) throw new Error("Give the worldTick: this replay is not being recorded any more");
+      // The tick that runs now is recorded at its end.
+      const at = worldTick === undefined ? info.ticks - 1 : worldTick - info.worldTick;
+      if (at < 0 || at > info.ticks) throw new Error(`${replay} has world ticks ${info.worldTick} to ${info.worldTick + info.ticks - 1}`);
+      const who = player === undefined ? undefined : info.players.find((other) => other.toLowerCase() === player.toLowerCase());
+      if (player !== undefined && !who) throw new Error(`${player} is not recorded in ${replay}`);
+      const tile = who && worldTick === undefined ? core.World.getPlayerByName(who)?.getLocation() : undefined;
+      return described(replay, info, addEvent(replay, {
+        at, text, by: "agent", player: who, x: tile?.getX(), y: tile?.getY(), level: tile?.getZ(),
+      }));
+    }
+  );
+
+  tool(
+    "replay_events",
+    "The events on a replay's timeline, yours (by \"agent\") and the person's (by \"person\"), by time. Read it when the person points to an event (\"look at event 3\") or says "
+      + "they placed some: the text is their note, player and x, y, level are who they followed and where that player stood. The world tick is the one other tools and logs report.",
+    { name: replayName, by: z.enum(["agent", "person"]).optional().describe("Only these.") },
+    async ({ name, by }) => {
+      const replay = replayNamed(name);
+      const info = infoOf(replay);
+      return { replay, events: eventsOf(replay).filter((event) => !by || event.by === by).map((event) => described(replay, info, event)) };
     }
   );
 

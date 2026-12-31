@@ -1,5 +1,5 @@
-import { fetchContent, getContentApiBase } from "../../network/serverConnection/contentApi";
-import { fromBase64, Replay, type LiveReplay, type ReplayInfo } from "./ReplayFile";
+import { fetchContent, getContentApiBase } from "../network/serverConnection/contentApi";
+import { fromBase64, Replay, type LiveReplay, type ReplayEvent, type ReplayInfo } from "./ReplayFile";
 
 /** The replays on the game server, for a page on its own computer (server/plugins/agent/mcp/Replays.AgentMcp.js). */
 const address = (name: string) => `/api/replays/${encodeURIComponent(name)}`;
@@ -19,6 +19,12 @@ const fetchLive = (name: string, from: number): Promise<LiveReplay> => fetchCont
 
 /** A saved replay, or one that is being recorded, up to now. */
 export async function openReplay(name: string): Promise<Replay> {
+    const replay = await readReplay(name);
+    replay.onServer = true;
+    return replay;
+}
+
+async function readReplay(name: string): Promise<Replay> {
     const file = await fetchReplay(name).catch(() => undefined);
     if (file) return Replay.read(file);
     const live = await fetchLive(name, 0).catch(() => { throw new Error(`There is no replay "${name}" on this server.`); });
@@ -52,12 +58,27 @@ export async function keepLive(replay: Replay, active: () => boolean, onChange: 
 }
 
 /** Without a body, so that the browser needs no permission of the server first. */
-async function change(path: string): Promise<void> {
+async function change<T>(path: string): Promise<T> {
     const response = await fetch(`${getContentApiBase()}${path}`, { method: "POST" });
-    const { error } = await response.json();
+    const { error, ...result } = await response.json();
     if (error) throw new Error(error);
+    return result;
 }
 
 export const deleteReplay = (name: string) => change(`${address(name)}/delete`);
 export const renameReplay = (name: string, to: string) => change(`${address(name)}/rename?to=${encodeURIComponent(to)}`);
 export const stopRecording = (name: string) => change(`${address(name)}/stop`);
+
+export async function fetchEvents(name: string): Promise<ReplayEvent[]> {
+    return (await fetchContent(`${address(name)}/events`)).events;
+}
+
+/** Each answers with the events there are then. */
+async function changeEvents(name: string, action: string, details: object): Promise<ReplayEvent[]> {
+    const query = new URLSearchParams(Object.entries(details).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+    return (await change<{ events: ReplayEvent[] }>(`${address(name)}/${action}?${query}`)).events;
+}
+
+export const addEvent = (name: string, text: string, moment: Omit<ReplayEvent, "id" | "text" | "by">) => changeEvents(name, "event", { ...moment, text });
+export const changeEventText = (name: string, id: number, text: string) => changeEvents(name, "event-text", { id, text });
+export const deleteEvent = (name: string, id: number) => changeEvents(name, "event-delete", { id });

@@ -12,6 +12,8 @@ With `AGENT_MCP=1`:
 | --- | --- |
 | `replay_start` | Returns the link right away, to watch live. Follows `players` (names, or `"all"` for the whole world), or records a place: `area` (`fromX`, `fromY`, `toX`, `toY`, `level`) |
 | `replay_stop` | Saves it and returns the link |
+| `replay_event` | Marks a moment as an event on the timeline, while recording or later (`worldTick`), and returns a link that opens there; also changes or removes one |
+| `replay_events` | The events of a replay, the agent's and the person's, with world tick, text, player and tile |
 | `replay_list` | Saved replays and the recordings that run now, with their links |
 
 - One recording is one file, with a stream for each player. For a file per player, start a recording for each.
@@ -39,9 +41,12 @@ players is about 1.5 MB. Replays from before that (format 1) still open.
 | --- | --- |
 | `?replay` | The recordings that run now, to watch live or to stop and save, and all saved replays, to open, rename, download or delete. A `.tsreplay` file can be opened or dropped here too |
 | `?replay=<name>` | Opens one directly, also one that is still being recorded. After a rename the old link no longer works |
+| `?replay=<name>&event=<number>` | Opens it at an event, on the player it is about |
 | Space, K | Play or pause |
 | J and L (or `,` and `.`) | 10 seconds back or on |
 | `<` and `>` | Slower or faster |
+| M | Mark this moment as an event |
+| B and N | Previous and next event |
 | F | Full screen; the bar hides while the mouse is still |
 | `[` and `]` | Follow the previous or next recorded player, at the same moment |
 | Arrow keys | Turn the camera, also while paused |
@@ -64,6 +69,11 @@ The bar switches between two views:
 With Free, click a recorded player to follow them. Follow goes back to who was followed last. When a player's recording ends (they logged
 out, or left an area with `followOutside: false`), the bar says so and the view goes to Free, or without an area to another player who is still there.
 
+**Events** are moments marked on the timeline: yellow dots by the agent, blue ones by the person watching. Click one to jump there, or pick it
+from the Events list, which also copies, renames and deletes them. Each has a number that stays its own, so both sides can name it: "look at
+event 3 in general-graardor". The agent reads the text, the world tick, who was followed and where they stood, not the picture; it is not told of
+a new event, it looks when asked. Events are kept in the replay file, so they come along with a shared one; there they can be read, not changed.
+
 **World tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
 can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. Over
 the timeline the label also has the tick counted from the start of the replay.
@@ -81,10 +91,10 @@ Known limits:
   packets whatever the player's client already knew. It starts with what a login sends (`clientSnapshot`). A plugin that sends custom
   content at login also answers the `client:content` event. `plugins/agent/mcp/Replays.AgentMcp.js` turns the ticks into the file; its
   top comment describes the format. Who watches live asks it twice a second for what is new (`/api/replays/<name>/live?from=<tick>`).
-  The page changes recordings with a POST, which `registerContentEndpoint` answers only for this computer.
+  Events are in the file's header, so changing them leaves the recording as it is. The page changes recordings with a POST, which `registerContentEndpoint` answers only for this computer.
 - **Area:** `recordArea` puts an observer in the world (`World.addObserver`): a viewer without a character, outside the player list, that
   is sent what a player there would be. Its stream has no interface.
-- **Client:** `custom/replay/ReplayPlayer.ts` hands a tick's packets to the normal connection code through a socket of its own
+- **Client:** `replay/ReplayPlayer.ts` hands a tick's packets to the normal connection code through a socket of its own
   (`ReplaySocket.ts`). Everything on screen runs on `clientNow()` (`common/utils/ClientClock.ts`), which a replay slows, speeds up or
   stops: time new world animations by it, not by `performance.now()`. A jump back, or to another player, plays that stream again from
   its start, unseen.

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
-import { GameState } from "../../game/login/GameState";
-import type { OsrsClient } from "../../game/OsrsClient";
+import { GameState } from "../game/login/GameState";
+import type { OsrsClient } from "../game/OsrsClient";
 import { openReplay } from "./ReplayApi";
 import { ReplayBar } from "./ReplayBar";
 import { Replay } from "./ReplayFile";
 import { ReplayList } from "./ReplayList";
 import { ReplayPlayer } from "./ReplayPlayer";
-import { replayUrl, requestedReplay } from "./ReplayUrl";
+import { replayUrl, requestedEvent, requestedReplay } from "./ReplayUrl";
 import "./ReplayPage.css";
 
 /** The client looks what is under the mouse once a frame. */
@@ -46,24 +46,27 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
         return () => { created.unload(); client.onClientCycle = undefined; };
     }, [client, ready]);
 
-    const open = useCallback(async (read: () => Promise<Replay>, name?: string) => {
+    const open = useCallback(async (read: () => Promise<Replay>, name?: string, eventId?: number) => {
         if (!player) return;
         setBusy(true);
         setError(undefined);
         try {
             await player.load(await read());
             window.history.replaceState(null, "", replayUrl(name));
+            const event = player.replay?.info.events?.find(({ id }) => id === eventId);
+            if (event) void player.showEvent(event, true);
+            else if (eventId) player.setNotice(`Event ${eventId} is not in this replay any more`);
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : String(cause));
         }
         setBusy(false);
     }, [player]);
 
-    const openSaved = useCallback((name: string) => open(() => openReplay(name), name), [open]);
+    const openSaved = useCallback((name: string, event?: number) => open(() => openReplay(name), name, event), [open]);
 
     useEffect(() => {
         const name = requestedReplay();
-        if (player && name) void openSaved(name);
+        if (player && name) void openSaved(name, requestedEvent());
     }, [player, openSaved]);
 
     const replay = player?.replay;

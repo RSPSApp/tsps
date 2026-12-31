@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import type { OsrsClient } from "../../game/OsrsClient";
+import type { OsrsClient } from "../game/OsrsClient";
+import { fetchEvents } from "./ReplayApi";
+import { EventLabel, EventsMenu, NewEvent } from "./ReplayEvents";
+import type { ReplayEvent } from "./ReplayFile";
+import { clock } from "./ReplayParts";
 import type { ReplayPlayer, ReplayTarget } from "./ReplayPlayer";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
 const JUMP_SECONDS = 10;
 /** Full screen, the bar goes when the mouse has been still this long. */
 const IDLE_MS = 2500;
+/** The agent can add events to a saved replay that is being watched. */
+const EVENTS_MS = 2000;
+/** This close to an event, the timeline means the event. */
+const EVENT_PX = 7;
 /** Turn the camera, and fly it (GameRenderer.handleKeyInput): kept from the chat box, which would type them. */
 const TURN_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const FLY_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
@@ -19,6 +27,7 @@ const ICONS = {
     again: "M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z",
     person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z",
     center: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z",
+    flag: "M6 3v18h2v-7h11l-3-4.500 3-4.500H8V3z",
     open: "M7 10l5 5 5-5z",
     fullscreen: "M5 14H3v7h7v-2H5zM3 10h2V5h5V3H3zM19 19h-5v2h7v-7h-2zM14 3v2h5v5h2V3z",
     window: "M3 16h5v5h2v-7H3zM8 8H3v2h7V3H8zM14 21h2v-5h5v-2h-7zM16 8V3h-2v7h7V8z",
@@ -26,13 +35,6 @@ const ICONS = {
 
 function Icon({ name }: { name: keyof typeof ICONS }) {
     return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
-}
-
-export function clock(seconds: number): string {
-    const total = Math.max(0, Math.floor(seconds));
-    const hours = Math.floor(total / 3600);
-    const rest = `${String(Math.floor((total % 3600) / 60)).padStart(hours ? 2 : 1, "0")}:${String(total % 60).padStart(2, "0")}`;
-    return hours ? `${hours}:${rest}` : rest;
 }
 
 const keyOf = (target: ReplayTarget): string =>
@@ -56,7 +58,7 @@ function actorsOf(client: OsrsClient, recorded: string[]): { players: ReplayTarg
     return { players: players.sort(named), npcs: npcs.sort(named) };
 }
 
-type MenuName = "who" | "speed";
+type MenuName = "who" | "speed" | "events";
 type Choice = { key: string; label: string; chosen: boolean; choose: () => void };
 
 /** The bar under a replay, as a video player's. */
@@ -68,6 +70,8 @@ export function ReplayBar({ player, client, toList }: {
     const last = info.ticks;
     const ended = !player.playing && !replay.live && player.position >= last;
     const [menu, setMenu] = useState<MenuName>();
+    /** A new event is being placed at this moment. */
+    const [adding, setAdding] = useState(false);
     const [full, setFull] = useState(false);
     const [idle, setIdle] = useState(false);
     const bar = useRef<HTMLDivElement>(null);
@@ -82,6 +86,21 @@ export function ReplayBar({ player, client, toList }: {
         else setMenu("who");
     };
     const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+
+    const add = () => {
+        if (!replay.onServer || player.seeking) return;
+        setMenu(undefined);
+        setAdding(true);
+    };
+
+    // A recording under way brings its events along.
+    useEffect(() => {
+        if (!replay.onServer || replay.live) return;
+        const timer = setInterval(() => void fetchEvents(info.name).then((events) => {
+            if (player.replay === replay && JSON.stringify(events) !== JSON.stringify(replay.info.events ?? [])) player.setEvents(events);
+        }, () => {}), EVENTS_MS);
+        return () => clearInterval(timer);
+    }, [player, replay, replay.live, info.name]);
 
     useEffect(() => {
         const changed = () => setFull(document.fullscreenElement !== null);
@@ -141,7 +160,10 @@ export function ReplayBar({ player, client, toList }: {
             else if (code === "Period" || code === "KeyL") jump(JUMP_SECONDS);
             else if (code === "KeyF") {
                 if (!event.repeat) toggleFull();
-            } else if (code === "BracketLeft" || code === "BracketRight") {
+            } else if (code === "KeyM") {
+                if (!event.repeat) add();
+            } else if (code === "KeyB" || code === "KeyN") void player.stepEvent(code === "KeyN" ? 1 : -1);
+            else if (code === "BracketLeft" || code === "BracketRight") {
                 const count = info.players.length;
                 const from = placeOf(following ?? player.lastFollowed);
                 if (count) void player.follow({ place: code === "BracketRight" ? (from + 1) % count : (Math.max(from, 0) + count - 1) % count });
@@ -181,8 +203,10 @@ export function ReplayBar({ player, client, toList }: {
     );
 
     return (
-        <div ref={bar} className={`replay-bar${full && idle && player.playing && !menu ? " idle" : ""}`} role="toolbar" aria-label="Replay">
-            <Timeline key={info.recordedAt} position={player.atLive ? last : player.position} last={last} worldTick={info.worldTick} seconds={seconds} seek={(tick) => void player.seek(tick)} />
+        <div ref={bar} className={`replay-bar${full && idle && player.playing && !menu && !adding ? " idle" : ""}`} role="toolbar" aria-label="Replay">
+            <Timeline key={info.recordedAt} position={player.atLive ? last : player.position} last={last} worldTick={info.worldTick} seconds={seconds}
+                events={info.events ?? []} show={(event) => void player.showEvent(event)} seek={(tick) => void player.seek(tick)}
+                form={adding ? (left) => <NewEvent player={player} left={left} close={() => setAdding(false)} /> : undefined} />
             <div className="replay-controls">
                 <button type="button" title="All replays" aria-label="All replays" onClick={toList}><Icon name="back" /></button>
                 <button type="button" title={`${player.playing ? "Pause" : ended ? "Play again" : "Play"} (space)`}
@@ -206,6 +230,10 @@ export function ReplayBar({ player, client, toList }: {
                     <button type="button" className="replay-pill replay-center" title={`Back to ${followedName}`} onClick={() => player.center()}>
                         <Icon name="center" /><span>Center</span></button>
                 ) : null}
+                <div className="replay-anchor">
+                    {menuButton("events", "Events", "replay-pill replay-flag", <><Icon name="flag" /><span>Events</span>{info.events?.length || null}</>)}
+                    {menu === "events" ? <EventsMenu player={player} add={add} close={() => setMenu(undefined)} /> : null}
+                </div>
                 <div className="replay-anchor">
                     {following ? menuButton("who", "Who to follow ([ and ])", "replay-pill replay-who", <><Icon name="person" /><span>{followedName}</span><Icon name="open" /></>) : null}
                     <div className="replay-switch" role="group" aria-label="Camera">
@@ -275,34 +303,62 @@ function TickField({ label, title, value, first, last, jump }: {
 }
 
 /** Jumps when let go: every jump back plays the recording again from its start. */
-function Timeline({ position, last, worldTick, seconds, seek }: {
-    position: number; last: number; worldTick: number; seconds: (ticks: number) => number; seek: (tick: number) => void;
+function Timeline({ position, last, worldTick, seconds, events, show, seek, form }: {
+    position: number; last: number; worldTick: number; seconds: (ticks: number) => number; events: ReplayEvent[];
+    show: (event: ReplayEvent) => void; seek: (tick: number) => void; form?: (left: string) => ReactNode;
 }) {
     const [dragged, setDragged] = useState<number>();
     const [pointed, setPointed] = useState<number>();
-    const share = (tick: number) => last > 1 ? `${((Math.max(1, tick) - 1) / (last - 1)) * 100}%` : "100%";
+    const [over, setOver] = useState<number>();
+    /** As `dragged`, for the handlers: letting go also takes the focus away, which lets go too. */
+    const held = useRef<number | undefined>(undefined);
+    const fraction = (tick: number) => last > 1 ? (Math.min(last, Math.max(1, tick)) - 1) / (last - 1) : 1;
+    const share = (tick: number) => `${fraction(tick) * 100}%`;
+    const hold = (tick: number | undefined) => {
+        held.current = tick;
+        setDragged(tick);
+    };
     const release = () => {
-        if (dragged === undefined) return;
-        seek(dragged - 1);
-        setDragged(undefined);
+        const tick = held.current;
+        if (tick === undefined) return;
+        hold(undefined);
+        seek(tick - 1);
     };
     const point = (event: ReactPointerEvent) => {
         const { left, width } = event.currentTarget.getBoundingClientRect();
-        setPointed(Math.max(1, Math.min(last, Math.round(1 + ((event.clientX - left) / width) * (last - 1)))));
+        const x = event.clientX - left;
+        setPointed(Math.max(1, Math.min(last, Math.round(1 + (x / width) * (last - 1)))));
+        const away = (other: ReplayEvent) => Math.abs(fraction(other.at + 1) * width - x);
+        const near = events.filter((other) => away(other) <= EVENT_PX).sort((a, b) => away(a) - away(b))[0];
+        setOver(near?.id);
+        return near;
+    };
+    const letGo = (event: ReactPointerEvent<HTMLDivElement>) => {
+        const near = point(event);
+        if (near) {
+            hold(undefined);
+            show(near);
+        } else release();
+        if (document.activeElement instanceof HTMLInputElement && event.currentTarget.contains(document.activeElement)) document.activeElement.blur();
     };
     const shown = dragged ?? position;
-    const preview = dragged ?? pointed;
-    return (
-        <div className="replay-timeline" onPointerMove={point} onPointerLeave={() => setPointed(undefined)}>
+    const event = events.find(({ id }) => id === over);
+    const preview = event ? event.at + 1 : dragged ?? pointed;
+    return <>
+        <div className="replay-timeline" onPointerMove={point} onPointerUp={letGo} onPointerLeave={() => { setPointed(undefined); setOver(undefined); }}>
             <div className="replay-track">
                 {preview === undefined ? null : <i className="pointed" style={{ width: share(preview) }} />}
                 <i className="played" style={{ width: share(shown) }} />
             </div>
+            {events.map(({ id, at, by }) => <i key={id} className={`replay-mark ${by}${id === over ? " over" : ""}`} style={{ left: share(at + 1) }} />)}
             <i className="replay-knob" style={{ left: share(shown) }} />
-            {preview === undefined ? null
-                : <span className="replay-preview" style={{ left: `clamp(140px, ${share(preview)}, calc(100% - 140px))` }}>{clock(seconds(preview))} · world tick {worldTick + preview - 1} · replay tick {preview}</span>}
+            {preview === undefined || form ? null
+                : <span className={`replay-preview${event ? " event" : ""}`} style={{ left: `clamp(140px, ${share(preview)}, calc(100% - 140px))` }}>
+                    {event ? <EventLabel event={event} time={clock(seconds(preview))} worldTick={worldTick + event.at} />
+                        : <>{clock(seconds(preview))} · world tick {worldTick + preview - 1} · replay tick {preview}</>}</span>}
             <input type="range" aria-label="Time" aria-valuetext={clock(seconds(shown))} min={1} max={last} value={Math.max(1, shown)}
-                onChange={(event) => setDragged(Number(event.target.value))} onPointerUp={(event) => { release(); event.currentTarget.blur(); }} onKeyUp={release} onBlur={release} />
+                onChange={({ target }) => hold(Number(target.value))} onKeyUp={release} onBlur={release} />
         </div>
-    );
+        {form?.(`calc(12px + (100% - 24px) * ${fraction(shown)})`)}
+    </>;
 }

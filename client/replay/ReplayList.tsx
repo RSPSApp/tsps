@@ -1,16 +1,10 @@
 import { saveAs } from "file-saver";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { deleteReplay, fetchReplay, listReplays, renameReplay, stopRecording } from "./ReplayApi";
-import { clock } from "./ReplayBar";
 import type { ReplayInfo } from "./ReplayFile";
+import { clock, LineIcon } from "./ReplayParts";
 
 const REFRESH_MS = 2000;
-
-const ICONS = {
-    rename: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
-    download: "M12 4v11M7 11l5 5 5-5M5 20h14",
-    delete: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
-};
 
 function size(bytes: number): string {
     return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -65,9 +59,9 @@ export function ReplayList({ disabled, open }: { disabled: boolean; open: (name:
     }
     if (!lists) return null;
     const { replays, recording } = lists;
-    const icon = (name: keyof typeof ICONS, replay: string, click: () => void) => (
+    const icon = (name: "rename" | "download" | "delete", replay: string, click: () => void) => (
         <button type="button" className="replay-icon" title={name[0].toUpperCase() + name.slice(1)} aria-label={`${name[0].toUpperCase()}${name.slice(1)} ${replay}`}
-            onClick={click}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg></button>
+            onClick={click}><LineIcon name={name} /></button>
     );
     return <>
         {error ? <p className="replay-error" role="alert">{error}</p> : null}

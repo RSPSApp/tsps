@@ -35,7 +35,7 @@
 .replay-list .replay-watch:hover { background: #f0322e; }
 .replay-list .replay-icon { width: 32px; min-height: 30px; margin: 0; padding: 5px 6px; border-color: transparent; background: none; vertical-align: middle; }
 .replay-list .replay-icon:hover { background: #33342f; }
-.replay-icon svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.replay-list .replay-line-icon, .replay-bar .replay-line-icon { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .replay-list form { display: flex; gap: 6px; }
 .replay-list form input { width: 170px; height: 34px; box-sizing: border-box; padding: 0 9px; border: 1px solid #caa95e; border-radius: 5px; color: #f1f1f1; background: #0f0f10; font: inherit; }
 .replay-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; color: #a9a496; }
@@ -75,8 +75,12 @@
 .replay-track i { position: absolute; left: 0; top: 0; bottom: 0; }
 .replay-track .pointed { background: #ffffff59; }
 .replay-track .played { background: #f0322e; }
-.replay-knob { position: absolute; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #f0322e; transform: scale(.7); transition: transform .1s; }
-.replay-timeline:hover .replay-knob, .replay-timeline:focus-within .replay-knob { transform: none; }
+.replay-knob { position: absolute; top: 1px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #f0322e; box-shadow: 0 0 0 1.5px #0f0f10; }
+/* An event stays small next to where you are; pointed at, it grows. */
+.replay-mark { position: absolute; top: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; box-shadow: 0 0 0 1.5px #0f0f10; transition: transform .1s; }
+.replay-mark.over { transform: scale(1.7); }
+.replay-mark.agent, .replay-events i.agent { background: #ffc93c; }
+.replay-mark.person, .replay-events i.person { background: #4db8ff; }
 .replay-timeline input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .replay-timeline:has(input:focus-visible) { outline: 2px solid #caa95e; border-radius: 4px; }
 .replay-preview {
@@ -131,5 +135,45 @@
 .replay-menu input[type="search"] { width: 100%; }
 .replay-tick { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; white-space: nowrap; }
 .replay-tick input { width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
-@media (max-width: 900px) { .replay-list td { white-space: normal; } .replay-who span, .replay-center span, .replay-name { display: none; } .replay-controls > .replay-tick { margin-right: auto; } }
+.replay-preview.event { padding: 7px 12px; border-radius: 8px; color: #aaa; background: #18191cf2; }
+.replay-preview.event b { display: block; max-width: 256px; overflow: hidden; text-overflow: ellipsis; color: #f1f1f1; }
+
+.replay-controls .replay-flag { margin-right: 8px; }
+.replay-menu.replay-events { width: 420px; }
+.replay-events i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.replay-events p i { display: inline-block; margin: 0 6px 0 14px; }
+.replay-events p i:first-child { margin-left: 0; }
+.replay-events p b, .replay-events kbd { color: #ddd; }
+.replay-events ul { max-height: min(340px, 50vh); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.replay-events li { display: flex; align-items: center; border-radius: 8px; }
+.replay-events li:hover, .replay-events li:focus-within, .replay-events li.here { background: #ffffff1a; }
+.replay-events li button:hover { background: none; }
+.replay-events .replay-event-text { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; text-align: left; }
+.replay-event-text small { min-width: 18px; font-size: 13px; color: #999; }
+.replay-event-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay-event-tools { display: none; }
+.replay-events li:hover .replay-event-tools, .replay-events li:focus-within .replay-event-tools { display: flex; }
+@media (hover: none) { .replay-event-tools { display: flex; } }
+.replay-events .replay-event-tool { width: 30px; padding: 0 6px; color: #ddd; }
+.replay-events li .replay-event-tool:hover { background: #ffffff1f; }
+.replay-events li .replay-event-delete { min-height: 28px; color: #fff; background: #a82a22; }
+.replay-events li .replay-event-delete:hover { background: #c4342b; }
+.replay-events time { min-width: 38px; padding: 0 10px 0 6px; text-align: right; font-variant-numeric: tabular-nums; color: #aaa; }
+.replay-events form { display: flex; flex: 1; gap: 6px; padding: 1px; }
+.replay-events form input { flex: 1; min-width: 0; }
+.replay-events .replay-event-add { display: flex; align-items: center; width: 100%; margin-top: 4px; font-weight: 600; }
+.replay-events kbd { margin-left: auto; padding: 1px 7px; border: 1px solid #ffffff40; border-radius: 5px; font: 12px/1.5 inherit; }
+
+.replay-new-event {
+    position: absolute; bottom: 58px; box-sizing: border-box; width: 330px; max-width: calc(100vw - 24px); padding: 14px; transform: translateX(-50%);
+    border-radius: 12px; background: #18191cf7; box-shadow: 0 4px 24px #0009;
+}
+.replay-new-event p { margin: 4px 0 10px; font-size: 12px; color: #aaa; }
+.replay-new-event input { box-sizing: border-box; width: 100%; height: 36px; padding: 0 10px; border: 1px solid #caa95e; border-radius: 8px; color: inherit; background: #0f0f10; font: inherit; }
+.replay-new-event div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.replay-new-event button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 8px; color: inherit; background: #ffffff1f; font: inherit; font-weight: 600; cursor: pointer; }
+.replay-new-event button[type="submit"] { color: #07131c; background: #4db8ff; }
+.replay-new-event button:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 900px) { .replay-flag span { display: none; } .replay-list td { white-space: normal; } .replay-who span, .replay-center span, .replay-name { display: none; } .replay-controls > .replay-tick { margin-right: auto; } }
 @media (max-width: 560px) { .replay-controls > .replay-tick { font-size: 0; } }

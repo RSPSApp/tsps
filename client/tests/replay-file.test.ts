@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import { clientNow, setClientClockSpeed } from "../common/utils/ClientClock";
-import { OVERVIEW, REPLAY_FORMAT, Replay } from "../custom/replay/ReplayFile";
+import { OVERVIEW, REPLAY_FORMAT, Replay } from "../replay/ReplayFile";
 
 type Tick = { at: number; start: boolean; data: string };
 
@@ -52,6 +52,11 @@ async function main(): Promise<void> {
         assert.deepEqual(await ticksOf(replay, replay.overview!), [[0, true, "area"]]);
         assert.deepEqual(await Promise.all([0, 1, 2].map((tick) => replay.present(1, tick))), [false, true, false]);
     }
+
+    const event = (id: number, at: number) => ({ id, at, text: `event ${id}`, by: "agent" as const });
+    const marked = await Replay.read(blocksFile([block([0, a])], { events: [event(1, 2), event(2, 0)] }));
+    assert.deepEqual(marked.info.events?.map(({ id }) => id), [2, 1], "events by time");
+    assert.equal(marked.onServer, false, "a file's events are read only");
 
     // A recording under way: a stream that is being watched grows, also from a block that begins before what is new; then its file ends it.
     const base64 = (data: Buffer) => data.toString("base64");

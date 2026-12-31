@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { addEvent, changeEventText, deleteEvent } from "./ReplayApi";
+import type { ReplayEvent, ReplayInfo } from "./ReplayFile";
+import { clock, LineIcon } from "./ReplayParts";
+import type { ReplayPlayer } from "./ReplayPlayer";
+import { replayUrl } from "./ReplayUrl";
+
+const MAX_TEXT = 200;
+const COPIED_MS = 2000;
+
+/** As the bar shows it once that tick has played. */
+const timeOf = ({ tickMs }: ReplayInfo, at: number) => clock(((at + 1) * tickMs) / 1000);
+const placedBy = (event: ReplayEvent) => event.by === "agent" ? "placed by the agent" : "placed by you";
+
+/** What the label over the timeline says of an event. */
+export function EventLabel({ event, time, worldTick }: { event: ReplayEvent; time: string; worldTick: number }) {
+    return <><b>{event.id} · {event.text}</b>{time} · world tick {worldTick} · {placedBy(event)}</>;
+}
+
+/** To paste to an agent: which moment of which replay, and what it can look up of it. */
+function reference(player: ReplayPlayer, { id, at, text, player: name, x, y }: ReplayEvent): string {
+    const { info, onServer } = player.replay!;
+    return [
+        `Replay ${info.name}, event ${id}: "${text}"`,
+        `at ${timeOf(info, at)}, world tick ${info.worldTick + at}`,
+        ...(name ? [`following ${name}${x === undefined ? "" : ` at ${x}, ${y}`}`] : []),
+        ...(onServer ? [`${window.location.origin}${replayUrl(info.name, id)}`] : []),
+    ].join(", ");
+}
+
+/** The events of a replay, to jump to, copy, rename and delete. */
+export function EventsMenu({ player, add, close }: { player: ReplayPlayer; add: () => void; close: () => void }) {
+    const { info, onServer } = player.replay!;
+    const events = info.events ?? [];
+    const [renamed, setRenamed] = useState<{ id: number; text: string }>();
+    const [doomed, setDoomed] = useState<number>();
+    const [copied, setCopied] = useState<number>();
+
+    const run = (work: Promise<ReplayEvent[]>) => work.then((changed) => player.setEvents(changed), (cause: Error) => player.setNotice(cause.message));
+    const rename = (event: FormEvent) => {
+        event.preventDefault();
+        if (renamed?.text.trim()) void run(changeEventText(info.name, renamed.id, renamed.text));
+        setRenamed(undefined);
+    };
+    const copy = async (event: ReplayEvent) => {
+        try {
+            await navigator.clipboard.writeText(reference(player, event));
+            setCopied(event.id);
+            setTimeout(() => setCopied(undefined), COPIED_MS);
+        } catch {
+            player.setNotice("The browser does not allow copying here");
+        }
+    };
+    const tool = (icon: Parameters<typeof LineIcon>[0]["name"], title: string, id: number, click: () => void) => (
+        <button type="button" className="replay-event-tool" title={title} aria-label={`${title} event ${id}`} onClick={click}><LineIcon name={icon} /></button>
+    );
+
+    return (
+        <div className="replay-menu right replay-events" role="dialog" aria-label="Events">
+            {events.length ? <p><i className="agent" />Agent<i className="person" />You</p>
+                : <p>{onServer ? "No events yet. Mark a moment to find it back, or to show it to the agent." : "This replay has no events."}</p>}
+            <ul>{events.map((event) => (
+                <li key={event.id} className={event.at === player.position - 1 ? "here" : undefined}>
+                    {renamed?.id === event.id ? (
+                        <form onSubmit={rename}>
+                            <input autoFocus aria-label={`New text for event ${event.id}`} maxLength={MAX_TEXT} value={renamed.text} onFocus={({ target }) => target.select()}
+                                onChange={({ target }) => setRenamed({ id: event.id, text: target.value })} />
+                            <button type="submit">Save</button>
+                        </form>
+                    ) : <>
+                        <button type="button" className="replay-event-text" title={event.text} onClick={() => { close(); void player.showEvent(event); }}>
+                            <small>{event.id}</small><i className={event.by} /><span>{event.text}</span></button>
+                        {doomed === event.id ? (
+                            <button type="button" className="replay-event-delete" autoFocus onBlur={() => setDoomed(undefined)}
+                                onClick={() => { setDoomed(undefined); void run(deleteEvent(info.name, event.id)); }}>Delete</button>
+                        ) : <span className="replay-event-tools">
+                            {tool(copied === event.id ? "done" : "copy", copied === event.id ? "Copied" : "Copy for the agent", event.id, () => void copy(event))}
+                            {onServer ? <>
+                                {tool("rename", "Rename", event.id, () => setRenamed({ id: event.id, text: event.text }))}
+                                {tool("delete", "Delete", event.id, () => setDoomed(event.id))}
+                            </> : null}
+                        </span>}
+                        <time>{timeOf(info, event.at)}</time>
+                    </>}
+                </li>
+            ))}</ul>
+            {onServer ? <button type="button" className="replay-event-add" onClick={add}>+ Add event here<kbd>M</kbd></button> : null}
+            {events.length ? <p>Previous and next event: <b>B</b> and <b>N</b></p> : null}
+        </div>
+    );
+}
+
+/** A new event at this moment; the replay waits meanwhile. */
+export function NewEvent({ player, left, close }: { player: ReplayPlayer; left: string; close: () => void }) {
+    const { info } = player.replay!;
+    const [text, setText] = useState("");
+    const [moment] = useState(() => player.moment());
+    const [error, setError] = useState<string>();
+    const [saving, setSaving] = useState(false);
+    const before = useRef({ playing: player.playing, live: player.atLive });
+
+    useEffect(() => {
+        const { playing, live } = before.current;
+        player.setPlaying(false);
+        return () => {
+            if (live) void player.goLive();
+            else if (playing) player.setPlaying(true);
+        };
+    }, [player]);
+
+    const save = async (event: FormEvent) => {
+        event.preventDefault();
+        if (!text.trim() || saving) return;
+        setSaving(true);
+        try {
+            player.setEvents(await addEvent(info.name, text, moment));
+            close();
+        } catch (cause) {
+            setError(cause instanceof Error ? cause.message : String(cause));
+            setSaving(false);
+        }
+    };
+    return (
+        <form className="replay-new-event" style={{ left: `clamp(177px, ${left}, calc(100% - 177px))` }} onSubmit={(event) => void save(event)}
+            onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+            <b>New event here</b>
+            <p>{timeOf(info, moment.at)} · world tick {info.worldTick + moment.at}{moment.player ? ` · ${moment.player}` : ""}</p>
+            <input autoFocus aria-label="What happens here" placeholder="What happens here?" maxLength={MAX_TEXT} value={text} onChange={({ target }) => setText(target.value)} />
+            {error ? <p className="replay-error" role="alert">{error}</p> : null}
+            <div>
+                <button type="button" onClick={close}>Cancel</button>
+                <button type="submit" disabled={!text.trim() || saving}>Save</button>
+            </div>
+        </form>
+    );
+}

@@ -1,5 +1,20 @@
 import { decompress } from "fzstd";
 
+/** A moment marked on the timeline, by the agent (its MCP's `replay_event`) or by the person watching. */
+export type ReplayEvent = {
+    /** Its number for good, whatever else comes or goes. */
+    id: number;
+    /** Tick since the recording began. */
+    at: number;
+    text: string;
+    by: "agent" | "person";
+    /** Who was followed, or whom it is about, and where they stood. */
+    player?: string;
+    x?: number;
+    y?: number;
+    level?: number;
+};
+
 /** What the list shows of a replay, saved or being recorded; the file's header holds this and where its parts are. */
 export type ReplayInfo = {
     format: number;
@@ -23,6 +38,8 @@ export type ReplayInfo = {
     bytes?: number;
     /** When each player was recorded, as ticks: from, until, from, until, ... Not in the list, nor in the first format. */
     present?: number[][];
+    /** Not in the list. */
+    events?: ReplayEvent[];
 };
 
 /** A recording under way, from a tick on: its blocks as in a file, up to `info.ticks`. Its first answer has the content too. */
@@ -84,6 +101,8 @@ export class Replay {
     private readonly streams = new Map<number, Promise<ReplayTick[]>>();
     /** Of `streams`, those that are unpacked: they grow with a recording under way. */
     private readonly unpacked = new Map<number, ReplayTick[]>();
+    /** It is one of the game server's: its events can be changed. */
+    onServer = false;
 
     private constructor(
         public info: ReplayInfo,
@@ -92,7 +111,9 @@ export class Replay {
         private parts: Part[],
         /** Still being recorded: `append` adds to it. */
         public live: boolean,
-    ) {}
+    ) {
+        info.events?.sort(byTime);
+    }
 
     static async read(file: ArrayBuffer): Promise<Replay> {
         const { info, content, parts } = Replay.open(file);
@@ -137,6 +158,7 @@ export class Replay {
             // A block can begin before what was asked for.
             this.addTo(this.unpacked, unzstd(part.data), from);
         }
+        info.events?.sort(byTime);
         this.info = info;
     }
 
@@ -151,6 +173,7 @@ export class Replay {
         }
         for (const data of fresh) this.addTo(this.unpacked, data, this.info.ticks);
         this.parts = parts;
+        info.events?.sort(byTime);
         this.info = info;
         this.live = false;
     }
@@ -202,6 +225,8 @@ export class Replay {
         return ticks;
     }
 }
+
+const byTime = (a: ReplayEvent, b: ReplayEvent) => a.at - b.at || a.id - b.id;
 
 const partOf = (block: string): Part => ({ data: new Uint8Array(fromBase64(block)) });
 

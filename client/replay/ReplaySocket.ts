@@ -1,4 +1,4 @@
-import type { GameSocket } from "../../network/serverConnection/connection/GameSocket";
+import type { GameSocket } from "../network/serverConnection/connection/GameSocket";
 
 /** A game connection fed from a recording. What the client sends goes nowhere. */
 export class ReplaySocket extends EventTarget implements GameSocket {

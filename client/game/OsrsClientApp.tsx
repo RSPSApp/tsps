@@ -1,4 +1,4 @@
-import { replayRequested } from "../custom/replay/ReplayUrl";
+import { replayRequested } from "../replay/ReplayUrl";
 import { subscribeProtocolNotice, type ProtocolNotice } from "../network/serverConnection/protocolCompatibility";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -50,7 +50,7 @@ import { renderDataLoaderSerializer } from "./worker/RenderDataLoader";
 import { RenderDataWorkerPool } from "./worker/RenderDataWorkerPool";
 
 // Tool pages, loaded only when the URL asks for them (?cache=1, ?replay), so the game bundle is untouched.
-const ReplayPage = lazy(() => import("../custom/replay/ReplayPage").then((module) => ({ default: module.ReplayPage })));
+const ReplayPage = lazy(() => import("../replay/ReplayPage").then((module) => ({ default: module.ReplayPage })));
 const CacheEditor = lazy(() => import("../custom/cache-editor/CacheEditor").then((module) => ({ default: module.CacheEditor })));
 
 registerSerializer(renderDataLoaderSerializer);

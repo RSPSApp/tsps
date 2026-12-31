@@ -5,7 +5,7 @@
  * - Cache interface 281 ratcatcher_cat_scores: two cat names and scores plus the
  *   hidden credits layer ("Your cat has been" / "Defeated"). Its onload script
  *   (ratcatcher_cat_scores_init) positions it as a right-anchored dodger HUD, so it is
- *   opened with sendWalkableInterface.
+ *   mounted on the gameframe's overlay_hud like the other activity HUDs.
  * - Wiki jingles: Rat Goes Splat (cache 84) on a win, Rat Beats Cat (cache 83) on a
  *   loss. Draws have no documented jingle.
  * - Transcript:Kitten Rat Pits Victory/Loss lines and Wiki Cat's death message.
@@ -20,8 +20,9 @@
 const Common = require("./Common.RatPits");
 
 const RESULT_DISPLAY_TICKS = 50;
+const OVERLAY_HUD_UID = (161 << 16) | 8;
 
-const boards = new Map(); // player -> { session, task, resultShown }
+const boards = new Map(); // player -> { session, task, resultShown, mount }
 
 let api;
 let core;
@@ -54,9 +55,9 @@ function openBoard(player, session) {
   if (!player?.isRegistered?.()) return;
   closeBoard(player);
   const sender = player.getPacketSender();
-  const board = { session, task: null, resultShown: false };
+  const board = { session, task: null, resultShown: false, mount: null };
   boards.set(player, board);
-  sender.sendWalkableInterface(ids.scores);
+  board.mount = sender.mountSubInterface(OVERLAY_HUD_UID, ids.scores);
   // The cache starts the credits layer hidden; reset it in case a prior match showed it.
   sender.sendInterfaceDisplayState(Common.uid(ids.scores, ids.scoresComponents.creditsLayer), true);
   renderScores(player, session);
@@ -87,9 +88,7 @@ function closeBoard(player, session = null) {
     board.task = null;
   }
   boards.delete(player);
-  if (player?.isRegistered?.()) {
-    player.getPacketSender().sendWalkableInterface(-1);
-  }
+  if (player?.isRegistered?.()) player.getPacketSender().closeSubInterfaceMount(board.mount);
   return true;
 }
 
@@ -112,11 +111,11 @@ function showCredits(player, won) {
 function playResultDialogue(player, won, coins) {
   const { DialogueChainBuilder, PlayerDialogue, NpcDialogue } = core;
   const chain = new DialogueChainBuilder();
-  chain.add(new PlayerDialogue(0, won ? Common.MESSAGES.victory(coins) : Common.MESSAGES.loss(coins)));
+  chain.add(Common.line(new PlayerDialogue(0, won ? Common.MESSAGES.victory(coins) : Common.MESSAGES.loss(coins))));
   const cat = Common.followerCat(player);
   const catNpcId = cat?.npc?.getId?.();
   if (Number.isInteger(catNpcId) && cat?.npc?.isRegistered?.()) {
-    chain.add(new NpcDialogue(1, catNpcId, Common.MESSAGES.catMeow, cat?.npc?.getDefinition?.()?.getName?.()));
+    chain.add(Common.line(new NpcDialogue(1, catNpcId, Common.MESSAGES.catMeow, cat?.npc?.getDefinition?.()?.getName?.())));
   }
   player.getDialogueManager().startDialogues(chain);
 }
@@ -187,6 +186,7 @@ function onMatchEnded(payload = {}) {
       scheduleClose(player, session);
     }
     player.getPacketSender().sendJingle(won ? Common.JINGLE_WIN : Common.JINGLE_LOSS, 0);
+    if (!Common.freeWindow(player) || !Common.available(player)) continue;
     if (won) {
       player.forceChat?.(Common.MESSAGES.victoryOverhead);
       playResultDialogue(player, true, wonCoins);
@@ -196,16 +196,30 @@ function onMatchEnded(payload = {}) {
       // A dead cat has no "Meow!" line, but the player's loss line still plays.
       const { DialogueChainBuilder, PlayerDialogue } = core;
       const chain = new DialogueChainBuilder();
-      chain.add(new PlayerDialogue(0, Common.MESSAGES.loss(lostCoins)));
+      chain.add(Common.line(new PlayerDialogue(0, Common.MESSAGES.loss(lostCoins))));
       player.getDialogueManager().startDialogues(chain);
     }
   }
+}
+
+function redraw({ player }) {
+  const board = boards.get(player);
+  if (!board || !player.isRegistered()) return;
+  const { session, resultShown } = board;
+  const sender = player.getPacketSender();
+  // Another overlay that took the place keeps it.
+  if (sender.getSubInterfaceAt(OVERLAY_HUD_UID) !== board.mount) return;
+  board.mount = sender.mountSubInterface(OVERLAY_HUD_UID, ids.scores);
+  renderScores(player, session);
+  if (resultShown) showCredits(player, session.players[session.settlement.winner] === player);
+  else sender.sendInterfaceDisplayState(Common.uid(ids.scores, ids.scoresComponents.creditsLayer), true);
 }
 
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
   ids = Common.cacheIds();
+  api.onCustomEvent("gameframe:ready", redraw);
   api.onCustomEvent("ratpits:match-started", onMatchStarted);
   api.onCustomEvent("ratpits:kill", onKill);
   api.onCustomEvent("ratpits:match-ended", onMatchEnded);

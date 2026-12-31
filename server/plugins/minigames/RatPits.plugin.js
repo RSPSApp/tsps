@@ -22,33 +22,18 @@ module.exports = {
   description: "Adds the Rat Pits cat-vs-rat minigame: four quest-gated pits, player challenges, betting, cat tactics, matches, rewards and cleanup.",
   members: true,
   register(api) {
-    apiRef = api;
-    Common.init(api);
-    Challenge.attach(api);
-    Match.attach(api);
-    Rewards.attach(api);
-    const leave = (player, logout) => {
-      Challenge.left(player, logout);
-      Match.cancelForPlayer(player, true);
-      Rewards.closeBoard(player);
-    };
-    const hooks = { onLeave: leave };
-
-    Area.attach(api, hooks);
+    attach(api);
     api.persistAttribute(GAMERS_HEARD_ATTRIBUTE, "");
-    api.onNpcDialogueVariant(({ player, npcId }) => gamerVariant(api, player, npcId));
+    api.onNpcDialogueVariant(gamerVariant);
     api.onCustomEvent("npc-dialogue:action", gamerContinuation);
     api.onCustomEvent("npc-dialogue:line", gamerHeard);
     api.onNpcDialogueCondition(pitCondition);
     api.onCustomEvent("player:option-route", routeChallenge);
     api.onPlayerOption(handlePlayerOption);
-    api.onPlayerLogout(({ player }) => leave(player, true));
-    api.onPlayerDisconnect(({ player }) => leave(player, true));
-    api.onPlayerDeath(({ player }) => leave(player, false));
-    api.onServerShutdown(() => {
-      Match.cancelAll(false);
-      Rewards.closeAll();
-    });
+    api.onPlayerLogout(disconnect);
+    api.onPlayerDisconnect(disconnect);
+    api.onPlayerDeath(death);
+    api.onServerShutdown(shutdown);
   },
   _test: {
     Common,
@@ -61,6 +46,36 @@ module.exports = {
 };
 
 let apiRef = null;
+
+function attach(api) {
+  apiRef = api;
+  Common.init(api);
+  Challenge.attach(api);
+  Match.attach(api);
+  Rewards.attach(api);
+  Area.attach(api, { onLeave: leave });
+}
+
+function leave(player, logout) {
+  Challenge.left(player, logout);
+  Match.cancelForPlayer(player, true);
+  Rewards.closeBoard(player);
+}
+
+function disconnect({ player }) {
+  leave(player, true);
+}
+
+function death({ player }) {
+  leave(player, false);
+}
+
+function shutdown() {
+  Challenge.cancelAll();
+  Match.cancelAll(false, true);
+  Rewards.closeAll();
+}
+
 const GAMERS_HEARD_ATTRIBUTE = "ratpits:gamers-heard";
 const GAMER_AFTER_VARIANT = "standard-dialogue-after-the-specific-gamer-s-dialogue";
 
@@ -86,7 +101,7 @@ function gamerHeardList(player) {
   return String(player?.getAttribute(GAMERS_HEARD_ATTRIBUTE) ?? "").split(",").filter(Boolean);
 }
 
-function gamerVariant(api, player, npcId) {
+function gamerVariant({ player, npcId }) {
   if (!player || !GAMER_APPEARANCES.has(npcId)) return null;
   if (gamerHeardList(player).includes(String(npcId))) return GAMER_AFTER_VARIANT;
   return { page: "Gamer", variant: GAMER_APPEARANCES.get(npcId) };

@@ -66,12 +66,14 @@ exists in the archive, so retail parity cannot be claimed for the unrecorded det
   survives; Ardougne/Varrock grow the cats 15 minutes on a win and 7.5 minutes on a loss.
 - Leaving the pit, logging out, disconnecting or dying after escrow forfeits the match to
   the opponent through the same abandonment path as a fleeing cat; shutdown refunds all
-  open sessions.
+  open sessions, and what does not fit waits beside the inventory for the next login (or for
+  the next tick, if the stop is called off).
 
 ### Objectives, scoring and rewards
 
-- Interface 281 scoreboard HUD opened as a walkable overlay with both cat names and live
-  kill scores; per-kill `Your cat scores a kill.` / `Opponent's cat scores a kill.` lines.
+- Interface 281 scoreboard HUD mounted on the gameframe's `overlay_hud` with both cat names and
+  live kill scores; an overlay that takes its place keeps it.
+  Per-kill `Your cat scores a kill.` / `Opponent's cat scores a kill.` lines.
 - Winner/loser credits overlay (`Your cat has been` + `Victorious.` / `Defeated.`),
   dedicated win/loss jingles 84/83, the victory overhead `Come here kitty.` and the
   transcript victory/loss line plus the cat's `Meow!` played as player/cat chathead
@@ -130,6 +132,7 @@ These are isolated in code and marked in comments; none has an authoritative rec
 - `server/tests/rat-pits-match-betting.test.cjs`
 - `server/tests/rat-pits-scoring-rewards.test.cjs`
 - `server/tests/rat-pits-arena-cleanup.test.cjs`
+- `server/tests/rat-pits-shutdown.test.cjs`
 - Existing `server/tests/ratcatchers-rat-pit-manholes.test.cjs` passes alongside them.
 
 ## The bot

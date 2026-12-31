@@ -617,3 +617,412 @@ test("a follower that grows into a new NPC in place keeps fighting for its owner
   assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
   Combat.setRandomSource(null);
 });
+
+test("Rat Pits custody: cancellation leaves an identical replacement invite alone", (t) => {
+  const a = actor(t, "rp-owner-a"), b = actor(t, "rp-owner-b");
+  option(a.p, b.p);
+  const prompt = core.MultiChatboxPrompt;
+  assert.ok(prompt.getPending(b.p));
+  prompt.showPrompt("Other", b.p, Common.MESSAGES.challengePrompt, ["Yes", () => {}, "No", () => {}]);
+  RatPits._test.Challenge.cancelFor(a.p);
+  assert.deepEqual(prompt.getPending(b.p)?.options, ["Yes", "No"]);
+});
+
+test("Rat Pits custody: an interrupted invite cannot close a newer main window", async (t) => {
+  const a = actor(t, "rp-window-a"), b = actor(t, "rp-window-b");
+  option(a.p, b.p);
+  b.p.getPacketSender().sendInterface(12);
+  await choose(b, 1);
+  assert.equal(b.p.getInterfaceId(), 12);
+  assert.ok(!MatchModule.sessionOf(a.p));
+  assert.ok(!RatPits._test.Challenge.pendingFor(b.p));
+});
+
+test("Rat Pits custody: a released movement hold retires a challenge", async (t) => {
+  const a = actor(t, "rp-hold-a"), b = actor(t, "rp-hold-b");
+  option(a.p, b.p);
+  a.p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+  await choose(b, 1);
+  assert.ok(!MatchModule.sessionOf(a.p));
+});
+
+test("Rat Pits custody: a replacement coin stack cannot pay an earlier confirmation", async (t) => {
+  const a = actor(t, "rp-coins-a"), b = actor(t, "rp-coins-b");
+  const session = await challengePair(t, a, b);
+  const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+  click(a.p, betting, bc.accept);
+  click(a.p, confirm, cc.yes);
+  click(b.p, betting, bc.accept);
+  const bag = a.p.getInventory(), coins = core.ItemIdentifiers.COINS;
+  const slot = bag.getSlotForItemId(coins);
+  bag.set(slot, bag.get(slot).clone());
+  click(b.p, confirm, cc.yes);
+  assert.equal(session.phase, "ended");
+  assert.deepEqual([a, b].map(f => f.p.getInventory().getAmount(coins)), [1000, 1000]);
+});
+
+test("Rat Pits custody: invalid stakes cannot reach escrow", async (t) => {
+  const a = actor(t, "rp-bad-a"), b = actor(t, "rp-bad-b");
+  const session = await challengePair(t, a, b);
+  for (const amount of [0, -100, 100.5, NaN, Infinity, 2 ** 32 + 100, "100", 101]) {
+    for (const player of session.players) session.bets.set(player, amount);
+    assert.equal(Betting.escrow(session), false, String(amount));
+  }
+  assert.deepEqual([a, b].map(f => f.p.getInventory().getAmount(core.ItemIdentifiers.COINS)), [1000, 1000]);
+});
+
+test("Rat Pits custody: stale and inconsistent wager buttons do nothing", async (t) => {
+  const a = actor(t, "rp-click-a"), b = actor(t, "rp-click-b");
+  const session = await challengePair(t, a, b);
+  const { betting, bettingComponents: bc } = ids();
+  const press = { player: a.p, buttonId: bc.betInc, groupId: betting, childId: bc.betInc & 0xffff, action: 1 };
+  const old = a.p.getPacketSender().getSubInterfaceAt((161 << 16) | 16);
+  for (const bad of [{ slot: 0 }, { slot: null }, { childId: 65535 }, { groupId: betting + 1 }, { opId: 2 }]) {
+    Betting.handleClick({ ...press, ...bad });
+    assert.equal(session.bets.get(a.p), 100);
+  }
+  Betting.handleClick({ ...press, slot: -1 });
+  Betting.handleClick({ ...press, clickedMount: old });
+  assert.equal(session.bets.get(a.p), 200);
+});
+
+test("Rat Pits custody: a replacement chat survives cancellation and keeps its busy flag", async (t) => {
+  const a = actor(t, "rp-busy-a"), b = actor(t, "rp-busy-b");
+  const session = await challengePair(t, a, b);
+  const sender = b.p.getPacketSender();
+  sender.sendChatboxInterface(229);
+  sender.sendVarbit(12393, 1);
+  core.TaskManager.process();
+  assert.equal(session.phase, "ended");
+  assert.equal(sender.getChatboxGroupId(), 229);
+  assert.equal(sender.getVarbit(12393), 1);
+});
+
+test("Rat Pits custody: Play redraws a running score without reopening the wager", async (t) => {
+  const a = actor(t, "rp-play-a"), b = actor(t, "rp-play-b");
+  const session = await challengePair(t, a, b);
+  assert.ok(MatchModule.startFight(session));
+  const sender = a.p.getPacketSender();
+  const open = t.mock.method(sender, "mountSubInterface");
+  sender.forgetClosedSubInterfaces();
+  a.p.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent("gameframe:ready", { player: a.p });
+  assert.equal(open.mock.calls.filter(call => call.arguments[1] === ids().scores).length, 1);
+  assert.ok(!open.mock.calls.some(call => call.arguments[1] === ids().betting));
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+  MatchModule.cancelSession(session);
+});
+
+test("Rat Pits custody: Play retires a queued wager click and accepts the fresh one", async (t) => {
+  const a = actor(t, "rp-replay-a"), b = actor(t, "rp-replay-b");
+  const session = await challengePair(t, a, b);
+  const { betting, bettingComponents: bc } = ids();
+  const press = { type: "widget_action", widgetId: bc.betInc, groupId: betting,
+    childId: bc.betInc & 0xffff, buttonNum: 1, slot: -1 };
+  await a.c.dispatch([{ ...press }]);
+  a.p.getPacketSender().forgetClosedSubInterfaces();
+  a.p.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent("gameframe:ready", { player: a.p });
+  a.c.processTurnPackets();
+  assert.equal(session.bets.get(a.p), 100);
+  await send(a, { ...press });
+  assert.equal(session.bets.get(a.p), 200);
+});
+
+test("Rat Pits custody: a queued tactic Continue leaves the next player's line alone", async (t) => {
+  const a = actor(t, "rp-line-a", { amulet: true }), b = actor(t, "rp-line-b");
+  option(a.p, b.p);
+  const manager = a.p.getDialogueManager();
+  assert.ok(manager.getCurrent() instanceof core.PlayerDialogue);
+  await a.c.dispatch([{ type: "dialogue_continue", widgetId: 217 << 16, childIndex: -1 }]);
+  const replacement = new core.PlayerDialogue(0, "Another conversation.");
+  manager.startDialogues(new core.DialogueChainBuilder().add(replacement));
+  a.c.processTurnPackets();
+  assert.equal(manager.getCurrent(), replacement);
+});
+
+const CHAT = (162 << 16) | 568, MAIN = (161 << 16) | 16, HUD = (161 << 16) | 8, MENU = (219 << 16) | 1;
+const menuClick = (more) => ({ type: "widget_action", widgetId: MENU, groupId: 219, childId: 1, buttonNum: 1, ...more });
+
+async function next(f) {
+  await send(f, { type: "dialogue_continue", widgetId: f.p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 });
+}
+
+/** Both of a player's lines, up to the tactic menu. */
+async function toTactics(f) {
+  await next(f);
+  await next(f);
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p)?.options, Common.STRATEGY_OPTIONS.map((entry) => entry.option));
+}
+
+for (const [screen, group] of [["wager", 279], ["confirmation", 280]]) {
+  for (const after of ["closed", "bank", "same group"]) {
+    test(`Rat Pits custody: a ${screen} window replaced (${after}) before the last Yes leaves no stale window id`, async (t) => {
+      const a = actor(t, "rp-stale-a"), b = actor(t, "rp-stale-b");
+      const session = await challengePair(t, a, b);
+      const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+      const sender = a.p.getPacketSender();
+      click(a.p, betting, bc.accept);
+      if (group === betting) click(a.p, confirm, cc.yes);
+      click(b.p, betting, bc.accept);
+      assert.equal(a.p.getInterfaceId(), group);
+      await b.c.dispatch([{ type: "widget_action", widgetId: cc.yes, groupId: confirm, childId: cc.yes & 0xffff, buttonNum: 1 }]);
+      if (after === "closed") sender.closeSubInterface(MAIN);
+      else sender.sendSubInterface(MAIN, after === "bank" ? 12 : group, 0);
+      const mount = sender.getSubInterfaceAt(MAIN);
+      b.c.processTurnPackets();
+      core.TaskManager.process();
+      assert.equal(session.phase, "ended");
+      assert.deepEqual([a, b].map((f) => f.p.getInventory().getAmount(core.ItemIdentifiers.COINS)), [1000, 1000]);
+      assert.equal(sender.getSubInterfaceAt(MAIN), mount, "the newer window stays");
+      assert.equal(a.p.getInterfaceId(), after === "same group" ? group : -1);
+      if (after === "same group") sender.closeInterface(group);
+      else if (mount) sender.closeSubInterfaceMount(mount);
+      const again = await challengePair(t, a, b);
+      assert.equal(a.p.getInterfaceId(), betting, "a new challenge opens");
+      MatchModule.cancelSession(again);
+    });
+  }
+}
+
+for (const [route, reply] of [
+  ["a resume", (n) => ({ type: "dialogue_continue", widgetId: MENU, childIndex: n })],
+  ["a click by slot", (n) => menuClick({ slot: n })],
+  ["the client's own click", (n) => menuClick({ slot: n, buttonNum: undefined, opId: 1 })],
+  ["a click by button", (n) => menuClick({ buttonNum: n })],
+]) {
+  test(`Rat Pits custody: ${route} picks the same tactic for both players`, async (t) => {
+    for (const [index, strategy] of Common.STRATEGY_OPTIONS.entries()) {
+      const a = actor(t, `rp-tac-a${index}`, { amulet: true }), b = actor(t, `rp-tac-b${index}`, { amulet: true });
+      option(a.p, b.p);
+      await toTactics(a);
+      await send(a, reply(index + 1));
+      assert.equal(a.p.getDialogueManager().getCurrent()?.getText(), strategy.option);
+      await next(a);
+      await choose(b, 1);
+      await toTactics(b);
+      await send(b, reply(index + 1));
+      await next(b);
+      const session = MatchModule.sessionOf(a.p);
+      assert.deepEqual([a, b].map((f) => session?.strategies.get(f.p)), [strategy, strategy]);
+      MatchModule.cancelSession(session);
+    }
+  });
+}
+
+test("Rat Pits custody: Play redraws the tactic menu, and only the fresh reply answers it", async (t) => {
+  const a = actor(t, "rp-menu-a", { amulet: true }), b = actor(t, "rp-menu-b");
+  option(a.p, b.p);
+  await toTactics(a);
+  const sender = a.p.getPacketSender(), old = sender.getSubInterfaceAt(CHAT);
+  await a.c.dispatch([menuClick({ slot: 4 })]);
+  sender.forgetClosedSubInterfaces();
+  a.p.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent("gameframe:ready", { player: a.p });
+  assert.notEqual(sender.getSubInterfaceAt(CHAT), old);
+  a.c.processTurnPackets();
+  assert.ok(core.MultiChatboxPrompt.getPending(a.p), "the queued reply was for the old menu");
+  await send(a, menuClick({ slot: 2 }));
+  assert.equal(a.p.getDialogueManager().getCurrent()?.getText(), Common.STRATEGY_OPTIONS[1].option);
+  // An interruption before Play still counts after it.
+  const c = actor(t, "rp-menu-c", { amulet: true });
+  RatPits._test.Challenge.cancelFor(a.p);
+  option(c.p, b.p);
+  await toTactics(c);
+  c.p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+  PM.emitCustomEvent("gameframe:ready", { player: c.p });
+  await send(c, menuClick({ slot: 2 }));
+  assert.equal(c.p.getPacketSender().getChatboxGroupId(), -1);
+  assert.equal(RatPits._test.Challenge.isBusy(c.p), false);
+});
+
+test("Rat Pits custody: a reply that contradicts itself answers neither the invitation nor the tactic menu", async (t) => {
+  const bad = [{ widgetId: (239 << 16) | 15 }, { widgetId: undefined }, { groupId: 239 }, { childId: 99 }, { slot: 1.5 }, { slot: null }, { slot: 0 },
+    { slot: -1 }, { slot: 65535 }, { slot: "1" }, { slot: NaN }, { slot: undefined, buttonNum: 0 }, { slot: 1, buttonNum: 2 }, { opId: 3 }];
+  const a = actor(t, "rp-odd-a", { amulet: true }), b = actor(t, "rp-odd-b");
+  const refuse = async (f, stage) => {
+    const pending = () => core.MultiChatboxPrompt.getPending(f.p);
+    for (const fields of bad) {
+      await send(f, menuClick({ slot: 1, ...fields }));
+      assert.ok(pending(), `${stage} ${Object.entries(fields)}`);
+    }
+    for (const fields of [{ widgetId: MENU + 4 }, { childIndex: 0 }, { childIndex: 1.5 }, { childIndex: 9 }]) {
+      await send(f, { type: "dialogue_continue", widgetId: MENU, childIndex: 1, ...fields });
+      assert.ok(pending(), `${stage} ${Object.entries(fields)}`);
+    }
+    // Real side tabs are nobody's reply, and still work.
+    const seen = [];
+    const log = t.mock.method(PM, "emitInterfaceActionClick", (event) => { seen.push(event.buttonId); return true; });
+    for (const [group, child] of [[239, 15], [161, 62]]) {
+      await send(f, { type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1 });
+    }
+    log.mock.restore();
+    assert.deepEqual(seen, [(239 << 16) | 15, (161 << 16) | 62]);
+    assert.ok(pending(), stage);
+  };
+  option(a.p, b.p);
+  await toTactics(a);
+  await refuse(a, "tactic");
+  await send(a, menuClick({ slot: 1 }));
+  await next(a);
+  await refuse(b, "invitation");
+  assert.equal(MatchModule.sessionOf(b.p), null);
+  await send(b, menuClick({ slot: 1 }));
+  const session = MatchModule.sessionOf(b.p);
+  assert.equal(session?.phase, "betting");
+  MatchModule.cancelSession(session);
+});
+
+test("Rat Pits custody: the scoreboard closes its own overlay and never a newer one", async (t) => {
+  const { encodeWidgetOpenSub, encodeWidgetCloseSub, encodeWidgetOpen } = require("../dist/net/protocol/ClientProtocol");
+  const scores = ids().scores;
+  const fight = async (name) => {
+    const a = actor(t, `${name}-a`), b = actor(t, `${name}-b`);
+    const session = await challengePair(t, a, b);
+    const wire = [];
+    const session_ = a.p.getSession(), original = session_.sendClientPacket.bind(session_);
+    t.mock.method(session_, "sendClientPacket", (packet) => { wire.push(Buffer.from(packet).toString("hex")); return original(packet); });
+    assert.ok(MatchModule.startFight(session));
+    return { a, session, wire, sender: a.p.getPacketSender() };
+  };
+  const sent = (wire, packet) => wire.filter((hex) => hex === Buffer.from(packet).toString("hex")).length;
+
+  const own = await fight("rp-hud1");
+  assert.equal(sent(own.wire, encodeWidgetOpenSub(HUD, scores, 1)), 1);
+  PM.emitCustomEvent("gameframe:ready", { player: own.a.p });
+  assert.equal(sent(own.wire, encodeWidgetOpenSub(HUD, scores, 1)), 2);
+  assert.equal(sent(own.wire, encodeWidgetCloseSub(HUD)), 0);
+  MatchModule.cancelSession(own.session);
+  assert.equal(sent(own.wire, encodeWidgetCloseSub(HUD)), 1);
+  assert.equal(sent(own.wire, encodeWidgetOpen(-1, false)), 0, "a close is not an open of group 65535");
+  assert.equal(own.sender.isSubInterfaceOpen(scores), false);
+
+  for (const how of ["cancelled", "expired"]) {
+    const taken = await fight(`rp-hud-${how}`);
+    taken.sender.sendSubInterface(HUD, 444, 1);
+    const mount = taken.sender.getSubInterfaceAt(HUD);
+    PM.emitCustomEvent("gameframe:ready", { player: taken.a.p });
+    assert.equal(taken.sender.getSubInterfaceAt(HUD), mount, "Play does not take the place back");
+    if (how === "cancelled") MatchModule.cancelSession(taken.session);
+    else {
+      taken.session.fight.abandon([1], "player left");
+      MatchModule.finishMatch(taken.session);
+      for (let i = 0; i < RatPits._test.Rewards.RESULT_DISPLAY_TICKS; i++) core.TaskManager.process();
+    }
+    assert.equal(RatPits._test.Rewards._test.boards.has(taken.a.p), false);
+    assert.equal(taken.sender.getSubInterfaceAt(HUD), mount);
+    assert.equal(sent(taken.wire, encodeWidgetCloseSub(HUD)), 0);
+  }
+});
+
+const ENDINGS = {
+  cancellation: (f) => RatPits._test.Challenge.cancelFor(f.p),
+  death: (f) => PM.emitPlayerDeath({ player: f.p }),
+  "a server stop": () => PM.emitServerShutdown({}),
+};
+for (const [ending, end] of Object.entries(ENDINGS)) {
+  test(`Rat Pits custody: ${ending} during a tactic talk leaves a chat mounted over it`, async (t) => {
+    for (const [at, line] of [217, 231, 219].entries()) {
+      for (const group of [193, 229, 231, 219]) {
+        const a = actor(t, `rp-over-${line}-${group}`, { amulet: true }), b = actor(t, `rp-under-${line}-${group}`);
+        option(a.p, b.p);
+        for (let i = 0; i < at; i++) await next(a);
+        const sender = a.p.getPacketSender();
+        assert.equal(sender.getChatboxGroupId(), line);
+        await a.c.dispatch([line === 219 ? menuClick({ slot: 1 }) : { type: "dialogue_continue", widgetId: line << 16, childIndex: -1 }]);
+        sender.sendSubInterface(CHAT, group, 0);
+        const mount = sender.getSubInterfaceAt(CHAT);
+        a.c.processTurnPackets();
+        assert.equal(sender.getSubInterfaceAt(CHAT), mount, `${line} reply, ${group}`);
+        end(a);
+        assert.equal(sender.getSubInterfaceAt(CHAT), mount, `${line} ${ending}, ${group}`);
+        assert.equal(RatPits._test.Challenge.isBusy(a.p), false);
+      }
+    }
+    // Displaced with no reply in between, and after a redraw.
+    const a = actor(t, "rp-over-redraw", { amulet: true }), b = actor(t, "rp-under-redraw");
+    option(a.p, b.p);
+    const sender = a.p.getPacketSender();
+    a.p.getDialogueManager().refreshCurrent();
+    PM.emitCustomEvent("gameframe:ready", { player: a.p });
+    sender.sendSubInterface(CHAT, 193, 0);
+    const mount = sender.getSubInterfaceAt(CHAT);
+    end(a);
+    assert.equal(sender.getSubInterfaceAt(CHAT), mount);
+    // An undisturbed talk does close.
+    const c = actor(t, "rp-over-own", { amulet: true });
+    option(c.p, b.p);
+    c.p.getDialogueManager().refreshCurrent();
+    end(c);
+    assert.equal(c.p.getPacketSender().getSubInterfaceAt(CHAT), undefined);
+  });
+}
+
+const SETTINGS = [(116 << 16) | 32, 134], STATS = [(387 << 16) | 1, 84];
+const press = (f, uid) => send(f, { type: "widget_action", widgetId: uid, groupId: uid >>> 16, childId: uid & 0xffff, buttonNum: 1 });
+
+async function openWindow(f, [uid, group]) {
+  await press(f, uid);
+  assert.equal(f.p.getInterfaceId(), group);
+}
+
+for (const amulet of [false, true]) {
+  test(`Rat Pits custody: All Settings open on both players does not stop a challenge${amulet ? " or its tactics" : ""}`, async (t) => {
+    const a = actor(t, "rp-set-a", { amulet }), b = actor(t, "rp-set-b", { amulet });
+    await openWindow(a, SETTINGS);
+    await openWindow(b, SETTINGS);
+    assert.equal(a.p.busy(), false);
+    option(a.p, b.p);
+    if (amulet) {
+      await toTactics(a);
+      await send(a, menuClick({ slot: 2 }));
+      await next(a);
+    }
+    assert.ok(core.MultiChatboxPrompt.getPending(b.p));
+    await choose(b, 1);
+    if (amulet) {
+      await toTactics(b);
+      await send(b, menuClick({ slot: 3 }));
+      await next(b);
+    }
+    const session = MatchModule.sessionOf(a.p);
+    assert.equal(session?.phase, "betting");
+    core.TaskManager.process();
+    assert.equal(session.phase, "betting");
+    assert.deepEqual([a, b].map((f) => f.p.getInterfaceId()), [ids().betting, ids().betting]);
+    MatchModule.cancelSession(session);
+  });
+}
+
+for (const [what, act] of [
+  ["reads their equipment stats", (f) => openWindow(f, STATS)],
+  ["opens and closes their equipment stats", async (f) => { await openWindow(f, STATS); await send(f, { type: "interface_close" }); }],
+  ["opens and closes All Settings", async (f) => { await openWindow(f, SETTINGS); await send(f, { type: "interface_close" }); }],
+  ["takes a step", (f) => { f.p.setLocation(f.p.getLocation().clone().add(0, 1)); }],
+]) {
+  test(`Rat Pits custody: a challenger who ${what} while waiting still gets the match`, async (t) => {
+    const a = actor(t, "rp-wait-a"), b = actor(t, "rp-wait-b");
+    option(a.p, b.p);
+    await act(a);
+    await choose(b, 1);
+    const session = MatchModule.sessionOf(a.p);
+    assert.equal(session?.phase, "betting");
+    core.TaskManager.process();
+    assert.equal(session.phase, "betting");
+    assert.equal(a.p.getPacketSender().getVarbit(12393), 0);
+    MatchModule.cancelSession(session);
+  });
+}
+
+test("Rat Pits custody: an open bank refuses a challenge, and one opened after it cancels it", async (t) => {
+  const a = actor(t, "rp-bank-a"), b = actor(t, "rp-bank-b");
+  b.p.getPacketSender().sendInterface(12);
+  option(a.p, b.p);
+  assert.equal(core.MultiChatboxPrompt.getPending(b.p), null);
+  b.p.getPacketSender().sendInterfaceRemoval();
+  option(a.p, b.p);
+  a.p.getPacketSender().sendInterface(12);
+  await choose(b, 1);
+  assert.equal(MatchModule.sessionOf(a.p), null);
+  assert.equal(a.p.getInterfaceId(), 12);
+});

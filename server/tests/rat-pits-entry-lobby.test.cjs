@@ -254,9 +254,7 @@ test("catspeak amulet uses the transcript tactic dialogue in order on both playe
   assert.equal(current.getText(), "Got any last minute advice?");
   assert.equal(current.getNpcId(), 5591);
   await continueDialogue(a);
-  current = a.p.getDialogueManager().getCurrent();
-  assert.ok(current instanceof core.OptionDialogue);
-  assert.deepEqual(current.getOptions(), [
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(a.p)?.options, [
     "Just take care of yourself cat.",
     "Stay in for as long as you can.",
     "No guts, no glory!",

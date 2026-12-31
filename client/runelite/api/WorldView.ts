@@ -2,7 +2,7 @@ import type { LocalPoint } from "./coords/LocalPoint";
 import type { WorldPoint } from "./coords/WorldPoint";
 
 /** RuneLite's WorldView.TOPLEVEL: the id of the main world, not a boat. */
-export const TOPLEVEL_WORLD_VIEW = -1;
+export const TOPLEVEL_WORLD_VIEW = 0;
 
 /** RuneLite's `net.runelite.api.WorldView`, cut down to what we provide: where its scene is. */
 export interface WorldView {

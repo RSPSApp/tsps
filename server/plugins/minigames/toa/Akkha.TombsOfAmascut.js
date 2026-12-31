@@ -240,6 +240,9 @@ const TINT = {
   NONE: { startCycle: 0, endCycle: 0, hue: -1, saturation: -1, lightness: -1, weight: 0 },
   TRAIL: { startCycle: 0, endCycle: 605, hue: 0, saturation: 0, lightness: 0, weight: 112 },
   DETONATE: { startCycle: 0, hue: 8, saturation: 1, lightness: 100, weight: 112 },
+  // With Double Trouble the mark has a colour of its own beside the orbs and beside the memory (rsprox 1753 ticks 4891 and 4998).
+  DETONATE_TRAIL: { startCycle: 0, endCycle: 605, hue: 10, saturation: 1, lightness: 60, weight: 112 },
+  DETONATE_MEMORY: { startCycle: 0, hue: 6, saturation: 4, lightness: 86, weight: 112 },
 };
 const IMMUNE_TINT_REFRESH = 15;
 /** The fewest ticks between two "currently immune" lines to one player, however fast they attack. */
@@ -259,11 +262,8 @@ const SPECIALS = {
   single: [["MEMORY"], ["TRAIL"], ["DETONATION"]],
   pairs: [["MEMORY", "TRAIL"], ["TRAIL", "DETONATION"], ["DETONATION", "MEMORY"]],
 };
-/**
- * From the animation that starts a special to its message, two ticks (16 of 16 in rsprox 1753), and one for the room's own turn,
- * which comes after his attack in the same tick.
- */
-const SPECIAL_LEAD = 3;
+/** Ticks from the animation that starts a special to its message (16 of 16 in rsprox 1753). */
+const SPECIAL_LEAD = 2;
 const TRAIL_START = 20;
 const TRAIL_TICKS = SPECIAL_LEAD + TRAIL_START;
 /** Ticks from the mark to the blast: 2 fewer for every second path level, twice at most. */
@@ -328,6 +328,7 @@ class AkkhaRoom extends Raid.Room {
     this.feelingSpecial = settings.isActive("FEELING_SPECIAL");
     this.autosLeft = this.stayVigilant ? AUTOS_VIGILANT : AUTOS;
     this.lastSpecial = null;
+    this.specialAt = null;
     this.lastStyleChange = 0;
     this.memory = [];
     this.memoryDelay = 0;
@@ -504,8 +505,7 @@ class AkkhaRoom extends Raid.Room {
 
   tick() {
     if (!this.isStarted()) return;
-    this.tickMemory();
-    this.tickTimers();
+    this.tickSpecials();
     this.tickShadows();
     this.tickTrailOrbs();
     if (this.unstableTicks > 0 && --this.unstableTicks <= 0) {
@@ -615,27 +615,47 @@ class AkkhaRoom extends Raid.Room {
     Shared.areaSound(this, SOUND.HIT, npc.getLocation(), { range: RADIUS.HIT });
   }
 
+  /**
+   * His specials' clocks, from the tick after the animation on: the room has its turn with the first of its NPCs, before his attack
+   * in that tick or after it.
+   */
+  tickSpecials() {
+    if (this.specialAt === Shared.cycle()) return;
+    this.inOrder({ MEMORY: () => this.tickMemory(), DETONATION: () => this.tickDetonation(), TRAIL: () => this.tickTrail() });
+  }
+
   tickTimers() {
-    if (this.detonationTicks > 0) {
-      if (--this.detonationTicks === this.detonationFuse) {
-        for (const player of this.challengePlayers()) {
-          player.sendMessage(`${Shared.highlight("pur")}You have been marked for detonation!</col>`);
-          player.tint({ ...TINT.DETONATE, endCycle: this.detonationFuse * TICK_CYCLES + TINT_EXTRA });
-        }
-      } else if (this.detonationTicks <= 0) {
-        this.detonate();
+    this.inOrder({ DETONATION: () => this.tickDetonation(), TRAIL: () => this.tickTrail() });
+  }
+
+  /** Those of the last special first: two at once tell the raiders in the order of the pair (rsprox 1753 ticks 4891, 4938 and 4998). */
+  inOrder(clocks) {
+    for (const name of new Set([...(this.lastSpecial ?? []), ...Object.keys(clocks)])) clocks[name]?.();
+  }
+
+  tickDetonation() {
+    if (this.detonationTicks <= 0) return;
+    if (--this.detonationTicks === this.detonationFuse) {
+      const beside = (name) => this.lastSpecial?.includes(name) ?? false;
+      const wait = { endCycle: this.detonationFuse * TICK_CYCLES + TINT_EXTRA };
+      const tint = beside("TRAIL") ? TINT.DETONATE_TRAIL : { ...(beside("MEMORY") ? TINT.DETONATE_MEMORY : TINT.DETONATE), ...wait };
+      for (const player of this.challengePlayers()) {
+        player.sendMessage(`${Shared.highlight("pur")}You have been marked for detonation!</col>`);
+        player.tint(tint);
       }
-    }
-    if (this.trailTicks > 0) {
-      if (--this.trailTicks === TRAIL_START) {
-        for (const player of this.challengePlayers()) {
-          player.sendMessage(`${Shared.highlight("pur")}Magical orbs begin to materialise ${this.feelingSpecial ? "around" : "behind"} you!</col>`);
-          player.tint(TINT.TRAIL);
-        }
-      } else if (this.trailTicks <= 0) {
-        for (const player of this.challengePlayers()) player.sendMessage(`${Shared.highlight("gre")}The magical orbs stop materialising.</col>`);
-        this.trailFrom.clear();
+    } else if (this.detonationTicks <= 0) this.detonate();
+  }
+
+  tickTrail() {
+    if (this.trailTicks <= 0) return;
+    if (--this.trailTicks === TRAIL_START) {
+      for (const player of this.challengePlayers()) {
+        player.sendMessage(`${Shared.highlight("pur")}Magical orbs begin to materialise ${this.feelingSpecial ? "around" : "behind"} you!</col>`);
+        player.tint(TINT.TRAIL);
       }
+    } else if (this.trailTicks <= 0) {
+      for (const player of this.challengePlayers()) player.sendMessage(`${Shared.highlight("gre")}The magical orbs stop materialising.</col>`);
+      this.trailFrom.clear();
     }
   }
 
@@ -689,6 +709,7 @@ class AkkhaRoom extends Raid.Room {
     const open = SPECIALS[this.doubleTrouble ? "pairs" : "single"].filter((special) => !alone || !special.includes("DETONATION"));
     const special = Shared.randomOf(open.length > 1 ? open.filter((other) => other !== this.lastSpecial) : open);
     this.lastSpecial = special;
+    this.specialAt = Shared.cycle();
     const { Animation } = Shared.core();
     this.akkha.performAnimation(new Animation(ANIMATION[special[0]]));
     if (special.includes("MEMORY")) this.memoryBlast();

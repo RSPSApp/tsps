@@ -6730,7 +6730,6 @@ test('his detonation goes off sooner every second path level, and the white tint
     special.mock.restore();
     assert.deepEqual(room.akkha.animations, [9776], `level ${level}: his special is the detonation`);
     const at = { mark: 0, blast: 0 };
-    room.tickTimers(); // the room's own turn, after his attack in the same tick
     for (let tick = 1; tick <= 12; tick++) {
       room.tickTimers();
       if (!at.mark && raiders[0].messages.length > 0) at.mark = tick;

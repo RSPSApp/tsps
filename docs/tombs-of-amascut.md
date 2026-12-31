@@ -675,10 +675,12 @@ full-inventory line, which no capture shows.
   (revision 227, Leagues V). With Double Trouble he picks among the three pairs the same way, and alone he has only the memory
   and the orbs (Wiki). The pair of the detonation and the memory never came here. Two at once go under one animation: the
   memory's with the orbs, the orbs' with the detonation, the detonation's with the memory (1753 ticks 4936, 4889 and 4996, the
-  one recorded group fight with Double Trouble).
+  only group fight with Double Trouble found on rsprox.net, and there is none on rsprox.com). The raiders are told of both in
+  that order, and beside the orbs or the memory the mark has a tint of its own (4891 and 4998).
 - **A special starts two ticks after its animation**: the message two ticks after (16 of 16 in 1753), and with the memory he is
-  gone after three (7 of 7) and back after 18. Everything came a tick early here, as the room's own turn follows his attack in
-  the same tick.
+  gone after three (7 of 7), back after 18 with Feeling Special (4996 to 5014) and after 26 without (1106 to 1132). That is
+  counted from the tick of the animation, as the room has its turn with the first of its NPCs: before his attack once a shadow
+  has a slot below his, after it otherwise.
 - **A full attack cycle after the memory blast.** He reappears and attacks 6 ticks later (one cycle), where the room
   attacked 1-2 ticks later, which is the "too fast after a special" a player feels.
 - **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hitsplat that
@@ -693,8 +695,8 @@ full-inventory line, which no capture shows.
   crossing hit (live 4 of 4).
 - **The detonation** goes off 8 ticks after "You have been marked for detonation!" at path levels 0 and 1, 6 at level 3 and
   4 at levels 4 and 5: 40 of 40 in `227/00581`, `01753`, `01759`, `01838`, `01844`, `01845` and `01852`, all Leagues V. The
-  white tint lasts as long (245, 185 and 125 cycles) in 38 of them; the two with Double Trouble (`01753` 4891 and 4998) have
-  other tints. The Wiki has it faster every two path levels, capping at four, without numbers; the 6 ticks at level 2 are
+  white tint lasts as long (245, 185 and 125 cycles) in 38 of them; the two with Double Trouble have tints of their own (`01753` 4891: 605 cycles, hue 10, saturation 1, lightness
+  60, with the orbs; 4998: 245, 6, 4, 86, with the memory). The Wiki has it faster every two path levels, capping at four, without numbers; the 6 ticks at level 2 are
   ours, as no recording has it. He attacks again 6 ticks after the special at every level.
 - **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
   XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429

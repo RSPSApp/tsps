@@ -235,6 +235,7 @@ function leave({ player }) {
 }
 
 function shutdown() {
+  shutdowns++;
   for (const player of boardingTalks.keys()) stopBoardingTalk(player);
   for (const trip of pendingReleases) trip.releaseBusy();
   for (const trip of [...trips.values()]) trip.close();
@@ -387,10 +388,11 @@ function openMap(event, completedBoarding = false) {
  * dialogue's own close removes the main interface as the branch ends. So it opens one tick
  * later, allowing that dialogue cleanup to settle (the transcript only establishes the
  * order of actions, not a delay), under a per-request token captured with the player's
- * tile, teleport serial and movement state. A walk in the same turn, a map close, or any
- * new interaction before that tick invalidates the token.
+ * tile, teleport serial, movement state and interface generation. A walk, close or new
+ * dialogue before that tick invalidates the token.
  */
 const pendingDialogueOpens = new WeakMap();
+let shutdowns = 0;
 function cancelPendingDialogueOpen(player) {
   pendingDialogueOpens.delete(player);
 }
@@ -404,7 +406,13 @@ function openMapFromDialogue(event) {
   const completedBoarding = event.stepId === BOARDING_MAP_STEP;
   if (completedBoarding && (!boarding?.processed || boarding.pilot !== npc || !currentBoardingTalk(player, boarding))) return;
   const queue = player.getMovementQueue?.();
+  if (gone(player) || player.isLeavingWorld?.() || api.core.Server?.isShuttingDown()
+      || queue?.isMovementBlocked?.() || !isThere(player, { npc })) return;
   const token = {
+    shutdowns,
+    opens: player.getPacketSender().getInterruptibleInterfaceOpens(),
+    force: player.getForceMovementGeneration?.(),
+    hold: queue?.getBlockMovementGeneration?.(),
     tile: tileOf(player),
     serial: player.getTeleportSerial?.(),
     destination: queue?.getDestination?.() ?? null,
@@ -414,10 +422,14 @@ function openMapFromDialogue(event) {
   api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
     if (pendingDialogueOpens.get(player) !== token) return;
     pendingDialogueOpens.delete(player);
-    if (!token.tile?.equals?.(tileOf(player))) return;
+    const now = player.getMovementQueue?.();
+    if (token.shutdowns !== shutdowns || gone(player) || player.isLeavingWorld?.() || api.core.Server?.isShuttingDown()
+        || token.opens !== player.getPacketSender().getInterruptibleInterfaceOpens()
+        || token.force !== player.getForceMovementGeneration?.()
+        || now?.isMovementBlocked?.() || token.hold !== now?.getBlockMovementGeneration?.()
+        || !isThere(player, { from: token.tile }) || !isThere(player, { npc })) return;
     if (token.serial !== undefined && player.getTeleportSerial?.() !== token.serial) return;
     if (player.busy?.()) return;
-    const now = player.getMovementQueue?.();
     if (token.lastMove !== undefined && now?.getLastMoveCycle?.() !== token.lastMove) return;
     const dest = now?.getDestination?.() ?? null;
     if (dest && !dest.equals?.(token.tile)) return;

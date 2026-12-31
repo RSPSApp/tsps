@@ -81,11 +81,19 @@ function dummyNpc(f, npcId) {
 for (const [buildableKey, npcName] of [['COMBAT_DUMMY', 'poh_combat_dummy_npc'], ['UNDEAD_COMBAT_DUMMY', 'poh_combat_dummy_undeadslayer_npc']]) {
   test(`${buildableKey}: the attached NPC's Upgrade and Remove refuse until it is detached`, async t => {
     const f = owner(t, buildableKey);
+    const object = f.house.furnitureObjects.find(entry => entry.getId() === f.dummyLoc);
     const npcId = C.getNpcId(npcName);
     await act(f, { type: 'object_option', id: f.dummyLoc, x: f.tile.x, y: f.tile.y, action: 'Attach' }, () => f.messages.length > 0);
     assert.deepEqual(f.messages, ['You attach the sand bag.']);
     const npc = dummyNpc(f, npcId);
     assert.ok(npc, `${npcName} stands in for the loc`);
+    assert.equal(object.getFace(), 2);
+    assert.equal(npc.getFace().getDirection(), core.Direction.NORTH);
+    // An Attach already queued against the old object must not create another dummy.
+    const spawn = t.mock.method(PM, 'spawnNpc');
+    PM.emitObjectInteraction({ player: f.p, object, objectId: f.dummyLoc, location: object.getLocation(),
+      clickType: object.getDefinition().getInteractions().indexOf('Attach') + 1 }, 'Construction');
+    assert.equal(spawn.mock.callCount(), 0);
     const options = core.CacheDefinitions.getNpc(npcId).options ?? core.CacheDefinitions.getNpc(npcId).actions;
     assert.equal(options?.[3], 'Upgrade'); assert.equal(options?.[4], 'Remove');
 

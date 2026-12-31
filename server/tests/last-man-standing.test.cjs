@@ -836,11 +836,18 @@ test('an unaffordable last entrant cannot spend anyone else’s High Stakes fee 
   assert.equal(Match.gameOf(players[0]) == null, true);
 });
 
+// Exercise the real menu even when the underlying transaction reopens it.
+function installPromptApi(t) {
+  Common.api.sendMultiChatboxPrompt = (player, title, ...pairs) => core.MultiChatboxPrompt.showPrompt('LastManStanding', player, title, pairs);
+  t.after(() => { delete Common.api.sendMultiChatboxPrompt; });
+}
+
 for (const interrupt of ['movement', 'teleport', 'busy', 'dead', 'unregistered', 'bank', 'replacement stack']) {
-  test(`coffer and Justine reject an amount after ${interrupt}`, (t) => {
-    const Rewards = require('../plugins/minigames/lms/Rewards.LastManStanding');
-    const slot = Common.data.shop.stock.findIndex(row => row?.[0] === 'rune_arrow');
-    for (const shop of [false, true]) {
+  for (const shop of [false, true]) {
+    test(`${shop ? "Justine" : "The coffer"} rejects an amount after ${interrupt}`, (t) => {
+      installPromptApi(t);
+      const Rewards = require('../plugins/minigames/lms/Rewards.LastManStanding');
+      const slot = Common.data.shop.stock.findIndex(row => row?.[0] === 'rune_arrow');
       const p = realPlayer(t), sender = p.getPacketSender(), inventory = p.getInventory();
       const item = shop ? id('rune_arrow') : id('coins');
       inventory.add(new core.Item(item, 1000), false);
@@ -873,8 +880,8 @@ for (const interrupt of ['movement', 'teleport', 'busy', 'dead', 'unregistered',
       assert.equal(Common.points(p), 10);
       assert.equal(Profile.coffer(p), 5000);
       if (interrupt === 'bank') assert.equal(p.getInterfaceId(), 12);
-    }
-  });
+    });
+  }
 }
 
 test('a full coin stack keeps the entire prize in the chest', (t) => {
@@ -890,8 +897,7 @@ test('a full coin stack keeps the entire prize in the chest', (t) => {
 test('a partial thousand stays in the pack when the request exceeds all coins held', (t) => {
   const p = realPlayer(t);
   p.getInventory().add(new core.Item(id('coins'), 1472), false);
-  Common.api.sendMultiChatboxPrompt = (player, title, ...pairs) => core.MultiChatboxPrompt.showPrompt('LastManStanding', player, title, pairs);
-  t.after(() => { delete Common.api.sendMultiChatboxPrompt; });
+  installPromptApi(t);
   Coffer.menu(p);
   core.MultiChatboxPrompt.handleInterfaceActionClick({
     player: p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1,
@@ -902,6 +908,7 @@ test('a partial thousand stays in the pack when the request exceeds all coins he
 });
 
 test('no room for plain coins alongside a different stack in a full pack', (t) => {
+  installPromptApi(t);
   const p = realPlayer(t), inventory = p.getInventory();
   inventory.add(new core.Item(id('coins'), 1, { source: 'other' }), false);
   for (let i = 1; i < inventory.capacity(); i++) inventory.add(new core.Item(id('br_deadman_body'), 1), false);

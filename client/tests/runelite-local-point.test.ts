@@ -23,7 +23,7 @@ const view = client.getTopLevelWorldView();
 
 // --- LocalPoint ------------------------------------------------------------------------------------
 const local = LocalPoint.fromWorld(client, new WorldPoint(3205, 3410, 1))!;
-assert.deepEqual([local.getX(), local.getY(), local.getWorldView()], [5 * 128 + 64, 10 * 128 + 64, -1], "the tile's centre");
+assert.deepEqual([local.getX(), local.getY(), local.getWorldView()], [5 * 128 + 64, 10 * 128 + 64, 0], "the tile's centre");
 assert.deepEqual([local.getSceneX(), local.getSceneY()], [5, 10]);
 assert.ok(LocalPoint.fromWorld(view, 3205, 3410)!.equals(local));
 assert.equal(LocalPoint.fromWorld(client, new WorldPoint(3205, 3410, 0)), null, "another plane");

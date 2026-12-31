@@ -16,7 +16,7 @@ const CHUNK = 8;
 /** The chunk of a boat's 13x13 scene its deck starts at. */
 const DECK_CHUNK = 6;
 
-/** The main scene (-1), read live from the last player sync and region load, or a boat's. */
+/** The main scene, read live from the last player sync and region load, or a boat's. */
 export class WorldViewImpl implements WorldView {
     private readonly scene: Scene;
 

@@ -5,7 +5,7 @@ import type { Scene } from "./Scene";
 import type { Tile } from "./Tile";
 
 /** RuneLite's WorldView.TOPLEVEL: the id of the main world, not a boat. */
-export const TOPLEVEL_WORLD_VIEW = -1;
+export const TOPLEVEL_WORLD_VIEW = 0;
 
 /** RuneLite's IndexedObjectSet: actors by server index. */
 export interface IndexedObjectSet<T> extends Iterable<T> {

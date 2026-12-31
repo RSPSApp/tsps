@@ -1,4 +1,5 @@
 import type { Actor, WorldView } from "@runelite/api/Client";
+import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import type { ActorMutation } from "../../game/ecs/ActorMutation";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { decodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
@@ -135,8 +136,9 @@ export class Actors {
         return target.type === "npc" ? this.npc(target.id) : this.player(target.id);
     }
 
+    /** By the id RuneLite or our engine gives it: the engine's main world is -1. */
     worldView(id: number): WorldView {
-        const known = id >= 0 ? id : -1;
+        const known = id >= 0 ? id : TOPLEVEL_WORLD_VIEW;
         let view = this.views.get(known);
         if (!view) this.views.set(known, view = new WorldViewImpl(this.client, this, known));
         return view;

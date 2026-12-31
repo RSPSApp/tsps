@@ -394,6 +394,14 @@ test("every kind of left click on an interface posts one MenuOptionClicked, whic
     });
 });
 
+test("a spell's own op asks once whether a left click runs it", () => {
+    const home = { uid: (218 << 16) | 6, groupId: 218, fileId: 6, childIndex: -1, itemId: -1, name: "Home Teleport", x: 0, y: 0, width: 20, height: 20,
+        actions: ["Cast"], eventHandlers: { onOp: {} } };
+    let asked = 0;
+    withPlugin({ onMenuShouldLeftClick: () => void asked++ }, () => assert.deepEqual(clickWidget(home), ["onOp"]));
+    assert.equal(asked, 1);
+});
+
 test("a plugin can put another op of a spell on top", () => {
     const spell = { uid: (218 << 16) | 40, groupId: 218, fileId: 40, childIndex: -1, itemId: -1, name: "High Level Alchemy", x: 0, y: 0, width: 20, height: 20,
         actions: [null, null, null, null, null, "Warnings"], targetVerb: "Cast", eventHandlers: { onOp: {} } };

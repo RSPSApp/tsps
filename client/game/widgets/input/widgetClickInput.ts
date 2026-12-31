@@ -416,7 +416,7 @@ export function processWidgetClickInput(
                     if (isPauseButtonWidget) {
                         // Only send if not already waiting for response
                         if (widgetManager?.canSendResumePauseButton(w) ?? true) {
-                            if (isTaken(getPrimaryWidgetAction(w))) break;
+                            if (isTaken(spellAction ?? getPrimaryWidgetAction(w))) break;
                             const widgetUid =
                                 (typeof (w as any).id === "number"
                                     ? (w as any).id
@@ -455,7 +455,7 @@ export function processWidgetClickInput(
                     // resolve the primary menu action before any onClick/onOp handlers run.
                     // Handlers can mutate widget ops (e.g., Mute -> Unmute), but the transmitted action
                     // should reflect what was clicked pre-mutation.
-                    const primaryAction = getPrimaryWidgetAction(w);
+                    const primaryAction = spellAction ?? getPrimaryWidgetAction(w);
                     // OSRS opens the menu instead of running the top entry when that entry is a
                     // low-priority op, or in one-button mode when there is a choice to make.
                     if (primaryAction.opensMenu && deps.openWidgetMenuAt) {

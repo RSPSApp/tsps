@@ -27,6 +27,8 @@ const OUTSTATION_TICKETS = { mine: "iceKelda", wolf: "wolfKelda" };
 /** What the conversation is buying: { kind, ticket, price } - set by its choices, read by its conditions. */
 const purchases = new WeakMap();
 const offers = new WeakMap();
+// Each transcript has its own playing object, shared by its menu, choice and speech notices.
+const confirmations = new WeakMap();
 let shutdowns = 0;
 
 /** "hub", "mine" or "wolf" for a cart conductor; null for anyone else. */
@@ -95,7 +97,8 @@ function answerCondition({ player, npcId, definition, text }) {
  * The choices say what is being bought: the route ("To Ice Mountain."), then the full fare
  * ("Buy.") or half ("[Charm] Only pay half."); a Tickets menu pick names both, and is the sale.
  */
-function onChoice({ player, npcId, definition, option }) {
+function onChoice(choice) {
+  const { player, npcId, definition, option, playing } = choice;
   const kind = conductorKind(npcId, definition);
   if (!kind) return;
   const text = String(option ?? "");
@@ -104,12 +107,16 @@ function onChoice({ player, npcId, definition, option }) {
     return;
   }
   const purchase = purchaseFor(player, kind);
-  if (text === "Buy." && purchase) {
-    purchases.set(player, { kind, ticket: purchase.ticket, price: FARES[purchase.ticket] });
-    return;
-  }
-  if (text === "[Charm] Only pay half." && purchase) {
-    purchases.set(player, { kind, ticket: purchase.ticket, price: FARES[purchase.ticket] / 2 });
+  if (text === "Buy." || text === "[Charm] Only pay half.") {
+    if (playing && !confirmations.get(playing)?.()) {
+      purchases.delete(player);
+      choice.end = true;
+      return;
+    }
+    if (purchase) {
+      const price = FARES[purchase.ticket] / (text === "Buy." ? 1 : 2);
+      purchases.set(player, { kind, ticket: purchase.ticket, price });
+    }
     return;
   }
   const pick = MENU_PICK.exec(text);
@@ -136,7 +143,10 @@ function onLine(request) {
   const kind = conductorKind(request.npcId, request.definition);
   if (!kind || typeof request.text !== "string" || request.step?.player !== undefined) return;
   const sale = Common.data.sales.find((entry) => entry.conductor === kind && entry.text === request.text);
-  if (sale) sell(request.player, sale.ticket, sale.price);
+  if (!sale) return;
+  const current = confirmations.get(request.playing);
+  confirmations.delete(request.playing);
+  if ((request.playing && !current?.()) || !sell(request.player, sale.ticket, sale.price)) request.skip = true;
 }
 
 /**
@@ -219,7 +229,13 @@ function watchOffer(player, offer) {
 }
 
 function conductorMenu(notice) {
-  if (conductorKind(notice.npcId, notice.definition)) notice.onPresented = Common.rememberChat;
+  if (!conductorKind(notice.npcId, notice.definition)) return;
+  notice.onPresented = mount => {
+    Common.rememberChat(mount);
+    if (notice.options.some(option => option.text === "Buy.")) {
+      confirmations.set(notice.playing, checkpoint(notice.player));
+    }
+  };
 }
 
 function forget({ player }) {

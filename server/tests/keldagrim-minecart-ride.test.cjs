@@ -381,9 +381,8 @@ test("departing during Inspect cannot board on Continue", async t => {
   assert.ok(p.getLocation().equals(new h.core.Location(...start)));
 });
 
-async function conductor(t, stage = "Tickets") {
-  const f = passenger(t, [2925, 10179, 0]);
-  const npc = h.spawn(f, 2388, [2926, 10179, 0]);
+async function conductor(t, stage = "Tickets", f = passenger(t, [2925, 10179, 0])) {
+  const npc = f.npcs[0] ?? h.spawn(f, 2388, [2926, 10179, 0]);
   await h.talk(f, npc, stage === "Tickets" ? npc.getDefinition().getActions().indexOf("Tickets") + 1 : 1);
   async function menu() {
     for (let i = 0; i < 6 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
@@ -430,6 +429,43 @@ test("Tickets retires after one tick of a cancelled force", async t => {
   h.ticks(f, 3);
   assert.equal(p.getInventory().getAmount(995), 500);
   assert.equal(p.getInventory().getAmount(5020), 0);
+});
+
+for (const interruption of ["movement hold", "1-pass force", "2-pass force"]) {
+  test("Talk-to Buy rejects a queued answer after a " + interruption, async t => {
+    const f = await conductor(t, "Buy"), p = f.player, inventory = p.getInventory();
+    await f.connection.dispatch([reply(219, 1)]);
+    if (interruption === "movement hold") {
+      runner.run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      assert.ok(p.getMovementQueue().isMovementBlocked());
+      runner.completeNow(p);
+      assert.ok(!p.getMovementQueue().isMovementBlocked());
+    } else {
+      require("./minecart-force.cjs")(p, interruption === "1-pass force" ? 1 : 2);
+    }
+    assert.match(h.shown(f).text, /Buy/);
+    f.connection.processTurnPackets();
+    h.ticks(f, 2);
+    const result = () => ({
+      coins: inventory.getAmount(995), tickets: inventory.getAmount(5020),
+      thanks: f.calls.some(c => c.name === "sendString" && c.args.some(arg => /Thanks, carts to Ice Mountain/.test(arg))),
+    });
+    assert.deepEqual(result(), { coins: 500, tickets: 0, thanks: false });
+
+    await conductor(t, "Buy", f);
+    await h.choose(f, "Buy.");
+    assert.deepEqual(result(), { coins: 350, tickets: 1, thanks: true });
+  });
+}
+
+test("Talk-to Buy honours a fresh Ring of Charos discount", async t => {
+  const f = passenger(t, [2925, 10179, 0]), p = f.player;
+  p.getEquipment().set(h.core.Equipment.RING_SLOT, new h.core.Item(6465, 1));
+  await conductor(t, "Buy", f);
+  await h.choose(f, "[Charm] Only pay half.");
+  assert.equal(p.getInventory().getAmount(995), 425);
+  assert.equal(p.getInventory().getAmount(5020), 1);
+  assert.match(h.shown(f).text, /75 coins/);
 });
 
 test("a departing player cannot pay on the Talk-to Buy line", async t => {

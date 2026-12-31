@@ -2892,12 +2892,8 @@ export class WidgetManager {
             return true;
         }
 
-        const parentUid =
-            typeof (widget as any).id === "number"
-                ? ((widget as any).id as number) | 0
-                : typeof widget.parentUid === "number"
-                  ? widget.parentUid | 0
-                  : -1;
+        // The layer it is in, which `id` is not for a child of a script-created layer.
+        const parentUid = widget.parentUid ?? (widget as { id?: number }).id ?? -1;
         if (parentUid < 0) {
             return false;
         }

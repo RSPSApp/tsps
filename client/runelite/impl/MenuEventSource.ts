@@ -14,7 +14,7 @@ import type { EventBus } from "../client/eventbus/EventBus";
 import { actorsOf } from "./Actors";
 import { ClientImpl } from "./ClientImpl";
 import { MenuEntryImpl, type MenuHost, MenuImpl } from "./MenuImpl";
-import { wrapWidget } from "./WidgetImpl";
+import { childNode, wrapWidget } from "./WidgetImpl";
 
 const MENU_EVENTS = [MenuEntryAdded, PostMenuSort, MenuOpened, MenuOptionClicked];
 
@@ -196,7 +196,7 @@ export class MenuEventSource implements MenuEventHooks {
     private node(componentId: number, childIndex: number): WidgetNode | undefined {
         const manager = this.client.widgetManager;
         const component = manager?.getWidgetByUid(componentId);
-        return (childIndex > -1 && component && manager.getDynamicChildrenByParent(component)[childIndex]) || component;
+        return (childIndex > -1 && component && childNode(manager, component, childIndex)) || component;
     }
 
     private componentOf(id: number): number {

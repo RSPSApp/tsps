@@ -160,7 +160,7 @@ export function setHidden(widgetManager: WidgetManager, widget: WidgetNode, hidd
 }
 
 /** Widget.setAction (CC_SETOP's 1-based index is index + 1). */
-export function setAction(widget: WidgetNode, index: number, action: string): void {
+export function setAction(widget: WidgetNode, index: number, action: string | null): void {
     if (!widget.actions) widget.actions = [];
     (widget.actions as (string | null)[])[index] = action;
     markWidgetInteractionDirty(widget);

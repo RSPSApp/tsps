@@ -30,6 +30,9 @@ const NBSP = "\u00a0";
 /** A script's `cc_settargetpriority` default: every op up to the fifth comes before the target verb. */
 const DEFAULT_TARGET_PRIORITY = 4;
 
+/** The model type the script op for the whole player sets. */
+const PLAYER_MODEL = 7;
+
 const isDynamic = (node: WidgetNode): boolean => ((node.childIndex ?? -1) | 0) >= 0;
 
 /** The script-created child in a component's slot, whichever of its layers it is in. */
@@ -151,6 +154,11 @@ export class WidgetImpl implements Widget {
     setChildren(children: readonly (Widget | null)[] | null): void {
         if (this.getType() !== WidgetType.LAYER) throw new Error("only a layer can have children");
         if (isDynamic(this.node)) throw new Error("only a component can be given children");
+        for (const [index, child] of (children ?? []).entries()) {
+            const node = (child as WidgetImpl | null)?.node;
+            // The engine finds a child by its slot and its component, so neither can change here.
+            if (node && (node.childIndex !== index || (node as { id?: number }).id !== this.node.uid)) throw new Error(`child ${index} is not this widget's child ${index}`);
+        }
         const kept = new Set((children ?? []).map((child) => (child as WidgetImpl | null)?.node));
         for (const child of this.getChildren() ?? []) {
             const node = (child as WidgetImpl | null)?.node;
@@ -280,7 +288,12 @@ export class WidgetImpl implements Widget {
     revalidate(): void {
         this.resized = true;
         revalidate(this.widgets, this.node);
-        this.widgets.ensureLayout(this.node);
+        const layOut = (node: WidgetNode) => {
+            this.widgets.ensureLayout(node);
+            for (const child of this.widgets.getStaticChildrenByParentUid(node.uid)) layOut(child);
+            for (const child of this.widgets.getDynamicChildrenByParent(node)) if (child) layOut(child);
+        };
+        layOut(this.node);
     }
 
     revalidateScroll(): void {
@@ -332,18 +345,20 @@ export class WidgetImpl implements Widget {
     }
 
     private setModel(modelId: number, modelType: number): Widget {
-        // The engine keeps an NPC's head apart from the model id.
-        const isNpcChathead = modelType === WidgetModelType.NPC_CHATHEAD;
-        const model = { modelId, modelType, isNpcChathead, npcTypeId: isNpcChathead ? modelId : undefined };
-        return this.look(model);
+        // The engine goes by these for heads, as the script ops set them.
+        const isNpcChathead = modelType === WidgetModelType.NPC_CHATHEAD && modelId >= 0;
+        return this.look({
+            modelId, modelType, isNpcChathead, npcTypeId: isNpcChathead ? modelId : undefined,
+            isPlayerChathead: modelType === WidgetModelType.LOCAL_PLAYER_CHATHEAD, isPlayerModel: modelType === PLAYER_MODEL,
+        } as Partial<WidgetNode>);
     }
 
     setAction(index: number, action: string | null): void {
-        setAction(this.node, index, action ?? "");
+        setAction(this.node, index, action);
     }
 
     clearActions(): void {
-        this.input({ actions: [] });
+        this.input({ actions: [], submenuActions: undefined });
     }
 
     getActions(): (string | null)[] | null {
@@ -584,6 +599,7 @@ export class WidgetImpl implements Widget {
     }
 
     setItemId(itemId: number): Widget {
+        if (this.node.itemId !== itemId) markWidgetInteractionDirty(this.node);
         return this.look({ itemId });
     }
 
@@ -592,6 +608,7 @@ export class WidgetImpl implements Widget {
     }
 
     setItemQuantity(quantity: number): Widget {
+        if (this.node.itemQuantity !== quantity) markWidgetInteractionDirty(this.node);
         return this.look({ itemQuantity: quantity, itemAmount: quantity });
     }
 

@@ -26,6 +26,7 @@
  * Words come from the transcript (npc-dialogues.json "The Corsair Curse"), heads' animations from
  * data/chathead-animations.json; each table step names the start of its line, checked at load.
  */
+const { gone } = require("../../world/ScopedTalks");
 const { createQuestScenes } = require("../QuestScenes");
 const HEAD_ANIMATIONS = require("../data/chathead-animations.json");
 const CameraShake = require("../../interface/CameraShake.plugin");
@@ -68,7 +69,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   const CHAT_UID = CacheDefinitions.getComponentId("chatbox:chatmodal");
   const { loadTranscripts } = require("../QuestRuntime");
   const { formatPlayerText } = require("../../npcs/NpcDialogues.plugin.js");
-  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: "corsair-curse:scene-exit" });
+  const Scenes = createQuestScenes(api, { ownHold: true, onEnd: sceneEnded, recoveryAttribute: "corsair-curse:scene-exit" });
   /** player -> { name, actors, onLogout } of the scene playing (kept until its last step ran). */
   const playing = new Map();
 
@@ -79,7 +80,11 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   function overlay(player, args) {
     const mount = player.getPacketSender().mountSubInterface(FADE_UID, FADE_INTERFACE, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
     const state = playing.get(player);
-    if (state) state.overlay = mount;
+    if (state) {
+      if (state.overlay) retired.add(state.overlay);
+      state.overlay = mount;
+    }
+    return mount;
   }
 
   function varbit(name) {
@@ -269,11 +274,85 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
 
   // DialogueManager has no reset callback, and replacing the same chat group sends no
   // interface:closed event. Watch the exact owner/mount, including between timed lines.
+  const STATEMENT = 229, NPC_LINE = 231, PLAYER_LINE = 217, ITEM_BOX = 193;
+  const continues = new Map([[STATEMENT, 4], [NPC_LINE, 5], [PLAYER_LINE, 5], [ITEM_BOX, 0]]);
+  const retired = new WeakSet();
+  const chats = new WeakMap();
+
+  function remember(player, mount) {
+    const manager = player.getDialogueManager();
+    if (!mount || !continues.has(mount.groupId)) return;
+    const old = chats.get(player);
+    if (old && old.mount !== mount) retired.add(old.mount);
+    chats.set(player, { mount, entry: manager.getCurrent(), opens: player.getInterfaceOpens() });
+  }
+
+  function redraw({ player }) {
+    const chat = chats.get(player);
+    if (!chat || chat.entry !== player.getDialogueManager().getCurrent()) return;
+    const sender = player.getPacketSender();
+    const mount = sender.getSubInterfaceAt(CHAT_UID);
+    if (mount?.groupId !== chat.mount.groupId || sender.getChatboxOwner() !== player.getDialogueManager().getOwner()) return;
+    const state = playing.get(player);
+    if (state?.chat === chat.mount) state.chat = mount;
+    remember(player, mount);
+  }
+
+  // Only answer clicks queued against our exact line. A second click can arrive
+  // after a new chain has already reused the same group, even after Play.
+  function resume(event) {
+    const { player, packet, clickedMount } = event;
+    if (!packet || event.handled) return;
+    if (packet.type !== "widget_action" && packet.type !== "dialogue_continue") return;
+    const packed = packet.widgetId >>> 16;
+    const group = packet.groupId ?? packed;
+    if (retired.has(clickedMount)) { event.handled = true; return; }
+    if (!continues.has(packed) && !continues.has(group)) return;
+    const chat = chats.get(player);
+    if (!chat || (chat.mount.groupId !== packed && chat.mount.groupId !== group)) return;
+    const manager = player.getDialogueManager();
+    const sender = player.getPacketSender();
+    if (chat.mount !== sender.getSubInterfaceAt(CHAT_UID) || manager.getCurrent() !== chat.entry) {
+      retired.add(chat.mount);
+      chats.delete(player);
+      if (clickedMount === chat.mount) event.handled = true;
+      return;
+    }
+    event.handled = true;
+    const child = continues.get(group);
+    const slot = packet.type === "widget_action" ? packet.slot : packet.childIndex;
+    if (clickedMount !== chat.mount || packed !== group || packet.widgetId !== ((group << 16) | child)
+      || (packet.childId !== undefined && packet.childId !== child)
+      || (slot !== -1 && !(group === ITEM_BOX && slot === 0))) return;
+    if (gone(player) || player.getInterfaceOpens() !== chat.opens) {
+      const owner = manager.getOwner();
+      if (owner) sender.closeChatboxFor(owner, chat.mount);
+      else sender.closeInterface(chat.mount.groupId);
+      if (manager.getCurrent() === chat.entry) manager.reset();
+      return;
+    }
+    manager.handleResume(packet.widgetId, slot);
+    const next = sender.getSubInterfaceAt(CHAT_UID);
+    if (next !== chat.mount) {
+      retired.add(chat.mount);
+      if (chats.get(player) === chat) {
+        chats.delete(player);
+        if (next && manager.isActive()) remember(player, next);
+      }
+    }
+  }
+
+  api.onCustomEvent("player:input", resume);
+  api.onCustomEvent("gameframe:ready", redraw);
+
   function present(player, state, chain) {
     state.presenting = true;
     try {
       player.getDialogueManager().startDialogues(chain, state.ownsChat ? state : undefined);
-      if (state.ownsChat) state.chat = player.getPacketSender().getSubInterfaceAt(CHAT_UID);
+      if (state.ownsChat) {
+        state.chat = player.getPacketSender().getSubInterfaceAt(CHAT_UID);
+        remember(player, state.chat);
+      }
     } finally { state.presenting = false; }
   }
 
@@ -285,9 +364,10 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   }
 
   function watch(player, state) {
-    Scenes.later(player, 1, () => {
+    // Player-keyed scene timers skip unregistered players. This cleanup must still run.
+    Scenes.later(state, 1, () => {
       if (!active(player, state)) return;
-      if (!ownsChat(player, state)) { stop(player); return; }
+      if (state.ownsChat && !ownsChat(player, state)) { stop(player); return; }
       watch(player, state);
     });
   }
@@ -298,8 +378,35 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   }
   api.onCustomEvent("interface:closed", chatClosed);
 
+  function hold(player, state) {
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.adopt(player);
+    checkpoint(player, state);
+    state.opens = player.getInterfaceOpens();
+    state.teleports = player.getTeleportStarts();
+    state.busy = player.getPacketSender().getBusyWrites();
+  }
+
+  // Scene placement and controls change both counters themselves.
+  function checkpoint(player, state) {
+    state.serial = player.getTeleportSerial();
+    state.generation = player.getMovementQueue().getBlockMovementGeneration();
+  }
+
+  function displaced(player, state) {
+    return gone(player) || state.serial !== player.getTeleportSerial()
+      || state.generation !== player.getMovementQueue().getBlockMovementGeneration()
+      || state.teleports !== player.getTeleportStarts() || state.busy !== player.getPacketSender().getBusyWrites()
+      || state.opens !== player.getInterfaceOpens()
+      || (state.overlay && player.getPacketSender().getSubInterfaceAt(FADE_UID) !== state.overlay);
+  }
+
   function active(player, state) {
     if (playing.get(player) !== state) return false;
+    if (displaced(player, state)) {
+      stop(player);
+      return false;
+    }
     // Check before every delayed action as well as the watcher: a timer due this
     // turn must not overwrite a conversation opened since the previous turn.
     if (state.ownsChat && state.chat && !state.presenting && !ownsChat(player, state)) {
@@ -331,7 +438,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     stop(player);
     const state = { spec, scene: null, actors: {}, ownsChat: true, npcId: extra.npcId, return: player.getLocation().clone(), ...extra };
     playing.set(player, state);
-    player.getMovementQueue().reset().setBlockMovement(true);
+    hold(player, state);
     runStep(player, state, 0);
     watch(player, state);
     return state;
@@ -343,6 +450,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     state.scene = Scenes.open(player, name, bounds, { canTeleport: () => false, canAttack: () => false },
       { instance: { sourceChunk, size, fill }, at, exit });
     cutscene(player, true);
+    checkpoint(player, state);
     return state.scene;
   }
 
@@ -351,13 +459,15 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     state.closing = true;
     Scenes.end(player, false);
     player.moveTo(to instanceof Location ? to : new Location(...to));
+    checkpoint(player, state);
   }
 
   function finish(player, state) {
     if (!active(player, state)) return;
     playing.delete(player);
+    api.core.TaskManager.cancelTasks(state);
     Scenes.cancel(player);
-    player.getMovementQueue().setBlockMovement(false);
+    if (player.getMovementQueue().getBlockMovementGeneration() === state.generation) player.getMovementQueue().setBlockMovement(false);
   }
 
   /** A scene cut short (logout, or another conversation taking the chat): its copy goes, nothing advances. */
@@ -365,14 +475,23 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     const state = playing.get(player);
     if (!state) return;
     playing.delete(player);
+    api.core.TaskManager.cancelTasks(state);
     Scenes.cancel(player);
     const sender = player.getPacketSender();
-    if (state.ownsChat) sender.closeChatboxFor(state);
-    if (state.overlay) sender.closeSubInterfaceMount(state.overlay);
+    const moved = state.serial !== player.getTeleportSerial();
+    if (state.ownsChat) sender.closeChatboxFor(state, state.chat);
+    if (player.getDialogueManager().getOwner() === state) player.getDialogueManager().reset();
+    if (state.overlay) {
+      retired.add(state.overlay);
+      sender.closeSubInterfaceMount(state.overlay);
+    }
     if (Scenes.get(player)) Scenes.end(player, logout);
-    else if (!logout) cutscene(player, false);
-    if (!logout) player.moveTo(state.return);
-    player.getMovementQueue().setBlockMovement(false);
+    else {
+      if (!logout) cutscene(player, false);
+      if (!state.scene) hooks.sceneEnded?.(player, null, logout);
+    }
+    if (!logout && state.scene && !moved && !state.closing) player.moveTo(state.return);
+    if (logout && !state.scene) Scenes.controls(player, false);
   }
 
   function sceneEnded(player, scene, logout) {
@@ -389,8 +508,10 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     // Walking out or a logout before the scene's own end: it plays again from the start next time.
     if (state && state.scene === scene && !state.closing) {
       playing.delete(player);
+      api.core.TaskManager.cancelTasks(state);
       Scenes.cancel(player);
-      player.getMovementQueue().setBlockMovement(false);
+      if (state.overlay) player.getPacketSender().closeSubInterfaceMount(state.overlay);
+      if (state.ownsChat) player.getPacketSender().closeChatboxFor(state, state.chat);
     }
     hooks.sceneEnded?.(player, scene, logout);
   }
@@ -404,13 +525,15 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     const state = { spec: { name: "ship", steps: [] }, return: player.getLocation().clone() };
     stop(player);
     playing.set(player, state);
-    player.getMovementQueue().reset().setBlockMovement(true);
+    hold(player, state);
     overlay(player, FADE_OUT_QUICK);
+    watch(player, state);
     const later = (ticks, run) => Scenes.later(player, ticks, () => { if (active(player, state)) run(); });
     later(1, () => {
       state.scene = Scenes.open(player, "ship", [[2900, 2940, 3210, 3250, 0]], { canTeleport: () => false, canAttack: () => false });
       Scenes.place(player, [2918, 3231, 0]);
       cutscene(player, true);
+      checkpoint(player, state);
     });
     later(2, () => camera(player, [2943, 3224, 800], [2928, 3224, 100]));
     later(3, () => {
@@ -625,6 +748,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         [3, (p) => p.getPacketSender().sendJingle(244, 3130)],
         [4, (p) => camera(p, [2552, 2845, 400], [2552, 2846, 300])],
         [5, (p, s) => {
+          retired.add(s.overlay);
           s.overlay = p.getPacketSender().mountSubInterface(FADE_UID, TELESCOPE_INTERFACE, 1);
           moveCamera(p, [2552, 2842, 400], SLOW);
         }],
@@ -670,6 +794,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
             new ActionDialogue(0, { execute: () => p.getPacketSender().withChatboxOwner(s, () => StatementDialogue.send(p, fireBox(), false)) }, true)));
         }],
         [2, (p) => {
+          if (!hooks.hasTinderbox(p)) return stop(p);
           hooks.fireLit(p);
           anim(p, -1);
           overlay(p, FADE_OUT_QUICK);
@@ -686,6 +811,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         [10, (p) => overlay(p, FADE_OUT_QUICK)],
         [11, (p, s) => {
           Scenes.place(p, [2529, 2838, 0]);
+          checkpoint(p, s);
           Scenes.face(p, [2531, 2837]);
           Scenes.removeActor(s.scene, s.actors.sick);
         }],
@@ -804,6 +930,20 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   }
 
   return {
+    remember,
+    displaced,
+    retireOverlay(mount) {
+      retired.add(mount);
+    },
+    holdVoyage(player, state, text) {
+      state.ownsChat = true;
+      hold(player, state);
+      present(player, state, new DialogueChainBuilder().add(new ActionDialogue(0, {
+        execute: () => player.getPacketSender().withChatboxOwner(state, () => StatementDialogue.send(player, text, false)),
+      }, true)));
+      state.overlay = overlay(player, FADE_OUT);
+    },
+    ownsChat,
     ensureBound,
     ship,
     colin: (player, npcId) => { ensureBound(); play(player, COLIN_SCENE, { npcId }); },
@@ -814,7 +954,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     /** The capture's plain fades, out to black (50 cycles) or back in. */
     fade: (player, way) => overlay(player, way === "out" ? FADE_OUT : FADE_IN),
     /** A player's line without its continue: the dig's, while the doll runs off. */
-    heldPlayerLine: (player, text) => showLine(player, {}, { line: { player: true, text }, held: true }, () => {}),
+    heldPlayerLine: (player, dig, text) => showLine(player, dig, { line: { player: true, text }, held: true }, () => {}),
     playing: (player) => playing.get(player)?.spec?.name ?? null,
     scene: (player) => Scenes.get(player),
     stop,

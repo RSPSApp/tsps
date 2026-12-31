@@ -12,6 +12,7 @@
  *   the journal is corsaircurse/Journal.CorsairCurse.js.
  */
 
+const { gone } = require("../../world/ScopedTalks");
 const { died } = require("../../world/Landing");
 
 module.exports = function registerCorsairCurseQuest(api) {
@@ -312,6 +313,9 @@ module.exports = function registerCorsairCurseQuest(api) {
       setCabinboy(player, CABINBOY_TELESCOPE);
       startTranscript(api, player, ITHOI, PAGE, VARIANT_TELESCOPE, (steps) => Scenes.tailAfter(VARIANT_TELESCOPE, ACTION_TELESCOPE_VIEW) ?? steps.slice(-1));
     },
+    hasTinderbox(player) {
+      return player.getInventory().getAmount(TINDERBOX_ITEM) > 0;
+    },
     fireLit(player) {
       burning.add(player);
       sendProgress(player);
@@ -590,7 +594,7 @@ module.exports = function registerCorsairCurseQuest(api) {
       if (player.getInventory().isFull()) { player.sendMessage("You need more inventory space."); return; }
       event.box = { items: [OGRE_ARTEFACT_ITEM] }; event.handled = false;
       if (thief(player) === THIEF_HEARD) {
-        player.getInventory().adds(OGRE_ARTEFACT_ITEM, 1);
+        if (!ownsArtefact(player)) player.getInventory().adds(OGRE_ARTEFACT_ITEM, 1);
         setThief(player, THIEF_HAS_ARTEFACT);
       } else if (artefactLost(player)) {
         player.getInventory().adds(OGRE_ARTEFACT_ITEM, 1);
@@ -629,29 +633,42 @@ module.exports = function registerCorsairCurseQuest(api) {
    */
   function sail(player, event, landing) {
     if (voyages.has(player) || !talkMaySetOff(event)) return;
-    const voyage = { generation: player.getMovementQueue().setBlockMovement(true).reset().getBlockMovementGeneration() };
-    voyages.set(player, voyage);
     if (landing === COVE_LANDING) advance(player, STAGE_ARRIVED);
-    event.box = { statement: true, holdTicks: 5, advance: true };
-    Scenes.fade(player, "out");
+    // Only the transcript message has a sailing box to hold.
+    if (event.kind !== "message") return;
+    const voyage = { from: player.getLocation().clone() };
+    voyages.set(player, voyage);
+    Scenes.holdVoyage(player, voyage, event.text);
     player.getPacketSender().sendJingle(JINGLE_SAIL);
     later(voyage, 3, () => {
-      if (!player.isDyingReturn()) moveTo(player, landing);
+      if (Scenes.displaced(player, voyage) || !voyage.from.equals(player.getLocation())
+        || !Scenes.ownsChat(player, voyage)) return endVoyage(player);
+      moveTo(player, landing);
+      voyage.serial = player.getTeleportSerial();
     });
     later(voyage, 4, () => {
-      Scenes.fade(player, "in");
-      endVoyage(player);
+      if (!Scenes.displaced(player, voyage)) Scenes.fade(player, "in");
+      releaseVoyage(player, voyage);
     });
+    later(voyage, 5, () => endVoyage(player));
   }
 
-  /** Ends the player's voyage: cancels what is left of it and releases its hold, if the hold is still its own. */
+  function releaseVoyage(player, voyage) {
+    const movement = player.getMovementQueue();
+    if (movement.getBlockMovementGeneration() === voyage.generation) movement.setBlockMovement(false);
+  }
+
   function endVoyage(player) {
     const voyage = voyages.get(player);
     if (!voyage) return;
     voyages.delete(player);
     TaskManager.cancelTasks(voyage);
-    const movement = player.getMovementQueue();
-    if (movement.getBlockMovementGeneration() === voyage.generation) movement.setBlockMovement(false);
+    releaseVoyage(player, voyage);
+    const sender = player.getPacketSender();
+    Scenes.retireOverlay(voyage.overlay);
+    sender.closeSubInterfaceMount(voyage.overlay);
+    sender.closeChatboxFor(voyage, voyage.chat);
+    if (player.getDialogueManager().getOwner() === voyage) player.getDialogueManager().reset();
   }
 
   /** The telescope's line: the transcript's Big Chompy Bird Hunting condition, as the scene shows it. */
@@ -686,26 +703,37 @@ module.exports = function registerCorsairCurseQuest(api) {
     player.performAnimation(new Animation(830));
     player.getPacketSender().sendSoundEffect(SOUND_DIG, 1, 0, 255);
     const line = digLine(player);
+    const interrupted = pickupGuard(player);
     later(player, 1, () => {
-      if (cook(player) !== COOK_HEARD) return;
+      if (interrupted() || cook(player) !== COOK_HEARD || !player.getInventory().getAmount(SPADE_ITEM)) return;
       setCook(player, COOK_DUG);
       removeDoll(player);
       const doll = api.spawnNpc({ id: DOLL_MULTI, x: DOLL_SPAWN[0], y: DOLL_SPAWN[1], z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
       if (!doll) return;
       doll.__skipDefaultRespawn = true;
       doll.setFlag?.("movement:ignore-clipping", true);
-      dolls.set(player, doll);
+      const dig = { doll, ownsChat: true };
+      dolls.set(player, dig);
+      const active = () => {
+        if (dolls.get(player) !== dig) return false;
+        if (interrupted() || !doll.isRegistered() || (dig.chat ? !Scenes.ownsChat(player, dig)
+          : player.getPacketSender().getChatboxGroupId() >= 0 || player.getDialogueManager().isActive())) {
+          removeDoll(player);
+          return false;
+        }
+        return true;
+      };
       player.getPacketSender().sendSoundEffect(SOUND_DOLL, 1, 0, 255);
-      DOLL_PATH.forEach(([x, y], index) => later(player, index + 1, () => {
-        if (dolls.get(player) !== doll || !doll.isRegistered?.()) return;
+      DOLL_PATH.forEach(([x, y], index) => later(dig, index + 1, () => {
+        if (!active()) return;
         doll.getMovementQueue().reset().addSteps(new Location(x, y, 0));
         if (index < DOLL_PATH.length - 1) player.getPacketSender().sendSoundEffect(SOUND_DOLL, 1, 0, 255);
       }));
-      later(player, 3, () => {
-        if (dolls.get(player) === doll) Scenes.heldPlayerLine(player, line.text);
+      later(dig, 3, () => {
+        if (active()) Scenes.heldPlayerLine(player, dig, line.text);
       });
-      later(player, DOLL_PATH.length + 1, () => {
-        if (dolls.get(player) !== doll) return;
+      later(dig, DOLL_PATH.length + 1, () => {
+        if (!active()) return;
         removeDoll(player);
         player.getPacketSender().sendSoundEffect(SOUND_DOLL_SPLASH, 1, 0, 255);
         startTranscript(api, player, GNOCCI, PAGE, VARIANT_DIG, () => line.steps);
@@ -723,9 +751,13 @@ module.exports = function registerCorsairCurseQuest(api) {
   }
 
   function removeDoll(player) {
-    const doll = dolls.get(player);
-    if (doll) api.removeNpc(doll);
+    const dig = dolls.get(player);
+    if (!dig) return;
     dolls.delete(player);
+    TaskManager.cancelTasks(dig);
+    if (dig.doll.isRegistered()) api.removeNpc(dig.doll);
+    if (dig.chat) player.getPacketSender().closeChatboxFor(dig, dig.chat);
+    if (player.getDialogueManager().getOwner() === dig) player.getDialogueManager().reset();
   }
 
   // ==========================================================================
@@ -790,6 +822,17 @@ module.exports = function registerCorsairCurseQuest(api) {
     });
   }
 
+  // The shovel and the bedside pickup both commit one tick after their animation.
+  function pickupGuard(player) {
+    const from = player.getLocation().clone(), serial = player.getTeleportSerial();
+    const generation = player.getMovementQueue().getBlockMovementGeneration();
+    const teleports = player.getTeleportStarts(), busy = player.getPacketSender().getBusyWrites();
+    const opens = player.getInterfaceOpens();
+    return () => opens !== player.getInterfaceOpens() || gone(player) || serial !== player.getTeleportSerial() || !from.equals(player.getLocation())
+        || teleports !== player.getTeleportStarts() || busy !== player.getPacketSender().getBusyWrites()
+        || generation !== player.getMovementQueue().getBlockMovementGeneration();
+  }
+
   /** The tinderbox by Gnocci's bed (capture ticks 5436-5437): pick-up-floor, then the box and its sound. */
   function takeTinderbox(player) {
     if (player.getInventory().getAmount(TINDERBOX_ITEM) > 0) return;
@@ -797,9 +840,15 @@ module.exports = function registerCorsairCurseQuest(api) {
       player.sendMessage("You don't have enough inventory space.");
       return;
     }
+    const interrupted = pickupGuard(player);
     player.performAnimation(new Animation(827));
     later(player, 1, () => {
+      if (interrupted()) return;
       if (player.getInventory().getAmount(TINDERBOX_ITEM) > 0) return;
+      if (player.getInventory().isFull()) {
+        player.sendMessage("You don't have enough inventory space.");
+        return;
+      }
       player.getInventory().adds(TINDERBOX_ITEM, 1);
       player.getPacketSender().sendSoundEffect(SOUND_TINDERBOX, 1, 0, 255);
     });
@@ -973,6 +1022,13 @@ module.exports = function registerCorsairCurseQuest(api) {
   function renderLine(event) {
     const { player, npcId } = event;
     if (!player || typeof event.text !== "string") return;
+    if (event.playing?.page === PAGE || event.playing?.page === COLIN_PAGE) {
+      const previous = event.onPresented;
+      event.onPresented = (mount) => {
+        previous?.(mount);
+        Scenes.remember(player, mount);
+      };
+    }
     const line = event.text;
     const stage = quest.getStage(player);
     // Tock's ship (capture ticks 4382-4405): the line is held while the camera shows it.

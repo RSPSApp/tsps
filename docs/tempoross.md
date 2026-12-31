@@ -329,11 +329,13 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 +## The Retired sailor's exchange
 
 Using an item on the Retired sailor (npc 10612 at the Ruins of Unkah) trades it for 25 soaked
-pages with its box - "You exchange a barrel for 25 soaked pages.", "You exchange a tackle box
-for 25 soaked pages.", "You exchange a tome for 25 soaked pages." (empty tome) and, in the same
-wording, a big harpoonfish, whose box the transcript does not give (Wiki, Transcript:Retired
-sailor). Anything else gets his "No thank you.". His Exchange menu (cache op3) opens the same
-trades as an interface; that interface is not built yet.
+pages with its box (Wiki, Transcript:Retired sailor). Only the empty tome's box ("You exchange
+a tome for 25 soaked pages.") and the refusal ("No thank you.", for any other item) are in the
+transcript's item-on section; the barrel and tackle box lines ("You exchange a barrel for
+25 soaked pages.", "You exchange a tackle box for 25 soaked pages.") are borrowed from its
+Exchange interface section, and the big harpoonfish has no recorded line, so its box follows
+theirs (ours). His Exchange menu (cache op3) opens the same trades as an interface; that
+interface is not built yet.
 
 ## The Spirit Angler stats board
 
@@ -342,9 +344,11 @@ interface `tempoross_stats`: the reader's total completions, fastest completion,
 and total rewards claimed, then the world's total completions and fastest completion (Wiki,
 Spirit Angler stats). The personal rows are the records the fight already keeps (kill count,
 best time, best points, permits claimed); the world's are kept in
-`data/saves/tempoross-stats.json` and grow by one per counted completion. No recording reads
-the board, so the number and time formats follow the Araxxor board's recording, as Amoxliatl's
-tablet does, and an unset time keeps the cache's "-".
+`data/saves/tempoross-stats.json`. The fastest rows follow the fight's personal-best rule -
+every win updates them, permit-less wins included - while completions count only counted
+kills, as the kill count does. No recording reads the board, so the number and time formats
+follow the Araxxor board's recording, as Amoxliatl's tablet does, and an unset time keeps
+the cache's "-".
 
 ## Bots
 

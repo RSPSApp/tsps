@@ -12,10 +12,13 @@
  *
  * No recording reads the board, so the number and time formats follow the Araxxor
  * board's recording (as Amoxliatl's tablet does): thousands separators, m:ss.cc times,
- * and "-" (the cache's default text) while a time is unset. A completion is a counted
- * kill: a win short of a permit is no kill on live (Fight.Tempoross), so it counts
- * neither personally nor globally. The world's totals are kept in
- * data/saves/tempoross-stats.json, as Amoxliatl's board keeps its own.
+ * and "-" (the cache's default text) while a time is unset. The two fastest rows
+ * follow the fight's personal-best rule: every win updates them
+ * (Records.recordBests runs on permit-less wins too, and fastest() mirrors it for
+ * the world). Completions are counted kills only: a win short of a permit is no
+ * kill on live (Fight.Tempoross), so it adds no completion personally or globally.
+ * The world's totals are kept in data/saves/tempoross-stats.json, as Amoxliatl's
+ * board keeps its own.
  */
 
 const fs = require("node:fs");
@@ -65,12 +68,20 @@ function save() {
   }
 }
 
-/** A counted completion in `ticks`, from Fight.Tempoross.js once it has counted the kill. */
-function won(ticks) {
+/** A finished win in `ticks`, from Fight.Tempoross.js where it records the personal
+ * bests: every win can lower the world's fastest completion, as it can the reader's. */
+function fastest(ticks) {
   const totals = records();
-  totals.completions++;
   const time = count(ticks);
-  if (time && (!totals.bestTicks || time < totals.bestTicks)) totals.bestTicks = time;
+  if (time && (!totals.bestTicks || time < totals.bestTicks)) {
+    totals.bestTicks = time;
+    save();
+  }
+}
+
+/** A counted completion (a permit win), from Fight.Tempoross.js once it has counted the kill. */
+function completed() {
+  records().completions++;
   save();
 }
 
@@ -108,7 +119,7 @@ function attachStatsBoard(api) {
 }
 
 module.exports = {
-  attachStatsBoard, won, read, lines, formatTicks,
+  attachStatsBoard, fastest, completed, read, lines, formatTicks,
   INTERFACE_NAME, COMPONENT,
   /** Tests: read and write the world records at `file` instead, from scratch. */
   _useFile(file) { FILE = file; world = null; },

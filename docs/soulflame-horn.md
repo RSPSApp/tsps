@@ -1,7 +1,7 @@
 # Soulflame horn: Entice
 
 `server/plugins/combat/specials/SoulflameHorn.SpecialAttack.js`. Test:
-`server/tests/soulflame-horn-special.test.cjs`.
+`server/tests/soulflame-horn-special.test.cjs`, `server/tests/soulflame-horn-configure.test.cjs`.
 
 Entice is a utility special (`skipAttack`): it resolves on the special-bar press, with no target
 and no swing. The horn is a Yama unique.
@@ -23,6 +23,8 @@ and no swing. The horn is a Yama unique.
 - With no eligible player in range: "You blow your horn into the wind. No-one nearby is able to
   listen." (red), no effect, no flame graphic, no energy spent.
 - 4-tick cooldown, independent of the weapon's attack speed.
+- Configure, carried or worn, sets how far it reaches, 0 (the user's own tile) to 3 tiles, and how many players it
+  affects at most, 1 to 20. The cache's submenus: the worn horn has Radius and Max Players, the carried one Max Players only.
 
 rsprox captures:
 
@@ -116,6 +118,9 @@ rsprox captures:
 
 ## Ours
 
-- Configure (radius 0-3, max players 1-20) is not implemented; it always uses 3 tiles and 3 others.
+- Configure's prompts, "Radius in tiles (0-3, now 3):" and "Maximum number of players (1-20, now 20):", and that nothing is
+  said once a number is given: no recording of it was found (rsprox.net and rsprox.com, 31 December 2026). A number above
+  the range is taken as its highest; a Max Players of 0 changes nothing. Both are kept with the player, not with the horn.
+- A Max Players above 3 still reaches 3 others, the most the Wiki gives the special.
 - With energy for fewer allies than are eligible, the nearest that can be paid for are affected.
 - A press inside the cooldown does nothing and sends nothing.

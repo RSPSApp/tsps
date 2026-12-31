@@ -7,6 +7,10 @@
 // Nightmare, Nex, the raids, Royal Titans and Yama everyone can receive it (Ironmen included);
 // elsewhere a player needs Accept Aid on (Ironmen never have it). 4-tick cooldown.
 //
+// Configure (Wiki): "The player may configure (even while equipped) the radius and maximum number of allies affected by right
+// clicking the horn", 0 to 3 tiles and 1 to 20 players. The cache's submenus: the inventory's Configure has Max Players, the worn
+// horn's Radius and Max Players.
+//
 // rsprox captures (docs/soulflame-horn.md): rec 3865 ticks 428/445 (nobody near: the red message,
 // seq soulflame_horn_blow_03_no_fire, no energy spent) and 474 (one ally: 1000 -> 750 energy, the
 // blue message, seq soulflame_horn_blow_03, spotanim vfx_soulflame_horn_spotanim01 at height 100,
@@ -17,6 +21,11 @@
 const DRAIN = 25;
 const RADIUS = 3;
 const MAX_ALLIES = 3;
+/** What Configure sets, kept with the player: the attribute, its range, its value until set, and what its prompt asks (ours). */
+const SETTINGS = {
+  Radius: { attribute: "soulflame-horn:radius", min: 0, max: RADIUS, start: RADIUS, asks: "Radius in tiles" },
+  "Max Players": { attribute: "soulflame-horn:max-players", min: 1, max: 20, start: 20, asks: "Maximum number of players" },
+};
 const DURATION_TICKS = 10;
 const COOLDOWN_TICKS = 4;
 /** Wiki: "If attacking another player, the effect is replaced by a 50% accuracy increase". */
@@ -40,6 +49,26 @@ const AID_FREE_AREAS = new Set([
   "YamasDomain",
 ]);
 
+/** A setting's value; one that isn't a whole number in its range counts as never set. */
+function settingOf(player, { attribute, min, max, start }) {
+  const value = player.getAttribute(attribute);
+  return Number.isInteger(value) && value >= min && value <= max ? value : start;
+}
+
+/** Configure's submenu, carried or worn: asks for the number, and keeps it within the setting's range. */
+function configure({ player, subOption }) {
+  const setting = SETTINGS[subOption];
+  if (!setting) return false;
+  player.setEnteredAmountAction({
+    acceptsZero: setting.min === 0,
+    execute(amount) {
+      if (Number.isInteger(amount)) player.setAttribute(setting.attribute, Math.max(setting.min, Math.min(setting.max, amount)));
+    },
+  });
+  player.getPacketSender().sendEnterAmountPrompt(`${setting.asks} (${setting.min}-${setting.max}, now ${settingOf(player, setting)}):`);
+  return true;
+}
+
 module.exports = function registerSoulflameHornSpecialAttack(api) {
   const { AccuracyFormulasDpsCalc, Animation, CacheDefinitions, CombatSpecial, CombatType, Graphic, ItemIdentifiers, MeleeCombatMethod, Task, TaskManager, World } = api.core;
 
@@ -57,16 +86,17 @@ module.exports = function registerSoulflameHornSpecialAttack(api) {
     return [player.getArea?.(), player.getPrivateArea?.()].some((area) => area && AID_FREE_AREAS.has(area.constructor?.name));
   }
 
-  function canReceive(user, other) {
+  function canReceive(user, other, radius) {
     if (!other || other === user || !other.isRegistered?.() || other.getHitpoints() <= 0) return false;
     if ((user.getPrivateArea?.() ?? null) !== (other.getPrivateArea?.() ?? null)) return false;
-    if (!user.getLocation().isWithinDistance(other.getLocation(), RADIUS)) return false;
+    if (!user.getLocation().isWithinDistance(other.getLocation(), radius)) return false;
     return inAidFreeContent(other) || other.getAttribute("accept-aid") !== false;
   }
 
   /** Eligible players nearest first. */
   function alliesOf(user) {
-    const near = [...(user.getLocalPlayers?.()?.values?.() ?? [])].filter((other) => canReceive(user, other));
+    const radius = settingOf(user, SETTINGS.Radius);
+    const near = [...(user.getLocalPlayers?.()?.values?.() ?? [])].filter((other) => canReceive(user, other, radius));
     const here = user.getLocation();
     const distance = (other) => Math.max(Math.abs(other.getLocation().getX() - here.getX()), Math.abs(other.getLocation().getY() - here.getY()));
     return near.sort((a, b) => distance(a) - distance(b));
@@ -110,7 +140,7 @@ module.exports = function registerSoulflameHornSpecialAttack(api) {
       }
       // Ours: with energy for fewer allies than are eligible, the nearest that can be paid for.
       const affordable = Math.floor(player.getSpecialPercentage() / DRAIN);
-      const affected = allies.slice(0, Math.max(1, Math.min(MAX_ALLIES, affordable)));
+      const affected = allies.slice(0, Math.max(1, Math.min(MAX_ALLIES, settingOf(player, SETTINGS["Max Players"]), affordable)));
       CombatSpecial.drain(player, DRAIN * affected.length);
       player.sendMessage(USER_MESSAGE);
       player.performAnimation(seq("soulflame_horn_blow_03"));
@@ -174,6 +204,8 @@ module.exports = function registerSoulflameHornSpecialAttack(api) {
     traits: { skipAttack: true },
     combatMethod: new SoulflameHornCombatMethod(),
   });
+  for (const { attribute, start } of Object.values(SETTINGS)) api.persistAttribute(attribute, start);
+  api.onItemAction("Soulflame horn", { Configure: configure });
   api.onCombatHitRoll(onHitRoll);
   api.onCustomEvent("combat:first-successful-accuracy", onFirstSuccessfulAccuracy);
   api.onCombatHitDamage(endPvpRoll);

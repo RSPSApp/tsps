@@ -22,6 +22,8 @@ require("../plugins/combat/specials/SoulflameHorn.SpecialAttack")({
   onCombatHitRoll: (handler) => handlers.roll.push(handler),
   onCombatHitDamage: (handler) => handlers.damage.push(handler),
   onCustomEvent() {},
+  onItemAction() {},
+  persistAttribute() {},
   registerMeleeAttackAccuracyModifier: (modifier) => handlers.accuracy.push(modifier),
 });
 const special = CombatSpecial.getById("soulflame_horn");

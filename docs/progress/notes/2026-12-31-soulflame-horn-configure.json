@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Special attacks",
+  "note": "2026-12-31: The Soulflame horn's Configure works, carried and worn: Radius (0-3 tiles) and Max Players (1-20), per Wiki Soulflame horn and the cache's submenus; until now it did nothing. The prompts' wording is ours (docs/soulflame-horn.md). Verified by server/tests/soulflame-horn-configure.test.cjs. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/combat/specials/SoulflameHorn.SpecialAttack.js",
+    "server/tests/soulflame-horn-configure.test.cjs"
+  ]
+}

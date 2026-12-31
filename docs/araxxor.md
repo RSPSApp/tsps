@@ -56,6 +56,7 @@ Ticks below count from the action named; the captured gamevals are in brackets.
 
 ## Eggs and araxytes
 
+- **Slayer task:** the eggs and the araxytes from them are on task whenever she is, so the Slayer helmet works on them and each gives its own Slayer experience (65 an egg, 58 an araxyte), but they take no kill off the task (Wiki, Araxxor 15430654 and Slayer task/Spiders 15250979). Recorded: seven araxytes on a Spiders task, 58 each, the count left alone (1094, 1095), and two eggs on an Araxytes task, 65 each (1179). `Minions.Araxxor.js` answers `slayer:target-eligible` (`counted: false`) and `slayer:on-task-match`.
 - **Hatching:** after the 3rd standard attack, then every 6th. The hatch comes 3 ticks after the attack that triggers it. Animation 11503 (`npc_araxyte02_hatch`) with graphic 2929 (Mirrorback), 2928 (Ruptura) or 2927 (Acidic); the egg's blocking loc becomes 29733. The araxyte faces the player 3 ticks later and starts walking at 5.
 - **Mirrorback:**
   - **Attack:** melee 11500, every 6 ticks.

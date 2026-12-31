@@ -321,6 +321,27 @@ test("a replacement during the crossing leaves the trap armed and earns no delay
   assert.equal(p.forced, replacement);
 });
 
+test("only opening the closed Guardian panel earns 20 XP, with 21 Thieving", () => {
+  C.state.entrance = 0;
+  C.state.entranceChangesAt = clock.cycle + 100;
+  const open = p => T.Entrance.searchPanel({ player: p, objectId: ids().outerPanels[0] });
+  const low = player({ thieving: 20 });
+  open(low);
+  flush(3);
+  assert.equal(low.xp.THIEVING, 0);
+  assert.deepEqual(low.at, C.DATA.outside);
+  const p = player({ thieving: 21 });
+  open(p);
+  flush(2);
+  assert.equal(p.xp.THIEVING, 0);
+  flush(1);
+  assert.equal(p.xp.THIEVING, 20);
+  p.at = { ...C.DATA.outside };
+  open(p);
+  flush(3);
+  assert.equal(p.xp.THIEVING, 20);
+});
+
 // --- Entry, rooms and the timer
 
 test("21 Thieving and Icthlarin's Little Helper started are needed to play", () => {
@@ -725,9 +746,11 @@ test("one outer panel leads to the Guardian mummy, the others to an abandoned ro
   T.Entrance.searchPanel({ player: p, objectId: ids().outerPanels[2] });
   flush(4);
   assert.deepEqual(p.at, C.DATA.mummyLobby);
+  assert.equal(p.xp.THIEVING, 20);
   T.Entrance.searchPanel({ player: p, objectId: ids().outerPanels[0] });
   flush(4);
   assert.deepEqual(p.at, C.DATA.abandonedLobby);
+  assert.equal(p.xp.THIEVING, 20, "empty lobby earns nothing");
 });
 
 test("the mummy's start steps put the player in room 1", () => {

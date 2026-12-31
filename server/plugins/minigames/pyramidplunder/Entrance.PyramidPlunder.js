@@ -35,6 +35,7 @@ const SEARCH_TICKS = 3;
 const PULLS = [0, 1, 2];
 const PULL_SOUNDS = [0, 2];
 const PANEL_OPEN = 2;
+const PANEL_XP = 20; // An anonymous looking door, oldid 15334186, and worlds 343/515.
 
 const isGuardian = (npcId) => npcId === Common.ids().npc.guardian;
 
@@ -58,8 +59,16 @@ function searchPanel(event, random = Math.random) {
   Common.later(SEARCH_TICKS, () => {
     if (!search.current()) return;
     search.finish();
+    if (correct && Common.baseThievingLevel(player) < Common.DATA.entryLevel) {
+      player.sendMessage(Common.MESSAGES.entryLevel);
+      return;
+    }
     Common.spam(player, correct ? "You find a door! You open it successfully." : "You find a door! You open it.");
-    if (correct) Common.send(player, Common.ids().varbit.outerPanels[index], PANEL_OPEN);
+    const panel = Common.ids().varbit.outerPanels[index];
+    if (correct && Common.varbitOf(player, panel) !== PANEL_OPEN) {
+      Common.send(player, panel, PANEL_OPEN);
+      Common.addXp(player, "THIEVING", PANEL_XP);
+    }
     player.moveTo(Common.location(correct ? Common.DATA.mummyLobby : Common.DATA.abandonedLobby));
   });
   return true;

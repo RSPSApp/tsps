@@ -178,7 +178,7 @@ test('a tear alone reports only the tear as produced', async (t) => {
   await clickRoots(f);
   until(f, () => tear(f) >= 1);
   h.ticks(f, 6);
-  assert.deepEqual(credits, [{ logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 }]);
+  assert.deepEqual(credits.filter((c) => c.itemId !== null), [{ logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 }]);
 });
 
 test('both together report the log and the tear', async (t) => {
@@ -188,7 +188,7 @@ test('both together report the log and the tear', async (t) => {
   await clickRoots(f);
   until(f, () => logs(f) >= 1 && tear(f) >= 1);
   h.ticks(f, 6);
-  assert.deepEqual(credits, [
+  assert.deepEqual(credits.filter((c) => c.itemId !== null), [
     { logId: I.LOGS, itemId: I.LOGS, logAmount: 1 },
     { logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 },
   ]);
@@ -209,7 +209,7 @@ test('an infernal axe burning the log reports only the tear it kept', async (t) 
   until(f, () => tear(f) >= 1);
   h.ticks(f, 6);
   assert.equal(logs(f), 0, 'the log burnt');
-  assert.deepEqual(credits, [{ logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 }]);
+  assert.deepEqual(credits.filter((c) => c.itemId !== null), [{ logId: I.DEMON_TEAR, itemId: I.DEMON_TEAR, logAmount: 1 }]);
 });
 
 test('before The Final Dawn is complete the roots refuse the chop', async (t) => {

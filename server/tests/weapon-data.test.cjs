@@ -442,7 +442,7 @@ test('dragon and burning claws and partisans swing with their recorded attack so
   for (const id of [ItemIdentifiers.DRAGON_CLAWS, ItemIdentifiers.DRAGON_CLAWS_OR_, ItemIdentifiers.DRAGON_CLAWS_CR_, ItemIdentifiers.BURNING_CLAWS]) {
     assert.deepEqual(sounds(id, WeaponInterfaces.CLAWS), [4139, 4139, 4139, 4139], `${id}`);
   }
-  assert.deepEqual(sounds(ItemIdentifiers.RUNE_CLAWS, WeaponInterfaces.CLAWS), [2500, 2500, 2501, 2500], 'other claws keep the style sounds');
+  assert.deepEqual(sounds(ItemIdentifiers.RUNE_CLAWS, WeaponInterfaces.CLAWS), [2548, 2548, 2549, 2548], 'other claws have the style sounds (Wiki, Rune claws)');
   // staff_stab 2562 on Stab, Lunge and Block; newstaff 2555 on Pound (227/01788.txt, 227/01864.txt).
   assert.deepEqual(sounds(ItemIdentifiers.KERIS_PARTISAN, WeaponInterfaces.PARTISAN), [2562, 2562, 2555, 2562]);
 });

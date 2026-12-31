@@ -35,12 +35,12 @@ Delays are client cycles (20 ms).
 | Abyssal tentacle | 2720 (`WEAPON_WHIP`, the normal attack) | 2713 synth | Wiki Abyssal tentacle (`energydrain`, the same as the whip) |
 | Barrelchest anchor | normal attack | 3481 area | Wiki Barrelchest anchor (`anchor_sunder`); RSProx 3951 |
 | Brine sabre | 2500 (inherited normal attack) | 3473 synth | Wiki Brine sabre (`brain_special_brine_saber`) |
-| Magic longbow | 2700 (`SHOOT_BOW_QUIET`) | 2536 synth | Special is `Powershot`; RSProx `powershot` |
-| Seercull | 2702 (`SHOOT_ARROW`) | 2546 synth | Special is `Soulshot`; RSProx `soulshot` |
+| Magic longbow | 2700 (`SHOOT_LONGBOW`) | 2536 synth | Special is `Powershot`; RSProx `powershot` |
+| Seercull | 2702 (the shortbows' sound then) | 2546 synth | Special is `Soulshot`; RSProx `soulshot` |
 | Excalibur | nothing | 2539 synth | Special is `Sanctuary`; RSProx `sanctuary` |
 | Armadyl crossbow | 2695 (`SHOOT_CROSSBOW`) | 3892 area @15, radius 1 | Wiki Armadyl crossbow; RSProx 3277 |
 | Toxic blowpipe | 2696 (`THROW_DART`) only | 2696, then 800 @32 | Wiki Toxic blowpipe (`snake_hit`); RSProx 4121 |
-| Dark bow | 2700 (`SHOOT_BOW_QUIET`) | 3731, then 3733 for dragon arrows / 3736 otherwise | Wiki Dark bow; RSProx 273 (dragon arrows: 3731 + 3733, impacts 3737) |
+| Dark bow | 2700 (`SHOOT_LONGBOW`) | 3731, then 3733 for dragon arrows / 3736 otherwise | Wiki Dark bow; RSProx 273 (dragon arrows: 3731 + 3733, impacts 3737) |
 | Emberlight | 2500 (inherited normal attack) | 9319 @11, 9320 @28, 9321 @53 | Wiki Emberlight; RSProx 3333 |
 | Ursine chainmace | nothing (the special was missing) | 3869 area, then 2708 synth to both fighters with each bleed hit | RSProx 4095 (the target), 4096 (the attacker) |
 | Voidwaker | 2500 (inherited normal attack) | 5027, then 6182 @30: synth on an npc, area on a player | Wiki Voidwaker (demonbane cast + wardens' thunder); RSProx 1698 (npc), 242/900253 (player) |

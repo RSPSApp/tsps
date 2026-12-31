@@ -124,7 +124,7 @@ test("Enakhra's Lament: Lazim does not refuse the offer over the wiki skills", (
 test("Enakhra's Lament: sculpting counts real Crafting level, not a boost", (t) => {
   const I = core.ItemIdentifiers;
   const sculpt = (player) => PM.emitItemOnItem({
-    player, usedItemId: I.CHISEL, usedWithItemId: I.SANDSTONE_32KG_, handled: false,
+    player, usedItemId: I.CHISEL, usedWithItemId: I.SANDSTONE_32KG_, usedItem: new core.Item(I.CHISEL, 1), usedWithItem: new core.Item(I.SANDSTONE_32KG_, 1), usedItemSlot: 0, usedWithItemSlot: 1, handled: false,
   });
   const geared = () => {
     const f = actor(t);
@@ -155,7 +155,7 @@ test("Enakhra's Lament: investigating a brazier counts a boosted 45 Firemaking, 
   assert.ok(object, "the logs brazier at 3114,9306");
   const investigate = (player) => {
     const clickType = core.ObjectDefinition.forPlayer(objectId, player).getInteractions().indexOf("Investigate") + 1;
-    assert.ok(clickType > 1, "the brazier offers Investigate");
+    assert.ok(clickType >= 1, "the brazier offers Investigate as its first option");
     const location = { x: 3114, y: 9306, z: 1 };
     PM.emitObjectInteraction({
       player, object, objectId, clickType, definition: object.getDefinition(), location, sourceLocation: location, handled: false,

@@ -806,6 +806,150 @@ test('mining stops once the pickaxe is gone, rather than mining on with it', () 
   Shared.stopAction(player);
 });
 
+function trackLoot(t) {
+  const tracker = require('../plugins/interface/LootTracker.plugin');
+  tracker.register({
+    persistAttribute() {},
+    onCustomEvent(name, handler) {
+      const listeners = hooks.custom[name] ??= [];
+      listeners.push(handler);
+      t.after(() => listeners.splice(listeners.indexOf(handler), 1));
+    },
+  });
+}
+
+for (const [scenario, initial, accepted] of [
+  ['last slot filled mid-swing', 0, 0],
+  ['one fragment below the stack limit', 2147483646, 1],
+  ['existing stack in a full pack', 1, 3],
+]) {
+  test(`large remains count only accepted fragments: ${scenario}`, t => {
+    trackLoot(t);
+    const player = fakePlayer();
+    t.after(() => { Shared.stopAction(player); resetGame(); });
+    player.pickaxe = DRAGON_PICKAXE;
+    openGame(player);
+    const inventory = player.inventory = realPlayer().getInventory();
+    const fragments = Shared.obj(Shared.ITEM.FRAGMENTS);
+    if (initial) inventory.adds(fragments, initial);
+    for (let i = 0; i < 27; i++) inventory.adds(1351, 1);
+    mine(player, 'gotr_essence_tier_2');
+    ticks(1);
+    if (!initial) inventory.adds(1351, 1);
+    t.mock.method(Math, 'random', () => 0.5);
+    ticks(1);
+    assert.equal(inventory.getAmount(fragments), initial + accepted);
+    assert.equal(Game.stateOf(player).mined, accepted);
+    assert.equal(player.xpBySkill.Mining ?? 0, accepted ? 5 : 0);
+    assert.deepEqual(player.scripts.filter(([id]) => id === 7194), accepted ? [[7194, 43719, 1, fragments, accepted]] : []);
+    assert.equal(!!player.__gotrAction, initial === 1);
+  });
+}
+
+for (const accepted of [1, 0]) {
+  test(`Search records only the ${accepted} pearls that fit at the stack limit`, t => {
+    trackLoot(t);
+    const player = fakePlayer();
+    const inventory = player.inventory = realPlayer().getInventory();
+    const pearl = Shared.obj(Shared.ITEM.PEARL);
+    inventory.adds(pearl, 2147483647 - accepted);
+    const logged = [];
+    const events = hooks.custom['collection-log:obtain'] ??= [];
+    const record = event => logged.push([event.itemId, event.amount]);
+    events.push(record);
+    t.after(() => { events.splice(events.indexOf(record), 1); Shared.stopAction(player); });
+    const ground = [];
+    t.mock.method(Shared.core().ItemOnGroundManager, 'registerLocation', (owner, item) => {
+      assert.equal(owner, player);
+      ground.push([item.getId(), item.getAmount()]);
+    });
+    Records.setPoints(player, 1, 1);
+    t.mock.method(Math, 'random', () => 0.85);
+    rift(player, 'Search');
+    ticks(4);
+    assert.equal(inventory.getAmount(pearl), 2147483647);
+    assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198),
+      accepted ? [[7197, 6, 1, 3, -1], [7198, 6, 1, pearl, 1]] : []);
+    assert.deepEqual(logged, accepted ? [[pearl, 1]] : []);
+    assert.deepEqual(ground, [[pearl, 16 - accepted]]);
+  });
+}
+
+test('huge remains report the actual yield under the rock, then Big-search takes one tracker key per roll', t => {
+  trackLoot(t);
+  const player = fakePlayer();
+  t.after(() => {
+    Shared.stopAction(player);
+    resetGame();
+  });
+  player.pickaxe = DRAGON_PICKAXE;
+  openGame(player);
+  for (let i = 0; i < 25; i++) player.inventory.adds(1, 1);
+  mine(player, 'gotr_essence_tier_3');
+  ticks(2);
+  const entries = () => player.scripts.filter(([id]) => [7193, 7194, 7197, 7198].includes(id));
+  const rock = Shared.loc('gotr_essence_tier_3');
+  assert.equal(rock, 43720);
+  assert.deepEqual(entries(), [[7193, 43720, 1, 8, -1], [7194, 43720, 1, 26879, 3]]);
+  ticks(3);
+  assert.equal(entries().length, 2, 'no extra entry when full');
+  Game.leave(player);
+  player.inventory.delete(1, 25);
+  player.moveTo(new Location(3611, 9479, 0));
+  Records.setPoints(player, 3, 3);
+  t.mock.method(Math, 'random', () => 0.85);
+  assert.equal(Shared.loc('gotr_reward_rift'), 43695);
+  rift(player, 'Big-search');
+  ticks(3);
+  assert.equal(entries().length, 2);
+  ticks(1);
+  assert.deepEqual(entries().slice(2), [2, 3, 4].flatMap(key => [
+    [7197, 6, key, 3, -1], [7198, 6, key, 26792, 16],
+  ]));
+  assert.equal(Records.pearls(player), 48);
+  assert.match(statementText(player), /anything else in the rift/);
+});
+
+test("a diary and pearls share one key and the diary has no quantity prefix (rev 243 t1929)", t => {
+  trackLoot(t);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 1, 1);
+  let diary = true;
+  t.mock.method(Math, 'random', () => {
+    if (!diary) return 0.85;
+    diary = false;
+    return 0;
+  });
+  rift(player, 'Big-search');
+  ticks(4);
+  assert.deepEqual(player.messages.filter(line => line.startsWith('You found some loot')), [
+    "You found some loot: Atlax's diary", 'You found some loot: 16 x Abyssal pearls',
+  ]);
+  assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198), [
+    [7197, 6, 1, 3, -1], [7198, 6, 1, 26876, 1], [7198, 6, 1, 26792, 16],
+  ]);
+});
+
+test('Search tracks the boosted payout once, with no entry for a refused retry', t => {
+  trackLoot(t);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 1, 1);
+  const boost = request => { request.points *= 2; };
+  const boosts = hooks.custom['minigame:points'] ??= [];
+  boosts.push(boost);
+  t.after(() => boosts.splice(boosts.indexOf(boost), 1));
+  t.mock.method(Math, 'random', () => 0.85);
+  rift(player, 'Search');
+  ticks(4);
+  rift(player, 'Search');
+  ticks(4);
+  assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198),
+    [[7197, 6, 1, 3, -1], [7198, 6, 1, 26792, 32]]);
+  assert.equal(Records.pearls(player), 32);
+});
+
 test('huge remains give 4-6 essence until the inventory is full', () => {
   const player = fakePlayer('Miner');
   player.pickaxe = DRAGON_PICKAXE;

@@ -31,6 +31,8 @@ const ROCKS = [
   { loc: "gotr_essence_tier_3", item: Shared.ITEM.ESSENCE, amount: [4, 6] },
 ];
 
+// rsprox.com 05fd6b2600734df79cdd5d99ecaa21a1 t6506: 7193 then 7194 under the mined loc.
+const MINING_CATEGORY = 8;
 const XP = 5;
 const SUCCESS_SOUND = 3600;
 const FULL_SOUND = 2277;
@@ -54,9 +56,8 @@ function rollInterval(pickaxe) {
 }
 
 function inventoryFull(player, rock) {
-  const inventory = player.getInventory();
-  if (rock.item === Shared.ITEM.FRAGMENTS) return inventory.getFreeSlots() <= 0 && Shared.count(player, rock.item) <= 0;
-  return inventory.getFreeSlots() <= 0;
+  const { Item } = Shared.core();
+  return player.getInventory().getAddableAmount(new Item(Shared.obj(rock.item), 1)) === 0;
 }
 
 function tooFull(player) {
@@ -99,18 +100,22 @@ function mine(event) {
 function success(player, rock, pickaxe) {
   const inventory = player.getInventory();
   const essence = rock.item === Shared.ITEM.ESSENCE;
-  let amount = Shared.random(...rock.amount);
-  if (essence) amount = Math.min(amount, inventory.getFreeSlots());
+  const { Item } = Shared.core();
+  const itemId = Shared.obj(rock.item);
+  const amount = inventory.getAddableAmount(new Item(itemId, Shared.random(...rock.amount)));
   if (amount <= 0) {
     tooFull(player);
     return false;
   }
-  inventory.adds(Shared.obj(rock.item), amount);
+  inventory.adds(itemId, amount);
   player.performAnimation(pickaxe.animation);
   Shared.spam(player, essence ? "You manage to mine some guardian essence." : "You manage to mine some guardian fragments.");
   Shared.sound(player, SUCCESS_SOUND);
   count(player, amount);
-  if (essence && inventory.getFreeSlots() <= 0) {
+  Shared.api().emitCustomEvent("loot-tracker:add-loc", {
+    player, locId: Shared.loc(rock.loc), category: MINING_CATEGORY, items: [[itemId, amount]],
+  });
+  if (inventoryFull(player, rock)) {
     tooFull(player);
     return false;
   }

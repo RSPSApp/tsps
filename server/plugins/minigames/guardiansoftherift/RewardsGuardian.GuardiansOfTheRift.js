@@ -28,6 +28,9 @@ const { openIndexedBook } = require("../../quests/QuestRuntime");
 const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 const { missingPouch } = require("../../skills/runecrafting/Pouches.Runecrafting");
 
+// rsprox.com 05fd6b2600734df79cdd5d99ecaa21a1 t6555: three separate keys for one Big-search.
+const REWARDS_GUARDIAN_SOURCE = 6;
+const REWARD_CATEGORY = 3;
 const BIG_SEARCH = 5;
 const SEARCH_TICKS = 3;
 const LOOT_SOUND = 2581;
@@ -143,20 +146,30 @@ function give(player, reward) {
   if (reward.pet) {
     const event = { player, drops: [{ itemId, amount: 1 }] };
     Shared.api().emitCustomEvent("npc-drops:roll", event);
-    if (event.drops.length === 0) return true;
+    if (event.drops.length === 0) return 1;
   }
-  // The loot line goes out before the inventory update: RuneLite's loot tracker snapshots the
-  // inventory on it and records what the next update adds.
-  Shared.spam(player, `You found some loot: ${reward.amount} x ${itemName(itemId)}`);
-  hand(player, reward, itemId);
-  return true;
+  return hand(player, reward, itemId, true);
 }
 
-function hand(player, reward, itemId = Shared.obj(reward.item)) {
-  player.getInventory().adds(itemId, reward.amount);
-  player.getInventory().refreshItems();
+function hand(player, reward, itemId = Shared.obj(reward.item), announce = false) {
+  const { Item, ItemOnGroundManager } = Shared.core();
+  const inventory = player.getInventory();
+  const amount = inventory.getAddableAmount(new Item(itemId, reward.amount));
+  if (amount < reward.amount) {
+    ItemOnGroundManager.registerLocation(player, new Item(itemId, reward.amount - amount), player.getLocation().clone());
+    player.sendMessage("Some of your reward wouldn't fit and has been placed on the ground.");
+  }
+  if (!amount) return 0;
+  // RuneLite snapshots the inventory on the loot line, before the update.
+  if (announce) {
+    const quantity = amount === 1 ? "" : `${amount} x `;
+    Shared.spam(player, `You found some loot: ${quantity}${itemName(itemId)}`);
+  }
+  inventory.adds(itemId, amount);
+  inventory.refreshItems();
   if (reward.once && ONCE_VARBITS[reward.item]) Records.setSetting(player, ONCE_VARBITS[reward.item], 1);
-  Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId, amount: reward.amount });
+  Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId, amount });
+  return amount;
 }
 
 function searchesLeft(player) {
@@ -203,7 +216,14 @@ function searchOnce(player, pay = payWithPoints) {
   const rewards = rollSearch(player);
   for (const reward of rewards) if (reward.item === Shared.ITEM.PEARL) reward.amount = boostedPearls(player, reward.amount);
   Records.addSearches(player, 1);
-  for (const reward of rewards) give(player, reward);
+  const items = [];
+  for (const reward of rewards) {
+    const amount = give(player, reward);
+    if (amount) items.push([Shared.obj(reward.item), amount]);
+  }
+  if (items.length) Shared.api().emitCustomEvent("loot-tracker:add", {
+    player, source: REWARDS_GUARDIAN_SOURCE, category: REWARD_CATEGORY, items,
+  });
   return true;
 }
 

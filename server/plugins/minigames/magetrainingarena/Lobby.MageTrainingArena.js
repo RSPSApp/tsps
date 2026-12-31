@@ -20,11 +20,8 @@ function enterArena({ player, object, objectId }) {
 }
 
 function sendLobbyOverlay(player) {
-  const { interfaces, components } = Common.ids;
-  Common.sendOverlay(player, interfaces.lobby);
-  const sender = player.getPacketSender();
-  const keys = { telekinetic: "lobbyTelekinetic", alchemist: "lobbyAlchemist", enchantment: "lobbyEnchantment", graveyard: "lobbyGraveyard" };
-  for (const type of Common.POINT_TYPES) sender.sendString(Common.points(player, type).toLocaleString("en-GB"), components[keys[type]]);
+  Common.sendOverlay(player, Common.ids.interfaces.lobby);
+  for (const type of Common.POINT_TYPES) Common.refreshLobbyPoint(player, type);
 }
 
 function magicLevel(player) {

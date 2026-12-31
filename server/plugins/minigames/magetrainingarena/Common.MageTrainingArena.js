@@ -167,6 +167,7 @@ function addPoints(player, type, amount) {
   const after = Math.max(0, Math.min(cap, before + Math.floor(amount)));
   player.setAttribute(POINTS_ATTRIBUTE(type), after);
   refreshHat(player);
+  if (after !== before) refreshLobbyPoint(player, type);
   if (amount > 0 && after === cap && before + amount > cap) player.sendMessage(capLine(type));
   return after - before;
 }
@@ -235,6 +236,21 @@ function sendOverlay(player, interfaceId) {
   if (sender.getSubInterfaceAt(OVERLAY_HUD_UID) === mount) overlays.set(player, mount);
 }
 
+const LOBBY_TOTAL = {
+  telekinetic: "lobbyTelekinetic",
+  alchemist: "lobbyAlchemist",
+  enchantment: "lobbyEnchantment",
+  graveyard: "lobbyGraveyard",
+};
+
+// The shop reads varps, but the hall underneath it has four text widgets.
+// Spending points must update those too, without reopening a covered HUD.
+function refreshLobbyPoint(player, type) {
+  const mount = hallDisplays.get(player);
+  if (!mount || player.getPacketSender().getSubInterfaceAt(OVERLAY_HUD_UID) !== mount) return;
+  player.getPacketSender().sendString(formatNumber(points(player, type)), ids.components[LOBBY_TOTAL[type]]);
+}
+
 function closeOverlay(player, overlays = roomDisplays) {
   const mount = overlays.get(player);
   if (!mount) return;
@@ -279,7 +295,7 @@ function attach(api) {
 
 module.exports = {
   init, later, attach, registerRoom, roomAt, message, formatNumber, mesbox, spam, boxOpen, runeList, giveRunes, gainMagicXp, carriesClue, refuseClues,
-  toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, closeHallDisplay, closeOverlay,
+  toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, refreshLobbyPoint, closeHallDisplay, closeOverlay,
   HALL_INTERIOR, POINT_TYPES, POINTS_ATTRIBUTE, HAT_GIVEN_ATTRIBUTE, PEACHES_UNLOCKED_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

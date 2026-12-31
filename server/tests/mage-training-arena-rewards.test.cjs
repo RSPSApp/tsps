@@ -390,3 +390,28 @@ test('a replacement window, displacement, death or shutdown retires a purchase a
   assert.equal(player.getInventory().getAmount(id), 1);
   assert.deepEqual(errors, []);
 });
+
+test('a purchase refreshes all four hall counters without rewriting a replacement display', async (t) => {
+  const { encodeWidgetSetText } = require('../dist/net/protocol/ClientProtocol');
+  const { player, sender, open, click, Rewards } = shopFixture(t);
+  const id = Common.ids.items.death;
+  const packets = [];
+  const session = player.getSession();
+  session.sendClientPacket = (packet) => { packets.push(packet); return true; };
+  player.getSession = () => session;
+  open();
+  await click('shopRewards', id);
+  await click('shopConfirm');
+  const widgets = ['lobbyTelekinetic', 'lobbyAlchemist', 'lobbyEnchantment', 'lobbyGraveyard'];
+  for (const [i, type] of Common.POINT_TYPES.entries()) {
+    const text = String(1000 - Rewards.price(id)[type]);
+    const expected = encodeWidgetSetText(Common.ids.components[widgets[i]], text);
+    assert.ok(packets.some((packet) => packet.equals(expected)), type);
+  }
+  const replacement = sender.mountSubInterface((161 << 16) | 8, Common.ids.interfaces.lobby, 1);
+  packets.length = 0;
+  await click('shopConfirm');
+  assert.equal(player.getInventory().getAmount(id), 2);
+  assert.equal(sender.getSubInterfaceAt(replacement.targetUid), replacement);
+  assert.equal(packets.some((packet) => packet.equals(encodeWidgetSetText(Common.ids.components.lobbyTelekinetic, '996'))), false);
+});

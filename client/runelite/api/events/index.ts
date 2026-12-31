@@ -11,6 +11,10 @@ import { FocusChanged } from "./FocusChanged";
 import { GameStateChanged } from "./GameStateChanged";
 import { GameTick } from "./GameTick";
 import { NpcChanged, NpcDespawned, NpcSpawned } from "./NpcEvents";
+import {
+    DecorativeObjectDespawned, DecorativeObjectSpawned, GameObjectDespawned, GameObjectSpawned, GroundObjectDespawned, GroundObjectSpawned,
+    WallObjectDespawned, WallObjectSpawned,
+} from "./ObjectEvents";
 import { PluginMessage } from "./PluginMessage";
 import { PluginChanged } from "./PluginChanged";
 import { PostClientTick } from "./PostClientTick";
@@ -35,6 +39,10 @@ export { FocusChanged } from "./FocusChanged";
 export { GameStateChanged } from "./GameStateChanged";
 export { GameTick } from "./GameTick";
 export { NpcChanged, NpcDespawned, NpcSpawned, type NpcRef } from "./NpcEvents";
+export {
+    DecorativeObjectDespawned, DecorativeObjectSpawned, GameObjectDespawned, GameObjectSpawned, GroundObjectDespawned, GroundObjectSpawned,
+    WallObjectDespawned, WallObjectSpawned,
+} from "./ObjectEvents";
 export { PluginMessage } from "./PluginMessage";
 export { PluginChanged } from "./PluginChanged";
 export { PostClientTick } from "./PostClientTick";
@@ -78,6 +86,14 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     PlayerSpawned,
     PlayerDespawned,
     PlayerChanged,
+    GameObjectSpawned,
+    GameObjectDespawned,
+    WallObjectSpawned,
+    WallObjectDespawned,
+    DecorativeObjectSpawned,
+    DecorativeObjectDespawned,
+    GroundObjectSpawned,
+    GroundObjectDespawned,
 };
 
 /** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */

@@ -7,6 +7,8 @@ import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { PerspectiveClient } from "@runelite/api/Perspective";
+import type { Scene } from "@runelite/api/Scene";
+import type { Tile } from "@runelite/api/Tile";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
@@ -214,6 +216,39 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getTopLevelWorldView(): WorldView {
         return this.actors.worldView(TOPLEVEL_WORLD_VIEW);
+    }
+
+    getWorldView(id: number): WorldView | null {
+        const known = id === TOPLEVEL_WORLD_VIEW || this.osrsClient.worldViewManager?.getWorldView(id) !== undefined;
+        return known ? this.actors.worldView(id) : null;
+    }
+
+    getScene(): Scene {
+        return this.getTopLevelWorldView().getScene();
+    }
+
+    getBaseX(): number {
+        return this.getTopLevelWorldView().getBaseX();
+    }
+
+    getBaseY(): number {
+        return this.getTopLevelWorldView().getBaseY();
+    }
+
+    getMapRegions(): number[] {
+        return this.getTopLevelWorldView().getMapRegions();
+    }
+
+    getInstanceTemplateChunks(): number[][][] {
+        return this.getTopLevelWorldView().getInstanceTemplateChunks();
+    }
+
+    isInInstancedRegion(): boolean {
+        return this.getTopLevelWorldView().isInstance();
+    }
+
+    getSelectedSceneTile(): Tile | null {
+        return this.getTopLevelWorldView().getSelectedSceneTile();
     }
 
     getPlane(): number {

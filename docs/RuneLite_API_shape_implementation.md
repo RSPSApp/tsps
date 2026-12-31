@@ -240,6 +240,25 @@ This is kept to the subset RuneLite plugins touch:
 
 This constructs the singletons and the injector, binds `impl/` emitters to engine sources, loads core plugins, mounts the overlay canvases, and registers the hub panel. `OsrsClient` calls `RuneLite.start(this)` once its stores exist. Afterwards it no longer constructs or references any plugin by name.
 
+### 4.12 Scene and objects — `impl/Scenes.ts`, `impl/TileObjectImpl.ts`, `impl/SceneEventSource.ts`
+
+`scenesOf(client)` reads the objects from the index each map square keeps of its locs (`tileLocIdsByLevel` and its two companions), which WebGL and WebGPU both have.
+
+- **One object per spawn**, as for actors (§4.5): the spawn event, the tile and the despawn event give the same one. What stays through a rebuild or a region load is still the same object.
+- **`getId()` is the id in the scene.** A multiloc's current form is `getObjectDefinition(id).getImpostor()`.
+- **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
+- **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
+- **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
+- Missing: `getRenderable()`, `Scene.removeGameObject()`, a decoration's offsets, `Tile.getItemLayer()`.
+
+**The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
+
+- **A map square that loads** posts a spawn for each of its objects: tile by tile, and on a tile the wall, its decoration, the ground object, then the game objects.
+- **A change** posts the old object's despawn, then the new one's spawn. The scene already has all of the change when the first handler runs.
+- **`GameState.LOADING`** forgets the scene without despawns, as plugins clear their lists there. Everything spawns again when the server has placed the player.
+- **Nothing is worked out** while no plugin subscribes to any of the eight.
+- **Known differences:** our client doesn't post `LOADING` on a region load. Instead, what leaves the scene despawns, what enters it spawns, and the rest posts nothing. An object the server sends again unchanged posts nothing, where RuneLite posts both events. A change is posted when the renderer has rebuilt the square, a fraction of a second after the packet, so it can come after that tick's `GameTick`.
+
 ---
 
 ## 5. Event source map
@@ -261,7 +280,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerEcs.mutationListeners` | §4.5 |
 | AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerEcs`/`NpcEcs.mutationListeners`, `game/ActorEventHooks.ts` | §4.5 |
 | ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore` diff on `groundItemListeners` | Provides `TileItem` and `Tile` |
-| GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | scene build plus `getWorldLocChanges`/loc-change packets | Phase 4. Scene build posts a spawn for every loc in the scene, as RuneLite does on region load. |
+| GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | the renderers' map squares (`MapManager` listeners, `locDataChangedListeners`) | §4.12 |
 | WorldViewLoaded / WorldViewUnloaded | scene rebuild (`subscribeRebuildRegion/Normal/WorldEntity`) | |
 | WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |

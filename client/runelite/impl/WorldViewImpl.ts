@@ -1,4 +1,6 @@
 import type { NPC, Player } from "@runelite/api/Client";
+import type { Scene } from "@runelite/api/Scene";
+import type { Tile } from "@runelite/api/Tile";
 import type { LocalPoint } from "@runelite/api/coords/LocalPoint";
 import type { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import { type IndexedObjectSet, type WorldView, TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
@@ -6,15 +8,25 @@ import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import type { Actors } from "./Actors";
 
+import { SceneImpl } from "./SceneImpl";
+import { scenesOf } from "./Scenes";
+
 const SCENE_SIZE = 104;
+const CHUNK = 8;
+/** The chunk of a boat's 13x13 scene its deck starts at. */
+const DECK_CHUNK = 6;
 
 /** The main scene (-1), read live from the last player sync and region load, or a boat's. */
 export class WorldViewImpl implements WorldView {
+    private readonly scene: Scene;
+
     constructor(
         private readonly client: OsrsClient,
         private readonly actors: Actors,
         private readonly id: number,
-    ) {}
+    ) {
+        this.scene = new SceneImpl(scenesOf(client), this);
+    }
 
     private boat() {
         return this.isTopLevel() ? undefined : this.client.worldViewManager?.getWorldView(this.id);
@@ -41,11 +53,11 @@ export class WorldViewImpl implements WorldView {
     }
 
     getSizeX(): number {
-        return this.isTopLevel() ? SCENE_SIZE : this.boat()?.sizeX ?? 0;
+        return this.isTopLevel() ? SCENE_SIZE : this.boat()?.sizeXEntity ?? 0;
     }
 
     getSizeY(): number {
-        return this.isTopLevel() ? SCENE_SIZE : this.boat()?.sizeY ?? 0;
+        return this.isTopLevel() ? SCENE_SIZE : this.boat()?.sizeZEntity ?? 0;
     }
 
     contains(point: WorldPoint | LocalPoint): boolean {
@@ -55,6 +67,45 @@ export class WorldViewImpl implements WorldView {
         }
         const x = point.x - this.getBaseX(), y = point.y - this.getBaseY();
         return point.plane === this.getPlane() && x >= 0 && y >= 0 && x < this.getSizeX() && y < this.getSizeY();
+    }
+
+    getScene(): Scene {
+        return this.scene;
+    }
+
+    getSelectedSceneTile(): Tile | null {
+        const { client } = this;
+        const at = (client.menuOpen && client.menuTile) || client.hoveredTile;
+        if (!at) return null;
+        const x = at.tileX - this.getBaseX(), y = at.tileY - this.getBaseY();
+        return this.scene.getTiles()[at.plane ?? this.getPlane()]?.[x]?.[y] ?? null;
+    }
+
+    isInstance(): boolean {
+        return this.isTopLevel() ? ClientState.inInstance : this.boat() !== undefined;
+    }
+
+    getMapRegions(): number[] {
+        const regions = new Set<number>();
+        if (this.isInstance()) {
+            for (const chunk of this.getInstanceTemplateChunks().flat(2)) {
+                if (chunk >= 0) regions.add(((chunk >> 14 & 0x3ff) >> 3) << 8 | (chunk >> 3 & 0x7ff) >> 3);
+            }
+            return [...regions];
+        }
+        const x = this.getBaseX(), y = this.getBaseY();
+        for (let regionX = x >> 6; regionX <= (x + this.getSizeX() - 1) >> 6; regionX++) {
+            for (let regionY = y >> 6; regionY <= (y + this.getSizeY() - 1) >> 6; regionY++) regions.add(regionX << 8 | regionY);
+        }
+        return [...regions];
+    }
+
+    getInstanceTemplateChunks(): number[][][] {
+        if (this.isTopLevel()) return ClientState.instanceTemplateChunks ?? [];
+        // The packet's grid has the deck in the middle of a full scene; the view starts at the deck.
+        const width = Math.ceil(this.getSizeX() / CHUNK), height = Math.ceil(this.getSizeY() / CHUNK);
+        return (this.boat()?.templateChunks ?? []).map((plane) =>
+            plane.slice(DECK_CHUNK, DECK_CHUNK + width).map((column) => column.slice(DECK_CHUNK, DECK_CHUNK + height)));
     }
 
     npcs(): IndexedObjectSet<NPC> {

@@ -34,6 +34,7 @@ import { GameState } from "../api/GameState";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { MenuEventSource } from "../impl/MenuEventSource";
+import { SceneEventSource } from "../impl/SceneEventSource";
 import { ActorEventSource } from "../impl/ActorEventSource";
 import { bindScriptEvents } from "../impl/ScriptEventSource";
 import { VarEventSource } from "../impl/VarEventSource";
@@ -74,6 +75,7 @@ export class RuneLite {
     readonly menus: MenuEventSource;
     private readonly widgetSources: WidgetSourceBinder;
     private readonly varEvents = new VarEventSource(this.eventBus);
+    private readonly sceneEvents: SceneEventSource;
     private boundVm?: OsrsClient["cs2Vm"];
 
     private constructor(
@@ -84,6 +86,7 @@ export class RuneLite {
         watchNotificationSettings(this.configManager);
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
         this.menus = new MenuEventSource(client, this.eventBus);
+        this.sceneEvents = new SceneEventSource(client, this.eventBus);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
@@ -135,6 +138,7 @@ export class RuneLite {
     postClientTick(): void {
         this.clientThread.runInvokes();
         this.menus.clientTick();
+        this.sceneEvents.tick();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
@@ -189,6 +193,7 @@ export class RuneLite {
         // state.tickListeners fire after the tick's packets are applied.
         const actorEvents = new ActorEventSource(this.client, this.eventBus);
         subscribeTick(() => {
+            this.sceneEvents.tick();
             actorEvents.gameTick();
             this.eventBus.post(new GameTick());
         });

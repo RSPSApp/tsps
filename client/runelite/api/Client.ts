@@ -8,6 +8,8 @@ import type { Menu, MenuEntry } from "./Menu";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { PlayerComposition } from "./PlayerComposition";
 import type { Point } from "./Point";
+import type { Scene } from "./Scene";
+import type { Tile } from "./Tile";
 import type { WorldView } from "./WorldView";
 import type { Widget } from "./widgets/Widget";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
@@ -165,6 +167,16 @@ export interface Client {
     getPlayers(): Player[];
     /** The main world's scene (not a boat's). */
     getTopLevelWorldView(): WorldView;
+    /** The main world (-1) or a boat's view, or null when that boat is not in the scene. */
+    getWorldView(id: number): WorldView | null;
+    /** The main world's, as its WorldView has them. */
+    getScene(): Scene;
+    getBaseX(): number;
+    getBaseY(): number;
+    getMapRegions(): number[];
+    getInstanceTemplateChunks(): number[][][];
+    isInInstancedRegion(): boolean;
+    getSelectedSceneTile(): Tile | null;
     /** The plane the player is on, 0-3. */
     getPlane(): number;
     /** The mouse on the canvas in pixels, or (-1, -1) when unknown. */

@@ -138,6 +138,7 @@
       "varbit": "brimstone_opening_konar_chest",
       "key": "slayer_wilderness_key",
       "slayerChest": true,
+      "announceWithin": 64,
       "locked": "You need a special key that'll fit that keyhole to unlock the chest.",
       "count": { "message": "You have opened Larran's big chest {count}." },
       "loot": {

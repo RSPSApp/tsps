@@ -17,7 +17,8 @@
  * - The sinister chest (Yanille Agility Dungeon) opens as the crystal chest does, with a gas line and
  *   poison before the loot, and can be opened again 10 ticks after an open (Wiki; docs/key-chests.md).
  * - Larran's chests: the pick-up animation and sound 1227; a tick later sound 52, the key goes
- *   and the chest opens; then sound 51, the loot, the count, and the chest closes.
+ *   and the chest opens; then sound 51, the loot, the count, and the chest closes. The big chest tells everyone
+ *   around the ship, the opener included, what came out, just before the count (`announceWithin`, in tiles).
  * - The moon key chest (Ruins of Tapoyauik): the open-chest animation, sound 77 and the unlock
  *   line as spam; a tick later the loot line, then the key goes, the loot comes, sound 76 plays and
  *   the chest shows open for everyone for two ticks. The unlock line's channel and the loot line's
@@ -66,6 +67,8 @@ const SEVERITY_PER_HIT = 5;
 const LOCKER_SOUNDS = { open: 58, loot: 51 };
 /** [sound, delay], and the animation's delay (rsprox 1827). */
 const GEM_CHEST = { unlock: [52, 10], loot: [[51, 15], [2582, 0]], animDelay: 10 };
+/** The colour of "<name> received a drop: ..." (rsprox 820 and 821). */
+const ANNOUNCE_COLOUR = "005f00";
 /** Slot 2 of the equipment: the amulet of avarice notes a locker's loot (not its pre-roll). */
 const AMULET_SLOT = 2;
 const AMULET_OF_AVARICE = "wild_cave_amulet";
@@ -291,6 +294,18 @@ function openTreasureChest(chest, player, object) {
   });
 }
 
+/** "<name> received a drop: 183 x Gold ore", to everyone within `announceWithin` tiles of the chest, on any floor. */
+function announce(chest, player, object, drops) {
+  const at = object.getLocation();
+  const near = [...core.World.getPlayers()].filter((other) => other && other.getPrivateArea() === player.getPrivateArea()
+    && Math.max(Math.abs(other.getLocation().getX() - at.getX()), Math.abs(other.getLocation().getY() - at.getY())) <= chest.announceWithin);
+  for (const { itemId, amount } of drops) {
+    const name = core.ItemDefinition.forId(itemId).getName();
+    const what = amount > 1 ? `${amount.toLocaleString("en-US")} x ${name}` : name;
+    for (const other of near) other.sendMessage(`<col=${ANNOUNCE_COLOUR}>${player.getDisplayName()} received a drop: ${what}</col>`);
+  }
+}
+
 function openSlayerChest(chest, player, object) {
   animate(player, "human_pickuptable");
   player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.start, 1, SLAYER_CHEST_START_DELAY);
@@ -300,7 +315,11 @@ function openSlayerChest(chest, player, object) {
     const close = showOpen(chest, player, object);
     later(1, () => {
       player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.loot, 1, 0);
-      if (unlock(chest, player)) player.sendMessage(countMessage(chest, player));
+      const drops = unlock(chest, player);
+      if (drops) {
+        if (chest.announceWithin) announce(chest, player, object, drops);
+        player.sendMessage(countMessage(chest, player));
+      }
       close?.();
       finish(player);
     });

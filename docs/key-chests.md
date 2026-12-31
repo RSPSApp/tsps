@@ -141,7 +141,14 @@ is opened the same way, under the same varbit):
 | --- | --- |
 | 0 | Animation `human_pickuptable`, sound 1227 (delay 5) |
 | 1 | Sound 52, the key goes, `brimstone_opening_konar_chest` 0 -> 1 |
-| 2 | Sound 51, the loot, "You have opened Larran's big chest # times.", the varbit back to 0 |
+| 2 | Sound 51, the loot, the big chest's announcement, "You have opened Larran's big chest # times.", the varbit back to 0 |
+
+**The big chest's announcement:** "<col=005f00>{name} received a drop: {183 x }{Gold ore}</col>", with every opening and for any
+loot, down to coal, just before the count (all 15 openings in 820 and all 98 in 821, rev 234, Grid Master worlds; both show the
+opener's own chat only). The [Wiki](https://oldschool.runescape.wiki/w/Larran%27s_big_chest) says who hears it: it "will announce
+the name of the player that opened it as well as the loot obtained to a large area around the ship on which it is found". Ours:
+the area is 64 tiles from the chest, on any floor (`announceWithin` in `key-chests.json`), as no source gives a distance. The
+small chest announces nothing; its Wiki page has no such line.
 
 - **Counts:** "You have opened the Brimstone chest # times." ("once." for one), "You have opened
   Larran's big chest # times.", "You have opened the crystal chest # times." (the Elven chest).
@@ -255,5 +262,4 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
   only, so nothing answers Open), and the zombie pirates' "How many times have I opened your
   lockers?" and teleport anchoring scroll dialogue, which would read the locker's count.
 
-- Larran's big chest announcing the opener and loot around the ship, and the "Valuable drop"
-  messages and client script 7192 the captures show after a Slayer chest's loot.
+- The "Valuable drop" messages and client script 7192 the captures show after a Slayer chest's loot.

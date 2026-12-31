@@ -1,0 +1,46 @@
+{
+  "item": "Economy, trading & banking/Loot tables",
+  "note": "2026-12-31: Larran's big chest tells everyone within 64 tiles of its ship who opened it and what came out, for every loot, just before the opened count. The words, colour and place in the chat come from rsprox 820 and 821 (rev 234, Grid Master worlds, 113 openings, the opener's chat); that others around the ship hear it is the Wiki's (Larran's big chest). The distance is ours: no source gives one. The small chest announces nothing. Verified by server/tests/larrans-chest-announcement.test.cjs; docs/key-chests.md has the sources. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/objects/keychests/Chests.KeyChests.js",
+    "server/tests/larrans-chest-announcement.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-transaction-flow",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "820",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-20",
+            "worldActivity": "Grid Master world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Larran's big chest: the drop line before the opened count, for each of 15 openings (t16242 on)."
+            ],
+            "excerptRef": "https://rsprox.net/download/820"
+          },
+          {
+            "id": "821",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-21",
+            "worldActivity": "Grid Master world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The same for each of 98 openings (t15604 to t32501), down to coal and iron ore."
+            ],
+            "excerptRef": "https://rsprox.net/download/821"
+          }
+        ],
+        "notes": "Larran's big chest announces its loot as recorded in the opener's chat.",
+        "uncovered": [
+          "Larran's big chest: how far from the ship others hear the announcement; no public recording from a bystander found."
+        ]
+      }
+    ]
+  }
+}

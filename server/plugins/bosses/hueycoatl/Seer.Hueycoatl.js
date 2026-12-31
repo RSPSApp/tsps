@@ -97,7 +97,9 @@ function knockBack(session) {
   const seer = seerOf(session);
   if (!seer) return false;
   seer.getMovementQueue().reset();
-  seer.moveTo(session.tile(Shared.SEER_TILE));
+  // telejump, not moveTo: a plain moveTo needs placement and World.updateLocalNpcs drops her for
+  // this tick — the very tick that should show the knockdown and the "Oof!".
+  seer.telejump(session.tile(Shared.SEER_TILE));
   seer.performAnimation(new core.Animation(Shared.SEQ.KNOCKDOWN));
   say(session, "Oof!");
   session.schedule(1, () => {

@@ -41,6 +41,7 @@ function fakeNpc(id) {
     getId() { return this.transform !== -1 ? this.transform : this.id; },
     setNpcTransformationId(next) { this.transform = next; return this; },
     moveTo(tile) { this.at = tile; return this; },
+    telejump(tile) { this.at = tile; this.telejumped = true; return this; },
     setFaceAngle(angle) { this.angle = angle; return this; },
     setTypeCustomisation(custom) { this.custom = custom ? custom : {}; return this; },
     setEnabledOps(mask) { this.ops = mask; return this; },
@@ -161,6 +162,7 @@ test("at the reset the seer is knocked down the mountain with an Oof, not replac
   Fight.reset(session);
   assert.equal(session.fight.seer, seer, "the same seer stays through the reset");
   assert.deepEqual(seer.at, Shared.SEER_TILE, "telejumped to her post (1530, 3284)");
+  assert.equal(seer.telejumped, true, "a telejump, not a plain moveTo: she stays in players' local NPC lists on the reset tick (World.staysInViewWhenPlaced)");
   assert.deepEqual(chats, ["Oof!"]);
   assert.equal(seer.seqs.at(-1).id, Shared.SEQ.KNOCKDOWN);
   session.run(1);

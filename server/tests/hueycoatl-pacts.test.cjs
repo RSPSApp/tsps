@@ -19,6 +19,7 @@ const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 let core;
 let Shared;
 let Attacks;
+let Seer;
 let Pacts;
 let next = 3300;
 
@@ -31,6 +32,7 @@ before(async () => {
   PM.emitServerStartup({});
   Shared = require("../plugins/bosses/hueycoatl/Shared.Hueycoatl");
   Attacks = require("../plugins/bosses/hueycoatl/Attacks.Hueycoatl");
+  Seer = require("../plugins/bosses/hueycoatl/Seer.Hueycoatl");
   Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
 });
 after(() => PM.emitServerShutdown({}));
@@ -153,6 +155,32 @@ test("a thrall's hits take nothing on the shielded head or the sunken tail, and 
   const open = fightHead("head");
   thrallHit(open.head, 5);
   assert.equal(open.head.getHitpoints(), 1495, "a thrall still hurts her while she can be hurt");
+});
+
+test("at the reset the seer stays in a player's local NPCs on the knockdown tick", (t) => {
+  const player = pactsCharacter(t, {});
+  player.moveTo(new core.Location(1518, 3286, 0));
+  player.needsPlacement = false;
+  const seer = new NPC(Shared.NPC.ARENA_SEER, new core.Location(1506, 3288, 0));
+  seer.setScriptedMovement(true);
+  assert.equal(core.World.getNpcs().add(seer), true, "the seer is in the world");
+  seer.setRegistered(true);
+  t.after(() => {
+    core.World.getNpcs().remove(seer);
+    seer.setRegistered(false);
+    core.TaskManager.cancelTasks(seer.getIndex());
+  });
+  const session = {
+    fight: { seer },
+    tile: (tile) => new core.Location(tile[0], tile[1], 0),
+    schedule: () => {},
+  };
+  core.World.updateLocalNpcs(player, [seer]);
+  assert.ok(player.getLocalNpcs().includes(seer), "visible at the pillars before the reset");
+  assert.equal(Seer.knockBack(session), true);
+  assert.deepEqual([seer.getLocation().getX(), seer.getLocation().getY()], Shared.SEER_TILE, "knocked back to her post");
+  core.World.updateLocalNpcs(player, [seer]);
+  assert.ok(player.getLocalNpcs().includes(seer), "still local on the reset tick: the telejump keeps her in view for the knockdown and the Oof (a plain moveTo drops her for a tick)");
 });
 
 test("tail up: a feather is plain damage, and nothing answers it", (t) => {

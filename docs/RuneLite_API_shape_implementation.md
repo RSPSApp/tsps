@@ -276,7 +276,7 @@ All of these events are opt-in (§4.1).
 
 - **`ProjectileMoved`** is posted each client cycle a projectile flies, before it moves. Its position is the centre of the target's tile, or null when the scene doesn't have it.
 - **The source, target, heights, slope and start distance** are the ones the server sent, also when a raised deck or another plugin moves where the shot is drawn.
-- **`createProjectile`** in both forms adds the projectile to the scene, so `getProjectiles().addLast()` does nothing. `setEndCycle(0)` takes one out before it is drawn again. The older form's `startZ` isn't used.
+- **`createProjectile`** in both forms adds the projectile to the scene, so `getProjectiles().addLast()` does nothing. Its first `ProjectileMoved` comes with the other projectiles', not from inside the call. `setEndCycle(0)` takes one out before it is drawn again. The older form's `startZ` isn't used.
 
 **Graphics on tiles** (`impl/GraphicsObjectImpl.ts`, from `GfxManager`)
 
@@ -287,6 +287,7 @@ All of these events are opt-in (§4.1).
 
 - **`WorldViewLoaded`** comes before what is in the scene spawns, and `WorldViewUnloaded` when it goes. What was in it posts no despawns.
 - **`WorldEntitySpawned`** is posted once the server has said where the boat lies. A boat that is built again (a facility, another sail) posts a new `WorldViewLoaded` and stays the same `WorldEntity`.
+- **Known difference:** RuneLite posts `WorldEntitySpawned` before that boat's `WorldViewLoaded`. Here it comes after, so `worldEntities()` doesn't have a new boat yet while its `WorldViewLoaded` is handled.
 - **Known difference:** a region load in the main world posts neither world view event, because our scene moves instead of loading again (§4.12). RuneLite posts both.
 
 ---

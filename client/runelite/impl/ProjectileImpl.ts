@@ -165,6 +165,13 @@ export type NewProjectile = {
     startPos: number;
 };
 
+let isCreating = false;
+
+/** A new projectile's first event comes with all the others', as in RuneLite. The plugin that made it can't know it before. */
+export function isCreatingProjectile(): boolean {
+    return isCreating;
+}
+
 /** Fires a projectile only this client sees. */
 export function createProjectile(client: OsrsClient, shot: NewProjectile): Projectile {
     const manager = client.renderer.getProjectileManager();
@@ -172,7 +179,7 @@ export function createProjectile(client: OsrsClient, shot: NewProjectile): Proje
     const endpoint = (at: WorldPoint, actor: Actor | null): ProjectileEndpoint =>
         ({ tileX: at.getX(), tileY: at.getY(), plane: at.getPlane(), actor: refOf(actor) });
     const now = getClientCycle();
-    const id = manager.launch({
+    const launch: ProjectileLaunch = {
         projectileId: shot.id,
         source: endpoint(shot.source, shot.sourceActor),
         target: endpoint(shot.target, shot.targetActor),
@@ -182,6 +189,11 @@ export function createProjectile(client: OsrsClient, shot: NewProjectile): Proje
         startPos: shot.startPos,
         startCycleOffset: shot.startCycle - now,
         endCycleOffset: shot.endCycle - now,
-    });
-    return projectileOf(client, manager.projectiles.get(id)!);
+    };
+    isCreating = true;
+    try {
+        return projectileOf(client, manager.projectiles.get(manager.launch(launch))!);
+    } finally {
+        isCreating = false;
+    }
 }

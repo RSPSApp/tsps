@@ -14,19 +14,16 @@ export function graphicsOf(client: OsrsClient): GfxManager | undefined {
 }
 
 class GraphicsObjectImpl implements GraphicsObject {
-    private readonly view: WorldView;
-
     constructor(
         private readonly client: OsrsClient,
         private readonly manager: GfxManager,
         private readonly graphic: TileGraphic,
-    ) {
-        const { tileX, tileY } = graphic.world;
-        this.view = scenesOf(client).viewAt(tileX, tileY) ?? actorsOf(client).worldView(TOPLEVEL_WORLD_VIEW);
-    }
+    ) {}
 
+    /** Its boat's, also when that came after the graphic. */
     getWorldView(): WorldView {
-        return this.view;
+        const { tileX, tileY } = this.graphic.world;
+        return scenesOf(this.client).viewAt(tileX, tileY) ?? actorsOf(this.client).worldView(TOPLEVEL_WORLD_VIEW);
     }
 
     getId(): number {
@@ -34,8 +31,8 @@ class GraphicsObjectImpl implements GraphicsObject {
     }
 
     getLocation(): LocalPoint {
-        const { tileX, tileY } = this.graphic.world;
-        return LocalPoint.fromScene(tileX - this.view.getBaseX(), tileY - this.view.getBaseY(), this.view);
+        const { tileX, tileY } = this.graphic.world, view = this.getWorldView();
+        return LocalPoint.fromScene(tileX - view.getBaseX(), tileY - view.getBaseY(), view);
     }
 
     getStartCycle(): number {

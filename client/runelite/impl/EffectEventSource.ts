@@ -4,12 +4,12 @@ import type { OsrsClient } from "../../game/OsrsClient";
 import { GfxManager } from "../../render/gfx/GfxManager";
 import { Projectile } from "../../render/projectiles/Projectile";
 import { graphicsObjectOf, graphicsOf } from "./GraphicsObjectImpl";
-import { projectileOf } from "./ProjectileImpl";
+import { isCreatingProjectile, projectileOf } from "./ProjectileImpl";
 
 /** Posts ProjectileMoved and GraphicsObjectCreated, from whichever renderer draws this client. */
 export function bindEffectEvents(client: OsrsClient, bus: Pick<EventBus, "hasSubscribers" | "post">): void {
     Projectile.destinationListeners.add((projectile) => {
-        if (!bus.hasSubscribers(ProjectileMoved)) return;
+        if (isCreatingProjectile() || !bus.hasSubscribers(ProjectileMoved)) return;
         if (client.renderer?.getProjectileManager()?.projectiles.get(projectile.debugId) !== projectile) return;
         bus.post(new ProjectileMoved(projectileOf(client, projectile)));
     });

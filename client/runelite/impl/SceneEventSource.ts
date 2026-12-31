@@ -57,8 +57,12 @@ export class SceneEventSource {
     }
 
     private postItem(change: ItemChange): void {
-        if (change.kind === "quantity") this.post(ItemQuantityChanged, change.item, change.tile, change.from, change.to);
-        else this.post(change.kind === "spawn" ? ItemSpawned : ItemDespawned, change.tile, change.item);
+        const Event = { spawn: ItemSpawned, despawn: ItemDespawned, quantity: ItemQuantityChanged }[change.kind];
+        // Asking for the tile makes the scene's tiles, so not when nobody listens.
+        if (!this.bus.hasSubscribers(Event)) return;
+        const tile = change.item.tile(this.scenes);
+        if (change.kind === "quantity") this.bus.post(new ItemQuantityChanged(change.item, tile, change.from, change.to));
+        else this.bus.post(new (change.kind === "spawn" ? ItemSpawned : ItemDespawned)(tile, change.item));
     }
 
     private followBoats(): void {

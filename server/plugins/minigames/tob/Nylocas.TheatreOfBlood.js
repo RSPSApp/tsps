@@ -672,7 +672,8 @@ class NylocasRoom extends Raid.Room {
     if (!hitStyle || hitStyle === (state.style ?? state.form)) return;
     if (hitStyle === state.previous && launchedAt(hit) < state.changedAt) return;
     const damage = hit.getTotalDamage?.() ?? 0;
-    clearHit(hit);
+    if (npc.__boss && player) Shared.healFromHit(npc, hit);
+    else clearHit(hit);
     if (!player) return;
     const name = npc.__nylo ? NAME_OF_STYLE[state.style] : "Nylocas Vasilias";
     if (!state.prinkipas) this.raid.failTask("Perfect Nylocas", `${Shared.displayName(player)} hit a ${name} with the wrong style.`);
@@ -684,10 +685,7 @@ class NylocasRoom extends Raid.Room {
       return;
     }
     player.sendMessage(MESSAGE.BOUNCED);
-    if (damage > 0) {
-      Shared.damage(player, damage);
-      Shared.heal(npc, damage);
-    }
+    if (damage > 0) Shared.damage(player, damage);
   }
 
   /** On the Rocks: four nylocas frozen by one Ice Barrage. */

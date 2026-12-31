@@ -629,7 +629,8 @@ class BarbarianAssaultMatch {
     poison.next = this.elapsedTicks + 5;
     poison.ticks--;
     const damage = Math.max(1, poison.damage);
-    poison.damage = Math.max(1, poison.damage - 1);
+    // Wiki (Penance Healer): each amount hits five times before it drops by one.
+    if (poison.ticks % 5 === 0) poison.damage--;
     this.damageNpc(npc, damage, null);
     if (poison.ticks <= 0) npc.__baPoison = null;
   }
@@ -895,7 +896,8 @@ class BarbarianAssaultMatch {
       player.sendMessage("That's the wrong type of poisoned food to use! Penalty!");
       return true;
     }
-    npc.__baPoison = { ticks: 5, next: this.elapsedTicks + 5, damage: 4 };
+    // 4 now, then 4x5, 3x5, 2x5, 1x5, one hit every 5 ticks: 54 over 60 seconds; a new feed starts again.
+    npc.__baPoison = { ticks: 20, next: this.elapsedTicks + 5, damage: 4 };
     this.damageNpc(npc, 4, player);
     player.sendMessage("You poison the Penance Healer.");
     return true;

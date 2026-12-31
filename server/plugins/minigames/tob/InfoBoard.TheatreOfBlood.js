@@ -2,7 +2,9 @@
 
 /**
  * The strategy table in Verzik Vitur's vault (tob_dungeon_treasure_room_library_table_a: Read),
- * interface tob_infoboard: the raid's performance.
+ * interface tob_infoboard: the raid's performance. Its counterpart the war table
+ * (tob_dungeon_treasure_room_war_table, at (3232, 4325) in the same vault) opens the same
+ * interface, but only for spectators (Wiki: War table, Strategy table).
  *
  * rsprox 237/01163, 227/01758 and six more: Read opens tob_infoboard as the main modal and writes
  * each wave's name and time (ch1-ch6, "1:29.40"-style), the MVP's name, the challenge time and the
@@ -76,19 +78,38 @@ function lines(raid) {
   return strings;
 }
 
+function openBoard(player, raid) {
+  const sender = player.getPacketSender();
+  sender.sendInterface(Shared.core().CacheDefinitions.getInterfaceId(INTERFACE_NAME));
+  for (const [component, text] of lines(raid)) sender.sendString(text, uid(component));
+}
+
 /** Only in the vault of the reader's own raid; anywhere else the table is left alone. */
 function read(event) {
   const raid = Raid.raidOf(event.player);
   if (!raid || raid.room?.key !== "REWARDS") return false;
-  const sender = event.player.getPacketSender();
-  sender.sendInterface(Shared.core().CacheDefinitions.getInterfaceId(INTERFACE_NAME));
-  for (const [component, text] of lines(raid)) sender.sendString(text, uid(component));
+  openBoard(event.player, raid);
+  return true;
+}
+
+/** The raid this player is spectating; spectators are never members, so raidOf cannot find it. */
+function spectatedRaid(player) {
+  for (const raid of Raid.raids.values()) if (raid.isSpectator(player)) return raid;
+  return null;
+}
+
+/** The war table is the spectators' table: a participant reading it is left alone (Wiki: War table). */
+function readWarTable(event) {
+  const raid = spectatedRaid(event.player);
+  if (!raid || raid.room?.key !== "REWARDS") return false;
+  openBoard(event.player, raid);
   return true;
 }
 
 module.exports = function registerTheatreInfoBoard(api) {
   Shared.bind(api);
   api.onObjectInteraction("Strategy table", { Read: read });
+  api.onObjectInteraction("War table", { Read: readWarTable });
 };
 
-Object.assign(module.exports, { read, lines, mvpOf, rosterOf, formatTime, uid });
+Object.assign(module.exports, { read, readWarTable, spectatedRaid, lines, mvpOf, rosterOf, formatTime, uid });

@@ -1645,6 +1645,22 @@ test('the strategy table outside a raid is left alone', (t) => {
   assert.deepEqual(reader.sent.interfaces, []);
 });
 
+test('the war table: a spectator reads the performance in the vault, a participant does not (Wiki: War table)', (t) => {
+  const InfoBoard = require('../plugins/minigames/tob/InfoBoard.TheatreOfBlood');
+  const { raid, players: [ann] } = startRaid(['TableAnn']);
+  t.after(() => raid.dispose());
+  const spectator = realReader(t, 'TableSpectator');
+  raid.spectators.add(spectator);
+  raid.room?.destroy();
+  raid.room = new Raid.Room(raid, Shared.ROOMS.REWARDS);
+
+  assert.equal(InfoBoard.readWarTable({ player: spectator, objectId: 33011, option: 'Read' }), true);
+  assert.equal(spectator.sent.texts.get(InfoBoard.uid('playername0')), 'TableAnn');
+  assert.deepEqual(spectator.sent.interfaces.length, 1);
+  assert.equal(InfoBoard.read({ player: spectator, objectId: 33014, option: 'Read' }), false, 'the strategy table is for participants');
+  assert.equal(InfoBoard.readWarTable({ player: ann, objectId: 33011, option: 'Read' }), false, 'the war table is for spectators');
+});
+
 // ------------------------------------------------------------------ books
 
 function captureBookDrops(t) {

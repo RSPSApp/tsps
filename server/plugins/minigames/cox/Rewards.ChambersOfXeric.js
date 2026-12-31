@@ -41,8 +41,13 @@ const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 const INTERFACE = { REWARDS: 539, ITEMS: 5, BANK_ALL: 6, TAKE_ALL: 8, DISCARD_ALL: 10 };
 const INVENTORY = 581;
 const EMPTY_LINE = "The chest is empty.";
-/** rsprox captures: 2 for a unique's finder (820, 843, 3282, 3285, 3389), 1 for common loot (the CM runs). */
-const LIGHT = { NONE: 0, WHITE: 1, PURPLE: 2 };
+/**
+ * rsprox captures: 2 for a unique's finder (820, 843, 3282, 3285, 3389), 1 for common loot (the CM runs). The Wiki (Ancient
+ * chest): turquoise for the metamorphic dust, green for the twisted ancestral colour kit; the cache has those beams for 3 and 4.
+ */
+const LIGHT = { NONE: 0, WHITE: 1, PURPLE: 2, TURQUOISE: 3, GREEN: 4 };
+/** Several of them alternate, 1,200 ms each in the Wiki's animation of a unique and a kit. */
+const LIGHT_TICKS = 2;
 /** rsprox captures: played with the completion message. */
 const COMPLETE_JINGLE = 152;
 const POINTS = { PER_PERCENT: 8676, CAP: 570000, COMMON_CAP: 131071, TARGET_BONUS: 5000 };
@@ -282,9 +287,19 @@ function uniqueBoosts(raiders) {
   return boosts;
 }
 
-/** The light over the chest: purple for a raider with a unique in it. */
+/** The light over the chest: white, or the colours of the raider's special loot in turn. */
 function lightChest(raid, player) {
-  player.getPacketSender().sendVarbit(Shared.VARBIT.REWARD_LIGHT, raid.uniqueNames?.has(player.getUsername()) ? LIGHT.PURPLE : LIGHT.WHITE);
+  const colours = raid.lights?.get(player.getUsername()) ?? [LIGHT.WHITE];
+  player.getPacketSender().sendVarbit(Shared.VARBIT.REWARD_LIGHT, colours[Math.floor(raid.ticks / LIGHT_TICKS) % colours.length]);
+}
+
+/** Each tick after the raid: the next colour for those with several, while there is loot in their chest. */
+function alternateLights(raid) {
+  if (!raid.lights || raid.ticks % LIGHT_TICKS !== 0) return;
+  for (const player of raid.players) {
+    const name = player.getUsername();
+    if (raid.lights.get(name)?.length > 1 && rewardsOf(raid).get(name)?.length) lightChest(raid, player);
+  }
 }
 
 function generate(raid, inTime) {
@@ -346,7 +361,12 @@ function generate(raid, inTime) {
       }
     }
   }
-  raid.uniqueNames = uniques;
+  const found = (name, id) => special.some(([finder, item]) => finder === name && item === id);
+  raid.lights = new Map(special.map(([name]) => [name, [
+    ...(uniques.has(name) ? [LIGHT.PURPLE] : []),
+    ...(found(name, ITEM.DUST) ? [LIGHT.TURQUOISE] : []),
+    ...(found(name, ITEM.KIT) ? [LIGHT.GREEN] : []),
+  ]]).filter(([, colours]) => colours.length > 0));
   for (const player of raid.players) lightChest(raid, player);
   if (special.length) {
     for (const player of raid.players) {
@@ -592,6 +612,7 @@ module.exports = function registerCoxRewards(api) {
   api.persistAttribute(ATTR_TABLET);
   api.persistAttribute(ATTR_BEST);
   Raid.onComplete(completed);
+  Raid.onTick(alternateLights);
   Raid.onReturn(returned);
   Raid.onLeave(unclaimedLoot);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);

@@ -30,7 +30,7 @@
  * `onGoal`; leaving early (asking Juna, death, logout) drinks nothing and keeps nothing.
  */
 
-const { died } = require("../../world/Landing");
+const { gone } = require("../../world/ScopedTalks");
 const Streams = require("./Streams.TearsOfGuthix");
 
 const STONE_BOWL = 4704;
@@ -109,6 +109,8 @@ const HIDDEN_TABS = [
 ];
 const COMBAT_TAB = 76;
 const MAGIC_TAB = 82;
+const COMBAT_GROUP = 593;
+const MAGIC_GROUP = 218;
 
 /** If skills share the least XP, the first here wins (Wiki, from November 2025). */
 const SKILL_ORDER = [
@@ -155,6 +157,46 @@ let core;
 let streams;
 /** player -> { tears, ticksLeft, countdownTicks, opened, outside, started, countdownGrace, collectStage, scriptedWalk, junaOpenedOnExit, tabsRestored, leaving, wall, collectTile, entry: { questPoints, totalXp }, goal?, onGoal?, reached? } */
 const games = new Map();
+const retiredPanels = new WeakSet();
+const target = (slot) => (TOPLEVEL << 16) | slot;
+const weapon = (player) => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+
+/** A new movement hold belongs to its caller, even when it writes the same value. */
+function ownsWalk(player, game) {
+  return game.walkGeneration === player.getMovementQueue().getBlockMovementGeneration();
+}
+
+/** Check both the cast and its serial: a cancelled teleport can start and stop between ticks. */
+function interrupted(player, game) {
+  return gone(player) || game.serial !== player.getTeleportSerial() || game.casts !== player.getTeleportStarts() ||
+    weapon(player) !== game.bowl || player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) !== STONE_BOWL ||
+    (game.walkGeneration !== undefined && !ownsWalk(player, game)) ||
+    (game.outside && !player.getLocation().equals(tile(OUTSIDE)));
+}
+
+/** A live player who lost the bowl or the walk cannot stay behind Juna without a game. */
+function abandon(player, game) {
+  if (games.get(player) !== game) return;
+  cleanUp(player);
+  if (!gone(player) && inCave(player)) player.moveTo(tile(OUTSIDE));
+}
+
+/** The fallback walk, drink and payout never overlap. Retire the previous timer on each transition. */
+function schedule(player, game, ticks, action) {
+  game.timer?.stop();
+  const { Task, TaskManager } = core;
+  game.timer = new (class extends Task {
+    constructor() { super(ticks); }
+    execute() {
+      this.stop();
+      if (games.get(player) !== game || game.timer !== this) return;
+      game.timer = undefined;
+      if (interrupted(player, game)) return abandon(player, game);
+      action(player, game);
+    }
+  })();
+  TaskManager.submit(game.timer);
+}
 
 const today = () => Math.floor(Date.now() / 86400000);
 const tile = ([x, y]) => new core.Location(x, y, PLANE);
@@ -218,9 +260,8 @@ function hasDiaryBonus(player) {
 }
 
 function startDrink(player, game) {
-  if (games.get(player) !== game) return;
-  restoreTabs(player);
-  game.tabsRestored = true;
+  if (game.tears > 0 && !rewardFor(player, game)) return refuse(player);
+  restoreTabs(player, game);
   player.getPacketSender().sendInterfaceScript(SWITCH_TAB_SCRIPT, [SKILLS_TAB_INDEX]);
   player.performAnimation(new core.Animation(DRINK));
   player.getPacketSender().sendSound(SOUND_DRINK, 1, 0);
@@ -231,50 +272,91 @@ function startDrink(player, game) {
   }
   // The diary task is done as the drink starts, two ticks before the XP (8d970671 t293, t295).
   if (game.tears >= DIARY_TEARS) api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: DIARY_TASK });
-  later(DRINK_TICKS, () => {
-    if (games.get(player) !== game) return;
-    const previousBest = Number(player.getAttribute(PERSONAL_BEST_ATTRIBUTE)) || 0;
-    const best = Math.max(game.tears, previousBest);
-    player.setAttribute(PERSONAL_BEST_ATTRIBUTE, best);
-    player.getPacketSender().sendVarbit(PERSONAL_BEST_VARBIT, best);
-    if (game.tears > previousBest && game.tears > 0) {
-      player.sendMessage(core.resolveChatHighlights(`@mes_hl_red@Tears collected: ${game.tears} (new personal best)</col>`));
-    }
-    const lowest = lowestSkill(player);
-    if (lowest && game.tears > 0) {
-      const bonus = hasDiaryBonus(player);
-      const xp = Math.round(xpPerTear(lowest.xp) * game.tears * (bonus ? 1.1 : 1) * 10) / 10;
-      // Recordings 960 (rev 235 t2062) and 910655 (rev 227 t2795): PB line, then diary bonus, then skill spam line.
-      if (bonus) player.sendMessage(DIARY_BONUS_MESSAGE);
-      player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, SKILL_MESSAGES[lowest.name]);
-      player.getSkillManager().addExperiences(lowest.skill, xp);
-    }
-    player.setAttribute(LAST_VISIT_ATTRIBUTE, { day: today(), ...game.entry });
-    cleanUp(player);
-  });
+  schedule(player, game, DRINK_TICKS, award);
 }
 
-function drink(player, game) {
-  later(DRINK_DELAY_TICKS, () => startDrink(player, game));
+/** At the cap the visit still counts, with no XP to gain. */
+function rewardFor(player, game) {
+  const lowest = lowestSkill(player);
+  if (!lowest) return;
+  const bonus = hasDiaryBonus(player);
+  const xp = Math.round(xpPerTear(lowest.xp) * game.tears * (bonus ? 1.1 : 1) * 10) / 10;
+  const skills = player.getSkillManager();
+  const capped = lowest.xp >= core.SkillManager.MAX_EXPERIENCE;
+  if (capped || skills.canGainExperience(lowest.skill, xp)) return { lowest, bonus, xp, capped };
+}
+
+/** A refusal is said, and leaves the week available. */
+function refuse(player) {
+  player.sendMessage("You cannot gain experience in that skill right now.");
+  cleanUp(player);
+}
+
+/** A refused gain leaves the week available. Recheck at payout, two ticks after the animation. */
+function award(player, game) {
+  const reward = game.tears > 0 && rewardFor(player, game);
+  if (game.tears > 0 && !reward) return refuse(player);
+  const previousBest = Number(player.getAttribute(PERSONAL_BEST_ATTRIBUTE)) || 0;
+  const best = Math.max(game.tears, previousBest);
+  // 8d970671 t295, 592a19d9 t337: the varbit, personal best line, skill line, then the stat update.
+  player.getPacketSender().sendVarbit(PERSONAL_BEST_VARBIT, best);
+  if (game.tears > previousBest) {
+    player.sendMessage(core.resolveChatHighlights(`@mes_hl_red@Tears collected: ${game.tears} (new personal best)</col>`));
+  }
+  if (reward) {
+    if (reward.bonus) player.sendMessage(DIARY_BONUS_MESSAGE);
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, SKILL_MESSAGES[reward.lowest.name]);
+    const { lowest, xp } = reward;
+    const skills = player.getSkillManager();
+    skills.addExperiences(lowest.skill, xp);
+    if (!reward.capped && skills.getExperience(lowest.skill) <= lowest.xp) return refuse(player);
+  }
+  player.setAttribute(LAST_VISIT_ATTRIBUTE, { day: today(), ...game.entry });
+  player.setAttribute(PERSONAL_BEST_ATTRIBUTE, best);
+  cleanUp(player);
 }
 
 // --- The panel and the bowl
 
-function showPanel(player) {
+function showPanel(player, game) {
   const sender = player.getPacketSender();
-  for (const [slot] of [[COMBAT_TAB], [MAGIC_TAB], ...HIDDEN_TABS]) sender.closeSubInterface((TOPLEVEL << 16) | slot);
+  for (const [slot, group] of [[COMBAT_TAB, COMBAT_GROUP], [MAGIC_TAB, MAGIC_GROUP], ...HIDDEN_TABS]) {
+    const mounted = sender.getSubInterfaceAt(target(slot));
+    if (!mounted || mounted.groupId === group) sender.closeSubInterface(target(slot));
+  }
+  if (game.panel) retiredPanels.add(game.panel);
   sender.sendTabInterface(EQUIPMENT_TAB[0], TEARS_PANEL);
+  game.panel = sender.getSubInterfaceAt(target(EQUIPMENT_TAB[0]));
   sender.sendInterfaceScript(SWITCH_TAB_SCRIPT, [EQUIPMENT_TAB_INDEX]);
 }
 
-function restoreTabs(player) {
+/** Play reconstructs the standard tabs. Leave any other overlay in its own slot. */
+function redrawPanel({ player }) {
+  const game = games.get(player);
+  if (!game || game.tabsRestored) return;
   const sender = player.getPacketSender();
-  sender.sendTabInterface(0, 593);
-  // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
-  core.WeaponInterfaceManager.sendCategoryText(player);
-  sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
-  sender.sendTabInterface(EQUIPMENT_TAB[0], EQUIPMENT_TAB[1]);
+  const current = sender.getSubInterfaceAt(target(EQUIPMENT_TAB[0]));
+  if (current && current !== game.panel && current.groupId !== EQUIPMENT_TAB[1]) return;
+  showPanel(player, game);
+}
+
+function restoreTabs(player, game) {
+  if (game.tabsRestored) return;
+  game.tabsRestored = true;
+  const sender = player.getPacketSender();
+  const vacant = (slot) => !sender.getSubInterfaceAt(target(slot));
+  const current = sender.getSubInterfaceAt(target(EQUIPMENT_TAB[0]));
+  const ours = current === game.panel && !retiredPanels.has(current);
+  if (game.panel) retiredPanels.add(game.panel);
+  if (vacant(COMBAT_TAB)) {
+    sender.sendTabInterface(0, COMBAT_GROUP);
+    // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
+    core.WeaponInterfaceManager.sendCategoryText(player);
+  }
+  if (vacant(MAGIC_TAB)) sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
+  if (ours || !current) sender.sendTabInterface(EQUIPMENT_TAB[0], EQUIPMENT_TAB[1]);
   for (const [slot, group] of HIDDEN_TABS) {
+    if (!vacant(slot)) continue;
     sender.sendTabInterface(slot, group);
     sender.sendGameframeTabSetup(group);
     api.emitCustomEvent("gameframe:tab-mounted", { player, group });
@@ -295,28 +377,20 @@ function holdBowl(player, held) {
 
 function cleanUp(player) {
   const game = games.get(player);
+  if (!game) return;
   games.delete(player);
-  releaseWalk(player);
-  holdBowl(player, false);
+  game.timer?.stop();
+  releaseWalk(player, game);
+  if (weapon(player) === game.bowl) holdBowl(player, false);
+  else player.setRenderAnimations(null);
   const sender = player.getPacketSender();
   sender.sendVarbit(TEARS_VARBIT, 0);
   sender.sendVarbit(COLLECTING_VARBIT, 0);
   sender.sendVarbit(COUNTDOWN_VARBIT, 0);
-  if (!game?.tabsRestored) restoreTabs(player);
+  restoreTabs(player, game);
 }
 
 // --- Walking in and out past Juna
-
-function later(ticks, action) {
-  const { Task, TaskManager } = core;
-  TaskManager.submit(new (class extends Task {
-    constructor() { super(ticks); }
-    execute() {
-      this.stop();
-      action();
-    }
-  })());
-}
 
 /** Everyone near sees Juna move (8d970671 t65: she opens for another player leaving). */
 function animateJuna(animation) {
@@ -334,8 +408,11 @@ function openJuna(player) {
   player.getPacketSender().sendSound(SOUND_JUNA, 1, 0);
 }
 
-function releaseWalk(player) {
+function releaseWalk(player, game) {
+  if (game.walkGeneration === undefined) return;
   player.removeFlag(IGNORE_CLIPPING_FLAG);
+  if (!ownsWalk(player, game)) return;
+  game.walkGeneration = undefined;
   player.getMovementQueue().clearHeldStep().setBlockMovement(false);
 }
 
@@ -363,6 +440,7 @@ function stepScriptedWalk(player, game) {
 function startWalk(player, game, waypoints) {
   player.setFlag(IGNORE_CLIPPING_FLAG);
   player.getMovementQueue().clearHeldStep().setBlockMovement(true).reset();
+  game.walkGeneration = player.getMovementQueue().getBlockMovementGeneration();
   game.scriptedWalk = waypoints.slice();
 }
 
@@ -375,10 +453,14 @@ function letIn(player, game) {
 
 /** Juna lets the player in (the "enters the Tears of Guthix cave" stage direction). */
 function enter(player, options = {}) {
-  if (games.has(player)) return;
+  if (games.has(player) || gone(player) || player.getMovementQueue().isMovementBlocked()) return;
+  const equipment = player.getEquipment();
+  if (equipment.getSlot(core.Equipment.WEAPON_SLOT) !== -1 || equipment.getSlot(core.Equipment.SHIELD_SLOT) !== -1) return;
   player.getPacketSender().sendInterfaceRemoval();
   const goal = Number(options.goal) > 0 ? Number(options.goal) : 0;
   const game = {
+    serial: player.getTeleportSerial(),
+    casts: player.getTeleportStarts(),
     tears: 0,
     ticksLeft: goal ? Infinity : questPoints(player),
     countdownTicks: 0,
@@ -400,11 +482,12 @@ function enter(player, options = {}) {
   };
   games.set(player, game);
   holdBowl(player, true);
+  game.bowl = weapon(player);
   const sender = player.getPacketSender();
   sender.sendVarbit(TEARS_VARBIT, 0);
   sender.sendVarbit(COLLECTING_VARBIT, 0);
   sender.sendVarbit(COUNTDOWN_VARBIT, goal ? 0 : questPoints(player));
-  showPanel(player);
+  showPanel(player, game);
   if (player.getLocation().equals(tile(OUTSIDE))) return letIn(player, game);
   startWalk(player, game, [OUTSIDE, WAIT]);
   stepScriptedWalk(player, game);
@@ -414,17 +497,23 @@ function enter(player, options = {}) {
 function finish(player) {
   const game = games.get(player);
   if (!game || game.leaving) return;
+  if (interrupted(player, game) || (game.started && player.getMovementQueue().isMovementBlocked())) {
+    return abandon(player, game);
+  }
   game.leaving = true;
   stopCollecting(player, game);
   player.getPacketSender().sendInterfaceRemoval();
   startWalk(player, game, player.getLocation().equals(tile(BY_TAIL)) ? [OUTSIDE] : WALK_OUT);
-  later(WALK_OUT_TICKS, () => {
-    if (games.get(player) === game && inCave(player) && !died(player)) {
-      game.scriptedWalk.length = 0;
-      player.getMovementQueue().clearHeldStep();
-      player.moveTo(tile(OUTSIDE));
-    }
-  });
+  schedule(player, game, WALK_OUT_TICKS, walkTimeout);
+}
+
+function walkTimeout(player, game) {
+  if (!inCave(player)) return;
+  game.scriptedWalk.length = 0;
+  player.getMovementQueue().clearHeldStep();
+  player.moveTo(tile(OUTSIDE));
+  // This placement is our own fallback, unlike an external teleport.
+  game.serial = player.getTeleportSerial();
 }
 
 // --- Collecting
@@ -512,7 +601,9 @@ function createCave() {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
       if (player) api.emitCustomEvent("tears-of-guthix:cave-process", { player });
       const game = player && games.get(player);
-      if (!game || game.outside) return;
+      if (!game) return;
+      if (interrupted(player, game)) return abandon(player, game);
+      if (game.outside) return;
       if (game.leaving) {
         const at = player.getLocation();
         if (!game.junaOpenedOnExit && at.getY() === BY_TAIL[1] && at.getX() <= BY_TAIL[0] && at.getX() >= OUTSIDE[0]) {
@@ -537,7 +628,7 @@ function createCave() {
         }
         game.started = true;
         game.countdownGrace = true;
-        releaseWalk(player);
+        releaseWalk(player, game);
         // Unlock on arrival (t62); next tick (t63) is the free control tick before QP decrements t64..t(63+QP).
         return;
       }
@@ -571,7 +662,7 @@ function createCave() {
       const game = player && games.get(player);
       if (player) api.emitCustomEvent("tears-of-guthix:cave-leave", { player, logout });
       // Taken out of the cave any other way than the walk: nothing is drunk.
-      if (game && !game.outside) cleanUp(player);
+      if (game) cleanUp(player);
     }
 
     canTeleport(player) {
@@ -585,7 +676,7 @@ function createCave() {
 /** The walk out is over: a weekly visit drinks, a quest run hands over its tears and leaves the week's visit unused. */
 function reachOutside(player, game) {
   game.outside = true;
-  if (!game.goal) return drink(player, game);
+  if (!game.goal) return schedule(player, game, DRINK_DELAY_TICKS, startDrink);
   cleanUp(player);
   if (game.reached) game.onGoal?.(player);
 }
@@ -642,6 +733,7 @@ module.exports = function registerCave(pluginApi) {
   api.persistAttribute(LAST_VISIT_ATTRIBUTE);
   api.registerArea(createCave());
   api.onServerStartup(startStreams);
+  api.onCustomEvent("gameframe:ready", redrawPanel);
   api.onServerShutdown(shutdown);
   api.onObjectInteraction("Weeping wall", { "Collect-from": collectFrom });
   api.onCanEquip(blockEquipmentChange);

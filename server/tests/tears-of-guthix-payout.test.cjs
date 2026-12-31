@@ -1,0 +1,301 @@
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const { h, BESIDE_JUNA, JUNA, widget, send, logout } = require("./helpers/tears-of-guthix-interrupts.cjs");
+const { Server } = require("../dist/Server");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const Cave = require("../plugins/minigames/tearsofguthix/Cave.TearsOfGuthix");
+
+const EQUIPMENT = (161 << 16) | 80;
+const BOWL = 4704;
+const DRINK = 2045;
+const REFUSED = "You cannot gain experience in that skill right now.";
+const PERSONAL_BEST = "tears-of-guthix:personal-best";
+const PERSONAL_BEST_VARBIT = 10730;
+/** The client's IF_BUTTON2 on 160:6: "Setup" on the XP drops orb, on screen the whole visit. */
+const XP_DROPS_SETUP = Buffer.from("1900a00006ffffffff", "hex");
+const panel = ({ player }) => player.getPacketSender().getSubInterfaceAt(EQUIPMENT);
+const held = (player) => player.getEquipment().getSlot(h.core.Equipment.WEAPON_SLOT);
+const xp = (player) => player.getSkillManager().getExperience(h.core.Skill.ATTACK);
+
+before(async () => {
+  h.key = "tears_of_guthix";
+  await h.setup([[3252, 9516]], { definitions: true });
+});
+after(h.teardown);
+
+function actor(t) {
+  const f = h.actor(t, { stage: 2, at: BESIDE_JUNA, done: [], attributes: { "account:onboarded": true } });
+  f.player.setAttribute("quest.points", 50);
+  h.ticks(f, 2);
+  return f;
+}
+
+function visit(t) {
+  const f = actor(t);
+  Cave.enter(f.player);
+  assert.equal(held(f.player), BOWL);
+  assert.equal(panel(f).groupId, 276);
+  return f;
+}
+
+/** Walked in, with these tears in the bowl. Stream timing is covered by tears-of-guthix-live-parity. */
+function collecting(t, tears = 10, f = visit(t)) {
+  h.ticks(f, 12);
+  const game = Cave._test.games.get(f.player);
+  assert.equal(game?.started, true);
+  game.tears = tears;
+  return f;
+}
+
+function walkOut(f) {
+  const game = Cave._test.games.get(f.player);
+  for (let n = 0; n < 16 && !game.outside; n++) h.tick(f);
+  assert.equal(game.outside, true);
+  return f;
+}
+
+// Use the real walk and both tasks.
+function outside(t, tears) {
+  const f = collecting(t, tears);
+  Cave.finish(f.player);
+  return walkOut(f);
+}
+
+const said = (f, text) => f.messages.filter((message) => message.text.includes(text)).length;
+const drank = (f) => f.animations.some(({ id }) => id === DRINK);
+
+function paid(f) {
+  assert.equal(xp(f.player), 100);
+  assert.equal(f.player.getAttribute(PERSONAL_BEST), 10);
+  assert.equal(f.player.getAttribute(Cave.LAST_VISIT_ATTRIBUTE)?.day, Cave.today());
+  assert.equal(held(f.player), -1);
+  assert.equal(Cave.isPlaying(f.player), false);
+}
+
+async function openSetup(f) {
+  const packets = decodeClientPackets(XP_DROPS_SETUP);
+  assert.equal(packets.length, 1);
+  await send(f, packets[0]);
+  assert.equal(f.player.getPacketSender().isBusyModal(), true, "the setup window is open");
+}
+
+async function closeSetup(f) {
+  await send(f, { type: "interface_close" });
+  assert.equal(f.player.getPacketSender().isBusyModal(), false, "the setup window is closed");
+}
+
+function unpaid({ player }, blocked = false) {
+  assert.equal(Cave.isPlaying(player), false);
+  assert.equal(held(player), -1);
+  assert.equal(player.getInventory().getAmount(BOWL), 0);
+  assert.equal(h.core.World.getItems().some(item => item.getItem().getId() === BOWL), false);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), blocked);
+  assert.equal(player.hasFlag("movement:ignore-clipping"), false);
+  assert.equal(player.getAttribute(Cave.LAST_VISIT_ATTRIBUTE), undefined);
+  assert.equal(player.getAttribute(PERSONAL_BEST) ?? 0, 0);
+  assert.equal(xp(player), 0);
+}
+
+for (const [name, interrupt] of Object.entries({
+  "zero HP": ({ player }) => player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 0, false),
+  "cancelled teleport": ({ player }) => { player.setTeleporting(true); player.setTeleporting(false); },
+  "unregistered": ({ player }) => player.setRegistered(false),
+  "movement only": ({ player }) => player.getMovementQueue().setBlockMovement(true),
+  "logout": logout,
+  "XP locked": ({ player }) => player.setAttribute(h.core.SkillManager.XP_LOCKED_ATTRIBUTE, true),
+})) {
+  test("after the drink starts: " + name, (t) => {
+    const f = outside(t);
+    h.ticks(f, 3);
+    const game = Cave._test.games.get(f.player);
+    assert.equal(game.tabsRestored, true);
+    interrupt(f);
+    try {
+      h.ticks(f, 6);
+      unpaid(f, name === "movement only");
+      assert.equal(said(f, REFUSED), name === "XP locked" ? 1 : 0);
+    } finally {
+      if (name === "unregistered") f.player.setRegistered(true);
+    }
+  });
+}
+
+test("a queued Juna visit interrupted during entry returns the loan", async (t) => {
+  const f = actor(t);
+  await h.clickObject(f, JUNA, [3252, 9516]);
+  for (let i = 0; i < 20 && !Cave.isPlaying(f.player); i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, "Okay...");
+    else await h.continueLine(f);
+  }
+  assert.equal(held(f.player), BOWL);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  f.player.setTeleporting(true);
+  f.player.setTeleporting(false);
+  h.ticks(f, 12);
+  unpaid(f);
+});
+
+/** Moments of a visit, each with the way to it and the way on from it to the walk out. */
+const MOMENTS = {
+  "the entry walk": [(t) => { const f = visit(t); h.ticks(f, 2); return f; }, (t, f) => { collecting(t, 10, f); Cave.finish(f.player); }],
+  "the walk out": [(t) => { const f = collecting(t); Cave.finish(f.player); h.ticks(f, 2); return f; }],
+  "the wait to drink": [(t) => outside(t)],
+  "the drink": [(t) => { const f = outside(t); h.ticks(f, 3); assert.equal(drank(f), true); return f; }],
+};
+for (const [moment, [reach, goOn = () => {}]] of Object.entries(MOMENTS)) {
+  test(`a window opened and closed during ${moment} still pays`, async (t) => {
+    const f = reach(t);
+    await openSetup(f);
+    h.tick(f);
+    await closeSetup(f);
+    goOn(t, f);
+    h.ticks(f, 20);
+    paid(f);
+  });
+
+  test(`a window left open from ${moment} still pays`, async (t) => {
+    const f = reach(t);
+    await openSetup(f);
+    goOn(t, f);
+    h.ticks(f, 20);
+    paid(f);
+  });
+}
+
+test("a window opened while collecting closes at time up, and Escape on the walk out still pays", async (t) => {
+  const f = collecting(t);
+  await openSetup(f);
+  Cave.finish(f.player);
+  assert.equal(f.player.getPacketSender().isBusyModal(), false);
+  h.tick(f);
+  await closeSetup(f);
+  h.ticks(f, 20);
+  paid(f);
+});
+
+test("with every skill at 200M the visit, best and diary task are recorded", (t) => {
+  const f = outside(t, 150);
+  const skills = f.player.getSkillManager();
+  const cap = h.core.SkillManager.MAX_EXPERIENCE;
+  for (const skill of h.core.Skill.values()) skills.setExperience(skill, cap);
+  h.ticks(f, 8);
+  assert.equal(Cave.isPlaying(f.player), false);
+  assert.equal(held(f.player), -1);
+  assert.equal(drank(f), true);
+  assert.equal(said(f, "Tears collected: 150 (new personal best)"), 1);
+  assert.equal(said(f, REFUSED), 0);
+  assert.equal(f.player.getAttribute(PERSONAL_BEST), 150);
+  assert.equal(f.player.getAttribute(Cave.LAST_VISIT_ATTRIBUTE)?.day, Cave.today());
+  const diary = { player: f.player, diary: "lumbridge", task: "collect-at-least-100-tears-of-guthix-in-one-visi", done: false };
+  h.PM.emitCustomEvent("diary:has-task", diary);
+  assert.equal(diary.done, true);
+  assert.equal(xp(f.player), cap);
+});
+
+test("XP locked before the drink is refused with a message and keeps the week", (t) => {
+  const f = outside(t);
+  f.player.setAttribute(h.core.SkillManager.XP_LOCKED_ATTRIBUTE, true);
+  h.ticks(f, 8);
+  unpaid(f);
+  assert.equal(drank(f), false);
+  assert.equal(said(f, REFUSED), 1);
+});
+
+test("the personal best varbit goes out before the tears line, the skill line and the stat (8d970671 t295, 592a19d9 t337)", (t) => {
+  const f = outside(t);
+  const { player } = f, sender = player.getPacketSender(), order = [];
+  const watch = (object, name, label) => {
+    const original = object[name].bind(object);
+    object[name] = (...args) => { const what = label(...args); if (what) order.push(what); return original(...args); };
+  };
+  watch(sender, "sendVarbit", (id, value) => id === PERSONAL_BEST_VARBIT && `best ${value}`);
+  watch(player, "sendMessage", (text) => text.includes("Tears collected") && "tears line");
+  watch(sender, "sendTypedMessage", (_type, text) => /surge of aggression/.test(text) && "skill line");
+  watch(player.getSkillManager(), "addExperiences", () => "stat");
+  h.ticks(f, 8);
+  assert.deepEqual(order, ["best 10", "tears line", "skill line", "stat"]);
+  paid(f);
+});
+
+test("Juna's box closes when the time is up", async (t) => {
+  const f = collecting(t);
+  await h.clickObject(f, JUNA, [3252, 9516]);
+  assert.match(h.shown(f).text, /I will not permit you to be in the cave for long/);
+  Cave._test.games.get(f.player).ticksLeft = 1;
+  h.tick(f);
+  assert.equal(said(f, "Your time in the cave is up."), 1);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  walkOut(f);
+  h.ticks(f, 8);
+  assert.equal(Cave.isPlaying(f.player), false);
+  assert.equal(f.player.getAttribute(Cave.LAST_VISIT_ATTRIBUTE)?.day, Cave.today());
+});
+
+test("a replacement weapon and hold survive the end of the entry walk", (t) => {
+  const f = visit(t);
+  const { player } = f;
+  const sword = 1277; // bronze sword
+  player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(sword, 1));
+  player.getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 14);
+  assert.equal(Cave.isPlaying(player), false);
+  assert.equal(held(player), sword);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+  assert.equal(player.hasFlag("movement:ignore-clipping"), false);
+});
+
+test("queued Play redraws the panel and cleanup respects a newer tab and bank", async (t) => {
+  const f = actor(t);
+  f.player.setAttribute("account:onboarded", false);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  await new Promise(resolve => setImmediate(resolve));
+  Cave.enter(f.player);
+  const first = panel(f);
+  assert.equal(first.groupId, 276);
+  await f.connection.dispatch([widget(378, 72)]);
+  f.connection.processTurnPackets();
+  assert.notEqual(panel(f), first);
+  assert.equal(panel(f).groupId, 276);
+  const sender = f.player.getPacketSender();
+  sender.sendTabInterface(80, 77);
+  const replacement = panel(f);
+  Cave.finish(f.player);
+  sender.sendInterface(12);
+  h.ticks(f, 9);
+  assert.equal(panel(f), replacement);
+  assert.equal(f.player.getInterfaceId(), 12);
+  assert.equal(Cave.isPlaying(f.player), false);
+});
+
+test("unrelated queued tab clicks leave a single lowest-skill payout", async (t) => {
+  const f = outside(t);
+  await f.connection.dispatch([widget(239, 15), widget(161, 62)]);
+  h.ticks(f, 20);
+  assert.equal(xp(f.player), 100);
+  assert.equal(f.player.getAttribute(Cave.LAST_VISIT_ATTRIBUTE).day, Cave.today());
+  assert.equal(held(f.player), -1);
+  assert.equal(Cave.isPlaying(f.player), false);
+});
+
+test("a cancelled shutdown after persistence retires the drink and keeps the new hold", async (t) => {
+  const f = outside(t);
+  const task = Cave._test.games.get(f.player).timer;
+  f.player.getMovementQueue().setBlockMovement(true);
+  let persisted = false;
+  const expected = new Error("cancel test shutdown");
+  const report = console.error;
+  const log = t.mock.method(console, "error", (...args) => {
+    if (!args.includes(expected)) report(...args);
+  });
+  await new Promise(resolve => Server.shutdown("test", {
+    afterPersist() { persisted = true; throw expected; },
+    onCancelled: resolve,
+  }));
+  log.mock.restore();
+  assert.equal(persisted, true);
+  assert.equal(Server.shuttingDown, false);
+  h.ticks(f, 20);
+  unpaid(f, true);
+  assert.equal(task.isRunning(), false);
+});

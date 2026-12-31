@@ -360,10 +360,13 @@ function spawnInstanceMole(api, area) {
 /** The public lair's baby moles ride along into a rented instance, at their lair tiles. */
 function spawnInstanceBabies(api, area) {
   for (const row of BABY_MOLE_SPAWNS) {
-    const npc = api.spawnNpc({ id: row.id, x: row.x, y: row.y, z: MOLE_LAIR.z });
+    // The public rows carry no wanderRadius, so the spawn loader's default is 5; an
+    // explicit spawn without one stands still.
+    const wanderRadius = row.wanderRadius ?? 5;
+    const npc = api.spawnNpc({ id: row.id, x: row.x, y: row.y, z: MOLE_LAIR.z, wanderRadius });
     if (!npc) continue;
     npc.__skipDefaultRespawn = true;
-    npc.__moleBabySpawn = { id: row.id, x: row.x, y: row.y };
+    npc.__moleBabySpawn = { id: row.id, x: row.x, y: row.y, wanderRadius };
     area.add(npc);
   }
 }
@@ -378,7 +381,7 @@ function respawnInstanceBaby(api, { npc }) {
   task.execute = () => {
     task.stop();
     if (area.isDestroyed?.() === true || area.getPlayers().length === 0) return;
-    const baby = api.spawnNpc({ id: home.id, x: home.x, y: home.y, z: MOLE_LAIR.z });
+    const baby = api.spawnNpc({ id: home.id, x: home.x, y: home.y, z: MOLE_LAIR.z, wanderRadius: home.wanderRadius ?? 5 });
     if (!baby) return;
     baby.__skipDefaultRespawn = true;
     baby.__moleBabySpawn = home;

@@ -443,8 +443,9 @@ function instanceScene(t, { coins = 30000, hard = 0, iron = false, light = true 
     },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
     emitCustomEvent: (name, query) => { if (name === 'ironman:mode' && iron) query.mode = 'standard'; },
-    spawnNpc: ({ id, x, y, z }) => {
+    spawnNpc: ({ id, x, y, z, wanderRadius }) => {
       const npc = core.NPC.create(id, new core.Location(x, y, z));
+      npc.__spawnArgs = { id, x, y, z, wanderRadius };
       spawned.push(npc);
       return npc;
     },
@@ -601,6 +602,7 @@ test('a rented instance takes the fee from the bank and drops the player into a 
   assert.equal(s.spawned.length, 31, 'her and the public lair\'s 30 baby moles (npc-spawns.json in her lair)');
   const babies = s.spawned.slice(1);
   assert.ok(babies.every(baby => [5780, 5781, 5782].includes(baby.getId())), 'the babies ride along');
+  assert.ok(babies.every(baby => baby.__spawnArgs.wanderRadius === 5), 'wandering, as the public spawns do (loader default 5)');
   assert.ok(babies.every(baby => baby.getPrivateArea() === instance), 'in the instance, not the public lair');
   const mole = s.spawned[0];
   assert.equal(mole.getId(), core.NpcIdentifiers.GIANT_MOLE);

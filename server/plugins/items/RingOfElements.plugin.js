@@ -131,7 +131,7 @@ function noCharges(player) {
   startDialogue(player, new core.ItemStatementDialogue(0, core.ItemIdentifiers.RING_OF_THE_ELEMENTS, NO_CHARGES));
 }
 
-function teleport(player, destination) {
+function teleport(player, destination, item) {
   if (getCharges(player) <= 0) {
     noCharges(player);
     return false;
@@ -141,7 +141,8 @@ function teleport(player, destination) {
   }
   // The charge goes on arrival, like the other teleport jewellery (Jewellery.plugin.js).
   core.TeleportHandler.confirm(player, destination.destination,
-    () => core.TeleportHandler.teleport(player, destination.destination, destination.type, false, () => arrive(player, destination)));
+    () => core.TeleportHandler.teleport(player, destination.destination, destination.type, false, () => arrive(player, destination)),
+    undefined, choices.confirmation(player, item, () => getCharges(player) > 0));
   return true;
 }
 
@@ -171,10 +172,10 @@ function destinationLabelled(option) {
   return teleports.find(({ label }) => normalized.startsWith(label.toLowerCase())) ?? null;
 }
 
-function lastDestinationTeleport(player) {
+function lastDestinationTeleport(player, item) {
   const label = player.getAttribute?.(LAST_DESTINATION_ATTRIBUTE);
   const destination = teleports.find((entry) => entry.label === label);
-  return destination ? teleport(player, destination) : false;
+  return destination ? teleport(player, destination, item) : false;
 }
 
 function openTeleportPrompt(player, item) {
@@ -183,7 +184,7 @@ function openTeleportPrompt(player, item) {
     return;
   }
   choices.offerDestinations(player, item,
-    teleports.flatMap((destination) => [destination.label, () => teleport(player, destination)]));
+    teleports.flatMap((destination) => [destination.label, () => teleport(player, destination, item)]));
 }
 
 /**
@@ -323,18 +324,18 @@ function ringAction(event) {
   }
   const destination = destinationLabelled(option) ?? subOpDestination(event);
   if (destination) {
-    teleport(player, destination);
+    teleport(player, destination, event.item);
     return;
   }
   if (option.startsWith("last destination")) {
-    if (!lastDestinationTeleport(player)) openTeleportPrompt(player, event.item);
+    if (!lastDestinationTeleport(player, event.item)) openTeleportPrompt(player, event.item);
     return;
   }
   const worn = wornDestination(event);
   if (worn === null) {
-    if (!lastDestinationTeleport(player)) openTeleportPrompt(player, event.item);
+    if (!lastDestinationTeleport(player, event.item)) openTeleportPrompt(player, event.item);
   } else if (worn) {
-    teleport(player, worn);
+    teleport(player, worn, event.item);
   } else {
     openTeleportPrompt(player, event.item);
   }

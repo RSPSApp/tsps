@@ -146,10 +146,11 @@ function teleport(player, event, item, destination) {
   }
   // The charge goes on arrival, like the other teleport jewellery (Jewellery.plugin.js).
   const ringId = item.getId();
-  TeleportHandler.confirm(player, destination, (carried) => TeleportHandler.teleport(player, destination, TeleportType.NORMAL, false, () => {
-    const ring = findRing(player, carried, ringId);
+  const confirmation = choices.confirmation(player, item);
+  TeleportHandler.confirm(player, destination, () => TeleportHandler.teleport(player, destination, TeleportType.NORMAL, false, () => {
+    const ring = findRing(player, confirmation.selected, ringId);
     if (ring) consumeCharge(player, ring);
-  }), 30, { item });
+  }), 30, confirmation);
 }
 
 /**
@@ -389,6 +390,8 @@ module.exports = {
     pluginApi = api;
     api.onCustomEvent("player:input", beforeRingReply);
     api.onCustomEvent("player:input", choices.checkCoveredChoice);
+    api.onPlayerLogout(choices.retireChoice);
+    api.onServerShutdown(choices.retireChoices);
     api.onCustomEvent("interface:opened", ringWindow);
     api.onPlayerLogout(ringLogout);
     api.onServerShutdown(closeRingMenus);

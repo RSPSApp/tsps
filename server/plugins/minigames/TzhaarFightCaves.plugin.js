@@ -10,6 +10,7 @@ const sessions = new WeakMap();
 const CombatAchievements = require("./tzhaar/CombatAchievements.TzhaarFightCaves");
 const Resurrection = require("./tzhaar/Resurrection.TzhaarFightCaves");
 const Monsters = require("./tzhaar/Monsters.TzhaarFightCaves");
+const { gone } = require("../world/ScopedTalks");
 const Entering = require("../combat/EnteringInCombat");
 
 const ATTR_WAVE = "tzhaar:fight-cave-wave";
@@ -61,6 +62,7 @@ const HEALER_TRIGGER_HITPOINTS = 150;
 const HEALER_HEAL_ANIM = 2639; // LIZARD_CLERIC_HEAL, on the healer, every recorded heal
 /** Every wave after the first, and the win, start with this jingle ("arena wave complete"), as recorded. */
 const WAVE_JINGLE = 76;
+const WAVE_JINGLE_MS = 4974;
 const FINAL_WAVE_MESSAGE = `<col=${WAVE_MESSAGE_COLOUR}>Final Challenge!</col>`;
 /** Recorded: a Tz-Kek's split is heard as "pop1" from its tile, 5 tiles round. */
 const SPLIT_SOUND = 2214;
@@ -190,11 +192,12 @@ function say(player, text, animation, owner) {
 function give(player, itemId, amount) {
   if (amount <= 0) return;
   const inventory = player.getInventory();
-  if (inventory.contains(itemId) && core.ItemDefinition.forId(itemId).isStackable() || inventory.getFreeSlots() > 0) {
-    inventory.adds(itemId, amount);
-    return;
+  const fits = inventory.getAddableAmount(new core.Item(itemId, amount));
+  if (fits > 0) inventory.adds(itemId, fits);
+  if (fits < amount) {
+    core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount - fits),
+      player.getLocation().clone(), null, { goesGlobal: false });
   }
-  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(), null);
 }
 
 // Each run is its own private copy of the cave, built on first use once api.core exists.
@@ -207,13 +210,30 @@ function createArea() {
       super([new core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0)]);
     }
 
+    process(mobile) {
+      if (sessions.get(mobile)?.area === this) processRun(mobile);
+    }
+
+    // Both glory teleports in wave one leave without a payout. Once Jad falls,
+    // keep the player here for his death event and the already-earned reward.
+    canTeleport(player) {
+      const session = sessions.get(player);
+      if (!session || (!session.jadFallsAgain && !jadDown(session))) return null;
+      player.sendMessage("You can't teleport out of the Fight Cave.");
+      return false;
+    }
+
     // Any way out but a logout (a teleport, a command) ends the run, so login won't resume it.
     // finishRun drops the session before leaving, so the exit and death skip this.
     postLeave(mobile, logout) {
       super.postLeave(mobile, logout);
       if (mobile.isPlayer?.()) mobile.setNpcViewDistance?.(null);
-      if (logout || sessions.get(mobile)?.area !== this) return;
+      const session = sessions.get(mobile);
+      if (session?.area !== this) return;
       sessions.delete(mobile);
+      if (logout) return;
+      if (session.logoutRequested) mobile.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
+      mobile.setAttribute(ATTR_JAD_ON_TASK, false);
       mobile.setAttribute(ATTR_WAVE, null);
       mobile.setAttribute(ATTR_ROTATION, null);
       mobile.setAttribute(ATTR_WON, false);
@@ -277,12 +297,18 @@ function spawn(session, player, id, at, attack = true) {
   return npc;
 }
 
+// Area music goes silent under the wave jingle (world 405, ticks 24, 5817 and 6191).
+// PlayerSession keeps manual and shuffle playback under the listener's control.
+function waveJingle(player) {
+  player.getPacketSender().sendJingle(WAVE_JINGLE, WAVE_JINGLE_MS, { silenceFirst: true });
+}
+
 function spawnWave(player, session) {
   const { NpcIdentifiers: Npcs } = core;
   session.nextWaveAt = -1;
   player.sendMessage(`<col=${WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
   api.emitCustomEvent("fight-caves:wave-started", { player, wave: session.wave });
-  if (session.wavesStarted++ > 0) player.getPacketSender().sendJingle(WAVE_JINGLE);
+  if (session.wavesStarted++ > 0) waveJingle(player);
   if (session.wave === FINAL_WAVE) {
     player.sendMessage(FINAL_WAVE_MESSAGE);
     say(player, "Look out, here comes TzTok-Jad!", JAD_WARNING_ANIMATION);
@@ -388,7 +414,7 @@ function hitResolved({ attacker, target }) {
   if (session && target === session.jad) callHealers(attacker, session);
 }
 
-function processRun({ player }) {
+function processRun(player) {
   const session = sessions.get(player);
   if (!session) return;
   if (session.area.isDestroyed()) {
@@ -410,7 +436,8 @@ function processRun({ player }) {
   }
   if (session.walkInAt !== -1 && cycle >= session.walkInAt) {
     session.walkInAt = -1;
-    core.PathFinder.calculateWalkRoute(player, WALK_IN.x, WALK_IN.y);
+    if (session.canWalkIn()) core.PathFinder.calculateWalkRoute(player, WALK_IN.x, WALK_IN.y);
+    session.canWalkIn = null;
   }
   if (session.paused) {
     if (cycle === session.pausedAt + 1) player.sendMessage(PAUSED_MESSAGE);
@@ -445,7 +472,7 @@ function processRun({ player }) {
     if (session.logoutRequested) {
       session.paused = true;
       session.pausedAt = cycle;
-      player.getPacketSender().sendJingle(WAVE_JINGLE);
+      waveJingle(player);
       return;
     }
     session.nextWaveAt = cycle;
@@ -612,7 +639,7 @@ function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
   CombatAchievements.finish(player, wonJad);
   give(player, Items.TOKKUL, tokkulFor(player, paidWaves * (paidWaves + 1) + (wonJad ? JAD_KILL_BONUS : 0)));
   if (wonJad) {
-    player.getPacketSender().sendJingle(WAVE_JINGLE);
+    waveJingle(player);
     give(player, Items.FIRE_CAPE, 1);
     api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.FIRE_CAPE, amount: 1 });
     say(player, CAPE_LINE, CAPE_ANIMATION);
@@ -661,13 +688,39 @@ function setNextWave({ player, parts }) {
   player.sendMessage(`Once this wave is cleared, the next is wave ${wave}.`);
 }
 
+// The automatic step into the arena must not replace a new walk, teleport or movement hold.
+let shutdowns = 0;
+
+function shutdown() {
+  shutdowns++;
+}
+
+function unavailable(player) {
+  return gone(player) || player.isLeavingWorld?.() || player.isLoggingOut?.()
+    || core.Server?.isShuttingDown?.() || player.getMovementQueue?.().isMovementBlocked?.()
+    || player.getPacketSender().isBusyModal?.();
+}
+
+function walkInCheck(player) {
+  const sender = player.getPacketSender(), queue = player.getMovementQueue?.();
+  const force = player.getForceMovementGeneration?.(), block = queue?.getBlockMovementGeneration?.();
+  const busy = sender.getBusyWrites?.(), serial = player.getTeleportSerial?.();
+  const starts = player.getTeleportStarts?.(), stop = shutdowns;
+  return () => stop === shutdowns && !unavailable(player) && !queue?.size?.()
+    && player.getLocation().equals(tile(ENTRY)) && player.getTeleportSerial?.() === serial
+    && player.getTeleportStarts?.() === starts && sender.getBusyWrites?.() === busy
+    && player.getForceMovementGeneration?.() === force && queue?.getBlockMovementGeneration?.() === block;
+}
+
 function enterCave({ player }) {
+  if (sessions.has(player) || pendingWins.has(player) || unavailable(player)) return true;
   if (Entering.refused(player)) return true;
   const wave = Number(player.getAttribute(ATTR_START_WAVE) ?? 1);
   player.setAttribute(ATTR_START_WAVE, null);
   const session = startRun(player, wave, rotationAt(Date.now()), ENTRY);
   session.walkInAt = core.World.getProcessCycle() + 1;
   openIntro(player, session);
+  session.canWalkIn = walkInCheck(player);
   return true;
 }
 
@@ -683,6 +736,7 @@ function openIntro(player, session) {
  */
 function resumeIntro({ player }) {
   if (pendingWins.delete(player)) {
+    if (!hasSavedWin(player) || player.getAttribute(ATTR_WON) !== JAD_DEAD) return;
     CombatAchievements.killCounted(player);
     finishRun(player, FINAL_WAVE, true);
     return;
@@ -702,11 +756,12 @@ function skipWelcomeScreen(event) {
 // pay-out comes on its own.
 function leaveCave({ player }) {
   const session = sessions.get(player);
-  if (session && jadDown(session)) {
+  if (!session || player.getArea() !== session.area || unavailable(player)) return true;
+  if (jadDown(session)) {
     if (player.getAttribute(ATTR_WON) === JAD_DEAD) finishRun(player, FINAL_WAVE, true);
     return true;
   }
-  const wave = session?.wave ?? 0;
+  const wave = session.wave;
   finishRun(player, Math.max(wave - 1, 0), false, wave > 1 ? wave : 0);
   return true;
 }
@@ -738,12 +793,6 @@ function inRun(player) {
 
 function keepItemsInCave(event) {
   if (sessions.has(event.player)) event.shouldDrop = false;
-}
-
-function noTeleportOut(event) {
-  if (!sessions.has(event.player)) return;
-  event.player.sendMessage("You can't teleport out of the Fight Cave.");
-  event.allow = false;
 }
 
 // The logout button mid-wave (or with Jad down) waits for the wave to end, which pauses the cave
@@ -784,6 +833,7 @@ function hasSavedRun(player) {
 // saved by someone who had already left the cave is dropped. A win saved after Jad's death event is paid at login
 // (resumeIntro); one saved before it is back in the cave for his death to run again (jadFallsAgain).
 function resumeRun({ player }) {
+  pendingWins.delete(player);
   const wave = Number(player.getAttribute(ATTR_WAVE) ?? 0);
   if (hasSavedWin(player) && player.getAttribute(ATTR_WON) === JAD_DEAD) {
     pendingWins.add(player);
@@ -868,12 +918,11 @@ module.exports = {
     pluginApi.onObjectFirstClick(core.ObjectIdentifiers.CAVE_ENTRANCE_44, enterCave);
     pluginApi.onObjectFirstClick(core.ObjectIdentifiers.CAVE_ENTRANCE_45, leaveCave);
     pluginApi.onObjectSecondClick(core.ObjectIdentifiers.CAVE_ENTRANCE_45, leaveCave);
+    pluginApi.onServerShutdown(shutdown);
     pluginApi.onPlayerLogin(resumeRun);
-    pluginApi.onPlayerProcess(processRun);
     pluginApi.onCombatHitResolved(hitResolved);
     pluginApi.onPlayerDeath(caveDeath);
     pluginApi.onShouldDropItemsOnDeath(keepItemsInCave);
-    pluginApi.onCanTeleport(noTeleportOut);
     pluginApi.onCanLogout(holdLogout);
     pluginApi.onCustomEvent("npc-drops:tertiary-chance", jadPetChance);
     pluginApi.onNpcDeath(jadDied);

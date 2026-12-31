@@ -18,7 +18,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   Plugin = require('../plugins/minigames/TzhaarFightCaves.plugin');
   Resurrection = require('../plugins/minigames/tzhaar/Resurrection.TzhaarFightCaves');
-  hooks = {};
+  hooks = { process: ({ player }) => player.getArea()?.process(player) };
   const api = new Proxy({
     core,
     persistAttribute: () => {},
@@ -39,7 +39,7 @@ before(async () => {
     onPlayerLogout: (handler) => { hooks.logout = handler; },
     onPlayerDeath: (handler) => { hooks.death = handler; },
     onNpcDeath: (handler) => { hooks.npcDeath = handler; },
-    onPlayerProcess: (handler) => { hooks.process = handler; },
+    onServerShutdown: (handler) => { hooks.shutdown = handler; },
     onCombatHitResolved: (handler) => { (hooks.hitResolved ??= []).push(handler); },
     onCanLogout: (handler) => { hooks.canLogout = handler; },
     onCustomEvent: (name, handler) => {
@@ -131,6 +131,7 @@ function fakePlayer() {
     getInventory: () => ({
       contains: (id) => inventory.includes(id),
       getFreeSlots: () => 28,
+      getAddableAmount: item => item.getAmount(),
       adds: (id, amount) => inventory.push([id, amount]),
     }),
     inventory,
@@ -941,4 +942,56 @@ test('a wave monster that lets the player go is sent after them again, and one f
   hooks.process({ player });
   assert.ok(reset.mock.callCount() > 0, 'in combat while it has the player');
   hooks.leave({ player });
+});
+
+test('duplicate entrance and exit clicks cannot replace a run or pay it again', () => {
+  const player = fakePlayer();
+  hooks.enter({ player });
+  const first = player.getArea();
+  hooks.enter({ player });
+  assert.equal(player.getArea(), first);
+  assert.equal(player.dialogues.length, 1);
+  hooks.leave({ player });
+  hooks.leave({ player });
+  assert.equal(player.dialogues.length, 2);
+});
+
+test('the walk into the cave yields to another move, busy write or cancelled shutdown', t => {
+  let cycle = 0;
+  t.mock.method(core.World, 'getProcessCycle', () => cycle);
+  for (const change of ['force', 'hold', 'busy', 'leaving', 'shutdown', 'death', 'teleport', 'walk']) {
+    const player = fakePlayer(), state = {};
+    player.getMovementQueue = () => ({ getBlockMovementGeneration: () => state.hold, size: () => state.walk });
+    player.getForceMovementGeneration = () => state.force;
+    player.isLeavingWorld = () => state.leaving;
+    player.isTeleportingReturn = () => state.teleport;
+    player.isDyingReturn = () => state.death;
+    player.getPacketSender = () => ({ getBusyWrites: () => state.busy });
+    hooks.enter({ player });
+    assert.ok(player.getArea());
+    state[change] = true;
+    if (change === 'shutdown') hooks.shutdown();
+    cycle++;
+    hooks.process({ player });
+    assert.deepEqual(player.walks, [], change);
+    player.getArea().leave(player, true);
+  }
+});
+
+test('logout retires the old area but preserves the saved wave for a new world', () => {
+  const player = fakePlayer();
+  player.moveTo(loc(2400, 5088));
+  player.attributes['tzhaar:fight-cave-wave'] = '03';
+  hooks.login({ player });
+  const old = player.getArea();
+  old.leave(player, true);
+  assert.equal(old.isDestroyed(), true);
+  assert.equal(player.attributes['tzhaar:fight-cave-wave'], 3);
+  const death = { player, handled: false };
+  hooks.death(death);
+  assert.equal(death.handled, false);
+  hooks.login({ player });
+  assert.notEqual(player.getArea(), old);
+  hooks.leave({ player });
+  assert.deepEqual(player.inventory, [[core.ItemIdentifiers.TOKKUL, 12]]);
 });

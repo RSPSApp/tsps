@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/meat-pouch-refused-banks.test.cjs
 //
 // Where a meat pouch doesn't empty into the inventory although a bank is near (Wiki: Large meat pouch, "The pouch cannot be
-// emptied into the inventory at these banks"; Small meat pouch, Mor Ul Rek). Real clicks with every plugin loaded, beside the
-// real bankers and the map's own bank chests.
+// emptied into the inventory at these banks"). Real clicks with every plugin loaded, beside the real bankers and the map's own
+// bank chests.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { boot, scenario } = require("./helpers/scenario.cjs");
@@ -43,15 +43,15 @@ async function emptiedAt(t, at, banker) {
 for (const [where, at, banker] of [
   ["Eniola in the Ourania Cave", [3014, 5625], 8132],
   ["Odovacar in Tarn's Lair", [3195, 4569], 8133],
-  ["the north bank of Mor Ul Rek", [2445, 5178], 7677],
-  ["the east bank of Mor Ul Rek", [2542, 5140], 7678],
+  ["Emerald Benedict in Rogues' Den", [3043, 4972, 1], 3194],
 ]) {
   test(`${where}: the pouch stays full, with the line for "not here"`, async (t) => {
     assert.deepEqual(await emptiedAt(t, at, banker), { held: 0, refused: 1 });
   });
 }
 
-test("an ordinary banker, and the bank chest beside Emerald Benedict, still serve", async (t) => {
+test("an ordinary banker, the bank chest in Rogues' Den and Mor Ul Rek's banks serve", async (t) => {
   assert.deepEqual(await emptiedAt(t, [3230, 3230], 1613), { held: 3, refused: 0 }, "a banker alone");
-  assert.deepEqual(await emptiedAt(t, [3043, 4972, 1], 3194), { held: 3, refused: 0 }, "the chest in Rogues' Den");
+  assert.deepEqual(await emptiedAt(t, [3040, 4969, 1]), { held: 3, refused: 0 }, "the chest in Rogues' Den");
+  assert.deepEqual(await emptiedAt(t, [2445, 5178], 7677), { held: 3, refused: 0 }, "Mor Ul Rek's inner bank");
 });

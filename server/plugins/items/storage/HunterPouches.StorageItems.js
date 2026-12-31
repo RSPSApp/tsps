@@ -17,8 +17,8 @@
  * - Empty: an empty pouch "Your meat pouch is empty."; away from a bank "You can't empty your meat
  *   pouch here."; next to one (bank closed) into the inventory, silently; the bank panel's op9 into
  *   the bank, "You deposit some meat into your bank." (spam) with sound 2285.
- * - Wiki (Large meat pouch, Small meat pouch): it doesn't empty into the inventory at Emerald Benedict, Eniola or Odovacar, nor
- *   anywhere in Mor Ul Rek. The line there is the one for "away from a bank" (ours; no source quotes one).
+ * - Wiki (Large meat pouch): it doesn't empty into the inventory at Emerald Benedict, Eniola or Odovacar, but does at the
+ *   bank chest near Benedict. They have no bank tiles (Bank-use item), so the line is the one for "away from a bank".
  * - Destroy: "If you destroy this item, you will lose all contents stored within."
  * The fur pouches weren't captured: their lines follow the meat pouches' with "fur" (ours), and as the
  * Wiki says they empty only into a bank. The Hunters' Guild top floor is the Wiki's.
@@ -36,11 +36,12 @@ const DESTROY_WARNING = "If you destroy this item, you will lose all contents st
  */
 const GUILD_TOP_FLOOR = { minX: 1552, maxX: 1564, minY: 3033, maxY: 3053, z: 2 };
 
-/** Bankers a meat pouch isn't emptied beside (Wiki: Large meat pouch). The bank chest near Emerald Benedict does. */
+/** Bankers a meat pouch isn't emptied beside (Wiki: Large meat pouch). */
 const REFUSED_BANKERS = ["Emerald Benedict", "Eniola", "Odovacar"];
 
-/** Mor Ul Rek, its outer and inner parts (Wiki: Small meat pouch): the city's map squares, 37 to 39 by 79 and 80. */
-const MOR_UL_REK = { minX: 2368, maxX: 2559, minY: 5056, maxY: 5183, z: 0 };
+/** Rogues' Den (its map square): only the tiles around the bank chest serve, "a 5x5 grid" (Wiki: Bank-use item), not Emerald Benedict's three tiles away. */
+const ROGUES_DEN = { minX: 3008, maxX: 3071, minY: 4928, maxY: 4991, z: 1 };
+const CHEST_REACH = 2;
 
 const KINDS = [
   {
@@ -92,8 +93,8 @@ const inGuildTopFloor = (player) => inside(player, GUILD_TOP_FLOOR);
 
 /** A bank's tiles, as the chugging barrel asks them (LeagueMode's `league:near-bank`), but for the banks that refuse the pouch. */
 function nearBank(player) {
-  if (inside(player, MOR_UL_REK)) return false;
   const query = { player, near: false, except: REFUSED_BANKERS };
+  if (inside(player, ROGUES_DEN)) query.distance = CHEST_REACH;
   Storage.api.emitCustomEvent("league:near-bank", query);
   return query.near === true;
 }
@@ -211,4 +212,4 @@ module.exports = (api) => {
   }
 };
 
-Object.assign(module.exports, { KINDS, UNITS, DESTROY_WARNING, GUILD_TOP_FLOOR, REFUSED_BANKERS, MOR_UL_REK, inGuildTopFloor });
+Object.assign(module.exports, { KINDS, UNITS, DESTROY_WARNING, GUILD_TOP_FLOOR, REFUSED_BANKERS, inGuildTopFloor });

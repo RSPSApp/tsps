@@ -1,6 +1,6 @@
 {
   "item": "Skills/Hunter",
-  "note": "2026-12-31: a meat pouch no longer empties into the inventory beside Eniola in the Ourania Cave or Odovacar in Tarn's Lair, nor anywhere in Mor Ul Rek (Wiki: Large meat pouch, Small meat pouch); the line there is the recorded one for \"away from a bank\", which is ours. Beside Emerald Benedict it still empties, because the bank chest three tiles from him serves and a bank within 8 tiles counts here. Verified by server/tests/meat-pouch-refused-banks.test.cjs; docs/storage-items.md. No rendered-client check.",
+  "note": "2026-12-31: a meat pouch no longer empties into the inventory beside Eniola in the Ourania Cave, Odovacar in Tarn's Lair or Emerald Benedict in Rogues' Den (Wiki: Large meat pouch); the line there is the recorded one for \"away from a bank\". The bank chest in Rogues' Den serves on the 5 by 5 tiles around it (Wiki: Bank-use item). Verified by server/tests/meat-pouch-refused-banks.test.cjs; docs/storage-items.md. No rendered-client check.",
   "implementedIn": [
     "server/plugins/items/storage/HunterPouches.StorageItems.js",
     "server/plugins/modes/league/NearBank.LeagueMode.js",

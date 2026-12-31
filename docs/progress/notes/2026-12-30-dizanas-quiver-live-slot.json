@@ -83,7 +83,7 @@
             "worldActivity": "Leagues VI",
             "qualifiesForTargetMode": false,
             "covered": [
-              "Charging asks how many (t182), refuses when full (t187); Uncharge asks first (t1298-t1301)."
+              "Charging asks how many (t178-t182), refuses when full (t187); Uncharge asks first (t1298-t1301)."
             ]
           },
           {

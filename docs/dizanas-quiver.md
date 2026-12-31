@@ -22,7 +22,7 @@ game mode on its own. The slot, its messages and the item ops are cache content.
 | Wield arrows or bolts with a blessing worn | Into the quiver, "You put the ammo into Dizana's Quiver." | 238/04147 t5958; 238/04148 t368 |
 | The same, quiver holding other ammunition | "You swap some ammo into Dizana's Quiver.", the old stack comes back | 238/04147 t5674, t5926, t7767; 238/04148 t1135, t1488 |
 | Wield a mith grapple | Into the quiver | 238/04148 t974 (blessing worn); 234/00801 t693 |
-| Wield arrows with arrows in the slot | They replace them in the slot | 238/04147 t5975 |
+| Wield arrows or bolts with other arrows or bolts in the slot | They replace them in the slot | 238/04147 t5975 (bolts over arrows), t5977 (arrows over bolts) |
 | Wield arrows with the slot empty | Into the slot | 238/04148 t362 |
 | Wield below 75 Ranged, slot occupied | "You need 75 Ranged to use Dizana's Quiver.", then a normal wield | 237/01156 t20533 |
 | Swap with a blessing worn | Stored ammunition into the slot, blessing into the backpack | 238/04147 t600; 238/04148 t375 |

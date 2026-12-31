@@ -1,5 +1,5 @@
 {
-  "_comment": "Locs whose Read opens the plain message scroll (messagescroll, 220): every line component messcroll1-15 is written, blanks too, in this order, as recorded (rsprox captures cited per entry). readRange: read from up to that many tiles with a clear line, as the Signposts plugin does; without it the player walks up to the loc.",
+  "_comment": "Locs whose Read opens the plain message scroll (messagescroll, 220): every line component messcroll1-15 is written, blanks too, in this order, as recorded (rsprox captures cited per entry). readRange: read from up to that many tiles with a clear line, as the Signposts plugin does; without it the player walks up to the loc. interface: messagescroll2 (221), whose twelve lines are ms1-ms12, in place of 220.",
   "scrolls": [
     {
       "locs": [
@@ -49,6 +49,28 @@
         "",
         "",
         "",
+        ""
+      ]
+    },
+    {
+      "locs": [
+        "sos_thankplayers"
+      ],
+      "where": "Stronghold of Security, floor 4, at 2349,5211 by the Cradle of Life",
+      "recordings": "rsprox 232/03211 tick 646 (clicked at tick 643 from three tiles away, walked up to it); the names also in the Wiki's Transcript:Notice",
+      "interface": "messagescroll2",
+      "lines": [
+        "",
+        "<col=ffffff>Thanks to the following who made an",
+        "<col=ffffff>offering:",
+        "",
+        "",
+        "<col=ffffff>TwoTwentyTwo, OblongNoodle,",
+        "<col=ffffff>Big Sage, A Classy Boy,",
+        "<col=ffffff>Trick Deck, Superfire444,",
+        "<col=ffffff>Rainwaker, DemiGoo,",
+        "<col=ffffff>Yak in a hat, No1pk,",
+        "<col=ffffff>& Sauron</col>",
         ""
       ]
     }

@@ -117,6 +117,8 @@ Opened again: "You have already claimed your reward from this level." A claimed 
 
 It can be searched again for more boots. OSRS gates the boots on 2FA and a Jagex Account; neither exists here, so all three are offered.
 
+**The Notice** (`sos_thankplayers`, 7054, at 2349,5211 beside the Cradle): Read walks up to it and opens the twelve-line scroll (`messagescroll2`, 221) that thanks the players whose questions the 2018 rework took ("Thanks to the following who made an offering:"). The lines are those of rsprox 3211 (rev 232, normal world, clicked at tick 643, open at 646), the same as the Wiki's Transcript:Notice. They are in `server/plugins/objects/data/message-scrolls.json`, which `MessageScrolls.plugin.js` reads.
+
 ## The skull sceptre
 
 `Sceptre.StrongholdOfSecurity.js`, with its data under `sceptre` in the JSON.
@@ -174,4 +176,3 @@ Floor 1 (the Vault of War) is multi-combat, and floors 2-4 are single-combat: a 
 - **The rumble and the shaking screen of the doors' tips:** the Wiki's transcripts have both with each tip. No recording shows a tip, so the sound and the strength of the shake are not known, and neither is played.
 - **Arrival timing:** counted from the arrival, the portals, the entrance and the ladders down act a tick earlier than in rsprox 1723 and 3211, which show the arrive delay the ropes and the Bone Chain follow (above).
 - **Floor 4's skeletons** (2520-2526) hit at most 1: the NPC data has no max hit for them, and the Wiki only gives "max hit = 10?" (Skeleton (Stronghold of Security), revision 15215935).
-- **The Notice** (`sos_thankplayers`, 7054, at 2349,5211) does nothing on Read. Live opens a scroll (221) headed "Thanks to the following who made an offering:" with a list of names (rsprox 3211, ticks 643-656).

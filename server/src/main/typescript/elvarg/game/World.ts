@@ -1341,16 +1341,6 @@ export class World {
         return this.addPlayerQueue;
     }
 
-    /**
-     * Takes the next one in line to enter the world. A bot's login costs several times an ordinary turn, so only a few come in each
-     * tick; with `bots` false they keep their places and the next player goes ahead of them.
-     */
-    private static nextLogin(bots: boolean): Player | undefined {
-        if (bots) return World.addPlayerQueue.shift();
-        const index = World.addPlayerQueue.findIndex((player) => player.isPlayerBot?.() !== true);
-        return index < 0 ? undefined : World.addPlayerQueue.splice(index, 1)[0];
-    }
-
     /** Queues a logout button press for the next tick. */
     public static queueLogoutRequest(player: Player): void {
         World.logoutRequests.add(player);
@@ -1533,10 +1523,12 @@ export class World {
             let activeRegionsChanged = false;
             let botsLeft = GameConstants.BOT_LOGINS_PER_TICK;
             for (let i = 0; i < GameConstants.QUEUED_LOOP_THRESHOLD; i++) {
-                const player = World.nextLogin(botsLeft > 0);
+                // A bot's login costs several times an ordinary turn: the rest keep their places for the next tick.
+                if (World.addPlayerQueue[0]?.isPlayerBot?.() === true && botsLeft-- === 0)
+                    break;
+                let player = World.addPlayerQueue.shift();
                 if (!player)
                     break;
-                if (player.isPlayerBot?.() === true) botsLeft--;
                 // Kick any copies before adding the new player
                 let existingPlayer = World.getPlayerByName(player.username);
                 if (existingPlayer) {

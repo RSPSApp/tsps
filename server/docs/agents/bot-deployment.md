@@ -146,7 +146,8 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 - **The trigger is an argument of the run**, defaulting to the plan's own `trigger`. With no trigger (or
   `trigger: "now"`) the rows log in at once, on new bots or, with `players`, on one player already online (only a solo plan, a plan of exactly one bot,
   takes `players`; any other refuses it); players never wait. With a trigger the run starts with no bots and waits: the
-  trigger fills the rows while a real player waits and takes them out when no one is left. `rows` replaces
+  trigger fills the rows while a real player waits and takes them out when no one is left. However many a plan logs in,
+  the world lets 10 bots in each tick (`BOT_LOGINS_PER_TICK`), so 200 take 20 ticks; players do not wait behind them. `rows` replaces
   the rows for one run (row parameters changed in `::bots`).
 - **Stop** takes a copy's name (that run) or the plan's (every copy); `stopAll()` stops everything. Bots log
   out. There is no armed versus deployed: a run runs, waiting or not. Run state is not saved: after a
@@ -403,7 +404,6 @@ trigger's own plan that runs the script (each Pest Control lander, each Last Man
 is left out) and waits like any run. Places, counts and parameters come from those rows; your `params`
 apply to every row except the ones the rows set differently (the lander, the mode), and a given `count`
 applies to a script with one row. Without a trigger it logs bots in at once.
-The world lets 10 new bots in each tick (`BOT_LOGINS_PER_TICK`), so 200 take 20 ticks; players who log in go ahead of the bots still waiting.
 
 ## Insider knowledge goes through the plan, as arguments
 

@@ -560,7 +560,9 @@ function parameters(id, { variables, rows } = {}) {
     const countVar = countRef ? countRef.name : null;
     return {
       row: index, script: row.script, name: script?.name ?? row.script,
-      count: countRef ? Plans.pathValue(scope[countRef.name], countRef.path) : row.count, countVariable: countVar,
+      ...(row.density ? { density: Plans.effectiveDensity(row.density) } : {
+        count: countRef ? Plans.pathValue(scope[countRef.name], countRef.path) : row.count, countVariable: countVar,
+      }),
       ...(row.players ? { players: [...row.players] } : {}), location: row.location ?? null,
       params: keys.map((key) => {
         const spec = specs[key] ?? { type: "string", label: key };

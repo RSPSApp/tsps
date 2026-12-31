@@ -53,8 +53,9 @@ const DENSITIES = { empty: [0, 0], quiet: [1, 5], moderate: [6, 12], busy: [13, 
 const MAX_NEAR_COUNT = 1000; // Older custom plans have an explicit count and perRegion.
 const freeHost = () => process.env.BROWSER_HOST === "1" && process.env.BROWSER_HOST_PREMIUM !== "1";
 const effectiveDensity = (density) => freeHost() && DENSITIES[density][1] > DENSITIES.busy[1] ? "busy" : density;
+const effectivePerRegion = (limit) => freeHost() ? Math.min(limit, DENSITIES.busy[1]) : limit;
 const PLAYER_SLOT_RESERVE = 10;
-const keptRow = (row) => row.keep && (row.density !== undefined || row.count > 0);
+const keptRow = (row) => (row.keep || row.near) && (row.density !== undefined || row.count > 0);
 const KEEP_EVERY_TICKS = 8;
 const ROAMING_LOGINS_PER_TICK = 8;
 /** How often a run's `randomEvents` and `fullSpeed` are put on its bots: a new bot or a live edit has them within this many ticks. */
@@ -1007,7 +1008,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
     if (row.persistent) out.persistent = true;
     if (row.brain) out.brain = row.brain;
     if (row.density) return { ...out, near: row.near, density: effectiveDensity(row.density), where: null };
-    if (row.near) Object.assign(out, { near: row.near, perRegion: row.perRegion, where: null });
+    if (row.near) Object.assign(out, { near: row.near, perRegion: effectivePerRegion(row.perRegion), where: null });
     if (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row)) problems.push(`row ${index + 1}: count must be 0-${maxCount(row)}`);
     else if (row.count > 0 && !at && !row.near) problems.push(`row ${index + 1} has no location: deploy the plan from a place`);
     return out;
@@ -1288,14 +1289,14 @@ function keepRow(S, deps, record, index, regions, nowMs) {
     for (const key of targets.keys()) if (!regions.squares.has(key)) targets.delete(key);
   }
   for (const key of regions.squares) {
-    let target = row.perRegion;
+    let target;
     if (targets) {
       if (!targets.has(key)) {
         const [min, max] = DENSITIES[effectiveDensity(row.density)];
         targets.set(key, min + Math.floor(Math.random() * (max - min + 1)));
       }
       target = targets.get(key);
-    } else if (freeHost()) target = Math.min(target, DENSITIES.busy[1]);
+    } else target = effectivePerRegion(row.perRegion);
     for (let have = perSquare.get(key) ?? 0; have < target && available > 0 && regions.loginsLeft > 0; have++) {
       const tile = openWildernessTile(S, key);
       if (!tile || !spawnRow(record, index, tile, 1, deps.deployBots)) break;
@@ -1736,5 +1737,5 @@ module.exports = {
   useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, teamOf, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
-  normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
+  normalize, reset, effectiveDensity, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

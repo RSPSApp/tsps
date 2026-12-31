@@ -817,7 +817,8 @@ share that target until the square empties. Set `density` to `empty` (0), `quiet
 require Premium and run as Busy on free worlds. Up to eight roamers log in per tick across all
 regions. Roamers leave ten player slots free and log out
 after a minute without a player within one square. Hotspot rows are independent. Older custom
-rows with explicit `perRegion` and `count` retain their limits. The former 845/16 default becomes Busy.
+rows retain their explicit `count` and `perRegion` limits, except that free browser hosts cap
+`perRegion` at 25. The former 845/16 default becomes Busy.
 
 ## Plans and triggers: when bots come
 

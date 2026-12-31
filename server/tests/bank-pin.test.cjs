@@ -587,6 +587,7 @@ test('the recovery delay and the logout behaviour toggle; stay unlocked within 5
   time += 6 * 60 * 1000;
   Settings.login({ player });
   assert.equal(Common.isUnlocked(player), false);
+  Settings.show(player); // The previous session's settings closed at logout.
   click(player, u().settings.logoutToggle);
   enter(player, '1234');
   tick();

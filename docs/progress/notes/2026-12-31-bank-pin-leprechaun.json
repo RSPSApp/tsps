@@ -1,0 +1,29 @@
+{
+  "item": "Economy, trading & banking/Bank PIN",
+  "note": "2026-12-31, Bank PIN Part 1: Tool Leprechaun Exchange shows Leprechaun Protection, covers the inventory and opens storage on the successful entry tick (rsprox.com 6d317d496ad5423caa69833f97fe1cab t381-386). Stale replies and interrupted callbacks are local safeguards. Verified by server/tests/bank-pin-interruptions.test.cjs and the Bank PIN and save suites. All four task statuses unchanged.",
+  "implementedIn": ["server/plugins/interface/bankpin/Windows.BankPin.js", "server/tests/bank-pin-interruptions.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "protected-actions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6d317d496ad5423caa69833f97fe1cab",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 429",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tool Leprechaun op 3 at t381. At t382 script 2524, keypad 213, inventory overlay 907, forgotten visible, Leprechaun Protection title and PIN instruction. Busy 12393 rises at t383. At t386 success message, keypad close, inventory 149, sound 2274 and storage 125/126."
+            ]
+          }
+        ],
+        "removeUncovered": ["The bank and nearly all of the Wiki's listed actions call the guard; the Arena recruitment board was not identified."],
+        "uncovered": ["Other protected actions, including the Arena recruitment board, still need normal-world checks. Tool Leprechaun cancellation, deposit routes and busy continuity into storage remain uncaptured or unmatched."],
+        "notes": "Only the Tool Leprechaun Exchange success path was checked here. The shared tool guard also applies to other tool requests."
+      }
+    ]
+  }
+}

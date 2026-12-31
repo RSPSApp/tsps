@@ -10,6 +10,17 @@
  * seconds, after four 10 minutes), kept over logout; a right one clears them.
  */
 const Common = require("./Common.BankPin");
+const Windows = require("./Windows.BankPin");
+
+// rsprox.com 6d317d496ad5423caa69833f97fe1cab, normal 429, t382-386.
+const INVENTORY_TAB = (161 << 16) | 79, NO_OPS = 907, INVENTORY = 149;
+const overlays = new WeakMap();
+
+function restoreInventory(player) {
+  const sender = player.getPacketSender(), overlay = overlays.get(player);
+  overlays.delete(player);
+  if (overlay && sender.getSubInterfaceAt(INVENTORY_TAB) === overlay) sender.sendSubInterface(INVENTORY_TAB, INVENTORY, 1);
+}
 
 const MAX_PIN = 9999;
 /** bankpin_anticracker, set as live sets it on a wrong entry (rsprox-2973-rev230 tick 22). */
@@ -44,7 +55,7 @@ function lockedSeconds(player) {
  * when given, is offered as "I don't know it.". `onCancel` runs if the player exits or closes the
  * keypad without an answer (or sends a value that is not a PIN). Refused while locked out.
  */
-function show(player, title, onPin, { onForgotten = null, instruction = Common.data.keypad.instruction, onCancel = null } = {}) {
+function show(player, title, onPin, { onForgotten = null, instruction = Common.data.keypad.instruction, onCancel = null, tools = false } = {}) {
   const seconds = lockedSeconds(player);
   if (seconds > 0) {
     player.sendMessage(Common.fill(Common.data.messages.lockedOut, { seconds }));
@@ -52,33 +63,42 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
   }
   const { groups, uids } = Common.ids;
   const sender = player.getPacketSender();
-  sender.sendInterfaceRemoval();
-  sender.sendInterface(groups.keypad);
-  sender.sendString(title, uids.keypad.title);
-  sender.sendString(instruction, uids.keypad.instruction);
-  sender.sendInterfaceDisplayState(uids.keypad.forgotten, !onForgotten);
-  open.set(player, { onPin, onForgotten, onCancel, title, instruction });
-  player.setEnteredAmountAction({
-    acceptsZero: true,
-    execute: (amount) => {
-      const pending = open.get(player);
-      if (!pending) return;
-      // Out of `open` before the interface closes, so the close this entry itself causes
-      // never reads as the player cancelling the keypad in `closed()`.
-      open.delete(player);
-      player.getPacketSender().sendInterfaceRemoval();
-      if (amount === FORGOTTEN_ANSWER) {
-        if (pending.onForgotten) return pending.onForgotten();
-        return pending.onCancel?.();
-      }
-      if (amount === EXIT_ANSWER || !Number.isInteger(amount) || amount < 0 || amount > MAX_PIN) {
-        pending.onCancel?.();
-        return;
-      }
-      pending.onPin(String(amount).padStart(4, "0"));
-      // A lockout countdown (check) holds this entry in `reopening`: its end reopens the keypad.
-      if (lockoutPending.delete(player)) reopening.set(player, pending);
-    },
+  if (player.getInterfaceId() === groups.settings) {
+    if (!Windows.close(player)) return false;
+  } else sender.sendInterfaceRemoval();
+  const pending = { onPin, onForgotten, onCancel, title, instruction, tools };
+  open.set(player, pending);
+  Windows.present(player, groups.keypad, () => {
+    if (tools) sender.sendClientScript(2524, -1, -1);
+    sender.sendInterface(groups.keypad);
+    if (tools && sender.mountSubInterface) {
+      overlays.set(player, sender.mountSubInterface(INVENTORY_TAB, NO_OPS, 1));
+      Common.later(player, 1, () => {
+        if (open.get(player)?.action === action && Windows.current(player, groups.keypad)) sender.setBusyModal(true);
+      });
+    }
+    sender.sendInterfaceDisplayState(uids.keypad.forgotten, !onForgotten);
+    sender.sendString(title, uids.keypad.title);
+    sender.sendString(instruction, uids.keypad.instruction);
+    const action = {
+      acceptsZero: true,
+      execute(amount) {
+        if (open.get(player)?.action !== action || !Windows.current(player, groups.keypad)) return;
+        const live = player.getEnteredAmountAction?.();
+        if (live != null && live !== action) return;
+        open.delete(player);
+        const pin = Number.isInteger(amount) && amount >= 0 && amount <= MAX_PIN ? String(amount).padStart(4, "0") : null;
+        if (tools && pin && Common.hash(player, pin) === Common.get(player, "hash")) player.sendMessage(Common.data.messages.correct);
+        if (!Windows.close(player)) return onCancel?.();
+        if (amount === FORGOTTEN_ANSWER && onForgotten) return onForgotten();
+        if (!pin) return onCancel?.();
+        onPin(pin);
+        if (lockoutPending.delete(player)) reopening.set(player, pending);
+      },
+    };
+    pending.action = action;
+    player.setEnteredAmountAction(action);
+    return action;
   });
   return true;
 }
@@ -88,14 +108,16 @@ const COUNTDOWN_GROUP = 229;
 
 /** The countdown box (229, no Continue), counting down as live sends it, drawn as its owner's. */
 function countdownBox(player, seconds, token) {
-  player.getPacketSender().withChatboxOwner(token, () =>
-    Common.core.StatementDialogue.send(player, Common.fill(Common.data.messages.lockoutWait, { seconds }), false));
+  Windows.present(player, COUNTDOWN_GROUP, () => {
+    player.getPacketSender().withChatboxOwner(token, () =>
+      Common.core.StatementDialogue.send(player, Common.fill(Common.data.messages.lockoutWait, { seconds }), false));
+  }, true);
 }
 
 /** The countdown's box is gone or another dialogue owns the chatbox: it must stop, whatever tick phase the redraw is on. */
 function countdownStale(player, token) {
   const sender = player.getPacketSender();
-  return sender.getChatboxGroupId?.() !== COUNTDOWN_GROUP || sender.getChatboxOwner?.() !== token;
+  return !Windows.current(player, COUNTDOWN_GROUP) || sender.getChatboxOwner?.() !== token;
 }
 
 function stopCountdown(player, token) {
@@ -117,7 +139,7 @@ function reopenKeypad(player, token) {
   }
   countdowns.delete(player);
   reopening.delete(player);
-  show(player, pending.title, pending.onPin, { onForgotten: pending.onForgotten, instruction: pending.instruction, onCancel: pending.onCancel });
+  show(player, pending.title, pending.onPin, pending);
 }
 
 /**
@@ -167,7 +189,7 @@ function check(player, pin) {
     player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
     scheduleCountdown(player, seconds - 1, token);
   } else {
-    Common.core.StatementDialogue.send(player, messages.wrong);
+    Windows.present(player, COUNTDOWN_GROUP, () => { Common.core.StatementDialogue.send(player, messages.wrong); }, true);
     player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
   }
   return false;
@@ -175,14 +197,25 @@ function check(player, pin) {
 
 function closed({ player, interfaceId }) {
   if (interfaceId !== Common.ids.groups.keypad) return;
+  restoreInventory(player);
   const pending = open.get(player);
   if (!pending) return;
   open.delete(player);
   pending.onCancel?.();
 }
 
+function logout(player) {
+  const pending = open.get(player);
+  open.delete(player);
+  pending?.onCancel?.();
+  overlays.delete(player);
+  const token = countdowns.get(player);
+  if (token) stopCountdown(player, token);
+}
+
 function attach(api) {
+  Windows.attach(api);
   api.onCustomEvent("interface:closed", closed);
 }
 
-module.exports = { attach, show, check, lockedSeconds, isOpen: (player) => open.has(player), EXIT_ANSWER, FORGOTTEN_ANSWER, ANTICRACKER_VARBIT, CORRECT_SOUND };
+module.exports = { attach, logout, show, check, lockedSeconds, isOpen: (player) => open.has(player), EXIT_ANSWER, FORGOTTEN_ANSWER, ANTICRACKER_VARBIT, CORRECT_SOUND };

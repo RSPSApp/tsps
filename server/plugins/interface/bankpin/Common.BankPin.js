@@ -198,7 +198,7 @@ function fill(text, values) {
 /** Runs `action` once, `ticks` game ticks from now; keyed to the player, so a logout cancels it. */
 function later(player, ticks, action) {
   const { Task, TaskManager } = core;
-  TaskManager.submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() {
       super(Math.max(1, ticks), player, false);
     }
@@ -206,7 +206,9 @@ function later(player, ticks, action) {
       this.stop();
       action();
     }
-  })());
+  })();
+  TaskManager.submit(task);
+  return task;
 }
 
 module.exports = {

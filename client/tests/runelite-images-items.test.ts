@@ -114,6 +114,7 @@ test("ImageUtil changes sizes and shapes", () => {
 test("an image can be loaded, resized and recoloured before it is there", async () => {
     const icon = ImageUtil.loadImageResource("/icon.png") as ReturnType<typeof asyncBufferedImage>;
     const made = ImageUtil.fillImage(ImageUtil.resizeImage(icon, 2, 2), new Color(1, 2, 3)) as typeof icon;
+    const shaped = ImageUtil.resizeImage(icon, 100, 8, true);
     let told = 0;
     made.onLoaded(() => told++);
     assert.deepEqual([loading[0].src, icon.width, made.width, made.isLoaded(), told], ["/icon.png", 1, 2, false, 0]);
@@ -123,6 +124,7 @@ test("an image can be loaded, resized and recoloured before it is there", async 
     loading[0].onload();
     assert.deepEqual(pixels(made), [[[1, 2, 3, 255], [1, 2, 3, 255]], [[1, 2, 3, 255], [1, 2, 3, 255]]]);
     assert.deepEqual([icon.isLoaded(), made.isLoaded(), told], [true, true, 1]);
+    assert.deepEqual([shaped.width, shaped.height], [8, 8], "its size follows from the picture's");
     made.onLoaded(() => told++);
     assert.equal(told, 1, "later, as in RuneLite");
     await Promise.resolve();
@@ -194,7 +196,7 @@ test("ItemManager finds the item behind a note, a placeholder and worn gear, and
         [WHIP, WHIP, WHIP, ItemID.GRACEFUL_HOOD, UNKNOWN]);
     assert.deepEqual([WHIP, NOTED_WHIP, ItemID.GRACEFUL_HOOD_WORN, ItemID.COINS, ItemID.PLATINUM, UNKNOWN].map((id) => manage.getItemPrice(id)),
         [1_500_000, 1_500_000, 7, 1, 1000, 0]);
-    assert.deepEqual(manage.search("WHIP").map((found) => [found.getId(), found.getName(), found.getPrice()]), [[WHIP, "Abyssal whip", 1_500_000]]);
+    assert.deepEqual(manage.search("ABYSSAL").map((found) => [found.getId(), found.getName(), found.getPrice()]), [[WHIP, "Abyssal whip", 1_500_000]]);
     assert.equal(manage.getItemComposition(UNKNOWN), null);
     const { items: early } = manager();
     assert.deepEqual([early.getItemPrice(WHIP), early.search("whip")], [0, []], "prices still loading");
@@ -217,6 +219,7 @@ test("ItemManager's pictures fill in once the client can draw the item", () => {
 
     assert.notEqual(manage.getImage(ItemID.COINS, 500, true), manage.getImage(ItemID.COINS, 500));
     assert.deepEqual(asked.splice(0), [[ItemID.COINS, 500, 1, 0x302020, 1], [ItemID.COINS, 500, 1, 0x302020, 0]], "with and without the quantity");
+    assert.notEqual(manage.getImage(ItemID.COINS, 5), manage.getImage(ItemID.COINS, 500), "a bigger pile");
     ready = false;
     manage.getImage(UNKNOWN);
     asked.length = 0;

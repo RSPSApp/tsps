@@ -92,16 +92,21 @@ async function finishInterrupted(root, { say = console.log, parts = defaultParts
   return true;
 }
 
-async function update(root, { fetch, url, parts: given = {}, say = console.log } = {}) {
-  const parts = { ...defaultParts, ...given };
-  if (!source.isClone(root)) throw new PlayerError("This folder can't be updated yet.", { fix: "Run Setup first. It connects a downloaded ZIP to its updates." });
-  build.refuseIfRunning(root, "Update");
-  const git = gitIn(root);
-  await finishInterrupted(root, { say, parts, git });
-  const waiting = waitingCharacters(root);
-  if (waiting.length) throw new PlayerError(`${waiting.map(({ key }) => key).join(", ")} must be restored before updating.`, { fix: "Use Stop, which offers to do that." });
+function refuseDevelopment(root, { git }) {
   const reasons = source.developmentReasons(root, { git });
   if (reasons.length) throw new PlayerError(`This copy looks like it is used to change the game: ${reasons.join("; ")}.`, { fix: "Update would undo that, so it changed nothing. Use git pull instead." });
+}
+
+/** `stopFirst` offers to stop a running game. It is only called once something has to change. */
+async function update(root, { fetch, url, parts: given = {}, say = console.log, stopFirst = async () => {} } = {}) {
+  const parts = { ...defaultParts, ...given };
+  if (!source.isClone(root)) throw new PlayerError("This folder can't be updated yet.", { fix: "Run Setup first. It connects a downloaded ZIP to its updates." });
+  const git = gitIn(root);
+  if (fs.existsSync(layout(root).updateFile)) {
+    await stopFirst();
+    await finishInterrupted(root, { say, parts, git });
+  }
+  refuseDevelopment(root, { git });
 
   const later = { fix: "Check your internet connection, or try again later. Nothing was changed." };
   const newest = await source.newestDeployed({ fetch });
@@ -117,6 +122,13 @@ async function update(root, { fetch, url, parts: given = {}, say = console.log }
 
   say("Getting the new version...");
   await source.fetchCommit(root, newest.sha, { git, url });
+  await stopFirst();
+  build.refuseIfRunning(root, "Update");
+  const waiting = waitingCharacters(root);
+  if (waiting.length) throw new PlayerError(`${waiting.map(({ key }) => key).join(", ")} must be restored before updating.`, { fix: "Use Stop, which offers to do that." });
+  // The download and the question can take long. Files changed since the first check must not be undone.
+  refuseDevelopment(root, { git });
+  if (git.text("rev-parse", "HEAD") !== from) throw new PlayerError("This folder changed while Update was waiting, so it changed nothing.", { fix: "Run Update again." });
   const blocked = source.inTheWay(root, newest.sha, { git });
   if (blocked.length) throw new PlayerError(`The new version has its own ${blocked.slice(0, 5).join(", ")}, where you have a file.`, { fix: "Move or rename yours, then update again. Nothing was changed." });
   backup(root, { reason: "before an update" });

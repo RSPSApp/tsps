@@ -51,7 +51,7 @@ const COMMANDS = {
   stop: { help: "Stop: saves every character, stops the game and makes a backup.",
     run: stopGame },
   update: { help: "Update: gets the newest working version. Your characters and settings stay.",
-    exclusive: true, run: async () => { await stopFirst(); await update(root, { parts: { extras: refreshExtras } }); } },
+    exclusive: true, run: () => update(root, { stopFirst, parts: { extras: refreshExtras } }) },
   backup: { help: "Backup: copies your characters and settings to .tsps/backups.",
     run: () => console.log(backup(root, { reason: "Backup" }) ?? "There are no characters to back up yet.") },
   "world-settings": { help: "World-Settings: opens the page where you change your world.",

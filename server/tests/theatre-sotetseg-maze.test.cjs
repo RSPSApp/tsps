@@ -46,7 +46,7 @@ async function sotetseg(t, size, mode = "normal") {
   /** Until the maze is over: the tick it was, at most `limit` on. */
   const over = (limit) => {
     for (let i = 0; i < limit && room.maze; i++) tick(1);
-    assert.equal(room.maze, null, `over within ${limit} ticks`);
+    assert.equal(room.maze === null, true, `over within ${limit} ticks`); // never the maze itself: node would print all it links to
     return Shared.cycle();
   };
   return { raid, room, party, attacks, lights, drains, tick, begin, over };
@@ -122,8 +122,9 @@ test("while they are in the realm his attacks are for those in the arena", async
   const targets = [];
   const { projectile } = Shared;
   t.mock.method(Shared, "projectile", (area, from, to, ...rest) => { targets.push(party.findIndex(({ player }) => player === to)); return projectile(area, from, to, ...rest); });
-  for (let i = 0; i < 60; i++) { heal(party); ticks(1); }
-  assert.deepEqual([room.maze, at(runner), new Set(targets)], [null, REALM_START, new Set([party.indexOf(other)])]);
+  for (let i = 0; i < 8 && room.maze; i++) { heal(party); ticks(1); }
+  for (let i = 0; i < 18; i++) { heal(party); ticks(1); }
+  assert.deepEqual([room.maze === null, at(runner), new Set(targets)], [true, REALM_START, new Set([party.indexOf(other)])]);
 });
 
 test("the next maze, and the win, find a runner still in the realm: neither leaves them there", async (t) => {
@@ -138,6 +139,47 @@ test("the next maze, and the win, find a runner still in the realm: neither leav
   room.sotetseg.setHitpoints(0);
   tick(8);
   assert.deepEqual([room.isCompleted(), at(runner), party.map(({ player }) => raid.member(player).jailed)], [true, HOME, [false, false, false]]);
+});
+
+test("ours: a runner who doesn't take the portal is brought home 20 ticks after the end", async (t) => {
+  const { party, tick, begin, over } = await sotetseg(t, 3);
+  const { runners: [runner], waiting } = begin();
+  for (const client of waiting) stand(client, ACROSS);
+  over(5);
+  const seen = [];
+  for (let i = 1; i <= 26; i++) { tick(1); seen.push(at(runner)[2]); }
+  // Taken at 20, as by the portal, and home the tick after.
+  assert.deepEqual([seen.lastIndexOf(REALM_START[2]) + 2, at(runner), party.map(hitpoints).filter((left) => left <= 0)], [21, HOME, []]);
+});
+
+test("the portal does nothing in the moment the next maze takes to begin: who runs it again has it to run", async (t) => {
+  const { room, party, tick, begin, over } = await sotetseg(t, 3);
+  const { runners: [runner], waiting } = begin();
+  for (const client of waiting) stand(client, ACROSS);
+  over(5);
+  t.mock.method(Shared, "randomOf", (list) => (list.includes(runner.player) ? runner.player : list[0]));
+  room.sotetseg.setHitpoints(Math.floor(room.sotetseg.getMaxHitpoints() * 0.3));
+  tick(1);
+  assert.deepEqual([room.maze !== null, room.maze.runners.length, room.maze.runners[0] === runner.player], [true, 1, true]);
+  await portal(runner); // the click's own tick is the maze's third
+  tick(6);
+  assert.deepEqual([room.maze !== null, at(runner), room.maze?.home.size], [true, REALM_START, 0]);
+  Shared.damage(runner.player, 2 * FULL);
+  ticks(2);
+  assert.deepEqual([room.maze === null, party.length], [true, 3], "nobody is left to run it");
+});
+
+test("Just To Be Safe: a big ball shared by those in the arena isn't shared by all while one is in the realm", async (t) => {
+  for (const away of [true, false]) {
+    const { room, party, tick, begin, over } = await sotetseg(t, 3);
+    const { runners: [runner], waiting } = begin();
+    for (const client of waiting) stand(client, ACROSS);
+    over(5);
+    if (!away) stand(runner, ACROSS);
+    room.bigBall(waiting[0].player, waiting.map(({ player }) => player));
+    for (let i = 0; i < 16; i++) { heal(party); tick(1); }
+    assert.equal(room.sharedWithAll, !away);
+  }
 });
 
 test("both mazes of a fight end on one beat of 4 ticks and drain on one of 7, whenever they began", async (t) => {
@@ -235,7 +277,7 @@ test("nobody waits for the dead or for somebody who has left", async (t) => {
     else raid.leave(gone.player, "");
     ticks(1);
     for (let i = 0; i < 5 && room.maze; i++) ticks(1);
-    assert.deepEqual([room.maze, form(room)], [null, NPC.FIGHTING], how);
+    assert.deepEqual([room.maze === null, form(room)], [true, NPC.FIGHTING], how);
     for (const { player } of [here, runner]) raid.leave(player, "");
     ticks(12);
   }
@@ -246,7 +288,7 @@ test("ours: with every runner dead in the realm it is over at once, wherever the
   const { runners: [runner], waiting } = begin();
   Shared.damage(runner.player, 2 * FULL);
   ticks(2);
-  assert.deepEqual([room.maze, form(room), waiting.map(at), waiting.map(hitpoints)], [null, NPC.FIGHTING, [PULLED_TO, PULLED_TO], [FULL, FULL]]);
+  assert.deepEqual([room.maze === null, form(room), waiting.map(at), waiting.map(hitpoints)], [true, NPC.FIGHTING, [PULLED_TO, PULLED_TO], [FULL, FULL]]);
 });
 
 for (const mode of ["normal", "hard"]) {

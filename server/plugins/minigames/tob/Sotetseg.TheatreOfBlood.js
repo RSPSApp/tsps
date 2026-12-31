@@ -109,6 +109,8 @@ const REALM_DRAIN = { every: 7, min: 1, max: 3 };
  * 3299 (revision 234, Grid Master).
  */
 const MAZE_END_EVERY = 4;
+/** Ours: a runner who hasn't taken the portal by then is brought home. The longest recorded stay after the end is 9 ticks (582 t1314). */
+const REALM_STAY = 20;
 const WRONG_TILE = { share: 0.0667, flat: { entry: 11, normal: 15 } };
 const TORNADO = { min: 35, max: 45 };
 /** Captured for one and two players in Entry, and three to five in Hard; see the header. */
@@ -147,6 +149,8 @@ class SotetsegRoom extends Raid.Room {
     npc.setNpcTransformationId?.(this.ids.FIGHTING);
     this.ticks = 0;
     this.clock = 0;
+    /** The clock as the last maze ended. */
+    this.mazeOverAt = 0;
     this.balls = 0;
     this.beaten = false;
   }
@@ -180,6 +184,7 @@ class SotetsegRoom extends Raid.Room {
       this.tickMaze();
       return;
     }
+    if (this.clock - this.mazeOverAt >= REALM_STAY) for (const runner of this.inRealm()) this.sendHome(runner);
     const share = npc.getHitpoints() / Math.max(1, npc.getMaxHitpoints());
     if (this.mazesDone < MAZE_PHASES.length && share <= MAZE_PHASES[this.mazesDone]) {
       this.startMaze();
@@ -313,7 +318,7 @@ class SotetsegRoom extends Raid.Room {
         const reason = "The ball was split between at least two team members.";
         this.raid.failTask("A Timely Snack", reason);
         this.raid.failTask("Harder Mode I", reason);
-        if (sharing.length === present.length) this.sharedWithAll = true;
+        if (sharing.length === this.fighters().length) this.sharedWithAll = true;
       } else {
         this.snacks++;
       }
@@ -496,7 +501,8 @@ class SotetsegRoom extends Raid.Room {
   /** The portal takes a runner home, on their own; also once the maze is over without them (582 t1314, home at t1323). */
   leaveRealm(player) {
     if (Shared.tileOf(player).z !== REALM.z) return false;
-    if (!this.leaving.has(player)) this.sendHome(player);
+    // As the next maze begins everybody is moved in a moment, whoever is still in here too.
+    if (!this.leaving.has(player) && (!this.maze || this.maze.begun)) this.sendHome(player);
     return true;
   }
 
@@ -526,6 +532,7 @@ class SotetsegRoom extends Raid.Room {
     this.setMazeFloor(OBJECT.LIGHT);
     this.setMazeFloor(OBJECT.LIGHT, REALM);
     this.maze = null;
+    this.mazeOverAt = this.clock;
     this.mazesDone++;
     if (this.sotetseg) {
       this.sotetseg.setNpcTransformationId?.(this.ids.FIGHTING);

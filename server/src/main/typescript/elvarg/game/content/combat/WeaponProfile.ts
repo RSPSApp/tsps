@@ -306,7 +306,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.JAVELIN_LONGRANGE,
             hitDelays: [{ base: 1, distanceOffset: 0, divisor: 6 }],
             projectiles: [THROWN_PROJECTILE],
-            fireSound: Sound.THROW_DART,
+            fireSound: Sound.SHOOT_BALLISTA,
         });
         this.add(WeaponInterfaces.OBBY_RINGS, {
             attackSpeed: 4,
@@ -352,7 +352,7 @@ export class WeaponProfiles {
             ItemIdentifiers.BARRELCHEST_ANCHOR, ItemIdentifiers.BARRELCHEST_ANCHOR_BH_, ItemIdentifiers.COLOSSAL_BLADE);
         this.registerSounds({ attackSound: Sound.WEAPON_BONE_CLUB }, ItemIdentifiers.BONE_CLUB);
         this.registerSounds({ attackSound: Sound.WEAPON_SCIMITAR }, ItemIdentifiers.PROP_SWORD, ItemIdentifiers.PROP_SWORD_3);
-        this.registerSounds({ attackSound: Sound.WEAPON_UNARMED_PUNCH }, ItemIdentifiers.CRYSTAL_GRAIL);
+        this.registerSounds({ attackSound: Sound.WEAPON_SCYTHE_SLASH }, ItemIdentifiers.HAND_FAN);
         this.registerSounds({ attackSound: Sound.WEAPON_SKIS }, ItemIdentifiers.SKIS);
         this.registerSounds({ attackSound: Sound.WEAPON_BLACKJACK }, ItemIdentifiers.CRYSTAL_SCEPTRE, ItemIdentifiers.CORRUPTED_SCEPTRE);
         this.registerSounds({ attackSound: Sound.WEAPON_FLOWERS },

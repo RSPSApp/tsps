@@ -10,7 +10,7 @@ const { encodeSound } = require("../dist/net/protocol/ClientProtocol");
 const FIELD = [3222, 3218, 0];
 const COMBAT_TAB = 593, STYLE_BUTTONS = [6, 10, 14, 18];
 const SYNTH = encodeSound(1)[0]; // a private sound's opcode; its id follows the length byte
-const ATTACK = 2;
+const ATTACK = 2, BARE_HANDS = "bare hands";
 let core;
 
 before(async () => {
@@ -20,32 +20,40 @@ before(async () => {
 });
 after(boss.stop);
 
-/** Wields the weapon, picks the style and attacks a sand crab; returns the sounds of the first tick that has any, and their delays. */
+/** Wields the weapon, picks the style and attacks a sand crab; returns the sounds of the tick of the first swing, and their delays. */
 async function firstSwing(t, weapon, style, ammo, tiles = 1) {
   const it = boss.player(t, FIELD), { ItemIdentifiers: I } = core;
   it.getSkillManager().setMaxLevels(core.Skill.AGILITY, 99, false).setCurrentLevel(core.Skill.AGILITY, 99, false);
   if (ammo) boss.wear(it, ammo);
-  boss.wear(it, weapon);
+  if (weapon !== BARE_HANDS) boss.wear(it, weapon);
   if (weapon === "TONALZTICS_OF_RALOS") it.getEquipment().get(core.Equipment.WEAPON_SLOT).setMetaValue("tonalztics-of-ralos:charges", 100);
-  assert.equal(it.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), I[weapon], `${weapon} is wielded`);
+  assert.equal(it.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), weapon === BARE_HANDS ? -1 : I[weapon], `${weapon} is wielded`);
   await boss.click(it, COMBAT_TAB, STYLE_BUTTONS[style], -1);
   boss.tick();
   assert.equal(it.getFightType().getChildId(), style, `${weapon} has style ${style}`);
   const crab = core.NPC.create(core.NpcIdentifiers.SAND_CRAB, new core.Location(FIELD[0] + tiles, FIELD[1], 0));
   core.World.getNpcs().add(crab);
   const session = it.getSession(), sendFrame = session.sendClientPacket.bind(session), heard = [], delays = [];
+  const perform = it.performAnimation.bind(it);
+  let swung = false;
+  it.performAnimation = (animation) => { swung ||= animation.getId() === it.getAttackAnim(crab); return perform(animation); };
   session.sendClientPacket = (frame) => { if (frame[0] === SYNTH) { heard.push(frame.readUInt16BE(2)); delays.push(frame.readUInt16BE(6)); } return sendFrame(frame); };
   await boss.send(it, { type: "npc_option", index: crab.getIndex(), clickType: ATTACK });
-  for (let i = 0; i < 6 && heard.length === 0; i++) boss.tick();
+  for (let i = 0; i < 6 && !swung && heard.length === 0; i++) boss.tick();
+  assert.ok(swung, `${weapon} swings`);
   core.World.getNpcs().remove(crab); // or it fights the next player
   core.TaskManager.cancelTasks(it);
   core.World.getPlayers().remove(it);
   return { heard, delays };
 }
 
-const ARROWS = "RUNE_ARROW", CHOP = 0, SLASH = 1, THIRD = 2, BLOCK = 3;
+const ARROWS = "RUNE_ARROW", SILENT = null, CHOP = 0, SLASH = 1, THIRD = 2, BLOCK = 3;
 /** Weapon, style button, sound, ammunition. */
 const SOUNDS = {
+  "bare hands and items that are no weapon": [
+    [BARE_HANDS, 0, 2566], [BARE_HANDS, SLASH, 2566], ["HOLY_HANDEGG", SLASH, 2566], ["CRYSTAL_GRAIL", 0, 2566], ["CRYSTAL_GRAIL", SLASH, 2566],
+  ],
+  banners: [["SARADOMIN_BANNER", 0, SILENT], ["SARADOMIN_BANNER", SLASH, SILENT], ["SARADOMIN_BANNER", THIRD, 2566]],
   "daggers and stab swords": [
     ["DRAGON_DAGGER", 0, 2549], ["DRAGON_DAGGER", THIRD, 2548], ["BRONZE_DAGGER", BLOCK, 2549], ["WOLFBANE", 0, 2549],
     ["OSMUMTENS_FANG", 0, 2549], ["OSMUMTENS_FANG", THIRD, 2548], ["GHRAZI_RAPIER", 0, 2549], ["GHRAZI_RAPIER", THIRD, 2548],
@@ -61,7 +69,8 @@ const SOUNDS = {
     ["SOULREAPER_AXE", CHOP, 1321], ["SOULREAPER_AXE", THIRD, 1316],
   ],
   "spears, halberds and scythes": [
-    ["LEAF_BLADED_SPEAR", 0, 2562], ["LEAF_BLADED_SPEAR", THIRD, 2555], ["GUTHANS_WARSPEAR", BLOCK, 2562], ["SUNLIGHT_SPEAR", 0, 10043],
+    ["MERFOLK_TRIDENT", 0, 2562], ["MERFOLK_TRIDENT", SLASH, 2556], ["MERFOLK_TRIDENT", THIRD, 2555], ["MERFOLK_TRIDENT", BLOCK, 2562],
+    ["LEAF_BLADED_SPEAR", 0, 2562], ["LEAF_BLADED_SPEAR", SLASH, 2556], ["LEAF_BLADED_SPEAR", THIRD, 2555], ["GUTHANS_WARSPEAR", BLOCK, 2562], ["SUNLIGHT_SPEAR", 0, 10043],
     ["DRAGON_HALBERD", 0, 2562], ["DRAGON_HALBERD", SLASH, 2524], ["CRYSTAL_HALBERD_PERFECTED_", SLASH, 2524],
     ["SCYTHE_OF_VITUR_UNCHARGED_", 0, 2524], ["SCYTHE_OF_VITUR_UNCHARGED_", SLASH, 2524], ["SCYTHE_OF_VITUR_UNCHARGED_", THIRD, 2522],
     ["KERIS_PARTISAN", 0, 2562], ["KERIS_PARTISAN", THIRD, 2555],
@@ -78,7 +87,7 @@ const SOUNDS = {
     ["ABYSSAL_BLUDGEON", 0, 1309], ["BONE_CLUB", 0, 1309], ["TORAGS_HAMMERS", 0, 1332], ["TORAGS_HAMMERS_25", 0, 1332],
     ["GLACIAL_TEMOTLI", 0, 1332], ["WILLOW_BLACKJACK", 0, 2512], ["CRYSTAL_SCEPTRE", 0, 2512], ["CORRUPTED_SCEPTRE", 0, 2512],
     ["MIXED_FLOWERS", 0, 2518], ["TROLLWEISS", 0, 2518], ["GOLDEN_TENCH", 0, 2518],
-    ["PROP_SWORD_3", 0, 2500], ["PROP_SWORD_3", SLASH, 2500], ["CRYSTAL_GRAIL", 0, 2566], ["CRYSTAL_GRAIL", SLASH, 2566], ["SKIS", 0, 1115], ["SKIS", SLASH, 1115],
+    ["PROP_SWORD_3", 0, 2500], ["PROP_SWORD_3", SLASH, 2500], ["HAND_FAN", 0, 2524], ["HAND_FAN", SLASH, 2524], ["HAND_FAN", BLOCK, 2524], ["SKIS", 0, 1115], ["SKIS", SLASH, 1115],
   ],
   bows: [
     ["MAGIC_SHORTBOW", 0, 2693, ARROWS], ["MAGIC_SHORTBOW", SLASH, 2693, ARROWS], ["WILLOW_SHORTBOW", 0, 2700, "BRONZE_ARROW"],
@@ -96,7 +105,7 @@ const SOUNDS = {
     ["RUNE_DART", 0, 2696], ["RUNE_KNIFE", SLASH, 2707], ["RUNE_THROWNAXE", 0, 2706], ["TOKTZ_XIL_UL", SLASH, 2706],
     ["CHINCHOMPA_2", 0, 2706], ["RED_CHINCHOMPA_2", SLASH, 2706], ["BLACK_CHINCHOMPA", 0, 2706],
     ["BLISTERWOOD_STAKE", 0, 2707], ["MORRIGANS_THROWING_AXE", 0, 2706],
-    ["TONALZTICS_OF_RALOS_UNCHARGED_", 0, 7940],
+    ["TONALZTICS_OF_RALOS_UNCHARGED_", 0, 7940], ["MORRIGANS_JAVELIN", 0, 2699], ["ECLIPSE_ATLATL", 0, 2699, "ATLATL_DART"],
   ],
   // As they were, for the families beside the changed ones.
   "weapons with their own sound already": [["ABYSSAL_WHIP", 0, 2720], ["DRAGON_CLAWS", 0, 4139], ["DHAROKS_GREATAXE", CHOP, 1321], ["VERACS_FLAIL", 0, 1335]],
@@ -107,7 +116,7 @@ for (const [family, rows] of Object.entries(SOUNDS)) {
     const wrong = [];
     for (const [weapon, style, sound, ammo] of rows) {
       const { heard } = await firstSwing(t, weapon, style, ammo);
-      if (heard.length !== 1 || heard[0] !== sound) wrong.push(`${weapon} style ${style}: ${heard} instead of ${sound}`);
+      if (heard.join() !== (sound === SILENT ? "" : String(sound))) wrong.push(`${weapon} style ${style}: ${heard} instead of ${sound}`);
     }
     assert.deepEqual(wrong, []);
   });

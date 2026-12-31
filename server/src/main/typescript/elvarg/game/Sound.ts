@@ -56,6 +56,7 @@ export class Sound {
     public static SHOOT_BONE_CROSSBOW = new Sound(1081, 1, 0, 0)
     public static SHOOT_LONGBOW = new Sound(2700, 1, 0, 0)
     public static SHOOT_CRYSTAL_BOW = new Sound(1352, 1, 0, 0)
+    /** javelin: ballistae, thrown javelins and the Eclipse atlatl. */
     public static SHOOT_BALLISTA = new Sound(2699, 1, 0, 0)
     public static SHOOT_SILVTHRILL_BALLISTA = new Sound(11985, 1, 0, 0)
     /** Captures (rsprox): every Venator bow shot. */
@@ -92,13 +93,11 @@ export class Sound {
     public static WEAPON_MACE_STAB = new Sound(2509, 1, 0, 0)
     public static WEAPON_MACE_CRUSH = new Sound(2508, 1, 0, 0)
     public static WEAPON_WARHAMMER = new Sound(2567, 1, 0, 0)
-    public static WEAPON_SPEAR_STAB = new Sound(2549, 1, 0, 0)
-    public static WEAPON_SPEAR_SLASH = new Sound(2548, 1, 0, 0)
-    public static WEAPON_SPEAR_CRUSH = new Sound(2547, 1, 0, 0)
     // Partisans (rsprox): staff_stab 2562 on Stab (227/01757, 227/01788), newstaff 2555 on Pound (227/01864).
-    // Spears have both too, and halberds the stab.
+    // Spears have both too, and halberds the stab. staff_crush 2556 is a spear's Swipe (231/00715).
     public static WEAPON_POLEARM_STAB = new Sound(2562, 1, 0, 0)
     public static WEAPON_POLEARM_POUND = new Sound(2555, 1, 0, 0)
+    public static WEAPON_SPEAR_SWIPE = new Sound(2556, 1, 0, 0)
     // Dragon and burning claws' normal attack, dragonclaws_normal (Wiki "Sound effects"; rsprox 235/03327, 237/04008).
     public static DRAGON_CLAWS_ATTACK = new Sound(4139, 1, 0, 0)
     public static WEAPON_SCYTHE_SLASH = new Sound(2524, 1, 0, 0)
@@ -106,8 +105,8 @@ export class Sound {
     // rsprox captures: the Ivandis, Blisterwood and Hallowed flails' and the Infernal tecpatl's attack sounds.
     public static WEAPON_FLAIL = new Sound(1713, 1, 0, 0)
     public static WEAPON_INFERNAL_TECPATL = new Sound(11456, 1, 0, 0)
+    // Kick has it too (rsprox 226/01702); unarmed_kick 2565 is for npcs and scenery.
     public static WEAPON_UNARMED_PUNCH = new Sound(2566, 1, 0, 0)
-    public static WEAPON_UNARMED_KICK = new Sound(2565, 1, 0, 0)
     public static WEAPON_DHAROK_GREATAXE = new Sound(1321, 1, 0, 0)
     public static WEAPON_DHAROK_GREATAXE_CRUSH = new Sound(1316, 1, 0, 0)
     public static WEAPON_VERAC_FLAIL = new Sound(1335, 1, 0, 0)

@@ -56,6 +56,7 @@ These specials already sent their own correct sound, confirmed against the same 
   dragon spear / Shove 2544, dragon axe 2531, magic shortbow 2545.
 - Abyssal whip 2713.
 - Rune thrownaxe 2528 (`chainshot`).
+- Morrigan's javelin 2699 (`javelin`, its throw's sound too; `docs/weapon-data.md`, "Attack sounds").
 
 The remaining specials have no distinct sound in the Wiki's tables and no RSProx gameval name
 that matches their special, so they keep the normal weapon sound:

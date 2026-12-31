@@ -102,10 +102,12 @@ It records the types still without a capture.
 The sound of a player's own swing, shot or throw. From the most specific source to the least:
 
 1. a profile registered for the item, in `WeaponProfile.ts` or by its plugin (`attackSoundByType` by the style's attack type, `attackSound`, or `fireSound` for a shot);
-2. the weapon type's profile (every ranged type has its `fireSound` there);
-3. a melee style's `sound` in `item-combat-styles.json`, a name in `Sound.ts`.
+2. the weapon type's profile (every ranged type has its `fireSound` there, except salamanders, whose plugin has it, and Nature's reprisal, which has the shortbows');
+3. a melee style's `sound` in `item-combat-styles.json`, a name in `Sound.ts`; `null` is a silent swing.
 
 A family's sounds are named after it in the game's own list: daggers, stab swords and claws use the `stabsword` sounds, scimitars and longswords the `hacksword` ones.
+
+Against another player the sound is an area sound on the attacker's tile, so a recording of a fight between players also holds the other players' weapons.
 
 The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (Leagues VI) are league worlds, except 237/04096. The others are normal worlds.
 
@@ -120,7 +122,10 @@ The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (
 | Soulreaper axe | Slash 1321 `dharok_axe_slash`, Crush 1316 `dharok_axe_crush` | rsprox 227/01754, 227/00553 |
 | Halberds | Stab 2562 `staff_stab`, Slash 2524 `scythe_slash` | Wiki: Noxious halberd; rsprox 227/00550, 237/01104 (Slash) |
 | Scythes | Slash 2524, Crush 2522 `scythe_double` | Wiki: Scythe; rsprox 234/00820 (Scythe of Vitur) |
-| Spears and hastae | Stab 2562, Crush 2555 `newstaff` | rsprox 237/01141, 237/01102 (Stab), 227/00090 (three pounds) |
+| Bare hands, and held items that are no weapon | 2566 `unarmed_punch` on Punch and Kick | rsprox 226/01702 (both), 232/03204 (Holy handegg); rsprox.com, rev 243, b7b3657bbf3c43c19bae0da5c48f3ae7@3887-3899 (Kick); Wiki: Crystal grail |
+| Spears and hastae | Stab 2562, Slash 2556 `staff_crush`, Crush 2555 `newstaff` | rsprox 231/00715 (Merfolk trident, all four styles), 237/01141, 237/01102 (Stab), 227/00090 (three pounds) |
+| Banners of the banner type | none on Stab and Slash, Crush 2566 | rsprox 229/02599 (Lunge, Swipe, Pound), 229/02761 (16 Lunges), 229/02604 |
+| Hand fan | 2524, every style | rsprox 232/03200 |
 | Staves, wands and sceptres on a melee style, Dramen staff | 2555 `newstaff` | rsprox 234/03275, 237/01098, 227/00073 (Dramen staff), 235/03329 (Ancient sceptre), 229/02346 (Twinflame staff) |
 | Ivandis and Blisterwood flails | 1713 `m2_rod_of_command` | rsprox 226/01637, 227/00102, 237/01140 |
 | Godswords | Slash 3847, Crush 3846 `godwars_godsword_crush` | Wiki: every godsword |
@@ -130,7 +135,7 @@ The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (
 | Torag's hammers, Glacial temotli | 1332 `torag_crush` | rsprox 229/02600; 237/01140 |
 | Blackjacks, Crystal and Corrupted sceptres | 2512 `blackjack_crush` | rsprox 227/01757 (Willow blackjack), 234/03285, 237/01158 (the sceptres) |
 | Flowers, Trollweiss, Golden tench | 2518 `flower_attack` | Wiki: each |
-| Crystal grail, Punch and Kick; Skis | 2566 `unarmed_punch`; 1115 `forget_glass_chink` | Wiki: each |
+| Skis | 1115 `forget_glass_chink` | Wiki: Skis |
 | Brine sabre | Slash 3551, Stab 3552 | Wiki: Brine sabre |
 | Sulphur blades, Slash | 8895 `varl_sulphar_blades_06` | rsprox 237/01140 |
 | Thunder khopesh, Slash; Sunlight spear, Stab; the dogsword, Slash (Leagues) | 2526 `sickle_slash`; 10043; 3847 | rsprox 234/03276; 234/03299; 234/00829 |
@@ -139,14 +144,16 @@ The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (
 | Crystal bows, Bow of Faerdhinen, the Gauntlet's bows | 1352 `crystal_bow2` | rsprox 226/01703 (Bow of Faerdhinen), 234/03285, 234/03276 (the Gauntlet's); Wiki: Crystal bow, Bow of Faerdhinen |
 | Crossbows; Dorgeshuun crossbow | 2695 `crossbow`; 1081 `DTTD_bone_crossbow` | Wiki: Armadyl crossbow; rsprox 227/00089 (rune); 227/00075 (Dorgeshuun) |
 | Light and Heavy ballista; Silvthrill ballista | 2699 `javelin`; 11985 | Wiki: each; rsprox 239/04288 (29 shots) |
+| Morrigan's javelins, their special too; Eclipse atlatl | 2699 `javelin` | rsprox.com, rev 241: e08077a543814b2bb45aa8cee6ad104b@10306 (special), @10311 (throw); c16ac862f61549bda93b1ec202095cef@2391, @2394 (atlatl) |
 | Darts and blowpipes; knives, Blisterwood stake | 2696 `dart`; 2707 `throwingknife` | rsprox 227/00090, 227/00550 (rune knives); 239/04288 (Blisterwood stake, 245 throws) |
 | Thrownaxes, Toktz-xil-ul, chinchompas | 2706 `throwingaxe` | rsprox 227/01863 (rune thrownaxe), 227/01768 (Toktz-xil-ul), 227/01755, 237/01156 (chinchompas) |
 | Tonalztics of Ralos | uncharged 7940; charged 2706, then 7945 as it reaches the target, 40 cycles later and 2 more for each tile | rsprox 224/01433; 237/01161 (55 throws at 1 to 7 tiles) |
 
 The cache's `shortbow` (2702) is in none of rsprox.net's recordings that were searched (562); no weapon uses it.
 
-**Without a source**, so left as they were: the slash of a spear or hasta (2548), the Smash of a two-handed sword (2503), banners of
-the banner type (the `stabsword` sounds), thrown javelins (2696), and the stab of a sickle (2501; the cache also has an unused `sickle_stab`, 2527).
+**Without a source**, so left as they were: the Smash of a two-handed sword (2503), the stab of a sickle (2501; the cache also has an
+unused `sickle_stab`, 2527) and the Dragon knife's special (2696). The cache also names sounds for a bone dagger, a Keris, a bone spear and
+the Tzhaar-ket-om that no recording has; those weapons have their family's.
 The charged glaive's flight is unchanged too: live throws it out and back (237/01161, projectile 2729 twice), ours one way.
 
 ## Held stances and special-attack animations

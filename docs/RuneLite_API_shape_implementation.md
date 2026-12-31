@@ -299,10 +299,10 @@ All of these events are opt-in (§4.1).
   - The source is the actor whose animation or graphic makes the sound, and null for a sound the server or a script plays.
   - As in RuneLite, a muted kind of sound posts nothing.
 - **`client.playSoundEffect(id, volume)`** plays at `volume` only when the player muted sound effects, and posts no event.
-- **`FakeXpDrop`** is posted when the server runs the cache's script 2091.
-- **`ResizeableChanged`** and **`CanvasSizeChanged`** come on the client tick after the change.
+- **`FakeXpDrop`** is posted when the server runs the cache's script 2091, as it does for a blocked hit in Bounty Hunter.
+- **`ResizeableChanged`** and **`CanvasSizeChanged`** come on the client tick after the change. The login screen has no layout, so it changes nothing.
 - **`WidgetDrag`** is posted each client cycle of a drag.
-- **`ProfileChanged`** comes after a `ConfigChanged` for each setting that differs.
+- **`ProfileChanged`** comes after a `ConfigChanged` for each setting that differs. Our client restarts the plugins for the new profile, and posts it once they run again. RuneLite keeps them running.
 - **`ClientShutdown`** is posted when the page closes (`pagehide`). A browser doesn't wait for `waitFor()`, so a plugin has to save in the handler itself.
 
 ### 4.15 Building widgets
@@ -310,8 +310,8 @@ All of these events are opt-in (§4.1).
 `Widget` has all of RuneLite's methods except `getFont()`. A plugin can change a component, or add its own to any layer:
 
 ```ts
-const button = client.getWidget(ComponentID.BANK_CONTAINER)!.createChild(-1, WidgetType.GRAPHIC);
-button.setSpriteId(SpriteID.BANK_SEARCH).setOriginalX(4).setOriginalWidth(20).setOriginalHeight(20);
+const button = client.getWidget(InterfaceID.BANKMAIN, 1)!.createChild(-1, WidgetType.GRAPHIC);
+button.setSpriteId(SpriteID.BANKBUTTON_ARROW_GREEN).setOriginalX(4).setOriginalWidth(20).setOriginalHeight(20);
 button.setAction(0, "Search");
 button.setOnOpListener((event: ScriptEvent) => this.search(event.getOp()));
 button.revalidate();

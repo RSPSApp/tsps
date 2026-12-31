@@ -5,6 +5,7 @@ import { WidgetModalMode } from "@runelite/api/widgets/WidgetModalMode";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { Plugin } from "@runelite/client/plugins/Plugin";
+import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { SoundEffectSystem } from "../game/audio/SoundEffectSystem";
 import { ClientState } from "../game/ClientState";
 import { createNpcEcs } from "../game/ecs/createNpcEcs";
@@ -117,6 +118,24 @@ test("WidgetClosed comes while the interface can still be read", () => {
     assert.deepEqual(seen(), [[SIDE, 1, true, `${SIDE}`], [POPUP, 1, true, `${POPUP}`]], "one mounted inside it closes too");
 });
 
+test("a WidgetClosed handler may close the interface itself, or open another", () => {
+    const manager = widgets();
+    bindWidgetEvents({ widgetManager: manager }, (event) => bus.post(event));
+    const main = (RESIZABLE << 16) | 1;
+    manager.setRootInterface(RESIZABLE);
+    let react = () => manager.closeSubInterface(main);
+    const seen = watch({ WidgetClosed: (event) => (event.getGroupId() === BANK && react(), event.getGroupId()) });
+    manager.openSubInterface(main, BANK, 0);
+    manager.closeSubInterface(main);
+    assert.deepEqual([seen(), manager.interfaceParents.size, manager.loadedGroups[BANK]], [[BANK], 0, false]);
+
+    react = () => manager.openSubInterface(main, SIDE, 0);
+    manager.openSubInterface(main, BANK, 0);
+    manager.closeSubInterface(main);
+    assert.deepEqual([seen(), manager.interfaceParents.get(main)?.group], [[BANK], SIDE]);
+    assert.ok(manager.getWidgetByUid(SIDE << 16));
+});
+
 test("a layout change closes what it does not take along, and a logout everything", () => {
     const manager = widgets();
     bindWidgetEvents({ widgetManager: manager }, (event) => bus.post(event));
@@ -148,11 +167,14 @@ test("SoundEffectPlayed and AreaSoundEffectPlayed say what plays, where and for 
     sounds.playSoundEffect(CHOP, { position: { x: 3220 * 128 + 64, y: 3221 * 128 + 64 }, radius: 640, delayMs: 20 });
     assert.deepEqual(seen(), [["area", CHOP, 20, 21, 5, 1, null]]);
 
-    for (const [x, y] of [[3199, 3221], [3304, 3221], [3220, 3199], [3220, 3304]]) sounds.playSoundEffect(CHOP, { position: { x: x * 128, y: y * 128 }, radius: 640 });
+    sounds.playSoundEffect(CHOP, { position: { x: 3221 * 128, y: 3222 * 128 }, radius: 640 });
+    assert.deepEqual(seen(), [["area", CHOP, 20, 21, 5, 0, null]], "the middle of a 2x2 object at 20, 21");
+
+    for (const [x, y] of [[3199, 3221], [3304, 3221], [3220, 3199], [3220, 3304]]) sounds.playSoundEffect(CHOP, { position: { x: x * 128 + 64, y: y * 128 + 64 }, radius: 640 });
     assert.deepEqual(seen(), [], "scenery is drawn beyond the scene");
     client.worldViewManager = new WorldViewManager();
     client.worldViewManager.createWorldView(3, 104, 104, { baseX: 6352, baseY: 752, regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 16 });
-    sounds.playSoundEffect(CHOP, { position: { x: 6402 * 128, y: 803 * 128 }, radius: 640 });
+    sounds.playSoundEffect(CHOP, { position: { x: 6402 * 128 + 64, y: 803 * 128 + 64 }, radius: 640 });
     assert.deepEqual(seen(), [["area", CHOP, 2, 3, 5, 0, null]], "on a boat, from its deck's corner");
 
     // An animation's sound without a range is for the player who makes it, wherever that is.
@@ -177,7 +199,7 @@ test("a consumed sound doesn't play, and a muted one posts nothing", () => {
     sounds.playSoundEffect(60);
     assert.deepEqual(seen(), [true, false]);
     assert.deepEqual(played.map(({ id }) => id), [60]);
-    const near = { position: { x: 3222 * 128, y: 3222 * 128 }, radius: 640 };
+    const near = { position: { x: 3222 * 128 + 64, y: 3222 * 128 + 64 }, radius: 640 };
     sounds.setVolume(0);
     sounds.playSoundEffect(60);
     sounds.playSoundEffect(60, near);
@@ -213,6 +235,16 @@ test("client.playSoundEffect plays at the player, on a tile, or at a volume of i
     api.playSoundEffect(60, 127);
     assert.deepEqual(played.map(({ gain, own }) => [gain, own]), [[0.5, true], [0.125, true]], "the given volume only counts when muted");
     assert.deepEqual(seen(), []);
+
+    // Such a sound goes past the sound effects volume, which is 0 for a muted player.
+    const heardThrough: unknown[] = [];
+    const part = () => ({ gain: {}, connect: (to: unknown) => heardThrough.push(to), start() {}, addEventListener() {} });
+    const audio = { state: "running", currentTime: 0, destination: "speakers", createBufferSource: part, createGain: part };
+    const real = new SoundEffectSystem({ available: () => true } as never) as any;
+    Object.assign(real, { ensureContext: () => audio, prepareBuffer: () => ({}), ensureSfxBus: () => "effects", decode: sounds.decode });
+    real.playSoundEffect(60);
+    real.playSoundEffect(60, { volume: 1 });
+    assert.deepEqual(heardThrough, ["effects", "speakers"]);
 });
 
 test("the sound volumes can be read and set as RuneLite counts them", () => {
@@ -255,11 +287,16 @@ test("ResizeableChanged and CanvasSizeChanged come once per change", () => {
     client.widgetManager.rootInterface = FIXED;
     source.tick();
     assert.deepEqual(seen(), [false]);
+    for (const root of [-1, FIXED]) {
+        client.widgetManager.rootInterface = root;
+        source.tick();
+    }
+    assert.deepEqual(seen(), [], "the login screen is not a layout");
     assert.deepEqual([api.getViewportXOffset(), api.getViewportYOffset(), api.getViewportWidth(), api.getViewportHeight()], [4, 5, 512, 334]);
     assert.equal(api.getSkillExperience(8), 800);
 });
 
-test("ProfileChanged follows the settings that differ", () => {
+test("ProfileChanged follows the settings that differ and reaches a plugin once it runs again", async () => {
     const stored = new Map<string, string>();
     const config = new ConfigManager(bus, {
         get length() { return stored.size; },
@@ -269,16 +306,21 @@ test("ProfileChanged follows the settings that differ", () => {
         removeItem: (key: string) => void stored.delete(key),
     } as never);
     config.setConfiguration("menus", "colour", "red");
-    const seen = watch({ ProfileChanged: () => config.getConfiguration("menus", "colour") ?? "none" });
+    const log: string[] = [];
     class Settings extends Plugin {
-        onConfigChanged(): void {
-            changes.push("setting");
-        }
+        static descriptor = { name: "Settings", enabledByDefault: true };
+        static subscribe = { onProfileChanged: {} };
+        startUp() { log.push("start"); }
+        shutDown() { log.push("stop"); }
+        onProfileChanged() { log.push(`profile: ${config.getConfiguration("menus", "colour") ?? "none"}`); }
     }
-    const changes: unknown[] = [];
-    bus.register(new Settings());
-    config.switchProfile(config.profiles.create("Other"));
-    assert.deepEqual([changes, seen()], [["setting"], ["none"]]);
+    bus.register(new (class extends Plugin { onConfigChanged() { log.push("setting"); } })());
+    const manager = new PluginManager(bus, config);
+    manager.loadCorePlugins([Settings]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    log.length = 0;
+    await manager.switchProfile(config.profiles.create("Other"));
+    assert.deepEqual(log, ["stop", "setting", "start", "profile: none"]);
 });
 
 test("the client hands the events over", async () => {

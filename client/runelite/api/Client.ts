@@ -141,6 +141,8 @@ export interface Client {
     getSkillExperience(skill: SkillId): number;
     /** Whether the game is in a resizable layout (not the fixed 765x503 one). */
     isResized(): boolean;
+    /** The interface everything else is mounted on, or -1 on the login screen. */
+    getTopLevelInterfaceId(): number;
     /** The canvas, in the pixels `Point` and `getCanvasLocation()` count in. */
     getCanvasWidth(): number;
     getCanvasHeight(): number;
@@ -182,8 +184,6 @@ export interface Client {
     getWidget(groupId: number, childId: number): Widget | null;
     /** The top components of the interface everything else is mounted on. */
     getWidgetRoots(): Widget[];
-    /** That interface, or -1. */
-    getTopLevelInterfaceId(): number;
     /** The open interfaces, by the component each is mounted on. */
     getComponentTable(): HashTable<WidgetNode>;
     /** Whether a spell or an item ("Use") waits for its target. */

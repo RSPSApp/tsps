@@ -1,5 +1,5 @@
 import type { WorldClientProfile } from "../../../network/serverConnection/contentApi";
-import { PluginChanged } from "../../api/events";
+import { PluginChanged, ProfileChanged } from "../../api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { ConfigManager, HUB_STATE_GROUP } from "../config/ConfigManager";
 import { EventBus } from "../eventbus/EventBus";
@@ -199,6 +199,8 @@ export class PluginManager {
             await Promise.all(plugins.map(p => this.applyEnabled(p, this.readEnabled(p), false)));
             this.notify();
         }
+        // Now that they run again, so that they receive it.
+        this.eventBus.post(new ProfileChanged());
     }
 
     async setPluginEnabled(pluginOrClass: Plugin | PluginClass, enabled: boolean): Promise<void> {

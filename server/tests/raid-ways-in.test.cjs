@@ -67,6 +67,16 @@ function door(raid) {
   return { object, beside: cox.beside({ map: null }, object) };
 }
 
+const optionsOf = (object) => cox.core.ObjectDefinition.forId(object.getId()).getInteractions().filter(Boolean);
+/** The object called `name` within three tiles of `at`. */
+function nearby(at, area, name) {
+  for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) {
+    const found = MapObjects.getObjectsAt(place(at).transform(x, y), area).find((object) => cox.core.ObjectDefinition.forId(object.getId())?.getName() === name);
+    if (found) return found;
+  }
+  return null;
+}
+
 /** Someone at the entrance, with five items, who has seen its warnings. */
 async function visitor(t, raid) {
   const client = cox.login(`raidway${next++}`);
@@ -277,6 +287,52 @@ test("Tombs of Amascut: the last raid's loot goes when they get in, and stays th
     if (dies) died(leader);
     cox.ticks(DEATH);
     assert.equal(TombsLoot.hasRewards(player), dies);
+  }
+});
+
+test("Tombs of Amascut: who teleports to their house in a fade sees its whole loading screen, as from the lobby", async (t) => {
+  const raid = RAIDS["Tombs of Amascut"];
+  const LAYER = (161 << 16) | 1, LOADING = 71, FADE = 174, TABLET = 8013, PATH_DOOR = [3541, 5155, 0], NEXUS = [3544, 5154, 0];
+  const { createDefaultHouseSave } = require("../plugins/skills/construction/Instance.Construction");
+  const spell = cox.core.CacheDefinitions.getSpellByName("Teleport to House").widgetId;
+  const trips = {
+    spell: (client) => client.connection.dispatch([{ type: "widget_action", widgetId: spell, groupId: spell >>> 16, childId: spell & 0xffff, slot: -1, buttonNum: 1 }]),
+    tablet: (client) => client.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId: TABLET, slot: client.player.getInventory().getSlotForItemId(TABLET), option: "Inside" }]),
+  };
+  for (const [name, go] of Object.entries(trips)) {
+    /** The ticks for which the loading screen is up on a trip begun once `first` has been done, given the client. */
+    const loading = async (first) => {
+      const { clients: [leader] } = await party(t, raid, 1);
+      leader.player.setAttribute("construction:house", createDefaultHouseSave());
+      leader.player.setSpellbook(cox.core.MagicSpellbook.NORMAL);
+      for (const id of [563, 556, 557, TABLET]) cox.give(leader, id);
+      const layer = () => leader.player.getPacketSender().getSubInterfaceAt(LAYER)?.groupId ?? null;
+      await first(leader, layer);
+      await go(leader);
+      let ticks = 0;
+      for (let i = 0; i < DEATH; i++) {
+        cox.ticks(1);
+        if (layer() === LOADING) ticks++;
+      }
+      assert.equal(layer(), null, `${name}: nothing stays over the screen`);
+      assertOut(raid, leader, name);
+      return ticks;
+    };
+    const plain = await loading(() => {});
+    assert.equal(plain > 0, true, name);
+    assert.equal(await loading((leader) => enter(raid, leader)), plain, `${name}, with the click on the entrance`);
+    assert.equal(await loading(async (leader) => { await enter(raid, leader); cox.ticks(1); }), plain, `${name}, a tick after it`);
+    // From the raid: the quick way through one of the Nexus' doors, with the trip begun as the screen goes black or up to two ticks later.
+    for (const later of [0, 1, 2]) assert.equal(await loading(async (leader, layer) => {
+      const run = await enter(raid, leader);
+      cox.until(() => inside(raid, leader, run) && layer() !== FADE);
+      leader.player.moveTo(place(NEXUS));
+      cox.ticks(1);
+      const path = nearby(PATH_DOOR, run.area, "Path of Crondis");
+      await cox.clickObject(leader, path, optionsOf(path).find((option) => /quick/i.test(option)));
+      cox.until(() => layer() === FADE);
+      cox.ticks(later);
+    }), plain, `${name}, ${later} ticks after a door's black`);
   }
 });
 

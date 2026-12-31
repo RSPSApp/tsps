@@ -965,20 +965,17 @@ class Raid {
     Shared.fadeMove(player, () => {
       if (member.arriving) {
         member.arriving = false;
-        if (!this.players.includes(player)) return;
+        if (!this.players.includes(player)) return false;
         if (!coming()) {
           this.neverCameIn(player);
-          return;
+          return false;
         }
       }
       if (player.getArea?.() !== this.area) this.area.enter(player);
       player.moveTo(target);
       this.rooms.get(key)?.onPlayerArrive?.(player);
       arrived?.();
-    }, () => {
-      if (this.wentIn(player)) this.sendHud(player);
-      else player.getPacketSender().closeSubInterface(Shared.OVERLAY_ATMOSPHERE_UID);
-    });
+    }, (close) => this.hudAfter(player, close));
     this.refreshHudStates();
     return true;
   }
@@ -1593,7 +1590,7 @@ class Raid {
         player.resetAttributes();
         player.moveTo(Shared.spread(room.def.spawn, room.def.spread));
         if (!diet) this.give(player, Shared.core().ItemIdentifiers.HONEY_LOCUST, WIPE_HONEY_LOCUSTS);
-      }, () => this.sendHud(player), Shared.FADE_WIPE_TICKS);
+      }, (close) => this.hudAfter(player, close), Shared.FADE_WIPE_TICKS);
     }
     room.reset();
   }
@@ -1730,6 +1727,12 @@ class Raid {
     this.sendTimer(player);
     this.sendPathLevelsTo(player);
     this.refreshHudStates();
+  }
+
+  /** As a fade ends: the HUD for who is in the raid, and an open screen for who has left it meanwhile. */
+  hudAfter(player, closeFade) {
+    if (this.wentIn(player)) this.sendHud(player);
+    else closeFade();
   }
 
   closeHud(player) {

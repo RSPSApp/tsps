@@ -17,6 +17,7 @@ A timed world boss in the Tlati Rainforest (`server/plugins/bosses/GemstoneCrab.
 - **Rewards:** the 16 players who dealt it the most damage may mine the shell once each, for three uncut gems.
   - Each roll is uncut dragonstone 1 in 500, otherwise by weight out of 32: opal 9, jade 9, red topaz 6, sapphire 3, emerald 2, ruby 2, diamond 1.
 - **Its attacks:** max hit 1, crush, every 7 ticks. It focuses on one side (north, east, south or west), and every player on that side, beside or under its 5×5, can be hit (Wiki: "the quadrant it is focusing its attacks on"). It changes side as it changes target. The centre tile is safe.
+- **Thralls** can be summoned near it but cannot hurt it (Wiki: "Thralls are unable to attack the Gemstone Crab"; its infobox lists thrall immunity), so a thrall's swing at the crab lands no hit and earns no shell share.
 - **Multi-combat:** each mine's area is multi-combat (`world.json`), so many players can fight it at once (Wiki: it "can be fought in large groups").
 - **Combat XP** against it is 87.5% of normal (3.5 per damage instead of 4): its infobox's -12.5%, from `npc-combat-xp-bonuses.json` ([combat-xp-bonus.md](combat-xp-bonus.md)).
 - **Messages** (Wiki), sent to the players at the crab's mine (OpenRune sends them to the whole world; neither the Wiki nor our capture says which):

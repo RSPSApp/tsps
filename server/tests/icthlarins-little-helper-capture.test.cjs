@@ -1619,3 +1619,162 @@ test('ILH hypnosis releases the hold on World logout and reloads either side of 
     core.World.removeNow(fresh);
   }
 });
+
+function saltFixture(t, at, id, online = false) {
+  const f = fixture(t, at, online);
+  setStage(f, 15);
+  f.p.setAttribute(VARS_KEY, { 397: 2, 399: 1 });
+  f.give(id);
+  f.give(id);
+  f.items = () => f.p.getInventory().getItems();
+  f.first = f.items()[0];
+  f.use = (objectId, x, y) => f.send({ type: 'item_on_object', objectId, x, y, itemId: id, slot: 1, widgetId: 149 << 16 });
+  return f;
+}
+
+test('ILH salt lake fills the selected bucket at range and Collect still takes the first', async t => {
+  for (const distance of [2, 3, 5]) {
+    const f = saltFixture(t, [3289 + distance, 2847, 0], I().BUCKET);
+    await f.use(6605, 3289, 2847);
+    f.step(10);
+    assert.equal(f.items()[1].getId(), I().BUCKET_OF_SALTWATER);
+    assert.equal(f.items()[0], f.first);
+    await f.clickLoc(6605, 3289, 2847);
+    f.step(3);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+  }
+});
+
+test('ILH salt lake rejects a same-id replacement during approach', async t => {
+  const f = saltFixture(t, [3294, 2847, 0], I().BUCKET);
+  await f.use(6605, 3289, 2847);
+  f.step();
+  const replacement = new core.Item(I().BUCKET, 1);
+  f.p.getInventory().set(1, replacement);
+  f.step(10);
+  assert.equal(f.has(I().BUCKET), 2);
+  assert.equal(f.items()[1], replacement);
+});
+
+const trap = t => saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER);
+async function pour(f) {
+  await f.use(6606, 3305, 2756);
+  f.step(3);
+  assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+}
+
+test('ILH salt requires a started quest on both suntrap routes through Continue', async t => {
+  for (const route of ['item', 'object', 'reset']) {
+    const f = trap(t);
+    if (route === 'reset') await pour(f);
+    setStage(f, 0);
+    f.p.setAttribute(VARS_KEY, {});
+    if (route === 'item') await f.use(6606, 3305, 2756);
+    if (route === 'object') await f.clickLoc(6606, 3305, 2756);
+    if (route !== 'reset') f.step(3);
+    if (f.read()) await f.cont();
+    f.step(3);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    assert.equal(f.has(I().PILE_OF_SALT), 0);
+    assert.equal(saved(f)[419], undefined);
+  }
+});
+
+test('ILH salt suntrap returns the offered bucket only once', async t => {
+  const f = trap(t);
+  await pour(f);
+  await f.cont();
+  await f.send({ type: 'dialogue_continue', widgetId: 229 << 16, childIndex: -1 });
+  f.step(3);
+  assert.equal(f.items()[0], f.first);
+  assert.equal(f.items()[1].getId(), I().BUCKET);
+  assert.equal(f.has(I().PILE_OF_SALT), 1);
+  assert.equal(saved(f)[419], 1);
+});
+
+test('ILH salt suntrap rejects a swapped bucket before Continue', async t => {
+  const f = trap(t);
+  await pour(f);
+  f.p.getInventory().set(1, new core.Item(I().BUCKET_OF_SALTWATER, 1));
+  await f.cont();
+  f.step(2);
+  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+  assert.equal(f.has(I().PILE_OF_SALT), 0);
+  assert.equal(saved(f)[419], undefined);
+});
+
+for (const when of ['click', 'Continue']) {
+  test('ILH salt full at ' + when + ' preserves water and can retry', async t => {
+    const f = trap(t);
+    if (when === 'Continue') await pour(f);
+    for (let i = 2; i < 28; i++) f.give(I().TINDERBOX);
+    assert.equal(f.p.getInventory().getFreeSlots(), 0);
+    if (when === 'click') { await f.use(6606, 3305, 2756); await f.talk(); }
+    else await f.cont();
+    f.step(3);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    assert.equal(f.has(I().PILE_OF_SALT), 0);
+    assert.equal(saved(f)[419], undefined);
+    f.p.getInventory().set(27, new core.Item(-1, 0));
+    await pour(f);
+    await f.cont();
+    assert.equal(f.has(I().PILE_OF_SALT), 1);
+    assert.equal(f.has(I().BUCKET), 1);
+    assert.equal(f.items()[0], f.first);
+    assert.equal(f.has(I().TINDERBOX), 25);
+  });
+}
+
+test('ILH salt respects busy before Continue', async t => {
+  const f = trap(t);
+  await pour(f);
+  interrupts.busy(f);
+  await f.cont();
+  f.step(5);
+  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+  assert.equal(f.has(I().PILE_OF_SALT), 0);
+  assert.equal(saved(f)[419], undefined);
+  assert.equal(f.varbit(12393), 1);
+});
+
+for (const type of ['dialogue_continue', 'widget_action']) {
+  for (const wait of [0, 1]) {
+    test('ILH salt redraw rejects stale ' + type + ' at +' + wait, async t => {
+      const f = trap(t);
+      await pour(f);
+      const out = f.p.getPacketSender(), first = out.getSubInterfaceAt(chatTarget);
+      f.p.getDialogueManager().refreshCurrent();
+      assert.notEqual(out.getSubInterfaceAt(chatTarget), first);
+      await replaceBeforeDrain(f, 229, type, wait);
+      assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    });
+  }
+}
+
+for (const lake of [true, false]) {
+  test('ILH salt cancelled stop during ' + (lake ? 'lake' : 'suntrap') + ' approach requires a fresh click', async t => {
+    const id = lake ? I().BUCKET : I().BUCKET_OF_SALTWATER;
+    const f = saltFixture(t, lake ? [3294, 2847, 0] : [3305, 2761, 0], id, true);
+    const use = () => lake ? f.use(6605, 3289, 2847) : f.use(6606, 3305, 2756);
+    const other = saltFixture(t, [3294, 2847, 0], I().BUCKET, true);
+    await other.clickLoc(6605, 3289, 2847);
+    await use();
+    core.World.process();
+    assert.equal(f.has(id), 2);
+    assert.equal(f.read(), null);
+    await stopCalledOff();
+    for (let i = 0; i < 12; i++) core.World.process();
+    assert.equal(f.has(id), 2);
+    assert.equal(f.read(), null);
+    assert.equal(other.has(I().BUCKET_OF_SALTWATER), 1);
+    await use();
+    for (let i = 0; i < 12; i++) core.World.process();
+    if (!lake) {
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+      await f.cont();
+    }
+    assert.equal(f.items()[0], f.first);
+    assert.equal(f.has(id), 1);
+    assert.equal(f.has(lake ? I().BUCKET_OF_SALTWATER : I().PILE_OF_SALT), 1);
+  });
+}

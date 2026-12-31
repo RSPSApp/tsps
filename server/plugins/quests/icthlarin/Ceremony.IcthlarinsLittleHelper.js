@@ -13,7 +13,7 @@
  * - Leaving the room at 24 (t3298) is the last flashback: Icthlarin frees the player at the ladder (stage 25,
  *   t3325), back outside the pyramid. The town High Priest's trinket completes the quest (t3378).
  */
-function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQuest }) {
+function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, passage, getQuest }) {
   const { Location, Item, NpcIdentifiers, ItemOnGroundManager, Graphic } = api.core;
   const { CAMERA_RATES, holdSceneClicks } = require("../QuestScenes");
   const Scenes = pyramid.Scenes;
@@ -56,29 +56,65 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
     return true;
   }
 
-  /** A bucket used on the lake fills it as Collect does. */
-  function bucketOnWater(event) {
-    if (event.itemId !== common.ITEM.BUCKET) return false;
-    return collectWater(event);
+  // Only the original item use expires. Leave movement and other object routes alone.
+  const routes = new WeakMap();
+  function bucketRoute({ objectId, itemId, action }) {
+    if (action && ((objectId === WATER && itemId === common.ITEM.BUCKET)
+      || (objectId === SUNTRAP && itemId === common.ITEM.BUCKET_OF_SALTWATER))) {
+      routes.set(action, passage.shutdownGeneration());
+    }
+  }
+  api.onObjectRoute(bucketRoute);
+
+  /** The item-on-object packet keeps the original item even when a walk precedes the use. */
+  function bucketOnWater({ player, itemId, itemSlot, item, action }) {
+    if (routes.get(action) !== passage.shutdownGeneration()) return false;
+    if (itemId !== common.ITEM.BUCKET || stage(player) !== STAGE.PREPARATIONS) return false;
+    const inv = player.getInventory();
+    if (inv.getItems()[itemSlot] !== item || item?.getId() !== itemId || item.getAmount() !== 1) return false;
+    inv.set(itemSlot, new Item(common.ITEM.BUCKET_OF_SALTWATER, 1));
+    inv.refreshItems();
+    return true;
   }
 
-  /** The suntrap: the transcript's pour and evaporate (or "You don't have anything suitable..."; rec 331). */
-  function useSuntrap(event) {
-    const { player } = event;
-    common.play(player, NpcIdentifiers.EMBALMER, "ceremony-preparations-aiding-the-embalmer-using-the-suntrap");
+  const pours = new WeakMap();
+  const SUNTRAP_TALK = "ceremony-preparations-aiding-the-embalmer-using-the-suntrap";
+
+  function useSuntrap({ player, itemSlot, item }) {
+    const inv = player.getInventory(), id = common.ITEM.BUCKET_OF_SALTWATER;
+    const slot = itemSlot ?? common.slotOf(player, id);
+    const bucket = inv.getItems()[slot];
+    pours.delete(player);
+    if (stage(player) < STAGE.STARTED) return false;
+    if (item && bucket !== item) return false;
+    if (!bucket) return passage.play(player, NpcIdentifiers.EMBALMER, SUNTRAP_TALK);
+    const initial = stage(player);
+    const ready = () => stage(player) === initial && inv.getItems()[slot] === bucket
+      && bucket.getId() === id && bucket.getAmount() === 1;
+    if (!ready()) return false;
+    if (!common.freeSlots(player)) return true;
+    if (!passage.play(player, NpcIdentifiers.EMBALMER, SUNTRAP_TALK, null, ready)) return false;
+    pours.set(player, { slot, ready });
     return true;
   }
 
   function saltwaterOnSuntrap(event) {
     if (event.itemId !== common.ITEM.BUCKET_OF_SALTWATER) return false;
+    if (routes.get(event.action) !== passage.shutdownGeneration()) return false;
     return useSuntrap(event);
   }
 
-  /** The suntrap's "pile of salt" action: the bucket's water for a pile of salt and the empty bucket. */
+  /** Continue may come after the last space filled. Never discard the water or drop the salt. */
   function makeSalt(player) {
-    if (!common.held(player, common.ITEM.BUCKET_OF_SALTWATER)) return;
-    common.replaceInSlot(player, common.ITEM.BUCKET_OF_SALTWATER, common.ITEM.BUCKET);
-    player.getInventory().adds(common.ITEM.PILE_OF_SALT, 1);
+    const pour = pours.get(player);
+    pours.delete(player);
+    if (!pour?.ready()) return;
+    const inv = player.getInventory();
+    const free = inv.getItems().findIndex(entry => !entry || entry.getId() === -1);
+    if (free < 0) return;
+    inv.set(free, new Item(common.ITEM.PILE_OF_SALT, 1));
+    inv.set(pour.slot, new Item(common.ITEM.BUCKET, 1));
+    inv.refreshItems();
     state.set(player, VARBIT.SALT_FROM_SUNTRAP, 1);
   }
 

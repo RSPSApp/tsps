@@ -11,6 +11,7 @@ const MODAL = new Set([0, 3]);
 function createPassage(api, common) {
   const { Task, TaskManager, CacheDefinitions } = api.core;
   const active = new Map();
+  let shutdownGeneration = 0;
   const issued = new WeakSet();
 
   function remember(job) {
@@ -154,6 +155,7 @@ function createPassage(api, common) {
   }
 
   function shutdown() {
+    shutdownGeneration++;
     for (const job of active.values()) end(job);
   }
 
@@ -162,7 +164,7 @@ function createPassage(api, common) {
   api.onCustomEvent("player:death-began", retire);
   api.onPlayerLogout(retire);
   api.onServerShutdown(shutdown);
-  return { observe, play, watch, checkpoint, end, retire };
+  return { shutdownGeneration: () => shutdownGeneration, observe, play, watch, checkpoint, end, retire };
 }
 
 module.exports = { createPassage };

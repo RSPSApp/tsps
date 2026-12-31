@@ -220,7 +220,7 @@ function fitLock(player) {
   const current = nameOf(coffin.getId()) === BROKEN ? -1 : tierOfName(nameOf(coffin.getId()));
   const lock = bestLock(player);
   if (current === null || !lock) return false;
-  if (current > 0 && lock.index <= current) {
+  if (current >= 0 && lock.index <= current) {
     player.sendMessage(MESSAGE.BETTER_LOCK);
     return false;
   }
@@ -300,7 +300,8 @@ function dampeAction(action) {
   }
   if (action.text === MESSAGE.HANDED) {
     action.handled = true;
-    fitLock(action.player);
+    // Refused: he attaches nothing, so the talk ends here.
+    if (!fitLock(action.player)) action.end = true;
   }
 }
 

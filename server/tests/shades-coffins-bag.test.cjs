@@ -206,10 +206,21 @@ test("fitting locks upgrades the coffin and keeps the store", () => {
   assert.equal(Coffin._test.capacity(p), 8);
   assert.equal(Storage.total(p, COFFIN), 2);
 
+  const same = createPlayer([new Item(BRONZE), new Item(BRONZE_LOCKS)]);
+  assert.equal(Coffin._test.fitLock(same), false, "a bronze coffin has bronze locks");
+  assert.equal(same.getInventory().getAmount(BRONZE_LOCKS), 1);
   const again = createPlayer([new Item(STEEL), new Item(BRONZE_LOCKS)]);
   assert.equal(Coffin._test.fitLock(again), false);
   assert.equal(again.getInventory().getAmount(BRONZE_LOCKS), 1);
   assert.ok(again.messages.includes(Coffin.MESSAGE.BETTER_LOCK));
+
+  // Refused, Dampe's talk ends: he attaches nothing.
+  const handed = { player: again, kind: "message", npcId: CacheDefinitions.getNpcId("shades_coffin_keeper"), text: Coffin.MESSAGE.HANDED, handled: false };
+  Coffin._test.dampeAction(handed);
+  assert.deepEqual([handed.handled, handed.end], [true, true]);
+  const better = { ...handed, player: createPlayer([new Item(BRONZE), new Item(STEEL_LOCKS)]), handled: false, end: undefined };
+  Coffin._test.dampeAction(better);
+  assert.deepEqual([better.handled, better.end], [true, undefined]);
 });
 
 test("Fill respects the tier, Empty returns the highest remains first, Check counts them", () => {

@@ -99,6 +99,12 @@ class Fight {
     this.boss = this.dream.spawn(ids.initial, arena.centre);
     if (this.boss) {
       this.boss.__nightmareFight = this;
+      // Wiki (The Nightmare, Fight overview): her Defence can be lowered only to 120, and drained
+      // stats restore at 20 a minute (30 ticks a level). Set once on the sleeping body; every form
+      // is a transformation of this NPC, so the floor and restore ride through the fight.
+      const defence = Common.core.Skill?.DEFENCE;
+      if (defence !== undefined) this.boss.setStatMinimumLevel?.(defence, Common.data.fight.defenceFloor);
+      this.boss.setStatRestoreTicks?.(Common.data.fight.statRestoreTicks);
       this.boss.setHitpointsLocked?.(true);
       this.boss.setUntargetable?.(true);
       this.boss.getMovementQueue().setBlockMovement(true).reset();

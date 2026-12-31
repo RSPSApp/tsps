@@ -15,19 +15,18 @@ Other custom definitions:
 
 ## Bundling a plugin's cache assets
 
-Keep the files beside the plugin. This layout and the animation support adapt
+Use a single optional root `cache/` alongside `server/` and `client/`. A cache-only plugin needs neither code directory. The Hub generates its registration entry. This layout and the animation support adapt
 [JP-oss23's cache work in #10236](https://github.com/RSPSApp/tsps/pull/10236).
 
 ```text
 plugins/frost-king/
   plugin.json
   server/FrostKing.plugin.js
-  server/cache/
+  cache/
     items/sword.json
     items/key.json
     npcs/boss.json
     objects/chest.json
-  client/cache/
     models/sword.dat
     sprites/icon.png
     animations/attack/seq.dat
@@ -48,21 +47,20 @@ plugins can both declare a sword. Include only the groups you use.
   "category": "Community",
   "version": "1.0.0",
   "description": "Adds the Frost King encounter.",
-  "server": { "name": "FrostKing", "cache": {
+  "server": { "name": "FrostKing" },
+  "cache": {
     "items": { "sword": "items/sword.json", "key": "items/key.json" },
     "npcs": { "boss": "npcs/boss.json" },
-    "objects": { "chest": "objects/chest.json" }
-  } },
-  "client": { "cache": {
+    "objects": { "chest": "objects/chest.json" },
     "models": { "sword": "models/sword.dat" },
     "sprites": { "icon": "sprites/icon.png" },
     "animations": { "attack": "animations/attack" },
     "graphics": { "trail": "graphics/trail" }
-  } }
+  }
 }
 ```
 
-For example, `server/cache/items/sword.json` copies a base item and gives it a new name and model.
+For example, `cache/items/sword.json` copies a base item and gives it a new name and model.
 
 ```json
 {
@@ -152,7 +150,7 @@ inventory slot. If the inventory is full, they stay saved until a later login. G
 a missing plugin stays closed until it returns.
 
 Rebuild and reinstall the ZIP after changes. The Hub publishes a binary pack keyed
-by SHA-256. The ZIP retains a validation copy for the server. The selected world's
+by SHA-256. The Hub validates visuals at build time. Only definitions and pack metadata accompany the server code in the ZIP. The selected world's
 `/api/login-screen` advertises pack hashes. The browser downloads missing packs from
 the Hub in the background, verifies cached and downloaded bytes, and shows progress
 if login has to wait. The world supplies authoritative definitions, remapped sequences

@@ -1,7 +1,6 @@
 "use strict";
 
 // Cache-only extraction of JP-oss23's #10236. Enabled plugins contribute data through hooks.
-const { createHash } = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs");
 const Files = require("../CustomAnimationFiles.cjs");
@@ -28,23 +27,18 @@ const isMap = value => value && typeof value === "object" && !Array.isArray(valu
 function readBundle({ namespace, directory }, ownerOf, next) {
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, "plugin.json"), "utf8"));
   if (typeof namespace !== "string" || manifest.id !== namespace || !/^[a-z][a-z0-9-]*$/.test(namespace)) throw new Error("Expected the plugin.json id as namespace");
-  if (manifest.cache === undefined && manifest.resources === undefined) throw new Error("Expected plugin.json cache or resources");
+  if (manifest.cache === undefined && manifest.assetPack === undefined && manifest.resources === undefined) throw new Error("Expected plugin.json cache or resources");
   for (const field of ["cache", "resources"]) {
     if (manifest[field] !== undefined && !isMap(manifest[field])) throw new Error(`Expected plugin.json ${field} map`);
   }
   const files = fs.existsSync(path.join(directory, "cache")) ? Files.readFolder(path.join(directory, "cache")) : new Map();
-  // Same path order as the Hub packager. Offsets stay local to this exact set of bytes.
-  const digest = createHash("sha256"), offsets = new Map();
-  let size = 0;
-  for (const file of [...files.keys()].sort()) {
-    if (!/\.(dat|png)$/.test(file)) continue;
-    const bytes = files.get(file);
-    offsets.set(bytes, [size, bytes.length]);
-    digest.update(bytes);
-    size += bytes.length;
-    if (size > 64 * 1024 * 1024) throw new Error("Client cache exceeds 64 MiB");
+  const pack = manifest.assetPack;
+  if (pack !== undefined && (!isMap(pack) || !/^[a-f0-9]{64}$/.test(pack.hash) || !Number.isSafeInteger(pack.size)
+      || pack.size < 0 || pack.size > 64 * 1024 ** 2 || !isMap(pack.assets))) throw new Error("Invalid asset pack");
+  function checkRange(range) {
+    if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isSafeInteger) ||
+        range[0] < 0 || range[1] < 1 || range[0] + range[1] > pack.size) throw new Error("Invalid asset range");
   }
-  const pack = { hash: digest.digest("hex"), size, ranges: offsets };
   const rows = [], assets = [], ids = new Map();
   function allocate(kind, name) {
     const [first, last] = ranges[kind];
@@ -62,40 +56,34 @@ function readBundle({ namespace, directory }, ownerOf, next) {
     }
     allocate(kind, `${namespace}:${alias}`);
   }
-  for (const [group, declarations] of Object.entries(manifest.cache ?? {})) {
+  for (const [group, declarations] of Object.entries({ ...manifest.cache, ...pack?.assets })) {
     if (!Object.hasOwn(groups, group) || !isMap(declarations)) throw new Error(`Invalid cache group: ${group}`);
     const kind = groups[group];
+    const visual = !["item", "npc", "loc"].includes(kind);
+    if (visual === Object.hasOwn(manifest.cache ?? {}, group) || visual !== Object.hasOwn(pack?.assets ?? {}, group)) throw new Error("Invalid asset placement: " + group);
     for (const alias of Object.keys(declarations).sort()) {
-      const file = declarations[alias];
-      if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias) || typeof file !== "string" || !file || file.split("/").some(part => !part || part.startsWith("."))) {
-        throw new Error(`Invalid cache declaration: ${group}.${alias}`);
-      }
+      if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias)) throw new Error("Invalid cache alias: " + alias);
       const name = `${namespace}:${alias}`;
       const id = allocate(kind, name);
-      if (kind === "animation" || kind === "graphic") {
-        const parts = new Map();
-        for (const [key, bytes] of files) {
-          if (!key.startsWith(file + "/")) continue;
-          parts.set(key.slice(file.length + 1), bytes);
-          files.delete(key);
+      const file = declarations[alias];
+      if (visual) {
+        if (kind === "sprite" || kind === "model") checkRange(file);
+        else {
+          if (!isMap(file) || typeof file.data !== "string") throw new Error("Missing definition for " + name);
+          if (kind === "animation") {
+            if (!Array.isArray(file.frames) || !file.frames.length) throw new Error("Missing frames for " + name);
+            file.frames.forEach(checkRange);
+            for (const [key, map] of Object.entries(file.maps ?? {})) {
+              if (!/^\d+$/.test(key) || +key > 65535 || !/^[a-f0-9]{64}$/.test(map.hash)) throw new Error("Invalid frame map");
+              checkRange(map.range);
+            }
+          }
         }
-        if (!parts.size) throw new Error(`Missing cache/${file}`);
-        let links;
-        if (kind === "graphic" && parts.has("graphic.json")) {
-          links = JSON.parse(parts.get("graphic.json"));
-          if (!isMap(links) || Object.keys(links).some(key => !["model", "animation"].includes(key))) throw new Error(`${name}: expected model and animation`);
-          parts.delete("graphic.json");
-        }
-        assets.push({ kind, name, id, files: parts, links });
-        continue;
-      }
-      const bytes = files.get(file);
-      if (!bytes) throw new Error(`Missing cache/${file}`);
-      files.delete(file);
-      if (kind === "sprite" || kind === "model") {
-        if (!file.endsWith(kind === "sprite" ? ".png" : ".dat")) throw new Error(`Invalid ${kind} file: ${file}`);
-        assets.push({ kind, name, id, files: new Map([["", bytes]]) });
+        assets.push({ kind, id, asset: file });
       } else {
+        const bytes = files.get(file);
+        if (!bytes) throw new Error(`Missing cache/${file}`);
+        files.delete(file);
         const row = JSON.parse(bytes);
         const known = kind === "item" ? ["copyFrom", "fields", "stats"] : ["copyFrom", "fields"];
         if (!isMap(row) || Object.keys(row).some(key => !known.includes(key))) throw new Error(`cache/${file}: expected ${known.join(", ")} only`);
@@ -158,18 +146,13 @@ function load(api, source, { prepareAnimations }, previous) {
   });
   const result = Document.check(api.core, { rows }, references);
   if (!result.ok) throw new Error(result.problems.join(", "));
-  for (const { kind, name, id, files, links } of source.assets) {
-    const bytes = files.get("");
-    if (kind === "sprite") {
-      Assets.decodeSprite(bytes);
-      visuals.push({ kind, id, range: pack.ranges.get(bytes) });
-    } else if (kind === "model") {
-      if (bytes.length > Assets.ASSET_KINDS.model.maxBytes || !Assets.isCacheModel(bytes)) throw new Error(`${name}: invalid model`);
-      models.push({ id, kind });
-      visuals.push({ kind, id, range: pack.ranges.get(bytes) });
+  for (const { kind, id, asset } of source.assets) {
+    if (kind === "sprite" || kind === "model") {
+      if (kind === "model") models.push({ id, kind });
+      visuals.push({ kind, id, range: asset });
     } else {
-      animated.push({ kind, id, pack, name: `plugin_${kind}_${id}`, files,
-        model: resolve(links?.model, "model"), animation: resolve(links?.animation, "seq") });
+      animated.push({ kind, id, pack: pack.hash, name: `plugin_${kind}_${id}`, asset,
+        model: resolve(asset.model, "model"), animation: resolve(asset.animation, "seq") });
     }
   }
 
@@ -221,7 +204,7 @@ function collect(api, published) {
       const source = readBundle(bundle, ownerOf, candidate);
       if (source.rows.length || source.assets.length) {
         const packets = load(api, source, providers, animations);
-        if (source.pack.size) published.set(source.namespace, { hash: source.pack.hash, packets });
+        if (source.pack?.size) published.set(source.namespace, { hash: source.pack.hash, packets });
       }
       Object.assign(next, candidate);
       packages.set(source.namespace, source.owner);

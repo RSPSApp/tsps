@@ -81,8 +81,6 @@ test("plugin visuals use Hub ranges while definitions and aliases remain server-
   fs.rmSync(path.join(directory, "cache/items/door.json"));
   manifest({
     items: { key: "items/key.json" }, npcs: { npc: "npcs/crab.json" }, objects: { door: "objects/door.json" },
-    models: { key: "models/ice.dat" }, sprites: { icon: "sprites/icon.png" },
-    animations: { walk: "animations/walk" }, graphics: { trail: "graphics/trail" },
   });
   rejected(/Missing cache\/items\/key.json/);
   const graphic = path.resolve(__dirname, "../data/models/zamorak-godsword-special/graphic");
@@ -101,11 +99,27 @@ test("plugin visuals use Hub ranges while definitions and aliases remain server-
   const beforeAnimations = endpoints.get("custom-animations")();
   const register = t.mock.method(CacheDefinitions, "registerCustomDefinitions");
   write(root, "data/definitions/custom-definitions.json", { rows: [], assets: [{ kind: "model", id: 5000000 }] });
-  add("graphics/trail/graphic.json", { model: 5000002 });
+  const { buildPack } = require("../scripts/build-plugin-pack.cjs");
+  const source = path.join(directory, "cache");
+  const { metadata, bytes: pack } = buildPack(source, {
+    models: { key: "models/ice.dat" }, sprites: { icon: "sprites/icon.png" },
+    animations: { walk: "animations/walk" }, graphics: { trail: "graphics/trail" },
+  }, CacheDefinitions);
+  for (const folder of ["models", "sprites", "animations", "graphics"]) fs.rmSync(path.join(source, folder), { recursive: true });
+  const installed = JSON.parse(fs.readFileSync(path.join(directory, "plugin.json")));
+  const install = () => write(directory, "plugin.json", { ...installed, assetPack: metadata });
+  const original = metadata.assets.models.key;
+  metadata.assets.models.key = [metadata.size, 1];
+  install();
+  rejected(/Invalid asset range/);
+  metadata.assets.models.key = original;
+  metadata.assets.graphics.trail.model = 5000002;
+  install();
   rejected(/not a model asset/);
   assert.equal(register.mock.callCount(), 0, "even the last asset is checked before registration");
   register.mock.restore();
-  add("graphics/trail/graphic.json", { model: "one:key", animation: "one:walk" });
+  Object.assign(metadata.assets.graphics.trail, { model: "one:key", animation: "one:walk" });
+  install();
   assert.deepEqual(CacheDefinitions.getCustomDefinitions(), beforeRows);
   assert.deepEqual(CacheDefinitions.getCustomModels(), beforeModels);
   assert.deepEqual(endpoints.get("sprites")(null, []), beforeSprites);
@@ -145,8 +159,6 @@ test("plugin visuals use Hub ranges while definitions and aliases remain server-
   const [hash] = endpoints.get("login-screen")(null, []).assetPacks;
   const refs = sent.find(set => set.key === "pluginAssets").rows[0];
   assert.equal(refs.hash, hash);
-  const folder = path.join(directory, "cache");
-  const pack = Buffer.concat(fs.readdirSync(folder, { recursive: true }).filter(f => /\.(dat|png)$/.test(f)).sort().map(f => fs.readFileSync(path.join(folder, f))));
   assert.equal(require("node:crypto").createHash("sha256").update(pack).digest("hex"), hash);
   const [offset, length] = refs.assets.find(a => a.kind === "sprite").range;
   assert.deepEqual(pack.subarray(offset, offset + length), png);

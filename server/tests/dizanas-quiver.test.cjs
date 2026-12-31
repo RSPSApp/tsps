@@ -563,7 +563,8 @@ test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and ignores 
   const origAddable = player.getInventory().getAddableAmount;
   player.getInventory().getAddableAmount = () => 10;
   try {
-    const eCap = { player, usedItem: new Item(I.SEEKING_DRAGON_ARROW, 50), usedWithItem: quiver, handled: false };
+    player.carried.set(I.DRAGON_BOLTS_2, 5); // a stack the old ammo would have to join
+    const eCap = { player, usedItem: new Item(I.SEEKING_DRAGON_ARROW, 150), usedWithItem: quiver, handled: false };
     assert.equal(Quiver._test.fillFromInventory(eCap), true);
     assert.equal(player.messages.at(-1), "You don't have enough inventory space to do that.");
     assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
@@ -620,6 +621,53 @@ test("swapping ammo on a full inventory succeeds when the used stack frees its s
   }), true);
   assert.equal(player.messages.at(-1), "You don't have enough inventory space to do that.");
   assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 50 });
+});
+
+test('using or wielding a stack takes that stack, not another of the same ammo', () => {
+  const { Inventory } = require('../dist/game/model/container/impl/Inventory');
+  const setup = (worn) => {
+    const player = fakePlayer(worn);
+    const inv = new Inventory(player);
+    inv.refreshItems = () => {};
+    player.getInventory = () => inv;
+    // A preset stack sits before the plain one, as after loading a preset.
+    const preset = new Item(I.DRAGON_ARROW, 300);
+    preset.setMetaValue(Item.PRESET_META, true);
+    inv.setItem(0, preset);
+    inv.setItem(1, new Item(I.DRAGON_ARROW, 50));
+    return { player, inv, quiver: player.worn[Equipment.CAPE_SLOT] };
+  };
+  const stacks = (inv) => inv.getItems().filter((held) => held.getId() > 0)
+    .map((held) => [held.getId(), held.getAmount(), held.isPresetItem()]);
+  const use = ({ player, inv, quiver }) => Quiver._test.fillFromInventory({
+    player, usedItem: inv.getItems()[1], usedWithItem: quiver, handled: false,
+  });
+  const equip = ({ player, inv }) => PluginManager.emitCanEquip(player, Equipment.AMMUNITION_SLOT, inv.getItems()[1].clone());
+
+  for (const [name, act, worn] of [['use-on', use], ['wield', equip, { ammo: [I.HOLY_BLESSING, 1] }]]) {
+    const added = setup(worn);
+    act(added);
+    assert.deepEqual(Quiver.stored(added.player), { id: I.DRAGON_ARROW, amount: 50 }, name);
+    assert.deepEqual(stacks(added.inv), [[I.DRAGON_ARROW, 300, true]], `${name}: the preset stack is untouched`);
+
+    const exchanged = setup(worn);
+    exchanged.player.setAttribute(Quiver.ATTRIBUTE, { id: I.RUNE_ARROW, amount: 20 });
+    act(exchanged);
+    assert.deepEqual(Quiver.stored(exchanged.player), { id: I.DRAGON_ARROW, amount: 50 }, name);
+    assert.deepEqual(stacks(exchanged.inv), [[I.DRAGON_ARROW, 300, true], [I.RUNE_ARROW, 20, false]], `${name}: exchanged`);
+  }
+
+  // Only a preset stack of the old ammo and a full backpack: the old ammo takes the slot that is freed.
+  const full = setup();
+  const held = new Item(I.RUNE_ARROW, 7);
+  held.setMetaValue(Item.PRESET_META, true);
+  full.inv.setItem(2, held);
+  for (let slot = 3; slot < full.inv.capacity(); slot++) full.inv.setItem(slot, new Item(I.KNIFE, 1));
+  full.player.setAttribute(Quiver.ATTRIBUTE, { id: I.RUNE_ARROW, amount: 20 });
+  use(full);
+  assert.deepEqual(Quiver.stored(full.player), { id: I.DRAGON_ARROW, amount: 50 });
+  assert.deepEqual([full.inv.getItems()[1].getId(), full.inv.getItems()[1].getAmount()], [I.RUNE_ARROW, 20]);
+  assert.equal(full.inv.getItems()[2].getAmount(), 7);
 });
 
 test('Check reports charges and blessing progress; Venator bow does not spend quiver charges', () => {

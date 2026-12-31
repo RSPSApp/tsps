@@ -466,26 +466,40 @@ function ammoSound(player) {
   player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
 }
 
+/** What keeps two stacks of one id apart: preset, untradeable and other item metadata. */
+function sameState(stack, other) {
+  return JSON.stringify(stack.getMeta?.() ?? null) === JSON.stringify(other.getMeta?.() ?? null);
+}
+
+/** The backpack slot of the stack that was used: that object, or (equipping passes a copy) one just like it. */
+function slotOfStack(player, item) {
+  const items = player.getInventory().getItems();
+  const slot = items.indexOf(item);
+  if (slot >= 0) return slot;
+  return items.findIndex((held) => held.getId() === item.getId() && held.getAmount() === item.getAmount() && sameState(held, item));
+}
+
 /**
- * Moves `amount` of `id` from the backpack into the quiver; different ammo already there comes back out,
- * into the slot the new ammo left when `fromSlot` names it.
+ * Moves the stack in backpack slot `slot` into the quiver, and no other stack of that id; different ammo
+ * already there comes back out, into that slot when `intoSlot` asks and it joins no stack.
  */
-function moveIntoQuiver(player, id, amount, fromSlot = -1) {
+function moveIntoQuiver(player, slot, { intoSlot = false } = {}) {
   const { ChatType, Item } = core();
   const inventory = player.getInventory();
+  const stack = inventory.getItems()[slot];
+  const id = stack.getId();
+  const amount = stack.getAmount();
   const ammo = stored(player);
   if (ammo && ammo.id !== id) {
-    const freesSlot = inventory.getAmount(id) === amount;
-    const fits = inventory.contains(ammo.id) || !freesSlot
-      ? inventory.getAddableAmount(new Item(ammo.id, ammo.amount)) >= ammo.amount
-      : true;
-    if (!fits) {
+    const returned = new Item(ammo.id, ammo.amount);
+    // The whole stack leaves, so its slot is free for the old ammo unless that joins a stack already held.
+    const joins = inventory.getItems().some((held) => held.getId() === ammo.id && sameState(held, returned));
+    if (joins && inventory.getAddableAmount(returned) < ammo.amount) {
       player.sendMessage("You don't have enough inventory space to do that.");
       return;
     }
-    const joins = inventory.contains(ammo.id);
-    inventory.deleteNumber(id, amount);
-    if (!joins && freesSlot && fromSlot >= 0 && inventory.setItem) inventory.setItem(fromSlot, new Item(ammo.id, ammo.amount));
+    inventory.deleteAtSlot(slot, amount, false);
+    if (!joins && intoSlot && inventory.setItem) inventory.setItem(slot, returned);
     else inventory.adds(ammo.id, ammo.amount);
     inventory.refreshItems();
     store(player, { id, amount });
@@ -499,7 +513,7 @@ function moveIntoQuiver(player, id, amount, fromSlot = -1) {
     player.sendMessage("Your quiver cannot hold any more of that ammunition.");
     return;
   }
-  inventory.deleteNumber(id, moved);
+  inventory.deleteAtSlot(slot, moved, false);
   inventory.refreshItems();
   store(player, { id, amount: (ammo?.amount ?? 0) + moved });
   redrawStats(player);
@@ -523,7 +537,9 @@ function fillFromInventory(event) {
     player.sendMessage("You need 75 Ranged to use Dizana's Quiver.");
     return true;
   }
-  if (!restrictedAmmo(player, other)) moveIntoQuiver(player, other.getId(), other.getAmount());
+  if (restrictedAmmo(player, other)) return true;
+  const slot = slotOfStack(player, other);
+  if (slot >= 0) moveIntoQuiver(player, slot);
   return true;
 }
 
@@ -1005,8 +1021,7 @@ function wieldIntoQuiver(event) {
     && !stack.isPresetItem?.() && !stack.isUntradeable?.() && !stack.isUnbankable?.();
   if (!plain(item)) return;
   // The equip is of a whole inventory stack; a rule check of some other item (a preset's) is left alone.
-  const inventory = player.getInventory();
-  const from = inventory.getItems().findIndex((held) => held && held.getId() === id && held.getAmount() === item.getAmount() && plain(held));
+  const from = slotOfStack(player, item);
   if (from < 0) return;
   askingEquipRules = true;
   let allowed;
@@ -1016,7 +1031,7 @@ function wieldIntoQuiver(event) {
     askingEquipRules = false;
   }
   event.allow = false;
-  if (allowed) moveIntoQuiver(player, id, item.getAmount(), from);
+  if (allowed) moveIntoQuiver(player, from, { intoSlot: true });
 }
 
 function login({ player }) {

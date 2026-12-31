@@ -78,22 +78,23 @@ function toRespawnPoint(player, cause) {
   const request = { player, location: null };
   Common.api().emitCustomEvent("respawn-point:location", request);
   // A league may land that respawn elsewhere (`league:respawn-tile`): Demonic Pacts never opens Lumbridge.
-  const landing = { player, tile: request.location ?? GameConstants.DEFAULT_LOCATION.clone() };
+  const point = request.location ?? GameConstants.DEFAULT_LOCATION.clone(), landing = { player, tile: point };
   Common.api().emitCustomEvent("league:respawn-tile", landing);
-  const destination = landing.tile;
+  const destination = landing.tile, elsewhere = destination !== point;
   if (!TeleportHandler.checkReqs(player, destination, Common.WILDERNESS_LIMIT)) return false;
-  if (cause !== "teleport") return escapeTo(player, destination, cause);
+  if (cause !== "teleport") return escapeTo(player, destination, cause, elsewhere);
   let escaped = false;
-  TeleportHandler.confirm(player, destination, () => { escaped = escapeTo(player, destination, cause); },
+  TeleportHandler.confirm(player, destination, () => { escaped = escapeTo(player, destination, cause, elsewhere); },
     Common.WILDERNESS_LIMIT, { item: Common.crystalId() });
   return escaped;
 }
 
-function escapeTo(player, destination, cause) {
+/** `elsewhere`: the league's own landing. The respawn itself would go to the point first, which its locked area refuses the living. */
+function escapeTo(player, destination, cause, elsewhere) {
   if (!Common.useUp(player)) return false;
   player.getMovementQueue().reset();
   const respawn = { player, killer: null, escape: true, handled: false };
-  Common.api().emitCustomEvent("player:respawn", respawn);
+  if (!elsewhere) Common.api().emitCustomEvent("player:respawn", respawn);
   if (!respawn.handled) player.moveTo(destination);
   saved(player, cause);
   return true;

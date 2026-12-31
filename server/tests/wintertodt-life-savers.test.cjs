@@ -142,17 +142,23 @@ test("an open window doesn't stop the crystal: it is closed, as the ring of life
   assert.deepEqual([Round.inPrison(s.player), s.player.busy()], [false, false]);
 });
 
-test("in the Demonic Pacts League, where Lumbridge stays locked, the crystal takes an idle player to the league's home", async (t) => {
-  const s = await withCrystal(t);
-  const { player } = s, Leagues = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
-  player.setProfile("league");
-  player.setAttribute("league:type", 6);
-  // Varlamore, open from the start, and Kourend with the Wintertodt.
-  player.setAttribute("league:areas", [...Leagues.league(6).defaults, [...Leagues.areas.values()].find((area) => /Kourend/.test(area.name)).id]);
-  require("../plugins/modes/leaguepacts/Common.LeaguePacts").forgetLeague(player);
-  const home = { player, tile: s.core.GameConstants.DEFAULT_LOCATION };
-  PluginManager.emitCustomEvent("league:respawn-tile", home);
-  assert.notEqual(home.tile, s.core.GameConstants.DEFAULT_LOCATION, "not Lumbridge");
-  assert.deepEqual([await freeze(s), crystals(s), heard(s, CRYSTAL_LINE)], [[], 0, 1]);
-  assert.equal(player.getLocation().equals(home.tile), true, String(player.getLocation()));
-});
+for (const [where, point] of [["Lumbridge", null], ["Camelot", "camelot"]]) {
+  test(`in the Demonic Pacts League the crystal takes an idle player to the league's home, with their respawn point in locked ${where}`, async (t) => {
+    const s = await withCrystal(t);
+    const { player } = s, Leagues = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+    player.setProfile("league");
+    player.setAttribute("league:type", 6);
+    // Varlamore, open from the start, and Kourend with the Wintertodt.
+    player.setAttribute("league:areas", [...Leagues.league(6).defaults, [...Leagues.areas.values()].find((area) => /Kourend/.test(area.name)).id]);
+    require("../plugins/modes/leaguepacts/Common.LeaguePacts").forgetLeague(player);
+    if (point) {
+      player.setAttribute("respawn-point:unlocked", [point]);
+      player.setAttribute("respawn-point:point", point);
+    }
+    const home = { player, tile: s.core.GameConstants.DEFAULT_LOCATION };
+    PluginManager.emitCustomEvent("league:respawn-tile", home);
+    assert.notEqual(home.tile, s.core.GameConstants.DEFAULT_LOCATION, "not Lumbridge");
+    assert.deepEqual([await freeze(s), crystals(s), heard(s, CRYSTAL_LINE)], [[], 0, 1]);
+    assert.equal(player.getLocation().equals(home.tile), true, String(player.getLocation()));
+  });
+}

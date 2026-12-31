@@ -281,14 +281,15 @@ death below.
 delay (Wiki, [Wintertodt](https://oldschool.runescape.wiki/w/Wintertodt): "The inactivity auto-tele feature of an Escape
 crystal will also activate if enabled."). `Warmth.hurt` asks the EscapeCrystal plugin through `escape-crystal:struck`. As on
 a hit elsewhere it doesn't answer a blow that would kill, and nothing lands when it does. Ours: it takes them to their
-respawn point (in a league, to where a respawn lands: `league:respawn-tile`), as the ring does, because the page doesn't say
-where; its other uses (Teleport, acting as a ring of life) don't work there, because the page names only this one. An open
-window is closed, as the ring of life closes it. On the permanent Deadman world the crystal does nothing, as everywhere there
-(Wiki, [Escape crystal](https://oldschool.runescape.wiki/w/Escape_crystal#Changes), 13 November 2024). A known gap bites
-harder here than elsewhere: the timer doesn't see the mouse or the camera, which count as activity on live
-([hardcore-worlds.md](hardcore-worlds.md)). A full pack of bruma roots takes about 47 seconds of chopping without a click and
-the timer is 30 seconds unless it is set longer, so somebody who is watching can be taken out in the middle of it, at the
-cost of the round's points and roots. No capture of it there was found.
+respawn point, as the ring does, because the page doesn't say where. In a league it takes them to where a respawn lands
+(`league:respawn-tile`); the ring still asks for the point itself, so in the Demonic Pacts League, which never opens
+Lumbridge, it refuses. The crystal's other uses (Teleport, acting as a ring of life) don't work there, because the page names
+only this one. An open window is closed, as the ring of life closes it. On the permanent Deadman world the crystal does
+nothing, as everywhere there (Wiki, [Escape crystal](https://oldschool.runescape.wiki/w/Escape_crystal#Changes), 13 November
+2024). A known gap bites harder here than elsewhere: the timer doesn't see the mouse or the camera, which count as activity
+on live ([hardcore-worlds.md](hardcore-worlds.md)). A full pack of bruma roots takes about 47 seconds of chopping without a
+click and the timer is 30 seconds unless it is set longer, so somebody who is watching can be taken out in the middle of it,
+at the cost of the round's points and roots. No capture of it there was found.
 
 **At 0:** "<col=ef1020>The cold of the Wintertodt has overcome you!" and a hit for all your hitpoints (capture). It is an ordinary, unsafe death.
 

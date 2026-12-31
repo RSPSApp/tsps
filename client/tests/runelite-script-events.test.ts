@@ -28,6 +28,9 @@ const scripts = new Map([
     // 200 calls 201, which fails.
     script(200, [[CALL, 201], [Opcodes.RETURN]]),
     script(201, [[29999], [Opcodes.RETURN]]),
+    // 400 calls 401, which sets off a component's listener halfway.
+    script(400, [[CALL, 401], [Opcodes.SCONST, 0, "after"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.RETURN]]),
+    script(401, [[Opcodes.SCONST, 0, "nest"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.SCONST, 0, "back"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.RETURN]]),
     script(300, [[Opcodes.SCONST, 0, "message"], [Opcodes.SCONST, 0, "debug"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.RETURN]]),
 ].map((made) => [made.id, made]));
 
@@ -95,6 +98,30 @@ vm.runScriptEvent(createScriptEvent({
 const event = events[0].getScriptEvent()!;
 assert.deepEqual(event.getArguments(), [101, MOUSE_X]);
 assert.deepEqual([event.getSource()?.getId(), event.getTarget(), event.getMouseX(), event.getOp(), event.getOpbase()], [77, null, 12, 3, "Bob"]);
+took();
+
+// The same for a listener a script or the cache gave a component, run from inside a called script.
+const component = (uid: number, listener: object): any => ({ uid, ...listener });
+let listening = component(78, { eventHandlers: { onResize: { scriptId: 101, intArgs: [MOUSE_X], objectArgs: ["x"] } } });
+vm.scriptCallbackListeners.add((_script, name) => {
+    if (name === "nest") vm.invokeEventHandler(listening, "onResize", { mouseX: 5, opIndex: 2, targetName: "Eve" });
+});
+for (const [uid, args] of [[78, [101, MOUSE_X, "x"]], [79, [101, "y", 4]]] as const) {
+    if (uid === 79) listening = component(79, { onResize: args });
+    events.length = 0;
+    vm.run(scripts.get(400)!, [9]);
+    assert.deepEqual(took().filter((line) => !line.startsWith("old") && !line.startsWith("arg")),
+        ["pre 400", "pre 401", "401 nest", "pre 101", "post 101", "401 back", "post 401", "400 after", "post 400"],
+        "the listener finishes, then the script that set it off goes on");
+    const nested = events[2].getScriptEvent()!;
+    assert.deepEqual(nested.getArguments(), args, "its own arguments, not the first script's");
+    assert.deepEqual([nested.getSource()?.getId(), nested.getMouseX(), nested.getOp(), nested.getOpbase()], [uid, 5, 2, "Eve"]);
+}
+// One without a source has its own arguments too.
+vm.scriptCallbackListeners.add((_script, name) => void (name === "hello" && vm.execute(scripts.get(101)!, [6])));
+events.length = 0;
+vm.run(scripts.get(100)!, [], [], undefined, undefined, [3]);
+assert.deepEqual(events.map((e) => e.getScriptEvent()?.getArguments()), [[100, 3], undefined, [101, 6]]);
 took();
 
 const { error, debug } = console;

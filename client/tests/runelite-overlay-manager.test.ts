@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { Color } from "@runelite/awt/Color";
-import type { Graphics2D } from "@runelite/awt/Graphics2D";
+import { type Graphics2D, RecordingGraphics2D } from "@runelite/awt/Graphics2D";
 import { type Dimension, Polygon, Rectangle } from "@runelite/awt/Shapes";
 import { Overlay } from "@runelite/client/ui/overlay/Overlay";
 import { OverlayLayer } from "@runelite/client/ui/overlay/OverlayLayer";
@@ -88,7 +88,7 @@ const context: any = {
     const { DYNAMIC, TOP_LEFT } = OverlayPosition;
     assert.deepEqual(under(DYNAMIC, OverlayLayer.ABOVE_SCENE), [true, false]);
     assert.deepEqual(under(DYNAMIC, OverlayLayer.UNDER_WIDGETS), [true, false]);
-    assert.deepEqual(under(DYNAMIC, OverlayLayer.ABOVE_WIDGETS), [false, false]);
+    assert.deepEqual(under(DYNAMIC, OverlayLayer.ABOVE_WIDGETS), [false, true], "above the interfaces, under the right-click menu");
     assert.deepEqual(under(DYNAMIC, OverlayLayer.ALWAYS_ON_TOP), [false, true]);
     assert.deepEqual(under(TOP_LEFT, OverlayLayer.UNDER_WIDGETS), [false, false], "panels stay above interfaces");
     // RuneLite plugins set the position after the layer as often as before it.
@@ -119,6 +119,7 @@ const context: any = {
     assert.ok(covered(105, 55) && covered(305, 305), "both shapes are covered");
     assert.ok(!covered(200, 200), "and the space between them is not");
     assert.deepEqual(overlay.draw(context), coverage, "it draws where it said it would");
+    overlay.draw(context);
     assert.equal(overlay.renders, renders, "draw replays the frame the signature recorded");
     assert.deepEqual(drawn[0], ["rect", 100, 50, 10, 10], "unscaled");
     assert.equal(placements.length, 0, "it is not placed at a corner");
@@ -143,6 +144,39 @@ const context: any = {
     const before = overlay.signature();
     image = { width: 8, height: 8 } as HTMLCanvasElement;
     assert.notEqual(overlay.signature(), before);
+}
+
+// What a frame shows is what was drawn, whatever happens to the shape before it is.
+{
+    const metrics = { stringWidth: () => 0, getHeight: () => 0 };
+    const recording = new RecordingGraphics2D(metrics), shown = new RecordingGraphics2D(metrics);
+    const box = new Rectangle(10, 10, 5, 5), corner: [number, number] = [100, 100];
+    recording.draw(box);
+    recording.fill(new Polygon([corner, [110, 100], [100, 110]]));
+    const signature = recording.signature();
+    box.setLocation(500, 500);
+    corner[0] = 900;
+    recording.replay(shown);
+    assert.equal(shown.signature(), signature);
+}
+
+// The same shapes in another order look different, and so does another layer or corner.
+{
+    const overlay = new TestOverlay("order", OverlayPosition.DYNAMIC);
+    const box = (graphics: Graphics2D) => graphics.fillRect(0, 0, 10, 10), disc = (graphics: Graphics2D) => graphics.fillOval(0, 0, 10, 10);
+    overlay.paint = (graphics) => (box(graphics), disc(graphics), null);
+    const boxFirst = overlay.signature();
+    overlay.paint = (graphics) => (disc(graphics), box(graphics), null);
+    const discFirst = overlay.signature();
+    assert.notEqual(discFirst, boxFirst);
+    overlay.setLayer(OverlayLayer.ALWAYS_ON_TOP);
+    assert.notEqual(overlay.signature(), discFirst);
+
+    const panel = new TestOverlay("panel", OverlayPosition.TOP_LEFT);
+    panel.paint = () => ({ width: 5, height: 5 });
+    const left = panel.signature();
+    panel.setPosition(OverlayPosition.TOP_RIGHT);
+    assert.notEqual(panel.signature(), left);
 }
 
 // Many scattered shapes stay a bounded number of rects that still cover them all.
@@ -197,7 +231,6 @@ const context: any = {
 {
     const overlay = new TestOverlay("wrapped", OverlayPosition.TOP_LEFT);
     overlay.paint = () => ({ width: 1, height: 1 });
-    overlay.signature();
     overlay.draw(context);
     overlay.paint = () => ({ width: 7, height: 7 });
     placements.length = 0;
@@ -219,6 +252,27 @@ const context: any = {
     assert.deepEqual(overlay.draw(context), []);
     console.error = error;
     assert.equal(errors.length, 1);
+}
+
+// As in Java, no image draws nothing; no text or shape is that overlay's own error.
+{
+    const error = console.error;
+    console.error = () => {};
+    for (const position of [OverlayPosition.DYNAMIC, OverlayPosition.TOP_LEFT]) {
+        const overlay = new TestOverlay("null", position);
+        overlay.paint = (graphics) => (graphics.fillRect(1, 1, 2, 2), graphics.drawImage(null, 0, 0), { width: 5, height: 5 });
+        assert.equal(overlay.draw(context).length, 1, "the rest still draws");
+        for (const bad of [
+            (graphics: Graphics2D) => graphics.drawString(undefined as any, 0, 0),
+            (graphics: Graphics2D) => graphics.draw(null as any),
+            (graphics: Graphics2D) => graphics.fill(null as any),
+        ]) {
+            overlay.paint = (graphics) => (bad(graphics), { width: 5, height: 5 });
+            assert.equal(overlay.signature(), "");
+            assert.deepEqual(overlay.draw(context), []);
+        }
+    }
+    console.error = error;
 }
 
 // --- Overlays draw in plugin order, whichever way a plugin supplies them --------------------------------

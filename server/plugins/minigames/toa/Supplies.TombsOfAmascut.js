@@ -212,9 +212,10 @@ function consume(event) {
   player.getInventory().refreshItems();
   player.performAnimation(new Animation(CONSUME_ANIMATION));
   supply.effect(player);
-  // 223/00014: "You have 3 doses left." after each, once there are any left to count.
+  // 223/00014: "You have 3 doses left." after each, and after the last one that it was (rsprox 1852 tick 28743; 34 in seven recordings).
   const left = supply.next === -1 ? 0 : supply.chain.length - supply.chain.indexOf(supply.next);
   if (left > 0) Shared.filteredLine(player, `You have ${left} dose${left === 1 ? "" : "s"} left.`);
+  else if (supply.chain.length > 1) Shared.filteredLine(player, "You have used the last of it.");
   return true;
 }
 

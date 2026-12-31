@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/tombs-filtered-lines.test.cjs
-// The raid's lines that live sends on the filtered channel (type 105, never 0, in rsprox.net 553, 1751, 1753, 1762, 1844, 1852 and
-// 3431), and the ones beside them that it doesn't.
+// The raid's lines that live sends on the filtered channel (type 105, never 0, in rsprox.net 101, 553, 1751, 1753, 1762, 1844, 1852, 3429
+// and 3431), and the ones beside them that it doesn't. Nobody eats a honey locust there: its line is type 105 with other food.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const h = require("./helpers/tombs-raid.cjs")("tombs-filtered-lines");
@@ -19,10 +19,10 @@ function lines(t, { player }) {
   });
   t.mock.method(sender, "sendMessage", (text, ...rest) => { sent.push(["plain", bare(text)]); return sendMessage.call(sender, text, ...rest); });
   // Without the raid's own tasks ("You have failed ...").
-  return () => sent.splice(0).filter(([, text]) => !/^You have failed/.test(text)).filter(([, text], i, all) => all.findIndex(([, other]) => other === text) === i);
+  return () => sent.splice(0).filter(([, text]) => !/^You have failed/.test(text));
 }
 
-test("the raid's supplies: nectar, honey locust and the doses left are filtered, tears are not", async (t) => {
+test("the raid's supplies: nectar, honey locust, the doses left and the last one are filtered, tears are not", async (t) => {
   const { party: [client] } = await fight(t, 1, "HET_PUZZLE");
   const { ItemIdentifiers: I, Item, TimerKey } = h.core;
   const { player } = client;
@@ -38,7 +38,21 @@ test("the raid's supplies: nectar, honey locust and the doses left are filtered,
   };
   assert.deepEqual(use(I.NECTAR_4_), [["filtered", "You drink some of the nectar. It hurts! This was not made for mortals."], ["filtered", "You have 3 doses left."]]);
   assert.deepEqual(use(I.TEARS_OF_ELIDINIS_2_), [["plain", "You drink some of the tears."], ["filtered", "You have 1 dose left."]]);
+  assert.deepEqual(use(I.TEARS_OF_ELIDINIS_1_), [["plain", "You drink some of the tears."], ["filtered", "You have used the last of it."]]);
   assert.deepEqual(use(I.HONEY_LOCUST), [["filtered", "It heals some health."]]);
+});
+
+test("a raider pushed off the Wardens' core or a siphon, or out of Ba-Ba's rubble", async (t) => {
+  const pushed = async (name, push) => {
+    const { room, party: [client] } = await fight(t, 1, name);
+    h.stand(client, Shared.ROOMS[name].challenge);
+    const sent = lines(t, client);
+    push(room, client.player);
+    return sent().filter(([, text]) => /^You are/.test(text));
+  };
+  const rubble = { getLocation: () => new h.core.Location(0, 0, 0), getSize: () => 1 };
+  assert.deepEqual(await pushed("WARDENS_P1", (room, player) => room.shove(player, "You are pushed off the core.")), [["filtered", "You are pushed off the core."]]);
+  assert.deepEqual(await pushed("APMEKEN_BOSS", (room, player) => room.shoveOut(player, rubble)), [["filtered", "You are knocked back from the rubble."]]);
 });
 
 test("Het's mirrors", async (t) => {

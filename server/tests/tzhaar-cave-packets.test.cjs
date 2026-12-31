@@ -46,6 +46,39 @@ for (const distance of [0, 2, 3, 5]) test("entrance approach from " + distance +
   area.leave(p, true);
 });
 
+async function redrawnIntro(t) {
+  const f = fixture(t), p = f.player, sender = p.getPacketSender();
+  await h.clickObject(f, 11833, ENTRY);
+  const area = p.getPrivateArea();
+  t.after(() => area.leave(p, true));
+  const chat = (162 << 16) | 568, original = sender.getSubInterfaceAt(chat);
+  sender.forgetClosedSubInterfaces();
+  p.getDialogueManager().refreshCurrent();
+  assert.equal(sender.getChatboxGroupId(), 231);
+  assert.notEqual(sender.getSubInterfaceAt(chat), original);
+  return f;
+}
+
+for (const wait of [false, true]) for (const widget of [false, true]) {
+  test("stale redrawn intro reply, widget=" + widget + ", delay=" + wait, async t => {
+    const f = await redrawnIntro(t), c = h.core, widgetId = (231 << 16) | 5;
+    await f.connection.dispatch([widget
+      ? { type: "widget_action", groupId: 231, childId: 5, widgetId, buttonNum: 1 }
+      : { type: "dialogue_continue", widgetId, childIndex: -1 }]);
+    f.player.getDialogueManager().startDialogues(new c.DialogueChainBuilder().add(
+      new c.NpcDialogue(0, 2180, "Another conversation."), new c.EndDialogue(1)));
+    if (wait) c.TaskManager.process();
+    h.tick(f);
+    assert.equal(h.shown(f)?.text, "Another conversation.");
+  });
+}
+
+test("fresh Continue closes the redrawn intro", async t => {
+  const f = await redrawnIntro(t);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+});
+
 for (const glory of [true, false]) test("teleport ends the attempt and clears the save, glory=" + glory, async t => {
   const ids = h.core.ItemIdentifiers;
   const itemId = glory ? ids.AMULET_OF_GLORY_1_ : ids.VARROCK_TELEPORT;

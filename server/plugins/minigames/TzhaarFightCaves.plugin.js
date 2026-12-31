@@ -10,6 +10,7 @@ const sessions = new WeakMap();
 const CombatAchievements = require("./tzhaar/CombatAchievements.TzhaarFightCaves");
 const Resurrection = require("./tzhaar/Resurrection.TzhaarFightCaves");
 const Monsters = require("./tzhaar/Monsters.TzhaarFightCaves");
+const Talks = require("./tzhaar/Talks.TzhaarFightCaves");
 const { gone } = require("../world/ScopedTalks");
 const Entering = require("../combat/EnteringInCombat");
 
@@ -183,10 +184,13 @@ function tile({ x, y }) {
 // owner: a token the dialogue manager holds while this line is open (getOwner), to tell when it is closed.
 function say(player, text, animation, owner) {
   const { DialogueChainBuilder, EndDialogue, NpcDialogue, NpcIdentifiers } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, NpcIdentifiers.TZHAAR_MEJ_JAL, text, undefined, animation),
-    new EndDialogue(1),
-  ), owner);
+  const line = new NpcDialogue(0, NpcIdentifiers.TZHAAR_MEJ_JAL, text, undefined, animation);
+  const send = line.send.bind(line);
+  line.send = recipient => {
+    send(recipient);
+    Talks.rememberLine(recipient);
+  };
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line, new EndDialogue(1)), owner);
 }
 
 function give(player, itemId, amount) {

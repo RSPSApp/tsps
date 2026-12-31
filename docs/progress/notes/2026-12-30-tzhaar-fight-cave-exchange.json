@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/TzHaar Fight Cave",
+  "note": "2026-12-30, branch review/tzhaar-fight-cave-r1: Retire interrupted Mej-Jal offers, keep stale replies off replacement chatboxes and recheck TokKul capacity and pet eligibility before accepting a cape. These are local safeguards. Tested in tzhaar-mej-jal and tzhaar-fire-cape-exchange. Task statuses unchanged."
+}

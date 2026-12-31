@@ -11,6 +11,8 @@
  * transcript's talk are not played. The "Exchange fire cape" option plays the same (not recorded).
  */
 
+const Talks = require("./Talks.TzhaarFightCaves");
+const MAX_STACK = 0x7fffffff;
 const MEJ_JAL = "TzHaar-Mej-Jal";
 const SELL_PRICE = 8000;
 const PET_CHANCE = 200;
@@ -22,7 +24,7 @@ const BARGAIN_MENU_OPTION = "Bargain for TzRek-Jad.";
 const SELL_PROMPT = "Sell your fire cape?";
 const SACRIFICE_PROMPT = "Sacrifice your firecape for a chance at TzRek-Jad?";
 // Right-click option; the wiki spells it with a lower-case "fire cape", the issue report with capitals.
-const EXCHANGE_OPTIONS = ["Exchange fire cape", "Exchange Fire Cape"];
+const ACTIONS = { "Talk-to": talk, "Exchange fire cape": exchange, "Exchange Fire Cape": exchange };
 
 let api;
 let core;
@@ -36,10 +38,14 @@ function init(pluginApi) {
 
 const hasCape = (player) => player.getInventory().contains(core.ItemIdentifiers.FIRE_CAPE);
 
-function ownsPet(player) {
+function canBargain(player) {
+  const definitions = {};
+  api.emitCustomEvent("pets:definitions", definitions);
+  const itemId = core.ItemIdentifiers.TZREK_JAD;
+  if (!Array.isArray(definitions.pets) || !definitions.pets.some(pet => pet.itemId === itemId)) return false;
   const request = { player, itemId: core.ItemIdentifiers.TZREK_JAD, owns: false };
   api.emitCustomEvent("pets:owns", request);
-  return request.owns === true;
+  return request.owns === false;
 }
 
 function answerCondition({ player, definition, text }) {
@@ -47,10 +53,25 @@ function answerCondition({ player, definition, text }) {
   const value = String(text).toLowerCase();
   if (value.includes("does not have a firecape")) return !hasCape(player);
   if (value.includes("has a firecape")) return hasCape(player);
-  if (value.includes("does not own the pet")) return !ownsPet(player);
+  if (value.includes("does not own the pet")) return canBargain(player);
   if (value.includes("successful roll")) return rolls.get(player) === true;
   if (value.includes("failing a roll")) return rolls.get(player) === false;
   return null;
+}
+
+// An item-on-NPC offer is for that slot. A right-click or Talk-to names no particular cape.
+function takeCape(event) {
+  const inventory = event.player.getInventory(), slot = Talks.offeredSlot(event);
+  if (slot === undefined) inventory.delete(core.ItemIdentifiers.FIRE_CAPE, 1);
+  else {
+    const item = inventory.getItems()[slot];
+    if (!Number.isInteger(slot) || item?.getId() !== core.ItemIdentifiers.FIRE_CAPE || item.getAmount() < 1) {
+      event.end = true;
+      return false;
+    }
+    inventory.deleteAtSlot(slot, 1);
+  }
+  return true;
 }
 
 function sellCape(event) {
@@ -61,7 +82,13 @@ function sellCape(event) {
     event.end = true;
     return;
   }
-  player.getInventory().delete(core.ItemIdentifiers.FIRE_CAPE, 1);
+  // The cape frees a slot, but it cannot make room in an existing full stack.
+  if (player.getInventory().getAmount(core.ItemIdentifiers.TOKKUL) > MAX_STACK - SELL_PRICE) {
+    event.end = true;
+    player.sendMessage("You don't have room for that much TokKul.");
+    return;
+  }
+  if (!takeCape(event)) return;
   player.getInventory().adds(core.ItemIdentifiers.TOKKUL, SELL_PRICE);
 }
 
@@ -75,10 +102,22 @@ function bargain(event) {
     player.sendMessage(NO_CAPE_MESSAGE);
     return;
   }
-  player.getInventory().delete(core.ItemIdentifiers.FIRE_CAPE, 1);
+  if (!canBargain(player)) {
+    event.end = true;
+    return;
+  }
+  if (!takeCape(event)) return;
   const won = core.Misc.getRandom(PET_CHANCE - 1) === 0;
+  if (won) {
+    const award = { player, itemId: core.ItemIdentifiers.TZREK_JAD, source: "tzhaar:fire-cape-exchange", awarded: false };
+    api.emitCustomEvent("pets:award", award);
+    if (award.awarded !== true) {
+      player.getInventory().adds(core.ItemIdentifiers.FIRE_CAPE, 1);
+      event.end = true;
+      return;
+    }
+  }
   rolls.set(player, won);
-  if (won) api.emitCustomEvent("pets:award", { player, itemId: core.ItemIdentifiers.TZREK_JAD, source: "tzhaar:fire-cape-exchange", awarded: false });
 }
 
 /**
@@ -98,17 +137,20 @@ function recordedOffer(steps) {
   return [said, { ...menu, prompt: SELL_PROMPT, options }];
 }
 
+function talk({ player, npc }) {
+  return Talks.play(api, { player, npc, npcId: core.NpcIdentifiers.TZHAAR_MEJ_JAL, handled: false });
+}
+
 /** The right-click option, and a fire cape used on him: the recorded offer. */
-function exchange({ player, npc }) {
+function exchange({ player, npc, capeSlot }) {
   if (!hasCape(player)) {
     player.sendMessage(NO_CAPE_MESSAGE);
     return true;
   }
-  api.emitCustomEvent("npc-dialogue:start", {
+  return Talks.play(api, {
     player, npc, npcId: core.NpcIdentifiers.TZHAAR_MEJ_JAL, variant: "standard-dialogue", exact: true,
     select: recordedOffer, handled: false,
-  });
-  return true;
+  }, capeSlot);
 }
 
 /** A fire cape used on him. */
@@ -116,15 +158,16 @@ function useCape(event) {
   const name = (event.definition ?? event.target?.getDefinition?.())?.getName?.();
   if (name !== MEJ_JAL || event.itemId !== core.ItemIdentifiers.FIRE_CAPE) return;
   event.handled = true;
-  exchange({ player: event.player, npc: event.target });
+  exchange({ player: event.player, npc: event.target, capeSlot: event.slot });
 }
 
 function register(pluginApi) {
   init(pluginApi);
+  Talks.attach(api);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", sellCape);
   api.onCustomEvent("npc-dialogue:choice", bargain);
-  api.onNpcInteraction(MEJ_JAL, Object.fromEntries(EXCHANGE_OPTIONS.map((option) => [option, exchange])));
+  api.onNpcInteraction(MEJ_JAL, ACTIONS);
   api.onItemOnNpc(useCape);
 }
 

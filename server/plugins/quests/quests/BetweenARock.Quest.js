@@ -70,7 +70,7 @@ module.exports = function registerBetweenARockQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { afterCompletionScroll, completionScrollKey, registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
+  const { afterCompletionScroll, completionScrollKey, registerQuest, startTranscript, openBook, bookPagesFromSpreads, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { formatPlayerText } = require("../../npcs/NpcDialogues.plugin.js");
   const DATA = require("../data/between-a-rock.json");
@@ -629,12 +629,11 @@ module.exports = function registerBetweenARockQuest(api) {
   // Transcript hooks / actions / conditions / choices
   // ==========================================================================
 
-  /** Wiki: 50 Smithing, 40 Mining, 30 Defence, Dwarf Cannon and Fishing Contest. */
-  const REQUIRED_SKILLS = [
-    { skill: Skill.SMITHING, level: 50, label: "Smithing" },
-    { skill: Skill.MINING, level: 40, label: "Mining" },
-    { skill: Skill.DEFENCE, level: 30, label: "Defence" },
-  ];
+  // Wiki: 50 Smithing, 40 Mining and 30 Defence are all boostable and not required to start,
+  // so Dondakan does not refuse the offer over them. Each is gated at the step that needs it:
+  // the gold vein's 40 Mining (Mining plugin), the golden helmet's current-level 50 Smithing
+  // (smithGoldHelmet) and the 30 Defence needed to wear that helmet. Only the prerequisite
+  // quests gate the start.
   const REQUIRED_QUESTS = [
     { key: "dwarf_cannon", name: "Dwarf Cannon" },
     { key: "fishing_contest", name: "Fishing Contest" },
@@ -657,25 +656,7 @@ module.exports = function registerBetweenARockQuest(api) {
   }
 
   function meetsStartRequirements(player) {
-    return missingSkillRequirements(player).length === 0 && missingQuestRequirements(player).length === 0;
-  }
-
-  function missingSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter(({ skill, level }) => skills.getMaxLevel(skill) < level
-      && !(skill === Skill.DEFENCE && questDefenceWaived(api, player)));
-  }
-
-  function meetsSkillRequirements(player) {
-    return missingSkillRequirements(player).length === 0;
-  }
-
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
+    return missingQuestRequirements(player).length === 0;
   }
 
   function handleHook(event) {
@@ -684,7 +665,6 @@ module.exports = function registerBetweenARockQuest(api) {
     if (quest.getStage(player) !== 0) return;
     if (!meetsStartRequirements(player)) {
       event.end = true;
-      notifySkillRequirements(player);
       notifyQuestRequirements(player);
       return;
     }
@@ -695,7 +675,6 @@ module.exports = function registerBetweenARockQuest(api) {
     if (stageOf(player) !== 0) return;
     if (!meetsStartRequirements(player)) {
       dondakan.cancelTalk(player);
-      notifySkillRequirements(player);
       notifyQuestRequirements(player);
       return;
     }

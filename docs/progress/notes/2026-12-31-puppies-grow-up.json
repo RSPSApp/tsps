@@ -6,5 +6,15 @@
     "server/plugins/npcs/pets/DogFood.Pets.js",
     "server/plugins/npcs/pets/GrowthClock.Pets.js",
     "server/tests/puppies-grow-up.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-quest-activity-pet-interactions",
+        "uncovered": [
+          "No public recording found of a puppy's meal, its hunger warnings or a grown dog's menu; those follow the OSRS Wiki's pages and talk pages."
+        ]
+      }
+    ]
+  }
 }

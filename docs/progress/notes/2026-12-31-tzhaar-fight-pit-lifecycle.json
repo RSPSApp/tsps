@@ -1,0 +1,28 @@
+{
+  "item": "Minigames/TzHaar Fight Pit",
+  "note": "2026-12-31, branch fix/tzhaar-fight-pit-rsprox-parity: Keep countdown eligibility separate from the HUD. Play redraws only the pit's own display. Disconnects, final exits and shutdown retire shared state without closing a replacement HUD. Tests cover interrupted entry, safe death and recovery if shutdown is cancelled. All four task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-participant-rules",
+        "notes": "https://oldschool.runescape.wiki/w/TzHaar_Fight_Pit?oldid=15316993 describes waiting and watching from the lobby. The countdown interruption checks are server safeguards. No qualifying normal-world trace was identified for these transitions.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Verify both doors, waiting-room viewing, late entry and countdown interruptions on a normal world."
+        ]
+      },
+      {
+        "id": "arena-mechanics-and-cleanup",
+        "notes": "https://oldschool.runescape.wiki/w/TzHaar_Fight_Pit?oldid=15316993 distinguishes remaining in the arena from returning to the waiting room. Local tests cover display ownership and teardown. RSProx.net 1754 is revision 227, Leagues V, and does not establish normal-world behaviour.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Capture the live HUD across entry, death, exit and relog. Verify arena restrictions, monster timing, gas and reconnect behaviour."
+        ]
+      }
+    ]
+  }
+}

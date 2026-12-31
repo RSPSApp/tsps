@@ -17,7 +17,7 @@ Usage is read from source without compiling it, so treat the counts as close, no
 | --- | --- | --- | --- | --- |
 | Events | 71 | 59 | 45 | 98% |
 | Classes and services | 270 | 89 | 0 | 72% |
-| Methods on types we have | 766 | 503 | 0 | 85% |
+| Methods on types we have | 766 | 504 | 0 | 85% |
 
 Plugins with everything they need: **8 of 101**.
 
@@ -184,7 +184,7 @@ Only on types we have. A missing class above stands for all of its methods.
 | `ItemComposition.isTradeable` | 3 | 292,023 | 0 |
 | `Widget.getModelId` | 3 | 285,830 | 4 |
 
-And 183 more, each used by 3 or fewer plugins.
+And 182 more, each used by 3 or fewer plugins.
 
 ## Events we have
 
@@ -356,7 +356,7 @@ Closest to ready first.
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 55 of 184 | `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `ChatboxItemSearch`, `ConfigProfile` and 49 more |
 | Watchdog (Custom Alerts) | Port | 58,451 | 56 of 308 | `NotificationFired`, `AsyncBufferedImage`, `ChatColorType`, `ChatMessageManager`, `ClientUI`, `FlashNotification` and 50 more |
 | ToB QoL | Port | 97,449 | 65 of 287 | `AudioPlayer`, `ChatColorType`, `ChatCommandManager`, `ChatMessageBuilder`, `ChatMessageManager`, `EquipmentInventorySlot` and 59 more |
-| Resource packs | Port | 115,140 | 69 of 155 | `SessionClose`, `SessionOpen`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `Component` and 63 more |
+| Resource packs | Port | 115,140 | 68 of 155 | `SessionClose`, `SessionOpen`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `Component` and 62 more |
 
 ## Plugins that don't count
 

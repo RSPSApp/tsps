@@ -9,7 +9,7 @@ export class SizeEventSource {
     private height = 0;
 
     constructor(
-        private readonly client: Pick<ClientImpl, "isResized" | "getCanvasWidth" | "getCanvasHeight">,
+        private readonly client: Pick<ClientImpl, "isResized" | "getTopLevelInterfaceId" | "getCanvasWidth" | "getCanvasHeight">,
         private readonly bus: Pick<EventBus, "post">,
     ) {}
 
@@ -20,6 +20,8 @@ export class SizeEventSource {
             this.height = height;
             this.bus.post(new CanvasSizeChanged());
         }
+        // No layout on the login screen: the last one stands.
+        if (this.client.getTopLevelInterfaceId() === -1) return;
         const resized = this.client.isResized();
         if (resized === this.resized) return;
         this.resized = resized;

@@ -138,6 +138,8 @@ export interface Client {
     getSkillExperience(skill: SkillId): number;
     /** Whether the game is in a resizable layout (not the fixed 765x503 one). */
     isResized(): boolean;
+    /** The interface everything else is mounted on, or -1 on the login screen. */
+    getTopLevelInterfaceId(): number;
     /** The canvas, in the pixels `Point` and `getCanvasLocation()` count in. */
     getCanvasWidth(): number;
     getCanvasHeight(): number;

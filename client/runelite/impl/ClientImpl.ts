@@ -125,6 +125,10 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getStatXp?.(skill) ?? 0;
     }
 
+    getTopLevelInterfaceId(): number {
+        return this.osrsClient.widgetManager?.rootInterface ?? -1;
+    }
+
     isResized(): boolean {
         const root = this.osrsClient.widgetManager?.rootInterface;
         return root !== undefined && root !== TOPLEVEL;

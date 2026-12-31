@@ -30,7 +30,8 @@ export function bindSoundEvents(
         const by = actor(client, source), delay = Math.round(delayMs / CLIENT_TICK_LENGTH);
         let event: SoundEffectPlayed | AreaSoundEffectPlayed;
         if (isArea) {
-            const tileX = position.x >> 7, tileY = position.y >> 7;
+            // From the middle of what makes it: half a tile back is the tile the game client gives.
+            const tileX = (position.x - 64) >> 7, tileY = (position.y - 64) >> 7;
             const view = scenesOf(client).viewAt(tileX, tileY) ?? actorsOf(client).worldView(TOPLEVEL_WORLD_VIEW);
             const x = tileX - view.getBaseX(), y = tileY - view.getBaseY();
             // Our map draws, and animates, more than the scene. That is too far away to hear.

@@ -54,6 +54,8 @@ export interface InterfaceParent {
     // - 1: click-through overlay
     // - 3: tab/sidemodal replacement (closed by IF_CLOSE)
     type: number;
+    /** Its closing listeners were told. */
+    closing?: boolean;
     isModal?: boolean; // true if this interface captures all input
     /**
      * A main- or side-modal mount. OSRS lets a click on the world outside the
@@ -2718,7 +2720,12 @@ export class WidgetManager {
     closeSubInterface(targetUid: number, unload: boolean = true): void {
         const parent = this.interfaceParents.get(targetUid);
         if (!parent) return;
-        for (const listener of this.interfaceClosingListeners) listener(parent.group, parent.type, unload);
+        if (!parent.closing) {
+            parent.closing = true;
+            for (const listener of this.interfaceClosingListeners) listener(parent.group, parent.type, unload);
+            // A listener closed it, or opened another in its place.
+            if (this.interfaceParents.get(targetUid) !== parent) return;
+        }
 
         for (const [childTargetUid] of [...this.interfaceParents]) {
             if (((childTargetUid >>> 16) & 0xffff) === parent.group) {

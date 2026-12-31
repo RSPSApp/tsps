@@ -150,6 +150,23 @@ function fakePlayer() {
   return { sent, isRegistered: () => true, getPacketSender: () => sender };
 }
 
+test("at the reset the seer is knocked down the mountain with an Oof, not replaced (rsprox 4052 t242-243)", () => {
+  Seer.attach({ core });
+  const session = setup();
+  const seer = fakeNpc(Shared.NPC.ARENA_SEER);
+  const chats = [];
+  seer.forceChat = (text) => chats.push(text);
+  session.fight.seer = seer;
+  session.fight.phase = "final";
+  Fight.reset(session);
+  assert.equal(session.fight.seer, seer, "the same seer stays through the reset");
+  assert.deepEqual(seer.at, Shared.SEER_TILE, "telejumped to her post (1530, 3284)");
+  assert.deepEqual(chats, ["Oof!"]);
+  assert.equal(seer.seqs.at(-1).id, Shared.SEQ.KNOCKDOWN);
+  session.run(1);
+  assert.equal(seer.seqs.at(-1).id, Shared.SEQ.GETUP, "up again a tick later");
+});
+
 test("every Rain Fire is huey_attack_melee for everyone, the style's own rear and charge for each target", (t) => {
   const pick = Shared.pick;
   t.after(() => { Shared.pick = pick; });

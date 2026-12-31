@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-30, branch fix/gaps20-tob: a boss book now stops dropping only once the player has read that book (Wiki drop tables for all six books: 'No longer dropped after reading the book'), not merely for owning a copy carried or banked; rsprox 3299 drops Serafina's diary to the same player again at t2642 after t580, and at t4454, t6729 and t8382. Reading records the book on the persistent tob:books-read attribute. Spectators can now read the performance at the vault's war table (33011 at (3232, 4325); Wiki: War table/Strategy table), which opens the same tob_infoboard as the participants' strategy table; each table answers only its own readers. Verified by server/tests/theatre-of-blood.test.cjs (book drop and war table cases). Task statuses unchanged. Open PR #11842 (party boards in Lobby.TheatreOfBlood.js) was left alone."
+}

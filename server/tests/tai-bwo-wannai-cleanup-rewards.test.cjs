@@ -524,8 +524,10 @@ test("parcel requests and Pack-X only use the current window", async t => {
   assert.equal(ITEMS, (323 << 16) | 5);
   const STICK = obj(STICKS), TEAK = obj("teak_logs"),
     COIN = core.ItemIdentifiers.COINS;
+  const replacements = ["Pack-X to Pack-X", "Pack-X to unrelated", "unrelated to Pack-X"];
   for (const mode of ["stationary parcel", "direct parcel", "direct shop", "newer shop",
-    "moved", "cancelled force", "obstacle", "equipment", "inventory", "lost fee", "queued pack", "Pack-X"]) await t.test(mode, async t => {
+    "moved", "cancelled force", "obstacle", "equipment", "inventory", "lost fee", "queued pack", "Pack-X",
+    ...replacements]) await t.test(mode, async t => {
     const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
       close() {}, onData() {}, onError() {}, onClose() {} };
     const p = new Player(new PlayerSession(channel));
@@ -719,6 +721,42 @@ test("parcel requests and Pack-X only use the current window", async t => {
     const slot = inv.getSlotForItemId(TEAK);
     const click = op => ({ type: "widget_action", widgetId: ITEMS, groupId: PARCEL, childId: ITEMS & 0xffff,
       buttonNum: op, opId: op, slot, itemId: TEAK });
+    if (replacements.includes(mode)) {
+      const mahogany = obj("mahogany_logs");
+      inv.add(new Item(mahogany), false);
+      const answers = [];
+      const unrelated = () => {
+        p.setEnteredAmountAction({ execute: amount => answers.push(amount) });
+        sender.sendEnterAmountPrompt("How many?");
+      };
+      if (mode.startsWith("Pack-X")) await send(click(6));
+      else unrelated();
+      const first = p.getEnteredAmountAction();
+      assert.ok(first);
+      await connection.dispatch([{ type: "dialogue_amount", amount: 1 }]);
+      sender.abortInputPrompt();
+      const toPack = mode.endsWith("Pack-X");
+      if (toPack) pack(p, "mahogany_logs", 6);
+      else unrelated();
+      const replacement = p.getEnteredAmountAction();
+      assert.ok(replacement);
+      assert.notEqual(replacement, first);
+      turn();
+      assert.deepEqual(answers, []);
+      assert.equal(stores(mahogany).bank, 0);
+      assert.equal(inv.getAmount(mahogany), 1);
+      unchanged();
+      assert.equal(p.getEnteredAmountAction(), replacement);
+      assert.ok(sender.hasInputPrompt());
+
+      await send({ type: "dialogue_amount", amount: 1 });
+      assert.deepEqual(answers, toPack ? [] : [1]);
+      assert.equal(stores(mahogany).bank, toPack ? 1 : 0);
+      assert.equal(inv.getAmount(mahogany), toPack ? 0 : 1);
+      assert.equal(inv.getAmount(STICK), toPack ? 190 : 200);
+      assert.deepEqual(stores(TEAK), initial.teak);
+      return;
+    }
     if (mode === "queued pack") {
       await send({ type: "interface_close" }, option(rionasta, "Send-parcel"), click(2));
       assert.equal(p.getInterfaceId(), PARCEL);

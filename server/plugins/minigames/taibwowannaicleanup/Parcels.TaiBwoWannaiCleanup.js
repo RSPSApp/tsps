@@ -33,6 +33,15 @@ const isRionasta = (event) => event.definition?.getName?.() === "Rionasta";
 // window and movement generation, even when a replacement has identical items.
 const windows = new WeakMap();
 const retired = new WeakSet();
+const packAmounts = new WeakSet();
+
+// The dispatcher would otherwise deliver a queued count to the replacement action.
+function beforeInput(input) {
+  const { player, packet, clickedAmount } = input;
+  if (packet?.type !== "dialogue_amount" || !("clickedAmount" in input)) return;
+  const current = player.getEnteredAmountAction?.();
+  if (clickedAmount !== current && (packAmounts.has(clickedAmount) || packAmounts.has(current))) input.handled = true;
+}
 
 function retire({ player }) {
   const window = windows.get(player);
@@ -115,6 +124,7 @@ function promptAmount(player, slot, itemId) {
       if (Number.isInteger(amount) && amount > 0) send(player, slot, itemId, amount);
     },
   };
+  packAmounts.add(prompt);
   window.prompt = prompt;
   player.setEnteredAmountAction(prompt);
   player.getPacketSender().sendEnterAmountPrompt("How many would you like to send?");
@@ -185,6 +195,7 @@ function attachParcels(api) {
   api.onNpcInteraction("Rionasta", { "Send-parcel": sendParcel });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", onAction);
+  api.onCustomEvent("player:input", beforeInput);
   api.onInterfaceActionClick(onItemClick);
   api.onCustomEvent("interface:closed", onInterfaceClosed);
   api.onPlayerLogout(retire);

@@ -108,6 +108,8 @@ const exits = {
   ...AWAY, ...CLICKS,
   logout: (f) => { logout(f); f.player.setRegistered(false); },
   "forced move": force,
+  "force cleared": f => { force(f); f.player.setForceMovement(null); f.player.getUpdateFlag().reset(); },
+  "hold released": f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   "finished force": (f) => { force(f); f.player.setForceMovement(null); },
   "raw move": (f) => send(f, { type: "move", worldX: 1945, worldY: 4959, modifierFlags: 0 }),
   bank: (f) => f.player.getBank(0).open(),
@@ -429,4 +431,152 @@ test("occupied Inventory preserves early lone collection", async t => {
   h.ticks(f, 8);
   assert.deepEqual(counts(f), [1, 0]);
   assert.equal(f.menus.length, 0);
+});
+
+const chat = (162 << 16) | 568;
+const resume = { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 };
+const busy = f => sender(f).getVarbit(12393);
+
+test("early single iron cools after production and stays cool until Continue", async t => {
+  const f = await early(t, 1);
+  for (let i = 0; i < 6 && !sender(f).getVarbit(951); i++) h.tick(f);
+  assert.equal(sender(f).getVarbit(951), 1);
+  h.tick(f);
+  assert.equal(sender(f).getVarbit(942), 1);
+  assert.equal(sender(f).getVarbit(936), 1);
+  h.tick(f);
+  assert.deepEqual(counts(f), [1, 0]);
+  assert.equal(sender(f).getVarbit(936), 3);
+  assert.equal(busy(f), 0);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  await send(f, resume);
+  assert.equal(busy(f), 0);
+  assert.equal(sender(f).getVarbit(936), 0);
+  assert.equal(h.shown(f), null);
+});
+
+test("menu busy continues through the receipt and ends on reopening Take", async t => {
+  const f = smith(t, 1, 27);
+  await open(f);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  await send(f, select);
+  assert.equal(busy(f), 1);
+  assert.match(h.shown(f).text, /one iron/);
+  f.menus.length = 0;
+  await open(f);
+  assert.equal(busy(f), 0);
+  assert.equal(sender(f).getVarbit(936), 3);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+});
+
+for (const packet of [resume, widget(229, 4)]) {
+  test("queued " + packet.type + " cannot dismiss the replacement steel receipt", async t => {
+    const f = smith(t, 26, 1);
+    await open(f);
+    await choose(f, 0, 26);
+    assert.match(h.shown(f).text, /26 iron/);
+    await f.connection.dispatch([packet]);
+    require("../plugins/minigames/blastfurnace/Furnace.BlastFurnace")._test.takeBars({ player: f.player });
+    const replacement = sender(f).getSubInterfaceAt(chat);
+    f.connection.processTurnPackets();
+    assert.equal(sender(f).getSubInterfaceAt(chat), replacement);
+    assert.match(h.shown(f).text, /one steel/);
+    await send(f, { ...packet });
+    assert.equal(h.shown(f), null);
+    assert.equal(sender(f).getVarbit(936), 0);
+  });
+}
+
+test("new busy writes and replacement overlays outlive receipt cleanup", async t => {
+  const f = smith(t, 0, 1);
+  await h.dispatch(f, dispenser);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  sender(f).sendConfig(3077, 1 << 16);
+  sender(f).sendSubInterface(chat, 229, 0);
+  const mount = sender(f).getSubInterfaceAt(chat);
+  h.tick(f);
+  assert.ok(mount);
+  assert.equal(sender(f).getSubInterfaceAt(chat), mount);
+  assert.equal(busy(f), 1);
+});
+
+test("leaving before collection cancels the queued choice", async t => {
+  const f = smith(t, 2, 0);
+  await open(f);
+  await f.connection.dispatch([select]);
+  f.player.requestLogout();
+  f.connection.processTurnPackets();
+  assert.deepEqual(counts(f), [0, 0]);
+  h.core.World.process();
+  assert.equal(f.player.isRegistered(), false);
+});
+
+test("a cancelled shutdown releases the receipt and allows another Take", async t => {
+  const f = smith(t, 1, 2);
+  await open(f);
+  h.tick(f);
+  await send(f, select);
+  assert.equal(busy(f), 1);
+  const { Server } = require("../dist/Server");
+  const cancelled = new Error("cancel test shutdown");
+  const log = console.error;
+  t.mock.method(console, "error", (...args) => {
+    if (!args.includes(cancelled)) log(...args);
+  });
+  let persisted = false;
+  await Server.gracefulShutdown("test", "exit", { afterPersist() {
+    persisted = true;
+    throw cancelled;
+  } });
+  assert.ok(persisted);
+  assert.equal(Server.isShuttingDown(), false);
+  assert.equal(busy(f), 0);
+  assert.equal(h.shown(f), null);
+  f.menus.length = 0;
+  await open(f);
+  await send(f, select);
+  assert.deepEqual(counts(f), [1, 1]);
+});
+
+test("a skillmulti reply queued before a replacement cannot operate it", async t => {
+  const f = smith(t, 2, 0);
+  await open(f);
+  await f.connection.dispatch([select]);
+  let made = 0;
+  sender(f).sendCreationMenu(new h.core.CreationMenu("Other", [952], { execute: () => made++ }));
+  f.connection.processTurnPackets();
+  assert.equal(made, 0);
+  await send(f, { ...select });
+  assert.equal(made, 1);
+  assert.deepEqual(counts(f), [0, 0]);
+});
+
+test("a receipt releases its own busy after a completed movement hold", async t => {
+  const f = smith(t, 0, 1);
+  await h.dispatch(f, dispenser);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+  h.tick(f);
+  assert.equal(busy(f), 0);
+  assert.equal(sender(f).getVarbit(936), 0);
+  assert.equal(h.shown(f), null);
+});
+
+test("a queued Continue cannot release another busy writer during logout", async t => {
+  const f = smith(t, 0, 1);
+  await h.dispatch(f, dispenser);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  await f.connection.dispatch([resume]);
+  sender(f).sendVarbit(12393, 1);
+  f.player.requestLogout();
+  f.connection.processTurnPackets();
+  assert.equal(busy(f), 1);
+  h.core.World.process();
+  assert.equal(f.player.isRegistered(), false);
 });

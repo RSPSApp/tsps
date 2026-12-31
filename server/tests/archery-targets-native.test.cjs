@@ -84,7 +84,7 @@ function startRound(f) {
   f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(841, 1));
   assert.equal(Session.startRound(f.player), true);
   // The player wields the judge's arrows, as in 1003245 tick 155.
-  f.player.getInventory().delete(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 10));
+  f.player.getInventory().deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 10);
   f.player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 10));
 }
 
@@ -130,4 +130,155 @@ test("a target out of sight from the pen is walked to, as live (1003245 ticks 20
   assert.deepEqual(where(f), [2681, 3429], "the same tile live stopped on");
   assert.ok(f.messages.includes("I can't reach that!"), `messages=${JSON.stringify(f.messages)}`);
   assert.equal(worn(f), 10, "nothing shot");
+});
+
+const MAIN = (161 << 16) | 16;
+async function launch(t) {
+  const f = actor(t, PEN_TILE);
+  startRound(f);
+  await f.connection.dispatch([{ type: "object_option", id: TARGET, x: 2679, y: 3426, action: "Fire-at" }]);
+  for (let i = 0; i < 5 && !Session.sessionOf(f.player)?.pending; i++) tick(f);
+  assert.ok(Session.sessionOf(f.player)?.pending);
+  return f;
+}
+
+function play(player) {
+  player.getPacketSender().forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent("gameframe:ready", { player });
+}
+
+for (const redraw of [false, true]) {
+  test("a movement hold cancels flight" + (redraw ? " across Play" : ""), async t => {
+    const f = await launch(t), { player } = f;
+    const xp = player.getSkillManager().getExperience(core.Skill.RANGED);
+    require("../plugins/skills/agility/ObstacleRunner.Agility").run({ player }, [{ wait: 2 }]);
+    if (redraw) play(player);
+    tick(f);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+    tick(f, 4);
+    assert.equal(Session.sessionOf(player), null);
+    assert.equal(player.getSkillManager().getExperience(core.Skill.RANGED), xp);
+    assert.equal(player.getPacketSender().getSubInterfaceAt(MAIN), undefined);
+  });
+}
+
+for (const [reason, interrupt] of [
+  ["a step", p => p.setLocation(new core.Location(2671, 3420, 0))],
+  ["a teleport begun and cancelled", p => { p.setTeleporting(true); p.setTeleporting(false); }],
+  ["a forced move that has already ended", p => { p.setForceMovement({}); p.setForceMovement(null); }],
+  ["an identical replacement bow", p => p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(841))],
+  ["a window opened and closed", p => p.getPacketSender().sendInterface(12).sendInterfaceRemoval()],
+  ["a cancelled task", p => core.TaskManager.cancelTasks(p)],
+  ["death", p => p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0)],
+]) {
+  test("a flying arrow cannot score after " + reason, async t => {
+    const f = await launch(t);
+    const xp = () => f.player.getSkillManager().getExperience(core.Skill.RANGED);
+    const before = xp();
+    interrupt(f.player);
+    tick(f, 4);
+    assert.equal(Session.sessionOf(f.player), null);
+    assert.equal(worn(f), 0);
+    assert.equal(xp(), before);
+    assert.equal(f.player.getPacketSender().getSubInterfaceAt(MAIN), undefined);
+  });
+}
+
+test("a bank covering a shot keeps its mount and ends the attempt", async t => {
+  const f = await launch(t);
+  const sender = f.player.getPacketSender();
+  sender.sendInterface(12);
+  const bank = sender.getSubInterfaceAt(MAIN);
+  tick(f, 4);
+  assert.ok(sender.getSubInterfaceAt(MAIN) === bank);
+  assert.equal(Session.sessionOf(f.player), null);
+});
+
+test("a locked skill costs no arrow and plays no shot", async t => {
+  const f = actor(t, PEN_TILE);
+  startRound(f);
+  f.player.setAttribute("skills:xp-locked", true);
+  await fire(f, targetAt(2679, 3426));
+  assert.equal(worn(f), 10);
+  assert.equal(Session.sessionOf(f.player).shots, 0);
+  assert.ok(!f.messages.includes("You carefully aim at the target..."));
+});
+
+test("ending a round retires a flight before the next round's three ticks", async t => {
+  const f = await launch(t);
+  tick(f);
+  Session.endRound(f.player);
+  startRound(f);
+  await f.connection.dispatch([{ type: "object_option", id: TARGET, x: 2679, y: 3426, action: "Fire-at" }]);
+  tick(f, 2);
+  assert.equal(Session.sessionOf(f.player).pending, true);
+  assert.equal(Session.sessionOf(f.player).shots, 0);
+  tick(f, 3);
+  assert.equal(Session.sessionOf(f.player).shots, 1);
+});
+
+test("leaving closes only the original target view, including after Play", async t => {
+  for (const replace of [0, 325, 12]) {
+    const f = await launch(t);
+    tick(f, 3);
+    const sender = f.player.getPacketSender();
+    assert.equal(sender.getSubInterfaceAt(MAIN)?.groupId, 325);
+    const original = sender.getSubInterfaceAt(MAIN);
+    sender.forgetClosedSubInterfaces();
+    f.player.getDialogueManager().refreshCurrent();
+    PM.emitCustomEvent("gameframe:ready", { player: f.player });
+    assert.ok(sender.getSubInterfaceAt(MAIN) !== original);
+    if (replace) sender.sendInterface(replace);
+    const expected = replace ? sender.getSubInterfaceAt(MAIN) : undefined;
+    PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    assert.ok(sender.getSubInterfaceAt(MAIN) === expected);
+    assert.equal(f.player.getInterfaceId(), replace || -1);
+  }
+});
+
+for (const group of [77, 12]) {
+  test("overlay " + group + " survives cleanup without a phantom target view", async t => {
+    const f = await launch(t), { player } = f, sender = player.getPacketSender();
+    tick(f, 4);
+    play(player);
+    assert.equal(player.getInterfaceId(), 325);
+    const overlay = sender.mountSubInterface(MAIN, group, 1);
+    play(player);
+    Session.endRound(player);
+    assert.ok(sender.getSubInterfaceAt(MAIN) === overlay);
+    assert.equal(player.getInterfaceId(), -1);
+    sender.closeSubInterfaceMount(overlay);
+    require("../plugins/minigames/archerycompetition/Judge.ArcheryCompetition").say(player, "Try again.");
+    assert.equal(player.getDialogueManager().getCurrent()?.getText(), "Try again.");
+  });
+}
+
+test("autosave excludes the loan without taking the live arrows", t => {
+  const f = actor(t, PEN_TILE);
+  startRound(f);
+  const p = f.player, bag = p.getInventory();
+  bag.add(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 4), false);
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const save = PlayerSave.fromPlayer(p);
+  const equipment = save.getEquipment(), inventory = save.getInventory();
+  assert.equal(equipment[core.Equipment.AMMUNITION_SLOT].getId(), -1);
+  assert.equal(inventory[bag.getSlotForItemId(core.ItemIdentifiers.BRONZE_ARROW)].getAmount(), 4);
+  assert.equal(worn(f), 10);
+  assert.equal(Session.sessionOf(p).provided, 10);
+});
+
+test("two same-turn clicks use one arrow and disconnect stops the flight", async t => {
+  const f = actor(t, PEN_TILE);
+  startRound(f);
+  const click = { type: "object_option", id: TARGET, x: 2679, y: 3426, action: "Fire-at" };
+  await f.connection.dispatch([click, { ...click }]);
+  for (let i = 0; i < 5 && !Session.sessionOf(f.player)?.pending; i++) tick(f);
+  assert.equal(worn(f), 9);
+  assert.equal(Session.sessionOf(f.player).pending, true);
+  PM.emitPlayerDisconnect({ player: f.player, username: f.player.getUsername() });
+  assert.equal(Session.sessionOf(f.player), null);
+  assert.equal(worn(f), 0);
+  tick(f, 4);
+  assert.equal(f.player.getPacketSender().getSubInterfaceAt(MAIN), undefined);
 });

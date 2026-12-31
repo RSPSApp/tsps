@@ -18,7 +18,7 @@ const Session = require('../plugins/minigames/archerycompetition/Session.Archery
 
 const JUDGE = 6070;
 const AT = [2669, 3418, 0];
-let core, judge, next = 9860;
+let core, judge, spawned, next = 9860;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -27,10 +27,13 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(AT[0], AT[1]);
   PM.emitServerStartup({});
-  judge = [...core.World.getNpcs()].find((npc) => npc && npc.getId() === JUDGE)
-    ?? PM.spawnNpc({ id: JUDGE, x: AT[0], y: AT[1], z: 0, wanderRadius: 0 });
+  judge = [...core.World.getNpcs()].find((npc) => npc && npc.getId() === JUDGE);
+  if (!judge) judge = spawned = PM.spawnNpc({ id: JUDGE, x: AT[0], y: AT[1], z: 0, wanderRadius: 0 });
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  if (spawned?.isRegistered()) PM.removeNpc(spawned);
+  PM.emitServerShutdown({});
+});
 
 function harness(t) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -72,7 +75,7 @@ function harness(t) {
       await send({ type: 'dialogue_continue', widgetId: (group() << 16) | (group() === 229 ? 4 : 5), childIndex: -1 });
     }
   }
-  return { player, send, choose, text, finish };
+  return { player, send, choose, text, finish, c, tick };
 }
 
 async function talk(f) {
@@ -197,3 +200,179 @@ test('a full pack with a plain bronze arrow stack still starts a round', async (
   assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 800);
   assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 15);
 });
+
+function completed(f) {
+  const p = f.player, bag = p.getInventory();
+  assert.ok(Session.startRound(p));
+  bag.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 10);
+  p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 10));
+  for (let i = 0; i < 10; i++) {
+    assert.ok(Session.useArrow(p));
+    assert.ok(Session.scoreShotFor(p, () => 0));
+  }
+}
+
+test('an unaffordable replay ends on the player line and keeps the payout', async t => {
+  const f = harness(t), bag = f.player.getInventory();
+  completed(f);
+  bag.deleteNumber(core.ItemIdentifiers.COINS, 601);
+  await talk(f);
+  await f.choose("Sure, I'll give it a go.");
+  await f.send({ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 });
+  await f.send({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+  assert.equal(f.text(), "I haven't got the money.");
+  await f.send({ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 });
+  assert.equal(f.player.getDialogueManager().isActive(), false);
+  assert.equal(bag.getAmount(core.ItemIdentifiers.COINS), 199);
+  assert.equal(bag.getAmount(core.ItemIdentifiers.ARCHERY_TICKET), 100);
+});
+
+test('a full pack delivers tickets once on the ground before teardown', async t => {
+  const f = harness(t), bag = f.player.getInventory();
+  completed(f);
+  for (let i = 0; i < 28 && bag.getFreeSlots(); i++) bag.add(new core.Item(core.ItemIdentifiers.LOGS), false);
+  const round = Session.sessionOf(f.player);
+  const drops = () => core.ItemOnGroundManager.ownedBy(f.player.getUsername());
+  t.after(() => {
+    for (const item of drops()) {
+      core.ItemOnGroundManager.deregister(item);
+    }
+    core.ItemOnGroundManager.process();
+  });
+  await talk(f);
+  assert.equal(round.ticketsAwarded, true);
+  assert.equal(Session.claimTickets(f.player), 0);
+  Session.endRound(f.player);
+  assert.equal(Session.claimTickets(f.player), 0);
+  assert.deepEqual(drops().map(i => [i.getItem().getId(), i.getItem().getAmount()]),
+    [[core.ItemIdentifiers.ARCHERY_TICKET, 100]]);
+});
+
+for (const what of ['entry', 'replacement']) {
+  test(what + ' cannot debit a swapped coin stack', async t => {
+    const f = harness(t), bag = f.player.getInventory();
+    if (what === 'replacement') {
+      assert.ok(Session.startRound(f.player));
+      bag.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 3);
+    }
+    await talk(f);
+    await f.choose(what === 'entry' ? "Sure, I'll give it a go." : 'Can I buy more arrows?');
+    const slot = bag.getSlotForItemId(core.ItemIdentifiers.COINS);
+    const coins = bag.getItems()[slot].clone();
+    bag.getItems()[slot] = coins;
+    await f.finish();
+    assert.equal(bag.getAmount(core.ItemIdentifiers.COINS), what === 'entry' ? 1000 : 800);
+    assert.equal(bag.getAmount(core.ItemIdentifiers.BRONZE_ARROW), what === 'entry' ? 0 : 7);
+  });
+}
+
+test('Play remembers a covered payment even if the other window has closed', async t => {
+  const f = harness(t), p = f.player, sender = p.getPacketSender();
+  await talk(f);
+  await f.choose("Sure, I'll give it a go.");
+  const modal = sender.mountSubInterface((161 << 16) | 16, 12, 0);
+  sender.closeSubInterfaceMount(modal);
+  sender.forgetClosedSubInterfaces();
+  p.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent('gameframe:ready', { player: p });
+  await f.finish();
+  assert.equal(Session.sessionOf(p), null);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+});
+
+function play(player) {
+  player.getPacketSender().forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent('gameframe:ready', { player });
+}
+
+for (const redraw of [false, true]) {
+  test('a movement hold cancels payment' + (redraw ? ' across Play' : ''), async t => {
+    const f = harness(t), { player } = f;
+    await talk(f);
+    await f.choose("Sure, I'll give it a go.");
+    require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player }, [{ wait: 2 }]);
+    if (redraw) play(player);
+    f.tick();
+    assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+    await f.finish();
+    assert.equal(Session.sessionOf(player), null);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  });
+}
+
+const lineReply = { type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 };
+for (const [name, packet] of [
+  ['text component', { ...lineReply, widgetId: (231 << 16) | 6 }],
+  ['indexed Continue', { ...lineReply, childIndex: 4 }],
+  ['occupied slot', { type: 'widget_action', groupId: 231, childId: 5, buttonNum: 1, slot: 2 }],
+]) {
+  test('Judge ignores ' + name + ' and accepts a fresh Continue', async t => {
+    const f = harness(t), { player } = f;
+    await talk(f);
+    await f.choose("Sure, I'll give it a go.");
+    await f.send({ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 });
+    play(player);
+    const line = player.getDialogueManager().getCurrent();
+    await f.send(packet);
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+    assert.ok(player.getDialogueManager().getCurrent() === line);
+    await f.send({ ...lineReply, childIndex: 65535 });
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 800);
+  });
+}
+
+for (const type of ['dialogue_continue', 'widget_action']) {
+  test(type + ' from a redrawn Judge line cannot answer a replacement', async t => {
+    const f = harness(t), p = f.player, sender = p.getPacketSender();
+    await talk(f);
+    sender.forgetClosedSubInterfaces();
+    p.getDialogueManager().refreshCurrent();
+    PM.emitCustomEvent('gameframe:ready', { player: p });
+    await f.c.dispatch([type === 'dialogue_continue' ? lineReply : {
+      type, groupId: 231, childId: 5, buttonNum: 1, slot: -1,
+    }]);
+    const replacement = new core.NpcDialogue(0, JUDGE, 'Another question.');
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(replacement));
+    f.tick();
+    assert.ok(p.getDialogueManager().getCurrent() === replacement);
+    await f.send(lineReply);
+    assert.equal(p.getDialogueManager().isActive(), false);
+  });
+}
+
+test('contradictory line fields cannot answer a fee offer, and the Inventory tab stays usable', async t => {
+  const f = harness(t);
+  await talk(f);
+  const line = f.text();
+  await f.send({ type: 'widget_action', groupId: 161, childId: 62, buttonNum: 1, slot: 0 });
+  assert.equal(f.text(), line);
+  for (const widgetId of [(217 << 16) | 5, (231 << 16) | 6]) {
+    await f.send({ type: 'widget_action', groupId: 231, childId: 5, buttonNum: 1, slot: -1, widgetId });
+    assert.equal(f.text(), line);
+  }
+  await f.choose("Sure, I'll give it a go.");
+  await f.finish();
+  assert.ok(Session.sessionOf(f.player));
+});
+
+for (const type of ['dialogue_continue', 'widget_action']) {
+  test(type + ' leaves a replacement native option to core', async t => {
+    const f = harness(t), p = f.player;
+    await talk(f);
+    await f.send(lineReply);
+    assert.equal(p.getPacketSender().getChatboxGroupId(), 219);
+    const widgetId = (219 << 16) | 1;
+    const reply = type === 'dialogue_continue' ? { type, widgetId, childIndex: 1 }
+      : { type, widgetId, groupId: 219, childId: 1, buttonNum: 1, slot: 1 };
+    await f.c.dispatch([reply]);
+    let calls = 0;
+    const menu = new core.OptionDialogue(0, { executeOption() { calls++; } }, 'First', 'Second');
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(menu));
+    f.tick();
+    assert.equal(calls, 0);
+    assert.ok(p.getDialogueManager().getCurrent() === menu);
+    await f.send({ ...reply });
+    assert.equal(calls, 1);
+  });
+}

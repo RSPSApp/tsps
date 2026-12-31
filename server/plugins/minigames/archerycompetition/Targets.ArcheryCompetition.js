@@ -24,6 +24,7 @@
  */
 
 const Session = require("./Session.ArcheryCompetition");
+const Guard = require("./Guard.ArcheryCompetition");
 const Judge = require("./Judge.ArcheryCompetition");
 
 const TARGET_NAME = "Target";
@@ -39,7 +40,7 @@ const ARROW_PROJECTILE = 10; // bronze_arrow_travel
 const PROJECTILE = { start: 41, angle: 15, progress: 11, startHeight: 163, endHeight: 146 };
 const SHOOT_SOUND = 2693; // arrowlaunch2
 
-const TARGET_VIEW = 325;
+const { TARGET_VIEW } = Guard;
 const CAPTION_COMPONENT = (TARGET_VIEW << 16) | 123;
 
 /**
@@ -78,6 +79,21 @@ function flightEnd(from, to) {
 }
 
 function shoot(player, object) {
+  const round = Session.sessionOf(player);
+  Guard.closeResult(player, round);
+  const flight = Guard.begin(player);
+  if (flight.interrupted() || Session.level(player) < Session.RANGED_LEVEL) return;
+  const equipment = player.getEquipment().getItems();
+  const bow = equipment[core.Equipment.WEAPON_SLOT], arrow = equipment[core.Equipment.AMMUNITION_SLOT];
+  if (player.getSkillManager().canGainExperience?.(core.Skill.RANGED) === false) {
+    player.sendMessage("You cannot gain experience in that skill right now.");
+    return;
+  }
+  const roll = Session.attackRoll(player);
+  const worn = player.getEquipment().getItems();
+  if (bow !== worn[core.Equipment.WEAPON_SLOT] || arrow !== worn[core.Equipment.AMMUNITION_SLOT]
+      || Session.sessionOf(player) !== round || flight.interrupted() || !Session.useArrow(player)) return;
+  round.roll = roll;
   const target = object.getLocation();
   const from = player.getLocation();
   player.setPositionToFace(target);
@@ -88,18 +104,42 @@ function shoot(player, object) {
     .withSource(player).withAngle(PROJECTILE.angle).withProgress(PROJECTILE.progress).sendProjectile();
   core.Sounds.sendSound(player, new core.Sound(SHOOT_SOUND, 1, 0, 0));
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You carefully aim at the target...");
-  Session.useArrow(player);
 
-  const result = new core.Task(RESULT_DELAY_TICKS, false);
-  result.execute = () => {
-    result.stop();
-    if (player.isRegistered?.() === false) return;
-    const shot = Session.scoreShotFor(player);
-    if (!shot) return;
-    player.getPacketSender().sendString(shot.caption, CAPTION_COMPONENT);
-    player.getPacketSender().sendInterface(TARGET_VIEW);
-  };
+  const result = new (class Shot extends core.Task {
+    stop() {
+      super.stop();
+      if (round.result === this && Session.sessionOf(player) === round) Session.endRound(player);
+    }
+    execute() {
+      if (round.result !== this || Session.sessionOf(player) !== round || flight.interrupted()
+          || player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] !== bow || !Session.bowEquipped(player)
+          || Session.level(player) < Session.RANGED_LEVEL) return this.stop();
+      delete round.result;
+      this.stop();
+      const shot = Session.scoreShotFor(player);
+      if (!shot || flight.interrupted() || Session.sessionOf(player) !== round) return;
+      round.caption = shot.caption;
+      display(player, round);
+    }
+  })(RESULT_DELAY_TICKS, player, false);
+  round.result = result;
   core.TaskManager.submit(result);
+}
+
+function display(player, round) {
+  Guard.showResult(player, round, TARGET_VIEW);
+  const sender = player.getPacketSender();
+  if (!round.view || sender.getSubInterfaceAt(round.view.targetUid) === round.view) {
+    sender.sendString(round.caption, CAPTION_COMPONENT);
+  }
+}
+
+function redraw({ player }) {
+  const round = Session.sessionOf(player);
+  const view = round?.view;
+  if (view && player.getInterfaceId() === TARGET_VIEW && player.getPacketSender().getSubInterfaceAt(view.targetUid) === view) {
+    display(player, round);
+  }
 }
 
 function fireAt({ player, objectId, object }) {
@@ -142,6 +182,7 @@ module.exports = function registerTargets(pluginApi) {
   init(pluginApi);
   api.onObjectInteraction(TARGET_NAME, { "Fire-at": fireAt });
   api.onObjectRoute(approachTarget);
+  api.onCustomEvent?.("gameframe:ready", redraw);
 };
 
 Object.assign(module.exports, { _test: { init, fireAt, approachTarget, behindHayBales, flightEnd, PEN, TARGET_VIEW, CAPTION_COMPONENT } });

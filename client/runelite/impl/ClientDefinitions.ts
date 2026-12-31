@@ -26,6 +26,20 @@ export function itemComposition(type: ObjType): ItemComposition {
         getNote: () => (type.noteTemplate >= 0 ? type.noteTemplate : -1),
         isStackable: () => type.stackability === ObjStackability.ALWAYS,
         isMembers: () => type.isMembers === true,
+        getMembersName: () => type.name ?? "null",
+        // As with notes: `placeholder` is the other half, `placeholderTemplate` marks the placeholder.
+        getPlaceholderId: () => type.placeholder ?? -1,
+        getPlaceholderTemplateId: () => type.placeholderTemplate ?? -1,
+        getPrice: () => type.price,
+        getHaPrice: () => Math.floor(type.price * 0.6),
+        isTradeable: () => type.isTradable === true,
+        getInventoryActions: () => [...type.inventoryActions],
+        getShiftClickActionIndex: () => {
+            // -2 is the cache's "not set": Drop, when the item can be dropped.
+            if (type.shiftClickIndex !== -2) return type.inventoryActions[type.shiftClickIndex] ? type.shiftClickIndex : -1;
+            return type.inventoryActions[4]?.toLowerCase() === "drop" ? 4 : -1;
+        },
+        getInventoryModel: () => type.model ?? -1,
     };
 }
 

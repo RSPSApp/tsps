@@ -330,6 +330,37 @@ Different from RuneLite:
 - Listeners run without `setHasListener(true)`.
 - A script a plugin runs may always send packets, also without `setCanSendPackets(true)`.
 
+### 4.16 Images, fonts and items
+
+A `BufferedImage` is a canvas here, so whatever draws on a canvas makes one.
+
+```ts
+import iconUrl from "./icon.png";
+
+private readonly itemManager = inject(ItemManager);
+private readonly icon = ImageUtil.resizeImage(ImageUtil.loadImageResource(iconUrl), 16, 16);
+
+render(graphics: Graphics2D): Dimension | null {
+    graphics.setFont(FontManager.getRunescapeSmallFont());
+    graphics.drawImage(this.icon, 0, 0);
+    graphics.drawImage(this.itemManager.getImage(ItemID.ABYSSAL_WHIP), 20, 0);
+    ...
+}
+```
+
+- **Images load later.** `loadImageResource()` takes the URL that importing a picture gives. It and `ItemManager.getImage()` return an empty image that fills in. Draw it, or pass it to `ImageUtil`, right away: the overlay draws it again when it is there. `onLoaded()` tells a panel.
+- **`imageChanged(image)`** makes overlays draw a canvas again that the plugin has drawn into since.
+- **`ItemManager`** has `getItemComposition()`, `canonicalize()`, `getItemPrice()`, `search()`, `getImage()` and `getItemOutline()`.
+- **`FontManager`** gives the game's own fonts.
+
+Different from RuneLite:
+
+- `getItemPrice()` is the guide price of the world the player is on, not the Wiki's. An untradeable item has none: RuneLite adds up its tradeable parts.
+- `loadImageResource()` takes no class. An image that fails to load stays empty and is logged.
+- `alphaOffset(image, float)` is `alphaScale()`: JavaScript can't tell it from the int one.
+- `getItemComposition()` is null while the cache loads.
+- Without `getItemStats()`, `ImageUtil.getImageSpritePixels()` and `AsyncBufferedImage.addTo()`, which is for Swing: put the canvas itself in a panel.
+
 ---
 
 ## 5. Event source map

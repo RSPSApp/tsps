@@ -41,13 +41,18 @@ export type RecordedImage = { image: HTMLCanvasElement; x: number; y: number };
 /** Rects `coverage` returns at most. */
 const MAX_COVERAGE = 24;
 
-/** Numbers canvases, so a signature tells two images of the same size apart. */
+/** Numbers what canvases show, so a signature tells two images of the same size apart. */
 const imageIds = new WeakMap<object, number>();
 let nextImageId = 1;
-function imageId(image: HTMLCanvasElement): number {
+export function imageId(image: HTMLCanvasElement): number {
     let id = imageIds.get(image);
     if (id === undefined) imageIds.set(image, (id = nextImageId++));
     return id;
+}
+
+/** Call after drawing into an image that may have been drawn itself: overlays then draw it again. */
+export function imageChanged(image: HTMLCanvasElement): void {
+    imageIds.delete(image);
 }
 
 /** The shape as it is now: a plugin may move the one it drew before the frame is replayed. */

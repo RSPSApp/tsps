@@ -1,4 +1,5 @@
-import type { Actor, Client, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
+import type { Actor, Client, NPC, NPCComposition, Player, WorldView } from "@runelite/api/Client";
+import { Point } from "@runelite/api/Point";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
@@ -434,7 +435,7 @@ export class ClientImpl implements Client, PerspectiveClient {
     getMouseCanvasPosition(): Point {
         const input = this.osrsClient.inputManager;
         const x = Number(input?.mouseX), y = Number(input?.mouseY);
-        return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: -1, y: -1 };
+        return Number.isFinite(x) && Number.isFinite(y) ? new Point(x, y) : new Point(-1, -1);
     }
 
     getMenu(): Menu {

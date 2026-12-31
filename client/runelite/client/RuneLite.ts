@@ -18,6 +18,9 @@ import { setManagedMenus } from "../../ui/menu/menuTransforms";
 import { ConfigManager } from "./config/ConfigManager";
 import { watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
+import { ItemManager } from "./game/ItemManager";
+import { guidePrices } from "../../network/serverConnection/domain/itemPrices";
+import { drawItem } from "../../ui/item/itemIconSource";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
 import { MenuManager } from "./menus/MenuManager";
 import { EventBus } from "./eventbus/EventBus";
@@ -78,6 +81,7 @@ export class RuneLite {
     readonly worldMapPointManager: WorldMapPointManager;
     /** The menu events, and the menu `client.getMenu()` returns. */
     readonly menus: MenuEventSource;
+    readonly itemManager: ItemManager;
     private readonly widgetSources: WidgetSourceBinder;
     private readonly varEvents = new VarEventSource(this.eventBus);
     private readonly sceneEvents: SceneEventSource;
@@ -93,7 +97,10 @@ export class RuneLite {
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
         this.menus = new MenuEventSource(client, this.eventBus);
         this.sceneEvents = new SceneEventSource(client, this.eventBus);
-        this.sizeEvents = new SizeEventSource(new ClientImpl(client), this.eventBus);
+        const api = new ClientImpl(client);
+        this.sizeEvents = new SizeEventSource(api, this.eventBus);
+        this.itemManager = new ItemManager(api, this.clientThread, (itemId, quantity, outline, shadow, quantityMode) =>
+            drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
@@ -177,6 +184,7 @@ export class RuneLite {
         injector.provide(ClientThread, this.clientThread);
         injector.provide(OverlayManager, this.overlayManager);
         injector.provide(MenuManager, this.menuManager);
+        injector.provide(ItemManager, this.itemManager);
         injector.provide(WorldMapPointManager, this.worldMapPointManager);
         this.eventBus.subscribe(GameStateChanged, (event) => this.chatboxPanelManager.onGameStateChanged(event));
         setManagedMenus((entries, context) => {

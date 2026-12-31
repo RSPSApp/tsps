@@ -606,7 +606,8 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
   const AGILITY_REQUIREMENT = 25;
 
   function meetsSkillRequirements(player) {
-    return player.getSkillManager().getMaxLevel(Skill.AGILITY) >= AGILITY_REQUIREMENT;
+    // Wiki: 25 Agility is boostable and required to start, so the current level counts.
+    return player.getSkillManager().getCurrentLevel(Skill.AGILITY) >= AGILITY_REQUIREMENT;
   }
 
   function notifySkillRequirements(player) {

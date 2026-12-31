@@ -37,7 +37,7 @@
             ]
           }
         ],
-        "notes": "Both logins: chat_filter_settings, varp 1054, then the frame and the chatbox; the private mode itself at tick 2.",
+        "notes": "Both logins, tick 0: chat_filter_settings, varp 1054 with Private at Friends, then the frame. The client reports Friends itself at tick 2 of the first and tick 8 of the second; only the first shows the server sending the private mode, on that tick 2.",
         "uncovered": [
           "The click on the zoom icon's Disable or Enable: record it, to see what the server answers."
         ]

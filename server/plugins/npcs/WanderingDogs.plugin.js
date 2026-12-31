@@ -61,7 +61,7 @@ function loadDogs() {
 }
 
 function rescuedMask(player) {
-  const value = Number(player.getAttribute(RESCUED_ATTRIBUTE));
+  const value = player.getAttribute(RESCUED_ATTRIBUTE);
   return Number.isInteger(value) ? value : 0;
 }
 

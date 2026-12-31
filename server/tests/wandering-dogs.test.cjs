@@ -160,6 +160,16 @@ test('a rescued dog is at the Dog Shelter for its rescuer only, and still there 
   assert.equal(artsi.getCurrentDefinition(other)?.getName(), 'Artsi', 'a saved rescue');
 });
 
+test('a damaged saved value counts as no dog rescued, and the next rescue is kept', async t => {
+  const f = setup(t);
+  f.player.setAttribute(STAGE_ATTRIBUTE, COMPLETE);
+  f.player.setAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE, { toString: 1 });
+  await f.rescue();
+  for (let i = 0; i < 6 && f.varbit() === 0; i++) await f.resume();
+  assert.equal(f.varbit(), 1);
+  assert.equal(f.player.getAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE), 1 << 4);
+});
+
 test("each of the nine has its place at the shelter, on its own free tile and inside the Wiki's rectangle", () => {
   const { CacheDefinitions, RegionManager } = core;
   RegionManager.loadMapFiles(3037, 3457);

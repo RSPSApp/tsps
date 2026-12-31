@@ -317,10 +317,10 @@ function isCoffinName(name) {
 function dampeLocks(event) {
   const { player, target, npcId } = event;
   let variant;
-  if (!carriesCoffin(player)) {
-    variant = "using-locks-on-dampe-without-a-broken-coffin";
-  } else if (carriedLockIds(player).length === 0) {
+  if (carriedLockIds(player).length === 0) {
     variant = "using-broken-coffin-on-dampe-without-locks";
+  } else if (!carriesCoffin(player)) {
+    variant = "using-locks-on-dampe-without-a-broken-coffin";
   } else {
     variant = "using-locks-on-dampe-with-a-broken-coffin";
   }

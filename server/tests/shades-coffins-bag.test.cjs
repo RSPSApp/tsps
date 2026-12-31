@@ -194,6 +194,9 @@ test("Dampe's Locks option plays the hand-in transcript with the carried coffin 
   const npcId = CacheDefinitions.getNpcId("shades_coffin_keeper");
   Coffin._test.dampeLocks({ player: banked, target: null, npcId });
   assert.equal(seen.at(-1), "using-locks-on-dampe-without-a-broken-coffin");
+  // Without a lock they don't say that they found one.
+  Coffin._test.dampeLocks({ player: createPlayer(), target: null, npcId });
+  assert.equal(seen.at(-1), "using-broken-coffin-on-dampe-without-locks");
   assert.equal(Coffin._test.dampeCondition({ player: banked, npcId, text: "If the player does not have a broken coffin:" }), true);
   assert.equal(Coffin._test.dampeCondition({ player: banked, npcId, text: "If the player has a broken coffin:" }), false);
 });

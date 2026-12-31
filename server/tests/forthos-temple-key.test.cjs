@@ -159,6 +159,26 @@ test("the coin opens the Stone Relief for good, and bones on the burner raise th
   assert.ok(query.ids.includes("obtain-the-temple-key"));
 });
 
+test("a walked-up dragon bone on the burner offers on the execution tick, as before (no recording pins a delay)", async (t) => {
+  const f = character(t);
+  const inventory = f.player.getInventory();
+  const burner = core.CacheDefinitions.getLocId("hosdun_bone_burner");
+  const existing = core.MapObjects.getObjectsAt(new core.Location(1810, 9951, 0), null).find((o) => o.getId() === burner);
+  const object = existing ?? new core.GameObject(burner, new core.Location(1810, 9951, 0), 10, 0, null);
+  if (!existing) { core.ObjectManager.register(object, true); t.after(() => core.ObjectManager.deregister(object, true)); }
+  f.player.setAttribute("forthos:faith", 172);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 99, false).setMaxLevels(core.Skill.PRAYER, 99, false);
+  inventory.add(new core.Item(core.ItemIdentifiers.DRAGON_BONES, 4), false);
+  const boneId = core.ItemIdentifiers.DRAGON_BONES;
+  const item = inventory.getItems().find((i) => i?.getId() === boneId);
+  const action = { execute() {} };
+  PM.emitObjectRoute({ player: f.player, object, objectId: burner, clickType: 0, itemId: boneId, sourceLocation: { x: 1799, y: 9951, z: 0 }, destination: null, action });
+  core.World.processCycle += 2; // a walked-up click's execution tick
+  const handled = PM.emitItemOnObject({ player: f.player, object, objectId: burner, item, itemId: item.getId(), slot: inventory.getItems().indexOf(item), location: object.getLocation(), handled: false, action });
+  assert.equal(handled, true);
+  assert.equal(f.player.getAttribute("forthos:faith"), 173, "the first burner offering lands on the execution tick, not one later");
+});
+
 
 function atObject(f, x, y, name) {
   return core.MapObjects.getObjectsAt(new core.Location(x, y, 0), null).find(object =>

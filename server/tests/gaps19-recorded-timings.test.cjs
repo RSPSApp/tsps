@@ -105,23 +105,24 @@ const chaosObject = () => ({
   getType: () => 10,
 });
 
-// The click's route, as walkToObject emits it at the click cycle.
-function clickRoute(player, object, objectId, itemId, from) {
+// The click's route, as walkToObject emits it at the click cycle. `action` is the click's
+// pending action, as the engine now puts it on the route event.
+function clickRoute(player, object, objectId, itemId, from, action = undefined) {
   const event = {
     player, object, objectId, itemId, clickType: 0, destination: null,
-    sourceLocation: { x: from.x, y: from.y, z: from.z },
+    sourceLocation: { x: from.x, y: from.y, z: from.z }, action,
   };
   for (const hook of routeHooks) hook(event);
 }
 
 // The use executing: every registered item-on-object hook sees it, as the engine dispatch does.
-function useOnChaosAltar(player, bone) {
+function useOnChaosAltar(player, bone, action = undefined) {
   const object = chaosObject();
   const boneId = CacheDefinitions.getObjId(bone);
   const event = {
     player, object, objectId: altarId(), itemId: boneId,
     itemSlot: player.inventory.indexOf(boneId), handled: false,
-    location: { x: CHAOS_ALTAR.x, y: CHAOS_ALTAR.y, z: 0 },
+    location: { x: CHAOS_ALTAR.x, y: CHAOS_ALTAR.y, z: 0 }, action,
   };
   for (const hook of itemOnObjectHooks) hook(event);
   return event.handled;
@@ -210,6 +211,76 @@ test("a walk-up to a house altar offers first one tick after execution, as captu
   assert.deepEqual(player.sent.xp, [11.25]);
   runTicks(1); // 406: execution+4
   assert.deepEqual(player.sent.xp, [11.25, 11.25]);
+});
+
+test("a cancelled walk-up's noted route does not delay a later direct use of the same bone and altar", () => {
+  Math.random = () => 0.99;
+  const player = altarPlayer(["bones", "bones"]);
+  const boneId = CacheDefinitions.getObjId("bones");
+  const cancelledAction = { execute() {} };
+  cycle = 500;
+  clickRoute(player, chaosObject(), altarId(), boneId, { x: 2950, y: 3820, z: 0 }, cancelledAction);
+  // The walk was cancelled before its action ran (movement, a teleport, ...). A later direct
+  // use carries no pending action, so it cannot be that click's walk-up.
+  cycle = 502;
+  assert.equal(useOnChaosAltar(player, "bones"), true);
+  assert.deepEqual(player.sent.xp, [15.75], "the direct use offers on its own tick, not a tick later");
+  assert.equal(player.inventory.length, 1);
+});
+
+test("a use arriving through a different pending action is not the noted walk-up either", () => {
+  Math.random = () => 0.99;
+  const player = altarPlayer(["bones", "bones"]);
+  const boneId = CacheDefinitions.getObjId("bones");
+  cycle = 600;
+  clickRoute(player, chaosObject(), altarId(), boneId, { x: 2950, y: 3820, z: 0 }, { execute() {} });
+  cycle = 602;
+  assert.equal(useOnChaosAltar(player, "bones", { execute() {} }), true);
+  assert.deepEqual(player.sent.xp, [15.75], "only the noted click's own action claims the walk-up delay");
+});
+
+test("a bound walk-up (route and execution carry the same pending action) still delays its first offering", () => {
+  Math.random = () => 0.99;
+  const player = altarPlayer(["bones", "bones"]);
+  const boneId = CacheDefinitions.getObjId("bones");
+  const action = { execute() {} };
+  cycle = 700;
+  clickRoute(player, chaosObject(), altarId(), boneId, { x: 2950, y: 3820, z: 0 }, action);
+  cycle = 702; // execution tick, after the step into reach
+  assert.equal(useOnChaosAltar(player, "bones", action), true);
+  assert.deepEqual(player.sent.xp, [], "no offering on the execution tick");
+  runTicks(1);
+  assert.deepEqual(player.sent.xp, [15.75]);
+});
+
+test("bone-altars:offer delays a walked-up first offering only when the caller opts in", () => {
+  Math.random = () => 0.99;
+  const boneId = CacheDefinitions.getObjId("bones");
+  const altar = { zealot: false, blessing: (bone) => ({ experience: bone.xp, message: null }) };
+  // No opt-in (the Forthos burner's shape): the noted walk-up does not move the first offering.
+  const plain = altarPlayer(["bones", "bones"]);
+  const plainAction = { execute() {} };
+  cycle = 800;
+  clickRoute(plain, chaosObject(), altarId(), boneId, { x: 2950, y: 3820, z: 0 }, plainAction);
+  cycle = 802;
+  const plainRequest = { player: plain, object: chaosObject(), itemId: boneId, altar, action: plainAction, handled: false };
+  api.emitCustomEvent("bone-altars:offer", plainRequest);
+  assert.equal(plainRequest.handled, true);
+  assert.equal(plain.inventory.length, 1, "without the opt-in the first bone is offered on the execution tick");
+  assert.equal(plain.sent.xp.length, 1);
+  // Opt-in (the house altars' shape): the same walked route delays it one tick.
+  const opted = altarPlayer(["bones", "bones"]);
+  const optedAction = { execute() {} };
+  cycle = 810;
+  clickRoute(opted, chaosObject(), altarId(), boneId, { x: 2950, y: 3820, z: 0 }, optedAction);
+  cycle = 812;
+  const optedRequest = { player: opted, object: chaosObject(), itemId: boneId, altar, action: optedAction, delayWalkedOffering: true, handled: false };
+  api.emitCustomEvent("bone-altars:offer", optedRequest);
+  assert.equal(optedRequest.handled, true);
+  assert.equal(opted.inventory.length, 2, "with the opt-in no bone is offered on the execution tick");
+  assert.deepEqual(opted.sent.xp, []);
+  runTicks(1);
+  assert.equal(opted.inventory.length, 1, "the first offering lands one tick after execution");
 });
 
 // Real engine: every plugin loaded, a real Player at the Chaos altar, the bone use queued as

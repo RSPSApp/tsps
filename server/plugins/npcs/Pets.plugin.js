@@ -1809,10 +1809,10 @@ function onCatOwnerDeath({ player }) {
 
 /**
  * "player:died": a grown dog runs off on an unsafe death (Wiki "Dog", Loss; "including TOA wipes", Talk:Dog, 7 October 2026)
- * and stays on a safe one. Dangerous is what its content says (`player:death-dangerous`: the Theatre, the Tombs, the Archive and
- * the Gauntlet, as their pages do). Ours: also when the party survives the death, and at a logout that counts as one
- * ("player:died-away", at the next login, with the dog out again or not yet). A puppy always waits (Wiki "Puppy":
- * "not lost on death and will respawn with the player").
+ * and stays on a safe one. Dangerous is what costs a Hardcore Ironman the status (`player:death-dangerous`), in the Theatre, the
+ * Tombs, the Archive and The Blood Moon Rises too. Ours: also when the party survives the death, and at a logout from the
+ * Theatre or the Tombs that counts as one ("player:died-away", at the next login, with the dog out again or not yet).
+ * A puppy always waits (Wiki "Puppy": "not lost on death and will respawn with the player").
  */
 function onDogOwnerDied({ player, itemsLost, dangerous = itemsLost }) {
   const npc = player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);

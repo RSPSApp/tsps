@@ -2,7 +2,7 @@
 // Runs one double-click file's command. Every module is loaded here, before anything runs: Update replaces
 // these files while it is running, and must not end up with half old and half new code.
 const path = require("node:path");
-const readline = require("node:readline/promises");
+const { ask } = require("./lib/ask.cjs");
 const { backup } = require("./lib/backup.cjs");
 const control = require("./lib/control.cjs");
 const { offerRestore, runScript, waitingCharacters } = require("./lib/recovery.cjs");
@@ -11,20 +11,6 @@ const { addQuestHelper, addRunelite, playRunelite, refreshExtras } = require("./
 const { takeLock } = require("./lib/lock.cjs");
 const { setup } = require("./lib/setup.cjs");
 const { update } = require("./lib/update.cjs");
-
-/** A yes/no question; Enter, or no keyboard at all, gives the preset. */
-async function ask(question, preset) {
-  const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    for (;;) {
-      const closed = new Promise(resolve => prompt.once("close", () => resolve("")));
-      const answer = (await Promise.race([prompt.question(`${question} [${preset ? "Y/n" : "y/N"}] `), closed])).trim().toLowerCase();
-      if (!answer) return preset;
-      if (["y", "yes"].includes(answer)) return true;
-      if (["n", "no"].includes(answer)) return false;
-    }
-  } finally { prompt.close(); }
-}
 
 const root = path.resolve(__dirname, "..", "..");
 

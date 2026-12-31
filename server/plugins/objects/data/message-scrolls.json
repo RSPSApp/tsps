@@ -57,7 +57,7 @@
         "sos_thankplayers"
       ],
       "where": "Stronghold of Security, floor 4, at 2349,5211 by the Cradle of Life",
-      "recordings": "rsprox 232/03211 tick 646 (clicked at tick 643 from three tiles away, walked up to it); the names also in the Wiki's Transcript:Notice",
+      "recordings": "rsprox 232/03211 tick 646 (clicked at tick 643 from six tiles away, ran up to it; the last step at tick 645); the names also in the Wiki's Transcript:Notice",
       "interface": "messagescroll2",
       "lines": [
         "",

@@ -906,6 +906,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
       api.removeNpc(target);
       demonic.__skipDefaultRespawn = true;
       demonic.setStatDrainImmune(true); // Wiki: Demonic Brutus is immune to stat drains
+      demonic.setAttribute("combat:enchanted-bolt-immune", true); // Wiki: and to enchanted bolt effects
       arena.bull = demonic;
       arena.demonic = true;
       arena.startTick = World.getProcessCycle();

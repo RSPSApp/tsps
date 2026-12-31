@@ -7,7 +7,10 @@
 // rsprox 2850 t4015 step, t4017, t4020, t4024). An adjacent click offers on the click tick
 // (97d45a9e t12; rsprox 2850 t240), and a direct emit with no click route offers at once.
 // Modelled on bone-altars.test.cjs's harness: real Prayer and BoneAltars plugins registered
-// on a stub api, driven through their registered item-on-object and object-route hooks.
+// on a stub api, driven through their registered item-on-object and object-route hooks. The
+// last test instead runs the real engine (every plugin loaded, a real Player, the queued
+// item_on_object packet processed inside the turn, real World cycle increments): adjacent
+// offers on the click's own cycle, a walk-up at step+2 then step+5, with no stubbed cycle.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, afterEach } = require("node:test");
@@ -207,4 +210,120 @@ test("a walk-up to a house altar offers first one tick after execution, as captu
   assert.deepEqual(player.sent.xp, [11.25]);
   runTicks(1); // 406: execution+4
   assert.deepEqual(player.sent.xp, [11.25, 11.25]);
+});
+
+// Real engine: every plugin loaded, a real Player at the Chaos altar, the bone use queued as
+// the item_on_object packet and processed inside the turn (TaskManager.process, packets,
+// movement, processWalkTo — bone-altars.test.cjs's native turn driver), the real World cycle
+// incremented per turn. This pins walkedUp()'s classification itself: an adjacent use
+// executes on its click cycle, a walked-up use on the cycle after the step into reach.
+test("native altar offerings land on the recorded ticks (adjacent on the click cycle, walk-up at step+2)", async (t) => {
+  process.env.DISABLE_PLAYER_BOTS = "1";
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  const core = PluginManager.getCoreApi();
+  assert.equal(core.WorldDefinition.isMembersWorld(), true);
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(CHAOS_ALTAR.x, CHAOS_ALTAR.y);
+  PluginManager.emitServerStartup({});
+  t.after(() => PluginManager.emitServerShutdown({}));
+  const boneId = CacheDefinitions.getObjId("bones");
+  const altarId = CacheDefinitions.getLocId("chaosaltar");
+  let index = 1770;
+
+  function seededPlayer(t, x, y) {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+      send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const player = new Player(new PlayerSession(channel));
+    player.setIndex(index++);
+    player.setUsername("recordedtimings" + index);
+    player.setRegistered(true);
+    player.setLocation(new core.Location(x, y, 0));
+    player.needsPlacement = false;
+    const connection = new ClientConnection(channel);
+    connection.player = player;
+    t.after(() => {
+      PluginManager.emitPlayerDisconnect({ player, username: player.getUsername() });
+      PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+      player.setRegistered(false);
+      core.TaskManager.cancelTasks(player.getIndex());
+      core.TaskManager.cancelTasks(player);
+      assert.equal(core.TaskManager.hasActiveTask(player.getIndex()), false);
+      assert.equal(core.TaskManager.hasActiveTask(player), false);
+    });
+    const skills = player.getSkillManager();
+    skills.setCurrentLevel(core.Skill.PRAYER, 99, false).setMaxLevels(core.Skill.PRAYER, 99, false);
+    skills.setExperience(core.Skill.PRAYER, core.SkillManager.getExperienceForLevel(99));
+    const gains = [];
+    const add = skills.addExperiences.bind(skills);
+    t.mock.method(skills, "addExperiences", (skill, amount) => {
+      if (skill === core.Skill.PRAYER) gains.push(amount);
+      return add(skill, amount);
+    });
+    for (let i = 0; i < 8; i++) player.getInventory().add(new core.Item(boneId, 1), false);
+    const altar = core.MapObjects.getPrivateArea(player, altarId, new core.Location(CHAOS_ALTAR.x, CHAOS_ALTAR.y, 0));
+    assert.ok(altar, "the active map supplies the lawful Chaos altar");
+    let turns = 0;
+    const turn = () => {
+      assert.ok(++turns <= 40, "bounded selected engine turns");
+      player.resetUpdating();
+      core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
+      core.TaskManager.process();
+      connection.processTurnPackets();
+      const movement = player.getMovementQueue();
+      movement.beginCycle();
+      movement.processEntityPursuit();
+      if (movement.hasPendingWork()) movement.process();
+      core.TaskManager.processWalkTo(player.getIndex());
+    };
+    const clickBones = () => connection.dispatch([{ type: "item_on_object", objectId: altarId,
+      x: CHAOS_ALTAR.x, y: CHAOS_ALTAR.y, itemId: boneId,
+      slot: player.getInventory().getSlotForItemId(boneId), widgetId: 149 << 16 }]);
+    return { player, gains, turn, clickBones };
+  }
+
+  await t.test("adjacent: the first offering lands on the click's own cycle", async (t) => {
+    Math.random = () => 0.99;
+    const f = seededPlayer(t, CHAOS_ALTAR.x - 1, CHAOS_ALTAR.y);
+    await f.clickBones();
+    f.turn();
+    assert.deepEqual(f.gains, [15.75], "adjacent offers on the click cycle, not a cycle later");
+    assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [CHAOS_ALTAR.x - 1, CHAOS_ALTAR.y]);
+    assert.equal(f.player.getMovementQueue().size(), 0);
+    for (let i = 0; i < 3; i++) f.turn();
+    assert.deepEqual(f.gains, [15.75]);
+    f.turn();
+    assert.deepEqual(f.gains, [15.75, 15.75], "the repeat cadence stays 4 ticks from the click");
+  });
+
+  await t.test("walk-up: first offering at step+2, then step+5 (no offering on the execution tick)", async (t) => {
+    Math.random = () => 0.99;
+    const start = [CHAOS_ALTAR.x - 4, CHAOS_ALTAR.y];
+    const f = seededPlayer(t, start[0], start[1]);
+    await f.clickBones();
+    const seen = [];
+    for (let i = 0; i < 20 && f.gains.length < 3; i++) {
+      f.turn();
+      seen.push({
+        turn: i + 1,
+        cycle: core.World.getProcessCycle(),
+        tile: [f.player.getLocation().getX(), f.player.getLocation().getY()],
+        gains: f.gains.length,
+      });
+    }
+    assert.deepEqual(f.gains, [15.75, 15.75, 15.75], `three offerings recorded: ${JSON.stringify(seen)}`);
+    const gainTurn = (n) => seen.find((s) => s.gains >= n).turn;
+    const movedTurns = seen.filter((s, i) => {
+      const before = i === 0 ? start : seen[i - 1].tile;
+      return s.tile[0] !== before[0] || s.tile[1] !== before[1];
+    }).map((s) => s.turn);
+    const stepTurn = Math.max(...movedTurns.filter((turn) => turn < gainTurn(1)));
+    assert.equal(seen.find((s) => s.turn === stepTurn + 1).gains, 0,
+      `no offering on the execution tick (step+1): ${JSON.stringify(seen)}`);
+    assert.equal(gainTurn(1), stepTurn + 2, `first offering at step+2: ${JSON.stringify(seen)}`);
+    assert.equal(gainTurn(2), stepTurn + 5, `second offering at step+5: ${JSON.stringify(seen)}`);
+    assert.equal(gainTurn(3), stepTurn + 9, `third offering at step+9: ${JSON.stringify(seen)}`);
+  });
 });

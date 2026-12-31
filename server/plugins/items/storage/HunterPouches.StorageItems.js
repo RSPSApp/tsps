@@ -19,11 +19,14 @@
  *   the bank, "You deposit some meat into your bank." (spam) with sound 2285.
  * - Wiki (Large meat pouch): it doesn't empty into the inventory at Emerald Benedict, Eniola or Odovacar, but does at the
  *   bank chest near Benedict. They have no bank tiles (Bank-use item), so the line is the one for "away from a bank".
+ * - Bank chests and other bankers serve on the 5 by 5 tiles around them (Bank-use item): in rsprox 4051 the pouch is refused
+ *   eight tiles from the guild's bank chest (t1277) and empties next to it (t1286).
  * - Destroy: "If you destroy this item, you will lose all contents stored within."
  * The fur pouches weren't captured: their lines follow the meat pouches' with "fur" (ours), and as the
  * Wiki says they empty only into a bank. The Hunters' Guild top floor is the Wiki's.
  */
 const Storage = require("./Common.StorageItems");
+const { isInsideEnclave } = require("../../areas/ferox/Bounds.FeroxEnclave");
 
 /** The bank panel's deposit sound (captured: apple_splat). */
 const DEPOSIT_SOUND = 2285;
@@ -39,8 +42,7 @@ const GUILD_TOP_FLOOR = { minX: 1552, maxX: 1564, minY: 3033, maxY: 3053, z: 2 }
 /** Bankers a meat pouch isn't emptied beside (Wiki: Large meat pouch). */
 const REFUSED_BANKERS = ["Emerald Benedict", "Eniola", "Odovacar"];
 
-/** Rogues' Den (its map square): only the tiles around the bank chest serve, "a 5x5 grid" (Wiki: Bank-use item), not Emerald Benedict's three tiles away. */
-const ROGUES_DEN = { minX: 3008, maxX: 3071, minY: 4928, maxY: 4991, z: 1 };
+/** How far bank chests and bankers serve: "a 5x5 grid of bank tiles" around them (Wiki: Bank-use item). */
 const CHEST_REACH = 2;
 
 const KINDS = [
@@ -83,18 +85,20 @@ function messages(kind) {
   };
 }
 
-function inside(player, { minX, maxX, minY, maxY, z }) {
+function inGuildTopFloor(player) {
   const here = player.getLocation?.();
   if (!here) return false;
+  const { minX, maxX, minY, maxY, z } = GUILD_TOP_FLOOR;
   return here.getZ() === z && here.getX() >= minX && here.getX() <= maxX && here.getY() >= minY && here.getY() <= maxY;
 }
 
-const inGuildTopFloor = (player) => inside(player, GUILD_TOP_FLOOR);
-
-/** A bank's tiles, as the chugging barrel asks them (LeagueMode's `league:near-bank`), but for the banks that refuse the pouch. */
+/**
+ * A bank's tiles (LeagueMode's `league:near-bank`): near a booth the query's usual distance stands for the bank's floor, and
+ * all of the Ferox Enclave counts (Wiki: Bank-use item).
+ */
 function nearBank(player) {
-  const query = { player, near: false, except: REFUSED_BANKERS };
-  if (inside(player, ROGUES_DEN)) query.distance = CHEST_REACH;
+  if (isInsideEnclave(player.getLocation?.())) return true;
+  const query = { player, near: false, except: REFUSED_BANKERS, chestDistance: CHEST_REACH };
   Storage.api.emitCustomEvent("league:near-bank", query);
   return query.near === true;
 }

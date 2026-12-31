@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/meat-pouch-refused-banks.test.cjs
 //
-// Where a meat pouch doesn't empty into the inventory although a bank is near (Wiki: Large meat pouch, "The pouch cannot be
-// emptied into the inventory at these banks"). Real clicks with every plugin loaded, beside the real bankers and the map's own
-// bank chests.
+// Where a meat pouch empties into the inventory: not at three bankers (Wiki: Large meat pouch, "The pouch cannot be emptied into
+// the inventory at these banks"), and on the 5 by 5 tiles around a bank chest or another banker (Wiki: Bank-use item; rsprox
+// 4051). Real clicks with every plugin loaded, beside the real bankers and the map's own bank chests.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { boot, scenario } = require("./helpers/scenario.cjs");
@@ -17,14 +17,11 @@ const pouch = (sdk) => sdk.client.read.getInventory().find((item) => item.name =
 const fill = async (sdk) => { sdk.client.write.useItem(pouch(sdk), "Fill"); };
 const empty = async (sdk) => { sdk.client.write.useItem(pouch(sdk), "Empty"); };
 
-/** A small meat pouch filled with three meats, then emptied at `at`, with the banker (if any) one tile west. */
-async function emptiedAt(t, at, banker) {
+/** A small meat pouch filled with three meats, then emptied at `at`, with the banker (if any) `west` tiles west. */
+async function emptiedAt(t, at, banker, west = 1) {
   const s = await scenario(t, { at, inventory: [["Small meat pouch", 1], [MEAT, 3]] });
-  if (banker) {
-    const npc = PluginManager.spawnNpc({ id: banker, x: at[0] - 1, y: at[1], z: at[2] ?? 0, wanderRadius: 0 }, "MeatPouchTest");
-    t.after(() => npc.remove?.() ?? s.core.World.getRemoveNPCQueue().push(npc));
-    await s.ticks(2);
-  }
+  const npc = banker && PluginManager.spawnNpc({ id: banker, x: at[0] - west, y: at[1], z: at[2] ?? 0, wanderRadius: 0 }, "MeatPouchTest");
+  await s.ticks(2);
   const held = () => s.player.getInventory().getItems().filter((item) => item?.getDefinition?.()?.getName?.() === MEAT).length;
   const lines = [];
   const send = s.player.sendMessage.bind(s.player);
@@ -37,6 +34,8 @@ async function emptiedAt(t, at, banker) {
   await choose("Fill");
   assert.equal(held(), 0, "all in the pouch");
   await choose("Empty");
+  if (npc) PluginManager.removeNpc(npc); // the next one is looked at alone
+  await s.ticks(2);
   return { held: held(), refused: lines.filter((line) => line === CANT).length };
 }
 
@@ -55,4 +54,18 @@ test("an ordinary banker, the bank chest in Rogues' Den and Mor Ul Rek's banks s
   assert.deepEqual(await emptiedAt(t, [3040, 4969, 1]), { held: 3, refused: 0 }, "the chest in Rogues' Den");
   assert.deepEqual(await emptiedAt(t, [2445, 5178], 7677), { held: 3, refused: 0 }, "Mor Ul Rek's outer bank");
   assert.deepEqual(await emptiedAt(t, [2542, 5140], 7678), { held: 3, refused: 0 }, "Mor Ul Rek's inner bank");
+});
+
+test("a bank chest serves two tiles around it: the Hunters' Guild's, whose chest stands at 1542,3039 (rsprox 4051)", async (t) => {
+  assert.deepEqual(await emptiedAt(t, [1542, 3040]), { held: 3, refused: 0 }, "next to it (t1286)");
+  assert.deepEqual(await emptiedAt(t, [1544, 3041]), { held: 3, refused: 0 }, "two tiles away");
+  assert.deepEqual(await emptiedAt(t, [1545, 3041]), { held: 0, refused: 1 }, "three tiles away");
+  assert.deepEqual(await emptiedAt(t, [1550, 3042]), { held: 0, refused: 1 }, "eight tiles away (t1277)");
+});
+
+test("a banker serves two tiles around too, a booth the bank's floor, and the Ferox Enclave everywhere", async (t) => {
+  assert.deepEqual(await emptiedAt(t, [3230, 3230], 1613, 2), { held: 3, refused: 0 }, "a banker two tiles away");
+  assert.deepEqual(await emptiedAt(t, [3230, 3230], 1613, 3), { held: 0, refused: 1 }, "a banker three tiles away");
+  assert.deepEqual(await emptiedAt(t, [3182, 3440]), { held: 3, refused: 0 }, "Varrock's west bank, away from its booths");
+  assert.deepEqual(await emptiedAt(t, [3145, 3630]), { held: 3, refused: 0 }, "the Ferox Enclave, away from its chest");
 });

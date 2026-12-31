@@ -112,7 +112,7 @@ test("with no one in range the horn costs nothing and sends the captured refusal
 
 test("one ally: 25%, the captured user/ally lines, animation, graphics and sound; both empowered", () => {
   const user = fakePlayer("Blower");
-  const ally = fakePlayer("Friend", { x: 3203, y: 3197 });
+  const ally = fakePlayer("Friend", { x: 3202, y: 3198 });
   party(user, ally);
   blow(user);
   assert.equal(user.energy, 75);

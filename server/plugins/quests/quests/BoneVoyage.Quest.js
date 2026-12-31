@@ -303,19 +303,32 @@ module.exports = function registerBoneVoyageQuest(api) {
   const retired = new WeakSet();
   const fades = new WeakMap();
 
+  // Senders without mount handles can report only whether a group is open.
+  function mountPanel(player, targetUid, groupId, type, options) {
+    const sender = player.getPacketSender();
+    if ("mountSubInterface" in sender) return sender.mountSubInterface(targetUid, groupId, type, options);
+    sender.sendSubInterface(targetUid, groupId, type, options);
+    return { targetUid, groupId };
+  }
+
   function current(player, mount) {
-    return !!mount && !retired.has(mount) &&
-      player.getPacketSender().getSubInterfaceAt(mount.targetUid) === mount;
+    if (!mount || retired.has(mount)) return false;
+    const sender = player.getPacketSender();
+    return "getSubInterfaceAt" in sender
+      ? sender.getSubInterfaceAt(mount.targetUid) === mount
+      : sender.isSubInterfaceOpen(mount.groupId);
   }
 
   function retire(player, mount) {
-    if (!mount || retired.has(mount)) return;
+    if (!current(player, mount)) return;
     retired.add(mount);
-    player.getPacketSender().closeSubInterfaceMount(mount);
+    player.getPacketSender().closeSubInterface(mount.targetUid);
   }
 
   function available(player, target, owned) {
-    const mounted = player.getPacketSender().getSubInterfaceAt(target);
+    const sender = player.getPacketSender();
+    if (!("getSubInterfaceAt" in sender)) return true;
+    const mounted = sender.getSubInterfaceAt(target);
     return !mounted || mounted === owned || retired.has(mounted);
   }
 
@@ -324,7 +337,7 @@ module.exports = function registerBoneVoyageQuest(api) {
     if (!available(player, OVERLAY_ATMOSPHERE_UID, previous)) return;
     if (previous) retired.add(previous);
     const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
-    fades.set(player, player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_INTERFACE, 1,
+    fades.set(player, mountPanel(player, OVERLAY_ATMOSPHERE_UID, FADE_INTERFACE, 1,
       { postScripts: [{ scriptId: FADE_SCRIPT, args }] }));
   }
 
@@ -481,24 +494,24 @@ module.exports = function registerBoneVoyageQuest(api) {
   function controlContext(player) {
     const sender = player.getPacketSender();
     return {
-      serial: player.getTeleportSerial(),
-      teleports: player.getTeleportStarts(),
-      windows: player.getInterfaceOpens(),
-      movement: player.getMovementQueue().getBlockMovementGeneration(),
+      serial: player.getTeleportSerial?.(),
+      teleports: player.getTeleportStarts?.(),
+      windows: player.getInterfaceOpens?.(),
+      movement: player.getMovementQueue().getBlockMovementGeneration?.(),
       busy: sender.getBusyWrites(),
     };
   }
 
   function freeToSteer(player) {
     const sender = player.getPacketSender();
-    return atSea(player) && !gone(player) && !player.getMovementQueue().isMovementBlocked() &&
-      !sender.getVarbit(CacheDefinitions.getVarbitId("busy")) && player.getInterfaceId() === -1;
+    return atSea(player) && !gone(player) && !player.getMovementQueue().isMovementBlocked?.() &&
+      sender.getVarbit(CacheDefinitions.getVarbitId("busy")) !== 1 && (player.getInterfaceId?.() ?? -1) < 0;
   }
 
   function sameContext(player, context) {
-    return freeToSteer(player) && context.serial === player.getTeleportSerial() &&
-      context.teleports === player.getTeleportStarts() && context.windows === player.getInterfaceOpens() &&
-      context.movement === player.getMovementQueue().getBlockMovementGeneration() &&
+    return freeToSteer(player) && context.serial === player.getTeleportSerial?.() &&
+      context.teleports === player.getTeleportStarts?.() && context.windows === player.getInterfaceOpens?.() &&
+      context.movement === player.getMovementQueue().getBlockMovementGeneration?.() &&
       context.busy === player.getPacketSender().getBusyWrites();
   }
 
@@ -511,15 +524,14 @@ module.exports = function registerBoneVoyageQuest(api) {
   function openControls(player, area) {
     if (!area || area.state.phase !== "sailing" || !freeToSteer(player)) return false;
     if (!available(player, SIDEMODAL_UID, area.panel) || !available(player, OVERLAY_HUD_UID, area.hud)) return false;
-    const sender = player.getPacketSender();
     if (area.panel) retired.add(area.panel);
     area.context = controlContext(player);
-    area.panel = sender.mountSubInterface(SIDEMODAL_UID, SAILING_INTERFACE, 0);
+    area.panel = mountPanel(player, SIDEMODAL_UID, SAILING_INTERFACE, 0);
     if (!current(player, area.panel) || !available(player, OVERLAY_HUD_UID, area.hud)) {
       closeControls(player);
       return false;
     }
-    if (!current(player, area.hud)) area.hud = sender.mountSubInterface(OVERLAY_HUD_UID, SAILING_OVERLAY, 1);
+    if (!current(player, area.hud)) area.hud = mountPanel(player, OVERLAY_HUD_UID, SAILING_OVERLAY, 1);
     area.state.controlsOpen = true;
     if (!steering(area)) {
       closeControls(player);
@@ -797,13 +809,14 @@ module.exports = function registerBoneVoyageQuest(api) {
     if (groupId !== SAILING_INTERFACE || widgetId !== sailing(childId) ||
         childId !== (widgetId & 0xffff) || buttonNum !== 1 || slot !== -1) return;
     const area = SAILING_AREAS.get(player);
-    if (!area || clickedMount !== area.panel || !steering(area)) return;
-    pressSailingButton(player, widgetId);
+    if (!area || clickedMount !== area.panel) return;
+    pressSailingButton({ player, buttonId: widgetId, clickedMount });
   }
 
-  function pressSailingButton(player, buttonId) {
+  function pressSailingButton({ player, buttonId, clickedMount }) {
     const area = SAILING_AREAS.get(player);
     if (!area || area.state.phase !== "sailing" || quest.getStage(player) !== STAGE_SAILING) return false;
+    if ((clickedMount !== undefined && clickedMount !== area.panel) || !steering(area)) return false;
     const state = area.state;
     if (buttonId === SAIL_ABORT_BUTTON) {
       // Capture tick 414: the controls close (hint arrow on them), then "Abort the voyage?" Yes./Cancel.
@@ -1573,6 +1586,9 @@ module.exports = function registerBoneVoyageQuest(api) {
   api.onNpcInteraction("Junior Navigator", { "Talk-to": talkToJuniorNavigator, Travel: juniorNavigatorTravel });
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
   api.onObjectInteraction("Barge controls", { Operate: operateBargeControls });
+  api.onInterfaceActionButton([
+    SAIL_ABORT_BUTTON, SAIL_INCREASE_BUTTON, SAIL_DECREASE_BUTTON, SAIL_RIGHT_BUTTON, SAIL_LEFT_BUTTON,
+  ], pressSailingButton);
   api.onCustomEvent("player:input", sailingInput);
   api.onCustomEvent("gameframe:ready", gameframeReady);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);

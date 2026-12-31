@@ -65,6 +65,10 @@ function createObjectIndex(api, options = {}) {
   const MapObjects = (api.core ?? core()).MapObjects;
   const trackedObjectIds = new Set(options.objectIds ?? []);
   const objectsByRegion = new Map();
+  // Every object of the map by region, whatever its kind, so that a kind asked for later is looked up here: reading the map again
+  // for it held up the game for a second or more. Null until the map is read.
+  let placed = null; // Map(regionId -> { ids: Int32Array, tiles: Uint16Array of (localX << 8) | (localY << 2) | z })
+  const addedIds = new Set(); // kinds asked for since the index was made, not in it yet
   const cacheTarget = readCacheTarget();
   let indexInitialized = false;
   let nextInitAttemptAtMs = 0;
@@ -229,63 +233,91 @@ function createObjectIndex(api, options = {}) {
     return null;
   }
 
-  /** Indexes a region that is already loaded; appends to whatever is there. */
-  function scanLoadedRegion(regionId) {
+  /** Every object of a region: as it stands when the region is loaded, else as the cache's map has it. */
+  function readRegion(regionId) {
+    const ids = [];
+    const tiles = [];
+    const add = (id, localX, localY, z) => {
+      ids.push(id);
+      tiles.push((localX << 8) | (localY << 2) | z);
+    };
     const region = RegionManager.getRegionid(regionId);
-    if (!region?.isLoaded?.()) {
-      return 0;
+    if (region?.isLoaded?.()) {
+      const { absX, absY } = regionBounds(regionId);
+      // Ids and tiles only: reading each tile's objects would make every object of the map.
+      MapObjects.mapObjects.visitRegion(regionId, (objectId, x, y, z) => {
+        const localX = x - absX;
+        const localY = y - absY;
+        if (localX < 0 || localX > 63 || localY < 0 || localY > 63) return;
+        add(objectId, localX, localY, z);
+      });
+    } else if (region) {
+      // A stale index must not populate the live world with every map's objects and collision grids.
+      const template = (api.core ?? core()).readTemplateRegion(regionId);
+      for (const chunk of template?.chunks ?? []) {
+        for (const loc of chunk) {
+          const bridge = template.settings[(1 << 12) | (loc.localX << 6) | loc.localY] & 2;
+          const plane = loc.plane - (bridge ? 1 : 0);
+          if (plane < 0 || plane > 3) continue;
+          add(loc.id, loc.localX, loc.localY, plane);
+        }
+      }
     }
-    const { absX, absY } = regionBounds(regionId);
-
-    let matches = 0;
-    // Ids and tiles only: reading each tile's objects would make every object of the map.
-    MapObjects.mapObjects.visitRegion(regionId, (objectId, x, y, z) => {
-      if (!trackedObjectIds.has(objectId)) return;
-      const localX = x - absX;
-      const localY = y - absY;
-      if (localX < 0 || localX > 63 || localY < 0 || localY > 63) return;
-      addIndexedLocation(regionId, objectId, localX, localY, z);
-      matches++;
-    });
-    return matches;
+    return { ids: Int32Array.from(ids), tiles: Uint16Array.from(tiles) };
   }
 
-  function scanRegion(regionId) {
-    const region = RegionManager.getRegionid(regionId);
-    if (!region) {
-      return 0;
-    }
-    if (region.isLoaded?.()) return scanLoadedRegion(regionId);
-    // A stale index must not populate the live world with every map's objects and collision grids.
-    const template = (api.core ?? core()).readTemplateRegion(regionId);
-    if (!template) return 0;
+  /** Reads the whole map, once (not before the world has its regions). */
+  function readMap() {
+    if (placed || RegionManager.regions.size === 0) return;
+    const read = new Map();
+    for (const regionId of [...RegionManager.regions.keys()].sort((a, b) => a - b)) read.set(regionId, readRegion(regionId));
+    placed = read;
+  }
+
+  /** Indexes a region's objects of these kinds; appends to whatever is there. */
+  function indexRegion(regionId, { ids, tiles }, wanted) {
     let matches = 0;
-    for (const chunk of template.chunks) {
-      for (const loc of chunk) {
-        if (!trackedObjectIds.has(loc.id)) continue;
-        const bridge = template.settings[(1 << 12) | (loc.localX << 6) | loc.localY] & 2;
-        const plane = loc.plane - (bridge ? 1 : 0);
-        if (plane < 0 || plane > 3) continue;
-        addIndexedLocation(regionId, loc.id, loc.localX, loc.localY, plane);
-        matches++;
-      }
+    for (let i = 0; i < ids.length; i++) {
+      if (!wanted.has(ids[i])) continue;
+      addIndexedLocation(regionId, ids[i], tiles[i] >> 8, (tiles[i] >> 2) & 63, tiles[i] & 3);
+      matches++;
     }
     return matches;
   }
 
   /** Region loads replace its entries, so late maps and region packs are indexed. */
   function indexLoadedRegion(regionId) {
+    const objects = readRegion(regionId);
+    placed?.set(regionId, objects);
     objectsByRegion.delete(regionId);
-    scanLoadedRegion(regionId);
+    // The kinds still to be added are looked up in every region at once, this one too.
+    indexRegion(regionId, objects, addedIds.size ? new Set([...trackedObjectIds].filter((id) => !addedIds.has(id))) : trackedObjectIds);
+  }
+
+  /** Puts the kinds asked for since the index was made into it. False when the map could not be read (tried again later). */
+  function indexAddedKinds() {
+    if (addedIds.size === 0) return true;
+    if (Date.now() < nextInitAttemptAtMs) return false;
+    try {
+      readMap();
+    } catch (error) {
+      nextInitAttemptAtMs = Date.now() + INIT_RETRY_BACKOFF_MS;
+      api?.log?.("object_index_read_failed", { message: error?.message ?? String(error), retryAfterMs: INIT_RETRY_BACKOFF_MS });
+      return false;
+    }
+    if (!placed) return false;
+    for (const [regionId, objects] of placed) indexRegion(regionId, objects, addedIds);
+    addedIds.clear();
+    return true;
   }
 
   function buildPersistentIndexByScanningMap() {
+    placed = null;
+    readMap();
     objectsByRegion.clear();
-    const regionIds = [...RegionManager.regions.keys()].sort((a, b) => a - b);
+    addedIds.clear();
     let objectCount = 0;
-    for (const regionId of regionIds) {
-      objectCount += scanRegion(regionId);
-    }
+    for (const [regionId, objects] of placed) objectCount += indexRegion(regionId, objects, trackedObjectIds);
 
     const payload = serializeIndexData();
     fs.mkdirSync(path.dirname(persistentIndexPath), { recursive: true });
@@ -363,10 +395,7 @@ function createObjectIndex(api, options = {}) {
   }
 
   function ensurePersistentIndex() {
-    if (indexInitialized) {
-      return true;
-    }
-    return initializePersistentIndex();
+    return indexInitialized ? indexAddedKinds() : initializePersistentIndex();
   }
 
   function schedulePersistentIndexInitialization(delayMs = 0) {
@@ -444,11 +473,7 @@ function createObjectIndex(api, options = {}) {
       return;
     }
     trackedObjectIds.add(objectId);
-    if (indexInitialized) {
-      // A new id kind changes the fingerprint; rebuild on the next index use.
-      indexInitialized = false;
-      nextInitAttemptAtMs = 0;
-    }
+    if (indexInitialized) addedIds.add(objectId);
   }
 
   function trackObjectIds(objectIds = []) {
@@ -791,6 +816,7 @@ function createObjectIndex(api, options = {}) {
     trackObjectId,
     trackObjectIds,
     initializePersistentIndex,
+    readMap,
     schedulePersistentIndexInitialization,
   };
 }
@@ -819,6 +845,15 @@ function startObjectIndex(api) {
   return shared;
 }
 
+/**
+ * Reads the map for every search of the world's objects now, so the first one does not hold up the game: a second or two each for
+ * this index and for the sites by name (MapIcons). For the server's start, once its regions are there.
+ */
+function readWorldMap() {
+  shared?.readMap();
+  require("./MapIcons.PlayerSdk").readMapIcons();
+}
+
 /** The shared object index (null until the PlayerSdk plugin has started it). */
 function objectIndex() {
   return shared;
@@ -834,6 +869,7 @@ module.exports = {
   DEFAULT_CACHE_PATH,
   createObjectIndex,
   startObjectIndex,
+  readWorldMap,
   objectIndex,
   setObjectIndex,
 };

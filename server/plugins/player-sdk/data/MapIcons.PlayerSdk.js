@@ -11,12 +11,12 @@ const WorldLocations = require("./WorldLocations.PlayerSdk");
 let started = null; // the plugin api, from startMapIcons
 let indexed = null; // { names: Map(elementId -> name), markersByElement: Map(elementId -> [objectId]) }
 
-/** Remembers the plugin API; the icon index is built on first use (it scans the world's map once). */
+/** Remembers the plugin API; the icon index is built by readMapIcons, else on first use (it scans the world's map once). */
 function startMapIcons(api) {
   started = api;
 }
 
-function ensure() {
+function readMapIcons() {
   if (indexed || !started) return indexed;
   const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
   const markersByElement = new Map();
@@ -32,8 +32,8 @@ function ensure() {
 
 /** Where objects of a name are placed anywhere in the world (see WorldLocations.objectSites). */
 function objectSites(query = {}) {
-  ensure();
+  readMapIcons();
   return WorldLocations.objectSites(query);
 }
 
-module.exports = { startMapIcons, objectSites };
+module.exports = { startMapIcons, readMapIcons, objectSites };

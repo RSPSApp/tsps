@@ -60,6 +60,8 @@ const GRAPHIC = Object.freeze({
   dust: 2184, // zebak_roar_wave_dust
 });
 const SPEED = Object.freeze({ first: 6, second: 5 });
+/** Five minutes in his second form, and he reverts to his first at the same hitpoints (Wiki: Vet'ion, Calvar'ion). */
+const SECOND_FORM_LIMIT_TICKS = 500;
 const FIRST_ATTACK_TICKS = 5;
 const STRIKE_TICKS = 3;
 const RANDOM_BOLTS = 4;
@@ -376,6 +378,14 @@ function rebirth(npc, method, boss, fight) {
     fight.houndsPending = false;
     fight.reborn = false;
     npc.getCombat().setAttackDelay(STRIKE_TICKS);
+    // Not killed within five minutes in this form, he reverts to his first at the same
+    // hitpoints (Wiki). A hellhound call already made stays made: one reverted after
+    // his hounds died is not fought again (Wiki).
+    Common.later(SECOND_FORM_LIMIT_TICKS, () => {
+      if (fights.get(npc) !== fight || !npc.isRegistered() || npc.getHitpoints() <= 0 || fight.form !== 2 || fight.reborn) return;
+      npc.setNpcTransformationId(npc.getRealId());
+      fight.form = 1;
+    }, npc);
   }, npc);
 }
 

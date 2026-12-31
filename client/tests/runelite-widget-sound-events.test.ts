@@ -341,7 +341,7 @@ test("the client hands the events over", async () => {
             WidgetDrag: () => "drag", ClientShutdown: () => "shutdown", CanvasSizeChanged: () => "size", SoundEffectPlayed: () => "sound",
         });
         for (const released of [false, true]) for (const listener of WidgetInteractionController.dragListeners) listener({ released });
-        assert.deepEqual(seen(), ["drag"], "none for the drop");
+        assert.deepEqual(seen(), ["drag", "drag"], "also for the drop");
         runeLite.postClientTick();
         sounds.playSoundEffect(60);
         page.dispatchEvent(new Event("pagehide"));

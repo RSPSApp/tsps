@@ -301,7 +301,7 @@ All of these events are opt-in (§4.1).
 - **`client.playSoundEffect(id, volume)`** plays at `volume` only when the player muted sound effects, and posts no event.
 - **`FakeXpDrop`** is posted when the server runs the cache's script 2091, as it does for a blocked hit in Bounty Hunter.
 - **`ResizeableChanged`** and **`CanvasSizeChanged`** come on the client tick after the change. The login screen has no layout, so it changes nothing.
-- **`WidgetDrag`** is posted each client cycle of a drag.
+- **`WidgetDrag`** is posted each client cycle of a drag, and once more as the button is let go, before the drop. `client.getMouseCurrentButton()` is 0 then.
 - **`ProfileChanged`** comes after a `ConfigChanged` for each setting that differs. Our client restarts the plugins for the new profile, and posts it once they run again. RuneLite keeps them running.
 - **`ClientShutdown`** is posted when the page closes (`pagehide`). A browser doesn't wait for `waitFor()`, so a plugin has to save in the handler itself.
 

@@ -217,8 +217,9 @@ export class RuneLite {
         this.bindScriptSources();
         setMenuEventHooks(this.menus);
         bindEffectEvents(this.client, this.eventBus);
-        WidgetInteractionController.dragListeners.add(({ released }) => {
-            if (!released && this.eventBus.hasSubscribers(WidgetDrag)) this.eventBus.post(new WidgetDrag());
+        // Also as the button is let go, before the drop: plugins tell by getMouseCurrentButton().
+        WidgetInteractionController.dragListeners.add(() => {
+            if (this.eventBus.hasSubscribers(WidgetDrag)) this.eventBus.post(new WidgetDrag());
         });
 
         // state.tickListeners fire after the tick's packets are applied.

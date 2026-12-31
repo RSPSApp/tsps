@@ -79,7 +79,10 @@ missing. The Wiki doesn't cover finishing a cannon.
 - **XP:** 2 Ranged XP per damage, no Hitpoints XP. Core's `PendingHitConfig.experience: false` skips the usual combat XP for these hits.
 - **Targets:**
   - in singles, only what fights the owner or nothing at all, and only while the owner isn't fighting something else; in multi, anything attackable;
-  - never sand crabs, ammonite crabs, demonic gorillas, kurasks, the Mage Arena's battle mages or Kolodion (Wiki: "The cannon no longer works on the Mage Arena mages and Kolodion");
+  - a monster that has risen from a disguise by what it is now: Rock Crabs, Giant Rock Crabs, Swamp Crabs, King Sand Crabs and zygomites are fair targets once awake ([dormant-npcs.md](dormant-npcs.md)). So is one that shows by a quest's stage (the Soulless and the Disciples of Iban, until Underground Pass is done), for an owner who sees it;
+  - never sand crabs, ammonite crabs, frost crabs, demonic gorillas, kurasks, the Mage Arena's battle mages or Kolodion (Wiki: "The cannon no longer works on the Mage Arena mages and Kolodion");
+  - nor any other the Wiki's infoboxes call immune on every page of its name (`plugins/items/data/cannon-immune-npcs.json`, 174 names as of 31 December 2026), such as Aquanites, Frost dragons, Lava Strykewyrms, Tar Monsters, the Moons of Peril, Vyrewatch and spiritual creatures. Where only some of the monsters of a name are, or a page doesn't say (Jelly, Venator, Callisto), the cannon fires at all of them;
+  - nor Sand Snakes and the Watchtower's Ogre shamans, whose pages say so in their text only;
   - never a sea creature (the Sailing creatures in `sea-combat.json`; Wiki, 18 March 2026: "The dwarf multicannon no longer fires at sea creatures.");
   - in line of sight from the cannon's footprint.
   - **Ours:** a target fighting the owner first, otherwise the nearest.

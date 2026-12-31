@@ -96,7 +96,7 @@
     border-radius: 20px; color: inherit; background: none; cursor: pointer; font: inherit; white-space: nowrap;
 }
 .replay-controls > button:hover, .replay-anchor > button:hover, .replay-anchor > button[aria-expanded="true"] { background: #ffffff1f; }
-.replay-controls > button:disabled { opacity: .4; cursor: default; background: none; }
+.replay-controls > button:disabled, .replay-controls .replay-pill:disabled { opacity: .4; cursor: default; background: none; }
 .replay-controls svg { flex: none; width: 24px; height: 24px; fill: currentColor; }
 .replay-time { margin: 0 4px 0 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .replay-anchor { position: relative; display: flex; align-items: center; }

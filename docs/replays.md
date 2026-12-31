@@ -59,7 +59,8 @@ players is about 1.5 MB. Replays from before that (format 1) still open.
 | Scroll wheel | Zoom in or out; with Free, move closer or further |
 
 A recording under way opens at what happens now, a second or two behind the game, with a red **LIVE** in the bar. Pause it, go back or
-slow it down as any replay, while the recording goes on: **GO LIVE** returns to now. When the recording stops it stays open, as the
+slow it down as any replay, while the recording goes on: **GO LIVE** returns to now. Live itself always plays at 1x; other speeds are
+for behind it, and catching up puts it back to 1x. When the recording stops it stays open, as the
 saved replay.
 
 The bar switches between two views:

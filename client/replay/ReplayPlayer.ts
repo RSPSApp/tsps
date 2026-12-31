@@ -177,6 +177,7 @@ export class ReplayPlayer {
         this.playing = true;
         this.socket = undefined;
         this.atLive = replay.live;
+        if (replay.live) this.speed = 1;
         if (replay.live) void keepLive(replay, () => this.replay === replay, () => this.recorded());
         await this.moveTo(replay.live ? replay.info.ticks - 1 : 0);
         if (this.replay !== replay) return;
@@ -271,9 +272,10 @@ export class ReplayPlayer {
         this.onChange();
     }
 
+    /** What happens now comes in at its own pace: live plays at 1x, any other speed only behind it. */
     setSpeed(speed: number): void {
+        if (this.atLive && speed !== 1) return this.setNotice("Live plays at 1x: pause or go back first");
         this.speed = speed;
-        if (speed < 1) this.atLive = false;
         this.applyClock();
         this.onChange();
     }

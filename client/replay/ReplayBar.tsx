@@ -71,6 +71,13 @@ export function ReplayBar({ player, client, toList }: {
     const replay = player.replay!;
     const { info } = replay;
     const last = info.ticks;
+    // At 1x behind a recording under way, the time between its end and here stays the same, but the end comes in and the position
+    // moves at different moments: the timeline holds that distance, or its knob would shake.
+    const held = useRef(0);
+    const behind = last - player.position;
+    const steady = replay.live && !player.atLive && player.playing && !player.seeking && player.speed === 1;
+    if (!steady || Math.abs(behind - held.current) > 2) held.current = behind;
+    const end = player.position + held.current;
     const ended = !player.playing && !replay.live && player.position >= last;
     const [menu, setMenu] = useState<MenuName>();
     /** A new event is being placed at this moment. */
@@ -204,8 +211,8 @@ export function ReplayBar({ player, client, toList }: {
     const others = (targets: ReplayTarget[]) => targets.map((target) => choice(target, "name" in target ? target.name : ""));
     const followedName = !following ? "" : "place" in following ? info.players[following.place] : following.name;
 
-    const menuButton = (name: MenuName, title: string, className: string, content: ReactNode) => (
-        <button type="button" className={className} title={title} aria-label={title} aria-expanded={menu === name}
+    const menuButton = (name: MenuName, title: string, className: string, content: ReactNode, disabled = false) => (
+        <button type="button" className={className} title={title} aria-label={title} aria-expanded={menu === name} disabled={disabled}
             onClick={() => setMenu(menu === name ? undefined : name)}>{content}</button>
     );
 
@@ -225,7 +232,7 @@ export function ReplayBar({ player, client, toList }: {
         </div>
         {adding ? <NewEvent player={player} close={() => setAdding(false)} /> : null}
         <div ref={bar} className={`replay-bar${full && idle && player.playing && !menu && !adding ? " idle" : ""}`} role="toolbar" aria-label="Replay">
-            <Timeline key={info.recordedAt} position={player.atLive ? last : player.position} last={last} worldTick={info.worldTick} seconds={seconds}
+            <Timeline key={info.recordedAt} position={player.atLive ? end : player.position} last={end} worldTick={info.worldTick} seconds={seconds}
                 events={info.events ?? []} show={(event) => void player.showEvent(event)} seek={(tick) => void player.seek(tick)} />
             <div className="replay-controls">
                 <button type="button" title="All replays" aria-label="All replays" onClick={toList}><Icon name="back" /></button>
@@ -235,8 +242,8 @@ export function ReplayBar({ player, client, toList }: {
                 <button type="button" title={soundTitle} aria-label={soundTitle} disabled={silent}
                     onClick={() => player.setMuted(!player.muted)}><Icon name={silent || player.muted ? "silent" : "sound"} /></button>
                 <div className="replay-anchor">
-                    {menuButton("speed", "Speed (< and >)", "replay-pill", <span>{player.speed}x</span>)}
-                    {menu === "speed" ? <Choices label="Speed" side="left" close={() => setMenu(undefined)} groups={[{ title: "Speed", choices: [...SPEEDS].reverse().map((speed) => ({
+                    {menuButton("speed", player.atLive ? "Live plays at 1x" : "Speed (< and >)", "replay-pill", <span>{player.speed}x</span>, player.atLive)}
+                    {menu === "speed" && !player.atLive ? <Choices label="Speed" side="left" close={() => setMenu(undefined)} groups={[{ title: "Speed", choices: [...SPEEDS].reverse().map((speed) => ({
                         key: String(speed), label: speed === 1 ? "1x (normal)" : `${speed}x`, chosen: speed === player.speed, choose: () => player.setSpeed(speed),
                     })) }]} /> : null}
                 </div>

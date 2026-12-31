@@ -81,8 +81,6 @@ before(async () => {
     onPlayerDefeated: (fn) => { defeatedHook = fn; },
     onCustomEvent: (name, fn) => { if (name === "interface:closed" || name === "interface:opened") diaryApi.onCustomEvent(name, fn); },
     emitCustomEvent: (name, request) => diaryApi.emitCustomEvent(name, request),
-    // A menu is logged as [title, ...option texts] on its player.
-    sendMultiChatboxPrompt: (subject, title, ...rest) => (subject.prompts ??= []).push([title, ...rest.filter((entry) => typeof entry === "string")]),
   }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
   // Barrows' own death hooks, into the real PluginManager after the Death's Office stand-in.
   diaryApi.onPlayerDeath(deathHook);
@@ -109,7 +107,8 @@ function player() {
   };
   // Every call is also logged in order (sent.calls), the getVarbit read aside.
   const sender = new Proxy({}, {
-    get: (target, key) => (key === "getVarbit" ? (id) => sent.varbits.get(id) ?? 0
+    get: (target, key) => (key === "isBusyModal" || key === "hasInputPrompt" ? () => false
+      : key === "getVarbit" ? (id) => sent.varbits.get(id) ?? 0
       : (...args) => (sent.calls.push([key, ...args]), handlers[key]?.(...args), sender)),
   });
   subject.getPacketSender = () => sender;
@@ -707,15 +706,6 @@ test("Barrows: the lockpick on a door outside the tunnels, or another item on a 
   assert.equal(useOn(subject, first, lockpick(50)), false);
 });
 
-test("Barrows: condensed warnings put the tunnel line in the menu's title, with no box (StrangeOldLockpickBarrows.bin tick 23)", () => {
-  const subject = player();
-  arrive(subject, new Location(3557, 9703, 3));
-  const run = Barrows._test.getRun(subject);
-  subject.setAttribute(Barrows._test.WARNINGS_ATTRIBUTE, 1);
-  Barrows._test.searchCrypt(subject, run.tunnel);
-  assert.deepEqual(subject.prompts, [["You've found a hidden tunnel, do you want to enter?", "Yeah I'm fearless!", "No way, that looks scary!"]]);
-  assert.equal(subject.getDialogueManager().getCurrent?.() ?? null, null, "no message box first");
-});
 
 test("Barrows: a plugin can refuse a mound's Spade dig before it starts; off the mounds, or another spade, it can't", () => {
   const subject = player();

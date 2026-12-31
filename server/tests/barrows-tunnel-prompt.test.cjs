@@ -32,13 +32,27 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-function inAhrimsCrypt(t) {
+function inAhrimsCrypt(t, desktop = false) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
-  p.setIndex(next++); p.setUsername("tunnel" + p.getIndex()); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
+  const index = next++;
+  p.setUsername("tunnel" + index);
+  p.setAttribute("bot-skip-persistence", true);
   p.setLocation(new core.Location(...AHRIM_MOUND)); p.needsPlacement = false;
   const c = new ClientConnection(channel); c.player = p;
-  t.after(() => { PM.emitPlayerLogout({ player: p, username: p.getUsername() }); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
+  if (desktop) {
+    p.setLongUsername(core.Misc.stringToLongBigInt(p.getUsername()));
+    assert.equal(core.World.getPlayers().add(p), true);
+  } else {
+    p.setIndex(index);
+    p.setRegistered(true);
+  }
+  t.after(() => {
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    if (desktop) core.World.getPlayers().remove(p);
+    else p.setRegistered(false);
+    core.TaskManager.cancelTasks(p);
+  });
   const typed = [];
   const sender = p.getPacketSender(), sendTyped = sender.sendTypedMessage.bind(sender);
   t.mock.method(sender, "sendTypedMessage", (type, text, ...rest) => { typed.push([type, text]); return sendTyped(type, text, ...rest); });
@@ -50,9 +64,9 @@ function inAhrimsCrypt(t) {
   typed.length = 0;
   const send = async (packet) => { await c.dispatch([packet]); c.processTurnPackets(); for (let i = 0; i < 2; i++) core.TaskManager.process(); };
   const group = () => p.getPacketSender().getChatboxGroupId();
-  const continueBox = () => send({ type: "dialogue_continue", widgetId: (group() << 16) | 2, childIndex: -1 });
+  const continueBox = () => send({ type: "dialogue_continue", widgetId: (group() << 16) | 4, childIndex: -1 });
   const answer = (option) => send({ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: option });
-  return { p, typed, continueBox, answer };
+  return { p, c, typed, continueBox, answer };
 }
 
 test("the box, then 'Yeah I'm fearless!' enters the tunnels", async (t) => {
@@ -77,6 +91,277 @@ test("'No way, that looks scary!' stays in the crypt", async (t) => {
   await f.answer(2);
   assert.equal(f.p.getLocation().getZ(), 3);
 });
+
+const CHAT = (162 << 16) | 568;
+const STATEMENT = 229;
+const ask = (p) => Barrows._test.searchCrypt(p, AHRIM);
+const tick = (p) => Barrows._test.processPlayer({ player: p });
+const mount = (p) => p.getPacketSender().getSubInterfaceAt(CHAT);
+
+test("condensed warnings use the tunnel question as the title without a statement", async (t) => {
+  const { p, answer, typed } = inAhrimsCrypt(t);
+  p.setAttribute(Barrows._test.WARNINGS_ATTRIBUTE, 1);
+  ask(p);
+  assert.deepEqual(typed, []);
+  assert.deepEqual(MultiChatboxPrompt.getPending(p), {
+    title: TEXT, options: ["Yeah I'm fearless!", "No way, that looks scary!"],
+  });
+  assert.equal(p.getDialogueManager().getCurrent() ?? null, null);
+  await answer(1);
+  assert.equal(p.getLocation().getZ(), 0);
+});
+
+test("Torag: Inventory preserves the box, drinking closes it and Search works again (ebbf322b t2621-2640)", async (t) => {
+  const { p, c, continueBox, answer } = inAhrimsCrypt(t);
+  const torag = Barrows._test.BROTHERS.findIndex(b => b.npcId === core.NpcIdentifiers.TORAG_THE_CORRUPTED);
+  p.setLocation(Barrows._test.BROTHERS[torag].crypt.clone());
+  p.getAttribute("barrows").tunnel = torag;
+  const potion = core.ItemIdentifiers.PRAYER_POTION_4_;
+  p.getInventory().add(new core.Item(potion, 1));
+  Barrows._test.searchCrypt(p, torag);
+  const box = mount(p);
+  assert.equal(box.groupId, STATEMENT);
+  assert.equal(p.getInventory().getItems()[0].getId(), potion);
+  await c.dispatch([{ type: "widget_action", groupId: 161, childId: 62, widgetId: (161 << 16) | 62, buttonNum: 1, slot: -1 }]);
+  c.processTurnPackets();
+  tick(p);
+  assert.ok(mount(p) === box);
+  await c.dispatch([{ type: "inventory_action", widgetId: core.CacheDefinitions.getComponentId("inventory:items"),
+    itemId: potion, slot: 0, option: "Drink", optionIndex: 1 }]);
+  c.processTurnPackets();
+  assert.equal(p.getInventory().getItems()[0].getId(), core.ItemIdentifiers.PRAYER_POTION_3_);
+  assert.equal(mount(p), undefined);
+  Barrows._test.searchCrypt(p, torag);
+  await continueBox();
+  await answer(1);
+  assert.equal(p.getLocation().getZ(), 0);
+});
+
+for (const amount of [true, false]) for (const instant of [true, false]) {
+  test(`a covering ${amount ? "amount" : "text"} prompt answered ${instant ? "immediately" : "later"} ends the box`, async (t) => {
+    const { p, c, continueBox } = inAhrimsCrypt(t);
+    ask(p);
+    let replies = 0;
+    const action = { execute() { replies++; } };
+    if (amount) {
+      p.setEnteredAmountAction(action);
+      p.getPacketSender().sendEnterAmountPrompt("Amount?");
+    } else {
+      p.setEnteredSyntaxAction(action);
+      p.getPacketSender().sendEnterInputPrompt("Text?");
+    }
+    if (!instant) tick(p);
+    await c.dispatch([amount ? { type: "dialogue_amount", amount: 2 } : { type: "dialogue_input", value: "oak" }]);
+    c.processTurnPackets();
+    assert.equal(replies, 1);
+    assert.equal(mount(p), undefined);
+    await c.dispatch([{ type: "dialogue_continue", widgetId: (STATEMENT << 16) | 4, childIndex: -1 }]);
+    c.processTurnPackets();
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+    ask(p);
+    await continueBox();
+    assert.ok(MultiChatboxPrompt.getPending(p));
+  });
+}
+
+test("a cancelled shutdown retires the old answer without disabling a new search", async (t) => {
+  const { p, continueBox, answer } = inAhrimsCrypt(t);
+  ask(p);
+  await continueBox();
+  const shutdown = PM.serverShutdownHooks.find(({ handler }) => handler.name === "stopBarrowsEntries");
+  shutdown?.handler({});
+  await answer(1);
+  assert.equal(p.getLocation().getZ(), 3);
+  ask(p);
+  await continueBox();
+  await answer(1);
+  assert.equal(p.getLocation().getZ(), 0);
+});
+
+test("disconnect retires the tunnel question before a late answer", async (t) => {
+  const { p, continueBox, answer } = inAhrimsCrypt(t);
+  ask(p);
+  await continueBox();
+  PM.emitPlayerDisconnect({ player: p, username: p.getUsername() });
+  assert.equal(MultiChatboxPrompt.getPending(p), null);
+  await answer(1);
+  assert.equal(p.getLocation().getZ(), 3);
+});
+
+const interruptions = {
+  "a step within the crypt": p => p.setLocation(new core.Location(3556, 9703, 3)),
+  "a released movement block": p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
+  "a newer busy write": p => p.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("busy"), 1),
+  "a finished forced movement": p => p.setForceMovement({}).setForceMovement(null),
+  "leaving the world": (p, t) => t.mock.method(p, "isLeavingWorld", () => true),
+  "death": p => p.setHitpoints(0),
+  "a replacement run": p => p.setAttribute("barrows", { ...p.getAttribute("barrows") }),
+};
+
+for (const [name, interrupt] of Object.entries(interruptions)) {
+  test("the tunnel answer expires on " + name, async (t) => {
+    const { p, continueBox, answer } = inAhrimsCrypt(t);
+    ask(p);
+    await continueBox();
+    assert.ok(MultiChatboxPrompt.getPending(p));
+    interrupt(p, t);
+    await answer(1);
+    assert.equal(p.getLocation().getZ(), 3);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+  });
+}
+
+test("a movement hold between dig and landing cancels only that dig", (t) => {
+  const { p } = inAhrimsCrypt(t);
+  p.setLocation(new core.Location(...AHRIM_MOUND));
+  tick(p);
+  Barrows._test.dig({ player: p });
+  tick(p);
+  interruptions["a released movement block"](p);
+  tick(p);
+  assert.equal(p.getLocation().getZ(), 0);
+  Barrows._test.dig({ player: p });
+  tick(p);
+  assert.equal(p.getLocation().getZ(), 0);
+  tick(p);
+  assert.equal(p.getLocation().getZ(), 3);
+});
+
+const play = () => ({ type: "widget_action", widgetId: (378 << 16) | 72, groupId: 378, childId: 72, buttonNum: 1, slot: -1, itemId: -1 });
+
+async function welcomeMenu(t, condensed) {
+  const f = inAhrimsCrypt(t, true);
+  const { p } = f;
+  PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+  await new Promise(resolve => setImmediate(resolve));
+  if (condensed) p.setAttribute(Barrows._test.WARNINGS_ATTRIBUTE, 1);
+  ask(p);
+  if (!condensed) await f.continueBox();
+  assert.equal(MultiChatboxPrompt.getPending(p)?.title, condensed ? TEXT : "Select an option");
+  return f;
+}
+
+for (const reason of ["movement", "shutdown", "replacement", "prompt expiry"]) {
+  test("Play redraw after " + reason + " cannot revive a tunnel menu", async (t) => {
+    const { p, answer } = inAhrimsCrypt(t);
+    p.setAttribute(Barrows._test.WARNINGS_ATTRIBUTE, 1);
+    ask(p);
+    assert.equal(MultiChatboxPrompt.getPending(p)?.title, TEXT);
+    let calls = 0;
+    if (reason === "prompt expiry") MultiChatboxPrompt.forget(p);
+    if (reason === "movement") interruptions["a released movement block"](p);
+    if (reason === "shutdown") PM.serverShutdownHooks.find(h => h.handler.name === "stopBarrowsEntries")?.handler({});
+    if (reason === "replacement") MultiChatboxPrompt.showPrompt("Other", p, "Other menu", ["Choose", () => calls++]);
+    const previous = mount(p);
+    // Interrupt between the Play input check and the gameframe listener.
+    PM.emitCustomEvent("gameframe:ready", { player: p });
+    if (reason === "replacement") {
+      assert.ok(mount(p) === previous);
+      assert.equal(MultiChatboxPrompt.getPending(p)?.title, "Other menu");
+      await answer(1);
+      assert.equal(calls, 1);
+    } else {
+      assert.equal(MultiChatboxPrompt.getPending(p), null);
+      assert.equal(mount(p), undefined);
+    }
+    assert.equal(p.getLocation().getZ(), 3);
+  });
+}
+
+for (const type of ["dialogue_continue", "widget_action"]) {
+  const reply = (widgetId, option = -1) => type === "dialogue_continue"
+    ? { type, widgetId, childIndex: option }
+    : { type, widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, buttonNum: 1, slot: option };
+
+  for (const condensed of [false, true]) for (const option of [1, 2]) {
+    test(type + ": Play redraw rejects queued Yes, then accepts fresh " + (option === 1 ? "Yes" : "No")
+      + (condensed ? " (condensed)" : " (after Continue)"), async (t) => {
+      const { p, c } = await welcomeMenu(t, condensed);
+      const old = mount(p), menu = MultiChatboxPrompt.getPending(p);
+      const answer = n => type === "widget_action"
+        ? { type, widgetId: 0, groupId: 219, childId: 1, buttonNum: 1, slot: n }
+        : reply(MultiChatboxPrompt.OPTIONS_WIDGET_ID, n);
+      const events = t.mock.method(PM, "emitCustomEvent");
+      await c.dispatch([play(), answer(1)]);
+      c.processTurnPackets();
+      assert.equal(events.mock.calls.filter(({ arguments: [name, event] }) => name === "gameframe:ready" && event.player === p).length, 1);
+      assert.equal(p.getLocation().getZ(), 3);
+      const current = mount(p);
+      assert.ok(current && current !== old);
+      assert.deepEqual(MultiChatboxPrompt.getPending(p), menu);
+      const input = { player: p, packet: answer(1), clickedMount: old, handled: false };
+      PM.emitCustomEvent("player:input", input);
+      assert.equal(input.handled, false);
+      tick(p);
+      assert.ok(mount(p) === current);
+      await c.dispatch([answer(option)]);
+      c.processTurnPackets();
+      assert.equal(p.getLocation().getZ(), option === 1 ? 0 : 3);
+      assert.equal(MultiChatboxPrompt.getPending(p), null);
+    });
+  }
+
+  test(type + ": Play redraw rejects the queued statement reply but accepts a fresh Continue", async (t) => {
+    const { p, c, continueBox, typed } = inAhrimsCrypt(t);
+    ask(p);
+    const old = mount(p);
+    await c.dispatch([reply((STATEMENT << 16) | 4)]);
+    p.getPacketSender().forgetClosedSubInterfaces();
+    p.getDialogueManager().refreshCurrent();
+    const current = mount(p);
+    assert.ok(current && current !== old);
+    c.processTurnPackets();
+    tick(p);
+    assert.ok(mount(p) === current);
+    assert.equal(typed.length, 1);
+    await continueBox();
+    assert.ok(MultiChatboxPrompt.getPending(p));
+  });
+
+  test(type + ": a retired statement cannot advance a replacement statement", async (t) => {
+    const { p, c, continueBox } = inAhrimsCrypt(t);
+    ask(p);
+    const old = mount(p);
+    await c.dispatch([reply((STATEMENT << 16) | 4)]);
+    interruptions["a released movement block"](p);
+    tick(p);
+    let calls = 0;
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+      .add(new core.StatementDialogue(0, "Another question."))
+      .add(new core.ActionDialogue(1, { execute: () => calls++ })));
+    const replacement = mount(p);
+    assert.ok(replacement && replacement !== old);
+    c.processTurnPackets();
+    tick(p);
+    assert.equal(calls, 0);
+    assert.ok(mount(p) === replacement);
+    await continueBox();
+    assert.equal(calls, 1);
+  });
+
+  test(type + ": a queued tunnel answer leaves a new native menu to core", async (t) => {
+    const { p, c, continueBox } = inAhrimsCrypt(t);
+    ask(p);
+    await continueBox();
+    const old = mount(p);
+    const packet = reply(MultiChatboxPrompt.OPTIONS_WIDGET_ID, 1);
+    await c.dispatch([packet]);
+    let calls = 0;
+    const menu = new core.OptionDialogue(0, { executeOption: () => calls++ }, "First", "Second");
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(menu));
+    const current = mount(p);
+    const input = { player: p, packet, clickedMount: old, handled: false };
+    PM.emitCustomEvent("player:input", input);
+    assert.equal(input.handled, false);
+    c.processTurnPackets();
+    tick(p);
+    assert.ok(mount(p) === current && current !== old);
+    assert.equal(calls, 0);
+    await c.dispatch([reply(MultiChatboxPrompt.OPTIONS_WIDGET_ID, 1)]);
+    c.processTurnPackets();
+    assert.equal(calls, 1);
+  });
+}
 
 // Normal-world rev 243 capture 617bcca1 (World 622, 2026-12-14): looting the chest at t1357 triggers
 // spotanim `rockfall` (60, height 92) + synth 1384 at t1407 (+50) and t1457 (+100), with the 1-5
@@ -159,6 +444,7 @@ test("real World.process: looted Barrows chest drops rockfall at +50t/+100t with
     assert.ok(hpAfterSecond >= hpBeforeSecond - 5 && hpAfterSecond <= hpBeforeSecond - 1,
       `expected 1-5 damage at +101t, got ${hpBeforeSecond - hpAfterSecond}`);
   } finally {
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     core.World.getPlayers().remove(p);
     core.TaskManager.cancelTasks(p);
   }

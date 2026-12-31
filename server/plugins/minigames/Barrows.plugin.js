@@ -1,3 +1,4 @@
+const { gone } = require("../world/ScopedTalks");
 const { NPC } = require("../../src/main/typescript/elvarg/game/entity/impl/npc/NPC");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
@@ -468,13 +469,46 @@ function spawnNpc(player, npcId, location, brother = false, line = null) {
   return npc;
 }
 
+// The spade and the tunnel question both defer a move. Even a hold released on the
+// same tile, or a shutdown which was subsequently called off, ends that attempt.
+let entryGeneration = 0;
+const CHAT_TARGET = (162 << 16) | 568;
+const TUNNEL_STATEMENT = 229;
+const statements = new WeakSet();
+
+function stopBarrowsEntries() {
+  entryGeneration++;
+}
+
+function availableForEntry(player) {
+  const sender = player.getPacketSender();
+  return !gone(player) && !player.isLeavingWorld?.() && !pluginApi.core.Server.isShuttingDown()
+    && !player.getMovementQueue().isMovementBlocked() && !player.isLocked()
+    && !sender.isBusyModal() && !sender.hasInputPrompt()
+    && !sender.getVarbit(CacheDefinitions.getVarbitId("busy"));
+}
+
+function entryCheck(player) {
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  const generation = entryGeneration, tile = player.getLocation().clone();
+  const run = player.getAttribute(ATTRIBUTE);
+  const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
+  const force = player.getForceMovementGeneration(), block = movement.getBlockMovementGeneration();
+  const writes = sender.getBusyWrites(), windows = player.getInterfaceOpens();
+  return () => generation === entryGeneration && availableForEntry(player)
+    && run === player.getAttribute(ATTRIBUTE) && tile.equals(player.getLocation()) && serial === player.getTeleportSerial()
+    && starts === player.getTeleportStarts() && force === player.getForceMovementGeneration()
+    && block === movement.getBlockMovementGeneration() && writes === sender.getBusyWrites()
+    && windows === player.getInterfaceOpens();
+}
+
 function dig({ player }) {
   const location = player.getLocation();
   // Barrows owns only its own mounds: quest digs elsewhere (X Marks the Spot,
   // Making History, Corsair Curse, ...) must fall through to their handlers.
   if (!BOUNDS.some((bounds) => bounds.inside(location))) return false;
   const state = session(player);
-  if (state.dig || player.getForceMovement()) return true;
+  if (state.dig || !availableForEntry(player)) return true;
   const brother = BROTHERS.find((entry) => entry.mound.inside(location));
   player.performAnimation(DIG_ANIMATION);
   if (!brother) {
@@ -490,7 +524,12 @@ function dig({ player }) {
     player.getPacketSender().sendVarbit(CHEST_OPEN_VARBIT, 0);
   }
   // Keep the animation on the mound for two ticks before changing planes.
-  state.dig = { from: player.getLocation().clone(), to: brother.crypt, ticks: 2 };
+  getRun(player);
+  const current = entryCheck(player), animation = player.getAnimationGeneration();
+  const opens = player.getPacketSender().getInterruptibleInterfaceOpens();
+  state.dig = { to: brother.crypt, ticks: 2, current: () => current()
+    && animation === player.getAnimationGeneration()
+    && opens === player.getPacketSender().getInterruptibleInterfaceOpens() };
   // The line goes with the dig's sequence, the tick before the plane change (rsprox_transcripts/226/01694.txt tick
   // 8800, moved 8801; 237/04057.txt tick 1840, moved 1841): spam.
   spam(player, "You've broken into a crypt!");
@@ -520,10 +559,102 @@ function enterTunnel(player, run, brother) {
   // An unfinished crypt fight ends with his line (227/1000565 ticks 2829-2832).
   if (liveBrother(state)) queueFarewell(state, FAREWELL_MOVE_TICKS);
   cleanupNpcs(player, true);
-  player.getPacketSender().sendInterfaceRemoval();
   const ladder = getTunnelMap().ladders.find((object) => roomAt(new Location(object.x, object.y)) === run.exitRoom);
   player.moveTo(new Location(ladder.x, ladder.y - 1));
   syncTunnels(player, run);
+}
+
+function endQuestion(player) {
+  const state = sessions.get(player), question = state?.question;
+  if (!question) return;
+  state.question = null;
+  const sender = player.getPacketSender(), manager = player.getDialogueManager();
+  if (sender.getChatboxOwner() === question) {
+    if (question.menu) pluginApi.core.MultiChatboxPrompt.forget(player);
+    sender.closeChatboxFor(question, question.mount);
+  }
+  if (manager.getOwner() === question) manager.reset();
+}
+
+function checkQuestion(player) {
+  const question = sessions.get(player)?.question;
+  if (!question) return false;
+  const sender = player.getPacketSender();
+  if (question.current() && sender.getChatboxOwner() === question
+      && sender.getInterruptibleInterfaceOpens() === question.opens
+      && sender.getSubInterfaceAt(CHAT_TARGET) === question.mount) return true;
+  endQuestion(player);
+  return false;
+}
+
+// Play resets the chatbox. MultiChatboxPrompt has no active dialogue to
+// redisplay, so renew its mount before the next packet in this turn.
+function redrawTunnelMenu({ player }) {
+  sessions.get(player)?.question?.menu?.();
+}
+
+function tunnelInput(input) {
+  const { player, packet, clickedMount } = input;
+  const question = sessions.get(player)?.question;
+  if (!question && !statements.has(clickedMount)) return;
+  const reply = packet.type === "dialogue_continue" || packet.type === "widget_action";
+  const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+  // Only the statement needs this. Core checks queued option replies for both menu kinds.
+  if (reply && group === TUNNEL_STATEMENT && clickedMount !== undefined
+      && (statements.has(clickedMount) || (question && !question.menu))
+      && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHAT_TARGET)) {
+    input.handled = true;
+    return;
+  }
+  if (question && !checkQuestion(player) && reply && group === TUNNEL_STATEMENT
+      && statements.has(clickedMount)) input.handled = true;
+}
+
+// 617bcca1 t1168/1173/1176: message box, menu, then one close on the accepted move.
+// Condensed warnings skip the statement and put its question in the title.
+function askTunnel(player, run, brother) {
+  endQuestion(player);
+  if (!availableForEntry(player)) return;
+  const state = session(player), sender = player.getPacketSender();
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue, MultiChatboxPrompt } = pluginApi.core;
+  const current = entryCheck(player);
+  const question = { current: () => current() && BROTHERS[run.tunnel] === brother };
+  state.question = question;
+
+  function beforeSelect() {
+    if (state.question !== question || !checkQuestion(player)) return false;
+    state.question = null;
+    return true;
+  }
+
+  const options = [TUNNEL_YES, () => enterTunnel(player, run, brother), TUNNEL_NO, () => {}];
+  function menu(title) {
+    if (state.question !== question) return;
+    if (question.mount && !checkQuestion(player)) return;
+    if (question.menu && !MultiChatboxPrompt.getPending(player)) return endQuestion(player);
+    question.menu = () => menu(title);
+    const shown = sender.withChatboxOwner(question, () =>
+      MultiChatboxPrompt.showPrompt("Barrows", player, title, options, beforeSelect));
+    if (!shown) return endQuestion(player);
+    question.mount = sender.getSubInterfaceAt(CHAT_TARGET);
+    question.opens = sender.getInterruptibleInterfaceOpens();
+  }
+
+  if (warningsCondensed(player)) return menu(TUNNEL_PROMPT);
+  // Play redraws this entry through redisplay. Bind the fresh widget before
+  // another reply in the same turn, retaining the old one for queued clicks.
+  class TunnelStatement extends StatementDialogue {
+    send(subject) {
+      if (question.mount && !checkQuestion(subject)) return;
+      super.send(subject);
+      question.mount = sender.getSubInterfaceAt(CHAT_TARGET);
+      question.opens = sender.getInterruptibleInterfaceOpens();
+      statements.add(question.mount);
+    }
+  }
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new TunnelStatement(0, TUNNEL_PROMPT))
+    .add(new ActionDialogue(1, { execute: () => menu("Select an option") })), question);
 }
 
 function searchCrypt(player, index) {
@@ -531,20 +662,7 @@ function searchCrypt(player, index) {
   const state = session(player);
   const brother = BROTHERS[index];
   if (index === run.tunnel) {
-    // rsprox_transcripts/226/01694.txt:169415-169442: a message box (and its mesbox chat line), then on continue the
-    // menu "Select an option": "Yeah I'm fearless!" / "No way, that looks scary!". Condensed warnings
-    // (WARNINGS_VARBIT) skip the box: the menu itself is titled with the line (StrangeOldLockpickBarrows.bin tick 23).
-    const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = pluginApi.core;
-    const menu = (title) => pluginApi.sendMultiChatboxPrompt(player, title,
-      TUNNEL_YES, () => enterTunnel(player, run, brother),
-      TUNNEL_NO, () => player.getPacketSender().sendInterfaceRemoval());
-    if (warningsCondensed(player)) {
-      menu(TUNNEL_PROMPT);
-      return;
-    }
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new StatementDialogue(0, TUNNEL_PROMPT))
-      .add(new ActionDialogue(1, { execute: () => menu("Select an option") })));
+    askTunnel(player, run, brother);
   } else if (state.brother || run.killed.includes(index)) {
     player.sendMessage("The sarcophagus appears to be empty.");
   } else {
@@ -1122,6 +1240,7 @@ function handleObject(event) {
   if (player.getLocation().getZ() === 3 && clickType === 1 && (stairs || crypt !== -1)) {
     event.handled = true;
     if (stairs) {
+      endQuestion(player);
       cleanupNpcs(player, true);
       player.moveTo(stairs.surface.clone());
     } else searchCrypt(player, crypt);
@@ -1219,13 +1338,13 @@ function processPlayer({ player }) {
     state.puzzle = null;
     closePuzzle(player);
   }
+  checkQuestion(player);
+  if (state.dig && !state.dig.current()) state.dig = null;
   if (state.dig && --state.dig.ticks <= 0) {
     const dig = state.dig;
     state.dig = null;
-    if (player.getLocation().equals(dig.from) && player.getHitpoints() > 0) {
-      cleanupNpcs(player, true);
-      player.moveTo(dig.to.clone());
-    }
+    cleanupNpcs(player, true);
+    player.moveTo(dig.to.clone());
   }
   const phase = phaseOf(player);
   const run = player.getAttribute(ATTRIBUTE) ?? (phase !== "outside" ? getRun(player) : null);
@@ -1332,6 +1451,7 @@ function leashBrother(player, state, npc, phase) {
 }
 
 function cleanupPlayer({ player }) {
+  endQuestion(player);
   if (sessions.get(player)?.crossing) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
   if (sessions.has(player)) {
     stillCamera(player);
@@ -1485,6 +1605,9 @@ module.exports = {
     api.onInterfaceActionClick(answerPuzzle);
     api.onCustomEvent("interface:closed", puzzleClosed);
     api.onCustomEvent("interface:opened", puzzleReplaced);
+    api.onCustomEvent("player:input", tunnelInput);
+    api.onCustomEvent("gameframe:ready", redrawTunnelMenu);
+    api.onServerShutdown(stopBarrowsEntries);
     api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, restoreOverlayAfterWelcome);
     // Mobile skips the welcome screen, so its gameframe is never replaced and
     // this mount survives. Desktop keeps waiting for the Play button, which runs

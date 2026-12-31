@@ -402,7 +402,7 @@ import { interactionModes } from "./InteractionModes";
 import { npcOpsVisibility } from "./NpcOpsVisibility";
 import { groundObjOpsVisibility } from "./GroundObjOpsVisibility";
 import { RuneLite } from "../runelite/client/RuneLite";
-import { notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
+import { applyActorUpdate, notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
 import { dispatchMenuAction, menuClickListeners, type MenuActionData } from "../ui/menu/menuEvents";
 import { setMenuTransform } from "../ui/menu/menuTransforms";
 import { ResolveTilePlaneFn } from "./scene/PlaneResolver";
@@ -4378,7 +4378,7 @@ export class OsrsClient {
                     for (const removal of frame.removals) this.continuousMovement?.remove(removal.index);
                     // Activate precise actors before native movement can queue tile-centre steps.
                     for (const position of frame.finePositions ?? []) this.continuousMovement?.receive(position);
-                    this.playerSyncManager.handleFrame(frame);
+                    applyActorUpdate("player", () => this.playerSyncManager.handleFrame(frame));
                     for (const position of frame.finePositions ?? []) {
                         if (position.index !== this.controlledPlayerServerId) this.continuousMovement?.receive(position);
                     }
@@ -8749,22 +8749,26 @@ export class OsrsClient {
             level: decodeBase.level | 0,
         });
 
+        applyActorUpdate("npc", () => this.applyDecodedNpcInfo(decoded, payload.loopCycle | 0));
+    }
+
+    private applyDecodedNpcInfo(decoded: ReturnType<NpcUpdateDecoder["decode"]>, loopCycle: number): void {
         const continuing = new Set(decoded.spawns.map((spawn) => spawn.npcId | 0));
         this.npcEcs.removeForNpcInfo(decoded, (npcId) =>
             this.despawnNpcBinary(npcId, continuing.has(npcId | 0)),
         );
 
         for (const spawn of decoded.spawns) {
-            this.spawnNpcBinary(spawn, payload.loopCycle | 0);
+            this.spawnNpcBinary(spawn, loopCycle);
             if (continuing.has(spawn.npcId | 0)) syncNpcHighlightName(this, spawn.npcId | 0);
         }
 
         for (const move of decoded.movements) {
-            this.applyNpcMovementBinary(move, payload.loopCycle | 0);
+            this.applyNpcMovementBinary(move, loopCycle);
         }
 
         for (const [npcId, block] of decoded.updateBlocks) {
-            this.applyNpcBlocksBinary(npcId | 0, block, payload.loopCycle | 0);
+            this.applyNpcBlocksBinary(npcId | 0, block, loopCycle);
         }
     }
 

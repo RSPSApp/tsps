@@ -914,6 +914,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
             },
             npcModelPoints: (ecsId, serverId) => this.sceneRaycaster?.npcTrianglesProvider?.(ecsId, serverId) ?? undefined,
             npcHeight: (npcTypeId) => this.getNpcDefaultHeight(npcTypeId),
+            actorHealth: (type, serverId) => {
+                const bar = (type === "npc" ? this.npcHealthBars : this.playerHealthBars).get(serverId)?.bars[0];
+                return bar && { ratio: this.healthBarGet(bar, getClientCycle())?.health2 ?? -1, scale: bar.def.width };
+            },
+            actorGraphics: (type, serverId) => this.gfxManager?.getActorInstances(type, serverId) ?? [],
             locModelPoints: (loc) => render.buildLocModelHighlightParts(this, {
                 kind: "loc",
                 locId: loc.id,

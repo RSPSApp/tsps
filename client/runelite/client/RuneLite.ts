@@ -34,7 +34,7 @@ import { GameState } from "../api/GameState";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { MenuEventSource } from "../impl/MenuEventSource";
-import { bindNpcEvents } from "../impl/NpcEventSource";
+import { ActorEventSource } from "../impl/ActorEventSource";
 import { bindScriptEvents } from "../impl/ScriptEventSource";
 import { VarEventSource } from "../impl/VarEventSource";
 import { syncWorldMapPoints } from "./ui/overlay/worldmap/worldMapLayout";
@@ -147,11 +147,6 @@ export class RuneLite {
         if (this.eventBus.hasSubscribers(BeforeRender)) this.eventBus.post(new BeforeRender());
     }
 
-    /** NpcSpawned/NpcDespawned/NpcChanged from the NPC store (server NPCs). */
-    private postNpcEvents(): void {
-        if (this.client.npcEcs?.mutationListeners) bindNpcEvents(this.client.npcEcs, (event) => this.eventBus.post(event));
-    }
-
     private load(): void {
         const injector = this.pluginManager.getInjector();
         injector.provide(CLIENT_TOKEN, this.client);
@@ -181,7 +176,6 @@ export class RuneLite {
                 this.eventBus.post(new StatChanged(skill.id, skill.xp, skill.baseLevel, skill.currentLevel));
             }
         });
-        this.postNpcEvents();
         // ItemContainerChanged from the backpack and worn equipment.
         bindContainerEvents(this.client, (event) => this.eventBus.post(event));
         // WidgetLoaded from interface opens, and NPC and player dialogue pages as DIALOG chat
@@ -193,7 +187,11 @@ export class RuneLite {
         setMenuEventHooks(this.menus);
 
         // state.tickListeners fire after the tick's packets are applied.
-        subscribeTick(() => this.eventBus.post(new GameTick()));
+        const actorEvents = new ActorEventSource(this.client, this.eventBus);
+        subscribeTick(() => {
+            actorEvents.gameTick();
+            this.eventBus.post(new GameTick());
+        });
 
         if (typeof window !== "undefined") {
             window.addEventListener("focus", () => this.eventBus.post(new FocusChanged(true)));

@@ -1,4 +1,4 @@
-import type { NPC } from "./Client";
+import type { Actor, NPC, Player } from "./Client";
 import type { MenuAction } from "./MenuAction";
 import type { Widget } from "./widgets/Widget";
 
@@ -52,6 +52,9 @@ export interface MenuEntry {
     /** The component of an interface entry. */
     getWidget(): Widget | null;
     getNpc(): NPC | null;
+    getPlayer(): Player | null;
+    /** The NPC or player of the entry. */
+    getActor(): Actor | null;
     getSubMenu(): Menu | null;
     /** Gives the entry an empty submenu, in place of the one it had. */
     createSubMenu(): Menu;

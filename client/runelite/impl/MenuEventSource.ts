@@ -11,6 +11,7 @@ import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
 import { deriveMenuEntriesForWidget, isSelectionActive } from "../../widgets/menu/utils";
 import type { WidgetNode } from "../../widgets/WidgetNode";
 import type { EventBus } from "../client/eventbus/EventBus";
+import { actorsOf } from "./Actors";
 import { ClientImpl } from "./ClientImpl";
 import { MenuEntryImpl, type MenuHost, MenuImpl } from "./MenuImpl";
 import { WidgetImpl } from "./WidgetImpl";
@@ -40,7 +41,8 @@ export class MenuEventSource implements MenuEventHooks {
     ) {
         this.api = new ClientImpl(client);
         this.host = {
-            npc: (index) => this.api.getNpcByIndex(index),
+            npc: (index) => actorsOf(client).npc(index),
+            player: (index) => actorsOf(client).player(index),
             widget: (id, child) => {
                 const node = this.node(id, child);
                 return node ? new WidgetImpl(client.widgetManager, node) : null;

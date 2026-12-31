@@ -6,9 +6,13 @@ import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
 import type { ObjectComposition } from "./ObjectComposition";
+import type { PlayerComposition } from "./PlayerComposition";
 import type { Point } from "./Point";
 import type { WorldView } from "./WorldView";
 import type { Widget } from "./widgets/Widget";
+import type { Graphics2D } from "@runelite/awt/Graphics2D";
+import type { Polygon } from "@runelite/awt/Shapes";
+import type { LocalPoint } from "./coords/LocalPoint";
 import { WorldPoint } from "./coords/WorldPoint";
 
 export { WorldPoint };
@@ -16,18 +20,71 @@ export type { Point, WorldView };
 
 /** An NPC type, as far as ported plugins read it (RuneLite's `NPCComposition`). */
 export interface NPCComposition {
+    getId(): number;
     getName(): string;
     getActions(): ReadonlyArray<string | null | undefined>;
+    /** Tiles a side. */
+    getSize(): number;
+    getCombatLevel(): number;
+    /** A pet or another follower. */
+    isFollower(): boolean;
+    isInteractible(): boolean;
+    isMinimapVisible(): boolean;
+}
+
+/** A graphic on an actor (RuneLite's `ActorSpotAnim`). */
+export interface ActorSpotAnim {
+    getId(): number;
+    /** The client cycle it starts or started. */
+    getStartCycle(): number;
 }
 
 /**
- * Something a player can be interacting with (RuneLite's `Actor`). The engine reuses actor slots,
- * so a port compares actors by `getInteractionKey()` rather than by reference.
+ * An NPC or player (RuneLite's `Actor`). It is one object from spawn to despawn, so it can be
+ * compared by reference and kept in a Set. After the despawn it keeps its last values.
  */
 export interface Actor {
     getName(): string | null;
+    getCombatLevel(): number;
     /** Equal for the same actor slot (the encoded interaction index). */
     getInteractionKey(): number;
+    getWorldView(): WorldView;
+    /** The tile the server has it on: the south-west one of a large NPC. */
+    getWorldLocation(): WorldPoint;
+    /** The point its centre is drawn at. */
+    getLocalLocation(): LocalPoint;
+    /** The way it is turning to, 0-2047 from south, clockwise. */
+    getOrientation(): number;
+    /** The way it is drawn. */
+    getCurrentOrientation(): number;
+    /** The NPC or player it faces, or null when that is nobody or somebody out of view. */
+    getInteracting(): Actor | null;
+    /** Whether it faces an NPC or player, in view or not. */
+    isInteracting(): boolean;
+    /** The action animation, -1 when none. */
+    getAnimation(): number;
+    /** The graphic in the lowest slot, or -1. */
+    getGraphic(): number;
+    getSpotAnims(): ActorSpotAnim[];
+    hasSpotAnim(spotAnimId: number): boolean;
+    /** How full the health bar is, out of `getHealthScale()`; -1 while none is shown. */
+    getHealthRatio(): number;
+    getHealthScale(): number;
+    /** Whether its health bar reached zero. */
+    isDead(): boolean;
+    getOverheadText(): string | null;
+    /** Changes the text only: `setOverheadCycle` sets how long it shows. Posts no OverheadTextChanged. */
+    setOverheadText(text: string): void;
+    /** Client cycles the overhead text is still shown. */
+    getOverheadCycle(): number;
+    setOverheadCycle(cycles: number): void;
+    /** Its height in local units. */
+    getLogicalHeight(): number;
+    getCanvasTilePoly(): Polygon | null;
+    /** Where text goes so it is centred above it. */
+    getCanvasTextLocation(graphics: Graphics2D, text: string, zOffset: number): Point | null;
+    getCanvasImageLocation(image: { width: number; height: number }, zOffset: number): Point | null;
+    getMinimapLocation(): Point | null;
 }
 
 /** An NPC (RuneLite's `NPC`). */
@@ -35,19 +92,22 @@ export interface NPC extends Actor {
     getId(): number;
     /** The server's NPC index (RuneLite's getIndex). */
     getIndex(): number;
+    /** The type after the player's var transforms, as `getTransformedComposition()`. */
     getComposition(): NPCComposition | null;
-    getWorldLocation(): WorldPoint;
+    getTransformedComposition(): NPCComposition | null;
 }
 
-/** The local player, as far as ported plugins read it (RuneLite's `Player`). */
-export interface Player {
+/** A player (RuneLite's `Player`). */
+export interface Player extends Actor {
+    /** Empty until the server has sent their look. */
     getName(): string;
-    getCombatLevel(): number;
-    /** The action animation, -1 when none (RuneLite's `getAnimation`). */
-    getAnimation(): number;
-    getWorldLocation(): WorldPoint;
-    /** The NPC or player this one is interacting with. */
-    getInteracting(): Actor | null;
+    /** The server's player index. */
+    getId(): number;
+    getPlayerComposition(): PlayerComposition | null;
+    getTeam(): number;
+    isFriend(): boolean;
+    isFriendsChatMember(): boolean;
+    isClanMember(): boolean;
 }
 
 /**
@@ -101,6 +161,8 @@ export interface Client {
     getNpcs(): NPC[];
     /** The NPC with a server index (RuneLite's getCachedNPCs()[index]), or null when none is in the scene. */
     getNpcByIndex(index: number): NPC | null;
+    /** The players in the main world, the local player included. */
+    getPlayers(): Player[];
     /** The main world's scene (not a boat's). */
     getTopLevelWorldView(): WorldView;
     /** The plane the player is on, 0-3. */

@@ -140,13 +140,24 @@ Model types live in `api/`: `Actor`, `Player`, `NPC`, `NPCComposition`, `ItemCom
 
 **Enum values are RuneLite's.** `GameState` maps ours onto RuneLite's: DOWNLOADING→UNKNOWN(-1), LOADING→STARTING(0), LOGIN_SCREEN→LOGIN_SCREEN(10), CONNECTING→LOGGING_IN(20), LOADING_GAME→LOADING(25), LOGGED_IN→LOGGED_IN(30), RECONNECTING/CONNECTION_LOST→CONNECTION_LOST(40), PLEASE_WAIT→HOPPING(45). `ChatMessageType` uses the raw OSRS channel id we already carry (`ChatMessageEvent.chatType`).
 
-### 4.5 Actor wrappers with stable identity — `impl/NpcImpl.ts`, `impl/PlayerImpl.ts`
+### 4.5 Actor wrappers with stable identity: `impl/ActorImpl.ts`, `impl/Actors.ts`
 
-The ECS reuses indices, while RuneLite plugins keep `NPC` references in Sets and Maps for as long as the NPC is spawned. So:
+The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and Maps for as long as the NPC is spawned. So:
 
-- One wrapper per spawn. It is created when the NPC/player is added to the ECS, stored in `npcWrappers[index]`, and posted as `NpcSpawned`. On removal it is marked `isDead`/detached, posted as `NpcDespawned`, then the slot is cleared. A new spawn in the same index gets a new wrapper object.
-- Wrappers hold only `index` and the ECS reference, and every getter reads live (`getWorldLocation()`, `getLocalLocation()`, `getAnimation()`, `getGraphic()`, `getInteracting()`, `getHealthRatio()/getHealthScale()`, `getOverheadText()`, `getOrientation()`, `getComposition()`/`getTransformedComposition()`, `getId()`, `getIndex()`, `getName()`, `getCombatLevel()`, `getLogicalHeight()`, `getCanvasTilePoly()`, `getCanvasTextLocation()`, `getConvexHull()`).
-- `getConvexHull()`/`getModel()` need projected model vertices. Phase 4 delivers them as a renderer-side query, not as a per-frame cost.
+- **One wrapper per spawn.** `actorsOf(client)` keeps them by store slot. It makes one when somebody first asks for it, and lets go of it when the store reports the despawn. Every `ClientImpl` over the same client gives the same objects.
+- **Every getter reads the store live** until the despawn. Then the wrapper keeps its last values, so `NpcDespawned` handlers and old references still read the actor that left, and not the next one in its slot.
+- `getWorldLocation()` is the tile the server has the actor on, and a large NPC's is its south-west tile. `getLocalLocation()` is where it is drawn, from the corner of its own world view: a boat's for an actor on a deck.
+- `getHealthRatio()`, `getGraphic()` and `getSpotAnims()` come from the active renderer (`SceneGeometry.actorHealth`, `actorGraphics`).
+- `NPC.getComposition()` is the type after var transforms, as `getTransformedComposition()`.
+- Missing: `getModel()`, `getConvexHull()`, `getWorldArea()`, the pose animations, the setters for animations and graphics, and players' head icons.
+
+**The events** (`impl/ActorEventSource.ts`), all but the NPC ones opt-in (§4.1):
+
+- **`InteractingChanged`, then `AnimationChanged`**: after a whole player or NPC update is applied, once per actor that changed. A change between updates, such as an animation that ends, is posted at once.
+- **`HitsplatApplied`, `ActorDeath`, `GraphicChanged`, `OverheadTextChanged`, `PlayerChanged`**: while the update is applied. A graphic that runs out posts nothing. A repeated line posts again; text the chat filter hides posts nothing.
+- **`ActorDeath`**: when a hitpoints bar arrives empty, once until it is above zero again. A shield's bar doesn't count. During `HitsplatApplied` and `ActorDeath`, `getHealthRatio()` is still the one from before the hit.
+- **`PlayerSpawned`**: just before the `GameTick`, when the name and look are known. `PlayerDespawned` is posted at once. A player who comes and goes between two ticks posts neither. Our own player, made at login, waits until the server has placed it.
+- **Known differences:** the same animation or target sent again posts nothing, where RuneLite posts again. Our client applies a player update kind by kind (all animations, then all graphics, and so on) and RuneLite player by player, so events of different players come in another order.
 
 ### 4.6 Coordinates and Perspective — `api/coords/`, `api/Perspective.ts`
 
@@ -190,7 +201,7 @@ This is kept to the subset RuneLite plugins touch:
 
 ### 4.9 Menus
 
-- **`Menu` and `MenuEntry`** (`runelite/api/Menu.ts`) have RuneLite's methods, bottom entry first. `getPlayer()` and `getActor()` are missing until there is a `Player` wrapper.
+- **`Menu` and `MenuEntry`** (`runelite/api/Menu.ts`) have RuneLite's methods, bottom entry first. `getPlayer()` and `getActor()` give the actor's wrapper (§4.5).
 - **`MenuEntryAdded`** posts for each entry the game adds, from the bottom of the menu up. `client.getMenu()` holds the entries so far. It is not posted for an entry a plugin creates.
 - **`PostMenuSort`** posts when the menu is complete, with entries whose type is over 1000 (Examine, Cancel, a plugin's own `RUNELITE`) below the rest. Reorder here to change the left click: the last entry is the one a left click runs.
 - **`MenuOpened`** posts once as the right-click menu opens, before it is measured. Entries and submenus can still be added.
@@ -246,9 +257,9 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
-| NpcSpawned / NpcDespawned / NpcChanged | `NpcUpdateDecoder` add/remove/transform | Wrapper lifecycle §4.5 |
-| PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerSyncManager` add/remove/appearance | |
-| AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerSyncActions`, `NpcUpdateDecoder`, `HitsplatFlushController` | |
+| NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |
+| PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerEcs.mutationListeners` | §4.5 |
+| AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerEcs`/`NpcEcs.mutationListeners`, `game/ActorEventHooks.ts` | §4.5 |
 | ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore` diff on `groundItemListeners` | Provides `TileItem` and `Tile` |
 | GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | scene build plus `getWorldLocChanges`/loc-change packets | Phase 4. Scene build posts a spawn for every loc in the scene, as RuneLite does on region load. |
 | WorldViewLoaded / WorldViewUnloaded | scene rebuild (`subscribeRebuildRegion/Normal/WorldEntity`) | |

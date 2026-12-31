@@ -1,4 +1,4 @@
-import type { NPC } from "@runelite/api/Client";
+import type { Actor, NPC, Player } from "@runelite/api/Client";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import { MenuAction } from "@runelite/api/MenuAction";
 import { INVENTORY } from "@runelite/api/gameval/InterfaceID";
@@ -11,6 +11,7 @@ import { inferMenuOpcode } from "../../ui/menu/MenuState";
 /** What an entry looks up in the client. */
 export interface MenuHost {
     npc(index: number): NPC | null;
+    player(index: number): Player | null;
     widget(componentId: number, childIndex: number): Widget | null;
     /** The op (0-4) an item's shift-click runs, or -1. */
     shiftClickOp(itemId: number): number;
@@ -20,6 +21,11 @@ const KNOWN: ReadonlySet<number> = new Set(Object.values(MenuAction));
 const NPC_TYPES: ReadonlySet<number> = new Set([
     MenuAction.ITEM_USE_ON_NPC, MenuAction.WIDGET_TARGET_ON_NPC, MenuAction.NPC_FIRST_OPTION, MenuAction.NPC_SECOND_OPTION,
     MenuAction.NPC_THIRD_OPTION, MenuAction.NPC_FOURTH_OPTION, MenuAction.NPC_FIFTH_OPTION, MenuAction.EXAMINE_NPC,
+]);
+const PLAYER_TYPES: ReadonlySet<number> = new Set([
+    MenuAction.ITEM_USE_ON_PLAYER, MenuAction.WIDGET_TARGET_ON_PLAYER, MenuAction.PLAYER_FIRST_OPTION, MenuAction.PLAYER_SECOND_OPTION,
+    MenuAction.PLAYER_THIRD_OPTION, MenuAction.PLAYER_FOURTH_OPTION, MenuAction.PLAYER_FIFTH_OPTION, MenuAction.PLAYER_SIXTH_OPTION,
+    MenuAction.PLAYER_SEVENTH_OPTION, MenuAction.PLAYER_EIGHTH_OPTION, MenuAction.RUNELITE_PLAYER,
 ]);
 const WIDGET_OPS: ReadonlySet<number> = new Set([MenuAction.CC_OP, MenuAction.CC_OP_LOW_PRIORITY, MenuAction.RUNELITE_WIDGET]);
 const WIDGET_TYPES: ReadonlySet<number> = new Set([
@@ -204,6 +210,14 @@ export class MenuEntryImpl implements MenuEntry {
 
     getNpc(): NPC | null {
         return NPC_TYPES.has(this.getType()) ? this.host.npc(this.getIdentifier()) : null;
+    }
+
+    getPlayer(): Player | null {
+        return PLAYER_TYPES.has(this.getType()) ? this.host.player(this.getIdentifier()) : null;
+    }
+
+    getActor(): Actor | null {
+        return this.getNpc() ?? this.getPlayer();
     }
 
     getSubMenu(): Menu | null {

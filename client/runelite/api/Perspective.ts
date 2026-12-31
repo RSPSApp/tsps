@@ -14,7 +14,7 @@ export const LOCAL_TILE_SIZE = 128;
 export interface PerspectiveClient {
     sceneGeometry?: SceneGeometry;
     minimapGeometry?: MinimapGeometry;
-    npcEcs?: { getEcsIdForServer(serverId: number): number | undefined; getX(id: number): number; getY(id: number): number; getLevel(id: number): number; getNpcTypeId(id: number): number };
+    npcEcs?: { getEcsIdForServer(serverId: number): number | undefined; getWorldX(id: number): number; getWorldY(id: number): number; getLevel(id: number): number; getNpcTypeId(id: number): number };
     npcTypeLoader?: { load(id: number): { size?: number } | undefined };
 }
 
@@ -127,7 +127,7 @@ export const Perspective = {
         const ecsId = npcs.getEcsIdForServer(actor.getIndex());
         if (ecsId === undefined) return null;
         const size = Math.max(1, client.npcTypeLoader?.load(npcs.getNpcTypeId(ecsId) | 0)?.size ?? 1);
-        const cx = npcs.getX(ecsId) / LOCAL_TILE_SIZE, cy = npcs.getY(ecsId) / LOCAL_TILE_SIZE;
+        const cx = npcs.getWorldX(ecsId) / LOCAL_TILE_SIZE, cy = npcs.getWorldY(ecsId) / LOCAL_TILE_SIZE;
         return areaPoly(client, cx - size / 2, cy - size / 2, npcs.getLevel(ecsId) | 0, size);
     },
 
@@ -138,7 +138,7 @@ export const Perspective = {
         if (!scene || !npcs) return null;
         const ecsId = npcs.getEcsIdForServer(actor.getIndex());
         if (ecsId === undefined) return null;
-        const cx = npcs.getX(ecsId) / LOCAL_TILE_SIZE, cy = npcs.getY(ecsId) / LOCAL_TILE_SIZE;
+        const cx = npcs.getWorldX(ecsId) / LOCAL_TILE_SIZE, cy = npcs.getWorldY(ecsId) / LOCAL_TILE_SIZE;
         const plane = npcs.getLevel(ecsId) | 0;
         const p = toPoint(scene.worldToScreen(cx, scene.tileHeight(cx, cy, plane) - zOffset / LOCAL_TILE_SIZE, cy));
         return p ? { x: p.x - Math.trunc(image.width / 2), y: p.y - Math.trunc(image.height / 2) } : null;

@@ -1,3 +1,7 @@
+import {
+    ActorDeath, AnimationChanged, GraphicChanged, HitsplatApplied, InteractingChanged, OverheadTextChanged, PlayerChanged, PlayerDespawned,
+    PlayerSpawned,
+} from "./ActorEvents";
 import { BeforeRender } from "./BeforeRender";
 import { ChatMessage } from "./ChatMessage";
 import { ClientTick } from "./ClientTick";
@@ -18,6 +22,10 @@ import { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEv
 import { VarbitChanged } from "./VarbitChanged";
 import { VarClientIntChanged, VarClientStrChanged } from "./VarClientChanged";
 
+export {
+    ActorDeath, AnimationChanged, GraphicChanged, HitsplatApplied, InteractingChanged, OverheadTextChanged, PlayerChanged, PlayerDespawned,
+    PlayerSpawned,
+} from "./ActorEvents";
 export { BeforeRender } from "./BeforeRender";
 export { ChatMessage } from "./ChatMessage";
 export { ClientTick } from "./ClientTick";
@@ -61,6 +69,15 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     MenuOpened,
     MenuShouldLeftClick,
     MenuOptionClicked,
+    AnimationChanged,
+    InteractingChanged,
+    GraphicChanged,
+    HitsplatApplied,
+    ActorDeath,
+    OverheadTextChanged,
+    PlayerSpawned,
+    PlayerDespawned,
+    PlayerChanged,
 };
 
 /** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */

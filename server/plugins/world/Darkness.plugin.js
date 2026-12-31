@@ -265,8 +265,12 @@ function wouldLeaveInDark(player, item) {
  */
 function refuseLastLight(player, item, message) {
   if (!wouldLeaveInDark(player, item)) return false;
-  player.sendMessage(message);
+  if (message) player.sendMessage(message);
   return true;
+}
+
+function checkExtinguish(request) {
+  request.refused = refuseLastLight(request.player, request.item, request.message);
 }
 
 // rsprox captures, local 1000134 tick 372: Drop on the only lit candle in Lumbridge Swamp Caves keeps it, with this game
@@ -510,6 +514,7 @@ module.exports = {
     api.onCustomEvent("plugins:loaded", registerChasmCave);
     api.onCustomEvent("tears-of-guthix:cave-process", processChasmCave);
     api.onCustomEvent("tears-of-guthix:cave-leave", leaveChasmCave);
+    api.onCustomEvent("darkness:extinguish", checkExtinguish);
     api.onItemDropPolicy(dropLastLight);
     api.onCanAttack(refuseAttackInDarkness);
     api.log("registered", {

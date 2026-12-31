@@ -26,6 +26,7 @@ module.exports = async function chasmSwitch(t, darkness) {
 
   const f = h.actor(t, { at: JUNA });
   t.after(h.teardown);
+  await checkExtinguish(t, darkness);
   const { player } = f;
   const sender = player.getPacketSender();
   const bits = t.mock.method(sender, "sendVarbit");
@@ -46,3 +47,23 @@ module.exports = async function chasmSwitch(t, darkness) {
   const levels = bits.mock.calls.filter(c => c.arguments[0] === 278).map(c => c.arguments[1]);
   assert.deepEqual(levels, darkness ? [2, 0] : []);
 };
+
+async function checkExtinguish(t, darkness) {
+  const I = h.core.ItemIdentifiers;
+  const f = h.actor(t, { at: [3206, 9554, 0] });
+  const inv = f.player.getInventory();
+  const results = [];
+  for (const [lit, unlit] of [
+    [I.LIT_CANDLE, I.CANDLE], [I.LIT_BLACK_CANDLE, I.BLACK_CANDLE],
+    [I.LIT_TORCH, I.UNLIT_TORCH], [I.MINING_HELMET, I.MINING_HELMET_2],
+    [I.CANDLE_LANTERN_3, I.CANDLE_LANTERN], [I.CANDLE_LANTERN_6, I.CANDLE_LANTERN_4],
+    [I.EMERALD_LANTERN_2, I.EMERALD_LANTERN], [I.OIL_LAMP_3, I.OIL_LAMP],
+    [I.OIL_LANTERN_3, I.OIL_LANTERN], [I.BULLSEYE_LANTERN_3, I.BULLSEYE_LANTERN],
+    [I.SAPPHIRE_LANTERN_3, I.SAPPHIRE_LANTERN_2],
+  ]) {
+    inv.setItem(0, new h.core.Item(lit, 1));
+    await h.dispatch(f, { type: "inventory_action", slot: 0, itemId: lit, widgetId: 3214, option: "Extinguish" });
+    if (inv.getItems()[0].getId() !== (darkness ? lit : unlit)) results.push(lit);
+  }
+  assert.deepEqual(results, [], "unexpected Extinguish results for lit item ids");
+}

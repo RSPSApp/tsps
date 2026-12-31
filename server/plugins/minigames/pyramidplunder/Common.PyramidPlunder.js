@@ -289,7 +289,7 @@ function resetRoomVarbits(player) {
   for (const id of ids().urnVarbits) send(player, id, 0);
   send(player, v.chest, 0);
   send(player, v.sarcophagus, 0);
-  send(player, v.trap, 0);
+  armTrap(player);
   for (const id of v.doors) send(player, id, 0);
   send(player, v.sarcophagusPush, 0);
   send(player, v.busy, 0);
@@ -333,8 +333,9 @@ function elapsedTicks(run) {
   return getCore().World.getProcessCycle() - run.startCycle;
 }
 
+// World 343: overlay at 3461, count 1 at 3463, then one per tick. The run still expires at 500.
 function sendTimer(player, run) {
-  send(player, ids().varbit.timer, Math.max(0, Math.min(DATA.timerTicks, elapsedTicks(run))));
+  send(player, ids().varbit.timer, Math.max(0, Math.min(DATA.timerTicks, elapsedTicks(run) - 1)));
 }
 
 // --- Exits
@@ -377,10 +378,11 @@ function startRun(player, random = Math.random) {
   player.setAttribute(TIMED_OUT_ATTRIBUTE, false);
   send(player, ids().varbit.playedBefore, 1);
   resetRoomVarbits(player);
-  armTrap(player);
   sendRoomHud(player, run);
   sendTimer(player, run);
-  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
+  const sender = player.getPacketSender();
+  if (sender.mountSubInterface) run.overlay = sender.mountSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
+  else sender.sendSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
   player.moveTo(location(roomData(1).entry));
   return run;
 }
@@ -392,7 +394,6 @@ function enterRoom(player, run, room) {
   run.trapDisarmed = false;
   run.pushing = false;
   resetRoomVarbits(player);
-  armTrap(player);
   sendRoomHud(player, run);
   sendTimer(player, run);
   player.moveTo(location(roomData(room).entry));
@@ -419,7 +420,10 @@ function endRun(player, { silent = false, keepPosition = false, timedOut = false
   send(player, ids().varbit.roomLevel, 2);
   send(player, ids().varbit.level, roomData(1).level);
   for (const id of ids().varbit.outerPanels) send(player, id, 0);
-  player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
+  const sender = player.getPacketSender();
+  if (run && (!sender.getSubInterfaceAt || sender.getSubInterfaceAt(OVERLAY_HUD_UID) === run.overlay)) {
+    sender.closeSubInterface(OVERLAY_HUD_UID);
+  }
   if (timedOut) player.setAttribute(TIMED_OUT_ATTRIBUTE, true);
   // A walk over the trap still under way ends here too: it would carry them back in.
   if (player.getForceMovement?.()) player.setForceMovement(null);

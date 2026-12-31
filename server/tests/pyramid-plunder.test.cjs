@@ -190,6 +190,37 @@ test("loot tables: one artefact per chest and sarcophagus from the room's table"
   assert.equal(C.rollSceptre(8, () => 1 / 650), false);
 });
 
+test("normal world 343: the HUD counts from the second tick through Quick-leave", () => {
+  const p = player();
+  const sender = p.getPacketSender();
+  let mounted;
+  sender.mountSubInterface = (uid, groupId) => (mounted = { uid, groupId });
+  sender.getSubInterfaceAt = () => mounted;
+  sender.closeSubInterface = () => { mounted = null; };
+  p.getPacketSender = () => sender;
+  const v = ids().varbit;
+  const run = C.startRun(p);
+  for (let elapsed = 1; elapsed <= 43; elapsed++) {
+    clock.cycle++;
+    T.Session.tick(p);
+    assert.equal(p.varbits.get(v.timer), elapsed - 1);
+  }
+  assert.equal(mounted.groupId, ids().overlay);
+  run.trapDisarmed = true;
+  C.send(p, v.trap, 0);
+  T.Passages.leaveTomb({ player: p, objectId: ids().tombExit, option: "Quick-leave" });
+  assert.equal(mounted, null);
+  assert.equal(p.varbits.get(v.timer), 0);
+  assert.equal(p.varbits.get(v.trap), 1);
+  const again = C.startRun(p);
+  clock.cycle += 12;
+  C.enterRoom(p, again, 2);
+  assert.equal(p.varbits.get(v.timer), 11);
+  const replacement = mounted = { ...mounted };
+  C.endRun(p);
+  assert.equal(mounted, replacement, "a fresh mount of the same group belongs to its opener");
+});
+
 // --- Entry, rooms and the timer
 
 test("21 Thieving and Icthlarin's Little Helper started are needed to play", () => {

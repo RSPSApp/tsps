@@ -83,6 +83,50 @@ test("the prison aggression rule requires Zarosian equipment, not a ring of endu
   assert.equal(area.npcAggression(player, follower), false, "ancient d'hide protects by itself");
 });
 
+test("the prison scoreboard opens the Nex Statistics interface with both counts (cache 732)", () => {
+  const Prison = require("../plugins/bosses/nex/Prison.Nex");
+  const Chamber = require("../plugins/bosses/nex/Chamber.Nex");
+  const componentIds = new Map();
+  fakeApi.core.CacheDefinitions = {
+    getInterfaceId: (name) => (assert.equal(name, "nex_scoreboard"), 732),
+    getComponentId: (name) => {
+      if (!componentIds.has(name)) componentIds.set(name, (732 << 16) | componentIds.size);
+      return componentIds.get(name);
+    },
+  };
+  const savedState = { kills: Chamber.state.kills, deaths: Chamber.state.deaths, bestTicks: Chamber.state.bestTicks };
+  try {
+    Chamber.state.kills = 18426324;
+    Chamber.state.deaths = 3669505;
+    Chamber.state.bestTicks = 10;
+    const sent = { scripts: [], interfaces: [], strings: [] };
+    const attrs = new Map([[Common.KILLS_ATTRIBUTE, 1234], [Common.DEATHS_ATTRIBUTE, 56], [Common.BEST_ATTRIBUTE, 610]]);
+    const player = {
+      getAttribute: (key) => attrs.get(key) ?? 0,
+      getPacketSender: () => ({
+        sendInterfaceScript: (script, args) => sent.scripts.push([script, args]),
+        sendInterface: (id) => sent.interfaces.push(id),
+        sendString: (text, uid) => sent.strings.push([uid, text]),
+      }),
+    };
+    assert.equal(Prison.readScoreboard({ player }), true);
+    assert.deepEqual(sent.scripts, [[2524, [-1, -1]]]);
+    assert.deepEqual(sent.interfaces, [732]);
+    const rows = new Map(sent.strings.map(([uid, text]) => [uid, text]));
+    const row = (component) => rows.get(componentIds.get(`nex_scoreboard:${component}`));
+    assert.equal(row("title_text"), "Nex Statistics");
+    assert.equal(row("pkc_content"), "1,234");
+    assert.equal(row("pd_content"), "56");
+    assert.equal(row("pbt_content"), "6:06.00");
+    assert.equal(row("gkc_content"), "18,426,324");
+    assert.equal(row("gd_content"), "3,669,505");
+    assert.equal(row("gbt_content"), "0:06.00");
+  } finally {
+    Object.assign(Chamber.state, savedState);
+    delete fakeApi.core.CacheDefinitions;
+  }
+});
+
 test("shares: present players over 1% of the damage, the MVP the biggest", () => {
   const [a, b, c, gone] = [{}, {}, {}, {}];
   const contribution = new Map([[a, 600], [b, 395], [c, 5], [gone, 1000]]);

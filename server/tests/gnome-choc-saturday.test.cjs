@@ -44,6 +44,7 @@ test("choc saturday mixes, pours, heats and finishes for 170 Cooking XP", async 
   const xp = (p) => p.getSkillManager().getExperience(Skill.COOKING);
 
   // The range the dragon test heats on, reached through Cookers' real handler.
+  core.ObjectDefinition.init();
   const rangeId = C.getLocId("fai_varrock_range");
   const rangeDef = core.ObjectDefinition.forId(rangeId);
   assert.equal(rangeDef.getName(), "Range");

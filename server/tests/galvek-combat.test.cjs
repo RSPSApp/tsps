@@ -48,6 +48,9 @@ function fight(t, { at = [1631, 5730] } = {}) {
   player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
   player.getSkillManager().setMaxLevel(Skill.HITPOINTS, 99);
   player.setHitpoints(99);
+  // Protect from Magic needs Prayer 37; below that the refusal goes through a message box this stub
+  // player cannot send.
+  player.getSkillManager().setMaxLevel(Skill.PRAYER, 99).setCurrentLevel(Skill.PRAYER, 99, false);
   const area = quest._test.assaultLadder.createArea();
   player.setAttribute('dragon-slayer-ii:instance-area', area);
   quest._test.spawnGalvek(player);

@@ -95,7 +95,7 @@ function chooseStyle(phase, canMelee, roll) {
 }
 
 module.exports = function createGalvekCombat(api) {
-  const { AccuracyFormulasDpsCalc, Animation, CombatEquipment, CombatFactory, CombatMethod, CombatRange, CombatType, Misc, PendingHit, PrayerHandler, Projectile } = api.core;
+  const { AccuracyFormulasDpsCalc, Animation, CombatEquipment, CombatFactory, CombatMethod, CombatType, Misc, PendingHit, PrayerHandler, Projectile } = api.core;
 
   /**
    * One breath against a player, by the Wiki's Galvek table above. The accuracy roll is only rolled
@@ -151,7 +151,11 @@ module.exports = function createGalvekCombat(api) {
         character.setAttribute(BIND_DRAGONFIRE_ATTRIBUTE, false);
         this.style = STYLE.DRAGONFIRE;
       } else {
-        const canMelee = CombatRange.canReach(character, CombatFactory.MELEE_COMBAT, target);
+        // Melee reach is footprint adjacency, as Elvarg's breath choice reads it: CombatRange.canReach
+        // would reject a player beside him, because the edge tile of his footprint is the ship's blocked
+        // rail row (hasOpenSharedEdge finds no open edge there), though he stands over the deck rail in
+        // every phase and is meant to be fought in melee reach.
+        const canMelee = (character.calculateDistance?.(target) ?? Infinity) <= 1;
         this.style = chooseStyle(phaseOf(character), canMelee, Math.random());
       }
       // The Wiki: one of his two normal dragonfire types is pink and disables prayers on impact.

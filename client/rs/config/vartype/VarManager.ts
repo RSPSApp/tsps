@@ -51,7 +51,7 @@ export class VarManager {
     readonly varpChangeListeners = new Set<(id: number, oldValue: number, value: number) => void>();
     /** A 64-bit varp changed; `varpChangeListeners` are not called for those. */
     readonly varpLongChangeListeners = new Set<(id: number, value: bigint) => void>();
-    /** A varc was written, also with the value it already had. */
+    /** A varc was written, also with the value it already had. Not by a plugin: see `byPlugin`. */
     readonly varcWriteListeners = new Set<(id: number, value: unknown) => void>();
     readonly varcIntChangeListeners = new Set<(id: number, oldValue: number, value: number) => void>();
     readonly varcStringChangeListeners = new Set<(id: number, oldValue: string, value: string) => void>();
@@ -381,10 +381,11 @@ export class VarManager {
         return this.varcInts.get(id) ?? -1;
     }
 
-    setVarcInt(id: number, value: number): void {
+    /** `byPlugin`: RuneLite posts no event for a plugin's own write, so a handler can write the varc it hears of. */
+    setVarcInt(id: number, value: number, byPlugin = false): void {
         const oldValue = this.varcInts.get(id) ?? -1;
         if (oldValue === value) {
-            for (const listener of this.varcWriteListeners) listener(id, value);
+            if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
             return;
         }
         this.varcInts.set(id, value);
@@ -393,7 +394,7 @@ export class VarManager {
             this.onVarcIntChange(id, oldValue, value);
         }
         for (const listener of this.varcIntChangeListeners) listener(id, oldValue, value);
-        for (const listener of this.varcWriteListeners) listener(id, value);
+        if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
     }
 
     /** A varc on the object stack: a string, or for an array varc (rev 231+) its array. */
@@ -411,10 +412,10 @@ export class VarManager {
         return array;
     }
 
-    setVarcString(id: number, value: string): void {
+    setVarcString(id: number, value: string, byPlugin = false): void {
         const oldValue = this.varcStrings.get(id) ?? "";
         if (oldValue === value) {
-            for (const listener of this.varcWriteListeners) listener(id, value);
+            if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
             return;
         }
         this.varcStrings.set(id, value);
@@ -423,7 +424,7 @@ export class VarManager {
             this.onVarcStringChange(id, oldValue, value);
         }
         for (const listener of this.varcStringChangeListeners) listener(id, oldValue, value);
-        for (const listener of this.varcWriteListeners) listener(id, value);
+        if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
     }
 
     /**

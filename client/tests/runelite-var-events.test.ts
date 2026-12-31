@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { VarbitChanged, type VarClientIntChanged, type VarClientStrChanged } from "@runelite/api/events";
+import { VarbitChanged, VarClientIntChanged, type VarClientStrChanged } from "@runelite/api/events";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { VarManager } from "../rs/config/vartype/VarManager";
+import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { VarEventSource } from "../runelite/impl/VarEventSource";
 
 // Varp 10 holds varbits 1 (bits 0-3) and 3 (bits 4-31, so the sign bit too); varp 11 has varbit 2 in bits 0-1 only.
@@ -76,7 +77,7 @@ assert.deepEqual(took(), ["12:-1=8", "12:-1=9"]);
 vars.resetVarps();
 assert.deepEqual(took(), []);
 source.sync();
-assert.deepEqual(took(), ["10:1=0", "10:3=0", "11:2=0", "12:-1=0"], "what the last account had set");
+assert.deepEqual(took(), ["10:1=0", "10:3=0", "11:2=0", "12:-1=0", "20:-1=0"], "what the last account had set, the 64-bit one too");
 source.sync();
 assert.deepEqual(took(), []);
 
@@ -85,6 +86,16 @@ vars.setVarcInt(5, 1);
 vars.setVarcString(6, "a");
 vars.setVarcString(6, "a");
 assert.deepEqual(took(), ["int 5", "int 5", "str 6", "str 6"], "every write, changed or not");
+
+// A plugin's own write posts nothing, so a handler can write the varc it heard of.
+const client = new ClientImpl({ varManager: vars } as any);
+assert.equal(client.getVarcIntValue(7), 0, "never set");
+const echo = bus.subscribe(VarClientIntChanged, (event: VarClientIntChanged) => client.setVarcIntValue(event.getIndex(), 2));
+vars.setVarcInt(5, 1);
+echo();
+client.setVarcStrValue(6, "b");
+assert.deepEqual(took(), ["int 5"]);
+assert.deepEqual([client.getVarcIntValue(5), client.getVarcStrValue(6)], [2, "b"]);
 
 // A varbit defined later is found.
 vars.setVarp(12, 1);

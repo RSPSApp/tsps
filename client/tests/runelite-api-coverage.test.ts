@@ -21,9 +21,18 @@ const api = parseJavaTypes(`
 `);
 assert.deepEqual(Object.keys(api.get("Actor")!.methods), ["getName", "getInteracting"], "commented-out methods don't count");
 assert.deepEqual(api.get("Client")!.methods.getNpcs, "java.util.List<NPC>");
-assert.deepEqual(Object.keys(api.get("HitsplatApplied")!.methods), ["getActor"], "Lombok's @Data makes a getter per instance field");
+assert.deepEqual(Object.keys(api.get("HitsplatApplied")!.methods), ["getActor", "setActor"], "Lombok's @Data makes a getter and a setter per instance field");
 assert.deepEqual(Object.keys(api.get("MenuOptionClicked")!.methods).sort(), ["getEntry", "getMenuTarget"], "a brace in a string is not a brace");
 assert.equal(declaringType(api, "NPC", "getName"), "Actor");
+assert.deepEqual(parseJavaTypes(`
+    @Value class LocalPoint { private final int x, y; }
+    @Getter class Overlay { @Setter private Layer layer; private final boolean isOn = true; @Setter private static int count; }
+    @Data class Item { private final int id; private boolean isNoted; }
+`), new Map(Object.entries({
+    LocalPoint: { extends: [], methods: { getX: "int", getY: "int" } },
+    Overlay: { extends: [], methods: { getLayer: "Layer", setLayer: "void", isOn: "boolean" } },
+    Item: { extends: [], methods: { getId: "int", isNoted: "boolean", setNoted: "void" } },
+})), "every name of a declaration, and setters but not for final fields");
 
 const plugin = analysePlugin([`
     import net.runelite.api.*;
@@ -52,6 +61,10 @@ assert.deepEqual(plugin.methods, [
     "Actor.getInteracting", "Actor.getName", "Client.cached", "Client.getNpcs", "Client.getTarget",
     "HitsplatApplied.getActor", "NPC.getId", "NPC.getInteracting", "NPC.getName", "Overlay.setPosition",
 ], "calls are followed through return types, var, casts and arrays, and not found in comments or strings");
+assert.deepEqual(analysePlugin([
+    "import net.runelite.api.*; class Lines extends Overlay { Lines() { setPosition(1); } }",
+    "class Line { @Setter private int position; }",
+], api, new Set()).methods, ["Overlay.setPosition"], "an inherited method, though another class of the plugin has one by that name");
 assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
 
 // --- What we have --------------------------------------------------------------------------------

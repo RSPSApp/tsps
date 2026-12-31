@@ -152,7 +152,8 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     getVarcIntValue(varcId: number): number {
-        return this.osrsClient.varManager?.getVarcInt(varcId) ?? -1;
+        // Scripts read an unset varc as -1; RuneLite's API reads it as 0.
+        return this.osrsClient.varManager?.varcInts.get(varcId) ?? 0;
     }
 
     getVarcStrValue(varcId: number): string {
@@ -161,11 +162,11 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     setVarcIntValue(varcId: number, value: number): void {
-        this.osrsClient.varManager?.setVarcInt(varcId, value | 0);
+        this.osrsClient.varManager?.setVarcInt(varcId, value | 0, true);
     }
 
     setVarcStrValue(varcId: number, value: string): void {
-        this.osrsClient.varManager?.setVarcString(varcId, value);
+        this.osrsClient.varManager?.setVarcString(varcId, value, true);
     }
 
     getRealSkillLevel(skill: SkillId): number {

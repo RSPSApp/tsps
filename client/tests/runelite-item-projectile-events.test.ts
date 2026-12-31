@@ -21,6 +21,7 @@ import { ProjectileManager } from "../render/projectiles/ProjectileManager";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { bindEffectEvents } from "../runelite/impl/EffectEventSource";
 import { SceneEventSource } from "../runelite/impl/SceneEventSource";
+import { scenesOf } from "../runelite/impl/Scenes";
 
 // The ground item, projectile, tile graphic and boat events, from the client's own stores of them.
 
@@ -288,6 +289,28 @@ test("a plugin swaps a projectile for its own", () => {
     assert.equal([...api.getProjectiles()].length, 0);
 });
 
+test("a plugin that knows its own projectiles swaps each other one once", () => {
+    projectiles.update();
+    const own = new Set<unknown>();
+    const swap = new Map([[ARROW, FIREBALL], [FIREBALL, ARROW]]);
+    let made = 0;
+    const take = watch({ ProjectileMoved: (e) => {
+        const shot = e.getProjectile();
+        if (own.has(shot)) return `own ${shot.getId()}`;
+        // The set has it only after the call, so an event from inside the call would be swapped again.
+        if (++made > 5) return "again";
+        own.add(api.createProjectile(swap.get(shot.getId())!, shot.getSourcePoint(), shot.getStartHeight(), null, shot.getTargetPoint(),
+            shot.getEndHeight(), null, shot.getStartCycle(), shot.getEndCycle(), shot.getSlope(), shot.getStartPos()));
+        shot.setEndCycle(0);
+        return shot.getId();
+    } });
+    projectiles.launch(arrow() as any);
+    fly(12);
+    const seen = take();
+    assert.deepEqual([made, seen[0], new Set(seen.slice(1))], [1, ARROW, new Set([`own ${FIREBALL}`])]);
+    assert.deepEqual([...api.getProjectiles()].map((shot) => shot.getId()), [FIREBALL]);
+});
+
 test("createProjectile's older form takes local points", () => {
     const goblin = addNpc(8, 3215, 3211);
     const shot = api.createProjectile(ARROW, 1, 10 * 128 + 64, 11 * 128 + 64, -300, cycle + 5, cycle + 25, 20, 50, 60, goblin, 15 * 128 + 64, 11 * 128 + 64);
@@ -316,6 +339,39 @@ test("a graphic on a tile, from its packet to its end", () => {
     const deck = api.getWorldView(3)!, [aboard] = deck.getGraphicsObjects();
     assert.ok(aboard.getWorldView() === deck);
     assert.deepEqual([local(aboard.getLocation()), [...api.getGraphicsObjects()].length], [[2 * 128 + 64, 3 * 128 + 64, 3], 0]);
+});
+
+test("a graphic is the boat's that comes under it, and only this client's renderer counts", () => {
+    const take = watch({ GraphicsObjectCreated: (e) => e.getGraphicsObject(), ProjectileMoved: () => "moved" });
+    gfx.spawnAtTile(SPLASH, { x: 6402, y: 803 });
+    const [graphic] = take() as any[];
+    assert.equal(graphic.getWorldView().getId(), 0);
+    loadBoat();
+    assert.deepEqual([local(graphic.getLocation()), [...api.getWorldView(3)!.getGraphicsObjects()].length], [[2 * 128 + 64, 3 * 128 + 64, 3], 1]);
+
+    // The WebGPU renderer keeps the manager elsewhere.
+    client.renderer.gfxManager = undefined;
+    client.renderer.getActorGfxManager = () => gfx;
+    gfx.spawnAtTile(SPLASH, { x: 3210, y: 3211 });
+    assert.deepEqual([take().length, [...api.getGraphicsObjects()].length], [1, 1]);
+
+    const other: any = { ...client.renderer, osrsClient: client };
+    new GfxManager(other).spawnAtTile(SPLASH, { x: 3210, y: 3211 });
+    const shots = new ProjectileManager(other);
+    shots.update();
+    shots.launch(arrow({ startCycleOffset: 0 }) as any);
+    assert.deepEqual(take(), []);
+});
+
+test("nobody listening costs no tiles", () => {
+    let asked = 0;
+    const scenes = scenesOf(client), tile = scenes.tile;
+    scenes.tile = (...args) => (asked++, tile.apply(scenes, args));
+    send([stack(BONES, 3210, 3210)]);
+    assert.equal(asked, 0);
+    const take = watch({ ItemSpawned: () => "spawned" });
+    send([stack(COINS, 3210, 3210)]);
+    assert.deepEqual([asked, take()], [1, ["spawned"]]);
 });
 
 test("a graphic that only waits for the next of its chain has ended", () => {

@@ -5,8 +5,8 @@ import type { ClientGroundItemStack, GroundItemMutation, GroundItemStore } from 
 import type { Scenes } from "./Scenes";
 
 export type ItemChange =
-    | { kind: "spawn" | "despawn"; tile: Tile; item: TileItemImpl }
-    | { kind: "quantity"; tile: Tile; item: TileItemImpl; from: number; to: number };
+    | { kind: "spawn" | "despawn"; item: TileItemImpl }
+    | { kind: "quantity"; item: TileItemImpl; from: number; to: number };
 
 export class TileItemImpl implements TileItem {
     quantity: number;
@@ -98,7 +98,7 @@ export class GroundItems {
         if (!view) return;
         const item = new TileItemImpl(this.store, stack, view);
         this.items.set(stack.id, item);
-        this.listener?.({ kind: "spawn", tile: item.tile(this.scenes), item });
+        this.listener?.({ kind: "spawn", item });
     }
 
     private despawn(id: number, stack?: ClientGroundItemStack): void {
@@ -106,13 +106,13 @@ export class GroundItems {
         if (!item) return;
         this.items.delete(id);
         item.despawn(stack);
-        this.listener?.({ kind: "despawn", tile: item.tile(this.scenes), item });
+        this.listener?.({ kind: "despawn", item });
     }
 
     private changeQuantity({ id, quantity }: ClientGroundItemStack): void {
         const item = this.items.get(id);
         if (!item || item.quantity === quantity) return;
-        this.listener?.({ kind: "quantity", tile: item.tile(this.scenes), item, from: item.quantity, to: quantity });
+        this.listener?.({ kind: "quantity", item, from: item.quantity, to: quantity });
         item.quantity = quantity;
     }
 

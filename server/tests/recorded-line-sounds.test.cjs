@@ -178,7 +178,7 @@ test("the last two of Phosani's totems charged on one tick are heard twice on it
   assert.equal(ticksOf(player, ALL_FULL)[0], ticksOf(player, TOTEM_FULL)[2], "on one tick");
 });
 
-test("the group Nightmare's totems have the line and the sound too", (t) => {
+test("The Nightmare's totems have the line and the sound as Phosani's do", (t) => {
   const { player, charge } = totems(t, false);
   for (let i = 1; i <= 3; i++) {
     charge(1);

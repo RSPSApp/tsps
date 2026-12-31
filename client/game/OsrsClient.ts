@@ -459,7 +459,7 @@ import {
     fetchInterfaceDefinition,
     fetchContent,
 } from "../network/serverConnection/contentApi";
-import { resolveWidgetIdentifiers, inferWidgetOpId, triggeredOpPayload } from "./widgets/widgetActionPayload";
+import { resolveActionWidget, resolveWidgetIdentifiers, inferWidgetOpId, triggeredOpPayload } from "./widgets/widgetActionPayload";
 import { isPauseButtonWidget, setMenuObjTypeLookup } from "../widgets/menu/utils";
 import { INVENTORY } from "../runelite/api/gameval/InterfaceID";
 import { RenderDataWorkerPool } from "./worker/RenderDataWorkerPool";
@@ -4685,7 +4685,12 @@ export class OsrsClient {
     }
 
     private handleNativeWidgetAction(event: Parameters<WidgetActionRouter["handleWidgetAction"]>[0]): void {
-        if (runWidgetJsOp(event)) return;
+        // A menu built from the saved click can hit a graphic over the button that owns the op.
+        // Keep the original child and slot for the router if no callback handles it.
+        const owner = event.source === "menu" && (event.opIndex ?? 0) > 0
+            ? resolveActionWidget(this.widgetManager, event.widget)
+            : event.widget;
+        if (runWidgetJsOp(owner === event.widget ? event : { ...event, widget: owner })) return;
         if (this.clientPlugins.handleWidgetAction(event)) return;
         // The logout tab's "World Switcher" button, and the same option on the logout tab's
         // stone (stone10 of each layout), open the World Switcher in the side panel; what is

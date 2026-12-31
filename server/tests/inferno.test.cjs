@@ -62,7 +62,8 @@ class FakeMob {
       getHitQueue: () => ({ addPendingDamage(hits) { for (const hit of hits) mob.hitpoints -= hit.damage; } }),
     };
     this.movement = {
-      blocked: false, reset() {}, size: () => 0, setBlockMovement(value) { this.blocked = value; },
+      blocked: false, reset() {}, size: () => 0, generation: 0, setBlockMovement(value) { this.blocked = value; this.generation++; },
+      getBlockMovementGeneration() { return this.generation; }, isMovementBlocked() { return this.blocked; },
       addSteps(to) { mob.walkingTo = { x: to.getX(), y: to.getY() }; },
     };
   }
@@ -129,8 +130,11 @@ class FakePlayer extends FakeMob {
     this.cape = -1;
     this.runEnergy = 100;
     const player = this;
+    const mounts = new Map();
     this.packets = {
-      sendVarbit(id, value) { player.varbits.set(id, value); return this; },
+      getBusyWrites: () => 0, isBusyModal: () => false, minimapWrites: 0, getMinimapStateWrites() { return this.minimapWrites; },
+      getSubInterfaceAt: target => mounts.get(target),
+      sendVarbit(id, value) { if (id === 6719) this.minimapWrites++; player.varbits.set(id, value); return this; },
       sendRunEnergy() { return this; },
       sendObjectAnimation() { return this; },
       sendSound(id, volume, delay) { (player.sounds ??= []).push([world.cycle, id, delay]); return this; },
@@ -150,16 +154,32 @@ class FakePlayer extends FakeMob {
       },
       sendGlobalGraphic() { return this; },
       sendSubInterface(target, id, type, options) {
+        mounts.set(target, { groupId: id });
+        if (target === ((162 << 16) | 568)) return this;
         player.overlay = id;
         if (options?.postScripts) (player.fadeArgs ??= []).push([world.cycle, options.postScripts[0].args]);
         return this;
       },
       sendInterfaceRemoval() { (player.removals ??= []).push(world.cycle); return this; },
-      closeSubInterface() { player.overlay = null; return this; },
+      closeSubInterface(target) {
+        mounts.delete(target);
+        if (target === ((162 << 16) | 568)) return this.sendInterfaceRemoval();
+        player.overlay = null;
+        return this;
+      },
       sendTypedMessage(chatType, message) { (player.typedMessages ??= []).push([world.cycle, chatType, message]); return this; },
-      closeInterface(groupId) { (player.closedChatboxes ??= []).push([world.cycle, groupId]); return this; },
+      closeInterface(groupId) { if (groupId === 229) return this.closeSubInterface((162 << 16) | 568); (player.closedChatboxes ??= []).push([world.cycle, groupId]); return this; },
     };
+    const held = new Map();
     this.inventory = {
+      getSlotForItemId: id => player.items.get(id) ? id : -1,
+      get(id) {
+        if (!this.contains(id)) return;
+        if (!held.has(id)) held.set(id, { getId: () => id, getAmount: () => 1 });
+        return held.get(id);
+      },
+      deleteAtSlot(id) { held.delete(id); this.delete(id, 1); },
+      isSlotFree: id => !held.has(id),
       contains: (id) => (player.items.get(id) ?? 0) > 0,
       adds(id, amount) { player.items.set(id, (player.items.get(id) ?? 0) + amount); },
       delete(id, amount) { player.items.set(id, (player.items.get(id) ?? 0) - amount); },
@@ -182,6 +202,11 @@ class FakePlayer extends FakeMob {
   setAttribute(key, value) { this.attributes.set(key, value); }
   sendMessage(message) { this.messages.push(message); }
   getPacketSender() { return this.packets; }
+  getInterfaceId() { return -1; }
+  getTeleportSerial() { return 0; }
+  getTeleportStarts() { return 0; }
+  getInterfaceOpens() { return 0; }
+  getForceMovementGeneration() { return 0; }
   getInventory() { return this.inventory; }
   getEquipment() { return { get: () => ({ getId: () => this.cape }) }; }
   getDialogueManager() { return { startDialogues: (chain) => { this.dialogues.push(chain.lines); (this.chats ??= []).push(chain.entries); } }; }
@@ -278,10 +303,14 @@ function createWorld() {
       constructor(start, end, speed, reverseSpeed, direction, animation) { Object.assign(this, { start, end, speed, reverseSpeed, direction, animation }); }
     },
     ForceMovementTask: class {
+      stop() {}
       constructor(player, delay, movement) { Object.assign(this, { player, delay, movement }); world.forceMoves.push(movement); }
       execute() { this.player.moveTo(this.movement.start.transform(this.movement.end.getX(), this.movement.end.getY(), 0)); }
     },
-    StatementDialogue: { send: (player, text, canContinue) => (player.boxes ??= []).push([world.cycle, text, canContinue]) },
+    StatementDialogue: { send(player, text, canContinue) {
+      player.packets.sendSubInterface((162 << 16) | 568, 229);
+      (player.boxes ??= []).push([world.cycle, text, canContinue]);
+    } },
     ChatType: { GAME: 0, SPAM: 105 },
     Music: { MODE_VARP: 18, AREA_MODE: 0, SILENCE_TRACK: 147 },
     TaskManager: { submit: (task) => world.tasks.push({ task, remaining: task.delay }) },
@@ -315,12 +344,14 @@ function createWorld() {
     NpcDialogue: class {
       constructor(index, npcId, text, speaker, expression) { Object.assign(this, { npcId, text, speaker, expression }); }
       // A line whose continue is held back (the cutscene's): sent outside any chain.
-      sendHeld(player) { (player.heldLines ??= []).push([this.npcId, this.text, this.speaker, this.expression]); }
+      sendHeld(player) { player.packets.sendSubInterface((162 << 16) | 568, 231); (player.heldLines ??= []).push([this.npcId, this.text, this.speaker, this.expression]); }
     },
     DoubleItemStatementDialogue: class {
       constructor(index, firstItemId, secondItemId, text) { Object.assign(this, { firstItemId, secondItemId, text }); }
     },
     EndDialogue: class {},
+    Bank: { MAIN_INTERFACE_ID: 12 },
+    MultiChatboxPrompt: { getPending: () => null, showPrompt(plugin, player, title, pairs, beforeSelect) { world.prompt = { title, pairs, beforeSelect }; return true; } },
     Equipment: { CAPE_SLOT: 1 },
   };
   const hook = (name) => (...args) => { (world.hooks[name] ??= []).push(args.at(-1)); };
@@ -337,11 +368,12 @@ function createWorld() {
     sendMultiChatboxPrompt: (player, title, ...pairs) => { world.prompt = { title, pairs }; return true; },
     emitCustomEvent: (name, event) => {
       world.events.push(name);
+      if (name === "pets:award") event.awarded = true;
       for (const listener of world.listeners.get(name) ?? []) listener(event);
       if (name === 'diary:tokkul' && world.eliteKaramja) event.amount *= 2;
     },
   };
-  for (const name of ['onNpcDialogueCondition', 'onCustomEvent', 'onObjectFirstClick', 'onObjectSecondClick', 'onObjectRoute', 'onPlayerLogin', 'onPlayerLogout', 'onPlayerProcess',
+  for (const name of ['onServerShutdown', 'onNpcDialogueCondition', 'onCustomEvent', 'onObjectFirstClick', 'onObjectSecondClick', 'onObjectRoute', 'onPlayerLogin', 'onPlayerLogout', 'onPlayerProcess',
     'onPlayerBeforeDeath', 'onPlayerDeath', 'onShouldDropItemsOnDeath', 'onCanTeleport', 'onCanAttack', 'onNpcBeforeDeath', 'onCombatHitResolved',
     'onPlayerDealtDamage', 'onNpcDeath', 'onNpcInteraction', 'onItemOnNpc', 'onCanLogout',
     'registerCommand']) {
@@ -1305,7 +1337,9 @@ test('TzHaar-Ket-Keh takes the fire cape and opens the chasm', () => {
   entry.jumpIn({ player });
   assert.equal(run.sessionOf(player), null, 'no entry before the sacrifice');
 
-  const handOver = { player, definition, stepId: '9TOkei', handled: false };
+  const startedOn = player.getLocation().clone();
+  require('../plugins/minigames/inferno/CapeExchange.Inferno').offer?.({ player, definition, startedOn, prompt: 'Fire cape: Really sacrifice it?' });
+  const handOver = { player, definition, startedOn, stepId: '9TOkei', handled: false };
   entry.handOverCape(handOver);
   assert.equal(player.items.get(Items.FIRE_CAPE), 1, 'the action announcement is not the hand-over');
   const before = world.events.filter((name) => name === 'inferno:cape-sacrificed').length;
@@ -1325,13 +1359,18 @@ test('TzHaar-Ket-Keh gambles a spare infernal cape for Jal-Nib-Rek, 1/100, takin
   player.inventory.adds(Items.INFERNAL_CAPE, 2);
   assert.equal(ask(undefined, 'If the player has an infernal cape in their inventory:'), true);
   const option = "Yes, I accept that I won't get my cape back.";
+  const gamble = () => {
+    const startedOn = player.getLocation().clone();
+    exchange.offer?.({ player, definition, startedOn, options: [{ text: option }] });
+    exchange.chose({ player, definition, option, startedOn });
+  };
   world.random = 1;
-  exchange.chose({ player, definition, option });
+  gamble();
   assert.equal(player.items.get(Items.INFERNAL_CAPE), 1, 'the cape goes on a miss');
   assert.equal(ask('9NLiKz'), true);
   assert.equal(ask('Nl1UrI'), false);
   world.random = 0;
-  exchange.chose({ player, definition, option });
+  gamble();
   assert.equal(player.items.get(Items.INFERNAL_CAPE), 0, 'and on a win');
   assert.equal(ask('Nl1UrI'), true);
   const noCape = { player, definition, option };
@@ -2373,4 +2412,57 @@ test('a death on the tick of his killing hit still credits a TzKal-Zuk task, onc
   tick(player, 6);
   assert.equal(credits.length, 1, 'and only once');
   assert.equal(leaves.length, 0, 'a win');
+});
+
+test('a failed jump never unlocks a later movement hold or closes a replacement overlay', () => {
+  const player = new FakePlayer({ [entry.ATTR_SACRIFICED]: true });
+  entry.jumpIn({ player });
+  tick(player, 7);
+  player.movement.setBlockMovement(true);
+  player.packets.sendSubInterface((161 << 16) | 1, 77);
+  player.setHitpoints(0);
+  tick(player, 20);
+  assert.equal(run.sessionOf(player), null);
+  assert.equal(player.overlay, 77);
+  assert.equal(player.movement.blocked, true);
+});
+
+test('a crystal during the Zuk introduction cleans up the camera and only its own holds', () => {
+  const { player, session } = startAt(69);
+  tick(player, RESUME_TICKS + 4);
+  player.packets.sendSubInterface((161 << 16) | 1, 77);
+  player.movement.setBlockMovement(true);
+  player.packets.getBusyWrites = () => 1;
+  const request = { player };
+  require('../plugins/minigames/inferno/EscapeCrystal.Inferno').escape(request);
+  assert.equal(request.escaped, true);
+  assert.equal(session.area.isDestroyed(), true);
+  assert.equal(player.movement.blocked, true);
+  assert.equal(player.varbits.get(12393), 1);
+  assert.equal(player.overlay, 77);
+  assert.equal(player.camera.at(-1)[0], 'reset');
+});
+
+test('a dead player cannot consume a crystal or bypass the death handler', () => {
+  const { player, session } = startAt(2);
+  player.setHitpoints(0);
+  const request = { player, escaped: false };
+  require('../plugins/minigames/inferno/EscapeCrystal.Inferno').escape(request);
+  assert.equal(request.handled, true);
+  assert.equal(request.escaped, false);
+  assert.ok(run.sessionOf(player) === session);
+  run.runDeath({ player });
+  assert.equal(session.area.isDestroyed(), true);
+});
+
+test('a late exit from the previous run cannot end the new one', () => {
+  const { player } = startAt(1);
+  entry.exitCave({ player });
+  const yes = world.prompt.pairs[1];
+  run.leave(player);
+  run.enter(player);
+  const session = run.sessionOf(player);
+  if (world.prompt.beforeSelect?.(0) !== false) yes(player);
+  assert.ok(run.sessionOf(player) === session);
+  run.leave(player);
 });

@@ -26,6 +26,7 @@ module.exports = {
     run.init(api, combat, zuk);
     zuk.init(api, combat);
     entry.init(api);
+    require("./inferno/Replies.Inferno").attach(api);
     api.persistAttribute(run.ATTR_WAVE);
     api.persistAttribute(run.ATTR_SUPPORTS);
     api.persistAttribute(run.ATTR_COMPLETIONS);
@@ -48,6 +49,7 @@ module.exports = {
     api.onPlayerLogin(run.resumeRun);
     api.onCustomEvent("welcome-screen:skip", run.skipWelcomeScreen);
     api.onCanLogout(run.holdLogout);
+    api.onServerShutdown(entry.shutdown);
     api.onPlayerLogout(entry.fallLogout);
     api.onPlayerLogout(run.runLogout);
     api.onPlayerProcess(run.processRun);

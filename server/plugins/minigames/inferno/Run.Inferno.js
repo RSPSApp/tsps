@@ -5,8 +5,10 @@
 // Arena tiles (spawn points, supports, Jad and revival spots) are the live ones, read off the
 // recordings. They sit in region 9043.
 const { FINAL_WAVE, JAD_WAVE, TRIPLE_JAD_WAVE, ZUK_WAVE, waveAt } = require("./Waves.Inferno");
+const { page } = require("./Replies.Inferno");
 const CombatAchievements = require("./CombatAchievements.Inferno");
 const { playsOwnSong } = require("../../quests/QuestScenes");
+const { hold } = require("../../interface/WindowItems");
 
 let api;
 let core;
@@ -237,13 +239,6 @@ function sayHeld(player, npcId, text, expression, name = SPEAKER_NAMES[npcId]) {
   new core.NpcDialogue(0, npcId, text, name, expression).sendHeld(player);
 }
 
-// NpcDialogue's chat_left. Live closes it as the Zuk fight's message lands (inferno2 [1022]).
-const NPC_DIALOGUE_GROUP = 231;
-
-function closeChatbox(player) {
-  player.getPacketSender().closeInterface(NPC_DIALOGUE_GROUP);
-}
-
 /**
  * Live's wave end: the song to silence and the wave jingle on the one tick (seven completions in the
  * recordings, and Zuk's fall too). The client is told nothing to resume - live sends no track with
@@ -262,13 +257,18 @@ function silenceAndJingle(player, jingle) {
 function sayWith(player, npcId, expression, ...lines) {
   const { DialogueChainBuilder, EndDialogue, NpcDialogue } = core;
   const chain = new DialogueChainBuilder();
-  lines.forEach((line, index) => chain.add(new NpcDialogue(index, npcId, line, SPEAKER_NAMES[npcId], expression)));
+  lines.forEach((line, index) => chain.add(page(new NpcDialogue(index, npcId, line, SPEAKER_NAMES[npcId], expression))));
   chain.add(new EndDialogue(lines.length));
   player.getDialogueManager().startDialogues(chain);
 }
 
-function give(player, itemId, amount) {
+/** `stopping`: a server stop saves no floor, so what doesn't fit waits beside the inventory for the next login. */
+function give(player, itemId, amount, stopping = false) {
   if (amount <= 0) return;
+  if (stopping) {
+    hold(player, [new core.Item(itemId, amount)]);
+    return;
+  }
   const inventory = player.getInventory();
   if (inventory.contains(itemId) && core.ItemDefinition.forId(itemId).isStackable() || inventory.getFreeSlots() > 0) {
     inventory.adds(itemId, amount);
@@ -1018,7 +1018,7 @@ function processRun({ player }) {
       // Live (inferno2 [2090]): Zuk's death is the wave's end without the "Wave completed!" line -
       // the health overlay closes, the song goes to silence and the wave jingle plays. The exit
       // five ticks later ([2095]) carries the jingle once more (finishRun).
-      zuk.closeHud(player);
+      zuk.closeHud(player, session.zuk);
       silenceAndJingle(player, WAVE_JINGLE);
       session.songAt = -1;
       session.exitAt = now + EXIT_DELAY_TICKS;
@@ -1159,10 +1159,11 @@ function onTaskMatch(request) {
   request.onTask = true;
 }
 
-// Ends the run outside, by TzHaar-Ket-Keh.
-function finishRun(player, wavesCleared, won) {
+// Ends the run outside, by TzHaar-Ket-Keh. `stopping`: for the save of a server stop.
+function finishRun(player, wavesCleared, won, stopping = false) {
   const { ItemIdentifiers: Items } = core;
   const session = sessionOf(player);
+  require("./Entry.Inferno").release(player);
   sessions.delete(player);
   // A pending logout request goes with the run.
   if (session?.logoutRequested) player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
@@ -1171,14 +1172,13 @@ function finishRun(player, wavesCleared, won) {
   player.setAttribute(ATTR_ELAPSED_TICKS, null);
   player.setAttribute(ATTR_PAUSED_AT_MS, null);
   player.setNpcViewDistance?.(null);
-  if (session?.zuk) zuk.closeHud(player);
+  if (session?.zuk) zuk.closeHud(player, session.zuk);
   if (session) {
     session.area.leave(player, false);
     if (player.getArea() === session.area) player.setArea(null);
     session.area.destroy();
   }
   player.getCombat().reset();
-  player.getMovementQueue().setBlockMovement(false);
   player.moveTo(exitTile());
   const keh = TZHAAR_KET_KEH;
   if (won) {
@@ -1189,24 +1189,25 @@ function finishRun(player, wavesCleared, won) {
     silenceAndJingle(player, WAVE_JINGLE);
     player.setAttribute(ATTR_COMPLETIONS, Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0) + 1);
     CombatAchievements.finish(player, true, Number(player.getAttribute(ATTR_COMPLETIONS)), true);
-    give(player, Items.INFERNAL_CAPE, 1);
+    give(player, Items.INFERNAL_CAPE, 1, stopping);
     api.emitCustomEvent("collection-log:obtain", { player, itemId: Items.INFERNAL_CAPE, amount: 1 });
     const completionTokkul = tokkulFor(player, COMPLETION_TOKKUL);
-    give(player, Items.TOKKUL, completionTokkul);
+    give(player, Items.TOKKUL, completionTokkul, stopping);
     if (core.Misc.getRandom((session?.petChance ?? petChance(player)) - 1) === 0) {
       // Pets awards it as a follower (or backpack item on a duplicate) and removes it
       // from the array; without the Pets plugin it still lands as an item.
       const drops = [{ itemId: Items.JAL_NIB_REK, amount: 1 }];
       api.emitCustomEvent("npc-drops:roll", { player, drops });
-      if (drops.length > 0) give(player, Items.JAL_NIB_REK, 1);
+      if (drops.length > 0) give(player, Items.JAL_NIB_REK, 1, stopping);
     }
     // Live's three boxes, each on its own continue click (inferno2 [2095], [2104], [2106]): his
     // proud head, his calm one, then the item box holding the cape and the TokKul.
+    if (player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID) return;
     const chain = new core.DialogueChainBuilder();
-    chain.add(new core.NpcDialogue(0, keh, KEH_DEFEATED_LINE, SPEAKER_NAMES[keh], KEH_DEFEATED_SEQ));
-    chain.add(new core.NpcDialogue(1, keh, KEH_CAPE_LINE, SPEAKER_NAMES[keh], KEH_CAPE_SEQ));
-    chain.add(new core.DoubleItemStatementDialogue(2, Items.TOKKUL, Items.INFERNAL_CAPE,
-      `TzHaar-Ket-Keh hands you an Infernal cape and<br>${completionTokkul} TokKul.`));
+    chain.add(page(new core.NpcDialogue(0, keh, KEH_DEFEATED_LINE, SPEAKER_NAMES[keh], KEH_DEFEATED_SEQ)));
+    chain.add(page(new core.NpcDialogue(1, keh, KEH_CAPE_LINE, SPEAKER_NAMES[keh], KEH_CAPE_SEQ)));
+    chain.add(page(new core.DoubleItemStatementDialogue(2, Items.TOKKUL, Items.INFERNAL_CAPE,
+      `TzHaar-Ket-Keh hands you an Infernal cape and<br>${completionTokkul} TokKul.`)));
     chain.add(new core.EndDialogue(3));
     player.getDialogueManager().startDialogues(chain);
     return;
@@ -1217,6 +1218,7 @@ function finishRun(player, wavesCleared, won) {
   CombatAchievements.finish(player, false);
   const tokkul = tokkulFor(player, failedRunTokkul(wavesCleared));
   give(player, Items.TOKKUL, tokkul);
+  if (player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID) return;
   if (tokkul > 0) {
     say(player, keh, "Well done in the Inferno, you can have this TokKul as reward.");
   } else {
@@ -1254,7 +1256,9 @@ function enter(player) {
 
 function leave(player) {
   const session = sessionOf(player);
-  finishRun(player, session ? session.wave - 1 : 0, false);
+  if (!session || runWon(session)) return false;
+  finishRun(player, session.wave - 1, false);
+  return true;
 }
 
 /**
@@ -1363,6 +1367,14 @@ function runLogout({ player }) {
   saveRun(player, session);
 }
 
+function checkpoint(player) {
+  const session = sessionOf(player);
+  if (!session || player.getHitpoints() <= 0) return;
+  if (runWon(session)) return finishRun(player, FINAL_WAVE, true, true);
+  player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
+  saveClock(player, session);
+}
+
 /**
  * Writes the run's clock as a pair: the ticks it has run for, and the epoch they were measured at.
  * A login puts the first in front of its own and adds the ticks between the two, 600 ms a tick
@@ -1381,13 +1393,12 @@ function saveRun(player, session) {
   player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
   player.setAttribute(ATTR_SUPPORTS, savedSupports(session));
   saveClock(player, session);
-  if (session.zuk) zuk.closeHud(player);
+  if (session.zuk) zuk.closeHud(player, session.zuk);
   session.area.leave(player, false);
   if (player.getArea() === session.area) player.setArea(null);
   session.area.destroy();
   player.setNpcViewDistance?.(null);
   player.getCombat().reset();
-  player.getMovementQueue().setBlockMovement(false);
 }
 
 function hasSavedRun(player) {
@@ -1473,10 +1484,11 @@ function describeEncounters({ npcIds }) {
 }
 
 module.exports = {
+  checkpoint,
   BOUNDS, CENTRE,
   ATTR_WAVE, ATTR_SUPPORTS, ATTR_COMPLETIONS, ATTR_ELAPSED_TICKS, ATTR_PAUSED_AT_MS, TZHAAR_KET_KEH, WAVE_MESSAGE_COLOUR,
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
-  init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
+  init, spawn, say, sayHeld, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
   enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, skipWelcomeScreen, runLogout, holdLogout,
   tryRevive, onTaskMatch, zukSlayerXp, ZUK_SLAYER_XP, hitReaction, failedRunTokkul, monsterHitpoints, createArea, pauseSurge,
 };

@@ -1014,6 +1014,7 @@ one that does no damage, aren't recorded: ours takes both levels at each.
   - Flipping one of Scabaras' tiles holds the raider for the flip only, however the challenge ends meanwhile.
   - The mirrors of a raider who dies, logs out or leaves in Het's puzzle go back to the loose mirrors' own places.
   - A member who died and logged out stands up on their return if the party has won or lost the challenge meanwhile, as they would have by staying.
+  - A member who dies or is taken elsewhere in the fade from the lobby never went in, as on the way into the Chambers of Xeric: the death is one like any other outside, and rewards still waiting from the last raid stay theirs. Clicking Entry again changes nothing.
   - A member who never went in leaves the raid and its party where they are: by leaving the lobby or logging out there, or when the party moves on without them (ours, as in the [Theatre of Blood](theatre-of-blood.md)). One who did go in is taken back to the lobby, as before.
   - A member who dies in a beaten room after the party has left it gets up at the start of the room the party has reached, and is in it from then on.
   - A member who is logged out as the Wardens fall gets that room's points and has their own chest, roll and pet or unique, waiting for their return while the raid lasts (ours; Wiki: a player who rejoins "continues as normal", and the points of one who disconnects count towards the unique). One who left for good has none, and only their points count.

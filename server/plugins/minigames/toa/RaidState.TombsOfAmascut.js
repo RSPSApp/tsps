@@ -8,6 +8,7 @@
 
 const { randomUUID } = require("node:crypto");
 const Shared = require("./Shared.TombsOfAmascut");
+const { comingIn } = require("../../world/Landing");
 const Parties = require("./Parties.TombsOfAmascut");
 const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const CombatAchievements = require("./CombatAchievements.TombsOfAmascut");
@@ -187,6 +188,8 @@ function areaClass() {
 class Member {
   constructor() {
     this.roomKey = null;
+    /** In the fade from the lobby: `roomKey` is the room they are on their way to. */
+    this.arriving = false;
     this.deaths = 0;
     // Wiki: everyone starts on 5,000 reward points, taken off again for the loot.
     this.points = START_POINTS;
@@ -928,10 +931,12 @@ class Raid {
 
   /**
    * Moves a player into a room, building it first if the party isn't there yet. The leader
-   * decides where the party goes; others may only follow (NR TOAManager.enter).
+   * decides where the party goes; others may only follow (NR TOAManager.enter). `arrived` runs once they are there.
    */
-  enterRoom(player, key, { leaderOnly = true, destination = null } = {}) {
+  enterRoom(player, key, { leaderOnly = true, destination = null, arrived = null } = {}) {
     if (this.over || !this.players.includes(player)) return false;
+    // Clicked again on the way in: the first click takes them there.
+    if (this.members.get(player)?.arriving) return false;
     const def = ROOMS[key];
     const current = this.rooms.get(key);
     if (this.roomKey !== key || !current || current.destroyed) {
@@ -943,23 +948,50 @@ class Raid {
       this.buildRoom(key);
     }
     const member = this.member(player);
+    const coming = comingIn(player);
     if (member.roomKey === null) {
+      member.arriving = true;
       player.sendMessage(`You enter the Tombs of Amascut (${this.settings.mode} Mode)...`);
       // Rev 243 prints whole seconds (15/15 values over two captures).
       if (this.timeLimitMinutes !== -1) {
-        Shared.later(player, FADE_ARRIVAL_TICKS, () => player.sendMessage(`Overall time to beat: <col=ef1020>${this.timeLimitMinutes}:00</col>. The timer starts upon choosing your first path.`));
+        Shared.later(player, FADE_ARRIVAL_TICKS, () => {
+          if (this.wentIn(player)) player.sendMessage(`Overall time to beat: <col=ef1020>${this.timeLimitMinutes}:00</col>. The timer starts upon choosing your first path.`);
+        });
       }
     }
     if (key !== "MAIN_HALL") this.startTimer();
     member.roomKey = key;
     const target = destination ?? Shared.spread(def.spawn, def.spread);
     Shared.fadeMove(player, () => {
+      if (member.arriving) {
+        member.arriving = false;
+        if (!this.players.includes(player)) return;
+        if (!coming()) {
+          this.neverCameIn(player);
+          return;
+        }
+      }
       if (player.getArea?.() !== this.area) this.area.enter(player);
       player.moveTo(target);
       this.rooms.get(key)?.onPlayerArrive?.(player);
-    }, () => this.sendHud(player));
+      arrived?.();
+    }, () => {
+      if (this.wentIn(player)) this.sendHud(player);
+      else player.getPacketSender().closeSubInterface(Shared.OVERLAY_ATMOSPHERE_UID);
+    });
     this.refreshHudStates();
     return true;
+  }
+
+  /**
+   * Dead or taken elsewhere in the fade from the lobby: still outside, as a member who hasn't gone in yet. If the party began a
+   * challenge meanwhile, it has moved on without them (`abandonPrompt`).
+   */
+  neverCameIn(player) {
+    this.member(player).roomKey = null;
+    if (this.room?.isStarted()) this.letGo(player);
+    this.refreshHudStates();
+    Shared.api().emitCustomEvent("toa:stayed-out", { player });
   }
 
   buildRoom(key) {
@@ -1050,9 +1082,10 @@ class Raid {
     return !this.over && this.room === room && !room.destroyed && this.members.get(player)?.roomKey === room.key;
   }
 
-  /** Whether a member has gone in, or is in the fade on the way. One who hasn't is on the raid's list, but may be anywhere. */
+  /** Whether a member has gone in. One who hasn't, or is still in the fade, is on the raid's list, but may be anywhere. */
   wentIn(player) {
-    return (this.members.get(player)?.roomKey ?? null) !== null;
+    const member = this.members.get(player);
+    return member != null && member.roomKey !== null && !member.arriving;
   }
 
   hasStragglers() {

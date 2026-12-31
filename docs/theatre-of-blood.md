@@ -160,6 +160,8 @@ automatically when their leader creates a party keep the existing silent join.
 4. Without a crystal: the captured prompt, in the crystal's current name.
 5. The leader confirms "Is your party ready? Members: N. Mode: X." (captured).
 
+A player who dies or is taken elsewhere between that and being let in stays outside, as on the way into the Chambers of Xeric, and the death is one like any other there. A logout then comes after they have been let in, and keeps their place. Only a raid they get into counts as an attempt, or ends their claim on the last one's loot. With nobody else inside, the raid ends.
+
 **The residents** (`tob/Residents.TheatreOfBlood.js`) play their own transcript variants
 (npc-dialogues.json, Wiki transcripts) instead of the page's first "standard" one:
 

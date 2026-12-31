@@ -653,3 +653,99 @@ test("a movement-only obstacle retires the start prompt even after landing", asy
   assert.equal(h.stage(f), 0);
   freed(f);
 });
+
+async function recovery(f) {
+  await h.converse(f, () => h.talk(f, f.agent));
+  await h.choose(f, OSMAN.answer);
+  for (let i = 0; i < 10 && group(f) !== 219 && !h.shown(f)?.text.includes("That reminds me"); i++) {
+    await h.continueLine(f);
+  }
+}
+
+const stores = {
+  bank: p => p.getBank(0).adds(10581, 1),
+  ground: p => core.ItemOnGroundManager.registerLocation(p, new core.Item(10581, 1), p.getLocation().clone()),
+  grave: p => p.setAttribute("gravestones:grave", { x: 3286, y: 3180, z: 0, duration: 1000, items: [{ id: 10581, amount: 1 }] }),
+  office: p => p.setAttribute("gravestones:office", [{ id: 10581, amount: 1 }]),
+};
+for (const [store, put] of Object.entries(stores)) {
+  for (const when of ["before", "during"]) {
+    test("Osman's free Keris checks " + store + " " + when + " the offer", async t => {
+      const f = actor(t, { ...OSMAN, stage: 130 });
+      if (when === "before") put(f.player);
+      await recovery(f);
+      if (when === "before") {
+        assert.match(h.shown(f).text, /any more of those daggers/);
+      } else {
+        assert.match(h.shown(f).text, /That reminds me/);
+        put(f.player);
+        await h.continueLine(f);
+        assert.equal(f.player.getInventory().getAmount(10581), 0);
+        assert.equal(group(f), -1);
+      }
+    });
+  }
+}
+
+for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_continue", "widget_action", "full", "busy before Continue", "busy after queued Continue", "none"]) {
+  test("Osman's free Keris handout with " + way, async t => {
+    const f = actor(t, { ...OSMAN, stage: 130 }), p = f.player;
+    await recovery(f);
+    assert.match(h.shown(f).text, /That reminds me/);
+    const packet = reply(f);
+    const answers = [];
+    if (way === "leaving") p.setRemovingNow();
+    if (way === "force") {
+      p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+      p.setForceMovement(null);
+    }
+    if (way === "block") {
+      p.getMovementQueue().setBlockMovement(true);
+      p.getMovementQueue().setBlockMovement(false);
+    }
+    if (way === "obstacle") {
+      const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+      runner.run({ player: p }, [{ wait: 4 }], { busyVarbit: false });
+      assert.ok(runner.isBusy(p));
+      h.ticks(f, 6);
+      assert.ok(!runner.isBusy(p));
+    }
+    if (way === "busy before Continue") sender(f).sendVarbit(12393, 1);
+    if (way === "full") p.getInventory().adds(594, p.getInventory().getFreeSlots());
+    if (way === "amount") {
+      p.setEnteredAmountAction({ execute(value) { answers.push(value); } });
+      sender(f).sendEnterAmountPrompt("Amount?");
+      await f.connection.dispatch([{ type: "dialogue_amount", amount: 7 }, packet]);
+    } else {
+      await send(f, way === "widget_action" ? widget(packet.widgetId) : packet);
+    }
+    if (way === "busy after queued Continue") sender(f).sendVarbit(12393, 1);
+    const replaced = way === "dialogue_continue" || way === "widget_action";
+    if (replaced) {
+      p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, OSMAN.id, "Another talk.")));
+      assert.equal(group(f), packet.widgetId >>> 16);
+    }
+    f.connection.processTurnPackets();
+    if (way === "amount") assert.deepEqual(answers, [7]);
+    if (way === "none") {
+      assert.equal(p.getInventory().getAmount(10581), 1);
+      assert.match(h.shown(f).text, /Thanks/);
+      return;
+    }
+    assert.equal(p.getInventory().getAmount(10581), 0);
+    if (replaced) assert.equal(h.shown(f)?.text, "Another talk.");
+    else assert.equal(group(f), -1);
+    if (way.startsWith("busy")) {
+      assert.equal(sender(f).getVarbit(12393), 1);
+      sender(f).sendVarbit(12393, 0);
+    }
+    if (way === "leaving") return;
+    if (replaced) await h.continueLine(f);
+    if (way === "full") p.getInventory().deletes(new core.Item(594, 1));
+    h.ticks(f, 2);
+    await recovery(f);
+    assert.match(h.shown(f).text, /That reminds me/);
+    await h.continueLine(f);
+    assert.equal(p.getInventory().getAmount(10581), 1);
+  });
+}

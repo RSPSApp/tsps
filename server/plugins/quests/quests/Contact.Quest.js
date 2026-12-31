@@ -205,6 +205,7 @@ module.exports = function registerContactQuest(api) {
 
   const TINDERBOX_PRICE = 50;
   const TORCH_PRICE = 200;
+  const KERIS_GROUND_TICKS = 18000; // t2537, within this copy only
   const KERIS_REPLACEMENT_PRICE = 20000;
 
   // ==========================================================================
@@ -257,6 +258,7 @@ module.exports = function registerContactQuest(api) {
   const PARCHMENT_INTERFACE = 498; // contact_scroll_blood: the parchment's words are the cache's own
 
   let quest;
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const talks = require("../contact/Talk.Contact")(api);
   const scenes = createContactScenes(api, {
     PAGE,
@@ -326,7 +328,12 @@ module.exports = function registerContactQuest(api) {
   }
 
   function hasKeris(player) {
-    return hasBit(player, BIT_KERIS_TAKEN) || held(player, KERIS_ITEM_ID);
+    return hasBit(player, BIT_KERIS_TAKEN) || api.core.Bank.owns(player, KERIS_ITEM_ID);
+  }
+
+  // The cave can still contain the unclaimed drop. Only recovery counts that pile.
+  function canRecoverKeris(player) {
+    return !hasBit(player, BIT_KERIS_TAKEN) && !ownsAnywhere(api, player, KERIS_ITEM_ID);
   }
 
   function norm(value) {
@@ -423,6 +430,15 @@ module.exports = function registerContactQuest(api) {
   /** A tick after the Keris drops (capture tick 2538). */
   function bossKilled(player) {
     if (quest.getStage(player) === STAGE_BOSS_FIGHT) quest.setStage(player, STAGE_BOSS_DEAD);
+  }
+
+  function protectKeris({ player, npc, npcId, drops }) {
+    if (npcId !== GIANT_SCARAB_NPC_ID || !scenes.kerisTile(player, npc)) return;
+    for (const drop of drops) {
+      if (drop.itemId === KERIS_ITEM_ID) {
+        drop.ground = { ...drop.ground, goesGlobal: false, despawnDelay: KERIS_GROUND_TICKS };
+      }
+    }
   }
 
   /** The drop table's Keris lands on the scarab's centre tile in the copy (capture tick 2537). */
@@ -574,7 +590,7 @@ module.exports = function registerContactQuest(api) {
 
   function guardReply(event) {
     const { player, clickedMount, groupId } = event;
-    if (![193, 217, 229, 231].includes(groupId)) return;
+    if (!talks.lineGroups.has(groupId)) return;
     const sender = player.getPacketSender();
     const mount = sender.getSubInterfaceAt(CHATBOX);
     const owner = owners.get(player);
@@ -601,6 +617,11 @@ module.exports = function registerContactQuest(api) {
     if (MAISA_NPC_IDS.has(npcId) && inDungeon(npc) && stage === STAGE_JEX_TOLD) return true;
     if (MAISA_NPC_IDS.has(npcId) && stage === STAGE_BODY_SEARCHED) {
       return talks.play(event, selectMaisaVariant(player, npc));
+    }
+    if (npcId === OSMAN_NPC_ID && stage >= STAGE_COMPLETE && !inDungeon(npc)) {
+      if (!talks.play(event, { page: "Osman", variant: selectOsmanVariant(player, npc) })) return false;
+      trackBoxes(player, player.getPacketSender().getChatboxOwner());
+      return true;
     }
     if (npcId === OSMAN_NPC_ID && stage === STAGE_MAISA_CONVINCED && near(npc, AL_KHARID_OSMAN.x, AL_KHARID_OSMAN.y)) {
       return talks.play(event, selectOsmanVariant(player, npc));
@@ -739,7 +760,9 @@ module.exports = function registerContactQuest(api) {
       case "2GWmuO": // Keris dagger not picked up yet
         return !hasKeris(player);
       case "3M8FWU": // Osman: never took Kaleef's dagger
-        return !hasKeris(player);
+        if (!canRecoverKeris(player)) return false;
+        talks.guardRecovery(player);
+        return true;
       case "fvwmsv": // enough coins for a replacement Keris
         return !player.getInventory().isFull() && held(player, COINS_ITEM_ID, KERIS_REPLACEMENT_PRICE);
       case "J1tNbh": // not enough coins for a replacement Keris
@@ -943,8 +966,14 @@ module.exports = function registerContactQuest(api) {
         osmanLeft(player);
         return;
       case "Rc_Gnh": // Osman hands over the unclaimed Keris
+        if (!talks.active(player) || !canRecoverKeris(player)) {
+          event.handled = true;
+          event.end = true;
+          return;
+        }
         if (player.getInventory().isFull()) {
           event.handled = true;
+          event.end = true;
           player.sendMessage("You don't have enough room to carry the dagger.");
           return;
         }
@@ -1515,6 +1544,7 @@ module.exports = function registerContactQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-drops:roll", protectKeris);
   api.onCustomEvent("npc-drops:location", placeKeris);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCanBank(refuseBank);

@@ -24,6 +24,7 @@ const CHASM_LANDING = [2116, 4364, 2];
 const BOSS = 797;
 let core;
 let next = 1;
+let initialPiles;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -34,10 +35,15 @@ before(async () => {
   core.RegionManager.loadMapFiles(CHASM_LADDER.at[0], CHASM_LADDER.at[1]);
   core.RegionManager.loadMapFiles(CAVERN_LADDER.at[0], CAVERN_LADDER.at[1]);
   PM.emitServerStartup({});
+  initialPiles = [...core.World.getItems()];
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  PM.emitServerShutdown({});
+  assert.deepEqual(core.World.getItems(), initialPiles);
+});
 
 function actor(t, start) {
+  const initial = [...core.World.getItems()];
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const session = new PlayerSession(channel);
   const player = new Player(session);
@@ -55,6 +61,14 @@ function actor(t, start) {
     PM.emitPlayerLogout({ player, username: player.getUsername() });
     core.TaskManager.cancelTasks(player.getIndex());
     core.TaskManager.cancelTasks(player);
+    // This harness skips the world item pass after the private area closes.
+    const items = core.World.getItems();
+    for (const pile of [...items]) {
+      if (initial.includes(pile)) continue;
+      if (!pile.isPendingRemoval()) core.ItemOnGroundManager.deregister(pile);
+      items.splice(items.indexOf(pile), 1);
+    }
+    assert.deepEqual(items, initial);
   });
   return { player, connection };
 }
@@ -244,4 +258,60 @@ test("an uncredited scarab death retires just its fight and permits a retry", as
   ticks(f, 8);
   assert.equal(bossesNear(f.player).length, 1);
   assert.notEqual(bossesNear(f.player)[0], boss);
+});
+
+test("the credited scarab drops one private Keris for 18000 ticks in the copy", async (t) => {
+  const outsider = actor(t, CHASM_LANDING);
+  const f = await encounter(t), p = f.player;
+  const [boss] = bossesNear(p);
+  const centre = boss.getLocation().transform(1, 1);
+  p.moveTo(centre.transform(4, 0));
+  ticks(f, 2);
+  boss.getCombat().addDamage(p, 100);
+  boss.setHitpoints(0);
+  ticks(f, 8);
+  assert.equal(quest("contact").getStage(p), 110);
+  const drops = core.ItemOnGroundManager.ownedBy(p.getUsername()).filter(item => item.getItem().getId() === 10581);
+  assert.equal(drops.length, 1);
+  const [pile] = drops;
+  assert.ok(pile.getPosition().equals(centre));
+  assert.equal(pile.getPrivateArea(), p.getPrivateArea());
+  assert.equal(pile.getgoesGlobal(), false);
+  const { encodeGroundItems, GROUND_ITEM_BYTES } = require("../dist/net/protocol/ClientProtocol");
+  const session = p.getSession(), send = session.sendClientPacket.bind(session);
+  let stack;
+  t.mock.method(session, "sendClientPacket", frame => {
+    const accepted = send(frame);
+    if (accepted && frame[0] === encodeGroundItems(0, [])[0]) {
+      for (let end = frame.length; end >= GROUND_ITEM_BYTES; end -= GROUND_ITEM_BYTES) {
+        const row = frame.subarray(end - GROUND_ITEM_BYTES, end);
+        if (row.readUInt16BE(4) === 10581) stack = row;
+      }
+    }
+    return accepted;
+  });
+  core.ItemOnGroundManager.onRegionChange(p);
+  assert.ok(stack);
+  assert.equal(stack.readInt32BE(23) - stack.readInt32BE(15), 18000);
+  assert.equal(stack.readInt32BE(19), 0, "no public tick");
+  assert.equal(stack.readInt32BE(27), p.getIndex());
+  assert.deepEqual([...stack.subarray(31, 33)], [1, 1]);
+  const bystander = outsider.player;
+  p.getPrivateArea().add(bystander);
+  bystander.setLocation(centre.clone());
+  assert.equal(bystander.getPrivateArea(), pile.getPrivateArea());
+  const advance = () => {
+    core.World.processCycle++;
+    core.ItemOnGroundManager.process();
+  };
+  for (let i = pile.getTick(); i < 17999; i++) advance();
+  assert.equal(pile.getTick(), 17999);
+  assert.ok(core.World.getItems().includes(pile));
+  for (const source of ["pickup", "telegrab"]) {
+    assert.equal(core.ItemOnGroundManager.canInteract(bystander, pile, source), false);
+    assert.equal(core.ItemOnGroundManager.transferToInventory(bystander, pile, source), 0);
+  }
+  advance();
+  assert.ok(!core.World.getItems().includes(pile));
+  p.getPrivateArea().remove(bystander);
 });

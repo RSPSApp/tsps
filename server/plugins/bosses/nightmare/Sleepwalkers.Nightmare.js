@@ -81,7 +81,7 @@ function blastWhenClear(fight) {
 
 /**
  * Waits for the last one's death animation: live blasts a tick after it (rsprox 1757 4268-4269,
- * 3346 20 of 20 waves), and one that walks falls two ticks after the killing hit (walkerDying).
+ * 3346 13 of 16 waves, the other three after an absorb), and one that walks falls two ticks after the killing hit (walkerDying).
  * The animation's own server tick is what counts, hence the process cycle rather than the fight's tick.
  */
 function animated(fight, state) {

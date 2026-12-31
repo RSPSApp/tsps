@@ -176,7 +176,7 @@ function falls(t, fight, npcs) {
 for (const [on, how, falling] of [[2, "hit before it sets off falls at once", 0], [7, "hit as it is to set off falls at once", 0],
   [9, "hit on its way falls two ticks later", 2], [13, "hit as it reaches her isn't taken in and falls two ticks later", 2]]) {
   test(`a sleepwalker ${how}, without another step, and her blast comes three ticks after the hit`, (t) => {
-    // rsprox.net: falls 108 of 108 and 322 of 322 in twelve recordings; the blast 4 of 4 and 140 of 140; hit as they reach her 26 of 26.
+    // rsprox.net: falls 108 of 108 and 322 of 322 in twelve recordings; the blast 4 of 4 and 108 of 140, two after in the other 32; hit as they reach her 26 of 26.
     const { fight, player, tick } = dreaming(t, true);
     const { CombatFactory, PendingHit } = core;
     fight.phase = 3;

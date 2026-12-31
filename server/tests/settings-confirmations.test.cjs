@@ -194,8 +194,8 @@ test("Plank Make asks before taking coins for a log type whose confirmation is o
   assert.equal(f.p.getDialogueManager().isActive(), true, "the question is up");
   assert.equal(f.inv.getAmount(I.COINS), 1000, "no coins yet");
   assert.equal(f.inv.getAmount(I.LOGS), 1);
-  castable(() => f.p.getDialogueManager().handleOption(2));
-  assert.equal(f.inv.getAmount(I.COINS), 1000, "no: nothing taken");
+  castable(() => f.p.getDialogueManager().handleOption(3));
+  assert.equal(f.inv.getAmount(I.COINS), 1000, "Cancel: nothing taken");
   assert.equal(f.inv.getAmount(I.LOGS), 1);
 
   cast();

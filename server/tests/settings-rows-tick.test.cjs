@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/settings-rows-tick.test.cjs
 // Ten rows of All Settings are ticked while their varbit is 0 (struct param 1084): the clue scroll warnings (374-379) and the
 // Plank Make confirmations (420-423). The server has to do what the tick shows. Every plugin loaded; the rows are clicked, the
-// box opened and the spell cast with the client's own packets, and the tick is worked out as the client does.
+// box opened and the spell cast with the client's own packets, and the tick is worked out as the client does. Plank Make's
+// question is live's (rsprox 3461, rev 235, world 367, tick 4302), asked for camphor, ironwood and rosewood logs too.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const boss = require("./helpers/boss-world.cjs");
@@ -17,6 +18,10 @@ const CLUES = [[374, 10693, "beginner"], [375, 10694, "easy"], [376, 10695, "med
 /** Setting, its varbit, the log and its plank, and the coins the spell takes. */
 const PLANKS = [[420, 624, "LOGS", "PLANK", 70], [421, 2319, "OAK_LOGS", "OAK_PLANK", 175], [422, 2320, "TEAK_LOGS", "TEAK_PLANK", 350],
   [423, 3939, "MAHOGANY_LOGS", "MAHOGANY_PLANK", 1050]];
+/** Logs without a row in All Settings: the varbit that keeps "don't show this again". */
+const ROWLESS = [[18307, "CAMPHOR_LOGS", "CAMPHOR_PLANK", 1750], [18308, "IRONWOOD_LOGS", "IRONWOOD_PLANK", 3500],
+  [18309, "ROSEWOOD_LOGS", "ROSEWOOD_PLANK", 5250]];
+const ANSWERS = ["Yes.", "Yes, and don't show this again.", "Cancel."];
 const rows = new Map(); // setting id -> { category, slot, params }
 let core, I;
 
@@ -103,25 +108,41 @@ test("a mystery box whose easy clue there is no room for says so by default", as
   assert.equal(await open(), 0, "unticked");
 });
 
+/** The question on the screen: its title and answers. */
+const question = (it) => {
+  const dialogue = it.getDialogueManager().getCurrent();
+  return [dialogue.getTitle(), ...dialogue.getOptions()];
+};
+
+/** A Lunar caster with runes for a hundred casts. */
+function caster(t, { runes = true } = {}) {
+  const it = boss.player(t, FIELD);
+  it.setSpellbook(core.MagicSpellbook.LUNAR);
+  if (runes) for (const [rune, amount] of [[I.ASTRAL_RUNE, 100], [I.NATURE_RUNE, 100], [I.EARTH_RUNE, 1000]]) it.getInventory().adds(rune, amount);
+  it.getInventory().adds(I.COINS, 100_000);
+  return it;
+}
+
+/** Plank Make on a log of the inventory, as the client sends it. */
+async function castOn(it, log) {
+  const spell = CacheDefinitions.getSpellByName("plank make");
+  await boss.send(it, { type: "widget_target", sourceWidgetId: spell.widgetId, sourceSlot: -1, sourceItemId: spell.itemId,
+    targetWidgetId: 149 << 16, targetSlot: it.getInventory().getSlotForItemId(I[log]), targetItemId: I[log] });
+  boss.tick();
+}
+
 for (const [id, varbit, log, plank, price] of PLANKS) {
   test(`Plank Make on ${log.toLowerCase().replace("_", " ")}: it asks before it takes coins only while row ${id} is ticked`, async (t) => {
-    const it = boss.player(t, FIELD);
-    it.setSpellbook(core.MagicSpellbook.LUNAR);
-    for (const [rune, amount] of [[I.ASTRAL_RUNE, 100], [I.NATURE_RUNE, 100], [I.EARTH_RUNE, 1000], [I.COINS, 100_000]]) it.getInventory().adds(rune, amount);
+    const it = caster(t);
     const held = (name) => it.getInventory().getAmount(I[name]);
-    const cast = async () => {
-      it.getInventory().adds(I[log], 1);
-      const spell = CacheDefinitions.getSpellByName("plank make");
-      await boss.send(it, { type: "widget_target", sourceWidgetId: spell.widgetId, sourceSlot: -1, sourceItemId: spell.itemId,
-        targetWidgetId: 149 << 16, targetSlot: it.getInventory().getSlotForItemId(I[log]), targetItemId: I[log] });
-      boss.tick();
-    };
     const asks = async () => {
       const [coins, planks] = [held("COINS"), held(plank)];
-      await cast();
+      it.getInventory().adds(I[log], 1);
+      await castOn(it, log);
       const asked = it.getDialogueManager().isActive();
       assert.deepEqual([coins - held("COINS"), held(plank) - planks], asked ? [0, 0] : [price, 1], "nothing is taken before the answer");
       if (!asked) return false;
+      assert.deepEqual(question(it), [`Spend ${price} coins to make ${plank.toLowerCase().replace("_", " ")}s?`, ...ANSWERS]);
       it.getDialogueManager().handleOption(1);
       boss.tick();
       assert.deepEqual([coins - held("COINS"), held(plank) - planks], [price, 1], "Yes makes the plank");
@@ -137,3 +158,37 @@ for (const [id, varbit, log, plank, price] of PLANKS) {
     assert.equal(await asks(), first, "clicked twice");
   });
 }
+
+for (const [varbit, log, plank, price] of [...PLANKS.slice(1, 3).map(([, ...rest]) => rest), ...ROWLESS]) {
+  test(`Plank Make on ${log.toLowerCase().replace("_", " ")}: Cancel takes nothing, and "don't show this again" casts and is kept`, async (t) => {
+    const it = caster(t);
+    const inventory = it.getInventory();
+    const made = () => [100_000 - inventory.getAmount(I.COINS), inventory.getAmount(I[plank])];
+    const answer = async (option) => { it.getDialogueManager().handleOption(option); boss.tick(); };
+    inventory.adds(I[log], 1);
+    await castOn(it, log);
+    assert.deepEqual(question(it), [`Spend ${price} coins to make ${plank.toLowerCase().replace("_", " ")}s?`, ...ANSWERS]);
+    await answer(3);
+    boss.tick(8);
+    assert.deepEqual([made(), it.getDialogueManager().isActive()], [[0, 0], false], "Cancel");
+    await castOn(it, log);
+    await answer(2);
+    assert.deepEqual(made(), [price, 1], "the second answer makes the plank");
+    assert.equal(it.getPacketSender().getVarbit(varbit), 1);
+    boss.tick(8);
+    inventory.adds(I[log], 1);
+    await castOn(it, log);
+    assert.deepEqual([made(), it.getDialogueManager().isActive()], [[2 * price, 2], false], "not asked again");
+    assert.equal(nextLogin(t, it).getPacketSender().getVarbit(varbit), 1, "kept at the next login");
+  });
+}
+
+test("Plank Make doesn't ask for a cast that can't happen", async (t) => {
+  const it = caster(t, { runes: false });
+  it.getInventory().adds(I.OAK_LOGS, 1);
+  it.messages.length = 0;
+  await castOn(it, "OAK_LOGS");
+  assert.equal(it.getDialogueManager().isActive(), false);
+  assert.ok(it.messages.some((text) => /do not have enough .* Runes to cast this spell/.test(text)), it.messages.join(" | "));
+  assert.deepEqual([it.getInventory().getAmount(I.COINS), it.getInventory().getAmount(I.OAK_LOGS)], [100_000, 1]);
+});

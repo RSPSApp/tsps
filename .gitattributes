@@ -34,5 +34,9 @@
 /server/data/definitions/item-player-tradeability.json text eol=lf
 
 # Windows reads these with CRLF line endings.
-/windows/*.cmd text eol=crlf
-/windows/scripts/*.ps1 text eol=crlf
+/play/windows/*.cmd text eol=crlf
+/play/scripts/*.ps1 text eol=crlf
+# A shell stops at a CR.
+/play/scripts/*.sh text eol=lf
+/play/linux/*.sh text eol=lf
+/play/mac/*.command text eol=lf

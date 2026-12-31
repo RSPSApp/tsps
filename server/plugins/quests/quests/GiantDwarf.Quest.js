@@ -59,7 +59,7 @@
  *    minutes instead, so no source has the scene's cameras, places or timing.
  */
 module.exports = function registerGiantDwarfQuest(api) {
-  const { Item, ItemIdentifiers, Location, MagicSpellbook, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
+  const { Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, giveReward } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createOpening } = require("../giantdwarf/Opening.GiantDwarf");
@@ -374,7 +374,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const LIGHT_LEVEL = 16;
   const SAPPHIRE_CRAFT_LEVEL = 12;
   const BOOT_THIEVING_LEVEL = 14;
-  const TELEGRAB_LEVEL = 33;
   const UNDER_WEIGHT_LIMIT = 30_000; // item weights are stored in grams
   const RIGHT_BOOT_TILE = new Location(2836, 10226, 0);
 
@@ -557,17 +556,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return player.getSkillManager().getCurrentLevel(skill);
   }
 
-  /** Quest Helper's explicit requirements for The Giant Dwarf. */
-  function missingRequirements(player) {
-    const skills = player.getSkillManager();
-    const missing = [];
-    if (skills.getMaxLevel(Skill.CRAFTING) < SAPPHIRE_CRAFT_LEVEL) missing.push(`${SAPPHIRE_CRAFT_LEVEL} Crafting`);
-    if (skills.getMaxLevel(Skill.FIREMAKING) < LIGHT_LEVEL) missing.push(`${LIGHT_LEVEL} Firemaking`);
-    if (skills.getMaxLevel(Skill.MAGIC) < TELEGRAB_LEVEL) missing.push(`${TELEGRAB_LEVEL} Magic`);
-    if (skills.getMaxLevel(Skill.THIEVING) < BOOT_THIEVING_LEVEL) missing.push(`${BOOT_THIEVING_LEVEL} Thieving`);
-    if (player.getSpellbook?.() !== MagicSpellbook.NORMAL) missing.push("the standard spellbook");
-    return missing;
-  }
+  // Wiki: 12 Crafting, 16 Firemaking, 33 Magic and 14 Thieving are all boostable and not
+  // required to start, so the boatman does not refuse the ride over them. Each is gated at
+  // the step that needs it, at the current level: setting the sapphires, lighting the
+  // machine, stealing the boot, and the Telekinetic Grab cast itself.
 
   function wearingHamRobes(player) {
     let pieces = 0;
@@ -1785,12 +1777,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       // The transcript has no hook step for the start; its "Start The Giant
       // Dwarf quest?" choice is the real acceptance point.
       if (option === "Yes." && stageOf(player) === 0) {
-        const missing = missingRequirements(player);
-        if (missing.length > 0) {
-          player.sendMessage(`You need ${missing.join(", ")} to start The Giant Dwarf.`);
-          event.end = true; // Do not offer Skip/Play after a refused start.
-          return;
-        }
         setStage(player, STAGE_STARTED);
         syncVarbits(player);
         return;

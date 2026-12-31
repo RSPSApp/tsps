@@ -47,7 +47,7 @@ test("the hideout anvil with the full flail set still offers the upgrade", async
   await h.clickObject(f, 2097, [3179, 7842]);
   const line = h.shown(f);
   assert.equal(line?.who, "menu");
-  assert.ok(line.text.includes("Upgrade your flail?"), line.text);
+  assert.ok(line.title?.includes("Upgrade your flail?"), line.title);
 });
 
 test("cutting blisterwood stakes sends the recorded spam line", async (t) => {

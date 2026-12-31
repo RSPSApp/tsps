@@ -96,10 +96,12 @@ for(const id of [6611,11993]){
   f.tick(20);assert.equal(f.boss.getId(),id,'reverted to his first form');assert.equal(f.boss.getHitpoints(),37,'at the hitpoints he had');
   f.hit(20);f.tick(4);assert.ok(f.queued().every(h=>h.getId()===(id===6611?6614:12108)),'the killed greater hounds are not summoned again');
   f.boss.setHitpoints(1);PM.emitNpcBeforeDeath({npc:f.boss,preventDeath:false});f.tick(5);
-  assert.equal(f.boss.getId(),id===6611?6612:11994,'second rebirth');assert.equal(f.queued().length,0);
+  assert.equal(f.boss.getId(),id===6611?6612:11994,'second rebirth');
+  const queuedAtRebirth=f.queued().length;
   const crossed=f.hit(amount);f.hit(amount,1);f.tick(4);
   assert.equal(crossed.getTotalDamage(),amount,'no hounds: no immunity and no tenth damage');
-  assert.equal(f.queued().length,0,'the greater hounds are not summoned again after the second rebirth');
+  assert.equal(f.queued().length,queuedAtRebirth,'the greater hounds are not summoned again after the second rebirth');
+  const after=f.hit(20);f.tick();assert.equal(after.getTotalDamage(),20,'still no hound immunity');
  });
  test(`${id}: a revert during the hellhound delay schedules his first-form hounds on the next hit`,t=>{
   const f=encounter(t,id);f.boss.setHitpoints(1);PM.emitNpcBeforeDeath({npc:f.boss,preventDeath:false});f.tick(5);

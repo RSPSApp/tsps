@@ -15,6 +15,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { Location } = require('../dist/game/model/Location');
 const CacheDefinitions = require('../dist/game/cache/CacheDefinitions').CacheDefinitions;
+const { Music } = require('../dist/game/Music');
 const State = require('../plugins/npcs/ForgottenFourRewards.plugin');
 const Drops = require('../plugins/npcs/NpcDrops.plugin');
 const OrnamentKit = require('../plugins/bosses/ForgottenFour.OrnamentKit');
@@ -46,7 +47,8 @@ const api = new Proxy({
         Task: class { stop() { this.stopped = true; } },
         TaskManager: { submit() {} },
         World: { getProcessCycle: () => 0 },
-        RegionManager: { canMove: () => true },
+        RegionManager: { canMovestart: () => true },
+        Music,
         ObjectManager: { deregister() {}, objectsAt: () => [] },
         MagicSpellbook: { ARCEUUS: 999 },
         ItemIdentifiers: {},
@@ -103,7 +105,10 @@ function bossNpc(id, hitpoints) {
         isRegistered: () => true, getLocation: () => new Location(1000, 1000, 0), getSize: () => 2,
         getCurrentDefinition: () => null, getDefinition: () => null, getCombatLevel: () => 1000,
     };
-    const npc = new Proxy(base, { get: (target, key) => (key in target ? target[key] : () => npc) });
+    // Unset `__*Fight` slots must read undefined, as on a real npc: fabricating a truthy
+    // function there makes every boss's fightOf(npc) "find" a fight and overwrite verdicts.
+    const npc = new Proxy(base, { get: (target, key) =>
+        (key in target ? target[key] : typeof key === 'string' && !key.startsWith('__') ? () => npc : undefined) });
     return npc;
 }
 

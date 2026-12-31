@@ -8,7 +8,7 @@ import type { Actors } from "./Actors";
 
 const SCENE_SIZE = 104;
 
-/** The main scene (-1), read live from the last player sync and region load, or a boat's. */
+/** The main scene, read live from the last player sync and region load, or a boat's. */
 export class WorldViewImpl implements WorldView {
     constructor(
         private readonly client: OsrsClient,

@@ -383,14 +383,14 @@ test("where an actor is", () => {
     const tile = (actor: Actor) => { const at = actor.getWorldLocation(); return [at.getX(), at.getY(), at.getPlane()]; };
     const local = (actor: Actor) => { const at = actor.getLocalLocation(); return [at.getX(), at.getY(), at.getWorldView()]; };
     assert.deepEqual(tile(goblin), [3270, 3205, 0], "in the second map square");
-    assert.deepEqual(local(goblin), [70 * 128 + 64, 5 * 128 + 64, -1]);
+    assert.deepEqual(local(goblin), [70 * 128 + 64, 5 * 128 + 64, 0]);
     client.sceneGeometry.tileHeight = () => 0;
     client.sceneGeometry.worldToScreen = (x: number, _height: number, y: number) => [x, y];
     assert.deepEqual(Perspective.getActorTilePoly(client, goblin)?.points[0], [3270, 3205]);
     assert.deepEqual(Perspective.getActorImageLocation(client, goblin, { width: 0, height: 0 }, 0), { x: 3270.5, y: 3205.5 });
     assert.deepEqual(tile(corp), [3204, 3205, 0], "a large NPC's south-west tile");
-    assert.deepEqual(local(corp), [4 * 128 + 5 * 64, 5 * 128 + 5 * 64, -1], "and its middle");
-    assert.deepEqual([tile(me), local(me)], [[3210, 3211, 0], [10 * 128 + 64, 11 * 128 + 64, -1]]);
+    assert.deepEqual(local(corp), [4 * 128 + 5 * 64, 5 * 128 + 5 * 64, 0], "and its middle");
+    assert.deepEqual([tile(me), local(me)], [[3210, 3211, 0], [10 * 128 + 64, 11 * 128 + 64, 0]]);
     client.npcEcs.setServerState(client.npcEcs.getEcsIdForServer(7), { subX: 0, subY: 0, tileX: 3271, tileY: 3205, plane: 0 });
     assert.deepEqual(tile(goblin), [3271, 3205, 0], "the server's tile, ahead of where it is drawn");
 

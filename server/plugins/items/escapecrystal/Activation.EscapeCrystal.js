@@ -151,7 +151,10 @@ function damageApplied({ target, hit }) {
 /** "escape-crystal:struck" { player, saved }: a blow that is no hit is about to land on somebody it won't kill. */
 function struck(request) {
   const { player } = request;
-  if (player.getHitpoints() > 0 && Common.afkFires(player)) request.saved = toRespawnPoint(player, "afk");
+  if (player.getHitpoints() <= 0 || claimedByRaid(player) || !Common.afkFires(player)) return;
+  // An open window doesn't stop it: an attack closes it as it lands (CombatFactory.executeHit), such a blow doesn't.
+  if (player.busy() && !player.getMovementQueue().isMovementBlocked()) player.getPacketSender().sendInterfaceRemoval(true);
+  request.saved = toRespawnPoint(player, "afk");
 }
 
 function loggedIn({ player }) {

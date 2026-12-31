@@ -87,7 +87,7 @@ test("a butterfly another player is after refuses, and frees up when they stop t
   const { core } = h;
   const I = core.ItemIdentifiers;
   const first = h.actor(t, { at: [2346, 3547, 0], done: [] });
-  const second = h.actor(t, { at: [2346, 3551, 0], done: [] });
+  const second = h.actor(t, { at: [2345, 3547, 0], done: [] });
   for (const f of [first, second]) {
     f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 99).setCurrentLevel(core.Skill.HUNTER, 99);
   }

@@ -6,7 +6,6 @@
     "aspects": [{
       "id": "gaps19-challenge-lever-building-mode",
       "name": "Throne-room lever in building mode",
-      "state": "rsprox-partial",
       "notes": "rsprox-2857 tick 6881: oploc2 on the lever in building mode answers with the gamemessage and no prompt or animation.",
       "uncovered": ["A guest pulling the lever in building mode: the recording is the owner in their own house."]
     }]

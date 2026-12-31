@@ -6,7 +6,6 @@
     "aspects": [{
       "id": "gaps19-completion-scroll",
       "name": "Completion scroll model, lines and jingle",
-      "state": "rsprox-partial",
       "notes": "rsprox-91 tick 19883 (Leagues V, rev 227): if_setobject 153:5 id=3898 zoom 400, if_setposition 78,128, midi_jingle 152, lines 1 Quest Point and Management of Miscellania. That capture predates the 3 November 2026 XP change, so the XP lines already in TSPS stay.",
       "uncovered": ["A main-game (non-Leagues) recording of this scroll after the 3 November 2026 XP change."]
     }]

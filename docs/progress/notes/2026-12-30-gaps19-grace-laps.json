@@ -6,7 +6,6 @@
     "aspects": [{
       "id": "grace-view-laps-penguin-dorgeshkaan",
       "name": "Grace's View Laps counts Penguin and Dorgesh-Kaan laps",
-      "state": "rsprox-partial",
       "notes": "rsprox 3247 tick 1985 shows the longscroll reading Penguin Agility - 12 Laps. Dorgesh-Kaan laps are counted by TSPS's own course but no recording shows a non-zero live count; the row now reads that counter.",
       "uncovered": ["A live non-zero Dorgesh-Kaan count on Grace's screen: every local recording reads 0."]
     }]

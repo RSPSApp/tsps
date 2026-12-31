@@ -6,7 +6,6 @@
     "aspects": [{
       "id": "gaps19-sail-cloth-refusal",
       "name": "Sail cloth refusal wording",
-      "state": "rsprox-partial",
       "notes": "Pandemonium tick 661 oploc2 on the sail cloth answers with the short gamemessage. Ours: the split is by click path (cloth Trim short, side-panel path long); it may instead key on solo versus crewed.",
       "uncovered": ["A crewed boat's cloth click and a solo side-panel refusal, to settle what the split keys on."]
     }]

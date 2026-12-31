@@ -51,36 +51,35 @@ function hardRewardsClaimed(player) {
  * halved (rounded down) with the Hard Combat Achievement rewards, as the script shows it.
  */
 function imbuePrice(id, player = null) {
-  const thousands = rewards().imbueThousands;
-  let price = null;
-  if (thousands[id] != null) price = thousands[id] * 1000;
-  else {
+  const { imbueThousands, chargedRing, chargedRingThousands, slayerHelm } = rewards();
+  let thousands = id === chargedRing ? chargedRingThousands : priceOf(imbueThousands, id);
+  if (thousands == null) {
     const item = Common.core.CacheDefinitions.getItem(id);
-    if (item?.params?.get?.(rewards().slayerHelmParam) === 1 || item?.params?.[rewards().slayerHelmParam] === 1) {
-      price = thousands[rewards().slayerHelm] * 1000;
-    }
+    const param = rewards().slayerHelmParam;
+    if ((item?.params?.get?.(param) ?? item?.params?.[param]) !== 1) return null;
+    thousands = priceOf(imbueThousands, slayerHelm);
   }
-  if (price != null && player && hardRewardsClaimed(player)) price = Math.floor(price / 2);
+  let price = thousands * 1000;
+  if (player && hardRewardsClaimed(player)) price = Math.floor(price / 2);
   return price;
 }
 
-function stock() {
-  const items = [];
-  for (const [id, price] of Object.entries(rewards().resourcePrices)) items.push({ id: Number(id), amount: price });
-  for (const [id, price] of Object.entries(rewards().benefitPrices)) items.push({ id: Number(id), amount: price });
-  return items;
+function priceOf(rows, id) {
+  return rows.find(([item]) => item === id)?.[1];
 }
 
-function imbueStock() {
-  return Object.entries(rewards().imbueThousands).map(([id, thousands]) => ({ id: Number(id), amount: thousands }));
+/** Numeric object keys sort by id. Keep the server's slot order in both price inventories. */
+function priceInventory(rows) {
+  return rows.map(([id, amount]) => ({ id, amount }));
 }
 
 /** Recorded [19576]: the invs, the modal, the panes' ops and the side panel on the inventory. */
 function open({ player }) {
   const sender = player.getPacketSender();
   const { stockInv, imbueInv, openScript, sideScript } = rewards();
-  const goods = stock();
-  const imbues = imbueStock();
+  const { resourcePrices, benefitPrices, imbueThousands } = rewards();
+  const goods = priceInventory([...resourcePrices, ...benefitPrices]);
+  const imbues = priceInventory(imbueThousands);
   sender.sendInventory(stockInv, goods.length, goods);
   sender.sendInventory(imbueInv, imbues.length, imbues);
   sender.sendInterfaceScript(openScript, [-1, -1]);
@@ -128,7 +127,7 @@ function herbBoxesLeft(player) {
 
 function buyResource(player, id, count) {
   const plain = uncert(id);
-  const price = rewards().resourcePrices[String(plain)];
+  const price = priceOf(rewards().resourcePrices, plain);
   if (price == null || count <= 0) return true;
   // Wiki (Dom Onion's Reward Shop): ironmen buy only the scrolls of redirection from Resources. The refusal is
   // recorded for the herb box (rsprox 237/01150.txt:342294-342295) and sent for every other resource too.
@@ -162,7 +161,7 @@ function buyResource(player, id, count) {
 
 /** Benefits are doses for the barrels, not items. */
 function buyBenefit(player, id, count) {
-  const price = rewards().benefitPrices[String(id)];
+  const price = priceOf(rewards().benefitPrices, id);
   const potion = Common.data.potions[rewards().benefitPotions[String(id)]];
   if (price == null || !potion || count <= 0) return true;
   const room = Common.data.potions.barrelCap - Potions.stored(player, potion);

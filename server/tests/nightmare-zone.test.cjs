@@ -685,6 +685,30 @@ test('the rewards chest: the recorded opening (invs 464 and 108, the modal, the 
   assert.equal(hooks.objects.get('Rewards chest:Search')({ player: p, object: { getId: () => 1 } }), false, 'only its own chest');
 });
 
+test("normal-world chest prices stay in wire order, including the four prices without buttons", () => {
+  const p = fakePlayer();
+  assert.equal(core.CacheDefinitions.getLocId("nzone_lobby_chest"), 26273);
+  hooks.objects.get("Rewards chest:Search")({ player: p, object: { getId: () => 26273 } });
+  const rows = (inv) => p.invs[inv].map(({ id, amount }) => [id, amount]);
+  // rsprox.com 6fc84458df884a7280e476c905a52600, revision 241, tick 1222.
+  assert.deepEqual(rows(464), [
+    [231, 175], [223, 300], [1779, 75], [1783, 200], [3138, 1250], [401, 200],
+    [556, 25], [555, 25], [557, 25], [554, 25], [1436, 60], [7936, 70], [6470, 5000],
+    [241, 750], [11738, 9500], [227, 145], [11740, 775],
+    [11725, 250], [11729, 250], [11733, 1500], [11737, 1000],
+  ]);
+  assert.deepEqual(rows(108), [
+    [6731, 650], [6733, 650], [6735, 650], [6737, 650], [8901, 1250], [8903, 1250],
+    [8905, 1250], [8907, 1250], [8909, 1250], [8911, 1250], [8913, 1250], [8915, 1250],
+    [8917, 1250], [8919, 1250], [8921, 1250], [11864, 1250], [4081, 800], [10588, 800],
+    [12603, 650], [12605, 650], [12601, 650], [19550, 725], [21739, 500],
+  ]);
+  const shop = require("../plugins/minigames/nightmarezone/Rewards.NightmareZone");
+  const offered = [...core.CacheDefinitions.getEnumValues(Common.data.rewards.enums.resources).values()].map(shop.uncert);
+  assert.deepEqual(offered, [1779, 1783, 401, 6470, 556, 555, 557, 554, 1436, 7936, 11738, 227, 11740]);
+  assert.equal(shop.imbuePrice(20655), 725_000, "script 275 supplies this price separately");
+});
+
 test('the reward chest answers only while open: a Buy with it closed buys nothing', () => {
   const p = fakePlayer();
   Common.addPoints(p, 1000);
@@ -716,14 +740,16 @@ test("Resources: an ironman buys only scrolls of redirection (Wiki: Dom Onion's 
   assert.equal(Common.message('ironmanResource'), 'Ironmen can purchase redirection scrolls, but not other resources.');
   assert.deepEqual(p.messages.filter((m) => m.startsWith('Ironmen')), ['Ironmen can purchase redirection scrolls, but not other resources.']);
   // The recorded click: the herb box (11738) gets the same line.
-  const herbBox = p.invs[464].findIndex((item) => item.id === 11738);
+  // Buttons use enum 709, not positions in the price inventory.
+  const resources = core.CacheDefinitions.getEnumValues(Common.data.rewards.enums.resources);
+  const herbBox = [...resources].find(([, id]) => id === 11738)[0];
   assert.ok(herbBox >= 0, 'the herb box is on the Resources tab');
   p.messages.length = 0;
   button('resources', { player: p, slot: herbBox * 2, opId: 2 });
   assert.equal(p.inventory.getAmount(11738), 0, 'no herb box');
   assert.deepEqual(p.messages, ['Ironmen can purchase redirection scrolls, but not other resources.']);
   assert.equal(Common.points(p), 100000, 'no points spent');
-  const scroll = p.invs[464].findIndex((item) => item.id === 11740);
+  const scroll = [...resources].find(([, id]) => id === 11740)[0];
   assert.ok(scroll >= 0, 'the scroll is on the Resources tab');
   button('resources', { player: p, slot: scroll * 2, opId: 1 }); // a sub is twice its item's index
   assert.equal(p.inventory.getAmount(11740), 1, 'a scroll of redirection');

@@ -4,6 +4,7 @@ import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { GameState } from "@runelite/api/GameState";
 import type { GraphicsObject } from "@runelite/api/GraphicsObject";
+import type { HashTable } from "@runelite/api/HashTable";
 import { ItemContainer } from "@runelite/api/Item";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
@@ -12,8 +13,11 @@ import type { PerspectiveClient } from "@runelite/api/Perspective";
 import type { Preferences } from "@runelite/api/Preferences";
 import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
+import type { ScriptEventBuilder } from "@runelite/api/ScriptEventBuilder";
 import type { Tile } from "@runelite/api/Tile";
+import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
+import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
@@ -21,13 +25,16 @@ import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import type { SkillId } from "../../rs/skill/skills";
+import type { InterfaceParent } from "../../widgets/WidgetManager";
+import type { WidgetNode } from "../../widgets/WidgetNode";
 import { getEnum, getItemDefinition, getObjectDefinition } from "./ClientDefinitions";
 import { clearHintArrow, hintArrowNpcIndex, setHintArrow } from "./ClientHintArrows";
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
 import { createProjectile, projectileOf } from "./ProjectileImpl";
-import { getWidget } from "./WidgetImpl";
+import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
+import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
 const CLIENT_TICK_LENGTH = 20;
@@ -242,8 +249,76 @@ export class ClientImpl implements Client, PerspectiveClient {
         this.osrsClient.cs2Vm.stringStackSize = size;
     }
 
-    getWidget(componentId: number): Widget | null {
-        return getWidget(this.osrsClient.widgetManager, componentId);
+    createScriptEventBuilder(...args: unknown[]): ScriptEventBuilder {
+        const vm = this.osrsClient.cs2Vm;
+        if (!vm) throw new Error("Client scripts can't run yet");
+        return new ScriptEventBuilderImpl(vm, () => this.osrsClient.widgetManager, args);
+    }
+
+    getWidget(id: number, childId?: number): Widget | null {
+        return getWidget(this.osrsClient.widgetManager, childId === undefined ? id : WidgetUtil.packComponentId(id, childId));
+    }
+
+    private wrapNode(node: WidgetNode | null | undefined): WidgetImpl | null {
+        return node ? wrapWidget(this.osrsClient.widgetManager, node) : null;
+    }
+
+    getWidgetRoots(): Widget[] {
+        const root = this.getTopLevelInterfaceId();
+        return root < 0 ? [] : this.osrsClient.widgetManager.getAllGroupRoots(root).map((node) => this.wrapNode(node)!);
+    }
+
+    getTopLevelInterfaceId(): number {
+        return this.osrsClient.widgetManager?.rootInterface ?? -1;
+    }
+
+    getComponentTable(): HashTable<MountedInterface> {
+        const mounts = this.osrsClient.widgetManager?.interfaceParents;
+        const mounted = (component: number, { group, type }: InterfaceParent): MountedInterface => ({
+            getId: () => group,
+            getModalMode: () => type,
+            getHash: () => component,
+        });
+        return {
+            get: (component) => {
+                const mount = mounts?.get(component);
+                return mount ? mounted(component, mount) : null;
+            },
+            *[Symbol.iterator]() {
+                for (const [component, mount] of mounts ?? []) yield mounted(component, mount);
+            },
+        };
+    }
+
+    isWidgetSelected(): boolean {
+        return ClientState.isSpellSelected || ClientState.isItemSelected === 1;
+    }
+
+    getSelectedWidget(): Widget | null {
+        if (!this.isWidgetSelected()) return null;
+        const manager = this.osrsClient.widgetManager;
+        if (ClientState.isItemSelected !== 1) {
+            const { selectedSpellSourceWidget: source, selectedSpellWidget, selectedSpellChildIndex } = ClientState;
+            // The child index of a spell can also be its own component's number.
+            if (source) return this.wrapNode(source);
+            const component = manager.getWidgetByUid(selectedSpellWidget);
+            return this.wrapNode(component && (childNode(manager, component, selectedSpellChildIndex) ?? component));
+        }
+        const container = manager.getWidgetByUid(ClientState.selectedItemWidget);
+        return this.wrapNode(container && childNode(manager, container, ClientState.selectedItemSlot));
+    }
+
+    getDraggedWidget(): Widget | null {
+        return this.wrapNode(this.osrsClient.getWidgetInteractionState()?.dragSourceWidget);
+    }
+
+    getDraggedOnWidget(): Widget | null {
+        return this.wrapNode(this.osrsClient.getWidgetInteractionState()?.draggedOnWidget);
+    }
+
+    setDraggedOnWidget(widget: Widget | null): void {
+        const drag = this.osrsClient.getWidgetInteractionState();
+        if (drag) drag.draggedOnWidget = (widget as WidgetImpl | null)?.node ?? null;
     }
 
     getItemContainer(id: number): ItemContainer | null {

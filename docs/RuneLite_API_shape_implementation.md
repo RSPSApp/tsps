@@ -305,6 +305,31 @@ All of these events are opt-in (§4.1).
 - **`ProfileChanged`** comes after a `ConfigChanged` for each setting that differs.
 - **`ClientShutdown`** is posted when the page closes (`pagehide`). A browser doesn't wait for `waitFor()`, so a plugin has to save in the handler itself.
 
+### 4.15 Building widgets
+
+`Widget` has all of RuneLite's methods except `getFont()`. A plugin can change a component, or add its own to any layer:
+
+```ts
+const button = client.getWidget(ComponentID.BANK_CONTAINER)!.createChild(-1, WidgetType.GRAPHIC);
+button.setSpriteId(SpriteID.BANK_SEARCH).setOriginalX(4).setOriginalWidth(20).setOriginalHeight(20);
+button.setAction(0, "Search");
+button.setOnOpListener((event: ScriptEvent) => this.search(event.getOp()));
+button.revalidate();
+```
+
+- **Listeners** take a script id and its arguments, or a function. What a `getOn*Listener` returns can be passed back. An error in a function is logged and stops nothing.
+- **Looks** change at once. **Place and size** take effect on `revalidate()`.
+- **Identity:** a component is the same object for as long as it is loaded. A script-created child has its component's id, and its slot as `getIndex()`.
+- **`getChildren()`** gives the script-created children by slot, with null in an empty one. `getStaticChildren()` gives the components inside, and `getNestedChildren()` the interface mounted there.
+- **Scripts:** `client.createScriptEventBuilder(...)` runs a script or a widget's listener with a source, target and op.
+- **Selection and dragging:** `getSelectedWidget()`, `getDraggedWidget()`, `getDraggedOnWidget()` and `setDraggedOnWidget()`.
+
+Different from RuneLite:
+
+- `getBounds()`, `getWidth()` and `getHeight()` are canvas pixels, as an overlay needs. An interface can be drawn larger than its layout: `getLayoutWidth()` and `getLayoutHeight()` give the size in the units of `setOriginalWidth()`.
+- Listeners run without `setHasListener(true)`.
+- A script a plugin runs may always send packets, also without `setCanSendPackets(true)`.
+
 ---
 
 ## 5. Event source map

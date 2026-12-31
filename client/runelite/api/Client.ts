@@ -4,6 +4,7 @@ import type { Deque } from "./Deque";
 import type { EnumComposition } from "./EnumComposition";
 import type { GameState } from "./GameState";
 import type { GraphicsObject } from "./GraphicsObject";
+import type { HashTable } from "./HashTable";
 import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
@@ -13,7 +14,9 @@ import type { Point } from "./Point";
 import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
+import type { ScriptEventBuilder } from "./ScriptEventBuilder";
 import type { Tile } from "./Tile";
+import type { WidgetNode } from "./WidgetNode";
 import type { WorldView } from "./WorldView";
 import type { Widget } from "./widgets/Widget";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
@@ -172,8 +175,26 @@ export interface Client {
     getObjectStack(): unknown[];
     getObjectStackSize(): number;
     setObjectStackSize(size: number): void;
+    /** An event that runs a script, or a widget's listener, with a source component and an op. */
+    createScriptEventBuilder(...args: unknown[]): ScriptEventBuilder;
     /** The loaded component `(group << 16) | child`, or null. */
     getWidget(componentId: number): Widget | null;
+    getWidget(groupId: number, childId: number): Widget | null;
+    /** The top components of the interface everything else is mounted on. */
+    getWidgetRoots(): Widget[];
+    /** That interface, or -1. */
+    getTopLevelInterfaceId(): number;
+    /** The open interfaces, by the component each is mounted on. */
+    getComponentTable(): HashTable<WidgetNode>;
+    /** Whether a spell or an item ("Use") waits for its target. */
+    isWidgetSelected(): boolean;
+    /** That spell or item. */
+    getSelectedWidget(): Widget | null;
+    getDraggedWidget(): Widget | null;
+    /** What the dragged widget would be dropped on now. */
+    getDraggedOnWidget(): Widget | null;
+    /** Changes that; null cancels the drop. */
+    setDraggedOnWidget(widget: Widget | null): void;
     /** The backpack (93), worn equipment (94) or bank (95), or null for any other id. */
     getItemContainer(id: number): ItemContainer | null;
     getItemDefinition(id: number): ItemComposition | null;

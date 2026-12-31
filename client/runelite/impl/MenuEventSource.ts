@@ -14,7 +14,7 @@ import type { EventBus } from "../client/eventbus/EventBus";
 import { actorsOf } from "./Actors";
 import { ClientImpl } from "./ClientImpl";
 import { MenuEntryImpl, type MenuHost, MenuImpl } from "./MenuImpl";
-import { WidgetImpl } from "./WidgetImpl";
+import { wrapWidget } from "./WidgetImpl";
 
 const MENU_EVENTS = [MenuEntryAdded, PostMenuSort, MenuOpened, MenuOptionClicked];
 
@@ -45,7 +45,7 @@ export class MenuEventSource implements MenuEventHooks {
             player: (index) => actorsOf(client).player(index),
             widget: (id, child) => {
                 const node = this.node(id, child);
-                return node ? new WidgetImpl(client.widgetManager, node) : null;
+                return node ? wrapWidget(client.widgetManager, node) : null;
             },
             shiftClickOp: (itemId) => getShiftClickActionIndex(client.objTypeLoader?.load(itemId) as never),
         };

@@ -53,5 +53,6 @@ for (const [where, at, banker] of [
 test("an ordinary banker, the bank chest in Rogues' Den and Mor Ul Rek's banks serve", async (t) => {
   assert.deepEqual(await emptiedAt(t, [3230, 3230], 1613), { held: 3, refused: 0 }, "a banker alone");
   assert.deepEqual(await emptiedAt(t, [3040, 4969, 1]), { held: 3, refused: 0 }, "the chest in Rogues' Den");
-  assert.deepEqual(await emptiedAt(t, [2445, 5178], 7677), { held: 3, refused: 0 }, "Mor Ul Rek's inner bank");
+  assert.deepEqual(await emptiedAt(t, [2445, 5178], 7677), { held: 3, refused: 0 }, "Mor Ul Rek's outer bank");
+  assert.deepEqual(await emptiedAt(t, [2542, 5140], 7678), { held: 3, refused: 0 }, "Mor Ul Rek's inner bank");
 });

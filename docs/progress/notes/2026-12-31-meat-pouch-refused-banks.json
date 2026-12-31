@@ -5,5 +5,29 @@
     "server/plugins/items/storage/HunterPouches.StorageItems.js",
     "server/plugins/modes/league/NearBank.LeagueMode.js",
     "server/tests/meat-pouch-refused-banks.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-inputs-outputs-and-rewards",
+        "rsprox": [
+          {
+            "id": "237/4051",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-17",
+            "worldActivity": "Leagues VI world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A meat pouch away from a bank: \"You can't empty your meat pouch here.\" as a game message (t1277)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4051"
+          }
+        ],
+        "uncovered": [
+          "No public recording of a meat pouch at Eniola, Odovacar, Emerald Benedict or Mor Ul Rek's banks; the Wiki says which refuse."
+        ]
+      }
+    ]
+  }
 }

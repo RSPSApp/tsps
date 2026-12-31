@@ -106,7 +106,7 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
   - It doesn't go into the inventory beside Eniola (Ourania Cave), Odovacar (Tarn's Lair) or Emerald Benedict (Rogues' Den)
     (Wiki, [Large meat pouch](https://oldschool.runescape.wiki/w/Large_meat_pouch)): they have no bank tiles (Wiki,
     [Bank-use item](https://oldschool.runescape.wiki/w/Bank-use_item)), so the line is the one for "away from a bank". The bank chest
-    in Rogues' Den does serve, on the 5 by 5 tiles around it that the same page gives every bank chest.
+    in Rogues' Den does serve, on the 5 by 5 tiles around it that the same page gives every bank chest outside PvP worlds (ours: there too).
   - Mor Ul Rek's two banks serve. The Wiki's Small meat pouch page has said since 18 July 2024 that they don't, but its Large meat
     pouch page dropped that on 8 August 2024, when a player reported that the inner one works, and the Bank-use item page gives
     both chests bank tiles.

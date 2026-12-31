@@ -55,7 +55,7 @@ function actor(t) {
   p.needsPlacement = false;
   const c = new ClientConnection(channel);
   c.player = p;
-  const messages = [];
+  const messages = []; // Game messages alone: a line on another of the chatbox's channels (sendTypedMessage) is not in it.
   const sender = p.getPacketSender();
   const send = sender.sendMessage.bind(sender);
   sender.sendMessage = (message) => {

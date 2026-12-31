@@ -138,7 +138,10 @@ Krystilia: not the Abyssal Sire or the King Black Dragon).
 - **Completing:** his tasks add to his own streak and give their points modifier, with no streak
   multiplier.
 - **Talk:** his transcript's assignment opens the choice; after the pick he says the line for the
-  task's modifier, then offers tips, cancelling (100 points) or "Okay, great!".
+  task's modifier, then offers tips, cancelling (100 points, only to a player who has them) or "Okay,
+  great!". Cancelling takes the points and the task, then "Your task has been cancelled.", "Okay, great!" and
+  the other masters' "Good luck! Don't forget to come back when you need a new assignment." (the Wiki has "when
+  you when a new assignment" there, and the usual words two lines below).
 
 ### Offered choices (`slayer:task-offer`)
 
@@ -707,6 +710,35 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
 ## Captured messages (rsprox captures)
 
 - **Assigning:** "Your new task is to kill # X."
+- **The first talk** ("Who are you?") is what Turael, Vannaka and Nieve say while `slayer_master` is 0, so to a player no
+  master has given a task, by Assignment in every recording that shows the click. rsprox.com:
+
+  | Master | Recording | Ticks | Revision, world |
+  | --- | --- | --- | --- |
+  | Turael | `c05ffc94f3a34b7ca9eaeff042f5feac` | 50-109 | 241, normal 327 |
+  | Turael | `ece7460bb26a43fa997f550bff4bd456` | 9985-10038 | 242, normal 405 |
+  | Turael | `9ad3209a55ce480bbf3fdcc8a19ac918` | 184-309 | 241, normal 327 |
+  | Turael | `387b0757f46c45e29ae209dbb689dc90` | 1261-1287 | 241, Deadman 345 |
+  | Vannaka | `74b588f8152b434897713ca3aa70e6e3` | 14744-14804 | 241, normal 309 |
+  | Nieve | `728aadba6aac4523a418204b50b283c2` | 5849-5895 | 242, normal 406 |
+
+  - "What's a slayer?" leads straight to the menu with "Wow, can you teach me?" (9ad3209a t194-206, 74b588f8
+    t14753-14774). The Wiki has "That's because my foe never lives to tell of me." there too.
+  - After "Okay, what's first?" one tick has the task, the enchanted gem in the pack and "We'll start you off hunting
+    dwarves, you'll need to kill 18 of them."; then the line about the gem and the menu "Got any tips for me?" /
+    "Okay, great!".
+  - Left half-way, it starts over (9ad3209a, left at t206, from the start again at t294).
+  - Later the master says "'Ello, and what are you after then?" (rev 243, normal world 357,
+    `31a9052e37cf465e86c9ec9226ab5ea1` t19234).
+  - Vannaka's and Nieve's pages here have only the later talk, so they play Turael's, which is the same word for word.
+- **In a league that takes players below a master's combat level** (rsprox.net, rev 237, Leagues VI worlds) Duradel has the first
+  talk too, the one on Chaeldar's page (237/01104 t18910-18937: the gem and the task on t18930). A player below the level the
+  master asks elsewhere (100 at Duradel) hears "Normally I wouldn't consider you experienced enough to be taught by me,
+  however during these strange times I will overlook your lack of experience in combat." in it (t18925, combat 73) and before
+  every later task, which comes with its own line after that (237/01104 t23138 and t23145, by Assignment, combat 83; 237/04056
+  t2355-2356, by NPC Contact, combat 96). Nieve, who asks 85, gives the same player tasks without it at combat 94, 98 and 101
+  (237/04056 t813, t4736, t7589), and players of 124 to 126 don't hear it from Duradel, Nieve or Steve (18 recordings,
+  e.g. 237/01144 t7254, 237/01142 t841 and t2417).
 - **Assignment with a task** (recordings 424, 1445, 2965, 3434 and others): most masters say
   "You're still hunting X; you have # to go. Come back when you've finished your task." Turael
   and Aya say the short "You're still hunting X, you have # to go.", and for a task they wouldn't
@@ -835,9 +867,29 @@ Konar's lines are the Wiki's.
 - **Mortimer:**
   - which modifier a choice gets: any of the unlocked ones, equally likely; every choice has one;
   - the completion line for a task without a points modifier ("You've completed # Mortimer tasks;
-    return to a Slayer master.");
-  - the line for the Slayer XP modifier (the Wiki has none);
-  - cancelling from his menu works like the Rewards interface's cancel (the Wiki has no text).
+    return to a Slayer master.").
+- **The first talk:**
+  - a player who has had a task from one master gets the later talk from all of them;
+  - a master the player is too weak for, or who sends them back to Mortimer's choice, plays the later talk, with the refusal;
+  - Talk-to starts it as Assignment does (no recording shows Talk-to at a new player);
+  - by NPC Contact only Turael has it, his page's own default, and the gem comes from there too; the others play the later talk;
+  - in such a league Vannaka and Nieve play it with the line about the combat level, and every master whose level is lowered
+    says that line before a later task (only Duradel is recorded with it), but not Mortimer, and not where the league offers
+    a choice of tasks;
+  - with a Slayer cape on, a player too weak for the master gets the talk about the cape instead, without the gem. In Demonic
+    Pacts nobody is too weak, so the cape changes nothing there; the leagues that ask combat 5 still refuse a player of 3 or 4;
+  - a full pack has the enchanted gem dropped (the recordings had room);
+  - if a Slayer partner's assignment gives the player a task meanwhile, the master says the "still hunting" line instead;
+  - where content offers a choice of tasks (`slayer:task-offer`), it ends in that choice, without the gem, and that player
+    gets none later either.
+- **Spria's cancelled task** (Wiki: she cancels one that "requires access to Morytania", "for free"): the tasks meant are
+  those the masters hold back without Priest in Peril. Masters give none of them now, so it is one from an older save or
+  a listener's. Before her quest any other player hears "I've only recently moved in and I'm still getting unpacked. Could
+  you come back later?" (rsprox.com, rev 241, normal world 662, `554f05c8cb2a47e583ba6ae4fca47675` t471).
+- **Combat level:** "Stop checking my combat level" and "In future, please don't give anything too tough." count as they
+  are clicked, at every master. Mortimer's page has no stage direction for them.
+- **A late answer:** a task given, replaced, swapped, picked or cancelled asks first whether the player is alive and, but
+  for NPC Contact, still within five tiles of the master; if not, nothing changes and nothing is said.
 - **Task storage:** the stored task's count, area and Slayer XP so far (no varp holds them) are kept
   in the `slayer:stored-task` attribute.
 - **Task list:** blocking the current task from the list also ends it, as the Tasks tab's Block

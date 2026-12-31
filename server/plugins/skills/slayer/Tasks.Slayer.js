@@ -262,6 +262,11 @@ function meetsQuests(player, taskId) {
   return answers.every((answer) => answer == null);
 }
 
+/** Whether the task needs Priest in Peril for Morytania, and the player hasn't done it (Spria cancels such a task). */
+function needsMorytania(player, task) {
+  return task != null && Data.taskQuests(task.taskId)?.any.includes("priest_in_peril") === true && !meetsQuests(player, task.taskId);
+}
+
 /**
  * The boss tasks the player has the levels for (their Slayer levels are stat requirements), and
  * only the master's own when it has a list (slayer-masters.json `bosses`: Krystilia's Wilderness bosses).
@@ -1121,13 +1126,13 @@ const POINTS_CAP = (1 << 17) - 1;
 
 /**
  * "slayer:current-task" { player, task: null, points: 0 }: fills points and task with { master, taskId, name, count,
- * area } (name lowercase, as "kalphites"; area the slayer_area row's text) or leaves it null.
+ * area, needsMorytania } (name lowercase, as "kalphites"; area the slayer_area row's text) or leaves it null.
  */
 function currentTaskEvent(request) {
   request.points = request.player ? State.varbit(request.player, "slayer_points") : 0;
   const task = request?.player ? current(request.player) : null;
   if (!task) return;
-  request.task = { master: task.masterId, taskId: task.taskId, name: taskName(task.task), count: task.count, area: task.area?.text ?? null };
+  request.task = { master: task.masterId, taskId: task.taskId, name: taskName(task.task), count: task.count, area: task.area?.text ?? null, needsMorytania: needsMorytania(request.player, task) };
 }
 
 /**
@@ -1194,6 +1199,7 @@ module.exports = {
   partnerFor,
   partnered,
   partnerEligible,
+  needsMorytania,
   partnerShortfall,
   taskPool,
   assignable,

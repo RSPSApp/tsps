@@ -29,7 +29,7 @@ const { stillTalking } = require("../../npcs/StillTalking");
 
 /** The offered tasks: [{ master, task, boss }] (master and slayer_task ids, boss id or 0); [] for none. */
 const OFFER_ATTRIBUTE = "slayer:offered-tasks";
-/** The NPC the player talked to, for the line after the pick (not saved). */
+/** { npcId, npc }: whom the player talked to, for the line after the pick, which needs them there; no `npc` for a remote task (not saved). */
 const NPC_ATTRIBUTE = "slayer:offer-npc";
 const MENU_TITLE = "Choose a Slayer task";
 /** `slayer:task-offer` `amount` meaning the player picks only the task; the master's own count is rolled. */
@@ -114,10 +114,10 @@ function label(choice) {
  * when there is none (the master assigns as usual); true once handled, the menu shown or the
  * master's refusal said.
  */
-function open(player, master, npcId = null, random = Math.random) {
+function open(player, master, npcId = null, npc = null, random = Math.random) {
   const offer = offerFor(player, master);
   if (!offer) return false;
-  player.setAttribute(NPC_ATTRIBUTE, npcId);
+  player.setAttribute(NPC_ATTRIBUTE, { npcId, npc });
   const choices = current(player, master, offer, random);
   if (choices.length === 0) {
     clear(player);
@@ -145,7 +145,7 @@ function showChoices(player, master, choices, from = 0) {
 
 /** A menu pick: ask how many, then set the task (or say why not). */
 function pick(player, master, choice) {
-  if (!stillTalking(player)) return;
+  if (!stillTalking(player, player.getAttribute(NPC_ATTRIBUTE)?.npc ?? null)) return;
   const offer = offerFor(player, master);
   if (!offer || Tasks.current(player) || !stored(player).includes(choice) || !entryFor(player, master, choice)) return;
   if (offer.amount === MASTER_AMOUNT) {
@@ -160,7 +160,7 @@ function pick(player, master, choice) {
 }
 
 function chosenAmount(player, master, choice, count) {
-  if (!stillTalking(player)) return;
+  if (!stillTalking(player, player.getAttribute(NPC_ATTRIBUTE)?.npc ?? null)) return;
   const offer = offerFor(player, master);
   if (!offer || Tasks.current(player) || !stored(player).includes(choice)) return;
   const entry = entryFor(player, master, choice);
@@ -178,7 +178,7 @@ function chosenAmount(player, master, choice, count) {
 
 /** The master's line from the NPC the player talked to, or as a message when there was none (a remote task). */
 function say(player, text) {
-  const npcId = player.getAttribute(NPC_ATTRIBUTE);
+  const npcId = player.getAttribute(NPC_ATTRIBUTE)?.npcId;
   const definition = npcId != null ? core.NpcDefinition.forId(npcId) : null;
   if (!definition) {
     player.sendMessage(text);

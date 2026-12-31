@@ -180,10 +180,10 @@ function cancelPrice(player) {
   return costOf(player, "cancel", cancelCost(player));
 }
 
-/** Cancels the task for its price; `quiet` leaves the line to the master who says it. */
-function cancel(player, { quiet = false } = {}) {
+/** Cancels the task for its price, or for none (`free`); `quiet` leaves the line to the master who says it. */
+function cancel(player, { quiet = false, free = false } = {}) {
   if (!Tasks.current(player)) return false;
-  if (!spend(player, cancelPrice(player), "cancel your task")) return false;
+  if (!free && !spend(player, cancelPrice(player), "cancel your task")) return false;
   Tasks.clear(player);
   refreshTask(player);
   if (!quiet) player.sendMessage("Your task has been cancelled.");
@@ -191,11 +191,11 @@ function cancel(player, { quiet = false } = {}) {
 }
 
 /**
- * "slayer:cancel-task" { player, quiet? }: a master's "Can I cancel that task?"; sets
+ * "slayer:cancel-task" { player, quiet?, free? }: a master's "Can I cancel that task?"; sets
  * `cancelled` on the request.
  */
 function cancelEvent(request) {
-  if (request?.player) request.cancelled = cancel(request.player, { quiet: request.quiet === true });
+  if (request?.player) request.cancelled = cancel(request.player, { quiet: request.quiet === true, free: request.free === true });
 }
 
 function slotOpen(player, slot) {
@@ -390,6 +390,7 @@ module.exports = {
   unlock,
   extendAll,
   cancel,
+  cancelCost,
   cancelPrice,
   block,
   blockNow,

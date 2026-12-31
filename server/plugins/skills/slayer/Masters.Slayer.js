@@ -12,8 +12,14 @@
  * Mortimer offers a choice of tasks (Choice.Slayer.js) where the others assign: Assignment
  * opens it straight away (as live does), and so does his transcript's "Slayer Task Choice"
  * step. Transcripts can't wait on an interface, so after the pick the rest of that branch is
- * played again from the step after the interface (the line for the task's modifier, then the
- * tips/cancel menu). While a choice waits, the other masters refuse (Wiki).
+ * played again from the step after the interface (the line for the task's modifier), then the
+ * menu below. While a choice waits, the other masters refuse (Wiki).
+ *
+ * The first talk ("Who are you?") is for a player no master ever gave a task (varbit slayer_master 0),
+ * by Talk-to and by Assignment. It ends in one, "We'll start you off hunting dwarves, you'll need to
+ * kill 18 of them.", with an enchanted gem on the same tick, then the menu below (rsprox.com, rev 241,
+ * c05ffc94f3a34b7ca9eaeff042f5feac t50-109). From then on the master asks "'Ello, and what are you after
+ * then?". Whose first talk it is: FIRST_TALKS.
  *
  * Where content offers a choice of tasks instead of the assignment (Offer.Slayer.js, a league
  * relic), each assignment path (Assignment, the transcript's assignment step, Turael's
@@ -26,8 +32,8 @@
  * Achievement rewards a swap first asks how many (ours: no recording shows more than 1, so the count is
  * the amount prompt Offer.Slayer.js asks, between the talk's two halves).
  *
- * A new task is followed by the same menu at every master but Mortimer: "Got any tips for me?",
- * "Can I cancel that task? (30 Points)" (only while the player can pay for it) and "Okay,
+ * A new task is followed by the same menu at every master: "Got any tips for me?", "Can I cancel
+ * that task? (30 Points)" (100 at Mortimer; only while the player can pay for it) and "Okay,
  * great!" (Konar adds "Where is that area?" and closes with her own line). Talk-to's "I need another assignment." with no task plays that assignment for every
  * master the same way, as the transcripts' own branches differ (some hold only the line, some
  * no menu). There the master first says "Excellent, you're doing great." (not Konar or
@@ -43,18 +49,41 @@ const { stillTalking } = require("../../npcs/StillTalking");
 
 /** Set when the player accepts Turael's offer to replace a task he wouldn't give. */
 const REPLACE_ATTRIBUTE = "slayer:replace-offered";
-/** Set when the player asks Mortimer to cancel the task he just gave (the Wiki has no text after it). */
-const CANCEL_ATTRIBUTE = "slayer:cancel-asked";
-const CANCEL_OPTION = "Can I cancel that task? (100 Points)";
 const ASSIGNMENT_OPTION = "I need another assignment.";
 /** Turael's transcript holds his assignment menu in the variant for later visits. */
 const ASSIGNMENT_VARIANT = "standard-dialogue-subsequent-visits-to-turael";
 const CHOICE_WAITING = "Hmm... It appears as though Mortimer has provided you with a task choice, you must go to them in order to pick.";
-/** Ours: the Wiki has no line for the Slayer XP modifier. */
-const XP_MODIFIER_LINE = "Your new task is to kill [amount] [task monster]. Creatures on this task will award increased Slayer experience.";
+/**
+ * The masters with a first talk, and the page that has it. Vannaka and Nieve say Turael's, word for word (rsprox.com:
+ * 74b588f8152b434897713ca3aa70e6e3 t14744-14804, 728aadba6aac4523a418204b50b283c2 t5849-5895). In a league where masters
+ * overlook the combat level they ask it is the one on Chaeldar's page, also Duradel's (rsprox 237/01104 t18910-18937).
+ * No recording or page has one for the others, nor for those two in the main game.
+ */
+const TURAELS_FIRST_TALK = { page: "Turael", variant: "standard-dialogue-first-time-speaking-to-turael" };
+const LEAGUE_FIRST_TALK = { page: "Chaeldar", variant: "leagues" };
+const FIRST_TALKS = new Map([
+  ["Turael", TURAELS_FIRST_TALK],
+  ["Vannaka", TURAELS_FIRST_TALK],
+  ["Nieve", TURAELS_FIRST_TALK],
+  ["Chaeldar", LEAGUE_FIRST_TALK],
+  ["Duradel", LEAGUE_FIRST_TALK],
+]);
+/** Whose Talk-to has to be led there: Turael's is his page's own first one. */
+const FIRST_TALK_CLICKS = [...FIRST_TALKS.keys()].filter((name) => name !== "Turael");
+/** Its two openings, the option whose lines end in the first task, and how the line that names it begins. */
+const OPENINGS = new Set(["What's a slayer?", "Never heard of you..."]);
+const TEACH_OPTION = "Wow, can you teach me?";
+const FIRST_TASK_LINE = "We'll start you off hunting ";
+/**
+ * Said in such a league to a player below the combat level the master asks elsewhere, in the first talk and before each
+ * later task (rsprox 237/01104 t18925, t23138, 237/04056 t2355: combat 73, 83 and 96 at Duradel, who asks 100; not by
+ * Nieve, who asks 85, to that last player at 94, 98 and 101, nor to players of 124 and more in 18 other recordings).
+ */
+const OVERLOOKED_LINE = "Normally I wouldn't consider you experienced enough to be taught by me, however during these strange times I will overlook your lack of experience in combat.";
+/** That line's place in the talk, played by action() (not a transcript action). */
+const FIRST_TASK_ACTION = "slayer_first_task";
 const PRAISE = "Excellent, you're doing great.";
 const TIPS_OPTION = "Got any tips for me?";
-const CANCEL_TASK_OPTION = "Can I cancel that task? (30 Points)";
 const OKAY_OPTION = "Okay, great!";
 const GOOD_LUCK = "Good luck! Don't forget to come back when you need a new assignment.";
 /** Konar's menu also asks where the area is, and she closes with her own line (Wiki transcript). */
@@ -63,6 +92,14 @@ const KONAR_GOOD_LUCK = "Once the balance has been served, return to me.";
 const TASK_CANCELLED = "Your task has been cancelled.";
 /** Krystilia's tip ends with this (Wiki transcript). */
 const WILDERNESS_TIP = "You've got to do the task in the Wilderness.";
+/** The options that turn the masters' combat check off (false) and on (true), set as they are picked: Mortimer's page has no stage direction for it. */
+const COMBAT_CHECK_OPTIONS = new Map([
+  ["Stop checking my combat level - I can take anything!", false],
+  ["In future, please don't give anything too tough.", true],
+]);
+/** Spria's line about a task in Morytania without Priest in Peril, and what she says before her quest to anybody else (554f05c8cb2a47e583ba6ae4fca47675 t471). */
+const MORYTANIA_CANCELLED = "Oh, you have returned. I have cancelled your current assignment";
+const STILL_UNPACKING = "I've only recently moved in and I'm still getting unpacked. Could you come back later?";
 /** The menu's cancel option, played by action() (not a transcript action). */
 const CANCEL_ACTION = "slayer_cancel_task";
 /** Hot Stuff's offer in place of a TzHaar task's line (rsprox 75, 198), "TzTok-Jad" or "TzTok-Jad or TzKal-Zuk". */
@@ -144,12 +181,12 @@ function offersChoice(player, master) {
 }
 
 /** Shows that choice once the talk has closed (closing it closes every interface, the menu included). */
-function offerLater(player, master, npcId) {
-  queueMicrotask(() => Offer.open(player, master, npcId));
+function offerLater(player, master, npcId, npc) {
+  queueMicrotask(() => Offer.open(player, master, npcId, npc ?? null));
 }
 
 /** Mortimer's task choice, or his line when he has none to offer. */
-function offerChoice(player, master, definition, npcId) {
+function offerChoice(player, master, definition, npcId, npc) {
   if (!Tasks.meetsMaster(player, master)) {
     say(player, definition, tooWeak(player, master));
     return;
@@ -160,7 +197,7 @@ function offerChoice(player, master, definition, npcId) {
     say(player, definition, refused);
     return;
   }
-  if (!Choice.open(player, master, npcId)) {
+  if (!Choice.open(player, master, npcId, npc ?? null)) {
     say(player, definition, `${master.names[0]} was unable to give you a Slayer task. Please try again later.`);
   }
 }
@@ -184,24 +221,62 @@ function assignmentClick(event) {
   event.handled = true;
   spokeTo(event.player, master);
   if (master.id === MORTIMER && !Tasks.current(event.player)) {
-    offerChoice(event.player, master, event.definition, event.definition.getId());
+    offerChoice(event.player, master, event.definition, event.definition.getId(), event.npc);
     return;
   }
+  if (firstTalk(event)) return;
   if (!assignmentTalk(event.player, master) && offersChoice(event.player, master)) {
-    Offer.open(event.player, master, event.definition.getId());
+    Offer.open(event.player, master, event.definition.getId(), event.npc);
     return;
   }
   if (assignmentTalk(event.player, master) && playAssignmentBranch(event)) return;
-  if (!Tasks.current(event.player) && playSteps(event.player, master, event.npc, event.definition.getId(), () => assignmentSteps(event.player, master, false))) return;
+  if (!Tasks.current(event.player) && playSteps(event.player, master, event.npc, event.definition.getId(), () => overlookedSteps(event.player, master, "") ?? assignmentSteps(event.player, master, false))) return;
   say(event.player, event.definition, assignmentLine(event.player, master));
+}
+
+/** The first talk this master (by NPC name) has for the player now, or null: one who can get a task and never had one. */
+function firstTalkFor(player, name) {
+  const master = Data.masterForNpcName(name);
+  if (!master || !FIRST_TALKS.has(name) || State.varbit(player, "slayer_master") !== 0) return null;
+  if (Tasks.current(player) || waitingElsewhere(player, master) || !Tasks.meetsMaster(player, master)) return null;
+  if (capeOverlooked(player, master)) return null;
+  if (overlooksCombat(player, master)) return LEAGUE_FIRST_TALK;
+  return FIRST_TALKS.get(name) === LEAGUE_FIRST_TALK ? null : FIRST_TALKS.get(name);
+}
+
+/** Whether the player is in a league where this master takes players below the combat level they ask elsewhere. */
+function overlooksCombat(player, master) {
+  return Tasks.combatNeeded(player, master) < master.combat;
+}
+
+/** The line about that before a later task, then the task as the talk gets there; null for a player who hears no such line. */
+function overlookedSteps(player, master, text) {
+  if (!overlooksCombat(player, master) || player.getSkillManager().getCombatLevel() >= master.combat) return null;
+  if (waitingElsewhere(player, master) || !Tasks.meetsMaster(player, master) || offersChoice(player, master)) return null;
+  return [{ npc: OVERLOOKED_LINE }, { type: "action", action: "slayer_assignment", target: master.names[0], text, overlooked: true }];
+}
+
+/** Plays the first talk; false when it isn't time for one. Talk-to at Turael needs no help: it is his page's first (dialogueVariant). */
+function firstTalk({ player, npc, definition }) {
+  const variant = firstTalkFor(player, definition.getName());
+  if (!variant) return false;
+  const request = { player, npc, npcId: definition.getId(), variant, exact: true, handled: false };
+  api.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled;
+}
+
+/** Talk-to at the masters whose first talk is on another page or isn't their page's first. Only the forms with Assignment are the masters. */
+function firstTalkClick(event) {
+  return event.definition.getActions().includes("Assignment") && firstTalk(event);
 }
 
 /**
  * The master's answer to an assignment asked for with no task held, as transcript steps: the
- * task line and the menu after it, or the refusal. Null when content offers a choice of tasks
- * instead (the caller shows it once the talk has closed).
+ * task line (or `said(line)`, the steps that say it in its place) and the menu after it, or the
+ * refusal. Null when content offers a choice of tasks instead (the caller shows it once the talk
+ * has closed).
  */
-function assignmentSteps(player, master, praise) {
+function assignmentSteps(player, master, praise, said = (line) => [{ npc: praise ? `${PRAISE} ${line}` : line }]) {
   const end = { type: "end" };
   if (waitingElsewhere(player, master)) return [{ npc: CHOICE_WAITING }, end];
   if (!Tasks.meetsMaster(player, master)) return [{ npc: tooWeak(player, master) }, end];
@@ -210,7 +285,22 @@ function assignmentSteps(player, master, praise) {
   if (!result.line) return [{ npc: result.refused }, end];
   const offer = tzhaarOfferSteps(player, master, result.line);
   if (offer) return offer;
-  return [{ npc: praise ? `${PRAISE} ${result.line}` : result.line }, afterTaskMenu(player, master)];
+  return [...said(result.line), afterTaskMenu(player, master)];
+}
+
+/** The words for a first task, `lines` being the transcript's from the one that names it, and the gem handed over with it. */
+function firstTaskSteps(player, master, lines) {
+  // A Slayer partner's assignment can give the player one during the talk: then the later talk's line for a held task.
+  const held = Tasks.current(player);
+  if (held) return [{ npc: `You're still hunting ${Tasks.taskName(held.task)}, you have ${held.count} to go.` }, { type: "end" }];
+  return assignmentSteps(player, master, false, () => {
+    const { count, task } = Tasks.current(player);
+    // Recorded with a free slot; that a full pack has it dropped is ours, as for a quest's reward.
+    player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.ENCHANTED_GEM, 1));
+    const [first, ...rest] = lines;
+    // Turael's page has blanks for both, Chaeldar's the writer's own "cows".
+    return [{ npc: first.npc.replace(/hunting .+?, you'll need to kill \S+ /, `hunting ${Tasks.taskName(task)}, you'll need to kill ${count} `) }, ...rest];
+  });
 }
 
 /**
@@ -250,16 +340,17 @@ function swapAction(request, master) {
   }
   request.end = true;
   const npcId = request.npcId ?? request.definition.getId();
+  const npc = request.npc ?? null;
   queueMicrotask(() => {
     // acceptsZero/acceptsNegative: 0 or less is out of range and says so, as Offer.Slayer.js's count does.
-    player.setEnteredAmountAction({ acceptsZero: true, acceptsNegative: true, execute: (count) => swapCount(player, master, taskId, npcId, count) });
+    player.setEnteredAmountAction({ acceptsZero: true, acceptsNegative: true, execute: (count) => swapCount(player, master, taskId, npcId, npc, count) });
     player.getPacketSender().sendEnterAmountPrompt(`How many would you like to slay? (1-${max})`);
   });
 }
 
 /** The count typed for a swap: out of range says so and keeps the TzHaar task; else the swap and the talk's rest. */
-function swapCount(player, master, taskId, npcId, count) {
-  if (!stillTalking(player)) return;
+function swapCount(player, master, taskId, npcId, npc, count) {
+  if (!stillTalking(player, npc)) return;
   const max = Tasks.tzhaarBossMax(player);
   const amount = Math.floor(Number(count));
   if (!Number.isInteger(amount) || amount < 1 || amount > max) {
@@ -268,7 +359,7 @@ function swapCount(player, master, taskId, npcId, count) {
   }
   const line = Tasks.takeTzhaarOffer(player, taskId, amount);
   if (!line) return;
-  if (playSteps(player, master, null, npcId, () => swappedSteps(player, master, line))) return;
+  if (playSteps(player, master, npc, npcId, () => swappedSteps(player, master, line))) return;
   const definition = core.NpcDefinition.forId(npcId);
   if (definition) say(player, definition, line);
   else player.sendMessage(line);
@@ -304,7 +395,7 @@ function afterTaskMenu(player, master) {
   if (State.varbit(player, "slayer_points") >= Rewards.cancelPrice(player)) {
     // Konar's transcript has the player ask; at the other masters the master answers the option.
     const ask = master.locations ? [{ player: "Can I cancel that task?" }] : [];
-    options.push({ text: CANCEL_TASK_OPTION, steps: [...ask, { type: "action", action: CANCEL_ACTION, target: master.names[0] }] });
+    options.push({ text: `Can I cancel that task? (${Rewards.cancelCost(player)} Points)`, steps: [...ask, { type: "action", action: CANCEL_ACTION, target: master.names[0] }] });
   }
   if (master.locations) options.push({ text: AREA_OPTION, steps: [{ player: AREA_OPTION }, tip, ...okaySteps(master)] });
   options.push({ text: OKAY_OPTION, steps: okaySteps(master) });
@@ -327,7 +418,7 @@ function playSteps(player, master, npc, npcId, build) {
   const request = { player, npc, npcId, select, whileTalking: !npc, handled: false };
   api.emitCustomEvent("npc-dialogue:start", request);
   if (offered) {
-    Offer.open(player, master, npcId);
+    Offer.open(player, master, npcId, npc ?? null);
     return true;
   }
   return request.handled === true;
@@ -386,7 +477,7 @@ function assignmentEvent(request) {
   }
   // A remote assignment or a quest's: no line, the choice follows.
   if (offersChoice(request.player, master)) {
-    offerLater(request.player, master, request.npcId ?? request.definitionId ?? null);
+    offerLater(request.player, master, request.npcId ?? request.definitionId ?? null, request.npc);
     return;
   }
   const result = Tasks.assign(request.player, master);
@@ -491,6 +582,11 @@ function fillLine(request) {
   const master = masterFor(request.definition);
   if (!master) return;
   const task = Tasks.current(request.player);
+  if (request.text?.startsWith(MORYTANIA_CANCELLED)) {
+    if (Tasks.needsMorytania(request.player, task)) api.emitCustomEvent("slayer:cancel-task", { player: request.player, quiet: true, free: true });
+    else request.text = STILL_UNPACKING;
+    return;
+  }
   const offer = task && wildernessOfferLine(request.player, master, task, request.text ?? "");
   if (offer) {
     request.text = offer;
@@ -526,8 +622,18 @@ function chosenLine(task, text) {
     .replace(/\[task monster\]/g, task.task?.displayName ?? "");
 }
 
-function setCombatChecks(player, on) {
-  State.setVarbit(player, "combat_level_reqs_disabled", on ? 0 : 1);
+/** The stage directions that give or take a task. */
+const TASK_ACTIONS = new Set(["slayer_assignment", FIRST_TASK_ACTION, SWAP_ACTION, CANCEL_ACTION]);
+
+/** Plays the assignment's steps in the action's place; without any, the talk ends in content's choice of tasks. */
+function giveTask(request, master, steps) {
+  request.handled = true;
+  if (steps) {
+    request.steps = steps;
+    return;
+  }
+  request.end = true;
+  offerLater(request.player, master, request.npcId ?? request.definition.getId(), request.npc);
 }
 
 function action(request) {
@@ -535,27 +641,20 @@ function action(request) {
   if (!master) return;
   const { player, step } = request;
   const text = String(request.text ?? "");
-  if (/will now take the player's combat level into account/.test(text)) {
-    setCombatChecks(player, true);
+  const replacing = step?.type === "missing" && player.getAttribute(REPLACE_ATTRIBUTE) === master.id;
+  // The chatbox stays open for a player who has died or been moved off, and when the master has left.
+  if ((replacing || TASK_ACTIONS.has(request.action)) && !stillTalking(player, request.npc ?? null)) {
     request.handled = true;
-    request.steps = [];
-    return;
-  }
-  if (/will no longer take the player's combat level into account/.test(text)) {
-    setCombatChecks(player, false);
-    request.handled = true;
-    request.steps = [];
+    request.end = true;
     return;
   }
   if (master.id === MORTIMER && mortimerAction(request, master)) return;
   if (request.action === "slayer_assignment" && !Tasks.current(player)) {
-    request.handled = true;
-    const steps = assignmentSteps(player, master, praises(master) && text.startsWith(PRAISE));
-    if (steps) request.steps = steps;
-    else {
-      request.end = true;
-      offerLater(player, master, request.npcId ?? request.definition.getId());
-    }
+    giveTask(request, master, (step?.overlooked ? null : overlookedSteps(player, master, text)) ?? assignmentSteps(player, master, praises(master) && text.startsWith(PRAISE)));
+    return;
+  }
+  if (request.action === FIRST_TASK_ACTION) {
+    giveTask(request, master, firstTaskSteps(player, master, step.lines));
     return;
   }
   if (request.action === SWAP_ACTION) {
@@ -584,7 +683,7 @@ function action(request) {
     return;
   }
   // Turael's "Yes, please." to replacing a task he wouldn't give (the Wiki has no text after it).
-  if (step?.type === "missing" && player.getAttribute(REPLACE_ATTRIBUTE) === master.id) {
+  if (replacing) {
     player.setAttribute(REPLACE_ATTRIBUTE, null);
     request.handled = true;
     // Asked before the held task goes, so a partner refusal (or the warning), or too few tasks both
@@ -599,41 +698,25 @@ function action(request) {
     if (line) request.steps = Tasks.current(player) ? [{ npc: line }, afterTaskMenu(player, master)] : [{ npc: line }];
     else {
       request.end = true;
-      offerLater(player, master, request.npcId ?? request.definition.getId());
+      offerLater(player, master, request.npcId ?? request.definition.getId(), request.npc);
     }
   }
 }
 
-/**
- * Mortimer's stage directions: the task choice (ends the talk; the pick plays the rest), the
- * line for the picked task, the Slayer XP modifier's line and cancelling (the Wiki has neither).
- */
+/** Mortimer's stage directions: the task choice (ends the talk; the pick plays the rest) and the line for the picked task. */
 function mortimerAction(request, master) {
-  const { player, step } = request;
+  const { player } = request;
   if (request.action === "open_interface" && request.target === "Slayer Task Choice") {
     request.handled = true;
     request.end = true;
     const npcId = request.npcId ?? request.definition.getId();
-    queueMicrotask(() => offerChoice(player, master, request.definition, npcId));
+    queueMicrotask(() => offerChoice(player, master, request.definition, npcId, request.npc));
     return true;
   }
   const task = Tasks.current(player);
   if (request.action === "slayer_assignment" && task) {
     request.handled = true;
     request.steps = [{ npc: chosenLine(task, String(request.text ?? "")) }];
-    return true;
-  }
-  if (step?.type !== "missing") return false;
-  if (player.getAttribute(CANCEL_ATTRIBUTE)) {
-    player.setAttribute(CANCEL_ATTRIBUTE, null);
-    request.handled = true;
-    request.end = true;
-    queueMicrotask(() => api.emitCustomEvent("slayer:cancel-task", { player }));
-    return true;
-  }
-  if (task?.modifier?.id === MODIFIER.XP) {
-    request.handled = true;
-    request.steps = [{ npc: chosenLine(task, XP_MODIFIER_LINE) }];
     return true;
   }
   return false;
@@ -643,9 +726,10 @@ function mortimerAction(request, master) {
  * After a pick (Choice.Slayer.js): Mortimer's transcript from the step after the task choice,
  * or just the task's line if the transcript can't be played.
  */
-function taskChosen({ player, master, npcId }) {
+function taskChosen({ player, master, npcId, npc }) {
   const definition = npcId != null ? core.NpcDefinition.forId(npcId) : null;
-  const request = { player, npcId, variant: "standard-dialogue", select: afterTaskChoice, whileTalking: true, handled: false };
+  const select = (steps) => afterTaskChoice(steps, player, Data.get().masters.get(master));
+  const request = { player, npc, npcId, variant: "standard-dialogue", select, whileTalking: true, handled: false };
   if (definition) api.emitCustomEvent("npc-dialogue:start", request);
   if (request.handled) return;
   const task = Tasks.current(player);
@@ -655,16 +739,18 @@ function taskChosen({ player, master, npcId }) {
 /**
  * The steps after "Slayer Task Choice" in the "I need another assignment." branch. Their
  * "continue" jumps lead to the rewards menu in the Wiki's export, while live goes on to the
- * tips/cancel menu, so they are left out.
+ * tips/cancel menu, so they are left out. That menu is afterTaskMenu's: the transcript's own only
+ * says that the task is cancelled, and offers it to a player who can't pay for it too.
  */
-function afterTaskChoice(steps) {
+function afterTaskChoice(steps, player, master) {
   const option = findOption(steps, "I need another assignment.");
   const branch = option?.steps?.find((step) => step.type === "condition" && /doesn't have an assignment yet/.test(step.text));
   const at = branch?.steps?.findIndex((step) => step.action === "open_interface") ?? -1;
   if (at < 0) return null;
-  return branch.steps.slice(at + 1).map((step) => (step.type === "condition"
+  const lines = branch.steps.slice(at + 1).filter((step) => step.type !== "choice").map((step) => (step.type === "condition"
     ? { ...step, steps: (step.steps ?? []).filter((inner) => inner.type !== "jump") }
     : step));
+  return [...lines, afterTaskMenu(player, master)];
 }
 
 function findOption(steps, text) {
@@ -707,10 +793,12 @@ function spokeTo(player, master) {
 function choice(event) {
   const master = masterFor(event.definition);
   spokeTo(event.player, master);
+  if (master && COMBAT_CHECK_OPTIONS.has(event.option)) {
+    State.setVarbit(event.player, "combat_level_reqs_disabled", COMBAT_CHECK_OPTIONS.get(event.option) ? 0 : 1);
+  }
   if (master?.id === MORTIMER) {
     // His introduction ends at the first menu; the next talk is the short greeting.
     if (State.varbit(event.player, "mortimer_introduction") === 0) State.setVarbit(event.player, "mortimer_introduction", 1);
-    event.player.setAttribute(CANCEL_ATTRIBUTE, event.option === CANCEL_OPTION ? true : null);
     return;
   }
   if (master && event.option === ASSIGNMENT_OPTION && talkToAssignment(event, master)) return;
@@ -718,6 +806,33 @@ function choice(event) {
   const offered = event.option === "Yes, please." && Tasks.current(event.player) != null;
   event.player.setAttribute(REPLACE_ATTRIBUTE, offered ? master.id : null);
 }
+
+/**
+ * The first talk. Both openings end in the menu one of them has written out, where the page has the other jump there, over a
+ * line too many at Turael ("my foe never lives to tell of me" after "What's a slayer?"; live leaves it out, rsprox.com
+ * 387b0757f46c45e29ae209dbb689dc90 t1276-1277). "Wow, can you teach me?" keeps its lines up to the one that names the task,
+ * where action() plays the assignment as the talk gets there. (The engine works out a run of plain lines as the first of
+ * them shows.)
+ */
+function menu(event) {
+  const master = masterFor(event.definition);
+  if (!master) return;
+  const written = event.options.filter((option) => OPENINGS.has(option.text)).flatMap((option) => option.steps).find((step) => step.options?.some(teaches));
+  event.options = event.options.map((option) => {
+    if (written && OPENINGS.has(option.text)) {
+      return { ...option, steps: [...option.steps.filter((step) => step.type !== "jump" && step.type !== "choice"), written] };
+    }
+    if (!teaches(option)) return option;
+    const at = option.steps.findIndex(namesFirstTask);
+    const experienced = event.player.getSkillManager().getCombatLevel() >= master.combat;
+    const before = option.steps.slice(0, at).filter((step) => !(experienced && step.npc === OVERLOOKED_LINE));
+    const lines = option.steps.slice(at).filter((step) => typeof step.npc === "string");
+    return { ...option, steps: [...before, { type: "action", action: FIRST_TASK_ACTION, target: master.names[0], lines }] };
+  });
+}
+
+const namesFirstTask = (step) => step.npc?.startsWith(FIRST_TASK_LINE) === true;
+const teaches = (option) => option.text === TEACH_OPTION && option.steps.some(namesFirstTask);
 
 /**
  * Talk-to's "I need another assignment." with no task: the player's line, then the assignment
@@ -748,11 +863,17 @@ function dialogueVariant({ player, npcId, definition }) {
   if (id != null && id === core.CacheDefinitions.getNpcId("slayer_master_steve")) return STEVE_MASTER_VARIANT;
   if (!player || api == null) return null;
   const master = masterFor(definition);
-  if (!master || Tasks.current(player)) return null;
-  if (player.getSkillManager().getCombatLevel() >= Tasks.combatNeeded(player, master)) return null;
+  // Turael's page lists his first talk first; Aya's has no such talk.
+  if (master && definition.getName() === "Turael" && !firstTalkFor(player, "Turael")) return ASSIGNMENT_VARIANT;
+  return master && !Tasks.current(player) && capeOverlooked(player, master) ? CAPE_BYPASS_VARIANT : null;
+}
+
+/** Whether the player is too weak for the master and wears the cape that makes up for it. */
+function capeOverlooked(player, master) {
+  if (player.getSkillManager().getCombatLevel() >= Tasks.combatNeeded(player, master)) return false;
   const request = { player, skill: "SLAYER", inventory: false, result: false };
   api.emitCustomEvent("skillcape:has-perk", request);
-  return request.result === true ? CAPE_BYPASS_VARIANT : null;
+  return request.result === true;
 }
 
 /** "Slayer Equipment (shop)": matched by id, which the importer preserves across regenerations. */
@@ -778,6 +899,7 @@ function rewards(event) {
 function attach(pluginApi) {
   pluginApi.onAnyNpcInteraction({ Trade: trade, Rewards: rewards });
   pluginApi.onNpcInteraction(assignmentClick);
+  pluginApi.onNpcsInteraction(FIRST_TALK_CLICKS, { "Talk-to": firstTalkClick });
   pluginApi.onNpcDialogueCondition(answerCondition);
   pluginApi.onNpcDialogueVariant?.(dialogueVariant);
   pluginApi.onCustomEvent("slayer:assignment", assignmentEvent);
@@ -785,6 +907,7 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("npc-dialogue:line", fillLine);
   pluginApi.onCustomEvent("npc-dialogue:action", action);
   pluginApi.onCustomEvent("npc-dialogue:choice", choice);
+  pluginApi.onCustomEvent("npc-dialogue:menu", menu);
   pluginApi.onCustomEvent("slayer:task-chosen", taskChosen);
 }
 

@@ -494,6 +494,7 @@ export class WeaponProfiles {
                 ItemIdentifiers.KODAI_WAND_3, ItemIdentifiers.DRAGON_HUNTER_WAND,
             ],
             attackSpeed: 4,
+            attackSound: Sound.WEAPON_UNARMED_PUNCH,
         });
         // Comp ogre bow and composite bows (Wiki): 5-tick standard, 4-tick rapid. Range from the cache: 5 for
         // the comp ogre bow, 12 for the composite bows, which the 10-tile limit cuts to 10.

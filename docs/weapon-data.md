@@ -109,7 +109,7 @@ A family's sounds are named after it in the game's own list: daggers, stab sword
 
 Against another player the sound is an area sound on the attacker's tile, so a recording of a fight between players also holds the other players' weapons.
 
-The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (Leagues VI) are league worlds, except 237/04096. The others are normal worlds.
+The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (Leagues VI) are league worlds, except 237/04096. The other rsprox.net ones are normal worlds. The rsprox.com ones: 00f9e47ab3884a55b2c1fd82c66653b4 and b7b3657bbf3c43c19bae0da5c48f3ae7 are normal worlds; the player fights, e08077a543814b2bb45aa8cee6ad104b, c16ac862f61549bda93b1ec202095cef and 387b0757f46c45e29ae209dbb689dc90, are from Deadman worlds.
 
 | Weapons | Sound | Evidence |
 | --- | --- | --- |
@@ -126,7 +126,8 @@ The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (
 | Spears and hastae | Stab 2562, Slash 2556 `staff_crush`, Crush 2555 `newstaff` | rsprox 231/00715 (Merfolk trident, all four styles), 237/01141, 237/01102 (Stab), 227/00090 (three pounds) |
 | Banners of the banner type | none on Stab and Slash, Crush 2566 | rsprox 229/02599 (Lunge, Swipe, Pound), 229/02761 (16 Lunges), 229/02604 |
 | Hand fan | 2524, every style | rsprox 232/03200 |
-| Staves, wands and sceptres on a melee style, Dramen staff | 2555 `newstaff` | rsprox 234/03275, 237/01098, 227/00073 (Dramen staff), 235/03329 (Ancient sceptre), 229/02346 (Twinflame staff) |
+| Staves and sceptres on a melee style, Dramen staff | 2555 `newstaff` | rsprox 234/03275, 237/01098, 227/00073 (Dramen staff), 235/03329 (Ancient sceptre), 229/02346 (Twinflame staff) |
+| Wands on a melee style | 2566 `unarmed_punch` | rsprox.com, rev 241, c16ac862f61549bda93b1ec202095cef@2610 (Kodai wand, one swing); the other wands follow it |
 | Ivandis and Blisterwood flails | 1713 `m2_rod_of_command` | rsprox 226/01637, 227/00102, 237/01140 |
 | Godswords | Slash 3847, Crush 3846 `godwars_godsword_crush` | Wiki: every godsword |
 | Granite maul | 2714 `granite_maul` | Wiki: Granite maul; rsprox 232/03142 |

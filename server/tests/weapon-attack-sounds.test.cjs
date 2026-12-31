@@ -7,15 +7,15 @@ const { after, before, test } = require("node:test");
 const boss = require("./helpers/boss-world.cjs");
 const { encodeSound } = require("../dist/net/protocol/ClientProtocol");
 
-const FIELD = [3222, 3218, 0];
-const COMBAT_TAB = 593, STYLE_BUTTONS = [6, 10, 14, 18];
+const FIELD = [3222, 3218, 0], WILDERNESS = [3100, 3546, 0];
+const COMBAT_TAB = 593, STYLE_BUTTONS = [6, 10, 14, 18], SPECIAL_BAR = 57;
 const SYNTH = encodeSound(1)[0]; // a private sound's opcode; its id follows the length byte
-const ATTACK = 2, BARE_HANDS = "bare hands";
+const ATTACK = 2, ATTACK_PLAYER = 1, BARE_HANDS = "bare hands";
 let core;
 
 before(async () => {
   let api;
-  ({ core, api } = await boss.start([FIELD]));
+  ({ core, api } = await boss.start([FIELD, WILDERNESS]));
   api.onCustomEvent("monkey-madness-ii:duke-trained", (request) => { request.complete = true; }); // the heavy ballista
 });
 after(boss.stop);
@@ -79,8 +79,8 @@ const SOUNDS = {
     ["ARMADYL_GODSWORD", CHOP, 3847], ["ARMADYL_GODSWORD", THIRD, 3846], ["RUNE_2H_SWORD", CHOP, 2503],
     ["COLOSSAL_BLADE", CHOP, 3454], ["THE_DOGSWORD", CHOP, 3847],
   ],
-  "staves and flails": [
-    ["STAFF_OF_FIRE", 0, 2555], ["DRAMEN_STAFF", 0, 2555], ["IVANDIS_FLAIL", 0, 1713], ["BLISTERWOOD_FLAIL", SLASH, 1713],
+  "staves, wands and flails": [
+    ["STAFF_OF_FIRE", 0, 2555], ["DRAMEN_STAFF", 0, 2555], ["BEGINNER_WAND", 0, 2566], ["KODAI_WAND", 0, 2566], ["KODAI_WAND", SLASH, 2566], ["IVANDIS_FLAIL", 0, 1713], ["BLISTERWOOD_FLAIL", SLASH, 1713],
   ],
   "blunt weapons": [
     ["RUNE_WARHAMMER", 0, 2567], ["RUNE_MACE", 0, 2508], ["GRANITE_MAUL", 0, 2714], ["ELDER_MAUL", 0, 3454], ["BARRELCHEST_ANCHOR", 0, 3454],
@@ -127,5 +127,35 @@ test("a charged Tonalztics of Ralos also sounds as it reaches the target, later 
     const { heard, delays } = await firstSwing(t, "TONALZTICS_OF_RALOS", SLASH, undefined, tiles);
     assert.deepEqual(heard, [2706, 7945], `${tiles} tiles away`);
     assert.deepEqual(delays, [0, delay], `${tiles} tiles away`);
+  }
+});
+
+/** Specials heard like a throw: weapon and sound. */
+const THROWN_SPECIALS = [["DRAGON_THROWNAXE", 2528], ["MORRIGANS_JAVELIN", 2699]];
+
+test("a thrown special is heard by the thrower alone on an npc, and by everybody near on a player", async (t) => {
+  for (const [weapon, sound] of THROWN_SPECIALS) {
+    for (const onPlayer of [false, true]) {
+      const [it, foe, watcher] = [boss.player(t, WILDERNESS), boss.player(t, [WILDERNESS[0] + 1, WILDERNESS[1], 0]), boss.player(t, [WILDERNESS[0], WILDERNESS[1] + 2, 0])];
+      const crab = core.NPC.create(core.NpcIdentifiers.SAND_CRAB, new core.Location(WILDERNESS[0] + 1, WILDERNESS[1], 0));
+      if (!onPlayer) core.World.getNpcs().add(crab);
+      boss.wear(it, weapon);
+      it.setSpecialPercentage(100);
+      boss.tick(3);
+      const sent = new Map();
+      for (const player of [it, foe, watcher]) {
+        const heard = [], session = player.getSession(), sendFrame = session.sendClientPacket.bind(session);
+        session.sendClientPacket = (frame) => { if (frame[0] === SYNTH) heard.push(frame.readUInt16BE(2)); return sendFrame(frame); };
+        sent.set(player, heard);
+      }
+      await boss.click(it, COMBAT_TAB, SPECIAL_BAR, -1);
+      await boss.send(it, onPlayer ? { type: "player_option", index: foe.getIndex(), option: ATTACK_PLAYER } : { type: "npc_option", index: crab.getIndex(), clickType: ATTACK });
+      for (let i = 0; i < 6 && it.getSpecialPercentage() === 100; i++) boss.tick();
+      assert.ok(it.getSpecialPercentage() < 100, `${weapon}: the special is used on ${onPlayer ? "a player" : "an npc"}`);
+      const heard = [it, foe, watcher].map((player) => sent.get(player).filter((id) => id === sound).length);
+      assert.deepEqual(heard, onPlayer ? [1, 1, 1] : [1, 0, 0], `${weapon} on ${onPlayer ? "a player" : "an npc"}: the thrower, the player beside the thrower, a bystander`);
+      if (!onPlayer) core.World.getNpcs().remove(crab);
+      for (const player of [it, foe, watcher]) { core.TaskManager.cancelTasks(player); core.World.getPlayers().remove(player); }
+    }
   }
 });

@@ -1,10 +1,14 @@
 {
   "item": "Client & interfaces/Audio & music",
-  "note": "2026-12-31, branch fix/weapon-attack-sounds: most weapons now make their own sound when a player swings, shoots or throws them. Daggers, stab swords and claws had the slash swords' sounds; staves and spears a mace's; shortbows, crystal bows, throwing axes and chinchompas a bow sound that no recording has; the bare-handed Kick had an npc's; banners sounded where live is silent; and the granite and elder mauls, bludgeon, blackjacks, sceptres, ballistae, sickles, godswords' Smash and others the sound of another family. Recordings on rsprox.net and the Wiki's \"Sound effects\" tables give each sound, weapon by weapon (docs/weapon-data.md, \"Attack sounds\"). The charged Tonalztics of Ralos also sounds as it reaches its target. Verified by server/tests/weapon-attack-sounds.test.cjs, with the weapon wielded, its style clicked and an npc attacked in the full game loop. Without a source, so unchanged: the Smash of a two-handed sword, the stab of a sickle and the Dragon knife's special. Task statuses unchanged.",
+  "note": "2026-12-31, branch fix/weapon-attack-sounds: most weapons now make their own sound when a player swings, shoots or throws them. Daggers, stab swords and claws had the slash swords' sounds; staves and spears a mace's; shortbows, crystal bows, throwing axes and chinchompas a bow sound that no recording has; the bare-handed Kick had an npc's; banners sounded where live is silent; and the granite and elder mauls, bludgeon, blackjacks, sceptres, ballistae, sickles, godswords' Smash and others the sound of another family. Recordings on rsprox.net and the Wiki's \"Sound effects\" tables give each sound, weapon by weapon (docs/weapon-data.md, \"Attack sounds\"). The charged Tonalztics of Ralos also sounds as it reaches its target. The Dragon thrownaxe's special has the chainshot, and Morrigan's javelin's its throw's sound; near a fight between players both are heard by everybody. Verified by server/tests/weapon-attack-sounds.test.cjs, with the weapon wielded, its style clicked and an npc attacked in the full game loop. Without a source, so unchanged: the Smash of a two-handed sword, the stab of a sickle and the Dragon knife's special. Task statuses unchanged.",
   "implementedIn": [
     "server/data/definitions/item-combat-styles.json",
     "server/src/main/typescript/elvarg/game/Sound.ts",
     "server/src/main/typescript/elvarg/game/content/combat/WeaponProfile.ts",
+    "server/src/main/typescript/elvarg/game/Sounds.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/method/impl/RangedCombatMethod.ts",
+    "server/plugins/combat/specials/DragonThrownaxe.SpecialAttack.js",
+    "server/plugins/combat/specials/MorrigansJavelin.SpecialAttack.js",
     "server/tests/weapon-attack-sounds.test.cjs"
   ],
   "parity": {
@@ -226,9 +230,22 @@
             "worldActivity": "Deadman, world 345",
             "qualifiesForTargetMode": false,
             "covered": [
-              "Eclipse atlatl of another player: 2699 with each throw (projectile 2795)."
+              "Eclipse atlatl of another player: 2699 with each throw (projectile 2795).",
+              "Kodai wand of another player: 2566 with a melee swing (tick 2610)."
             ],
             "excerptRef": "https://rsprox.com/recordings/c16ac862f61549bda93b1ec202095cef/?from=2391&to=2394#t2391"
+          },
+          {
+            "id": "rsprox.com:387b0757f46c45e29ae209dbb689dc90",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-15",
+            "worldActivity": "Deadman, world 345",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Dragon thrownaxe's special of another player: 2528, an area sound (tick 3433)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/387b0757f46c45e29ae209dbb689dc90/?from=3433&to=3433#t3433"
           }
         ],
         "notes": "The other weapons' recordings and Wiki pages are listed in docs/weapon-data.md.",

@@ -187,6 +187,15 @@ test("Dampe's Locks option plays the hand-in transcript with the carried coffin 
   PluginManager.createApi("DampeLocksTest").onCustomEvent("npc-dialogue:start", (request) => seen.push(request.variant));
   Coffin._test.dampeLocks({ player: p, target: null, npcId: CacheDefinitions.getNpcId("shades_coffin_keeper") });
   assert.deepEqual(seen, ["using-locks-on-dampe-with-a-broken-coffin"]);
+  // One in the bank is none he can work on: he says so, and the talk doesn't end without a word.
+  const banked = createPlayer([new Item(BRONZE_LOCKS)]);
+  banked.getBank(0).add(new Item(BROKEN, 1), false);
+  assert.equal(Coffin._test.ownsCoffin(banked), true);
+  const npcId = CacheDefinitions.getNpcId("shades_coffin_keeper");
+  Coffin._test.dampeLocks({ player: banked, target: null, npcId });
+  assert.equal(seen.at(-1), "using-locks-on-dampe-without-a-broken-coffin");
+  assert.equal(Coffin._test.dampeCondition({ player: banked, npcId, text: "If the player does not have a broken coffin:" }), true);
+  assert.equal(Coffin._test.dampeCondition({ player: banked, npcId, text: "If the player has a broken coffin:" }), false);
 });
 
 test("fitting locks upgrades the coffin and keeps the store", () => {
@@ -220,7 +229,7 @@ test("fitting locks upgrades the coffin and keeps the store", () => {
   assert.deepEqual([handed.handled, handed.end], [true, true]);
   const better = { ...handed, player: createPlayer([new Item(BRONZE), new Item(STEEL_LOCKS)]), handled: false, end: undefined };
   Coffin._test.dampeAction(better);
-  assert.deepEqual([better.handled, better.end], [true, undefined]);
+  assert.deepEqual([better.handled, better.end], [false, undefined], "the hand-over is told");
 });
 
 test("Fill respects the tier, Empty returns the highest remains first, Check counts them", () => {

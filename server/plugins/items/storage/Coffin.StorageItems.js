@@ -246,8 +246,13 @@ function ownsCoffin(player) {
   return Storage.owns(player, family) || ownsItem(player, objId(BROKEN_GAMEVAL));
 }
 
-function ownsBrokenCoffin(player) {
-  return ownsItem(player, objId(BROKEN_GAMEVAL));
+/** The coffin Dampe can work on: one in the bank he can't. */
+function carriesCoffin(player) {
+  return Storage.carried(player, family).length > 0;
+}
+
+function carriesBrokenCoffin(player) {
+  return nameOf(Storage.carried(player, family)[0]?.getId()) === BROKEN;
 }
 
 function handOutBroken(player) {
@@ -280,8 +285,8 @@ function dampeCondition({ player, npcId, text }) {
   switch (text) {
     case "If the player has no locks in their inventory:": return !locks;
     case "If the player has locks in their inventory:": return locks;
-    case "If the player does not have a broken coffin:": return !ownsBrokenCoffin(player);
-    case "If the player has a broken coffin:": return ownsBrokenCoffin(player);
+    case "If the player does not have a broken coffin:": return !carriesBrokenCoffin(player);
+    case "If the player has a broken coffin:": return carriesBrokenCoffin(player);
     case "If the player already has one:": return ownsCoffin(player);
     case "If the player does not have one:": return !ownsCoffin(player);
     default: return null;
@@ -299,9 +304,8 @@ function dampeAction(action) {
     return;
   }
   if (action.text === MESSAGE.HANDED) {
-    action.handled = true;
     // Refused: he attaches nothing, so the talk ends here.
-    if (!fitLock(action.player)) action.end = true;
+    if (!fitLock(action.player)) action.handled = action.end = true;
   }
 }
 
@@ -313,7 +317,7 @@ function isCoffinName(name) {
 function dampeLocks(event) {
   const { player, target, npcId } = event;
   let variant;
-  if (!ownsCoffin(player)) {
+  if (!carriesCoffin(player)) {
     variant = "using-locks-on-dampe-without-a-broken-coffin";
   } else if (carriedLockIds(player).length === 0) {
     variant = "using-broken-coffin-on-dampe-without-locks";
@@ -331,7 +335,7 @@ function dampeItem(event) {
   const lock = LOCK_TIERS.findIndex((tier) => nameOf(objId(tier.lockGameval)) === used);
   let variant;
   if (lock >= 0) {
-    variant = ownsCoffin(event.player) ? "using-locks-on-dampe-with-a-broken-coffin" : "using-locks-on-dampe-without-a-broken-coffin";
+    variant = carriesCoffin(event.player) ? "using-locks-on-dampe-with-a-broken-coffin" : "using-locks-on-dampe-without-a-broken-coffin";
   } else if (carriedLockIds(event.player).length === 0) {
     variant = "using-broken-coffin-on-dampe-without-locks";
   } else {
@@ -387,5 +391,5 @@ module.exports = (pluginApi) => {
 
 Object.assign(module.exports, {
   BROKEN, LOCK_TIERS, MESSAGE, family,
-  _test: { remainsIds, tierOfName, tierOfCoffin, capacity, check, fitLock, removeLock, ownsCoffin, ownsBrokenCoffin, handOutBroken, bestLock, dampeCondition, dampeAction, dampeLocks },
+  _test: { remainsIds, tierOfName, tierOfCoffin, capacity, check, fitLock, removeLock, ownsCoffin, carriesBrokenCoffin, handOutBroken, bestLock, dampeCondition, dampeAction, dampeLocks },
 });

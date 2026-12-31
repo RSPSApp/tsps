@@ -19,6 +19,7 @@
  *   and no one can enter once it has started.
  */
 
+const { gone } = require("../../world/ScopedTalks");
 const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
@@ -76,10 +77,96 @@ function readBoard(event) {
   return true;
 }
 
+// Only the unanswered channel warning owns a return to the board (2528 t341-344).
+const warnings = new Map();
+// A queued reply can outlive the warning, even when another statement uses the same group.
+const retiredWarningMounts = new WeakSet();
+const STATEMENT = 229;
+const CHATBOX = uid(162, 568);
+
+function dismissWarning({ player }) {
+  const warning = warnings.get(player);
+  if (!warning) return;
+  warnings.delete(player);
+  player.getPacketSender().closeChatboxFor(warning, warning.mount);
+  const manager = player.getDialogueManager();
+  if (manager.getOwner() === warning) manager.reset();
+}
+
+function dismissWarnings() {
+  for (const player of warnings.keys()) dismissWarning({ player });
+}
+
+function stillReading(player, warning) {
+  const sender = player.getPacketSender();
+  const movement = player.getMovementQueue();
+  return !gone(player) && !player.isLoggingOut() && player.isLeavingWorld?.() !== true && !player.isLocked()
+    && player.getTeleportSerial() === warning.serial && player.getLocation().equals(warning.tile)
+    && !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === warning.block
+    && player.getDialogueManager().getOwner() === warning && sender.getChatboxOwner() === warning
+    && sender.getSubInterfaceAt(CHATBOX) === warning.mount
+    && !sender.isBusyModal() && sender.getBusyWrites() === warning.writes
+    && !sender.hasInputPrompt() && sender.getInterruptibleInterfaceOpens() === warning.opens
+    && player.getInterfaceOpens() === warning.mainOpens && player.getInterfaceId() < 0;
+}
+
+function checkWarning({ player }) {
+  const warning = warnings.get(player);
+  if (warning && !stillReading(player, warning)) dismissWarning({ player });
+}
+
+function onWarningInput(input) {
+  checkWarning(input);
+  const { player, packet, clickedMount } = input;
+  if (clickedMount === undefined) return;
+  const reply = (packet.type === "dialogue_continue" && packet.widgetId === uid(STATEMENT, 4))
+    || (packet.type === "widget_action" && packet.groupId === STATEMENT);
+  if (!reply) return;
+  const currentWarningMount = warnings.get(player)?.mount;
+  if (clickedMount !== currentWarningMount && (currentWarningMount || retiredWarningMounts.has(clickedMount))) {
+    input.handled = true;
+    return;
+  }
+}
+
+function warnWithoutChannel(player) {
+  if (player.getInterfaceId() !== Shared.INTERFACE.RECRUITING_BOARD) return;
+  const sender = player.getPacketSender();
+  // Open the box before closing 499. A full modal removal would dismiss the new box too.
+  const board = sender.getSubInterfaceAt(Shared.MAIN_MODAL_UID);
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
+  const warning = {
+    tile: player.getLocation().clone(), serial: player.getTeleportSerial(),
+    block: player.getMovementQueue().getBlockMovementGeneration(),
+    writes: sender.getBusyWrites(), mainOpens: player.getInterfaceOpens(),
+  };
+  function resume() {
+    if (warnings.get(player) !== warning) return;
+    const reopen = stillReading(player, warning) && !Shared.channelOf(player);
+    if (reopen) openBoard(player);
+    dismissWarning({ player });
+  }
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new StatementDialogue(0, "You must be in a chat-channel to create a party."),
+    new ActionDialogue(1, { execute: resume }),
+  ), warning);
+  if (board?.groupId === Shared.INTERFACE.RECRUITING_BOARD) sender.closeSubInterfaceMount(board);
+  if (player.getInterfaceId() === Shared.INTERFACE.RECRUITING_BOARD) player.setInterfaceId(-1);
+  warning.mount = sender.getSubInterfaceAt(CHATBOX);
+  if (warning.mount?.groupId === STATEMENT) retiredWarningMounts.add(warning.mount);
+  warning.opens = sender.getInterruptibleInterfaceOpens();
+  warnings.set(player, warning);
+  Shared.repeat(warning, 1, () => {
+    if (warnings.get(player) !== warning) return false;
+    checkWarning({ player });
+    return warnings.get(player) === warning;
+  });
+}
+
 function makeParty(player) {
   const channel = Shared.channelOf(player);
   if (!channel) {
-    Shared.statement(player, "You must be in a chat-channel to create a party.");
+    warnWithoutChannel(player);
     return;
   }
   const existing = Parties.partyForChannel(channel.key);
@@ -95,6 +182,10 @@ function makeParty(player) {
 }
 
 function clickBoardButton(event) {
+  if (event.clickedMount !== undefined) {
+    const board = event.player.getPacketSender().getSubInterfaceAt(Shared.MAIN_MODAL_UID);
+    if (!board || event.clickedMount !== board) return true;
+  }
   const slot = slotOf(event);
   if (slot === BOARD_BUTTON.REFRESH) openBoard(event.player);
   else if (slot === BOARD_BUTTON.MAKE) makeParty(event.player);
@@ -405,6 +496,10 @@ module.exports = function registerCoxLobby(api) {
   api.onInterfaceActionButton(uid(Shared.INTERFACE.RECRUITING_BOARD, BOARD.ROWS), viewListedParty);
   api.onInterfaceActionButton(uid(Shared.INTERFACE.PARTY, PARTY.BUTTONS), clickPartyButton);
   api.onCustomEvent("friends-chat:left", leftChannel);
+  api.onCustomEvent("friends-chat:joined", dismissWarning);
+  api.onCustomEvent("player:input", onWarningInput);
+  api.onPlayerLogout(dismissWarning);
+  api.onServerShutdown(dismissWarnings);
 };
 
 module.exports.BOARD = BOARD;

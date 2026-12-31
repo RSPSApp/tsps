@@ -95,7 +95,7 @@ function climbSteps(event) {
   if (!raid) return false;
   // rsprox captures: "You won't be able to re-enter." - "Leave." or "Stay.".
   Shared.options(event.player, "You won't be able to re-enter.",
-    "Leave.", () => raid.leave(event.player),
+    "Leave.", () => raid.leave(event.player, { steps: true }),
     "Stay.", () => {});
   return true;
 }

@@ -10,7 +10,10 @@
  *
  *   api.emitCustomEvent("bone-altars:offer", { player, object, itemId, altar, handled: false })
  *     -> offers `itemId` on another plugin's altar (Construction's house altars) with the same
- *        offering loop, and sets `handled` when `itemId` is a bone. `altar.blessing(bone, itemId)` gives
+ *        offering loop, and sets `handled` when `itemId` is a bone. Passing the use's pending
+ *        `action` and `delayWalkedOffering: true` opts into the walked-up first-offering tick
+ *        above (the house altars); without the opt-in the first offering is on the execution
+ *        tick. `altar.blessing(bone, itemId)` gives
  *        `{ experience, message }` for each offering, or null once the altar is gone; it is asked
  *        again for every bone, so a house's incense burners going out show at once.
  *        `altar.zealot: false` disables the robes saving remains at an altar.
@@ -194,6 +197,9 @@ function noteObjectRoute(event) {
   walkedClicks.set(event.player, {
     cycle: core.World.getProcessCycle(), objectId: event.objectId, itemId: event.itemId,
     x: location.getX(), y: location.getY(), z: location.getZ(),
+    // The click's pending action: only that action's own execution may claim this record, so
+    // a walk cancelled before its action ran cannot delay a later direct use.
+    action: event.action ?? null,
   });
 }
 
@@ -202,14 +208,20 @@ function noteObjectRoute(event) {
  * than this execution (an adjacent click executes on its own cycle). Live's first offering
  * after a walk-up is one tick after that execution tick (docs/bone-altars.md). Consumes the
  * noted click either way when it names this object and item.
+ *
+ * The record is bound to its click's pending action (`action` on the route): a use arriving
+ * through any other action, or through none (a direct dispatch), is never that click's
+ * walk-up, however many cycles ago the click was noted. A route noted without an action
+ * (a fixture's hand-built event) falls back to the cycle comparison alone.
  */
-function walkedUp(player, object, itemId) {
+function walkedUp(player, object, itemId, action = undefined) {
   const click = walkedClicks.get(player);
   const location = object?.getLocation?.();
   if (!click || !location || click.itemId !== itemId
       || click.x !== location.getX() || click.y !== location.getY() || click.z !== location.getZ()
       || (object.getId?.() != null && click.objectId !== object.getId())) return false;
   walkedClicks.delete(player);
+  if (click.action != null) return action === click.action && click.cycle < core.World.getProcessCycle();
   return click.cycle < core.World.getProcessCycle();
 }
 
@@ -256,7 +268,7 @@ function useBoneOnAltar(event) {
   const { player, object, objectId, itemId, location } = event;
   const altar = altarAt(objectId, location);
   if (altar) {
-    if (startOffering(player, object, altar, itemId, undefined, walkedUp(player, object, itemId))) event.handled = true;
+    if (startOffering(player, object, altar, itemId, undefined, walkedUp(player, object, itemId, event.action))) event.handled = true;
     return;
   }
   // Any altar one prays at, for an offering content allows there ("bone-altars:offering"); a
@@ -266,10 +278,16 @@ function useBoneOnAltar(event) {
   if (offering?.anyAltar && startOffering(player, object, STANDARD_ALTAR, itemId, offering)) event.handled = true;
 }
 
-/** "bone-altars:offer": another plugin's altar, offered on with this loop. */
+/**
+ * "bone-altars:offer": another plugin's altar, offered on with this loop. The walked-up
+ * one-tick delay is opt-in (`delayWalkedOffering`): it is recorded for the data and house
+ * altars; a caller with no such capture (the Forthos burner) offers on the execution tick,
+ * as before. The noted click is consumed either way, bound as in walkedUp.
+ */
 function offerOnAltar(request) {
   const { player, object, itemId, altar } = request;
-  if (startOffering(player, object, altar, itemId, undefined, walkedUp(player, object, itemId))) request.handled = true;
+  const walked = walkedUp(player, object, itemId, request.action);
+  if (startOffering(player, object, altar, itemId, undefined, request.delayWalkedOffering === true && walked)) request.handled = true;
 }
 
 module.exports = {

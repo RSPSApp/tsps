@@ -180,6 +180,12 @@ export interface PluginObjectRouteEvent {
   destination: { x: number; y: number; z: number } | null;
   /** The inventory item used on the loc, when the walk is for an item use. */
   itemId?: number;
+  /**
+   * The pending action this walk runs on arrival. A route hook that notes the click can bind
+   * its record to this object: the action that eventually executes is this same object, and a
+   * cancelled walk's action never reaches an execution event.
+   */
+  action?: { execute(): void };
   /** Additional blocked approach sides, in the object's unrotated local frame. */
   blockAccessFlags?: number;
   /**
@@ -881,6 +887,11 @@ export interface PluginItemOnObjectEvent {
   interfaceType: number;
   location: { x: number; y: number; z: number };
   handled: boolean;
+  /**
+   * The pending walk action this use arrived through, when it came from a click routed by
+   * walkToObject: the same object the route hook saw. Absent for a direct dispatch.
+   */
+  action?: { execute(): void };
 }
 
 export interface PluginItemOnItemEvent {

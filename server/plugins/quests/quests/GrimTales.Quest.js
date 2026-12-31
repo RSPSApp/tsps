@@ -1225,10 +1225,18 @@ module.exports = function registerGrimTalesQuest(api) {
       if (Number.isInteger(current) && current >= 0) {
         gramophoneResumeDecisions.set(player, { track: current, state });
         gramophoneSavedTracks.set(player, current);
-      } else if (gramophoneMusicChangedSince(player, gramophoneMusicBaselines.get(player))) {
-        gramophoneResumeDecisions.set(player, { track: -1, state });
       } else {
-        gramophoneResumeDecisions.delete(player);
+        // Silenced session: only a Music-tab action since the last gramophone silence can
+        // supersede the decision that silence resolved (e.g. Play before the kick, resolved
+        // at the kick, must survive the turn-off silence when nothing changed since). With
+        // no surviving decision, a tab change since wind-up is a deliberate stop.
+        const previous = gramophoneResumeDecisions.get(player);
+        const superseded = !previous || previous.state.mode !== state.mode || previous.state.playlist !== state.playlist;
+        if (superseded && gramophoneMusicChangedSince(player, gramophoneMusicBaselines.get(player))) {
+          gramophoneResumeDecisions.set(player, { track: -1, state });
+        } else if (superseded) {
+          gramophoneResumeDecisions.delete(player);
+        }
       }
     }
     player.getPacketSender().sendSong(api.core.Music.SILENCE_TRACK, SONG_NO_FADES);

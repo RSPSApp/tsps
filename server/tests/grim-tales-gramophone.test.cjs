@@ -126,17 +126,9 @@ test("rapid re-clicks during a sequence answer nothing extra", async (t) => {
   assert.equal(gramophoneState(f), 2);
 });
 
-test("a Music-tab track picked during the full tune is resumed on turn-off, not the saved area track", async (t) => {
-  const f = actor(t);
-  await clickGramophone(f);
-  h.ticks(f, 6);
-  await clickGramophone(f); // the kick
-  h.ticks(f, 8);
-  assert.equal(gramophoneState(f), 2);
-  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "silenced under the gramophone");
-
-  // The native Play action itself (widget 239/11, as music.test.cjs clicks it): from Area
-  // mode it switches to Single, records the choice and plays Adventure (177).
+// The native Play action itself (widget 239/11, as music.test.cjs clicks it): from Area
+// mode it switches to Single, records the choice and plays Adventure (177).
+async function playAdventure(f) {
   const rows = h.core.CacheDefinitions.getDbTableRows(44).filter((row) => row.int(9, 0) === 0);
   const row = rows.find((r) => r.string(1) === "Adventure");
   const chosen = h.core.Music.tracks().find((track) => track.rowId === row.id).id;
@@ -148,17 +140,59 @@ test("a Music-tab track picked during the full tune is resumed on turn-off, not 
   assert.equal(f.player.getAudioSettings()[18], 2, "Play switched Area to Single");
   assert.equal(f.player.getAttribute("music:selected-track"), chosen);
   assert.equal(f.player.getSession().getCurrentMusicTrack(), chosen, "the Play action is playing the chosen track");
-  const songMark = f.songs.length;
+  return chosen;
+}
 
-  await clickGramophone(f); // turn-off
+// The Music tab's playlist dropdown (Music.plugin choosePlaylist, playlist 2, empty):
+// switches to Shuffle and deliberately stops playback.
+function chooseEmptyPlaylist(f) {
+  MusicPlugin._test.choosePlaylist({ player: f.player, slot: 2 * 2 + 1, opId: 1 });
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "the empty playlist stopped playback");
+  assert.equal(f.player.getAudioSettings()[18], 1, "Shuffle, as the dropdown sets it");
+}
+
+async function turnOff(f) {
+  await clickGramophone(f);
   h.ticks(f, 6);
   assert.equal(gramophoneState(f), 0);
+}
+
+test("a Music-tab track picked after the kick is resumed on turn-off, not the saved area track", async (t) => {
+  const f = actor(t);
+  await clickGramophone(f);
+  h.ticks(f, 6);
+  await clickGramophone(f); // the kick
+  h.ticks(f, 8);
+  assert.equal(gramophoneState(f), 2);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "silenced under the gramophone");
+
+  const chosen = await playAdventure(f);
+  const songMark = f.songs.length;
+  await turnOff(f);
   assert.equal(f.player.getSession().getCurrentMusicTrack(), chosen, "the player's own choice stays selected");
   assert.equal(f.songs.at(-1).args[0], chosen, `resume sends the chosen track ${JSON.stringify(f.songs.slice(songMark))}`);
   assert.ok(!f.songs.slice(songMark).some((s) => s.args[0] === f.areaSong), "the saved area track is not sent back over the choice");
 });
 
-test("an empty playlist picked during the tune stays silent on turn-off", async (t) => {
+test("a Music-tab track picked before the kick is resumed on turn-off, not the saved area track", async (t) => {
+  const f = actor(t);
+  await clickGramophone(f);
+  h.ticks(f, 6);
+  assert.equal(gramophoneState(f), 1);
+
+  const chosen = await playAdventure(f);
+  await clickGramophone(f); // the kick, silencing Adventure under the full tune
+  h.ticks(f, 8);
+  assert.equal(gramophoneState(f), 2);
+  const songMark = f.songs.length;
+
+  await turnOff(f);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), chosen, "the before-kick choice stays selected");
+  assert.equal(f.songs.at(-1).args[0], chosen, `resume sends the chosen track ${JSON.stringify(f.songs.slice(songMark))}`);
+  assert.ok(!f.songs.slice(songMark).some((s) => s.args[0] === f.areaSong), "the saved area track is not sent back over the choice");
+});
+
+test("an empty playlist picked after the kick stays silent on turn-off", async (t) => {
   const f = actor(t);
   await clickGramophone(f);
   h.ticks(f, 6);
@@ -166,16 +200,26 @@ test("an empty playlist picked during the tune stays silent on turn-off", async 
   h.ticks(f, 8);
   assert.equal(gramophoneState(f), 2);
 
-  // The Music tab's playlist dropdown (Music.plugin choosePlaylist, playlist 2, empty):
-  // switches to Shuffle and deliberately stops playback.
-  MusicPlugin._test.choosePlaylist({ player: f.player, slot: 2 * 2 + 1, opId: 1 });
-  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "the empty playlist stopped playback");
-  assert.equal(f.player.getAudioSettings()[18], 1, "Shuffle, as the dropdown sets it");
+  chooseEmptyPlaylist(f);
+  const songMark = f.songs.length;
+  await turnOff(f);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "the deliberate silence survives turn-off");
+  assert.ok(f.songs.slice(songMark).every((s) => s.args[0] === 147), JSON.stringify(f.songs.slice(songMark)));
+});
+
+test("an empty playlist picked before the kick stays silent on turn-off", async (t) => {
+  const f = actor(t);
+  await clickGramophone(f);
+  h.ticks(f, 6);
+  assert.equal(gramophoneState(f), 1);
+
+  chooseEmptyPlaylist(f);
+  await clickGramophone(f); // the kick
+  h.ticks(f, 8);
+  assert.equal(gramophoneState(f), 2);
   const songMark = f.songs.length;
 
-  await clickGramophone(f); // turn-off
-  h.ticks(f, 6);
-  assert.equal(gramophoneState(f), 0);
+  await turnOff(f);
   assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "the deliberate silence survives turn-off");
   assert.ok(f.songs.slice(songMark).every((s) => s.args[0] === 147), JSON.stringify(f.songs.slice(songMark)));
 });

@@ -234,4 +234,4 @@ module.exports = function registerCoxMystics(api) {
   Shared.onObjectIds(api, [OBJECT.PORTAL_START, OBJECT.PORTAL_MIDDLE, OBJECT.PORTAL_END], usePortal);
 };
 
-Object.assign(module.exports, { MysticsRoom, mysticCount });
+Object.assign(module.exports, { MysticsRoom, mysticCount, NPC, OBJECT, MARK_TILES, SPAWNS });

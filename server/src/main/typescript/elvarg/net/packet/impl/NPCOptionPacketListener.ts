@@ -14,6 +14,7 @@ import { BoatManager } from "../../../game/content/sailing/BoatManager";
 import { RegionManager } from "../../../game/collision/RegionManager";
 import { Skill } from "../../../game/model/Skill";
 import { Sounds } from "../../../game/Sounds";
+import { attackOwned } from "../../../game/content/combat/OwnedNpc";
 
 /** How far an NPC ship's crew can be spoken to from another boat or the shore. */
 const OTHER_SHIP_REACH_TILES = 16;
@@ -96,7 +97,8 @@ export class NPCOptionPacketListener {
     if (!npc) return "npc slot empty";
     if (clickType !== undefined && npc.isOptionEnabled?.(clickType) === false) return "option switched off";
     const npcOwner = npc.getOwner?.();
-    if (npcOwner && npcOwner !== player) return "foreign owner";
+    // Content that opens the NPC to others (or has a reason to give) answers with the attack itself.
+    if (npcOwner && npcOwner !== player && !attackOwned(player, npc)) return "foreign owner";
     if (npc.canBeObservedBy?.(player) === false) return "hidden from player";
     const npcBoat = BoatManager.getBoatAboard(npc);
     if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {

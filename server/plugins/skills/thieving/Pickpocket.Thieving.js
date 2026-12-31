@@ -17,6 +17,7 @@
  * and a clue scroll is always announced. Too low a level is a message box with its mesbox line.
  * A success reports its loot to the client's loot tracker (script 7192) after the sound.
  */
+const { rollBoost } = require("../RollBoost");
 const fs = require("fs");
 const path = require("path");
 const { actionExperience } = require("../SkillActions");
@@ -210,7 +211,7 @@ function successChance(player, target) {
   // `fixedChance`: the chance whatever the level, gear or bonuses (the builder's boots: Wiki 'No fingers', Mod Ash's
   // "flat 1/4 roll regardless of skill or other buffs").
   if (target.fixedChance !== undefined) return target.fixedChance;
-  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
+  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) + rollBoost(pluginApi, player, core.Skill.THIEVING);
   let low = target.low;
   let high = target.high;
   const bonuses = [];

@@ -8,6 +8,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
 const { Location } = require("../dist/game/model/Location");
+const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const Gliders = require("../plugins/world/GnomeGliders.plugin");
 
@@ -18,6 +19,7 @@ const arrivals = [];
 let lockedLanding = null;
 Gliders.register({
   core: {
+    ItemIdentifiers,
     TeleportHandler: {
       destinationAllowed: (player, to) => {
         if (lockedLanding !== `${to.getX()},${to.getY()}`) return true;
@@ -78,6 +80,7 @@ function createPlayer() {
   };
   return freeToAct({
     log,
+    getInventory: () => ({ getAmount: () => 0 }),
     getPacketSender: () => sender,
     getInterfaceId: () => interfaceId, getInterfaceOpens: () => 1,
     setInterfaceId: id => { interfaceId = id; },

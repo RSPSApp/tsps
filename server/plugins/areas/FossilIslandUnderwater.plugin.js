@@ -31,6 +31,11 @@ const { died } = require("../world/Landing");
 const HiddenPets = require("../npcs/pets/Hidden.Pets");
 
 const OXYGEN_VARBIT = 5811; // fossil_underwater_oxygen
+// fossil_puffer_seefish: the pufferfish selector. The recorded NPC 8670 resolves to the
+// catchable fish only at 3, sent when a dive begins (including login underwater, via
+// followWater); captures show no mid-session change when the player rows back out.
+const PUFF_SEE_FISH_VARBIT = 8355;
+const PUFF_SEE_FISH_CATCHABLE = 3;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const UNDERWATER_OVERLAY = 609; // fossil_underwater
 const WATER_OVERLAY_UID = (UNDERWATER_OVERLAY << 16) | 2; // fossil_underwater:water_overlay
@@ -274,6 +279,7 @@ function enterWater(player) {
   sender.sendSubInterface(OVERLAY_ATMOSPHERE_UID, UNDERWATER_OVERLAY, 1);
   sender.sendSubInterface(WATER_OVERLAY_UID, SHALLOW_WATER, 1);
   sendOxygen(player);
+  sender.sendVarbit(PUFF_SEE_FISH_VARBIT, PUFF_SEE_FISH_CATCHABLE);
   Tears.enter(player);
 }
 

@@ -96,7 +96,7 @@ const QUEST_POINTS_ATTRIBUTE = "quest.points";
 const EXPERIENCE_WITHHELD_ATTRIBUTE = "quest.experience-withheld";
 
 // Client quest list statuses.
-const { metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
+const { listQuest, sameListing, metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
 const { openRating, registerRating, RATING_BUTTONS } = require("./Rating.QuestRuntime");
 const { restoreAtCompletion } = require("./Completion.QuestRuntime");
 const quests = [];
@@ -1118,6 +1118,17 @@ function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
   // The scroll reads xpRewards/rewardItemLabel/otherRewards/rewardText; a quest once passed an unread `rewardLines` and showed only its points.
   if (def.rewardLines !== undefined) throw new Error(`${def.key}: registerQuest has no rewardLines; use otherRewards or rewardText`);
+  if (def.list) {
+    api.core?.Item?.pluginAliases?.assertOwner("quest", def.list.rowId);
+    // The same quest once more is the one that is there; a second handle would count its completion twice.
+    const known = quests.find(quest => quest.key === def.key);
+    if (known && sameListing(known, def)) return known;
+    if (known) throw new Error(`${def.key}: another quest is registered with this key already`);
+  }
+  const conflict = Number.isInteger(def.varpId) && def.varpId >= 0 && quests.find(q =>
+    q.varpId === def.varpId && (q.list || def.list));
+  if (conflict) throw new Error(`${def.key}: progress varp ${def.varpId} belongs to ${conflict.key}`);
+  if (def.list) listQuest(def);
   registerQuestWidgets(api);
   if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
   if (!def.readStage) api.persistAttribute(stageAttribute(def.key), 0);

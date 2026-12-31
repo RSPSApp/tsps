@@ -12,11 +12,14 @@ const BOOSTS = Object.freeze({
   ranged: { skill: "ranged", potions: ["Bastion potion", "Super ranging potion", "Ranging potion"] },
   magic: { skill: "magic", potions: ["Battlemage potion", "Super magic potion", "Magic potion"] },
 });
-const RESTORES = Object.freeze(["Prayer potion", "Super restore", "Sanfew serum"]);
+/** What the Chambers of Xeric has of its own beside these, the strongest first; it lasts no longer than the raid, so it goes before the player's. */
+const REVITALISATIONS = Object.freeze(["Revitalisation (+)", "Revitalisation", "Revitalisation (-)"]);
+const AIDS = Object.freeze(["Xeric's aid (+)", "Xeric's aid", "Xeric's aid (-)"]);
+const RESTORES = Object.freeze([...REVITALISATIONS, "Prayer potion", "Super restore", "Sanfew serum"]);
 const HEARTS = Object.freeze(["Saturated heart", "Imbued heart"]);
 /** What a brew takes off its own attacks, these give back. */
-const REVIVES = Object.freeze(["Super restore", "Sanfew serum"]);
-const BREWS = Object.freeze(["Saradomin brew"]);
+const REVIVES = Object.freeze([...REVITALISATIONS, "Super restore", "Sanfew serum"]);
+const BREWS = Object.freeze([...AIDS, "Saradomin brew"]);
 /** What weakens a parasite (The Nightmare's) before it bursts out. */
 const PARASITE_CURES = Object.freeze(["Relicym's balm", "Sanfew serum"]);
 /** Levels under its own from which it drinks for them. */

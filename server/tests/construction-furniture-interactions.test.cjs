@@ -168,7 +168,12 @@ test("Light on a limestone fireplace consumes ordinary logs, gives 80 Firemaking
   player.getInventory().add(new core.Item(TINDERBOX, 1), true);
   const before = player.getSkillManager().getExperience(core.Skill.FIREMAKING);
   click(player, drawn(house, LIMESTONE), "Light");
-  ticks(8);
+  ticks(4);
+  assert.equal(player.getSkillManager().getExperience(core.Skill.FIREMAKING), before);
+  drawn(house, LIMESTONE);
+  ticks(1);
+  const remaining = [...house.litBurners.values()][0] - core.World.getProcessCycle();
+  assert.ok(remaining >= 100 && remaining <= 139);
   assert.equal(player.getInventory().getAmount(LOGS), 0);
   assert.equal(player.getInventory().getAmount(TINDERBOX), 1);
   assert.equal(player.getSkillManager().getExperience(core.Skill.FIREMAKING) - before, 80);
@@ -333,4 +338,20 @@ test("a prize answer from a finished balance round does not suppress the next of
   prompts.length = 0;
   click(player, drawn(house, LESSER_BALANCE), "Activate");
   assert.equal(prompts.at(-1)?.title, "Offer the prize for this game?");
+});
+
+test("the house fairy ring sends the chosen favourite slot to the travel network", t => {
+  const { player, house } = ownerInHouse(t, [
+    [[4, 6], { roomKey: "SUPERIOR_GARDEN", rotation: 0, furniture: { TELEPORT_SPACE: "FAIRY_RING" } }],
+  ]);
+  const rings = require("../plugins/world/FairyRings.plugin")._test;
+  const object = drawn(house, 29228);
+  const objectId = object.getId(), location = object.getLocation();
+  player.setAttribute("quest.fairytale_ii_cure_a_queen.stage", 40);
+  player.setAttribute(rings.FAVOURITES_ATTRIBUTE, "BJS,,AJR");
+  player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAMEN_STAFF, 1));
+  const travel = t.mock.method(core.TeleportHandler, "checkReqs", () => false);
+  PM.emitObjectInteraction({ player, object, objectId, location, clickType: 4, subOpId: 3 }, "Construction");
+  assert.equal(travel.mock.callCount(), 1);
+  assert.ok(travel.mock.calls[0].arguments[1].equals(rings.rings().get("AJR").destination));
 });

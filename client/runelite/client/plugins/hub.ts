@@ -1,4 +1,4 @@
-import { fetchHubRelease, type ListingDetails } from "./hubRelease";
+import { fetchHubRelease, LEGACY_HUB, type ListingDetails } from "./hubRelease";
 import { storedProfilePrefix } from "../config/ConfigProfiles";
 import { readHubState } from "../config/ConfigManager";
 import { defaultConfigStorage } from "../config/ConfigStorage";
@@ -16,6 +16,16 @@ export const hubDetails = new Map<string, ListingDetails>();
 export let hubRevision = "";
 export let packageBase = "";
 
+export function isStandalone(item?: Pick<ListingDetails, "mode">) {
+    return !item?.mode || item.mode === "standalone";
+}
+
+export function pluginSource(item: ListingDetails) {
+    const legacy = packageBase.startsWith(LEGACY_HUB + "/");
+    const repo = legacy ? "tsps-client-plugins" : "tsps-plugins";
+    return `https://github.com/RSPSApp/${repo}/tree/${hubRevision}/plugins/${legacy ? item.directory : item.id + "/client"}`;
+}
+
 function listing(item: ListingDetails, load: () => Promise<PluginClass>): PluginClass {
     return class Listing extends Plugin {
         static descriptor = {
@@ -23,10 +33,10 @@ function listing(item: ListingDetails, load: () => Promise<PluginClass>): Plugin
             description: item.description,
             configKey: item.configKey,
             tags: item.tags,
-            enabledByDefault: starterPlugins.get(item.id) ?? false,
+            enabledByDefault: isStandalone(item) && (starterPlugins.get(item.id) ?? false),
         };
         static hubId = item.id;
-        static installedByDefault = starterPlugins.has(item.id);
+        static installedByDefault = isStandalone(item) && starterPlugins.has(item.id);
         static hasConfig = item.hasConfig;
         static requiresRendererInit = item.id === "hd";
         static load = load;

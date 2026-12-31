@@ -14,6 +14,9 @@ import {
 import { isNpcSearch, isNpcSearchResult, itemSearchHiddenParam, setNpcSearchResults } from "../spawnSearch";
 import { createTypedArrayFromCode } from "../Cs2ArrayObject";
 import { Opcodes } from "../Opcodes";
+import { getDefinitionArchiveKey } from "../../../custom/archives/ArchivedDefinitionStore";
+import { getCustomDefinitionKey } from "../../../custom/definitions/CustomDefinitionStore";
+import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
 import { SPECIAL_ATTACK_ENUM, customSpecialAttackCost } from "../../../custom/items/CustomSpecialAttacks";
 import { PostProcessedObjTypeLoader } from "../../config/objtype/ObjTypeLoader";
 import type { HandlerContext, HandlerMap, ItemNameIndexEntry } from "./HandlerTypes";
@@ -27,7 +30,7 @@ const ITEM_SEARCH_MAX_RESULTS = 250;
  * The names every oc_find searches, read from the definitions once. The Grand Exchange and
  * bank searches run oc_find on each keystroke, and the item loader's LRU cache holds 4,096 of
  * the ~32,000 named items, so scanning the loader each time re-decoded every definition
- * (about 100ms a keystroke). The index is rebuilt for a new loader, and when the members
+ * (about 100ms a keystroke). The index is rebuilt for a new loader, new world definitions, or when the members
  * flag changes, since a free-to-play world renames members items.
  *
  * Bank placeholders share their item's name but are never real items (a blank model):
@@ -36,8 +39,9 @@ const ITEM_SEARCH_MAX_RESULTS = 250;
 function itemNameIndex(ctx: HandlerContext): ItemNameIndexEntry[] {
     const loader = ctx.objTypeLoader!;
     const membersWorld = PostProcessedObjTypeLoader.membersWorld;
+    const contentKey = `${CustomItemRegistry.revision}:${getCustomDefinitionKey()}:${getDefinitionArchiveKey()}`;
     const cached = ctx.itemNameIndex;
-    if (cached && cached.loader === loader && cached.membersWorld === membersWorld) {
+    if (cached && cached.loader === loader && cached.membersWorld === membersWorld && cached.contentKey === contentKey) {
         return cached.entries;
     }
     const entries: ItemNameIndexEntry[] = [];
@@ -59,7 +63,7 @@ function itemNameIndex(ctx: HandlerContext): ItemNameIndexEntry[] {
             });
         }
     }
-    ctx.itemNameIndex = { loader, membersWorld, entries };
+    ctx.itemNameIndex = { loader, membersWorld, contentKey, entries };
     return entries;
 }
 

@@ -34,6 +34,13 @@ function describeEncounters({ npcIds }) {
   for (const creature of Object.values(Common.data.creatures)) for (const id of creature.npcs) npcIds.add(id);
 }
 
+// Wiki (Imp-in-a-box): the imp refuses to bank during Soul Wars.
+function refuseImpBank(event) {
+  if (event.source !== "imp-in-a-box" || !Match.gameOf(event.player)) return;
+  event.player.sendMessage("Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.");
+  event.allow = false;
+}
+
 module.exports = {
   name: "Soul Wars",
   description: "Adds Soul Wars: the lobby and queue, the instanced arena, team avatars, graveyards, souls and fragments, and the obelisk.",
@@ -46,12 +53,7 @@ module.exports = {
   },
   members: true,
   register(api) {
-    // Wiki (Imp-in-a-box): the imp refuses to bank during Soul Wars.
-    api.onCanBank((event) => {
-      if (event.source !== "imp-in-a-box" || !Match.gameOf(event.player)) return;
-      event.player.sendMessage("Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.");
-      event.allow = false;
-    });
+    api.onCanBank(refuseImpBank);
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     Common.init(api);
     Stats.attachStats(api);

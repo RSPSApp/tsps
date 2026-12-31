@@ -1,3 +1,4 @@
+const { rollBoost } = require("./RollBoost");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
@@ -914,7 +915,8 @@ function answerGroupBonus(request) {
 }
 
 function rollLog(player, tree, axe, state = null) {
-  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state);
+  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state)
+    + rollBoost(pluginApi, player, Skill.WOODCUTTING);
   return Math.random() < calculateCutChance(level, tree, axe);
 }
 
@@ -1889,6 +1891,7 @@ module.exports = {
   TREES,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, Varlamore's ent seeds, and Vampyrium's bloodwood trees.",
   register(api) {
+    api.onCustomEvent("woodcutting:query-tree", answerContent);
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
     api.onCustomEvent("woodcutting:axe", requestedAxe);
@@ -1965,6 +1968,8 @@ module.exports = {
   SWING_MESSAGE,
   TREES,
   TREE_LOG_IDS,
+  TREES_BY_NAME,
+  TREES_BY_OBJECT_ID,
   findBestUsableAxe,
   findBestUsableAxeByLevel,
   isWoodcuttingActive,
@@ -1973,3 +1978,8 @@ module.exports = {
   stopWoodcutting: (player) => activeSessionsRef && stopWoodcutting(activeSessionsRef, player),
   _test: { depleteTree, TREES, addLumberjackSetText, maybeDropBirdNest, searchBirdNest, WYSON_NEST_SEEDS, groupBonus, answerGroupBonus, sessions: () => activeSessionsRef, setApi: (api) => { pluginApi = api; ItemOnGroundManager = api.getItemOnGroundManager(); } },
 };
+
+function answerContent(request) {
+  const tree = TREES_BY_OBJECT_ID.get(request.id) ?? TREES_BY_NAME.get(request.name);
+  if (tree) request.tree = { ...tree };
+}

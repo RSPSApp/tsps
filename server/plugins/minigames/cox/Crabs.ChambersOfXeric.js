@@ -438,4 +438,4 @@ module.exports = function registerCoxCrabs(api) {
   api.onCustomEvent("combat:attack-finished", attackFinished);
 };
 
-Object.assign(module.exports, { CrabsRoom, stunTicks, NEEDS });
+Object.assign(module.exports, { CrabsRoom, stunTicks, NEEDS, CRAB, FOCUS, OBJECT, CRAB_TILES, FOCUS_TILES, SMALL_CRYSTAL_TILES, DIRECTIONS, SMASH_COLOUR_TICKS });

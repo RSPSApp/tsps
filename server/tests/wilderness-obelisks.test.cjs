@@ -161,6 +161,8 @@ test("Activate may send the players back to the same obelisk (Wiki)", (t) => {
   const player = fakePlayer([3156, 3620]);
   handlers.Obelisk.Activate({ player, objectId: LEVEL_13 });
   tick(13);
+  assert.ok(player.log.includes("move 3155,3619"), "same-site travel still lands on a pad tile");
+  assert.ok(player.log.includes("spam Ancient magic teleports you somewhere in the Wilderness!"));
   const at = player.getLocation();
   assert.ok(at.getX() >= 3155 && at.getX() <= 3157 && at.getY() >= 3619 && at.getY() <= 3621);
 });
@@ -207,7 +209,7 @@ test("a shutdown mid-activation puts the stones back and ends it, so none is lef
 });
 
 test("a departing activator cannot start a pad or take another traveller's landing", () => {
-  for (const leaving of ["isLoggingOut", "isTeleportingReturn", "isDyingReturn", "getForceMovement", "getPrivateArea"]) {
+  for (const leaving of ["isLoggingOut", "isLeavingWorld", "isTeleportingReturn", "isDyingReturn", "getForceMovement", "getPrivateArea"]) {
     const first = fakePlayer([3155, 3619]);
     const other = fakePlayer([3156, 3620]);
     first[leaving] = () => true;
@@ -272,6 +274,22 @@ for (const [window, uid, group] of [["level-up", (162 << 16) | 568, 233], ["main
     assert.equal(sender.getVarbit(12393), 1);
   });
 }
+
+test("a crossing started during the portal keeps its hold and its rider", () => {
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  runner.init({ core, getTaskManager: () => core.TaskManager });
+  const first = rider(), crossing = rider();
+  T.activate(first, 0, 1, true);
+  tick(11);
+  runner.run({ player: crossing }, [{ wait: 5 }]);
+  tick(2);
+  assert.equal(crossing.getLocation().getY(), 3620);
+  assert.equal(runner.isBusy(crossing), true);
+  assert.equal(crossing.getMovementQueue().isMovementBlocked(), true);
+  assert.ok(first.getLocation().getY() >= 3666);
+  tick(5);
+  assert.equal(crossing.getMovementQueue().isMovementBlocked(), false);
+});
 
 test("the portal animates each traveller at 11 and clears only its own effects at 13", () => {
   const stays = rider(), stepsOff = rider(), blocked = rider(), moved = rider();

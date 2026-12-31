@@ -65,7 +65,7 @@ async function visitors(t, raid, size) {
   await new Promise(setImmediate); // a new account's character designer opens after the login
   for (const client of clients) {
     PM.emitCustomEvent("account:skip-onboarding", { player: client.player });
-    for (const seen of ["tob:met-stranger", "tob:used-notice-board"]) client.player.setAttribute(seen, true);
+    for (const seen of ["tob:met-stranger", "tob:used-notice-board", "tob:death-warning", "tob:no-crystal-prompt"]) client.player.setAttribute(seen, true);
     cox.place(client, cox.beside({ map: null }, boardOf(raid)));
   }
   t.after(() => {
@@ -118,6 +118,16 @@ async function close(client) {
   await client.connection.dispatch([{ type: "interface_close" }]);
   cox.ticks(1);
   assert.equal(screenOf(client) < 0, true, "closed");
+}
+
+/** Asks to apply to a party while they have their own: "You are already in a party." */
+async function askToChange(raid, client, party) {
+  const own = await myParty(raid, client);
+  await read(raid, client);
+  await press(client, raid.list.rows, raid.listed(raid.Parties, party));
+  await press(client, raid.party.buttons, raid.party.primary);
+  assert.equal(asked(client), true);
+  return own;
 }
 
 const answer = async (client, amount) => {
@@ -177,16 +187,6 @@ for (const [name, raid] of Object.entries(BOARDS)) {
     closed(member, other);
   });
 
-  /** Asks to apply to a party while they have their own: "You are already in a party." */
-  async function askToChange(client, party) {
-    const own = await myParty(raid, client);
-    await read(raid, client);
-    await press(client, raid.list.rows, raid.listed(raid.Parties, party));
-    await press(client, raid.party.buttons, raid.party.primary);
-    assert.equal(asked(client), true);
-    return own;
-  }
-
   test(`${name}: nobody's prompt or question gives way to the party's screen, which is back afterwards`, async (t) => {
     const [leader, applicant, asking, third] = await visitors(t, raid, 4);
     const party = await myParty(raid, leader);
@@ -196,7 +196,7 @@ for (const [name, raid] of Object.entries(BOARDS)) {
     assert.equal(screenOf(leader) < 0 || name === "Tombs of Amascut", true, "still typing");
     await answer(leader, 3);
     assert.deepEqual([value(party), screenOf(leader)], [3, raid.party.screen]);
-    const own = await askToChange(asking, party);
+    const own = await askToChange(raid, asking, party);
     const behind = screenOf(asking);
     await applyTo(raid, party, third);
     assert.deepEqual([asked(asking), screenOf(asking)], [true, behind]);
@@ -207,7 +207,7 @@ for (const [name, raid] of Object.entries(BOARDS)) {
   test(`${name}: who would quit their party for one that has ended meanwhile stays in their own`, async (t) => {
     const [leader, asking] = await visitors(t, raid, 2);
     const party = await myParty(raid, leader);
-    const own = await askToChange(asking, party);
+    const own = await askToChange(raid, asking, party);
     await pressPrimary(raid, leader); // disbands
     assert.equal(partyOf(raid, leader) === null, true);
     await say(asking, 2); // "Quit that one and apply to this one."
@@ -239,6 +239,27 @@ for (const [name, raid] of Object.entries(BOARDS)) {
     assert.deepEqual([value(party), before === 3], [before, false]);
   });
 }
+
+test("Theatre of Blood: who would quit their party for one that is full or has gone in stays in their own", async (t) => {
+  const raid = BOARDS["Theatre of Blood"];
+  const [leader, asking, ...others] = await visitors(t, raid, 12);
+  const party = await myParty(raid, leader);
+  for (const client of others.slice(1)) await applyTo(raid, party, client);
+  const own = await askToChange(raid, asking, party);
+  await applyTo(raid, party, others[0]);
+  await say(asking, 2); // "Quit that one and apply to this one."
+  assert.deepEqual([partyOf(raid, asking) === own, party.applicants.length, screenOf(asking)], [true, 10, raid.party.screen]);
+  await pressPrimary(raid, others[0]); // withdraws: there is a place again
+  await press(asking, raid.party.buttons, raid.party.primary);
+  assert.deepEqual([party.applicants.length, asked(asking)], [9, true]);
+  const door = MapObjects.getObjectsAt(place([3678, 3216, 0]), null).find((found) => found.getId() === 32653);
+  cox.place(leader, cox.beside({ map: null }, door));
+  await cox.clickObject(leader, door, "Enter");
+  for (let tick = 0; tick < 20 && !party.raid; tick++) await (asked(leader) ? say(leader, 1) : cox.ticks(1));
+  assert.equal(Boolean(party.raid), true, "inside");
+  await say(asking, 2);
+  assert.deepEqual([partyOf(raid, asking) === own, party.members.length], [true, 1]);
+});
 
 test("Theatre of Blood: the arrows count in Ver Sinhaza only", async (t) => {
   const raid = BOARDS["Theatre of Blood"];
@@ -277,6 +298,18 @@ test("Tombs of Amascut: a number for a party they no longer look at, or that is 
   assert.deepEqual([value(party), partyOf(raid, leader) === null, screenOf(leader)], [7, true, raid.list.screen]);
 });
 
+test("Tombs of Amascut: applying to a full party leaves an earlier application as it was", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [first, second, asking, ...others] = await visitors(t, raid, 11);
+  const [party, full] = [await myParty(raid, first), await myParty(raid, second)];
+  await applyTo(raid, party, asking);
+  for (const client of others) await applyTo(raid, full, client);
+  await read(raid, asking);
+  await press(asking, raid.list.rows, raid.listed(raid.Parties, full));
+  await press(asking, raid.party.buttons, raid.party.primary);
+  assert.deepEqual([names(party.applicants), full.applicants.length], [[asking.name], 8]);
+});
+
 test("Tombs of Amascut: the panel is back after either answer about clearing the Invocations", async (t) => {
   const raid = BOARDS["Tombs of Amascut"];
   const [leader] = await visitors(t, raid, 1);
@@ -288,6 +321,14 @@ test("Tombs of Amascut: the panel is back after either answer about clearing the
     assert.equal(asked(leader), true);
     await say(leader, option);
     assert.deepEqual([party.settings.active().length, screenOf(leader)], [left, raid.party.screen]);
+  }
+  // Back can be pressed behind the question: then the list stays.
+  for (const option of [2, 1]) {
+    await myParty(raid, leader);
+    await press(leader, raid.party.buttons, 5);
+    await press(leader, raid.party.buttons, 0);
+    await say(leader, option);
+    assert.equal(screenOf(leader), raid.list.screen);
   }
 });
 

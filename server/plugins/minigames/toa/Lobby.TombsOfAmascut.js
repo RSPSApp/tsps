@@ -570,9 +570,9 @@ function openManagement(player) {
   drawManagement(player);
 }
 
-/** Redraws the panel for the player who acted on it. */
+/** Redraws the panel for the player who acted on it; the list, if they went back behind a question or the party is gone. */
 function refreshManagement(player) {
-  openManagement(player);
+  if (viewingParty(player)) openManagement(player);
 }
 
 /** Redraws someone else's panel, only while it's open (on `party`, if given). */

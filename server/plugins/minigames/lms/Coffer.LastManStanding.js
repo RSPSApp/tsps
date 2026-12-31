@@ -10,6 +10,7 @@
  * - High Stakes (Wiki): 500,000 from the coffer to play, a free next game for 3rd to 5th.
  * Inferred: the claim and prize lines; with coins to deposit and some stored, the menu offers both.
  */
+const Visits = require("./Visits.LastManStanding");
 const Common = require("./Common.LastManStanding");
 const Profile = require("./Profile.LastManStanding");
 
@@ -20,8 +21,10 @@ const MAX_STACK = 2147483647;
 const coinId = () => Common.core.ItemIdentifiers.COINS;
 
 function amountPrompt(player, text, done) {
-  player.setEnteredAmountAction({ execute: (amount) => done(Math.max(0, Math.floor(Number(amount) || 0))) });
-  player.getPacketSender().sendEnterAmountPrompt(text);
+  const balance = Profile.coffer(player);
+  Visits.ask(player, text, coinId(), (amount) => {
+    if (Profile.coffer(player) === balance) done(amount);
+  });
 }
 
 function refreshed(player) {
@@ -39,7 +42,7 @@ function deposit(player) {
       return;
     }
     const room = MAX - Profile.coffer(player);
-    const coins = Math.min(room, inventory.getAmount(coinId()), Math.floor(amount / STEP) * STEP);
+    const coins = Math.floor(Math.min(room, inventory.getAmount(coinId()), amount) / STEP) * STEP;
     if (coins < STEP) return;
     inventory.delete(coinId(), coins);
     inventory.refreshItems();
@@ -63,13 +66,12 @@ function withdraw(player) {
     const inventory = player.getInventory();
     // What the coin stack can still hold, in steps of 1,000; the coffer keeps the rest.
     const room = Math.floor((MAX_STACK - inventory.getAmount(coinId())) / STEP) * STEP;
-    // The balance now, not when the prompt opened: a High Stakes fee may have been paid from it since.
-    const coins = Math.min(Profile.coffer(player), Math.floor(amount / STEP) * STEP, room);
+    const coins = Math.floor(Math.min(stored, amount, room) / STEP) * STEP;
     if (coins < STEP) {
       if (room < STEP && amount >= STEP) player.sendMessage(Common.message("noRoom"));
       return;
     }
-    if (!inventory.contains(coinId()) && inventory.getFreeSlots() <= 0) {
+    if (inventory.getAddableAmount(new Common.core.Item(coinId(), coins)) < coins) {
       player.sendMessage(Common.message("noRoom"));
       return;
     }
@@ -86,14 +88,14 @@ function menu(player) {
   const stored = Profile.coffer(player);
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   if (stored <= 0) {
-    Common.api.sendMultiChatboxPrompt(player, "Coffer (Empty)", "Deposit money.", () => deposit(player), "Cancel.", () => {});
+    Visits.menu(player, "Coffer (Empty)", "Deposit money.", () => deposit(player), "Cancel.", () => {});
     return;
   }
   const title = `Coffer (${stored.toLocaleString("en-GB")} coins)`;
   if (canDeposit) {
-    Common.api.sendMultiChatboxPrompt(player, title, "Deposit money.", () => deposit(player), "Withdraw money.", () => withdraw(player), "Cancel.", () => {});
+    Visits.menu(player, title, "Deposit money.", () => deposit(player), "Withdraw money.", () => withdraw(player), "Cancel.", () => {});
   } else {
-    Common.api.sendMultiChatboxPrompt(player, title, "Withdraw money.", () => withdraw(player), "Cancel.", () => {});
+    Visits.menu(player, title, "Withdraw money.", () => withdraw(player), "Cancel.", () => {});
   }
 }
 
@@ -109,7 +111,7 @@ function refuseBox(player, line) {
       menu(player);
     },
   }));
-  player.getDialogueManager().startDialogues(chain);
+  Visits.start(player, chain);
 }
 
 /** An object box with coins (captured: coins_10000 with coins stored, coins_1000 when empty). */
@@ -125,10 +127,11 @@ function box(player, line, done) {
       done?.();
     },
   }));
-  player.getDialogueManager().startDialogues(chain);
+  Visits.start(player, chain);
 }
 
 function use({ player }) {
+  if (!Visits.shopAllowed(player)) return true;
   const stored = Profile.coffer(player);
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   const amount = stored.toLocaleString("en-GB");
@@ -171,17 +174,22 @@ function grantFreeEntry(player) {
 }
 
 function claim({ player }) {
+  if (!Visits.shopAllowed(player)) return true;
   const coins = Common.number(player, Common.ATTRIBUTES.winnings);
   if (coins <= 0) {
     player.sendMessage(Common.message("nothingToClaim"));
     return true;
   }
   const inventory = player.getInventory();
-  if (!inventory.contains(coinId()) && inventory.getFreeSlots() <= 0) {
+  if (!inventory.getAddableAmount(new Common.core.Item(coinId(), coins))) {
     player.sendMessage(Common.message("noRoomCoins"));
     return true;
   }
   const room = MAX_STACK - inventory.getAmount(coinId());
+  if (room <= 0) {
+    player.sendMessage(Common.message("noRoomCoins"));
+    return true;
+  }
   const taken = Math.min(coins, room);
   player.setAttribute(Common.ATTRIBUTES.winnings, coins - taken);
   inventory.add(new Common.core.Item(coinId(), taken), true);

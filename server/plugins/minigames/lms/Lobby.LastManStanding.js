@@ -21,6 +21,7 @@
  * forfeits in a day bar both for the rest of the day. World config `LastManStanding:minPlayers`
  * lowers the 24 for small worlds, and `LastManStanding:highStakes` runs High Stakes.
  */
+const Visits = require("./Visits.LastManStanding");
 const Common = require("./Common.LastManStanding");
 const Profile = require("./Profile.LastManStanding");
 const Match = require("./Match.LastManStanding");
@@ -78,7 +79,7 @@ function waiting(player, mode) {
 }
 
 function queued(mode = modeOf("competitive")) {
-  return source.players().filter((player) => player?.isRegistered?.() !== false && waitingMode(player) === mode);
+  return source.players().filter((player) => player && Visits.available(player) && waitingMode(player) === mode);
 }
 
 // ---------------------------------------------------------------- Lisa
@@ -87,6 +88,7 @@ function queued(mode = modeOf("competitive")) {
 function talk(player, pages, { menu, done, title } = {}) {
   const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ActionDialogue, OptionDialogue } = Common.core;
   const manager = player.getDialogueManager();
+  const here = Visits.checkpoint(player);
   const chain = new DialogueChainBuilder();
   let index = 0;
   for (const [speaker, text] of pages) {
@@ -97,6 +99,7 @@ function talk(player, pages, { menu, done, title } = {}) {
   if (menu) {
     const options = new OptionDialogue(index++, {
       executeOption(option) {
+        if (!here()) return;
         player.getPacketSender().sendInterfaceRemoval();
         menu[Number(option) - 1]?.[1]();
       },
@@ -112,7 +115,7 @@ function talk(player, pages, { menu, done, title } = {}) {
       },
     }));
   }
-  manager.startDialogues(chain);
+  Visits.start(player, chain);
 }
 
 const LISA = "Lisa";
@@ -231,7 +234,7 @@ function refuse(player, refused) {
 /** Into a mode's waiting area, beside the barrier tile they used (captured). */
 function enterWaiting(player, mode, x) {
   // Lisa's menu can be answered after a game has taken the player; a player in one isn't moved out of it.
-  if (Match.gameOf(player)) return;
+  if (!Visits.shopAllowed(player) || Match.gameOf(player)) return;
   const refused = refusal(player, mode);
   if (refused) {
     refuse(player, refused);
@@ -257,7 +260,7 @@ function barrier({ player, object }) {
   if (!mode) return false;
   const x = object?.getLocation?.().getX?.() ?? player.getLocation().getX();
   if (waiting(player, mode)) {
-    Common.api.sendMultiChatboxPrompt(player, Common.message("forfeit"),
+    Visits.menu(player, Common.message("forfeit"),
       // The game can start while the question is open; Yes then leaves nothing (their stash is the game's to give back).
       "Yes.", () => { if (waiting(player, mode)) leaveWaiting(player, mode, x); },
       "No.", () => {});
@@ -313,11 +316,12 @@ function startGame(mode, queue) {
   let players = queue.slice(0, mode.maxPlayers);
   if (mode.fee) {
     players = players.filter((player) => {
-      if (Coffer.pay(player, mode.fee)) return true;
+      if (Coffer.canPay(player, mode.fee)) return true;
       player.sendMessage(Common.message("needFee"));
       return false;
     });
     if (players.length < minPlayers(mode)) return;
+    for (const player of players) Coffer.pay(player, mode.fee);
   }
   for (const player of players) closeOverlay(player);
   new Match.Game(players, mode).start();

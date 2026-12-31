@@ -1,0 +1,43 @@
+{
+  "item": "Quests/Misthalin Mystery",
+  "note": "2026-12-31: Bind the riddle notes, piano, fireplace message and switch panel to the window that received the click. A queued reply cannot solve a reopened lock or dismiss a replacement bank, also across a logout or Play on the welcome screen. Interruptions and shutdown cancellation are server safeguards inferred from the window lifecycle. All four task statuses remain done. Scene and reward timing remain outside this change.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PuzzleWindows.MisthalinMystery.js",
+    "server/tests/misthalin-mystery-windows.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:1e4dc952dc41473aa5ef5bafb10beb20",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-18",
+            "worldActivity": "normal world 332",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The upper octave D-E-A-D unlocks and closes the piano at t1019. The fireplace message continues at t1257, the panel opens at t1258 and six switches unlock it at t1275."
+            ]
+          },
+          {
+            "id": "rsprox.com:43df5a0b411c4901ab06ff923e7afeb3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-06",
+            "worldActivity": "normal world 395",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Lower octave D-E-A-D at t3205-3212. Continue opens the switch panel at t3524 and it closes at t3539."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Stale replies, replacement windows and interrupted puzzle attempts are not demonstrated in these runs."
+        ]
+      }
+    ]
+  }
+}

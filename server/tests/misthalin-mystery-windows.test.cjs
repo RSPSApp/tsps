@@ -1,0 +1,487 @@
+// From server after yarn build. Real queued replies, plugin hooks, and a cancelled shutdown.
+process.env.DISABLE_PLAYER_BOTS = "1";
+process.env.NODE_ENV = "test";
+require("./helpers/isolated-plugin-runtime.cjs")("misthalin-windows");
+if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = `\\\\.\\pipe\\misthalin-${process.pid}`;
+require("./helpers/clean-hook-log.cjs");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, afterEach, test } = require("node:test");
+const { Server } = require("../dist/Server");
+Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { World } = require("../dist/game/World");
+const { GameEngine } = require("../dist/game/GameEngine");
+const { GameConstants } = require("../dist/game/GameConstants");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const QuestRuntime = require("../plugins/quests/QuestRuntime");
+
+let core, engine, quest, next = 0;
+const MAIN = (161 << 16) | 16, CHAT = (162 << 16) | 568;
+const PIANO = 554, PANEL = 555, MESSAGE = 229, NOTES = 70, BANK = 12;
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("./helpers/without-tutorial-island.cjs")();
+  new NpcDefinitionLoader().load();
+  core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+  engine = new GameEngine();
+  engine.scheduleNextRun = () => {};
+  quest = QuestRuntime.getRegisteredQuests().find(q => q.key === "misthalin_mystery");
+});
+afterEach(async () => {
+  for (const player of [...World.getPlayers()]) if (player) await leave(player);
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+});
+
+async function leave(player) {
+  player.getSession().getChannel().close();
+  for (let i = 0; i < 200 && player.isRegistered(); i++) { player.getCombat().reset(); await engine.run(); }
+  assert.equal(player.isRegistered(), false);
+}
+
+function connect(name, save) {
+  const listeners = [];
+  const connection = new ClientConnection({
+    kind: "test", remoteAddress: "127.0.0.1", readyState: 1, connected: true,
+    isOpen() { return this.readyState === 1; },
+    send() { return true; }, onData() {}, onError() {}, onClose(listener) { listeners.push(listener); },
+    close() {
+      if (this.readyState !== 1) return;
+      this.readyState = 3;
+      this.connected = false;
+      for (const listener of listeners) listener(1006, "");
+    },
+    disconnect() { this.close(); },
+  });
+  connection.pending = {
+    username: name, credentialName: name, isNewLoginAccount: !save, profile: "main",
+    passwordHash: "x", save, loginTokens: null, reconnect: false,
+  };
+  connection.enterWorld(0, 0);
+  return { name, connection, player: connection.player };
+}
+
+/** A new player at `stage`, or with a null stage the one `name` already has saved. */
+async function actor(stage = 75, name = "mmtest" + next++) {
+  const { player, connection } = connect(name, GameConstants.PLAYER_PERSISTENCE.load(name) ?? null);
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  const sender = player.getPacketSender();
+  sender.sendInterfaceRemoval();
+  player.getInventory().resetItems();
+  if (stage !== null) quest.setStage(player, stage);
+  await engine.run();
+  await engine.run();
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  sender.sendInterfaceRemoval();
+  const mount = (target = MAIN) => sender.getSubInterfaceAt(target);
+  const click = async (...packets) => {
+    await connection.dispatch(packets);
+    connection.processTurnPackets();
+  };
+  function object(objectId) {
+    const object = new core.GameObject(objectId, player.getLocation().clone(), 10, 0);
+    const definition = core.ObjectDefinition.forPlayer(objectId, player);
+    assert.equal(PM.emitObjectInteraction({ player, object, objectId, definition,
+      location: object.getLocation(), clickType: 1, handled: false }), true);
+  }
+  function piano() {
+    object(core.ObjectIdentifiers.PIANO_9);
+    assert.equal(mount()?.groupId, PIANO);
+  }
+  function fireplace() {
+    object(core.ObjectIdentifiers.FIREPLACE_24);
+    assert.equal(mount(CHAT)?.groupId, MESSAGE);
+  }
+  return { name, player, connection, sender, mount, click, piano, fireplace };
+}
+
+const button = (groupId, childId) => ({ type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1 });
+const key = child => button(PIANO, child);
+const answer = () => button(MESSAGE, 4);
+const resume = () => ({ type: "dialogue_continue", widgetId: (MESSAGE << 16) | 4, childIndex: -1 });
+const dead = () => [21, 22, 25, 21].map(key);
+
+/** What the server decodes from the frame a client sends: opcode, component, then the packet's own fields. */
+const decode = (hex) => decodeClientPackets(Buffer.from(hex, "hex"));
+const component = (groupId, childId) => groupId.toString(16).padStart(4, "0") + childId.toString(16).padStart(4, "0");
+const BUTTON_FRAMES = {
+  "IF_BUTTON": (...at) => decode("0d" + component(...at)),
+  "IF_BUTTON1": (...at) => decode("17" + component(...at) + "ffffffff"),
+  "IF_BUTTONX op 1": (...at) => decode("5b" + component(...at) + "ffffffff01"),
+};
+// RESUME_PAUSEBUTTON on 229:4. The first two are the native packet, the last the browser's own.
+const RESUME_FRAMES = [["3eff7f00e50004", 65535], ["3e008400e50004", 4], ["fc00e50004ffff", 65535]];
+
+/** The welcome screen is up, so that a click on Play sends the game window again. */
+async function atWelcomeScreen(f) {
+  f.player.setAttribute("account:onboarded", false);
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  await new Promise(resolve => setImmediate(resolve));
+}
+
+test("a queued D belongs to the old keyboard, even after reopening on the same tile", async () => {
+  const f = await actor();
+  f.piano();
+  await f.connection.dispatch([key(21)]);
+  f.piano();
+  const fresh = f.mount();
+  await f.click(...dead().slice(0, 3));
+  assert.equal(f.mount(), fresh);
+  assert.equal(quest.getStage(f.player), 75);
+  await f.click(key(28));
+  assert.equal(quest.getStage(f.player), 80);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.EMERALD_KEY_2), 0);
+});
+
+test("an old note close cannot dismiss the bank", async () => {
+  const f = await actor(70);
+  const itemId = core.ItemIdentifiers.NOTES_6;
+  f.player.getInventory().adds(itemId, 1);
+  await f.click({ type: "inventory_action", widgetId: 149 << 16, itemId, slot: 0, option: "Read" });
+  assert.equal(f.mount()?.groupId, NOTES);
+  await f.connection.dispatch([button(NOTES, 104)]);
+  f.sender.sendInterface(BANK);
+  const bank = f.mount();
+  f.connection.processTurnPackets();
+  assert.equal(f.mount(), bank);
+  assert.equal(f.player.getInventory().getAmount(itemId), 1);
+  assert.equal(quest.getStage(f.player), 75);
+});
+
+for (const [label, group, open] of [
+  ["equipment stats", 84, f => f.click(...decode("5b01830001ffffffff01"))],
+  ["XP drops setup", 137, f => f.click(...decode("1900a00006ffffffff"))],
+  ["a bank", BANK, f => f.player.getBank(0).open()],
+]) test(`Read on a note replaces ${label} and the quest goes on`, async () => {
+  const f = await actor(70);
+  const itemId = core.ItemIdentifiers.NOTES_6;
+  f.player.getInventory().adds(itemId, 1);
+  await open(f);
+  assert.equal(f.mount()?.groupId, group);
+  // IF_BUTTONX op 2 on backpack slot 0, which is the note's Read.
+  await f.click(...decode("5b" + component(149, 0) + "0000" + itemId.toString(16).padStart(4, "0") + "02"));
+  assert.equal(f.mount()?.groupId, NOTES);
+  assert.equal(f.player.getInterfaceId(), NOTES);
+  assert.equal(quest.getStage(f.player), 75);
+  await f.click(...BUTTON_FRAMES.IF_BUTTON1(NOTES, 104));
+  assert.equal(f.mount(), undefined);
+  assert.equal(f.player.getInterfaceId(), -1);
+  assert.equal(f.sender.isBusyModal(), false);
+  if (group !== BANK) assert.equal(f.sender.getVarbit(12393), 0);
+  f.piano();
+  await f.click(...dead());
+  assert.equal(quest.getStage(f.player), 80);
+});
+
+for (const [label, change] of [
+  ["movement hold", p => p.getMovementQueue().setBlockMovement(true)],
+  ["released hold", p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false)],
+  ["cancelled teleport", p => { p.setTeleporting(true); p.setTeleporting(false); }],
+  ["busy write", p => p.getPacketSender().sendVarbit(12393, 0)],
+  ["zero HP", p => p.setHitpoints(0)],
+  ["unregistered", p => p.setRegistered(false)],
+]) test("the final D cannot solve after " + label, async () => {
+  const f = await actor();
+  f.piano();
+  await f.click(...dead().slice(0, 3));
+  await f.connection.dispatch([key(21)]);
+  change(f.player);
+  try {
+    f.connection.processTurnPackets();
+    assert.equal(quest.getStage(f.player), 75);
+    if (label === "movement hold") assert.ok(f.player.getMovementQueue().isMovementBlocked());
+  } finally {
+    f.player.setRegistered(true);
+    f.player.getMovementQueue().setBlockMovement(false);
+    f.player.setHitpoints(10);
+  }
+});
+
+test("only an intact Continue opens the switches, then only six fresh presses solve", async () => {
+  const f = await actor(100);
+  f.fireplace();
+  const message = f.mount(CHAT);
+  for (const invalid of [{ ...answer(), groupId: 239 }, { ...answer(), widgetId: (239 << 16) | 15 },
+      { ...answer(), childId: 5 }, { ...answer(), slot: 0 }, { ...answer(), slot: -2 }]) {
+    await f.click(invalid);
+    assert.equal(f.mount(CHAT), message);
+    assert.notEqual(f.mount()?.groupId, PANEL);
+  }
+  await f.click(answer());
+  assert.equal(f.mount()?.groupId, PANEL);
+  const switches = [19, 3, 11, 23, 7, 15].map(child => button(PANEL, child));
+  await f.click({ ...switches[0], slot: 0 }, ...switches.slice(0, 5));
+  assert.equal(f.mount()?.groupId, PANEL);
+  await f.click(switches[5]);
+  assert.equal(quest.getStage(f.player), 105);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.SAPPHIRE_KEY_2), 0);
+});
+
+test("Play redraws the fireplace line, a queued answer cannot open its panel", async () => {
+  const f = await actor(100);
+  await atWelcomeScreen(f);
+  f.fireplace();
+  const old = f.mount(CHAT);
+  await f.connection.dispatch([button(378, 72), resume()]);
+  f.connection.processTurnPackets();
+  assert.notEqual(f.mount(CHAT), old);
+  assert.equal(f.mount(CHAT)?.groupId, MESSAGE);
+  await f.click(resume());
+  assert.equal(f.mount()?.groupId, PANEL);
+});
+
+test("a bank over the message survives its old Continue", async () => {
+  const f = await actor(100);
+  f.fireplace();
+  await f.connection.dispatch([resume()]);
+  f.sender.sendInterface(BANK);
+  const bank = f.mount();
+  f.connection.processTurnPackets();
+  assert.equal(f.mount(), bank);
+  assert.equal(quest.getStage(f.player), 100);
+});
+
+test("closing a puzzle does not remove an unrelated overlay or handle a side tab", async () => {
+  const f = await actor();
+  f.piano();
+  const target = (161 << 16) | 77;
+  f.sender.sendSubInterface(target, 77, 1);
+  const overlay = f.mount(target);
+  for (const packet of [button(239, 15), button(161, 62)]) {
+    const event = { player: f.player, packet, handled: false };
+    PM.emitCustomEvent("player:input", event);
+    assert.equal(event.handled, false);
+  }
+  await f.click(key(34));
+  assert.equal(f.mount(), undefined);
+  assert.equal(f.mount(target), overlay);
+});
+
+test("a reply queued on a replaced fireplace message cannot advance another message", async () => {
+  const f = await actor(100);
+  f.fireplace();
+  await f.connection.dispatch([resume()]);
+  const other = {};
+  f.sender.withChatboxOwner(other, () => core.StatementDialogue.send(f.player, "Another message"));
+  const replacement = f.mount(CHAT);
+  f.connection.processTurnPackets();
+  assert.equal(f.mount(CHAT), replacement);
+  assert.equal(f.sender.getChatboxOwner(), other);
+  assert.notEqual(f.mount()?.groupId, PANEL);
+});
+
+test("the logout hook retires an outstanding piano attempt", async () => {
+  const f = await actor();
+  f.piano();
+  await f.click(...dead().slice(0, 3));
+  await f.connection.dispatch([key(21)]);
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  f.connection.processTurnPackets();
+  assert.equal(quest.getStage(f.player), 75);
+  assert.notEqual(f.mount()?.groupId, PIANO);
+});
+
+test("a cancelled shutdown retires a full-pack attempt without changing inventory or overlays", async t => {
+  const f = await actor(), inv = f.player.getInventory(), I = core.ItemIdentifiers;
+  for (const id of [I.KNIFE, I.TINDERBOX, I.NOTES_6, I.MANOR_KEY_2, I.RUBY_KEY_2,
+      I.UNCUT_RUBY, I.UNCUT_EMERALD, I.UNCUT_SAPPHIRE]) inv.adds(id, 1);
+  inv.adds(I.BUCKET, inv.getFreeSlots());
+  assert.equal(inv.getFreeSlots(), 0);
+  const items = () => inv.getValidItems().map(item => [item.getId(), item.getAmount()]);
+  const before = items();
+  f.piano();
+  await f.click(...dead().slice(0, 3));
+  await f.connection.dispatch([key(21)]);
+  const overlay = (161 << 16) | 77;
+  f.sender.sendSubInterface(overlay, 77, 1);
+  const original = f.mount(overlay);
+  const reasons = [];
+  const exit = t.mock.method(process, "exit", () => {});
+  const report = console.error;
+  t.mock.method(console, "error", (message, ...args) => {
+    if (message === "[shutdown] afterPersist hook failed; shutdown cancelled." && args[0]?.message === "cancel test") return;
+    report(message, ...args);
+  });
+  await Server.gracefulShutdown("test", "exit", {
+    afterPersist() { throw new Error("cancel test"); }, onCancelled(reason) { reasons.push(reason); },
+  });
+  assert.deepEqual(reasons, ["cancel test"]);
+  assert.equal(exit.mock.callCount(), 0);
+  f.connection.processTurnPackets();
+  assert.equal(quest.getStage(f.player), 75);
+  assert.deepEqual(items(), before);
+  assert.equal(f.mount(overlay), original);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  f.piano();
+  await f.click(...dead());
+  assert.equal(quest.getStage(f.player), 80);
+  assert.deepEqual(items(), before);
+});
+
+for (const [hex, childIndex] of RESUME_FRAMES) test(`the Continue ${hex} opens the switches and closes its message`, async () => {
+  const f = await actor(100);
+  f.fireplace();
+  const packets = decode(hex);
+  assert.deepEqual(packets, [{ type: "dialogue_continue", widgetId: (MESSAGE << 16) | 4, childIndex }]);
+  await f.click(...packets);
+  assert.equal(f.mount()?.groupId, PANEL);
+  assert.equal(f.mount(CHAT), undefined);
+  assert.equal(f.player.getDialogueManager().isActive(), false);
+});
+
+test("a Continue on another child is refused and leaves the message up", async () => {
+  const f = await actor(100);
+  f.fireplace();
+  const message = f.mount(CHAT), packets = decode("3e008700e50004");
+  assert.equal(packets[0].childIndex, 7);
+  await f.click(...packets);
+  assert.equal(f.mount(CHAT), message);
+  assert.equal(f.mount(), undefined);
+  await f.click(resume());
+  assert.equal(f.mount()?.groupId, PANEL);
+});
+
+for (const [name, frame] of Object.entries(BUTTON_FRAMES)) test(`every puzzle button works as a decoded ${name}`, async () => {
+  const f = await actor(70);
+  const itemId = core.ItemIdentifiers.NOTES_6;
+  f.player.getInventory().adds(itemId, 1);
+  await f.click({ type: "inventory_action", widgetId: 149 << 16, itemId, slot: 0, option: "Read" });
+  assert.equal(f.mount()?.groupId, NOTES);
+  await f.click(...frame(NOTES, 104));
+  assert.equal(f.mount(), undefined);
+
+  f.piano();
+  await f.click(...frame(PIANO, 34));
+  assert.equal(f.mount(), undefined);
+  for (const [first, last] of [[20, 23], [24, 27], [28, 31], [32, 33]]) {
+    f.piano();
+    for (let child = first; child <= last; child++) {
+      const messages = [], send = f.player.sendMessage;
+      f.player.sendMessage = text => { messages.push(text); return send.call(f.player, text); };
+      await f.click(...frame(PIANO, child));
+      f.player.sendMessage = send;
+      const note = "CDEFGAB"[(child - 20) % 7];
+      assert.equal(messages[0], `You play ${"AEF".includes(note) ? "an" : "a"} ${note}.`);
+    }
+    f.sender.sendInterfaceRemoval();
+  }
+  f.piano();
+  for (const child of [21, 22, 25, 28]) await f.click(...frame(PIANO, child));
+  assert.equal(quest.getStage(f.player), 80);
+
+  quest.setStage(f.player, 100);
+  f.fireplace();
+  await f.click(...frame(MESSAGE, 4));
+  assert.equal(f.mount()?.groupId, PANEL);
+  for (const child of [19, 3, 11, 23, 7, 15]) await f.click(...frame(PANEL, child));
+  assert.equal(quest.getStage(f.player), 105);
+  assert.equal(f.mount(), undefined);
+});
+
+for (const [label, reply] of [
+  ["resume", () => decode("3eff7f00e50004")],
+  ["widget", () => BUTTON_FRAMES.IF_BUTTON1(MESSAGE, 4)],
+]) for (const [source, open] of [
+  ["bank window", f => f.sender.sendInterface(BANK)],
+  ["real bank", f => f.player.getBank(0).open()],
+]) test(`a ${source} opened behind Play stays open for a stale and a fresh ${label} Continue`, async () => {
+  const f = await actor(100);
+  await atWelcomeScreen(f);
+  f.fireplace();
+  await f.connection.dispatch([button(378, 72), ...reply()]);
+  open(f);
+  const bank = f.mount();
+  assert.equal(bank?.groupId, BANK);
+  f.connection.processTurnPackets();
+  assert.equal(f.mount(), bank);
+  assert.equal(f.player.getInterfaceId(), BANK);
+  assert.equal(f.mount(CHAT), undefined, "the message is retired");
+  for (let i = 0; i < 2; i++) {
+    await f.click(...reply());
+    assert.equal(f.mount(), bank);
+    await engine.run();
+  }
+  f.sender.sendInterfaceRemoval();
+  f.fireplace();
+  await f.click(...reply());
+  assert.equal(f.mount()?.groupId, PANEL);
+});
+
+for (const [label, reply] of [
+  ["resume", () => decode("3eff7f00e50004")],
+  ["widget", () => BUTTON_FRAMES.IF_BUTTON1(MESSAGE, 4)],
+]) test(`the line Play redraws takes one fresh decoded ${label} Continue`, async () => {
+  const f = await actor(100);
+  await atWelcomeScreen(f);
+  f.fireplace();
+  await f.click(button(378, 72));
+  assert.equal(f.mount(CHAT)?.groupId, MESSAGE);
+  await f.click(...reply());
+  assert.equal(f.mount()?.groupId, PANEL);
+});
+
+test("a key queued before a logout does not count, and the lock opens after a reconnect", async () => {
+  const f = await actor();
+  f.piano();
+  await f.click(...dead().slice(0, 3));
+  await f.connection.dispatch(BUTTON_FRAMES.IF_BUTTON1(PIANO, 21));
+  f.player.requestLogout();
+  assert.equal(f.player.isRegistered(), true);
+  assert.equal(f.player.isLeavingWorld(), true);
+  f.connection.processTurnPackets();
+  assert.equal(quest.getStage(f.player), 75);
+  await leave(f.player);
+  await GameConstants.PLAYER_PERSISTENCE.flush();
+
+  const back = await actor(null, f.name);
+  assert.notEqual(back.player, f.player);
+  assert.equal(quest.getStage(back.player), 75);
+  back.piano();
+  await back.click(...dead().slice(0, 3));
+  assert.equal(quest.getStage(back.player), 75, "the three keys from before do not count");
+  await back.click(key(21));
+  assert.equal(quest.getStage(back.player), 80);
+});
+
+for (const queued of [true, false]) test(`a displaced keyboard gives up its interface id ${queued ? "with a key queued" : "at once"}`, async () => {
+  const f = await actor();
+  f.piano();
+  if (queued) await f.connection.dispatch([key(21)]);
+  f.sender.sendSubInterface(MAIN, 77, 1);
+  const overlay = f.mount();
+  assert.equal(overlay.groupId, 77);
+  if (queued) f.connection.processTurnPackets();
+  assert.equal(f.player.getInterfaceId(), -1);
+  assert.equal(f.mount(), overlay);
+  assert.equal(quest.getStage(f.player), 75);
+});
+
+for (const group of [BANK, PIANO]) test(`a stale key leaves the newer window ${group} and its interface id alone`, async () => {
+  const f = await actor();
+  f.piano();
+  await f.connection.dispatch([key(21)]);
+  f.sender.sendInterface(group);
+  const newer = f.mount();
+  f.connection.processTurnPackets();
+  assert.equal(f.mount(), newer);
+  assert.equal(f.player.getInterfaceId(), group);
+});
+
+test("two registrations of the puzzle windows share no state", () => {
+  const { createPuzzleWindows, openPuzzle } = require("../plugins/quests/quests/PuzzleWindows.MisthalinMystery");
+  const options = { core, progress: [], press() {} };
+  const one = createPuzzleWindows(options), two = createPuzzleWindows(options);
+  const { player } = connect("mmtest" + next++, null);
+  player.getPacketSender().sendInterfaceRemoval();
+  const puzzle = openPuzzle(one, player, PIANO);
+  assert.ok(puzzle);
+  assert.equal(one.open.get(player), puzzle);
+  assert.equal(two.open.has(player), false);
+  assert.equal(two.mounts.has(puzzle.mount), false);
+});

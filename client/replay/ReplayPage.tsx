@@ -108,7 +108,7 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
         window.history.replaceState(null, "", replayUrl());
     };
     return <>
-        {!player.following ? <PointedPlayer player={player} /> : null}
+        {!player.following && !player.picks ? <PointedPlayer player={player} /> : null}
         <ReplayBar player={player} client={client} toList={toList} />
     </>;
 }

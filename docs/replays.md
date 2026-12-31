@@ -12,7 +12,7 @@ With `AGENT_MCP=1`:
 | --- | --- |
 | `replay_start` | Returns the link right away, to watch live. Follows `players` (names, or `"all"` for the whole world), or records a place: `area` (`fromX`, `fromY`, `toX`, `toY`, `level`) |
 | `replay_stop` | Saves it and returns the link |
-| `replay_event` | Marks a moment as an event on the timeline, while recording or later (`worldTick`), and returns a link that opens there; also changes or removes one |
+| `replay_event` | Marks a moment as an event on the timeline, while recording or later (`worldTick`), with what to `highlight` in the world, and returns a link that opens there; also changes or removes one |
 | `replay_events` | The events of a replay, the agent's and the person's, with world tick, text, player and tile |
 | `replay_list` | Saved replays and the recordings that run now, with their links |
 
@@ -29,7 +29,8 @@ With `AGENT_MCP=1`:
   it is awake while it is recorded, so its NPCs walk about as with a player near.
 
 Files are in `exports/replays/` (not in git). They hold what the player's client was sent, **private chat and bank included**: share
-them with that in mind. The server gives them only to a client on the computer it runs on, and only that one can rename, delete or
+them with that in mind. The recorder adds the players' names, the time and the events; no address, password, e-mail or folder of anyone's
+computer. Only what the game itself writes in the chat can hold one: `::ipban` and `::ipmute` answer a recorded admin with the address. The server gives them only to a client on the computer it runs on, and only that one can rename, delete or
 stop them; elsewhere, open the file.
 
 Everyone is packed together, a minute at a time (Zstandard), as players near each other are sent much the same: 3.5 minutes with 60
@@ -50,7 +51,7 @@ players is about 1.5 MB. Replays from before that (format 1) still open.
 | F | Full screen; the bar hides while the mouse is still |
 | `[` and `]` | Follow the previous or next recorded player, at the same moment |
 | Arrow keys | Turn the camera, also while paused |
-| W A S D | Fly; from someone followed too, and Center in the bar returns to them |
+| W A S D | Fly; from someone followed too, and Center on the screen returns to them |
 | E, Q | Up and down, while flying |
 | Scroll wheel | Zoom in or out; with Free, move closer or further |
 
@@ -67,12 +68,16 @@ The bar switches between two views:
 | Shows | What was near the followed player | The whole recorded area. Without one: what was near the player followed last |
 
 With Free, click a recorded player to follow them. Follow goes back to who was followed last. When a player's recording ends (they logged
-out, or left an area with `followOutside: false`), the bar says so and the view goes to Free, or without an area to another player who is still there.
+out, or left an area with `followOutside: false`), a message on the screen says so and the view goes to Free, or without an area to another player who is still there.
 
 **Events** are moments marked on the timeline: yellow dots by the agent, blue ones by the person watching. Click one to jump there, or pick it
 from the Events list, which also copies, renames and deletes them. Each has a number that stays its own, so both sides can name it: "look at
-event 3 in general-graardor". The agent reads the text, the world tick, who was followed and where they stood, not the picture; it is not told of
+event 3 in general-graardor". The agent reads the text, the world tick, who was followed and where they stood, and what was highlighted, not the picture; it is not told of
 a new event, it looks when asked. Events are kept in the replay file, so they come along with a shared one; there they can be read, not changed.
+
+An event can **highlight** things. While the form of a new event is open, click an NPC, player, object or tile in the world to give it a blue
+outline, and click it again to undo that; when things overlap, the game's right-click menu has a line for each (with an interface on the
+screen, so while following a player). The agent does the same with `highlight`. Whoever jumps to the event sees the outlines and its text, until about three seconds after the replay plays on.
 
 **World tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
 can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. Over

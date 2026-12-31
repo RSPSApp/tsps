@@ -261,16 +261,24 @@ test("events of the agent and the person are on one timeline, live and in the fi
   Replays.stop("events");
 
   const body = read("events");
+  const pointed = [{ kind: "npc", name: "Hans", id: 7, x: 3, y: 4 }, { kind: "tile", x: 5, y: 6, level: 1 }];
+  const marked = post("event", { at: 4, text: "These", highlights: JSON.stringify(pointed) }).events.find(({ text }) => text === "These");
+  assert.deepEqual(marked.highlights, pointed);
+  assert.match(post("event", { at: 4, text: "Broken", highlights: '[{"kind":"object","x":1,"y":2}]' }).error, /A highlight is/);
+  const door = { kind: "object", id: 26503, x: 2863, y: 5354 };
+  assert.deepEqual((await tools.replay_event({ name: "events", event: marked.id, highlight: [door] })).highlights, [door], "the text stays");
+  assert.equal((await tools.replay_event({ name: "events", event: marked.id, highlight: [] })).highlights, undefined);
+  assert.deepEqual(await tools.replay_event({ name: "events", event: marked.id, remove: true }), { removed: 3 });
   await assert.rejects(tools.replay_event({ name: "events", text: "x" }), /Give the worldTick/);
   await assert.rejects(tools.replay_event({ name: "events", text: "x", worldTick: 1e6 }), /has world ticks/);
   await assert.rejects(tools.replay_event({ name: "events", text: "x", worldTick: recording.firstTick, player: "Nobody" }), /not recorded/);
-  assert.equal((await tools.replay_event({ name: "events", text: "Later", worldTick: recording.firstTick + 3 })).event, 3);
-  assert.deepEqual(await tools.replay_event({ name: "events", event: 3, remove: true }), { removed: 3 });
-  assert.equal((await tools.replay_event({ name: "events", text: "Again", worldTick: recording.firstTick })).event, 4, "a number is not used twice");
+  assert.equal((await tools.replay_event({ name: "events", text: "Later", worldTick: recording.firstTick + 3 })).event, 4);
+  assert.deepEqual(await tools.replay_event({ name: "events", event: 4, remove: true }), { removed: 4 });
+  assert.equal((await tools.replay_event({ name: "events", text: "Again", worldTick: recording.firstTick })).event, 5, "a number is not used twice");
   assert.match(post("event", { at: 1, text: " " }).error, /needs a text/);
   assert.match(post("event-delete", { id: 9 }).error, /no event 9/);
   post("event-text", { id: 2, text: "Stops eating at 40 hp" });
-  post("event-delete", { id: 4 });
+  post("event-delete", { id: 5 });
   const mine = await tools.replay_events({ name: "events", by: "person" });
   assert.deepEqual(mine.events.map(({ event, text, player, x, y }) => [event, text, player, x, y]), [[2, "Stops eating at 40 hp", "Someone", 5, 6]]);
   assert.deepEqual(Replays.endpoint(null, ["events", "events"], true).events.map(({ id }) => id), [2, 1]);

@@ -3,6 +3,7 @@ import type { OsrsClient } from "../game/OsrsClient";
 import { fetchEvents } from "./ReplayApi";
 import { EventLabel, EventsMenu, NewEvent } from "./ReplayEvents";
 import type { ReplayEvent } from "./ReplayFile";
+import { npcName } from "./ReplayHighlights";
 import { clock } from "./ReplayParts";
 import type { ReplayPlayer, ReplayTarget } from "./ReplayPlayer";
 
@@ -52,8 +53,8 @@ function actorsOf(client: OsrsClient, recorded: string[]): { players: ReplayTarg
     const npcs: { npcServerId: number; name: string }[] = [];
     for (const ecsId of client.npcEcs.getAllActiveIds()) {
         const npcServerId = client.npcEcs.getServerId(ecsId);
-        const name = client.npcTypeLoader.load(client.npcEcs.getNpcTypeId(ecsId))?.name;
-        if (npcServerId > 0 && name && name !== "null") npcs.push({ npcServerId, name: name.replace(/<[^>]*>/g, "") });
+        const name = npcName(client, ecsId);
+        if (npcServerId > 0 && name) npcs.push({ npcServerId, name });
     }
     return { players: players.sort(named), npcs: npcs.sort(named) };
 }
@@ -144,6 +145,8 @@ export function ReplayBar({ player, client, toList }: {
             const down = event.type === "keydown";
             if (menu && code === "Escape") {
                 if (down) setMenu(undefined);
+            } else if (adding && code === "Escape") {
+                if (down) setAdding(false);
             } else if (event.target instanceof HTMLInputElement && event.target.type !== "range") return;
             else if (TURN_KEYS.has(code) || FLY_KEYS.has(code) || HEIGHT_KEYS.has(code)) {
                 if (down && FLY_KEYS.has(code)) player.fly();
@@ -151,6 +154,8 @@ export function ReplayBar({ player, client, toList }: {
                 if (down && (flying || !HEIGHT_KEYS.has(code))) client.inputManager.keys.set(code, false);
                 else client.inputManager.keys.delete(code);
             } else if (!down) return;
+            // Text typed without the field in focus is not meant for the replay, which waits.
+            else if (adding) return;
             else if ((code === "Space" && !(event.target instanceof HTMLButtonElement)) || code === "KeyK") {
                 if (!event.repeat) player.setPlaying(!player.playing);
             } else if ((code === "Comma" || code === "Period") && event.shiftKey) {
@@ -202,11 +207,21 @@ export function ReplayBar({ player, client, toList }: {
             onClick={() => setMenu(menu === name ? undefined : name)}>{content}</button>
     );
 
-    return (
+    const { shownEvent } = player;
+    return <>
+        {shownEvent && !adding ? (
+            <div className="replay-caption"><i className={shownEvent.by} /><small>{shownEvent.id}</small><span>{shownEvent.text}</span></div>
+        ) : null}
+        <div className="replay-onscreen">
+            {player.notice ? <span className="replay-notice" role="status">{player.notice}</span> : null}
+            {following && player.flown ? (
+                <button type="button" title={`Back to ${followedName}`} onClick={() => player.center()}><Icon name="center" />Center</button>
+            ) : null}
+        </div>
+        {adding ? <NewEvent player={player} close={() => setAdding(false)} /> : null}
         <div ref={bar} className={`replay-bar${full && idle && player.playing && !menu && !adding ? " idle" : ""}`} role="toolbar" aria-label="Replay">
             <Timeline key={info.recordedAt} position={player.atLive ? last : player.position} last={last} worldTick={info.worldTick} seconds={seconds}
-                events={info.events ?? []} show={(event) => void player.showEvent(event)} seek={(tick) => void player.seek(tick)}
-                form={adding ? (left) => <NewEvent player={player} left={left} close={() => setAdding(false)} /> : undefined} />
+                events={info.events ?? []} show={(event) => void player.showEvent(event)} seek={(tick) => void player.seek(tick)} />
             <div className="replay-controls">
                 <button type="button" title="All replays" aria-label="All replays" onClick={toList}><Icon name="back" /></button>
                 <button type="button" title={`${player.playing ? "Pause" : ended ? "Play again" : "Play"} (space)`}
@@ -225,12 +240,7 @@ export function ReplayBar({ player, client, toList }: {
                     first={info.worldTick} last={info.worldTick + last - 1} value={info.worldTick + player.position - 1}
                     jump={(tick) => void player.seek(tick - info.worldTick)} />
                 <span className="replay-name" title={info.name}>{info.name}</span>
-                {player.notice ? <span className="replay-notice" role="status">{player.notice}</span> : null}
-                {following && player.flown ? (
-                    <button type="button" className="replay-pill replay-center" title={`Back to ${followedName}`} onClick={() => player.center()}>
-                        <Icon name="center" /><span>Center</span></button>
-                ) : null}
-                <div className="replay-anchor">
+                <div className="replay-anchor replay-first">
                     {menuButton("events", "Events", "replay-pill replay-flag", <><Icon name="flag" /><span>Events</span>{info.events?.length || null}</>)}
                     {menu === "events" ? <EventsMenu player={player} add={add} close={() => setMenu(undefined)} /> : null}
                 </div>
@@ -251,7 +261,7 @@ export function ReplayBar({ player, client, toList }: {
                     onClick={toggleFull}><Icon name={full ? "window" : "fullscreen"} /></button>
             </div>
         </div>
-    );
+    </>;
 }
 
 function Choices({ label, side, searched = false, groups, close }: { label: string; searched?: boolean; side: "left" | "right"; groups: { title: string; choices: Choice[] }[]; close: () => void }) {
@@ -303,9 +313,9 @@ function TickField({ label, title, value, first, last, jump }: {
 }
 
 /** Jumps when let go: every jump back plays the recording again from its start. */
-function Timeline({ position, last, worldTick, seconds, events, show, seek, form }: {
+function Timeline({ position, last, worldTick, seconds, events, show, seek }: {
     position: number; last: number; worldTick: number; seconds: (ticks: number) => number; events: ReplayEvent[];
-    show: (event: ReplayEvent) => void; seek: (tick: number) => void; form?: (left: string) => ReactNode;
+    show: (event: ReplayEvent) => void; seek: (tick: number) => void;
 }) {
     const [dragged, setDragged] = useState<number>();
     const [pointed, setPointed] = useState<number>();
@@ -344,7 +354,7 @@ function Timeline({ position, last, worldTick, seconds, events, show, seek, form
     const shown = dragged ?? position;
     const event = events.find(({ id }) => id === over);
     const preview = event ? event.at + 1 : dragged ?? pointed;
-    return <>
+    return (
         <div className="replay-timeline" onPointerMove={point} onPointerUp={letGo} onPointerLeave={() => { setPointed(undefined); setOver(undefined); }}>
             <div className="replay-track">
                 {preview === undefined ? null : <i className="pointed" style={{ width: share(preview) }} />}
@@ -352,13 +362,12 @@ function Timeline({ position, last, worldTick, seconds, events, show, seek, form
             </div>
             {events.map(({ id, at, by }) => <i key={id} className={`replay-mark ${by}${id === over ? " over" : ""}`} style={{ left: share(at + 1) }} />)}
             <i className="replay-knob" style={{ left: share(shown) }} />
-            {preview === undefined || form ? null
+            {preview === undefined ? null
                 : <span className={`replay-preview${event ? " event" : ""}`} style={{ left: `clamp(140px, ${share(preview)}, calc(100% - 140px))` }}>
                     {event ? <EventLabel event={event} time={clock(seconds(preview))} worldTick={worldTick + event.at} />
                         : <>{clock(seconds(preview))} · world tick {worldTick + preview - 1} · replay tick {preview}</>}</span>}
             <input type="range" aria-label="Time" aria-valuetext={clock(seconds(shown))} min={1} max={last} value={Math.max(1, shown)}
                 onChange={({ target }) => hold(Number(target.value))} onKeyUp={release} onBlur={release} />
         </div>
-        {form?.(`calc(12px + (100% - 24px) * ${fraction(shown)})`)}
-    </>;
+    );
 }

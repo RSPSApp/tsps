@@ -36,6 +36,8 @@ const LIVE_BYTES = 8 * 1024 * 1024;
 const MAX_BYTES = 200 * 1024 * 1024;
 const LIMIT_CHECK_MS = 5000;
 const MAX_EVENT_TEXT = 200;
+const MAX_HIGHLIGHTS = 20;
+const MAX_HIGHLIGHT_NAME = 80;
 /** The client draws no more at once: core's recordArea refuses a place that reaches further from its middle than half of this. */
 const MAX_AREA_TILES = 97;
 
@@ -358,9 +360,28 @@ function eventText(text) {
   return trimmed.slice(0, MAX_EVENT_TEXT);
 }
 
+/** What an event points out in the world, as the client's ReplayHighlight; undefined for nothing. */
+function highlightsOf(list) {
+  if (!Array.isArray(list) || list.length === 0) return undefined;
+  if (list.length > MAX_HIGHLIGHTS) throw new Error(`An event highlights at most ${MAX_HIGHLIGHTS} things`);
+  const checked = list.map((wanted) => {
+    const { kind } = wanted ?? {};
+    const name = typeof wanted?.name === "string" ? wanted.name.trim().slice(0, MAX_HIGHLIGHT_NAME) || undefined : undefined;
+    const [id, x, y, level] = ["id", "x", "y", "level"].map((key) => Number.isInteger(wanted?.[key]) && wanted[key] >= 0 ? wanted[key] : undefined);
+    const placed = x !== undefined && y !== undefined;
+    if (kind === "npc" && name) return { kind, name, id, x, y };
+    if (kind === "player" && name) return { kind, name, x, y };
+    if (kind === "object" && id !== undefined && placed) return { kind, id, name, x, y, level };
+    if (kind === "tile" && placed) return { kind, x, y, level };
+    throw new Error("A highlight is an npc or a player with its name, an object with its id, x and y, or a tile with its x and y");
+  });
+  // Without the keys that were not given.
+  return JSON.parse(JSON.stringify(checked));
+}
+
 /** Its number is its own for good: "look at event 3" stays true when others come or go. */
-function addEvent(name, { at, text, ...details }) {
-  const event = { text: eventText(text), ...details };
+function addEvent(name, { at, text, highlights, ...details }) {
+  const event = { text: eventText(text), ...details, highlights: highlightsOf(highlights) };
   return changeEvents(name, (replay) => {
     const added = { id: replay.nextEvent++, at: Math.max(0, Math.min(replay.ticks - 1, at)), ...event };
     replay.events.push(added);
@@ -368,14 +389,16 @@ function addEvent(name, { at, text, ...details }) {
   });
 }
 
-/** Another text, or without one: gone. */
-function changeEvent(name, id, text) {
+/** Another text or other highlights, or without either: gone. */
+function changeEvent(name, id, { text, highlights } = {}) {
   const wanted = text === undefined ? undefined : eventText(text);
+  const pointed = highlightsOf(highlights);
   return changeEvents(name, (replay) => {
     const event = replay.events.find((other) => other.id === id);
     if (!event) throw new Error(`There is no event ${id} in ${name}`);
-    if (wanted === undefined) replay.events.splice(replay.events.indexOf(event), 1);
-    else event.text = wanted;
+    if (wanted === undefined && highlights === undefined) replay.events.splice(replay.events.indexOf(event), 1);
+    if (wanted !== undefined) event.text = wanted;
+    if (highlights !== undefined) event.highlights = pointed;
     return event;
   });
 }
@@ -399,8 +422,9 @@ const EVENT_CHANGES = {
   event: (name, query) => addEvent(name, {
     at: whole(query, "at") ?? 0, text: query.get("text"), by: "person",
     player: query.get("player")?.slice(0, 40) || undefined, x: whole(query, "x"), y: whole(query, "y"), level: whole(query, "level"),
+    highlights: JSON.parse(query.get("highlights") ?? "[]"),
   }),
-  "event-text": (name, query) => changeEvent(name, whole(query, "id"), query.get("text") ?? ""),
+  "event-text": (name, query) => changeEvent(name, whole(query, "id"), { text: query.get("text") ?? "" }),
   "event-delete": (name, query) => changeEvent(name, whole(query, "id")),
 };
 
@@ -525,22 +549,31 @@ function registerReplayTools(ctx) {
     "replay_event",
     "Mark a moment of a replay as an event on its timeline, during the recording or later, so the person can jump to it and you can both refer to it by its number. "
       + "Mark what matters (a phase, a death, something that looks wrong), not everything: a full timeline helps nobody. "
-      + "With event: change the text of that one, or remove it. Give the person the returned link: it opens the replay at the event.",
+      + "With highlight, NPCs, players, objects and tiles get an outline in the world when the person opens the event: point at what your text is about. "
+      + "With event: change the text or the highlights of that one, or remove it. Give the person the returned link: it opens the replay at the event.",
     {
       name: replayName,
       text: z.string().min(1).max(MAX_EVENT_TEXT).optional().describe("What happens, short: \"Healer stops eating\"."),
       worldTick: z.number().int().optional().describe("The world tick it happened on (default, while recording: now)."),
       player: z.string().optional().describe("The recorded player it is about: the link opens on them."),
+      highlight: z.array(z.object({
+        kind: z.enum(["npc", "player", "object", "tile"]),
+        name: z.string().optional().describe("Of the npc or player."),
+        id: z.number().int().optional().describe("The object's id, or the npc's index in the world. An npc without one is the nearest of that name to x, y, or to the player of the event."),
+        x: z.number().int().optional(),
+        y: z.number().int().optional(),
+        level: z.number().int().optional(),
+      })).max(MAX_HIGHLIGHTS).optional().describe("What to outline: an npc or player by name, an object by id, x and y, a tile by x and y. With event it replaces what was there; [] clears it."),
       event: z.number().int().optional().describe("The number of an existing event to change."),
       remove: z.boolean().default(false).describe("With event: remove it."),
     },
-    async ({ name, text, worldTick, player, event, remove: gone }) => {
+    async ({ name, text, worldTick, player, highlight, event, remove: gone }) => {
       const replay = replayNamed(name);
       const recording = running.get(replay);
       const info = infoOf(replay);
       if (event !== undefined) {
-        if (!gone && text === undefined) throw new Error("Give the new text, or remove: true");
-        const changed = changeEvent(replay, event, gone ? undefined : text);
+        if (!gone && text === undefined && highlight === undefined) throw new Error("Give the new text or highlight, or remove: true");
+        const changed = changeEvent(replay, event, gone ? undefined : { text, highlights: highlight });
         return gone ? { removed: event } : described(replay, info, changed);
       }
       if (info.ticks === 0) throw new Error("Nothing is recorded yet: try again after the next tick");
@@ -552,7 +585,7 @@ function registerReplayTools(ctx) {
       if (player !== undefined && !who) throw new Error(`${player} is not recorded in ${replay}`);
       const tile = who && worldTick === undefined ? core.World.getPlayerByName(who)?.getLocation() : undefined;
       return described(replay, info, addEvent(replay, {
-        at, text, by: "agent", player: who, x: tile?.getX(), y: tile?.getY(), level: tile?.getZ(),
+        at, text, highlights: highlight, by: "agent", player: who, x: tile?.getX(), y: tile?.getY(), level: tile?.getZ(),
       }));
     }
   );
@@ -560,7 +593,7 @@ function registerReplayTools(ctx) {
   tool(
     "replay_events",
     "The events on a replay's timeline, yours (by \"agent\") and the person's (by \"person\"), by time. Read it when the person points to an event (\"look at event 3\") or says "
-      + "they placed some: the text is their note, player and x, y, level are who they followed and where that player stood. The world tick is the one other tools and logs report.",
+      + "they placed some: the text is their note, player and x, y, level are who they followed and where that player stood, highlights the npcs (id is the index in the world), players, objects and tiles they pointed at. The world tick is the one other tools and logs report.",
     { name: replayName, by: z.enum(["agent", "person"]).optional().describe("Only these.") },
     async ({ name, by }) => {
       const replay = replayNamed(name);

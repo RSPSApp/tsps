@@ -79,6 +79,7 @@ async function changeEvents(name: string, action: string, details: object): Prom
     return (await change<{ events: ReplayEvent[] }>(`${address(name)}/${action}?${query}`)).events;
 }
 
-export const addEvent = (name: string, text: string, moment: Omit<ReplayEvent, "id" | "text" | "by">) => changeEvents(name, "event", { ...moment, text });
+export const addEvent = (name: string, text: string, moment: Omit<ReplayEvent, "id" | "text" | "by">) =>
+    changeEvents(name, "event", { ...moment, highlights: moment.highlights && JSON.stringify(moment.highlights), text });
 export const changeEventText = (name: string, id: number, text: string) => changeEvents(name, "event-text", { id, text });
 export const deleteEvent = (name: string, id: number) => changeEvents(name, "event-delete", { id });

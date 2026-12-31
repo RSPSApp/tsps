@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { addEvent, changeEventText, deleteEvent } from "./ReplayApi";
 import type { ReplayEvent, ReplayInfo } from "./ReplayFile";
+import { highlightKey, highlightName } from "./ReplayHighlights";
 import { clock, LineIcon } from "./ReplayParts";
 import type { ReplayPlayer } from "./ReplayPlayer";
 import { replayUrl } from "./ReplayUrl";
 
 const MAX_TEXT = 200;
 const COPIED_MS = 2000;
+const POINTER_MS = 50;
 
 /** As the bar shows it once that tick has played. */
 const timeOf = ({ tickMs }: ReplayInfo, at: number) => clock(((at + 1) * tickMs) / 1000);
@@ -18,12 +20,13 @@ export function EventLabel({ event, time, worldTick }: { event: ReplayEvent; tim
 }
 
 /** To paste to an agent: which moment of which replay, and what it can look up of it. */
-function reference(player: ReplayPlayer, { id, at, text, player: name, x, y }: ReplayEvent): string {
+function reference(player: ReplayPlayer, { id, at, text, player: name, x, y, highlights }: ReplayEvent): string {
     const { info, onServer } = player.replay!;
     return [
         `Replay ${info.name}, event ${id}: "${text}"`,
         `at ${timeOf(info, at)}, world tick ${info.worldTick + at}`,
         ...(name ? [`following ${name}${x === undefined ? "" : ` at ${x}, ${y}`}`] : []),
+        ...(highlights?.length ? [`highlighted: ${highlights.map((highlight) => `${highlight.kind} ${highlightName(highlight)}`).join("; ")}`] : []),
         ...(onServer ? [`${window.location.origin}${replayUrl(info.name, id)}`] : []),
     ].join(", ");
 }
@@ -90,19 +93,24 @@ export function EventsMenu({ player, add, close }: { player: ReplayPlayer; add: 
     );
 }
 
-/** A new event at this moment; the replay waits meanwhile. */
-export function NewEvent({ player, left, close }: { player: ReplayPlayer; left: string; close: () => void }) {
+/**
+ * A new event at this moment; the replay waits meanwhile, and a click in the world highlights what is there (`ReplayPlayer.pick`).
+ */
+export function NewEvent({ player, close }: { player: ReplayPlayer; close: () => void }) {
     const { info } = player.replay!;
     const [text, setText] = useState("");
     const [moment] = useState(() => player.moment());
     const [error, setError] = useState<string>();
     const [saving, setSaving] = useState(false);
     const before = useRef({ playing: player.playing, live: player.atLive });
+    const picks = player.picks ?? [];
 
     useEffect(() => {
         const { playing, live } = before.current;
         player.setPlaying(false);
+        player.startPicking();
         return () => {
+            player.stopPicking();
             if (live) void player.goLive();
             else if (playing) player.setPlaying(true);
         };
@@ -113,24 +121,55 @@ export function NewEvent({ player, left, close }: { player: ReplayPlayer; left: 
         if (!text.trim() || saving) return;
         setSaving(true);
         try {
-            player.setEvents(await addEvent(info.name, text, moment));
+            const known = new Set(info.events?.map(({ id }) => id));
+            const events = await addEvent(info.name, text, picks.length ? { ...moment, highlights: picks } : moment);
+            player.setEvents(events);
+            player.pointOut(events.find(({ id, by }) => by === "person" && !known.has(id))?.id);
             close();
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : String(cause));
             setSaving(false);
         }
     };
-    return (
-        <form className="replay-new-event" style={{ left: `clamp(177px, ${left}, calc(100% - 177px))` }} onSubmit={(event) => void save(event)}
-            onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+    return <>
+        {player.showsInterface ? null : <Pointer player={player} />}
+        <form className="replay-new-event" onSubmit={(event) => void save(event)} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
             <b>New event here</b>
             <p>{timeOf(info, moment.at)} · world tick {info.worldTick + moment.at}{moment.player ? ` · ${moment.player}` : ""}</p>
             <input autoFocus aria-label="What happens here" placeholder="What happens here?" maxLength={MAX_TEXT} value={text} onChange={({ target }) => setText(target.value)} />
+            {picks.length ? <>
+                <h2>Highlighted</h2>
+                <ul>{picks.map((highlight) => (
+                    <li key={highlightKey(highlight)}><LineIcon name={highlight.kind} /><span>{highlightName(highlight)}</span>
+                        <button type="button" title="Undo" aria-label={`Undo ${highlightName(highlight)}`} onClick={() => player.pick(highlight)}>×</button></li>
+                ))}</ul>
+            </> : null}
+            <p>Click an NPC, player, object or tile in the world to highlight it. Click again to undo.</p>
             {error ? <p className="replay-error" role="alert">{error}</p> : null}
             <div>
                 <button type="button" onClick={close}>Cancel</button>
                 <button type="submit" disabled={!text.trim() || saving}>Save</button>
             </div>
         </form>
-    );
+    </>;
+}
+
+/** Without the game's own text and menu: names what a click highlights. */
+function Pointer({ player }: { player: ReplayPlayer }) {
+    const [name, setName] = useState<string>();
+    const label = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const place = () => setName(player.pointed && highlightName(player.pointed));
+        const timer = setInterval(place, POINTER_MS);
+        const moved = (event: PointerEvent) => {
+            if (!(event.target instanceof HTMLCanvasElement)) player.pointed = undefined;
+            if (label.current) label.current.style.transform = `translate(${event.clientX}px, ${event.clientY}px) translate(-50%, -170%)`;
+        };
+        window.addEventListener("pointermove", moved, true);
+        return () => {
+            clearInterval(timer);
+            window.removeEventListener("pointermove", moved, true);
+        };
+    }, [player]);
+    return <div ref={label} className="replay-pointed" hidden={!name}>Highlight {name}</div>;
 }

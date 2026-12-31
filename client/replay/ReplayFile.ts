@@ -1,5 +1,12 @@
 import { decompress } from "fzstd";
 
+/** Something an event points out in the world. An NPC's `id` is its number in the server's world; without one it is the nearest of that name. */
+export type ReplayHighlight =
+    | { kind: "npc"; name: string; id?: number; x?: number; y?: number }
+    | { kind: "player"; name: string; x?: number; y?: number }
+    | { kind: "object"; id: number; name?: string; x: number; y: number; level?: number }
+    | { kind: "tile"; x: number; y: number; level?: number };
+
 /** A moment marked on the timeline, by the agent (its MCP's `replay_event`) or by the person watching. */
 export type ReplayEvent = {
     /** Its number for good, whatever else comes or goes. */
@@ -13,6 +20,7 @@ export type ReplayEvent = {
     x?: number;
     y?: number;
     level?: number;
+    highlights?: ReplayHighlight[];
 };
 
 /** What the list shows of a replay, saved or being recorded; the file's header holds this and where its parts are. */

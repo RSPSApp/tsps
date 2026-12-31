@@ -5,7 +5,8 @@ import { initServerConnection } from "../network/serverConnection/connection/ini
 import { state } from "../network/serverConnection/state";
 import type { GfxManager } from "../render/gfx/GfxManager";
 import { keepLive } from "./ReplayApi";
-import type { Replay, ReplayEvent, ReplayTick } from "./ReplayFile";
+import type { Replay, ReplayEvent, ReplayHighlight, ReplayTick } from "./ReplayFile";
+import { highlightKey, highlightName, npcPosition, ReplayHighlights } from "./ReplayHighlights";
 import { ReplaySocket } from "./ReplaySocket";
 import { MenuTargetType } from "../rs/MenuEntry";
 import type { ClientPlugin } from "../game/plugins/ClientPluginManager";
@@ -43,6 +44,11 @@ const LIVE_LAG = 6;
 const LIVE_NEAR = 3;
 /** Ticks: while it plays, "previous event" passes over the one just jumped to. */
 const JUST_SEEN = 4;
+/** Ticks at normal speed: what an event points out stays this long after the replay plays on. */
+const SHOWN_TICKS = 5;
+const MAX_HIGHLIGHTS = 20;
+/** Of the height on screen of the player followed, whom the game's menu leaves out: half their width. */
+const OWN_WIDTH = 0.25;
 
 /**
  * Who is followed. A recorded player (the place in `replay.info.players`) is seen in their own stream: their interface, and the
@@ -78,6 +84,10 @@ export class ReplayPlayer {
     notice?: string;
     /** The recorded player under the mouse. */
     pointedAt?: { place: number; serverId: number };
+    /** What the new event being placed points out so far; undefined while none is placed. */
+    picks?: ReplayHighlight[];
+    /** While an event is placed: what a click would highlight. */
+    pointed?: ReplayHighlight;
     onChange: () => void = () => {};
 
     private ticks: ReplayTick[] = [];
@@ -98,6 +108,11 @@ export class ReplayPlayer {
     private moved = false;
     /** The map, the view distance and the sounds follow the free camera, paused or not. */
     private readonly freeCameraTile: { x: number; y: number; level: number };
+    private readonly highlights: ReplayHighlights;
+    /** The number of the event jumped to, and of the jump. */
+    private shownEventId?: number;
+    private showRun = 0;
+    private debugId = false;
     private readonly hooks: ClientPlugin = {
         scenerySettings: () => this.inOverview ? AREA_SCENERY : undefined,
         // A loose camera turns with the arrow keys only. A touch screen has none.
@@ -117,7 +132,8 @@ export class ReplayPlayer {
             return true;
         },
         // A recorded player in the world is clicked to follow them; the other options would do nothing here.
-        transformMenuEntries: (entries, context) => context.surface === "world" ? this.followOptions(entries) : entries,
+        transformMenuEntries: (entries, context) => context.surface !== "world" ? entries
+            : this.picks ? this.highlightOptions(entries) : this.followOptions(entries),
     };
 
     constructor(private readonly client: OsrsClient) {
@@ -130,6 +146,8 @@ export class ReplayPlayer {
             },
         };
         client.onClientCycle = () => this.cycle();
+        this.highlights = new ReplayHighlights(client);
+        Object.assign(this.hooks, this.highlights.hooks);
     }
 
     async load(replay: Replay): Promise<void> {
@@ -267,6 +285,7 @@ export class ReplayPlayer {
     setEvents(events: ReplayEvent[]): void {
         if (!this.replay) return;
         this.replay.info.events = events;
+        this.applyHighlights();
         this.onChange();
     }
 
@@ -274,6 +293,7 @@ export class ReplayPlayer {
     async showEvent(event: ReplayEvent, opened = false): Promise<void> {
         const { replay } = this;
         if (!replay) return;
+        const showing = ++this.showRun;
         const name = event.player?.toLowerCase();
         const place = replay.info.players.findIndex((player) => player.toLowerCase() === name);
         this.atLive = false;
@@ -283,9 +303,57 @@ export class ReplayPlayer {
             if (run !== this.viewRun || this.replay !== replay) return;
             // Their stream plays up to the event at once, instead of this one first.
             this.position = event.at + 1;
-            return this.follow({ place });
+            await this.follow({ place });
+        } else await this.moveTo(event.at);
+        // Something else was asked for meanwhile.
+        if (showing !== this.showRun || this.seeking || this.replay !== replay) return;
+        this.pointOut(event.id);
+    }
+
+    /** The event whose text and highlights are on the screen: from the jump to it until a little after the replay plays on. */
+    get shownEvent(): ReplayEvent | undefined {
+        return this.replay?.info.events?.find(({ id }) => id === this.shownEventId);
+    }
+
+    pointOut(id: number | undefined): void {
+        this.shownEventId = id;
+        this.applyHighlights();
+        this.onChange();
+    }
+
+    /** From here on a click in the world highlights what is there, or undoes it. */
+    startPicking(): void {
+        if (!this.picks) this.debugId = this.client.debugId;
+        this.picks = [];
+        this.pointed = undefined;
+        // Scenery without a name is on the game's menu too then.
+        this.client.debugId = true;
+        this.pointOut(undefined);
+    }
+
+    stopPicking(): void {
+        this.picks = this.pointed = undefined;
+        this.client.debugId = this.debugId;
+        this.applyHighlights();
+        this.onChange();
+    }
+
+    pick(highlight: ReplayHighlight): void {
+        if (!this.picks) return;
+        const key = highlightKey(highlight);
+        const others = this.picks.filter((other) => highlightKey(other) !== key);
+        if (others.length === this.picks.length) {
+            if (others.length >= MAX_HIGHLIGHTS) return this.setNotice(`An event highlights at most ${MAX_HIGHLIGHTS} things`);
+            others.push(highlight);
         }
-        await this.moveTo(event.at);
+        this.picks = others;
+        this.applyHighlights();
+        this.onChange();
+    }
+
+    private applyHighlights(): void {
+        const { shownEvent } = this;
+        this.highlights.show(this.picks ?? shownEvent?.highlights ?? [], shownEvent);
     }
 
     /** The event before or after this moment. */
@@ -332,6 +400,7 @@ export class ReplayPlayer {
         let start = end - 1;
         while (!ticks[start].start) start--;
         if (!this.socket || this.next > end || this.next < start) this.next = start;
+        if (this.shownEvent?.at !== target) this.shownEventId = undefined;
         this.seeking = true;
         this.applyClock();
         const settleFrom = Math.max(this.next, end - SETTLE_TICKS);
@@ -359,6 +428,7 @@ export class ReplayPlayer {
         this.position = target + 1;
         this.cycles = 0;
         this.seeking = false;
+        this.applyHighlights();
         this.applyClock();
         this.onChange();
         void this.leaveEnded();
@@ -371,6 +441,7 @@ export class ReplayPlayer {
         this.setNotice(undefined);
         this.seeking = false;
         this.replay = undefined;
+        this.pointOut(undefined);
         this.playing = this.atLive = false;
         this.applyClock();
         this.onChange();
@@ -461,8 +532,7 @@ export class ReplayPlayer {
         if ("npcServerId" in target) {
             const id = npcEcs.getEcsIdForServer(target.npcServerId);
             if (id === undefined || id < 0) return undefined;
-            const map = npcEcs.getMapId(id);
-            return { x: (map >> 8) * 64 + npcEcs.getX(id) / 128, z: (map & 0xff) * 64 + npcEcs.getY(id) / 128 };
+            return npcPosition(this.client, id);
         }
         const index = this.playerIndex(target);
         return index === undefined ? undefined : { x: playerEcs.getX(index) / 128, z: playerEcs.getY(index) / 128 };
@@ -507,6 +577,8 @@ export class ReplayPlayer {
         // Nothing for a while the player was away.
         if (this.ticks[this.next]?.at === this.position) this.deliver();
         this.position++;
+        const { shownEvent } = this;
+        if (shownEvent && this.position - 1 - shownEvent.at > SHOWN_TICKS * Math.max(1, this.speed)) this.pointOut(undefined);
         if (this.position >= this.replay.info.ticks && !this.replay.live) {
             this.playing = false;
             this.applyClock();
@@ -549,6 +621,35 @@ export class ReplayPlayer {
         const loading = this.client.gameState !== GameState.LOGGED_IN;
         setClientClockSpeed(this.seeking ? 0 : loading ? 1 : this.playing ? this.speed : 0);
         if (loading && this.replay && !this.seeking) setTimeout(() => this.applyClock(), 100);
+    }
+
+    private highlightOptions(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {
+        const things = this.highlights.pointed(entries);
+        const own = this.overOwnPlayer() ? this.highlights.player(this.client.controlledPlayerServerId) : undefined;
+        if (own) things.unshift(own);
+        this.pointed = things[0];
+        const picked = new Set(this.picks!.map(highlightKey));
+        return [...things.map((highlight): SimpleMenuEntry => {
+            const colour = highlight.kind === "npc" ? "ffff00" : highlight.kind === "player" ? "ffffff" : "00ffff";
+            return {
+                option: picked.has(highlightKey(highlight)) ? "Undo highlight" : "Highlight",
+                target: `<col=${colour}>${highlight.kind === "tile" ? "Tile " : ""}${highlightName(highlight)}</col>`,
+                forceLeftClick: true, onClick: () => this.pick(highlight),
+            };
+        }), ...entries.filter(({ option }) => option === "Cancel")];
+    }
+
+    /** Whether the mouse is over the player whose stream plays. */
+    private overOwnPlayer(): boolean {
+        const { inputManager: { mouseX, mouseY }, playerEcs, sceneGeometry, controlledPlayerServerId } = this.client;
+        const index = playerEcs.getIndexForServerId(controlledPlayerServerId);
+        if (this.inOverview || index === undefined || !sceneGeometry) return false;
+        const [x, y] = [playerEcs.getX(index) / 128, playerEcs.getY(index) / 128];
+        const ground = sceneGeometry.tileHeight(x, y, playerEcs.getLevel(index));
+        const feet = ground === undefined ? undefined : sceneGeometry.worldToScreen(x, ground, y);
+        const head = ground === undefined ? undefined : sceneGeometry.worldToScreen(x, ground - (playerEcs.getDefaultHeightTiles(index) ?? LABEL_HEIGHT), y);
+        return feet !== undefined && head !== undefined && mouseY >= head[1] && mouseY <= feet[1]
+            && Math.abs(mouseX - (feet[0] + head[0]) / 2) <= (feet[1] - head[1]) * OWN_WIDTH;
     }
 
     private followOptions(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {

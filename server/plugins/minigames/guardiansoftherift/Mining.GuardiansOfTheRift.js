@@ -83,21 +83,20 @@ function mine(event) {
     return true;
   }
   Shared.spam(player, "You swing your pick at the rock.");
-  player.performAnimation(pickaxe.animation);
   let next = FIRST_SUCCESS_TICKS;
-  Shared.startAction(player, "mining", (ticks) => {
+  Shared.startAction(player, "mining", (ticks, perform) => {
     if (!Game.isRunning() || !Game.isPlaying(player)) return false;
     // As Mining does each tick: a pickaxe dropped or banked mid-swing ends it; a better one picked up is used.
     const held = bestPickaxe(player);
     if (!held) return false;
     if (ticks < next) return true;
     next = ticks + rollInterval(held);
-    return success(player, rock, held);
-  });
+    return success(player, rock, held, perform);
+  }, { initial: pickaxe.animation });
   return true;
 }
 
-function success(player, rock, pickaxe) {
+function success(player, rock, pickaxe, perform) {
   const inventory = player.getInventory();
   const essence = rock.item === Shared.ITEM.ESSENCE;
   const { Item } = Shared.core();
@@ -108,7 +107,7 @@ function success(player, rock, pickaxe) {
     return false;
   }
   inventory.adds(itemId, amount);
-  player.performAnimation(pickaxe.animation);
+  perform(pickaxe.animation);
   Shared.spam(player, essence ? "You manage to mine some guardian essence." : "You manage to mine some guardian fragments.");
   Shared.sound(player, SUCCESS_SOUND);
   count(player, amount);

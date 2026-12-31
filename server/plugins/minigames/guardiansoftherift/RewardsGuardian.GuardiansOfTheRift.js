@@ -235,80 +235,71 @@ function isRift(objectId) {
   return Shared.isLoc(objectId, "gotr_reward_rift");
 }
 
-function search({ player, objectId }) {
+function search(event) {
+  return requestSearch(event, "search");
+}
+
+function bigSearch(event) {
+  return requestSearch(event, "big-search");
+}
+
+function pearlsOnRift(event) {
+  return requestSearch(event, "pearl-search");
+}
+
+function requestSearch({ player, objectId }, mode) {
   if (!isRift(objectId)) return false;
-  // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "rewards-guardian", resume: () => search({ player, objectId }) };
-  Shared.api().emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return true;
-  if (!canSearch(player)) {
-    Shared.statement(player, "There doesn't seem to be anything in the rift for you.");
-    return true;
+  const current = Shared.requestAction(player);
+  if (!current) return true;
+  // The keypad closes before invoking resume. Take its opening into account, then reject
+  // any later modal or prompt, even one opened and closed between two game ticks.
+  const sender = player.getPacketSender();
+  const animation = player.getAnimationGeneration?.();
+  let afterPin;
+  function resume() {
+    if (!afterPin || !afterPin() || animation !== player.getAnimationGeneration?.()) return;
+    afterPin = null;
+    beginSearch(player, mode);
   }
-  if (!hasRoom(player)) return true;
-  let next = 1;
-  Shared.startAction(player, "search", (ticks) => {
-    if (ticks === 1) Shared.animate(player, "picking_low_shorter");
-    if (ticks < next + SEARCH_TICKS) return true;
-    next = ticks;
-    Shared.animate(player, "picking_low_shorter");
-    if (!searchOnce(player)) return false;
-    Shared.sound(player, LOOT_SOUND);
-    if (canSearch(player)) return true;
-    emptied(player);
-    return false;
-  });
+  const pin = { player, feature: "rewards-guardian", delay: 0, resume };
+  Shared.api().emitCustomEvent("bank-pin:guard", pin);
+  if (pin.locked) {
+    const opens = sender.getInterruptibleInterfaceOpens?.();
+    afterPin = () => current(opens);
+  } else if (current()) beginSearch(player, mode);
   return true;
 }
 
-function bigSearch({ player, objectId }) {
-  if (!isRift(objectId)) return false;
-  // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "rewards-guardian", resume: () => bigSearch({ player, objectId }) };
-  Shared.api().emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return true;
-  if (!canSearch(player)) {
-    Shared.statement(player, "There doesn't seem to be anything in the rift for you.");
-    return true;
-  }
-  if (!hasRoom(player)) return true;
-  Shared.startAction(player, "big-search", (ticks) => {
-    if (ticks === 1) Shared.animate(player, "picking_low_shorter");
-    if (ticks < 1 + SEARCH_TICKS) return true;
-    let searched = 0;
-    while (searched < BIG_SEARCH && searchOnce(player)) searched++;
-    if (searched > 0) Shared.sound(player, LOOT_SOUND);
-    if (!canSearch(player)) emptied(player);
-    return false;
-  });
-  return true;
-}
-
-/**
- * Abyssal pearls used on the Rewards Guardian: 25 of them buy one roll (Wiki), searched as Search
- * searches once. The message for too few pearls is ours: no capture or Wiki text gives it.
- */
-function pearlsOnRift({ player, objectId }) {
-  if (!isRift(objectId)) return false;
-  const pin = { player, feature: "rewards-guardian", resume: () => pearlsOnRift({ player, objectId }) };
-  Shared.api().emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return true;
-  if (Records.pearls(player) < PEARL_SEARCH_COST) {
+function beginSearch(player, mode) {
+  const pearls = mode === "pearl-search";
+  if (pearls && Records.pearls(player) < PEARL_SEARCH_COST) {
     player.sendMessage(`You need ${PEARL_SEARCH_COST} abyssal pearls to search the rift with them.`);
-    return true;
+    return;
   }
-  if (!hasRoom(player)) return true;
-  Shared.startAction(player, "pearl-search", (ticks) => {
-    if (ticks === 1) Shared.animate(player, "picking_low_shorter");
-    if (ticks < 1 + SEARCH_TICKS) return true;
-    if (searchOnce(player, payWithPearls)) Shared.sound(player, LOOT_SOUND);
-    return false;
+  if (!pearls && !canSearch(player)) {
+    Shared.statement(player, "There doesn't seem to be anything in the rift for you.");
+    return;
+  }
+  if (!hasRoom(player)) return;
+  const limit = mode === "big-search" ? BIG_SEARCH : 1;
+  const pay = pearls ? payWithPearls : payWithPoints;
+  Shared.startAction(player, mode, (ticks, perform) => {
+    if ((ticks - 1) % SEARCH_TICKS !== 0) return true;
+    if (ticks === 1 || mode === "search") perform("picking_low_shorter");
+    if (ticks === 1) return true;
+    let searched = 0;
+    while (searched < limit && searchOnce(player, pay)) searched++;
+    if (!searched) return false;
+    Shared.sound(player, LOOT_SOUND);
+    if (pearls) return false;
+    if (!canSearch(player)) emptied(player);
+    return searched === limit && canSearch(player);
   });
-  return true;
 }
 
 function check({ player, objectId }) {
   if (!isRift(objectId)) return false;
+  if (!Shared.requestAction(player)) return true;
   const points = Records.points(player);
   const n = Shared.formatNumber;
   Shared.statement(player, `You have ${n(points.catalytic)} catalytic energy and ${n(points.elemental)} elemental energy. `

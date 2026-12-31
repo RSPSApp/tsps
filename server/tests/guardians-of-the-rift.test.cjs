@@ -33,7 +33,7 @@ const Apprentices = require('../plugins/minigames/guardiansoftherift/Apprentices
 const Amulet = require('../plugins/minigames/guardiansoftherift/Amulet.GuardiansOfTheRift');
 
 const hooks = {
-  objects: {}, npcs: {}, items: {}, clicks: {}, custom: {}, login: [], logout: [], conditions: [], areas: [], prompts: [],
+  objects: {}, npcs: {}, items: {}, clicks: {}, custom: {}, login: [], logout: [], shutdown: [], conditions: [], areas: [], prompts: [],
   dialogues: [], canBankItem: [], beforeObjects: [], itemOnObject: {}, itemOnItem: {}, itemOnNpc: [], drops: [], npcsSpawned: [], npcsRemoved: [],
   persisted: new Set(), currencies: new Map(), itemHandlers: [],
 };
@@ -77,6 +77,7 @@ function fakeApi() {
     },
     registerShopCurrency: (key, handler) => hooks.currencies.set(key, handler),
     onServerStartup() {},
+    onServerShutdown: handler => hooks.shutdown.push(handler),
     registerCommand() {},
     registerArea: (area) => hooks.areas.push(area),
     onPlayerLogin: (handler) => hooks.login.push(handler),
@@ -1780,12 +1781,23 @@ test('Check counts the points and searches; Search takes one reward every 3 tick
   assert.match(statementText(player), /There doesn't seem to be anything in the rift for you\./);
 });
 
-test('Big-search takes up to five at once', () => {
+test('one Big-search delivers 5, 10 and 13 rolls before exhaustion (rev 243 t8681-8692)', t => {
+  trackLoot(t);
   const player = fakePlayer();
-  Records.setPoints(player, 7, 7);
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 13, 13);
+  t.mock.method(Math, 'random', () => 0.85);
   rift(player, 'Big-search');
-  ticks(4);
-  assert.deepEqual(Records.points(player), { elemental: 2, catalytic: 2 });
+  for (const [delay, total, batches] of [[4, 5, 1], [3, 10, 2], [3, 13, 3]]) {
+    ticks(delay);
+    assert.equal(Records.searches(player), total);
+    assert.equal(player.sounds.filter(id => id === 2581).length, batches);
+    assert.equal(player.statements.length, total === 13 ? 1 : 0);
+  }
+  assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198),
+    Array.from({ length: 13 }, (_, i) => [[7197, 6, i + 1, 3, -1], [7198, 6, i + 1, 26792, 16]]).flat());
+  assert.match(statementText(player), /anything else in the rift/);
+  assert.equal(player.__gotrAction, null);
 });
 
 test('the reward tables: a missing pouch first, the weights add up, once-only items stay once', () => {
@@ -2432,4 +2444,162 @@ test("the temple's NPCs are found by a region query over the temple, not by walk
     assert.equal(Shared.templeNpc(Shared.npc('gotr_tamara_parent')), null);
   });
   withNpcsNear(Shared.core().World, [outside], () => assert.equal(Game.greatGuardian(), null, 'none in the temple'));
+});
+
+function interruptiblePlayer(t) {
+  const player = fakePlayer();
+  const sender = player.getPacketSender();
+  const queue = player.getMovementQueue();
+  player.getPacketSender = () => sender;
+  player.getMovementQueue = () => queue;
+  player.getAnimationGeneration = () => player.animations.length;
+  sender.getInterruptibleInterfaceOpens = () => sender.opens ?? 0;
+  sender.getBusyWrites = () => sender.writes ?? 0;
+  sender.getSubInterfaceAt = uid => uid === Shared.OVERLAY_ATMOSPHERE_UID ? sender.overlay : undefined;
+  t.after(() => Shared.stopAction(player, true));
+  return player;
+}
+
+const interruptions = {
+  'a same-tile teleport': player => { player.getTeleportSerial = () => 1; },
+  'a completed forced move': player => { player.getForceMovementGeneration = () => 1; },
+  'a newer movement hold': (_, queue) => { queue.getBlockMovementGeneration = () => 1; },
+  'a queued step': (_, queue) => { queue.size = () => 1; },
+  'a busy write since cleared': (_, queue, sender) => { sender.writes = 2; },
+  'a new atmosphere overlay': (_, queue, sender) => { sender.overlay = {}; },
+  'an answered prompt': (_, queue, sender) => { sender.opens = 1; },
+  'a replacement animation': player => player.animations.push(1234),
+  'death': player => { player.getHitpoints = () => 0; },
+  'leaving the world': player => { player.isLeavingWorld = () => true; },
+  'disconnect': player => { player.isRegistered = () => false; },
+  'logout before unregister': player => hooks.logout.forEach(handler => handler({ player })),
+  'a called-off shutdown': () => hooks.shutdown.forEach(handler => handler()),
+};
+
+for (const reason of ['a same-tile teleport', 'a completed forced move', 'a busy write since cleared',
+  'a newer movement hold', 'losing the chisel before carving', 'losing the chisel after carving']) {
+  test(`locked assembly stops after ${reason}`, t => {
+    const player = interruptiblePlayer(t);
+    openGame(player);
+    t.after(resetGame);
+    player.inventory.add(Shared.obj('chisel'), 1);
+    player.inventory.add(CELL(4), 1);
+    hooks.objects['Essence pile (elemental)'].Assemble({ player, objectId: Shared.loc('gotr_guardian_spawn_east') });
+    ticks(reason.endsWith('after carving') ? 2 : 1);
+    assert.equal(player.blocked, true);
+    const spawned = hooks.npcsSpawned.length;
+    if (interruptions[reason]) interruptions[reason](player, player.getMovementQueue(), player.getPacketSender());
+    else player.inventory.delete(Shared.obj('chisel'), 1);
+    ticks(5);
+    assert.equal(player.inventory.getAmount(CELL(4)), 1);
+    assert.equal(player.xpBySkill.Crafting ?? 0, 0);
+    assert.equal(player.xpBySkill.Runecrafting ?? 0, 0);
+    assert.equal(hooks.npcsSpawned.length, spawned);
+    assert.equal(player.blocked, reason === 'a newer movement hold');
+    assert.equal(player.__gotrAction, null);
+    if (reason.endsWith('before carving')) assert.ok(!player.messages.some(line => line.startsWith('You carve')));
+  });
+}
+
+for (const [reason, interrupt] of Object.entries(interruptions)) {
+  test(`Big-search after ${reason} leaves the points and the replacement alone`, t => {
+    const player = interruptiblePlayer(t);
+    Records.setPoints(player, 3, 3);
+    rift(player, 'Big-search');
+    ticks(3);
+    assert.ok(player.animations.includes(9353));
+    const sender = player.getPacketSender();
+    interrupt(player, player.getMovementQueue(), sender);
+    const overlay = sender.overlay;
+    ticks(5);
+    assert.equal(Records.searches(player), 0);
+    assert.deepEqual(Records.points(player), { elemental: 3, catalytic: 3 });
+    assert.equal(player.sounds.includes(2581), false);
+    assert.equal(player.statements.length, 0);
+    assert.equal(sender.overlay, overlay);
+    if (reason === 'a replacement animation') assert.equal(player.animations.at(-1), 1234);
+    assert.ok(!player.__gotrAction);
+  });
+}
+
+test('a Play redraw keeps its replacement dialogue and retires the repeating search', t => {
+  const player = realPlayer();
+  player.setRegistered(true);
+  player.setHitpoints(10);
+  player.setLocation(new Location(3611, 9479, 0));
+  const sender = player.getPacketSender();
+  const manager = player.getDialogueManager();
+  t.after(() => {
+    Shared.stopAction(player);
+    sender.sendInterfaceRemoval();
+    player.setRegistered(false);
+  });
+  Records.setPoints(player, 2, 2);
+  t.mock.method(Math, 'random', () => 0.85);
+  rift(player, 'Search');
+  ticks(4);
+  assert.equal(Records.searches(player), 1);
+  Shared.statement(player, 'Another conversation');
+  const replacement = manager.getCurrent();
+  const chatbox = (162 << 16) | 568;
+  const prior = sender.getSubInterfaceAt(chatbox);
+  sender.forgetClosedSubInterfaces();
+  manager.refreshCurrent();
+  const mount = sender.getSubInterfaceAt(chatbox);
+  assert.ok(mount && prior && mount !== prior);
+  ticks(4);
+  assert.equal(Records.searches(player), 1);
+  assert.equal(manager.getCurrent(), replacement);
+  assert.equal(sender.getSubInterfaceAt(chatbox), mount);
+});
+
+test('only the latest PIN request resumes, once, and another prompt invalidates it', t => {
+  const player = interruptiblePlayer(t);
+  Records.setPoints(player, 5, 5);
+  const sender = player.getPacketSender();
+  const requests = [];
+  const guard = request => {
+    requests.push(request);
+    request.locked = true;
+    sender.opens = sender.getInterruptibleInterfaceOpens() + 1;
+  };
+  const guards = hooks.custom['bank-pin:guard'] ??= [];
+  guards.push(guard);
+  t.after(() => guards.splice(guards.indexOf(guard), 1));
+  rift(player, 'Search');
+  rift(player, 'Big-search');
+  requests[0].resume();
+  assert.equal(requests.length, 2);
+  assert.ok(!player.__gotrAction);
+  sender.opens++;
+  requests[1].resume();
+  assert.ok(!player.__gotrAction);
+  rift(player, 'Big-search');
+  assert.equal(requests[2].delay, 0);
+  requests[2].resume();
+  ticks(2);
+  requests[2].resume();
+  ticks(2);
+  assert.equal(Records.searches(player), 5);
+});
+
+test('a newer action keeps its animation and stops a pearl debit and a workbench conversion', t => {
+  const player = interruptiblePlayer(t);
+  Records.addPearls(player, 25);
+  hooks.itemOnObject['Abyssal pearls|<col=ffff00>Rewards Guardian</col>']({
+    player, objectId: Shared.loc('gotr_reward_rift'), itemId: Shared.obj(Shared.ITEM.PEARL),
+  });
+  ticks(1);
+  player.animations.push(777);
+  ticks(3);
+  assert.equal(player.animations.at(-1), 777);
+  assert.equal(Records.pearls(player), 25);
+  assert.equal(Records.searches(player), 0);
+  player.inventory.add(Shared.obj(Shared.ITEM.FRAGMENTS), 3);
+  hooks.objects.Workbench['Work-at']({ player, objectId: Shared.loc('gotr_workbench') });
+  ticks(1);
+  player.getPacketSender().writes = 1;
+  ticks(3);
+  assert.equal(Shared.count(player, Shared.ITEM.FRAGMENTS), 2);
+  assert.equal(Shared.count(player, Shared.ITEM.ESSENCE), 1);
 });

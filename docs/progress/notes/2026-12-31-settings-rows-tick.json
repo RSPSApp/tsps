@@ -1,0 +1,9 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-31, branch fix/settings-rows-the-right-way-round: ten All Settings rows did the opposite of their tick. The clue scroll warnings (374-379) and the Plank Make confirmations (420-423) are ticked while their varbit is 0 (struct param 1084), but the server acted while it was 1. A clue missed at the cap is now mentioned by default, as on live, until the tier's row is unticked; Plank Make asks before taking coins while the log's row is ticked, which is oak and teak for a new account. The question's own wording stays ours: no recording has it. Verified by server/tests/settings-rows-tick.test.cjs, which clicks each row, works out its tick from the cache and checks what the server then does. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/Capacity.ClueCapacity.js",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/LunarSpells.ts",
+    "server/tests/settings-rows-tick.test.cjs"
+  ]
+}

@@ -810,7 +810,7 @@ export class LunarSpells {
             }
         };
         const confirm = PLANK_CONFIRM_VARBITS.get(logId);
-        if (confirm === undefined || player.getPacketSender().getVarbit?.(confirm) !== 1
+        if (confirm === undefined || player.getPacketSender().getVarbit?.(confirm) === 1
             || !inventory.contains(logId) || inventory.getAmount(COINS) < plank[1]) {
             start();
             return true;

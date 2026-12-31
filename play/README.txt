@@ -3,7 +3,8 @@ Play TSPS on your own computer
 
 Works on Windows 10 (22H2) or 11 (64-bit Intel or AMD), Linux and Mac. You need about 5 GB of free
 space and an internet connection. Setup gets its own copies of Node and Java, and doesn't touch any you
-have. On Linux and Mac you also need Git; if it is missing, Setup tells you how to get it.
+have. On Linux and Mac you also need Git, and some Linux systems lack a small library that Node uses. If
+anything is missing, Setup tells you how to get it.
 
 1. Put the tsps folder somewhere simple, such as C:\Games\tsps or your home folder. Not in OneDrive,
    iCloud Drive or Program Files.
@@ -13,6 +14,7 @@ have. On Linux and Mac you also need Git; if it is missing, Setup tells you how 
                               sh play/linux/Setup.sh
      Mac       play/mac       Double-click Setup.command. If macOS blocks it, open Terminal, type "sh "
                               with a space, drag Setup.command into the window and press Return.
+                              The other files may need the same the first time.
    It asks a question or two, then takes about 5 minutes on a fast computer and longer on a slow one or a
    slow connection.
 3. The game opens in your browser. Choose Existing User and type any name and password: a new name makes
@@ -44,11 +46,13 @@ newest 20 are kept there, so copy any you want to keep for good to another folde
 
 To go back to a backup:
 1. Use Stop.
-2. In server/data/saves, delete players.sqlite-wal and players.sqlite-shm if they are there.
-3. Open the backup's folder, copy the "server" folder in it over the tsps folder's "server" folder.
-   Replace the files that are there and keep the rest (on a Mac: Merge, not Replace).
-   NPCs you placed and items you made are apart, in "placed npcs and custom items". Copy those only over
-   the version they came from: over a newer one, they undo what it added.
+2. In the tsps folder, open server/data/saves. Delete players.sqlite-wal and players.sqlite-shm if they
+   are there.
+3. In the backup, open its own server/data/saves. Copy everything in it into the folder from step 2, and
+   replace the files that are there. Copy what is inside, never the whole "server" folder: a Mac would
+   delete the rest of the game's.
+   The backup's other folders hold your settings and add-ons, and go back the same way. The exception is
+   "placed npcs and custom items": over a newer version of the game, those files undo what it added.
 4. Use Play.
 
 

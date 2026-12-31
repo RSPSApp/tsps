@@ -138,3 +138,29 @@ test("a conversion that was cut off is done again", async t => {
   assert.equal(git(root, "rev-parse", "HEAD"), sha);
   assert.equal(fs.existsSync(path.join(root, ".tsps/zip-started")), false);
 });
+
+test("a folder in a ZIP with a repository of its own is moved aside whole", async t => {
+  const { root, convert } = zip(t, { "server/plugins/Mine/Mine.plugin.js": "mine" });
+  git(path.join(root, "server/plugins/Mine"), "init", "-q");
+  commit(path.join(root, "server/plugins/Mine"), { "other.txt": "x" });
+  await convert();
+  assert.equal(fs.existsSync(path.join(root, "server/plugins/Mine")), false);
+  assert.equal(read(root, `.tsps/backups/${aside(root)}/server/plugins/Mine/Mine.plugin.js`), "mine");
+});
+
+test("files that lost or gained their run permission don't look changed", { skip: process.platform === "win32" && "Windows has no such permission" }, async t => {
+  const { root, convert } = zip(t);
+  for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) if (entry.isFile()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
+  await convert();
+  assert.equal(aside(root)?.length > 0 && fs.existsSync(path.join(root, `.tsps/backups/${aside(root)}/play/scripts/cli.cjs`)), false);
+  fs.chmodSync(path.join(root, "play/scripts/cli.cjs"), 0o777);
+  assert.deepEqual(developmentReasons(root, { git: gitIn(root) }), []);
+});
+
+test("a half-written file from a cut-off conversion is kept aside, not thrown away with the good copy", async t => {
+  const { root, convert } = zip(t, { "server/data/saves/players.sqlite": "x" });
+  put(root, { ".tsps/zip-started": { stage: "replacing", kept: { "server/data/saves/Bans.txt": "0" } }, ".tsps/zip-kept/server/data/saves/Bans.txt": "badguy", "server/data/saves/Bans.txt": "bad" });
+  await convert();
+  const copies = fs.readdirSync(path.join(root, ".tsps/backups")).filter(name => name.startsWith("changed-")).map(name => path.join(root, ".tsps/backups", name, "server/data/saves/Bans.txt"));
+  assert.ok(copies.some(file => fs.existsSync(file) && fs.readFileSync(file, "utf8") === "badguy"));
+});

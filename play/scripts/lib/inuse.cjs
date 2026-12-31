@@ -22,7 +22,7 @@ function describe(pid) {
   return line ? { name: line.slice(24), started: Date.parse(line.slice(0, 24)) } : null;
 }
 
-function serverUsing(saves) {
+function serverUsing(root, saves) {
   const file = `${saves}.pid`;
   let pid, written;
   try {
@@ -31,11 +31,17 @@ function serverUsing(saves) {
   } catch { return null; }
   if (!Number.isInteger(pid) || pid <= 0) return null;
   try { process.kill(pid, 0); } catch (error) { if (error.code !== "EPERM") return null; }
+  if (process.platform === "linux") {
+    // Start times here follow the clock, which can be corrected later. The folder it runs in says whose it is.
+    let folder;
+    try { folder = fs.readlinkSync(`/proc/${pid}/cwd`); } catch { return pid; }
+    return /node/i.test(describe(pid)?.name ?? "node") && !path.relative(fs.realpathSync(root), folder).startsWith("..") ? pid : null;
+  }
   const found = describe(pid);
   if (!found) return pid; // Can't tell, so don't touch the saves.
   return /node/i.test(found.name) && !(found.started > written + 5000) ? pid : null;
 }
 
-const serverInUse = root => serverUsing(path.join(layout(root).saves, "players.sqlite")) ?? serverUsing(path.join(layout(root).saves, "characters"));
+const serverInUse = root => serverUsing(root, path.join(layout(root).saves, "players.sqlite")) ?? serverUsing(root, path.join(layout(root).saves, "characters"));
 
 module.exports = { serverInUse };

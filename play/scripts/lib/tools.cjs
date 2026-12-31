@@ -19,7 +19,8 @@ function readManifest() {
 }
 /** Whether there is a download of this tool for this system. Linux and Mac have none for Git: players install that. */
 const offers = name => name in readManifest();
-const toolPath = (root, name, entry) => path.join(layout(root).tools, `${name}-${entry.version}${entry.folder === undefined ? path.extname(new URL(entry.url).pathname) : ""}`);
+// The system is in the name, so a folder copied to another computer gets tools that run there.
+const toolPath = (root, name, entry) => path.join(layout(root).tools, `${name}-${entry.version}-${process.platform}-${process.arch}${entry.folder === undefined ? path.extname(new URL(entry.url).pathname) : ""}`);
 const exePath = (root, name, entry) => entry.folder === undefined ? toolPath(root, name, entry) : path.join(toolPath(root, name, entry), entry.exe);
 
 /** Renames, waiting a while for an antivirus that is still reading the new files. */
@@ -28,7 +29,7 @@ async function moveInto(from, to, { rename = fs.renameSync, waitMs = 10000 } = {
   for (;;) {
     try { return rename(from, to); } catch (error) {
       if (!["EPERM", "EBUSY", "EACCES"].includes(error.code)) throw error;
-      if (Date.now() >= until) throw new PlayerError(`Windows would not let Setup finish ${path.basename(to)}.`,
+      if (Date.now() >= until) throw new PlayerError(`This computer would not let Setup finish ${path.basename(to)}.`,
         { fix: "Your antivirus is probably still checking it. Wait a minute, then try again. If it keeps happening, allow this folder in your antivirus." });
       await pause(100);
     }

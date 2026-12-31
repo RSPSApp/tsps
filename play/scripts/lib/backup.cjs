@@ -3,7 +3,7 @@
 // restoring one is copying it back over the folder.
 const fs = require("node:fs");
 const path = require("node:path");
-const { layout, writeJson, readInstall } = require("./layout.cjs");
+const { copySafely, layout, writeJson, readInstall } = require("./layout.cjs");
 const { gitIn } = require("./git.cjs");
 const { GAME_DATA, SAVES } = require("./playerdata.cjs");
 
@@ -32,7 +32,7 @@ function copyGameData(root, folder) {
   try {
     if (fs.existsSync(path.join(root, ".git"))) changed = gitIn(root).names("diff", "--name-only", "-z", "HEAD", "--", ...changed);
   } catch {} // Not a working clone: keep them all.
-  for (const name of changed) fs.cpSync(path.join(root, name), path.join(folder, "placed npcs and custom items", name));
+  for (const name of changed) copySafely(path.join(root, name), path.join(folder, "placed npcs and custom items", name));
 }
 
 function backup(root, { reason, now = new Date(), keep = KEEP }) {
@@ -46,9 +46,9 @@ function backup(root, { reason, now = new Date(), keep = KEEP }) {
   if (fs.existsSync(database)) copyDatabase(database, path.join(partial, SAVES, "players.sqlite"));
   for (const name of fs.readdirSync(saves)) {
     if (name === "players.sqlite" || /\.(pid|tmp)$|-(wal|shm)$/.test(name)) continue;
-    fs.cpSync(path.join(saves, name), path.join(partial, SAVES, name), { recursive: true });
+    copySafely(path.join(saves, name), path.join(partial, SAVES, name));
   }
-  for (const name of ALSO) if (fs.existsSync(path.join(root, name))) fs.cpSync(path.join(root, name), path.join(partial, name), { recursive: true });
+  for (const name of ALSO) if (fs.existsSync(path.join(root, name))) copySafely(path.join(root, name), path.join(partial, name));
   copyGameData(root, partial);
   writeJson(path.join(partial, "backup.json"), { created: now.toISOString(), reason, revision: readInstall(root).revision ?? null });
   fs.renameSync(partial, folder);

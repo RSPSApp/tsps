@@ -19,7 +19,7 @@ function putNode(home) {
 function install(t, withNode) {
   const root = path.join(tempDir(t), "tsps");
   fs.cpSync(play, path.join(root, "play"), { recursive: true });
-  if (withNode) putNode(path.join(root, ".tsps", "tools", `node-${require("../scripts/tools.json").node.version}`));
+  if (withNode) putNode(path.join(root, ".tsps", "tools", `node-${require("../scripts/tools.json").node.version}-${process.platform}-${process.arch}`));
   return root;
 }
 /** As a double-click does it: Windows runs cmd /c ""<file>" ". */
@@ -54,6 +54,24 @@ test("Setup fetches Node into such a folder, and refuses one that isn't what was
   const result = click(root, "Setup", "--help");
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /Setup:/);
+});
+
+test("a folder brought from another system doesn't count as set up", t => {
+  const root = install(t, false);
+  fs.mkdirSync(path.join(root, ".tsps/tools", `node-${require("../scripts/tools.json").node.version}-plan9-mips/bin`), { recursive: true });
+  for (const name of ["node.exe", "bin/node"]) fs.writeFileSync(path.join(root, ".tsps/tools", `node-${require("../scripts/tools.json").node.version}-plan9-mips`, name), "not for here", { mode: 0o755 });
+  const result = click(root, "Play");
+  assert.match(result.stdout, /Setup/);
+});
+
+test("a Linux that lacks a library Node needs is told which, and how to get it", { skip: process.platform !== "linux" && "needs Linux" }, t => {
+  const root = install(t, true);
+  const node = path.join(root, ".tsps/tools", `node-${require("../scripts/tools.json").node.version}-${process.platform}-${process.arch}`, exe);
+  fs.writeFileSync(node, "#!/bin/sh\necho 'node: error while loading shared libraries: libatomic.so.1: cannot open shared object file' >&2\nexit 127\n");
+  const result = click(root, "Setup");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /libatomic\.so\.1/);
+  assert.match(result.stdout, /apt install libatomic1/);
 });
 
 test("before Setup, the other files say to run Setup and fail", t => {

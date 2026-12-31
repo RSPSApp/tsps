@@ -18,7 +18,7 @@ const execArgument = text => `"${text.replace(/["`$\\]/g, "\\$&")}"`.replaceAll(
 
 /** Play, with the other files behind a right-click. */
 function desktopEntry(root) {
-  const line = name => `Exec=env TSPS_WAIT=1 sh ${execArgument(path.join(root, "play", "linux", `${name}.sh`))}\nTerminal=true`;
+  const line = name => `Exec=sh ${execArgument(path.join(root, "play", "linux", `${name}.sh`))}\nTerminal=true`;
   const actions = { Stop: "Stop and save", Update: "Update", "World-Settings": "World settings" };
   return ["[Desktop Entry]", "Type=Application", "Name=Play TSPS", "Comment=Your own RuneScape world", "Categories=Game;", line("Play"), `Actions=${Object.keys(actions).join(";")};`,
     ...Object.entries(actions).map(([name, label]) => `\n[Desktop Action ${name}]\nName=${label}\n${line(name).split("\n")[0]}`), ""].join("\n");

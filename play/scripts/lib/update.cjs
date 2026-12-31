@@ -51,7 +51,7 @@ function finishMove(root) {
 }
 
 /** Undoes a move, however far it got. Safe to run again if this is cut off too. */
-async function goBack(root, record, { git, parts }) {
+async function goBack(root, record, { git, parts, say }) {
   if (record.stage !== "carry") {
     fs.rmSync(path.join(root, ".git", "index.lock"), { force: true }); // Left by a git that was cut off.
     // Git records what it has written last, so after a cut-off checkout it doesn't know these files are its own.
@@ -59,7 +59,8 @@ async function goBack(root, record, { git, parts }) {
     for (const file of source.addedFiles(record.from, record.to, { git })) fs.rmSync(path.join(root, file), { force: true, maxRetries: 5 });
     git.text("reset", "-q", "--hard", record.from);
     const carried = readCarried(root);
-    if (carried) putBack(root, carried, { git });
+    const replaced = carried ? putBack(root, carried, { git }).replaced : [];
+    for (const { file, savedAs } of replaced) say(`${path.basename(file)} was changed after the update was cut off. That one is used; the older one is ${savedAs}`);
     for (const [name, place] of Object.entries(BUILDS)) {
       const kept = path.join(previousFolder(root), name);
       if (!fs.existsSync(kept)) continue;
@@ -87,7 +88,7 @@ async function finishInterrupted(root, { say = console.log, parts = defaultParts
   if (!record) return false;
   build.refuseIfRunning(root, "putting the last version back");
   say("The last update was cut off. Putting your version back first...");
-  await goBack(root, record, { git, parts });
+  await goBack(root, record, { git, parts, say });
   return true;
 }
 
@@ -135,7 +136,7 @@ async function update(root, { fetch, url, parts: given = {}, say = console.log }
     say("The update didn't work. Putting your version back...");
     try {
       // The dependencies failing again must not hide that everything else is back.
-      await goBack(root, readJson(layout(root).updateFile), { git, parts });
+      await goBack(root, readJson(layout(root).updateFile), { git, parts, say });
     } catch (undo) {
       throw new PlayerError("The update failed, and your version isn't fully back yet. Your characters are safe.", { fix: "Run Setup to finish.", step: error.step, logFile: undo.logFile ?? error.logFile });
     }

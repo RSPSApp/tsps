@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { exec } = require("./exec.cjs");
 const { backup } = require("./backup.cjs");
-const { layout, readJson, writeJson } = require("./layout.cjs");
+const { copySafely, layout, readJson, writeJson } = require("./layout.cjs");
 const { GAME_DATA, SAVES } = require("./playerdata.cjs");
 const { PlayerError } = require("./report.cjs");
 
@@ -76,16 +76,20 @@ function inTheWay(root, sha, { git }) {
 const PLAYERS = [SAVES, "server/data/assets", "server/data/map-edits", "server/data/map-editor-backups", "server/data/client-artwork"];
 const isPlayers = file => PLAYERS.some(folder => file.startsWith(`${folder}/`));
 const hash = data => crypto.createHash("sha256").update(String(data).replaceAll("\r\n", "\n")).digest("hex");
+const asideFolder = (root, now) => path.join(layout(root).backups, `changed-${now.toISOString().replace(/[:.]/g, "-")}`);
 const keptFolder = root => path.join(layout(root).data, "zip-kept");
 
 /** Whether converting a ZIP stopped while its files were being replaced: neither the old version nor the new one. */
 const halfConverted = root => readJson(zipMark(root))?.stage === "replacing";
 
 /** Puts back the player's files that the new version's took the place of. Not ones used since, after a cut-off run. */
-function settle(root) {
+function settle(root, now) {
   for (const [file, shipped] of Object.entries(readJson(zipMark(root))?.kept ?? {})) {
     const [saved, place] = [path.join(keptFolder(root), file), path.join(root, file)];
-    if (fs.existsSync(saved) && (!fs.existsSync(place) || hash(fs.readFileSync(place)) === shipped)) fs.cpSync(saved, place);
+    if (!fs.existsSync(saved)) continue;
+    if (!fs.existsSync(place) || hash(fs.readFileSync(place)) === shipped) copySafely(saved, place);
+    // Changed since, or only half written: which one is right can't be told, so keep both.
+    else if (hash(fs.readFileSync(place)) !== hash(fs.readFileSync(saved))) copySafely(saved, path.join(asideFolder(root, now), file));
   }
   fs.rmSync(keptFolder(root), { recursive: true, force: true, maxRetries: 5 });
 }
@@ -97,12 +101,13 @@ function settle(root) {
 async function zipToClone(root, sha, { git, url = URL_, now = new Date() }) {
   const mark = zipMark(root);
   const again = halfConverted(root);
-  if (again) settle(root);
+  if (again) settle(root, now);
   if (fs.existsSync(mark)) fs.rmSync(path.join(root, ".git"), { recursive: true, force: true, maxRetries: 5 });
   if (!again) writeJson(mark, { stage: "preparing" });
   const played = ["players.sqlite", "characters"].some(name => fs.existsSync(path.join(layout(root).saves, name)));
   if (played) backup(root, { reason: "before connecting to updates", now });
-  git.text("init", "-q", "-b", "main");
+  git.text("init", "-q");
+  git.text("symbolic-ref", "HEAD", "refs/heads/main"); // init -b needs Git 2.28.
   git.text("config", "core.longpaths", "true");
   git.text("remote", "add", "origin", URL_);
   await fetchCommit(root, sha, { git, url, shallow: true });
@@ -114,18 +119,22 @@ async function zipToClone(root, sha, { git, url = URL_, now = new Date() }) {
   const known = folded(shipped);
   git.text("add", "-A", "--", ".", ...PLAYERS.map(folder => `:(exclude)${folder}`));
   const extra = git.names("ls-files", "-z").filter(file => !known.has(fold(file)));
-  const edited = git.names("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=M", "-z", sha);
-  const aside = path.join(layout(root).backups, `changed-${now.toISOString().replace(/[:.]/g, "-")}`);
-  for (const file of [...extra, ...edited]) fs.cpSync(path.join(root, file), path.join(aside, file));
+  // Pairs of ":mode mode id id M" and a path. Unpacking can change the run permission alone, which is no edit.
+  const raw = git.names("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=M", "-z", sha);
+  const edited = raw.filter((_, i) => i % 2 && raw[i - 1].split(" ")[2] !== raw[i - 1].split(" ")[3]);
+  const aside = asideFolder(root, now);
+  for (const file of [...extra, ...edited]) copySafely(path.join(root, file), path.join(aside, file));
 
   const kept = {};
   for (const file of played ? shipped.filter(isPlayers) : []) {
     if (!fs.existsSync(path.join(root, file))) continue;
-    fs.cpSync(path.join(root, file), path.join(keptFolder(root), file));
+    copySafely(path.join(root, file), path.join(keptFolder(root), file));
     kept[file] = hash(git.show(sha, file) ?? "");
   }
   writeJson(mark, { stage: "replacing", kept });
-  try { git.text("reset", "-q", "--hard", sha); } finally { settle(root); }
+  try { git.text("reset", "-q", "--hard", sha); } finally { settle(root, now); }
+  // Git leaves a folder that has a repository of its own. Its copy is in `aside`.
+  for (const file of extra) fs.rmSync(path.join(root, file), { recursive: true, force: true, maxRetries: 5 });
   fs.rmSync(mark);
 
   const notes = [];

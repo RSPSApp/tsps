@@ -8,6 +8,7 @@ const { writeDefaultEnv } = require("../scripts/lib/build.cjs");
 const { readInstall } = require("../scripts/lib/layout.cjs");
 const { PlayerError } = require("../scripts/lib/report.cjs");
 
+const HERE = `${process.platform}-${process.arch}`;
 const ENV = "HOST=127.0.0.1\nWEBSOCKET_BIND_HOST=127.0.0.1\n";
 const BUILT = { "server/dist/Server.js": "x", "client/build/index.html": "x" };
 
@@ -18,10 +19,15 @@ function checkout(t, { fail, answers = {} } = {}) {
   fs.cpSync(path.join(__dirname, "../../server/plugins/persistence/SavesInUse.js"), path.join(root, "server/plugins/persistence/SavesInUse.js"));
   const head = commit(root, { ".gitignore": "/.tsps/\n.env\ndist\nbuild\n*.pid\n" });
   const events = [];
-  const parts = Object.fromEntries(["tools", "dependencies", "server", "cache", "client", "questHelper", "runelite", "shortcut", "play"].map(name => [name, async () => {
-    events.push(name);
+  const tools = [];
+  const repaired = [];
+  const parts = Object.fromEntries(["tools", "dependencies", "server", "cache", "client", "questHelper", "runelite", "repairExtras", "shortcut", "play"].map(name => [name, async (_, given) => {
+    if (name === "tools") tools.push(...given);
+    if (name === "repairExtras") repaired.push(...given);
+    if (name !== "repairExtras") events.push(name);
     if (name === fail) throw new PlayerError(`${name} broke`);
     if (name === "client") put(root, BUILT);
+    return [];
   }]));
   const ask = async (question, preset) => {
     events.push(`? ${question}`);
@@ -29,7 +35,7 @@ function checkout(t, { fail, answers = {} } = {}) {
     return key ? answers[key] : preset;
   };
   const pc = { platform: "win32", arch: "x64", build: 26100, freeBytes: 2 ** 40, root: "C:\\tsps" };
-  return { root, head, events, run: source => setup(root, { ask, parts, pc, offerRunelite: true, source: { newestDeployed: async () => null, relation: async () => "behind", ...source } }), stopFailing: () => { fail = undefined; }, work: () => events.filter(event => !event.startsWith("?")), questions: () => events.filter(event => event.startsWith("?")) };
+  return { root, head, events, tools, repaired, run: source => setup(root, { ask, parts, pc, offerRunelite: true, source: { newestDeployed: async () => null, relation: async () => "behind", ...source } }), stopFailing: () => { fail = undefined; }, work: () => events.filter(event => !event.startsWith("?")), questions: () => events.filter(event => event.startsWith("?")) };
 }
 
 test("the world is only open to this PC, and the player's own .env is left alone", t => {
@@ -47,7 +53,7 @@ test("every question comes before the work; by default Quest Helper is added and
   assert.match(c.events[0], /Quest Helper/);
   assert.match(c.events[1], /RuneLite/);
   assert.deepEqual(c.events.slice(2), ["tools", "dependencies", "server", "cache", "client", "questHelper", "shortcut", "play"]);
-  assert.deepEqual(readInstall(c.root), { revision: c.head, questHelper: true });
+  assert.deepEqual(readInstall(c.root), { revision: c.head, system: HERE, questHelper: true });
   assert.equal(read(c.root, ".env"), ENV);
 });
 
@@ -66,6 +72,24 @@ test("an extra that fails doesn't stop the player from playing", async t => {
   assert.equal(readInstall(c.root).questHelper, undefined);
 });
 
+test("run again with nothing to add, it also repairs the extras that are there", async t => {
+  const c = checkout(t, { answers: { RuneLite: true } });
+  await c.run();
+  assert.deepEqual(c.repaired, []);
+  c.tools.length = 0;
+  await c.run();
+  assert.deepEqual(c.repaired, ["questHelper", "runelite"]);
+  assert.ok(c.tools.includes("jdk21") && c.tools.includes("jdk17"));
+});
+
+test("a folder that came from another system is built again even when only an extra is added", async t => {
+  const c = checkout(t, { answers: { RuneLite: true } });
+  put(c.root, { ...BUILT, ".tsps/install.json": { revision: c.head, system: "plan9-mips", questHelper: true } });
+  await c.run();
+  assert.ok(c.work().includes("dependencies"));
+  assert.deepEqual(c.repaired, ["questHelper"]);
+});
+
 test("run again to add RuneLite, it asks only about RuneLite and doesn't rebuild the game", async t => {
   const c = checkout(t, { answers: { RuneLite: false } });
   await c.run();
@@ -73,7 +97,7 @@ test("run again to add RuneLite, it asks only about RuneLite and doesn't rebuild
   const again = checkout(t, { answers: { RuneLite: true } });
   put(again.root, BUILT);
   fs.mkdirSync(path.join(again.root, ".tsps"));
-  fs.writeFileSync(path.join(again.root, ".tsps/install.json"), JSON.stringify({ revision: again.head, questHelper: true }));
+  fs.writeFileSync(path.join(again.root, ".tsps/install.json"), JSON.stringify({ revision: again.head, system: HERE, questHelper: true }));
   await again.run();
   assert.equal(again.questions().length, 1);
   assert.deepEqual(again.work(), ["tools", "runelite", "shortcut", "play"]);

@@ -19,7 +19,7 @@ test("odd folder names are quoted by the rules of .desktop files", { skip: proce
   const root = '/a b/$c "d" `e` \\f 100%';
   const line = desktopEntry(root).split("\n").find(text => text.startsWith("Exec="));
   // What the desktop does: undo the file's own escapes and %%, then split by quotes as a shell does.
-  const command = line.slice("Exec=env TSPS_WAIT=1 sh ".length).replaceAll("\\\\", "\\").replaceAll("%%", "%");
+  const command = line.slice("Exec=sh ".length).replaceAll("\\\\", "\\").replaceAll("%%", "%");
   assert.equal(spawnSync("sh", ["-c", `printf %s ${command}`], { encoding: "utf8" }).stdout, `${root}/play/linux/Play.sh`);
 });
 

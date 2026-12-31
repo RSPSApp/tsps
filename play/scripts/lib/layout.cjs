@@ -47,7 +47,7 @@ function readJson(file) {
 /** Written whole or not at all, so a power cut can't leave half a file. */
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const handle = fs.openSync(`${file}.tmp`, "w");
+  const handle = fs.openSync(`${file}.tmp`, "w", 0o600); // Only for this player: state.json holds the key to the running game.
   try {
     fs.writeSync(handle, `${JSON.stringify(value, null, 2)}\n`);
     fs.fsyncSync(handle);
@@ -58,4 +58,16 @@ function writeJson(file, value) {
 const readInstall = root => readJson(layout(root).installFile) ?? {};
 const writeInstall = (root, patch) => writeJson(layout(root).installFile, { ...readInstall(root), ...patch });
 
-module.exports = { layout, envFor, readSettings, readJson, writeJson, readInstall, writeInstall };
+/** Copies a file or folder and has the disk hold it before going on: what is copied may be replaced next. */
+function copySafely(from, to) {
+  fs.cpSync(from, to, { recursive: true });
+  const files = fs.statSync(to).isDirectory() ? fs.readdirSync(to, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name)) : [to];
+  const folders = process.platform === "win32" ? [] : [...new Set(files.map(file => path.dirname(file)))]; // Windows can't sync a folder.
+  for (const place of [...files, ...folders]) {
+    let handle;
+    try { handle = fs.openSync(place, folders.includes(place) ? "r" : "r+"); fs.fsyncSync(handle); } catch {} // A read-only file.
+    finally { if (handle !== undefined) fs.closeSync(handle); }
+  }
+}
+
+module.exports = { copySafely, layout, envFor, readSettings, readJson, writeJson, readInstall, writeInstall };

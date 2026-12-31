@@ -10,8 +10,10 @@ function gitIn(root) {
   for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"]) delete env[key];
   // A folder cloned or unpacked by an administrator belongs to another Windows user, and git would refuse it.
   // Line endings: whichever git made the clone, its files must not all look changed to ours. "input" accepts both.
-  Object.assign(env, { GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "safe.directory", GIT_CONFIG_VALUE_0: root.replaceAll("\\", "/"),
-    GIT_CONFIG_KEY_1: "core.autocrlf", GIT_CONFIG_VALUE_1: "input" });
+  // Run permissions: copying a folder through a USB stick or unpacking it can change them on every file.
+  Object.assign(env, { GIT_CONFIG_COUNT: "3", GIT_CONFIG_KEY_0: "safe.directory", GIT_CONFIG_VALUE_0: root.replaceAll("\\", "/"),
+    GIT_CONFIG_KEY_1: "core.autocrlf", GIT_CONFIG_VALUE_1: "input",
+    GIT_CONFIG_KEY_2: "core.fileMode", GIT_CONFIG_VALUE_2: "false" });
   function bytes(...args) {
     const result = spawnSync("git", args, { cwd: root, env, windowsHide: true, maxBuffer: 1024 ** 3, timeout: 5 * 60 * 1000 });
     if (result.error || result.status !== 0) {

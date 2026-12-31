@@ -37,6 +37,7 @@ const defaultParts = {
   server: build.buildServer,
   cache: build.ensureCache,
   client: build.buildClient,
+  repairExtras: async () => [],
   shortcut,
 };
 
@@ -54,13 +55,15 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given, 
   const wanted = [];
   for (const [key, extra] of Object.entries(EXTRAS)) if (!installed[key] && (key !== "runelite" || offerRunelite) && await ask(extra.question, extra.preset)) wanted.push(key);
 
+  const system = `${process.platform}-${process.arch}`;
+  const have = Object.keys(EXTRAS).filter(key => installed[key]);
   const git = gitIn(root);
   // Adding an extra to a working game leaves the game alone; with nothing to add, the player wants a repair.
-  let rebuild = !(wanted.length && installed.revision && build.isBuilt(root));
+  let rebuild = !(wanted.length && installed.revision && installed.system === system && build.isBuilt(root));
   let n = 0;
   const next = (label, fn) => step(++n, 2 + wanted.length + (rebuild ? 4 : 0), label, fn);
 
-  await next("Getting tools", () => run.tools(root, ["node", ...(offers("git") ? ["git"] : []), "yarn", ...wanted.flatMap(key => EXTRAS[key].java)]));
+  await next("Getting tools", () => run.tools(root, ["node", ...(offers("git") ? ["git"] : []), "yarn", ...[...have, ...wanted].flatMap(key => EXTRAS[key].java)]));
   const notes = [];
   if (!isClone(root)) {
     const newest = await source.newestDeployed();
@@ -96,7 +99,8 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given, 
       n = 1;
       await buildGame();
     }
-    writeInstall(root, { revision: head });
+    writeInstall(root, { revision: head, system });
+    if (have.length) notes.push(...await run.repairExtras(root, have));
   }
   for (const key of wanted) {
     try {

@@ -13,12 +13,12 @@ function Wait-ForEnter {
 function Get-PrivateNode([bool]$MayDownload) {
   $pinned = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tools.json') -Raw | ConvertFrom-Json).node
   $entry = $pinned.'win32-x64'
-  $home_ = Join-Path $tools "node-$($pinned.version)"
+  $home_ = Join-Path $tools "node-$($pinned.version)-win32-x64"
   $exe = Join-Path $home_ $entry.exe
   if (Test-Path -LiteralPath $exe) { return $exe }
   if (-not $MayDownload) {
     # An older private Node still runs everything until Setup or Update fetches the new one.
-    $older = Get-ChildItem -LiteralPath $tools -Directory -Filter 'node-*' -ErrorAction SilentlyContinue |
+    $older = Get-ChildItem -LiteralPath $tools -Directory -Filter 'node-*-win32-x64' -ErrorAction SilentlyContinue |
       ForEach-Object { Join-Path $_.FullName 'node.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -Last 1
     if ($older) { return $older }
     throw 'TSPS is not set up yet. Double-click Setup.cmd first.'

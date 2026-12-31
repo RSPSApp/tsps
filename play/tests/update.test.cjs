@@ -104,6 +104,31 @@ test("a cut-off or failed checkout leaves none of the new version's files", asyn
   assert.deepEqual(w.snapshot(), before);
 });
 
+test("a cut-off update that brings a save file the player already had keeps the player's", async t => {
+  const HATS = "server/data/saves/party-room.json";
+  const w = world(t, { next: { [HATS]: "shipped" } });
+  const before = w.snapshot();
+  git(w.root, "fetch", "-q", "origin", w.to);
+  put(w.root, { ".tsps/update.json": { from: w.old, to: w.to, stage: "moving", dependencies: false }, [HATS]: "shipped",
+    ".tsps/carry/carried.json": { from: w.old, target: w.to, files: [HATS, "server/data/saves/Bans.txt"] }, [`.tsps/carry/files/${HATS}`]: "hats", ".tsps/carry/files/server/data/saves/Bans.txt": "badguy\n" });
+  await finishInterrupted(w.root, { say: () => {}, parts: {} });
+  assert.deepEqual(w.snapshot(), before);
+});
+
+test("a save file changed since a cut-off update stays, and the older copy is kept aside", async t => {
+  const HATS = "server/data/saves/party-room.json";
+  const w = world(t);
+  const said = [];
+  git(w.root, "fetch", "-q", "origin", w.to);
+  put(w.root, { ".tsps/update.json": { from: w.old, to: w.to, stage: "moving", dependencies: false }, [HATS]: "newer hats",
+    ".tsps/carry/carried.json": { from: w.old, target: w.to, files: [HATS] }, [`.tsps/carry/files/${HATS}`]: "hats" });
+  await finishInterrupted(w.root, { say: line => said.push(line), parts: {} });
+  assert.equal(read(w.root, HATS), "newer hats");
+  const [aside] = fs.readdirSync(path.join(w.root, ".tsps/backups"));
+  assert.equal(read(w.root, `.tsps/backups/${aside}/party-room.json`), "hats");
+  assert.match(said.join(), /party-room\.json/);
+});
+
 test("an old build left by an earlier update is never put back", async t => {
   const w = world(t, { fail: "client" });
   put(w.root, { ".tsps/previous/server-dist/Server.js": "ancient", ".tsps/previous/client-build/index.html": "ancient" });

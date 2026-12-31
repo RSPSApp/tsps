@@ -3,7 +3,7 @@
 // this is for the rest: saves git tracks or has never heard of, and game data changed from inside the game.
 const fs = require("node:fs");
 const path = require("node:path");
-const { layout, readJson, writeJson } = require("./layout.cjs");
+const { copySafely, layout, readJson, writeJson } = require("./layout.cjs");
 
 const SAVES = "server/data/saves";
 const GAME_DATA = ["server/data/definitions/npc-spawns.json", "server/data/definitions/custom-definitions.json"];
@@ -20,7 +20,7 @@ function takeOut(root, { git, target }) {
   // ignores, characters included: a checkout never touches them, so there is nothing to put back.
   const unknown = git.names("ls-files", "--others", "--exclude-standard", "-z", "--", SAVES);
   const files = [...changed, ...unknown].filter(file => fs.existsSync(path.join(root, file)));
-  for (const file of files) fs.cpSync(path.join(root, file), path.join(folder, "files", file));
+  for (const file of files) copySafely(path.join(root, file), path.join(folder, "files", file));
   const carried = { from, target, files };
   writeJson(path.join(folder, "carried.json"), carried);
   return carried;
@@ -30,6 +30,7 @@ function takeOut(root, { git, target }) {
 const readCarried = root => readJson(path.join(carryFolder(root), "carried.json"));
 const dropCarried = root => fs.rmSync(carryFolder(root), { recursive: true, force: true });
 
+const text = data => String(data).replaceAll("\r\n", "\n");
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** `next` with the player's added and removed rows. Null when they changed a row that `next` changed too. */
@@ -69,7 +70,7 @@ function merge(base, mine, next) {
 /** Keeps a copy of a file that is about to be replaced, where the player can find it. */
 function setAside(root, file, now = new Date()) {
   const savedAs = path.join(layout(root).backups, `changed-${now.toISOString().replace(/[:.]/g, "-")}`, path.basename(file));
-  fs.cpSync(file, savedAs);
+  copySafely(file, savedAs);
   return savedAs;
 }
 
@@ -84,8 +85,11 @@ function putBack(root, carried, { git, now = new Date() }) {
     const place = path.join(root, file);
     if (!GAME_DATA.includes(file) || head === carried.from) {
       // Only over what the checkout wrote. After a cut-off update the player may have used the file since.
-      const fromCheckout = !fs.existsSync(place) || (tracked.has(file) && !git.names("diff", "--name-only", "-z", "HEAD", "--", file).length);
-      if (fromCheckout) fs.cpSync(saved, place);
+      const current = fs.existsSync(place) ? text(fs.readFileSync(place)) : null;
+      const shipped = () => text(git.show(carried.target, file) ?? "");
+      const fromCheckout = current === null || (tracked.has(file) && !git.names("diff", "--name-only", "-z", "HEAD", "--", file).length) || current === shipped();
+      if (fromCheckout) copySafely(saved, place);
+      else if (current !== text(fs.readFileSync(saved))) replaced.push({ file, savedAs: setAside(root, saved, now) });
       continue;
     }
     let result = null;

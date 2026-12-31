@@ -12,7 +12,7 @@ function world(t, fail) {
   writeInstall(root, { questHelper: true, runelite: true, bridgeTree: git(root, "rev-parse", "HEAD:tools/quest-helper-bridge"), gatewayTree: git(root, "rev-parse", "HEAD:runelite-gateway") });
   const built = [];
   const builder = name => async () => { built.push(name); if (name === fail) throw new Error("broke"); };
-  return { root, built, refresh: () => refreshExtras(root, { build: { questHelper: builder("questHelper"), runelite: builder("runelite") } }) };
+  return { root, built, refresh: again => refreshExtras(root, { again, build: { questHelper: builder("questHelper"), runelite: builder("runelite") } }) };
 }
 
 test("an update that doesn't touch the extras doesn't rebuild them", async t => {
@@ -26,6 +26,12 @@ test("only the extra that changed is rebuilt, once", async t => {
   commit(w.root, { "runelite-gateway/a": "2" });
   await w.refresh();
   await w.refresh();
+  assert.deepEqual(w.built, ["runelite"]);
+});
+
+test("a repair builds the extras it is asked to, changed or not", async t => {
+  const w = world(t);
+  await w.refresh(["runelite"]);
   assert.deepEqual(w.built, ["runelite"]);
 });
 

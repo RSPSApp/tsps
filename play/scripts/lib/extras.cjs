@@ -57,12 +57,12 @@ async function addRunelite(root) {
   if (!findRsprox(root)) throw new PlayerError("RSProx was not installed.");
 }
 
-/** After an update: rebuilds the added extras whose source changed. One that fails keeps its old build. */
-async function refreshExtras(root, { build = { questHelper: buildQuestHelper, runelite: buildGateway } } = {}) {
+/** After an update: rebuilds the added extras whose source changed. A repair names the ones to build `again`. One that fails keeps its old build. */
+async function refreshExtras(root, { again = [], build = { questHelper: buildQuestHelper, runelite: buildGateway } } = {}) {
   const notes = [];
   for (const [key, { name, tree }] of Object.entries(EXTRAS)) {
     const installed = readInstall(root);
-    if (!installed[key] || installed[tree] === treeOf(root, key)) continue;
+    if (!installed[key] || (installed[tree] === treeOf(root, key) && !again.includes(key))) continue;
     console.log(`Updating ${name}...`);
     try {
       await build[key](root);
@@ -89,7 +89,7 @@ async function playRunelite(root) {
     console.log(`  jav_config_url: ${target.javConfigUrl}\n  revision: ${target.revision}.1\n  game_server_port: ${target.port}\n  modulus: ${target.modulus}`);
   }
   // An AppImage normally needs FUSE, which many Linux systems no longer have. This makes it unpack itself instead.
-  const rsprox = findRsprox(root);
+  const rsprox = process.platform === "linux" ? await ensureTool(root, "rsprox") : findRsprox(root);
   if (rsprox) spawn(rsprox, [], { cwd: path.dirname(rsprox), env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: "1" }, detached: true, stdio: "ignore" }).on("error", () => {}).unref();
   console.log(`\nYour world is ready for RuneLite. ${rsprox ? "RSProx is opening." : "Open RSProx from the Start menu."} In RSProx:`);
   console.log(`  1. Proxy Target: ${NAME}   (if it isn't listed, close RSProx and open it again)`);

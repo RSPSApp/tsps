@@ -4,6 +4,7 @@ import { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import type { SeqTypeLoader } from "../../rs/config/seqtype/SeqTypeLoader";
 import { NO_INTERACTION, decodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
 import { faceAngleRs } from "../../rs/utils/rotation";
+import { seatedAction, sits as isSeated } from "../../content/Seats";
 
 export type PlayerAnimKey =
     | "idle"
@@ -142,7 +143,7 @@ export class PlayerEcs {
     private names: (string | undefined)[] = [];
     private nameToIndex: Map<string, number> = new Map();
     private appearances: (PlayerAppearance | undefined)[] = [];
-    private combatLevels!: Uint8Array; // 0..126
+    private combatLevels!: Uint8Array; // 0..126, and more with a plugin's skill
     private teams!: Uint8Array; // 0 = none
     private hidden!: Uint8Array; // 0/1, from appearance isHidden
 
@@ -701,6 +702,8 @@ export class PlayerEcs {
         if (this.occPlane) this.occPlane[i] = v & 255;
     }
     getRotation(i: number): number {
+        // Somebody in a seat (content/Seats.ts) looks where the seat does. The front of a deck is south.
+        if (isSeated(this.animIdleSeq[i])) return 0;
         return this.rotation[i] | 0;
     }
     getTargetRotation(i: number): number {
@@ -901,7 +904,7 @@ export class PlayerEcs {
 
     // Animation state accessors
     getAnimSeqId(i: number): number {
-        return this.animSeqId[i] | 0;
+        return seatedAction(this.animSeqId[i] | 0, this.animIdleSeq[i] | 0, this.animWalkLeftSeq[i] | 0);
     }
     setAnimSeqId(i: number, seqId: number): void {
         const next = seqId | 0;
@@ -1294,6 +1297,8 @@ export class PlayerEcs {
         if (!(i >= 0 && i < this.capacity)) return -1;
         switch (key) {
             case "idle":
+                // Who sits goes on sitting during an action, so it doesn't count as standing still then.
+                if (isSeated(this.animIdleSeq[i]) && this.getAnimSeqId(i) >= 0) return -1;
                 return this.animIdleSeq[i] | 0;
             case "walk":
                 return this.animWalkSeq[i] | 0;
@@ -1358,7 +1363,7 @@ export class PlayerEcs {
     setCombatLevel(i: number, level: number): void {
         if (!(i >= 0 && i < this.capacity)) return;
         const normalized = Number.isFinite(level) ? level | 0 : 0;
-        this.combatLevels[i] = normalized < 0 ? 0 : normalized > 126 ? 126 : normalized;
+        this.combatLevels[i] = normalized < 0 ? 0 : normalized > 255 ? 255 : normalized;
     }
     getTeam(i: number): number {
         if (!(i >= 0 && i < this.capacity)) return 0;

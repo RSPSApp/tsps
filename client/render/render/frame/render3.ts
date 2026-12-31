@@ -1,3 +1,4 @@
+import { byNpcMove, npcMove } from "../../../content/ActorMove";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -391,44 +392,41 @@ export function renderTransparentNpcPass(host: WebGLOsrsRendererHost,
                 host.draw(drawCall, drawRanges);
 
                 if (weNpcIndices.length > 0) {
-                    const firstWeId = ids[weNpcIndices[0]] | 0;
-                    const weEntityIdx = ecs.getWorldViewId(firstWeId);
-                    const weTransform =
-                        host.worldEntityAnimator?.getTransform(weEntityIdx) ??
-                        WebGLMapSquare.IDENTITY_MAT4;
                     const weDeckH = host.getWorldEntityDeckHeight(0, 0);
 
-                    drawCall
-                        .uniform("u_modelYOffset", host.getNpcModelYOffset(weDeckH))
-                        .uniform("u_worldEntityTransform", weTransform);
+                    for (const [weTransform, indices] of byNpcMove(host, weNpcIndices, (index) => ids[index] | 0)) {
+                        drawCall
+                            .uniform("u_modelYOffset", host.getNpcModelYOffset(weDeckH))
+                            .uniform("u_worldEntityTransform", weTransform);
 
-                    for (let j = 0; j < npcCount; j++) {
-                        (drawCall as any).offsets[j] = 0;
-                        (drawCall as any).numElements[j] = 0;
-                        drawRanges[j] = NULL_DRAW_RANGE;
-                    }
-                    for (const wj of weNpcIndices) {
-                        const wid = ids[wj] | 0;
-                        const anim = host._resolveNpcAnimation(map, wj, ecs, wid);
-                        const wFrameId =
-                            ecs.getSeqId(wid) >= 0 && ecs.getSeqDelay?.(wid) === 0
-                                ? ecs.getFrameIndex(wid) | 0
-                                : ecs.getMovementFrameIndex?.(wid) | 0;
-                        let frame: DrawRange = NULL_DRAW_RANGE;
-                        if (anim.framesAlpha) {
-                            frame =
-                                anim.framesAlpha[
-                                    Math.max(
-                                        0,
-                                        Math.min((anim.framesAlpha.length - 1) | 0, wFrameId),
-                                    )
-                                    ];
+                        for (let j = 0; j < npcCount; j++) {
+                            (drawCall as any).offsets[j] = 0;
+                            (drawCall as any).numElements[j] = 0;
+                            drawRanges[j] = NULL_DRAW_RANGE;
                         }
-                        (drawCall as any).offsets[wj] = frame[0];
-                        (drawCall as any).numElements[wj] = frame[1];
-                        drawRanges[wj] = frame;
+                        for (const wj of indices) {
+                            const wid = ids[wj] | 0;
+                            const anim = host._resolveNpcAnimation(map, wj, ecs, wid);
+                            const wFrameId =
+                                ecs.getSeqId(wid) >= 0 && ecs.getSeqDelay?.(wid) === 0
+                                    ? ecs.getFrameIndex(wid) | 0
+                                    : ecs.getMovementFrameIndex?.(wid) | 0;
+                            let frame: DrawRange = NULL_DRAW_RANGE;
+                            if (anim.framesAlpha) {
+                                frame =
+                                    anim.framesAlpha[
+                                        Math.max(
+                                            0,
+                                            Math.min((anim.framesAlpha.length - 1) | 0, wFrameId),
+                                        )
+                                        ];
+                            }
+                            (drawCall as any).offsets[wj] = frame[0];
+                            (drawCall as any).numElements[wj] = frame[1];
+                            drawRanges[wj] = frame;
+                        }
+                        host.draw(drawCall, drawRanges);
                     }
-                    host.draw(drawCall, drawRanges);
                 }
             }
 
@@ -505,8 +503,7 @@ export function renderTransparentNpcPass(host: WebGLOsrsRendererHost,
                         dynDrawCall.uniform("u_modelYOffset", host.getNpcModelYOffset(dynDeckH));
                         dynDrawCall.uniform(
                             "u_worldEntityTransform",
-                            host.worldEntityAnimator?.getTransform(dynWvId) ??
-                            WebGLMapSquare.IDENTITY_MAT4,
+                            npcMove(host, dyn.ecsId),
                         );
                     } else {
                         dynDrawCall.uniform("u_modelYOffset", host.getNpcModelYOffset());

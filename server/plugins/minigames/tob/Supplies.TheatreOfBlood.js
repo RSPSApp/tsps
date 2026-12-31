@@ -243,4 +243,4 @@ module.exports = function registerTheatreSupplies(api) {
   api.onCustomEvent("tob:entry-wipe", entryWipe);
 };
 
-Object.assign(module.exports, { STOCK, ONION, openChest, searchChest, clickSupply, buy, takeBandages, entryWipe, useBandage, BANDAGES_PER_CHEST, BANDAGES_PER_WIPE });
+Object.assign(module.exports, { STOCK, ITEMS_UID, OPS, ONION, openChest, searchChest, clickSupply, buy, takeBandages, entryWipe, useBandage, BANDAGES_PER_CHEST, BANDAGES_PER_WIPE });

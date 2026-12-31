@@ -87,8 +87,8 @@ const DARK_ALTAR_NO_ESSENCE = "The Dark Altar ignores anyone who approaches it<b
 const ABYSS_SKULL_SECONDS = 10 * 60;
 /** Set while the player's skull waits for them to leave the Abyss: saved, so a logout inside doesn't start its 10 minutes. */
 const ABYSS_SKULL_ATTRIBUTE = "runecrafting:abyss-skull";
-/** `[minX, minY, maxX, maxY]`: the Abyss with the Abyssal Nexus, which a passage inside leads to. */
-const ABYSS_BOXES = require("./data/slayer-areas.json").areas["38"].boxes;
+/** `[minX, minY, maxX, maxY]`: the Abyss with the Abyssal Nexus, which a passage inside leads to. Not the Abyssal Area, which has no skull. */
+const ABYSS_BOXES = [[2944, 4736, 3136, 4864]];
 /**
  * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line, animation
  * 1818 (human_teleport_other_casting), graphic 343 (teleport_other_casting) and sound 199, two ticks

@@ -1,0 +1,30 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-30: both White Wolf Mountain directions check Fishing Contest and The Giant Dwarf before consuming a ticket. Sales recheck the route and ring. Malformed saved quest stages grant neither travel access nor the Lovakengj waiver. Tested in server/tests/keldagrim-minecart-ride.test.cjs and server/tests/lovakengj-minecart-menu.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "OSRS Wiki Keldagrim minecart system oldid 15323246 and Minecart ticket oldid 15364364 support the White Wolf Mountain requirements. Local policy rejects malformed stages without editing saves. A delayed sale checks the same interaction, funds, room and ring.",
+        "uncovered": [
+          "White Wolf Mountain refusal wording and the precise point of the quest checks are inferred. Live interrupted ticket purchases remain unverified.",
+          "Track 4 deliberately sends one 1112/fade pair. Lift and close retain +25/+28 from boarding versus +22/+25 live. Return busy starts with black here. Ice Mountain sound timings remain inferred."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:462c4b27737d454a9931ec754ad71435",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3125-3214: ticket 5022 at 3156, board 3189, 1602 at 3190, 1113 at 3198/3199, thirteen 1112/fade pairs at 3205, rebuild 3208, lift 3211 and busy clear 3214.",
+              "t3330-3376: ticket 5023 at 3342, black 3354, busy 3355, 1602 at 3359, four 1113 through 3361 and busy clear 3376."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

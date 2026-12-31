@@ -99,7 +99,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     TaskManager,
   } = api.core;
   const Scenes = createQuestScenes(api);
-  const { loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { convertAllToNoted, loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
   const { tileOf } = require("../../world/LastClick");
 
   // ==========================================================================
@@ -888,6 +888,52 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     }
     event.handled = true;
     startTranscript(api, player, npcId, PAGE, variant);
+  }
+
+  // Item-on reactions on Weiss (Wiki, Transcript:Goat Poo): he jokes off a
+  // bucket, his own dung ("one time") and ugthanki dung ("not even from goat").
+  const GOAT_POO_NPC_ID = 8452;
+  const GOAT_POO_REACTIONS = new Map([
+    [ItemIdentifiers.BUCKET, "when-using-a-bucket-on-goat-poo"],
+    [ItemIdentifiers.GOAT_DUNG, "when-using-goat-dung-on-goat-poo"],
+    [ItemIdentifiers.UGTHANKI_DUNG, "when-using-ugthanki-dung-on-goat-poo"],
+  ]);
+
+  const BASALT_ITEM_ID = 22603; // Basalt: the only basalt with a noted form (22604)
+
+  // Snowflake after the quest notes Basalt used on her (all of it, as her
+  // talk option does in Secrets of the North) and refuses goat dung.
+  function itemOnSnowflake(event) {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || !SNOWFLAKE_NPC_IDS.has(npcId) || !quest.isComplete(player)) return;
+    if (itemId === ItemIdentifiers.GOAT_DUNG) {
+      event.handled = true;
+      startTranscript(api, player, npcId, "Snowflake", "when-using-goat-dung-on-her",
+        (steps) => steps.map((step) => step.type === "message" ? { ...step, box: { statement: true } } : step));
+      return;
+    }
+    if (itemId !== BASALT_ITEM_ID) return;
+    const inventory = player.getInventory();
+    if (inventory.getAmount(itemId) <= 0) return;
+    event.handled = true;
+    const amount = convertAllToNoted(api, player, itemId);
+    if (amount <= 0) { inventory.full(); return; }
+    const text = amount === 1
+      ? "Snowflake converts your item to a banknote."
+      : "Snowflake converts your items to banknotes.";
+    startTranscript(api, player, npcId, "Snowflake", "when-using-basalt-on-her",
+      (steps) => steps.map((step) => step.type === "message" ? { ...step, text, box: { statement: true } } : step));
+  }
+
+  function itemOnGoatPoo(event) {
+    const { player, itemId } = event;
+    const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+    if (!player || event.handled || npcId !== GOAT_POO_NPC_ID) return;
+    const variant = GOAT_POO_REACTIONS.get(itemId);
+    if (!variant) return;
+    event.handled = true;
+    startTranscript(api, player, npcId, "Goat Poo", variant);
   }
 
   function talkToOddMushroom(event) {
@@ -1856,6 +1902,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onItemOnNpc(itemOnGoatPoo);
+  api.onItemOnNpc(itemOnSnowflake);
   api.onItemAction("Weiss fire notes", { Read: readNotes });
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);

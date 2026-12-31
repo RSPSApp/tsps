@@ -300,6 +300,8 @@ class Game {
 
   tick() {
     if (this.over) return false;
+    // A member stands in the arena.
+    for (const player of this.players()) if (!Common.inArena(player.getLocation())) this.left(player);
     this.elapsed++;
     const left = Common.GAME_TICKS - this.elapsed;
 

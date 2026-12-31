@@ -265,8 +265,12 @@ function wouldLeaveInDark(player, item) {
  */
 function refuseLastLight(player, item, message) {
   if (!wouldLeaveInDark(player, item)) return false;
-  player.sendMessage(message);
+  if (message) player.sendMessage(message);
   return true;
+}
+
+function checkExtinguish(request) {
+  request.refused = refuseLastLight(request.player, request.item, request.message);
 }
 
 // rsprox captures, local 1000134 tick 372: Drop on the only lit candle in Lumbridge Swamp Caves keeps it, with this game
@@ -322,7 +326,8 @@ function showDarkness(player, level) {
 }
 
 /** Out of the dark: no insects, no darkness on the screen. */
-function leaveDarkness(player) {
+function leaveDarkness(player, { preserveChasm = false } = {}) {
+  if (preserveChasm && inChasm(player.getLocation())) return;
   clearDarknessTimer(player);
   showDarkness(player, 0);
 }
@@ -368,6 +373,7 @@ function canAttackInDarkness(attacker, area) {
 function processDarknessAt(player) {
   const area = darkAreaAt(player.getLocation());
   if (area) processDarkness(player, area);
+  else if (inChasm(player.getLocation())) showDarkness(player, Math.max(0, CHASM_DIMNESS - brightness(player)));
   else leaveDarkness(player);
 }
 
@@ -390,6 +396,53 @@ function refuseAttackInDarkness(event) {
   event.allow = false;
   if (event.attacker?.getCombat?.()?.isAutoRetaliating?.() === true) return;
   event.message = CANT_SEE_TO_ATTACK_MESSAGE;
+}
+
+// rsprox.com 8fff276fa0 t141 and 7e9a566868 t104 open darkness_medium (98).
+// A lit sapphire lantern clears the screen on entry (162a4e1eb2 t19336).
+// Infer intermediate brightness from the stacking rule in Light sources, revision 15383277.
+const CHASM_DIMNESS = 2;
+// When loaded, TearsOfGuthixCave owns Juna and the game, but the
+// same light persists across both areas (rsprox.com 8d970671 t14-302).
+const CHASM_APPROACH = new Boundary(3200, 3250, 9472, 9535, 2);
+const CHASM_CAVE = new Boundary(3251, 3261, 9514, 9520, 2);
+
+function inChasm(location) {
+  return CHASM_APPROACH.inside(location) || CHASM_CAVE.inside(location);
+}
+
+function processChasmCave({ player }) {
+  processDarknessAt(player);
+}
+
+function leaveChasmCave({ player, logout }) {
+  leaveDarkness(player, { preserveChasm: !logout });
+}
+
+// An actor has one area. Supply the cave ticks and exits only if the minigame is absent.
+function registerChasmCave({ names }) {
+  if (!names.has("TearsOfGuthix")) pluginApi.registerArea(chasmArea(pluginApi.core, CHASM_CAVE));
+}
+
+function chasmArea({ Area }, boundary) {
+  // Light is optional here (Chasm of Tears, revision 15377455). Keep the screen effect
+  // separate from the dark areas that prohibit attacks, refuse drops and start the swarm.
+  class ChasmOfTears extends Area {
+    getName() {
+      return "Chasm of Tears";
+    }
+
+    process(mobile) {
+      if (!mobile.isPlayer()) return;
+      processDarknessAt(mobile.getAsPlayer());
+    }
+
+    postLeave(mobile, logout) {
+      if (mobile.isPlayer()) leaveDarkness(mobile.getAsPlayer(), { preserveChasm: !logout });
+    }
+  }
+
+  return new ChasmOfTears([boundary]);
 }
 
 function createDarkArea(api, dark) {
@@ -457,6 +510,11 @@ module.exports = {
   register(api) {
     pluginApi = api;
     for (const dark of DARK_AREAS) api.registerArea(createDarkArea(api, dark));
+    api.registerArea(chasmArea(api.core, CHASM_APPROACH));
+    api.onCustomEvent("plugins:loaded", registerChasmCave);
+    api.onCustomEvent("tears-of-guthix:cave-process", processChasmCave);
+    api.onCustomEvent("tears-of-guthix:cave-leave", leaveChasmCave);
+    api.onCustomEvent("darkness:extinguish", checkExtinguish);
     api.onItemDropPolicy(dropLastLight);
     api.onCanAttack(refuseAttackInDarkness);
     api.log("registered", {

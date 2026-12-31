@@ -1,5 +1,6 @@
 import { clientNow } from "../common/utils/ClientClock";
 import { replayRequested } from "../replay/ReplayUrl";
+import { waitForAssets } from "../custom/PluginAssets";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
@@ -75,7 +76,6 @@ import {
 } from "../runelite/api/gameval/ObjectID";
 import {
     TRANSMIT_VARPS,
-    VARBIT_COMBATLEVEL_TRANSMIT,
     VARBIT_LEAGUE_MAGIC_MASTERY,
     VARBIT_LEAGUE_MELEE_MASTERY,
     VARBIT_LEAGUE_RANGED_MASTERY,
@@ -101,7 +101,6 @@ import {
     VARBIT_MOUSECAM_DISABLED,
     VARBIT_WORLDSWITCHER_DISABLE_CONFIRMATION,
     VARBIT_STAMINA_ACTIVE,
-    VARC_COMBAT_LEVEL,
     VARC_ACTIVE_TAB,
     VARP_AREA_SOUNDS_VOLUME,
     VARP_ATTACK_STYLE,
@@ -223,6 +222,7 @@ import {
 } from "../network/ServerConnection";
 import { ClientPacketId, createPacket, queuePacket, flushPackets } from "../network/packet";
 import { WebGLMapSquare } from "../render/WebGLMapSquare";
+import { withSeatedActions } from "../content/Seats";
 import { withClientSpotAnims } from "../render/gfx/clientGraphics";
 import type { MinimapIcon } from "../render/loader/SdMapData";
 import { type NpcInstance, npcOwnerMapId } from "../render/npc/NpcRenderTemplate";
@@ -393,7 +393,10 @@ import { ContinuousMovement, type ContinuousMovementRefusal } from "./movement/C
 import { PlayerMovementSync } from "./movement/PlayerMovementSync";
 import { NpcInstanceFlushController } from "./npc/NpcInstanceFlushController";
 import { ClientPluginManager } from "./plugins/ClientPluginManager";
-import { createHelmSteeringDeps, handleTileClick, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
+import { followedPlace, raisedDeck } from "../content/Hooks";
+import { setCombatLevel } from "../content/CombatLevel";
+import { rowsOf } from "../content/PluginContent";
+import { createHelmSteeringDeps, handleTileClick, headingIndexToward, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
 import { headingIndicator } from "./sailing/HeadingIndicator";
 import { retryOnMissingGroup } from "../rs/cache/js5/retryOnMissingGroup";
 import type { GraphicsDefaults } from "../rs/config/defaults/GraphicsDefaults";
@@ -458,7 +461,7 @@ import {
     fetchInterfaceDefinition,
     fetchContent,
 } from "../network/serverConnection/contentApi";
-import { resolveWidgetIdentifiers, inferWidgetOpId, triggeredOpPayload } from "./widgets/widgetActionPayload";
+import { resolveActionWidget, resolveWidgetIdentifiers, inferWidgetOpId, triggeredOpPayload } from "./widgets/widgetActionPayload";
 import { isPauseButtonWidget, setMenuObjTypeLookup } from "../widgets/menu/utils";
 import { INVENTORY } from "../runelite/api/gameval/InterfaceID";
 import { RenderDataWorkerPool } from "./worker/RenderDataWorkerPool";
@@ -1111,7 +1114,8 @@ export class OsrsClient {
     /** The camera target's position in 1/128 tiles (tile centres), or undefined to follow the local player. */
     getCameraTargetPosition(): { x: number; y: number; level: number } | undefined {
         const target = this.cameraTarget;
-        if (!target) return undefined;
+        // Without one of the game, that of a plugin (content/Hooks.ts).
+        if (!target) return followedPlace();
         if ("playerServerId" in target) {
             const index = this.playerEcs.getIndexForServerId(target.playerServerId);
             if (index === undefined) return undefined;
@@ -1546,7 +1550,14 @@ export class OsrsClient {
             sendSetHeading(heading);
             headingIndicator.onHeadingSet(heading, performance.now());
         });
-        setHelmSteeringHandler((worldX, worldY) => handleTileClick(helmSteering, worldX, worldY));
+        setHelmSteeringHandler((worldX, worldY) => {
+            // From a raised deck with an arrow the click is that of a walk, and it leaves the yellow arrow of a heading too.
+            const entity = helmSteering.getLocalWorldViewId();
+            const from = raisedDeck(entity)?.row.arrow ? helmSteering.getWorldEntity(entity)?.position : undefined;
+            const heading = from && headingIndexToward(from.x, from.z, worldX * 128 + 64, worldY * 128 + 64);
+            if (heading !== undefined) headingIndicator.onHeadingSet(heading, performance.now());
+            return handleTileClick(helmSteering, worldX, worldY);
+        });
         this.isHeadingTile = (tileX, tileY) => isHeadingTile(helmSteering, tileX, tileY);
         this.steerToHeading = (heading) => steerToHeading(helmSteering, heading);
         const globalState = globalThis as typeof globalThis & {
@@ -1769,6 +1780,12 @@ export class OsrsClient {
         const mapped = redirect.get(uid & 0xffff);
         if (mapped === undefined || mapped < 0) return -1;
         return ((root << 16) | (mapped & 0xffff)) | 0;
+    }
+
+    /** The server addresses the fourteen side tabs using the standard layout. */
+    sideTabGroup(slot: number): number | undefined {
+        const uid = this.mapGameframeTargetUid((STANDARD_GAMEFRAME_ROOT << 16) | (76 + slot));
+        return this.widgetManager?.interfaceParents.get(uid)?.group;
     }
 
     /** True while the server has a sub-interface mounted at this standard (161) target. */
@@ -3957,12 +3974,8 @@ export class OsrsClient {
                 const range = 0.325 * Math.floor(ranged * 1.5);
                 const mage = 0.325 * Math.floor(magic * 1.5);
                 const combatLevel = Math.floor(base + Math.max(melee, range, mage));
-                const clampedCombat = clamp(combatLevel, 3, 126);
-                ClientState.localPlayerCombatLevel = clampedCombat;
-                // Set varcint for CS2 scripts (account_summary_update_combatlevel uses this)
-                this.varManager?.setVarcInt(VARC_COMBAT_LEVEL, clampedCombat);
-                // Set varbit for combat styles tab (combat_interface_setup uses this)
-                this.varManager?.setVarbit(VARBIT_COMBATLEVEL_TRANSMIT, clampedCombat);
+                // A plugin's skill can count too: then the level is the one in the player's own appearance.
+                if (!rowsOf("combatSkill").length) this.setOwnCombatLevel(clamp(combatLevel, 3, 126));
             });
         } catch {}
         // Subscribe to run energy updates to sync varp 173 (option_run) and run energy percent
@@ -4676,7 +4689,12 @@ export class OsrsClient {
     }
 
     private handleNativeWidgetAction(event: Parameters<WidgetActionRouter["handleWidgetAction"]>[0]): void {
-        if (runWidgetJsOp(event)) return;
+        // A menu built from the saved click can hit a graphic over the button that owns the op.
+        // Keep the original child and slot for the router if no callback handles it.
+        const owner = event.source === "menu" && (event.opIndex ?? 0) > 0
+            ? resolveActionWidget(this.widgetManager, event.widget)
+            : event.widget;
+        if (runWidgetJsOp(owner === event.widget ? event : { ...event, widget: owner })) return;
         if (this.clientPlugins.handleWidgetAction(event)) return;
         // The logout tab's "World Switcher" button, and the same option on the logout tab's
         // stone (stone10 of each layout), open the World Switcher in the side panel; what is
@@ -5557,6 +5575,11 @@ export class OsrsClient {
         return !widget.hidden;
     }
 
+    private setOwnCombatLevel(level: number): void {
+        ClientState.localPlayerCombatLevel = level;
+        if (this.varManager) setCombatLevel(this.varManager, level);
+    }
+
     clearSelectedSpell(): void {
         this.spellSelectionController.clearSelectedSpell();
     }
@@ -5742,7 +5765,8 @@ export class OsrsClient {
             const combatLevel = data.combatLevel | 0;
             this.playerEcs.setCombatLevel(ecsIndex, combatLevel);
             if ((serverId | 0) === (this.controlledPlayerServerId | 0)) {
-                ClientState.localPlayerCombatLevel = this.playerEcs.getCombatLevel(ecsIndex) | 0;
+                if (rowsOf("combatSkill").length) this.setOwnCombatLevel(combatLevel);
+                else ClientState.localPlayerCombatLevel = this.playerEcs.getCombatLevel(ecsIndex) | 0;
             }
         }
 
@@ -6445,6 +6469,22 @@ export class OsrsClient {
 
     /** Sends the login: the remembered token after Play, else the typed username and password. */
     sendLoginRequest(): void {
+        const state = this.loginState;
+        if (state.assetProgress !== undefined) return;
+        const waiting = waitForAssets(percent => state.assetProgress = percent);
+        if (!waiting) return this.sendPreparedLogin();
+        void waiting.then(() => {
+            state.assetProgress = undefined;
+            if (this.gameState === GameState.CONNECTING) this.sendPreparedLogin();
+        }, () => {
+            state.assetProgress = undefined;
+            if (this.gameState !== GameState.CONNECTING) return;
+            this.updateGameState(GameState.LOGIN_SCREEN);
+            state.setResponse("", "Could not load world assets.", "Please try logging in again.", "");
+        });
+    }
+
+    private sendPreparedLogin(): void {
         const revision = this.loadedCache?.info?.revision ?? 0;
         const remembered = this.loginState.loginWithToken
             ? this.loginState.getRememberedLogin()
@@ -6576,22 +6616,10 @@ export class OsrsClient {
 
         // AFTER transition: set up callbacks that depend on the new state
         if (newState === GameState.LOADING_GAME) {
-            // Set callback for when all requirements are met
-            // Use a minimum display time so the loading message is visible
-            const minDisplayTime = 500; // ms - minimum time to show "Loading please wait"
-            const enteredAt = performance.now();
-
             this.loadingTracker.setOnComplete(() => {
-                const elapsed = performance.now() - enteredAt;
-                const remaining = Math.max(0, minDisplayTime - elapsed);
-
-                // Delay transition to ensure loading message is visible
-                setTimeout(() => {
-                    if (this.gameState === GameState.LOADING_GAME) {
-                        this.updateGameState(GameState.LOGGED_IN);
-                        this.startSparsePrefetchWhenSceneReady();
-                    }
-                }, remaining);
+                if (this.gameState !== GameState.LOADING_GAME) return;
+                this.updateGameState(GameState.LOGGED_IN);
+                this.startSparsePrefetchWhenSceneReady();
             });
         }
     }
@@ -7720,7 +7748,7 @@ export class OsrsClient {
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());
             this.modelLoader = this.loaderFactory.getModelLoader();
-            this.seqTypeLoader = this.loaderFactory.getSeqTypeLoader();
+            this.seqTypeLoader = withSeatedActions(this.loaderFactory.getSeqTypeLoader());
             this.seqFrameLoader = this.loaderFactory.getSeqFrameLoader();
             this.skeletalSeqLoader = this.loaderFactory.getSkeletalSeqLoader?.();
             this.worldEntityTypeLoader = this.loaderFactory.getWorldEntityTypeLoader?.();

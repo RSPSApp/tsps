@@ -47,6 +47,7 @@ const LOOT_SLOTS = 6;
 const COMPONENT = { BANK_ALL: 6, TAKE_ALL: 8, DISCARD_ALL: 10, ITEMS: 12 };
 const ITEMS_UID = (INTERFACE << 16) | COMPONENT.ITEMS;
 const SCRIPT_ITEM_OPS = 149;
+const EMPTY_MESSAGE = "Your reward chest is empty.";
 const OPS = (1 << 1) | (1 << 10);
 const OPEN_ANIMATION = 536;
 
@@ -387,7 +388,7 @@ function openLoot(player) {
   logLoot(player);
   const loot = lootOf(player);
   if (loot.length === 0) {
-    player.sendMessage("Your reward chest is empty.");
+    player.sendMessage(EMPTY_MESSAGE);
     return;
   }
   const sender = player.getPacketSender();
@@ -503,7 +504,7 @@ function clickBankAll({ player }) {
 
 function clickTakeAll({ player }) {
   if (lootOf(player).length === 0) {
-    player.sendMessage("Your reward chest is empty.");
+    player.sendMessage(EMPTY_MESSAGE);
     return;
   }
   takeAll(player, "inventory");
@@ -603,4 +604,4 @@ module.exports = function registerTheatreRewards(api) {
   api.onInterfaceActionButton(ITEMS_UID, whileOpen(clickLootItem));
 };
 
-Object.assign(module.exports, { RewardsRoom, rollRaid, standing, lootOf, setLoot, loseLoot, logLoot, openLoot, CHESTS, ATTR_LOOT, LOOT_BY_MODE });
+Object.assign(module.exports, { RewardsRoom, rollRaid, standing, lootOf, setLoot, loseLoot, logLoot, openLoot, CHESTS, OPENED, CLAIM_CHEST, INTERFACE, COMPONENT, LOOT_INVENTORY, EMPTY_MESSAGE, ATTR_LOOT, LOOT_BY_MODE });

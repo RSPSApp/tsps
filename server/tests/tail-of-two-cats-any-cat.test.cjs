@@ -21,10 +21,11 @@ const cats = () => [
   ["a lazy cat", I.LAZY_CAT], ["the last lazy cat", I.LAZY_CAT_6], ["a lazy hellcat", I.LAZY_HELL_CAT],
 ];
 
-async function meet(t, cat, { follows = false, picks = [] } = {}) {
+async function meet(t, cat, { follows = false, banked = false, picks = [] } = {}) {
   const f = h.actor(t, { stage: 0, at: HOUSE, done: ["gertrudes_cat", "ictlharins_little_helper"] });
   f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(CATSPEAK, 1));
-  f.player.getInventory().add(new h.core.Item(cat, 1), false);
+  if (banked) f.player.getBank(0).add(new h.core.Item(cat, 1), false);
+  else f.player.getInventory().add(new h.core.Item(cat, 1), false);
   if (follows) {
     f.player.getInventory().deleteNumber(cat, 1);
     const request = { player: f.player, itemId: cat, following: false };
@@ -37,10 +38,12 @@ async function meet(t, cat, { follows = false, picks = [] } = {}) {
 }
 const says = (f, text, name) => assert.ok(f.lines.some((line) => line.includes(text)), `${name}: "${text}" in ${JSON.stringify([f.lines, f.messages.at(-1)])}`);
 
-test("Unferth sees any cat that follows, and asks after one that is carried", async (t) => {
+test("Unferth sees any cat that follows or jumps out of the pack, and asks after one that is banked", async (t) => {
   for (const [name, cat] of cats()) {
-    const carried = await meet(t, cat);
-    says(carried, "I do but my cat is in a safe place.", name);
+    says(await meet(t, cat, { banked: true }), "I do but my cat is in a safe place.", name);
+    const carried = await meet(t, cat, { picks: ["No."] });
+    says(carried, "Hello, I see you have a cat.", name);
+    assert.equal(carried.player.getInventory().getAmount(cat), 0, `${name} is out of the pack`);
     const led = await meet(t, cat, { follows: true, picks: ["Yes."] });
     says(led, "Hello, I see you have a cat.", name);
     assert.ok(h.stage(led) > 0, `${name}: the quest starts`);

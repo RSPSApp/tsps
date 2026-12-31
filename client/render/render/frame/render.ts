@@ -136,7 +136,7 @@ import {
 import type { ClientGroundItemStack, GroundItemOverlayEntry } from "../../../game/data/ground/GroundItemStore";
 import { NpcEcs } from "../../../game/ecs/NpcEcs";
 import type { PlayerAnimKey } from "../../../game/ecs/PlayerEcs";
-import { LoginIndex } from "../../../game/login";
+import { GameState, LoginIndex } from "../../../game/login";
 import { Ray, rayIntersectsBox } from "../../../game/math/Raycast";
 import { isMouseInUIRegion as checkMouseInUIRegion } from "../../../game/menu/WorldMenuBuilder";
 import {
@@ -1025,7 +1025,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     overhead.life = host.computeOverheadAlpha(overhead);
                     overhead.footprintRadius = host.getNpcFootprintRadius(npcTypeId);
                     overhead.groupKey = host.makeActorGroupKey(true, ne.getServerId(ecsId) | 0);
-                    overhead.heightOffsetTiles = anchor.logicalHeightTiles + 15 / 128;
+                    overhead.heightOffsetTiles = anchor.logicalHeightTiles + (anchor.liftTiles ?? 0) + 15 / 128;
                     overheadTexts.push(overhead);
                 });
             } catch {}
@@ -1172,7 +1172,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     entry.plane = ne.getLevel(ecsId) | 0;
                     entry.footprintRadius = host.getNpcFootprintRadius(npcTypeId);
                     entry.groupKey = host.makeActorGroupKey(true, ne.getServerId(ecsId) | 0);
-                    entry.heightOffsetTiles = anchor.logicalHeightTiles + 15 / 128;
+                    entry.heightOffsetTiles = anchor.logicalHeightTiles + (anchor.liftTiles ?? 0) + 15 / 128;
                     entry.headIconPk = -1;
                     entry.headIconPrayer = -1;
                     entry.npcHeadIcons = npcHeadIcons;
@@ -1322,8 +1322,8 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                         const place = actorOverlayPosition(host, worldViewId, overlayAnchor.worldX, overlayAnchor.worldZ);
                         if (!place) return;
                         const { x: worldX, z: worldZ } = place;
-                        const hitsplatOffset = overlayAnchor.logicalHeightTiles * 0.5;
-                        const healthBarOffset = overlayAnchor.logicalHeightTiles + 15 / 128;
+                        const hitsplatOffset = overlayAnchor.logicalHeightTiles * 0.5 + (overlayAnchor.liftTiles ?? 0);
+                        const healthBarOffset = overlayAnchor.logicalHeightTiles + (overlayAnchor.liftTiles ?? 0) + 15 / 128;
                         if (hasHealth && healthBars.length < healthBarMaxEntries) {
                             host.appendActorHealthBars(
                                 host.npcHealthBars,
@@ -1457,13 +1457,10 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 } catch {}
             }
 
-            // Update login overlay game state
-            if (host.loginOverlay) {
-                host.loginOverlay.setGameState(host.osrsClient.gameState);
-            }
-
-            // Note: LoadingMessageOverlay subscribes to state machine directly,
-            // so no need to manually call setGameState() here
+            // The world keeps streaming underneath the non-interactive connecting screen.
+            host.loginOverlay?.setGameState(
+                host.osrsClient.gameState === GameState.LOADING_GAME ? GameState.CONNECTING : host.osrsClient.gameState,
+            );
 
             if (!host.uiHidden) {
                 // Reset the per-actor 2D element offsets before this frame's draws.
@@ -1541,6 +1538,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
 
         // Update and draw overlays (post-present).
         profiler.startPhase("overlayPost");
+        const loadingGame = host.osrsClient.gameState === GameState.LOADING_GAME;
         try {
             const playerLevel = host.getPlayerBasePlane() | 0;
             const playerRawLevel = host.getPlayerRawPlane() | 0;
@@ -1736,7 +1734,17 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             } else {
                 args.state.actorServerTiles = undefined;
             }
-            if (!host.uiHidden) {
+            if (!host.uiHidden && loadingGame) {
+                host.widgetsOverlay?.clearAndHide();
+                host.app.disable(PicoGL.SCISSOR_TEST);
+                host.app.defaultDrawFramebuffer();
+                host.app.viewport(0, 0, host.app.width, host.app.height);
+                host.loginOverlay?.update(args);
+                host.loginOverlay?.draw(RenderPhase.PostPresent);
+                host.loadingMessageOverlay?.setLoadingPercent(host.mapManager.loginProgress(host.stats.frameCount));
+                host.loadingMessageOverlay?.update(args);
+                host.loadingMessageOverlay?.draw(RenderPhase.PostPresent);
+            } else if (!host.uiHidden) {
                 host.overlayManager?.update(args);
                 host.overlayManager?.draw(RenderPhase.PostPresent, effectiveSceneViewport);
                 if (host.loginOverlay) {
@@ -1750,7 +1758,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         } catch {}
         profiler.endPhase();
 
-        if ((host.osrsClient.widgetManager?.rootInterface ?? -1) === WELCOME_SCREEN_GROUP_ID) {
+        if (!loadingGame && host.osrsClient.widgetManager?.rootInterface === WELCOME_SCREEN_GROUP_ID) {
             // Keep the loaded scene hot, but hide its final image behind the Welcome Screen.
             host.app.disable(PicoGL.SCISSOR_TEST);
             host.app.clearColor(0, 0, 0, 1);

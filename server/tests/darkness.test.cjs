@@ -48,9 +48,9 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
   Darkness.register({
     registerArea: () => {},
     onItemDropPolicy: () => {},
-    onCanAttack: () => {},
+    onCustomEvent() {}, onCanAttack: () => {},
     log: () => {},
-    core: { Area: class {} },
+    core: require("../dist/plugins/PluginManager").PluginManager.getCoreApi(),
     emitCustomEvent(name, request) {
       if (name !== "skillcape:has-perk" || request.skill !== "FIREMAKING") return;
       const held = [...request.player.getInventory().getItems(), ...request.player.getEquipment().getItems()];
@@ -122,7 +122,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
     core,
     registerArea: (registered) => { areas.push(registered); },
     onItemDropPolicy: () => {},
-    onCanAttack: () => {},
+    onCustomEvent() {}, onCanAttack: () => {},
     log: () => {},
     emitCustomEvent: () => {},
   });
@@ -193,12 +193,12 @@ test('A sapphire lantern is assembled, fuelled at its still, lit and extinguishe
  const {PluginManager}=require('../dist/plugins/PluginManager'),core=PluginManager.getCoreApi(),I=core.ItemIdentifiers;
  const hooks={pairs:[],object:null,actions:new Map()},items=[],attrs=new Map(),bits=new Map(),events=[];let currentCraft=99,maxCraft=99,fire=48;
  const item=id=>({id,getId(){return this.id;},setId(id){this.id=id;return this;}});
- const inv={getItems:()=>items,contains:id=>items.some(i=>i.getId()===id),deleteNumber:(id,n)=>{while(n--){const i=items.findIndex(i=>i.getId()===id);assert(i>=0);items.splice(i,1);}},adds:(id,n)=>{while(n--)items.push(item(id));},refreshItems(){}};
+ const inv={getItems:()=>items,deleteAtSlot:(slot,n)=>items.splice(slot,n),contains:id=>items.some(i=>i.getId()===id),deleteNumber:(id,n)=>{while(n--){const i=items.findIndex(i=>i.getId()===id);assert(i>=0);items.splice(i,1);}},adds:(id,n)=>{while(n--)items.push(item(id));},refreshItems(){}};
  const lines=[],sounds=[];const player={getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v),sendTypedMessage:(type,text)=>lines.push([type,text]),sendSound:id=>sounds.push(id)}),getInventory:()=>inv,getEquipment:()=>({getItems:()=>[]}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:s=>s===core.Skill.CRAFTING?currentCraft:fire,getMaxLevel:()=>maxCraft}),performAnimation(){},sendMessage(){}};
  require('../plugins/items/OilLights.plugin').register({core:{...core,ObjectDefinition:{forPlayer:id=>{assert.equal(id,5908);return {getName:()=> 'Lamp oil still'};}}},persistAttribute(){},emitCustomEvent:(name,event)=>events.push({name,...event}),onPlayerLogin:h=>hooks.login=h,onItemOnItem:h=>hooks.pairs.push(h),onItemOnObject:h=>hooks.object=h,onItemAction:(name,actions)=>hooks.actions.set(name,actions)});
  const pair=(a,b)=>{const e={player,usedItemId:a,usedWithItemId:b,usedItem:items.find(i=>i.getId()===a),usedWithItem:items.find(i=>i.getId()===b)};for(const h of hooks.pairs){h(e);if(e.handled)break;}return e;};
  const still=x=>({getId:()=>5908,getDefinition:()=>({getName:()=> 'null'}),getLocation:()=>new core.Location(x,3300,0)});
- const fuel=(id,x=2900)=>hooks.object({player,itemId:id,object:still(x)});
+ const fuel=(id,x=2900)=>hooks.object({player,itemId:id,item:items.find(i=>i.getId()===id),itemSlot:items.findIndex(i=>i.getId()===id),object:still(x)});
  for(const id of[I.BULLSEYE_LANTERN_UNF_,I.LANTERN_LENS,I.SAPPHIRE,I.SWAMP_TAR,I.TINDERBOX])items.push(item(id));
  pair(I.BULLSEYE_LANTERN_UNF_,I.LANTERN_LENS);assert(inv.contains(I.BULLSEYE_LANTERN_EMPTY_));
  currentCraft=30;maxCraft=19;pair(I.SAPPHIRE,I.BULLSEYE_LANTERN_EMPTY_);assert(inv.contains(I.SAPPHIRE),'finished lantern lens swap is unboostable');
@@ -208,7 +208,7 @@ test('A sapphire lantern is assembled, fuelled at its still, lit and extinguishe
  pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_2),'lighting requires 49 Firemaking');fire=49;pair(I.TINDERBOX,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.SAPPHIRE_LANTERN_3));assert(inv.contains(I.TINDERBOX));
  assert.deepEqual(events,[{name:'oil-lights:lit',player,itemId:I.SAPPHIRE_LANTERN_3}],'only the successful lighting emits the event');
  assert.deepEqual(lines,[[core.ChatType.GAME,'You refine some swamp tar into lamp oil.'],[core.ChatType.SPAM,'You put some oil in the lantern.'],[core.ChatType.SPAM,'You light the lantern.']]);assert.deepEqual(sounds,[3226]);
- assert(require('../plugins/world/Darkness.plugin').hasLightSource(player));hooks.actions.get('Sapphire lantern').Extinguish({player,item:items.find(i=>i.getId()===I.SAPPHIRE_LANTERN_3)});assert(inv.contains(I.SAPPHIRE_LANTERN_2));assert(!require('../plugins/world/Darkness.plugin').hasLightSource(player));assert.equal(events.length,1,'extinguishing adds no lighting event');
+ assert(require('../plugins/world/Darkness.plugin').hasLightSource(player));hooks.actions.get('Sapphire lantern').Extinguish({player,item:items.find(i=>i.getId()===I.SAPPHIRE_LANTERN_3)});assert(inv.contains(I.SAPPHIRE_LANTERN_2));assert(!require('../plugins/world/Darkness.plugin').hasLightSource(player));assert.deepEqual(events.map(e=>e.name),['oil-lights:lit','darkness:extinguish']);
  attrs.set('oil-lights:distilled-oil','2937,3210,0');hooks.login({player});assert.equal(bits.get(281),1);attrs.set('oil-lights:distilled-oil',0);hooks.login({player});assert.equal(bits.get(281),0);
  maxCraft=49;pair(I.LANTERN_LENS,I.SAPPHIRE_LANTERN_2);assert(inv.contains(I.BULLSEYE_LANTERN));assert(inv.contains(I.SAPPHIRE));
 });
@@ -218,11 +218,14 @@ test('Rimmington still turns one butterfly jar into an impling jar for each repe
  const hooks={},slots=Array(28).fill(null),attrs=new Map(),messages=[];
  const inv={getItems:()=>slots,contains:id=>slots.some(i=>i?.getId()===id),deleteAtSlot:(slot,n)=>{assert.equal(n,1);slots[slot]=null;},deleteNumber:(id,n)=>{const slot=slots.findIndex(i=>i?.getId()===id);assert(slot>=0);inv.deleteAtSlot(slot,n);},refreshItems(){}};
  const sender={sendVarbit(){return sender;}};
- const player={getInventory:()=>inv,getPacketSender:()=>sender,getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),sendMessage:m=>messages.push(m)};
+ let leaving=true;
+ const player={isLeavingWorld:()=>leaving,getInventory:()=>inv,getPacketSender:()=>sender,getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),sendMessage:m=>messages.push(m)};
  const api={core:{...core,ObjectDefinition:{forPlayer:()=>({getName:()=> 'Lamp oil still'})}},persistAttribute(){},onPlayerLogin(){},onItemOnItem(){},onItemOnObject:h=>hooks.fuel=h,onItemAction(){}};
  require('../plugins/items/OilLights.plugin').register(api);
  const use=(slot,x=2937,y=3210)=>{const item=slots[slot],event={player,item,itemId:item.getId(),itemSlot:slot,object:{getId:()=>5908,getLocation:()=>new core.Location(x,y,0)}};hooks.fuel(event);return event;};
  slots[0]=new core.Item(I.IMP_REPELLENT,1);slots[1]=new core.Item(I.BUTTERFLY_JAR,1);slots[2]=new core.Item(I.BUTTERFLY_JAR,1);
+ use(0);assert.equal(slots[0].getId(),I.IMP_REPELLENT);
+ leaving=false;
  assert.equal(use(0,2800,5000).handled,undefined);assert.equal(slots[0].getId(),I.IMP_REPELLENT);
  assert.equal(use(1).handled,true);assert.equal(slots[1].getId(),I.BUTTERFLY_JAR);
  use(0);assert.equal(slots[0],null);
@@ -245,7 +248,7 @@ test("the Mole Hole is dark until its Fire of Eternal Light is built", async () 
   const core = PluginManager.getCoreApi();
   const areas = [];
   let attackHook;
-  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, onCanAttack: (fn) => { attackHook = fn; }, log: () => {}, emitCustomEvent: () => {} });
+  Darkness.register({ core, registerArea: (registered) => areas.push(registered), onItemDropPolicy: () => {}, onCustomEvent() {}, onCanAttack: (fn) => { attackHook = fn; }, log: () => {}, emitCustomEvent: () => {} });
   const attack = (attacker, target) => { const event = { attacker, target, allow: null }; attackHook(event); return event.allow; };
   const moleHole = areas.find((registered) => registered.getName() === "Mole Hole");
   assert.ok(moleHole, "Mole Hole registered");
@@ -283,7 +286,7 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [], dropHooks = [];
   let attackHook;
-  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy: fn => dropHooks.push(fn), onCustomEvent() {}, onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
   const attack = attacker => { const event = { attacker, target: {}, allow: null }; attackHook(event); return event.allow; };
   const cave = areas.find(area => area.getName() === "Mos Le'Harmless Cave");
   assert.ok(cave, "the Cave Horrors dungeon is registered as dark");
@@ -352,7 +355,7 @@ test("the dark shows on the screen by the light's brightness, and goes as the pl
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
-  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
   const caves = areas.find((area) => area.getName() === "Lumbridge Swamp Caves");
   const I = core.ItemIdentifiers;
   const display = screen(), attributes = new Map(), inventory = [], equipment = [];
@@ -412,7 +415,7 @@ test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not on
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
   let attackHook;
-  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack: fn => { attackHook = fn; }, log() {}, emitCustomEvent() {} });
   const attack = attacker => { const event = { attacker, target: {}, allow: null }; attackHook(event); return event.allow; };
   // Wiki, Dorgesh-Kaan South Dungeon: "The dungeon is dark and requires the player to have a light source".
   const dungeon = areas.find(area => area.getName() === "Dorgesh-Kaan South Dungeon");
@@ -454,7 +457,7 @@ test("the Sophanem Dungeon is dark (rsprox 3015/3016), and the bank above it is 
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
-  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
   const dungeon = areas.find((area) => area.getName() === "Sophanem Dungeon");
   assert.ok(dungeon, "the dungeon is registered as dark");
   // The maze the bank's ladder lands in (2166,4409), the giant scarab's cavern it links to, and the level below.
@@ -493,7 +496,7 @@ test("combined max capes retain the shared Firemaking perk without providing lig
   const Capes = require("../plugins/items/skillcapes/Common.SkillCapes");
   const Darkness = require("../plugins/world/Darkness.plugin");
   const core = PluginManager.getCoreApi(), areas = [];
-  const api = { core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {},
+  const api = { core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCustomEvent() {}, onCanAttack() {}, log() {},
     emitCustomEvent(name, request) { if (name === "skillcape:has-perk") Capes.answerPerk(request); } };
   Capes.init(api);
   Darkness.register(api);

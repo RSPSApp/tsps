@@ -11,7 +11,7 @@ function flush({ player, object }) {
   if (object.getId() !== H.core.ObjectIdentifiers.RABBIT_HOLE) return false;
   if (!C.nearby(player, object) || !C.requireCatchLevel(player, 27, "rabbits")) return true;
   if (!C.questComplete(player, "eagles_peak")) { player.sendMessage("Complete Eagles' Peak before hunting rabbits."); return true; }
-  if (!player.getInventory().contains(H.core.ItemIdentifiers.FERRET)) { player.sendMessage("You need a ferret to flush this hole."); return true; }
+  if (!player.getInventory().contains(H.core.ItemIdentifiers.FERRET)) { player.sendMessage("I'm too big to get in there to scare the rabbits out myself."); return true; }
   if (holes.has(object)) { player.sendMessage("There are no rabbits in this hole at the moment."); return true; }
   C.begin(player, 2, C.ANIM.SMALL, () => {
     if (holes.has(object) || !C.requireCatchLevel(player, 27, "rabbits") || !player.getInventory().contains(H.core.ItemIdentifiers.FERRET)) return;

@@ -127,3 +127,25 @@ test("pets:summon answers what the player has, also when the drop fails before o
     assert.equal(Number(follows) + f.p.getInventory().getAmount(id) + onGround(f), Number(taken), `${label}: the player has it when the answer says so`);
   }
 });
+
+test("external followers set only their owner's menu index and leave pet ownership alone", t => {
+  const { p } = actor(t);
+  const configs = new Map();
+  t.mock.method(p.getPacketSender(), "sendConfig", (id, value) => { configs.set(id, value); return p.getPacketSender(); });
+  const sync = npc => PM.emitCustomEvent("pets:sync-follower", { player: p, npc });
+  const follower = { getOwner: () => p, isRegistered: () => true, getId: () => 55274, getIndex: () => 1339 };
+  sync({ ...follower, getOwner: () => ({}) });
+  sync({ ...follower, isRegistered: () => false });
+  assert.equal(configs.size, 0);
+  sync(follower);
+  assert.equal(configs.get(447) & 0xffff, 1339);
+  assert.equal(configs.get(448), -1);
+  assert.ok(!p.getAttribute("pets:current"));
+  sync(null);
+  assert.equal(configs.get(447), -1);
+  const existing = pet({ p });
+  sync(follower);
+  sync(null);
+  assert.equal(configs.get(447) & 0xffff, existing.getIndex());
+  assert.equal(p.getAttribute("pets:current"), existing);
+});

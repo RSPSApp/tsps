@@ -134,10 +134,17 @@ function impacts(player) {
   }
 }
 
-/** One explosion's hit: the health it takes is the owner's damage, so a kill is theirs (its loot, its kill count). */
+/**
+ * One explosion's hit: the health it takes is the owner's damage, so a kill is theirs (its loot, its kill count). On a
+ * player it is the owner's attack: it may skull them, and holds the player's logout.
+ */
 function strike(player, victim, damage) {
   if (damage <= 0) return;
   const hit = new core.HitDamage(damage, core.HitMask.RED).setSource(player).markCreditsSource();
+  if (victim.isPlayer()) {
+    hit.markAttack();
+    core.CombatFactory.handleSkull(player, victim); // as it is queued, as CombatFactory.addPendingHit does for an attack
+  }
   victim.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 

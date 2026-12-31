@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
-const { encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodePlaySong, encodePlayJingle, SONG_NO_FADES } = require("../dist/net/protocol/ClientProtocol");
+const { encodeRunClientScript, encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodePlaySong, encodePlayJingle, SONG_NO_FADES } = require("../dist/net/protocol/ClientProtocol");
 
 before(async () => {
   h.key = "lost_city";
@@ -42,6 +42,7 @@ for (const [port, at, crew, skip] of [
     assert.equal(player.getInterfaceId(), 72);
     await connection.dispatch([KHAZARD]);
     h.tick(f);
+    const mapClosed = f.tick;
     if (!skip) {
       assert.equal(player.getInventory().getAmount(COINS), 1000);
       assert.ok(!music().some((packet) => packet[0] === encodePlayJingle(0)[0]));
@@ -55,6 +56,9 @@ for (const [port, at, crew, skip] of [
     assert.deepEqual(packets[index], encodePlayJingle(171, 4500));
     const payment = f.tick;
     h.ticks(f, 6);
+    // dcbee996 t699 and 5ed5d2d9 t11526: restore chat on map close, never again on Yes.
+    const restore = encodeRunClientScript(2158);
+    assert.deepEqual(frames.filter(([, packet]) => packet.equals(restore)).map(([at]) => at), [mapClosed]);
     // dcbee996 t699/703 and 5ed5d2d9 t11528/11532, on both owned fades.
     for (const expected of [
       encodeWidgetSetText((174 << 16) | 4, ""),
@@ -173,12 +177,128 @@ test("a replacement group 219 owner receives its own reply", async (t) => {
 });
 
 function force(p) {
-  h.core.TaskManager.submit(new h.core.ForceMovementTask(p, 5,
-    new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819)));
+  const task = new h.core.ForceMovementTask(p, 5,
+    new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819));
+  h.core.TaskManager.submit(task);
+  return task;
+}
+
+function crandor(t) {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  h.spawn(f, 1331, [2955, 3154, 0]).getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 3);
+  const out = f.player.getPacketSender();
+  out.sendConfig(h.core.CacheDefinitions.getVarpId("dragonquest"), 5);
+  const charter = require("../plugins/world/CharterShips.plugin")._test;
+  const rows = charter.destinations();
+  const destination = rows.find((row) => row.slug === "crandor");
+  const marker = { ...KHAZARD, slot: 2 * destination.index + 1 };
+  const restores = [];
+  const send = out.sendClientScript.bind(out);
+  t.mock.method(out, "sendClientScript", (id, ...args) => {
+    if (id === 2158) restores.push([f.player.getInterfaceId(), h.shown(f)]);
+    return send(id, ...args);
+  });
+  return { f, charter, destination, marker, restores };
+}
+
+test("Crandor restores chat once between closing the charter map and refusing passage", async (t) => {
+  const { f, marker, restores } = crandor(t);
+  await open(f);
+  await f.connection.dispatch([marker]);
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), -1);
+  const out = f.player.getPacketSender();
+  assert.equal(out.getSubInterfaceAt(MAIN), undefined);
+  assert.equal(out.getSubInterfaceAt((161 << 16) | 74), undefined);
+  assert.match(h.shown(f)?.text, /Crandor/i);
+  assert.deepEqual(restores, [[-1, null]]);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  assert.equal(out.getSubInterfaceAt(CHAT), undefined);
+  assert.equal(restores.length, 1);
+});
+
+test("direct Crandor choice under an amount prompt does not restore chat", async (t) => {
+  const { f, charter, destination, restores } = crandor(t);
+  await open(f);
+  f.player.setEnteredAmountAction({ execute() {} });
+  f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+  // Crandor has id zero, so Charter-to cannot remember it as the previous port.
+  assert.ok(charter.choose(f.player, destination));
+  h.tick(f);
+  assert.match(h.shown(f)?.text, /Crandor/i);
+  await h.continueLine(f);
+  assert.deepEqual(restores, []);
+});
+
+test("a stale Crandor marker neither restores chat nor opens the refusal", async (t) => {
+  const { f, marker, restores } = crandor(t);
+  await open(f);
+  await f.connection.dispatch([marker]);
+  force(f.player).stop();
+  f.connection.processTurnPackets();
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(restores, []);
+});
+
+test("direct Charter-to does not restore chat for a map covered by an amount prompt", async (t) => {
+  const f = await passenger(t, "map"), player = f.player;
+  const charter = require("../plugins/world/CharterShips.plugin")._test;
+  player.setAttribute(charter.PREVIOUS_DESTINATION_ATTRIBUTE, charter.destinations()[5].id);
+  player.setEnteredAmountAction({ execute() {} });
+  const out = player.getPacketSender();
+  out.sendEnterAmountPrompt("How many?");
+  const scripts = t.mock.method(out, "sendClientScript");
+  const definition = { getName: () => "Trader Crewmember", getActions: () => ["Charter-to Port Khazard"] };
+  const event = { player, npc: f.npcs[0], definition, clickType: 1 };
+  charter.charterToLast(event);
+  assert.ok(event.handled);
+  assert.match(player.getDialogueManager().getCurrent()?.getTitle(), /Khazard/);
+  assert.ok(!scripts.mock.calls.some((call) => call.arguments[0] === 2158));
+});
+
+for (const phase of ["map", "fare", "paid"]) {
+  test(phase + " during world removal keeps the original payment state", async (t) => {
+    const f = await passenger(t, phase), p = f.player;
+    if (phase !== "paid") await f.connection.dispatch([phase === "map" ? KHAZARD : YES]);
+    p.requestLogout();
+    assert.ok(p.isLeavingWorld());
+    f.connection.processTurnPackets();
+    assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
+    h.core.World.process();
+    assert.ok(!p.isRegistered());
+    assert.equal(p.getInventory().getAmount(COINS), phase === "paid" ? 600 : 1000);
+    if (phase === "paid") assert.ok(p.getLocation().equals(deck()));
+  });
 }
 
 for (const phase of ["map", "fare"]) {
   const click = phase === "map" ? KHAZARD : YES;
+  for (const interruption of ["stopped force", "movement-only obstacle", "stopped obstacle"]) {
+    test(phase + " rejects queued input after a " + interruption + " and allows a fresh trip", async (t) => {
+      const f = await passenger(t, phase), p = f.player;
+      const scripts = t.mock.method(p.getPacketSender(), "sendClientScript");
+      await f.connection.dispatch([click]);
+      if (interruption === "stopped force") force(p).stop();
+      else {
+        const task = runner.run({ player: p }, [{ wait: 10 }], { busyVarbit: false });
+        if (interruption === "stopped obstacle") task.stop();
+        assert.equal(p.getMovementQueue().isMovementBlocked(), interruption === "movement-only obstacle");
+      }
+      f.connection.processTurnPackets();
+      assert.ok(!scripts.mock.calls.some((call) => call.arguments[0] === 2158));
+      assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
+      assert.equal(p.getInventory().getAmount(COINS), 1000);
+      h.ticks(f, 12);
+      await open(f);
+      await f.connection.dispatch([KHAZARD]);
+      h.tick(f);
+      await acceptFare(f);
+      assert.equal(p.getInventory().getAmount(COINS), 600);
+    });
+  }
+
   for (const cover of ["same tile", "away", "force", "death", "logout", "teleport", "bank", "creation", "submodal", "replacement", "statement"]) {
     test(phase + " ignores the old selection after " + cover, async (t) => {
       const f = await passenger(t, phase), p = f.player, out = p.getPacketSender();

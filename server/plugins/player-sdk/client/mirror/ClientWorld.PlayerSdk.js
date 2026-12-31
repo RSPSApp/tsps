@@ -191,6 +191,8 @@ function clientWorld(core, p, radius, { ships = false } = {}) {
       combatLevel: definition?.getCombatLevel?.() ?? 0, size: Math.max(1, definition?.getSize?.() ?? 1), interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry),
       animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
       graphics: entry.spots.map((spot) => ({ ...spot })),
+      // The tile it was last turned to look at.
+      facing: entry.faceTile && { ...entry.faceTile },
       chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,
       options: (definition?.getActions() ?? []).filter((action, slot) => action && Scene.opShown(entry.enabledOps, slot)), x: entry.x, y: entry.y, z: entry.z,
       ...seaUnder(entry),

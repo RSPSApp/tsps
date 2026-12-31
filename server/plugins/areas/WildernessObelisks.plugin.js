@@ -126,8 +126,9 @@ function isTeleblocked(player) {
   return player?.getCombat?.()?.getTeleblockTimer?.()?.finished?.() === false;
 }
 
-function available(player) {
-  return player?.isRegistered?.() && !player.isLoggingOut?.() && !taken(player) && player.getForceMovement?.() == null;
+function available(player, inTransit = false) {
+  return player?.isRegistered?.() && !(player.isLeavingWorld?.() ?? player.isLoggingOut?.()) && !taken(player)
+    && player.getForceMovement?.() == null && (inTransit || !player.getMovementQueue?.().isMovementBlocked());
 }
 
 /** Runs `action` `ticks` ticks from now (a world task: an obelisk outlives its activator). */
@@ -328,6 +329,7 @@ function retire(player, restoreInput = false) {
 function snapshot(player) {
   const sender = player.getPacketSender();
   return {
+    forceGeneration: player.getForceMovementGeneration?.(),
     serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
     windows: player.getInterfaceOpens?.(), opens: sender.getInterruptibleInterfaceOpens?.(),
     mount: sender.getSubInterfaceAt?.(MAIN_MODAL), chat: sender.getSubInterfaceAt?.(CHATBOX_MODAL),
@@ -337,6 +339,7 @@ function snapshot(player) {
 function stillHere(player, attempt) {
   const sender = player.getPacketSender();
   return player.getTeleportSerial?.() === attempt.serial && player.getTeleportStarts?.() === attempt.starts
+    && player.getForceMovementGeneration?.() === attempt.forceGeneration
     && sender.getSubInterfaceAt?.(MAIN_MODAL) === attempt.mount && sender.getSubInterfaceAt?.(CHATBOX_MODAL) === attempt.chat
     && sender.getInterruptibleInterfaceOpens?.() === attempt.opens && player.getInterfaceOpens?.() === attempt.windows
     && !player.getEnteredAmountAction?.() && !player.getEnteredSyntaxAction?.();
@@ -349,7 +352,7 @@ function current(player, group) {
     retire(player);
     return null;
   }
-  if (available(player) && owns(player, attempt)
+  if (available(player, group === IN_TRANSIT) && owns(player, attempt)
       && (group === data.menu.interface || !isTeleblocked(player))
       && attempt.tile.equals(player.getLocation()) && player.getPrivateArea?.() === attempt.area
       && stillHere(player, attempt)) return attempt;
@@ -423,7 +426,7 @@ function houseTeleport(player, to, chosen) {
 function enterWilderness(player, { to, chosen }) {
   if (!teleportAllowed(player, to)) return;
   const movement = player.getMovementQueue();
-  movement.reset();
+  if (movement.hasPendingWork()) movement.reset();
   movement.setBlockMovement(true);
   watch(player, IN_TRANSIT, {
     to, chosen, remaining: data.house.teleportAt,
@@ -455,12 +458,19 @@ function land(player, attempt) {
   }
 }
 
+// A queued reply can outlive a close and reopen of the very same interface.
+function clickedWindow(event, group) {
+  const attempt = current(event.player, group);
+  if (attempt && event.clickedMount !== undefined && event.clickedMount !== attempt.mount) return null;
+  return attempt;
+}
+
 function answerWarning(event) {
   const buttonId = Number(event.buttonId ?? 0);
   if (house === null || (event.groupId ?? (buttonId >>> 16)) !== house.warning) return false;
   if ((event.childId ?? (buttonId & 0xffff)) !== data.house.warning.buttons) return false;
   const { player } = event;
-  const attempt = current(player, house.warning);
+  const attempt = clickedWindow(event, house.warning);
   if (!attempt) return false;
   event.handled = true;
   retire(player);
@@ -473,7 +483,7 @@ function chooseDestination(event) {
   const buttonId = Number(event.buttonId ?? 0);
   if ((event.groupId ?? (buttonId >>> 16)) !== data.menu.interface || (event.childId ?? (buttonId & 0xffff)) !== MENU_CHOICES) return;
   const { player } = event;
-  if (!current(player, data.menu.interface)) return;
+  if (!clickedWindow(event, data.menu.interface)) return;
   const sub = Number(event.action);
   if (!Number.isInteger(sub) || sub < 0 || sub >= data.obelisks.length) return;
   event.handled = true;

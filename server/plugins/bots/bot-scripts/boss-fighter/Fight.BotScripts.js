@@ -4,6 +4,7 @@
 // in data/ (what each projectile and graphic means, where the way out is); the player's skill is Skill.BotScripts.
 
 const Aura = require("./Aura.BotScripts");
+const Beam = require("./Beam.BotScripts");
 const Stun = require("./Stun.BotScripts");
 const Siege = require("./Siege.BotScripts");
 const Whisper = require("./Whisper.BotScripts");
@@ -87,7 +88,10 @@ function within(bounds, at) {
 const lairOf = (boss, params) => (boss.entrance.options?.[params.lair] ? params.lair : Object.keys(boss.entrance.options ?? {})[0] ?? "public");
 
 /** The map tile the player stands on: in a lair that is a copy of the map (an instance), the tile it copies. */
-const mapTile = (sdk) => sdk.client.read.getTemplateTile() ?? sdk.client.read.getPlayer();
+const mapTile = (sdk) => {
+  const me = sdk.client.read.getPlayer();
+  return sdk.client.read.getTemplateTile(me.x, me.y, me.z, { turned: true }) ?? me;
+};
 
 /** The same for a boss with a second lair under the first (`realm`), tile for tile: the one of the first it lies under. */
 function lairTile(sdk, { realm, delve, lair }) {
@@ -120,6 +124,8 @@ function placed(sdk, boss) {
     ...boss,
     inRealm: inRealm(mapTile(sdk), boss), lair: bounds(boss.lair), floor: bounds(boss.floor), arena: bounds(boss.arena), centre: tile(boss.centre), haunts: boss.haunts?.map(tile),
     cover: boss.cover && { ...boss.cover, from: tile(boss.cover.from), spots: boss.cover.spots?.map(tile) },
+    biteTiles: boss.biteTiles?.map(tile),
+    beam: boss.beam && { ...boss.beam, centre: tile(boss.beam.centre) },
     aura: boss.aura && { ...boss.aura, round: bounds(boss.aura.round) },
     brew: boss.brew && { ...boss.brew, floor: bounds(boss.brew.floor) },
     exit: boss.exit && { ...boss.exit, tile: tile(boss.exit.tile) },
@@ -486,6 +492,18 @@ function wouldWalkInto(memory, boss, { tick, me, target, main, reach }) {
 /** The tiles something covers, its south-west one given. */
 const tilesOf = (corner, size) => Cues.bodyTiles(corner, size).map((tile) => ({ x: Number(tile.split(",")[0]), y: Number(tile.split(",")[1]) }));
 
+/** The static and visible floor tiles that hurt now: explicit map geometry, pools, pursuers and walls, and generic keepOff squares. */
+function hazardPools(boss, around, objects) {
+  return [
+    ...(boss.biteTiles && around.some((npc) => npc.name === boss.npc && npc.hitpoints > 0) ? boss.biteTiles : []),
+    ...objects.filter((loc) => boss.pools?.includes(loc.id)).flatMap((loc) => tilesOf(loc, boss.poolTiles ?? 1)),
+    ...objects.filter((loc) => boss.pursuers?.includes(loc.id)).flatMap((loc) => STEPS.map(([dx, dy]) => ({ x: loc.x + dx, y: loc.y + dy }))),
+    ...around.filter((npc) => boss.walls?.includes(npc.id)).flatMap((npc) => tilesOf(npc, npc.size ?? 1)),
+    ...(boss.keepOff ? around.filter((npc) => npc.name === boss.npc && npc.hitpoints > 0) : [])
+      .flatMap((npc) => tilesOf({ x: npc.x - boss.keepOff, y: npc.y - boss.keepOff }, npc.size + boss.keepOff * 2)),
+  ];
+}
+
 /** On the menu of a teleport item that goes to several places (`pick`), picks the lair's; true when it did. */
 function pickTeleport(sdk, { teleport }) {
   const place = teleport.pick ? sdk.client.read.getDialog()?.options?.indexOf(teleport.pick) ?? -1 : -1;
@@ -579,8 +597,8 @@ function stunned(sdk, boss, visit, { main, me, tick, reach, blocked }) {
   const { stun } = boss;
   const told = Cues.told(sdk, 10).findLast((line) => line.text.includes(stun.says));
   if (told && told.tick > (visit.stun?.at ?? -Infinity)) {
-    const at = visit.memory.stood.get(told.tick - 1) ?? me;
-    visit.stun = { at: told.tick, until: told.tick + stun.lasts, face: Stun.facing(main, at) };
+    const at = visit.memory.stood.get(told.tick - stun.castBefore) ?? me;
+    visit.stun = { at: told.tick, until: told.tick + stun.lasts, face: Stun.facing(main, at, stun) };
   }
   // What it does next says that it has come round.
   if (tick < visit.stun?.until && !(main.animationTick > visit.stun.at && boss.animations[main.animation])) {
@@ -637,6 +655,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
   if (turnDown(sdk, boss)) return;
 
   const around = read.getNearbyNpcs({ radius: SIGHT });
+  if (boss.aura) Aura.observe(visit.memory, boss.aura, around.find((npc) => npc.id === boss.aura.npc), around, tick);
   const bodies = boss.animations || boss.tramples || boss.cover
     ? around.filter((npc) => (boss.names ?? [boss.npc]).includes(npc.name) && npc.hitpoints > 0) : [];
   const objects = boss.pools || boss.pursuers || boss.cover ? read.getNearbyLocs({ radius: SIGHT }) : [];
@@ -646,15 +665,8 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const crowded = (tile, by) => by.some((other) => apart(tile, other) < boss.spread);
   Cues.remember(visit.memory, boss, {
     tick, myIndex: me.index, projectiles: read.getProjectiles(), graphics: read.getGraphics(), me,
-    pools: [
-      ...objects.filter((loc) => boss.pools?.includes(loc.id)).flatMap((loc) => tilesOf(loc, boss.poolTiles ?? 1)),
-      // One that comes after the player is on the tile beside it next.
-      ...objects.filter((loc) => boss.pursuers?.includes(loc.id)).flatMap((loc) => STEPS.map(([dx, dy]) => ({ x: loc.x + dx, y: loc.y + dy }))),
-      ...around.filter((npc) => boss.walls?.includes(npc.id)).flatMap((npc) => tilesOf(npc, npc.size ?? 1)),
-      // One that strikes whoever stands this near it, and shoots at the others.
-      ...(boss.keepOff ? around.filter((npc) => npc.name === boss.npc && npc.hitpoints > 0) : [])
-        .flatMap((npc) => tilesOf({ x: npc.x - boss.keepOff, y: npc.y - boss.keepOff }, npc.size + boss.keepOff * 2)),
-    ],
+    // While it sweeps its beam round it does not bite.
+    pools: hazardPools(boss.beam && bodies.some((body) => Beam.sweeping(boss.beam, body)) ? { ...boss, biteTiles: null } : boss, around, objects),
     shelter: boss.shelter ? around.find((npc) => npc.id === boss.shelter.npc) : null,
     callers: boss.row ? around.filter((npc) => boss.row.styles[npc.id]) : [],
     sweepers: boss.sweeps ? around.filter((npc) => boss.sweeps[npc.id]) : [],
@@ -664,6 +676,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
     otherSign: !!boss.cover?.unless && around.some((npc) => npc.id === boss.cover.unless),
     bodies,
   }, skill, random);
+  if (boss.beam) Beam.observe(visit.memory, boss.beam, { body: bodies[0], graphics: read.getGraphics(), tick, me });
   const taking = takeRemains(sdk, boss, visit, tick);
   const { main, minions, attackers } = look(sdk, boss, visit, me, lairOf(boss, params), tick);
   const form = main && boss.forms?.[main.id];
@@ -736,6 +749,13 @@ function turn(ctx, onMap, skill, random = Math.random) {
   }
   if (boss.stun && main && !visit.leaving && stunned(sdk, boss, visit, { main, me, tick, reach, blocked })) return;
   const striding = Cues.mustKeepMoving(visit.memory, tick);
+  // A beam that comes round after the player: on ahead of it, with a shot whenever there is time to stand for one.
+  if (striding && visit.memory.beam) {
+    const { tile, mayStand } = Beam.plan(visit.memory, boss, { tick, me, corner: main, blocked });
+    if (mayStand && main && !visit.leaving && queries.attackDelay(read.self()) === 0 && Cues.inReach(me, main, boss.size, reach) && clickDue(visit, "shot", tick, SHOT_TICKS)) write.interactNpc(main.index, "Attack");
+    else if (tile.x !== me.x || tile.y !== me.y) write.walk(tile.x, tile.y, true);
+    return;
+  }
   // What is thrown at where it stands takes long enough for a shot between two steps.
   if (striding && visit.memory.moving.pauses && main && !visit.leaving && queries.attackDelay(read.self()) === 0
     && Cues.inReach(me, main, boss.size, reach) && clickDue(visit, "shot", tick, SHOT_TICKS)) {
@@ -748,13 +768,14 @@ function turn(ctx, onMap, skill, random = Math.random) {
   // The one tile a blast spares: there, and nowhere else until it is over.
   const shelter = Cues.shelterNow(visit.memory, tick);
   if (shelter && (me.x !== shelter.x || me.y !== shelter.y)) {
-    const next = Cues.cleanStep(visit.memory, { me, to: shelter, blocked });
+    // Round where the rocks land, not through it: one that hits also shoves it off its way.
+    const next = Cues.cleanStep(shelter.off ? { pools: new Set([...visit.memory.pools, ...shelter.off]) } : visit.memory, { me, to: shelter, blocked });
     write.walk(next.x, next.y, true);
     return;
   }
   // By what shelters whoever is near it, as it walks: what lands on the way is part of where it steps.
   const sheltering = boss.aura && around.find((npc) => npc.id === boss.aura.npc);
-  if (sheltering && !visit.leaving) {
+  if (sheltering && !shelter && !visit.leaving) {
     const by = Aura.step(boss.aura, sheltering, visit.memory, { me, tick, blocked });
     if (by) {
       write.walk(by.x, by.y, true);
@@ -878,7 +899,8 @@ function turn(ctx, onMap, skill, random = Math.random) {
     return;
   }
   // Behind cover it shoots from where it stands or not at all.
-  if (shelter && target && !Cues.inReach(me, target, target.size ?? 1, reach)) return;
+  // A rock that stops the blast stops its shots too: one would walk it out into the open.
+  if (shelter && target && (boss.cover?.rocks || !Cues.inReach(me, target, target.size ?? 1, reach))) return;
   if (target && target === main && finishOff(sdk, boss, visit, target, tick)) return;
   let spot = null;
   // Of two that stand too close the one with the lower index stays, so that they do not both step aside again and again.
@@ -920,4 +942,4 @@ function rest(ctx) {
   return Prayers.allOff(ctx.sdk, ctx.state);
 }
 
-module.exports = { turnDown, leavesBelow, DONE, pray, clickDue, clickExit, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad, LOOT_LANDS_TICKS, loot, placed, STYLE_TICKS, pickTeleport, struggle, walkTowards };
+module.exports = { turnDown, leavesBelow, DONE, pray, clickDue, clickExit, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad, LOOT_LANDS_TICKS, loot, placed, STYLE_TICKS, pickTeleport, struggle, walkTowards, mapTile, hazardPools };

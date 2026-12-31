@@ -2,6 +2,11 @@ import type { NpcType } from "../../rs/config/npctype/NpcType";
 import type { NpcTypeLoader } from "../../rs/config/npctype/NpcTypeLoader";
 import { npcModelOverrideFor } from "./NpcModelOverrideRegistry";
 
+/** What `like` takes from the other type: how it looks, not how it moves or what it is called. */
+const LOOK = [
+    "modelIds", "recolorFrom", "recolorTo", "retextureFrom", "retextureTo", "ambient", "contrast", "widthScale", "heightScale",
+] as const;
+
 /**
  * Wrapping NpcTypeLoader that resolves the synthetic ids registered by
  * NpcModelOverrideRegistry: a clone of the base type with the overridden model slots replaced,
@@ -33,6 +38,14 @@ export class CustomNpcTypeLoader implements NpcTypeLoader {
         }
         clone.modelIds = models;
         const type = override.type;
+        if (type?.like !== undefined) {
+            const look = this.base.load(type.like);
+            for (const field of LOOK) (clone as any)[field] = look[field];
+        }
+        if (type?.size !== undefined) {
+            clone.widthScale = Math.round(clone.widthScale * type.size);
+            clone.heightScale = Math.round(clone.heightScale * type.size);
+        }
         if (type?.models) clone.modelIds = type.models.map((model) => model | 0);
         if (type?.recolours) {
             clone.recolorFrom = type.recolours.map((pair) => pair.from | 0);

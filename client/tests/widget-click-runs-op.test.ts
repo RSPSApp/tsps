@@ -32,7 +32,7 @@ function click(widget: any, beneath: any[] = []): string[] {
         getWidgetFlags: () => 0,
     } as any;
     const widgetManager = {
-        getWidgetByUid: () => undefined,
+        getWidgetByUid: (uid: number) => beneath.find(w => w.uid === uid),
         getWidgetFlags: () => 0,
         invalidateWidgetRender: () => undefined,
         invalidateAll: () => undefined,
@@ -116,5 +116,13 @@ assert.deepEqual(customClicks, [[30004, 5]], "a click on the search box under th
 customClicks.length = 0;
 click(screenLayer, [{ uid: (30004 << 16) | 1, groupId: 30004, fileId: 1, childIndex: -1, type: 0, x: 0, y: 0, width: 494, height: 316 }]);
 assert.deepEqual(customClicks, [[161, 98]], "and a click on nothing offering an op blurs it");
+
+// A plugin's skill icon and level text are children of the layer that owns the guide action.
+const calls: number[] = [];
+const layer = button({ actions: ["View guide"], jsListeners: { onOp: ({ widget }: any) => calls.push(widget.uid) } });
+click(button({ uid: layer.uid + 1, parentUid: layer.uid, type: 5 }), [layer]);
+assert.deepEqual(calls, [layer.uid], "clicking a graphic runs the owning layer's listener once");
+click(button({ uid: layer.uid + 2, parentUid: layer.uid, actions: ["Own action"], jsListeners: layer.jsListeners }), [layer]);
+assert.deepEqual(calls, [layer.uid, layer.uid + 2], "a child with its own action keeps the click");
 
 console.log("widget click runs op passed");

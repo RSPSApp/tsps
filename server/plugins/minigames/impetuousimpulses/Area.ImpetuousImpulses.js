@@ -33,6 +33,7 @@ function registerArea(api) {
     postLeave(mobile, logout) {
       if (!mobile.isPlayer()) return;
       Wheat.cancel(mobile.getAsPlayer());
+      Entry.restoreMap(mobile.getAsPlayer());
       if (logout) Entry.leaveAtField(mobile.getAsPlayer());
     }
   }

@@ -1,41 +1,28 @@
 // Real PluginManager + shipped cache/map regression for the shared "Singing bowl" name.
 // Run after yarn build: node --test tests/remaining-goblin-glouphrie-bowl.test.cjs
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { before, test } = require('node:test');
-const { Server } = require('../dist/Server');
-Server.installProductionPathResolver();
-const ROOT = path.resolve(__dirname, '..');
+const { after, before, test } = require('node:test');
+const h = require('./quest-capture-harness.cjs');
 const POG_STAGE = 'quest.the_path_of_glouphrie.stage';
 const POG_BITS = 'quest.the_path_of_glouphrie.bits';
 const BOWL = { raw: 49910, inspect: 49610, sing: 49611, eyes: 17239 };
 const ITEM = { seed: 28575, chime: 28577, redCircle: 9597 };
 const BOWL_TILE = { x: 2793, y: 4256 };
 
-let PluginManager, core, Player, CacheDefinitions, ObjectDefinition, MapObjects, ObjectActionPacketListener, PathFinder;
+const { PluginManager } = require('../dist/plugins/PluginManager');
+const { Player } = require('../dist/game/entity/impl/player/Player');
+const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
+const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
+const { PathFinder } = require('../dist/game/model/movement/path/PathFinder');
+let core;
 
 before(async () => {
-  await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(ROOT);
-  ({ PluginManager } = require('../dist/plugins/PluginManager'));
-  ({ CacheDefinitions } = require('../dist/game/cache/CacheDefinitions'));
-  ({ ObjectDefinition } = require('../dist/game/definition/ObjectDefinition'));
-  ({ MapObjects } = require('../dist/game/entity/impl/object/MapObjects'));
-  ({ ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener'));
-  ({ PathFinder } = require('../dist/game/model/movement/path/PathFinder'));
-  PluginManager.loadPluginSwitches = () => ({ switches: new Map() });
-  const quiet = [console.log, console.info, console.debug, console.warn];
-  console.log = console.info = console.debug = console.warn = () => {};
-  try {
-    PluginManager.loadFromDirectory(path.join(ROOT, 'plugins'));
-    core = PluginManager.getCoreApi();
-    core.RegionManager.init();
-  } finally {
-    [console.log, console.info, console.debug, console.warn] = quiet;
-  }
-  ({ Player } = require('../dist/game/entity/impl/player/Player'));
-  core.RegionManager.loadMapFiles(BOWL_TILE.x, BOWL_TILE.y);
+  await h.setup([[BOWL_TILE.x, BOWL_TILE.y]], { definitions: true });
+  core = h.core;
 });
-
+after(() => h.teardown());
 
 function player(stage = 14, bits = (1 << 8) | (1 << 9) | (1 << 10)) {
   const p = new Player(null);
@@ -43,6 +30,10 @@ function player(stage = 14, bits = (1 << 8) | (1 << 9) | (1 << 10)) {
   p.setLocation(new core.Location(2793, 4255, 0));
   const sent = { messages: [], varbits: new Map(), varps: new Map() };
   const sender = {
+    getChatboxGroupId: () => -1,
+    getChatboxOwner: () => undefined,
+    getOpenSubInterfaces: () => [],
+    hasInputPrompt: () => false,
     sendVarbit(id, value) {
       sent.varbits.set(id, value);
       const bit = CacheDefinitions.getVarbit(id);
@@ -85,7 +76,7 @@ function realBowlObject(p) {
 function objectEvent(p) {
   const { raw, definition } = realBowlObject(p);
   return {
-    player: p, object: raw, objectId: raw.getId(), definition,
+    player: p, object: raw, location: { x: raw.getLocation().getX(), y: raw.getLocation().getY(), z: raw.getLocation().getZ() }, objectId: raw.getId(), definition,
     clickType: 1, handled: false,
   };
 }
@@ -93,7 +84,7 @@ function objectEvent(p) {
 function itemEvent(p, itemId) {
   const { raw } = realBowlObject(p);
   return {
-    player: p, object: raw, objectId: raw.getId(), item: { getId: () => itemId },
+    player: p, object: raw, location: { x: raw.getLocation().getX(), y: raw.getLocation().getY(), z: raw.getLocation().getZ() }, objectId: raw.getId(), item: { getId: () => itemId },
     itemId, itemSlot: 0, handled: false,
   };
 }
@@ -124,7 +115,7 @@ test('real raw 49910 resolves to the player bowl, makes the chime and keeps Eyes
   const eyes = (() => {
     const raw = MapObjects.getPrivateArea(p, BOWL.eyes, new core.Location(2793, 4252, 0));
     if (!raw) return null;
-    return { player: p, object: raw, objectId: raw.getId(), definition: ObjectDefinition.forPlayer(raw.getId(), p), clickType: 1, handled: false };
+    return { player: p, object: raw, location: { x: raw.getLocation().getX(), y: raw.getLocation().getY(), z: raw.getLocation().getZ() }, objectId: raw.getId(), definition: ObjectDefinition.forPlayer(raw.getId(), p), clickType: 1, handled: false };
   })();
   if (eyes) assert.equal(PluginManager.emitObjectInteraction(eyes), true, 'Eyes bowl still handled');
 });
@@ -206,8 +197,6 @@ test('sewer ladders clear queued walks and land on the captured tile both direct
 });
 
 test('POG completed Hazelmere uses the canonical Path postquest variant without re-rewarding', () => {
-  const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
-  new NpcDefinitionLoader().load();
   const { p } = player(50, 0);
   p.setAttribute('quest.the_path_of_glouphrie.lamps', 4);
   p.setLocation(new core.Location(2678, 3086, 1));
@@ -217,7 +206,7 @@ test('POG completed Hazelmere uses the canonical Path postquest variant without 
   const xpBefore = skills.map((skill) => p.getSkillManager().getExperience(skill));
   const handled = PluginManager.emitNpcInteraction({
     player: p,
-    npc: { getId: () => 1422 },
+    npc: core.NPC.create(1422, new core.Location(2678, 3087, 1)),
     npcId: 1422,
     clickType: 1,
     definition: { getName: () => 'Hazelmere', getActions: () => ['Talk-to'] },

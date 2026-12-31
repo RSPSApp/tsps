@@ -12,7 +12,8 @@ import { getPerformancePolicy } from "./performance/PerformancePolicy";
 import { clamp } from "../common/utils/MathUtil";
 import { ProjectionType } from "./Camera";
 import { OsrsRendererType } from "./GameRenderers";
-import { getAxisDeadzone } from "./InputManager";
+import { ClickMode, getAxisDeadzone } from "./InputManager";
+import { GameState } from "./login/GameState";
 import { MapManager, MapSquare } from "./MapManager";
 import { OsrsClient } from "./OsrsClient";
 import { ClientState } from "./ClientState";
@@ -495,7 +496,17 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
     handleInput(deltaTime: number) {
         // OSRS frame start: transfer click state (clickMode1 -> clickMode3)
-        this.osrsClient.inputManager.onFrameStart();
+        const input = this.osrsClient.inputManager;
+        input.onFrameStart();
+        if (this.osrsClient.gameState === GameState.LOADING_GAME) {
+            // Picking and zoom also read this frame's input after handleInput returns.
+            input.clickMode3 = ClickMode.NONE;
+            input.resetMouse();
+            input.clearWheel();
+            input.flushInput();
+            if (!this.uiHidden) this.osrsClient.updateWidgets();
+            return;
+        }
         if (this.osrsClient.loginState.serverListOpen) {
             this.osrsClient.handleInGameServerListInput();
             return;

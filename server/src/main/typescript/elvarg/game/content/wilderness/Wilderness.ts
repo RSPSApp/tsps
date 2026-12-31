@@ -1,6 +1,7 @@
 import { Location } from "../../model/Location";
 import { Boundary } from "../../model/Boundary";
 import { Mobile } from "../../entity/impl/Mobile";
+import { groundLocation } from "../../GroundLocation";
 import { isMultiCombatZone, WORLD_ZONE_BOUNDARIES } from "../../definition/WorldDefinition";
 
 import { RegionManager } from "../../collision/RegionManager";
@@ -63,7 +64,7 @@ export class Wilderness {
     }
 
     public static isIn(character: Mobile | null | undefined): boolean {
-        return Wilderness.isInLocation(character?.getLocation?.());
+        return Wilderness.isInLocation(groundLocation(character) ?? character?.getLocation?.());
     }
 
     /**

@@ -12,10 +12,11 @@
 
 const fs = require("fs");
 const path = require("path");
-const { startHomeTeleport, dateMinutes, BUSY_VARBIT } = require("../combat/HomeTeleportSequence");
+const { invalidateChannels, startHomeTeleport, dateMinutes, BUSY_VARBIT } = require("../combat/HomeTeleportSequence");
 
 const SPELL_NAME = "minigame teleport";
 const MINIGAMES_INTERFACE = 951;
+const MAIN_MODAL = (161 << 16) | 16;
 const GROUPING_INTERFACE = 76;
 const GROUPING_TELEPORT_CHILD = 32;
 const GROUPING_ACTIVITY_ENUM = 848;
@@ -132,7 +133,11 @@ function markVisitedTitheFarm({ player }) {
   player.sendMessage("<col=ef1020>You can now use the minigame teleport to travel to Farmer Gricoller's house.</col>");
 }
 
+const lists = new WeakMap();
+let shutdownGeneration = 0;
+
 function canStartTeleport(player) {
+  if (player.isLeavingWorld?.() || core.Server?.isShuttingDown()) return false;
   // Content may close the minigame teleports ("minigame-teleport:allowed", Deadman's disabled list).
   const request = { player, allowed: true, message: "You can't use the minigame teleports on this world." };
   pluginApi.emitCustomEvent("minigame-teleport:allowed", request);
@@ -153,7 +158,12 @@ function castMinigameTeleport(event) {
   event.handled = true;
   const { player } = event;
   if (!canStartTeleport(player)) return;
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 1).sendInterface(MINIGAMES_INTERFACE);
+  const sender = player.getPacketSender();
+  sender.sendVarbit(BUSY_VARBIT, 1).sendInterface(MINIGAMES_INTERFACE);
+  lists.set(player, {
+    writes: sender.getBusyWrites?.(), shutdownGeneration, force: player.getForceMovementGeneration?.(),
+    blockGeneration: player.getMovementQueue().getBlockMovementGeneration?.(),
+  });
 }
 
 // Track the unanswered choice and each box of any subsequent confirmation. Shutdown also needs to retire choices outside a player turn.
@@ -163,7 +173,7 @@ const CHATBOX_TARGET = (162 << 16) | 568;
 
 function ownsBusy(player, session) {
   const sender = player.getPacketSender();
-  return sender.getBusyWrites() === session.writes && !sender.isBusyModal()
+  return sender.getBusyWrites?.() === session.writes && !sender.isBusyModal()
     && !player.isTeleportingReturn() && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID;
 }
 
@@ -190,14 +200,17 @@ function processPit(event) {
 }
 
 function abandonAllPits() {
+  shutdownGeneration++;
   for (const player of pitSessions.keys()) abandonPit({ player });
 }
 
-function warningMovementUnchanged(player, session) {
-  if (session.blockGeneration === undefined) return true;
+// The first choice and both boat warnings belong to the same attempt.
+function pitMovementUnchanged(player, session) {
   const movement = player.getMovementQueue();
-  return player.getForceMovement() == null && !player.isLocked() && !movement.isMovementBlocked()
-    && movement.getBlockMovementGeneration() === session.blockGeneration;
+  return !player.isLeavingWorld?.() && !core.Server?.isShuttingDown()
+    && player.getForceMovementGeneration?.() === session.force && player.getForceMovement?.() == null
+    && !player.isLocked?.() && !movement.isMovementBlocked?.()
+    && movement.getBlockMovementGeneration?.() === session.blockGeneration;
 }
 
 function checkPit({ player }) {
@@ -208,9 +221,23 @@ function checkPit({ player }) {
       && sender.getInterruptibleInterfaceOpens() === session.opens
       && sender.getSubInterfaceAt(CHATBOX_TARGET) === session.mount
       && player.getTeleportSerial() === session.serial && player.getHitpoints() > 0
-      && ownsBusy(player, session) && warningMovementUnchanged(player, session)) return true;
+      && ownsBusy(player, session) && pitMovementUnchanged(player, session)) return true;
   abandonPit({ player });
   return false;
+}
+
+// MultiChatboxPrompt checks both menus. Only the boat statement needs an input check.
+function checkPitStatement(event) {
+  const { player, packet, clickedMount } = event;
+  if (clickedMount === undefined) return;
+  const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
+    : packet.type === "widget_action" ? packet.groupId : -1;
+  if (group !== 229) return;
+  const session = pitSessions.get(player);
+  if (session?.group !== group || clickedMount === session.mount) return;
+  const sender = player.getPacketSender();
+  if (sender.getChatboxOwner() === session
+      && sender.getSubInterfaceAt(CHATBOX_TARGET) === session.mount) event.handled = true;
 }
 
 function trackPit(player, session) {
@@ -233,7 +260,10 @@ function takePit(player, session) {
 function choosePit(player, minigame) {
   const sender = player.getPacketSender();
   sender.sendVarbit(BUSY_VARBIT, 1);
-  const session = { writes: sender.getBusyWrites() };
+  const session = {
+    writes: sender.getBusyWrites?.(), force: player.getForceMovementGeneration?.(),
+    blockGeneration: player.getMovementQueue().getBlockMovementGeneration?.(),
+  };
   pitSessions.set(player, session);
   const options = minigame.choices.flatMap(choice => [
     choice.option,
@@ -271,11 +301,7 @@ function teleportTo(player, x, y, { minigameName, session }) {
   };
   const guard = session && {
     owner: session,
-    shown: () => {
-      // A movement-only hold can start and finish between warning replies.
-      session.blockGeneration ??= player.getMovementQueue().getBlockMovementGeneration();
-      trackPit(player, session);
-    },
+    shown: () => trackPit(player, session),
     beforeAnswer: () => takePit(player, session),
   };
   core.TeleportHandler.confirm(player, destination, () => {
@@ -307,6 +333,14 @@ function chooseMinigame(event) {
   const { player } = event;
   // The list is picked from while it is open. Its own window counts as busy, so it closes before the checks.
   if (!grouping && player.getInterfaceId() !== MINIGAMES_INTERFACE) return;
+  if (!grouping && event.clickedMount !== undefined
+      && event.clickedMount !== (player.getPacketSender().getSubInterfaceAt(MAIN_MODAL) ?? null)) return;
+  const list = !grouping && lists.get(player);
+  if (list && (list.shutdownGeneration !== shutdownGeneration || !pitMovementUnchanged(player, list)
+      || player.getPacketSender().getBusyWrites?.() !== list.writes)) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   if (grouping && !canStartTeleport(player)) return;
   player.getPacketSender().sendInterfaceRemoval();
   if (!grouping && !canStartTeleport(player)) return;
@@ -325,7 +359,12 @@ function chooseMinigame(event) {
 /** Closing the list without a choice ends the cast. */
 function minigamesClosed({ player, interfaceId }) {
   if (interfaceId === pitSessions.get(player)?.group) abandonPit({ player });
-  if (interfaceId === MINIGAMES_INTERFACE) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  if (interfaceId === MINIGAMES_INTERFACE) {
+    const list = lists.get(player);
+    lists.delete(player);
+    const sender = player.getPacketSender();
+    if (list && sender.getBusyWrites?.() === list.writes) sender.sendVarbit(BUSY_VARBIT, 0);
+  }
 }
 
 function sendLastMinigameTeleport({ player }) {
@@ -351,11 +390,13 @@ module.exports = {
     api.persistAttribute(LAST_MINIGAME_TELEPORT_ATTRIBUTE);
     api.onInterfaceActionClick(castMinigameTeleport);
     api.onInterfaceActionClick(chooseMinigame);
+    api.onCustomEvent("player:input", checkPitStatement);
     api.onCustomEvent("interface:closed", minigamesClosed);
     api.onCustomEvent("interface:opened", checkPit);
     api.onPlayerProcess(processPit);
     api.onPlayerLogout(abandonPit);
     api.onPlayerDeath(abandonPit);
+    api.onServerShutdown(invalidateChannels);
     api.onServerShutdown(abandonAllPits);
     api.onPlayerLogin(sendLastMinigameTeleport);
   },

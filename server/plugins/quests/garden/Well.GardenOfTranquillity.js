@@ -29,31 +29,42 @@ module.exports = function createWell(api, g) {
   /** player -> the cast in progress. */
   const casts = new WeakMap();
   /** player -> the throw in progress: { removed } once the ring has left the pack. */
-  const throws = new WeakMap();
+  const throws = new Map();
+
+  function available(player, expected) {
+    return g.gardenStep(player, g.VARBIT_RING_IN_WELL, 1) === expected
+      && g.gardenStep(player, g.VARBIT_ALTHRIC, 2) >= 1;
+  }
 
   const later = (player, ticks, run) => TaskManager.submit(new CountdownTask(player, ticks, () => {
     if (player.isRegistered?.() !== false) run();
   }));
   const animate = (player, id) => player.performAnimation(new Animation(id));
 
-  function throwRing(player, itemId) {
+  function throwRing(player, itemId, slot) {
     if (throws.has(player)) return;
+    if (!available(player, 0)) return;
     const pending = { removed: false };
+    const valid = g.beginAttempt(player, slot, itemId, SPLASH_DELAY, () => pending.removed, () => {
+      if (throws.get(player) === pending) stop(player);
+    });
+    if (!valid?.()) return;
     throws.set(player, pending);
     player.sendMessage("You throw the Ring of Charos down the well.");
     animate(player, THROW_SEQ);
     later(player, 1, () => {
       // Worn, dropped or banked since the click: it never went down, so the throw is off (no splash, 966 stays 0).
       if (throws.get(player) !== pending) return;
-      if (!player.getInventory().contains(itemId)) {
+      if (!valid() || !available(player, 0)) {
         throws.delete(player);
         return;
       }
-      player.getInventory().deleteNumber(itemId, 1);
+      player.getInventory().deletedItem(new api.core.Item(itemId, 1), slot, true);
       pending.removed = true;
     });
     later(player, SPLASH_DELAY, () => {
       if (throws.get(player) !== pending) return;
+      if (!valid() || !available(player, 0)) return stop(player);
       throws.delete(player);
       player.sendMessage("You hear a splash from far below.");
       g.vset(player, g.VARBIT_RING_IN_WELL, 1);
@@ -70,11 +81,17 @@ module.exports = function createWell(api, g) {
   }
 
   function fishing(player, cast) {
-    return casts.get(player) === cast && player.isRegistered?.() !== false && player.getLocation().equals(cast.at);
+    if (casts.get(player) !== cast) return false;
+    if (cast.valid() && available(player, 1)) return true;
+    casts.delete(player);
+    return false;
   }
 
-  function fish(player, random = Math.random) {
-    const cast = { at: player.getLocation().clone(), random };
+  function fish(player, slot, itemId, random = Math.random) {
+    if (!available(player, 1)) return;
+    const valid = g.beginAttempt(player, slot, itemId, HOOK_DELAY);
+    if (!valid?.()) return;
+    const cast = { valid, random };
     casts.set(player, cast);
     player.sendMessage("You cast out your line into the well...");
     animate(player, CAST_SEQ);
@@ -83,6 +100,13 @@ module.exports = function createWell(api, g) {
       player.sendMessage("The hook catches onto something...");
       animate(player, HOLD_SEQ);
       for (const [ticks, line] of SONGS) later(player, ticks, () => { if (fishing(player, cast)) player.forceChat(line); });
+      // After the hook the movement hold ends, but the rod must stay eligible between rolls.
+      TaskManager.submit(new (class extends api.core.Task {
+        constructor() { super(1, player, false); }
+        execute() {
+          if (!fishing(player, cast)) this.stop();
+        }
+      })());
       later(player, FIRST_ROLL, () => roll(player, cast));
     });
   }
@@ -111,8 +135,14 @@ module.exports = function createWell(api, g) {
   }
 
   function cancel({ player }) {
-    casts.delete(player);
+    stop(player);
   }
+
+  function shutdown() {
+    for (const player of throws.keys()) stop(player);
+  }
+
+  api.onServerShutdown(shutdown);
 
   return { throwRing, fish, cancel, stop, fishing: (player) => casts.has(player), DROP, CATCH };
 };

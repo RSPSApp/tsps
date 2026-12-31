@@ -146,6 +146,7 @@ function action(player, object) {
   return {
     location: object.getLocation().clone(), origin: player.getLocation().clone(),
     teleportSerial: player.getTeleportSerial(), teleportStarts: player.getTeleportStarts(),
+    force: player.getForceMovementGeneration?.() ?? 0,
     movement: player.getMovementQueue().getBlockMovementGeneration(),
   };
 }
@@ -158,7 +159,7 @@ function present(player) {
 function interrupted(player, session) {
   const queue = player.getMovementQueue();
   return !present(player) || player.isDyingReturn() || player.getHitpoints() <= 0 ||
-    player.isTeleportingReturn() || player.getForceMovement() != null ||
+    player.isTeleportingReturn() || player.getForceMovement() != null || (player.getForceMovementGeneration?.() ?? 0) !== session.force ||
     player.getTeleportSerial() !== session.teleportSerial || player.getTeleportStarts() !== session.teleportStarts ||
     queue.isMovementBlocked() || queue.getBlockMovementGeneration() !== session.movement || queue.size() > 0 ||
     !player.getLocation().equals(session.origin) || !player.getLocation().isWithinInteractionDistance(session.location);

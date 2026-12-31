@@ -212,8 +212,16 @@ function stateOf(player) {
   return value;
 }
 
+// Older readers accepted decimal strings. Never coerce arrays, booleans or fractions.
+function savedCount(value, max = 0x7fffffff) {
+  if (typeof value === "string" && /^\d+$/.test(value)) value = Number(value);
+  return Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
+}
+
 function get(player, varbit) {
-  return Number(stateOf(player).vars[varbit]) || 0;
+  const value = stateOf(player).vars[varbit];
+  if (varbit >= VARBIT.UNLOCK_FORTE_FIRST && varbit < VARBIT.METAL_COUNT_FIRST) return savedCount(value, 1) ?? 0;
+  return Number(value) || 0;
 }
 
 /** Stores a minigame varbit and sends it when it changed (live sends a varbit only on change). */
@@ -241,7 +249,7 @@ function setField(player, key, value) {
 }
 
 function reputation(player) {
-  return Number(player.getAttribute(REPUTATION_ATTRIBUTE)) || 0;
+  return savedCount(player.getAttribute(REPUTATION_ATTRIBUTE)) ?? 0;
 }
 
 function setReputation(player, value) {
@@ -374,7 +382,7 @@ module.exports = {
   bind, core, api,
   STATE_ATTRIBUTE, REPUTATION_ATTRIBUTE, QUEST_KEY, ROOM, VARP, VARBIT, SYNCED_VARBITS,
   INTERFACE, OVERLAY_HUD_UID, OBJECT, NPC, ITEM, AMBIENT, HAMMER_PERIOD,
-  stateOf, get, set, field, setField, reputation, setReputation, sync,
+  savedCount, stateOf, get, set, field, setField, reputation, setReputation, sync,
   workOf, setWork, onTick, onStopWork, runTick, stopWork,
   questComplete, step, inRoom, tick, level, currentLevel, addXp, animate, sound, areaSound,
   statement, playerSays, kovacSays, options, later, itemName, wornPreform,

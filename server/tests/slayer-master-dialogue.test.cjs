@@ -326,6 +326,7 @@ function hotStuff(h, { zukKills = 0, tiers = 0 } = {}) {
     });
   }
   hotStuffPlayers.set(h.player, { zukKills, tiers });
+  State.setVarbit(h.player, "slayer_master", 3); // not the first task: Nieve's first talk
   const unlock = [...require("../plugins/skills/slayer/Data.Slayer").get().unlocks.values()].find((entry) => entry.name === "Hot Stuff");
   State.setVarp(h.player, "slayer_rewards_unlocks", 1 << unlock.bit);
 }

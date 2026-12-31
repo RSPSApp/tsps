@@ -4,6 +4,20 @@ Get TSPS running locally.
 
 The repository contains **`client/`**, **`server/`**, and **`docs/`** packages. The root commands install and run the server and client for you.
 
+## Play on your own computer
+
+Just want to play, on Windows, Linux or Mac? You don't need any of the developer steps below.
+
+1. Clone this repository, or choose **Code > Download ZIP** and unpack it.
+2. Run Setup for your system. It gets what it needs (about 5 GB of free space), builds the game and opens
+   it in your browser. It can add Quest Helper too, and RuneLite on Windows and Linux.
+   - Windows: double-click `play\windows\Setup.cmd`
+   - Linux: run `sh play/linux/Setup.sh`
+   - Mac: double-click `play/mac/Setup.command`
+
+After that, use Play, Stop, Update and World-Settings in the same folder.
+[play/README.txt](https://github.com/RSPSApp/tsps/blob/main/play/README.txt) explains each file, backups and removing it.
+
 ## Prerequisites
 
 | Tool                                                | Version      | Why                                |

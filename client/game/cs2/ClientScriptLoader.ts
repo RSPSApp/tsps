@@ -10,6 +10,7 @@ import { type Script as Cs2Script, parseScriptFromBytes } from "../../rs/cs2/Scr
 import { applySortCallbacks } from "../../rs/cs2/sortCallbacks";
 import { applySpellQuestBypass } from "../../rs/cs2/spellQuestBypass";
 import { applyZoomCallbacks } from "../../rs/cs2/zoomCallbacks";
+import { QUEST_PROGRESS_SCRIPT, questProgress, syncQuests } from "../../content/Quests";
 
 const CHAT_INPUT_SCRIPT_ID = 73;
 
@@ -67,6 +68,7 @@ export class ClientScriptLoader {
         this.followArchives();
         const cached = this.cache.get(scriptId);
         if (cached) {
+            if (scriptId === QUEST_PROGRESS_SCRIPT) syncQuests();
             this.cache.delete(scriptId);
             this.cache.set(scriptId, cached);
             return cached;
@@ -124,7 +126,8 @@ export class ClientScriptLoader {
     /** The cache's script, or RuneLite's patched version of it (Bank Tags' and the chat plugins' callbacks). */
     private parse(scriptId: number, data: Int8Array): Cs2Script {
         const script = parseScriptFromBytes(scriptId, data, this.deps.getCacheSystem().decodeProfile);
-        return loadRuneliteScript(scriptId, data, script) ?? script;
+        const ready = loadRuneliteScript(scriptId, data, script) ?? script;
+        return scriptId === QUEST_PROGRESS_SCRIPT ? questProgress(ready) : ready;
     }
 
     private cacheClientScript(scriptId: number, script: Cs2Script): void {

@@ -138,6 +138,11 @@ function trophiesOption(event) {
   if (!found) return false;
   const player = event.player;
   if (found.house.owner !== player) return player.sendMessage("Only the owner of the house can change the trophies."), true;
+  const trophy = found.furniture.trophy;
+  const unlocked = mounted(player);
+  if (byKey.has(trophy) && !unlocked.has(trophy)) {
+    player.setAttribute(MOUNTED_ATTRIBUTE, [...unlocked, trophy]);
+  }
   openMenu(player, found);
   return true;
 }

@@ -215,10 +215,11 @@ export interface ItemNameIndexEntry {
     params?: ParamsMap;
 }
 
-/** The item name index, valid for one item loader and members flag. */
+/** The item name index, valid for one loader, world dataset and members flag. */
 export interface ItemNameIndex {
     loader: unknown;
     membersWorld: boolean;
+    contentKey: string;
     entries: ItemNameIndexEntry[];
 }
 

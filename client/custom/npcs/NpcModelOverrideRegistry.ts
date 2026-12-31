@@ -19,6 +19,10 @@ export type NpcTypeCustomisation = {
     combatLevel?: number;
     /** The NPC offers no options (live's enabled ops 0); Examine stays. */
     noOps?: boolean;
+    /** How big it is drawn, 1 as its type. */
+    size?: number;
+    /** The NPC type whose models, colours and lighting it has. */
+    like?: number;
 };
 
 export type NpcOverride = { baseId: number; models: NpcModelOverride[]; type?: NpcTypeCustomisation };

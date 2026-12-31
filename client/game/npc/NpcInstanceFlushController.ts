@@ -1,3 +1,4 @@
+import { isRaised } from "../../content/Hooks";
 import type { BasTypeLoader } from "../../rs/config/bastype/BasTypeLoader";
 import type { NpcTypeLoader } from "../../rs/config/npctype/NpcTypeLoader";
 import type { SeqTypeLoader } from "../../rs/config/seqtype/SeqTypeLoader";
@@ -133,11 +134,27 @@ export class NpcInstanceFlushController {
         }
     }
 
+    snapshot(): NpcInstance[] {
+        const host = this.deps.getRenderer();
+        return Array.from(this.instanceMap.values(), instance => {
+            const view = instance.worldViewId;
+            if (view !== undefined && view >= 0) {
+                const config = host?.worldEntityOverlays?.get(view)?.configId;
+                const client = host?.osrsClient;
+                if (config !== undefined && client && isRaised(config, client.clientPlugins)) {
+                    const ownerMapId = client.worldViewManager.getWorldView(view)?.overlayMapId;
+                    if (ownerMapId !== undefined) return { ...instance, ownerMapId };
+                }
+            }
+            return { ...instance };
+        });
+    }
+
     private async flushInstances(generation: number): Promise<void> {
         // Clone each mutable entry so this worker update represents one
         // coherent appearance snapshot even if sync mutates instanceMap while
         // the worker RPC is in flight.
-        const instances = Array.from(this.instanceMap.values(), (instance) => ({ ...instance }));
+        const instances = this.snapshot();
         const pending = Array.from(this.mapsPendingReload);
         for (const mapId of pending) {
             this.mapsPendingReload.delete(mapId);
@@ -195,10 +212,11 @@ export class NpcInstanceFlushController {
         const basTypeLoader = this.deps.getBasTypeLoader();
 
         for (const mapId of pending) {
-            const mapX = (mapId >> 8) & 0xff;
-            const mapY = mapId & 0xff;
-
             const isWorldEntityOverlay = mapManager.worldEntityMapIds.has(mapId);
+            // Overlay coordinates (200 + view ID) can exceed the packed tile map's byte range.
+            const overlay = isWorldEntityOverlay ? mapManager.mapSquares.get(mapId) : undefined;
+            const mapX = overlay?.mapX ?? ((mapId >> 8) & 0xff);
+            const mapY = overlay?.mapY ?? (mapId & 0xff);
             // An instance scene is one map that isn't streamed, so it is never in the grid.
             const scene = renderer.instanceActive ? renderer.instanceSceneMap : null;
             const isInstanceScene = !!scene && (((scene.mapX << 8) | scene.mapY) === mapId);

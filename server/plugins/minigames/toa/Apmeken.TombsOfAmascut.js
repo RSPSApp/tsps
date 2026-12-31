@@ -1045,7 +1045,9 @@ function describeEncounters({ npcIds }) {
   for (const id of [...table.special, ...table.waves.flat(), ...table.extra, N.BABOON_THRALL]) if (id >= 0) npcIds.add(id);
 }
 
-module.exports = function registerApmekenPuzzle(api) {
+module.exports = Object.assign(registerApmekenPuzzle, { HAMMER_CRATE, HAZARD, HAZARD_JUDGED_AFTER, POTION_CRATE, ROOF, ROOFS, ROOM, VENOM_POOL, VENTS });
+
+function registerApmekenPuzzle(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("APMEKEN_PUZZLE", ApmekenPuzzleRoom);
@@ -1057,7 +1059,7 @@ module.exports = function registerApmekenPuzzle(api) {
   api.onNpcBeforeDeath(baboonDowned);
   api.onCombatHitRoll(baboonWeakness);
   registerBaboonCombat(api);
-};
+}
 
 function registerBaboonCombat(api) {
   const { CombatMethod, CombatType, NpcIdentifiers: I } = api.core;

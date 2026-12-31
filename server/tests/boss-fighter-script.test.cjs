@@ -10,7 +10,7 @@ const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Phases = require("../plugins/bots/bot-scripts/boss-fighter/Phases.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
-const { attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
+const { DONE, attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
 const { BOSSES, bossTable, script, teleportThere } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
@@ -191,6 +191,19 @@ test("started again right after a death with the same gear on, it throws away wh
   assert.equal(start({ lastDeath: 100, worn: ["Whip"] }, 1000), null, "long ago: those may be the player's own things");
   assert.equal(start({ lastDeath: 100, worn: ["Whip", "Helm"] }, 130), null, "without its gear nothing is thrown away");
   assert.equal(start({}, 130), null);
+});
+
+test("a death in a raid that was gone on from is not counted again outside", async () => {
+  const task = (name) => script.tasks.find((each) => each.name === name);
+  const chat = [{ type: "game", text: "Oh dear, you are dead!", serial: 7 }];
+  const client = { read: { getChat: () => chat, getActivePrayers: () => [], getEquipment: () => [], getInventory: () => [], self: () => 1, tick: () => 100 }, queries: {}, actions: { waitForTicks: async () => {} }, write: {} };
+  const state = { boss: {}, visit: { ...newVisit(), leaving: DONE }, diedAt: null, deathSeen: 0 };
+  const ctx = { sdk: { client, data: { server: { prayers: {}, overheadPrayers: [] } } }, state, params: { boss: "theatre-of-blood" }, log() {} };
+  await task("come out").run(ctx);
+  assert.equal(state.visit, null);
+  assert.equal(task("died on the way").when(ctx), false);
+  chat.push({ ...chat[0], serial: 9 });
+  assert.equal(task("died on the way").when(ctx), true, "one after it is");
 });
 
 test("cues: a blast round the boss is left, and so is the ground under it", () => {
@@ -559,7 +572,8 @@ test("restocking: a part-used potion comes back as a full one", () => {
 
 /** Which of these a fresh player drank from when `act` was called once, whether it clicked and what it remembers. */
 async function drinks(t, inventory, act, prepare = () => {}) {
-  const s = await world(t, { at: [3254, 3420], skills: { hitpoints: 99 }, inventory });
+  // The antifire potions need Dragon Slayer I started.
+  const s = await world(t, { at: [3254, 3420], skills: { hitpoints: 99 }, quests: { "Dragon Slayer I": "complete" }, inventory });
   await prepare(s);
   const names = () => s.sdk.client.read.getInventory().map((item) => item.name);
   const before = names();
@@ -659,6 +673,18 @@ test("home hurt, it eats from the bank before it packs, so the trip starts well 
   const { hitpoints, maxHitpoints } = s.sdk.client.read.getPlayer();
   assert.ok(hitpoints >= maxHitpoints * 0.8, `${hitpoints} of ${maxHitpoints}`);
   assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 5);
+});
+
+test("a trip that set out with less food than asked for, living on brews, is packed again and gone on with", async (t) => {
+  const restock = script.tasks.find(({ name }) => name === "restock");
+  for (const [stock, goesOn] of [[20, true], [2, false]]) {
+    const s = await scenario(t, { at: [3254, 3420], inventory: [], bank: [["Shark", stock]] });
+    const state = { boss: { bank: { x: 3254, y: 3420, z: 0 } }, diedAt: null, needsRestock: true, worn: [], ammo: [], packed: [{ name: "Shark", amount: 3 }], packedFood: 3 };
+    const run = await s.run((sdk) => restock.run({ sdk, state, params: { minFood: 4 }, log() {} }), { maxTicks: 100 });
+    assert.equal(run.status, "finished", run.why);
+    assert.equal(run.result, goesOn ? undefined : "stop", `${stock} in the bank`);
+    assert.equal(state.needsRestock, !goesOn);
+  }
 });
 
 test("an arrow Ava's device draws in while it packs goes back in the bank, and the last of the food comes along", async (t) => {

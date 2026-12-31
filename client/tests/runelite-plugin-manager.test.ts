@@ -1,6 +1,9 @@
 import { strict as assert } from "node:assert";
 
-import { ClientTick, PluginChanged } from "@runelite/api/events";
+import { ServerContentPlugin } from "../content/Plugins";
+import { buttons } from "../content/Buttons";
+import { CLIENT_TOKEN } from "@runelite/client/plugins/PluginInjector";
+import { ClientTick, FocusChanged, PluginChanged } from "@runelite/api/events";
 import type { ConfigStorage } from "@runelite/client/config/ConfigStorage";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
@@ -60,6 +63,17 @@ async function main(): Promise<void> {
     const bus = new EventBus();
     const configManager = new ConfigManager(bus, storage);
     const manager = new PluginManager(bus, configManager);
+    let filter: any;
+    const game = { inputManager: { addInputFilter(run: any) { filter = run; return () => { filter = undefined; }; } } };
+    manager.getInjector().provide(CLIENT_TOKEN, game);
+    manager.loadCorePlugins([ServerContentPlugin]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(typeof filter, "function");
+    buttons.pointer().x = 44;
+    bus.post(new FocusChanged(false));
+    assert.equal(buttons.pointer().x, -1);
+    await manager.getPlugin(ServerContentPlugin)!.stop();
+    assert.equal(filter, undefined);
     const pluginChanges: boolean[] = [];
     bus.subscribe(PluginChanged, (event) => pluginChanges.push(event.isEnabled()));
 

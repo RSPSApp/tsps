@@ -20,6 +20,7 @@ import { TreeMap } from 'treemap'
 import { PluginManager } from '../plugins/PluginManager';
 import { ServerPerf } from '../util/ServerPerf';
 import { CrossFloor } from "./CrossFloor";
+import { RemoteView, type ViewTile } from "./RemoteView";
 import { ActiveRegionIndex, ActiveRegionSnapshot } from './ActiveRegionIndex';
 import { ShopManager } from './model/container/shop/ShopManager';
 import { BoatManager } from "./content/sailing/BoatManager";
@@ -990,6 +991,7 @@ export class World {
     // Maintains player.getLocalPlayers() - the per-tick sync path (PlayerSession.flushClient)
     // reads this list directly to know who to include in the player's view.
     private static updateLocalPlayers(player: Player): void {
+        if (RemoteView.of(player)) return RemoteView.updateLocalPlayers(player, World);
         const localPlayers = player.getLocalPlayers();
         // Measured in the main world, so people aboard boats and ashore see each other.
         const origin = BoatManager.rootLocation(player);
@@ -1052,6 +1054,7 @@ export class World {
     }
 
     private static updateLocalNpcs(player: Player, nearbyNpcs: NPC[]): void {
+        if (RemoteView.of(player)) return RemoteView.updateLocalNpcs(player, World);
         const localNpcs = player.getLocalNpcs();
         const viewDistance = World.npcViewDistance(player);
         const origin = BoatManager.rootLocation(player);
@@ -1159,7 +1162,8 @@ export class World {
             World.processCycle,
             Date.now(),
             (player) => (BoatManager.getBoatAboard(player) ? BoatManager.rootLocation(player) : undefined),
-            CrossFloor.enabled()
+            CrossFloor.enabled(),
+            RemoteView.active()
         );
         PluginManager.emitActiveRegionsUpdated(snapshot);
     }
@@ -1727,6 +1731,9 @@ export class World {
         timed("move_boats", () => {
             BoatManager.tick();
             World.refreshRegionsUnderBoats();
+            const places: ViewTile[] = [];
+            PluginManager.emitCustomEvent("world:collect-lookouts", { places });
+            if (RemoteView.refresh(places)) World.wakeRegions();
         });
 
         // Owners that did not take a turn this cycle (bot stride) still need their

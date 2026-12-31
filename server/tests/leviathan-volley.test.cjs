@@ -49,14 +49,19 @@ test('a normal late-recovery stun prevents the next volley', t => {
   assert.equal(launches.length,10);
 });
 
-test('inaccessible awakened mode retains its previous provisional late-volley schedule', t => {
-  const h = H.harness(t, true), launches = [];
+test('awakened opens on the second entry and shares the ordinary volley table and recovery (rsprox 100, 1751, 788, 3285)', t => {
+  const h = H.harness(t, true), launches = [], roars = [];
   h.move([2075, 6377]);
-  h.fight.tier = 5;
-  t.mock.method(h.fight, 'orb', () => launches.push(h.fight.tick));
-  t.mock.method(h.fight, 'roar', () => {});
-  h.step(32);
-  assert.deepEqual(launches, [4,21].flatMap(start => Array.from({length:12}, (_, n) => start+n)));
+  t.mock.method(h.fight, 'orb', (style, flight) => launches.push([h.fight.tick, h.fight.tier, flight]));
+  t.mock.method(h.fight, 'roar', () => roars.push(h.fight.tick));
+  t.mock.method(h.fight.hazards, 'roar', () => {});
+  h.step(60);
+  // Seven of seven public awakened fights opened 2-tick, 8 orbs, flight 5 at spawn+4;
+  // the second was 8 at flight 4; the third 12 one a tick at flight 3.
+  assert.deepEqual(launches.slice(0, 8), Array.from({length:8}, (_, n) => [4 + 2*n, 1, 5]));
+  assert.deepEqual(launches.slice(8, 16), Array.from({length:8}, (_, n) => [25 + 2*n, 2, 4]));
+  assert.deepEqual(launches.slice(16), Array.from({length:12}, (_, n) => [46 + n, 3, 3]));
+  assert.deepEqual(roars, [20, 41, 59], 'roar two ticks after a 2-tick last orb, or after the one-tick loop end');
 });
 
 test('normal enrage delays pathfinder three ticks and the next volley five; falling debris repeats without interrupting orbs', t => {
@@ -72,7 +77,8 @@ test('normal enrage delays pathfinder three ticks and the next volley five; fall
   h.step(); assert.ok(h.fight.hazards.pathfinder?.isRegistered());
   h.step(16);
   assert.deepEqual(launches, [6,8,10,12,14,16,18,20].map(t => [t,5]));
-  assert.deepEqual(debris, [1,9,17]);
+  // One fall at the entry roar, then every ten ticks (rsprox 243: 532, 540, 550, 560).
+  assert.deepEqual(debris, [1,9,19]);
   assert.deepEqual(chip, [2], 'only the entry roar chips; ongoing debris does not add repeated roar damage');
 });
 
@@ -110,7 +116,7 @@ test('recorded mouth origins and client-cycle launch parameters reach the real p
     h.move(tile); h.fight.orb('magic', 5);
     const args = sent.at(-1);
     assert.deepEqual(h.session.sourceTile(args[0]), [...mouth,0]);
-    assert.deepEqual([args[3],args[5]*4,args[6]*4,args[8],args[9],args[10],args[11]], [150,550,100,30,30,124,null]);
+    assert.deepEqual([args[3],args[5]*4,args[6]*4,args[8],args[9],args[10],args[11]], [150,550,100,30,30,124,null], 'live wire heights 550 -> 100 (rsprox 243; the rev 227 integers 137/25 x4)');
   }
 });
 
@@ -138,7 +144,9 @@ test('one-tick orbs are drawn as a flight landing on their impact tick (#1862)',
   for (const flight of [1, 2, 5]) {
     h.fight.orb('magic', flight);
     const [end, delay] = [sent.at(-1)[3], sent.at(-1)[8]];
-    assert.ok(end > delay + 1, `flight ${flight} lands after it launches`);
-    assert.equal(Math.ceil(end / 30), flight, `flight ${flight} lands on its impact tick`);
+    assert.equal(delay, 30, `flight ${flight} launches at cycle 30`);
+    // Live sends 30 -> 50 for the one-tick flight (rsprox 243, tick 374); everything else 30 -> 30 x flight.
+    assert.equal(end, flight === 1 ? 50 : flight * 30, `flight ${flight} lands on its impact tick`);
+    assert.ok(end > delay, `flight ${flight} lands after it launches`);
   }
 });

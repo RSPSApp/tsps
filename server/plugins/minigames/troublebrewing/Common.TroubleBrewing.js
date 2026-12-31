@@ -66,7 +66,7 @@ const WAITING = {
   blue: { spawn: [3820, 3016, 0], bounds: { minX: 3813, maxX: 3822, minY: 3010, maxY: 3019 }, door: "3823,3015,0" },
 };
 const LOBBY_RETURN = [3812, 3027, 0];
-const ARENA = { minX: 3772, maxX: 3844, minY: 2940, maxY: 3009, z: 0 };
+const ARENA = { minX: 3772, maxX: 3844, minY: 2940, maxY: 3009 };
 
 const SWEETGRUB_MOUNDS = new Set([
   "3778,3003,0", "3783,2949,0", "3788,2973,0", "3801,2995,0", "3803,2949,0",
@@ -122,11 +122,12 @@ const toLocation = ([x, y, z]) => new core.Location(x, y, z ?? 0);
 const other = (team) => (team === "red" ? "blue" : "red");
 const randomInt = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
 
+/** On any of its floors: the bases have the hopper floor and more above the ground. */
 function inArena(location) {
   const z = location.z ?? location.getZ();
   const x = location.x ?? location.getX();
   const y = location.y ?? location.getY();
-  return z === ARENA.z && x >= ARENA.minX && x <= ARENA.maxX && y >= ARENA.minY && y <= ARENA.maxY;
+  return z <= 2 && x >= ARENA.minX && x <= ARENA.maxX && y >= ARENA.minY && y <= ARENA.maxY;
 }
 
 function inWaiting(location, team) {

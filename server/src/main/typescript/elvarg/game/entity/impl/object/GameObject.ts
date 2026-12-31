@@ -97,7 +97,7 @@ export class GameObject extends Entity {
         return ObjectDefinition.forId(this.id);
     }
 
-    public performAnimation(animation: Animation): void {
+    public performAnimation(animation: Animation, _ignoreCachePriority = false): void {
         World.forEachNetworkPlayer((player) => {
             if (player.getPrivateArea() !== this.getPrivateArea()) {
                 return;

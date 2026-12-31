@@ -872,6 +872,112 @@ test("a gout tuber: the plant, the finder's to dig with a spade, two digs, the t
   assert.equal(locAt(LIGHT), loc('tai_bwo_jungle_vegetation_easy_5'));
 });
 
+test('a Hack revealing a gem rock sends the game message and discovery sound once', (t) => {
+  const p = villager(t, { events: true });
+  const frames = gemPackets(p);
+  p.setAttribute(Events.COUNTER, 7);
+  randoms(t, [0, 0.99, 0.87]); // Event, no gout tuber, gem rock (85-89 of 99).
+  hackPacket(p, MEDIUM);
+  tick(3);
+  assert.ok(Locs.find([9030], at(MEDIUM)));
+  assert.ok(p.messages.includes('The jungle parts to reveal a gem-rich rock.'));
+  assert.deepEqual(frames, [1270]);
+});
+
+function gemPackets(p) {
+  const frames = [];
+  const session = {
+    getChannel: () => null,
+    write: () => true,
+    sendClientPacket(packet) {
+      const buf = Buffer.from(packet);
+      if (buf[0] === 120) {
+        const end = buf.indexOf(0, 3);
+        const text = buf.toString('latin1', 3, end);
+        if (text.startsWith('You swing') || text.startsWith('You just mined')) frames.push([buf[end + 1], text]);
+      }
+      if (buf[0] === 131 && [1270, 2655].includes(buf.readUInt16BE(2))) frames.push(buf.readUInt16BE(2));
+      if (buf[0] === 170 && buf.readUInt16BE(3) === 5474) {
+        frames.push([5474, buf[5], ...Array.from({ length: buf[5] }, (_, i) => buf.readInt32BE(7 + i * 5))]);
+      }
+      return true;
+    },
+  };
+  p.getSession = () => session;
+  return frames;
+}
+
+function mineMedium(p) {
+  p.setLocation(new Location(MEDIUM[0] + 1, MEDIUM[1], 0));
+  p.needsPlacement = false;
+  p.getSkillManager().setMaxLevel(core.Skill.MINING, 60).setCurrentLevel(core.Skill.MINING, 60);
+  p.getInventory().add(new Item(obj('rune_pickaxe'), 1));
+  Events.revealGemRock(p, Common.data.jungle[1], Locs.find([9015], at(MEDIUM)));
+  const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
+  new ObjectActionPacketListener().executeAction(p, 9030, MEDIUM[0], MEDIUM[1], 1);
+  core.TaskManager.processWalkTo(p.getIndex());
+  return GemRock._sessions.get(p).pickaxe.attemptIntervalTicks;
+}
+
+test('Mine sends spam and brackets each replacement timer with found_gem, including the stump', (t) => {
+  const p = villager(t);
+  const frames = gemPackets(p);
+  const interval = mineMedium(p);
+  assert.deepEqual(frames.splice(0), [1270, [105, 'You swing your pick at the rock.']]);
+  let draw = 0.999;
+  mockRandom(t, () => draw);
+  tick(interval);
+  assert.deepEqual(frames, [], 'miss');
+  draw = 0;
+  for (const id of [9031, 9032, 9014]) {
+    tick(interval);
+    assert.deepEqual(frames.splice(0), [
+      [105, 'You just mined an Opal!'], 2655,
+      [5474, 7, (MEDIUM[0] << 14) | MEDIUM[1], id, 10, 1, 99, 16765184, 0], 2655,
+    ]);
+    assert.ok(Locs.find([id], at(MEDIUM)));
+  }
+  tick(98);
+  assert.equal(locAt(MEDIUM), 9014);
+  tick();
+  assert.equal(locAt(MEDIUM), 9015);
+});
+
+test('a gem clears the mining animation before the next swing, preserving a newer animation', (t) => {
+  const p = villager(t);
+  const interval = mineMedium(p);
+  mockRandom(t, () => 0);
+  tick(interval);
+  assert.equal(p.getAnimation().getId(), 65535);
+  p.resetUpdating(); // Clear the previous sequence mask as World does.
+  tick();
+  assert.equal(p.getAnimation().getId(), 624);
+  p.resetUpdating();
+  p.performAnimation(new core.Animation(390));
+  tick(interval - 1);
+  assert.equal(p.getInventory().getAmount(obj('uncut_opal')), 2);
+  assert.equal(p.getAnimation().getId(), 390);
+});
+
+test('a full last slot still gets the timer and a single reset, then the rock expires', (t) => {
+  const p = villager(t);
+  const frames = gemPackets(p);
+  const interval = mineMedium(p);
+  p.getInventory().add(new Item(obj('bones'), 26));
+  mockRandom(t, () => 0);
+  tick(interval - 1);
+  const generation = p.getAnimationGeneration();
+  tick();
+  assert.equal(p.getAnimationGeneration(), generation + 1);
+  assert.equal(GemRock._sessions.has(p), false);
+  assert.deepEqual(frames.slice(-3), [2655, [5474, 7, (MEDIUM[0] << 14) | MEDIUM[1], 9031, 10, 1, 99, 16765184, 0], 2655]);
+  tick(98);
+  assert.ok(Locs.find([9031], at(MEDIUM)));
+  tick();
+  assert.equal(locAt(MEDIUM), 9015);
+});
+
+
 test('a gem rock: Mine at 40 with a pickaxe, a gem a swing, 65 XP, three gems and it is gone', (t) => {
   const p = villager(t, { events: true });
   p.setLocation(new Location(LIGHT[0] + 1, LIGHT[1], 0));
@@ -1410,7 +1516,7 @@ function connectedVillager(t, options) {
     connection.processTurnPackets();
     core.TaskManager.processWalkTo(p.getIndex());
   }
-  return { p, send };
+  return { p, send, connection };
 }
 
 function hackOption(tile) {
@@ -1707,3 +1813,157 @@ test('malformed progress and event counters cannot unlock actions or force a rol
     assert.equal(varbit(p, 'eventchance'), 1);
   }
 });
+
+for (const reverse of [false, true]) {
+  test('a full bag must fit the whole skewer recipe, reverse=' + reverse, t => {
+    const { MAX_STACK_AMOUNT } = require('../dist/game/model/container/StackType');
+    const p = villager(t), inv = p.getInventory();
+    const spar = obj('thatching_spar_light'), tool = obj('machette'), sticks = obj('tbw_skewer_stick');
+    const spider = obj('village_spider_carcass');
+    const use = (a, b) => UseItemPacketListener.itemOnItem(p,
+      inv.getSlotForItemId(reverse ? b : a), inv.getSlotForItemId(reverse ? a : b));
+    for (const id of [spar, tool, spider]) inv.add(new Item(id, 1), false);
+    inv.add(new Item(sticks, MAX_STACK_AMOUNT - 4), false);
+    inv.add(new Item(core.ItemIdentifiers.LOGS, inv.getFreeSlots()), false);
+    assert.equal(inv.getFreeSlots(), 0);
+    use(spar, tool);
+    assert.equal(inv.getAmount(spar), 1);
+    assert.equal(inv.getAmount(sticks), MAX_STACK_AMOUNT - 4);
+    assert.ok(!p.messages.includes('You hack the spar into skewers.'));
+    use(sticks, spider);
+    assert.equal(inv.getAmount(obj('tbw_spider_on_stick_raw')), 1);
+    assert.equal(inv.getFreeSlots(), 0);
+    use(spar, tool);
+    assert.equal(inv.getAmount(sticks), MAX_STACK_AMOUNT);
+    assert.equal(inv.getAmount(spar), 0);
+    assert.equal(inv.getAmount(tool), 1);
+  });
+}
+
+for (const mode of ['replacement', 'leaving', 'obstacle', 'cooldown', 'stage', 'cancelled shutdown']) {
+  test('a queued village Continue belongs to the original offer: ' + mode, async t => {
+    const { p, connection, send } = connectedVillager(t);
+    login(p);
+    Favour.gain(p, 600);
+    Common.advance(p, Common.data.progress.claimed);
+    const sticks = obj('village_trade_sticks');
+    talk(p, 'Murcaily');
+    const sender = p.getPacketSender(), target = (162 << 16) | 568;
+    const old = sender.getSubInterfaceAt(target);
+    assert.equal(old.groupId, 231);
+    const reply = () => ({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+    await connection.dispatch([reply()]);
+    if (mode === 'replacement') {
+      talk(p, 'Sharimika');
+      assert.notEqual(sender.getSubInterfaceAt(target), old);
+    }
+    if (mode === 'leaving') p.setRemovingNow();
+    if (mode === 'obstacle') {
+      require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      assert.ok(p.getMovementQueue().isMovementBlocked());
+    }
+    if (mode === 'cooldown') p.setAttribute(Common.ATTR.COOLDOWNS, { Murcaily: 7 });
+    if (mode === 'stage') p.setAttribute(Common.ATTR.PROGRESS, 1);
+    if (mode === 'cancelled shutdown') await stopCalledOff(t);
+    connection.processTurnPackets();
+    const paid = mode === 'cancelled shutdown' ? Villagers.sticksFor(600) : 0;
+    assert.equal(p.getInventory().getAmount(sticks), paid);
+    assert.equal(Favour.points(p), 600 - paid);
+    if (mode === 'replacement') {
+      await send(reply());
+      assert.equal(p.getInventory().getAmount(sticks), Villagers.sticksFor(600));
+      assert.equal(varbit(p, 'chat_sharimika'), 7);
+      assert.equal(varbit(p, 'chat_murc'), 1);
+    }
+  });
+}
+
+for (const type of ['dialogue_continue', 'widget_action']) {
+  for (const target of ['native options', 'owned prompt']) {
+    test('a queued Layleen ' + type + ' cannot answer replacement ' + target, async t => {
+      const { p, connection, send } = connectedVillager(t);
+      login(p);
+      talk(p, 'Layleen');
+      continueAll(p);
+      const mount = () => p.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+      const old = mount();
+      assert.ok(core.MultiChatboxPrompt.getPending(p));
+      const widgetId = (219 << 16) | 1;
+      const packet = type === 'dialogue_continue' ? { type, widgetId, childIndex: 1 }
+        : { type, widgetId, groupId: 219, childId: 1, buttonNum: 1, slot: 1 };
+      await connection.dispatch([packet]);
+      let calls = 0;
+      if (target === 'native options') {
+        p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+          new core.OptionDialogue(0, { executeOption: () => calls++ }, 'First', 'Second')));
+        assert.ok(!core.MultiChatboxPrompt.getPending(p));
+      } else {
+        core.MultiChatboxPrompt.showPrompt('test', p, 'Replacement', ['First', () => calls++]);
+        assert.ok(core.MultiChatboxPrompt.getPending(p));
+      }
+      const current = mount();
+      assert.notEqual(current, old);
+      connection.processTurnPackets();
+      assert.equal(calls, 0);
+      assert.equal(mount(), current);
+      await send({ ...packet });
+      assert.equal(calls, 1);
+    });
+  }
+
+  for (const source of ['claim', 'player', 'page two', 'refusal', 'claim to refusal']) {
+    test('a stale ' + type + ' cannot answer a replacement box: ' + source, async t => {
+      const { p, connection, send } = connectedVillager(t);
+      login(p);
+      const manager = p.getDialogueManager();
+      const mount = () => p.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+      const refuse = () => {
+        const npc = new core.NPC(id('Npc', 'tbwcu_rionasta_multinpc'), at([2771, 3063, 0]));
+        PluginManager.emitNpcInteraction({ player: p, npc, npcId: npc.getContentId(p),
+          definition: npc.getCurrentDefinition(p), npcIndex: 1, clickType: 3, handled: false });
+        assert.equal(manager.getCurrent()?.getText(), Common.message('parcelTooFew'));
+      };
+      if (source === 'refusal') refuse();
+      else if (source === 'player') {
+        PluginManager.emitCustomEvent('npc-dialogue:start', { player: p, npcId: id('Npc', 'tbwcu_layleen'),
+          steps: [{ player: "I've been doing some work around the village." }] });
+      } else if (source === 'page two') {
+        // Force the page break even when the cache font is unavailable.
+        const text = Common.data.murcaily.hackedLine + "...good,<br>now if you have some thatching spars<br>" +
+          "you can go and fix the fence.<br>It's just to the south near the jungle,<br>again, you'll need a machete for this.";
+        PluginManager.emitCustomEvent('npc-dialogue:start', { player: p, npcId: id('Npc', 'tbwcu_murcaily'),
+          steps: [{ npc: text }] });
+        assert.ok(manager.getCurrent()?.getText()?.startsWith(Common.data.murcaily.hackedLine));
+        manager.advance();
+        assert.match(manager.getCurrent().getText(), /machete/);
+      } else {
+        Common.advance(p, Common.data.progress.claimed);
+        Favour.gain(p, 600);
+        talk(p, 'Murcaily');
+      }
+      const old = mount();
+      const groupId = source === 'player' ? 217 : 231;
+      assert.equal(old.groupId, groupId);
+      const widgetId = (groupId << 16) | 5;
+      await connection.dispatch([type === 'dialogue_continue' ? { type, widgetId, childIndex: -1 }
+        : { type, widgetId, groupId, childId: 5, buttonNum: 1, slot: -1 }]);
+      let runs = 0;
+      if (source === 'claim to refusal') refuse();
+      else manager.startDialogues(new core.DialogueChainBuilder().add(
+        groupId === 217 ? new core.PlayerDialogue(0, 'Another conversation.')
+          : new core.NpcDialogue(0, id('Npc', 'hans'), 'Another conversation.'),
+        new core.ActionDialogue(1, { execute: () => runs++ }),
+      ));
+      const current = mount();
+      assert.notEqual(current, old);
+      assert.equal(current.groupId, groupId);
+      connection.processTurnPackets();
+      assert.equal(runs, 0);
+      assert.equal(mount(), current);
+      assert.ok(manager.isActive());
+      await send({ type: 'dialogue_continue', widgetId, childIndex: -1 });
+      if (source === 'claim to refusal') assert.equal(manager.isActive(), false);
+      else assert.equal(runs, 1);
+    });
+  }
+}

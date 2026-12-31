@@ -136,7 +136,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     frameFogHeight = 0;
     frameFogBaseHeight = 0;
     /** False while `world`'s pipelines still compile in the background; see `initWorldResources`. */
-    private scenePipelinesReady = false;
+    scenePipelinesReady = false;
     /** Animation Smoothing state the loaded scenery was baked with (syncLocAnimationSmoothing). */
     private smoothLocAnimations?: number;
     /** This frame's roof limit and culling inputs, reused by scene and shadow draws. */

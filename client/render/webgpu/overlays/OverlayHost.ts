@@ -477,7 +477,7 @@ export class OverlayHost {
         baseWorldX: number,
         baseWorldZ: number,
         npcTypeId: number | undefined,
-    ): { worldX: number; worldZ: number; logicalHeightTiles: number } {
+    ): { worldX: number; worldZ: number; logicalHeightTiles: number; liftTiles?: number } {
         return resolveNpcOverlayAnchorViaHost(this.typedHost, ecsId, baseWorldX, baseWorldZ, npcTypeId);
     }
 
@@ -1367,7 +1367,7 @@ export class OverlayHost {
                 overhead.life = this.computeOverheadAlpha(overhead);
                 overhead.footprintRadius = this.getNpcFootprintRadius(npcTypeId);
                 overhead.groupKey = this.makeActorGroupKey(true, ne.getServerId(ecsId) | 0);
-                overhead.heightOffsetTiles = anchor.logicalHeightTiles + 15 / 128;
+                overhead.heightOffsetTiles = anchor.logicalHeightTiles + (anchor.liftTiles ?? 0) + 15 / 128;
                 overheadTexts.push(overhead);
             });
         } catch {}
@@ -1514,7 +1514,7 @@ export class OverlayHost {
                 entry.plane = ne.getLevel(ecsId) | 0;
                 entry.footprintRadius = this.getNpcFootprintRadius(npcTypeId);
                 entry.groupKey = this.makeActorGroupKey(true, ne.getServerId(ecsId) | 0);
-                entry.heightOffsetTiles = anchor.logicalHeightTiles + 15 / 128;
+                entry.heightOffsetTiles = anchor.logicalHeightTiles + (anchor.liftTiles ?? 0) + 15 / 128;
                 entry.headIconPk = -1;
                 entry.headIconPrayer = -1;
                 entry.npcHeadIcons = npcHeadIcons;
@@ -1629,8 +1629,8 @@ export class OverlayHost {
                     const place = actorOverlayPosition(this, deckView, overlayAnchor.worldX, overlayAnchor.worldZ);
                     if (!place) return;
                     const { x: worldX, z: worldZ } = place;
-                    const hitsplatOffset = overlayAnchor.logicalHeightTiles * 0.5;
-                    const healthBarOffset = overlayAnchor.logicalHeightTiles + 15 / 128;
+                    const hitsplatOffset = overlayAnchor.logicalHeightTiles * 0.5 + (overlayAnchor.liftTiles ?? 0);
+                    const healthBarOffset = overlayAnchor.logicalHeightTiles + (overlayAnchor.liftTiles ?? 0) + 15 / 128;
                     if (hasHealth && healthBars.length < healthBarMaxEntries) {
                         this.appendActorHealthBars(
                             this.npcHealthBars,

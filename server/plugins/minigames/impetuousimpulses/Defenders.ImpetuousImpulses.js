@@ -96,14 +96,15 @@ function lowestJar(player) {
   const items = player.getInventory().getItems();
   for (const tier of TIERS) {
     const id = core.ItemIdentifiers[`${tier}_IMPLING_JAR`];
-    const slot = items.findIndex(item => item.getId() === id && item.getAmount() > 0);
+    const slot = items.findIndex(item => item.getId() === id && item.getAmount() === 1
+      && !item.isPresetItem() && !item.getMetaValue(core.Item.UNTRADEABLE_META) && !item.getMetaValue(core.Item.UNBANKABLE_META));
     if (slot >= 0) return { slot, tier };
   }
   return null;
 }
 
 function targetable(player) {
-  if (!player.isRegistered() || player.getHitpoints() <= 0) return false;
+  if (!player.isRegistered() || player.isLeavingWorld?.() || player.getHitpoints() <= 0) return false;
   const at = player.getLocation(), [minX, maxX, minY, maxY] = Roaming.MAZE_BOUNDS;
   return at.getZ() === 0 && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
 }
@@ -263,7 +264,8 @@ function start() {
   core.TaskManager.submit(task);
 }
 
-function shutdown() {
+function shutdown(event) {
+  if (event?.stopCalledOff || core?.Server?.isShuttingDown()) return;
   task?.stop();
   for (const [npc, state] of defenders) if (state.player || state.resumeAt) resume(npc, state);
   for (const npc of freed.keys()) api.removeNpc(npc);

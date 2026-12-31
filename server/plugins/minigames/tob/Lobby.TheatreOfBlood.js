@@ -912,7 +912,7 @@ module.exports = function registerTheatreLobby(api) {
 };
 
 Object.assign(module.exports, {
-  ATTR, openOverview, openInformation, rowText, memberLine, clickListButton, clickInformation, resumeButton,
+  ATTR, LIST_BUTTONS_UID, LIST_UID, INFO_UID, LIST_BUTTON, INFO_BUTTON, openOverview, openInformation, rowText, memberLine, clickListButton, clickInformation, resumeButton,
   LIST_ROW_UIDS, GROUPING_ACTIVITY, announceActivity,
   useEntrance, refreshHud, leaveParty, syncPartyOnLogin,
 });

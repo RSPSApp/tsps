@@ -1,0 +1,41 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-26: the quest starts as \"Ok. I'll go speak to her!\" shows near the end of Unferth's talk, with \"You've started a new quest\" (rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16701); before, it started without a message at the menu's \"Yes.\". Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/tests/tail-of-two-cats-start.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "rsprox": [
+          {
+            "id": "rsprox.com:dee90af81a064f0c9aef3eb9bf6127e5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The start: varbit 1028 to 5 and \"You've started a new quest\" as \"Ok. I'll go speak to her!\" shows (t16701)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/dee90af81a064f0c9aef3eb9bf6127e5/?from=16604&to=17882"
+          }
+        ],
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/a-tail-of-two-cats/README.md",
+          "date": "2026-12-27"
+        },
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "notes": "The start message and stage 5 arrive on the player’s agreement at t16701.",
+        "uncovered": [
+          "Missing prerequisite, missing cat and declining the quest were not recorded."
+        ]
+      }
+    ]
+  }
+}

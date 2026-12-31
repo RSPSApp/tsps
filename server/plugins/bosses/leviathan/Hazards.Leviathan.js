@@ -7,6 +7,19 @@ const ADJACENT = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [
  * No recording has both taken: the order after them is ours.
  */
 const SHOVES = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+/**
+ * Smoke blast explosion octant from the centre (dx,dy): 1 E, 2 SE, 3 S, 4 SW, 5 W, 6 NW, 7 N, 8 NE.
+ * Matches all 309 recorded blast tiles; boundaries are the diagonal tile ratios 2:1 with the one-sided
+ * inclusion live shows (e.g. (4,2) east but (4,-2) south-east).
+ */
+function blastOctant(dx, dy) {
+  if (dx > 0 && dy >= 0) return dx >= 2 * dy ? 1 : dy > 2 * dx ? 7 : 8;
+  if (dx > 0 && dy < 0) { const b = -dy; return dx > 2 * b ? 1 : b >= 2 * dx ? 3 : 2; }
+  if (dx < 0 && dy > 0) { const a = -dx; return a > 2 * dy ? 5 : dy >= 2 * a ? 7 : 6; }
+  if (dx < 0 && dy < 0) { const a = -dx, b = -dy; return a >= 2 * b ? 5 : b > 2 * a ? 3 : 4; }
+  if (dx === 0) return dy > 0 ? 7 : 3;
+  return dx > 0 ? 1 : 5;
+}
 
 class Hazards {
   constructor(fight) {
@@ -30,6 +43,10 @@ class Hazards {
       .filter(at => Model.distance(at, centre) <= looseRocks.reach);
     this.pathfinder = null;
     this.tornado = null;
+    this.tornadoTile = null;
+    this.tornadoNext = 0;
+    this.tornadoHidden = false;
+    this.tornadoModel = null;
     this.pathCentre = null;
     this.pathNext = null;
     this.firstRoar = true;
@@ -57,7 +74,7 @@ class Hazards {
     return Model.distance(at, Common.data.arena.centre) <= 6 && ADJACENT.some(([dx, dy]) =>
       !this.floor.has(Model.key([at[0] + dx, at[1] + dy])));
   }
-  graphic(tile, name) { Common.tileGraphic(this.fight.player, this.session.area, tile, name); }
+  graphic(tile, name, delay = 0) { Common.tileGraphic(this.fight.player, this.session.area, tile, name, delay); }
   place(tile, rotation = 0) {
     const key = Model.key(tile);
     if (!this.floor.has(key) || this.blockers.has(key)) return false;
@@ -72,18 +89,11 @@ class Hazards {
     this.blockers.add(key);
     return true;
   }
-  drop(tile, permanent = true, delay = Common.data.inferred.debrisFlightTicks) {
-    if (!this.floor.has(Model.key(tile))) return;
-    const target = [...tile];
-    const smokeRock = permanent && !this.fight.awakened;
-    if (!this.fight.awakened) Common.tileProjectile(this.fight, target, delay, smokeRock ? 'smokeBoulder' : 'debris');
-    else this.graphic(target, "debris");
-    this.fight.at(delay, () => {
-      if (!this.fight.alive()) return;
-      this.graphic(target, smokeRock ? 'smokeBoulderImpact' : this.fight.awakened ? 'debrisImpact' : 'lightning');
-      if (Model.key(this.playerTile()) === Model.key(target)) Common.damage(this.fight, Common.random(0, Common.data.damage.debris));
-      if (permanent && this.place(target)) this.smokeCover.add(Model.key(target));
-    });
+  showTransientLoc(object, id) {
+    // Packet-only: no world/area registration and no clipping mutation. The following real rubble
+    // packet replaces this transient in the client's tile/shape/rotation slot.
+    const transient = new Common.core.GameObject(id, object.getLocation(), object.getType(), 0, null);
+    for (const player of this.session.area.getPlayers()) player.getPacketSender().sendObject(transient);
   }
   dropRoar(tile) {
     if (!this.floor.has(Model.key(tile))) return;
@@ -189,97 +199,221 @@ class Hazards {
     }
     this.fallingBreaks();
   }
+  /** Lightning Barrage: 10285 at +3, 35 pulses from +7 with the beam, 10287 at +42, next attack +48 (rsprox 243). */
   lightning() {
-    const fight = this.fight, { inferred } = Common.data;
-    // Normal Wiki and 2024 footage measure this envelope from the applied rear
-    // punishment, where beginSpecial is called. Frame-derived boundaries retain
-    // a one-tick uncertainty; see the evidence ledger, not packet-exact claims.
-    const schedule = fight.awakened ? {
-      firstWarningTicks: 1, pulses: inferred.lightningDurationTicks,
-      endAnimationTicks: inferred.lightningDurationTicks + inferred.lightningDelayTicks + 1,
-      endTicks: inferred.lightningDurationTicks + inferred.lightningDelayTicks + 1,
-    } : Common.data.normalLightning;
-    Common.animate(fight.boss, "lightning");
-    if (schedule.loopStartTicks) fight.at(schedule.loopStartTicks, () => {
-      if (fight.alive() && fight.special === 'lightning') Common.animate(fight.boss, 'lightningLoop');
+    const fight = this.fight;
+    // The same captured timeline and cache animations run in every fight, ordinary or awakened
+    // (no public awakened special was recorded).
+    const s = Common.data.normalLightning;
+    this.spinTile = null; this.beamFacing = null;
+    fight.at(s.startTicks, () => {
+      if (!fight.alive() || fight.special !== 'lightning') return;
+      // 10285 carries a one-tick sequence delay and the boss turns to the player's tile for the spin
+      // (rsprox 243: 10285 delay=30 in 14 of 14 specials; the facing comes with it in 10 and a tick
+      // later in 4, on the same tile. We always send it here).
+      Common.animate(fight.boss, 'lightning', undefined, 30);
+      Common.sound(fight.player, 'beamStart', s.beamStartDelay);
+      this.spinTile = this.playerTile();
+      this.holdTileFacing();
+      // Face coords go in the same (area instance) coordinate space as the NPC, not the source tile:
+      // live's spin face coord is the player's instanced tile (rsprox 243: 13818,6468 for the player
+      // shown at 2074,6372). Source coords would point the client at a far-away direction.
+      fight.boss.faceTile(fight.session.tile([this.spinTile[0], this.spinTile[1], fight.boss.getLocation().getZ()]));
     });
-    for (let pulse = 0; pulse < schedule.pulses; pulse++) fight.at(schedule.firstWarningTicks + pulse, () => {
-      if (!fight.alive() || fight.special !== "lightning") return;
-      const target = this.playerTile();
-      this.graphic(target, "lightningGround");
-      const delay = fight.player.getHitpoints() <= 25 ? Math.max(1, inferred.lightningDelayTicks - 1) : inferred.lightningDelayTicks;
-      fight.at(delay, () => {
-        if (!fight.alive()) return;
-        this.graphic(target, "lightning");
-        if (Model.key(this.playerTile()) === Model.key(target)) Common.damage(fight, Common.random(0, Common.data.damage.lightning));
-      });
-      if (fight.awakened) {
-        const tiles = this.looseRockTiles.filter(at => Model.distance(at, Common.data.arena.centre) > 6);
-        if (tiles.length) this.drop(Common.pick(tiles), false, delay);
-      }
+    // The 7 February 2024 change: it launches a tick earlier below 26 hitpoints (above it the
+    // recorded +7; rsprox 243, all four lightning specials).
+    const first = fight.player.getHitpoints() <= 25 ? s.loopStartTicks - 1 : s.loopStartTicks;
+    for (let pulse = 0; pulse < s.loopTicks; pulse++) fight.at(first + pulse, () => {
+      if (!fight.alive() || fight.special !== 'lightning' || fight.enrageDue()) return;
+      this.lightningPulse(pulse);
     });
-    if (!fight.awakened) {
-      // Ordinary clips show five separated cyan trajectories per repeated
-      // burst, with an approximately six-tick cadence/eight-tick flight. The
-      // filmed boundary uncertainty and unmeasured arc are in the ledger.
-      for (let tick = schedule.firstWarningTicks; tick < schedule.firstWarningTicks + schedule.pulses; tick += schedule.sideIntervalTicks)
-        fight.at(tick, () => {
-          if (!fight.alive() || fight.special !== 'lightning') return;
-          const tiles = this.looseRockTiles.filter(at => !this.nearPool(at));
-          if (tiles.length) for (let orb = 0; orb < schedule.sideOrbs; orb++)
-            this.drop(Common.pick(tiles), false, schedule.sideFlightTicks);
-        });
-    }
-    fight.at(schedule.endAnimationTicks, () => {
-      if (fight.alive() && fight.special === "lightning") Common.animate(fight.boss, "lightningEnd");
+    fight.at(s.endTicks, () => {
+      if (fight.alive() && fight.special === 'lightning') Common.animate(fight.boss, 'lightningEnd');
     });
-    fight.at(schedule.endTicks, () => {
-      if (fight.alive() && fight.special === "lightning") fight.endSpecial();
+    // The boss turns back to the player as an entity the tick after 360_end (rsprox 243: 509 -> 510,
+    // 843 -> 844; 3 of 3 specials in each recording).
+    fight.at(s.endTicks + 1, () => {
+      if (fight.alive() && fight.special === 'lightning') fight.facePlayer();
+    });
+    fight.at(s.finishTicks, () => {
+      if (fight.alive() && fight.special === 'lightning') fight.endSpecial();
     });
   }
+  /** Tile facing lasts only while no entity interaction overrides it on the client's next tick. */
+  holdTileFacing() {
+    const boss = this.fight.boss;
+    this.fight.holdFacing('lightning');
+    boss?.setMobileInteraction(null);
+  }
+  /** The bearing of a tile from the pool centre, degrees clockwise from north. */
+  bearingTo(tile) {
+    const [cx, cy] = Common.data.arena.centre;
+    return (Math.atan2(tile[0] - cx, tile[1] - cy) * 180 / Math.PI + 360) % 360;
+  }
+  /**
+   * One pulse of the barrage (rsprox 243, 14 recorded specials, 463/463 pulses fit):
+   * - the first beam is the grid direction just behind the spin facing (14/14); each next beam is the previous
+   *   pulse's facing packet;
+   * - the boss turns one 18-degree grid step toward the player's start-of-tick tile (ties to the lower
+   *   bearing) and sends that facing; a hold when already on the nearest direction;
+   * - the ground cone is the beam burning this tick with delay 2 * Chebyshev distance from the centre
+   *   (463/463 cones exact, 0 delay mismatches);
+   * - a spoke direction (index % 4 === 0) throws an orb burst (120 of 121 recorded spoke pulses).
+   */
+  lightningPulse(pulse) {
+    const fight = this.fight, { centre } = Common.data.arena, [ax, ay] = Common.data.lightning.ringAnchor;
+    const ring = Common.data.lightning.ring, tile = this.playerTile();
+    const ground = pulse === 0
+      ? Model.beamFirstIndex(this.bearingTo(this.spinTile ?? tile))
+      : this.beamFacing ?? Model.beamFirstIndex(this.bearingTo(tile));
+    const cone = Common.data.lightning.cones[ring[ground].join(',')];
+    for (const [x, y] of cone)
+      Common.tileGraphic(fight.player, this.session.area, [x, y], 'lightningGround',
+        2 * Math.max(Math.abs(x - centre[0]), Math.abs(y - centre[1])));
+    if (cone.some(([x, y]) => x === tile[0] && y === tile[1])) {
+      const [min, max] = fight.stats.lightningHit ?? Common.data.damage.lightningHit;
+      Common.damage(fight, Common.random(min, max));
+    }
+    const facing = Model.turnBeam(ground, Model.beamNearestIndex(this.bearingTo(tile)));
+    this.beamFacing = facing;
+    this.holdTileFacing();
+    Common.animate(fight.boss, 'lightningLoop');
+    fight.boss.performGraphic(Common.graphic('beam'));
+    Common.sound(fight.player, 'lightningLoop', Common.data.normalLightning.loopSoundDelay);
+    // The ring anchor is a source tile (2078,6369); translate the ring target into the area's instance
+    // coordinates as live does (rsprox 243: raw face coords 13806,6465 for NPC 13822,6465, shown as
+    // 2062,6369 and 2078,6369). Sending source coords made the client turn to a wild direction.
+    fight.boss.faceTile(fight.session.tile([ax + ring[facing][0], ay + ring[facing][1], fight.boss.getLocation().getZ()]));
+    if (ground % 4 === 0) this.lightningOrbs();
+  }
+  /** A burst of 1 to 14 lightning orbs from the pool centre to random rim tiles (28 tiles, flights 4/5/6). */
+  lightningOrbs() {
+    const fight = this.fight, { centre } = Common.data.arena;
+    const targets = Common.data.lightning.orbTargets;
+    const count = Common.weightedPick(Common.data.lightning.burstWeights) + 1;
+    for (let n = count; n > 0; n--) {
+      const target = Common.pick(targets);
+      const [start, end] = Common.pick([[20, 120], [40, 150], [60, 180]]);
+      Common.mapProjectile(fight, centre, target, 'debris', start, end, 200, 0, 3, 200);
+      fight.at(end / 30, () => {
+        if (!fight.alive()) return;
+        this.graphic(target, 'lightning');
+        Common.areaSound(fight.player, this.session.area, target, 'lightningImpact', Common.data.sounds.lightningImpactRadius);
+        if (Model.key(this.playerTile()) === Model.key(target)) {
+          Common.damage(fight, Common.data.damage.lightningOrbHit);
+        }
+      });
+    }
+  }
+  /**
+   * Smoke Blast: 10288 at +3, ten boulders thrown at +4..+13 (2-tick flight), explosion_start at +13,
+   * blast (10287, explode_02, 7045, damage, visuals) at +16, next attack +24 (rsprox 243, 18 samples, 9 of them with a next attack).
+   */
   smoke() {
     const fight = this.fight;
-    // Only rocks landed during this rain shelter the subsequent blast. Roar
-    // rubble and previous smoke waves remain collision blockers, not cover.
+    // smokeCover marks the boulders of this special (for their shove). Any rubble shelters from the blast,
+    // whenever it fell (Model.covered), not only the boulders of this attack as the Wiki has it.
     this.smokeCover.clear();
-    const schedule = fight.awakened ? {
-      startTicks: 0, firstThrowTicks: 1, chargeTicks: 13, blastTicks: 13, endTicks: 13,
-    } : Common.data.normalSmoke;
-    if (schedule.startTicks) {
-      Common.animate(fight.boss, 'roar');
-      fight.at(schedule.startTicks, () => {
-        if (fight.alive() && fight.special === 'smoke') Common.animate(fight.boss, 'smoke');
-      });
-    } else Common.animate(fight.boss, 'smoke');
-    // Ten aimed rocks, one per tick, taking two ticks to reach the marked tile.
-    for (let rock = 0; rock < 10; rock++) fight.at(schedule.firstThrowTicks + rock, () => {
-      if (fight.alive() && fight.special === 'smoke') { Common.animate(fight.boss, "smokeLoop"); this.drop(this.playerTile()); }
-    });
-    // The five-tick explosion sequence charges before the visible blast and
-    // finishes afterward. Starting it on the damage tick cut off both stages.
-    fight.at(schedule.chargeTicks, () => {
-      if (fight.alive() && fight.special === 'smoke') Common.animate(fight.boss, 'smokeBlast');
-    });
-    fight.at(schedule.blastTicks, () => {
+    // The same captured timeline, animations and boulders run in every fight, ordinary or awakened
+    // (no public awakened special was recorded).
+    const s = Common.data.normalSmoke;
+    fight.at(s.startTicks, () => {
       if (!fight.alive() || fight.special !== 'smoke') return;
-      this.graphic(Common.data.arena.centre, "smoke");
-      if (!Model.covered(Common.data.arena.centre, this.playerTile(), fight.awakened ? this.blockers : this.smokeCover))
-        Common.damage(fight, Common.random(0, fight.stats.smokeMax));
+      Common.animate(fight.boss, 'smoke');
+      Common.sound(fight.player, 'spitStart', s.startSoundDelay);
     });
-    fight.at(schedule.endTicks, () => {
+    for (let rock = 0; rock < s.throws; rock++) fight.at(s.firstThrowTicks + rock, () => {
+      if (!fight.alive() || fight.special !== 'smoke') return;
+      Common.animate(fight.boss, 'smokeLoop');
+      Common.sound(fight.player, 'spitShot', s.throwSoundDelay);
+      this.smokeBoulder(this.playerTile());
+    });
+    fight.at(s.chargeTicks, () => {
+      if (!fight.alive() || fight.special !== 'smoke') return;
+      Common.animate(fight.boss, 'smokeBlast');
+      fight.boss.performGraphic(Common.graphic('smoke'));
+      Common.sound(fight.player, 'explosionStart', s.chargeSoundDelay);
+    });
+    fight.at(s.blastTicks, () => {
+      if (!fight.alive() || fight.special !== 'smoke') return;
+      fight.boss.performGraphic(Common.graphic('smokeBlast2'));
+      Common.animate(fight.boss, 'lightningEnd');
+      Common.sound(fight.player, 'explosion');
+      this.smokeBlastVisuals();
+      if (!Model.covered(Common.data.arena.centre, this.playerTile(), this.blockers)) {
+        // The ordinary boss: 51 to 60 (rsprox 243, 11 of 11 hits that left the player alive). No awakened
+        // or quest blast is recorded: those keep the Wiki's maximum over an unmeasured minimum.
+        const [min, max] = fight.stats.smokeHit;
+        Common.damage(fight, Common.random(min, max));
+      }
+    });
+    fight.at(s.endTicks, () => {
       if (fight.alive() && fight.special === 'smoke') fight.endSpecial();
     });
   }
+  /** One aimed smoke boulder: thrown from the mouth at the player's start tile, landing two ticks later. */
+  smokeBoulder(target) {
+    const fight = this.fight;
+    Common.mapProjectile(fight, Common.mouthFor(target), target, 'smokeBoulder', 0, 60, 150, 25, 40, 80);
+    fight.at(2, () => {
+      if (!fight.alive()) return;
+      const key = Model.key(target);
+      // A tile that already holds rubble gets no second rock: no loc, impact, sound or hit.
+      if (this.blockers.has(key)) return;
+      if (this.place(target)) {
+        // Live's landing is rubble -> invisible blocking -> impact/sounds -> rubble, all shape
+        // 10/rotation 0. Only the first and last packets change the registered rubble's presentation;
+        // the intermediate blocker is packet-only, so server collision never flickers.
+        const object = this.objects.get(key);
+        this.showTransientLoc(object, Common.ids.locs.smokeBlocker);
+        this.graphic(target, 'smokeBoulderImpact');
+        this.rockSounds(target);
+        if (Model.key(this.playerTile()) === key) {
+          Common.sound(fight.player, 'rubbleImpact', Common.data.sounds.rubbleImpactDelay);
+          Common.damage(fight, Common.random(0, Common.data.damage.debris), true, 'You took damage from the falling rubble.');
+        }
+        for (const player of this.session.area.getPlayers()) player.getPacketSender().sendObject(object);
+        this.smokeCover.add(key);
+      }
+    });
+  }
+  /** The pool's unwalkable interior tiles: flood from the centre within the arena bounds. */
+  poolTiles() {
+    if (this.pool) return this.pool;
+    const { west, east, south, north, centre } = Common.data.arena;
+    const seen = new Set(), todo = [[centre[0], centre[1]]];
+    while (todo.length) {
+      const [x, y] = todo.pop(), key = Model.key([x, y]);
+      if (seen.has(key) || this.floor.has(key) || x < west || x > east || y < south || y > north) continue;
+      seen.add(key);
+      for (const [dx, dy] of ADJACENT) todo.push([x + dx, y + dy]);
+    }
+    this.pool = seen;
+    return seen;
+  }
+  /**
+   * The blast's map graphics: the eight vfx_leviathan_explosion_01..08 octants (g1 E, g2 SE, ... g8 NE,
+   * 309 of 309 tiles in rsprox 243), in a radius-9 square around the centre minus the 45-tile central
+   * blob, clipped to the platform, with delay 3*(|dx|+|dy|-2) cycles. The tiles rubble
+   * shelters get none (Model.covered).
+   */
+  smokeBlastVisuals() {
+    const { centre } = Common.data.arena, [cx, cy] = centre;
+    const pool = this.poolTiles();
+    for (let x = cx - 9; x <= cx + 9; x++) for (let y = cy - 9; y <= cy + 9; y++) {
+      const dx = x - cx, dy = y - cy, a = Math.abs(dx), b = Math.abs(dy);
+      if (a <= 3 && b <= 3 && a + b <= 5) continue; // 7x7 minus its corners
+      const key = Model.key([x, y]);
+      if (!this.floor.has(key) && !pool.has(key)) continue;
+      if (Model.covered(centre, [x, y], this.blockers)) continue;
+      this.graphic([x, y], `explosion${blastOctant(dx, dy)}`, 3 * (a + b - 2));
+    }
+  }
   choosePathCorner() {
     const corners = Common.data.arena.pathCorners;
-    let index = corners.findIndex(([cx, cy]) => {
-      // The registered normal actor can overlap neighboring rubble. Only its
-      // centre tile selects another corner (Wiki test and original packets).
-      if (!this.fight.awakened) return this.open([cx, cy]);
-      for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++)
-        if (!this.open([x, y])) return false;
-      return true;
-    });
+    // Only the corner's centre tile selects another corner: normal recordings and the
+    // five public awakened enrages agree (rubble one tile from a centre leaves it chosen).
+    const index = corners.findIndex(([cx, cy]) => this.open([cx, cy]));
     return index < 0 ? 0 : index;
   }
   /**
@@ -304,7 +438,15 @@ class Hazards {
     this.pathNext = this.fight.tick + Common.data.pathfinder.spawnDelayTicks;
     this.pathfinder?.setFlag(IGNORE_CLIPPING_FLAG, true);
     this.pathDestination = (this.pathIndex + 1) % corners.length;
-    if (this.pathfinder) Common.animate(this.pathfinder, 'pathfinderSpawn');
+    if (this.pathfinder) {
+      // Live spawns the pathfinder facing east: spawnangle=east and face_coord 20 tiles east, 1 north
+      // of its own tile (rsprox 100, 550, 555, 1703, 1750, 1751, 1754, 788, 3285: 305 adds at
+      // (2074,6377)->(2094,6378), 7 at (2086,6377)->(2106,6378)).
+      const at = this.pathfinder.getLocation();
+      this.pathfinder.setFace(Common.core.Direction.EAST);
+      this.pathfinder.faceTile(new Common.core.Location(at.getX() + 20, at.getY() + 1, at.getZ()));
+      Common.animate(this.pathfinder, 'pathfinderSpawn');
+    }
   }
   pathReady() { return !!this.pathfinder?.isRegistered?.(); }
   pathfinderCentre() {
@@ -312,27 +454,82 @@ class Hazards {
     return [origin[0] + 1, origin[1] + 1];
   }
   inAura() { return this.pathReady() && Model.inAura(this.pathfinderCentre(), this.playerTile(), this.fight.awakened); }
-  // Awakened entry remains disabled: preserve its previous provisional pursuit.
+  /** The player's tint/glow is 5x5 in both modes; the awakened prayer-block aura is the separate 7x7. */
+  inGlow() { return this.pathReady() && Model.inGlow(this.pathfinderCentre(), this.playerTile()); }
+  /**
+   * Public awakened tornado (7 fights, 79 moves): one tile per tick toward the player's
+   * start-of-tick tile; diagonal when the shorter axis is over half the longer, straight
+   * otherwise; an exact-half tie is diagonal on NW/SE when x is longer and NE/SW when y is.
+   * It crosses rubble and the pool rim, so no collision check applies.
+   */
   stepTornadoToward(from, to) {
-    const dx = Math.sign(to[0] - from[0]), dy = Math.sign(to[1] - from[1]);
-    const candidates = [[dx, dy], [dx, 0], [0, dy], ...ADJACENT].filter(([x, y]) => x || y)
-      .map(([x, y]) => [from[0] + x, from[1] + y]);
-    return candidates.find(at => this.open(at) && Model.distance(at, to) < Model.distance(from, to)) ?? from;
+    const dx = to[0] - from[0], dy = to[1] - from[1];
+    if (!dx && !dy) return [...from];
+    const sx = Math.sign(dx), sy = Math.sign(dy), ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax > ay) {
+      if (2 * ay > ax || 2 * ay === ax && dx * dy < 0) return [from[0] + sx, from[1] + sy];
+      return [from[0] + sx, from[1]];
+    }
+    if (2 * ax > ay || 2 * ax === ay && dx * dy > 0) return [from[0] + sx, from[1] + sy];
+    return [from[0], from[1] + sy];
+  }
+  tornadoModelId() {
+    if (this.tornadoModel === null)
+      this.tornadoModel = Common.core.CacheDefinitions.getNpc(Common.ids.npcs.tornado)?.modelIds?.[0] ?? null;
+    return this.tornadoModel;
+  }
+  hideTornado() {
+    this.tornadoHidden = true;
+    // Live hides the whole type with signed body/type customisation, not a slot model override.
+    this.tornado?.setTypeCustomisation?.({ models: [-1] });
+  }
+  showTornado() {
+    this.tornadoHidden = false;
+    const model = this.tornadoModelId();
+    if (model !== null) this.tornado?.setTypeCustomisation?.({ models: [model] });
+    else this.tornado?.setTypeCustomisation?.(null);
   }
   spawnTornado() {
     if (this.tornado) return;
-    this.tornadoTile = [...Common.data.arena.tornadoSpawn];
+    // Public tornadoes spawned on seven distinct walkable floor tiles; the exact distribution is
+    // open, so pick any arena floor tile rather than the refuted fixed provisional tile.
+    const tile = Common.pick([...this.floor].map(key => key.split(",").map(Number)));
+    this.tornadoTile = [...tile];
     this.tornado = this.session.spawn(Common.ids.npcs.tornado, this.tornadoTile);
     this.tornado?.setScriptedMovement(true);
-    this.tornado?.performGraphic(Common.graphic("tornado"));
-    this.tornadoNext = this.fight.tick + Common.data.inferred.tornadoStepTicks;
-    this.tornadoHitAt = 0;
+    this.tornadoNext = this.fight.tick + 1;
+    this.tornadoHidden = false;
+  }
+  maybeSpawnTornado() {
+    const fight = this.fight;
+    if (!fight.awakened || this.tornado) return;
+    const hp = fight.boss.getHitpoints();
+    if (hp > 0 && hp <= fight.stats.hitpoints / 2) this.spawnTornado();
+  }
+  /**
+   * A contact hit, one tick after the tornado lands on the player: 2507 on the player in
+   * slot 4, the tornado's model hidden (-1), and a seven-tick pause. Re-hits keep it hidden.
+   */
+  tornadoHit() {
+    const fight = this.fight;
+    if (!fight.alive() || !this.tornado) return;
+    this.hideTornado();
+    fight.player.performGraphicInSlot?.(4, Common.graphic("tornado"));
+    Common.damage(fight, Common.data.damage.tornado);
+    this.tornadoNext = fight.tick + 7;
+  }
+  /** Checked after the player's movement: contact is the tornado ending on their end tile. */
+  checkTornadoContact() {
+    const fight = this.fight;
+    if (!fight.alive() || !this.tornado || this.tornadoHidden) return;
+    if (Model.key(this.tornadoTile) !== Model.key(this.playerTile())) return;
+    fight.at(1, () => { if (this.fight.alive() && this.tornado && !this.tornadoHidden) this.tornadoHit(); });
   }
   process() {
     const fight = this.fight;
     // Native packets refresh a thirty-client-cycle tint while the player is
     // inside the registered actor's actual aura. Leaving simply lets it expire.
-    if (this.inAura()) fight.player.tint(Common.data.pathfinder.auraTint);
+    if (this.inGlow()) fight.player.tint(Common.data.pathfinder.auraTint);
     if (this.pathReady() && fight.tick >= this.pathNext) {
       this.pathCentre = this.pathfinderCentre();
       const corners = Common.data.arena.pathCorners;
@@ -349,25 +546,43 @@ class Hazards {
       this.pathCentre = next;
       this.pathNext = fight.tick + Common.data.pathfinder.stepTicks;
     }
-    if (fight.awakened && fight.boss.getHitpoints() <= fight.stats.hitpoints / 2) this.spawnTornado();
-    if (this.tornado && fight.tick >= this.tornadoNext) {
-      this.tornadoTile = this.stepTornadoToward(this.tornadoTile, this.playerTile());
-      this.tornado.exactMove(this.session.tile(this.tornadoTile));
-      this.tornadoNext = fight.tick + Common.data.inferred.tornadoStepTicks;
-    }
-    if (this.tornado && Model.key(this.tornadoTile) === Model.key(this.playerTile()) && fight.tick >= this.tornadoHitAt) {
-      Common.damage(fight, Common.data.damage.tornado);
-      this.tornadoHitAt = fight.tick + Common.data.inferred.tornadoStepTicks;
+    this.maybeSpawnTornado();
+    if (this.tornado) {
+      if (this.tornadoHidden) {
+        if (fight.tick >= this.tornadoNext) {
+          if (Model.key(this.tornadoTile) === Model.key(this.playerTile())) {
+            // The player is still there seven ticks after a hit: hit again, still hidden.
+            this.tornadoHit();
+          } else {
+            this.showTornado();
+            this.tornadoTile = this.stepTornadoToward(this.tornadoTile, this.playerTile());
+            this.tornado.exactMove(this.session.tile(this.tornadoTile));
+            fight.settle(() => this.checkTornadoContact());
+          }
+        }
+      } else {
+        if (fight.tick >= this.tornadoNext) {
+          this.tornadoTile = this.stepTornadoToward(this.tornadoTile, this.playerTile());
+          this.tornado.exactMove(this.session.tile(this.tornadoTile));
+        }
+        fight.settle(() => this.checkTornadoContact());
+      }
     }
   }
   /**
    * After the kill, every rock crumbles where it lay: rsprox 227 (286/287 kills) swaps each rubble
-   * loc for an invisible one with spotanim 2474 a tick after the boss is gone.
+   * loc for invisible_type8_nonblocking (29733, shape 10, rotation 0) with spotanim 2474 a tick
+   * after the boss is gone (00550 tick 297: loc_add_change 29733 then map_anim 2474, tile by tile).
    */
   crumble() {
-    const tiles = [...this.objects.keys()].map(key => key.split(',').map(Number));
-    this.clearRubble();
-    for (const at of tiles) Common.tileGraphic(this.fight.player, this.session.area, at, "rubbleCrumble");
+    const { GameObject, ObjectManager } = Common.core, clearedId = Common.ids.locs.rubbleCleared;
+    for (const [key, object] of this.objects) {
+      const cleared = new GameObject(clearedId, object.getLocation(), 10, 0, this.session.area);
+      ObjectManager.replaceInPlace(object, cleared);
+      this.session.area.setClip(object.getLocation(), this.originalClip.get(key));
+      Common.tileGraphic(this.fight.player, this.session.area, key.split(',').map(Number), "rubbleCrumble");
+    }
+    this.objects.clear(); this.originalClip.clear(); this.blockers.clear(); this.smokeCover.clear();
   }
   clearRubble() {
     for (const [key, object] of this.objects) {
@@ -386,6 +601,7 @@ class Hazards {
       Common.api.removeNpc(npc);
     }
     this.pathfinder = null; this.pathCentre = null; this.tornado = null;
+    this.tornadoTile = null; this.tornadoNext = 0; this.tornadoHidden = false;
     this.pathNext = null;
   }
 }

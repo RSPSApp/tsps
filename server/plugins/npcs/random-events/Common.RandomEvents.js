@@ -329,8 +329,12 @@ function valid(active, player, now = Date.now(), following = false) {
       !player.isRegistered() || player.getHitpoints() <= 0) return false;
   const a = player.getLocation(), b = active.npc.getLocation();
   const near = (following && !active.definition.stationary) || (a.getZ() === b.getZ() && a.getDistance(b) <= MAX_DISTANCE);
-  return player.getPrivateArea?.() == null && near &&
-    !disallowedLocation(player) && Locations.available(api, active.definition, player, true);
+  return player.getPrivateArea?.() == null && near && allowedHere(active, player);
+}
+
+/** Whether an event that has begun may go on where the player stands. */
+function allowedHere(active, player) {
+  return !disallowedLocation(player) && Locations.available(api, active.definition, player, true);
 }
 
 /**
@@ -537,7 +541,9 @@ function talk({ player, npc }) {
     return true;
   }
   if (active.definition.talk) {
-    active.definition.talk(active, { valid, serve, finish, leave, api, teleport: spec => Teleports.begin(active, spec) });
+    // Some teleport a few ticks after the last answer: not from a place that ends the event.
+    const teleport = spec => allowedHere(active, player) && Teleports.begin(active, spec);
+    active.definition.talk(active, { valid, serve, finish, leave, api, teleport });
     return true;
   }
   if (active.definition.kind === "certer") { Certer.open(api, active); return true; }

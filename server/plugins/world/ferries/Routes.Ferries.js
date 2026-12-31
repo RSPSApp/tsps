@@ -381,9 +381,19 @@ function travelEvent(request) {
   request.walking = trip.walking;
 }
 
+/** Stop the generic boarding transcript when The Graveyard ferry is locked. */
+function lockedGraveyardTalk(event) {
+  const gameval = Common.npcGameval(event.npc, event.npcId);
+  const dock = Common.data.talk[definitionName(event)]?.find((entry) => entry.from === gameval);
+  if (!dock || Common.passes(event.player, dock.gate)) return false;
+  event.player.sendMessage("You need to complete The Graveyard to use this ferry.");
+  return true;
+}
+
 function attach(api) {
   for (const varbit of quickTravelVarbits()) api.persistAttribute(quickTravelAttribute(varbit), false);
   api.onPlayerLogin(syncAllQuickTravel);
+  api.onNpcInteraction("Fremennik warrior", { "Talk-to": lockedGraveyardTalk });
   api.onNpcInteraction(npcOption);
   api.onObjectInteraction(locOption);
   api.onNpcDialogueCondition(answerEntrana);

@@ -42,7 +42,7 @@ Each offering:
 - **Bone:** one removed (or kept, as above).
 - **Experience:** given.
 
-Remaining limit: when walking up to the Chaos Temple altar from a non-adjacent tile (`01341c27` t18720→t18722→t18725→t18729; `1d28e11c` t1926→t1928→t1931→t1935; `764f5cba` t350→t352→t355), TSPS's first offering comes one tick after arrival, live's two; the following offerings are on the same ticks (arrival+5, +9, ...).
+Walking up from a non-adjacent tile: the click executes the tick after the step into reach, and live's first offering is one tick after that — the step's +2 — then the 4-tick cadence from the execution tick (+5, +9, ... from the step): `01341c27` step t18720 → t18722 → t18725 → t18729; `1d28e11c` step t1926 → t1928 → t1931 → t1935; `764f5cba` step t350 → t352 → t355; `97d45a9e`'s second run (click t424, step t425) → t427 → t430 → t434. The same pattern is captured on a house altar (recording 2850: step t4015 → t4017 → t4020 → t4024), so `BoneAltars` notes each use-item click's route and delays a walked-up use's first offering by that one tick, keeping the loop on its cadence. Adjacent clicks are unchanged: they offer on the click tick (`97d45a9e` t12; recording 2850 t240).
 
 ## House altars
 

@@ -300,7 +300,8 @@ test("native altar offerings land on the recorded ticks (adjacent on the click c
 
   await t.test("walk-up: first offering at step+2, then step+5 (no offering on the execution tick)", async (t) => {
     Math.random = () => 0.99;
-    const start = [CHAOS_ALTAR.x - 4, CHAOS_ALTAR.y];
+    // Two tiles east of the altar's origin: one step into reach (the west side has no route).
+    const start = [CHAOS_ALTAR.x + 2, CHAOS_ALTAR.y];
     const f = seededPlayer(t, start[0], start[1]);
     await f.clickBones();
     const seen = [];

@@ -17,7 +17,7 @@ Usage is read from source without compiling it, so treat the counts as close, no
 | --- | --- | --- | --- | --- |
 | Events | 71 | 36 | 22 | 79% |
 | Classes and services | 271 | 74 | 0 | 67% |
-| Methods on types we have | 614 | 334 | 0 | 79% |
+| Methods on types we have | 650 | 360 | 0 | 79% |
 
 Plugins with everything they need: **4 of 101**.
 
@@ -84,7 +84,7 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `ChatMessageBuilder` | 15 | 1,274,175 | 17 |
 | `SpriteManager` | 14 | 1,493,579 | 16 |
 | `InfoBoxManager` | 14 | 1,484,665 | 24 |
-| `InfoBox` | 12 | 1,263,770 | 11 |
+| `InfoBox` | 12 | 1,263,770 | 12 |
 | `AsyncBufferedImage` | 12 | 1,197,021 | 7 |
 | `TileObject` | 11 | 1,057,715 | 9 |
 | `OverlayMenuEntry` | 11 | 934,325 | 3 |
@@ -140,11 +140,11 @@ Only on types we have. A missing class above stands for all of its methods.
 | `MenuAction.getId` | 11 | 1,160,074 | 7 |
 | `WorldView.getScene` | 11 | 1,061,851 | 4 |
 | `Widget.setOriginalHeight` | 10 | 1,191,918 | 6 |
-| `Widget.setText` | 10 | 1,013,678 | 21 |
 | `Client.getMapRegions` | 10 | 866,292 | 10 |
 | `Widget.setOriginalWidth` | 9 | 1,092,422 | 6 |
 | `Widget.setOriginalY` | 9 | 1,092,422 | 6 |
 | `Widget.setTextColor` | 9 | 1,040,773 | 8 |
+| `Widget.setText` | 9 | 919,139 | 21 |
 | `Client.getGameCycle` | 8 | 1,025,054 | 7 |
 | `Widget.createChild` | 8 | 1,006,013 | 9 |
 | `Widget.setOriginalX` | 8 | 1,003,257 | 6 |
@@ -182,7 +182,9 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.createProjectile` | 5 | 451,838 | 0 |
 | `Client.getProjectiles` | 5 | 451,838 | 1 |
 | `Widget.getName` | 5 | 439,973 | 4 |
+| `Overlay.setResizable` | 5 | 433,374 | 1 |
 | `Client.setGameState` | 5 | 401,855 | 4 |
+| `Overlay.setMinimumSize` | 5 | 395,349 | 1 |
 | `Renderable.getModel` | 4 | 529,866 | 0 |
 | `Text.titleCase` | 4 | 525,981 | 3 |
 | `Client.isGpu` | 4 | 511,724 | 0 |
@@ -204,10 +206,8 @@ Only on types we have. A missing class above stands for all of its methods.
 | `ConfigManager.getRSProfileKey` | 4 | 354,671 | 4 |
 | `Client.getSpriteOverrides` | 4 | 337,217 | 3 |
 | `Client.getWorldType` | 4 | 291,918 | 11 |
-| `Client.getCanvasHeight` | 4 | 274,539 | 1 |
-| `Client.getCanvasWidth` | 4 | 274,539 | 1 |
 
-And 200 more, each used by 3 or fewer plugins.
+And 210 more, each used by 4 or fewer plugins.
 
 ## Events we have
 
@@ -262,101 +262,101 @@ Closest to ready first.
 | Not Empty | Into Menu Entry Swapper | 56,146 | 0 of 14 |  |
 | Fight Cave Helper | Into the fight-cave-waves port | 77,885 | 1 of 7 | `ImageUtil` |
 | Fight Cave Waves | Port | 194,790 | 2 of 23 | `Client.getMapRegions`, `Text.titleCase` |
-| 1 Tick Flick | Port | 72,436 | 2 of 41 | `Point.getX`, `Point.getY` |
 | Monster Menu HP | Into the monster-hp-percentage port | 63,772 | 2 of 34 | `WildcardMatcher`, `MenuAction.of` |
 | Slayer Assistant | Into Slayer Tracker | 60,897 | 2 of 8 | `ImageUtil`, `LinkBrowser` |
-| Pyramid Plunder Counter | Port | 58,586 | 2 of 44 | `OverlayMenuClicked`, `OverlayMenuEntry` |
+| Pyramid Plunder Counter | Port | 58,586 | 2 of 43 | `OverlayMenuClicked`, `OverlayMenuEntry` |
 | Menu Swapper Extended | Into Menu Entry Swapper | 55,420 | 2 of 24 | `KeyCode`, `Client.isKeyPressed` |
-| Fish Barrel | Port | 51,166 | 2 of 45 | `WidgetItem`, `WidgetItemOverlay` |
-| Barrows Doors Highlighter | Port | 168,011 | 3 of 27 | `WallObjectDespawned`, `WallObjectSpawned`, `WallObject` |
+| Fish Barrel | Port | 51,166 | 2 of 47 | `WidgetItem`, `WidgetItemOverlay` |
+| Barrows Doors Highlighter | Port | 168,011 | 3 of 28 | `WallObjectDespawned`, `WallObjectSpawned`, `WallObject` |
 | Runecrafting Utilities | Into Menu Entry Swapper | 107,598 | 3 of 33 | `KeyCode`, `WorldArea`, `Client.isKeyPressed` |
-| Crab Stun Timers | Into the cox-additions port | 106,269 | 3 of 37 | `ProgressPieComponent`, `Point.getX`, `Point.getY` |
+| Crab Stun Timers | Into the cox-additions port | 106,269 | 3 of 40 | `ProgressPieComponent`, `Point.getX`, `Point.getY` |
+| 1 Tick Flick | Port | 72,436 | 4 of 44 | `Overlay.setMinimumSize`, `Overlay.setResizable`, `Point.getX`, `Point.getY` |
 | Mastering Mixology Strategy | Into Mastering Mixology | 61,291 | 4 of 20 | `WidgetType`, `Widget.getType`, `Widget.revalidate`, `Widget.setTextColor` |
-| Corner Tile Indicators | Into Tile Indicators | 51,983 | 4 of 40 | `ProfileChanged`, `Tile`, `Client.getLocalDestinationLocation`, `WorldView.getSelectedSceneTile` |
-| Monster Hp Percentage | Port | 108,533 | 5 of 54 | `FontManager`, `NPCManager`, `WildcardMatcher`, `Point.getX`, `Point.getY` |
+| Corner Tile Indicators | Into Tile Indicators | 51,983 | 4 of 41 | `ProfileChanged`, `Tile`, `Client.getLocalDestinationLocation`, `WorldView.getSelectedSceneTile` |
+| Monster Hp Percentage | Port | 108,533 | 5 of 55 | `FontManager`, `NPCManager`, `WildcardMatcher`, `Point.getX`, `Point.getY` |
 | Detached Camera | Into Camera | 79,954 | 5 of 11 | `HotkeyListener`, `KeyManager`, `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
-| Vardorvis Projectiles | Into the projectile-override port | 68,368 | 5 of 10 | `ProjectileMoved`, `Projectile`, `Client.createProjectile`, `Client.getProjectiles`, `Deque` |
+| Vardorvis Projectiles | Into the projectile-override port | 68,368 | 5 of 12 | `ProjectileMoved`, `Projectile`, `Client.createProjectile`, `Client.getProjectiles`, `Deque` |
 | Visual Ticks | Into the visual-metronome port | 59,966 | 5 of 30 | `ProfileChanged`, `InputType`, `KeyListener`, `KeyManager`, `Client.getIndex` |
-| Clue steps | Into Clue Scroll | 54,909 | 5 of 46 | `FontManager`, `WidgetItem`, `WidgetItemOverlay`, `ConfigManager.getRSProfileConfiguration`, `ConfigManager.setRSProfileConfiguration` |
+| Clue steps | Into Clue Scroll | 54,909 | 5 of 48 | `FontManager`, `WidgetItem`, `WidgetItemOverlay`, `ConfigManager.getRSProfileConfiguration`, `ConfigManager.setRSProfileConfiguration` |
 | Hunllef Helper | Into The Gauntlet | 114,672 | 6 of 31 | `AudioPlayer`, `HotkeyListener`, `ImageUtil`, `KeyListener`, `KeyManager`, `WorldPoint.fromLocalInstance` |
 | Projectile Override | Port | 83,571 | 6 of 18 | `ProjectileMoved`, `Projectile`, `Client.createProjectile`, `Client.getProjectiles`, `Deque`, `WorldPoint.fromLocalInstance` |
 | RaidReloader | Into the cox-additions port | 60,310 | 6 of 30 | `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `ImageUtil`, `QueuedMessage`, `Client.setGameState` |
 | Loot Lookup | Port | 122,056 | 7 of 46 | `FontManager`, `ImageUtil`, `KeyCode`, `LinkBrowser`, `Client.isKeyPressed`, `MenuAction.getId` and 1 more |
-| Plank Sack | Port | 97,203 | 7 of 31 | `FontManager`, `ImageUtil`, `ItemManager`, `WidgetItem`, `WidgetItemOverlay`, `Point.getX` and 1 more |
-| Improved Tears Interface | Port | 82,660 | 7 of 50 | `DecorativeObject`, `Tile`, `Scene`, `Widget.getBounds`, `Widget.setText`, `Widget.setTextColor` and 1 more |
-| Gauntlet Minimap | Into The Gauntlet | 78,320 | 7 of 40 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `SkillIconManager`, `Client.getMapRegions`, `Point.getX` and 1 more |
-| Razor Kebbit Tracking | Port | 67,662 | 7 of 43 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned`, `TileObject`, `Client.getMapRegions` and 1 more |
+| Improved Tears Interface | Port | 82,660 | 7 of 54 | `DecorativeObject`, `Tile`, `Scene`, `Widget.getBounds`, `Widget.setText`, `Widget.setTextColor` and 1 more |
+| Gauntlet Minimap | Into The Gauntlet | 78,320 | 7 of 41 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `SkillIconManager`, `Client.getMapRegions`, `Point.getX` and 1 more |
+| Razor Kebbit Tracking | Port | 67,662 | 7 of 44 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned`, `TileObject`, `Client.getMapRegions` and 1 more |
 | Consumable Cooldowns | Port | 60,600 | 7 of 47 | `ImageUtil`, `InfoBox`, `InfoBoxManager`, `ItemManager`, `WidgetItem`, `WidgetItemOverlay` and 1 more |
-| Gauntlet Map | Into The Gauntlet | 51,580 | 7 of 50 | `GameObjectDespawned`, `GameObjectSpawned`, `Entry`, `GameObject`, `ImageComponent`, `ImageUtil` and 1 more |
-| Totem Fletching | Port | 183,431 | 8 of 58 | `GameObjectDespawned`, `GameObjectSpawned`, `DynamicObject`, `GameObject`, `Notification`, `Notifier` and 2 more |
-| Crab Solver | Into the cox-additions port | 98,909 | 8 of 41 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `SkillIconManager`, `Client.getMapRegions`, `Point.getX` and 2 more |
+| Gauntlet Map | Into The Gauntlet | 51,580 | 7 of 51 | `GameObjectDespawned`, `GameObjectSpawned`, `Entry`, `GameObject`, `ImageComponent`, `ImageUtil` and 1 more |
+| Totem Fletching | Port | 183,431 | 8 of 59 | `GameObjectDespawned`, `GameObjectSpawned`, `DynamicObject`, `GameObject`, `Notification`, `Notifier` and 2 more |
+| Crab Solver | Into the cox-additions port | 98,909 | 8 of 42 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `SkillIconManager`, `Client.getMapRegions`, `Point.getX` and 2 more |
+| Plank Sack | Port | 97,203 | 8 of 34 | `FontManager`, `ImageUtil`, `ItemManager`, `WidgetItem`, `WidgetItemOverlay`, `Overlay.setResizable` and 2 more |
 | Construction QOL | Into Menu Entry Swapper | 85,126 | 8 of 56 | `WidgetClosed`, `WidgetUtil`, `ItemVariationMapping.map`, `Widget.getName`, `Widget.getOnKeyListener`, `Widget.getStaticChildren` and 2 more |
 | Kitten Tracker | Port | 131,730 | 9 of 50 | `HashTable`, `InfoBoxManager`, `ItemManager`, `Notifier`, `OverlayMenuEntry`, `Timer` and 3 more |
 | Bank Memory | Port | 53,110 | 9 of 57 | `AsyncBufferedImage`, `FontManager`, `ImageUtil`, `ItemManager`, `WorldType`, `OAuthApi.getAccountHash` and 3 more |
-| Tree Count | Into the tree-despawn-timer port | 51,387 | 9 of 63 | `GameObjectDespawned`, `GameObjectSpawned`, `Angle`, `Direction`, `GameObject`, `SimplePolygon` and 3 more |
+| Tree Count | Into the tree-despawn-timer port | 51,387 | 9 of 64 | `GameObjectDespawned`, `GameObjectSpawned`, `Angle`, `Direction`, `GameObject`, `SimplePolygon` and 3 more |
 | Delve Calculator | Port | 50,354 | 9 of 54 | `Entry`, `FontManager`, `ImageUtil`, `ItemManager`, `Timer`, `WorldType` and 3 more |
-| Visual Metronome | Port | 145,844 | 11 of 56 | `FontManager`, `KeyListener`, `KeyManager`, `PartyMember`, `PartyMemberMessage`, `PartyService` and 5 more |
 | One Click Summer Garden | Port | 89,641 | 11 of 48 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `InfoBox`, `InfoBoxManager`, `ItemManager` and 5 more |
 | Barrows Potential | Into the barrows-door-highlighter port | 57,369 | 11 of 46 | `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `HighlightedNpc`, `NpcOverlayService`, `ProgressBarComponent` and 5 more |
 | Equipment Inspector | Port | 176,721 | 12 of 50 | `AsyncBufferedImage`, `FontManager`, `ItemManager`, `KeyCode`, `LinkBrowser`, `Notifier` and 6 more |
-| Nyloer | Into the tobqol port | 59,420 | 12 of 98 | `ImageUtil`, `KeyCode`, `KeyListener`, `KeyManager`, `NpcUtil`, `Client.getMapRegions` and 6 more |
-| Rogues' Den | Port | 202,161 | 13 of 44 | `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned` and 7 more |
-| Tree Despawn Timer | Port | 99,047 | 13 of 66 | `GameObjectDespawned`, `GameObjectSpawned`, `Angle`, `Direction`, `FontManager`, `GameObject` and 7 more |
+| Nyloer | Into the tobqol port | 59,420 | 12 of 99 | `ImageUtil`, `KeyCode`, `KeyListener`, `KeyManager`, `NpcUtil`, `Client.getMapRegions` and 6 more |
+| Rogues' Den | Port | 202,161 | 13 of 45 | `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned` and 7 more |
+| Visual Metronome | Port | 145,844 | 13 of 59 | `FontManager`, `KeyListener`, `KeyManager`, `PartyMember`, `PartyMemberMessage`, `PartyService` and 7 more |
+| Tree Despawn Timer | Port | 99,047 | 13 of 69 | `GameObjectDespawned`, `GameObjectSpawned`, `Angle`, `Direction`, `FontManager`, `GameObject` and 7 more |
 | Banked Experience | Port | 206,303 | 14 of 70 | `AccountHashChanged`, `AsyncBufferedImage`, `Experience`, `FontManager`, `ImageUtil`, `ItemManager` and 8 more |
-| Spell Reminder | Port | 132,626 | 14 of 69 | `ChatMessageManager`, `EquipmentInventorySlot`, `InfoBox`, `InfoBoxManager`, `KeyListener`, `KeyManager` and 8 more |
-| Chompy Hunter | Port | 121,170 | 14 of 84 | `FontManager`, `ImageUtil`, `ItemManager`, `Notifier`, `OverlayMenuEntry`, `ProgressPieComponent` and 8 more |
-| Motherlode Mine Improved | Port | 78,394 | 14 of 70 | `GameObjectDespawned`, `GameObjectSpawned`, `WallObjectDespawned`, `WallObjectSpawned`, `ChatMessageManager`, `GameObject` and 8 more |
-| Runedoku | Port | 70,183 | 14 of 69 | `CanvasSizeChanged`, `WidgetClosed`, `AsyncBufferedImage`, `FontManager`, `ItemManager`, `KeyCode` and 8 more |
-| Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 15 of 73 | `GameObjectSpawned`, `ChatMessageManager`, `GameObject`, `KeyListener`, `KeyManager`, `QueuedMessage` and 9 more |
-| Radius Markers | Port | 170,216 | 15 of 93 | `FontManager`, `ImageUtil`, `SpriteManager`, `WorldMap`, `Client.getCameraYawTarget`, `Client.getMinimapZoom` and 9 more |
+| Spell Reminder | Port | 132,626 | 14 of 68 | `ChatMessageManager`, `EquipmentInventorySlot`, `InfoBox`, `InfoBoxManager`, `KeyListener`, `KeyManager` and 8 more |
+| Chompy Hunter | Port | 121,170 | 14 of 86 | `FontManager`, `ImageUtil`, `ItemManager`, `Notifier`, `OverlayMenuEntry`, `ProgressPieComponent` and 8 more |
+| Motherlode Mine Improved | Port | 78,394 | 14 of 72 | `GameObjectDespawned`, `GameObjectSpawned`, `WallObjectDespawned`, `WallObjectSpawned`, `ChatMessageManager`, `GameObject` and 8 more |
+| Runedoku | Port | 70,183 | 14 of 70 | `CanvasSizeChanged`, `WidgetClosed`, `AsyncBufferedImage`, `FontManager`, `ItemManager`, `KeyCode` and 8 more |
+| Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 15 of 75 | `GameObjectSpawned`, `ChatMessageManager`, `GameObject`, `KeyListener`, `KeyManager`, `QueuedMessage` and 9 more |
+| Radius Markers | Port | 170,216 | 15 of 96 | `FontManager`, `ImageUtil`, `SpriteManager`, `WorldMap`, `Client.getCameraYawTarget`, `Client.getMinimapZoom` and 9 more |
 | Stealing Artefacts | Port | 92,371 | 15 of 74 | `GameObjectDespawned`, `GameObjectSpawned`, `UsernameChanged`, `FontManager`, `GameObject`, `SpriteManager` and 9 more |
-| House Thieving Varlamore | Port | 157,578 | 16 of 95 | `SoundEffectPlayed`, `Direction`, `GameObject`, `HintArrowType`, `Notification`, `Notifier` and 10 more |
-| Easy Blast Furnace | Port | 71,467 | 16 of 94 | `GameObjectDespawned`, `GameObjectSpawned`, `OverlayMenuClicked`, `Bankmain`, `GameObject`, `ImageComponent` and 10 more |
-| Tithe Farm Improved | Port | 60,510 | 16 of 64 | `GameObjectSpawned`, `ChatMessageManager`, `DecorativeObject`, `GameObject`, `GroundObject`, `ItemManager` and 10 more |
-| Gemstone Crab | Port | 56,489 | 16 of 79 | `GameObjectDespawned`, `GameObjectSpawned`, `ChatMessageBuilder`, `GameObject`, `ImageComponent`, `ItemManager` and 10 more |
-| CoX Light Colors | Into the cox-additions port | 50,599 | 16 of 49 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `JagexColor`, `Model`, `ModelData` and 10 more |
-| Max Hit | Port | 87,388 | 17 of 102 | `DBTableID`, `EquipmentInventorySlot`, `ItemEquipmentStats`, `ItemManager`, `ItemStats`, `NPCManager` and 11 more |
-| Looting Bag | Port | 67,343 | 17 of 88 | `ItemDespawned`, `ProjectileMoved`, `WidgetClosed`, `FontManager`, `ItemManager`, `WidgetItem` and 11 more |
+| House Thieving Varlamore | Port | 157,578 | 16 of 98 | `SoundEffectPlayed`, `Direction`, `GameObject`, `HintArrowType`, `Notification`, `Notifier` and 10 more |
+| Easy Blast Furnace | Port | 71,467 | 16 of 97 | `GameObjectDespawned`, `GameObjectSpawned`, `OverlayMenuClicked`, `Bankmain`, `GameObject`, `ImageComponent` and 10 more |
+| Tithe Farm Improved | Port | 60,510 | 16 of 65 | `GameObjectSpawned`, `ChatMessageManager`, `DecorativeObject`, `GameObject`, `GroundObject`, `ItemManager` and 10 more |
+| Gemstone Crab | Port | 56,489 | 16 of 83 | `GameObjectDespawned`, `GameObjectSpawned`, `ChatMessageBuilder`, `GameObject`, `ImageComponent`, `ItemManager` and 10 more |
+| CoX Light Colors | Into the cox-additions port | 50,599 | 16 of 51 | `GameObjectDespawned`, `GameObjectSpawned`, `GameObject`, `JagexColor`, `Model`, `ModelData` and 10 more |
+| Max Hit | Port | 87,388 | 17 of 103 | `DBTableID`, `EquipmentInventorySlot`, `ItemEquipmentStats`, `ItemManager`, `ItemStats`, `NPCManager` and 11 more |
+| Looting Bag | Port | 67,343 | 17 of 90 | `ItemDespawned`, `ProjectileMoved`, `WidgetClosed`, `FontManager`, `ItemManager`, `WidgetItem` and 11 more |
 | Loot Logger | Into Loot Tracker | 57,376 | 17 of 54 | `AsyncBufferedImage`, `FontManager`, `ImageUtil`, `ItemManager`, `ItemStack`, `LootReceived` and 11 more |
-| Barracuda Trials Pathfinder | Port | 140,051 | 18 of 86 | `CollisionData`, `CollisionDataFlag`, `DecorativeObject`, `Entry`, `GameObject`, `GroundObject` and 12 more |
+| Barracuda Trials Pathfinder | Port | 140,051 | 18 of 89 | `CollisionData`, `CollisionDataFlag`, `DecorativeObject`, `Entry`, `GameObject`, `GroundObject` and 12 more |
 | Large Logout | Port | 109,894 | 18 of 36 | `WidgetPositionMode`, `WidgetSizeMode`, `WorldType`, `Client.getWorldType`, `Widget.getOnVarTransmitListener`, `Widget.getStaticChildren` and 12 more |
-| Target True Tile | Into NPC Indicators | 76,490 | 18 of 84 | `Model`, `NpcIndicatorsConfig`, `Scene`, `WildcardMatcher`, `Renderable.getModel`, `Client.getViewportHeight` and 12 more |
+| Target True Tile | Into NPC Indicators | 76,490 | 18 of 87 | `Model`, `NpcIndicatorsConfig`, `Scene`, `WildcardMatcher`, `Renderable.getModel`, `Client.getViewportHeight` and 12 more |
 | Annoyance Mute | Port | 74,959 | 18 of 57 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AreaSoundEffectPlayed`, `GameObjectSpawned`, `SoundEffectPlayed`, `WidgetClosed` and 12 more |
 | Shooting Stars Tracking | Port | 54,089 | 18 of 46 | `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `FontManager`, `ImageUtil`, `Notifier` and 12 more |
-| Clue Juggling Timer | Into Clue Scroll | 75,525 | 19 of 66 | `ClientShutdown`, `ItemDespawned`, `ItemSpawned`, `InfoBox`, `InfoBoxManager`, `ItemManager` and 13 more |
-| Herbi AFK | Port | 65,571 | 19 of 86 | `HerbiboarPlugin`, `HighlightedNpc`, `NpcOverlayService`, `RenderOverview`, `Client.getBaseX`, `Client.getBaseY` and 13 more |
+| Herbi AFK | Port | 65,571 | 19 of 89 | `HerbiboarPlugin`, `HighlightedNpc`, `NpcOverlayService`, `RenderOverview`, `Client.getBaseX`, `Client.getBaseY` and 13 more |
+| Clue Juggling Timer | Into Clue Scroll | 75,525 | 20 of 67 | `ClientShutdown`, `ItemDespawned`, `ItemSpawned`, `InfoBox`, `InfoBoxManager`, `ItemManager` and 14 more |
 | Collection Log Luck | Port | 78,560 | 21 of 66 | `ChatCommandManager`, `ChatMessageBuilder`, `ChatMessageManager`, `ImageUtil`, `IndexedSprite`, `ItemManager` and 15 more |
-| Ground Object Hider | Into Entity Hider | 71,023 | 22 of 59 | `GroundObjectSpawned`, `ChatMessageBuilder`, `ChatMessageManager`, `ClientUI`, `GroundObject`, `HotkeyListener` and 16 more |
+| Ground Object Hider | Into Entity Hider | 71,023 | 22 of 60 | `GroundObjectSpawned`, `ChatMessageBuilder`, `ChatMessageManager`, `ClientUI`, `GroundObject`, `HotkeyListener` and 16 more |
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 23 of 101 | `ItemDespawned`, `ItemQuantityChanged`, `ItemSpawned`, `ProfileChanged`, `GameEventManager`, `ItemManager` and 17 more |
-| Improved Tile Indicators | Into Tile Indicators | 97,442 | 23 of 90 | `ImageUtil`, `KeyCode`, `Model`, `WildcardMatcher`, `Renderable.getModel`, `Client.get3dZoom` and 17 more |
-| Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 23 of 127 | `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `EquipmentInventorySlot`, `FontManager`, `ItemManager` and 17 more |
-| CoX Timers & Additions | Port | 143,587 | 24 of 99 | `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `FontManager`, `GameObject`, `Tile` and 18 more |
-| Action Progress | Port | 59,178 | 25 of 131 | `ResizeableChanged`, `WidgetClosed`, `ItemManager`, `KeyListener`, `KeyManager`, `Notification` and 19 more |
-| Collection Log Popup Enhanced | Port | 52,079 | 25 of 109 | `ItemDespawned`, `ItemSpawned`, `AudioPlayer`, `FontManager`, `ImageCapture`, `ItemManager` and 19 more |
-| Bossing Info | Port | 94,539 | 27 of 81 | `AsyncBufferedImage`, `ChatCommandManager`, `ChatMessageManager`, `Collection`, `Entry`, `FontManager` and 21 more |
-| Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 28 of 83 | `ServerNpcLoot`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `Filepath`, `FontManager` and 22 more |
-| Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 28 of 144 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectSpawned`, `Animation`, `CollisionData`, `DynamicObject` and 22 more |
-| Hunter Rumours | Port | 195,046 | 29 of 121 | `WidgetClosed`, `AsyncBufferedImage`, `Chatmenu`, `FairyringsLog`, `FontManager`, `HighlightedNpc` and 23 more |
+| Improved Tile Indicators | Into Tile Indicators | 97,442 | 23 of 93 | `ImageUtil`, `KeyCode`, `Model`, `WildcardMatcher`, `Renderable.getModel`, `Client.get3dZoom` and 17 more |
+| Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 23 of 129 | `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `EquipmentInventorySlot`, `FontManager`, `ItemManager` and 17 more |
+| CoX Timers & Additions | Port | 143,587 | 24 of 101 | `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `FontManager`, `GameObject`, `Tile` and 18 more |
+| Bossing Info | Port | 94,539 | 26 of 82 | `AsyncBufferedImage`, `ChatCommandManager`, `ChatMessageManager`, `Collection`, `Entry`, `FontManager` and 20 more |
+| Action Progress | Port | 59,178 | 26 of 132 | `ResizeableChanged`, `WidgetClosed`, `ItemManager`, `KeyListener`, `KeyManager`, `Notification` and 20 more |
+| Collection Log Popup Enhanced | Port | 52,079 | 26 of 111 | `ItemDespawned`, `ItemSpawned`, `AudioPlayer`, `FontManager`, `ImageCapture`, `ItemManager` and 20 more |
+| Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 28 of 145 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectSpawned`, `Animation`, `CollisionData`, `DynamicObject` and 22 more |
+| Hunter Rumours | Port | 195,046 | 29 of 126 | `WidgetClosed`, `AsyncBufferedImage`, `Chatmenu`, `FairyringsLog`, `FontManager`, `HighlightedNpc` and 23 more |
 | Skills Progress | Port | 192,527 | 29 of 54 | `Experience`, `JavaScriptCallback`, `Varp`, `WidgetPositionMode`, `WidgetSizeMode`, `WidgetType` and 23 more |
-| PvP Performance Tracker | Port | 57,984 | 31 of 148 | `ClientShutdown`, `FakeXpDrop`, `AsyncBufferedImage`, `ChatMessageBuilder`, `ChatMessageManager`, `EquipmentInventorySlot` and 25 more |
-| Emote Clue Items | Into Clue Scroll | 60,372 | 32 of 92 | `WidgetClosed`, `AllRequirementsCollection`, `AnyRequirementCollection`, `AsyncBufferedImage`, `ClueScrollPlugin`, `Emote` and 26 more |
-| DT2 Boss Utilities | Port | 98,114 | 33 of 114 | `GraphicsObjectCreated`, `ProjectileMoved`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `Deque` and 27 more |
-| Better NPC Highlight | Into NPC Indicators | 266,769 | 35 of 148 | `GraphicsObjectCreated`, `GraphicsObject`, `Hooks`, `KeyCode`, `Model`, `ModelOutlineRenderer` and 29 more |
-| Larva Tracker | Port | 89,165 | 38 of 138 | `FakeXpDrop`, `GameObjectSpawned`, `Counter`, `FontManager`, `InfoBoxManager`, `ModelOutlineRenderer` and 32 more |
-| Item Charges Improved | Port | 129,560 | 39 of 193 | `ClientShutdown`, `ItemDespawned`, `Bankmain`, `ChatMessageManager`, `Entry`, `FontManager` and 33 more |
+| Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 31 of 88 | `ServerNpcLoot`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `Filepath`, `FontManager` and 25 more |
+| PvP Performance Tracker | Port | 57,984 | 31 of 150 | `ClientShutdown`, `FakeXpDrop`, `AsyncBufferedImage`, `ChatMessageBuilder`, `ChatMessageManager`, `EquipmentInventorySlot` and 25 more |
+| Emote Clue Items | Into Clue Scroll | 60,372 | 32 of 97 | `WidgetClosed`, `AllRequirementsCollection`, `AnyRequirementCollection`, `AsyncBufferedImage`, `ClueScrollPlugin`, `Emote` and 26 more |
+| DT2 Boss Utilities | Port | 98,114 | 33 of 117 | `GraphicsObjectCreated`, `ProjectileMoved`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager`, `Deque` and 27 more |
+| Better NPC Highlight | Into NPC Indicators | 266,769 | 35 of 151 | `GraphicsObjectCreated`, `GraphicsObject`, `Hooks`, `KeyCode`, `Model`, `ModelOutlineRenderer` and 29 more |
+| Larva Tracker | Port | 89,165 | 38 of 141 | `FakeXpDrop`, `GameObjectSpawned`, `Counter`, `FontManager`, `InfoBoxManager`, `ModelOutlineRenderer` and 32 more |
 | Time Tracking Reminder | Port | 67,512 | 39 of 99 | `AsyncBufferedImage`, `Collection`, `Entry`, `FontManager`, `GameObject`, `InfoBox` and 33 more |
-| Fortis Colosseum | Port | 112,650 | 48 of 145 | `ChatMessageManager`, `FontID`, `FontManager`, `GameEventManager`, `GameObject`, `ImageComponent` and 42 more |
-| Cox Additions | Into the cox-additions port | 104,336 | 49 of 161 | `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `NpcLootReceived`, `ProjectileMoved`, `FontManager` and 43 more |
-| Wasted Bank Space | Port | 99,424 | 49 of 146 | `RuneScapeProfileChanged`, `AsyncBufferedImage`, `BankTagsPlugin`, `BankTagsService`, `Bankmain`, `ChatColorType` and 43 more |
-| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 49 of 192 | `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned` and 43 more |
-| Port Tasks | Port | 191,979 | 53 of 190 | `GameObjectDespawned`, `GameObjectSpawned`, `WorldViewUnloaded`, `ChatMessageBuilder`, `ChatMessageManager`, `DBTableID` and 47 more |
+| Item Charges Improved | Port | 129,560 | 40 of 195 | `ClientShutdown`, `ItemDespawned`, `Bankmain`, `ChatMessageManager`, `Entry`, `FontManager` and 34 more |
+| Fortis Colosseum | Port | 112,650 | 48 of 147 | `ChatMessageManager`, `FontID`, `FontManager`, `GameEventManager`, `GameObject`, `ImageComponent` and 42 more |
+| Cox Additions | Into the cox-additions port | 104,336 | 49 of 164 | `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `NpcLootReceived`, `ProjectileMoved`, `FontManager` and 43 more |
+| Wasted Bank Space | Port | 99,424 | 49 of 150 | `RuneScapeProfileChanged`, `AsyncBufferedImage`, `BankTagsPlugin`, `BankTagsService`, `Bankmain`, `ChatColorType` and 43 more |
+| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 49 of 193 | `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned` and 43 more |
+| Port Tasks | Port | 191,979 | 53 of 193 | `GameObjectDespawned`, `GameObjectSpawned`, `WorldViewUnloaded`, `ChatMessageBuilder`, `ChatMessageManager`, `DBTableID` and 47 more |
 | Teleport Maps | Port | 65,188 | 53 of 95 | `GameObjectSpawned`, `WidgetClosed`, `FontID`, `ImageUtil`, `JavaScriptCallback`, `KeyCode` and 47 more |
-| Better Teleport Menu | Port | 99,496 | 55 of 118 | `PostStructComposition`, `FontManager`, `JavaScriptCallback`, `KeyListener`, `KeyManager`, `Model` and 49 more |
-| Bank Tag Layouts | Into Bank Tags | 204,813 | 59 of 181 | `ProfileChanged`, `WidgetClosed`, `WidgetDrag`, `AutoLayout`, `BankSearch`, `BankTagsPlugin` and 53 more |
-| Ba Minigame | Port | 118,822 | 65 of 174 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned`, `ItemDespawned`, `ItemSpawned` and 59 more |
-| Resource packs | Port | 115,140 | 67 of 150 | `ProfileChanged`, `SessionClose`, `SessionOpen`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager` and 61 more |
-| Watchdog (Custom Alerts) | Port | 58,451 | 85 of 254 | `AreaSoundEffectPlayed`, `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned` and 79 more |
-| ToB QoL | Port | 97,449 | 90 of 249 | `AreaSoundEffectPlayed`, `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `GroundObjectSpawned`, `ProjectileMoved` and 84 more |
+| Better Teleport Menu | Port | 99,496 | 55 of 119 | `PostStructComposition`, `FontManager`, `JavaScriptCallback`, `KeyListener`, `KeyManager`, `Model` and 49 more |
+| Bank Tag Layouts | Into Bank Tags | 204,813 | 59 of 183 | `ProfileChanged`, `WidgetClosed`, `WidgetDrag`, `AutoLayout`, `BankSearch`, `BankTagsPlugin` and 53 more |
+| Ba Minigame | Port | 118,822 | 65 of 177 | `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned`, `GroundObjectSpawned`, `ItemDespawned`, `ItemSpawned` and 59 more |
+| Resource packs | Port | 115,140 | 71 of 155 | `ProfileChanged`, `SessionClose`, `SessionOpen`, `ChatColorType`, `ChatMessageBuilder`, `ChatMessageManager` and 65 more |
+| Watchdog (Custom Alerts) | Port | 58,451 | 89 of 268 | `AreaSoundEffectPlayed`, `DecorativeObjectDespawned`, `DecorativeObjectSpawned`, `GameObjectDespawned`, `GameObjectSpawned`, `GroundObjectDespawned` and 83 more |
+| ToB QoL | Port | 97,449 | 90 of 252 | `AreaSoundEffectPlayed`, `GameObjectDespawned`, `GameObjectSpawned`, `GraphicsObjectCreated`, `GroundObjectSpawned`, `ProjectileMoved` and 84 more |
 
 ## Plugins that don't count
 

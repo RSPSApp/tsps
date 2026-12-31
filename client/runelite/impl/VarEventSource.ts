@@ -13,6 +13,8 @@ export class VarEventSource {
     private unbind?: () => void;
     /** What subscribers last heard of. A login clears the variables silently; `sync` compares. */
     private previous = new Int32Array(0);
+    /** The 64-bit varps that are set: a login clears those as silently. */
+    private readonly longs = new Set<number>();
     private varbits?: Map<number, Varbit[]>;
     private varbitRevision = -1;
 
@@ -24,8 +26,11 @@ export class VarEventSource {
         this.vars = vars;
         this.previous = vars.values.slice();
         this.varbits = undefined;
+        this.longs.clear();
+        for (const id of vars.varpLongs.keys()) this.longs.add(id);
         const varp = (id: number) => this.varpChanged(id);
         const long = (id: number, value: bigint) => {
+            this.longs.add(id);
             if (this.bus.hasSubscribers(VarbitChanged)) this.bus.post(new VarbitChanged(id, -1, value));
         };
         const varc = (id: number, value: unknown) => {
@@ -51,9 +56,14 @@ export class VarEventSource {
      * or not.
      */
     sync(): void {
-        const values = this.vars?.values;
-        if (!values) return;
+        if (!this.vars) return;
+        const { values, varpLongs } = this.vars;
         for (let id = 0; id < values.length; id++) if (values[id] !== this.previous[id]) this.varpChanged(id);
+        for (const id of [...this.longs]) {
+            if (varpLongs.has(id)) continue;
+            this.longs.delete(id);
+            if (this.bus.hasSubscribers(VarbitChanged)) this.bus.post(new VarbitChanged(id, -1, 0n));
+        }
     }
 
     private varpChanged(id: number): void {

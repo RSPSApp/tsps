@@ -87,7 +87,7 @@ import { WidgetsOverlay } from "../../../ui/devoverlay/WidgetsOverlay";
 import { MENU_ACTION_DEPRIORITIZE_OFFSET, MenuAction, menuAction } from "../../../ui/menu/MenuAction";
 import { worldEntriesToSimple } from "../../../ui/menu/MenuBridge";
 import type { MenuClickContext, SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
-import { chooseDefaultMenuEntry, shouldLeftClickOpenMenu } from "../../../ui/menu/MenuEngine";
+import { chooseDefaultMenuEntry, gameOptionOf, shouldLeftClickOpenMenu } from "../../../ui/menu/MenuEngine";
 import { MenuOpcode } from "../../../ui/menu/MenuState";
 import { clickMenuEntry } from "../../../ui/menu/menuEvents";
 import { Model2DRenderer } from "../../../ui/model/Model2DRenderer";
@@ -139,7 +139,7 @@ import {
 import { isMenuEntryPermittedInWorld, worldEntityPicking } from "../../../game/worldview/WorldEntityPermissions";
 import { WorldEntityPicking } from "../../../rs/config/worldentitytype/WorldEntityType";
 import { appendNpcClientOps, appendTileClientOps } from "../../../game/menu/ClientOwnedOps";
-import { MINIMENU_BLOCK_WALK } from "../../../ui/menu/minimenuFilters";
+import { filterMinimenuEntries, MINIMENU_BLOCK_WALK } from "../../../ui/menu/minimenuFilters";
 import {
     advanceAnimation,
     computeMovementOrientation,
@@ -1632,12 +1632,6 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             !leftClickInUIRegion &&
             !hasUIClickTarget
         ) {
-            // Main and side modals close when the click lands on the world outside
-            // them (OSRS sends IF_CLOSE for it). The click still runs its world
-            // action, so a bank can be closed and a tile walked to in one click.
-            if (host.osrsClient.hasCloseOnOutsideClickModal()) {
-                host.osrsClient.closeModalInterface();
-            }
             const clicked = host.computeTileAt(inputManager.leftClickX, inputManager.leftClickY);
             if (clicked) {
                 host.osrsClient.menuTile = clicked;
@@ -1653,22 +1647,32 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             const hasSelectedSpell = ClientState.isSpellSelected;
             const act = defaultEntry?.action;
 
-            // Cancel item selection if action is not Use/Cast
-            if (hasSelectedItem && (!act || (act !== MenuAction.Use && act !== MenuAction.Cast))) {
-                host.osrsClient.inventory?.setSelectedSlot?.(null);
-                ClientState.clearItemSelection();
-            }
+            // A plugin that consumes the click stops this too.
+            const before = () => {
+                // Main and side modals close when the click lands on the world outside
+                // them (OSRS sends IF_CLOSE for it). The click still runs its world
+                // action, so a bank can be closed and a tile walked to in one click.
+                if (host.osrsClient.hasCloseOnOutsideClickModal()) {
+                    host.osrsClient.closeModalInterface();
+                }
 
-            // Cancel spell selection if action is not Cast (clicking on non-targetable area)
-            if (hasSelectedSpell && (!act || act !== MenuAction.Cast)) {
-                host.osrsClient.clearSelectedSpell();
-            }
+                // Cancel item selection if action is not Use/Cast
+                if (hasSelectedItem && (!act || (act !== MenuAction.Use && act !== MenuAction.Cast))) {
+                    host.osrsClient.inventory?.setSelectedSlot?.(null);
+                    ClientState.clearItemSelection();
+                }
+
+                // Cancel spell selection if action is not Cast (clicking on non-targetable area)
+                if (hasSelectedSpell && (!act || act !== MenuAction.Cast)) {
+                    host.osrsClient.clearSelectedSpell();
+                }
+                if (defaultEntry) host.onInteractHighlightEntryInvoked(defaultEntry, clicked);
+            };
             if (defaultEntry) {
-                host.onInteractHighlightEntryInvoked(defaultEntry, clicked);
                 const xy = host.toGLClickXY();
                 const idx = defaultEntry.menuStateIndex;
                 // For "Walk here", handle directly using clicked tile (menu coords may be stale)
-                const isWalk = defaultEntry.option === "Walk here" || act === MenuAction.WalkHere;
+                const isWalk = gameOptionOf(defaultEntry) === "walk here" || act === MenuAction.WalkHere;
                 if (isWalk && clicked) {
                     clickMenuEntry(defaultEntry, () => {
                         try {
@@ -1689,25 +1693,30 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                         try {
                             host.spawnClickCross(clicked, xy, "yellow");
                         } catch {}
-                    }, xy.sx, xy.sy);
+                    }, xy.sx, xy.sy, before);
                     host.osrsClient.closeMenu();
                 } else if (isWalk) {
                     // No tile under the click, such as the void around a dungeon: there is
                     // nowhere to walk, so nothing is sent. Invoking the entry's menu row, which
                     // has no tile, sent INTERACT_STOP and a walk to tile (0,0) (#778).
+                    before();
                     host.osrsClient.closeMenu();
                 } else if (typeof idx === "number") {
                     try {
                         host.osrsClient.menuState.invoke(idx, xy.sx, xy.sy, {
                             source: "primary",
+                            before,
                         });
                     } catch {}
                 } else if (typeof defaultEntry.onClick === "function") {
                     try {
-                        clickMenuEntry(defaultEntry, () => defaultEntry.onClick!(xy.sx, xy.sy), xy.sx, xy.sy);
+                        clickMenuEntry(defaultEntry, () => defaultEntry.onClick!(xy.sx, xy.sy), xy.sx, xy.sy, before);
                     } catch {}
                 }
+            } else if (filterMinimenuEntries(menuEntries, host.osrsClient.minimenuBlockModes).length > 0) {
+                // The game had rows to show and a plugin removed them all, so there is nothing to click.
             } else if (clicked) {
+                before();
                 host.clearInteractHighlightActiveTarget();
                 // Tile highlighting sets walk block mode 4, so a tap marks instead of walking.
                 if (host.osrsClient.minimenuBlockModes?.[MINIMENU_BLOCK_WALK] === 0) {

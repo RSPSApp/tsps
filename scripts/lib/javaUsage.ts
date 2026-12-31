@@ -54,10 +54,13 @@ function ref(written: string): Ref {
     return { name, elem: last };
 }
 
-const getterName = (type: string, field: string): string =>
-    (type === "boolean" ? "is" : "get") + field[0].toUpperCase() + field.slice(1);
+/** Lombok's getter and setter for a field. A boolean's `isOn` is a property called `on`. */
+const accessorNames = (type: string, field: string): [getter: string, setter: string] => {
+    const property = type === "boolean" && /^is[A-Z]/.test(field) ? field.slice(2) : field[0].toUpperCase() + field.slice(1);
+    return [(type === "boolean" ? "is" : "get") + property, `set${property}`];
+};
 
-/** Every class, interface and enum in a file with its methods, including Lombok's getters. */
+/** Every class, interface and enum in a file with its methods, including Lombok's getters and setters. */
 export function parseJavaTypes(source: string): JavaTypes {
     const types: JavaTypes = new Map();
     const text = stripJava(source);
@@ -75,6 +78,7 @@ export function parseJavaTypes(source: string): JavaTypes {
         const methods: Record<string, string> = {};
         const before = text.slice(Math.max(0, match.index - 300), match.index).split(/[;}]/).pop()!;
         const allGetters = /@(Data|Value|Getter)\b/.test(before);
+        const allSetters = /@(Data|Setter)\b/.test(before);
         for (const statement of body.split(";")) {
             const getter = allGetters || /@Getter\b/.test(statement);
             const plain = statement.replace(/@[\w.]+(?:\s*\([^()]*\))?/g, " ").replace(MODIFIERS, " ").trim();
@@ -83,9 +87,15 @@ export function parseJavaTypes(source: string): JavaTypes {
                 methods[method[2]] = method[1].replace(/\s+/g, "");
                 continue;
             }
-            const field = getter && !/\bstatic\b/.test(statement) &&
-                /^([\w.]+(?:\s*<[^=]*>)?(?:\s*\[\])*)\s+(\w+)\s*(?:=|$)/.exec(plain);
-            if (field) methods[getterName(field[1], field[2])] ??= field[1].replace(/\s+/g, "");
+            const setter = (allSetters || /@Setter\b/.test(statement)) && !/\bfinal\b/.test(statement);
+            const field = (getter || setter) && !/\bstatic\b/.test(statement) &&
+                /^([\w.]+(?:\s*<[^=]*>)?(?:\s*\[\])*)\s+(\w+(?:\s*,\s*\w+)*)\s*(?:=|$)/.exec(plain);
+            if (!field) continue;
+            for (const name of field[2].split(/\s*,\s*/)) {
+                const [get, set] = accessorNames(field[1], name);
+                if (getter) methods[get] ??= field[1].replace(/\s+/g, "");
+                if (setter) methods[set] ??= "void";
+            }
         }
         const parents = (match[4] ?? "").replace(/<[^<>]*>/g, "").replace(/<[^<>]*>/g, "")
             .split(/\bextends\b|\bimplements\b|,/).map((name) => name.trim().split(".").pop()!).filter(Boolean);
@@ -126,7 +136,8 @@ function readImports(text: string): Imports {
 export function analysePlugin(files: string[], api: JavaTypes, eventNames: ReadonlySet<string>): Usage {
     const sources = files.map(stripJava);
     const own: JavaTypes = new Map();
-    for (const file of files) for (const [name, type] of parseJavaTypes(file)) own.set(name, type);
+    const typesOf = files.map(parseJavaTypes);
+    for (const types of typesOf) for (const [name, type] of types) own.set(name, type);
 
     const events = new Set<string>();
     const methods = new Set<string>();
@@ -259,13 +270,13 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
             if (at(i + 1) === "(") {
                 if (at(i - 1) === "new") result = chain(closes(i + 1) + 1, { name: word }, false);
                 else {
-                    const owners = [...own.values()].filter((type) => Object.hasOwn(type.methods, word));
-                    const type = owners.length ? ref(owners[0].methods[word]) : undefined;
-                    if (type) result = chain(closes(i + 1) + 1, type, false);
-                    else {
-                        const parent = [...parseParents(text)].find((name) => isApi(name) && declaringType(api, name, word));
-                        if (parent) methods.add(`${parent}.${word}`);
-                    }
+                    // The class's own method, its RuneLite parent's, or one of a plugin class it extends.
+                    const declares = (type: JavaType): boolean => Object.hasOwn(type.methods, word);
+                    const here = [...typesOf[index].values()].find(declares);
+                    const parent = here ? undefined : [...parseParents(text)].find((name) => isApi(name) && declaringType(api, name, word));
+                    const owner = here ?? (parent ? undefined : [...own.values()].find(declares));
+                    if (owner) result = chain(closes(i + 1) + 1, ref(owner.methods[word]), false);
+                    else if (parent) methods.add(`${parent}.${word}`);
                 }
             } else if (at(i + 1) === "." || at(i + 1) === "[" || at(i + 1) === "::") {
                 const type = word === "this" ? undefined : variable(word, tokens[i].at) ?? (/^[A-Z]/.test(word) ? { name: word } : undefined);

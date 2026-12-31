@@ -45,7 +45,13 @@ function sameMeasure(a: Measure | undefined, b: Measure | undefined): boolean {
     return !!a && !!b && a.fontLoader === b.fontLoader && a.scaleX === b.scaleX && a.scaleY === b.scaleY && a.fonts === b.fonts;
 }
 
-type Recorded = { graphics: RecordingGraphics2D; size: Dimension | null; measure: Measure | undefined };
+type Recorded = {
+    graphics: RecordingGraphics2D;
+    size: Dimension | null;
+    measure: Measure | undefined;
+    signature: string;
+    coverage: DrawnRect[];
+};
 
 /**
  * RuneLite's Overlay: subclasses set a position and layer and draw in `render(graphics)`.
@@ -55,8 +61,8 @@ type Recorded = { graphics: RecordingGraphics2D; size: Dimension | null; measure
  * null size is fine. Any other overlay draws from (0, 0) and returns its size; it is placed at
  * its snap corner, or where the player dragged it.
  *
- * `render` runs at least once a frame, whether or not anything has changed: what it draws is
- * recorded, and the UI repaints only when the recording differs.
+ * `render` runs once a frame, whether or not anything has changed: what it draws is recorded,
+ * and the UI repaints only when the recording differs.
  */
 export abstract class Overlay implements WidgetOverlay {
     static readonly PRIORITY_LOW = 0;
@@ -159,7 +165,7 @@ export abstract class Overlay implements WidgetOverlay {
         const dynamic = this.position === OverlayPosition.DYNAMIC;
         this.movable = dynamic ? undefined : { name: this.name, position: this.position };
         this.drawBelowWidgets = this.layer === OverlayLayer.ABOVE_SCENE || (dynamic && this.layer === OverlayLayer.UNDER_WIDGETS);
-        this.drawBeforeMenu = this.layer === OverlayLayer.ALWAYS_ON_TOP;
+        this.drawBeforeMenu = this.layer === OverlayLayer.ALWAYS_ON_TOP || (dynamic && this.layer === OverlayLayer.ABOVE_WIDGETS);
     }
 
     // ------------------------------------------------------------------ WidgetOverlay
@@ -169,30 +175,34 @@ export abstract class Overlay implements WidgetOverlay {
     }
 
     signature(): string {
-        const { graphics, size } = (this.recorded = this.record(measure));
-        if (this.position !== OverlayPosition.DYNAMIC) return size ? `${this.name}:${graphics.signature()}` : "";
-        return graphics.isEmpty() ? "" : `${this.name}:${graphics.signature()}`;
+        const { graphics, size, signature } = (this.recorded = this.record(measure));
+        const empty = this.position === OverlayPosition.DYNAMIC ? graphics.isEmpty() : !size;
+        return empty ? "" : `${this.name}:${this.position}:${this.layer}:${signature}`;
     }
 
     /** A DYNAMIC overlay knows where it will draw; a placed one depends on the panels before it. */
     coverage(): DrawnRect[] | undefined {
-        return this.position === OverlayPosition.DYNAMIC && this.recorded ? this.recorded.graphics.coverage() : undefined;
+        return this.position === OverlayPosition.DYNAMIC && this.recorded ? this.recorded.coverage : undefined;
     }
 
     draw(context: WidgetOverlayDrawContext): DrawnRect[] {
         const { x: scaleX, y: scaleY } = sceneScale(context);
         const now: Measure = { context, fontLoader: context.fontLoader, scaleX, scaleY, fonts: overlayFontsVersion() };
         measure = now;
-        // The recording the signature came from, unless its text was measured with other fonts.
-        const recorded = this.recorded && sameMeasure(this.recorded.measure, now) ? this.recorded : this.record(now);
-        this.recorded = undefined;
+        // The recording the signature came from, unless its text was measured with other fonts. It
+        // is kept: a partial repaint draws once per rect.
+        let recorded = this.recorded;
+        if (!recorded || !sameMeasure(recorded.measure, now)) {
+            recorded = this.record(now);
+            if (this.recorded) this.recorded = recorded;
+        }
         const { graphics, size } = recorded;
 
         if (this.position === OverlayPosition.DYNAMIC) {
             this.bounds.setSize(size?.width ?? 0, size?.height ?? 0);
             if (graphics.isEmpty()) return [];
             graphics.replay(new GLGraphics2D(context, { x: 0, y: 0, scaleX: 1, scaleY: 1 }, "dynamic"));
-            return graphics.coverage();
+            return recorded.coverage;
         }
 
         this.bounds.setSize(0, 0);
@@ -210,11 +220,13 @@ export abstract class Overlay implements WidgetOverlay {
     private record(using: Measure | undefined): Recorded {
         const graphics = this.recorder(using);
         try {
-            return { graphics, size: this.render(graphics), measure: using };
+            const size = this.render(graphics);
+            const coverage = this.position === OverlayPosition.DYNAMIC ? graphics.coverage() : [];
+            return { graphics, size, measure: using, signature: graphics.signature(), coverage };
         } catch (error) {
             if (!this.failed) console.error(`[overlay] ${this.name} failed to render`, error);
             this.failed = true;
-            return { graphics: this.recorder(using), size: null, measure: using };
+            return { graphics: this.recorder(using), size: null, measure: using, signature: "", coverage: [] };
         }
     }
 

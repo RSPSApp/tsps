@@ -94,10 +94,10 @@ export function runHiddenPickupAction(
     if (!widgetInteraction.isWidgetInteractionStale(held)) return;
     // A moved finger presses anything but an item only to drag it (processWidgetReleaseInput).
     const isSwipe = input.isTouch && input.touchPressMoved && !(held.itemId >= 0);
-    const { option, target, slot, itemId, opIndex, opSubIndex } = pickup.action;
+    const { option, target, slot, itemId, opIndex, opSubIndex, entry, removed } = pickup.action;
     const widget = currentWidgetFor(widgetManager, pickup.widget);
     if (widget && !isSwipe) {
-        deps.handleWidgetAction({
+        clickMenuEntry(entry, () => !removed && deps.handleWidgetAction({
             widget,
             option,
             target,
@@ -109,7 +109,7 @@ export function runHiddenPickupAction(
             itemId,
             opIndex,
             opSubIndex,
-        });
+        }));
     }
     widgetInteraction.clearWidgetInteractionState();
 }
@@ -293,7 +293,7 @@ export function processWidgetReleaseInput(
                 // The action saved at the press, as natively; worked out now only if none was.
                 const pickup = widgetInteraction.pickupAction;
                 widgetInteraction.pickupAction = null;
-                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu, entry } =
+                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu, entry, removed } =
                     pickup && pickup.widget === actionWidget ? pickup.action : getPrimaryWidgetAction(actionWidget);
                 if (opensMenu && deps.openWidgetMenuAt) {
                     // A draggable widget's click waits for the release; the menu opens where it was pressed.
@@ -303,7 +303,7 @@ export function processWidgetReleaseInput(
                     deps.openWidgetMenuAt(pressX, pressY);
                     return;
                 }
-                clickMenuEntry(entry, () => deps.handleWidgetAction({
+                clickMenuEntry(entry, () => !removed && deps.handleWidgetAction({
                     widget: actionWidget,
                     option,
                     target,

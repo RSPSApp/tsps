@@ -310,8 +310,8 @@ export function report(targets: Targets, usage: UsageData, ours: OurApi, verifie
         }
     }
     const ranked = [...ranks.values()].sort((a, b) => b.plugins - a.plugins || b.installs - a.installs || (a.name < b.name ? -1 : 1));
-    const stale = Object.keys(verified).filter((key) => key.startsWith("event:") && !ours.events.has(key.slice(6)));
-    if (stale.length) throw new Error(`scripts/data/runelite-verified.json names events we don't have: ${stale.join(", ")}`);
+    const stale = Object.keys(verified).filter((key) => !ranks.get(key)?.have && !(key.startsWith("event:") && ours.events.has(key.slice(6))));
+    if (stale.length) throw new Error(`scripts/data/runelite-verified.json names things we don't have or no plugin uses: ${stale.join(", ")}`);
 
     const summary = (["event", "class", "method"] as Kind[]).map((kind) => {
         const items = ranked.filter((rank) => rank.kind === kind);

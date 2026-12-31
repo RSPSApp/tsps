@@ -1,5 +1,6 @@
 import { MenuTargetType, SpellCastMetadata } from "../../rs/MenuEntry";
 import { MENU_ACTION_DEPRIORITIZE_OFFSET, MenuAction, inferMenuAction } from "./MenuAction";
+import { MenuAction as RuneLiteAction } from "../../runelite/api/MenuAction";
 import { MenuOpcode } from "./MenuState";
 import { pluginShouldOpenMenu } from "./menuEvents";
 
@@ -44,6 +45,10 @@ export type MenuClickContext = {
     closeMenu?: () => void;
     // When true, handlers should run visual/UX side effects only and avoid re-sending packets.
     worldMenuStateDispatch?: boolean;
+    /** With it: a plugin changed what the row does, so only the click cross and highlight are the row's. */
+    retargeted?: boolean;
+    /** What the client does with the click before the action, unless a plugin consumes it. */
+    before?: () => void;
 };
 
 /**
@@ -56,6 +61,23 @@ export function asLeftClickEntry<T extends object>(entry: T): T {
         ? { ...entry, opcode: MenuOpcode.CC_OP }
         : entry;
 }
+
+/** A widget op and its 1-based sub-op in one identifier, as the game packs them. */
+export function withSubOp(op: number, subOp: number | undefined): number {
+    return ((subOp ?? 0) << 16) | op;
+}
+
+const OPENS_MENU: ReadonlySet<number> = new Set([
+    RuneLiteAction.RUNELITE_OVERLAY, RuneLiteAction.RUNELITE_OVERLAY_CONFIG, RuneLiteAction.RUNELITE_INFOBOX, RuneLiteAction.RUNELITE_LOW_PRIORITY,
+]);
+
+/** The option as the game wrote it, whatever a plugin shows, in lower case. */
+export function gameOptionOf(entry: SimpleMenuEntry | undefined): string {
+    return String(entry?.gameOption ?? entry?.option ?? "").toLowerCase();
+}
+
+/** An entry with no option is not shown, unless a plugin made it. */
+const isShown = (entry: SimpleMenuEntry): boolean => !!entry.option || (entry.menuEntry as { created?: boolean } | undefined)?.created === true;
 
 /**
  * shouldLeftClickOpenMenu
@@ -99,7 +121,8 @@ export function shouldLeftClickOpenMenu(
         }
 
         // CC_OP_LowPriority (1007) forces menu to open
-        if (opcode === MenuOpcode.CC_OP_LowPriority) {
+        // So do RuneLite's own low-priority entries.
+        if (opcode === MenuOpcode.CC_OP_LowPriority || OPENS_MENU.has(opcode)) {
             shouldOpen = true;
         }
     }
@@ -140,7 +163,7 @@ export function normalizeMenuEntries(entries: SimpleMenuEntry[]): SimpleMenuEntr
 
     const inferOpcode = (row: SimpleMenuEntry): number => {
         if (typeof row.opcode === "number") return row.opcode | 0;
-        const action = row.action ?? inferMenuAction(row.option, row.targetType);
+        const action = row.action ?? inferMenuAction(gameOptionOf(row), row.targetType);
         const targetType = row.targetType;
         const actionIndex = row.actionIndex;
         // Rows carrying an op slot index are entity ops; their text never
@@ -275,9 +298,9 @@ export function normalizeMenuEntries(entries: SimpleMenuEntry[]): SimpleMenuEntr
     };
 
     for (const e of entries) {
-        if (!e || !e.option) continue;
+        if (!e || !isShown(e)) continue;
 
-        if (!e.action) e.action = inferMenuAction(e.option, e.targetType);
+        if (!e.action) e.action = inferMenuAction(gameOptionOf(e), e.targetType);
 
         let opcode = inferOpcode(e);
         // OSRS deprioritization is represented by adding 2000 to the opcode.
@@ -343,8 +366,7 @@ export function chooseDefaultMenuEntry(
     // Priority 2: Use option if item is selected
     if (state.hasSelectedItem) {
         const useEntry = entries.find((e) => {
-            const lower = String(e.option || "").toLowerCase();
-            return lower === "use" && !e.deprioritized;
+            return gameOptionOf(e) === "use" && !e.deprioritized;
         });
         if (useEntry) {
             if (!useEntry.action) useEntry.action = inferMenuAction(useEntry.option);
@@ -387,9 +409,8 @@ export function chooseDefaultMenuEntry(
     // Priority 4: First non-deprioritized actionable entry (excluding Walk here/Examine/Cancel)
     const skippedOptions = new Set(["walk here", "examine", "cancel"]);
     const actionableEntry = entries.find((e) => {
-        const lower = String(e.option || "").toLowerCase();
-        const action = e.action ?? inferMenuAction(e.option, e.targetType);
-        return !e.deprioritized && !skippedOptions.has(lower) && action !== MenuAction.Examine &&
+        const action = e.action ?? inferMenuAction(gameOptionOf(e), e.targetType);
+        return !e.deprioritized && !skippedOptions.has(gameOptionOf(e)) && action !== MenuAction.Examine &&
             !sortsBelowWalkHere(e);
     });
     if (actionableEntry) {
@@ -400,8 +421,7 @@ export function chooseDefaultMenuEntry(
 
     // Priority 5: Walk here
     const walkEntry = entries.find((e) => {
-        const lower = String(e.option || "").toLowerCase();
-        return lower === "walk here";
+        return gameOptionOf(e) === "walk here";
     });
     if (walkEntry) {
         if (!walkEntry.action) walkEntry.action = inferMenuAction(walkEntry.option);

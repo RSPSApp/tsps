@@ -18,6 +18,7 @@
 
 const Shared = require("./Shared.Tempoross");
 const Records = require("./Records.Tempoross");
+const StatsBoard = require("./StatsBoard.Tempoross");
 const CombatAchievements = require("./CombatAchievements.Tempoross");
 const Spots = require("./Spots.Tempoross");
 const Cannons = require("./Cannons.Tempoross");
@@ -307,6 +308,7 @@ class Fight {
     // rev 241-243 recordings, against 183 of 183 with one).
     if (awarded > 0) {
       const kills = Records.addKill(player);
+      StatsBoard.won(time);
       sendBossKillCount(player, `Your Tempoross kill count is: <col=ff0000>${kills}</col>.`);
       CombatAchievements.subdued(this, player, { permits: awarded, kills });
       Shared.api().emitCustomEvent("tempoross:subdued", { player, points, permits: earned, ticks: time });

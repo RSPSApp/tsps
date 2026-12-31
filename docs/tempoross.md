@@ -324,8 +324,19 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - Item perks the loot gives: tome of water charging, fish barrel, tackle box, spirit flakes'
   extra fish (if not already in tsps).
 - Harpoon special attacks.
-- The Spirit Angler stats board, the Retired sailor's exchange, the hosts' Talk-to variants in
+- The Retired sailor's Exchange menu (the item-on exchange is in), the hosts' Talk-to variants in
   the cove.
+
+## The Spirit Angler stats board
+
+The board by the Ruins of Unkah dock entrance (loc 41314, "Spirit Angler stats": View) opens
+interface `tempoross_stats`: the reader's total completions, fastest completion, best points
+and total rewards claimed, then the world's total completions and fastest completion (Wiki,
+Spirit Angler stats). The personal rows are the records the fight already keeps (kill count,
+best time, best points, permits claimed); the world's are kept in
+`data/saves/tempoross-stats.json` and grow by one per counted completion. No recording reads
+the board, so the number and time formats follow the Araxxor board's recording, as Amoxliatl's
+tablet does, and an unset time keeps the cache's "-".
 
 ## Bots
 

@@ -20,7 +20,8 @@
  * - Wiki (Large meat pouch): it doesn't empty into the inventory at Emerald Benedict, Eniola or Odovacar, but does at the
  *   bank chest near Benedict. They have no bank tiles (Bank-use item), so the line is the one for "away from a bank".
  * - Bank chests and other bankers serve on the 5 by 5 tiles around them (Bank-use item): in rsprox 4051 the pouch is refused
- *   eight tiles from the guild's bank chest (t1277) and empties next to it (t1286).
+ *   eight tiles from the guild's bank chest (t1277) and empties next to it (t1286). Three banks have their own
+ *   floor here (BANK_FLOORS), and all four levels of the Ferox Enclave serve.
  * - Destroy: "If you destroy this item, you will lose all contents stored within."
  * The fur pouches weren't captured: their lines follow the meat pouches' with "fur" (ours), and as the
  * Wiki says they empty only into a bank. The Hunters' Guild top floor is the Wiki's.
@@ -38,6 +39,18 @@ const DESTROY_WARNING = "If you destroy this item, you will lose all contents st
  * 1556, 3046, 2).
  */
 const GUILD_TOP_FLOOR = { minX: 1552, maxX: 1564, minY: 3033, maxY: 3053, z: 2 };
+
+/**
+ * The floors of the three bank buildings whose booths, bankers or chests don't reach all of it (Wiki: Bank-use item, "any game
+ * square within the physical structure of a bank building"; the outlines on the banks' own pages, inside the cache map's walls).
+ */
+const BANK_FLOORS = [
+  { minX: 2843, maxX: 2861, minY: 2953, maxY: 2956, z: 0 }, // Shilo Village's two wings,
+  { minX: 2859, maxX: 2861, minY: 2952, maxY: 2952, z: 0 }, // the east one's corner,
+  { minX: 2850, maxX: 2854, minY: 2951, maxY: 2957, z: 0 }, // and the hall between them
+  { minX: 2334, maxX: 2339, minY: 3805, maxY: 3808, z: 0 }, // Neitiznot's
+  { minX: 2834, maxX: 2841, minY: 10207, maxY: 10215, z: 0 }, // Keldagrim's, in front of its booths
+];
 
 /** Bankers a meat pouch isn't emptied beside (Wiki: Large meat pouch). */
 const REFUSED_BANKERS = ["Emerald Benedict", "Eniola", "Odovacar"];
@@ -85,19 +98,22 @@ function messages(kind) {
   };
 }
 
-function inGuildTopFloor(player) {
+function isOn(player, { minX, maxX, minY, maxY, z }) {
   const here = player.getLocation?.();
-  if (!here) return false;
-  const { minX, maxX, minY, maxY, z } = GUILD_TOP_FLOOR;
-  return here.getZ() === z && here.getX() >= minX && here.getX() <= maxX && here.getY() >= minY && here.getY() <= maxY;
+  return !!here && here.getZ() === z && here.getX() >= minX && here.getX() <= maxX && here.getY() >= minY && here.getY() <= maxY;
 }
 
-/**
- * A bank's tiles (LeagueMode's `league:near-bank`): near a booth the query's usual distance stands for the bank's floor, and
- * all of the Ferox Enclave counts (Wiki: Bank-use item).
- */
+const inGuildTopFloor = (player) => isOn(player, GUILD_TOP_FLOOR);
+
+/** All four levels of the Ferox Enclave are bank tiles (Wiki: Bank-use item); its outline is the ground floor's. */
+function inFeroxEnclave(player) {
+  const here = player.getLocation?.();
+  return !!here && isInsideEnclave({ x: here.getX(), y: here.getY(), z: 0 });
+}
+
+/** A bank's tiles (LeagueMode's `league:near-bank`): near a booth the query's usual distance stands for the bank's floor. */
 function nearBank(player) {
-  if (isInsideEnclave(player.getLocation?.())) return true;
+  if (inFeroxEnclave(player) || BANK_FLOORS.some((floor) => isOn(player, floor))) return true;
   const query = { player, near: false, except: REFUSED_BANKERS, chestDistance: CHEST_REACH };
   Storage.api.emitCustomEvent("league:near-bank", query);
   return query.near === true;
@@ -216,4 +232,4 @@ module.exports = (api) => {
   }
 };
 
-Object.assign(module.exports, { KINDS, UNITS, DESTROY_WARNING, GUILD_TOP_FLOOR, REFUSED_BANKERS, inGuildTopFloor });
+Object.assign(module.exports, { KINDS, UNITS, DESTROY_WARNING, GUILD_TOP_FLOOR, BANK_FLOORS, REFUSED_BANKERS, inGuildTopFloor });

@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/meat-pouch-refused-banks.test.cjs
 //
 // Where a meat pouch empties into the inventory: not at three bankers (Wiki: Large meat pouch, "The pouch cannot be emptied into
-// the inventory at these banks"), and on the 5 by 5 tiles around a bank chest or another banker (Wiki: Bank-use item; rsprox
-// 4051). Real clicks with every plugin loaded, beside the real bankers and the map's own bank chests.
+// the inventory at these banks"), and on a bank's tiles (Wiki: Bank-use item): 5 by 5 around a bank chest or another banker
+// (rsprox 4051), a bank building's floor, and the Ferox Enclave. Real clicks with every plugin loaded, beside the real bankers and the map's own bank chests.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { boot, scenario } = require("./helpers/scenario.cjs");
@@ -63,9 +63,21 @@ test("a bank chest serves two tiles around it: the Hunters' Guild's, whose chest
   assert.deepEqual(await emptiedAt(t, [1550, 3042]), { held: 0, refused: 1 }, "eight tiles away (t1277)");
 });
 
-test("a banker serves two tiles around too, a booth the bank's floor, and the Ferox Enclave everywhere", async (t) => {
+test("a banker serves two tiles around too, a booth the bank's floor, and the Ferox Enclave on every level", async (t) => {
   assert.deepEqual(await emptiedAt(t, [3230, 3230], 1613, 2), { held: 3, refused: 0 }, "a banker two tiles away");
   assert.deepEqual(await emptiedAt(t, [3230, 3230], 1613, 3), { held: 0, refused: 1 }, "a banker three tiles away");
   assert.deepEqual(await emptiedAt(t, [3182, 3440]), { held: 3, refused: 0 }, "Varrock's west bank, away from its booths");
   assert.deepEqual(await emptiedAt(t, [3145, 3630]), { held: 3, refused: 0 }, "the Ferox Enclave, away from its chest");
+  assert.deepEqual(await emptiedAt(t, [3143, 3638, 1]), { held: 3, refused: 0 }, "and up its stairs");
+  assert.deepEqual(await emptiedAt(t, [3182, 3440, 1]), { held: 0, refused: 1 }, "but not above another bank");
+});
+
+test("the bank buildings whose booths or bankers don't reach everywhere serve on their whole floor, and not outside", async (t) => {
+  assert.deepEqual(await emptiedAt(t, [2845, 2954]), { held: 3, refused: 0 }, "Shilo Village's west wing, six tiles from its banker");
+  assert.deepEqual(await emptiedAt(t, [2859, 2954]), { held: 3, refused: 0 }, "and its east wing");
+  assert.deepEqual(await emptiedAt(t, [2852, 2959]), { held: 0, refused: 1 }, "in front of its door");
+  assert.deepEqual(await emptiedAt(t, [2336, 3805]), { held: 3, refused: 0 }, "Neitiznot's, by the door");
+  assert.deepEqual(await emptiedAt(t, [2336, 3803]), { held: 0, refused: 1 }, "outside it");
+  assert.deepEqual(await emptiedAt(t, [2837, 10215]), { held: 3, refused: 0 }, "Keldagrim's back row, nine tiles from its booths");
+  assert.deepEqual(await emptiedAt(t, [2837, 10217]), { held: 0, refused: 1 }, "outside it");
 });

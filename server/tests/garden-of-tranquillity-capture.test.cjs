@@ -2238,6 +2238,17 @@ for (const id of [6036, 6468]) {
   });
 }
 
+test('decimal saved Bernald step accepts plant cure and writes a numeric step', async t => {
+  const f = fixture(t, [2915, 3533, 0]);
+  f.p.setAttribute(STATE, JSON.stringify({ v: { 988: '1' } }));
+  setStage(f, 40);
+  f.p.getInventory().adds(6036, 1);
+  assert.notEqual(await treatVines(f, 6036), undefined);
+  assert.equal(f.amount(6036), 0);
+  assert.equal(f.amount(229), 1);
+  assert.equal(JSON.parse(f.p.getAttribute(STATE)).v[988], 2);
+});
+
 test('a malformed saved vine step cannot spend plant cure', async t => {
   const f = fixture(t, [2915, 3533, 0]);
   f.p.setAttribute('quest.garden_of_tranquillity.state', JSON.stringify({ v: { 988: [1] } }));
@@ -2536,10 +2547,30 @@ test('cancelled force between fishing rolls prevents a later catch', async t => 
   assert.equal(garden().vget(f.p, 966), 1);
 });
 
-for (const [bit, item] of [[977, 6465], [966, 307]]) {
+test('decimal saved well steps allow a throw from zero and a cast at both upper bounds', async t => {
+  const f = fixture(t, [3083, 3503, 0]);
+  f.p.setAttribute(STATE, JSON.stringify({ v: { 977: '2', 966: '0' } }));
+  setStage(f, 40);
+  f.p.getInventory().adds(6465, 1);
+  await f.useOnLoc(6465, 884, 3084, 3502);
+  f.step(10);
+  assert.equal(f.amount(6465), 0);
+  assert.equal(JSON.parse(f.p.getAttribute(STATE)).v[966], 1);
+
+  f.p.setAttribute(STATE, JSON.stringify({ v: { 977: '2', 966: '1' } }));
+  f.p.getInventory().adds(307, 1);
+  await f.useOnLoc(307, 884, 3084, 3502);
+  f.step(4);
+  assert.ok(f.log.some(e => e[1] === 'anim' && e[2] === 622));
+});
+
+for (const [bit, item, max] of [[977, 6465, 2], [966, 307, 1]]) {
   test('malformed well step ' + bit + ' refuses use without a hook error or dialogue', async t => {
     const errors = t.mock.method(console, 'error', () => {});
-    for (const value of [{ toString: null }, '1', [1], true, -1, 1.5, 999]) {
+    for (const value of [
+      { toString: null }, [1], true, null, -1, 1.5, max + 1, 999,
+      '-1', String(max + 1), '99', ' 1 ', '+1', '1.5', '0x1', '1e0', '',
+    ]) {
       const f = fixture(t, [3083, 3503, 0]);
       const saved = JSON.stringify({ v: { 977: 1, [bit]: value } });
       f.p.setAttribute(STATE, saved);

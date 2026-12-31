@@ -533,7 +533,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // into permission to consume an item or award a quest object.
   function gardenStep(player, id, max) {
     const values = stateOf(player).v;
-    const value = Object.hasOwn(values, id) ? values[id] : 0;
+    const saved = Object.hasOwn(values, id) ? values[id] : 0;
+    const value = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
     return Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
   }
 

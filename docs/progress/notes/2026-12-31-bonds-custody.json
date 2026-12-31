@@ -1,0 +1,7 @@
+{
+  "item": "Economy, trading & banking/Bonds",
+  "note": "2026-12-31, server/plugins/items/Bonds.plugin.js: deposits, gifts and redemption use the selected bond. Conversion and pouch prompts reject replaced payments and interrupted requests. Verified by server/tests/bonds.test.cjs and server/tests/bonds-queue.test.cjs. These custody checks are inferred safeguards. No recording credit or task status changes. Name changes, pouch redemption rows and purchase buttons remain outside this change.",
+  "implementedIn": [
+    "server/tests/bonds-queue.test.cjs"
+  ]
+}

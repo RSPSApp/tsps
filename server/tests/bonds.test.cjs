@@ -53,6 +53,10 @@ function makeContainer(capacity) {
     getFreeSlots() {
       return items.filter((item) => item.getId() <= 0).length;
     },
+    deleteAtSlot(slot) {
+      items[slot] = new Item(-1, 0);
+      return this;
+    },
     deleteNumber(id, amount) {
       let left = amount;
       for (const item of items) {
@@ -84,6 +88,10 @@ function makePlayer(name) {
   const inventory = makeContainer(28);
   const bank = makeContainer(100);
   return {
+    mounts: new Map(),
+    getMovementQueue: () => ({ isMovementBlocked: () => false, getBlockMovementGeneration: () => 0 }),
+    getTeleportStarts: () => 0, getTeleportSerial: () => 0,
+    getForceMovementGeneration: () => 0,
     messages: [],
     attributes: new Map(),
     getUsername: () => name, getDisplayName: () => name,
@@ -104,10 +112,17 @@ function makePlayer(name) {
     getPacketSender() {
       const record = (kind) => (...args) => {
         this.sent.push([kind, ...args]);
-        if (kind === "interface") this.interfaceId = args[0];
+        if (kind === "interface") {
+          this.interfaceId = args[0];
+          this.mounts.set(uid(161, 16), { groupId: args[0] });
+        }
+        if (kind === "sub") this.mounts.set(args[0], { groupId: args[1] });
         return sender;
       };
       const sender = {
+        isBusyModal: () => false,
+        getBusyWrites: () => 0,
+        getSubInterfaceAt: target => this.mounts.get(target),
         sendConfig: record("config"),
         sendVarbit: record("varbit"),
         sendInventory: record("inventory"),
@@ -143,7 +158,10 @@ function mockApi() {
     buttons: new Map(),
   };
   const api = {
-    core: { Item, Bank, ItemDefinition },
+    core: { Item, Bank, ItemDefinition, MultiChatboxPrompt: {
+      showPrompt: (_, player, title, pairs) => api.sendMultiChatboxPrompt(player, title, ...pairs),
+    } },
+    onServerShutdown: handler => { handlers.shutdown = handler; },
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) handlers.buttons.set(id, handler);
     },
@@ -228,7 +246,7 @@ test("a locked Bank PIN asks first, under the bond feature, then Open Bond Pouch
   const guarded = [];
   handlers.custom.set("bank-pin:guard", [(request) => { request.locked = true; guarded.push(request); }]);
   const player = makePlayer("alice");
-  assert.equal(handlers.buttons.get(uid(116, 33))({ player }), true);
+  assert.equal(handlers.buttons.get(uid(116, 33))({ player, buttonId: uid(116, 33) }), true);
   assert.equal(guarded.length, 1);
   assert.equal(guarded[0].feature, "bond");
   assert.equal(guarded[0].player, player);
@@ -284,7 +302,8 @@ test("a donated bond comes out of the giver's inventory", () => {
   const giver = makePlayer("alice");
   const target = makePlayer("bob");
   const donate = () => {
-    const event = { player: giver, target, item: new Item(TRADEABLE_BOND, 1), slot: 0, handled: false };
+    const slot = giver.getInventory().items.findIndex(item => item.getId() === TRADEABLE_BOND);
+    const event = { player: giver, target, item: giver.getInventory().items[slot] ?? new Item(TRADEABLE_BOND), slot, handled: false };
     handlers.itemOnPlayer[0](event);
     return event.handled;
   };
@@ -355,7 +374,7 @@ test("redeeming two bonds grants the 29-day package and consumes both", () => {
   player.getInventory().adds(TRADEABLE_BOND, 1);
   player.getInventory().adds(UNTRADEABLE_BOND, 1);
 
-  redeem({ player, item: new Item(TRADEABLE_BOND, 1), slot: 0, itemId: TRADEABLE_BOND, handled: false });
+  redeem({ player, item: player.getInventory().items[0], slot: 0, itemId: TRADEABLE_BOND, handled: false });
 
   const prompt = handlers.prompts.at(-1);
   assert.equal(prompt.player, player);
@@ -494,9 +513,9 @@ test("the pouch deposits and withdraws, shows its counts and stops at 100 bonds"
   const press = (button) => handlers.buttons.get(uid(863, button))({ player, buttonId: uid(863, button) });
   const pouch = (id) => player.getAttribute(id === TRADEABLE_BOND ? "bonds:pouch-tradeable" : "bonds:pouch-untradeable") || 0;
 
-  handlers.buttons.get(uid(109, 37))({ player });
+  handlers.buttons.get(uid(109, 37))({ player, buttonId: uid(109, 37) });
   assert.deepEqual(player.sent.find(([kind]) => kind === "interface"), ["interface", 861]);
-  handlers.buttons.get(uid(861, 8))({ player });
+  handlers.buttons.get(uid(861, 8))({ player, buttonId: uid(861, 8) });
   assert.deepEqual(player.sent.filter(([kind]) => kind === "interface").at(-1), ["interface", 863]);
 
   for (let i = 0; i < 6; i++) player.getInventory().add(TRADEABLE_BOND, 1);
@@ -538,7 +557,8 @@ test("Deposit puts a bond in the pouch and Convert pays from the pouch dialog's 
   assert.equal(player.getAttribute("bonds:pouch-untradeable"), 1);
 
   player.getInventory().adds(COINS, CONVERT_FEE);
-  handlers.buttons.get(uid(863, 23))({ player });
+  player.getPacketSender().sendInterface(863);
+  handlers.buttons.get(uid(863, 23))({ player, buttonId: uid(863, 23) });
   assert.ok(player.sent.some(([kind, , group]) => kind === "sub" && group === 862));
   player.getInterfaceId = () => 863;
   player.amountAction.execute(3);
@@ -551,7 +571,8 @@ test("a stale convert dialog action does nothing once the pouch is closed", () =
   const player = makePlayer("alice");
   player.getInventory().add(UNTRADEABLE_BOND, 1);
   player.getInventory().adds(COINS, CONVERT_FEE);
-  handlers.buttons.get(uid(863, 23))({ player });
+  player.getPacketSender().sendInterface(863);
+  handlers.buttons.get(uid(863, 23))({ player, buttonId: uid(863, 23) });
   player.getInterfaceId = () => -1;
   player.amountAction.execute(1);
   assert.equal(player.getInventory().getAmount(UNTRADEABLE_BOND), 1);
@@ -583,6 +604,7 @@ test("withdrawing into a full inventory keeps the bonds in the pouch; a full pou
   const handlers = registerBonds();
   const player = makePlayer("alice");
   const press = (button) => handlers.buttons.get(uid(863, button))({ player, buttonId: uid(863, button) });
+  player.getPacketSender().sendInterface(863);
   player.setAttribute("bonds:pouch-tradeable", 5);
   for (let i = 0; i < 28; i++) player.getInventory().add(LOBSTER, 1);
   press(20); // All
@@ -598,4 +620,87 @@ test("withdrawing into a full inventory keeps the bonds in the pouch; a full pou
   assert.equal(player.getAttribute("bonds:pouch-tradeable"), 100);
   assert.equal(player.getInventory().getAmount(TRADEABLE_BOND), 1);
   assert.ok(player.messages.includes(POUCH_FULL));
+});
+
+test("Deposit, donation and redemption take the clicked bond, even beside an identical one", () => {
+  for (const action of ["Deposit", "Donate", "Redeem"]) {
+    const handlers = registerBonds();
+    const player = makePlayer("giver");
+    const target = makePlayer("recipient");
+    const inventory = player.getInventory();
+    inventory.adds(TRADEABLE_BOND, 2);
+    const first = inventory.items[0];
+    const event = { player, target, slot: 1, item: inventory.items[1] };
+    if (action === "Donate") handlers.itemOnPlayer[0](event);
+    else handlers.itemActions.get("Old school bond")[action](event);
+    if (action === "Redeem") handlers.prompts.at(-1).pairs[1]();
+    assert.equal(first.getId(), TRADEABLE_BOND, action);
+    assert.equal(inventory.items[1].getId(), -1, action);
+    assert.equal(target.getInventory().getAmount(UNTRADEABLE_BOND), Number(action === "Donate"));
+    assert.equal(player.getAttribute("bonds:pouch-tradeable") || 0, Number(action === "Deposit"));
+    assert.equal(Boolean(player.getAttribute("bond-membership-expiry")), action === "Redeem");
+  }
+});
+
+test("an identical replacement cannot pay an old redemption or PIN conversion", () => {
+  for (const action of ["Redeem", "Convert"]) {
+    const handlers = registerBonds();
+    const player = makePlayer("buyer");
+    const inventory = player.getInventory();
+    inventory.adds(UNTRADEABLE_BOND, 1).adds(COINS, CONVERT_FEE);
+    let resume;
+    if (action === "Convert") handlers.custom.set("bank-pin:guard", [request => {
+      request.locked = true;
+      resume = request.resume;
+    }]);
+    handlers.itemActions.get("Old school bond (untradeable)")[action]({ player, item: inventory.items[0], slot: 0 });
+    inventory.setItem(0, new Item(UNTRADEABLE_BOND, 1));
+    (resume ?? handlers.prompts.at(-1).pairs[1])();
+    assert.equal(inventory.getAmount(UNTRADEABLE_BOND), 1);
+    assert.equal(inventory.getAmount(COINS), CONVERT_FEE);
+    assert.equal(player.getAttribute("bond-membership-expiry"), undefined);
+  }
+});
+
+test("conversion keeps MAX_INT coins intact on overflow and charges a valid split fee exactly", () => {
+  const handlers = registerBonds();
+  const player = makePlayer("buyer");
+  const inventory = player.getInventory();
+  const max = 0x7fffffff;
+  inventory.adds(UNTRADEABLE_BOND, 11).adds(COINS, max);
+  player.getBank().add(COINS, max);
+  player.getPacketSender().sendInterface(863);
+  const convert = () => handlers.buttons.get(uid(863, 23))({ player, buttonId: uid(863, 23) });
+  MARKET_VALUES.set(TRADEABLE_BOND, max);
+  try {
+    convert();
+    player.amountAction.execute(11);
+    assert.equal(inventory.getAmount(COINS), max);
+    assert.equal(inventory.getAmount(UNTRADEABLE_BOND), 11);
+  } finally {
+    MARKET_VALUES.delete(TRADEABLE_BOND);
+  }
+  inventory.items[11].setAmount(1);
+  convert();
+  player.amountAction.execute(1);
+  assert.equal(inventory.getAmount(COINS), 0);
+  assert.equal(player.getBank().getAmount(COINS), max - CONVERT_FEE + 1);
+  assert.equal(inventory.getAmount(TRADEABLE_BOND), 1);
+});
+
+test("a full pack, dead recipient or stale slot refuses a gift", () => {
+  const handlers = registerBonds();
+  const player = makePlayer("giver");
+  const target = makePlayer("recipient");
+  player.getInventory().adds(TRADEABLE_BOND, 1);
+  const gift = { player, target, slot: 0, item: player.getInventory().items[0] };
+  for (let i = 0; i < 28; i++) target.getInventory().add(LOBSTER, 1);
+  handlers.itemOnPlayer[0](gift);
+  target.getInventory().deleteNumber(LOBSTER, 1);
+  target.getHitpoints = () => 0;
+  handlers.itemOnPlayer[0](gift);
+  target.getHitpoints = () => 10;
+  handlers.itemOnPlayer[0]({ ...gift, slot: 1 });
+  assert.equal(player.getInventory().getAmount(TRADEABLE_BOND), 1);
+  assert.equal(target.getInventory().getAmount(UNTRADEABLE_BOND), 0);
 });

@@ -70,7 +70,139 @@ const BANK_COINS_VARP = 264;
 const POUCH_INVENTORY = 536; // InventoryID.BONDS_POUCH
 const MAX_INT = 0x7fffffff;
 
+const ScopedTalks = require("../world/ScopedTalks");
+const MAIN_MODAL = uid(161, 16);
+const retired = new WeakSet();
+const amounts = new WeakMap();
+let shutdownGeneration = 0;
 let pluginApi;
+
+function invalidateRequests() {
+  shutdownGeneration++;
+}
+
+function available(player) {
+  return !ScopedTalks.gone(player) && !player.isLeavingWorld?.() && !player.isLocked?.()
+    && !player.getMovementQueue().isMovementBlocked() && !player.getPacketSender().isBusyModal();
+}
+
+function held({ player, slot, item, itemId }) {
+  return Number.isInteger(slot) && slot >= 0 && item && BOND_IDS.has(item.getId())
+    && (itemId === undefined || itemId === item.getId()) && item.getAmount() === 1
+    && player.getInventory().getItems()[slot] === item;
+}
+
+// Check both identity and value. A replacement stack of the same size is a different payment.
+function custody(player, pay) {
+  const inventory = player.getInventory();
+  const bank = pay && player.getBank(pluginApi.core.Bank.getTabForItem(player, COINS));
+  const balances = [...BOND_IDS].map(id => [id, pouchAmount(player, id)]);
+  const stacks = [];
+  for (const container of bank ? [inventory, bank] : [inventory]) {
+    container.getItems().forEach((item, slot) => {
+      const id = item?.getId();
+      if ((container === inventory && BOND_IDS.has(id)) || (pay && id === COINS)) {
+        stacks.push({ container, slot, item, id, amount: item.getAmount() });
+      }
+    });
+  }
+  const coins = pay && [inventory.getAmount(COINS), bank.getAmount(COINS), convertFee()];
+  const count = bondCount(player);
+  const serial = player.getTeleportSerial();
+  const starts = player.getTeleportStarts();
+  const force = player.getForceMovementGeneration();
+  const block = player.getMovementQueue().getBlockMovementGeneration();
+  const busy = player.getPacketSender().getBusyWrites();
+  const generation = shutdownGeneration;
+  return () => generation === shutdownGeneration && available(player)
+    && starts === player.getTeleportStarts() && serial === player.getTeleportSerial() && force === player.getForceMovementGeneration()
+    && block === player.getMovementQueue().getBlockMovementGeneration()
+    && busy === player.getPacketSender().getBusyWrites()
+    && count === bondCount(player) && balances.every(([id, amount]) => pouchAmount(player, id) === amount)
+    && (!pay || coins[0] === inventory.getAmount(COINS) && coins[1] === bankAmount(player, COINS) && coins[2] === convertFee())
+    && stacks.every(({ container, slot, item, id, amount }) => container.getItems()[slot] === item
+      && item.getId() === id && item.getAmount() === amount);
+}
+
+function mainMount(player) {
+  return player.getPacketSender().getSubInterfaceAt(MAIN_MODAL);
+}
+
+function retireWindows({ player }) {
+  const main = mainMount(player);
+  if (main && [BOND_MAIN_INTERFACE, BOND_MANAGEMENT_INTERFACE].includes(main.groupId)) retired.add(main);
+  const dialog = player.getPacketSender().getSubInterfaceAt(CONVERT_DIALOG_TARGET);
+  if (dialog?.groupId === BOND_CONVERT_INTERFACE) retired.add(dialog);
+}
+
+function currentButton({ player, buttonId, clickedMount, groupId, childId, slot }) {
+  const group = buttonId >>> 16;
+  if (!available(player) || slot !== undefined && slot !== -1
+      || groupId !== undefined && groupId !== group || childId !== undefined && childId !== (buttonId & 65535)) return false;
+  if (group !== BOND_MAIN_INTERFACE && group !== BOND_MANAGEMENT_INTERFACE) return true;
+  const mount = mainMount(player);
+  return player.getInterfaceId() === group && mount?.groupId === group && !retired.has(mount)
+    && (clickedMount === undefined || clickedMount === mount);
+}
+
+// The amount packet has no interface id. Never pass a queued answer on to a different prompt.
+function guardInput(event) {
+  const { player, packet, clickedAmount } = event;
+  if (packet.type === "dialogue_amount" && clickedAmount !== undefined) {
+    const current = player.getEnteredAmountAction();
+    if (clickedAmount !== current && (amounts.has(clickedAmount) || amounts.has(current))) event.handled = true;
+    if (amounts.has(current) && !amounts.get(current)()) {
+      player.setEnteredAmountAction(null);
+      event.handled = true;
+    }
+  }
+  if (packet.type !== "widget_action") return;
+  const split = uid(packet.groupId, packet.childId);
+  if (!bondButton(split) && !bondButton(packet.widgetId)) return;
+  if (packet.widgetId !== split || !currentButton({ ...event, ...packet, buttonId: split })) event.handled = true;
+}
+
+function bondButton(id) {
+  return id === BOND_POUCH_BUTTON || id === SETTINGS_BOND_BUTTON || id === VIEW_BONDS_BUTTON
+    || id === BACK_BUTTON || id === CONVERT_BUTTON || MOVE_BUTTONS.has(id) || QUANTITY_BUTTONS.has(id);
+}
+
+function askAmount(player, convert, apply) {
+  const valid = custody(player, convert);
+  const main = mainMount(player);
+  const dialog = convert && player.getPacketSender().getSubInterfaceAt(CONVERT_DIALOG_TARGET);
+  let answered = false;
+  const action = {
+    acceptsZero: convert,
+    execute(amount) {
+      if (answered) return;
+      answered = true;
+      if (main !== mainMount(player) || retired.has(main) || player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE) return;
+      if (convert) {
+        if (!dialog || retired.has(dialog) || dialog !== player.getPacketSender().getSubInterfaceAt(CONVERT_DIALOG_TARGET)) return;
+        player.getPacketSender().closeInterface(BOND_CONVERT_INTERFACE);
+      }
+      if (Number.isInteger(amount) && amount > 0 && amount <= MAX_INT && valid()) apply(amount);
+    },
+  };
+  amounts.set(action, () => mainMount(player) === main && !retired.has(main));
+  player.setEnteredAmountAction(action);
+}
+
+function guarded(event, pay, proceed) {
+  const { player } = event;
+  const valid = custody(player, pay);
+  let resumed = false;
+  function resume() {
+    if (resumed) return;
+    resumed = true;
+    if (!mainMount(player) && valid()) proceed(event);
+  }
+  const request = { player, feature: "bond", resume };
+  pluginApi.emitCustomEvent("bank-pin:guard", request);
+  if (!request.locked && !resumed && valid()) proceed(event);
+  return true;
+}
 
 function convertFee() {
   // Wiki: 10% of the tradeable bond's Grand Exchange value, paid in coins.
@@ -91,9 +223,10 @@ function bondCount(player) {
   return inventory.getAmount(TRADEABLE_BOND) + inventory.getAmount(UNTRADEABLE_BOND) + pouchTotal(player);
 }
 
-function consumeBonds(player, amount) {
+function consumeBonds({ player, slot }, amount) {
   const inventory = player.getInventory();
-  let remaining = amount;
+  inventory.deleteAtSlot(slot, 1, false);
+  let remaining = amount - 1;
   for (const id of [UNTRADEABLE_BOND, TRADEABLE_BOND]) {
     const take = Math.min(remaining, inventory.getAmount(id));
     if (take > 0) {
@@ -112,12 +245,13 @@ function consumeBonds(player, amount) {
   sendPouch(player);
 }
 
-function redeem(player, bonds, days) {
+function redeem(event, bonds, days) {
+  const { player } = event;
   if (bondCount(player) < bonds) {
     player.sendMessage("You do not have enough bonds.");
     return;
   }
-  consumeBonds(player, bonds);
+  consumeBonds(event, bonds);
   const now = Date.now();
   const current = Number(player.getAttribute(MEMBERSHIP_ATTRIBUTE)) || 0;
   const expiry = Math.max(now, current) + days * DAY_MS;
@@ -131,26 +265,24 @@ function redeem(player, bonds, days) {
 
 function showRedeemOptions(event) {
   const player = event.player;
+  const valid = custody(player, false);
   const held = bondCount(player);
   const options = [];
   for (const pkg of REDEEM_PACKAGES) {
     if (held < pkg.bonds) continue;
     options.push(
       `${pkg.days} days (${pkg.bonds} bond${pkg.bonds === 1 ? "" : "s"})`,
-      () => redeem(player, pkg.bonds, pkg.days)
+      () => { if (!mainMount(player) && valid()) redeem(event, pkg.bonds, pkg.days); }
     );
   }
   options.push("Cancel", () => {});
-  pluginApi.sendMultiChatboxPrompt(player, "Redeem your bond", ...options);
+  // The prompt normally closes all interfaces before the callback. Leave a later bank alone.
+  pluginApi.core.MultiChatboxPrompt.showPrompt(module.exports.name, player, "Redeem your bond", options,
+    () => !mainMount(player));
 }
 
 function redeemBond(event) {
-  const { player } = event;
-  // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "bond", resume: () => redeemBond(event) };
-  pluginApi.emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return;
-  showRedeemOptions(event);
+  if (held(event) && available(event.player)) guarded(event, false, showRedeemOptions);
 }
 
 /** Spends `amount` coins from the inventory, then the bank (2025 convert update). */
@@ -177,6 +309,7 @@ function spendCoins(player, amount) {
 function convertSlots(player, slots) {
   const inventory = player.getInventory();
   const fee = convertFee() * slots.length;
+  if (!Number.isSafeInteger(fee) || fee <= 0 || fee > MAX_INT) return;
   const plural = slots.length === 1 ? "" : "s";
   if (!spendCoins(player, fee)) {
     player.sendMessage(
@@ -198,19 +331,9 @@ function convertSlots(player, slots) {
 }
 
 function convertBond(event) {
-  const { player, item, slot } = event;
-  if (!item || item.getId() !== UNTRADEABLE_BOND) {
-    return;
+  if (held(event) && event.item.getId() === UNTRADEABLE_BOND && available(event.player)) {
+    guarded(event, true, ({ player, slot }) => convertSlots(player, [slot]));
   }
-  const inventory = player.getInventory();
-  if (inventory.getItems()[slot]?.getId?.() !== UNTRADEABLE_BOND) {
-    return;
-  }
-  // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "bond", resume: () => convertBond(event) };
-  pluginApi.emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return;
-  convertSlots(player, [slot]);
 }
 
 /**
@@ -284,6 +407,7 @@ function donateBond(event) {
     return;
   }
   event.handled = true;
+  if (target === player || !held(event) || !available(player) || !available(target)) return;
   // Wiki: an untradeable bond cannot be donated.
   if (item.getId() !== TRADEABLE_BOND) {
     player.sendMessage("You cannot donate an untradeable bond.");
@@ -301,9 +425,8 @@ function donateBond(event) {
     return;
   }
   const inventory = player.getInventory();
-  const held = inventory.getAmount(TRADEABLE_BOND);
-  inventory.deleteNumber(TRADEABLE_BOND, 1).refreshItems();
-  if (inventory.getAmount(TRADEABLE_BOND) !== held - 1) return;
+  if (!held(event) || target.getInventory().getFreeSlots() < 1) return;
+  inventory.deleteAtSlot(event.slot, 1, false).refreshItems();
   target.getInventory().adds(UNTRADEABLE_BOND, 1);
   pluginApi.emitCustomEvent("persistence:save", { players: [player, target], reason: "bond-transfer" });
   player.sendMessage(`You give ${target.getDisplayName()} a bond.`);
@@ -378,10 +501,7 @@ function openBondMain({ player }) {
 
 /** The Settings tab's Open Bond Pouch: the Bank PIN first when it is locked (recorded), then bond_main. */
 function openBondMainFromSettings(event) {
-  const pin = { player: event.player, feature: "bond", resume: () => openBondMain(event) };
-  pluginApi.emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return true;
-  return openBondMain(event);
+  return guarded(event, false, openBondMain);
 }
 
 function openPouch({ player }) {
@@ -399,7 +519,7 @@ function selectQuantity({ player, buttonId }) {
 }
 
 /** Moves up to `wanted` bonds between the inventory and the pouch, keeping the pouch at its cap. */
-function moveBonds(player, id, toPouch, wanted) {
+function moveBonds(player, id, toPouch, wanted, slot) {
   const inventory = player.getInventory();
   let amount;
   if (toPouch) {
@@ -408,7 +528,8 @@ function moveBonds(player, id, toPouch, wanted) {
       if (inventory.getAmount(id) > 0) player.sendMessage(POUCH_FULL_MESSAGE);
       return;
     }
-    inventory.deleteNumber(id, amount);
+    if (slot === undefined) inventory.deleteNumber(id, amount);
+    else inventory.deleteAtSlot(slot, amount, false);
     player.setAttribute(POUCH_ATTRIBUTES[id], pouchAmount(player, id) + amount);
   } else {
     amount = Math.min(wanted, pouchAmount(player, id), inventory.getAddableAmount(new pluginApi.core.Item(id, MAX_INT)));
@@ -428,12 +549,7 @@ function movePouchBonds({ player, buttonId }) {
   const { id, toPouch } = MOVE_BUTTONS.get(buttonId);
   const quantity = Number(player.getAttribute(POUCH_QUANTITY_ATTRIBUTE)) || 0;
   if (quantity === QUANTITY_X) {
-    player.setEnteredAmountAction({
-      execute: (amount) => {
-        if (player.getInterfaceId?.() !== BOND_MANAGEMENT_INTERFACE) return;
-        moveBonds(player, id, toPouch, amount);
-      },
-    });
+    askAmount(player, false, amount => moveBonds(player, id, toPouch, amount));
     player.getPacketSender().sendEnterAmountPrompt(toPouch ? "Move how many bonds to your pouch?" : "Move how many bonds to your inventory?");
     return true;
   }
@@ -442,8 +558,8 @@ function movePouchBonds({ player, buttonId }) {
 }
 
 /** The bond's "Deposit" item option: the stack goes into the pouch. */
-function depositBond({ player, item }) {
-  moveBonds(player, item.getId(), true, item.getAmount());
+function depositBond(event) {
+  if (held(event) && available(event.player)) moveBonds(event.player, event.item.getId(), true, 1, event.slot);
 }
 
 function convertPouchBonds(player, count) {
@@ -461,21 +577,27 @@ function convertPouchBonds(player, count) {
 /** "Convert" in the pouch opens the count dialog (862); its Accept sends the count back as an amount. */
 function openConvertDialog(event) {
   const { player } = event;
-  const pin = { player, feature: "bond", resume: () => openConvertDialog(event) };
-  pluginApi.emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return true;
+  if (!mainMount(player)) openPouch(event); // Returning from the PIN keypad.
   sendPouch(player);
   player.getPacketSender().sendSubInterface(CONVERT_DIALOG_TARGET, BOND_CONVERT_INTERFACE, 0);
-  player.setEnteredAmountAction({
-    acceptsZero: true, // Cancel
-    execute: (amount) => {
-      // A stale action (the pouch was left without answering) must not turn a later amount entry into a conversion.
-      if (player.getInterfaceId?.() !== BOND_MANAGEMENT_INTERFACE) return;
-      player.getPacketSender().closeInterface(BOND_CONVERT_INTERFACE);
-      if (amount > 0) convertPouchBonds(player, amount);
-    },
-  });
-  return true;
+  askAmount(player, true, amount => convertPouchBonds(player, amount));
+}
+
+function pouchButton(event) {
+  if (!currentButton(event)) return true;
+  const { buttonId } = event;
+  if (buttonId === SETTINGS_BOND_BUTTON) return openBondMainFromSettings(event);
+  if (buttonId === VIEW_BONDS_BUTTON) return openPouch(event);
+  if (buttonId === CONVERT_BUTTON) return guarded(event, true, openConvertDialog);
+  if (MOVE_BUTTONS.has(buttonId)) return movePouchBonds(event);
+  if (QUANTITY_BUTTONS.has(buttonId)) return selectQuantity(event);
+  return openBondMain(event);
+}
+
+function protectIncinerator(request) {
+  if (!BOND_IDS.has(request.itemId)) return;
+  request.allowed = false;
+  request.message = "This object cannot be dropped or destroyed.";
 }
 
 module.exports = {
@@ -488,19 +610,13 @@ module.exports = {
     api.persistAttribute(POUCH_ATTRIBUTES[UNTRADEABLE_BOND], 0);
     api.onItemAction("Old school bond", { Redeem: redeemBond, Deposit: depositBond });
     api.onItemAction("Old school bond (untradeable)", { Redeem: redeemBond, Convert: convertBond, Deposit: depositBond });
-    api.onInterfaceActionButton([BOND_POUCH_BUTTON, BACK_BUTTON], openBondMain);
-    api.onInterfaceActionButton(SETTINGS_BOND_BUTTON, openBondMainFromSettings);
-    api.onInterfaceActionButton(VIEW_BONDS_BUTTON, openPouch);
-    api.onInterfaceActionButton(MOVE_BUTTON_IDS, movePouchBonds);
-    api.onInterfaceActionButton(QUANTITY_BUTTON_IDS, selectQuantity);
-    api.onInterfaceActionButton(CONVERT_BUTTON, openConvertDialog);
+    api.onInterfaceActionButton([BOND_POUCH_BUTTON, SETTINGS_BOND_BUTTON, BACK_BUTTON, VIEW_BONDS_BUTTON, CONVERT_BUTTON,
+      ...MOVE_BUTTON_IDS, ...QUANTITY_BUTTON_IDS], pouchButton);
+    api.onCustomEvent("player:input", guardInput);
+    api.onCustomEvent("gameframe:ready", retireWindows);
+    api.onServerShutdown(invalidateRequests);
     api.onItemDropPolicy(protectBondDrop);
-    // The bank incinerator asks this instead of the drop policy.
-    api.onCustomEvent("destroy-item:allowed", (request) => {
-      if (!BOND_IDS.has(request.itemId)) return;
-      request.allowed = false;
-      request.message = "This object cannot be dropped or destroyed.";
-    });
+    api.onCustomEvent("destroy-item:allowed", protectIncinerator);
     api.onShouldKeepItemOnDeath(keepBondOnDeath);
     api.onItemOnPlayer(donateBond);
     api.onTradeCompleted(convertTradedBonds);

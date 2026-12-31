@@ -1,6 +1,6 @@
 "use strict";
 
-// Ocellus. First he goes from corner to corner: a raider for each crack in the floor, and nobody near him as he bursts. Then he waits
+// Ocellus. First he goes from corner to corner: everybody on each crack in the floor, and nobody near him as he bursts. Then he waits
 // behind the portals: the Blade is struck from the two rows nothing is fired down, and the portal in the floor leads out before the quarter is
 // struck. Then hand to hand from quarter to quarter, over the stones as each falls, and on the last with the weapon he does not throw back.
 
@@ -9,9 +9,14 @@ const { act, from, gap, inside, key, keepUp, pace, rank, weakening } = require("
 const MISS_COST = 14;
 const NEAR_COST = 12;
 const POST_COST = 0.5;
-const POST_TILES = 5;
-/** How far round him the cracks of a corner run, in radians. */
-const ARC = (3 * Math.PI) / 4;
+/** Out of his burst's reach, and near enough to the cracks to be on one two ticks after another. */
+const POST_TILES = 4;
+/** How far round his corner the team spreads, in radians. */
+const ARC = Math.PI / 4;
+/** How far along a crack to wait for it in the middle. */
+const SIDE_TILES = 2;
+/** Longer than from one side's cracks to the next's. */
+const ROUND_TICKS = 12;
 const FIRED_COST = 25;
 const BURST_COST = 25;
 const SLASH_COST = 30;
@@ -50,35 +55,30 @@ function cracks({ room: { crack }, known, graphics }, him) {
     if (!crack.graphics.includes(id)) continue;
     const second = delay >= SECOND_CYCLES;
     const name = `${tick}${middle && second ? "b" : ""}`;
-    if (!all.has(name)) all.set(name, { flows: tick + (!middle ? crack.flows : second ? crack.middle.second : crack.middle.first), tiles: new Map() });
+    if (!all.has(name)) all.set(name, { flows: tick + (!middle ? crack.flows : second ? crack.middle.second : crack.middle.first), opens: middle && !second, tiles: new Map() });
     all.get(name).tiles.set(key(x, y), { x, y });
   }
   return [...all.values()];
 }
 
-/** The crack the player goes to stand on: each takes the raider nearest to where it is out of his reach, the first pair first. */
-function crackOf({ me, players, room, tick }, him, all) {
-  const left = all.filter(({ flows }) => flows > tick).map((crack) => ({ crack, spots: [...crack.tiles.values()].filter((spot) => from(spot, him) > room.explodes) }));
-  const free = [me, ...players];
-  while (left.length && free.length) {
-    let best = null;
-    for (const who of free) for (const one of left) {
-      const tiles = Math.min(...one.spots.map((spot) => gap(who, spot)));
-      if (!best || tiles < best.tiles || (tiles === best.tiles && who.index < best.who.index)) best = { who, one, tiles };
-    }
-    if (best.who === me) return best.one.crack;
-    free.splice(free.indexOf(best.who), 1);
-    left.splice(left.indexOf(best.one), 1);
-  }
-  return null;
+/** The side of him in the middle where the cracks are, or once both of it have run back the next one clockwise; the first until any has shown. */
+function sideOf({ room: { crack: { middle } }, tick }, all) {
+  const latest = all.findLast(({ opens }) => opens);
+  if (!latest || tick - latest.flows > ROUND_TICKS) return middle.sides[0];
+  const now = middle.sides.findIndex(({ x, y }) => latest.tiles.has(key(x, y)));
+  return middle.sides[(now + (tick >= latest.flows + middle.second - middle.first ? 1 : 0)) % middle.sides.length];
 }
 
-/** Where the player stands of the team's ring round him, or of the arc of it that is on the floor while he is in a corner. */
-function post({ me, players, room: { centre, crack } }, him) {
-  const middle = him.x === crack.middle.x && him.y === crack.middle.y;
+/** Where the player waits, out of his burst's reach: where the cracks of a side come from, or before the corner he is in, beside each other. */
+function post(stage, him, all) {
+  const { me, players, room: { centre, crack: { middle } } } = stage;
+  if (him.x === middle.x && him.y === middle.y) {
+    const { x, y, dx, dy } = sideOf(stage, all);
+    return { x: x + dx * SIDE_TILES, y: y + dy * SIDE_TILES };
+  }
   const [x, y] = [him.x + 1, him.y + 1];
   const share = (rank({ me, players }) + 0.5) / (players.length + 1) - 0.5;
-  const turn = Math.atan2(centre.y - y, centre.x - x) + share * (middle ? 2 * Math.PI : ARC);
+  const turn = Math.atan2(centre.y - y, centre.x - x) + share * ARC;
   return { x: Math.round(x + Math.cos(turn) * POST_TILES), y: Math.round(y + Math.sin(turn) * POST_TILES) };
 }
 
@@ -86,13 +86,17 @@ function walking(stage, him) {
   const { room, known, tick } = stage;
   const spent = said(known, him, room.spends.says) + room.spends.lands >= tick;
   keepUp(stage, { protect: incoming(stage) ?? "ranged", style: "ranged", target: him.id, above: 30, full: spent ? room.spends.takes : 0 });
-  const own = post(stage, him);
-  const crack = crackOf(stage, him, cracks(stage, him));
+  const all = cracks(stage, him);
+  const own = post(stage, him, all);
+  // The whole team stands on every crack as what is in it runs back; close to him is safe until the last of them has.
+  const due = all.filter(({ flows }) => flows > tick);
+  const last = Math.max(tick, ...due.map(({ flows }) => flows));
   act(stage, {
     ...pace(stage), target: him.hitpoints > 1 ? him : null, style: "ranged", fast: true, floor: room.floor,
     cost: (ahead, x, y) => {
-      let sum = (from({ x, y }, him) <= room.explodes ? NEAR_COST : 0) + gap(own, { x, y }) * POST_COST;
-      if (crack && crack.flows === tick + ahead + 1 && !crack.tiles.has(key(x, y))) sum += MISS_COST;
+      const now = tick + ahead + 1;
+      let sum = (now > last && from({ x, y }, him) <= room.explodes ? NEAR_COST : 0) + gap(own, { x, y }) * POST_COST;
+      for (const { flows, tiles } of due) if (flows === now && !tiles.has(key(x, y))) sum += MISS_COST;
       return sum;
     },
   });
@@ -265,4 +269,4 @@ function turn(stage) {
   else fighting(stage, him);
 }
 
-module.exports = { turn, cut, wave, quarter };
+module.exports = { turn, cut, wave, quarter, sideOf };

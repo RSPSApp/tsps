@@ -5,6 +5,7 @@ const { boot } = require("./helpers/scenario.cjs");
 const Archive = require("../plugins/bots/bot-scripts/boss-fighter/Archive.BotScripts");
 const Fight = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const Ocellus = require("../plugins/bots/bot-scripts/boss-fighter/archive/Ocellus.BotScripts");
+const { key } = require("../plugins/bots/bot-scripts/boss-fighter/raid/Stage.BotScripts");
 const Ezekiel = require("../plugins/bots/bot-scripts/boss-fighter/archive/Ezekiel.BotScripts");
 const Guardian = require("../plugins/bots/bot-scripts/boss-fighter/archive/Guardian.BotScripts");
 const Shop = require("../plugins/bots/bot-scripts/boss-fighter/raid/Shop.BotScripts");
@@ -47,6 +48,18 @@ test("the tiles of Ocellus' cut and of his wave are the content's own", () => {
     const wave = keys(Ocellus.wave(him, target, archive.rooms.ocellus.wave.steps)).filter(here);
     for (const tile of struck("superiorSlash", him, target)) assert.ok(wave.includes(tile), `wave at ${target.x},${target.y} hits ${tile}`);
   }
+});
+
+test("in the middle a raider waits where the cracks of Ocellus' next side come from", () => {
+  const { ocellus } = archive.rooms;
+  const { sides, first, second } = ocellus.crack.middle;
+  assert.deepEqual(sides, Room.MIDDLE_SIDES.map(([[near, [dx, dy]]]) => ({ ...near, dx, dy })));
+  sides.forEach((side, i) => {
+    const crack = { opens: true, flows: 100 + first, tiles: new Map([0, 1, 2].map((n) => [key(side.x + side.dx * n, side.y + side.dy * n), {}])) };
+    assert.equal(Ocellus.sideOf({ room: ocellus, tick: 100 + second - 1 }, [crack]), side, "both of its cracks first");
+    assert.equal(Ocellus.sideOf({ room: ocellus, tick: 100 + second }, [crack]), sides[(i + 1) % 4], "then the next one clockwise");
+    assert.equal(Ocellus.sideOf({ room: ocellus, tick: 200 }, [crack]), sides[0], "those of an earlier time in the middle say nothing");
+  });
 });
 
 test("each quarter of his floor is the content's", () => {

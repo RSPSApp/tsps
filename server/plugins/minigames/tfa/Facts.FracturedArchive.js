@@ -41,7 +41,7 @@ function ocellus(named, { name }) {
     walks: named("npc", "tfa_ocellus_p1"), waits: named("npc", "tfa_ocellus_p2"), blade: named("npc", "tfa_ocellus_p2_sword_hitbox"), fights: named("npc", "tfa_ocellus_p3"),
     shots: { [graphic("vfx_ocellus_fire_attack01_projanim")]: "ranged", [graphic("vfx_ocellus_water_attack01_projanim")]: "magic", [graphic("vfx_ocellus_magic_projanim01")]: "magic" },
     // The cracks to stand on as what is in them runs back to him, so many ticks after each shows; from the middle two at a time.
-    crack: { graphics: ["01", "02"].flatMap((kind) => ["", "_start"].flatMap((part) => TURNS.map((turn) => graphic(`vfx_ocellus_p1_floor_crack_${kind}${part}${turn}`)))), flows: TIME.CRACK_FLOWS, middle: { ...Ocellus.MIDDLE, first: TIME.MIDDLE_FIRST_FLOWS, second: TIME.MIDDLE_SECOND_FLOWS } },
+    crack: { graphics: ["01", "02"].flatMap((kind) => ["", "_start"].flatMap((part) => TURNS.map((turn) => graphic(`vfx_ocellus_p1_floor_crack_${kind}${part}${turn}`)))), flows: TIME.CRACK_FLOWS, middle: { ...Ocellus.MIDDLE, first: TIME.MIDDLE_FIRST_FLOWS, second: TIME.MIDDLE_SECOND_FLOWS, sides: Ocellus.MIDDLE_SIDES.map(([[{ x, y }, [dx, dy]]]) => ({ x, y, dx, dy })) } },
     explodes: 2,
     // With enough of them missed, what he was given all goes into everybody.
     spends: { says: "Embrace... annihilation...", lands: TIME.EXPEND_AFTER_LINE + 1, takes: Ocellus.DAMAGE.ANNIHILATION[1] },

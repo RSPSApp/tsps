@@ -27,7 +27,7 @@ Three have their own: Yama's two sounds ([yama.md](yama.md)), the Lunar Chest, w
 | The Whisperer | 8 | 9 | the shared set below |
 | Scurrius | 18 | 81 | Scurrius' spine |
 | Amoxliatl | 15 | 26 | Pendant of ates, Glacial temotli |
-| The Hueycoatl | 1 | | Hueycoatl hide (rsprox 837, tick 965) |
+| The Hueycoatl | 1 | | Hueycoatl hide (rsprox 837, tick 965, Grid Master) |
 
 - The shared set: the vestige and the gold ring that stands for a step towards it, Chromium ingot, Virtus, the Executioner's axe pieces, Awakener's orb, Ancient blood ornament kit, the tablet and the quartz.
 - Araxxor: an Araxyte fang, delay 30, as the corpse is harvested (rsprox 1156, tick 3115).

@@ -9,15 +9,13 @@
  */
 const { sound: SOUND, bosses: BOSSES } = require("./data/unique-drop-sounds.json");
 
-let core = null;
-/** NPC name -> { delay, items: Set of item ids }. */
+/** NPC name -> { delay, items: Set of item ids }; read from the data with the first loot. */
 let uniquesOf = null;
 
-function init(api) {
-  core = api.core;
-  uniquesOf = new Map(BOSSES.flatMap(({ npcs, delay, items }) => {
+function readUniques({ ItemIdentifiers }) {
+  return new Map(BOSSES.flatMap(({ npcs, delay, items }) => {
     const ids = new Set(items.map((name) => {
-      const id = core.ItemIdentifiers[name];
+      const id = ItemIdentifiers[name];
       if (!Number.isInteger(id)) throw new Error(`unique-drop-sounds.json: no item ${name}`);
       return id;
     }));
@@ -25,15 +23,16 @@ function init(api) {
   }));
 }
 
-function given({ player, npcId, drops }) {
+function given({ core }, { player, npcId, drops }) {
+  uniquesOf ??= readUniques(core);
   const boss = uniquesOf.get(core.NpcDefinition.forId(npcId)?.getName?.());
   if (!boss || !drops.some((drop) => boss.items.has(drop.itemId))) return;
   player.getPacketSender().sendSoundEffect(SOUND, 1, boss.delay);
 }
 
 /** A kill's loot: only what the player got. Loot lost with a player who died in the fight is not among `items`. */
-function placed({ player, npcId, items }) {
-  given({ player, npcId, drops: items.map((pile) => ({ itemId: pile.getItem().getId() })) });
+function placed(api, { player, npcId, items }) {
+  given(api, { player, npcId, drops: items.map((pile) => ({ itemId: pile.getItem().getId() })) });
 }
 
 module.exports = {
@@ -41,9 +40,8 @@ module.exports = {
   description: "Plays the unique-drop sound when a boss released since the Phantom Muspah drops one of its uniques.",
   members: true,
   register(api) {
-    init(api);
-    api.onCustomEvent("npc-drops:placed", placed);
-    api.onCustomEvent("npc-drops:report", given);
-    api.onCustomEvent("unique-drops:given", given);
+    api.onCustomEvent("npc-drops:placed", placed.bind(null, api));
+    api.onCustomEvent("npc-drops:report", given.bind(null, api));
+    api.onCustomEvent("unique-drops:given", given.bind(null, api));
   },
 };

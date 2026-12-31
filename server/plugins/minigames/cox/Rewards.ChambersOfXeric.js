@@ -528,13 +528,14 @@ function discardAll({ player }) {
 
 /** The mountain's private storage unit: the most it holds (Storage's own view of it). */
 const MOUNTAIN_STORAGE_SIZE = 120;
+const MAX_STACK = 2147483647;
 
 /**
  * Wiki (Chambers of Xeric, 26 January 2017): "If you leave a raid before collecting your reward, they are now sent
  * to your raids private storage", "providing there is space. If not they are still dropped on the floor". Logging
  * out leaves the raid too, and the private storage is saved (logout saves after this hook), so nothing is lost when
- * the raid closes behind the player. Ultimate Ironmen can't use the storage: theirs drop (27 July 2022), after a
- * logout "upon logging in" (Wiki: Ultimate Ironman Mode, oldid 15266339).
+ * the raid closes behind the player. Ultimate Ironmen can't use the storage: theirs drop (27 July 2022). With
+ * a logout "Unique items are deleted" and the rest drops "upon logging in" (Wiki: Ultimate Ironman Mode, oldid 15266339).
  */
 function unclaimedLoot(raid, player, logout) {
   if (!raid.rewards) return;
@@ -544,8 +545,10 @@ function unclaimedLoot(raid, player, logout) {
   raid.rewards.delete(player.getUsername());
   const dropped = [];
   let stored = false;
-  const storage = Storage.isUltimateIronman(player) ? null : Storage.privateItems(player);
+  const ultimate = Storage.isUltimateIronman(player);
+  const storage = ultimate ? null : Storage.privateItems(player);
   for (const entry of items) {
+    if (ultimate && logout && UNIQUES.some(({ id }) => id === entry.id)) continue;
     const kept = storage ? Storage.addTo(storage, MOUNTAIN_STORAGE_SIZE, entry.id, entry.amount) : 0;
     if (kept > 0) stored = true;
     if (kept < entry.amount) dropped.push({ id: entry.id, amount: entry.amount - kept });
@@ -559,15 +562,25 @@ function unclaimedLoot(raid, player, logout) {
 /** Loot from the chest that still has to be put at the raider's feet: `[{ id, amount }]`. */
 function owedLoot(player) {
   const saved = player.getAttribute(ATTR_OWED);
+  const { ItemDefinition } = Shared.core();
   return (Array.isArray(saved) ? saved : []).filter((entry) =>
-    Number.isInteger(entry?.id) && entry.id > 0 && Number.isInteger(entry.amount) && entry.amount > 0);
+    Number.isInteger(entry?.id) && entry.id > 0 && ItemDefinition.forId(entry.id)?.getId?.() === entry.id &&
+    Number.isInteger(entry.amount) && entry.amount > 0 && entry.amount <= MAX_STACK);
 }
 
-/** Puts it there three ticks on, once they are out of the raid or back in the game. Gone again by then, they get it at the next login. */
-function dropOwedLoot(player) {
+/**
+ * Puts it there three ticks on, once they are out of the raid or back in the game. Not while they are being moved out:
+ * the floor there goes with the raid. With the connection gone, also when a fight still holds them, they get it at the
+ * next login.
+ */
+function dropOwedLoot(player, ticks = 3) {
   if (owedLoot(player).length === 0) return;
-  Shared.later({}, 3, () => {
-    if (player.isRegistered?.() === false || player.isLeavingWorld?.() === true) return;
+  Shared.later({}, ticks, () => {
+    if (player.isRegistered?.() === false || player.isQueuedToLeave?.() === true) return;
+    if (Raid.leaving.has(player) || player.getPrivateArea?.()?.contains?.(player.getLocation()) === false) {
+      dropOwedLoot(player, 1);
+      return;
+    }
     const owed = owedLoot(player);
     player.setAttribute(ATTR_OWED, null);
     if (owed.length === 0) return;
@@ -575,6 +588,10 @@ function dropOwedLoot(player) {
     for (const entry of owed) ItemOnGroundManager.registerLocation(player, new Item(entry.id, entry.amount), player.getLocation().clone());
     player.sendMessage("Your unclaimed loot from the chest has been placed on the ground.");
   });
+}
+
+function loggedIn({ player }) {
+  dropOwedLoot(player);
 }
 
 // ---------------------------------------------------------------- Captain Rimor's capes
@@ -608,7 +625,7 @@ module.exports = function registerCoxRewards(api) {
   api.persistAttribute(ATTR_TABLET);
   api.persistAttribute(ATTR_BEST);
   api.persistAttribute(ATTR_OWED);
-  api.onPlayerLogin(({ player }) => dropOwedLoot(player));
+  api.onPlayerLogin(loggedIn);
   Raid.onComplete(completed);
   Raid.onReturn(returned);
   Raid.onLeave(unclaimedLoot);

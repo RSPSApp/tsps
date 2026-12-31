@@ -23,7 +23,11 @@
           }
         ],
         "uncovered": [
-          "No public recording of Nuff healing for a gem: the gems and hitpoints are the Wiki's, the talk after \"All right.\" is the RuneScape Wiki's."
+          "No public recording of Nuff healing for a gem: the gems and hitpoints are the Wiki's, the talk after \"All right.\" is the RuneScape Wiki's.",
+          "Not built: five gardeners' answers to their quest's No options (Elstan, Frizzy Skernip, Heskel, Dreven, Vasquen). Malignius's \"Nope, not while your bag's full.\" (466 t422) is not on main."
+        ],
+        "removeUncovered": [
+          "Not built: five gardeners' answers to their quest's No options (Elstan, Frizzy Skernip, Heskel, Dreven, Vasquen), and Nuff's healing for gems. Malignius's \"Nope, not while your bag's full.\" (466 t422) is not on main."
         ]
       }
     ]

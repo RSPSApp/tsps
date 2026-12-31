@@ -33,7 +33,7 @@ Three have their own: Yama's two sounds ([yama.md](yama.md)), the Lunar Chest, w
 - The shared set: the vestige and the gold ring that stands for a step towards it, Chromium ingot, Virtus, the Executioner's axe pieces, Awakener's orb, Ancient blood ornament kit, the tablet and the quartz.
 - Araxxor: an Araxyte fang and the Jar of venom, delay 30, as the corpse is harvested (rsprox 1156 tick 3115, Leagues VI; 788 tick 1613, Grid Master; 550 tick 21729 and 1768 tick 18472, Leagues V).
 - Royal Titans: at the claim, delay 30 (rsprox 3402 ticks 911, 2180 and 2340; the Mystic vigour and Deadeye scrolls 3398 ticks 466 and 726; Grid Master worlds).
-- Custodian stalkers: the Antler guard (rsprox 4190 tick 1572, Leagues VI).
+- Elder custodian stalker: each of seven Antler guards has it (rsprox 4190, Leagues VI, ticks 1572, 2635, 3372, 3401, 6129, 7634 and 7747); its 780 other kills there are silent, the Broken antler and the Alchemist's signet among them.
 - Brutus: Mooleta and the Bottomless milk bucket, on normal worlds.
 - Lunar Chest: 6765 in place of the chest's 2655 with Blue moon tassets (rsprox 1104, tick 26839); 2655 with ordinary loot (ticks 24762 and 27157).
 - Yama: 10224, delay 30, with a piece of Oathplate armour or the Soulflame horn (5 of 5); 6765 with the dossier. The shards were only recorded together with a dossier (rsprox 799 tick 5178, Grid Master); that they have it alone is the Wiki's.
@@ -43,7 +43,7 @@ Three have their own: Yama's two sounds ([yama.md](yama.md)), the Lunar Chest, w
 ## Ours
 
 - From the Wiki alone, whose pages for these monsters have the sound: the Shellbane gryphon's Belle's folly, the frost dragons' Dragon metal sheet and Draconic visage.
-- From the boss's other uniques, with no recording of their own: Nex's Torva full helm, Brutus' Cow slippers, the Hueycoatl's wand and tome, the Shellbane gryphon's Jar of feathers (as Araxxor's jar).
+- From the boss's other uniques, with no recording of their own: Nex's Torva full helm, Brutus' Cow slippers, the Hueycoatl's wand and tome, the Shellbane gryphon's Jar of feathers (as Araxxor's jar), the mature custodian stalker's and the Ancient Custodian's Antler guard (as the elder's).
 - A Lunar Chest opened again (a claim the inventory had no room for) plays 2655.
 - Yama's loot with both kinds of unique plays 10224 only.
 - Pets, the Maggot King and the Mad Angel are left out: no source has the sound for them.

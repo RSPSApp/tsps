@@ -1,4 +1,5 @@
 import { Player } from "../../../entity/impl/player/Player";
+import type { NPC } from "../../../entity/impl/npc/NPC";
 import { GameConstants } from "../../../GameConstants";
 import { World } from "../../../World";
 import { Item } from "../../../model/Item";
@@ -558,15 +559,21 @@ export class ArceuusSpells {
         return true;
     }
 
+    /** Spends a primed corruption spell: 50%, certain with the Mark (Wiki). The caller has validated the target. */
+    private static spendCorruption(caster: Player, total: number): boolean {
+        const marked = caster.getAttribute(this.CORRUPTION_MARKED) === true;
+        caster.setAttribute(this.CORRUPTION, null);
+        caster.setAttribute(this.CORRUPTION_MARKED, null);
+        return marked || Math.random() < 0.5;
+    }
+
     public static applyCorruption(caster: Player, target: Player): void {
         const total = Number(caster.getAttribute(this.CORRUPTION) ?? 0);
         const validTarget = () => target.isRegistered() && target.getHitpoints() > 0 && !ArceuusSpells.hasWard(target);
         if (total <= 0 || !validTarget()) return;
         const marked = caster.getAttribute(this.CORRUPTION_MARKED) === true;
-        caster.setAttribute(this.CORRUPTION, null);
-        caster.setAttribute(this.CORRUPTION_MARKED, null);
         // Wiki: 50%, certain with the Mark; drains every 10 ticks, every 5 with it.
-        if (!marked && Math.random() >= 0.5) return;
+        if (!ArceuusSpells.spendCorruption(caster, total)) return;
         target.performGraphic(new Graphic(total === 6 ? 1879 : 1880));
         const drains = total === 6 ? [1, 2, 3] : [2, 4, 6];
         let index = 0;
@@ -587,5 +594,19 @@ export class ArceuusSpells {
                 if (index >= drains.length) this.stop();
             }
         });
+    }
+
+    /**
+     * The same primed spell against an NPC (Wiki, Phantom Muspah): an NPC has no Prayer to drain,
+     * so the infliction is announced and the owning plugin drains whatever counts as the target's
+     * prayer (the Muspah's shield) over the same 10/5-tick schedule, 1/2/3 (lesser) or 2/4/6 (greater).
+     */
+    public static applyCorruptionToNpc(caster: Player, npc: NPC): void {
+        const total = Number(caster.getAttribute(this.CORRUPTION) ?? 0);
+        if (total <= 0 || !npc.isRegistered() || npc.getHitpoints() <= 0) return;
+        const marked = caster.getAttribute(this.CORRUPTION_MARKED) === true;
+        if (!ArceuusSpells.spendCorruption(caster, total)) return;
+        npc.performGraphic(new Graphic(total === 6 ? 1879 : 1880));
+        PluginManager.emitCustomEvent("combat:corrupted-npc", { player: caster, npc, total, marked });
     }
 }

@@ -452,6 +452,45 @@ test('corruption refuses initially dead or unregistered targets without consumin
     assert.deepEqual(tasks, []);
 });
 
+test('corruption inflicted on an NPC spends the spell, shows its graphic and announces the infliction once', t => {
+    const { ArceuusSpells } = require('../dist/game/content/combat/magic/ArceuusSpells');
+    const { PluginManager } = require('../dist/plugins/PluginManager');
+    const { TaskManager } = require('../dist/game/task/TaskManager');
+    const tasks = [], announced = [];
+    t.mock.method(TaskManager, 'submit', task => tasks.push(task));
+    const listener = PluginManager.createApi('CorruptionNpcTest');
+    listener.onCustomEvent('combat:corrupted-npc', (event) => announced.push(event));
+    const npc = (hitpoints = 850) => {
+        const target = {
+            graphics: [], hitpoints,
+            isRegistered: () => true, getHitpoints: () => target.hitpoints,
+            performGraphic: (graphic) => target.graphics.push(graphic?.getId?.() ?? null),
+        };
+        return target;
+    };
+    // A failed roll still spends the primed spell, with no graphic and no announcement.
+    const caster = arceuusPlayer(), target = npc();
+    caster.setAttribute('arceuus:corruption', 12); caster.setAttribute('arceuus:corruption-marked', false);
+    withRandom(0.99, () => ArceuusSpells.applyCorruptionToNpc(caster, target));
+    assert.equal(caster.getAttribute('arceuus:corruption'), null);
+    assert.deepEqual(target.graphics, []);
+    assert.deepEqual(announced, []);
+    // Certain with the Mark at casting, whatever the roll.
+    caster.setAttribute('arceuus:corruption', 6); caster.setAttribute('arceuus:corruption-marked', true);
+    withRandom(0.99, () => ArceuusSpells.applyCorruptionToNpc(caster, target));
+    assert.deepEqual(target.graphics, [1879]);
+    assert.equal(announced.length, 1);
+    assert.deepEqual(
+        { player: announced[0].player === caster, npc: announced[0].npc === target, total: announced[0].total, marked: announced[0].marked },
+        { player: true, npc: true, total: 6, marked: true });
+    // A dead NPC keeps the primed spell, as a dead player does.
+    const dead = npc(0);
+    caster.setAttribute('arceuus:corruption', 12);
+    withRandom(0, () => ArceuusSpells.applyCorruptionToNpc(caster, dead));
+    assert.equal(caster.getAttribute('arceuus:corruption'), 12);
+    assert.deepEqual(tasks, [], 'no player prayer-drain task is scheduled for an NPC');
+});
+
 test("a manual cast keeps its cast animation: the combat reset after it doesn't replace it", () => {
     const { Combat } = require('../dist/game/content/combat/Combat');
     const { MagicCombatMethod } = require('../dist/game/content/combat/method/impl/MagicCombatMethod');

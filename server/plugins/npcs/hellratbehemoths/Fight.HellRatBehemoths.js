@@ -237,8 +237,8 @@ function feed(player, itemId, slot) {
   const visit = visitOf(player);
   if (!visit?.cat || !UNDECIDED.has(visit.phase) || !findCat(player, visit)) return false;
   if (core.ItemDefinition.forId(itemId).isNoted() || !takeFood(api, player, itemId, slot)) return false;
-  api.emitCustomEvent("pets:cat-fed", { player });
   const { cat, stats } = visit, healed = stats.hitpoints - visit.catHp;
+  api.emitCustomEvent("pets:cat-fed", { player, npcId: cat.getId() });
   visit.catHp = stats.hitpoints;
   player.performAnimation(seq("human_pickupfloor"));
   player.getPacketSender().sendSoundEffect(PUT_DOWN, 1, 0);

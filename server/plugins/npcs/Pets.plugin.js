@@ -1601,11 +1601,20 @@ function shooCat(player, npc) {
   syncFollowerIndex(player, null);
 }
 
-/** The Wiki's kitten food: any raw or cooked fish except the eel family. */
+/**
+ * A cat's food by its whole name, so no lobster pot or mounted shark. Wiki, Kitten: any raw or cooked fish that isn't only
+ * caught by Barbarian or aerial fishing, in Neypotzli or in Camdozaal; frog spawn, roe and caviar; of the eels a cooked cave eel.
+ */
+const CAT_FOOD = new RegExp(`^((raw|cooked|poison|seasoned|blighted) )?(${[
+  "shrimps", "anchovies", "sardine", "herring", "mackerel", "trout", "pike", "salmon", "tuna", "lobster", "swordfish", "monkfish",
+  "shark", "karambwanji", "karambwan", "anglerfish", "dark crab", "manta ray", "sea turtle", "cod", "bass", "minnow", "rainbow fish",
+  "harpoonfish", "giant krill", "haddock", "yellowfin", "halibut", "bluefin", "marlin", "swordtip squid", "jumbo squid",
+].join("|")})$|^(frog spawn|roe|caviar|cave eel)$`, "i");
+
+/** Whether a cat eats it; not as a note. */
 function catItemIsFood(itemId) {
-  const name = ItemDefinitionClass?.forId?.(itemId)?.getName?.() ?? "";
-  if (!name || /eel/i.test(name)) return false;
-  return /\b(shrimps?|anchovies|sardine|herring|mackerel|trout|pike|salmon|tuna|lobster|swordfish|monkfish|shark|karambwanjis?|karambwans?|anglerfish|dark crab|manta ray|sea turtle|frog spawn|cod|bass|minnows?)\b/i.test(name);
+  const item = ItemDefinitionClass?.forId?.(itemId);
+  return !!item && !item.isNoted?.() && CAT_FOOD.test(item.getName?.() ?? "");
 }
 
 /** The kitten's overhead purr and sound, shared by feeding and the ball of wool (Transcript:Kitten). */
@@ -1850,9 +1859,9 @@ function countBehemoth({ player }) {
   afterCatch(player, cat.npc, cat.info, BEHEMOTH);
 }
 
-/** "pets:cat-fed" { player }: the following cat ate in a fight. A kitten's hunger starts again, as after any other meal. */
-function fedInFight({ player }) {
-  const state = getCatState(player), stage = followingCat(player)?.info.stage;
+/** "pets:cat-fed" { player, npcId }: their cat, that NPC, ate in a fight. A kitten's hunger starts again, as after any other meal. */
+function fedInFight({ player, npcId }) {
+  const state = getCatState(player), stage = catInfoOf(getPetByNpcId(npcId))?.stage;
   if (!state || state.stage !== stage || (stage !== "kitten" && stage !== "hellkitten")) return;
   state.hungerAt = Date.now() + CAT_FEED_MS;
   state.hungerStage = 0;

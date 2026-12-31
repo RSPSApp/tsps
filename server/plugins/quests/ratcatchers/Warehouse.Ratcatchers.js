@@ -335,6 +335,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     const fight = fights.get(player);
     if (!fight?.started || fight.finished || !takeFood(api, player, itemId)) return false;
     player.sendMessage(FED);
+    api.emitCustomEvent("pets:cat-fed", { player, npcId: fight.cat.getId() });
     // 75de82ea56fc48e0b32bb926a1108aaa t4225-4226: the cat answers now, already healed for the next hit.
     // Waiting a tick lets the queued strike kill the cat or make it flee first.
     fight.catHp = fight.stats.hitpoints;

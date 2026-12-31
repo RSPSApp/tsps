@@ -6,7 +6,7 @@
 // The dice are fixed: at WIN every blow of a grown cat lands and none of the rat's does, at LOSE the other way round.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { visitor, CURTAINS, NORTH, NORTH_WEST, SOUTH_WEST, SOUTH, KITTEN, CAT, OVERGROWN, HELLCAT, WIN, LOSE, DAVE_NOT_DONE } = require("./helpers/hell-rat-behemoths.cjs");
+const { visitor, CURTAINS, NORTH, NORTH_WEST, SOUTH_WEST, SOUTH, KITTEN, CAT, OVERGROWN, HELLCAT, WIN, LOSE, MISS, DAVE_NOT_DONE } = require("./helpers/hell-rat-behemoths.cjs");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 
 const SPECTATE = 7012, REACH = 827;
@@ -363,6 +363,31 @@ test("food in the fight is a meal for a kitten: its 24 minutes start again, and 
     await v.step();
     assert.deepEqual([v.has("RAW_SARDINE"), hunger()], [0, [24, 0]], use);
     await v.logOut();
+  }
+});
+
+// Wiki, Kitten: which fish a cat eats; Ratcatchers: "leaping trout/salmon won't work".
+test("only food is taken: no note, no leaping fish and nothing that is only named after a fish", async (t) => {
+  const refused = ["LEAPING_TROUT", "LOBSTER_POT", "KARAMBWAN_VESSEL", "RED_HERRING", "MOUNTED_SHARK", "RAW_CAVE_EEL", "BURNT_LOBSTER"];
+  const taken = ["TROUT", "RAW_RAINBOW_FISH", "ROE", "CAVIAR", "CAVE_EEL", "FROG_SPAWN", "SEASONED_SARDINE", "BLIGHTED_KARAMBWAN"];
+  const v = await visitor(t, { cat: KITTEN, roll: MISS, items: [...refused, ...taken] });
+  const note = v.id("RAW_SARDINE") + 1;
+  assert.equal(v.core.ItemDefinition.forId(note).isNoted(), true);
+  v.player.getInventory().adds(note, 2);
+  await v.fight();
+  for (const item of [note, ...refused]) {
+    const before = v.has(item);
+    for (const use of ["use", "useOnCat"]) {
+      await v[use](item);
+      await v.step(2);
+      if (v.box()) await v.proceed();
+    }
+    assert.equal(v.has(item), before, `${item} is kept`);
+  }
+  for (const [i, item] of taken.entries()) {
+    await v[i % 2 ? "use" : "useOnCat"](item);
+    await v.step(2);
+    assert.equal(v.has(item), 0, `${item} is eaten`);
   }
 });
 

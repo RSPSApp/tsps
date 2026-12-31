@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { ScriptPreFired } from "@runelite/api/events";
 import { ScriptEvent } from "@runelite/api/ScriptEvent";
 import { ItemQuantityMode } from "@runelite/api/widgets/ItemQuantityMode";
 import type { Widget } from "@runelite/api/widgets/Widget";
@@ -10,15 +11,24 @@ import { WidgetSizeMode } from "@runelite/api/widgets/WidgetSizeMode";
 import { WidgetTextAlignment } from "@runelite/api/widgets/WidgetTextAlignment";
 import { WidgetType } from "@runelite/api/widgets/WidgetType";
 import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
+import { decodeClientPackets } from "../../server/src/main/typescript/elvarg/net/protocol/ClientProtocol";
 import { ClientState } from "../game/ClientState";
 import { processWidgetClickInput } from "../game/widgets/input/widgetClickInput";
+import { processWidgetReleaseInput } from "../game/widgets/input/widgetReleaseInput";
+import { processWidgetKeyboardInput } from "../game/widgets/input/widgetKeyboardInput";
+import { WidgetActionRouter } from "../game/widgets/WidgetActionRouter";
+import { WidgetInteractionController } from "../game/widgets/WidgetInteractionController";
 import { processWidgetHoverInput } from "../game/widgets/input/widgetHoverInput";
 import { WidgetTransmitProcessor } from "../game/widgets/WidgetTransmitProcessor";
+import { flushPackets, getPacketWriter, setPacketSocket } from "../network/packet";
+import { state } from "../network/serverConnection/state";
 import { Cs2Vm, ScriptArgMagic } from "../rs/cs2/Cs2Vm";
 import { Opcodes } from "../rs/cs2/Opcodes";
 import { createHandlerMap } from "../rs/cs2/handlers";
 import { Script } from "../rs/cs2/Script";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
+import { MenuEventSource } from "../runelite/impl/MenuEventSource";
+import { bindScriptEvents } from "../runelite/impl/ScriptEventSource";
 import { deriveMenuEntriesForWidget } from "../widgets/menu/utils";
 import { WidgetManager } from "../widgets/WidgetManager";
 
@@ -421,6 +431,52 @@ test("a click runs a plugin's listeners, with where and what it was", () => {
     assert.deepEqual(ran, [], "a function is not a script");
 });
 
+test("a plugin's listener on one of the game's buttons leaves the button's own script", () => {
+    // As the cache gives them: a listener array and no handler.
+    const button = (own: object) => {
+        const child = list().createChild(WidgetType.GRAPHIC).setSize(20, 20);
+        child.setAction(0, "Open");
+        Object.assign(nodeOf(child), own);
+        return child;
+    };
+    const scripts = () => ran.splice(0).map(([id]) => id);
+    let called = 0;
+    const router = new WidgetActionRouter(new Proxy({
+        getCs2Vm: () => vm, getWidgetManager: () => manager, getWidgetInteraction: () => ({ isWidgetDraggable: () => false }),
+        getCustomInterfaces: () => ({ handleWidgetClick: () => false, rowIdAt: () => undefined, handleWidgetOp() {} }), executeScriptListener: (_widget: any, [id]: any[]) => ran.push([id]),
+    } as any, { get: (deps, key) => deps[key] ?? (() => undefined) }));
+    // What can be dragged is clicked as the button is let go.
+    const letGo = (widget: Widget) => (router as any).dispatchWidgetOperation({ widget: nodeOf(widget), option: "Open", source: "primary", opIndex: 1 });
+    for (const press of [click, letGo]) {
+        const op = button({ onOp: [2, 5, 6] });
+        op.setOnClickListener(() => called++);
+        press(op);
+        assert.deepEqual([scripts(), called], [[2], 1], "its option");
+        const pressed = button({ onClick: [3, 5, 6, 7] });
+        pressed.setOnOpListener(() => called++);
+        press(pressed);
+        assert.deepEqual([scripts(), called], [[3], 2], "its press");
+        called = 0;
+    }
+    letGo(button({ eventHandlers: {}, onClick: [3, 5, 6, 7], onOp: [2, 5, 6] }));
+    assert.deepEqual(scripts(), [3], "without a plugin as before");
+});
+
+test("a word a phone's keyboard replaces reaches a plugin's key listener", () => {
+    const child = list().createChild(WidgetType.GRAPHIC);
+    const typed: number[] = [];
+    child.setOnKeyListener((event: ScriptEvent) => typed.push(event.getTypedKeyChar()));
+    const keyEvents = [{ keyTyped: -1, keyPressed: 97, textOnly: true }, { keyTyped: -1, keyPressed: 98 }];
+    processWidgetKeyboardInput(
+        {
+            getCs2Vm: () => vm, getPendingInputDialogAction: () => null, getPendingTradeQuantityAction: () => null,
+            getVarManager: () => ({ getVarcInt: () => 0, getVarbit: () => 0 }), getCustomInterfaces: () => ({ handleSearchKeyEvents: () => false }),
+        } as any,
+        { input: { keyEvents, keyDownCodes: [], keyUpCodes: [] }, visibleMap: new Map(), getStaticChildren: () => [], mx: 0, my: 0, collectFromAllRoots: () => [nodeOf(child)], allRoots: [nodeOf(child)] } as any, manager,
+    );
+    assert.deepEqual(typed, [97, 98]);
+});
+
 test("moving the mouse on and off a widget", () => {
     const child = list().createChild(WidgetType.GRAPHIC).setSize(20, 20);
     const seen: string[] = [];
@@ -473,6 +529,33 @@ test("a listener is a script or a function, and what is read can be put back", (
     assert.deepEqual(nodeOf(child).jsListeners, {});
     nodeOf(title()).onLoad = [5, 1];
     assert.deepEqual(title().getOnLoadListener(), [5, 1]);
+});
+
+test("a chatbox prompt that is dropped tells listeners at any depth", () => {
+    const layer = list().createChild(WidgetType.LAYER), inside = layer.createChild(WidgetType.TEXT);
+    manager.onDialogAbortInvoker = (node) => vm.invokeEventHandler(node, "onDialogAbort");
+    const told: string[] = [];
+    layer.setOnDialogAbortListener(() => told.push("layer"));
+    inside.setOnDialogAbortListener(() => told.push("inside"));
+    manager.triggerOnDialogAbort();
+    assert.deepEqual(told.sort(), ["inside", "layer"]);
+});
+
+test("menus and script events give the same objects", () => {
+    const posted: any[] = [];
+    const bus: any = { hasSubscribers: () => true, post: (event: any) => posted.push(event) };
+    const layer = list().createChild(2, WidgetType.LAYER), inside = layer.createChild(5, WidgetType.TEXT);
+    const menus = new MenuEventSource(client, bus) as any;
+    // A menu entry names a component and a slot. Slots 0, 1, 3 and 4 have no child.
+    assert.equal(menus.host.widget(LIST, 2), layer);
+    assert.equal(menus.host.widget(LIST, 5), inside);
+    assert.deepEqual([menus.host.widget(LIST, 3), menus.host.widget(LIST, -1)], [list(), list()]);
+
+    const unbind = bindScriptEvents(vm, () => manager, bus);
+    layer.setOnOpListener(2, 5, 6);
+    vm.invokeEventHandler(nodeOf(layer), "onOp");
+    unbind();
+    assert.equal(posted.find((event) => event instanceof ScriptPreFired).getScriptEvent().getSource(), layer);
 });
 
 test("every listener is the client's of its name", () => {
@@ -566,4 +649,122 @@ test("the selected spell or item, and what is dragged", () => {
     assert.equal(api.getDraggedOnWidget(), title());
     api.setDraggedOnWidget(null);
     assert.equal(client.getWidgetInteractionState().draggedOnWidget, null);
+});
+
+test("a plugin changes what a drag is dropped on, or cancels it", (t) => {
+    const slots = [0, 1, 2].map((slot) => {
+        const child = list().createChild(slot, WidgetType.GRAPHIC).setSize(20, 20).setPos(slot * 20, 0);
+        child.setItemId(100 + slot);
+        child.revalidate();
+        return child;
+    });
+    const drag = new WidgetInteractionController({
+        getWidgetManager: () => manager, getInputManager: () => undefined, getRendererCanvas: () => undefined, getChatRequestsByName: () => new Map(),
+    } as any);
+    client.getWidgetInteractionState = () => drag;
+    const sent: Buffer[] = [], socket: any = { readyState: 1, send: (data: Uint8Array) => sent.push(Buffer.from(data)) }, before = state.socket;
+    (globalThis as any).WebSocket ??= { OPEN: 1 };
+    getPacketWriter().clearBuffer();
+    state.socket = socket;
+    setPacketSocket(socket);
+    t.after(() => {
+        state.socket = before;
+        setPacketSocket(before);
+    });
+    const moves: number[][] = [];
+    /** Lets the first slot go over the second, or over nothing. `group` is the backpack's for its slots. */
+    const drop = (x: number, group = SHOP) => {
+        const source = nodeOf(slots[0]), uid = source.uid;
+        source.uid = group === SHOP ? uid : (group << 16) | 0x8001;
+        Object.assign(source, { _absX: 0, _absY: 0 });
+        Object.assign(drag, { clickedWidget: source, dragSourceWidget: source, isDraggingWidget: true });
+        try {
+            processWidgetReleaseInput(
+                { getCs2Vm: () => vm, handleInventorySlotMove: (from: number, to: number) => moves.push([from, to]) } as any,
+                { mx: x, my: 5, allRoots: slots.map(nodeOf), visibleMap: new Map(), getStaticChildren: () => [] } as any,
+                manager, drag, () => assert.fail("not a click"), false,
+            );
+        } finally {
+            source.uid = uid;
+        }
+        flushPackets();
+        return sent.splice(0).flatMap((frame) => decodeClientPackets(frame) as any[]).map((packet) => [packet.targetWidgetId, packet.targetSlot, packet.targetItemId]);
+    };
+    manager.getWidgetFlags = () => 1 << 20;
+    assert.deepEqual(drop(25), [[LIST, 1, 101]]);
+    slots[0].setOnDragCompleteListener(() => api.setDraggedOnWidget(slots[2]));
+    assert.deepEqual(drop(25), [[LIST, 2, 102]], "another widget");
+    assert.deepEqual(drop(500), [[LIST, 2, 102]], "over nothing");
+    slots[0].setOnDragCompleteListener(() => api.setDraggedOnWidget(title()));
+    assert.deepEqual(drop(25), [[TITLE, 65535, 65535]], "a component: no slot and no item");
+    slots[0].setOnDragCompleteListener(() => api.setDraggedOnWidget(null));
+    assert.deepEqual(drop(25), []);
+
+    // The backpack's slots are swapped by the client, which works the slot out from the mouse if it must.
+    const backpack: any = { uid: 149 << 16, _absX: 0, _absY: 0, children: [{ x: 0, y: 0 }] };
+    const found = manager.getWidgetByUid.bind(manager);
+    manager.getWidgetByUid = (uid: number) => (uid === backpack.uid ? backpack : found(uid));
+    drop(50, 149);
+    assert.deepEqual(moves.splice(0), []);
+    slots[0].setOnDragCompleteListener(null);
+    drop(50, 149);
+    assert.deepEqual(moves.splice(0), [[0, 1]]);
+    const cancel = ({ released }: { released: boolean }) => released && api.setDraggedOnWidget(null);
+    WidgetInteractionController.dragListeners.add(cancel);
+    t.after(() => WidgetInteractionController.dragListeners.delete(cancel));
+    drop(50, 149);
+    assert.deepEqual(moves, [], "from the WidgetDrag event");
+    assert.equal(drag.dropCancelled, false, "the next drag starts afresh");
+});
+
+test("a model of a player or an NPC is drawn as one", () => {
+    const child = list().createChild(WidgetType.MODEL), node = nodeOf(child);
+    const flags = () => [node.isPlayerChathead, node.isNpcChathead, node.isPlayerModel];
+    child.setModelType(WidgetModelType.LOCAL_PLAYER_CHATHEAD);
+    assert.deepEqual(flags(), [true, false, false]);
+    child.setModelType(WidgetModelType.NPC_CHATHEAD);
+    assert.deepEqual(flags(), [false, false, false], "no NPC yet");
+    child.setModelId(3010);
+    assert.deepEqual([...flags(), node.npcTypeId], [false, true, false, 3010]);
+    child.setModelType(WidgetModelType.MODEL);
+    assert.deepEqual(flags(), [false, false, false]);
+    child.setModelType(7);
+    assert.deepEqual(flags(), [false, false, true]);
+});
+
+test("setChildren keeps each child in its slot", () => {
+    const [a, b] = [0, 1].map((slot) => list().createChild(slot, WidgetType.TEXT));
+    assert.throws(() => list().setChildren([b, a]), /child 0/);
+    assert.throws(() => list().setChildren([b]), /child 0/);
+    assert.throws(() => list().setChildren([api.getWidget(SHOP, 0)!.createChild(0, WidgetType.TEXT)]), /child 0/, "another component's");
+    assert.deepEqual(list().getChildren(), [a, b], "nothing changed");
+    assert.throws(() => title().setChildren([a]), /layer/);
+    list().setChildren([null, b]);
+    assert.deepEqual(list().getChildren(), [null, b]);
+    assert.equal(api.getWidget(SHOP, 0)!.getStaticChildren().length, 2);
+});
+
+test("revalidate lays out what is inside too", () => {
+    const layer = list().createChild(WidgetType.LAYER).setSize(100, 50), inside = layer.createChild(WidgetType.LAYER), deep = inside.createChild(WidgetType.TEXT);
+    for (const child of [inside, deep]) child.setWidthMode(WidgetSizeMode.MINUS).setOriginalWidth(10);
+    layer.revalidate();
+    assert.deepEqual([inside.getWidth(), deep.getWidth()], [90, 80]);
+    layer.setSize(60, 50).revalidate();
+    assert.deepEqual([inside.getWidth(), deep.getWidth()], [50, 40]);
+});
+
+test("small things a setter leaves behind", () => {
+    const child = list().createChild(WidgetType.GRAPHIC);
+    child.setAction(0, "Open");
+    child.setAction(1, "Close");
+    child.setAction(1, null);
+    assert.deepEqual(child.getActions(), ["Open", null]);
+    child.setSubOp(0, 0, "Sub");
+    child.clearActions();
+    assert.equal(child.getSubOps(), null);
+    for (const change of [() => child.setItemId(995), () => child.setItemQuantity(5)]) {
+        const before = nodeOf(child).__interactionRevision;
+        change();
+        assert.notEqual(nodeOf(child).__interactionRevision, before, "its menu is worked out again");
+    }
 });

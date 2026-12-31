@@ -32,7 +32,7 @@ export interface Widget {
     getChild(index: number): Widget | null;
     /** The script-created children by slot, null where there is none; null when the widget never had any. */
     getChildren(): (Widget | null)[] | null;
-    /** Children missing from the array are removed. */
+    /** Children missing from the array are removed. The others keep their slot: one given in another slot is an error. */
     setChildren(children: readonly (Widget | null)[] | null): void;
     /** The script-created children, in slot order. */
     getDynamicChildren(): Widget[];
@@ -133,7 +133,7 @@ export interface Widget {
     /** Moves it until the next `revalidate`. */
     setRelativeX(x: number): void;
     setRelativeY(y: number): void;
-    /** Keeps it at a place in its parent whatever its original position; -1, -1 lets go. */
+    /** Keeps it at a place in its parent whatever its original position; -1, -1 lets go at the next `revalidate`. */
     setForcedPosition(x: number, y: number): void;
 
     getOriginalX(): number;

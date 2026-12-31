@@ -318,7 +318,9 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     setDraggedOnWidget(widget: Widget | null): void {
         const drag = this.osrsClient.getWidgetInteractionState();
-        if (drag) drag.draggedOnWidget = (widget as WidgetImpl | null)?.node ?? null;
+        if (!drag) return;
+        drag.draggedOnWidget = (widget as WidgetImpl | null)?.node ?? null;
+        drag.dropCancelled = widget === null;
     }
 
     getItemContainer(id: number): ItemContainer | null {

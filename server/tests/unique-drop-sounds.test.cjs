@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/unique-drop-sounds.test.cjs
 //
-// A boss released since the Phantom Muspah plays a sound (6765) to the player whose loot holds one of its uniques, and
+// Nex and the bosses released since the Phantom Muspah play a sound (6765) to the player whose loot holds one of its uniques, and
 // Yama a deeper one (10224) for his armour and horn. Every plugin is loaded, the loot goes through each boss's own way
 // to the player, and the sound packets the player's client gets are read. Only what was rolled is chosen here: a
 // listener that comes after every plugin's puts one item in the place of the roll.
@@ -74,6 +74,8 @@ for (const [name, npcId, item, ordinary = "SHARK"] of [
   ["Scurrius", "SCURRIUS_2", "SCURRIUS_SPINE", "LONG_BONE"],
   ["Amoxliatl", "AMOXLIATL", "GLACIAL_TEMOTLI", "FROZEN_TEAR"],
   ["the shellbane gryphon", "SHELLBANE_GRYPHON", "BELLES_FOLLY_TARNISHED_", "GRYPHON_FEATHER"],
+  ["the shellbane gryphon", "SHELLBANE_GRYPHON", "JAR_OF_FEATHERS", "GRYPHON_FEATHER"],
+  ["a custodian stalker", "ELDER_CUSTODIAN_STALKER", "ANTLER_GUARD", "LONG_BONE"],
   ["a frost dragon", "FROST_DRAGON", "DRAGON_METAL_SHEET", "SUPERIOR_DRAGON_BONES"],
   ["Brutus", "BRUTUS", "MOOLETA", "RAW_T_BONE_STEAK"],
 ]) {
@@ -187,6 +189,28 @@ for (const [corpse, item, sounds] of [
     assert.deepEqual(uniques(it), sounds);
   });
 }
+
+test("Nex: each player hears their own unique, and nobody the shards", (t) => {
+  const Loot = require("../plugins/bosses/nex/Loot.Nex");
+  const lucky = player(t, [I.TORVA_PLATEBODY_DAMAGED_, I.NIHIL_HORN]);
+  const other = player(t, [I.NIHIL_SHARD], [3225, 3218, 0]);
+  const fight = { boss: npc(t, N.NEX), contribution: new Map([[lucky, 700], [other, 300]]), arena: { area: null } };
+  assert.equal(Loot.reward(fight, [lucky, other], new core.Location(3223, 3219, 0)).length, 2, "both are paid");
+  boss.tick(2);
+  assert.ok([...core.World.getItems()].some((pile) => pile.getItem().getId() === I.NIHIL_HORN), "the horn lies on the ground");
+  assert.deepEqual([uniques(lucky), uniques(other)], [[[UNIQUE, 1, 0]], []]);
+});
+
+test("a Venator shard that joins one already on the ground is heard too", (t) => {
+  const it = player(t, [I.VENATOR_SHARD]);
+  for (const kills of [1, 2]) {
+    dies(npc(t, N.PHANTOM_MUSPAH), it);
+    boss.tick(2);
+    assert.deepEqual(uniques(it), Array(kills).fill([UNIQUE, 1, 0]), `${kills} kills`);
+  }
+  const piles = [...core.World.getItems()].map((pile) => pile.getItem()).filter((item) => item.getId() === I.VENATOR_SHARD);
+  assert.deepEqual(piles.map((item) => item.getAmount()), [2], "one pile of two");
+});
 
 test("the Hueycoatl: each player hears their own unique", (t) => {
   const Kills = require("../plugins/bosses/hueycoatl/Kills.Hueycoatl");

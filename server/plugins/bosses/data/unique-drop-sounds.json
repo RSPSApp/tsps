@@ -1,8 +1,15 @@
 {
-  "$comment": "The sound a boss's unique drop plays to the player who gets it, for the bosses released since the Phantom Muspah (Wiki, Sound effects: \"A sound effect that plays for receiving unique drops from bosses released since Phantom Muspah\"; the file is \"Unique drop sound effect.ogg\"). `npcs` are cache names, `items` names in ItemIdentifiers, `delay` client cycles. Counts, recordings and what is ours: docs/unique-drop-sounds.md. Yama's two sounds are in yama.json, the Lunar Chest's in moons-of-peril.json, a sea monster's in skills/sailing/porttasks/Bounty.PortTasks.js.",
+  "$comment": "The sound a boss's unique drop plays to the player who gets it, for Nex and the bosses released since the Phantom Muspah (Wiki, Sound effects: \"A sound effect that plays for receiving unique drops from bosses released since Phantom Muspah\"; the file is \"Unique drop sound effect.ogg\"). `npcs` are cache names, `items` names in ItemIdentifiers, `delay` client cycles. Counts, recordings and what is ours: docs/unique-drop-sounds.md. Yama's two sounds are in yama.json, the Lunar Chest's in moons-of-peril.json, a sea monster's in skills/sailing/porttasks/Bounty.PortTasks.js.",
   "sound": 6765,
   "$sound": "sotn_muspah_unique_loot_02",
   "bosses": [
+    {
+      "npcs": ["Nex"],
+      "delay": 0,
+      "items": [
+        "TORVA_FULL_HELM_DAMAGED_", "TORVA_PLATEBODY_DAMAGED_", "TORVA_PLATELEGS_DAMAGED_", "NIHIL_HORN", "ZARYTE_VAMBRACES", "ANCIENT_HILT"
+      ]
+    },
     {
       "npcs": ["Vardorvis", "Duke Sucellus", "The Leviathan", "The Whisperer"],
       "delay": 0,
@@ -31,7 +38,8 @@
       "delay": 30,
       "items": ["FIRE_ELEMENT_STAFF_CROWN", "ICE_ELEMENT_STAFF_CROWN", "GIANTSOUL_AMULET_UNCHARGED_", "MYSTIC_VIGOUR_PRAYER_SCROLL", "DEADEYE_PRAYER_SCROLL"]
     },
-    { "npcs": ["Shellbane gryphon"], "delay": 0, "items": ["BELLES_FOLLY_TARNISHED_"] },
+    { "npcs": ["Shellbane gryphon"], "delay": 0, "items": ["BELLES_FOLLY_TARNISHED_", "JAR_OF_FEATHERS"] },
+    { "npcs": ["Mature custodian stalker", "Elder custodian stalker", "Ancient Custodian"], "delay": 0, "items": ["ANTLER_GUARD"] },
     { "npcs": ["Frost dragon"], "delay": 0, "items": ["DRAGON_METAL_SHEET", "DRACONIC_VISAGE"] },
     { "npcs": ["Brutus"], "delay": 0, "items": ["MOOLETA", "BOTTOMLESS_MILK_BUCKET_EMPTY_", "COW_SLIPPERS"] }
   ]

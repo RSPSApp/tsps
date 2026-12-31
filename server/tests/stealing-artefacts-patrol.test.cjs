@@ -36,7 +36,7 @@ function patrol(t, id, x) {
   } finally {
     random.mock.restore();
   }
-  const scripted = id !== 6978 && id !== 6979;
+  const scripted = id !== 6979;
   assert.deepEqual(at(npc), scripted ? home : [spawn.x + dx, spawn.y + dy], "activation tick");
   assert.equal(npc.isScriptedMovement(), scripted);
   assert.ok(npc.getArea());
@@ -51,9 +51,26 @@ function patrol(t, id, x) {
   return { f, npc, ticks, home };
 }
 
-for (const id of [6978, 6979]) test("southern guard " + id + " wanders on activation", t => {
-  const { npc } = patrol(t, id);
+test("south-west guard 6979 wanders on activation", t => {
+  const { npc } = patrol(t, 6979);
   assert.equal(npc.getMovementCoordinator().getRadius(), 5);
+});
+
+test("6978 walks west across the south-east pier and waits at 1771", t => {
+  const { ticks, home } = patrol(t, 6978);
+  const path = ticks(72);
+  const start = path.findIndex(([x, y]) => x === 1777 && y === 3738);
+  assert.ok(start >= 0);
+  const seen = Array.from({ length: 7 }, (_, i) => [1777 - i, 3738]);
+  for (let i = 0; i < 4; i++) seen.push([1771, 3738]);
+  assert.deepEqual(path.slice(start, start + seen.length), seen);
+  // The return is inferred. Check the real clipping back to spawn and the next pass.
+  assert.deepEqual(path[start + seen.length], [1772, 3738]);
+  assert.deepEqual(path[start + 24], home);
+  assert.deepEqual(path.slice(start + 36, start + 36 + seen.length), seen);
+  const { guards } = require("../plugins/minigames/stealingartefacts/Facts.StealingArtefacts").bossFight(h.core);
+  const beat = guards.patrols.find(({ id }) => id === 6978);
+  assert.ok(beat.scripted && beat.minX === 1771 && beat.maxY === 3738);
 });
 
 test("north house: every step from 1775,3754 through 1764,3751 and back round", t => {
@@ -129,4 +146,39 @@ for (const x of [1777,1780]) test("bridge " + x + " stays put and returns after 
   activity.loseArtefact(p);
   ticks(8);
   assert.deepEqual(at(npc), home);
+});
+
+for (const exit of ["logout", "teleport"]) test("a bridge guard cannot relocate a carrier during " + exit, async t => {
+  const { f, npc } = patrol(t, 6980, 1777);
+  const p = f.player, tile = npc.getLocation().transform(0, 1);
+  p.setLocation(tile.clone());
+  activity.assignTask(p, activity.HOUSES[0]);
+  activity.giveArtefact(p, h.core.ItemIdentifiers.STOLEN_PENDANT);
+  let finish;
+  if (exit === "logout") {
+    const queue = h.core.World.getRemovePlayerQueue();
+    queue.push(p);
+    t.after(() => {
+      const index = queue.indexOf(p);
+      if (index >= 0) queue.splice(index, 1);
+    });
+    assert.equal(p.isLeavingWorld(), true);
+    finish = () => p.onLogout();
+  } else {
+    const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
+    const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+    const to = new h.core.Location(3200, 3200, 0);
+    TeleportHandler.teleport(p, to, TeleportType.NORMAL, false);
+    assert.ok(p.isTeleportingReturn());
+    finish = () => {
+      for (let i = 0; i < 12; i++) h.core.TaskManager.process();
+      assert.ok(p.getLocation().equals(to));
+    };
+  }
+  npc.getArea().process(p);
+  assert.ok(p.getLocation().equals(tile));
+  assert.ok(activity.carriedArtefactId(p));
+  await finish();
+  assert.equal(activity.carriedArtefactId(p), 0);
+  assert.equal(activity.failedOf(p), true);
 });

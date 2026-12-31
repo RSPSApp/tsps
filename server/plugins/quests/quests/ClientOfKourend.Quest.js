@@ -632,8 +632,46 @@ module.exports = function registerClientOfKourendQuest(api) {
     return isQuestComplete(player, X_MARKS_KEY) ? "starting-off" : null;
   }
 
+  // The two Kourend pub landlords (Bast at the Legless Faun, Golova in Lovakengj)
+  // point newcomers at each Kourend quest they have not started yet, from the same
+  // eight conditions on both pages (Wiki transcripts): "Have you heard any rumours
+  // here?" takes the first unstarted quest's line, or the quiet line once all seven
+  // are complete.
+  const RUMOUR_NPC_IDS = new Set([5894, 6953]); // Bast, Golova
+  const RUMOUR_QUESTS = [
+    ["If Client of Kourend has not been started:", "client_of_kourend"],
+    ["If The Queen of Thieves has not been started:", "the_queen_of_thieves"],
+    ["If The Depths of Despair has not been started:", "the_depths_of_despair"],
+    ["If Tale of the Righteous has not been started:", "tale_of_the_righteous"],
+    ["If The Forsaken Tower has not been started:", "the_forsaken_tower"],
+    ["If The Ascent of Arceuus has not been started:", "the_ascent_of_arceuus"],
+    ["If A Kingdom Divided has not been started:", "a_kingdom_divided"],
+  ];
+  const rumourQuestStarted = (player, key) => {
+    const request = { player, key, complete: false, started: false };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
+  };
+
+  // Every quest started but not all complete matches no branch on either page:
+  // both transcripts leave that state unspecified. Inferred fallback: once no
+  // unstarted quest remains, the landlord gives the same quiet reply the
+  // all-complete branch uses, rather than offering the question and closing
+  // silently. (Labelled inferred: no transcript or recording covers this state.)
+  function rumourCondition({ player, npcId, text }) {
+    if (!RUMOUR_NPC_IDS.has(npcId)) return null;
+    if (text === "If all quests above have been completed:") {
+      return RUMOUR_QUESTS.every(([, key]) => rumourQuestStarted(player, key));
+    }
+    const match = RUMOUR_QUESTS.find(([condition]) => condition === text);
+    return match ? !rumourQuestStarted(player, match[1]) : null;
+  }
+
   /** Answer the page's prose conditions. `stepId` disambiguates repeated wording. */
-  function answerCondition({ npcId, player, stepId }) {
+  function answerCondition(event) {
+    const rumour = rumourCondition(event);
+    if (rumour !== null && rumour !== undefined) return rumour;
+    const { npcId, player, stepId } = event;
     const house = HOUSE_BY_NPC.get(npcId);
     if (house) {
       if (stepId === house.notLastConditionId) return !allOtherHouses(player, house.bit);

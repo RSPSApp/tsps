@@ -1948,28 +1948,78 @@
       "covers": [
         "Raids/Chambers of Xeric"
       ],
-      "status": "todo"
+      "status": "done",
+      "notes": "A normal raid, a team of four or five with the expert kit: the crab room has four crabs and each raider keeps one, so a smaller team can stall there. Raiders fall often, nearly all at the Great Olm, which the raid treats as safe. Challenge Mode was not tried.",
+      "plans": [
+        "server/plugins/bots/plans/chambers-of-xeric-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-chambers.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan won two whole raids in a row on the worktree server, the first in 28 minutes, emptied the chest and packed again in between. Each fell three to seven times over both raids. No script error."
+      }
     },
     {
       "id": "theatre-of-blood",
       "covers": [
         "Raids/Theatre of Blood"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/theatre-of-blood-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-theatre.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five expert bots on the worktree server made a party at the notice board, cleared all six rooms, banked the chest and left: each logged Kill 1: Theatre of Blood. Two fell at Verzik, waited in their cells and went on with the others, into the next raid as well."
+      },
+      "notes": "Seeded team raids: at least 8 of 10 won (all five saw the kill). A raider that falls waits in the cells and is back for the next room, as the game has it."
     },
     {
       "id": "tombs-of-amascut",
       "covers": [
         "Raids/Tombs of Amascut"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/tombs-of-amascut-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-tombs.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan cleared all four paths and the Wardens on the worktree server in 24 minutes without a death, emptied their chests, packed again, entered a second raid by themselves and cleared its first path."
+      },
+      "notes": "Parties without invocations (raid level 0) only."
     },
     {
       "id": "the-fractured-archive",
       "covers": [
         "Raids/The Fractured Archive"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/the-fractured-archive-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-archive.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan cleared all five rooms on the worktree server (two fell on the way and came back for the next room), emptied their chests, packed again, entered a second raid by themselves and cleared its first room."
+      }
     }
   ]
 }

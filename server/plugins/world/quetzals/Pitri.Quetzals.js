@@ -55,6 +55,7 @@ function full(player, whistle) {
 
 /** Feeds the inventory's meat, slot by slot, into the whistle until it is full. */
 function recharge(player) {
+  if (player.isLeavingWorld?.()) return;
   const whistle = chargeableWhistle(player);
   if (!whistle) return;
   const inventory = player.getInventory();
@@ -108,7 +109,7 @@ function returnLostWhistle(event) {
   if (event.definition?.getName?.() !== PITRI || event.text !== LOST_WHISTLE_LINE) return;
   const { player } = event;
   event.after = () => {
-    if (!lostPerfectedWhistle(player)) return;
+    if (player.isLeavingWorld?.() || !lostPerfectedWhistle(player)) return;
     const id = Common.obj(PERFECTED_WHISTLES[0]);
     if (player.getInventory().getAddableAmount(new Common.core.Item(id, 1)) < 1) {
       player.getInventory().full();
@@ -168,6 +169,7 @@ function giveBlueprint(event) {
   event.handled = true;
   const { player } = event;
   const inventory = player.getInventory();
+  if (player.isLeavingWorld?.()) return;
   const free = freeBlueprintDue(player);
   const { COINS } = Common.core.ItemIdentifiers;
   const cost = Common.data.blueprintCost;

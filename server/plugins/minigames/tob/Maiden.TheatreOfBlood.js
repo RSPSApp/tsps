@@ -519,4 +519,4 @@ module.exports = function registerMaiden(api) {
   Raid.registerRoom("MAIDEN", MaidenRoom);
 };
 
-Object.assign(module.exports, { MaidenRoom, NPC, NPCS, MATOMENOS_TILES, gap, reachTile, drainStats });
+Object.assign(module.exports, { MaidenRoom, NPC, NPCS, OBJECT, SPAWN, SIZE, GRAPHIC, SPLAT_TICKS, MATOMENOS_TILES, gap, reachTile, drainStats });

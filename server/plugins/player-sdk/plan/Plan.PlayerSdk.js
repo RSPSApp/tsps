@@ -262,8 +262,9 @@ function runPlan(given, { location, variables, trigger, ask, source = "run" } = 
   const plan = Plans.addAuto({ ...given, id, name: given.name ?? `${given.id ?? "plan"} (${source})`, description: given.description ?? `An unsaved plan run from ${source}` }, known());
   try {
     const result = deploy(plan.id, { location, variables, trigger, ask, source });
-    if (!result.waiting && !result.bots.length && !result.players.length) Plans.dropAuto(plan.id);
-    return { ...result, spawned: result.bots, ok: !!result.waiting || result.bots.length + result.players.length + result.setUp.length > 0 };
+    const active = Plans.instancesOf(result.instance).length > 0;
+    if (!active) Plans.dropAuto(plan.id);
+    return { ...result, spawned: result.bots, ok: active || result.setUp.length > 0 };
   } catch (error) {
     Plans.dropAuto(plan.id);
     throw error;
@@ -559,7 +560,9 @@ function parameters(id, { variables, rows } = {}) {
     const countVar = countRef ? countRef.name : null;
     return {
       row: index, script: row.script, name: script?.name ?? row.script,
-      count: countRef ? Plans.pathValue(scope[countRef.name], countRef.path) : row.count, countVariable: countVar,
+      ...(row.density ? { density: Plans.effectiveDensity(row.density) } : {
+        count: countRef ? Plans.pathValue(scope[countRef.name], countRef.path) : row.count, countVariable: countVar,
+      }),
       ...(row.players ? { players: [...row.players] } : {}), location: row.location ?? null,
       params: keys.map((key) => {
         const spec = specs[key] ?? { type: "string", label: key };

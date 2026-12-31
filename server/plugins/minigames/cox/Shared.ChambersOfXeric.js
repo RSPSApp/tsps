@@ -276,6 +276,11 @@ function fadeToBlack(player, cycles) {
   const sender = player.getPacketSender();
   sender.sendSubInterface(OVERLAY_UID, FADE_OVERLAY, 1);
   sender.sendClientScript(SCRIPT.FADE, 0, 255, 0, 0, cycles);
+  hideTargetHud(player);
+}
+
+function hideTargetHud(player) {
+  const sender = player.getPacketSender();
   sender.sendInterfaceDisplayState((TARGET_HUD << 16) | 5, true);
   sender.sendClientScript(SCRIPT.HIDE_TARGET_HUD, (TARGET_HUD << 16) | 1);
 }
@@ -667,8 +672,8 @@ function displayName(player) {
 module.exports = {
   bind, core, api,
   OUTSIDE, MOUNT_QUIDAMORTEM, OBJECT, NPC, INTERFACE, VARBIT, VARP, SCRIPT, BOARD_ROWS, MAX_RAIDERS,
-  MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
-  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, fadeToBlack, sound,
+  MAX_POINTS, PARTY_SKILLS, ATTR, FADE_OVERLAY, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
+  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, fadeToBlack, hideTargetHud, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
   holdStill, balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,

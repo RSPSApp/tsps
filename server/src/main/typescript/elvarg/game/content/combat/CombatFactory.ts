@@ -64,6 +64,7 @@ import { World } from "../../World";
 import { ItemOnGroundManager } from "../../entity/impl/grounditem/ItemOnGroundManager";
 import { WeaponProfiles } from "./WeaponProfile";
 import { Barrows } from "./Barrows";
+import { attackOwned } from "./OwnedNpc";
 import {
     CRYSTAL_BOW_SHOTS_PER_STAGE,
     getNextCrystalBowItemId,
@@ -641,7 +642,12 @@ export class CombatFactory {
                 return false;
             }
         } else if (attacker.isPlayer() && target.isNpc()) {
-            if (target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
+            const owned = attackOwned(attacker.getAsPlayer(), target.getAsNpc());
+            if (owned?.message) {
+                attacker.getAsPlayer().sendMessage(owned.message);
+                return false;
+            }
+            if (!owned?.allow && target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
                 // `combat:not-owner` { player, npc, message }: content with its own line for it sets `message`.
                 const refusal = { player: attacker.getAsPlayer(), npc: target.getAsNpc(), message: "This npc was not spawned for you." };
                 PluginManager.emitCustomEvent("combat:not-owner", refusal);
@@ -1761,16 +1767,16 @@ export class CombatFactory {
 
         // Player bots should behave as players so we don't check them here...
 
-        // We've probably already been skulled by this player.
-        if (target.getCombat().damageMapContains(attacker) || attacker.getCombat().damageMapContains(target)) {
+        // A fight already underway: this player's attack on the other was recorded, and nothing has ended it since.
+        // Damage alone doesn't start one; 60 seconds without another attack end it, and so does either player's death.
+        const fighting = target.getCombat().damageMapContains(attacker) || target.getCombat().getAttacker() == attacker;
+        const lastDeath = Math.max(CombatFactory.lastDeathCycle(attacker), CombatFactory.lastDeathCycle(target));
+        if (fighting && CombatFactory.wasAttackedBy(target, attacker, lastDeath)) {
             return false;
         }
 
-        if (target.getCombat().getAttacker() == attacker) {
-            return false;
-        }
-
-        if (attacker.getCombat().getAttacker() == target) {
+        // Who was hurt by the other, or is being attacked by them, hits back.
+        if (attacker.getCombat().damageMapContains(target) || attacker.getCombat().getAttacker() == target) {
             return false;
         }
 
@@ -1796,10 +1802,16 @@ export class CombatFactory {
         record.set(attacker.getUsername(), World.getProcessCycle());
     }
 
-    private static wasAttackedBy(player: Player, other: Player): boolean {
+    /** The cycle a player's latest death began on, -1 without one: a player still dying is in their fights until it is over. */
+    private static lastDeathCycle(player: Player): number {
+        return player.isDyingReturn() ? -1 : player.getDeathBeganCycle();
+    }
+
+    /** Whether `other`'s last attack on `player` was within ATTACKED_BY_TICKS, and later than the cycle `after`. */
+    private static wasAttackedBy(player: Player, other: Player, after = -1): boolean {
         const record = player.getAttribute(CombatFactory.ATTACKED_BY_ATTRIBUTE);
         const at = record instanceof Map ? record.get(other.getUsername()) : undefined;
-        return typeof at === "number" && World.getProcessCycle() - at < CombatFactory.ATTACKED_BY_TICKS;
+        return typeof at === "number" && at > after && World.getProcessCycle() - at < CombatFactory.ATTACKED_BY_TICKS;
     }
 
     /** Entity flag: hits from this attacker neither start the target's retaliation nor hold its logout. */

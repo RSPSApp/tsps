@@ -47,6 +47,8 @@ function player({ at = WILDERNESS, timer = 0, type = SkullType.WHITE_SKULL } = {
     appearanceFlags: 0,
     attacker: null,
     damaged: new Set(),
+    getDeathBeganCycle: () => -1,
+    isDyingReturn: () => false,
     equipment,
     isPlayer: () => true,
     getLocation: () => at,
@@ -101,8 +103,10 @@ test("retaliating does not skull, and nothing changes outside the Wilderness", (
   assert.equal(target.skullTimer, 0);
 
   const skulled = player({ at: new Location(3222, 3218, 0), timer: 100 });
-  CombatFactory.handleSkull(skulled, player({ at: new Location(3222, 3219, 0) }));
+  const attacked = player({ at: new Location(3222, 3219, 0) });
+  CombatFactory.handleSkull(skulled, attacked);
   assert.equal(skulled.skullTimer, 100);
+  assert.equal(attacked.getAttribute("combat:pvp-attacked-by"), undefined, "nothing is recorded there");
 });
 
 // #1284 review: the already-skulled branch extended the skull on every hit, before any retaliation check, so a skulled
@@ -280,11 +284,13 @@ test("skull prevention blocks an attack that would skull and says why", () => {
   SkullPrevention._test.blockSkullAttack(skulled);
   assert.equal(skulled.allow, null, "an existing skull is only prolonged");
 
-  const retaliating = { attacker: player(), target: player(), allow: null };
-  retaliating.target.attacker = retaliating.attacker;
-  retaliating.attacker.varbits.set(13131, 1);
-  SkullPrevention._test.blockSkullAttack(retaliating);
-  assert.equal(retaliating.allow, null, "a fight already underway does not skull");
+  const goingOn = { attacker: player(), target: player(), allow: null };
+  CombatFactory.handleSkull(goingOn.attacker, goingOn.target);
+  goingOn.target.attacker = goingOn.attacker;
+  goingOn.attacker.skullTimer = 0; // run out since
+  goingOn.attacker.varbits.set(13131, 1);
+  SkullPrevention._test.blockSkullAttack(goingOn);
+  assert.equal(goingOn.allow, null, "a fight already underway does not skull");
 
   const struckBack = { attacker: player(), target: player(), method: {}, allow: null };
   struckBack.attacker.attacker = struckBack.target;

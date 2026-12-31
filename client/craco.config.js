@@ -79,6 +79,7 @@ module.exports = {
             for (const plugin of webpackConfig.resolve.plugins ?? []) {
                 if (plugin.constructor.name === "ModuleScopePlugin") {
                     plugin.allowedFiles.add(motionPath);
+                    plugin.allowedFiles.add(path.resolve(appRoot, "../server/plugins/world/ClientContentRows.js"));
                     plugin.allowedFiles.add(blightedItemsPath);
                     plugin.allowedFiles.add(foodDataPath);
                 }
@@ -259,7 +260,16 @@ module.exports = {
                 }
 
                 devServer.app.use(evalSourceMapMiddleware(devServer));
-                devServer.app.use("/plugin-preview", express.static(path.join(appRoot, ".plugin-preview")));
+                const preview = require("../scripts/plugin-preview.cjs");
+                devServer.app.get("/plugin-preview/status", (_req, res) => {
+                    const current = preview.active();
+                    res.set("Cache-Control", "no-store").json(current?.client ? current.build : null);
+                });
+                devServer.app.use("/plugin-preview", (req, res, next) => {
+                    const current = preview.active();
+                    const dir = current?.client ? path.join(preview.root, current.build, "client") : path.join(appRoot, ".plugin-preview");
+                    express.static(dir, { cacheControl: false })(req, res, next);
+                });
 
                 if (fs.existsSync(paths.proxySetup)) {
                     require(paths.proxySetup)(devServer.app);

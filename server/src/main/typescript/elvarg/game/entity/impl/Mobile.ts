@@ -127,6 +127,8 @@ export abstract class Mobile extends Entity {
     interactingMobile: any;
     /** Bumped by every setMobileInteraction, so a delayed clear can tell it was overtaken. */
     private interactionGeneration = 0;
+    /** forceMobileInteraction resends the facing even when the target has not changed this tick. */
+    private forceInteractionUpdate = false;
     npcTransformationId = -1;
     poisonDamage: number = 0;
     /**
@@ -334,6 +336,7 @@ export abstract class Mobile extends Entity {
         this.healthBarHidden = false;
         this.healthBarShown = false;
         this.tintState = null;
+        this.forceInteractionUpdate = false;
     }
 
     /** This tick's tint (OSRS actor tinting), sent with the update and cleared after it. */
@@ -442,6 +445,22 @@ export abstract class Mobile extends Entity {
     }
 
     /**
+     * Like setMobileInteraction, but always flags the entity-facing update. The wire block is
+     * change-deduped, so setting the same interaction again sends nothing even when the client
+     * was last told to face a tile (an NPC special that turns the boss and then returns it to
+     * the player, rsprox 243: the Leviathan's lightning barrage).
+     */
+    forceMobileInteraction(mobile: Mobile | null): Mobile {
+        this.setMobileInteraction(mobile);
+        this.forceInteractionUpdate = true;
+        return this;
+    }
+
+    getForcedInteractionUpdate(): boolean {
+        return this.forceInteractionUpdate;
+    }
+
+    /**
      * Turns to `target` and lets go the next tick, as live answers a click it refuses: a frozen
      * player told "I can't reach that!" faces the NPC or player on the click tick and clears it
      * on the next (rsprox 2238 OpPlayer, 3391 OpNpc). Anything that sets an interaction in
@@ -484,7 +503,7 @@ export abstract class Mobile extends Entity {
         this.settleFacingOn(npc);
     }
 
-    performAnimation(animation: Animation | string | number) {
+    performAnimation(animation: Animation | string | number, ignoreCachePriority = false) {
         if (typeof animation === "string" || typeof animation === "number") animation = new Animation(animation);
         if (animation == null) {
             return;
@@ -506,7 +525,7 @@ export abstract class Mobile extends Entity {
             // The reset marker is not a sequence the cache has a config for, so it has nothing to
             // arbitrate with: content that asks for one (a teleport, a death) means to stop what
             // plays, and the stall measured from the swing it clears ends with it.
-            if (this.animation.getPriority() === animation.getPriority() && animation.getId() >= 0 &&
+            if (!ignoreCachePriority && this.animation.getPriority() === animation.getPriority() && animation.getId() >= 0 &&
                 animation.getId() !== Animation.DEFAULT_RESET_ANIMATION.getId() &&
                 this.animation.getId() >= 0 &&
                 getSequenceForcedPriority(animation.getId()) < getSequenceForcedPriority(this.animation.getId())) {

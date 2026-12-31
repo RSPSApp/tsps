@@ -247,6 +247,8 @@ function startAsh(player, object, itemId, ash) {
 /** A bone used on the burner is offered by the bone altars' loop, with the burner's blessing. Ashes use the same loop here. */
 function useBone(event) {
   const { player, object, itemId } = event;
+  // No delayWalkedOffering: no recording pins the burner's walked-up first tick, so it offers
+  // on the execution tick as before (the pending action only binds the noted click).
   if (object.getId() !== resolved().burner) return;
   const ash = ashFor(itemId);
   if (ash) {
@@ -267,7 +269,7 @@ function useBone(event) {
       return { experience: points >= XP_FAITH ? bone.xp * XP_SCALE : 0, message: gain > 0 ? faithMessage(points + gain) : null, site: SITE };
     },
   };
-  const request = { player, object, itemId, altar, handled: false };
+  const request = { player, object, itemId, altar, action: event.action, handled: false };
   api.emitCustomEvent("bone-altars:offer", request);
   if (request.handled) event.handled = true;
 }

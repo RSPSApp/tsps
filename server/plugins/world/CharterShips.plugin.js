@@ -51,6 +51,7 @@ const SIDE_MODAL = (161 << 16) | 74;
 const SIDE_MODAL_TYPE = 3;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const MODAL_BACKGROUND_SCRIPT = 917;
+const RESTORE_CHAT_INPUT = 2158;
 const MODAL_BACKGROUND = [-1, -1];
 /** Interface event flags: op1 on every marker and list slot, two per table row. */
 const OP1_FLAGS = 1 << 1;
@@ -318,6 +319,8 @@ function mapInterface() {
 function rememberChoice(player, choice) {
   const sender = player.getPacketSender();
   Object.assign(choice, {
+    forceGeneration: player.getForceMovementGeneration?.() ?? 0,
+    blockGeneration: player.getMovementQueue().getBlockMovementGeneration?.() ?? 0,
     trader: traders.get(player), serial: player.getTeleportSerial(), casts: player.getTeleportStarts(),
     main: sender.getSubInterfaceAt(MAIN_MODAL), chat: sender.getSubInterfaceAt(CHATBOX),
     opens: sender.getInterruptibleInterfaceOpens(), mainOpens: player.getInterfaceOpens(),
@@ -342,7 +345,10 @@ function rememberChoice(player, choice) {
 function currentChoice(player, choice) {
   if (!choice || choices.get(player) !== choice) return false;
   const sender = player.getPacketSender();
-  return player.isRegistered() && !taken(player) && !player.getForceMovement()
+  return player.isRegistered() && !player.isLeavingWorld?.() && !taken(player) && !player.getForceMovement()
+    && !player.isForceMoving?.() && !player.getMovementQueue().isMovementBlocked()
+    && (player.getForceMovementGeneration?.() ?? 0) === choice.forceGeneration
+    && (player.getMovementQueue().getBlockMovementGeneration?.() ?? 0) === choice.blockGeneration
     && player.getTeleportSerial() === choice.serial && player.getTeleportStarts() === choice.casts
     && traders.get(player) === choice.trader && choice.trader?.from.equals(player.getLocation())
     && sender.getInterruptibleInterfaceOpens() === choice.opens && player.getInterfaceOpens() === choice.mainOpens
@@ -406,7 +412,7 @@ function beforeReply({ player, packet }) {
 }
 
 function openMap(player) {
-  if (voyages.has(player)) return;
+  if (voyages.has(player) || player.isLeavingWorld?.()) return;
   retireChoice(player);
   const sender = player.getPacketSender();
   // The server has Sailing, so the six Sailing ports are on the map.
@@ -489,7 +495,7 @@ function landEveryone() {
  */
 function sail(player, destination, fare, dontAskAgain = false) {
   if (voyages.has(player)) return;
-  if (!maySetOff(player, { from: traders.get(player)?.from })) {
+  if (player.isLeavingWorld?.() || !maySetOff(player, { from: traders.get(player)?.from })) {
     return;
   }
   // The fare was worked out when the question was asked; a ring of charos taken off since makes it dearer, so
@@ -504,7 +510,7 @@ function sail(player, destination, fare, dontAskAgain = false) {
   if (now === null) return;
   if (now !== fare) {
     // Never skipped or settled by the earlier answer: the player has not seen this fare yet.
-    offerFare(player, destination, now, true);
+    offerFare(player, destination, now, { reask: true });
     return;
   }
   const inventory = player.getInventory();
@@ -596,8 +602,11 @@ const reaskedAt = new WeakMap();
  * because the fare changed after the player answered: it is always shown (even with "don't ask again" on), and
  * ignores an answer arriving on the tick it opened, which can only be a second click aimed at the old question.
  */
-function offerFare(player, destination, fare, reask = false) {
+function offerFare(player, destination, fare, { reask = false, fromMap = false } = {}) {
+  // The map restores chat before the question (5ed5d2d9 t11526), or on direct payment
+  // (dcbee996 t699). Neither a later Yes nor Charter-to closes another map.
   retireChoice(player);
+  if (fromMap) player.getPacketSender().sendClientScript(RESTORE_CHAT_INPUT);
   const cancel = () => {};
   function ask(title, ...options) {
     const choice = {};
@@ -632,7 +641,7 @@ function offerFare(player, destination, fare, reask = false) {
   if (reask) reaskedAt.set(player, core.World.getProcessCycle());
   const answer = (dontAskAgain) => {
     if (reask && reaskedAt.get(player) === core.World.getProcessCycle()) {
-      offerFare(player, destination, fare, true);
+      offerFare(player, destination, fare, { reask: true });
       return;
     }
     sail(player, destination, fare, dontAskAgain);
@@ -650,19 +659,20 @@ function portOf(player) {
 }
 
 /** A destination picked on the map or list, or by Charter-to. */
-function choose(player, destination) {
-  if (voyages.has(player) || !destination) return false;
+function choose(player, destination, fromMap = false) {
+  if (voyages.has(player) || player.isLeavingWorld?.() || !destination) return false;
   const trader = traders.get(player) ?? null;
   const port = portOf(player);
   if (destination === port || !available(player, port, destination)) return false;
   if (destination.slug === CRANDOR) {
     retireChoice(player);
+    if (fromMap) player.getPacketSender().sendClientScript(RESTORE_CHAT_INPUT);
     playCondition(player, trader, (step) => /crandor/i.test(step.text ?? ""));
     return true;
   }
   const fare = fareFor(player, port, destination);
   if (fare == null) return false;
-  offerFare(player, destination, fare);
+  offerFare(player, destination, fare, { fromMap });
   return true;
 }
 
@@ -710,7 +720,7 @@ function chooseOnMap(event) {
   if (mount && "clickedMount" in event && event.clickedMount !== mount) return;
   if (!currentChoice(player, choice)) return retireChoice(player);
   const destination = destinations()[Math.floor(Number(event.slot ?? -1) / SLOTS_PER_ROW)];
-  choose(player, destination);
+  choose(player, destination, true);
 }
 
 function answerFare(event) {

@@ -556,4 +556,4 @@ module.exports = function registerSotetseg(api) {
   Shared.onObject(api, OBJECT.PORTAL, enterPortal);
 };
 
-Object.assign(module.exports, { SotetsegRoom, generatePath, toReal, MAZE, REALM });
+Object.assign(module.exports, { SotetsegRoom, generatePath, toReal, NPC, SPAWN, OBJECT, GRAPHIC, PROJECTILE, MAZE, REALM });

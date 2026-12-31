@@ -554,4 +554,4 @@ module.exports = function registerCoxTekton(api) {
   api.onCustomEvent("combat:defence-roll", swingDefence);
 };
 
-Object.assign(module.exports, { TektonRoom, anvilHeal, SWINGS, SWING_STYLES, guaranteeFirstSpecial, landGuaranteedSpecial, missedDrain });
+Object.assign(module.exports, { TektonRoom, anvilHeal, SWINGS, SWING_STYLES, guaranteeFirstSpecial, landGuaranteedSpecial, missedDrain, FORM, OBJECT, SPARK, SAFE_TILES, ANVIL_TILES });

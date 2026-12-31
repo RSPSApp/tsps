@@ -34,6 +34,9 @@
  * - the beanstalk is the cache map's own multiloc 24884 at 2921,3424 (varbit 3714: Earth Mound
  *   24730, Bean Mound 24731, Beanstalk 24733 and, shrunk, 24735, Beanstump 24738), so each player
  *   sees their own. The climbs and Glod's fight are in Glod.GrimTales.js;
+ * - the witch's gramophone (multiloc 24882 on varbit 3700) winds up stuck, is kicked
+ *   to its full tune and turns off, exactly as rsprox 3246 (rev 233) ticks 1149-1198
+ *   records; it is available with no quest requirement (Wiki: Gramophone, quest None).
  * - the piano is the cache's interface 535 (grim_piano), played as rsprox 3246
  *   (rev 233, a finished account) ticks 3263-4982 plays it: Play resets grim_pianotrack and
  *   silences the music (song 147), every key always answers "Play a(n) <note>" with its synth
@@ -196,6 +199,15 @@ module.exports = function registerGrimTalesQuest(api) {
   const NAILS_DOWN_OBJECT_ID = ObjectIdentifiers.NAILS_2; // 24796
   const BEANSTALK_OBJECT_IDS = new Set([BEANSTALK_OBJECT_ID, SHRUNK_BEANSTALK_OBJECT_ID]);
   const PIANO_OBJECT_IDS = new Set([PIANO_OBJECT_ID, PIANO_OPEN_OBJECT_ID]);
+  // Multiloc 24882 (grim_grammaphone) on varbit 3700 (grim_gramma_check): the morphs are
+  // 0 static 24724 (Wind-up), 1 windup 24726 (Kick), 2 ready 24725 (Turn-Off), 3 kicked 24727 (no op).
+  const GRAMOPHONE_OBJECT_ID = 24882;
+  const GRAMOPHONE_CHILD_IDS = new Set([
+    ObjectIdentifiers.GRAMOPHONE, // 24724 static
+    ObjectIdentifiers.GRAMOPHONE_2, // 24725 ready
+    ObjectIdentifiers.GRAMOPHONE_3, // 24726 windup
+    ObjectIdentifiers.GRAMOPHONE_4, // 24727 kicked
+  ]);
 
   // World tiles (wiki pins; the mound/beanstalk objects come from the cache map
   // signpost and the "Earth Mound" page: x=2921 y=3424 pin, 3x3 object).
@@ -207,6 +219,7 @@ module.exports = function registerGrimTalesQuest(api) {
   const BUSY_VARBIT = 12393;
   const TOWER_TOP_AREA = { minX: 2965, maxX: 2971, minY: 3466, maxY: 3472 };
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
+  const GRAMOPHONE_TILE = { x: 2904, y: 3474, z: 0 }; // cache multiloc 24882, witch's house ground floor
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
   /**
@@ -1139,6 +1152,224 @@ module.exports = function registerGrimTalesQuest(api) {
     player.getPacketSender().sendSong(track, SONG_NO_FADES);
   }
 
+  // The witch's gramophone (multiloc 24882, varbit 3700 grim_gramma_check), rsprox 3246
+  // (rev 233, normal world 367): the wind-up click's animation lands as the player steps
+  // in (t1151) and the start-up line with song 147, stuck jingle 261 and varbit 1 follow
+  // two ticks later (t1153); the kick plays its animation, synth 2565, song 147 and jingle
+  // 260 at once (t1184), the varbit to kicked 3 with its line two ticks later (t1186) and
+  // to ready 2 three ticks after that (t1189); turning it off animates (t1195), then sets
+  // varbit 0 with its line, song 147 and the 1,000 ms jingle 266 (t1197), and the area's
+  // song starts again the next tick (t1198).
+  const GRAMOPHONE_VARBIT = 3700;
+  const GRAMOPHONE_WINDUP_ANIMATION = 6527; // grim_player_gramaphone_windup
+  const GRAMOPHONE_KICK_ANIMATION = 6528; // grim_player_kicking_gramaphone
+  const GRAMOPHONE_OFF_ANIMATION = 547; // human_opendoor, as recorded at t1195
+  const GRAMOPHONE_ANIMATION_DELAY = 15;
+  const GRAMOPHONE_KICK_SOUND_ID = 2565;
+  const GRAMOPHONE_STUCK_JINGLE_ID = 261; // 240,000 ms (t1153)
+  const GRAMOPHONE_KICKED_JINGLE_ID = 260; // 33,000 ms (t1184)
+  const GRAMOPHONE_OFF_JINGLE_ID = 266; // 1,000 ms (t1197), the piano close's jingle
+  const GRAMOPHONE_START_MESSAGE = "The gramophone starts up..."; // t1153
+  const GRAMOPHONE_KICK_MESSAGE = "You kick the gramophone and it stops jumping. It plays an interesting melody."; // t1186
+  const GRAMOPHONE_OFF_MESSAGE = "You turn the gramophone off. You can't seem to get that tune out of your head..."; // t1197
+  /** The area track silenced under the gramophone, restored when it is turned off. */
+  const gramophoneSavedTracks = new WeakMap();
+  /** Music-tab state (mode + playlist) at wind-up. The gramophone's own silence also leaves
+   *  the session at -1, so a change from this baseline with the session still silenced is
+   *  the tab deliberately stopping playback (an empty playlist), not the gramophone's doing. */
+  const GRAMOPHONE_MUSIC_MODE_VARP = 18; // musicplay: 0 Area, 1 Shuffle, 2 Single (Music.plugin)
+  const GRAMOPHONE_MUSIC_PLAYLIST_SHIFT = 14; // playlist field of the music settings varp (Music.plugin)
+  const gramophoneMusicBaselines = new WeakMap();
+
+  function gramophoneMusicState(player) {
+    const settings = player.getAudioSettings?.();
+    return {
+      mode: settings?.[GRAMOPHONE_MUSIC_MODE_VARP] ?? 0,
+      playlist: api.core.Music.setting(settings, GRAMOPHONE_MUSIC_PLAYLIST_SHIFT, 4),
+    };
+  }
+
+  /** Playback decision resolved just before the gramophone's own silence (kick/turn-off):
+   *  the track to resume, or -1 for a deliberate Music-tab stop, tagged with the music
+   *  state it was resolved under so a later tab change supersedes it. */
+  const gramophoneResumeDecisions = new WeakMap();
+
+  function gramophoneMusicChangedSince(player, baseline) {
+    if (!baseline) return false;
+    const now = gramophoneMusicState(player);
+    return now.mode !== baseline.mode || now.playlist !== baseline.playlist;
+  }
+  /** Mid-sequence (wind-up, kick or turn-off): a rapid second click answers nothing. */
+  const gramophoneBusy = new WeakSet();
+
+  function gramophoneState(player) {
+    return player.getPacketSender().getVarbit(GRAMOPHONE_VARBIT);
+  }
+
+  /** Song 147 under the gramophone's jingle, as recorded at t1153/t1184/t1197. Saving the
+   *  area track is the start-up's alone: at the kick the session is already silenced. */
+  function silenceForGramophone(player, saveTrack) {
+    if (saveTrack) {
+      gramophoneSavedTracks.set(player, player.getSession().getCurrentMusicTrack());
+      gramophoneMusicBaselines.set(player, gramophoneMusicState(player));
+      gramophoneResumeDecisions.delete(player);
+    }
+    else {
+      // Resolve the playback decision now, before this silence overwrites the session slot:
+      // a track already playing is the player's Music-tab choice, and a silenced session
+      // after a mode/playlist change is the tab deliberately stopping (empty playlist).
+      // Re-deriving it at restore would mistake the choice's own mode switch (Area -> Single
+      // on Play) for a request to stop.
+      const current = player.getSession().getCurrentMusicTrack();
+      const state = gramophoneMusicState(player);
+      if (Number.isInteger(current) && current >= 0) {
+        gramophoneResumeDecisions.set(player, { track: current, state });
+        gramophoneSavedTracks.set(player, current);
+      } else {
+        // Silenced session: only a Music-tab action since the last gramophone silence can
+        // supersede the decision that silence resolved (e.g. Play before the kick, resolved
+        // at the kick, must survive the turn-off silence when nothing changed since). With
+        // no surviving decision, a tab change since wind-up is a deliberate stop.
+        const previous = gramophoneResumeDecisions.get(player);
+        const superseded = !previous || previous.state.mode !== state.mode || previous.state.playlist !== state.playlist;
+        if (superseded && gramophoneMusicChangedSince(player, gramophoneMusicBaselines.get(player))) {
+          gramophoneResumeDecisions.set(player, { track: -1, state });
+        } else if (superseded) {
+          gramophoneResumeDecisions.delete(player);
+        }
+      }
+    }
+    player.getPacketSender().sendSong(api.core.Music.SILENCE_TRACK, SONG_NO_FADES);
+    player.getSession().setCurrentMusicTrack(-1);
+  }
+
+  /** The track to resume after the gramophone: a Music-tab choice already playing
+   *  (session track >= 0) wins; next the decision resolved at the last gramophone
+   *  silence, while the music state still matches the one it was resolved under; a
+   *  mode/playlist change since wind-up with the session silenced is the tab
+   *  deliberately stopping playback (empty playlist), so nothing resumes (-1);
+   *  otherwise the area track saved at wind-up. */
+  function gramophoneResumeTrack(player) {
+    const current = player.getSession()?.getCurrentMusicTrack?.();
+    if (Number.isInteger(current) && current >= 0) return current;
+    const now = gramophoneMusicState(player);
+    const decision = gramophoneResumeDecisions.get(player);
+    if (decision && decision.state.mode === now.mode && decision.state.playlist === now.playlist) return decision.track;
+    if (gramophoneMusicChangedSince(player, gramophoneMusicBaselines.get(player))) return -1;
+    return gramophoneSavedTracks.get(player);
+  }
+
+  /** The area's song again (t1198), as the piano's close restores it. */
+  function restoreGramophoneMusic(player) {
+    const current = player.getSession().getCurrentMusicTrack();
+    if (Number.isInteger(current) && current >= 0) {
+      gramophoneSavedTracks.delete(player);
+      gramophoneMusicBaselines.delete(player);
+      gramophoneResumeDecisions.delete(player);
+      return;
+    }
+    const track = gramophoneResumeTrack(player);
+    gramophoneSavedTracks.delete(player);
+    gramophoneMusicBaselines.delete(player);
+    gramophoneResumeDecisions.delete(player);
+    if (!Number.isInteger(track) || track < 0) return;
+    player.getSession().setCurrentMusicTrack(track);
+    player.getPacketSender().sendSong(track, SONG_NO_FADES);
+  }
+
+  /** A client-only toggle: logout (and login) leave the gramophone at varbit 0 with no
+   *  sequence running and the silenced session track put back where it was. */
+  function resetGramophone(player) {
+    if (!player) return;
+    const wasBusy = gramophoneBusy.has(player);
+    gramophoneBusy.delete(player);
+    const track = gramophoneResumeTrack(player);
+    gramophoneSavedTracks.delete(player);
+    gramophoneMusicBaselines.delete(player);
+    gramophoneResumeDecisions.delete(player);
+    if (Number.isInteger(track) && track >= 0) player.getSession()?.setCurrentMusicTrack?.(track);
+    if (wasBusy || Number.isInteger(track) || gramophoneState(player) !== 0) {
+      player.getPacketSender().sendVarbit(GRAMOPHONE_VARBIT, 0);
+    }
+  }
+
+  function gramophoneStill(player, expected) {
+    return player.isRegistered() && player.getHitpoints() > 0 && gramophoneState(player) === expected;
+  }
+
+  function windUpGramophone(player) {
+    gramophoneBusy.add(player);
+    player.performAnimation(new Animation(GRAMOPHONE_WINDUP_ANIMATION, GRAMOPHONE_ANIMATION_DELAY));
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
+      gramophoneBusy.delete(player);
+      if (!gramophoneStill(player, 0)) return;
+      const sender = player.getPacketSender();
+      sender.sendVarbit(GRAMOPHONE_VARBIT, 1);
+      player.sendMessage(GRAMOPHONE_START_MESSAGE);
+      silenceForGramophone(player, true);
+      sender.sendJingle(GRAMOPHONE_STUCK_JINGLE_ID, 240000);
+    }));
+  }
+
+  function kickGramophone(player) {
+    gramophoneBusy.add(player);
+    player.performAnimation(new Animation(GRAMOPHONE_KICK_ANIMATION, GRAMOPHONE_ANIMATION_DELAY));
+    const sender = player.getPacketSender();
+    sender.sendSoundEffect(GRAMOPHONE_KICK_SOUND_ID, 1, 20);
+    silenceForGramophone(player, false);
+    sender.sendJingle(GRAMOPHONE_KICKED_JINGLE_ID, 33000);
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
+      if (!gramophoneStill(player, 1)) { gramophoneBusy.delete(player); return; }
+      sender.sendVarbit(GRAMOPHONE_VARBIT, 3);
+      player.sendMessage(GRAMOPHONE_KICK_MESSAGE);
+    }));
+    TaskManager.submit(new CountdownTask(player, 5, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
+      gramophoneBusy.delete(player);
+      if (!gramophoneStill(player, 3)) return;
+      sender.sendVarbit(GRAMOPHONE_VARBIT, 2);
+    }));
+  }
+
+  function turnOffGramophone(player) {
+    gramophoneBusy.add(player);
+    player.performAnimation(new Animation(GRAMOPHONE_OFF_ANIMATION, GRAMOPHONE_ANIMATION_DELAY));
+    const sender = player.getPacketSender();
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
+      if (!gramophoneStill(player, 2)) { gramophoneBusy.delete(player); return; }
+      sender.sendVarbit(GRAMOPHONE_VARBIT, 0);
+      player.sendMessage(GRAMOPHONE_OFF_MESSAGE);
+      silenceForGramophone(player, false);
+      sender.sendJingle(GRAMOPHONE_OFF_JINGLE_ID, 1000);
+    }));
+    TaskManager.submit(new CountdownTask(player, 3, () => {
+      if (!gramophoneBusy.has(player)) return; // a death/logout/login reset already cleared this sequence
+      gramophoneBusy.delete(player);
+      if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+      restoreGramophoneMusic(player);
+    }));
+  }
+
+  /** The shown morph names the op (24724 Wind-up, 24726 Kick, 24725 Turn-Off); the varbit
+   *  must agree, so a click while the kicked morph (state 3, no op) is settling, or a
+   *  forged second click mid-sequence, does nothing. */
+  function useGramophone(event) {
+    const { player } = event;
+    const shownId = event.definition?.id ?? event.objectId;
+    if (event.objectId !== GRAMOPHONE_OBJECT_ID && !GRAMOPHONE_CHILD_IDS.has(shownId)) return false;
+    if (!atTile(event.location, GRAMOPHONE_TILE)) return false;
+    event.handled = true;
+    if (gramophoneBusy.has(player)) return true;
+    const state = gramophoneState(player);
+    if (state === 0 && event.option === "wind-up") windUpGramophone(player);
+    else if (state === 1 && event.option === "kick") kickGramophone(player);
+    else if (state === 2 && event.option === "turn-off") turnOffGramophone(player);
+    return true;
+  }
+
   function playPiano(event) {
     const { player } = event;
     event.handled = true;
@@ -1516,6 +1747,10 @@ module.exports = function registerGrimTalesQuest(api) {
       else playPiano(event);
       return;
     }
+    // The gramophone is multiloc 24882 on varbit 3700: match its shown morph at its tile.
+    if (useGramophone(event)) {
+      return;
+    }
     // The cache stand is multiloc 24883 (grim_music_stand_multi): match its shown child, as the piano does.
     if ((event.definition?.id ?? objectId) === MUSIC_STAND_OBJECT_ID && atTile(event.location, MUSIC_STAND_TILE)) {
       searchMusicStand(event);
@@ -1684,6 +1919,7 @@ module.exports = function registerGrimTalesQuest(api) {
 
   function handleLogin({ player }) {
     installWorld();
+    resetGramophone(player);
     shrinking.login(player);
     const { x, y, z } = OLD_MOUSE_HOLE_ENTRY_TILE;
     if (player.getLocation().equals(new Location(x, y, z))) enterMouseHole(player);
@@ -1694,8 +1930,15 @@ module.exports = function registerGrimTalesQuest(api) {
 
   function handleLogout({ player }) {
     if (!player) return;
+    resetGramophone(player);
     glod.logout(player);
     shrinking.logout(player);
+  }
+
+  /** Dying mid-sequence (e.g. in the kick's varbit-3 morph, which offers no op) clears the
+   *  sequence back to the static morph, so the gramophone is usable again without relogging. */
+  function handlePlayerDeath({ player }) {
+    resetGramophone(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -1745,6 +1988,7 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onCustomEvent("destroy-item:destroyed", handleItemDestroyed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDeath(handlePlayerDeath);
   api.onInterfaceActionButton([...PIANO_BUTTON_NOTES.keys(), PIANO_DEMO_BUTTON, PIANO_OPEN_BUTTON, PIANO_SEARCH_BUTTON, PIANO_CLOSE_BUTTON], handlePianoButton);
   api.onCustomEvent("interface:closed", handlePianoClosed);
   api.persistAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);

@@ -1,0 +1,7 @@
+{
+  "id": "tombs-of-amascut",
+  "name": "Tombs of Amascut",
+  "npc": "Tumeken's Warden",
+  "safeHitpoints": 55,
+  "alwaysLoot": []
+}

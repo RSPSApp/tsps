@@ -43,6 +43,8 @@ Ours, where the Wiki says nothing:
 - In singles-plus a monster may still attack the attacker (below).
 - Attacking a monster with a cannon, or with a special that is no swing, ends the attacker's hold too, and so does
   hurting one with dynamite(p).
+- A player's explosion (Flask of Fervour) or lightning bolt (Thunder khopesh) changes nobody's hold: it lets neither its
+  player nor anybody else attack somebody they couldn't attack before.
 
 No recording shows a third player trying it.
 

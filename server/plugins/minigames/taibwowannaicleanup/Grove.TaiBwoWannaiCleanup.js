@@ -22,6 +22,7 @@
  */
 const { died, landing } = require("../../world/Landing");
 const Common = require("./Common.TaiBwoWannaiCleanup");
+const { villageLine } = require("./Villagers.TaiBwoWannaiCleanup");
 
 /** The step's force-movement facing (0 north, 1 east, 2 south, 3 west) and its client speed, as CooksGuild's. */
 const FACING_EAST = 1;
@@ -134,11 +135,11 @@ function warn(player) {
   const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue, EndDialogue } = Common.core;
   const manager = player.getDialogueManager();
   const say = (text, then) => manager.startDialogues(new DialogueChainBuilder().add(
-    new PlayerDialogue(0, text),
+    villageLine(new PlayerDialogue(0, text)),
     then ? new ActionDialogue(1, { execute: then }) : new EndDialogue(1),
   ));
   manager.startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, murcailyId(), Common.message("groveWarn")),
+    villageLine(new NpcDialogue(0, murcailyId(), Common.message("groveWarn"))),
     new ActionDialogue(1, { execute: () => menu(player,
       Common.message("groveAnyway"), () => say(Common.message("groveAnyway"), () => {
         manager.reset();

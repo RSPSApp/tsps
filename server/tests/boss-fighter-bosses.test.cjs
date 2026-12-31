@@ -73,6 +73,13 @@ const FIGHTS = {
   "the-nightmare": { at: [3808, 9757, 1], boss: 9460, maxTicks: 2000, team: 5, world: freshDream },
   // From the Voice in the Chasm of Fire: his throne, three phases and the Judge twice.
   yama: { at: [1439, 10077], boss: 7668, maxTicks: 2000 },
+  // Ver Sinhaza's notice board to the vault: every room of the raid.
+  "theatre-of-blood": { at: [3662, 3217], maxTicks: 3500, team: 5, raid: true },
+  // From the Grouping Board: the Guardian, a boss of each section, Ocellus and the chest in his vault.
+  "tombs-of-amascut": { at: [3358, 9117], maxTicks: 6000, team: 5, raid: true },
+  // The lobby to the reward chest under the Great Olm, by whatever rooms the raid is made of.
+  "chambers-of-xeric": { at: [1246, 3560], maxTicks: 6000, team: 5, raid: true },
+  "the-fractured-archive": { at: [4130, 5550], maxTicks: 5000, team: 5, raid: true },
   zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },
@@ -547,8 +554,20 @@ test("the Whisperer: from Edgeville by ring and on foot through Lassar, home by 
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 
-test("the Leviathan: from Edgeville by ring and boat, home by an ancient teleport, packed again and back", async (t) => {
-  const food = await twoTrips(t, "leviathan", { at: [3094, 3492], minFood: 15, maxTicks: 5000, passes: [[3094, 3492]] });
+test("the Leviathan: from Edgeville by ring and boat, home in the post-kill boat, packed again and back", async (t) => {
+  const table = bossTable({ server: { bossFight: (npc) => require("../plugins/player-sdk/data/server.json").bossFights[npc] }, db: { monsters: () => [{ size: 7, attackTypes: [] }] } }, "leviathan");
+  let inside = false, felled = false, returned = 0;
+  const food = await twoTrips(t, "leviathan", { at: [3094, 3492], minFood: 15, maxTicks: 5000, passes: [[3094, 3492]], onTick: (sdk) => {
+    const now = inLair(sdk, table), me = sdk.client.read.getPlayer();
+    if (now && sdk.client.read.getNearbyNpcs({ radius: 25 }).some((npc) => npc.name === table.npc && npc.hitpoints <= 0)) felled = true;
+    if (inside && !now && felled) {
+      assert.deepEqual([me.x, me.y, me.z], [2063, 6435, 0], "the post-kill Rowboat's Travel returns to camp; the ring fallback lands at 2019,6434");
+      returned += 1;
+      felled = false;
+    }
+    inside = now;
+  } });
+  assert.equal(returned, 1, "the completed kill leaves by the boat, not the teleport fallback; the helper stops on the second entry");
   assert.equal(food[1], food[0], "it packed the trip it set out with again");
 });
 
@@ -1010,7 +1029,7 @@ test("the Revenant maledictus: orks until the caves say it has come, then straig
       if (state.boss) up ??= state.boss.getLocation().clone();
       if (target?.name === "Revenant ork") {
         orks.add(target.index);
-        if (wasUp && state.boss && sdk.client.read.tick() % 5 === 0 && me.y > 10110) orksOnceUp += 1;
+        if (wasUp && state.boss && me.y > 10110) orksOnceUp += 1;
       } else if (target && target.name !== "Revenant maledictus") others += 1;
       return false;
     },
@@ -1018,7 +1037,8 @@ test("the Revenant maledictus: orks until the caves say it has come, then straig
   assert.equal(run.status, "finished", run.why);
   assert.ok(orks.size > 0, "it fought orks first");
   assert.ok(SPAWNS.some(({ x, y }) => x === up.getX() && y === up.getY()), "it came up in one of its chambers");
-  assert.deepEqual([others, orksOnceUp], [0, 0], "nothing else on the way");
+  assert.equal(others, 0, "nothing else on the way");
+  assert.ok(orksOnceUp <= 5, `it let go of the ork as it heard: ${orksOnceUp} ticks`);
   assert.ok(run.logs.some((line) => /^Kill 1/.test(line)));
   assert.ok(s.sdk.client.read.getPlayer().y < 10000, "out of the caves");
 });
@@ -1079,10 +1099,10 @@ for (const [id, name] of [["nex", "Nex"], ["tzkal-zuk", "TzKal-Zuk"]]) test(`${i
   s.clear();
 });
 
-test("whatever the fighter reads in the chat, it reads of the game's own lines: anyone can type the rest", () => {
+test("whatever the fighter reads in the chat, it reads of the game's own lines, or says that it listens to players: anyone can type the rest", () => {
   const root = path.join(__dirname, "../plugins/bots/bot-scripts");
   const files = [path.join(root, "BossFighter.script.js"), ...fs.readdirSync(path.join(root, "boss-fighter"), { recursive: true }).filter((file) => file.endsWith(".js")).map((file) => path.join(root, "boss-fighter", file))];
-  const open = files.flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes("getChat(") && !/types: \["game"/.test(line)).map((line) => `${path.basename(file)}: ${line.trim()}`));
+  const open = files.flatMap((file) => fs.readFileSync(file, "utf8").split("\n").filter((line) => line.includes("getChat(") && !/types: \["(game"|public"\])/.test(line)).map((line) => `${path.basename(file)}: ${line.trim()}`));
   assert.deepEqual(open, []);
 });
 

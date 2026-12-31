@@ -60,6 +60,7 @@ async function castOn(t, caster, target, name) {
   assert.ok(widget, name);
   const players = [caster.player, target.player];
   t.mock.method(core.World, "getPlayers", () => ({
+    [Symbol.iterator]: () => players.values(),
     get: (index) => players[index],
     forEach: (fn) => players.forEach(fn),
   }));
@@ -76,7 +77,7 @@ async function castOn(t, caster, target, name) {
   return connection;
 }
 
-async function click(player, componentName) {
+async function queueClick(player, componentName) {
   const widgetId = core.CacheDefinitions.getComponentId(componentName);
   const connection = new ClientConnection(channel());
   connection.player = player;
@@ -87,7 +88,11 @@ async function click(player, componentName) {
     childId: widgetId & 65535,
     buttonNum: 1,
   }]);
-  connection.processTurnPackets();
+  return connection;
+}
+
+async function click(player, componentName) {
+  (await queueClick(player, componentName)).processTurnPackets();
 }
 
 test("cache Teleother spells match the Wiki levels and runes; XP is the Wiki infobox", () => {
@@ -217,6 +222,24 @@ function castGroup(t, name, caster, others) {
 
 const KHAZARD = [2636, 3167];
 
+for (const reply of ["accept", "decline"]) {
+  test(`queued Teleother ${reply} cannot answer a replacement Tele Group offer`, async (t) => {
+    const caster = actor(t, "Mage"), target = actor(t, "Friend");
+    giveRunes(caster.player);
+    await castOn(t, caster, target, "Teleother Lumbridge");
+    assert.equal(target.player.getInterfaceId(), 326);
+    const queued = await queueClick(target.player, "teleport_other:teleport_" + reply);
+    target.player.getPacketSender().sendInterfaceRemoval();
+    const { teleported } = castGroup(t, "Tele Group Khazard", actor(t, "Lunar"), [target]);
+    assert.equal(target.player.getInterfaceId(), 326);
+    queued.processTurnPackets();
+    assert.equal(target.player.getInterfaceId(), 326);
+    assert.deepEqual(teleported, [["Lunar", ...KHAZARD]]);
+    await click(target.player, "teleport_other:teleport_accept");
+    assert.deepEqual(teleported, [["Lunar", ...KHAZARD], ["Friend", ...KHAZARD]]);
+  });
+}
+
 test("a Tele Group spell takes its caster and asks each player beside them, who go on their own Accept", async (t) => {
   const caster = actor(t, "Mage");
   const [yes, no, shut] = ["Yes", "No", "Shut"].map((name) => actor(t, name, 3201));
@@ -275,3 +298,48 @@ test("the teleport is checked again at a passenger's Accept", async (t) => {
   await click(passenger.player, "teleport_other:teleport_accept");
   assert.equal(teleported.length, 1);
 });
+
+for (const group of [false, true]) {
+  for (const exit of ["cancelled force", "logout", "shutdown"]) {
+    test(`queued passenger Accept after ${exit} cannot take ${group ? "Tele Group" : "Teleother"}`, async t => {
+      const caster = actor(t, "Mage"), target = actor(t, "Friend");
+      const { player } = target;
+      let landings;
+      if (group) {
+        landings = castGroup(t, "Tele Group Khazard", caster, [target]).teleported;
+        assert.equal(landings.length, 1);
+      } else {
+        giveRunes(caster.player);
+        await castOn(t, caster, target, "Teleother Lumbridge");
+      }
+      assert.equal(player.getInterfaceId(), 326);
+      const queued = await queueClick(player, "teleport_other:teleport_accept");
+      if (exit === "cancelled force") {
+        new core.ForceMovementTask(player, 3,
+          new core.ForceMovement(player.getLocation().clone(), new core.Location(1, 0, 0), 0, 150, 1, 819)).stop();
+      } else if (exit === "logout") {
+        player.requestLogout();
+        assert.ok(player.isLeavingWorld());
+      } else PluginManager.emitServerShutdown({});
+      queued.processTurnPackets();
+      assert.notEqual(player.getInterfaceId(), 326);
+      if (group) assert.equal(landings.length, 1);
+      else assert.equal(player.isTeleportingReturn(), false);
+    });
+  }
+}
+
+for (const leaving of ["caster", "passenger"]) {
+  test(`queued passenger spell is free when the ${leaving} is leaving`, async t => {
+    const caster = actor(t, "Mage"), target = actor(t, "Friend");
+    giveRunes(caster.player);
+    const departing = leaving === "caster" ? caster.player : target.player;
+    departing.requestLogout();
+    assert.ok(departing.isLeavingWorld());
+    const inventory = caster.player.getInventory(), laws = inventory.getAmount(563);
+    await castOn(t, caster, target, "Teleother Lumbridge");
+    assert.equal(inventory.getAmount(563), laws);
+    assert.deepEqual(caster.xp, []);
+    assert.notEqual(target.player.getInterfaceId(), 326);
+  });
+}

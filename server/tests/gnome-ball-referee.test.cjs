@@ -366,6 +366,19 @@ for (const stop of [false, true]) {
   });
 }
 
+test("a full-pack return discards invalid debt and preserves the safe integer limit", t => {
+  const { player } = h.actor(t, { at: [2384, 3488, 0] });
+  const pack = player.getInventory();
+  for (let n = pack.getFreeSlots(); n > 0; n--) pack.adds(1171, 1);
+  for (const owed of [-1, { toString: null }, Number.MAX_SAFE_INTEGER]) {
+    player.setAttribute(Pitch.OWED_BALL_ATTRIBUTE, owed);
+    assert.ok(Pitch.beginGame(player));
+    win(player);
+    Pitch._test.createPitch().postLeave(player, false);
+    assert.equal(player.getAttribute(Pitch.OWED_BALL_ATTRIBUTE), owed === Number.MAX_SAFE_INTEGER ? owed : true);
+  }
+});
+
 test("two full-pack wins pay once each as space opens on login", t => {
   const f = h.actor(t, { at: [2384, 3488, 0] });
   const { player } = f;
@@ -416,4 +429,79 @@ test("a worn spare allows a replacement without surrendering a second ball", asy
   win(player);
   await crossGate(f, false);
   checkBalls(f, 2, 0);
+});
+
+test("a missing owed-ball field starts at zero and legacy true pays only once", t => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const f = h.actor(t, { at: [2384, 3488, 0] });
+  const { player } = f;
+  PlayerSave.applyAttributeDefaults(player);
+  assert.equal(player.getAttribute(Pitch.OWED_BALL_ATTRIBUTE), 0);
+  player.setAttribute(Pitch.OWED_BALL_ATTRIBUTE, true);
+  Pitch._test.login({ player });
+  Pitch._test.login({ player });
+  checkBalls(f, 1, 0);
+});
+
+for (const own of [false, true]) {
+  test("five shots and a gate exit return exactly one " + (own ? "personal ball" : "prize"), async t => {
+    const f = await open(t, 8, own);
+    Pitch._test.setRandom(() => 0);
+    t.after(() => Pitch._test.resetRandom());
+    h.ticks(f, 2);
+    const xp = () => [h.core.Skill.RANGED, h.core.Skill.AGILITY].map(skill => f.player.getSkillManager().getExperience(skill));
+    const before = xp();
+    for (let goal = 1; goal <= 5; goal++) {
+      if (goal > 1) {
+        await h.talk(f, f.npc);
+        assert.equal(h.shown(f)?.text, "Have a new ball!");
+        await next(f);
+        h.ticks(f, 3);
+      }
+      checkBalls(f, 0, 1);
+      await send(f, { type: "object_option", id: 2393, x: 2404, y: 3488, clickType: 1 });
+      h.ticks(f, 12);
+      assert.equal(f.sender.getVarbit(8387), goal % 5);
+      checkBalls(f, 0, 0);
+    }
+    assert.deepEqual(xp(), before.map(value => value + 52));
+    await crossGate(f, false);
+    checkBalls(f, 1, 0);
+    Pitch._test.login({ player: f.player });
+    checkBalls(f, 1, 0);
+  });
+}
+
+test("declining, replaying the rules and talking with a ball never issue a spare", async t => {
+  const f = await open(t, 2);
+  await send(f, reply(219, 1));
+  assert.match(h.shown(f)?.text ?? "", /too dangerous/);
+  await next(f);
+  assert.match(h.shown(f)?.text ?? "", /humans die/);
+  await next(f);
+  checkBalls(f, 0, 0);
+  await h.talk(f, f.npc);
+  assert.match(h.shown(f)?.text ?? "", /welcome back/);
+  await next(f);
+  await send(f, reply(219, 1));
+  assert.match(h.shown(f)?.text ?? "", /pretty simple/);
+  for (let i = 0; i < 7 && h.shown(f); i++) await next(f);
+  h.ticks(f, 4);
+  checkBalls(f, 0, 1);
+  await h.talk(f, f.npc);
+  assert.match(h.shown(f)?.text ?? "", /ball in play/);
+  await next(f);
+  await send(f, reply(219, 2));
+  assert.match(h.shown(f)?.text ?? "", /No thanks/);
+  await next(f);
+  assert.match(h.shown(f)?.text ?? "", /good luck/);
+  await next(f);
+  h.ticks(f, 4);
+  assert.equal(f.balls.length, 1);
+  checkBalls(f, 0, 1);
+});
+
+test("the modern music map switches to Gnomeball inside the gate", () => {
+  assert.equal(h.core.Music.tracksAt(2382, 3488, 0).includes(112), false);
+  for (const x of [2384, 2400, 2404]) assert.deepEqual(h.core.Music.tracksAt(x, 3488, 0), [112]);
 });

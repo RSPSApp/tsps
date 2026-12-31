@@ -280,6 +280,12 @@ api.onCustomEvent("slayer:assignment", (request) => {
   `player:can-answer` `{ player, canAnswer: true }` and refuses when `canAnswer` comes back false. The bots
   plugin answers for bots, so no other plugin checks for one there.
 
+## What installed plugins build on
+
+A ZIP plugin uses `api.core` for core classes and named events for other plugins. Expose only the
+operations callers need. Use `cache:collect` and `cache:ready` for namespaced resources, and
+`client-content:collect` for supported UI rows. See [custom content](../../../docs/custom-content.md#skills-quests-and-other-content).
+
 ## Turning plugins on and off
 
 Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.json

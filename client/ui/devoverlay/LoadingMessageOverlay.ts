@@ -9,21 +9,8 @@ import {
 } from "picogl";
 
 import { GameState } from "../../game/login";
-import { GameStateMachine, StateTransition } from "../../game/state";
+import { GameStateMachine } from "../../game/state";
 import { Overlay, OverlayInitArgs, OverlayUpdateArgs, RenderPhase } from "./Overlay";
-
-/**
- * Explicit fade state for the overlay.
- * Replaces implicit state tracking with clear states.
- */
-enum FadeState {
-    /** Overlay is not visible */
-    HIDDEN = "hidden",
-    /** Overlay is fully visible (alpha=1) */
-    VISIBLE = "visible",
-    /** Transitioning from visible to hidden */
-    FADING_OUT = "fading_out",
-}
 
 /**
  * Loading message overlay.
@@ -32,7 +19,6 @@ enum FadeState {
  *
  * Position: top-left corner with padding=4, offset=6
  *
- * Uses explicit FadeState enum instead of implicit state tracking for clarity.
  * Subscribes to GameStateMachine for synchronous state updates.
  */
 export class LoadingMessageOverlay implements Overlay {
@@ -50,12 +36,6 @@ export class LoadingMessageOverlay implements Overlay {
     private blackDrawCall?: DrawCall;
     private blackVertexArray?: VertexArray;
     private blackPositions?: VertexBuffer;
-
-    // Explicit fade state machine
-    private fadeState: FadeState = FadeState.HIDDEN;
-    private fadeProgress: number = 0; // 0-1 for fade-out progress
-    private fadeStartTime: number = 0;
-    private readonly fadeDuration: number = 500; // ms
 
     // 2D canvas for text rendering
     private canvas: HTMLCanvasElement;
@@ -103,48 +83,12 @@ export class LoadingMessageOverlay implements Overlay {
         if (stateMachine) {
             this.stateMachine = stateMachine;
             this.gameState = stateMachine.getState();
-            this.updateFadeStateFromGameState(this.gameState, this.gameState);
-            this.unsubscribe = stateMachine.subscribe((transition) => {
-                this.onStateTransition(transition);
+            this.unsubscribe = stateMachine.subscribe(({ to }) => {
+                this.gameState = to;
             });
         }
     }
 
-    /**
-     * Handle state machine transitions.
-     * Called synchronously when state changes.
-     */
-    private onStateTransition(transition: StateTransition): void {
-        const oldState = this.gameState;
-        this.gameState = transition.to;
-        this.updateFadeStateFromGameState(oldState, transition.to);
-    }
-
-    /**
-     * Update the explicit fade state based on game state transition.
-     */
-    private updateFadeStateFromGameState(from: GameState, to: GameState): void {
-        // Entering a loading state - show immediately
-        if (this.shouldShowMessage(to)) {
-            this.fadeState = FadeState.VISIBLE;
-            this.fadeProgress = 0;
-        }
-        // Transitioning from LOADING_GAME to LOGGED_IN - start fade out
-        else if (from === GameState.LOADING_GAME && to === GameState.LOGGED_IN) {
-            this.fadeState = FadeState.FADING_OUT;
-            this.fadeProgress = 0;
-            this.fadeStartTime = performance.now();
-        }
-        // Any other non-loading state - hide immediately
-        else if (!this.shouldShowMessage(to)) {
-            this.fadeState = FadeState.HIDDEN;
-            this.fadeProgress = 1;
-        }
-    }
-
-    /**
-     * Check if message should be shown for a given state.
-     */
     private shouldShowMessage(state: GameState): boolean {
         return (
             state === GameState.LOADING_GAME ||
@@ -163,11 +107,7 @@ export class LoadingMessageOverlay implements Overlay {
             // State machine handles updates via subscription
             return;
         }
-        const oldState = this.gameState;
         this.gameState = state;
-        if (oldState !== state) {
-            this.updateFadeStateFromGameState(oldState, state);
-        }
     }
 
     /**
@@ -243,10 +183,9 @@ export class LoadingMessageOverlay implements Overlay {
 
         const blackFragSrc = `#version 300 es
             precision highp float;
-            uniform float uAlpha;
             out vec4 fragColor;
             void main() {
-                fragColor = vec4(0.0, 0.0, 0.0, uAlpha);
+                fragColor = vec4(0.0, 0.0, 0.0, 1.0);
             }
         `;
 
@@ -266,15 +205,6 @@ export class LoadingMessageOverlay implements Overlay {
     update(args: OverlayUpdateArgs): void {
         this.screenWidth = args.resolution.width;
         this.screenHeight = args.resolution.height;
-
-        // Update fade-out progress using explicit state machine
-        if (this.fadeState === FadeState.FADING_OUT) {
-            const elapsed = args.time - this.fadeStartTime;
-            this.fadeProgress = Math.min(1, elapsed / this.fadeDuration);
-            if (this.fadeProgress >= 1) {
-                this.fadeState = FadeState.HIDDEN;
-            }
-        }
 
         const loadingScene = this.gameState === GameState.LOGGED_IN && this.sceneLoadingSource?.() === true;
         if (!loadingScene) this.sceneLoadingSince = -1;
@@ -309,10 +239,7 @@ export class LoadingMessageOverlay implements Overlay {
         if (this.sceneLoading) return "Loading - please wait.";
         switch (this.gameState) {
             case GameState.LOADING_GAME:
-                if (this.loadingPercent > 0 && this.loadingPercent < 100) {
-                    return `Loading - please wait.\n(${this.loadingPercent}%)`;
-                }
-                return "Loading - please wait.";
+                return `Loading - please wait.\n(${this.loadingPercent}%)`;
 
             case GameState.RECONNECTING:
             case GameState.CONNECTION_LOST:
@@ -408,11 +335,7 @@ export class LoadingMessageOverlay implements Overlay {
             return;
         }
 
-        // Skip drawing if completely hidden; an in-game scene load draws the box alone
-        const sceneLoadOnly = this.fadeState === FadeState.HIDDEN;
-        if (sceneLoadOnly && !this.sceneLoading) {
-            return;
-        }
+        if (!this.isVisible()) return;
 
         // Ensure we're drawing to the default framebuffer
         this.app.defaultDrawFramebuffer();
@@ -420,19 +343,11 @@ export class LoadingMessageOverlay implements Overlay {
         // Set viewport to full screen
         this.gl.viewport(0, 0, this.screenWidth, this.screenHeight);
 
-        // Calculate alpha based on fade state
-        const alpha = this.fadeState === FadeState.FADING_OUT ? 1.0 - this.fadeProgress : 1.0;
-
-        // Draw black overlay during visible or fading states
-        if (this.blackDrawCall && !sceneLoadOnly) {
-            // Enable blending for fade effect
-            this.app.enable(PicoGL.BLEND);
-            this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA);
-
+        if (this.blackDrawCall && this.needsBlackBackground()) {
+            this.app.disable(PicoGL.BLEND);
             this.app.disable(PicoGL.DEPTH_TEST);
             this.app.disable(PicoGL.CULL_FACE);
 
-            this.blackDrawCall.uniform("uAlpha", alpha);
             this.blackDrawCall.draw();
         }
 
@@ -466,25 +381,23 @@ export class LoadingMessageOverlay implements Overlay {
         this.app.disable(PicoGL.BLEND);
     }
 
-    /** Present into an external 2D context (DOM-hosted backends). Same fade + box as `draw`. */
+    private needsBlackBackground(): boolean {
+        return this.gameState !== GameState.LOADING_GAME && !this.sceneLoading;
+    }
+
     drawTo2D(ctx: CanvasRenderingContext2D): void {
-        if (this.fadeState === FadeState.HIDDEN) {
-            if (this.sceneLoading && this.lastMessage) ctx.drawImage(this.canvas, 10, 10);
-            return;
+        if (!this.isVisible()) return;
+        if (this.needsBlackBackground()) {
+            ctx.save();
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+            ctx.restore();
         }
-        const alpha = this.fadeState === FadeState.FADING_OUT ? 1.0 - this.fadeProgress : 1.0;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = "#000000";
-        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-        if (this.lastMessage) {
-            ctx.drawImage(this.canvas, 10, 10);
-        }
-        ctx.restore();
+        if (this.lastMessage) ctx.drawImage(this.canvas, 10, 10);
     }
 
     isVisible(): boolean {
-        return this.fadeState !== FadeState.HIDDEN || this.sceneLoading;
+        return this.shouldShowMessage(this.gameState) || this.sceneLoading;
     }
 
     dispose(): void {

@@ -1,3 +1,5 @@
+import { resolveAssetRows } from "../../../custom/PluginAssets";
+import { installPluginSprite } from "../../../custom/sprites/ServerSprites";
 import { getCustomDefinitionKey } from "../../../custom/definitions/CustomDefinitionStore";
 import { assembleCustomItemBatches, isDefinitionDataset, loadFromPayload } from "../../../common/gamemode/GamemodeContentStore";
 import { applyClanChannelDelta, applyClanSettingsDelta } from "../../../common/social/Clans";
@@ -291,7 +293,23 @@ export function handleInboundUi(msg: any): boolean {
     if (msg.type === "gamemode_data") {
         const incoming = msg.payload?.datasets;
         if (!Array.isArray(incoming)) return true;
-        const datasets = assembleCustomItemBatches(incoming);
+        const packed = incoming.flatMap(dataset => dataset.key === "pluginAssets" ? dataset.rows :
+            dataset.key === "customAnimations" ? dataset.rows.filter((row: any) => row.pack) : []);
+        if (packed.length) {
+            const socket = state.socket;
+            void resolveAssetRows(packed, (id, data) => {
+                if (socket === state.socket) installPluginSprite(id, data);
+            }).then(resolved => {
+                if (socket === state.socket && resolved.length)
+                    handleInboundUi({ ...msg, payload: { ...msg.payload, datasets: resolved } });
+            }).catch(error => console.error("Plugin assets unavailable", error));
+        }
+        const datasets = assembleCustomItemBatches(packed.length ? incoming.flatMap(dataset => {
+            if (dataset.key === "pluginAssets") return [];
+            if (dataset.key !== "customAnimations") return [dataset];
+            const rows = dataset.rows.filter((row: any) => !row.pack);
+            return rows.length ? [{ ...dataset, rows }] : [];
+        }) : incoming);
         if (datasets.length === 0 && incoming.length > 0) return true;
         msg.payload = { ...msg.payload, datasets };
         if (datasets?.length === 1 && datasets[0].key === "worldMapPlayers") {

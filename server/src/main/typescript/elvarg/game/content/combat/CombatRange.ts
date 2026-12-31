@@ -64,6 +64,12 @@ export class CombatRange {
             // Use the projectile line below: walking collision would reject those attacks.
         }
 
+        // `combat:clear-line` { attacker, target, clear }: content says that nothing can stand between them, as when one
+        // is in the air. How far they reach stays the same.
+        const line = { attacker, target, clear: false };
+        PluginManager.emitCustomEvent("combat:clear-line", line);
+        if (line.clear) return true;
+
         if (differentFloor) {
             // Check both floors' horizontal clipping so a wall on either floor blocks the shot.
             return this.hasProjectileLine(attackerBounds, targetBounds, area, attackerLocation.getZ()) &&

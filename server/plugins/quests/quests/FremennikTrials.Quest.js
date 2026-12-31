@@ -74,6 +74,9 @@ module.exports = function registerFremennikTrialsQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!ctx.quest) return null;
+    // Falo the Bard (7306) will not speak to outlanders before the Trials start
+    // (his page's not-started variant); after that his conditions pick the greeting.
+    if (npcId === 7306 && !ctx.quest.isStarted(player)) return "standard-dialogue-if-the-player-has-not-started-fremennik-trials";
     const stage = ctx.quest.getStage(player);
     // Once complete, each Rellekka NPC plays its own page's after-quest talk (Townsfolk.FremennikTrials.js,
     // registered after the later Fremennik quests so their stage windows come first).
@@ -93,6 +96,16 @@ module.exports = function registerFremennikTrialsQuest(api) {
 
   function answerCondition(event) {
     const { player, npcId, text } = event;
+    // Falo the Bard (7306, Rellekka) greets the player by their Fremennik name
+    // once the Trials are complete and by their own name before that; his page's
+    // two conditions pick the line (Wiki, Transcript:Falo the Bard).
+    if (npcId === 7306) {
+      if (text === "If the player has completed Fremennik Trials") return ctx.quest.isComplete(player);
+      // The started branch is the in-progress greeting: a completed player
+      // takes the Fremennik-name branch below it, not this one.
+      if (text === "If the player has started Fremennik Trials") return ctx.quest.isStarted(player) && !ctx.quest.isComplete(player);
+      return null;
+    }
     if (!ctx.DIALOGUE_NPC_IDS.has(npcId)) return null;
     const value = String(text ?? "").toLowerCase();
     if (!value) return null;

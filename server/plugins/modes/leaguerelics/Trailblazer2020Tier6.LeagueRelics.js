@@ -57,6 +57,7 @@ function resolved({ attacker, target, hit }) {
       delay: 0, rollAccuracy: false, experience: false, derivedFrom: hit, damage: hit.getTotalDamage(),
     }));
     exploded.add(extra);
+    if (candidate.isPlayer()) core.CombatFactory.handleSkull(attacker, candidate);
     candidate.getCombat().getHitQueue().addPendingHit(extra, core.World.getProcessCycle());
     struck++;
   }

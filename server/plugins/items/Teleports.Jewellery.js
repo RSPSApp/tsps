@@ -260,7 +260,8 @@ const JEWELLERY = [
       [ItemIds.DIGSITE_PENDANT_1_, 1],
     ],
     spent: null,
-    rubMessage: "You rub the pendant...",
+    filteredRub: true,
+    rubMessage: "You rub the necklace...",
     emptyMessage: "Your pendant hasn't got any charges left.",
     lastChargeMessage: "Your Digsite Pendant crumbles to dust.",
     destinations: [

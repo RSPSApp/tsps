@@ -1,3 +1,4 @@
+const { rollBoost } = require("./RollBoost");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
@@ -18,6 +19,7 @@ const ThickVines = require("./woodcutting/ThickVines.Woodcutting");
 const Shrine = require("./woodcutting/Shrine.Woodcutting");
 const SplitLogs = require("./woodcutting/SplitLogs.Woodcutting");
 const Sulliuscep = require("./woodcutting/Sulliuscep.Woodcutting");
+const InfectedRoots = require("./woodcutting/InfectedRoots.Woodcutting");
 const Bloodwood = require("./woodcutting/Bloodwood.Woodcutting");
 const EngorgedBloodwood = require("./woodcutting/EngorgedBloodwood.Woodcutting");
 const KandarinHeadgear = require("./woodcutting/KandarinHeadgear.Woodcutting");
@@ -313,6 +315,8 @@ const CUT_CHANCE = Object.freeze({
 });
 
 const AXES_BEST_FIRST = [...AXES].reverse();
+
+const INFECTED_ROOT_TREE = InfectedRoots.buildTree(ItemIds, ObjectIds);
 
 const TREES = [
   {
@@ -717,6 +721,7 @@ const TREES = [
     multi: true,
     despawnTicks: 400,
   },
+  INFECTED_ROOT_TREE,
   {
     name: "rosewood",
     objectNames: ["Rosewood tree"],
@@ -745,7 +750,10 @@ const PEST_CONTROL_TREE = Object.freeze({
 });
 // The Tar Swamp's mushrooms give no logs: kept out of TREES, which bots and Forestry read as log trees.
 const SULLIUSCEP = Sulliuscep.buildTree(ItemIds);
-const TREES_BY_OBJECT_ID = new Map(PEST_CONTROL_TREE.objectIds.map((id) => [id, PEST_CONTROL_TREE]));
+const TREES_BY_OBJECT_ID = new Map([
+  ...PEST_CONTROL_TREE.objectIds.map((id) => [id, PEST_CONTROL_TREE]),
+  ...INFECTED_ROOT_TREE.objectIds.map((id) => [id, INFECTED_ROOT_TREE]),
+]);
 // The Kharazi Jungle's wall of trees (every placement of these two ids, in a line at y 2935-2942) is not a regular
 // chop: rsprox 230/02951 ticks 985-1005 walk the player through the tree for 100 xp and a 7 tick respawn. Left out
 // of the "Jungle tree" name hook until that passage exists (Legends' Quest).
@@ -914,7 +922,8 @@ function answerGroupBonus(request) {
 }
 
 function rollLog(player, tree, axe, state = null) {
-  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state);
+  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state)
+    + rollBoost(pluginApi, player, Skill.WOODCUTTING);
   return Math.random() < calculateCutChance(level, tree, axe);
 }
 
@@ -1621,7 +1630,8 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       continue;
     }
 
-    if (woodcuttingLevel < state.tree.requiredLevel) {
+    // A tree whose level is checked only when chopping starts (the infected roots) carries on below it.
+    if (state.tree.levelAtStart !== true && woodcuttingLevel < state.tree.requiredLevel) {
       player.sendMessage(levelMessage(state.tree));
       stopWoodcutting(activeSessions, player);
       continue;
@@ -1674,13 +1684,15 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
     if (state.tree.logId >= 0 && !(state.tree.birdNests !== false && maybeDropBirdNest(player))
       && !EntSeeds.maybeGiveEntSeed(player, state.tree, state.location)) {
       // A sure cut never skips its log, though a felling axe still uses its ration.
-      const felling = fellingChop(player, state.axe);
+      // Roots that opt out (`felling: false`) spend no rations and lose no yield to a felling axe.
+      const felling = state.tree.felling === false ? { bonus: false, skipLog: false } : fellingChop(player, state.axe);
       if (state.tree.surelyCuts) felling.skipLog = false;
       rollForesterRationEnergy(player, state.axe, felling.bonus);
-      const baseXp = treeBaseXp(player, state.tree, state.location) * lumberjackXpMultiplier(player);
-      const xp = felling.bonus ? baseXp + baseXp / 10 : baseXp;
-      // A row may roll what each chop gives: `main` yields have the log's line and count as one.
+      // A row may roll what each chop gives: `main` yields have the log's line and count as one, and a
+      // yield's own `xp` replaces the row's when it has one.
       const rolled = state.tree.rollYield?.(player) ?? null;
+      const baseXp = (rolled?.xp ?? treeBaseXp(player, state.tree, state.location)) * lumberjackXpMultiplier(player);
+      const xp = felling.bonus ? baseXp + baseXp / 10 : baseXp;
       const logId = rolled?.itemId ?? state.tree.logId;
       const isLog = rolled?.main !== false;
       // Content may take the log off the player as it is cut ("woodcutting:hand-over", Miscellania's maples go to
@@ -1723,23 +1735,48 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
       const freeSlots = player.getInventory().getFreeSlots();
       deliverLog(player, pendingLog);
+      // A yield may give a second item beside its main one (an infected root's tear beside a log).
+      const extraAmount = rolled?.extraItemId ? rolled.extraAmount ?? 1 : 0;
+      if (rolled?.extraItemId) {
+        const extra = prepareLog(player, rolled.extraItemId, 0, extraAmount, state.tree.storage !== false);
+        deliverLog(player, extra.pendingLog);
+      }
       if (!felling.skipLog && !burnt && isLog && !handOver.taker) {
         NatureOfferings.extraLog(player, state.tree.name, logId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
       }
-      pluginApi.emitCustomEvent("woodcutting:success", {
+      // Production credit follows what the cut actually produced, kept apart from the attempt above:
+      // a rolled yield that made nothing (or whose log burnt) reports no item and no amount, and a
+      // second item reports its own. Ordinary trees keep their historic report (a burnt or handed-over
+      // log still reports one, never the doubled amount; a felling skip reports none).
+      const success = (creditId, creditAmount, itemId = creditId) => pluginApi.emitCustomEvent("woodcutting:success", {
         player,
         skill: Skill.WOODCUTTING,
         petBase: state.tree.petBase,
         petRolled: petRoll.handled,
-        logId,
+        logId: creditId,
         // The yield by the name deed tasks match (a league's "Chop a Sulliuscep Cap"); none on a felling skip.
-        itemId: felling.skipLog ? null : logId,
+        itemId,
         location: state.location,
-        // Resource-count consumers distinguish a felling omission from the successful action.
-        // A log burnt or handed over still reports one (as before the headgear), never the doubled amount.
-        logAmount: felling.skipLog ? 0 : burnt || handOver.taker ? 1 : logAmount + bonusAmount,
+        logAmount: creditAmount,
         axeId: state.axe?.id ?? null,
       });
+      if (rolled) {
+        let credited = false;
+        if (!felling.skipLog && !handOver.taker && !burnt && logAmount > 0) {
+          success(logId, logAmount + bonusAmount);
+          credited = true;
+        }
+        if (rolled.extraItemId) {
+          success(rolled.extraItemId, extraAmount);
+          credited = true;
+        }
+        if (!credited) success(logId, 0, null);
+      } else if (felling.skipLog) {
+        success(logId, 0, null);
+      } else {
+        // Resource-count consumers distinguish a felling omission from the successful action.
+        success(logId, burnt || handOver.taker ? 1 : logAmount + bonusAmount);
+      }
       // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.
       Storage.sendAfter(after);
       ClueNests.rollClueNests(player, state.tree);
@@ -1889,6 +1926,7 @@ module.exports = {
   TREES,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, Varlamore's ent seeds, and Vampyrium's bloodwood trees.",
   register(api) {
+    api.onCustomEvent("woodcutting:query-tree", answerContent);
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
     api.onCustomEvent("woodcutting:axe", requestedAxe);
@@ -1915,6 +1953,7 @@ module.exports = {
     EntSeeds.attach(api);
     Shrine.attach(api);
     SplitLogs.attach(api, { findBestUsableAxe, lumberjackXpMultiplier });
+    InfectedRoots.attach(api);
     Sulliuscep.attach(api, {
       tree: SULLIUSCEP,
       startChopping: (player, object, tree) => startWoodcutting(player, object, tree, activeSessions),
@@ -1965,6 +2004,8 @@ module.exports = {
   SWING_MESSAGE,
   TREES,
   TREE_LOG_IDS,
+  TREES_BY_NAME,
+  TREES_BY_OBJECT_ID,
   findBestUsableAxe,
   findBestUsableAxeByLevel,
   isWoodcuttingActive,
@@ -1973,3 +2014,8 @@ module.exports = {
   stopWoodcutting: (player) => activeSessionsRef && stopWoodcutting(activeSessionsRef, player),
   _test: { depleteTree, TREES, addLumberjackSetText, maybeDropBirdNest, searchBirdNest, WYSON_NEST_SEEDS, groupBonus, answerGroupBonus, sessions: () => activeSessionsRef, setApi: (api) => { pluginApi = api; ItemOnGroundManager = api.getItemOnGroundManager(); } },
 };
+
+function answerContent(request) {
+  const tree = TREES_BY_OBJECT_ID.get(request.id) ?? TREES_BY_NAME.get(request.name);
+  if (tree) request.tree = { ...tree };
+}

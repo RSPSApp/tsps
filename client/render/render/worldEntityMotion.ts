@@ -3,6 +3,7 @@ import { mat4, vec3 } from "gl-matrix";
 import type { OsrsClient } from "../../game/OsrsClient";
 import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
+import { liftDecks } from "../../content/Decks";
 
 const FINE_UNITS_PER_TILE = 128;
 
@@ -29,6 +30,11 @@ const scratchPoint = vec3.create();
  * clockwise seen from above). Call after `WorldViewManager.interpolateEntities`.
  */
 export function updateWorldEntityMotion(host: WorldEntityMotionHost): void {
+    placeDecks(host);
+    liftDecks(host);
+}
+
+function placeDecks(host: WorldEntityMotionHost): void {
     const animator = host.worldEntityAnimator;
     if (!animator) return;
     const worldViews = host.osrsClient.worldViewManager;

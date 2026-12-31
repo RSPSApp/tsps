@@ -15,10 +15,14 @@ const LEAVE_TICKS = 1;
 const OPEN_COST = 3;
 const HURT_COST = 20;
 
-/** Where its middle is on each of the coming ticks, now first: along the rectangle, west to east on its north side. */
-function pathOf({ round: { minX, maxX, minY, maxY } }, npc) {
+/** Where its middle is on each of the coming ticks, now first: along the rectangle, west to east on its north side.
+ *  A newly spawned one holds for `spawnDelay` ticks from its client-visible spawn, until the client shows it move. */
+function pathOf({ round: { minX, maxX, minY, maxY }, spawnDelay = 0 }, npc, tick = 0, memory = null) {
   let [x, y] = [npc.x + (npc.size - 1) / 2, npc.y + (npc.size - 1) / 2];
-  const path = [{ x, y }];
+  const seen = memory?.auraSeen?.get(npc.index);
+  // path[1] is the next tick: with a three-tick delay, ages 0 and 1 hold it, age 2 predicts the first step next tick.
+  const remaining = seen && !seen.moved ? Math.max(0, spawnDelay - (tick - seen.at) - 1) : 0;
+  const path = Array.from({ length: remaining + 1 }, () => ({ x, y }));
   while (path.length <= AHEAD_TICKS) {
     if (y >= maxY && x < maxX) x += 1;
     else if (x >= maxX && y > minY) y -= 1;
@@ -39,9 +43,22 @@ function shelterAt(path, reach, tile, from = 1) {
   return { begins, lasts: ends - begins };
 }
 
+/** Remember this aura NPC from what the client showed: its spawn packet when seen, last tile, and whether it has moved; forget one that left view. */
+function observe(memory, aura, npc, around, tick) {
+  const seen = memory.auraSeen;
+  for (const index of seen.keys()) if (!around.some((other) => other.index === index)) seen.delete(index);
+  if (!npc) return;
+  const previous = seen.get(npc.index);
+  if (!previous) {
+    // First sight of an already moving pathfinder is not its spawn: without the spawn packet there is no delay to apply.
+    const spawning = npc.animation === aura.spawnAnimation && Number.isInteger(npc.animationTick);
+    seen.set(npc.index, { at: spawning ? npc.animationTick : tick, x: npc.x, y: npc.y, moved: !spawning });
+  } else if (previous.x !== npc.x || previous.y !== npc.y) Object.assign(previous, { x: npc.x, y: npc.y, moved: true });
+}
+
 /** Where to step so as to be sheltered soonest and longest; null to stay. */
 function step(aura, npc, memory, { me, tick, blocked }) {
-  const path = pathOf(aura, npc);
+  const path = pathOf(aura, npc, tick, memory);
   const hurts = (tile) => Cues.landsOnIn(memory, tile, tick) !== null;
   const here = shelterAt(path, aura.reach, me);
   if (here.begins === 1 && here.lasts > LEAVE_TICKS && !hurts(me)) return null;
@@ -56,4 +73,4 @@ function step(aura, npc, memory, { me, tick, blocked }) {
   return best && (best.tile.x !== me.x || best.tile.y !== me.y) ? best.tile : null;
 }
 
-module.exports = { pathOf, shelterAt, step };
+module.exports = { pathOf, shelterAt, observe, step };

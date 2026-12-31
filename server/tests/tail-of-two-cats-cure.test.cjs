@@ -103,6 +103,29 @@ for (const lost of ["vial", "hat"]) {
   });
 }
 
+test("losing the offered slot at the handover box prevents even the drink cue", async t => {
+  const f = await visit(t);
+  assert.equal(h.shown(f).text, "You give Unferth the 'potion'.");
+  f.player.getInventory().deleteAtSlot(0, 1);
+  await reach(f, "I feel special!");
+  await h.continueLine(f);
+  h.ticks(f, 6);
+  assert.deepEqual(f.drinks, []);
+  assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2401));
+  assert.equal(f.player.getInventory().getItems()[1]?.getId(), 227);
+  assert.deepEqual([h.stage(f), water(f), f.player.getDialogueManager().isActive()], [40, 1, false]);
+});
+
+test("only the vial he was given is drunk: with that one gone, the other stays and he is not cured", async t => {
+  const f = await visit(t);
+  await reach(f, "I feel special!");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  f.player.getInventory().deleteAtSlot(0, 1);
+  h.ticks(f, 4);
+  assert.deepEqual([h.stage(f), water(f), f.player.getDialogueManager().isActive()], [40, 1, false]);
+});
+
 test("starting a fresh conversation while waiting leaves the new chat alone", async t => {
   const f = await visit(t);
   await reach(f, "I feel special!");

@@ -335,10 +335,6 @@
    }
   },
   "Archmage Sedridor": {
-   "quest": {
-    "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
-    "If the player spoke to the Mage of Zamorak about the Z.M.I. post-quest:": 1
-   },
    "state": {
     "If the player has informed Sedridor of the Stone of Jas:": 1,
     "If the player has not previously informed Sedridor of the Stone of Jas following Desert Treasure II - The Fallen Empire:": 1
@@ -630,16 +626,6 @@
    }
   },
   "Bast": {
-   "quest": {
-    "If A Kingdom Divided has not been started:": 1,
-    "If Client of Kourend has not been started:": 1,
-    "If Tale of the Righteous has not been started:": 1,
-    "If The Ascent of Arceuus has not been started:": 1,
-    "If The Depths of Despair has not been started:": 1,
-    "If The Forsaken Tower has not been started:": 1,
-    "If The Queen of Thieves has not been started:": 1,
-    "If all quests above have been completed:": 1
-   },
    "items": {
     "If the player does not have enough inventory space:": 1,
     "If the player has enough money:": 1
@@ -1016,14 +1002,6 @@
     "If the player has less than 5% Shayzien favour:": 1
    }
   },
-  "Cassim": {
-   "scene": {
-    "After talking to Ali the Tea Seller:": 1
-   },
-   "chat": {
-    "After talking to Ali the Tea Seller:": 1
-   }
-  },
   "Cat": {
    "scene": {
     "After asking about the Devourer:": 1,
@@ -1163,11 +1141,6 @@
     "If the player picks Rogue's revenge or Hunter's honour while already having one:": 1,
     "If the player picks a hat they are eligible to receive:": 1,
     "If the player picks a hat they are not eligible to receive:": 1
-   }
-  },
-  "Cosmic Being": {
-   "quest": {
-    "During Fairytale II - Cure a Queen": 1
    }
   },
   "Count Check": {
@@ -1726,12 +1699,6 @@
     "If the player has not already talked to Xilo:": 1
    }
   },
-  "Falo the Bard": {
-   "quest": {
-    "If the player has completed Fremennik Trials": 1,
-    "If the player has started Fremennik Trials": 1
-   }
-  },
   "Family Crest": {
    "scene": {
     "If the dialogue has gone through another option already:": 1
@@ -2177,18 +2144,6 @@
     "If the player has described themself as an ogre:": 1
    }
   },
-  "Golova": {
-   "quest": {
-    "If A Kingdom Divided has not been started:": 1,
-    "If Client of Kourend has not been started:": 1,
-    "If Tale of the Righteous has not been started:": 1,
-    "If The Ascent of Arceuus has not been started:": 1,
-    "If The Depths of Despair has not been started:": 1,
-    "If The Forsaken Tower has not been started:": 1,
-    "If The Queen of Thieves has not been started:": 1,
-    "If all quests above have been completed:": 1
-   }
-  },
   "Golrie": {
    "items": {
     "If the player does not have Cadarn lineage in their inventory:": 1,
@@ -2391,15 +2346,6 @@
     "If the player does not have Scurrius' spine:": 1,
     "If the player has Scurrius' spine and the materials to make a bone weapon:": 1,
     "If the player has Scurrius' spine:": 1
-   }
-  },
-  "Historian Minas": {
-   "quest": {
-    "If the player has not yet taken the exams during The Dig Site quest:": 1
-   },
-   "state": {
-    "If the player has not passed the exams:": 1,
-    "If the player has passed the exams:": 1
    }
   },
   "Hiylik Myna": {
@@ -3110,12 +3056,6 @@
     "After already imbuing a cape and without having brought him another Demon's heart:": 1,
     "After already imbuing a cape and without having brought him another Ent's roots:": 1,
     "After already imbuing a cape and without having brought him another Justiciar's hand:": 1
-   }
-  },
-  "Mage of Zamorak": {
-   "chat": {
-    "If this is not the first time using this option:": 1,
-    "If this is the first time using this option:": 1
    }
   },
   "Magnus Gram": {
@@ -4064,12 +4004,6 @@
     "While the gemstone crab is moving:": 1
    }
   },
-  "Rune Mysteries": {
-   "quest": {
-    "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
-    "If the player spoke to the Mage of Zamorak about the Z.M.I. post-quest:": 1
-   }
-  },
   "Rupert the Beard": {
    "items": {
     "If the player has less than 60,000 coins:": 1
@@ -4903,10 +4837,6 @@
    }
   },
   "Temple of the Eye": {
-   "quest": {
-    "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
-    "If the player spoke to the Mage of Zamorak about the Z.M.I. post-quest:": 1
-   },
    "items": {
     "If the player already has a Colossal pouch:": 1,
     "If the player does not have a free inventory space:": 2,

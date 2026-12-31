@@ -7,7 +7,7 @@
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
 
 function newMemory() {
-  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, marked: false, begun: null, turns: [], styles: [], stood: new Map(), unprayed: null, beats: new Map(), standing: new Set(), rain: null };
+  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, marked: false, begun: null, turns: [], styles: [], stood: new Map(), unprayed: null, beats: new Map(), standing: new Set(), auraSeen: new Map() };
 }
 
 /** For how many ticks a player remembers where it stood. */
@@ -27,7 +27,7 @@ const awaited = (skill) => ({ ...skill, reactionTicks: [0, 0] });
 /** Whether the wind-up that tells of an attack was seen a moment ago. */
 const foretold = (memory, { foretold: sign }, tick) => !!sign && tick - (memory.wound?.get(sign.animation) ?? -Infinity) <= sign.within;
 
-const aimedAt = (projectile, myIndex) => projectile.target?.index === undefined || projectile.target.index === myIndex;
+const aimedAt = ({ target }, myIndex) => target?.index === undefined || (target.index === myIndex && target.player !== false);
 
 /** The ticks a projectile flies: the table's, else as long as the client draws it (30 client cycles a tick). */
 const flightTicks = (projectile, cue) => cue.landsAfter ?? Math.max(1, Math.ceil(projectile.speed / 30));
@@ -144,7 +144,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   for (const projectile of projectiles) {
     const attack = boss.projectiles[projectile.id];
     // It bursts where it lands (`area`: how far): step out of it. Else it follows a player: protect from it.
-    if (attack?.area !== undefined && (projectile.target?.index === undefined || !attack.style)) {
+    if (attack?.area !== undefined) {
       if (firstSight(`p${projectile.id}@${projectile.tick}:${projectile.to.x},${projectile.to.y}`)) {
         falls(projectile.tick, flightTicks(projectile, attack), tilesAround(projectile.to, attack.area));
       }
@@ -207,6 +207,19 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
       falls(body.animationTick, windUp.landsAfter, SHAPES[windUp.shape]({ corner: body, size: body.size ?? boss.size, target: memory.stood.get(body.animationTick - 1) ?? me, length: windUp.length, side: windUp.side }), 0, inBeat(memory, `a${body.animation}`, body.animationTick, windUp.beat));
     }
   }
+  const { rocks } = boss.cover ?? {};
+  for (const rock of rocks ? projectiles.filter(({ id }) => id === rocks.projectile) : []) {
+    if (!firstSight(`c${rock.id}@${rock.tick}:${rock.to.x},${rock.to.y}`)) continue;
+    // A new rain: the last one is long over.
+    if (!memory.rocks || rock.tick - memory.rocks.tick > rocks.apart) memory.rocks = { thrown: [], tick: rock.tick };
+    memory.rocks.thrown.push({ x: rock.to.x, y: rock.to.y });
+    memory.rocks.tick = rock.tick;
+    if (memory.rocks.thrown.length !== rocks.count || !me) continue;
+    const until = rock.tick + rocks.blastAfter;
+    const behind = behindLast(boss, memory.rocks.thrown, { me, blocked, steps: (until - tick - 1) * 2 });
+    // It counted them, so the last is no surprise.
+    if (behind) memory.shelter = { ...behind, from: tick, until, off: memory.rocks.thrown.map(({ x, y }) => `${x},${y}`) };
+  }
   // A blast over the whole room: behind something that stands in its way.
   const warned = boss.cover && me && bodies.find((body) => {
     const sign = boss.cover.animations[body.animation];
@@ -216,10 +229,10 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   if (otherSign) memory.shelter = null;
   else if (warned && firstSight(`v${warned.index}@${warned.animationTick}`)) {
     const until = warned.animationTick + boss.cover.animations[warned.animation].landsAfter;
-    const behind = coverTile(boss, { me, covers, blocked, tiles: (until - tick - COVER_SPARE_TICKS) * 2 });
+    // Unless it already goes behind the last rock thrown.
+    const behind = memory.shelter?.until !== until && coverTile(boss, { me, covers, blocked, tiles: (until - tick - COVER_SPARE_TICKS) * 2 });
     if (behind) memory.shelter = { ...behind, from: tick + randomBetween(skill.reactionTicks, random), until };
   }
-  rainOn(memory, boss, { tick, me, bodies, covers, blocked }, skill, random);
   // A row that attacks one after another: the prayer that counts is the one up as each attacks, so the next is up the tick before.
   const row = callers.filter((npc) => firstSight(`r${npc.index}`)).sort((a, b) => a.x - b.x);
   row.forEach((npc, place) => {
@@ -330,7 +343,11 @@ function wayOut(memory, { tick, me, blocked }) {
 }
 
 /** Whether anything in `covers` stands on the straight line from one tile to another. */
-function covered(from, to, covers) {
+function covered(from, to, covers, sight = false) {
+  if (sight) {
+    const between = sightTiles(from, to);
+    return covers.some((cover) => between.has(`${cover.x},${cover.y}`));
+  }
   const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) * 4;
   for (let i = 1; i < steps; i++) {
     const [x, y] = [Math.round(from.x + ((to.x - from.x) * i) / steps), Math.round(from.y + ((to.y - from.y) * i) / steps)];
@@ -340,18 +357,20 @@ function covered(from, to, covers) {
   return false;
 }
 
-/** Rocks rain on the player before a blast (`cover.rain`), and only those shelter from it: once the last is thrown, behind one of them. */
-function rainOn(memory, boss, { tick, me, bodies, covers, blocked }, skill, random) {
-  const rain = boss.cover?.rain;
-  if (!rain || !me) return;
-  const starts = bodies.find((body) => body.animation === rain.animation && body.animationTick !== memory.rain?.at);
-  if (starts) memory.rain = { at: starts.animationTick, before: new Set(covers.map(({ x, y }) => `${x},${y}`)), from: starts.animationTick + rain.over + randomBetween(skill.reactionTicks, random) };
-  const until = memory.rain?.at + rain.landsAfter;
-  if (!memory.rain || tick < memory.rain.from || tick >= until) return;
-  const fresh = covers.filter(({ x, y }) => !memory.rain.before.has(`${x},${y}`));
-  if (memory.shelter?.until === until && !blocked(memory.shelter)) return;
-  const behind = coverTile(boss, { me, covers: fresh, blocked, tiles: Math.max(1, until - tick - 1) * 2 });
-  if (behind) memory.shelter = { ...behind, from: tick, until };
+/** The tiles a line of sight passes between two tiles, both left out: along its longer side a tile at a time, and both tiles where it crosses to the next row. */
+function sightTiles(from, to) {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const level = Math.abs(dx) > Math.abs(dy), steps = Math.max(Math.abs(dx), Math.abs(dy)), tiles = new Set();
+  const [ahead, aside] = level ? [dx, dy] : [dy, dx];
+  // The game keeps the shorter side in 65536ths of a tile, from the middle of the first.
+  const slope = steps && Math.trunc((aside * 65536) / steps);
+  let at = (level ? from.y : from.x) * 65536 + 32768 - (aside < 0 ? 1 : 0);
+  for (let step = 1; step <= steps; step++, at += slope) {
+    const along = (level ? from.x : from.y) + Math.sign(ahead) * step;
+    for (const across of [at, at + slope].map((side) => Math.floor(side / 65536))) tiles.add(level ? `${along},${across}` : `${across},${along}`);
+  }
+  tiles.delete(`${to.x},${to.y}`);
+  return tiles;
 }
 
 /** Of the tiles known to be out of sight, the nearest open one that far or nearer; or null. */
@@ -371,9 +390,22 @@ function coverTile(boss, { me, covers, blocked, tiles }) {
     for (let y = Math.max(minY, me.y - tiles); y <= Math.min(maxY, me.y + tiles); y++) {
       const tile = { x, y, z: me.z };
       const away = Math.max(Math.abs(x - me.x), Math.abs(y - me.y)) + (Math.abs(x - me.x) + Math.abs(y - me.y)) / 10;
-      if ((best && away >= best.away) || covers.some((cover) => cover.x === x && cover.y === y) || !covered(from, tile, covers) || blocked(tile)) continue;
+      if ((best && away >= best.away) || covers.some((cover) => cover.x === x && cover.y === y) || !covered(from, tile, covers, boss.cover.sight) || blocked(tile)) continue;
       best = { tile, away };
     }
+  }
+  return best?.tile ?? null;
+}
+
+/** The nearest tile the last of the rocks thrown at the player will shelter once it lies there, clear of where the others land; or null. */
+function behindLast(boss, thrown, { me, blocked, steps }) {
+  const last = thrown.at(-1);
+  const taken = (tile) => blocked(tile) || thrown.some(({ x, y }) => x === tile.x && y === tile.y);
+  let best = null;
+  for (const [key, away] of walkable(me, taken, steps)) {
+    const [x, y] = key.split(",").map(Number);
+    if ((best && away >= best.away) || taken({ x, y, z: me.z }) || !covered(boss.cover.from, { x, y }, [last], boss.cover.sight)) continue;
+    best = { tile: { x, y, z: me.z }, away };
   }
   return best?.tile ?? null;
 }
@@ -735,4 +767,4 @@ function stepAside(memory, boss, { tick, me, corner, size, blocked }) {
 /** The last lines of the chat that are the game's own, its messages and what an NPC says: a player can type the same, and that tells nothing. */
 const told = (sdk, limit) => sdk.client.read.getChat({ types: ["game", "typed"], limit });
 
-module.exports = { told, overWave, bodyTiles, walkable, lureTile, SMITE, KITE_TILES, cleanStep, kiteTile, runTile, runInto, coverTile, attackTile, shelterNow, stepAside, newMemory, remember, incomingStyle, bystanderStyle, landsOnIn, landsNear, dodgeTile, mustKeepMoving, isImmune, strideTile, wayOut, orbToTake, inReach, distanceTo, LAST_MOMENT_TICKS };
+module.exports = { told, overWave, bodyTiles, walkable, lureTile, SMITE, KITE_TILES, cleanStep, kiteTile, runTile, runInto, coverTile, covered, sightTiles, attackTile, shelterNow, stepAside, newMemory, remember, incomingStyle, bystanderStyle, landsOnIn, landsNear, dodgeTile, mustKeepMoving, isImmune, strideTile, wayOut, orbToTake, inReach, distanceTo, LAST_MOMENT_TICKS };

@@ -101,6 +101,7 @@ class SdkReadSession {
       targetIndex: me.faces?.getIndex?.() ?? -1,
       attackerIndex,
       animation: me.anim?.id ?? null, // the animation its own update block last played
+      graphics: me.spots.map((spot) => ({ ...spot })), // the last few drawn on it, as on an NPC: id, tick, slot
       area: this._area(p),
       busy: this._activity(p),
       open: this._waitingOn(p),

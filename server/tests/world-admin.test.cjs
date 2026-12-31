@@ -405,13 +405,14 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   });
   const manifest = {
     format: 1, id: "welcome", name: "Welcome", version: "1.0.0", description: "Greets players",
-    cache: { models: { key: "models/key.dat" }, animations: { walk: "animations/walk" } },
+    resources: { points: "skill", window: "interface", trade: "shop", journal: "quest" },
+    requiredClientPlugins: ["real-weather", "hd"],
+    cache: { items: { key: "items/key.json" } },
+    assetPack: { hash: "a".repeat(64), size: 3, assets: { models: { key: [0, 3] } } },
     config: { "Welcome:message": { type: "string", label: "Message", help: "Shown at login.", default: "Welcome!" } },
   };
   const files = {
-    "cache/models/key.dat": Buffer.from([255, 0, 128]),
-    "cache/animations/walk/seq.dat": Buffer.from([1, 2]),
-    "cache/animations/walk/frames/100-1.dat": Buffer.from([254, 253]),
+    "cache/items/key.json": Buffer.from(JSON.stringify({ copyFrom: 983, fields: { model: "models:key" } })),
   };
   const makeZip = (source, filename = "Welcome.plugin.js", assets = files, cache = manifest.cache) => {
     const zip = new AdmZip();
@@ -421,6 +422,9 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
     return zip.toBuffer();
   };
   const small = makeZip("module.exports = {}");
+  const invalid = new AdmZip(small);
+  invalid.updateFile("plugin.json", Buffer.from(JSON.stringify({ ...manifest, requiredClientPlugins: ["../bad"] })));
+  assert.equal((await upload(invalid.toBuffer(), auth)).status, 400);
   assert.equal((await upload(small)).status, 401);
   assert.equal((await upload(small, { ...auth, Origin: "http://elsewhere.test" })).status, 403);
   assert.equal((await upload(small, { ...auth, "Content-Type": "text/plain" })).status, 415);
@@ -434,8 +438,8 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   assert.equal((await send({})).status, 400);
   assert.equal((await send({ ...files, "cache/extra.dat": Buffer.from("extra") })).status, 400);
   assert.equal((await send({ ...files, "cache/animations/walk/hidden.plugin.js": Buffer.from("x") })).status, 400);
-  assert.equal((await send(files, { models: { key: "../key.dat" } })).status, 400);
-  assert.equal((await send({ ...files, "cache/models/key.dat": Buffer.alloc(64 * 1024 * 1024) })).status, 400);
+  assert.equal((await send(files, { items: { key: "../key.json" } })).status, 400);
+  assert.equal((await send({ ...files, "cache/items/key.json": Buffer.alloc(64 * 1024 * 1024) })).status, 400);
   assert.equal(fs.existsSync(path.join(directory, "plugins/imported/welcome")), false);
   const response = await upload(zip, auth);
   assert.equal(response.status, 201);
@@ -461,6 +465,9 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   assert.equal((await remove("welcome", auth)).status, 404);
   const plain = { ...manifest };
   delete plain.cache;
+  delete plain.assetPack;
+  delete plain.requiredClientPlugins;
+  delete plain.resources;
   const oldZip = new AdmZip();
   oldZip.addFile("plugin.json", Buffer.from(JSON.stringify(plain)));
   oldZip.addFile("Welcome.plugin.js", Buffer.from("module.exports = { register() {} };"));

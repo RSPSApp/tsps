@@ -293,9 +293,11 @@ export class HitDamage {
     private attack = false;
 
     /**
-     * A monster's attack queued as bare damage (a special on a tile, a stomp, a boss's own hazard): the player it
-     * lands on is in combat for the logout timer, as after an ordinary attack. For one that names no source, since
-     * a source also decides credit and what an animation stall holds. Nothing else changes.
+     * An attack queued as bare damage: the player it lands on is in combat for the logout timer, as after an
+     * ordinary attack. For a monster's (a special on a tile, a stomp, a boss's own hazard) that names no source, since
+     * a source also decides credit and what an animation stall holds, and for a player's on another player (an
+     * explosion, a lightning bolt). It counts as an attack for every rule that asks when the player was last attacked
+     * (logout, trade, entrances); whom they are fighting and who may attack them don't change.
      */
     public markAttack(): HitDamage {
         this.attack = true;

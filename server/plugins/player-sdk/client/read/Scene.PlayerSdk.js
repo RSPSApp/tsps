@@ -9,7 +9,7 @@ const { ClientQueries, handles, players } = require("../../runtime/Queries.Playe
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkReadScene {
-  /** NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one), animation and graphics (the last few drawn on it: id, tick, slot). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's). */
+  /** NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one), animation and graphics (the last few drawn on it: id, tick, slot), and the tile it was last turned to look at (`facing`). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's). */
   getNearbyNpcs({ radius = DEFAULT_RADIUS, ships = false } = {}) {
     const p = this.player();
     return this._withDistance(p, clientWorld(this.core, p, radius, { ships }).npcs);
@@ -25,7 +25,7 @@ class SdkReadScene {
     return pickByName(this.getNearbyNpcs({ radius }), pattern, (npc) => hasOption(npc, option));
   }
 
-  /** Other players the player can see within `radius` tiles. */
+  /** Other players the player can see within `radius` tiles; `graphics` are those last shown on each (`{ id, tick }`). */
   getNearbyPlayers({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
     return this._withDistance(p, clientWorld(this.core, p, radius).players);
@@ -89,10 +89,11 @@ class SdkReadScene {
 
   /**
    * The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's
-   * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
+   * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null, or with
+   * `turned` their tile as well, and how they are turned: `rotation`, quarter turns clockwise.
    */
-  getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z) {
-    return templateTile(track(this.player(), this.core.World).scene, x, y, z);
+  getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z, { turned = false } = {}) {
+    return templateTile(track(this.player(), this.core.World).scene, x, y, z, turned);
   }
 
   /** The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. */

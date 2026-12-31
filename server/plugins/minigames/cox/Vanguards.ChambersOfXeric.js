@@ -394,4 +394,4 @@ module.exports = function registerCoxVanguards(api) {
   api.registerNpcCombatMethodProvider(Object.values(FORM), vanguardCombat(api));
 };
 
-Object.assign(module.exports, { VanguardRoom });
+Object.assign(module.exports, { VanguardRoom, FORM, CRYSTAL, SPOTS, ANIM });

@@ -12811,6 +12811,1452 @@
                 "prayer_augury_unlocked": 1
               }
             }
+          },
+          {
+            "params": {
+              "boss": "theatre-of-blood",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99,
+                "ranged": 99,
+                "magic": 99,
+                "agility": 80
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Torva full helm",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                {
+                  "item": "Dragon arrow(p++)",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 20000
+                  }
+                },
+                "Dual macuahuitl",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Necklace of anguish",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow(p++)",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "tob:met-stranger": true,
+                "tob:used-notice-board": true,
+                "tob:default-party-mode": "normal",
+                "tob:death-warning": true,
+                "tob:no-crystal-prompt": true,
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "6573": 1,
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "theatre-of-blood",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 92,
+                "strength": 92,
+                "defence": 90,
+                "hitpoints": 95,
+                "prayer": 85,
+                "ranged": 90,
+                "magic": 90,
+                "agility": 75
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)",
+                {
+                  "item": "Dragon arrow(p++)",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Necklace of anguish",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow(p++)",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "tob:met-stranger": true,
+                "tob:used-notice-board": true,
+                "tob:default-party-mode": "normal",
+                "tob:death-warning": true,
+                "tob:no-crystal-prompt": true,
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "6573": 1,
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "theatre-of-blood",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 85,
+                "strength": 85,
+                "defence": 85,
+                "hitpoints": 90,
+                "prayer": 77,
+                "ranged": 85,
+                "magic": 85,
+                "agility": 70
+              },
+              "equipment": [
+                "Abyssal tentacle",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                {
+                  "item": "Dragon arrow(p++)",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Dark bow",
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Shark",
+                  800
+                ],
+                [
+                  "Dragon arrow(p++)",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "tob:met-stranger": true,
+                "tob:used-notice-board": true,
+                "tob:default-party-mode": "normal",
+                "tob:death-warning": true,
+                "tob:no-crystal-prompt": true,
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "6573": 1,
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "the-fractured-archive",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99,
+                "ranged": 99,
+                "magic": 99,
+                "agility": 80
+              },
+              "equipment": [
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
+                "Masori mask (f)",
+                "Necklace of anguish",
+                "Dizana's quiver",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Avernic treads (max)",
+                "Zaryte vambraces",
+                "Venator ring"
+              ],
+              "inventory": [
+                "Inquisitor's mace",
+                "Avernic defender",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Ferocious gloves",
+                {
+                  "item": "Black chinchompa",
+                  "amount": 1000
+                },
+                "Elder maul",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Black chinchompa",
+                  20000
+                ],
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "fractured-archive:shortcut-unlocked": true,
+                "fractured-archive:miniquest": 2,
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "16354": 1,
+                "16426": 2,
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "the-fractured-archive",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 92,
+                "strength": 92,
+                "defence": 90,
+                "hitpoints": 95,
+                "prayer": 85,
+                "ranged": 90,
+                "magic": 90,
+                "agility": 75
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)",
+                {
+                  "item": "Dragon arrow(p++)",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Necklace of anguish",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow(p++)",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "fractured-archive:shortcut-unlocked": true,
+                "fractured-archive:miniquest": 2,
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "16354": 1,
+                "16426": 2,
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "the-fractured-archive",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 85,
+                "strength": 85,
+                "defence": 85,
+                "hitpoints": 90,
+                "prayer": 77,
+                "ranged": 85,
+                "magic": 85,
+                "agility": 70
+              },
+              "equipment": [
+                "Abyssal tentacle",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                {
+                  "item": "Dragon arrow(p++)",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Dark bow",
+                {
+                  "item": "Toxic blowpipe",
+                  "meta": {
+                    "toxic-blowpipe": {
+                      "scales": 16383,
+                      "dartId": 11230,
+                      "dartAmount": 16383
+                    }
+                  }
+                },
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Shark",
+                  800
+                ],
+                [
+                  "Dragon arrow(p++)",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "fractured-archive:shortcut-unlocked": true,
+                "fractured-archive:miniquest": 2,
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "16354": 1,
+                "16426": 2,
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "tombs-of-amascut",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99,
+                "ranged": 99,
+                "magic": 99,
+                "agility": 80,
+                "mining": 99
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Torva full helm",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                {
+                  "item": "Dragon arrow",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 20000
+                  }
+                },
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Elder maul",
+                "Dragon pickaxe",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "tombs-of-amascut",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 92,
+                "strength": 92,
+                "defence": 90,
+                "hitpoints": 95,
+                "prayer": 85,
+                "ranged": 90,
+                "magic": 90,
+                "agility": 75,
+                "mining": 85
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)",
+                {
+                  "item": "Dragon arrow",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Dragon pickaxe",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "tombs-of-amascut",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 85,
+                "strength": 85,
+                "defence": 85,
+                "hitpoints": 90,
+                "prayer": 77,
+                "ranged": 85,
+                "magic": 85,
+                "agility": 70,
+                "mining": 75
+              },
+              "equipment": [
+                "Abyssal tentacle",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                {
+                  "item": "Dragon arrow",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Dark bow",
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Rune pickaxe",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Shark",
+                  800
+                ],
+                [
+                  "Dragon arrow",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "chambers-of-xeric",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "hitpoints": 99,
+                "prayer": 99,
+                "ranged": 99,
+                "magic": 99,
+                "agility": 99,
+                "mining": 99,
+                "woodcutting": 99,
+                "firemaking": 99,
+                "thieving": 99
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Torva full helm",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                {
+                  "item": "Dragon arrow",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Tumeken's shadow",
+                  "meta": {
+                    "tumekens-shadow-charges": 20000
+                  }
+                },
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Elder maul",
+                "Emberlight",
+                "Dragon pickaxe",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Watering can(8)",
+                "Sanfew serum(4)",
+                "Sanfew serum(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Sanfew serum(4)",
+                  200
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "chambers-of-xeric",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 92,
+                "strength": 92,
+                "defence": 90,
+                "hitpoints": 95,
+                "prayer": 85,
+                "ranged": 90,
+                "magic": 90,
+                "agility": 80,
+                "mining": 85,
+                "woodcutting": 80,
+                "firemaking": 80,
+                "thieving": 80
+              },
+              "equipment": [
+                {
+                  "item": "Scythe of Vitur",
+                  "meta": {
+                    "scythe-of-vitur-charges": 20000
+                  }
+                },
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)",
+                {
+                  "item": "Dragon arrow",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Twisted bow",
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Emberlight",
+                "Dragon pickaxe",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Sanfew serum(4)",
+                  200
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Anglerfish",
+                  800
+                ],
+                [
+                  "Dragon arrow",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "5451": 1,
+                "5452": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "chambers-of-xeric",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 85,
+                "strength": 85,
+                "defence": 85,
+                "hitpoints": 90,
+                "prayer": 77,
+                "ranged": 85,
+                "magic": 85,
+                "agility": 70,
+                "mining": 75,
+                "woodcutting": 70,
+                "firemaking": 70,
+                "thieving": 70
+              },
+              "equipment": [
+                "Abyssal tentacle",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                {
+                  "item": "Dragon arrow",
+                  "amount": 2000
+                }
+              ],
+              "inventory": [
+                "Dark bow",
+                {
+                  "item": "Trident of the swamp",
+                  "meta": {
+                    "trident-charges": 2500
+                  }
+                },
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Rune pickaxe",
+                "Super combat potion(4)",
+                "Bastion potion(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  100
+                ],
+                [
+                  "Bastion potion(4)",
+                  100
+                ],
+                [
+                  "Super restore(4)",
+                  400
+                ],
+                [
+                  "Sanfew serum(4)",
+                  200
+                ],
+                [
+                  "Saradomin brew(4)",
+                  500
+                ],
+                [
+                  "Shark",
+                  800
+                ],
+                [
+                  "Dragon arrow",
+                  8000
+                ],
+                [
+                  "Coins",
+                  50000000
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true,
+                "prayer:augury-unlocked": true
+              },
+              "varbits": {
+                "5451": 1,
+                "5452": 1
+              }
+            }
           }
         ]
       }

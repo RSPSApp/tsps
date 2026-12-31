@@ -86,3 +86,27 @@ for (const [from, onto, respawn] of [[[2071, 6371], [2070, 6370]], [[2071, 6372]
     assert.equal(session.ended, true, "the boat leaves");
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2063, 6435]);
   });
+
+test('clicking the post-kill rowboat from across the arena walks toward it and leaves only within ten tiles (rsprox 243)', async (t) => {
+  const v = await visit(t, false), { fight, session, player } = v, { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
+  const tile = session.tile([2082, 6378]), boat = session.tile([2065, 6371]);
+  fight.nextAttack = fight.tick + 100;
+  v.input(() => PathFinder.calculateWalkRoute(player, tile.getX(), tile.getY()));
+  v.until(() => v.at() === "2082,6378", 40, "the player walks there");
+  v.lethalHit(fight.boss);
+  v.until(() => fight.rewarded, 12, "the kill counts");
+  const departures = [], moveTo = player.moveTo.bind(player);
+  t.mock.method(player, "moveTo", (location) => { departures.push(v.at()); return moveTo(location); });
+  v.input(() => v.clickObject(49214, boat, "Travel"));
+  assert.equal(session.ended, false, "a click from across the arena does not leave at once");
+  v.ticks(1);
+  assert.equal(session.ended, false, "nor on the click tick");
+  for (let i = 0; i < 10 && !session.ended; i++) v.ticks(1);
+  assert.equal(session.ended, true, "the boat leaves once the player is in reach");
+  assert.equal(departures.length, 1);
+  const [x, y] = departures[0].split(",").map(Number);
+  assert.notDeepEqual([x, y], [2082, 6378], "the player walked toward the boat first");
+  const dx = Math.max(2065 - x, 0, x - 2067), dy = Math.max(6371 - y, 0, y - 6372);
+  assert.ok(Math.max(dx, dy) <= 10, `left from ${departures[0]}, within ten tiles of the boat footprint`);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2063, 6435]);
+});

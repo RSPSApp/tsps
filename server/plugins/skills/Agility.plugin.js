@@ -391,9 +391,10 @@ function toggleLapCounter({ player, npc }) {
  * rsprox 233/03247.txt:22108-22109 (tick 1985), opened on arrival like Toggle Counter's
  * dialogue: "N Laps" even for 1, and no space before the dash on Brimhaven's row. A string key is
  * the course's entry in the `agility.laps` map; Brimhaven Agility Arena's row reads the arena's
- * own tag count (`brimhaven-agility-arena:laps`, "Your Agility Arena lap count is: N"). A `null`
- * key is a course this server doesn't count laps on (Dorgesh-Kaan, Penguin, Skullball), so its
- * row reads 0. Ours: those rows never count up.
+ * own tag count (`brimhaven-agility-arena:laps`, "Your Agility Arena lap count is: N"). The
+ * Penguin row reads the Cold War course's own count (`cold-war:penguin-laps`, rsprox 3247
+ * tick 1985: "Penguin Agility - 12 Laps"), Dorgesh-Kaan its course key in the laps map.
+ * A `null` key is a course this server doesn't count laps on (Skullball), so its row reads 0.
  */
 const LONGSCROLL = 625;
 const LONGSCROLL_SETUP = 418;
@@ -403,10 +404,11 @@ const ROOFTOP_LAP_ROWS = [
   ["Canifis - ", "canifis"], ["Falador - ", "falador"], ["Seers' Village - ", "seers"],
   ["Pollnivneach - ", "pollnivneach"], ["Rellekka - ", "rellekka"], ["Ardougne - ", "ardougne"],
 ];
+const PENGUIN_LAPS_ATTRIBUTE = "cold-war:penguin-laps";
 const OTHER_LAP_ROWS = [
   ["Agility Pyramid - ", "pyramid"], ["Barbarian Outpost Agility - ", "barbarian"],
-  ["Brimhaven Agility Arena- ", (player) => player.getAttribute(ARENA_LAPS_ATTRIBUTE)], ["Dorgesh-Kaan Agility - ", null],
-  ["Gnome Stronghold Agility - ", "gnome"], ["Penguin Agility - ", null], ["Werewolf Agility - ", "werewolf"],
+  ["Brimhaven Agility Arena- ", (player) => player.getAttribute(ARENA_LAPS_ATTRIBUTE)], ["Dorgesh-Kaan Agility - ", "dorgesh-kaan"],
+  ["Gnome Stronghold Agility - ", "gnome"], ["Penguin Agility - ", (player) => player.getAttribute(PENGUIN_LAPS_ATTRIBUTE)], ["Werewolf Agility - ", "werewolf"],
   ["Skullball - ", null], ["Wilderness Agility - ", "wilderness"], ["Shayzien Basic - ", "shayzien-basic"],
   ["Shayzien Advanced - ", "shayzien-advanced"], ["Ape Atoll Agility - ", "ape-atoll"],
   ["Prifddinas Agility - ", "prifddinas"], ["Colossal Wyrm Basic - ", "wyrm-basic"],

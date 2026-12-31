@@ -539,6 +539,10 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
 
   function answerCondition({ player, stepId, text }) {
     switch (text) {
+      // The Cosmic Being's star flower topic (his page) is offered only while
+      // this quest is in progress, not before it starts or after it ends.
+      case "During Fairytale II - Cure a Queen":
+        return quest.getStage(player) >= STAGE_INVESTIGATING && !quest.isComplete(player);
       case CERT_OPTION_CONDITION:
         return held(player, NUFFS_CERTIFICATE_ITEM_ID);
       case FAIRIES_BEFORE_NEWS_CONDITION:

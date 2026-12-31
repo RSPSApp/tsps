@@ -25,6 +25,9 @@ function patrolRoutes(ids) {
     [ids.PATROLWOMAN, [[1768, 3758], [1768, 3762], [1764, 3762], [1764, 3772],
       [1764, 3762], [1768, 3762]]],
     [ids.PATROLMAN_4, [[1766, 3773], [1770, 3773]]],
+    // World 662 t5074-5084: west from x=1777, then still at 1771. The link
+    // to the spawn and the return along the same pier are inferred.
+    [ids.PATROLWOMAN_2, [[1778, 3731], [1778, 3738], [1771, 3738], [1778, 3738]]],
   ]);
 }
 
@@ -40,7 +43,8 @@ function createWalks() {
     if (!route || npc.getPrivateArea()) return null;
     // Take over from the generic five-tile wander, including a step queued on startup.
     npc.setScriptedMovement(true);
-    npc.getMovementQueue().reset();
+    const queue = npc.getMovementQueue();
+    if (queue.size() > 0) queue.reset();
     const walk = { route, index: 0, x: route[0][0], y: route[0][1], wait: 0 };
     walks.set(npc, walk);
     return walk;
@@ -71,10 +75,11 @@ function createWalks() {
     if (route.length === 1) return;
     const [x, y] = route[walk.index];
     if (walk.x === x && walk.y === y) {
-      if (route.length === 2 || npc.getId() === ids.PATROLWOMAN && (walk.index === 0 || walk.index === 3)) {
-        walk.wait = TURN_WAIT;
-      }
+      const [prevX, prevY] = route.at(walk.index - 1);
       walk.index = (walk.index + 1) % route.length;
+      const [nextX, nextY] = route[walk.index];
+      // Wait where a shuttle turns back on itself, never at an ordinary corner.
+      if (prevX === nextX && prevY === nextY) walk.wait = TURN_WAIT;
     }
     if (walk.wait > 0) {
       walk.wait--;
@@ -104,7 +109,7 @@ function createPatrol() {
       if (mobile.isNpc?.()) return walks.step(mobile.getAsNpc());
       if (!mobile.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
-      if (player.getHitpoints() <= 0 || !Common.carriedArtefactId(player)) return;
+      if (!Common.carriedArtefactId(player) || Common.unavailable(player)) return;
       for (const npc of this.getNpcs()) {
         if (!Common.isGuard(npc.getId())) continue;
         const distance = npc.getLocation().getDistance(player.getLocation());

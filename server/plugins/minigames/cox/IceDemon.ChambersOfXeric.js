@@ -592,4 +592,4 @@ module.exports = function registerCoxIceDemon(api) {
   Raid.onRaidArea("canAttack", frozenDemon);
 };
 
-Object.assign(module.exports, { IceDemonRoom, lightChance, thawRate, stormFill, boulderCycles, burstCycles, BURST_TILES });
+Object.assign(module.exports, { IceDemonRoom, lightChance, thawRate, stormFill, boulderCycles, burstCycles, BURST_TILES, NPC, OBJECT, KINDLING, KINDLING_CAP, TINDERBOX, BRAZIER_TILES, DEMON_TILES, DEMONBANE, PROJECTILE });

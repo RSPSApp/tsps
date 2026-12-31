@@ -600,3 +600,123 @@ for (const free of [false, true]) test("Inventory drink restores chat once, free
   assert.deepEqual(f.frames.filter(frame => expected.some(packet => frame.equals(packet))), expected);
   await stale(f);
 });
+
+test("World removal lands a paid Lovakengj passenger before disconnect tears down the fade", async t => {
+  const f = traveller(t, false, start), p = f.player, out = p.getPacketSender();
+  await board(f);
+  h.tick(f);
+  const mount = overlay(p), closed = [], closeMount = out.closeSubInterfaceMount;
+  assert.equal(mount?.groupId, 174);
+  t.mock.method(out, "closeSubInterfaceMount", function(layer) {
+    if (layer === mount) closed.push(landed(p));
+    return closeMount.call(this, layer);
+  });
+  p.requestLogout();
+  h.core.World.process();
+  assert.equal(p.isRegistered(), false);
+  assert.deepEqual(closed, [true]);
+  assert.equal(p.getInventory().getAmount(COINS), 20);
+});
+
+test("a queued selection belongs to the old list even if Travel reopens before dispatch", async t => {
+  const f = traveller(t, false, start), p = f.player;
+  await open(f, cart);
+  await f.connection.dispatch([pick(0)]);
+  const travel = require("../plugins/world/lovakengjminecarts/Travel.LovakengjMinecarts");
+  travel.openMenu(p, null);
+  const replacement = p.getPacketSender().getSubInterfaceAt(MAIN);
+  f.connection.processTurnPackets();
+  h.tick(f);
+  assert.ok(replacement);
+  assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN), replacement);
+  assert.equal(p.getInventory().getAmount(COINS), 40);
+  await select(f, pick(0));
+  h.ticks(f, 6);
+  assert.ok(landed(p));
+});
+
+test("Continue queued before the same-station refusal cannot dismiss it", async t => {
+  const f = traveller(t, false, start), out = f.player.getPacketSender();
+  await open(f, cart);
+  const next = () => ({ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  await select(f, pick(1), next());
+  h.tick(f);
+  assert.equal(out.getSubInterfaceAt(CHAT)?.groupId, 231);
+  assert.equal(out.getVarbit(BUSY), 1);
+  await select(f, next());
+  h.tick(f);
+  assert.equal(out.getVarbit(BUSY), 0);
+});
+
+test("a later minimap disable survives the Lovakengj return fade", async t => {
+  const f = traveller(t, false, start), out = f.player.getPacketSender();
+  await board(f);
+  h.tick(f);
+  assert.equal(out.getVarbit(6719), 2);
+  out.sendVarbit(6719, 2);
+  h.ticks(f, 6);
+  assert.equal(out.getVarbit(6719), 2);
+});
+
+for (const passes of [1, 2]) {
+  test("Lovakengj refuses a late cancelled force across " + passes + " world passes", async t => {
+    const f = traveller(t, false, start);
+    await open(f, cart);
+    // Arm a new list behind the repeating task so even its first check sees the cleared force.
+    const travel = require("../plugins/world/lovakengjminecarts/Travel.LovakengjMinecarts");
+    require("./minecart-force.cjs")(f.player, passes, passes === 2 ? () => travel.openMenu(f.player, null) : undefined);
+    await stale(f);
+    await retry(f);
+  });
+}
+
+test("an interface stop cancels unpaid Travel and its queued reply", async t => {
+  const f = traveller(t, false, start);
+  await open(f, cart);
+  await f.connection.dispatch([pick(0)]);
+  f.player.interactionCleared("interface");
+  f.connection.processTurnPackets();
+  await stale(f);
+  await retry(f);
+});
+
+test("malformed Forsaken Tower stages never grant a waiver or rewrite the save", async t => {
+  for (const value of ["11", 11.5, 12, [11]]) {
+    const f = traveller(t, false, start), p = f.player;
+    p.setAttribute("quest.the_forsaken_tower.stage", value);
+    await open(f, cart);
+    menu(f, "Minecart rides: 20 coins");
+    await select(f, pick(0));
+    h.ticks(f, 6);
+    assert.equal(p.getInventory().getAmount(COINS), 20);
+    assert.deepEqual(p.getAttribute("quest.the_forsaken_tower.stage"), value);
+  }
+});
+
+test("a retired refusal cannot continue another NPC", async t => {
+  const f = traveller(t, false, start), p = f.player;
+  await open(f, cart);
+  await select(f, pick(1));
+  h.tick(f);
+  assert.equal(p.getPacketSender().getSubInterfaceAt(CHAT)?.groupId, 231);
+  const next = () => ({ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  await f.connection.dispatch([next()]);
+  let actions = 0;
+  p.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder()
+    .add(new h.core.NpcDialogue(0, 306, "Other conversation."))
+    .add(new h.core.ActionDialogue(1, { execute() { actions++; } })));
+  f.connection.processTurnPackets();
+  assert.equal(actions, 0);
+  await select(f, next());
+  assert.equal(actions, 1);
+});
+
+test("a queued destination cannot charge a departing player", async t => {
+  const f = traveller(t, false, start), p = f.player;
+  await open(f, cart);
+  await f.connection.dispatch([pick(0)]);
+  p.requestLogout();
+  assert.ok(p.isLeavingWorld());
+  f.connection.processTurnPackets();
+  assert.equal(p.getInventory().getAmount(COINS), 40);
+});

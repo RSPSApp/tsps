@@ -30,7 +30,6 @@ let castAlternate;
 /** Stand-ins for the Group Ironman plugin and Construction on the house's Group options. */
 let groupHouse = null;
 let constructionGroupHouse = null;
-let prompt;
 let diaries;
 let unfinished = new Set();
 const casts = [];
@@ -48,7 +47,6 @@ before(async () => {
         onSpellCast: (handler) => { castAlternate = handler; },
         onInterfaceActionClick: () => {},
         onCustomEvent: () => {},
-        sendMultiChatboxPrompt: (player, title, ...pairs) => { prompt = { title, pairs }; return true; },
         emitCustomEvent: (name, request) => {
             if (name === 'diary:is-complete') request.complete = diaries.has(`${request.diary} ${request.tier}`);
             else if (name === 'teleports:group-house') groupHouse?.(request);
@@ -251,7 +249,6 @@ test("the house's Group options go to the group mate content picks, at the house
 function cast(spell, opId, player) {
     player ??= playerWith(-1);
     casts.length = 0;
-    prompt = undefined;
     const event = { player, spellName: spell, spellWidget: -1, spellItemId: -1, opId, handled: false };
     castAlternate(event);
     return { event, player, cast: casts[0] };
@@ -274,20 +271,41 @@ test('the spell alternate option needs the diary; Cast still goes to the town', 
     assertLanding(cast('Watchtower Teleport', 3).cast.tile, [2933, 4712, 2]);
 });
 
-test('Configure asks as in the capture, and the choice is shared with the tablets', () => {
+test('Configure asks as in the capture, and the choice is shared with the tablets', async t => {
     diaries = new Set(['varrock medium']);
-    const { player } = cast('Varrock Teleport', 10);
-    assert.equal(prompt.title, 'Spellbook/portal default: Varrock');
-    assert.deepEqual(prompt.pairs.filter((entry) => typeof entry === 'string'), ['Change to the Grand Exchange.', 'Cancel.']);
-    prompt.pairs[1](player, 0, prompt.pairs[0]);
-    assert.deepEqual(player.messages, ['Your default option is now the Grand Exchange teleport.']);
-    assert.deepEqual(player.varbits, [[CacheDefinitions.getVarbitId('varrock_ge_teleport'), 1]]);
-    player.inventory.set(tabletIds.get('varrock teleport').id, 1);
+    const { Player } = require('../dist/game/entity/impl/player/Player');
+    const { PlayerSession } = require('../dist/net/PlayerSession');
+    const { ClientConnection } = require('../dist/net/NetworkBuilder');
+    const { MultiChatboxPrompt, Item } = PluginManager.getCoreApi();
+    const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+        send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const player = new Player(new PlayerSession(channel));
+    player.setRegistered(true);
+    player.needsPlacement = false;
+    t.after(() => player.setRegistered(false));
+    const messages = [];
+    t.mock.method(player, 'sendMessage', text => messages.push(text));
+    const connection = new ClientConnection(channel);
+    connection.player = player;
+    const reply = () => ({ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 });
+    async function change() {
+        await connection.dispatch([reply()]);
+        connection.processTurnPackets();
+    }
+    const chosen = () => player.getPacketSender().getVarbit(CacheDefinitions.getVarbitId('varrock_ge_teleport'));
+    cast('Varrock Teleport', 10, player);
+    assert.deepEqual(MultiChatboxPrompt.getPending(player), {
+        title: 'Spellbook/portal default: Varrock', options: ['Change to the Grand Exchange.', 'Cancel.'],
+    });
+    await change();
+    assert.deepEqual(messages, ['Your default option is now the Grand Exchange teleport.']);
+    assert.equal(chosen(), 1);
+    player.getInventory().add(new Item(tabletIds.get('varrock teleport').id, 1), false);
     assertLanding(use('varrock teleport', 'break', player).tile, [3163, 3478, 0]);
 
     cast('Varrock Teleport', 10, player);
-    assert.equal(prompt.title, 'Spellbook/portal default: Grand Exchange');
-    prompt.pairs[1](player, 0, prompt.pairs[0]);
-    assert.equal(player.messages.at(-1), 'Your default option is now the central Varrock teleport.');
-    assert.deepEqual(player.varbits.at(-1), [CacheDefinitions.getVarbitId('varrock_ge_teleport'), 0]);
+    assert.equal(MultiChatboxPrompt.getPending(player).title, 'Spellbook/portal default: Grand Exchange');
+    await change();
+    assert.equal(messages.at(-1), 'Your default option is now the central Varrock teleport.');
+    assert.equal(chosen(), 0);
 });

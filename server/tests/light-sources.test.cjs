@@ -892,6 +892,23 @@ function atStill(t, f, [, id, x, y]) {
 }
 
 for (const still of STILLS) for (const [label, empty, filled, line] of FILLS) {
+  test(`${still[0]} still fills the selected ${label} in a full pack with a duplicate`, (t) => {
+    const f = actor(t);
+    const { oil, use } = atStill(t, f, still);
+    f.inv.setItem(0, item(empty));
+    f.inv.setItem(1, new core.Item(I.SWAMP_TAR, 2));
+    for (let slot = 2; slot < 27; slot++) f.inv.setItem(slot, item(I.CANDLE));
+    const selected = item(empty);
+    f.inv.setItem(27, selected);
+    use(1);
+    use(27);
+    assert.equal(idAt(f, 0), empty);
+    assert.equal(f.inv.getItems()[27], selected);
+    assert.equal(idAt(f, 27), filled);
+    assert.equal(f.inv.getAmount(I.SWAMP_TAR), 1);
+    assert.deepEqual(oil, [1, 0]);
+  });
+
   test(`${still[0]} still: one swamp tar fills one ${label}, with the captured lines and oil varbit`, (t) => {
     const f = actor(t);
     const { typed } = watchLanternPackets(t, f);

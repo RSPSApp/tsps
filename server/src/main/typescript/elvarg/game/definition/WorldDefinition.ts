@@ -369,8 +369,9 @@ function copyWorldDefinition(): WorldDefinitionData {
     };
 }
 
-export function getWorldClientProfile() {
-    return definition.clientProfile && { name: definition.name, required: [...definition.clientProfile.required] };
+export function getWorldClientProfile(pluginIds: readonly string[] = []) {
+    const required = new Set([...(definition.clientProfile?.required ?? []), ...pluginIds]);
+    return required.size ? { name: definition.name, required: [...required] } : undefined;
 }
 
 export function getWorldDefinition(): WorldDefinitionData {

@@ -1439,26 +1439,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
   }
 
-  /** Wiki: 50 Crafting, 45 Firemaking, 43 Prayer and 39 Magic. */
-  const REQUIRED_SKILLS = [
-    { skill: Skill.CRAFTING, level: 50, label: "Crafting" },
-    { skill: Skill.FIREMAKING, level: 45, label: "Firemaking" },
-    { skill: Skill.PRAYER, level: 43, label: "Prayer" },
-    { skill: Skill.MAGIC, level: 39, label: "Magic" },
-  ];
-
-  function missingSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
-  }
-
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
+  // Wiki: 50 Crafting and 43 Prayer are not boostable, 45 Firemaking and 39 Magic are
+  // boostable, and none of the four is required to start, so Lazim does not refuse the
+  // offer over them. Each is gated at the step that needs it: 50 Crafting (real level) to
+  // sculpt the sandstone blocks, 45 Firemaking (current level) to investigate a brazier,
+  // and the spells and Protect from Melee prayers themselves (39 Magic for Crumble Undead,
+  // 43 Prayer for Protect from Melee) through the spellbook and prayer checks.
 
   function handleLazimChoice(player, stepId, option) {
     if (stepId === "u5ihBN" || stepId === "0uv69v" || stepId === "D9Ee_i" || stepId === "6LjurH") {
@@ -1476,10 +1462,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
     if (option === START_YES || option === "Okay, I'll get on with it.") {
       if (quest.getStage(player) === STAGE_NOT_STARTED) {
-        if (missingSkillRequirements(player).length > 0) {
-          notifySkillRequirements(player);
-          return true; // the talk ends there
-        }
         quest.setStage(player, STAGE_STARTED);
       }
       clearBit(player, BIT_DECLINED);
@@ -1775,6 +1757,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return true;
   }
 
+  /** Wiki: sculpting the sandstone blocks needs 50 Crafting, and the level is not boostable. */
+  function canSculpt(player) {
+    if (player.getSkillManager().getMaxLevel(Skill.CRAFTING) >= 50) return true;
+    player.sendMessage("You need a Crafting level of 50 to sculpt this sandstone.");
+    return false;
+  }
+
   function handleItemOnItem(event) {
     const { player } = event;
     const a = event.usedItemId;
@@ -1784,6 +1773,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (withChisel === SANDSTONE_32KG) {
       event.handled = true;
       if (!has(player, SANDSTONE_32KG)) return;
+      if (!canSculpt(player)) return;
       take(player, SANDSTONE_32KG, 1);
       if (give(player, SANDSTONE_BASE, 1)) {
         advanceTo(player, STAGE_BASE_MADE);
@@ -1794,6 +1784,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (withChisel === SANDSTONE_20KG) {
       event.handled = true;
       if (!has(player, SANDSTONE_20KG)) return;
+      if (!canSculpt(player)) return;
       take(player, SANDSTONE_20KG, 1);
       if (give(player, SANDSTONE_BODY, 1)) {
         advanceTo(player, STAGE_BODY_MADE);
@@ -2166,7 +2157,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (!brazier || chatOnArrival(event)) return;
     event.handled = true;
     const { player } = event;
-    if (player.getSkillManager().getMaxLevel(Skill.FIREMAKING) < 45) return;
+    // Wiki: the 45 Firemaking needed to see what a brazier took is boostable, so the
+    // current level counts (adding items to guess stays ungated, as live has it).
+    if (player.getSkillManager().getCurrentLevel(Skill.FIREMAKING) < 45) return;
     brazierContext.set(player, brazier);
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-investigating-braziers");
   }

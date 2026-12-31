@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildWidgetActionPayload } from "../game/widgets/widgetActionPayload";
+import { widgetEntriesToSimple } from "../ui/menu/MenuBridge";
 import { setMenuEventHooks } from "../ui/menu/menuEvents";
+import { deriveMenuEntriesForWidget } from "../widgets/menu/utils";
 
 async function main() {
     (globalThis as any).self = globalThis;
@@ -12,7 +14,7 @@ async function main() {
     const child = { uid: (12 << 16) | 0x8000, parentUid: parent.uid, groupId: 12,
         fileId: -1, childIndex: 4, itemId: 4151, actions: ["Withdraw-1"] };
     let native: any;
-    const manager: any = { getWidgetByUid: () => parent, getWidgetFlags: () => 0 };
+    const manager: any = { getWidgetByUid: () => parent, getWidgetFlags: (w: any) => w.flags ?? 0 };
     const client: any = { widgetManager: manager, handleNativeWidgetAction: (event: any) => { native = event; } };
     const click = (event: any) => { native = undefined; OsrsClient.prototype.handleWidgetAction.call(client, event); };
     for (const option of [undefined, "Script-only button"]) {
@@ -37,6 +39,32 @@ async function main() {
     try { click({ widget: child }); assert.equal(native, undefined, "consumed clicks stop native dispatch"); }
     finally { dispose(); }
     console.log("Widget dispatch preserves implicit ops, dynamic children, target verbs and cancellation");
+
+    // With no hovered target, the menu keeps the graphic hit at the saved click position.
+    const calls: number[][] = [];
+    const jsListeners = { onOp: ({ widget, opIndex }: any) => calls.push([widget.uid, opIndex]) };
+    const layer = { ...parent, actions: ["View guide"], jsListeners };
+    const graphic = { ...child, type: 5, itemId: -1, actions: [] };
+    const menuClient = Object.assign(Object.create(OsrsClient.prototype), {
+        widgetManager: { ...manager, getWidgetByUid: (uid: number) => uid === layer.uid ? layer : undefined },
+        clientPlugins: { handleWidgetAction: () => false },
+        widgetActionRouter: { handleWidgetAction: (event: any) => { native = event; } },
+    });
+    const choose = (hit: any) => {
+        const entries = deriveMenuEntriesForWidget(hit, false, manager.getWidgetFlags, menuClient.widgetManager.getWidgetByUid);
+        const [op] = widgetEntriesToSimple(entries, {
+            chosenWidget: hit, scheduleRender() {}, ui: { onWidgetAction: (event: any) => menuClient.handleWidgetAction(event) },
+        });
+        op.onClick!();
+    };
+    native = undefined;
+    choose(graphic);
+    choose({ ...graphic, actions: [null, "Inspect icon"], jsListeners });
+    assert.deepEqual(calls, [[layer.uid, 1], [graphic.uid, 2]]);
+    assert.equal(native, undefined, "a handled menu op never reaches the packet router");
+    choose({ ...child, flags: 2 });
+    assert.equal(native.widget.uid, child.uid);
+    assert.equal(buildWidgetActionPayload(manager, native)?.slot, 4);
 
     // An IF1 close button closes the open modal the way Esc does: one IF_CLOSE, never a button click.
     const { handleWidgetActionCloseButton, handleWidgetActionTargeting } = await import("../game/widgets/widgetActionHandlers");

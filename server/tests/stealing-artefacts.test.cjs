@@ -29,6 +29,8 @@ function player({ thieving = 99, items = {}, attributes = {} } = {}) {
   const inventory = new Map(Object.entries({ 1523: 1, ...items }).map(([id, amount]) => [Number(id), amount]));
   const slots = [];
   const p = {
+    isLeavingWorld: () => false,
+    hasLeftWorld: () => false,
     isTeleportingReturn: () => false,
     getMovementQueue: () => ({ isMovementBlocked: () => false }),
     messages: [],

@@ -144,3 +144,21 @@ test('the Combat Scroll has no reading range: the normal walk-up route is left a
   assert.equal(event.destination, null);
   assert.equal(event.approachRange, undefined);
 });
+
+test("the Stronghold of Security's Notice: twelve lines on messagescroll2 (232/03211 t646)", (t) => {
+  const p = realPlayer(t, 2349, 5212);
+  assert.equal(read(p, 'Notice', 7054), true);
+  const white = (text) => `<col=ffffff>${text}`;
+  assert.deepEqual(p.sent, [
+    ['', white('Thanks to the following who made an'), white('offering:'), '', '', white('TwoTwentyTwo, OblongNoodle,'),
+      white('Big Sage, A Classy Boy,'), white('Trick Deck, Superfire444,'), white('Rainwaker, DemiGoo,'),
+      white('Yak in a hat, No1pk,'), white('& Sauron</col>'), ''].map((text, i) => ['sendString', text, (221 << 16) | (i + 2)]),
+    [['sendClientScript', 2524, -1, -1], ['sendInterface', 221], ['sendVarbit', BUSY_VARBIT, 1]],
+  ].flat());
+  p.sent.length = 0;
+  closed(p, MESSAGESCROLL);
+  assert.deepEqual(p.sent, [], 'closing another scroll is not closing this one');
+  closed(p, 221);
+  closed(p, 221);
+  assert.deepEqual(p.sent, [['sendVarbit', BUSY_VARBIT, 0]]);
+});

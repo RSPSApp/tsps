@@ -112,7 +112,7 @@ function fakeControl() {
       case "plan-parameters": {
         const rows = args.rows ?? plans.find((p) => p.id === args.id).rows;
         return rows.map((r, row) => ({
-          row, script: r.script, name: r.script === "roam" ? "Roam" : "Chop trees", count: r.count, countVariable: null,
+          row, script: r.script, name: r.script === "roam" ? "Roam" : "Chop trees", count: r.count, density: r.density, countVariable: null,
           params: r.script === "roam" ? [
             { key: "radius", label: "radius", type: "number", min: 1, max: 30, default: 6, value: r.params?.radius ?? 6, variable: null },
             { key: "run", label: "run", type: "boolean", default: false, value: r.params?.run ?? false, variable: null },
@@ -180,6 +180,17 @@ const typed = (ui, player, query, { session } = {}) => {
 };
 
 const fieldOf = (player, label) => Array.from({ length: L.FIELD.slots }, (_, i) => i).find((i) => text(player, K.FIELD_LABEL[i])?.trim() === label && shown(player, K.FIELD_LABEL[i]));
+
+test("roaming density replaces the editable bot count", () => {
+  const { ui, player, plans } = setup(L.TAB.PLANS);
+  plans.find((plan) => plan.id === "mine").rows = [{ script: "roam", near: "wilderness-players", density: "busy" }];
+  ui.clickRow({ player, ...click(K.ROW_BAND[listed(player, "Mine")]) });
+  const field = fieldOf(player, "1. Roam");
+  assert.equal(text(player, K.FIELD_VALUE[field]), "Busy");
+  assert.equal(shown(player, K.FIELD_BAND[field]), false);
+  ui.clickField({ player, ...click(K.FIELD_BAND[field]) });
+  assert.equal(player.prompt, undefined);
+});
 
 test("every script has a solo plan in the list: grouped by the plan's category, searchable, a star moves it to the top", () => {
   const { ui, player, favourites } = setup(L.TAB.PLANS);

@@ -45,6 +45,7 @@ const fs = require("fs");
 const path = require("path");
 const Common = require("./Common.BalloonTransport");
 const Storage = require("./Storage.BalloonTransport");
+const { question, endQuestion } = require("./Questions.BalloonTransport");
 const { taken } = require("../Landing");
 const { holdSceneClicks } = require("../../quests/QuestScenes");
 
@@ -74,6 +75,9 @@ const MAINMODAL_BACKGROUND_SCRIPT = 917;
 const MAINMODAL_BACKGROUND = [0, 0];
 const MOVE_SOUND = 3246;
 const FLIGHT_SONG = 206;
+const GNOME_VILLAGE_2 = 101;
+const BUSY = "busy";
+const landingMusic = new WeakSet();
 const START = { sandbags: 8, logs: 10 };
 const ROWS = 13;
 const OBSTACLE_ROWS = 11;
@@ -117,9 +121,9 @@ let routes = null;
 /** Players at the controls -> their flight. */
 const flights = new Map();
 /** Players with the Entrana bail box up -> the fade overlay it left mounted, which its continue or an Escape clears. */
-const bailBoxes = new WeakMap();
+const bailBoxes = new Map();
 /** Delayed quest launches are invalidated by logout, even if the same player reconnects. */
-const pendingQuestFlights = new WeakMap();
+const pendingQuestFlights = new Map();
 
 function data() {
   routes ??= JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "balloon-routes.json"), "utf8"));
@@ -220,12 +224,15 @@ function reopenSideTabs(player) {
  */
 function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
   const route = data().routes[station.key];
-  if (!route || inFlight(player) || taken(player)) return false;
+  const sender = player.getPacketSender();
+  if (!route || inFlight(player) || taken(player) || player.getForceMovement?.()
+      || player.getMovementQueue().isMovementBlocked?.() || sender.hasInputPrompt?.()
+      || sender.getSubInterfaceAt?.(Common.OVERLAY_ATMOSPHERE_UID)?.groupId != null
+      || player.getInterfaceId?.() >= 0 || sender.hasModalInterface?.()) return false;
   if (!Storage.pay(player, station, logs, source)) return false;
   Storage.tellPaid(player, station, source);
   const flight = { station, route, opensRoute, screen: 0, dist: 0, height: route.startHeight, sandbags: START.sandbags, logs: START.logs, queue: [], waiting: 0, done: false };
   flights.set(player, flight);
-  const sender = player.getPacketSender();
   setVarbit(player, VARBITS.map, route.maps[0]);
   setVarbit(player, VARBITS.dist, 0);
   setVarbit(player, VARBITS.height, flight.height);
@@ -237,11 +244,18 @@ function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
   sender.sendInterfaceScript(MAINMODAL_BACKGROUND_SCRIPT, MAINMODAL_BACKGROUND);
   sender.sendInterface(cache().getInterfaceId(FLIGHT_INTERFACE));
   sender.sendSubInterface(SIDE_MODAL, cache().getInterfaceId(SIDE_INTERFACE), 0);
+  flight.main = sender.getSubInterfaceAt?.(MAIN_MODAL);
+  flight.side = sender.getSubInterfaceAt?.(SIDE_MODAL);
+  flight.opens = sender.getInterruptibleInterfaceOpens?.();
+  flight.interfaces = player.getInterfaceOpens?.();
+  flight.starts = player.getTeleportStarts?.();
   place(player, flight);
   sender.sendSound(MOVE_SOUND, 1, 0);
   setVarbit(player, MINIMAP_STATE, MINIMAP_OFF);
+  flight.minimap = sender.getMinimapStateWrites?.();
   for (const name of CUTSCENE_VARBITS) setVarbit(player, name, 1);
   hold(player, flight);
+  if (opensRoute) beginBusy(player, flight);
   flight.serial = player.getTeleportSerial?.();
   tickLoop(player, flight);
   return true;
@@ -316,11 +330,51 @@ function judge(player, flight) {
   if (lastScreen && flight.dist > LAST_COLUMN) crash(player, flight);
 }
 
-function closeControls(player) {
+// cec4b21f t1713-1721: busy ends with the controls, then returns from unlock to overlay close.
+// Never clear or reclaim a later write, even if it wrote the same value.
+function beginBusy(player, flight) {
   const sender = player.getPacketSender();
-  sender.closeSubInterface(MAIN_MODAL);
-  sender.closeSubInterface(SIDE_MODAL);
-  player.setInterfaceId?.(-1);
+  if (sender.getBusyWrites?.() !== flight.busyWrite && flight.busyWrite !== undefined) return;
+  if (sender.getVarbit?.(cache().getVarbitId(BUSY))) return;
+  setVarbit(player, BUSY, 1);
+  flight.busyWrite = sender.getBusyWrites?.();
+  flight.busy = true;
+}
+
+function endBusy(player, flight, closingControls = false) {
+  if (!flight.busy) return;
+  flight.busy = false;
+  const sender = player.getPacketSender(), write = flight.busyWrite;
+  function clear() {
+    if (sender.getBusyWrites?.() !== write) return;
+    // A teleport or obstacle can take movement without ever writing busy.
+    if (!closingControls && player.isRegistered() &&
+        (player.isTeleportingReturn?.() || player.getMovementQueue().isMovementBlocked?.())) {
+      return Common.later(1, clear);
+    }
+    setVarbit(player, BUSY, 0);
+    flight.busyWrite = sender.getBusyWrites?.();
+  }
+  clear();
+}
+
+// Repeat only the recorded track if area music actually selects it on this tick.
+// The area picker remains responsible for alternate songs, Shuffle and Single.
+function landingSong({ player, trackId }) {
+  if (!landingMusic.delete(player) || trackId !== GNOME_VILLAGE_2) return;
+  const { Music } = Common.core;
+  if ((player.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE) === Music.AREA_MODE
+      && player.getSession().getCurrentMusicTrack() === trackId) player.getPacketSender().sendSong(trackId);
+}
+
+function closeControls(player, flight) {
+  const sender = player.getPacketSender();
+  const main = sender.getSubInterfaceAt?.(MAIN_MODAL);
+  if (flight.main) sender.closeSubInterfaceMount(flight.main);
+  if (flight.side) sender.closeSubInterfaceMount(flight.side);
+  if ((!main || main === flight.main || main.groupId !== cache().getInterfaceId(FLIGHT_INTERFACE))
+      && (!player.getInterfaceId || player.getInterfaceId() === cache().getInterfaceId(FLIGHT_INTERFACE))
+      && player.getInterfaceOpens?.() === flight.interfaces) player.setInterfaceId(-1);
 }
 
 /**
@@ -331,14 +385,16 @@ function comeDown(player, flight, steps) {
   flight.done = true;
   flight.age = 0;
   flight.steps = steps;
-  closeControls(player);
+  endBusy(player, flight, true);
+  closeControls(player, flight);
   fade(player, flight, BLACK_OUT);
 }
 
 /** The flight's fade, remembered so that only this one is ever closed: a later trip's own is left alone. */
 function fade(player, flight, args) {
-  Common.fade(player, args);
-  flight.overlay = player.getPacketSender().getSubInterfaceAt(Common.OVERLAY_ATMOSPHERE_UID);
+  // interface:opened runs inside the mount. Retire the old fade before replacing it ourselves.
+  flight.overlay = null;
+  flight.overlay = Common.fade(player, args);
 }
 
 function closeOverlay(player, overlay) {
@@ -346,8 +402,23 @@ function closeOverlay(player, overlay) {
 }
 
 /** Whether the player is still where the flight has them. */
-function aboard(player, flight) {
-  return player.isRegistered() && !taken(player) && player.getTeleportSerial?.() === flight.serial;
+function ownHold(player, flight) {
+  return player.getMovementQueue().getBlockMovementGeneration?.() === flight.hold;
+}
+
+function aboard(player, flight, logout = false) {
+  const sender = player.getPacketSender();
+  if ((!logout && !player.isRegistered()) || taken(player) || player.getForceMovement?.()
+      || player.getTeleportSerial?.() !== flight.serial || player.getTeleportStarts?.() !== flight.starts
+      || player.getInterfaceOpens?.() !== flight.interfaces || sender.getInterruptibleInterfaceOpens?.() !== flight.opens
+      || sender.hasInputPrompt?.()) return false;
+  // Logout hooks can already have unblocked movement. A newer active hold still wins.
+  if (!ownHold(player, flight) && (!logout || player.getMovementQueue().isMovementBlocked())) return false;
+  const overlay = sender.getSubInterfaceAt?.(Common.OVERLAY_ATMOSPHERE_UID);
+  if (overlay?.groupId != null && overlay !== flight.overlay) return false;
+  if (flight.done) return logout || overlay === flight.overlay;
+  return sender.getSubInterfaceAt?.(MAIN_MODAL) === flight.main && sender.getSubInterfaceAt?.(SIDE_MODAL) === flight.side
+    && (!player.getInterfaceId || player.getInterfaceId() === cache().getInterfaceId(FLIGHT_INTERFACE));
 }
 
 /** The flight's own move. */
@@ -374,7 +445,8 @@ function release(player, flight) {
   if (!flight.held) return;
   flight.held = false;
   const movement = player.getMovementQueue();
-  if (movement.getBlockMovementGeneration?.() === flight.hold) movement.setBlockMovement(false);
+  if (ownHold(player, flight)) movement.setBlockMovement(false);
+  flight.hold = movement.getBlockMovementGeneration?.();
 }
 
 /** The minimap and the side tabs come back. */
@@ -382,7 +454,7 @@ function restoreScreen(player, flight, logout = false) {
   if (flight.restored) return;
   flight.restored = true;
   if (!logout) reopenSideTabs(player);
-  setVarbit(player, MINIMAP_STATE, 0);
+  if (flight.minimap === player.getPacketSender().getMinimapStateWrites?.()) setVarbit(player, MINIMAP_STATE, 0);
   for (const name of CUTSCENE_VARBITS) setVarbit(player, name, 0);
 }
 
@@ -391,14 +463,25 @@ function holdMusic(player, held) {
   player.setAttribute(Common.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
 }
 
+// Release at mount time, before the next scene can claim music after mounting its fade.
+// A later tick cannot distinguish two writes of true to the shared attribute.
+function overlayOpened({ player, targetUid }) {
+  if (targetUid !== Common.OVERLAY_ATMOSPHERE_UID) return;
+  const flight = flights.get(player);
+  if (!flight?.music || !flight.overlay) return;
+  flight.music = false;
+  holdMusic(player, false);
+}
+
 /** Something else has the player: the flight lets go of them on this tick. What a landing has given stays given. */
 function callOff(player, flight, logout = false) {
   finish(player, flight);
-  if (!flight.done) closeControls(player);
-  else if (!logout) closeOverlay(player, flight.overlay);
+  if (!flight.done) closeControls(player, flight);
+  else closeOverlay(player, flight.overlay);
   restoreScreen(player, flight, logout);
   release(player, flight);
-  holdMusic(player, false);
+  endBusy(player, flight);
+  if (flight.music) holdMusic(player, false);
 }
 
 /** What the landing gives: the route with its 2,000 Firemaking XP, or the quest's own stage. */
@@ -419,6 +502,7 @@ function land(player, flight) {
     if (flight.opened) return;
     flight.opened = true;
     restoreScreen(player, flight, logout);
+    if (flight.opensRoute && !logout) beginBusy(player, flight);
     give(player, flight);
   };
   flight.arrive = (logout = false) => {
@@ -428,6 +512,7 @@ function land(player, flight) {
     player.sendMessage(flight.route.arrive);
     setDown(player, flight, station.land);
   };
+  flight.music = true;
   holdMusic(player, true);
   comeDown(player, flight, {
     [SUCCESS.routeAt]: () => open(),
@@ -437,6 +522,11 @@ function land(player, flight) {
       holdMusic(player, false);
       closeOverlay(player, flight.overlay);
       release(player, flight);
+      endBusy(player, flight);
+      if (station.key === "gnome") {
+        landingMusic.add(player);
+        Common.later(1, () => landingMusic.delete(player));
+      }
       finish(player, flight);
     },
   });
@@ -496,10 +586,10 @@ function clearBailBox(player) {
 }
 
 /** The box can also go without its continue or Escape (the run orb), or its reader (a teleport, a death): the overlay goes too. */
-function watchBailBox(player, box, serial = player.getTeleportSerial?.()) {
+function watchBailBox(player, box, serial = player.getTeleportSerial?.(), overlay = bailBoxes.get(player)) {
   if (!box) return;
   Common.later(1, () => {
-    if (!bailBoxes.has(player) || !player.isRegistered()) return;
+    if (!bailBoxes.has(player) || bailBoxes.get(player) !== overlay || !player.isRegistered()) return;
     const reading = player.getDialogueManager().getCurrent() === box && !taken(player) && player.getTeleportSerial?.() === serial;
     if (reading) watchBailBox(player, box, serial);
     else clearBailBox(player);
@@ -512,11 +602,12 @@ function messageBox(player, text, then) {
   chain.add(new StatementDialogue(0, text));
   chain.add(new ActionDialogue(1, { execute: () => {
     // Nothing follows the box: the chat closes with it.
-    player.getDialogueManager().reset?.();
-    player.getPacketSender().sendInterfaceRemoval?.();
+    endQuestion(player);
     then();
   } }));
-  player.getDialogueManager().startDialogues(chain);
+  const manager = player.getDialogueManager();
+  if (manager.getOwner) question(player, (owner) => manager.startDialogues(chain, owner));
+  else manager.startDialogues(chain);
 }
 
 /** Down on Entrana from the first screen, else the route's crash site (per screen where given). */
@@ -536,6 +627,7 @@ function controlClick(event) {
   if (group !== cache().getInterfaceId(SIDE_INTERFACE)) return;
   const flight = flights.get(event.player);
   if (!flight || flight.done || !aboard(event.player, flight)) return;
+  if (event.clickedMount !== undefined && event.clickedMount !== (flight.side ?? null)) return;
   const child = event.childId ?? (buttonId & 0xffff);
   const name = [...Object.keys(CONTROLS), BAIL].find((button) => (component(`${SIDE_INTERFACE}:${button}`) & 0xffff) === child);
   if (!name) return;
@@ -552,10 +644,10 @@ function controlClick(event) {
  */
 function logout({ player }) {
   pendingQuestFlights.delete(player);
-  bailBoxes.delete(player);
+  clearBailBox(player);
   const flight = flights.get(player);
   if (!flight) return;
-  if (flight.done && !taken(player) && player.getTeleportSerial?.() === flight.serial) flight.arrive(true);
+  if (flight.done && aboard(player, flight, true)) flight.arrive(true);
   callOff(player, flight, true);
 }
 
@@ -583,7 +675,12 @@ function questFlight({ player, station: key, logs, source, canStart }) {
 
 /** A server stop saves everyone without a logout: the flights end as for one. */
 function landEveryone() {
-  for (const player of [...flights.keys()]) logout({ player });
+  pendingQuestFlights.clear();
+  for (const player of bailBoxes.keys()) clearBailBox(player);
+  for (const [player, flight] of flights) {
+    if (flight.done && aboard(player, flight)) flight.arrive();
+    callOff(player, flight);
+  }
 }
 
 /**
@@ -591,7 +688,10 @@ function landEveryone() {
  * at the controls would leave them held with the flight still on, and a talk begun on Entrana would follow them. Ours: no
  * public recording tries a click meanwhile.
  */
-const isHeld = (player) => flights.get(player)?.held === true;
+function isHeld(player) {
+  const flight = flights.get(player);
+  return flight?.held === true && aboard(player, flight);
+}
 
 /** The side tabs wait too, those that close no chat among them. The controls' own side panel is the flight's. */
 function holdTabs(event) {
@@ -606,6 +706,8 @@ function leaveBailBox({ player }) {
 
 function attach(api) {
   holdSceneClicks(api, isHeld);
+  api.onCustomEvent("interface:opened", overlayOpened);
+  api.onCustomEvent("audio:play-song", landingSong);
   api.onCustomEvent("player:widget-action", holdTabs);
   api.onCustomEvent("interface:close", leaveBailBox);
   api.onCustomEvent("player:world-input", leaveBailBox);

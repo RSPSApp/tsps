@@ -95,7 +95,7 @@ function climbSteps(event) {
   if (!raid) return false;
   // rsprox captures: "You won't be able to re-enter." - "Leave." or "Stay.".
   Shared.options(event.player, "You won't be able to re-enter.",
-    "Leave.", () => raid.leave(event.player),
+    "Leave.", () => raid.leave(event.player, { steps: true }),
     "Stay.", () => {});
   return true;
 }
@@ -183,12 +183,12 @@ function climbRope(event) {
  * raid letting them go and their move out (RaidState's raidDeaths), which gets up outside with everything.
  */
 function markRaidDeath({ player }) {
-  if (inside(player) || Raid.leaving.has(player)) Raid.raidDeaths.add(player);
+  if (inside(player) || Raid.stillInside(player)) Raid.raidDeaths.add(player);
 }
 
 function keepItemsOnDeath(event) {
   const { player } = event;
-  if (inside(player) || Raid.leaving.has(player) || Raid.raidDeaths.has(player)) event.shouldDrop = false;
+  if (inside(player) || Raid.stillInside(player) || Raid.raidDeaths.has(player)) event.shouldDrop = false;
 }
 
 function respawnInRaid(event) {
@@ -443,6 +443,7 @@ module.exports = function registerCoxRaid(api) {
   api.onCustomEvent("npc-drops:location", publicDrops);
 };
 
+module.exports.TAB = TAB;
 module.exports.enterPassage = enterPassage;
 module.exports.enterHole = enterHole;
 module.exports.climbRope = climbRope;

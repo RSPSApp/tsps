@@ -70,3 +70,5 @@ module.exports = function registerQuartermaster(api) {
   api.onCustomEvent("fractured-archive:left", onLeave);
   api.onPlayerLogin(onLeave);
 };
+
+Object.assign(module.exports, { SHOPS: [SHOP, SHOP_FAILURE] });

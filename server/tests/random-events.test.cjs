@@ -2862,10 +2862,12 @@ function joinMime(h, p, random = 0.5) {
   assert.deepEqual(pageTexts(p), ["Yeah, I'd love to do a mime show."]);
   endChat(p);
   assert.ok(p.location.equals(new Location(2008, 4764, 0)), 'every capture lands here first');
+  assert.ok(p.face?.equals(new Location(2008, 4763, 0)), 'faces south toward the audience on arrival');
   assert.ok(p.messages.includes("You need to copy the mime's performance, then you'll return to where you were."));
   assert.deepEqual(pageTexts(p), ["You need to copy the mime's performance, then you'll be returned to where you were."]);
   endChat(p);
   assert.ok(p.location.equals(new Location(2008, 4762, 0)), 'continuing moves them onto the spotlight');
+  assert.ok(p.face?.equals(new Location(2008, 4761, 0)), 'faces south toward the audience on the spotlight');
   return Teleports.sessionOf(p);
 }
 
@@ -3480,6 +3482,45 @@ test('native random-event followers and Count Check use real movement, account m
     await input(packets.at(-1));
     for (let tick = 0; tick < 3; tick++) turn();
     assert.deepEqual(rewards(), received, 'a stale Confirm after return cannot award again');
+  });
+  await t.test('Mime forces south facing toward the audience on arrival and spotlight even on repeat entry', async test => {
+    const { Flag } = require('../dist/game/model/Flag');
+    RegionManager.loadMapFiles(2008, 4764);
+    const f = actor(test);
+    async function input(packets) {
+      f.connection.inject(packets); await f.connection.idle(); f.connection.processTurnPackets();
+    }
+    async function enterMime() {
+      const npc = spawn(f, 'mime');
+      await talk(f, npc);
+      await input([{ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 }]);
+      assert.ok(core.MultiChatboxPrompt.getPending(f.p));
+      await input([{ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 }]);
+      await input([{ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 }]);
+      assert.ok(f.p.getLocation().equals(new Location(2008, 4764, 0)));
+      assert.equal(f.p.getUpdateFlag().flagged(Flag.FACE_POSITION), true, 'arrival flags FACE_POSITION');
+      assert.ok(f.p.getPositionToFace()?.equals(new Location(2008, 4763, 0)));
+      assert.equal(f.p.getFacingAngle(), 0, 'faces south on arrival');
+      f.p.getUpdateFlag().reset();
+      await input([{ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 }]);
+      assert.ok(f.p.getLocation().equals(new Location(2008, 4762, 0)));
+      assert.equal(f.p.getUpdateFlag().flagged(Flag.FACE_POSITION), true, 'spotlight flags FACE_POSITION');
+      assert.ok(f.p.getPositionToFace()?.equals(new Location(2008, 4761, 0)));
+      assert.equal(f.p.getFacingAngle(), 0, 'faces south on spotlight');
+      f.p.getUpdateFlag().reset();
+    }
+    // Start facing north before entering the Mime event.
+    f.p.forcePositionToFace(new Location(f.p.getLocation().getX(), f.p.getLocation().getY() + 1, 0));
+    assert.equal(f.p.getFacingAngle(), 1024, 'facing north before entering');
+    f.p.getUpdateFlag().reset();
+    await enterMime();
+    // Leave and re-enter while positionToFace still holds the previous spotlight tile.
+    Teleports.finish(Teleports.sessionOf(f.p));
+    turn();
+    f.p.getUpdateFlag().reset();
+    await enterMime();
+    Events.logoutCleanup({ player: f.p }); core.World.getPlayers().remove(f.p);
+    core.World.refreshActiveRegions();
   });
 });
 

@@ -1,4 +1,5 @@
 import { CrossFloor } from "../game/CrossFloor";
+import { RemoteView } from "../game/RemoteView";
 import { NpcSpecificEffects } from "./NpcSpecificEffects";
 import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PluginManager } from "../plugins/PluginManager";
@@ -996,7 +997,11 @@ export class PlayerSession {
     const boatAboard = BoatManager.getBoatAboard(player);
     const rootTile = boatAboard ? BoatManager.rootLocation(player) : undefined;
     // NPCs are in the main world, so a player on a deck sees them from the tile under them.
-    const npcLocal = rootTile
+    // Who looks from afar gets the NPCs around that tile, with their floor.
+    const remote = RemoteView.of(player);
+    const npcLocal = remote
+      ? { x: remote.x, y: remote.y, level: remote.z }
+      : rootTile
       ? { x: rootTile.getX(), y: rootTile.getY(), level: rootTile.getZ() }
       : localForceMovement
       ? {
@@ -1011,7 +1016,7 @@ export class PlayerSession {
         tick, npcLocal, npcViews, this.npcSyncState,
         boatAboard ? current : undefined,
         PlayerSession.deckBase,
-        CrossFloor.enabled(),
+        remote !== undefined || CrossFloor.enabled(),
       )
     );
 
@@ -1084,6 +1089,7 @@ export class PlayerSession {
     return {
       ...this.createActorUpdates(npc, npc.getMaxHitpoints(), false),
       interactionIndex: this.interactionIndex(npc.getInteractingMobile()),
+      forceInteraction: npc.getForcedInteractionUpdate?.() === true || undefined,
       index: npc.getIndex(),
       typeId: npc.getId(),
       worldView: npcBoat?.entityIndex,

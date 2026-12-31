@@ -938,7 +938,13 @@ function addExtensionPets(api) {
   }
   const request = { pets: [], services: { getOwnedPetItems, holdsPetItem, getPetForItemId, getPetByNpcId } };
   api.emitCustomEvent?.("pets:extensions", request);
-  for (const row of Array.isArray(request.pets) ? request.pets : []) {
+  addPets(request.pets);
+}
+
+/** The rows of "pets:extensions" that are pets now; the others are said in the console. */
+function addPets(rows) {
+  const added = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || !Number.isInteger(row.petId) || !Number.isInteger(row.itemId)) {
       console.error("[pets] an extension pet needs whole-number petId and itemId; skipped", row);
       continue;
@@ -952,7 +958,23 @@ function addExtensionPets(api) {
     PET_BY_ID.set(pet.petId, pet);
     PET_BY_NAME.set(pet.enumName, pet);
     PET_BY_ITEM_ID.set(pet.itemId, pet);
+    added.push(pet);
   }
+  return added;
+}
+
+/** Installed plugins can register pets once their cache IDs resolve. */
+function registerPets(api, { pets }) {
+  addLatePets(api, pets);
+}
+
+function replacePet({ player, npc, npcId, itemId }) {
+  if (npc && player.getAttribute(CURRENT_PET_ATTRIBUTE) === npc) replaceFollowerNpc(player, npc, npcId, itemId);
+}
+
+function addLatePets(api, rows) {
+  const added = addPets(rows).map((pet) => pet.petId);
+  if (added.length) for (let clickType = 1; clickType <= 5; clickType++) api.onNpcClick(added, clickType, handlePetClick);
 }
 
 function getPetByNpcId(id) {
@@ -1958,6 +1980,13 @@ function despawnPetNpc(npc) {
   };
 }
 
+// External followers use the same menu ownership as pets without changing pet saves.
+function syncExternalFollower({ player, npc }) {
+  if (!player || (npc && (npc.getOwner?.() !== player || !npc.isRegistered?.()))) return;
+  const pet = player.getAttribute(CURRENT_PET_ATTRIBUTE);
+  syncFollowerIndex(player, pet?.isRegistered?.() ? pet : npc);
+}
+
 function syncFollowerIndex(player, pet) {
   const index = pet?.isRegistered?.() ? pet.getIndex?.() ?? -1 : -1;
   const definition = pet ? getPetByNpcId(pet.getId()) : null;
@@ -2689,6 +2718,7 @@ module.exports = {
     api.onCustomEvent("pets:skilling-roll", rollSkillingPet);
     api.onCustomEvent("npc-dialogue:action", reclaimPets);
     api.onCustomEvent("pets:current", answerCurrentPet);
+    api.onCustomEvent("pets:sync-follower", syncExternalFollower);
     api.onCustomEvent("pets:cat-lost", forgetCat);
     api.onCustomEvent("pets:cats", answerCats);
     api.onCustomEvent("pets:is-cat-food", answerCatFood);
@@ -2696,6 +2726,8 @@ module.exports = {
     api.onCustomEvent("pets:rat-pits-advance-growth", advanceRatPitsGrowth);
     api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
+    api.onCustomEvent("pets:register", registerPets.bind(null, api));
+    api.onCustomEvent("pets:replace-follower", replacePet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
     api.onCustomEvent("pets:house-npc", answerHouseNpc);
     api.onCustomEvent("pets:eligible", answerPetEligibility);
@@ -2735,6 +2767,7 @@ module.exports = {
       skillingPets: SKILLING_PETS.length,
     });
   },
+
 
   // Exposed for tests/pets.test.cjs; nothing else reads them.
   __internals: {

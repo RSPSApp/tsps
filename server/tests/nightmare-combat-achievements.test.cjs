@@ -676,6 +676,81 @@ test("Perfect Phosani's Nightmare: her spores lose it as they infect, though the
   assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
 });
 
+/** Every "You have failed" line of `client`'s, with the ticks from now it came after. */
+function failuresByTick({ lines }, run, ticks) {
+  const told = [];
+  for (let tick = 0; tick <= ticks; tick++) {
+    if (tick > 0) run(1);
+    for (const line of lines.splice(0)) if (/^You have failed (Crush|I Would|Dreamland)/.test(line)) told.push([tick, line]);
+  }
+  return told;
+}
+
+test("Crush Hour: the hit that leaves a husk or a parasite alive says so, once a fight (rsprox 553 tick 2812, 554 tick 15706)", (t) => {
+  for (const minion of ["Husk", "Parasite"]) {
+    const scene = dreamOf(t, { phosani: true });
+    scene.wake();
+    const [client] = scene.clients;
+    let targets;
+    if (minion === "Husk") targets = husks(scene).pair;
+    else {
+      infect(t, scene, client);
+      scene.until(() => [...scene.fight.minions].some((npc) => npc.__nightmareParasite), () => heal(client));
+      targets = [...scene.fight.minions].filter((npc) => npc.__nightmareParasite);
+    }
+    heal(client);
+    strike(client, targets[0], 1);
+    assert.deepEqual(failuresByTick(client, scene.run, 2), [[1, `You have failed Crush Hour: You didn't kill a ${minion} in one hit.`]]);
+    strike(client, targets, 1);
+    assert.deepEqual(failuresByTick(client, scene.run, 2), [], "once");
+    strike(client, targets, 99);
+    kill(scene);
+    assert.equal(has(client, "Crush Hour"), false);
+    // The next fight in the dream says it again.
+    again(scene);
+    strike(client, husks(scene).pair, 1);
+    assert.equal(failuresByTick(client, scene.run, 2).length, 1);
+  }
+});
+
+test("I Would Simply React: the prayer her attack switches off is told of a tick later, once a fight (rsprox 553 tick 3132, 1156 tick 29251)", (t) => {
+  const scene = dreamOf(t, { phosani: true });
+  scene.wake();
+  const [client] = scene.clients;
+  scene.fight.phase = 3;
+  const attack = () => {
+    pray(client, "PROTECT_FROM_MAGIC");
+    const chosen = t.mock.method(Math, "random", () => 0.4); // magic
+    units.Attacks.attack(scene.fight, client.player);
+    chosen.mock.restore();
+    assert.equal(core.PrayerHandler.isActivated(client.player, core.PrayerHandler.PROTECT_FROM_MAGIC), false);
+  };
+  attack();
+  assert.deepEqual(failuresByTick(client, scene.run, 3), [[1, "You have failed I Would Simply React: Phosani's Nightmare disabled your prayer."]]);
+  attack();
+  assert.deepEqual(failuresByTick(client, scene.run, 3), []);
+});
+
+test("Dreamland Express: a sleepwalker that reaches her in her desperation is told of as it is gone (rsprox 1156 tick 29583)", (t) => {
+  const scene = dreamOf(t, { phosani: true });
+  scene.wake();
+  const { fight, until } = scene;
+  const [client] = scene.clients;
+  fight.phase = fight.phaseCount;
+  fight.blastForm(true);
+  until(() => fight.stage === "desperate", () => { for (const npc of fight.walkers) npc.setHitpoints(0); heal(client); });
+  client.lines.length = 0;
+  const said = () => client.lines.filter((line) => line.startsWith("You have failed"));
+  until(() => fight.walkers.length > 0, () => heal(client));
+  const [first] = fight.walkers;
+  until(() => !fight.walkers.includes(first), () => heal(client));
+  assert.deepEqual([said(), first.isRegistered()], [[], true], "taken in");
+  scene.run(2);
+  assert.deepEqual([said(), first.isRegistered()], [["You have failed Dreamland Express: A sleepwalker reached Phosani's Nightmare during her desperation phase."], false]);
+  for (let i = 0; i < 12; i++) { heal(client); scene.run(1); }
+  assert.equal(said().length, 1, "once");
+});
+
 test("Perfect Nightmare: a mistake by someone who then leaves still loses it", (t) => {
   const scene = dreamOf(t, { team: 2 });
   scene.wake();

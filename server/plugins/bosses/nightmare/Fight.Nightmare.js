@@ -676,7 +676,7 @@ function modifyHit({ npc, hit }) {
   if (!fight) return;
   if (fight.phosani && hit.isAccurate?.() && (npc.__nightmareHusk || npc.__nightmareParasite) &&
       hit.getTotalDamage() < npc.getHitpoints()) {
-    CombatAchievements.crushHourFailed(fight);
+    CombatAchievements.crushHourFailed(fight, npc.__nightmareHusk ? "Husk" : "Parasite");
   }
   if (npc === fight.boss) fight.hitBoss(hit);
   else if (Number.isInteger(npc.__nightmareTotem)) Totems.hit(fight, npc, hit);

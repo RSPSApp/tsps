@@ -204,9 +204,11 @@ test("Vasa Nistirio takes nothing at a crystal, rebounds included, and nothing w
   const crystal = room.crystals[0];
   crystal.setNeedsPlacement(false);
   const reach = () => {
-    vasa.moveTo(crystal.getLocation().clone());
+    vasa.moveTo(room.standAt(0));
     vasa.setNeedsPlacement(false);
     room.state = "walking";
+    room.arrived = false;
+    room.walking(); // there: he siphons from the tick after
     room.walking();
   };
   room.state = "returning";

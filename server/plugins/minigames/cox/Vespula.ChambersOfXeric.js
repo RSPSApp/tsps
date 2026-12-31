@@ -18,20 +18,27 @@
  * - Attacking the portal while she flies enrages her: she flies before it stinging anyone in
  *   melee range for 5-20 typeless and stomping those under her for 2-8 a tick.
  * - Septic tendrils close the way in once the fight starts, hurting those passing them.
- * rsprox captures (recordings 820, 843, 3389):
+ * rsprox captures (recordings 820, 843, 3389, and a solo run replayed tick by tick):
  * - A grub is 7534 for 10 ticks after appearing, then 7535. Stinging one: 7454 (15 client cycles'
- *   delay) and sound 570 (range 8) at the grub, which turns infected (7536) the tick after with
- *   hitpoint bar 17/30, a stung grub losing 1 hitpoint a tick (one sting, recording 820, bars
- *   fitted: 71 of 125 hitpoints when stung). Near zero it plays 7466.
+ *   delay); the tick after, sound 570 (range 8) and the grub infected (7536) with hitpoint bar
+ *   17/30. It has 69 of its 125 hitpoints left when stung and loses 1 a tick with a group (recording 820),
+ *   1 every 5 ticks alone (the solo run). The bar is 1 + floor(29 x hitpoints / 125) (70 of
+ *   70 in 820). Near zero it plays 7466.
+ * - Alone, she stings from 3 tiles either side of her own tile, on the grub's side: the next grub
+ *   2 ticks after a sting, stung the tick after she arrives, and home 5 ticks after the last. All
+ *   four were stung before the raider came in.
  * - Hitting the portal enrages her (7531) at once, she returns to where she started, and the
- *   tendrils close; enraged she stings a raider in reach every 3 ticks (7454, sound 819, range 5
- *   on their tile; the hit lands the next tick on that tile only, no poison seen); every 21
- *   ticks of it she is flying for a tick and, still provoked, enraged again.
+ *   tendrils close when the first hit lands; enraged she stings a raider in reach every 3 ticks
+ *   (7454, sound 819, range 5 on their tile; the hit lands the next tick on that tile only, no
+ *   poison seen) and otherwise turns to a random tile about her every tick; every 21 ticks of it
+ *   she is flying for a tick and, still provoked, enraged again. Stomps start the tick after she
+ *   turns.
  * - Under attack the portal fires projectile 1366 every 2 ticks (from its south-west tile + 1, 0
  *   to 60 cycles, angle 2, heights 140 to 120), one a shot however many raiders it reaches, at
  *   the same raider each time; landing 2 ticks later with sound 2885 (range 3), it drains all in
- *   reach: within 8 tiles of the portal's edge (9 is out; the Wiki's "reach of 7" is the tiles
- *   between). The portal is 4 tiles square.
+ *   reach: within 8 tiles of the portal's edge as the crow flies (9 straight out is out; 8 out
+ *   and 1 or 3 aside drew nothing from the solo raider). The portal is 4 tiles square. Alone it
+ *   shot that raider only twice in 140 ticks, on a count not understood.
  * - A grub at zero turns to 7537 as a soldier hatches on its tile (7460, gfx 1365); it is 7534
  *   again 37 ticks later, whether or not the soldier lives. Soldiers heal every 5 ticks (gfx 1367
  *   at height 200, sound 808).
@@ -48,8 +55,8 @@
  *   landed, projectile 1364 at the target and a tile near it, poison 1 in 4); landing 7457, rising
  *   7452; soldiers landing at 20% (gfx 1368, 15-30 within 3); roots regrowing 8 ticks after picking.
  *   No capture has her landing, a soldier exploding or a grub being fed; her ~20 seconds down is
- *   the Wiki's, as 33 ticks. How often she stings unprovoked isn't captured either: every
- *   recording provokes her within 10 ticks.
+ *   the Wiki's, as 33 ticks. Left out: she shot the solo raider once as they walked in, before
+ *   they had touched anything (7455).
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
@@ -62,7 +69,7 @@ const OBJECT = { TENDRIL: 30024, ROOT: 30068, PICKED_ROOT: 30069, BOIL: 30070, B
 const BLOSSOM = 20892;
 const HALBERD = /halberd/i;
 const LANDED_TICKS = 33;
-const GRUB = { HITPOINTS: 125, STUNG_HITPOINTS: 71, BLOSSOM_HEAL: 30, HEADBAR: 0, BAR_WIDTH: 30, BURSTING_AT: 2, BURSTING_ANIM: 7466, SETTLE_TICKS: 10 };
+const GRUB = { HITPOINTS: 125, STUNG_HITPOINTS: 69, BLOSSOM_HEAL: 30, HEADBAR: 0, BAR_WIDTH: 30, BURSTING_AT: 2, BURSTING_ANIM: 7466, SETTLE_TICKS: 10 };
 const GRUB_REGROW_TICKS = 37;
 const ENRAGED_TICKS = 20;
 const SOLDIER_HEAL = { EVERY: 5, AMOUNT: 17, GFX: 1367, SOUND: 808 };
@@ -70,6 +77,10 @@ const SOLDIER_FUSE_TICKS = 33;
 const SOLDIER_MAX = { NORMAL: 14, CHALLENGE: 20 };
 const VESPULA_RANGED_BASE = 14;
 const PORTAL = { SIZE: 4, REACH: 8, DRAIN: 3, SHOT_TICKS: 2 };
+/** A stung grub alone loses 1 hitpoint every 5 ticks, the first 2 ticks after they appear; with a group, 1 a tick. */
+const DRAIN = { ALONE: 5, FIRST: 2 };
+/** She stings from 3 tiles to the grub's side of her own tile, the next one 2 ticks after the last, and goes home 5 after. */
+const STING = { POST: 3, NEXT: 2, HOME: 5 };
 const SOUND = { STING: 570, ENRAGED_STING: 819, BOIL: 1457, PORTAL_SHOT: 2885, SOLDIER_DIES: 2744 };
 /** Wiki: two Xeric's aids (+), a revitalisation (+), a prayer enhance (+) and an overload (+). */
 const POTIONS = [20984, 20984, 20960, 20972, 20996];
@@ -113,6 +124,7 @@ class VespulaRoom extends Raid.Room {
     if (this.loaded || this.raid.stage === Raid.STAGE.WAITING) return;
     this.loaded = true;
     const variant = this.record.variant;
+    this.loadedAt = this.raid.ticks;
     for (let i = 0; i < 4; i++) {
       const at = GRUB_TILES[variant][i];
       const grub = this.spawnNpc(NPC.GRUB, this.tile(at.x - 1, at.y - 1, 3), { scale: false });
@@ -122,9 +134,13 @@ class VespulaRoom extends Raid.Room {
       // Wiki (Lux grub; Mod Ash): a grub's stats come back 1 per 10,000 ticks, i.e. never.
       grub.setStatRestoreTicks(10000);
       grub.__coxSettlesAt = this.raid.ticks + GRUB.SETTLE_TICKS;
+      const side = at.x < VESPULA_TILES[variant].x ? -STING.POST : STING.POST;
+      grub.__coxPost = this.tile(VESPULA_TILES[variant].x - 2 + side, VESPULA_TILES[variant].y - 2, 5);
       const soldierAt = SOLDIER_TILES[variant][i];
       grub.__coxSoldierTile = this.tile(soldierAt.x - 1, soldierAt.y - 1, 3);
       grub.getMovementQueue().setBlockMovement?.(true);
+      // A stung grub heals only by being fed: the recorded bars show no regeneration.
+      grub.setFlag("combat:no-regen");
       this.grubs.push(grub);
     }
     const { GameObject, ObjectManager } = Shared.core();
@@ -142,7 +158,8 @@ class VespulaRoom extends Raid.Room {
     const spot = VESPULA_TILES[variant];
     this.vespula = this.spawnNpc(NPC.VESPULA, this.tile(spot.x - 2, spot.y - 2, 5));
     this.home = this.vespula?.getLocation().clone();
-    this.stingWait = 2;
+    this.nextSting = this.raid.ticks + STING.NEXT;
+    this.stingDelay = 0;
   }
 
   alive(npc) {
@@ -160,8 +177,10 @@ class VespulaRoom extends Raid.Room {
     }
   }
 
-  /** Stung grubs lose a hitpoint a tick; at zero one bursts into a soldier. */
+  /** Stung grubs drain; at zero one bursts into a soldier. */
   tickGrubs() {
+    const since = this.raid.ticks - this.loadedAt - DRAIN.FIRST;
+    const drains = this.raid.scale > 1 || (since >= 0 && since % DRAIN.ALONE === 0);
     for (const grub of this.grubs) {
       if (grub.__coxBurstUntil != null) {
         if (this.raid.ticks >= grub.__coxBurstUntil) {
@@ -179,6 +198,7 @@ class VespulaRoom extends Raid.Room {
         }
         continue;
       }
+      if (!drains) continue;
       const hitpoints = Math.max(0, grub.getHitpoints() - 1);
       grub.setHitpoints(hitpoints);
       this.showMeter(grub);
@@ -189,7 +209,8 @@ class VespulaRoom extends Raid.Room {
 
   /** The grub's meter is its hitpoint bar, sent every tick it drains. */
   showMeter(grub) {
-    grub.showHeadbar(GRUB.HEADBAR, { fill: Math.floor((grub.getHitpoints() * GRUB.BAR_WIDTH) / GRUB.HITPOINTS) });
+    const hitpoints = grub.getHitpoints();
+    grub.showHeadbar(GRUB.HEADBAR, { fill: hitpoints > 0 ? 1 + Math.floor(((GRUB.BAR_WIDTH - 1) * hitpoints) / GRUB.HITPOINTS) : 0 });
   }
 
   sting(grub) {
@@ -233,7 +254,7 @@ class VespulaRoom extends Raid.Room {
       this.vespula.heal(SOLDIER_HEAL.AMOUNT);
     }
     if (!this.portalUnderAttack() || this.raid.ticks % PORTAL.SHOT_TICKS !== 0) return;
-    const reached = this.raiders().filter((player) => this.inPortalReach(player));
+    const reached = this.raiders().filter((player) => this.inPortalShot(player));
     if (reached.length === 0) return;
     if (!reached.includes(this.portalTarget)) this.portalTarget = reached[0];
     const tile = this.portalTarget.getLocation().clone();
@@ -243,13 +264,23 @@ class VespulaRoom extends Raid.Room {
     Shared.later(this.raid, PORTAL.SHOT_TICKS, () => {
       if (this.completed) return;
       Shared.areaSound(this.raiders(), SOUND.PORTAL_SHOT, tile, { range: 3 });
-      for (const player of this.raiders().filter((raider) => this.inPortalReach(raider))) {
+      for (const player of this.raiders().filter((raider) => this.inPortalShot(raider))) {
         const skills = player.getSkillManager();
         const prayer = skills.getCurrentLevel(Skill.PRAYER);
         if (prayer > 0) skills.setCurrentLevel(Skill.PRAYER, Math.max(0, prayer - PORTAL.DRAIN), true);
         else Shared.bossHit(player, PORTAL.DRAIN);
       }
     });
+  }
+
+  /** Its shot reaches 8 tiles from its edge as the crow flies: a column or two aside at 8 below is out. */
+  inPortalShot(player) {
+    const at = this.portal.getLocation();
+    const x = player.getLocation().getX();
+    const y = player.getLocation().getY();
+    const dx = Math.max(at.getX() - x, 0, x - (at.getX() + PORTAL.SIZE - 1));
+    const dy = Math.max(at.getY() - y, 0, y - (at.getY() + PORTAL.SIZE - 1));
+    return dx * dx + dy * dy <= PORTAL.REACH * PORTAL.REACH;
   }
 
   /** Within reach of the portal's edge, in a straight count of tiles. */
@@ -274,15 +305,10 @@ class VespulaRoom extends Raid.Room {
 
   portalAttacked() {
     this.portalAttackedAt = this.raid.ticks;
-    this.closeTendrils();
   }
 
   tickVespula() {
     const vespula = this.vespula;
-    if (this.stingWait > 0) {
-      this.stingWait--;
-      return;
-    }
     const form = vespula.getNpcTransformationId() > 0 ? vespula.getNpcTransformationId() : vespula.getId();
     if (form === NPC.LANDED) {
       if (this.raid.ticks >= this.landedUntil) {
@@ -292,39 +318,52 @@ class VespulaRoom extends Raid.Room {
       }
       return;
     }
-    if (this.portalProvoking()) return this.enraged(form);
-    if (form === NPC.ENRAGED) vespula.setNpcTransformationId(-1);
+    // Enraged she stays until her blink, and only then does it count whether the portal is still under attack.
+    if (form === NPC.ENRAGED || this.portalProvoking()) return this.enraged(form);
     this.enraging = false;
-    if (--this.stingDelay > 0) return;
-    const grub = this.stinging;
-    if (grub && !grub.__coxStung && grub.__coxBurstUntil == null) {
-      if (!vespula.getMovementQueue().isMovings()) {
-        this.stinging = null;
-        vespula.performAnimation(new (Shared.core().Animation)(7454, 15));
-        Shared.areaSound(this.raiders(), SOUND.STING, grub.getLocation(), { delay: 15, range: 8 });
-        vespula.setPositionToFace(grub.getLocation());
-        Shared.later(this.raid, 1, () => this.sting(grub));
-        this.stingDelay = 4;
+    this.tickStinging();
+  }
+
+  /** From her post on the grub's side, a grub at a time (rsprox: one solo fight, all four from those posts). */
+  tickStinging() {
+    const vespula = this.vespula;
+    const healthy = (grub) => !grub.__coxStung && grub.__coxBurstUntil == null;
+    if (this.stinging && !healthy(this.stinging)) this.stinging = null;
+    if (!this.stinging) {
+      if (this.raid.ticks < this.nextSting || this.liveSoldiers().length > 0) return;
+      this.stinging = Shared.randomOf(this.grubs.filter(healthy)) ?? null;
+      if (!this.stinging) {
+        if (this.raid.ticks >= this.stungAt + STING.HOME) this.walkTo(this.home);
+        return;
       }
-      return;
+      vespula.getCombat().reset();
     }
-    if (this.liveSoldiers().length > 0) return;
-    const next = Shared.randomOf(this.grubs.filter((other) => !other.__coxStung && other.__coxBurstUntil == null));
-    if (!next) return;
-    this.stinging = next;
-    vespula.getCombat().reset();
-    Shared.core().PathFinder.calculateEntityRoute(vespula, next);
+    const grub = this.stinging;
+    if (!vespula.getLocation().equals(grub.__coxPost)) return this.walkTo(grub.__coxPost);
+    this.stinging = null;
+    this.stungAt = this.raid.ticks;
+    this.nextSting = this.raid.ticks + STING.NEXT;
+    const at = grub.getLocation();
+    const { Animation, Location } = Shared.core();
+    const centre = new Location(at.getX() + 1, at.getY() + 1, at.getZ());
+    vespula.performAnimation(new Animation(7454, 15));
+    vespula.setPositionToFace(centre);
+    Shared.later(this.raid, 1, () => {
+      if (this.completed) return;
+      Shared.areaSound(this.raiders(), SOUND.STING, centre, { delay: 15, range: 8 });
+      this.sting(grub);
+    });
+  }
+
+  walkTo(location) {
+    if (this.vespula.getLocation().equals(location) || this.vespula.getMovementQueue().isMovings()) return;
+    Shared.walkStraight(this.vespula, location);
   }
 
   /** Wiki: before the portal, stinging those in reach (5-20) and stomping those under her (2-8). */
   enraged(form) {
     const vespula = this.vespula;
     const at = vespula.getLocation();
-    for (const player of this.raiders()) {
-      const x = player.getLocation().getX() - at.getX();
-      const y = player.getLocation().getY() - at.getY();
-      if (x >= 0 && x < 5 && y >= 0 && y < 5) Shared.bossHit(player, Shared.random(2, 8));
-    }
     if (form !== NPC.ENRAGED) {
       vespula.getCombat().reset();
       if (!this.enraging) {
@@ -333,24 +372,31 @@ class VespulaRoom extends Raid.Room {
       }
       vespula.setNpcTransformationId(NPC.ENRAGED);
       this.enragedAt = this.raid.ticks;
+    } else {
+      // Not on the tick she turns: the first stomp is the tick after.
+      for (const player of this.raiders()) {
+        const x = player.getLocation().getX() - at.getX();
+        const y = player.getLocation().getY() - at.getY();
+        if (x >= 0 && x < 5 && y >= 0 && y < 5) Shared.bossHit(player, Shared.random(2, 8));
+      }
     }
-    if (!vespula.getLocation().equals(this.home)) {
-      if (!vespula.getMovementQueue().isMovings()) Shared.core().PathFinder.calculateWalkRoute(vespula, this.home.getX(), this.home.getY());
-      return;
-    }
+    if (!vespula.getLocation().equals(this.home)) return this.walkTo(this.home);
     // Every 21 ticks enraged she is flying for a tick; still provoked, she is enraged again.
     if (this.raid.ticks - this.enragedAt >= ENRAGED_TICKS) {
       vespula.setNpcTransformationId(-1);
       return;
     }
-    if (--this.stingDelay > 0) return;
-    this.stingDelay = 3;
+    if (form !== NPC.ENRAGED) return;
+    // Meanwhile she looks about, a new tile every tick: 4 west or south of her corner to 5 east or north.
+    const { Location } = Shared.core();
+    const glance = new Location(at.getX() + Shared.random(-4, 5), at.getY() + Shared.random(-4, 5), at.getZ());
     const reach = this.raiders().filter((player) => {
       const x = player.getLocation().getX() - at.getX();
       const y = player.getLocation().getY() - at.getY();
       return (x >= -1 && x <= 5 && y >= -1 && y <= 5) && !(x >= 0 && x < 5 && y >= 0 && y < 5);
     });
-    if (reach.length === 0) return;
+    if (--this.stingDelay > 0 || reach.length === 0) return vespula.setPositionToFace(glance);
+    this.stingDelay = 3;
     const tile = Shared.randomOf(reach).getLocation().clone();
     vespula.setPositionToFace(tile);
     Shared.animate(vespula, 7454);
@@ -506,6 +552,7 @@ class VespulaRoom extends Raid.Room {
     const dying = [];
     if (this.alive(this.vespula)) {
       Shared.animate(this.vespula, this.vespula.getNpcTransformationId() === NPC.LANDED ? 7458 : 7459);
+      Shared.areaSound(viewers, SOUND.SOLDIER_DIES, this.vespula.getLocation(), { range: 10 });
       dying.push(this.vespula);
     }
     for (const grub of this.grubs) {
@@ -523,7 +570,6 @@ class VespulaRoom extends Raid.Room {
         Shared.raidMessage(player, "As the link to the Abyss disintegrates, the abyssal creatures perish.");
       }
       for (const creature of dying) {
-        creature.setHitpoints(0);
         this.removeNpc(creature);
       }
       const now = this.raiders();

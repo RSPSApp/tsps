@@ -31,18 +31,19 @@
  *   Short of it, from about half the limit (fitted: none at 16%, seen at 23%), a swirl shows
  *   on the healthiest (57) and the lowest (56).
  * - They fall into their shells (7442 / 7447 / 7437, walking form 7526) on one tick and stand
- *   up in their new roles 9-13 ticks later, each a spot along from its own, all clockwise or
- *   all not, wherever the melee one had wandered to; out of balance, they heal to full 4 ticks
- *   in (7431, heal hitsplats).
+ *   up in their new roles, each a spot along from its own, all clockwise or all not, wherever
+ *   the melee one had wandered to. On a timer they wait 3 ticks, step a tile and then run 2 a
+ *   tick, up 9-10 ticks after falling; out of balance they walk at once, heal to full 4 ticks
+ *   in (7431, heal hitsplats) and are up 11-13 ticks after (843, 3285, 3389 and a solo run
+ *   replayed tick by tick). Fights before a timed shuffle lasted 15, 19, 23, 27, 31 or 35 ticks.
  * - A hit on its way as they fall in lands in full on the shell, up to 6 ticks later (843, 3285, 3389,
  *   930011 and 930012); clicking a shell attacks nothing and pays no XP.
  * - Dying: 7432; gone 3 ticks later with "As the Vanguard is slain by <name>, supplies are
  *   dropped for all."; the others fight on whatever the gap to the dead one (3389).
  * Tiles: the three spots and the exit crystal 30017 are checked for the west version (3389) and
- *   the east one (843, 3285). No capture has the north version: its tiles are unverified.
+ *   the east one (843, 3285), and the spots for the north one (the solo run).
  * Not on the Wiki (to check against a capture): the shells' trample every 3 ticks; the ranged
- *   one never moving out of turn; prayers letting a third through; "The Vanguard is protected
- *   by its shell.".
+ *   one never moving out of turn; prayers letting a third through.
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
@@ -81,14 +82,24 @@ const ANIM = { RISE: 7428, HEAL: 7431 };
  * scaled to five the melee form gives 7.5% here and 22.5% by the formula).
  */
 const COMBAT_XP = { [FORM.MELEE]: { normal: 1.075, challenge: 1.125 }, [FORM.MAGIC]: { normal: 1.275 } };
+/**
+ * Fitted to two solo captures: with 180 hitpoints, 1 every 33 ticks gives 551 of 583 recorded health bars
+ * (1 + floor(29 x hitpoints / most)) and has each of the five dead within a hitpoint of 0 as it dies; 32 and 34 do as well. An estimate, as is the same share for larger parties.
+ */
+const REGEN = { TICKS: 33, SHARE: 1 / 180 };
 const SWIRL = { HIGH: 57, LOW: 56, FROM: 0.5 };
-const TIMING = { BALANCE: 2, RISE: 5, FIRST_ATTACK: 5, HEAL: 4, STAND_UP: [9, 13], STAND_UP_LATEST: 40, TRAMPLE: 3 };
+const TIMING = { BALANCE: 2, RISE: 5, FIRST_ATTACK: 5, HEAL: 4, STAND_UP_LATEST: 40, TRAMPLE: 3 };
+/**
+ * A timed shuffle waits 3 ticks, then a step and runs, up 9-10 ticks after falling; one out of balance walks from the
+ * start and is up 11-13 ticks after. A fight lasts 3 ticks over a multiple of 4, 15 to 35, before a timed one.
+ */
+const SHUFFLE = { TIMED: { wait: 3, standUp: [9, 10] }, HEALING: { wait: 0, standUp: [11, 13] }, FIGHT: { from: 3, to: 8 } };
 const TOGETHER_TICKS = Math.floor(10 / 0.6);
 
 /** Cache tiles by version: the three spots' centres. */
 const SPOTS = [
   [{ x: 3282, y: 5325 }, { x: 3277, y: 5333 }, { x: 3273, y: 5326 }],
-  [{ x: 3317, y: 5330 }, { x: 3309, y: 5334 }, { x: 3309, y: 5324 }],
+  [{ x: 3317, y: 5330 }, { x: 3310, y: 5334 }, { x: 3309, y: 5325 }],
   [{ x: 3348, y: 5325 }, { x: 3342, y: 5332 }, { x: 3338, y: 5325 }],
 ];
 const CRYSTAL_TILES = [{ x: 3267, y: 5327 }, { x: 3311, y: 5339 }, { x: 3350, y: 5328 }];
@@ -97,6 +108,25 @@ const CRYSTAL_TILES = [{ x: 3267, y: 5327 }, { x: 3311, y: 5339 }, { x: 3350, y:
 function restoreDrains(npc) {
   const { Skill } = Shared.core();
   for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC]) npc.setCurrentLevels(skill, npc.getMaxLevel(skill));
+}
+
+/**
+ * How near a raider has to come before one goes for them. An estimate from a solo recording: the ranged and magic ones
+ * opened from up to 6 tiles (one stood idle at 6 once), the melee one is left at 4, which fits its walking best.
+ */
+const AGGRO_RANGE = { [FORM.MELEE]: 4, [FORM.RANGED]: 6, [FORM.MAGIC]: 6 };
+/**
+ * How far off it keeps a raider it has gone for: for the two that stand still, the furthest attacks recorded (magic 9,
+ * ranged 7). The melee one walks after them.
+ */
+const KEEP_RANGE = { [FORM.MELEE]: Infinity, [FORM.RANGED]: 7, [FORM.MAGIC]: 9 };
+
+/** Tiles from the nearest tile of a vanguard. */
+function footprintDistance(npc, tile) {
+  const at = npc.getLocation();
+  const size = npc.getSize();
+  const gap = (value, from) => Math.max(from - value, 0, value - (from + size - 1));
+  return Math.max(gap(tile.getX(), at.getX()), gap(tile.getY(), at.getY()));
 }
 
 class VanguardRoom extends Raid.Room {
@@ -112,6 +142,7 @@ class VanguardRoom extends Raid.Room {
       const vanguard = this.spawnNpc(FORM.BURIED, spot.clone());
       if (!vanguard) return;
       vanguard.__coxShell = true;
+      vanguard.setFlag?.("combat:no-regen"); // theirs is regenerate()'s
       vanguard.__coxSpot = index;
       this.vanguards.push(vanguard);
     });
@@ -146,11 +177,33 @@ class VanguardRoom extends Raid.Room {
       if (this.raiders().some((player) => this.vanguards.some((npc) => player.getLocation().getDistance(npc.getLocation()) < 7))) this.rise();
       return;
     }
+    if (this.raid.ticks % REGEN.TICKS === 0) this.regenerate();
     if (this.stage === "shuffling") this.walkOn();
     if (this.stage !== "fighting" || this.living().length === 0) return;
-    for (const npc of this.living()) if (this.raid.ticks >= npc.__coxAttackFrom) this.engage(npc);
+    for (const npc of this.living()) if (this.raid.ticks >= npc.__coxAttackFrom) this.watch(npc);
     if (this.raid.ticks % TIMING.BALANCE === 0) this.swirl();
     if (this.raid.ticks >= this.nextShuffle || (this.raid.ticks % TIMING.BALANCE === 0 && this.unbalanced())) this.shuffle();
+  }
+
+  regenerate() {
+    for (const npc of this.living()) {
+      const amount = Math.max(1, Math.round(npc.getMaxHitpoints() * REGEN.SHARE));
+      npc.setHitpoints(Math.min(npc.getMaxHitpoints(), npc.getHitpoints() + amount));
+    }
+  }
+
+  /** Each goes for the nearest raider who comes close, and lets go of one who gets too far off. */
+  watch(npc) {
+    if (!KEEP_RANGE[npc.__coxForm]) return;
+    const combat = npc.getCombat();
+    const target = combat.getTarget();
+    if (target) {
+      if (target.isPlayer?.() && footprintDistance(npc, target.getLocation()) > KEEP_RANGE[npc.__coxForm]) combat.reset();
+      return;
+    }
+    const near = this.raiders().filter((player) => player.getHitpoints() > 0 && footprintDistance(npc, player.getLocation()) <= AGGRO_RANGE[npc.__coxForm]);
+    near.sort((a, b) => footprintDistance(npc, a.getLocation()) - footprintDistance(npc, b.getLocation()));
+    if (near.length) combat.attack(near[0]);
   }
 
   /** They stir (7428) and 5 ticks later take their roles. */
@@ -179,11 +232,12 @@ class VanguardRoom extends Raid.Room {
       npc.setFlag("combat:no-retaliate", false);
       // Only its walk in the shell goes through walls (Shared.walkStraight).
       npc.setFlag("movement:ignore-clipping", false);
+      npc.getMovementQueue().setScriptedRun(false);
       npc.getMovementQueue().setBlockMovement(npc.__coxForm !== FORM.MELEE);
       npc.__coxAttackFrom = this.raid.ticks + TIMING.FIRST_ATTACK;
     }
     this.stage = "fighting";
-    this.nextShuffle = this.raid.ticks + Shared.random(20, 36);
+    this.nextShuffle = this.raid.ticks + 3 + 4 * Shared.random(SHUFFLE.FIGHT.from, SHUFFLE.FIGHT.to);
   }
 
   /** Near the limit, a swirl on the healthiest and on the lowest. */
@@ -196,7 +250,7 @@ class VanguardRoom extends Raid.Room {
     living[health.indexOf(Math.min(...health))].performGraphic(Shared.gfx(SWIRL.LOW));
   }
 
-  /** Into their shells on one tick, drains restored (Wiki); each walks to the next spot; the unbalanced heal to full. */
+  /** Into their shells on one tick, drains restored (Wiki); each goes to the next spot; the unbalanced heal to full. */
   shuffle() {
     const heal = this.unbalanced();
     this.stage = "shuffling";
@@ -209,7 +263,8 @@ class VanguardRoom extends Raid.Room {
       npc.setNpcTransformationId(FORM.SHELL);
       restoreDrains(npc);
       npc.__coxSpot = (npc.__coxSpot + (clockwise ? 1 : 2)) % 3;
-      Shared.walkStraight(npc, this.spots[npc.__coxSpot]);
+      // It stops where it is until it sets off.
+      npc.getMovementQueue().reset();
     }
     if (heal) {
       this.resetHealth = true;
@@ -220,7 +275,10 @@ class VanguardRoom extends Raid.Room {
         }
       });
     }
-    this.standFrom = this.raid.ticks + Shared.random(...TIMING.STAND_UP);
+    const kind = heal ? SHUFFLE.HEALING : SHUFFLE.TIMED;
+    this.setOff = this.raid.ticks + kind.wait;
+    this.runs = !heal;
+    this.standFrom = this.raid.ticks + Shared.random(...kind.standUp);
     this.standBy = this.raid.ticks + TIMING.STAND_UP_LATEST;
   }
 
@@ -236,6 +294,9 @@ class VanguardRoom extends Raid.Room {
       there = false;
       // A hit from just before the shell can still turn it to its attacker, which stops its walk: it lets go and walks on.
       if (npc.getCombat().getTarget()) npc.getCombat().reset();
+      if (this.raid.ticks < this.setOff) continue;
+      // A step first, then running.
+      npc.getMovementQueue().setScriptedRun(this.runs && this.raid.ticks > this.setOff);
       if (!npc.getMovementQueue().isMovings()) Shared.walkStraight(npc, spot);
     }
     if (this.raid.ticks < (there ? this.standFrom : this.standBy)) return;
@@ -328,15 +389,17 @@ class VanguardRoom extends Raid.Room {
         .withAngle(flight.angle)
         .withProgress(form.progress)
         .sendProjectile();
-      // Hits on the tick the projectile lands, not the one before (#1862).
-      const hitIn = Projectile.ticksToLand(flightEnd);
+      const hitIn = Shared.landingTicks(flightEnd);
       for (const player of this.raiders()) {
         if (player.getLocation().equals(tile)) Shared.strike(npc, player, form.style, max, hitIn, { prayerMultiplier: 1 / 3 });
       }
-    });
-    // The impacts show with the hits on the target's tile (#1862).
-    Shared.later(this.raid, Projectile.ticksToLand(end), () => {
-      tiles.forEach((tile, index) => {
+      // The target's impact goes out with the shot, delayed by its flight; the other two's on the tick they land.
+      if (index === 0) {
+        target.performGraphic(Shared.gfx(form.impact.gfx, { delay: flightEnd }));
+        Shared.areaSound(this.raiders(), form.impact.sound, tile, { delay: flightEnd, range: 8 });
+        return;
+      }
+      Shared.later(this.raid, hitIn, () => {
         Shared.graphicAt(this.raiders(), form.impact.gfx, tile, { delay: form.impact.gfxDelay });
         Shared.areaSound(this.raiders(), form.impact.sound, tile, { delay: index * 3, range: 8 });
       });
@@ -358,7 +421,7 @@ function vanguardCombat(api) {
     }
 
     attackDistance(npc) {
-      return npc.__coxForm === FORM.MELEE ? 1 : 10;
+      return npc.__coxForm === FORM.MELEE ? 1 : KEEP_RANGE[npc.__coxForm];
     }
 
     attackSpeed() {
@@ -385,7 +448,6 @@ function inItsShell(event) {
   const target = event.target;
   if (!target?.__coxShell || !(target.__coxRoom instanceof VanguardRoom) || !event.attacker?.isPlayer?.()) return;
   event.allow = false;
-  event.attacker.getAsPlayer().sendMessage("The Vanguard is protected by its shell.");
 }
 
 module.exports = function registerCoxVanguards(api) {
@@ -394,4 +456,4 @@ module.exports = function registerCoxVanguards(api) {
   api.registerNpcCombatMethodProvider(Object.values(FORM), vanguardCombat(api));
 };
 
-Object.assign(module.exports, { VanguardRoom, FORM, CRYSTAL, SPOTS, ANIM });
+Object.assign(module.exports, { VanguardRoom, FORM, CRYSTAL, SPOTS, ANIM, inItsShell });

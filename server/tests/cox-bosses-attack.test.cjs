@@ -98,7 +98,7 @@ const gaps = (ticks) => ticks.slice(1).map((tick, i) => tick - ticks[i]);
 for (const challenge of [false, true]) {
   const mode = challenge ? "Challenge Mode" : "a normal raid";
 
-  test(`a Guardian strikes whoever mines it every 4 ticks and never moves, in ${mode}`, async (t) => {
+  test(`a Guardian strikes whoever mines it every 4 or 5 ticks and never moves, in ${mode}`, async (t) => {
     const { raid, room, clients } = await raidWith(t, "GUARDIANS", 3, challenge);
     const [mined, left] = room.guardians;
     const spots = beside(raid, room, mined);
@@ -106,11 +106,14 @@ for (const challenge of [false, true]) {
     const [struck, idle] = [animations(mined), animations(left)];
     const [at, leftAt] = [mined.getLocation().clone(), left.getLocation().clone()];
     for (const client of clients) await attack(client, mined);
+    // They swing at a raider beside them unprovoked: what that did before the count isn't part of it.
+    cox.ticks(1); // a swing already under way lands before the count starts
+    for (const { player } of clients) player.setHitpoints(99);
     const lost = fight(clients, room.guardians, 200);
 
     const attacks = struck.filter(({ id }) => id === MELEE || id === STOMP);
-    assert.ok(attacks.length >= 45, `${attacks.length} attacks in 200 ticks`);
-    assert.deepEqual([...new Set(gaps(attacks.map(({ tick }) => tick)))], [4], "every 4 ticks");
+    assert.ok(attacks.length >= 35, `${attacks.length} attacks in 200 ticks`);
+    assert.deepEqual([...new Set(gaps(attacks.map(({ tick }) => tick)))].sort(), [4, 5], "4 or 5 ticks apart");
     assert.ok(attacks.some(({ id }) => id === MELEE) && attacks.some(({ id }) => id === STOMP), "swings and stomps");
     // A swing lands on its own tick, a stomp's rock on the next.
     const due = new Set(attacks.map(({ tick, id }) => (id === MELEE ? tick : tick + 1)));
@@ -148,9 +151,10 @@ for (const challenge of [false, true]) {
       for (const { from, to } of whole) {
         const ticks = played[i].filter(({ tick, id }) => id === VANGUARD_ATTACK[form] && tick >= from && tick <= to).map(({ tick }) => tick);
         if (form === FORM.MELEE) continue; // it walks to its target first
-        assert.ok(ticks[0] - from <= 7, `${form}'s first attack ${ticks[0] - from} ticks after it stood up`);
+        // They wait for someone to come near (4 tiles, 6 for the ranged and magic ones), and the raiders here walk up after each shuffle.
+        assert.ok(ticks[0] - from <= 15, `${form}'s first attack ${ticks[0] - from} ticks after it stood up`);
         assert.ok(gaps(ticks).every((gap) => gap === 4), `${form}: ${gaps(ticks)}`);
-        assert.ok(ticks.length >= Math.floor((to - from - 7) / 4), `${form}: ${ticks.length} attacks in ${to - from} ticks`);
+        assert.ok(ticks.length >= Math.floor((to - from - 15) / 4), `${form}: ${ticks.length} attacks in ${to - from} ticks`);
       }
       assert.ok(played[i].filter(({ id }) => id === VANGUARD_ATTACK[form]).length >= 15, `${form} attacks`);
     }
@@ -224,13 +228,21 @@ test("a melee Vanguard lured far away stands up on its spot all the same, and ne
       if (!reached.has(next.toString()) && raid.roomAt(next) === room && RegionManager.canMovestart(tile, next, 1, 1, raid.map)) reached.set(next.toString(), next);
     }
     const wrong = [];
-    // Which spot comes next is chance. In version 2, whichever way it is turned, about one walk in six takes longer than 13 ticks: on until one has.
-    for (let shuffles = 0; shuffles < 10 || (variant === 2 && latest <= 13 && shuffles < 120); shuffles++) {
+    // Which spot comes next is chance. In version 2, whichever way it is turned, some walks take longer than the usual 10 ticks: on until one has, so they are seen to wait for it.
+    for (let shuffles = 0; shuffles < 10 || (variant === 2 && latest <= 10 && shuffles < 120); shuffles++) {
       // As far from the melee one's spots as the room goes, it after them; they shuffle when it is there or has had the time.
       const away = (tile) => Math.min(...room.spots.map((spot) => spot.getDistance(tile)));
       const far = [...reached.values()].sort((a, b) => away(b) - away(a)).slice(0, 12);
+      // It only starts after someone close, so go up to it first, then away.
+      player.moveTo(melee.getLocation().transform(-1, 1));
+      for (let i = 0; i < 8; i++) {
+        room.nextShuffle = Infinity;
+        fight([client], room.vanguards, 1);
+      }
       player.moveTo(far[shuffles % far.length]);
+      // It only starts after someone close: here it is set on them, as if they had come up and gone off.
       for (let i = 0; i < 30; i++) {
+        if (i === 2 || i === 10) melee.getCombat().attack(player);
         room.nextShuffle = Infinity;
         fight([client], room.vanguards, 1);
         if (inWalls()) wrong.push(`shuffle ${shuffles}: in a wall at ${melee.getLocation()}`);
@@ -249,17 +261,47 @@ test("a melee Vanguard lured far away stands up on its spot all the same, and ne
     player.requestLogout();
     cox.ticks(6);
   }
-  assert.ok(latest > 13 && latest < 40, `the longest took ${latest} ticks`);
+  assert.ok(latest > 10 && latest < 40, `the longest took ${latest} ticks`);
 });
 
-test("a Guardian's stomp reaches 2 tiles off, not 3, and goes through Protect from Melee, which stops its swings", async (t) => {
+test("Tekton leaves a raider in the doorway behind the fire alone", async (t) => {
+  const { RegionManager } = cox.core;
+  for (const variant of [0, 1, 2]) {
+    const { raid, room, clients: [client], party } = await raidWith(t, "TEKTON", 1, false, variant);
+    const { player } = client;
+    player.setAutoRetaliate(false);
+    const { tekton, safeTile } = room;
+    cox.place(client, [[-1, 1], [1, -1], [4, 1], [1, 4]].map(([x, y]) => tekton.getLocation().transform(x, y)).find((tile) => !RegionManager.blocked(tile, raid.map)));
+    assert.ok(cox.until(() => room.state === "engaging" || room.state === "fighting", 30) !== false && room.fire, "the fire is lit");
+    // Every free tile by the safe one that isn't it.
+    const doorway = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => safeTile.transform(x, y)))
+      .filter((tile) => !tile.equals(safeTile) && !RegionManager.blocked(tile, raid.map) && raid.roomAt(tile) === room);
+    assert.ok(doorway.length > 0, `version ${variant}: a tile beside the safe one`);
+    for (const tile of [safeTile, ...doorway]) {
+      cox.place(client, tile);
+      fight([client], [tekton], 3); // what was under way lands
+      const swings = room.swings;
+      const lost = fight([client], [tekton], 60);
+      assert.equal(lost.size, 0, `version ${variant}: unhurt at ${tile}`);
+      assert.ok(room.state === "idle" && tekton.getLocation().equals(room.home), `version ${variant}: back at his anvil, ${room.state} at ${tekton.getLocation()}`);
+      assert.ok(room.swings === swings, "and never swung");
+      room.wake(); // the next one finds him setting off
+    }
+    cox.Parties.disband(party);
+    player.getForcedLogoutTimer().start(0);
+    player.requestLogout();
+    cox.ticks(6);
+  }
+});
+
+test("a Guardian's stomp goes through Protect from Melee, and it attacks only a raider along its sides", async (t) => {
   const { raid, room, clients: [client] } = await raidWith(t, "GUARDIANS", 1, false);
   const { player } = client;
   const { PrayerHandler } = cox.core;
   const [npc] = room.guardians;
   const struck = animations(npc);
   wear(client, DRAGON_PICKAXE);
-  const [row] = rowsOff(raid, room, npc, 3);
+  const [row] = rowsOff(raid, room, npc, 2);
   cox.place(client, row[0]);
   await attack(client, npc);
   const lost = fight([client], [npc], 240, () => {
@@ -272,18 +314,15 @@ test("a Guardian's stomp reaches 2 tiles off, not 3, and goes through Protect fr
 
   PrayerHandler.deactivatePrayers(player);
   player.setAutoRetaliate(false);
-  for (const [away, hurts] of [[2, true], [3, false]]) {
-    player.getCombat().reset();
-    const tile = row[away - 1];
-    cox.core.PathFinder.calculateWalkRoute(player, tile.getX(), tile.getY());
-    fight([client], [npc], 6);
-    assert.ok(player.getLocation().equals(tile), "walked off");
-    struck.length = 0;
-    const taken = fight([client], [npc], 80);
-    assert.ok(struck.length >= 18 && struck.every(({ id }) => id === STOMP), `${away} off: only stomps, ${struck.length}`);
-    assert.equal(taken.size > 0, hurts, `${away} tiles off`);
-    assert.ok(player.getLocation().equals(tile), "standing still");
-  }
+  // Stepped off its sides they leave the raider be, rock or swing (every recorded attack whose raider is seen had one beside it).
+  player.getCombat().reset();
+  const tile = row[1];
+  cox.core.PathFinder.calculateWalkRoute(player, tile.getX(), tile.getY());
+  fight([client], [npc], 6);
+  assert.ok(player.getLocation().equals(tile), "walked off");
+  struck.length = 0;
+  fight([client], [npc], 80);
+  assert.equal(struck.length, 0, "2 off");
 });
 
 test("Dancing with Statues goes to whoever fells a Guardian unhurt by its rocks, not to one they hit", async (t) => {

@@ -268,7 +268,10 @@ function keystoneOnBarrier(event) {
   if (useBarrier(event) !== false) event.handled = true;
 }
 
-/** Deathly rangers and mages: a third of their damage passes protection prayers. */
+/**
+ * Deathly rangers and mages hit through protection prayers. A third of the ranger's damage passes; half of the mage's
+ * (an estimate from one recording: rsprox 820 hit up to 18 of a scaled 42 through Protect from Magic).
+ */
 function guardCombat(api) {
   const { CombatMethod, CombatType, Animation } = api.core;
   return class DeathlyCombat extends CombatMethod {
@@ -307,7 +310,7 @@ function guardCombat(api) {
       // On the tick the projectile lands, not the one before (#1862).
       const lands = Projectile.ticksToLand(flight.end);
       const style = mage ? "magic" : "ranged";
-      const options = { prayerMultiplier: 1 / 3 };
+      const options = { prayerMultiplier: mage ? 1 / 2 : 1 / 3 };
       if (player.__coxCrossing) {
         player.__coxCrossing.push(() => Shared.strike(npc, player, style, maxHit, 0, options));
         return;

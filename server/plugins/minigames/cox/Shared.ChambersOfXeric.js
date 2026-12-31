@@ -469,10 +469,10 @@ function damage(target, amount) {
  * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
  * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is.
  */
-function bossHit(target, amount) {
+function bossHit(target, amount, mask) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
-  const hit = blockNow(target, new HitDamage(Math.trunc(amount), HitMask.RED).markMonsterHit());
+  const hit = blockNow(target, new HitDamage(Math.trunc(amount), mask ?? HitMask.RED).markMonsterHit());
   target.getCombat().getHitQueue().addPendingDamage([hit]);
   return hit.getDamage();
 }
@@ -497,6 +497,11 @@ function projectile(area, from, to, id, { delay = 0, duration = 30, perTile = 5,
   const speed = delay + duration + start.getDistance(end) * perTile;
   new Projectile(start, end, lockon, id, delay, speed, startHeight, endHeight, area).sendProjectile();
   return Math.ceil(speed / 30);
+}
+
+/** The ticks a shot takes to land, from its end in client cycles: rounded down, at least one (every recorded hit). */
+function landingTicks(end) {
+  return Math.max(1, Math.floor(end / 30));
 }
 
 /** Whether a tile shares an edge with an NPC's footprint: beside it, not under it nor on a corner. */
@@ -675,6 +680,6 @@ module.exports = {
   MAX_POINTS, PARTY_SKILLS, ATTR, FADE_OVERLAY, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
   LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, fadeToBlack, hideTargetHud, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
-  holdStill, balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
+  holdStill, balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, landingTicks, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,
 };

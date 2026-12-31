@@ -6,7 +6,7 @@
  *
  * Wiki (Chest (Chambers of Xeric); Corrupted scavenger; Chambers of Xeric, Gaining points;
  * Chambers of Xeric/Strategies, Thieving):
- * - Opening tries every tick: 39% at Thieving 1 to 61% at 99, +21 points with a lockpick or
+ * - Each try: 39% at Thieving 1 to 61% at 99, +21 points with a lockpick or
  *   hair clip. A chest that isn't poisoned always holds grubs: a random 0 to Thieving/25,
  *   raised to at least 1 (2 at 95+). Three chests hold poison: 1-3 damage to anyone next to
  *   it. One holds psykk bats, one per raider (5-25), once; they count as food the finder made.
@@ -15,6 +15,8 @@
  * - Hunger comes back after 60 seconds without food. Asleep, it lets the party through, and
  *   the raiders get a batch of endarkened juice, stinkhorn mushrooms and cicely.
  * rsprox captures (recording 3389):
+ * - Opening holds the raider until the chest gives. It is tried the tick after the animation starts and every 2
+ *   ticks after; a failed try plays sound 2402 to them (41 openings in two solo runs, 11 first tries failed).
  * - Opening: the open-chest animation, and the tick after sound 52 (range 5), "Some cavern
  *   grubs have hatched; you take them." and the hatched chest (29745), locked again 11-15 ticks
  *   later (26 chests). A full stack: "You don't have space to take any more grubs from the
@@ -57,6 +59,7 @@ const GRUB_XP = [40, 60, 73.3, 73.3];
 const CLEAR_REWARD = [[20910, 5], [20911, 5], [20912, 4]];
 /** rsprox captures: from hatched to locked again. */
 const RELOCK_TICKS = [11, 15];
+const SOUND = { LOCKED: 2402 };
 
 /** Cache tiles by version: the south-west of the scavenger's 2x2, and of where it sleeps. */
 const SCAVENGER_TILES = [
@@ -188,10 +191,11 @@ class ThievingRoom extends Raid.Room {
       npc.setNpcTransformationId(NPC.ASLEEP);
       Shared.animate(npc, -1);
     });
+    // rsprox capture: the snore is sent to the raider wherever they are, not only in this room.
     const snore = () => {
-      if (!npc.isRegistered() || this.raid.destroyed) return false;
-      npc.performGraphic(Shared.gfx(277));
-      Shared.areaSound(this.raiders(), 869, npc.getLocation(), { range: 8 });
+      if (this.raid.destroyed) return false;
+      if (npc.isRegistered()) npc.performGraphic(Shared.gfx(277));
+      Shared.areaSound([...this.raid.players], 869, npc.getLocation(), { range: 8 });
       return true;
     };
     Shared.later(this.raid, SLEEP.SNORE, () => snore() && Shared.repeat(this.raid, SLEEP.SNORE_EVERY, snore));
@@ -222,24 +226,49 @@ class ThievingRoom extends Raid.Room {
     this.raid.addPoints(player, points);
   }
 
-  /** One opening attempt; true to try again next tick. */
-  tryChest(player, object) {
+  /**
+   * Opening a chest: the raider is held until it gives, their clicks dropped (live does not queue them). It is
+   * tried the next tick and every other tick after; a failed try plays the lock and nothing else.
+   */
+  pickChest(player, object) {
     const at = key(object.getLocation());
     if (this.chests.has(at)) {
       player.sendMessage("The chest is already opened.");
-      return false;
+      return;
     }
     if (player.getInventory().getFreeSlots() <= 0 && !Shared.has(player, ITEM.GRUBS)) {
       Shared.statement(player, "You wouldn't have space to take anything from the chest.");
-      return false;
+      return;
     }
+    const origin = player.getLocation().clone();
+    const combat = player.getCombat();
+    player.getMovementQueue().reset();
+    combat.holdFullStall(false);
     Shared.animate(player, 536);
+    let ticks = 0;
+    // Keyed to the attempt, not the player: a task cancelled with theirs would leave them held.
+    Shared.repeat({}, 1, () => {
+      const gone = !player.isRegistered?.() || player.getHitpoints() <= 0 || !player.getLocation().equals(origin) || this.chests.has(at);
+      if (!gone && ++ticks % 2 === 0) {
+        Shared.animate(player, 536);
+        return true;
+      }
+      if (!gone && !this.tryLock(player)) {
+        Shared.animate(player, 536);
+        Shared.sound(player, SOUND.LOCKED);
+        return true;
+      }
+      combat.releaseFullStall();
+      if (!gone) this.openChest(player, object, at);
+      return false;
+    });
+  }
+
+  tryLock(player) {
     const lockpick = ITEM.LOCKPICKS.some((id) => Shared.has(player, id));
     const rolled = { player, success: Math.random() < openChance(Shared.level(player, "THIEVING"), lockpick) };
     Shared.api().emitCustomEvent("thieving:roll", rolled);
-    if (!rolled.success) return true;
-    Shared.later(player, 1, () => this.openChest(player, object, at));
-    return false;
+    return rolled.success;
   }
 
   openChest(player, object, at) {
@@ -288,7 +317,7 @@ function openChest(event) {
   const { player, object } = event;
   const room = roomOf(player);
   if (!room) return false;
-  if (room.tryChest(player, object)) Shared.action(player, { first: 1, interval: 1, step: () => room.tryChest(player, object) });
+  room.pickChest(player, object);
   return true;
 }
 
@@ -299,6 +328,11 @@ function useTrough(event) {
   return true;
 }
 
+function journalBox(player, text) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = Shared.core();
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, ITEM.JOURNAL, text)));
+}
+
 function searchKeeper(event) {
   const { player } = event;
   if (!Raid.raidOf(player)) return false;
@@ -307,11 +341,11 @@ function searchKeeper(event) {
     return true;
   }
   if (Shared.has(player, ITEM.JOURNAL)) {
-    Shared.statement(player, "You already have a journal.");
+    journalBox(player, "You already have his journal.");
     return true;
   }
   Shared.give(player, ITEM.JOURNAL);
-  Shared.statement(player, "You find the creature keeper's journal.");
+  journalBox(player, "You find another copy of his journal.");
   return true;
 }
 
@@ -329,4 +363,4 @@ module.exports = function registerCoxThieving(api) {
   api.onItemOnObject(lockpickOnChest);
 };
 
-Object.assign(module.exports, { GRUB_CAP, ThievingRoom, openChance, grubsFound, OBJECT, NPC, ITEM, SCAVENGER_TILES });
+Object.assign(module.exports, { GRUB_CAP, ThievingRoom, openChance, grubsFound, OBJECT, NPC, ITEM, SCAVENGER_TILES, searchKeeper });

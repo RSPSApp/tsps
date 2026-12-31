@@ -24,6 +24,7 @@
  * - Submerged, the large one fires every 6 ticks at raiders it picks: projectile 393 (from 61
  *   client cycles to 56 + 5 a tile, angle 5, progress 128, heights 250 to 146; sound 162, range
  *   15).
+ * - Both walk: from a distance a turn is a spit or, about 1 in 4, a walk up to the raider and a bite.
  * - The small one bites (7420) up close and spits (7421) at range: projectile 1291 (from 5
  *   cycles to 61 + 5 a tile, angle 5, progress 115, heights 100 to 146; sound 385, range 10),
  *   every 4 ticks.
@@ -44,8 +45,8 @@
  * Tiles: the tree, tendrils (rotations 0 and 1 in that order, whatever the room's turn), large
  *   and small ones and exit crystal are checked for the north version (3389) and the east one
  *   (820, 843, 3282, 3285). No capture has the west version: its tiles are unverified.
- * Not on the Wiki (to check against a capture): the room waking when someone comes within 6
- *   tiles of the tendrils; passing them again costing 22.5% of your hitpoints; the submerged
+ * - The room wakes when a raider passes the tendrils.
+ * Not on the Wiki (to check against a capture): passing them again costing 22.5% of your hitpoints; the submerged
  *   one's base (23, as the large one's magic); Ranged and Magic prayers letting a third
  *   through; the large one's magic splashing those beside its path; 45 XP and 2 points a chop.
  */
@@ -70,6 +71,14 @@ const FLIGHT = {
 };
 const EAT = { TIMES: 3, GIVE_UP: 25, BITES: 3, SHARE: 0.15 };
 const SUBMERGED_EVERY = 6;
+const REACH = 10;
+/**
+ * The large one's stomp all but never misses and gets through Protect from Melee: 13 of 14 landed through it in a solo
+ * recording, for up to 35. The half is an estimate.
+ */
+const STOMP = { prayerMultiplier: 1 / 2 };
+/** The large one while its stomp is being rolled; the rolls are made at once, inside the strike. */
+let stomping = null;
 const EMERGE = { STEPS: 5, ATTACK_AFTER: 2 };
 const CHOP_EVERY = 5;
 /** Their sizes on the map's grid, and the Wiki's rate their stats recover at (1 per 15 ticks). */
@@ -127,6 +136,8 @@ class MuttadileRoom extends Raid.Room {
     });
     this.small = this.spawnNpc(NPC.SMALL, this.tile(SMALL_TILES[variant].x, SMALL_TILES[variant].y, SIZE.SMALL));
     this.large = this.spawnNpc(NPC.SUBMERGED, this.tile(LARGE_TILES[variant].x, LARGE_TILES[variant].y, SIZE.LARGE));
+    // rsprox 843, 3282, 3389: in the water she comes into view facing north-west (768).
+    this.large?.setFaceAngle(768);
     this.largeState = "submerged";
     for (const npc of [this.small, this.large]) {
       if (!npc) continue;
@@ -140,7 +151,7 @@ class MuttadileRoom extends Raid.Room {
   }
 
   tick() {
-    if (!this.woken) return this.watch();
+    if (!this.woken) return undefined;
     if (this.completed) return undefined;
     if (this.large && this.largeState === "submerged" && this.small?.isRegistered() && this.raid.ticks % SUBMERGED_EVERY === 0) this.erratic();
     for (const npc of [this.small, this.large]) {
@@ -148,16 +159,13 @@ class MuttadileRoom extends Raid.Room {
       if (npc.__coxEating) this.eat(npc);
       else if (npc === this.small || this.largeState === "out") {
         this.considerEating(npc);
-        if (!npc.__coxEating) this.engage(npc);
+        if (!npc.__coxEating) {
+          this.engage(npc);
+          this.giveUpBite(npc);
+        }
       }
     }
     return undefined;
-  }
-
-  /** Someone within 6 tiles of the tendrils wakes the room. */
-  watch() {
-    const near = this.raiders().some((player) => player.getLocation().getDistance(this.tendrilTiles[0]) <= 6);
-    if (near) this.woken = true;
   }
 
   /** Wiki (Mod Ash): each raider it can see has a 1 in 3 chance of being hit. */
@@ -177,9 +185,30 @@ class MuttadileRoom extends Raid.Room {
     if (npc.__coxMeals >= EAT.TIMES || npc.getHitpoints() >= npc.getMaxHitpoints() / 2 || Shared.random(0, 2) !== 0) return;
     npc.__coxEating = { since: this.raid.ticks, bites: EAT.BITES };
     npc.__coxMeals++;
+    npc.__coxMelee = false;
     npc.getCombat().reset();
     npc.setPositionToFace(this.treeTile);
     Shared.core().PathFinder.calculateEntityRoute(npc, this.tree);
+  }
+
+  /**
+   * A bite it can't walk to (no way through for its size) is a spit instead. It only picks again after attacking, so it
+   * would otherwise stand there attacking no one.
+   */
+  giveUpBite(npc) {
+    if (!npc.__coxMelee || this.raid.ticks <= npc.__coxMeleeFrom) return;
+    const target = npc.getCombat().getTarget();
+    const at = npc.getLocation();
+    if (target && !this.reachableBy(npc, target) && npc.__coxStoodAt?.equals(at)) npc.__coxMelee = false;
+    npc.__coxStoodAt = at.clone();
+  }
+
+  /** Straight at the tree, whatever the map blocks, to beside it on the side it comes from. */
+  walkToTree(npc) {
+    const beside = (from, tree) => Math.min(Math.max(from, tree - npc.getSize()), tree + this.tree.getSize());
+    const at = npc.getLocation();
+    const { Location } = Shared.core();
+    Shared.walkStraight(npc, new Location(beside(at.getX(), this.treeTile.getX()), beside(at.getY(), this.treeTile.getY()), at.getZ()));
   }
 
   eat(npc) {
@@ -190,7 +219,12 @@ class MuttadileRoom extends Raid.Room {
     }
     const reach = npc.getLocation().getDistance(this.treeTile) <= npc.getSize() + 1;
     if (!reach) {
-      if (!npc.getMovementQueue().isMovings()) Shared.core().PathFinder.calculateEntityRoute(npc, this.tree);
+      const movement = npc.getMovementQueue();
+      if (!movement.isMovings()) {
+        Shared.core().PathFinder.calculateEntityRoute(npc, this.tree);
+        // Big as it is, the route finder has no step for it from much of the room; live walks it to the tree.
+        if (movement.size() === 0) this.walkToTree(npc);
+      }
       return;
     }
     meal.bitten = true;
@@ -209,6 +243,7 @@ class MuttadileRoom extends Raid.Room {
     Shared.animate(large, ANIM.EMERGE);
     const variant = this.record.variant;
     const [stepX, stepY] = EMERGE_STEP[variant];
+    large.setFaceAngle(null);
     Shared.walkStraight(large, this.tile(LARGE_TILES[variant].x + stepX * EMERGE.STEPS, LARGE_TILES[variant].y + stepY * EMERGE.STEPS, SIZE.LARGE));
     Shared.later(this.raid, EMERGE.STEPS, () => large.isRegistered() && large.setNpcTransformationId(NPC.LARGE));
     Shared.later(this.raid, EMERGE.STEPS + EMERGE.ATTACK_AFTER, () => {
@@ -257,6 +292,8 @@ class MuttadileRoom extends Raid.Room {
     if (this.tendrilCrossers.has(name)) Shared.damage(player, Math.floor(player.getHitpoints() * 0.225));
     this.tendrilCrossers.add(name);
     Shared.sound(player, SOUND.TENDRILS);
+    // 843, 3389: the small one first spits 2 ticks after a raider is through, however near they stood before.
+    if (!this.woken) Shared.later(this.raid, 2, () => (this.woken = true));
     const at = tendril.getLocation();
     const here = player.getLocation();
     const { Location } = Shared.core();
@@ -325,8 +362,8 @@ function fly(area, npc, player, flight) {
     .withAngle(flight.angle)
     .withProgress(flight.progress)
     .sendProjectile();
-  // On the tick it lands, not the one before (#1862).
-  return Projectile.ticksToLand(end);
+  // A solo capture: 36 of 37 splats floor(end / 30) ticks on (#1862 chose the tick after).
+  return Shared.landingTicks(end);
 }
 
 function roomOf(player) {
@@ -342,8 +379,9 @@ function muttadileCombat(api) {
       return CombatType.RANGED;
     }
 
-    attackDistance() {
-      return 6;
+    /** 1 while it has chosen to bite, so the core walks it in; a spit reaches 10 (captures: 7 to 11 and more). */
+    attackDistance(npc) {
+      return npc.__coxMelee && npc.__coxRoom?.raid.ticks >= npc.__coxMeleeFrom ? 1 : REACH;
     }
 
     attackSpeed() {
@@ -359,19 +397,27 @@ function muttadileCombat(api) {
       if (!(room instanceof MuttadileRoom) || !target?.isPlayer?.()) return;
       const player = target.getAsPlayer();
       const large = npc === room.large;
+      // From a distance it spits or walks in to bite: about 1 such turn in 4 walked in (two solo captures; estimate).
+      npc.__coxMelee = Shared.random(1, 4) === 1;
+      npc.__coxStoodAt = null;
+      // It sets off when that turn comes, not as soon as this one is over.
+      npc.__coxMeleeFrom = room.raid.ticks + this.attackSpeed();
       if (room.reachableBy(npc, player)) {
         if (large && Shared.random(0, 1) === 0) {
           // Its definition's max hit is the slam's (Wiki: 72, half again its melee).
           Shared.animate(npc, ANIM.STOMP);
           Shared.areaSound(room.raiders(), SOUND.SLAM, player.getLocation(), { delay: 30, range: 6 });
           const max = npc.getDefinition().getMaxHit();
+          stomping = npc;
           for (const raider of room.raiders()) {
-            if (room.reachableBy(npc, raider)) Shared.strike(npc, raider, "melee", max, 1);
+            if (room.reachableBy(npc, raider)) Shared.strike(npc, raider, "melee", max, 1, STOMP);
           }
+          stomping = null;
         } else {
           Shared.animate(npc, ANIM.BITE);
           const max = large ? Math.floor((npc.getDefinition().getMaxHit() * 2) / 3) : npc.getDefinition().getMaxHit();
-          Shared.strike(npc, player, "melee", max, 1);
+          // The bite's splat is on the tick of its animation, the slam's a tick on.
+          Shared.strike(npc, player, "melee", max, 0);
         }
         return;
       }
@@ -444,6 +490,9 @@ module.exports = function registerCoxMuttadiles(api) {
   api.registerNpcCombatMethodProvider([NPC.SUBMERGED, NPC.SMALL, NPC.LARGE], muttadileCombat(api), { singleton: true });
   Shared.onObjectIds(api, [OBJECT.TENDRILS], passTendrils);
   api.onNpcInteraction(MEAT_TREE_NAME, { Cut: cutTree });
+  api.onCombatHitRoll((roll) => {
+    if (stomping && roll.attacker === stomping) roll.forceAccurate = true;
+  });
 };
 
 Object.assign(module.exports, { MuttadileRoom, chopChance, chopDamage, NPC, OBJECT, SMALL_TILES, FLIGHT });

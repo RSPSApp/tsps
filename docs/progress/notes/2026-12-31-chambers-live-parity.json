@@ -1,0 +1,9 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-31: Rooms, the Great Olm, sounds, books and chests brought closer to the live game from public rsprox.net captures and later solo captures, parts of several rooms replayed against the server tick by tick. Not checked in game in its final form. See docs/chambers-of-xeric.md for evidence and open differences. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/cox",
+    "server/tests/cox-recorded-rules.test.cjs",
+    "docs/chambers-of-xeric.md"
+  ]
+}

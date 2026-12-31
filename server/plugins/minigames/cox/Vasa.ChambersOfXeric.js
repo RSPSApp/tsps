@@ -9,10 +9,12 @@
  *   arena is teleported, split evenly between beside him (always, solo) and the walls; those
  *   beside him are stunned and can't pray. He can't be hurt while charging. The blast deals the
  *   total of the hitpoints of those beside him (each one's hitpoints - 5), shared among everyone
- *   then next to him; those who ran in with Protect from Magic take nothing.
+ *   then next to him; those who ran in with Protect from Magic take nothing. A raider still
+ *   outside the fire is left alone (a solo capture, one time).
  * - Boulders: a ranged attack on everyone within 8 tiles but not under him; standing under him
  *   is stomped (up to 8 a tick).
- * - After the special he picks a crystal and walks to it; there he can't be hurt, siphoning 1%
+ * - After the special he picks a crystal and walks to it, stopping beside it on the side of the
+ *   next corner clockwise; there he can't be hurt, siphoning 1%
  *   every 2 ticks and restoring Defence by 10% + 1. The first time he reaches one, a 66-67 tick
  *   timer starts, running only while a crystal is active; at zero he leaves it for the centre
  *   and his special, healing all he siphoned. Disabling the crystal first loses the healing.
@@ -30,13 +32,14 @@
  *   to 10; anticlockwise from his south-west on any turn of the room) landing 4 ticks later as
  *   gfx 1328 round him (3 cycles apart; sound 3428) with the blast. A tick on he throws, and
  *   on the first pulse from 12 ticks after 7409 he lights his next crystal and walks to it.
- * - Walking he stomps (sound 3834, range 12, twice a tick) and throws boulders every 3 ticks,
- *   one per raider: projectile 1329 (0, 5, 10 cycles to 90, angle 5, heights 150 to 10; sound
+ * - Outside his special and the crystal, walking or standing: sound 3834 twice a tick (range 12)
+ *   and boulders every 3 ticks on one clock from a tick after the blast, one per raider: projectile 1329 (0, 5, 10 cycles to 90, angle 5, heights 150 to 10; sound
  *   781 looped once per boulder) landing 2 ticks later as gfx 1330 with sound 1021.
- * - At the crystal: 7412 and the healing form (7567) on one tick, sound 2885 every 2 ticks;
+ * - At the crystal: 7412 and the healing form (7567) 2 ticks after his last step, sound 2885 every 2 ticks;
  *   from the tick after, a siphon hitsplat (type 11) of 1% every 2 ticks, changing nothing.
  *   66-67 ticks later 7414 and walking again with one heal hitsplat of what he took back, the
- *   crystal gone 2 ticks after. A crystal felled: 7414 the tick after, nothing healed (3389).
+ *   crystal gone 2 ticks after. A crystal felled: it goes
+ *   the tick after, 7414 the tick after that, nothing healed (3389).
  * - Dying: 7415; he goes 3 ticks later with "As Vasa Nistirio is slain by <name>, supplies are
  *   dropped for all."; 3 ticks after that his crystal goes, the exit crystals shatter and the
  *   fire goes.
@@ -65,8 +68,8 @@ const SOUND = {
   WAKE: 1724, WAKE_2: 1595, STUNNED: 2727, PRAYERS: 2673, EXPLODE: 1781, BLAST: 3428,
   STEP: 3834, BOULDER: 781, BOULDER_HIT: 1021, SIPHON: 2885,
 };
-/** Ticks from 7409: the teleport, the explosion, its landing, the first boulder (and he then waits for a pulse). */
-const SPECIAL = { TELEPORT: 3, EXPLODE: 8, BLAST: 12, AIM: 13 };
+/** Ticks from 7409: the teleport, the explosion, its landing; after AIM he throws again and waits for a pulse. */
+const SPECIAL = { TELEPORT: 3, EXPLODE: 8, BLAST: 12, AIM: 12 };
 const WAKE = { FIRE: 4, SWIRL: 5 };
 const PULSE = 4;
 const BOULDER_EVERY = 3;
@@ -90,6 +93,11 @@ const CRYSTAL_TILES = [
   [{ x: 3301, y: 5285 }, { x: 3301, y: 5302 }, { x: 3319, y: 5302 }, { x: 3319, y: 5285 }],
   [{ x: 3333, y: 5285 }, { x: 3333, y: 5303 }, { x: 3350, y: 5303 }, { x: 3350, y: 5285 }],
 ];
+/**
+ * Where he stands at a crystal, from its south-west tile, by which way it lies from the middle: beside it on the side
+ * of the next corner clockwise (rsprox captures: 7 of 9 walks end on it, 2 a tile short of it, where walls are).
+ */
+const STAND = { NORTH_WEST: [4, 0], NORTH_EAST: [0, -5], SOUTH_EAST: [-5, -1], SOUTH_WEST: [-1, 4] };
 /** Each corner's rotation on the cache's map (SW, NW, NE, SE), turned with the room. */
 const CRYSTAL_TURNS = [1, 2, 0, 3];
 /** Rotations 0 and 1 in this order, whatever the room's turn. */
@@ -202,6 +210,7 @@ class VasaRoom extends Raid.Room {
   /** 7409; the teleport 3 ticks on, the explosion at 8, the blast at 12, then the next crystal. */
   special() {
     this.state = "special";
+    this.boulderFrom = null;
     Shared.animate(this.vasa, ANIM.SWIRL);
     Shared.later(this.raid, SPECIAL.TELEPORT, () => this.teleport());
     Shared.later(this.raid, SPECIAL.EXPLODE, () => {
@@ -220,20 +229,19 @@ class VasaRoom extends Raid.Room {
     Shared.later(this.raid, SPECIAL.AIM, () => {
       if (!this.alive()) return;
       this.state = "aiming";
-      this.boulderTicks = 0;
     });
   }
 
   /** Throwing from the centre until a pulse lights his next crystal. */
   aiming() {
-    this.boulders(false);
+    this.boulders();
     if (this.pulse % PULSE === 0) this.chooseCrystal();
   }
 
   /** Half the party beside him, stunned and without prayers; the rest by the walls. */
   teleport() {
     if (!this.alive()) return;
-    const raiders = Shared.shuffle(this.raiders().filter((player) => player.getHitpoints() > 0));
+    const raiders = Shared.shuffle(this.raiders().filter((player) => player.getHitpoints() > 0 && !this.beyondFire(player)));
     this.near = [];
     this.far = [];
     this.blast = 0;
@@ -254,6 +262,19 @@ class VasaRoom extends Raid.Room {
       Shared.sound(player, SOUND.STUNNED);
       this.blast += Math.max(0, player.getHitpoints() - 5);
     }
+  }
+
+  /** Still in the way in: the far side of the fire from the middle. */
+  beyondFire(player) {
+    if (!this.fire) return false;
+    const middle = this.centre();
+    const fire = this.fire.getLocation();
+    const at = player.getLocation();
+    const dx = fire.getX() - middle.getX();
+    const dy = fire.getY() - middle.getY();
+    // The fire is 2 tiles wide and deep from its south-west tile.
+    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? at.getX() > fire.getX() + 1 : at.getX() < fire.getX();
+    return dy > 0 ? at.getY() > fire.getY() + 1 : at.getY() < fire.getY();
   }
 
   /** The eight tiles around him the blast falls on, in the order it lands (843, 820, 3285 alike). */
@@ -333,10 +354,20 @@ class VasaRoom extends Raid.Room {
     this.timer ??= Shared.random(...CRYSTAL_TIMER);
     if (this.timer <= 0) this.timer = Shared.random(...CRYSTAL_TIMER);
     this.state = "walking";
-    this.boulderTicks ??= 0;
-    this.stepped = 0;
+    this.arrived = false;
     this.siphoned = 0;
-    Shared.core().PathFinder.calculateEntityRoute(this.vasa, this.crystals[this.current]);
+    const stand = this.standAt(this.current);
+    Shared.core().PathFinder.calculateWalkRoute(this.vasa, stand.getX(), stand.getY());
+  }
+
+  /** His south-west tile at this corner's crystal. */
+  standAt(index) {
+    const crystal = this.crystalTiles[index];
+    const north = crystal.getY() > this.home.getY();
+    const east = crystal.getX() > this.home.getX();
+    const [x, y] = STAND[`${north ? "NORTH" : "SOUTH"}_${east ? "EAST" : "WEST"}`];
+    const { Location } = Shared.core();
+    return new Location(crystal.getX() + x, crystal.getY() + y, crystal.getZ());
   }
 
   lightCrystal(index) {
@@ -345,25 +376,43 @@ class VasaRoom extends Raid.Room {
     if (crystal) {
       crystal.__coxCrystal = index;
       crystal.setStatRestoreTicks(STAT_RESTORE_TICKS.CRYSTAL);
+      // rsprox captures: a crystal never turns to whoever strikes it.
+      crystal.setFlag?.("combat:keep-facing");
+      crystal.setFlag?.("combat:no-retaliate");
     }
     this.crystals[index] = crystal;
   }
 
   walking() {
     const crystal = this.crystals[this.current];
-    if (!crystal?.isRegistered() || crystal.getHitpoints() <= 0) return this.goHome();
-    this.boulders();
-    if (this.vasa.getMovementQueue().isMovings()) return undefined;
-    if (this.vasa.getLocation().getDistance(crystal.getLocation()) > 6) {
-      Shared.core().PathFinder.calculateEntityRoute(this.vasa, crystal);
+    if (!this.standing(crystal)) return this.goHome();
+    const there = !this.vasa.getMovementQueue().isMovings() && this.atStand(this.standAt(this.current));
+    if (there && this.arrived) {
+      this.state = "siphoning";
+      this.siphonTicks = 0;
+      Shared.animate(this.vasa, ANIM.SIPHON);
+      this.vasa.setNpcTransformationId(NPC.SIPHONING);
+      this.vasa.setTakesNoDamage(true);
       return undefined;
     }
-    this.state = "siphoning";
-    this.siphonTicks = 0;
-    Shared.animate(this.vasa, ANIM.SIPHON);
-    this.vasa.setNpcTransformationId(NPC.SIPHONING);
-    this.vasa.setTakesNoDamage(true);
+    this.boulders();
+    // He starts to siphon the tick after the one he stops in.
+    if (there) this.arrived = true;
     return undefined;
+  }
+
+  /** Stopped, he is there if the route has nowhere nearer to take him: in places the walls keep him a tile short. */
+  atStand(stand) {
+    if (this.vasa.getLocation().equals(stand)) return true;
+    if (Shared.core().PathFinder.calculateWalkRoute(this.vasa, stand.getX(), stand.getY()) > 0) return false;
+    if (this.vasa.getLocation().getDistance(stand) <= 2) return true;
+    Shared.walkStraight(this.vasa, stand);
+    return false;
+  }
+
+  /** A crystal that is there to be siphoned. */
+  standing(crystal) {
+    return Boolean(crystal?.isRegistered()) && crystal.getHitpoints() > 0 && !crystal.__coxFelled;
   }
 
   /**
@@ -372,7 +421,7 @@ class VasaRoom extends Raid.Room {
    */
   siphon() {
     const crystal = this.crystals[this.current];
-    if (!crystal?.isRegistered() || crystal.getHitpoints() <= 0) {
+    if (!this.standing(crystal)) {
       this.siphoned = 0;
       Shared.animate(this.vasa, ANIM.SIPHONED);
       this.vasa.setNpcTransformationId(NPC.VASA);
@@ -412,14 +461,12 @@ class VasaRoom extends Raid.Room {
 
   /** Back to the centre, his first step 2 ticks after 7414: the timer run out (820 four times) or the crystal felled (3285, 3389). */
   returning() {
+    this.boulders();
     if (this.leaving > 0) {
       if (--this.leaving === 0) Shared.core().PathFinder.calculateWalkRoute(this.vasa, this.home.getX(), this.home.getY());
       return;
     }
-    if (this.vasa.getMovementQueue().isMovings()) {
-      this.boulders();
-      return;
-    }
+    if (this.vasa.getMovementQueue().isMovings()) return;
     if (!this.vasa.getLocation().equals(this.home)) {
       Shared.walkStraight(this.vasa, this.home);
       return;
@@ -431,13 +478,12 @@ class VasaRoom extends Raid.Room {
     if (this.waited++ >= 3) this.chooseCrystal();
   }
 
-  /** His footsteps as he walks, and every 3 ticks a boulder at each raider within 8 tiles, not under him. */
-  boulders(walking = true) {
-    if (walking) {
-      Shared.areaSound(this.raiders(), SOUND.STEP, this.vasa.getLocation(), { range: 12 });
-      Shared.areaSound(this.raiders(), SOUND.STEP, this.vasa.getLocation(), { delay: Shared.random(5, 9), range: 12 });
-    }
-    if (this.boulderTicks++ % BOULDER_EVERY !== 0) return;
+  /** His footsteps, and every 3 ticks a boulder at each raider within 8 tiles, not under him. */
+  boulders() {
+    Shared.areaSound(this.raiders(), SOUND.STEP, this.vasa.getLocation(), { range: 12 });
+    Shared.areaSound(this.raiders(), SOUND.STEP, this.vasa.getLocation(), { delay: Shared.random(5, 9), range: 12 });
+    this.boulderFrom ??= this.raid.ticks;
+    if ((this.raid.ticks - this.boulderFrom) % BOULDER_EVERY !== 0) return;
     const middle = this.centre();
     const max = Monsters.maxHitFor(this.vasa, BOULDER_BASE, Monsters.LEVELS.RANGED);
     const targets = this.raiders().filter((player) => !this.under(player) && player.getLocation().getDistance(middle) <= 8 + 2);
@@ -476,7 +522,7 @@ class VasaRoom extends Raid.Room {
   }
 
   crystalIdle(crystal) {
-    return this.state !== "siphoning" || this.crystals[this.current] !== crystal;
+    return Boolean(crystal.__coxFelled) || this.state !== "siphoning" || this.crystals[this.current] !== crystal;
   }
 
   modifyHit(npc, hit) {
@@ -502,15 +548,32 @@ class VasaRoom extends Raid.Room {
     return isCrystal(npc) && hit.getCombatType?.() === Shared.core().CombatType.MAGIC ? 1 / 3 : 1;
   }
 
-  onNpcDeath(npc, killer) {
-    if (npc !== this.vasa) {
-      const index = this.crystals.indexOf(npc);
-      if (index >= 0) {
-        this.crystals[index] = null;
-        this.crystalObjects[index] = Shared.replaceObject(this.map, this.crystalObjects[index], OBJECT.DARK);
-      }
-      return;
+  /** rsprox captures (843, 3282): two 3834 from his tile with his death, beside the death sound of his own. */
+  beforeNpcDeath(npc) {
+    if (isCrystal(npc)) {
+      // rsprox captures (820, 3389, solo): a crystal has no death of its own; it is gone the tick after its last hit.
+      if (!npc.__coxFelled) Shared.later(this.raid, 1, () => this.fell(npc));
+      npc.__coxFelled = true;
+      return true;
     }
+    if (npc === this.vasa) {
+      Shared.areaSound(this.raiders(), 3834, npc.getLocation(), { delay: 30, range: 12 });
+      Shared.areaSound(this.raiders(), 3834, npc.getLocation(), { delay: 38, range: 12 });
+    }
+    return false;
+  }
+
+  /** A felled crystal goes, and its corner darkens. */
+  fell(crystal) {
+    const index = this.crystals.indexOf(crystal);
+    this.removeNpc(crystal);
+    if (index < 0) return;
+    this.crystals[index] = null;
+    this.crystalObjects[index] = Shared.replaceObject(this.map, this.crystalObjects[index], OBJECT.DARK);
+  }
+
+  onNpcDeath(npc, killer) {
+    if (npc !== this.vasa) return this.fell(npc);
     this.state = "dead";
     this.completed = true;
     if (killer) {

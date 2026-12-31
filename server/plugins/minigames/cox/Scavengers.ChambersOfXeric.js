@@ -28,6 +28,8 @@ const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 
 const NPC = { SCAVENGERS: [7548, 7549] };
+/** Stinkhorn, endarkened juice and cicely, with the Wiki's quantities. */
+const SECONDARIES = [[20910, 3, 11], [20911, 5, 14], [20912, 3, 6]];
 const OBJECT = { SAPLING: 29736, STUMP: 29737, ROCKS: 29738, RUBBLE: 29739, BOULDER: 29740 };
 const SHORTCUT_TILES = [{ x: 3272, y: 5222 }, { x: 3314, y: 5238 }, { x: 3353, y: 5224 }];
 const SHORTCUTS = [
@@ -255,12 +257,27 @@ function crossObject(event) {
   return true;
 }
 
+/**
+ * Wiki (Chambers of Xeric): "whenever any potion secondary would be dropped, scavengers now drop 3-11 stinkhorn
+ * mushrooms, 3-6 cicely and 5-14 endarkened juice" (rsprox 3389: a kill's cave worms and all three herbs). The drop
+ * table lists the three apart, so a roll of one brings the other two.
+ */
+function dropSecondariesTogether({ npcId, drops }) {
+  if (!NPC.SCAVENGERS.includes(npcId)) return;
+  for (const drop of drops.filter((row) => SECONDARIES.some(([id]) => id === row.itemId))) {
+    for (const [id, min, max] of SECONDARIES) {
+      if (id !== drop.itemId) drops.push({ itemId: id, amount: Shared.random(min, max), noted: false });
+    }
+  }
+}
+
 module.exports = function registerCoxScavengers(api) {
   Shared.bind(api);
   Shared.onObjectIds(api, [OBJECT.ROCKS], mineRocks);
   Shared.onObjectIds(api, [OBJECT.SAPLING], chopSapling);
   Shared.onObjectIds(api, [OBJECT.BOULDER], pushBoulder);
   Shared.onObjectIds(api, [OBJECT.RUBBLE, OBJECT.STUMP], crossObject);
+  api.onCustomEvent("npc-drops:add", dropSecondariesTogether);
 };
 
-Object.assign(module.exports, { ScavengerRoom, scavengerCount });
+Object.assign(module.exports, { ScavengerRoom, scavengerCount, dropSecondariesTogether });

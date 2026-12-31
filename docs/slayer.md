@@ -69,8 +69,12 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
   complete (asked with `diary:is-complete`): Nieve and Steve give 15 with the elite Western
   Provinces Diary, Konar 20 with the elite Kourend & Kebos Diary. The streak milestones multiply
   the raised points (Wiki, Slayer reward point).
-- **`slayer-areas.json`:** boxes around Konar's areas. A test checks that every Konar task has
-  spawns inside each of its areas.
+- **`slayer-areas.json`:** boxes around Konar's areas (`boxes`), and the lairs of the bosses the
+  Wiki's Konar quo Maten lists as alternatives there (`bossBoxes`): a kill in either counts, but a
+  league opens an area by its `boxes` alone. A lair that is a copy of the map (Amoxliatl's, Skotizo's) stands
+  elsewhere, so no box holds it: its plugin answers `slayer:task-area-match`. Tests check that every Konar task has spawns inside
+  each of its areas, and that the monsters the Wiki places in an area count there
+  (`tests/konar-areas.test.cjs`).
 - **`slayer-gear.json`, `slayer-finishers.json`, `slayer-superiors.json`:** protective gear,
   finishing items and superiors, from the Wiki.
 
@@ -227,7 +231,7 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 ### Kills
 
 - **Counting:** a kill counts when the monster counts for the task. Konar's kills must be in her
-  area, and Krystilia's in the Wilderness.
+  area or one of its bosses' lairs, and Krystilia's in the Wilderness.
 - **XP:** the monster's own Slayer XP (`Experience.Slayer.js`), which is often, but not always, its hitpoints: a dark
   beast has 220 and gives 225.4. It is `monsters-complete.json`'s `slayer_xp`, from the Wiki's infoboxes; the
   hitpoints stand in where that has none. `slayer-recorded-xp.json` holds the monsters whose recorded kills differ from

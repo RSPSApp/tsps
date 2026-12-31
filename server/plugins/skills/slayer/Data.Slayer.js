@@ -132,6 +132,7 @@ function build() {
       name: first(row.area_name_in_helper, ""),
       hint: first(row.area_hint, ""),
       boxes: AREAS_FILE.areas[String(first(row.area_id))]?.boxes ?? [],
+      bossBoxes: AREAS_FILE.areas[String(first(row.area_id))]?.bossBoxes ?? [],
     });
   }
 
@@ -281,12 +282,12 @@ function isTaskMonster(npcId, npcName) {
   return known;
 }
 
-/** Whether a location is inside an area's boxes; an area without boxes holds everything. */
+/** Whether a location is inside an area's boxes or its bosses' lairs; an area without boxes holds everything. */
 function inArea(area, location) {
   if (!area?.boxes?.length) return true;
   const x = location.getX();
   const y = location.getY();
-  return area.boxes.some(([minX, minY, maxX, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY);
+  return [...area.boxes, ...(area.bossBoxes ?? [])].some(([minX, minY, maxX, maxY]) => x >= minX && x <= maxX && y >= minY && y <= maxY);
 }
 
 /** The quests a task needs ({ any: [quest keys], started }), or null. */

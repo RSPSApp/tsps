@@ -833,6 +833,10 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   const sender = event.explicit === true ? player.getPacketSender() : undefined;
   const owner = sender ? Object.freeze({}) : undefined;
   let cancelled = false;
+  // Opt-in notices follow the actual draw, including lines sent later by the chain.
+  function presented(notice) {
+    notice.onPresented?.(player.getPacketSender().getSubInterfaceAt((162 << 16) | 568));
+  }
   function presentOwned(present) {
     return owner ? sender.withChatboxOwner(owner, present) : present();
   }
@@ -1305,9 +1309,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       ? api.core.MultiChatboxPrompt.showPrompt(module.exports.name, player, title, pairs, event.beforeSelect)
       : api.sendMultiChatboxPrompt(player, title, ...pairs))) {
       unavailable();
-    } else {
-      notice.onPresented?.(player.getPacketSender().getSubInterfaceAt((162 << 16) | 568));
-    }
+    } else presented(notice);
   }
 
   const countedRandom = {
@@ -1584,6 +1586,13 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           const dialogue = isPlayer
             ? new PlayerDialogue(autoAdvance ? -1 : index++, text, head, request.playerName) // `playerName` (a line handler's): the player's title
             : new NpcDialogue(autoAdvance ? -1 : index++, speakerId, text, speakerName, head, (request.side ?? step.side) === "right" ? 217 : 231);
+          if (request.onPresented) {
+            const send = dialogue.send.bind(dialogue);
+            dialogue.send = (recipient) => {
+              send(recipient);
+              presented(request);
+            };
+          }
           held ??= dialogue;
           if (!autoAdvance) {
             // Let a line handler observe each native page, including wrapped continuations.

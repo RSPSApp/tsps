@@ -28,7 +28,7 @@ const LOCKED_SOUND = 2402;
 const NOTHING_MESSAGE = "There's nothing in here for you now.";
 const RUB_FIRST = "Maybe you should rub that lamp you're holding before you try looking for more rewards.";
 const NO_SPACE = "There's a reward in here for you, but don't have space to hold it.";
-const SCROLL_DROPPED = "<col=ff0000>A Champion's scroll falls to the ground as you slay your opponent.</col>";
+const SCROLL_DROPPED = "<col=990000>A Champion's scroll falls to the ground as you slay your opponent.</col>";
 const SCROLL_WITHHELD = "<col=ff0000>You have a funny feeling that you would have received a Champion's scroll...</col>";
 const LEON_CHALLENGE = "You have done well brave adventurer, but I would test your mettle now. You may arrange the fight with Larxus at your leisure.";
 const LEON_DEFEATED = "Adventurer, you have defeated me in battle! For this, I congratulate you. Please accept my cape as a sign of your accomplishment.";

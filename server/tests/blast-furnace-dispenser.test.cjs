@@ -81,6 +81,26 @@ test("the second button takes steel and leaves the other smith's bars alone", as
 const { AWAY, CLICKS, OTHER_BOXES, send, widget, readyToTeleport, logout } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const select = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 };
 const sender = (f) => f.player.getPacketSender();
+
+for (const stock of [1, 2]) {
+  test("landing packet collects only old stock, iron bars = " + stock, async t => {
+    const load = { item: 440, count: 3, tiles: 0 };
+    const f = smith(t, stock, 0, undefined, [load]);
+    if (stock === 2) await open(f);
+    for (let i = 0; i < 5 && load.tiles < 4; i++) h.tick(f);
+    assert.equal(load.tiles, 4);
+    const xp = () => f.player.getSkillManager().getSkills().getExperiences()[h.core.Skill.SMITHING.getIndex()];
+    const before = xp();
+    const contents = () => [sender(f).getVarbit(951), sender(f).getVarbit(942), xp() - before];
+    await f.connection.dispatch([stock === 1 ? dispenser : { ...select, childIndex: 2 }]);
+    h.tick(f);
+    assert.deepEqual(counts(f), [stock, 0]);
+    assert.deepEqual(contents(), [3, 0, 0]);
+    h.tick(f);
+    assert.deepEqual(contents(), [0, 3, 37.5]);
+  });
+}
+
 const force = (f) => f.player.setForceMovement(new h.core.ForceMovement(
   f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
 
@@ -220,6 +240,11 @@ test("the belt cues placement and landing once, and stays silent on refusal", as
   assert.deepEqual(cues(), [2739]);
   h.tick(f);
   assert.deepEqual(cues(), [2739, 1054]);
+  assert.equal(sender(f).getVarbit(951), 2);
+  assert.equal(sender(f).getVarbit(943), 0);
+  assert.equal(sender(f).getVarbit(942), 0);
+  h.tick(f);
+  assert.equal(sender(f).getVarbit(951), 0);
   assert.equal(sender(f).getVarbit(943), 1);
   assert.equal(sender(f).getVarbit(942), 1);
 });

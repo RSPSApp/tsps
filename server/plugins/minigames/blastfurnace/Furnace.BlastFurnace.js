@@ -83,6 +83,8 @@ const BUSY = 12393;
 const pendingRelease = new Map();
 /** Ticks since each player's bars started pouring. */
 const pouring = new Map();
+// Automated loads spend one tick in the pot before production.
+const landedLoads = new Set();
 /**
  * Players who clicked Take while their own ore was still on the belt or pouring, with the tile they
  * clicked from. rsprox (rev 241/242, e.g. 1001645 ticks 164-168, 1001943 ticks 72-77): the menu
@@ -286,6 +288,7 @@ function leaveRoom({ player }) {
 }
 
 function logout({ player }) {
+  landedLoads.delete(player);
   skipBeltQuestion.delete(player);
   retire(player);
   pendingRelease.delete(player);
@@ -716,6 +719,7 @@ function checkPot({ player }) {
 }
 
 function emptyPot(player) {
+  landedLoads.delete(player);
   // An early Take waits for the ore that was just thrown away.
   waitingToTake.delete(player);
   stateOf(player).ores = {};
@@ -739,8 +743,8 @@ function barXp(player, bar) {
 }
 
 /** Turns the pot's ore into bars, up to 28 of each in the dispenser, and pours them. */
-function smelt(player) {
-  if (stateOf(player).conveyor.length) return;
+function smelt(player, automatedLoad = false) {
+  if (landedLoads.has(player) || stateOf(player).conveyor.length) return;
   if (!Machinery.canSmelt() || Machinery.automated() && stateOf(player).coffer === 0) return;
   const state = stateOf(player);
   let made = false;
@@ -760,10 +764,16 @@ function smelt(player) {
   if (!made) return;
   syncContents(player);
   Machinery.contribution();
-  pouring.set(player, 0);
+  // A waiting gloved smith can collect before the two-tick hot transition.
+  const earlyTake = automatedLoad && waitingToTake.has(player) && wearsColdGloves(player);
+  pouring.set(player, earlyTake ? 1 : 0);
   setDispenser(player, DISPENSER_POURING);
   const dispenser = core.MapObjects.get(BAR_DISPENSER, new core.Location(...BAR_DISPENSER_TILE, 0), null);
   if (dispenser) player.getPacketSender().sendObjectAnimation(dispenser, new core.Animation(LAVA_FLOW_ANIMATION));
+  // Mixed stacks cool on production (aaf0f478 t168, 4b72f2d7 t66).
+  // Keep the next tick for a lone bar (779bb087 t2081-82).
+  if (earlyTake &&
+      Object.values(state.bars).reduce((sum, n) => sum + n, 0) > 1) pourFinished(player);
 }
 
 // --- The bar dispenser.
@@ -785,7 +795,7 @@ function cool(player) {
  */
 function barsComing(player) {
   const state = stateOf(player);
-  if (!state.conveyor.length || !Machinery.beltRunning() || !Machinery.canSmelt()) return false;
+  if ((!state.conveyor.length && !landedLoads.has(player)) || !Machinery.beltRunning() || !Machinery.canSmelt()) return false;
   if (Machinery.automated() && state.coffer === 0) return false;
   const ores = { ...state.ores };
   for (const load of state.conveyor) ores[load.item] = (ores[load.item] ?? 0) + load.count;
@@ -987,6 +997,10 @@ function tickBelt() {
     landed.add(ore.player);
     syncContents(ore.player);
     if (belt.some((other) => other.player === ore.player)) continue;
+    if (Machinery.automated()) {
+      landedLoads.add(ore.player);
+      continue;
+    }
     smelt(ore.player);
     // The load landed without pouring (a full dispenser, a stalled furnace): an early Take has
     // nothing left to wait for, so a later pour doesn't open the menu unasked.
@@ -1034,8 +1048,13 @@ function tick() {
   for (const player of waitingToTake.keys()) checkWait({ player });
   for (const player of takeMenus.keys()) checkTake({ player });
   Machinery.tick();
-  tickCoffers();
   tickDispensers();
+  for (const player of landedLoads) {
+    landedLoads.delete(player);
+    if (!player.isLeavingWorld?.()) smelt(player, true);
+    if (!pouring.has(player)) waitingToTake.delete(player);
+  }
+  tickCoffers();
   tickBelt();
   for (const player of inRoom) {
     Machinery.sync(player);

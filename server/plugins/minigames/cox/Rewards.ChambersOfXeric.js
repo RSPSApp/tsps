@@ -594,6 +594,11 @@ function loggedIn({ player }) {
   dropOwedLoot(player);
 }
 
+/** Theirs in the chest or still owed: a clue among it counts as one they have. */
+function unclaimedItems({ player, items }) {
+  items.push(...(Raid.raidOf(player)?.rewards?.get(player.getUsername()) ?? []), ...owedLoot(player));
+}
+
 // ---------------------------------------------------------------- Captain Rimor's capes
 
 function claimCape(event) {
@@ -630,8 +635,7 @@ module.exports = function registerCoxRewards(api) {
   Raid.onReturn(returned);
   Raid.onLeave(unclaimedLoot);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
-  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
-    items.push(...(Raid.raidOf(player)?.rewards?.get(player.getUsername()) ?? []), ...owedLoot(player)));
+  api.onCustomEvent("treasure-trails:unclaimed", unclaimedItems);
   api.onObjectInteraction("Ancient chest", { Search: openChest });
   api.onCustomEvent("interface:closed", chestClosed);
   api.onInterfaceActionButton((INTERFACE.REWARDS << 16) | INTERFACE.ITEMS, clickReward);

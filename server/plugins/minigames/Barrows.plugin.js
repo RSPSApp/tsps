@@ -1,3 +1,4 @@
+const Atmosphere = require("../world/AtmosphereOverlay");
 const { gone } = require("../world/ScopedTalks");
 const { NPC } = require("../../src/main/typescript/elvarg/game/entity/impl/npc/NPC");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -58,7 +59,7 @@ const ATTRIBUTE = "barrows";
 const DIG_ANIMATION = new Animation(830);
 const OVERLAY_ID = 24;
 // The face needs the full-screen atmosphere slot, not the smaller HUD slot (226/01694).
-const OVERLAY_HUD_UID = (161 << 16) | 1;
+const OVERLAY_HUD_UID = Atmosphere.OVERLAY_ATMOSPHERE_UID;
 const WELCOME_PLAY_BUTTON_UID = (378 << 16) | 72;
 const REWARDS_ID = 155;
 const REWARDS_INVENTORY = 141;
@@ -214,7 +215,7 @@ const EQUIPMENT = [
 const CREATURES = new Set([Npcs.BLOODWORM, Npcs.CRYPT_RAT, Npcs.GIANT_CRYPT_RAT, Npcs.GIANT_CRYPT_RAT_2, Npcs.GIANT_CRYPT_RAT_3, Npcs.CRYPT_SPIDER, Npcs.GIANT_CRYPT_SPIDER,
   Npcs.SKELETON_17, Npcs.SKELETON_18, Npcs.SKELETON_19, Npcs.SKELETON_20]);
 const sessions = new WeakMap();
-const minimapHidden = new WeakSet();
+const minimapHidden = new WeakMap();
 let World;
 let RegionManager;
 let TaskManager;
@@ -273,13 +274,16 @@ function syncMinimap(player, phase) {
   const studied = Number(player.getAttribute(MAP_USED_ATTRIBUTE)) === 1;
   if (inside && !studied) {
     if (minimapHidden.has(player)) return;
-    minimapHidden.add(player);
-    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_HIDDEN);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_HIDDEN);
+    minimapHidden.set(player, sender.getMinimapStateWrites?.());
     return;
   }
   if (!minimapHidden.has(player)) return;
+  const writes = minimapHidden.get(player);
   minimapHidden.delete(player);
-  player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_SHOWN);
+  const sender = player.getPacketSender();
+  if (sender.getMinimapStateWrites?.() === writes) sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_SHOWN);
 }
 
 function session(player) {
@@ -360,16 +364,31 @@ function updateOverlay(player, run) {
 }
 
 /** The brothers overlay closes as the chest is looted and stays shut until the next run starts. */
-function showOverlay(player) {
-  if (player.getAttribute(ATTRIBUTE)?.looted) return;
-  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, OVERLAY_ID, 1);
+function showOverlay(player, redraw = false) {
+  if (player.getAttribute(ATTRIBUTE)?.looted || gone(player) || player.isLeavingWorld?.()) return;
+  const state = session(player), sender = player.getPacketSender();
+  const there = sender.getSubInterfaceAt(OVERLAY_HUD_UID);
+  if (there && (there !== state.overlay || !redraw)) return;
+  state.overlay = sender.mountSubInterface(OVERLAY_HUD_UID, OVERLAY_ID, 1);
   updateOverlay(player, getRun(player));
 }
 
+function hideOverlay(player) {
+  const state = sessions.get(player);
+  if (!state?.overlay) return;
+  if (Atmosphere.holds(player, state.overlay)) player.getPacketSender().closeInterface(OVERLAY_ID);
+  state.overlay = null;
+}
+
 function restoreOverlayAfterWelcome({ player }) {
-  // WelcomeScreen replaces the gameframe during this click; mount after all its handlers finish.
+  if (!inBarrows(player)) return false;
+  // Play replaces the gameframe. A later session, phase or atmosphere layer wins.
+  const state = session(player), previous = state.overlay, generation = entryGeneration;
+  const phase = phaseOf(player), serial = player.getTeleportSerial();
   queueMicrotask(() => {
-    if (inBarrows(player)) showOverlay(player);
+    if (sessions.get(player) !== state || previous !== state.overlay || generation !== entryGeneration
+        || pluginApi.core.Server.isShuttingDown() || phaseOf(player) !== phase || player.getTeleportSerial() !== serial) return;
+    showOverlay(player, true);
   });
   return false;
 }
@@ -1142,13 +1161,16 @@ function searchChest(player, clickType) {
   sender.sendJingle(LOOT_JINGLE);
   showRewards(player, rewards);
   shakeLooted(player);
-  sender.closeInterface(OVERLAY_ID);
+  hideOverlay(player);
 }
 
 /** The looted tunnels' shake, as the chest is looted and again on each arrival in them. */
 function shakeLooted(player) {
-  session(player).shaking = true;
-  CameraShake.send(player.getPacketSender(), "barrows", ...LOOTED_SHAKE);
+  const sender = player.getPacketSender();
+  if (!CameraShake.allowed(sender, "barrows") || sender.getCameraState().mode !== "follow") return;
+  // Only a shake actually sent from the follow camera can own a later reset.
+  session(player).shakeCamera = sender.watchCamera();
+  CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
 }
 
 /**
@@ -1157,9 +1179,10 @@ function shakeLooted(player) {
  */
 function stillCamera(player) {
   const state = sessions.get(player);
-  if (!state?.shaking) return;
-  state.shaking = false;
-  player.getPacketSender().sendCameraReset?.();
+  const current = state?.shakeCamera;
+  if (!current) return;
+  state.shakeCamera = null;
+  if (current()) player.getPacketSender().sendCameraReset();
 }
 
 // ------------------------------------------------------------------ Combat Achievements
@@ -1319,7 +1342,7 @@ function drainPrayer(player, run) {
   player.sendMessage(PRAYER_DRAINED);
   // A defeated brother's face accompanies the drain; none after looting (normal-world 1694,
   // plus repeated observations in Leagues recording 4057).
-  if (!run.looted && run.killed.length) {
+  if (!run.looted && run.killed.length && Atmosphere.holds(player, sessions.get(player)?.overlay)) {
     const brother = run.killed[randomInt(0, run.killed.length - 1)];
     const models = PRAYER_FACES[brother];
     if (models) player.getPacketSender().sendInterfaceScript(PRAYER_FACE_SCRIPT,
@@ -1370,13 +1393,12 @@ function processPlayer({ player }) {
     }
     state.phase = phase;
     syncMinimap(player, phase);
-    if (phase === "outside") player.getPacketSender().closeInterface(OVERLAY_ID);
-    else {
-      showOverlay(player);
-      // This also restores player-specific objects on the first process tick after login.
-      if (phase === "tunnels") syncTunnels(player, getRun(player));
-    }
+    if (phase === "outside") hideOverlay(player);
+    // Restore player-specific objects on the first process tick after login.
+    if (phase === "tunnels") syncTunnels(player, getRun(player));
   }
+  // A transition fade can cover the HUD on arrival. Let it finish before mounting.
+  if (phase !== "outside" && !run?.looted && !Atmosphere.holds(player, state.overlay)) showOverlay(player);
   if (state.crossing) {
     // The doorway's clipping is ignored for the step through it only; a click away the next tick
     // walks normally (the player is not held: 227/1000436 ticks 10237 and 10240).
@@ -1452,6 +1474,7 @@ function leashBrother(player, state, npc, phase) {
 
 function cleanupPlayer({ player }) {
   endQuestion(player);
+  hideOverlay(player);
   if (sessions.get(player)?.crossing) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
   if (sessions.has(player)) {
     stillCamera(player);

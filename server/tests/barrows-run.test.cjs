@@ -95,19 +95,32 @@ function player() {
   const sent = { messages: [], spam: [], varbits: new Map(), rewards: null, camera: [], scripts: [], mounts: [], calls: [] };
   subject.collected = [];
   subject.trackedLoot = [];
+  const mounted = new Map();
   const handlers = {
     sendVarbit: (id, value) => sent.varbits.set(id, value),
     sendMessage: (text) => sent.messages.push(text),
     sendTypedMessage: (type, text) => sent.spam.push(text),
     sendInterfaceScript: (id, args, _a, _b, inventories) => (sent.scripts.push([id, args]), sent.rewards = inventories ?? sent.rewards),
     sendSubInterface: (...args) => sent.mounts.push(args),
-    mountSubInterface: (...args) => sent.mounts.push(args),
+    mountSubInterface: (targetUid, groupId, type) => {
+      sent.mounts.push([targetUid, groupId, type]);
+      const mount = { targetUid, groupId, type };
+      mounted.set(targetUid, mount);
+      return mount;
+    },
+    closeInterface: id => {
+      for (const [target, mount] of mounted) if (mount.groupId === id) mounted.delete(target);
+    },
     sendCameraShake: (...shake) => sent.camera.push(shake),
     sendCameraReset: () => sent.camera.push("reset"),
   };
   // Every call is also logged in order (sent.calls), the getVarbit read aside.
   const sender = new Proxy({}, {
     get: (target, key) => (key === "isBusyModal" || key === "hasInputPrompt" ? () => false
+      : key === "getCameraState" ? () => ({ mode: "follow" })
+      : key === "watchCamera" ? () => () => true
+      : key === "getSubInterfaceAt" ? target => mounted.get(target)
+      : key === "mountSubInterface" ? (...args) => (sent.calls.push([key, ...args]), handlers[key](...args))
       : key === "getVarbit" ? (id) => sent.varbits.get(id) ?? 0
       : (...args) => (sent.calls.push([key, ...args]), handlers[key]?.(...args), sender)),
   });
@@ -205,7 +218,8 @@ test("Barrows: the looted tunnels shake until left, again on each return, and no
   arrive(off, CHEST_ROOM);
   Object.assign(off.getAttribute("barrows"), { killed: [0, 1, 2, 3, 4, 5], kills: 6, points: 600, chestOpen: true });
   Barrows._test.searchChest(off, 1);
-  assert.deepEqual(off.sent.camera, []);
+  arrive(off, SURFACE);
+  assert.deepEqual(off.sent.camera, [], "no reset for a shake that never started");
 });
 
 // rsprox_transcripts/226/01694.txt (a normal world): "You've broken into a crypt!" (spam, :165471); a brother-raising

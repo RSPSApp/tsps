@@ -164,6 +164,69 @@ for (const amount of [true, false]) for (const instant of [true, false]) {
   });
 }
 
+const ATMOSPHERE = (161 << 16) | 1;
+const HUD = 24;
+const FADE = 174;
+const MINIMAP = 6719;
+
+test("a covering fade survives the crypt transition and the brothers return when it lifts", (t) => {
+  const { p } = inAhrimsCrypt(t), sender = p.getPacketSender();
+  const fade = sender.mountSubInterface(ATMOSPHERE, FADE, 1);
+  p.setLocation(new core.Location(...AHRIM_MOUND));
+  tick(p);
+  assert.ok(sender.getSubInterfaceAt(ATMOSPHERE) === fade);
+  sender.closeSubInterfaceMount(fade);
+  tick(p);
+  assert.equal(sender.getSubInterfaceAt(ATMOSPHERE)?.groupId, HUD);
+});
+
+test("leaving respects a new mount of the same HUD and a newer minimap write", (t) => {
+  const { p } = inAhrimsCrypt(t), sender = p.getPacketSender();
+  assert.equal(sender.getVarbit(MINIMAP), 2);
+  const other = sender.mountSubInterface(ATMOSPHERE, HUD, 1);
+  sender.sendVarbit(MINIMAP, 2);
+  const writes = sender.getMinimapStateWrites();
+  p.setLocation(new core.Location(3200, 3200, 0));
+  tick(p);
+  assert.ok(sender.getSubInterfaceAt(ATMOSPHERE) === other);
+  assert.equal(sender.getMinimapStateWrites(), writes);
+  sender.closeSubInterfaceMount(other);
+});
+
+test("Play cannot restore the HUD over a later layer or a retired session", async (t) => {
+  const { p } = inAhrimsCrypt(t), sender = p.getPacketSender();
+  const play = PM.interfaceActionClickHooks.find(hook => hook.handlerName === "restoreOverlayAfterWelcome");
+  const redraw = () => play.handler({ player: p, buttonId: (378 << 16) | 72, handled: false });
+  redraw();
+  const fade = sender.mountSubInterface(ATMOSPHERE, FADE, 1);
+  await Promise.resolve();
+  assert.ok(sender.getSubInterfaceAt(ATMOSPHERE) === fade);
+  sender.closeSubInterfaceMount(fade);
+  redraw();
+  await Promise.resolve();
+  assert.equal(sender.getSubInterfaceAt(ATMOSPHERE)?.groupId, HUD);
+  sender.closeInterface(HUD);
+  redraw();
+  PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+  await Promise.resolve();
+  assert.equal(sender.getSubInterfaceAt(ATMOSPHERE), undefined);
+});
+
+test("a new camera scene survives leaving looted tunnels", (t) => {
+  const { p } = inAhrimsCrypt(t), sender = p.getPacketSender();
+  p.getAttribute("barrows").looted = true;
+  p.setLocation(new core.Location(3551, 9694, 0));
+  const shakes = t.mock.method(sender, "sendCameraShake");
+  tick(p);
+  assert.equal(shakes.mock.callCount(), 1);
+  sender.sendCameraMoveTo(3551, 9694, 200);
+  const current = sender.watchCamera();
+  p.setLocation(new core.Location(...AHRIM_MOUND));
+  tick(p);
+  assert.ok(current());
+  sender.sendCameraReset();
+});
+
 test("a cancelled shutdown retires the old answer without disabling a new search", async (t) => {
   const { p, continueBox, answer } = inAhrimsCrypt(t);
   ask(p);

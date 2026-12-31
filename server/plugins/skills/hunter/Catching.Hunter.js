@@ -7,6 +7,22 @@ const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
 const SkillActions = require("../SkillActions");
 const falcons = new Map();
+// Who is currently after a butterfly: while they still target it, another player's Catch is
+// refused ("Someone else is trying to catch that.", rsprox dragon-slayer t760 and 517 t12).
+// The claim ends when its holder stops targeting the creature, logs out, dies or it is gone.
+const butterflyClaims = new Map();
+function claimHolder(npc) {
+  const holder = butterflyClaims.get(npc);
+  if (!holder) return null;
+  if (!holder.isRegistered() || !active(holder) || holder.getInteractingMobile() !== npc) {
+    butterflyClaims.delete(npc);
+    return null;
+  }
+  return holder;
+}
+function releaseButterflyClaims(player) {
+  for (const [npc, holder] of butterflyClaims) if (holder === player) butterflyClaims.delete(npc);
+}
 const flights = new Map();
 const returning = new Map();
 const caught = new Map();
@@ -362,6 +378,8 @@ function catchNpc({ player, npc, npcId }) {
   if (falcon) { catchFalcon(player, npc, falcon); return true; }
   if (impling) { catchImpling(player, npc, npcId, impling); return true; }
   if (!butterfly) return false;
+  const holder = claimHolder(npc);
+  if (holder && holder !== player) { player.sendMessage("Someone else is trying to catch that."); return true; }
   if (!available(npc) || !nearby(player, npc)) return true;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
@@ -373,6 +391,7 @@ function catchNpc({ player, npc, npcId }) {
     player.sendMessage(`You need a Hunter level of at least ${required} to catch this ${name.endsWith(" moth") ? "moth" : "butterfly"}${net ? "" : " barehanded"}.`);
     return true;
   }
+  butterflyClaims.set(npc, player);
   if (!net) catchBarehanded(player, npc, npcId, def, name);
   else catchNetted(player, npc, npcId, def, weapon);
   return true;
@@ -811,6 +830,7 @@ function died({ player }) {
  * the glove stays empty, as in 243/923435. Ours: one in the air is back on the glove.
  */
 function logout({ player }) {
+  releaseButterflyClaims(player);
   if (!hasFalcon(player) || !onGrounds(player) || player.getHitpoints() <= 0) { cleanup({ player }); return; }
   const inAir = flights.has(player) || returning.has(player);
   cancelFlight(player);
@@ -825,6 +845,10 @@ function logout({ player }) {
 }
 
 function process() {
+  for (const npc of [...butterflyClaims.keys()]) {
+    if (!npc.isRegistered() || H.hidden.has(npc)) butterflyClaims.delete(npc);
+    else claimHolder(npc);
+  }
   for (const player of gloved) leaveGrounds({ player });
   const I = H.core.ItemIdentifiers;
   for (const [player, flight] of flights) {
@@ -869,6 +893,7 @@ function process() {
 }
 
 function cleanup({ player }) {
+  releaseButterflyClaims(player);
   cancelFlight(player);
   returning.delete(player);
   for (const state of [...caught.values()]) if (state.player === player) removeFalcon(state);

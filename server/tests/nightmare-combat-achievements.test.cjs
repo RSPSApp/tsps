@@ -731,7 +731,8 @@ test("I Would Simply React: the prayer her attack switches off is told of a tick
   assert.deepEqual(failuresByTick(client, scene.run, 3), []);
 });
 
-test("Dreamland Express: a sleepwalker that reaches her in her desperation is told of as it is gone (rsprox 1156 tick 29583)", (t) => {
+/** Phosani's desperation, on the tick she takes the first sleepwalker in, which `first` is; `said` gives the failures since it began. */
+function takenIn(t) {
   const scene = dreamOf(t, { phosani: true });
   scene.wake();
   const { fight, until } = scene;
@@ -740,15 +741,31 @@ test("Dreamland Express: a sleepwalker that reaches her in her desperation is to
   fight.blastForm(true);
   until(() => fight.stage === "desperate", () => { for (const npc of fight.walkers) npc.setHitpoints(0); heal(client); });
   client.lines.length = 0;
-  const said = () => client.lines.filter((line) => line.startsWith("You have failed"));
   until(() => fight.walkers.length > 0, () => heal(client));
   const [first] = fight.walkers;
   until(() => !fight.walkers.includes(first), () => heal(client));
+  return { scene, fight, client, first, said: () => client.lines.filter((line) => line.startsWith("You have failed")) };
+}
+
+test("Dreamland Express: a sleepwalker that reaches her in her desperation is told of as it is gone (rsprox 1156 tick 29583)", (t) => {
+  const { scene, client, first, said } = takenIn(t);
   assert.deepEqual([said(), first.isRegistered()], [[], true], "taken in");
   scene.run(2);
   assert.deepEqual([said(), first.isRegistered()], [["You have failed Dreamland Express: A sleepwalker reached Phosani's Nightmare during her desperation phase."], false]);
   for (let i = 0; i < 12; i++) { heal(client); scene.run(1); }
   assert.equal(said().length, 1, "once");
+});
+
+test("Dreamland Express: she dies a tick after she takes one in, before its petals: nothing is said and it is earned (rsprox 553 ticks 3325-3326)", (t) => {
+  for (const [after, lost] of [[0, false], [2, true]]) {
+    const { scene, fight, client, said } = takenIn(t);
+    for (let i = 0; i < after; i++) { heal(client); scene.run(1); }
+    strike(client, fight.boss, 500);
+    scene.run(1);
+    assert.equal(fight.stage !== "desperate", true, "she falls");
+    scene.until(() => fight.state === "slain", () => heal(client));
+    assert.deepEqual([said().length, has(client, "Dreamland Express")], [lost ? 1 : 0, !lost], `killed ${after + 1} ticks after`);
+  }
 });
 
 test("Perfect Nightmare: a mistake by someone who then leaves still loses it", (t) => {

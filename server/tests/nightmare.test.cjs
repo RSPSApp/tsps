@@ -160,7 +160,7 @@ test("Phosani's task judgement uses the prayer, walker and damage state", (t) =>
     "Crush Hour", "Dreamland Express", "I Would Simply React", "Perfect Phosani's Nightmare",
   ].sort());
 
-  const failed = { phosani: true, players: () => [player] };
+  const failed = { phosani: true, stage: "desperate", players: () => [player], at: (ticks, action) => action() };
   CombatAchievements.prayerDisabled(failed, player);
   CombatAchievements.sleepwalkerReached(failed, true);
   CombatAchievements.crushHourFailed(failed);

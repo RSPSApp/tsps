@@ -1,6 +1,6 @@
 {
   "item": "Bosses/The Nightmare",
-  "note": "2026-12-31, branch fix/phosani-task-failure-lines: Crush Hour, I Would Simply React and Dreamland Express say why a player lost them, once a fight, as Perfect Phosani's Nightmare does. From rsprox.net 553 and 554 (revision 227, Leagues V) and 1156 (revision 237, Leagues VI). Verified by server/tests/nightmare-combat-achievements.test.cjs. Existing task statuses are unchanged.",
+  "note": "2026-12-31, branch fix/phosani-task-failure-lines: Crush Hour, I Would Simply React and Dreamland Express say why a player lost them, once a fight, as Perfect Phosani's Nightmare does. Dreamland Express isn't lost if she dies before the petals fall, two ticks after she takes a sleepwalker in (Wiki; 553 ticks 3325 to 3326). From rsprox.net 553 and 554 (revision 227, Leagues V) and 1156 (revision 237, Leagues VI). Verified by server/tests/nightmare-combat-achievements.test.cjs. Existing task statuses are unchanged.",
   "parity": {
     "aspects": [
       {

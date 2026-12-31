@@ -170,13 +170,18 @@ function prayerDisabled(fight, player) {
   if (fight?.phosani) failPhosani(fight, player, "prayerDisabled", "I Would Simply React", "Phosani's Nightmare disabled your prayer.", 1);
 }
 
-/** Told as the sleepwalker is gone, two ticks after she takes it in (1156 tick 29583). */
+/**
+ * Dreamland Express is lost, and told of, two ticks after she takes one in, as the petals fall (1156 tick 29583). Dying before then she
+ * drops none and it isn't (Wiki, Dreamland Express; 553 has one taken in at tick 3325, her death at 3326 and no line).
+ */
 function sleepwalkerReached(fight, desperate) {
   if (!fight?.phosani) return;
-  for (const player of fight.players()) {
-    stateOf(fight, player).walkerReached = true;
-    if (desperate) failPhosani(fight, player, "desperateWalkerReached", "Dreamland Express", "A sleepwalker reached Phosani's Nightmare during her desperation phase.", 2);
-  }
+  for (const player of fight.players()) stateOf(fight, player).walkerReached = true;
+  if (!desperate) return;
+  fight.at(2, () => {
+    if (fight.stage !== "desperate") return;
+    for (const player of fight.players()) failPhosani(fight, player, "desperateWalkerReached", "Dreamland Express", "A sleepwalker reached Phosani's Nightmare during her desperation phase.");
+  });
 }
 
 /**

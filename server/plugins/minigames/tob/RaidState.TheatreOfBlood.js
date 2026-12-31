@@ -158,6 +158,7 @@ class Member {
     this.fellAtWin = null; // the room won while they were falling in it
     this.restoreOwed = false; // and its restore, until they have it
     this.redScreen = false; // red before the cell (redBeforeCell)
+    this.fall = null; // the last death they began to fall in, called off by a relic or not
   }
 
   roomStats(key) {
@@ -868,7 +869,7 @@ class Raid {
       member.fellAtWin = null;
       this.tellDeath(player);
       // In the cell at rsprox 1852 t1108 with all their hitpoints, and both lines at t1109.
-      Shared.later(player, 1, () => {
+      Shared.later(this, 1, () => {
         if (this.giveOwedRestore(player) && this.room === fellAtWin) fellAtWin.tellOfChest(player);
       });
     }
@@ -897,10 +898,10 @@ class Raid {
     this.checkWipe();
   }
 
-  /** On their way to a cell, a tick before it. It is clear again a tick after it (jail). */
-  redBeforeCell(player) {
+  /** On their way to a cell, a tick before it, in the `death` they fell in last. It is clear again a tick after it (jail). */
+  redBeforeCell(player, death) {
     const member = this.members.get(player);
-    if (!member || !player.isDyingReturn?.() || !(member.fellAtWin || this.isFighting(player))) return;
+    if (member?.fall !== death || !player.isDyingReturn?.() || !(member.fellAtWin || this.isFighting(player))) return;
     member.redScreen = true;
     Shared.fadeRed(player, JAILED_LINE);
   }
@@ -949,7 +950,7 @@ class Raid {
     player.getUpdateFlag().flag(Shared.core().Flag.APPEARANCE);
     this.closeJailTabs(player);
     member.redScreen = false;
-    Shared.later(player, 1, () => { if (this.members.get(player)?.jailed) Shared.fade(player, 255, JAILED_LINE); });
+    Shared.later(this, 1, () => { if (this.members.get(player)?.jailed) Shared.fade(player, 255, JAILED_LINE); });
   }
 
   /**
@@ -1248,7 +1249,7 @@ class Raid {
     // Their name is back in the others' panels. Their own comes with their game window (`showAfterLogin`).
     for (const other of this.players) if (other !== player) this.openHud(other);
     const member = this.member(player);
-    if (member.restoreOwed) Shared.later(player, 1, () => this.giveOwedRestore(player));
+    if (member.restoreOwed) Shared.later(this, 1, () => this.giveOwedRestore(player));
     if (member.wonAway) {
       // Once the login is done; gone again by then, it keeps waiting.
       Shared.later(player, 1, () => {

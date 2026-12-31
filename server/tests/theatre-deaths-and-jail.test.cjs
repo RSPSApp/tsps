@@ -4,6 +4,7 @@ const h = require("./helpers/theatre-raid.cjs")("theatre-deaths-and-jail");
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Shared, FULL, OUTSIDE, again, at, fight, hitpoints, reconnect, stand, ticks } = h;
 // Assertions compare names, ids and numbers: printing a player or a raid that differs takes gigabytes.
 
@@ -293,6 +294,27 @@ test("one falling at the win who is gone before the cell has the win's restore a
     const back = await reconnect(dying);
     ticks(3);
     assert.deepEqual([raid.players.includes(back.player), hitpoints(back), back.player.getSpecialPercentage(), raid.member(back.player).restoreOwed], [true, FULL, 100, false], `${into}`);
+  }
+});
+
+test("a blow a league relic calls off doesn't turn the screen red early in the fall after it", async (t) => {
+  for (const before of [2, 5]) {
+    const { raid, party: [, dying] } = await quiet(t, 2, "BLOAT");
+    let deaths = 0;
+    const beforeDeath = PM.emitPlayerBeforeDeath;
+    t.mock.method(PM, "emitPlayerBeforeDeath", function (death, ...rest) {
+      const result = beforeDeath.call(this, death, ...rest);
+      if (death.player !== dying.player || deaths++ > 0) return result;
+      dying.player.setHitpoints(1); // as Last Stand does
+      return true;
+    });
+    fall(dying);
+    ticks(before);
+    assert.deepEqual([deaths, hitpoints(dying) > 0], [1, true], "called off");
+    const screen = watchScreen(t, dying);
+    fall(dying);
+    ticks(11);
+    assert.deepEqual([deaths, raid.member(dying.player).jailed, screen], [2, true, [[8, "red", WAIT], [10, WAIT]]], `${before} ticks before`);
   }
 });
 

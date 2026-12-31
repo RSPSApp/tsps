@@ -132,7 +132,8 @@ function fallInTheatre(death) {
   // "You have died. Death count: 1." is all the chat says of a death in a fight (19 of 19: rsprox 1764, 1779, 1837, 1852, 3299, 1162).
   if (!raid.isFighting(death.player)) return;
   death.announce = false;
-  Shared.later(death.player, RED_AFTER_TICKS, () => raid.redBeforeCell(death.player));
+  raid.member(death.player).fall = death;
+  Shared.later(raid, RED_AFTER_TICKS, () => raid.redBeforeCell(death.player, death));
 }
 
 function dieInTheatre(event) {

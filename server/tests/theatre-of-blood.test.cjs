@@ -1718,9 +1718,27 @@ test('Theatre books: separate drops for eligible players, including a jailed pla
 
   raid.room.complete();
 
-  assert.equal(drops.length, 2);
+  // Owning a copy (carried or banked) does not stop the drop: rsprox 3299 drops the diary
+  // again at t2642 to the player it dropped at t580 (Wiki: dropped until read).
+  assert.equal(drops.length, 4);
   assertBookDrop(drops[0], raid, ann, 22504, [3168, 4447, 0]);
   assertBookDrop(drops[1], raid, bob, 22504, [3168, 4447, 0]);
+  assertBookDrop(drops[2], raid, carrying, 22504, [3168, 4447, 0]);
+  assertBookDrop(drops[3], raid, banked, 22504, [3168, 4447, 0]);
+});
+
+test('Theatre books: a book the player has read is no longer dropped (Wiki drop notes)', (t) => {
+  const Books = require('../plugins/minigames/tob/Books.TheatreOfBlood');
+  const { raid, players: [reader, other] } = startRaid(['BookReader', 'BookOther']);
+  t.after(() => raid.dispose());
+  const drops = captureBookDrops(t);
+  Books.readBook({ player: reader, itemId: 22504 });
+  assert.equal(Books.hasRead(reader, 22504), true);
+  assert.equal(Books.hasRead(reader, 22506), false, 'reading one book does not stop another');
+  raid.room.start();
+  raid.room.complete();
+  assert.equal(drops.length, 1);
+  assertBookDrop(drops[0], raid, other, 22504, [3168, 4447, 0]);
 });
 
 for (const [x, y] of [[3299, 4448], [3288, 4441]]) {

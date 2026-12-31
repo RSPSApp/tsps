@@ -180,10 +180,9 @@ test("each breath sends its own projectile", () => {
   }
 });
 
-test("in melee range he bites a third of the time, and only toxic breath poisons", () => {
+test("in melee range he bites a third of the time", () => {
   let Method = null;
   const rolls = [];
-  const poisonHandlers = [];
   const api = new Proxy({
     core: {
       CombatMethod: class {},
@@ -202,7 +201,6 @@ test("in melee range he bites a third of the time, and only toxic breath poisons
     getPrayerHandler: () => ({}),
     getCombatFactory: () => ({}),
     registerNpcCombatMethodProvider: (ids, method) => { Method ||= method; },
-    onCustomEvent: (name, fn) => { if (name === "combat:npc-poison") poisonHandlers.push(fn); },
   }, { get: (obj, key) => obj[key] ?? (() => {}) });
   require("../plugins/bosses/KingBlackDragon.plugin").register(api);
   const choose = (distance, ...r) => {
@@ -223,13 +221,4 @@ test("in melee range he bites a third of the time, and only toxic breath poisons
   const far = choose(5, 1, 2);
   assert.equal(far.currentAttackType, 1);
   assert.equal(far.currentBreath, 3, "shocking breath");
-  // Toxic breath's poison (starting at 8) is hits()' own effect; the shared roll for a
-  // poisonous definition must not poison on the other breaths or his bite.
-  const npc = (id) => ({ getRealId: () => id, getId: () => id });
-  const king = { attacker: npc(239), handled: false };
-  for (const fn of poisonHandlers) fn(king);
-  assert.equal(king.handled, true, "the King does not poison through the shared roll");
-  const other = { attacker: npc(6615), handled: false };
-  for (const fn of poisonHandlers) fn(other);
-  assert.equal(other.handled, false, "Scorpia still poisons through the shared roll");
 });

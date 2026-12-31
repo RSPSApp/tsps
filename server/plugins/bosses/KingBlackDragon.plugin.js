@@ -470,20 +470,6 @@ function combatClass(pluginApi) {
   return KingBlackDragonCombatMethod;
 }
 
-let KBD_IDS = new Set();
-
-/**
- * Only his toxic breath poisons, starting at 8, and hits() applies that itself. The shared
- * roll for a poisonous definition (severity for a 6 start) must not also poison on his
- * fiery, icy or shocking breaths, or on his bite (Wiki: King Black Dragon, Attack styles).
- */
-function npcPoison(event) {
-  if (!event || event.handled) return;
-  const attacker = event.attacker;
-  const id = attacker?.getRealId?.() ?? attacker?.getId?.();
-  if (KBD_IDS.has(id)) event.handled = true;
-}
-
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 const bossFight = {
   npc: "King Black Dragon",
@@ -503,11 +489,6 @@ module.exports = {
   members: true,
   register(pluginApi) {
     const { NpcIdentifiers } = pluginApi.core;
-    KBD_IDS = new Set([
-      NpcIdentifiers.KING_BLACK_DRAGON, NpcIdentifiers.KING_BLACK_DRAGON_2,
-      NpcIdentifiers.KING_BLACK_DRAGON_3, NpcIdentifiers.KING_BLACK_DRAGON_4,
-    ].filter((id) => Number.isInteger(id)));
-    pluginApi.onCustomEvent("combat:npc-poison", npcPoison);
     pluginApi.registerNpcCombatMethodProvider(
       [NpcIdentifiers.KING_BLACK_DRAGON, NpcIdentifiers.KING_BLACK_DRAGON_2, NpcIdentifiers.KING_BLACK_DRAGON_3],
       combatClass(pluginApi),
@@ -541,5 +522,5 @@ module.exports = {
     pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
     pluginApi.onServerShutdown(echoShutdown);
   },
-  _test: { breathMax, FIERY_BREATH_MAX, SPECIAL_BREATH_MAX, DragonfireProtectionTier, npcPoison },
+  _test: { breathMax, FIERY_BREATH_MAX, SPECIAL_BREATH_MAX, DragonfireProtectionTier },
 };

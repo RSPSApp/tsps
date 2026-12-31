@@ -43,7 +43,7 @@ Not implemented: the spider room lever's Commune option (how many players are in
 
 ## The fight
 
-In melee range he bites a third of the time and breathes the rest (a third fiery, a third one of the specials; Wiki, Mod Ash); out of it he always breathes, half fiery and half a special, the three specials equally often. Only his toxic breath poisons, starting at 8 (`POISON_SEVERITY` in the plugin); the shared poisonous-definition roll is turned off for his hits, so his bite and his other breaths do not poison.
+In melee range he bites a third of the time and breathes the rest (a third fiery, a third one of the specials; Wiki, Mod Ash); out of it he always breathes, half fiery and half a special, the three specials equally often.
 
 ## Floor items
 

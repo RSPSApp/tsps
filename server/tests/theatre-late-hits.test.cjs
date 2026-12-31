@@ -163,7 +163,7 @@ for (const [name, { balls, each }] of Object.entries(BALLS)) {
         }
         const landed = due.filter((tick) => tick <= won);
         assert.deepEqual([...new Set(shown)], [...new Set(landed)].sort((a, b) => a - b), when);
-        assert.equal(due.length, due[0] - 1 <= won ? each : 1, `${when}: a ball splits a tick before it lands`);
+        assert.equal(due.length, due[0] - 1 < won ? each : 1, `${when}: a ball splits a tick before it lands, not on the tick of the win`);
         if (landed.some((tick) => tick > won - WON)) late++;
       }
     }

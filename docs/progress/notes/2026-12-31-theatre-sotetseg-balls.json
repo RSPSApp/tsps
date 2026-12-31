@@ -1,4 +1,4 @@
 {
   "item": "Raids/Theatre of Blood",
-  "note": "2026-12-31, branch fix/theatre-sotetseg-balls: a ball of Sotetseg's blocked by the right prayer shows a 0, and every ball splits a tick before it hits instead of on that tick, as 256 of 275 blocked balls do in rsprox.net 101, 553, 554, 582, 1758, 1764, 1779, 1833, 1837 and 1852 (revision 227, Leagues V). Verified by server/tests/theatre-sotetseg-balls.test.cjs and theatre-late-hits.test.cjs. Existing task statuses are unchanged."
+  "note": "2026-12-31, branch fix/theatre-sotetseg-balls: a ball of Sotetseg's blocked by the right prayer shows a 0, and every ball splits a tick before it hits instead of on that tick (266 of 285), only to raiders within 9 tiles (375 of 376) and not as a maze begins or the room is won. One that isn't blocked says \"You've been injured and can't use protection prayers!\". From rsprox.net 553, 554, 582, 1758, 1764, 1779, 1833, 1837 and 1852 (revision 227, Leagues V). Verified by server/tests/theatre-sotetseg-balls.test.cjs and theatre-late-hits.test.cjs. Existing task statuses are unchanged."
 }

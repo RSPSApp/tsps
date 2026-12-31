@@ -1,20 +1,20 @@
 // Run after `yarn build`: node --test tests/theatre-sotetseg-balls.test.cjs
-// Sotetseg's ball: it splits a tick before it hits, and the right prayer shows a 0 (275 blocked balls in ten rsprox.net recordings).
+// Sotetseg's ball: it splits a tick before it hits, and the right prayer shows a 0 (259 blocked balls in nine rsprox.net recordings).
 const h = require("./helpers/theatre-raid.cjs")("theatre-sotetseg-balls");
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Shared, FULL, fight, heal, hitpoints, ticks } = h;
+const { Shared, FULL, fight, heal, hitpoints, stand, ticks } = h;
 
 const { GRAPHIC } = require("../plugins/minigames/tob/Sotetseg.TheatreOfBlood");
 const STYLES = { [GRAPHIC.MAGIC]: "magic", [GRAPHIC.RANGED]: "ranged" };
 // Assertions compare numbers and names: printing a player or a raid that differs takes gigabytes.
 
 /**
- * One ball of his at `size` raiders, each praying against what comes at them if `prays`: what was thrown and what each was shown,
- * by the ticks since the throw.
+ * One ball of his at `size` raiders, each praying against what comes at them if `prays`: what was thrown and what each was shown and
+ * told, by the ticks since the throw. `before` runs before each tick from the throw's next on.
  */
-async function ball(t, size, prays) {
+async function ball(t, size, prays, before = () => {}) {
   const { raid, room, party } = await fight(t, size, "SOTETSEG");
   const { PrayerHandler, Skill } = h.core;
   const PRAYERS = { magic: PrayerHandler.PROTECT_FROM_MAGIC, ranged: PrayerHandler.PROTECT_FROM_MISSILES };
@@ -36,11 +36,19 @@ async function ball(t, size, prays) {
     const show = player.addTickHit.bind(player);
     t.mock.method(player, "addTickHit", (hit) => { shown.push({ at: Shared.cycle() - start, who: who(player), damage: hit.getDamage(), mask: hit.getHitmask() }); return show(hit); });
   }
+  const told = [];
+  for (const { player } of party) {
+    const send = player.sendMessage.bind(player);
+    t.mock.method(player, "sendMessage", (line) => { if (/injured/.test(line)) told.push([Shared.cycle() - start, who(player), line]); return send(line); });
+  }
   for (let i = 0; i < 30 && start === null; i++) ticks(1);
   room.attack = () => {};
-  ticks(20);
+  for (let tick = 1; tick <= 20; tick++) {
+    before({ tick, room, party, target: party[thrown[0].to] });
+    ticks(1);
+  }
   const praying = party.map(({ player }) => Object.values(PRAYERS).some((prayer) => PrayerHandler.isActivated(player, prayer)));
-  const state = { thrown, shown, praying, left: party.map(hitpoints) };
+  const state = { thrown, shown, told, praying, left: party.map(hitpoints) };
   for (const { player } of party) raid.leave(player, "");
   ticks(4);
   return state;
@@ -59,12 +67,34 @@ test("a blocked ball shows a 0 on the 7th tick and has split on the 6th; the spl
 });
 
 test("one that isn't blocked hurts on the same tick, splits all the same and turns the prayer off", async (t) => {
-  const { thrown, shown, praying, left } = await ball(t, 2, false);
+  const { thrown, shown, told, praying, left } = await ball(t, 2, false);
   const [first, second] = thrown;
   assert.deepEqual([thrown.length, second.at, second.from], [2, 6, first.to]);
   assert.deepEqual([shown.length, shown[0].at, shown[0].who], [2, 7, first.to]);
   assert.ok(shown.every(({ damage }) => damage > 0) && left.every((hp) => hp < FULL));
   assert.deepEqual(praying, [false, false]);
+  assert.deepEqual(told, shown.map(({ at, who }) => [at, who, "You've been injured and can't use protection prayers!"]));
+});
+
+test("it splits only to raiders within 9 tiles of the one it is about to hit (375 of 376)", async (t) => {
+  for (const [away, split] of [[9, 1], [10, 0]]) {
+    const { thrown } = await ball(t, 2, true, ({ tick, party, target }) => {
+      if (tick > 6) return;
+      const [x, y, z] = [3270, 4315, 0];
+      stand(target, { x, y, z });
+      stand(party.find((client) => client !== target), { x: x + away, y, z });
+    });
+    assert.equal(thrown.length, 1 + split, `${away} tiles`);
+  }
+});
+
+test("on the tick a maze begins, or the room is won, nothing splits (0 of 13); a tick before it does", async (t) => {
+  const HP = { maze: (npc) => npc.setHitpoints(Math.floor(npc.getMaxHitpoints() * 0.6)), win: (npc) => npc.setHitpoints(0) };
+  // The win comes four ticks after the one that sees him without hitpoints.
+  for (const [what, on, split] of [["maze", 5, 0], ["maze", 6, 0], ["maze", 7, 2], ["win", 1, 0], ["win", 2, 0], ["win", 3, 2]]) {
+    const { thrown } = await ball(t, 3, true, ({ tick, room }) => { if (tick === on) HP[what](room.sotetseg); });
+    assert.equal(thrown.length, 1 + split, `${what}, ${on} ticks after the throw`);
+  }
 });
 
 test("alone, there is nobody for it to split to", async (t) => {

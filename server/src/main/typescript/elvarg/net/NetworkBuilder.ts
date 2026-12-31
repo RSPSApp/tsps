@@ -973,6 +973,14 @@ export class ClientConnection {
     this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
   }
 
+  /** Only the native option fallback needs this check. Plugins handle their own prompts first. */
+  private optionReplyIsCurrent(packet: ClientMessages[number], groupId: number): boolean {
+    if (groupId !== 219) return true;
+    const clicked = this.queuedMounts.get(packet);
+    // Direct dispatch has no entry. A queued reply with no menu has a null entry.
+    return clicked === undefined || clicked === this.player?.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+  }
+
   private async dispatch(packets: ClientMessages, turn = false): Promise<void> {
     // Frames already queued on the input chain can outlive the socket (a handshake
     // buffered before a disconnect, for example). A closed connection must not act
@@ -1345,7 +1353,9 @@ export class ClientConnection {
           })) {
             continue;
           }
-          this.player?.getDialogueManager().handleResume(packet.widgetId, packet.childIndex);
+          if (this.optionReplyIsCurrent(packet, packet.widgetId >>> 16)) {
+            this.player?.getDialogueManager().handleResume(packet.widgetId, packet.childIndex);
+          }
           continue;
         }
         case "dialogue_amount": {
@@ -1572,6 +1582,7 @@ export class ClientConnection {
                 // Welcome Play (378) is outside the chatbox too, so it still enters the world unanswered.
                 this.player.getPacketSender().isChatboxInterface(actionPacket.groupId) &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
+                this.optionReplyIsCurrent(packet, actionPacket.groupId) &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);
             }

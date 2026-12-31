@@ -469,6 +469,11 @@ function healFromHit(npc, hit, onHealed = null) {
   hit.updateTotalDamage?.();
 }
 
+/** That a nylocas absorbs their attack: one filtered line (type 105, 25 of 25) for each hit above 0. */
+function toldOfBounce(player, hit, line) {
+  for (const part of hit.getHits()) if (part.getDamage() > 0) player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, line);
+}
+
 /**
  * A projectile between actors or tiles, seen inside `area`. It leaves after `delay` client
  * cycles and lands `duration` + `perTile` x distance cycles later (between `minDuration` and `maxDuration`);
@@ -643,7 +648,7 @@ function removeDawnbringer(player, { overflowAt } = {}) {
 }
 
 module.exports = {
-  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, bossHit, heal, healFromHit, projectile, lineOfSight, floorFree,
+  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, bossHit, heal, healFromHit, toldOfBounce, projectile, lineOfSight, floorFree,
   distanceTo, covers, walkStraight, frozen, isProtected,
   bind, core, api,
   THEATRE, THEATRE_PLANES, VER_SINHAZA, OUTSIDE, NPC, OBJECT, ITEM, INTERFACE, SCRIPT, VARP, VARBIT,

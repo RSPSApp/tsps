@@ -105,6 +105,24 @@ function swings(raider, boss, sent, count, ready) {
   return assert.fail("no such swing");
 }
 
+/** An arrow of the raider's for `damage`, that hits on the second tick from now. */
+function strike({ player }, npc, damage) {
+  const { CombatFactory, PendingHit } = h.core;
+  CombatFactory.addPendingHit(new PendingHit(player, npc, CombatFactory.RANGED_COMBAT, { damage, delay: 1, rollAccuracy: false, experience: false }));
+}
+
+/** The lines telling `raider` that an attack was absorbed: when, and of which type. */
+function lines(t, { player }) {
+  const told = [];
+  const sender = player.getPacketSender();
+  const send = sender.sendTypedMessage.bind(sender);
+  t.mock.method(sender, "sendTypedMessage", (type, line, ...rest) => {
+    if (/^Your attack is absorbed by the nylocas/.test(line)) told.push({ tick: Shared.cycle(), type, line });
+    return send(type, line, ...rest);
+  });
+  return told;
+}
+
 /** Vasilias in magic form, with a raider beside him who only attacks when told to, and no attack of his. */
 async function vasilias(t) {
   const world = await fight(t, 1, "NYLOCAS");
@@ -127,10 +145,13 @@ async function vasilias(t) {
 
 test("Vasilias: a scythe's swing in the wrong style is three heals and no hit, and the raider takes it all", async (t) => {
   const { raider, boss, quiet, sent } = await vasilias(t);
+  const told = lines(t, raider);
   wield(raider, "SCYTHE_OF_VITUR");
   const { shown, gained } = swings(raider, boss, sent, 3, quiet);
   assert.deepEqual(shown.map(([type]) => type), [HEAL, HEAL, HEAL]);
   assert.equal(gained, shown.reduce((sum, [, amount]) => sum + amount, 0));
+  // rsprox.net 3299 ticks 1262 and 1263.
+  assert.deepEqual(told.filter(({ tick }) => tick > Shared.cycle() - 8).map(({ tick, type }) => [tick - Shared.cycle(), type]), Array(3).fill([-1, 105]), "told thrice as they swing");
   ticks(1);
   const regained = hitpoints(raider) - (FULL - gained);
   assert.equal(regained === 0 || regained === 1, true, `taken ${FULL - hitpoints(raider)} of ${gained}`); // a point may have come back
@@ -141,9 +162,7 @@ test("Vasilias: the dual macuahuitl's two hits are heals a tick apart, each besi
   const { raider, boss, quiet, sent } = await vasilias(t);
   wield(raider, "DUAL_MACUAHUITL");
   const taken = watch(t, raider.player);
-  const lines = [];
-  const send = raider.player.sendMessage.bind(raider.player);
-  t.mock.method(raider.player, "sendMessage", (line) => { if (/bounced right off/.test(line)) lines.push(line); return send(line); });
+  const told = lines(t, raider);
   let both = null;
   for (let swing = 0; swing < 60 && !both; swing++) {
     heal([raider]);
@@ -152,7 +171,7 @@ test("Vasilias: the dual macuahuitl's two hits are heals a tick apart, each besi
     ticks(1);
     sent();
     taken();
-    lines.length = 0;
+    told.length = 0;
     raider.player.getCombat().setAttackDelay(0);
     raider.player.getCombat().attack(boss);
     const perTick = [];
@@ -164,7 +183,7 @@ test("Vasilias: the dual macuahuitl's two hits are heals a tick apart, each besi
     raider.player.getCombat().reset(); // or the next swing comes by itself, and its hits land among these
     const heals = perTick.filter(([shown]) => shown.length > 0);
     for (const [shown, own] of heals) assert.deepEqual([shown.map(([type]) => type), own.map(([, amount]) => amount)], [[HEAL], [shown[0][1]]]);
-    assert.equal(lines.length, heals.length > 0 ? 1 : 0, "told only when it bounced");
+    assert.deepEqual([told.length, new Set(told.map(({ tick }) => tick)).size <= 1], [heals.length, true], "told of each that bounced, with the swing");
     if (heals.length === 2) both = perTick.map(([shown]) => shown.length);
   }
   assert.deepEqual(both?.join("").replace(/^0+|0+$/g, ""), "11");
@@ -209,15 +228,48 @@ test("The Blood Moon Rises: the Maiden's heals are hitsplats too (rsprox.net 428
   assert.deepEqual([shown, gained], [[[HEAL, 5]], 5]);
 });
 
-test("The Blood Moon Rises: so is a hit on Vasilias in the wrong style (rsprox.net 4288 tick 27289)", async (t) => {
+test("The Blood Moon Rises: so is a hit on Vasilias in the wrong style, which the raider takes with the swing (rsprox.net 4288 ticks 27287 to 27289)", async (t) => {
   const { raider, raid, boss, of, sent } = await quest(t, 3);
+  const told = lines(t, raider);
+  const taken = watch(t, raider.player);
   of.style = 2;
   wield(raider, "SCYTHE_OF_VITUR");
   const { x, y } = Shared.tileOf(boss);
   stand(raider, { x: x - 1, y: y + 1 });
-  const { shown, gained } = swings(raider, boss, sent, 3, () => { raid.nextStyle = Infinity; });
+  const quiet = () => { raid.nextStyle = Infinity; };
+  const { shown, gained } = swings(raider, boss, sent, 3, quiet);
   assert.deepEqual(shown.map(([type]) => type), [HEAL, HEAL, HEAL]);
   assert.equal(gained, shown.reduce((sum, [, amount]) => sum + amount, 0));
+  raider.player.getCombat().reset();
+  for (let tick = 0; tick < 6; tick++) { quiet(); ticks(1); }
+  for (const seen of [sent, taken]) seen();
+  told.length = 0;
+  const cast = Shared.cycle();
+  strike(raider, boss, 8);
+  assert.deepEqual(told, [{ tick: cast, type: 105, line: "Your attack is absorbed by the nylocas and bounces right off!" }]);
+  const at = { raider: null, boss: null };
+  for (let tick = 1; tick <= 4; tick++) {
+    quiet();
+    ticks(1);
+    if (taken().flat().some(([, amount]) => amount === 8)) at.raider ??= tick;
+    if (sent().flat().some(([type, amount]) => type === HEAL && amount === 8)) at.boss ??= tick;
+  }
+  assert.deepEqual(at, { raider: 1, boss: 2 });
+});
+
+test("Hard Mode: a small nylocas tells the raider of a hit that bounces, and not of a miss", async (t) => {
+  const { room, party: [raider] } = await fight(t, 1, "NYLOCAS", "hard");
+  for (let tick = 0; tick < 60 && room.nylos.size < 2; tick++) { ticks(1); heal([raider]); }
+  const [missed, hit] = [...room.nylos].filter((npc) => npc.__nylo.style !== "ranged");
+  const told = lines(t, raider);
+  for (const [npc, damage, lost] of [[missed, 0, 0], [hit, 2, 2]]) {
+    heal([raider]);
+    told.length = 0;
+    strike(raider, npc, damage);
+    assert.deepEqual(told.map(({ type }) => type), damage > 0 ? [105] : []);
+    ticks(3);
+    assert.deepEqual([FULL - hitpoints(raider), told.length], [lost, damage > 0 ? 1 : 0]);
+  }
 });
 
 /** Verzik in her second phase, with a raider beside her who only attacks when told to, and no attack of hers. */

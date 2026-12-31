@@ -682,12 +682,20 @@ class NylocasRoom extends Raid.Room {
     if (npc.__nylo) {
       state.immune.add(player);
       if (!this.raid.isHard) return;
-      player.sendMessage(MESSAGE.BOUNCED);
       Shared.damage(player, Math.min(damage, Math.max(0, npc.getHitpoints())));
-      return;
     }
-    // Never for a miss: 25 of 25 are followed by damage to the raider.
-    if (damage > 0) player.sendMessage(MESSAGE.BOUNCED);
+  }
+
+  /**
+   * The raider is told as they swing, one to four ticks before the hit lands: once for each of its hits, and never for a miss (rsprox 3299:
+   * three times at t1262, with heals of 30, 13 and 5 a tick later, and twice at t8970, with two).
+   */
+  tellOfBounce(npc, player, hit) {
+    const state = npc.__nylo ?? npc.__boss;
+    const style = styleOfHit(hit);
+    if (!state || !style || style === (state.style ?? state.form)) return;
+    if (npc.__nylo && (!this.raid.isHard || state.immune.has(player))) return;
+    Shared.toldOfBounce(player, hit, MESSAGE.BOUNCED);
   }
 
   /** On the Rocks: four nylocas frozen by one Ice Barrage. */
@@ -833,8 +841,11 @@ function describeEncounters({ npcIds }) {
   }
 }
 
+const tellOfBounce = ({ player, target, hit }) => target?.__tobRoom?.tellOfBounce?.(target, player, hit);
+
 module.exports = function registerNylocas(api) {
   Shared.bind(api);
+  api.onCustomEvent("combat:hit-queued", tellOfBounce);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("NYLOCAS", NylocasRoom);
   const { NyloMethod, BossMethod } = combatMethods(api.core);

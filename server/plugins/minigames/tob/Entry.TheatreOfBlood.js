@@ -733,6 +733,17 @@ function talkStranger({player,npcId,npc}) {
   const raid=RAIDS.get(player);if(!raid||npc!==raid.stranger)return false;
   require("../../quests/QuestRuntime").startTranscript(api,player,npcId,"A Night at the Theatre",`a-night-at-the-theatre-${ROOMS[raid.room].advice}`);return true;
 }
+/**
+ * Vasilias heals from a hit in the wrong style as it lands, and the raider takes as much: on that tick in the raid, with the swing in the
+ * quest (one sample, rsprox 4288: a trident cast at t27287 with this line, 8 to the raider at t27288, his heal of 8 at t27289).
+ */
+function bounce(raid,player,target,hit) {
+  const dealt=amount=>{if(RAIDS.get(player)===raid)damage(player,amount);};
+  if(raid.mode!=="bmr"){shared().healFromHit(target,hit,dealt);return;}
+  shared().toldOfBounce(player,hit,"Your attack is absorbed by the nylocas and bounces right off!");
+  for(const part of hit.getHits())dealt(part.getDamage());
+  shared().healFromHit(target,hit);
+}
 function dealtDamage({player,target,hit}) {
   const d=NPC_RAIDS.get(target),raid=d?.raid;if(!raid||raid.player!==player)return;
   const amount=hit.getTotalDamage(),type=typeIndex(hit.getCombatType());
@@ -743,7 +754,7 @@ function dealtDamage({player,target,hit}) {
       hit.setTotalDamage(0);
     }
   }
-  if(target===raid.boss&&raid.room===2&&type!==d.style)shared().healFromHit(target,hit,dealt=>{if(RAIDS.get(player)===raid)damage(player,dealt);});
+  if(target===raid.boss&&raid.room===2&&type!==d.style)bounce(raid,player,target,hit);
   if(target===raid.boss&&raid.room===1){if(amount>0)raid.attacks++;if((raid.tick-1)%74<42)hit.multiplyRolls(0.5);}
   if(target===raid.boss&&raid.room===4&&raid.look===quadrant(player,ROOMS[4].centre)){hit.setTotalDamage(0);bossHit(player,amount*2);}
   if(raid.room===5&&target===raid.boss&&raid.redShield>raid.tick)shared().healFromHit(target,hit);

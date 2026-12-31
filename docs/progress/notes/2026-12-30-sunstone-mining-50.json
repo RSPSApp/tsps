@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Mining",
+  "note": "2026-12-30, branch fix/gaps19-level-requirements. Wiki Sunstone rocks and the Sunstone monolith need 50 Mining, not 53, so both rocks now mine from level 50 and the golem crafting facts name the same level. The success-chart anchors (including the momentum curve's 75% at 53) are unchanged chart data.",
+  "implementedIn": [
+    "server/plugins/skills/Mining.plugin.js",
+    "server/plugins/skills/mining/InfernalPickaxe.Mining.js",
+    "server/plugins/minigames/golemcrafting/Facts.GolemCrafting.js",
+    "server/tests/mining-parity.test.cjs",
+    "server/tests/golem-crafting.test.cjs"
+  ]
+}

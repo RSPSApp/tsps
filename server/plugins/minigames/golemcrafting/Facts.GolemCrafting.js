@@ -24,7 +24,7 @@ function bossFight(core) {
     skill: { name: "crafting", level: LEVEL },
     bank: CASTLE_WARS_BANK,
     travel: { there: rubbed(core, "passage", "Wyrmscraig"), back: rubbed(core, "dueling", "Castle Wars") },
-    stone: { object: "Sunstone monolith", option: "Mine", item: itemName("SUNSTONE"), at: MONOLITH, skill: { name: "mining", level: 53 } },
+    stone: { object: "Sunstone monolith", option: "Mine", item: itemName("SUNSTONE"), at: MONOLITH, skill: { name: "mining", level: 50 } },
     core: { item: itemName("SUNSTONE_CORE"), of: 1 },
     base: 4,
     chisel: itemName("CHISEL"),

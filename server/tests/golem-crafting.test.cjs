@@ -374,7 +374,7 @@ test("completed personal NPC retires after thirty area ticks and releases its st
   f.inv.add(new core.Item(id("SUNSTONE"), 4), false); click(f.player);
   assert.equal(stage(f.player), 1, "the station can start the next paid golem");
 });
-test("sunstone monolith is a repeatable 53 Mining source before the quest, from the notebook on, and after it", t => {
+test("sunstone monolith is a repeatable 50 Mining source before the quest, from the notebook on, and after it", t => {
   const monolithId = core.ObjectIdentifiers.SUNSTONE_MONOLITH;
   const monolithLocation = new core.Location(2597, 2246, 0);
   const monolith = core.MapObjects.get(monolithId, monolithLocation, null);

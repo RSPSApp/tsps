@@ -4,16 +4,21 @@
  * Crab trapping on the Pandemonium (red), the Great Conch (blue) and the Crown Jewel (rainbow).
  *
  * A trap is built once and stays. Baited, it is always full the same time later (Wiki: Crab trapping): 15 ticks (25 for a
- * rainbow crab) until a crab sets out, its walk, and the lid. rsprox captures of others' traps on the Pandemonium (3834
- * and 2009224, normal worlds, and 2004429 for the fifth trap; over 700 catches in all) give the rest:
+ * rainbow crab) until a crab that emerged nearby walks to it, its walk, and the lid. rsprox captures of others' traps on
+ * the Pandemonium (rsprox.net 3834, rsprox.com e4743648d0064c71a0e470612b472269 and, for the fifth trap,
+ * fd0bac444d80456e8e231693d3fd0b26, all on normal worlds) give the rest:
  * - the lid falls (`hunting_crab01_trap01_triggered`) 18 ticks after the bait, 19 at the third and fifth trap, so the walk
  *   takes 3 or 4 ticks;
- * - the soonest a trap is emptied is 4 ticks after its lid, so it is full 3 ticks after it, as the lid's animation ends;
+ * - the soonest a trap is emptied is 4 ticks after its lid. That it is full 3 ticks after it, as the lid's animation and
+ *   the crab's end, is inferred;
  * - everyone nearby sees the lid. No recording shows another player's crab, so only the trapper sees it;
  * - an emptied trap's loc is sent again to everyone nearby, which lifts the lid they saw fall;
  * - a trap is baited again by itself 3 ticks after it was emptied, or the tick after with a click (also the Wiki's).
+ * The crab's own times follow from its animations in the cache: it doesn't move while it emerges (67 client cycles), and
+ * the end of its trapping (120 cycles) is the lid's (90 cycles) frame for frame, so it starts a tick before the lid. In
+ * that tick it slides a tile forward, after which its frames are drawn from the trap's tile.
  * Ours, for want of a recording of a trapper's own screen: the messages, where the crab comes up, the building animation
- * and a walk of 3 ticks on the other islands.
+ * and a walk of 3 ticks on the other islands (rsprox.net 960 shows the Crown Jewel's lids, but not when they were baited).
  */
 const C = require("./Context.Hunter"), { H } = C;
 const { nailIds } = require("../construction/Core.Construction");
@@ -22,10 +27,11 @@ const ATTRIBUTE = "hunter.crabs";
 /** A trap's varbit: its hole, the empty trap, the baited one, and from FULL on the crab in it (three kinds of rainbow crab). */
 const UNBUILT = 0, EMPTY = 1, BAITED = 2, FULL = 3;
 const BUILD_LEVEL = 10, BUILD_XP = 30, BUILD_TICKS = 4, NAILS = 2;
+/** From the first step until the lid falls; the last tick of it the crab stands at the trap. */
 const WALK_TICKS = 3;
 /** The traps a crab takes longer to reach. */
 const LONG_WALKS = { crab_trap_pandemonium_3: 4, crab_trap_pandemonium_5: 4 };
-const LID_TICKS = 3;
+const EMERGE_TICKS = 3, LID_TICKS = 3;
 const REBAIT_TICKS = 3;
 /** How far the trapper can go before their traps reset (Ours: the Wiki says "leaves the area", and that the island's bank is within it). */
 const AREA_RANGE = 48;
@@ -149,9 +155,9 @@ function setBait(player, object, def) {
   C.cancel(player);
   player.getSkillManager().stopSkillable();
   player.performAnimation(new H.core.Animation(C.ANIM.PICKUP));
-  const emergeAt = H.tick + def.ticks, lidAt = emergeAt + (walks.get(object.getId()) ?? WALK_TICKS);
+  const walkAt = H.tick + def.ticks, lidAt = walkAt + (walks.get(object.getId()) ?? WALK_TICKS);
   state.value = BAITED;
-  active.set(state, { player, object, def, kind: C.roll(0, def.items.length - 1), emergeAt, lidAt, fullAt: lidAt + LID_TICKS, crab: null });
+  active.set(state, { player, object, def, kind: C.roll(0, def.items.length - 1), walkAt, lidAt, fullAt: lidAt + LID_TICKS, crab: null, way: [] });
   H.players.add(player);
   sync({ player });
   return true;
@@ -208,10 +214,10 @@ function approach(object, length) {
   return ways.at(-1).slice(1);
 }
 
-/** The crab comes up a few tiles off and walks to the trap, seen by the trapper only. */
+/** The crab comes up a few tiles off, seen by the trapper only. It stays there until its walk. */
 function emerge(hunt) {
   const { player, object, def, kind } = hunt;
-  const way = approach(object, hunt.lidAt - hunt.emergeAt + 1).reverse();
+  const way = approach(object, hunt.lidAt - hunt.walkAt).reverse();
   if (!way.length) return;
   const [from, ...steps] = way;
   const crab = H.api.spawnNpc({ id: def.npcs[kind], x: from.getX(), y: from.getY(), z: from.getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
@@ -223,12 +229,12 @@ function emerge(hunt) {
   crab.setFlag(IGNORE_CLIPPING_FLAG, true);
   crab.setPositionToFace(object.getLocation());
   crab.performAnimation(new H.core.Animation(seq(SEQ.emerge)));
-  for (const step of steps) crab.getMovementQueue().addSteps(step);
   hunt.crab = crab;
+  hunt.way = steps;
 }
 
 function removeCrab(hunt) {
-  if (hunt.crab?.isRegistered()) H.api.removeNpc(hunt.crab);
+  if (hunt.crab) H.api.removeNpc(hunt.crab);
   hunt.crab = null;
 }
 
@@ -239,12 +245,17 @@ function process() {
       removeCrab(hunt); active.delete(state);
       state.value = EMPTY;
       sync({ player });
-    } else if (H.tick === hunt.emergeAt) {
+    } else if (H.tick === hunt.walkAt - EMERGE_TICKS) {
       emerge(hunt);
-    } else if (H.tick === hunt.lidAt) {
-      object.performAnimation(new H.core.Animation(seq(SEQ.lid)));
+    } else if (H.tick === hunt.walkAt) {
+      for (const step of hunt.way) hunt.crab?.getMovementQueue().addSteps(step);
+    } else if (H.tick === hunt.lidAt - 1) {
       hunt.crab?.setPositionToFace(object.getLocation());
       hunt.crab?.performAnimation(new H.core.Animation(seq(SEQ.caught)));
+    } else if (H.tick === hunt.lidAt) {
+      object.performAnimation(new H.core.Animation(seq(SEQ.lid)));
+      // Its animation has slid it a tile forward by now, and goes on from the trap's own tile.
+      hunt.crab?.telejump(object.getLocation());
     } else if (H.tick === hunt.fullAt) {
       removeCrab(hunt);
       state.value = FULL + hunt.kind;

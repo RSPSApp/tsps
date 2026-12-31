@@ -1,6 +1,6 @@
 // From server/ after `yarn build`: node --test tests/crab-trapping.test.cjs
 // Crab trapping (Wiki: Crab trapping, Crab trap (baited), Red crab (Hunter); rsprox captures of others' traps on the
-// Pandemonium: 3834, 2009224, 2004429; crushing crabs: 4100). Real plugins, cache and map; every click is a packet.
+// Pandemonium: rsprox.net 3834, rsprox.com e4743648..., fd0bac44...; crushing crabs: rsprox.net 4100). Real plugins, cache and map; every click is a packet.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -9,9 +9,10 @@ const Crabs = require("../plugins/skills/hunter/Crabs.Hunter");
 /** The Pandemonium's five traps, one on the Great Conch and one on the Crown Jewel: [loc, x, y]. */
 const TRAPS = [[58884, 3033, 2978], [58885, 3035, 2975], [58886, 3037, 2974], [58887, 3036, 2972], [58888, 3037, 2970]];
 const BLUE = [58891, 3213, 2516], RAINBOW = [58903, 1759, 2666];
+const ALL_TRAPS = [...TRAPS, BLUE, RAINBOW];
 const OP = { build: 1, bait: 1, empty: 1 };
 const UNBUILT = 0, BUILT = 1, BAITED = 2, FULL = 3;
-const LID = 13147, PICKUP = 827, GRIND = 11095, GRIND_SOUND = 2608;
+const LID = 13147, CAUGHT = 12544, PICKUP = 827, GRIND = 11095, GRIND_SOUND = 2608;
 let core, I, N, Skill;
 
 before(async () => {
@@ -64,10 +65,19 @@ function turn(f, ticks = 1, also = []) {
     for (const other of also) { other.tick = f.tick; other.player.getSession().flushClient(core.World.processCycle); }
     for (const npc of core.World.getNpcs()) {
       if (npc?.getOwner() !== f.player || npc.getId() < N.RED_CRAB || npc.getId() > N.RAINBOW_CRAB_3 || f.npcs.includes(npc)) continue;
-      f.crabs.push({ npc, tick: f.tick, from: npc.getLocation().clone() });
+      const crab = { npc, tick: f.tick, from: npc.getLocation().clone(), steps: [], animations: [] };
+      const animate = npc.performAnimation.bind(npc);
+      const distance = () => Math.min(...ALL_TRAPS.map(([, x, y]) => Math.abs(npc.getLocation().getX() - x) + Math.abs(npc.getLocation().getY() - y)));
+      npc.performAnimation = (animation) => { crab.animations.push([f.tick, animation.getId()]); crab.beside = distance(); return animate(animation); };
+      f.crabs.push(crab);
       f.npcs.push(npc);
     }
-    for (const { npc } of f.crabs) if (npc.isRegistered()) { npc.process(); npc.resetUpdating(); }
+    for (const { npc, steps } of f.crabs) {
+      if (!npc.isRegistered()) continue;
+      const at = npc.getLocation().toString();
+      npc.process(); npc.resetUpdating();
+      if (npc.getLocation().toString() !== at) steps.push(f.tick);
+    }
     for (const npc of core.World.getRemoveNPCQueue().splice(0)) core.World.getNpcs().remove(npc);
   }
 }
@@ -129,10 +139,13 @@ for (const [index, trap] of TRAPS.entries()) {
     turn(f);
     assert.deepEqual(lids(f), [[baited + lidTicks, trap[0], LID]]);
     const [crab] = f.crabs;
-    assert.deepEqual([f.crabs.length, crab.npc.getId(), crab.tick - baited], [1, N.RED_CRAB, 15]);
-    const [, x, y] = trap, at = crab.npc.getLocation();
-    assert.equal(Math.max(Math.abs(crab.from.getX() - x), Math.abs(crab.from.getY() - y)), lidTicks - 15 + 1, "it comes up a walk away");
-    assert.equal(Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y)), 1, "and stands beside the trap");
+    assert.deepEqual([f.crabs.length, crab.npc.getId(), crab.tick - baited], [1, N.RED_CRAB, 12]);
+    const [, x, y] = trap;
+    assert.equal(Math.max(Math.abs(crab.from.getX() - x), Math.abs(crab.from.getY() - y)), lidTicks - 15, "it comes up a walk away");
+    assert.deepEqual(crab.steps.map((tick) => tick - baited), lidTicks === 19 ? [15, 16, 17] : [15, 16], "it walks 15 ticks after the bait");
+    assert.deepEqual(crab.animations, [[baited + lidTicks - 1, CAUGHT]], "standing at the trap, a tick before the lid");
+    assert.equal(crab.beside, 1, "straight beside the trap as its animation starts");
+    assert.equal(crab.npc.getLocation().toString(), new core.Location(x, y, 0).toString(), "and on it as the lid falls");
     assert.equal(crab.npc.isOwnerOnly?.() ?? true, true);
     turn(f, 2);
     assert.equal(value(f, trap), BAITED);
@@ -214,7 +227,7 @@ test("someone nearby sees the lid fall and lift, never the crab", async (t) => {
   for (let i = 0; i < 40 && value(f, trap) !== FULL; i++) turn(f, 1, [other]);
   assert.deepEqual(lids(other).map(([, id, seq]) => [id, seq]), [[trap[0], LID]]);
   assert.equal(value(other, trap) ?? UNBUILT, UNBUILT);
-  assert.equal(f.crabs[0].npc.getOwner(), f.player);
+  assert.deepEqual([f, other].map(({ player }) => f.crabs[0].npc.canBeObservedBy(player)), [true, false]);
   await click(f, trap, OP.empty);
   assert.deepEqual(other.locs.slice(-2).map(([, kind, id]) => [kind, id]), [["del", trap[0]], ["add", trap[0]]]);
 });
@@ -232,7 +245,7 @@ test("two traps at 21, five at 80, and a trap needs its crab's level", async (t)
   assert.equal(await baited(), 5);
 });
 
-test("leaving the island, logging out and an old save all give back an empty trap and no crab", async (t) => {
+test("leaving the island, logging out, dying and an old save all give back an empty trap and no crab", async (t) => {
   const trap = TRAPS[0], f = actor(t, { built: [trap], items: [[I.FISH_OFFCUTS, 5]] });
   beside(f, trap);
   await click(f, trap, OP.bait);
@@ -247,6 +260,13 @@ test("leaving the island, logging out and an old save all give back an empty tra
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   turn(f);
   assert.deepEqual([f.player.getAttribute(Crabs.ATTRIBUTE)[trap[0]].value, f.crabs.at(-1).npc.isRegistered()], [BUILT, false]);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  beside(f, trap);
+  await click(f, trap, OP.bait);
+  turn(f, 16);
+  h.PM.emitPlayerDeath({ player: f.player });
+  turn(f);
+  assert.deepEqual([value(f, trap), f.crabs.at(-1).npc.isRegistered()], [BUILT, false]);
   f.player.getAttribute(Crabs.ATTRIBUTE)[trap[0]].value = BAITED; // saved mid-catch by a server that then crashed
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.equal(value(f, trap), BUILT);
@@ -267,7 +287,7 @@ test("blue and rainbow crabs: their bait, wait, XP and items", async (t) => {
       assert.equal(value(f, trap), BAITED, `${texts(f)} at ${f.player.getLocation()}`);
       until(f, () => value(f, trap) >= FULL);
       assert.deepEqual([f.tick - baited, value(f, trap)], [wait + 6, FULL + kind]);
-      assert.deepEqual(f.crabs.map(({ npc, tick }) => [npc.getId(), tick - baited]), [[npcs[kind], wait]]);
+      assert.deepEqual(f.crabs.map(({ npc, tick }) => [npc.getId(), tick - baited]), [[npcs[kind], wait - 3]]);
       const before = xpOf(f, Skill.HUNTER);
       await click(f, trap, OP.empty);
       assert.deepEqual([count(f, items[kind]), xpOf(f, Skill.HUNTER) - before], [1, xp]);

@@ -167,7 +167,7 @@ yarn sync:npc-spawns --box 1024,2752,1919,3455 --write
 
 - **Crabs that trappers catch:** nine red crabs on the Pandemonium (15089, the Wiki's pins; nine at once in
   rsprox.com 06d830d66c0b475c88eeb720c1191620, rev 243). The Crown Jewel's fifteen rainbow crabs are five of each kind (15091, 15092, 15093), as in
-  rsprox.net 944 and 960 (rev 235); the Wiki doesn't say which pin is which, so each pin has the kind recorded nearest to it.
+  rsprox.net 944 and 960 (rev 235); the Wiki doesn't say which pin is which, so the kinds are placed roughly by where each was seen.
 - **Left out by the decisions:** Tempoross and its props (ammunition crates, spirit pools), the Soul Wars Avatar of Creation, the Wiki's Void Knight and squire on Pest Control's island (the plugin spawns its own), and The Node, the Group Ironman starting island.
 - **Left for later:** Lucien's camp (its skeletons and undead mages look quest-related) and the "Meaty Aura Logist" rows.
 - **Lantern fishing spots (#7936):** the Wiki's Fishing spot (lantern) page places all 18 with a LocLine, which carries no version, so the sync gave every island 15074. The cache names each id by its map square (`0_46_35_lanternfish` and so on), so each island now has its own: 15074 the Onyx Crest, 15078 Wintumber Island, 15081 Laguna Aurorae, 15085 Buccaneers' Haven. Recordings since cut three of them to the live number, below.

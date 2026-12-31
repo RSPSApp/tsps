@@ -58,9 +58,9 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   the sea floor is reached by the rowboats in `plugins/areas/FossilIslandUnderwater.plugin.js`), two anchors,
   Annette's 2,000-net storage, active chase and passive capture, fish/fossil/clue rewards and
   bank-for-5-numulite, 44 Hunter/47 Fishing level-gated.
-- **Crab traps** (`Crabs.Hunter.js`): red, blue and rainbow traps, built once with Construction. From the bait, a crab
-  only the trapper sees comes up after 15 ticks (rainbow 25) and walks 3 ticks to the trap, 4 at the Pandemonium's
-  third and fifth; then the lid falls for everyone nearby, and the trap is full 3 ticks later. Emptying is at once and
+- **Crab traps** (`Crabs.Hunter.js`): red, blue and rainbow traps, built once with Construction. A crab only the
+  trapper sees comes up near a baited trap and walks to it 15 ticks after the bait (rainbow 25). The lid falls for
+  everyone nearby 3 ticks after that, 4 at the Pandemonium's third and fifth trap, and the trap is full 3 ticks later. Emptying is at once and
   sends the loc again, lid up. The trap baits itself 3 ticks after, or sooner with a click, without looking at the
   Hunter level. Bait can't be taken out. Leaving, dying or logging out empties the traps. Timings from rsprox captures
   3834 (rev 235), rsprox.com e4743648d0064c71a0e470612b472269 and fd0bac444d80456e8e231693d3fd0b26 (rev 243), the waits

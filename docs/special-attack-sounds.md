@@ -57,11 +57,11 @@ These specials already sent their own correct sound, confirmed against the same 
 - Abyssal whip 2713.
 - Rune thrownaxe 2528 (`chainshot`).
 
-Two more were corrected from fights between players (rsprox.com, revision 241, Deadman world 345). Against a player both are
+Two more were corrected from fights between players (rsprox.com, revision 241). Against a player both are
 area sounds on the thrower's tile, as an ordinary throw is; ours are private against an NPC, as every other attack sound:
 
-- Dragon thrownaxe 2528 (`chainshot`, the Rune thrownaxe's), 387b0757f46c45e29ae209dbb689dc90@3433.
-- Morrigan's javelin 2699 (`javelin`, its throw's sound too), e08077a543814b2bb45aa8cee6ad104b@10306.
+- Dragon thrownaxe 2528 (`chainshot`, the Rune thrownaxe's), 387b0757f46c45e29ae209dbb689dc90@3433 (Deadman, world 345).
+- Morrigan's javelin 2699 (`javelin`, its throw's sound too), e08077a543814b2bb45aa8cee6ad104b@10306 (Deadman, world 345).
 
 The remaining specials have no distinct sound in the Wiki's tables and no RSProx gameval name
 that matches their special, so they keep the normal weapon sound:

@@ -525,6 +525,20 @@ export class MapManager<T extends MapSquare> {
         this.activeGridMaxMapY = -1;
     }
 
+    /** Reserve the last percent for the scene swap and a valid ground height. */
+    loginProgress(frameCount: number): number {
+        if (ClientState.inInstance) return this.isSceneReady(frameCount) ? 99 : 0;
+        let required = 0;
+        let ready = 0;
+        for (let i = 0; i < this.gridMapCount; i++) {
+            const id = this.gridMapIds[i];
+            if (!this.gatesScene(id)) continue;
+            required++;
+            if (this.isTargetMapReady(id, frameCount)) ready++;
+        }
+        return required ? Math.min(99, Math.floor(100 * ready / required)) : 0;
+    }
+
     isSceneReady(frameCount: number): boolean {
         if (ClientState.inInstance) {
             // Applying an instance clears the normal grid before installing its composed scene.

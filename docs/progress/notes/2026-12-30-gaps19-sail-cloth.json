@@ -1,0 +1,14 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-30, branch fix/gaps19-recorded-lines-screens: using the sail cloth with nobody at the helm now says You must be navigating at the helm to adjust the sails. on the cloth's own click (pandemonium tick 661); the side-panel path keeps You or a crewmate must be navigating at the helm to adjust the sails. Tested in server/tests/gaps19-recorded-lines-screens.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/gaps19-recorded-lines-screens.test.cjs"],
+  "parity": {
+    "aspects": [{
+      "id": "gaps19-sail-cloth-refusal",
+      "name": "Sail cloth refusal wording",
+      "state": "rsprox-partial",
+      "notes": "Pandemonium tick 661 oploc2 on the sail cloth answers with the short gamemessage. Ours: the split is by click path (cloth Trim short, side-panel path long); it may instead key on solo versus crewed.",
+      "uncovered": ["A crewed boat's cloth click and a solo side-panel refusal, to settle what the split keys on."]
+    }]
+  }
+}

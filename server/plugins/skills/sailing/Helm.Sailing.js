@@ -60,6 +60,9 @@ const SOUND_SPEED_LOWER = 10834;
 const SOUND_SAILS_UNSET_HALF = 10835;
 const SOUND_SAILS_UNSET_FULL = 10833;
 const NOBODY_NAVIGATING = "You or a crewmate must be navigating at the helm to adjust the sails.";
+// The sail cloth's own click (Trim) says it shorter (rsprox pandemonium_quest t661). Ours: the
+// split is by click path — the cloth's Trim gets this line, the side-panel path keeps the longer one.
+const NOBODY_NAVIGATING_CLOTH = "You must be navigating at the helm to adjust the sails.";
 /** All Settings 461 "Stop the boat when leaving the helm": ticked while 0. */
 const VARBIT_STOP_WHEN_LEAVING_HELM_DISABLED = 18135;
 /** All Settings 462 `sailing_start_boat_when_setting_heading`: First time only, Always, Never. */
@@ -570,7 +573,7 @@ function trim({ player }) {
   keepFacingBow(player, boat);
   const operator = helmOperator(boat);
   if (!operator || boatUsedBy(operator.player) !== boat) {
-    player.sendMessage(NOBODY_NAVIGATING);
+    player.sendMessage(NOBODY_NAVIGATING_CLOTH);
     return;
   }
   // The helm's trim animation plays on whoever holds it, a crewmate too.

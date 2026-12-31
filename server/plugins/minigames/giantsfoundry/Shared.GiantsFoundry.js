@@ -12,6 +12,7 @@
  * docs/giants-foundry.md records the live captures these ids and timings come from.
  */
 
+const { gone } = require("../../world/ScopedTalks");
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -287,6 +288,28 @@ function step(player, name) {
   api().emitCustomEvent("giants-foundry:step", { player, step: name });
 }
 
+// A station action belongs to one uninterrupted visit, even if a move ends on the same tile.
+function station(player) {
+  const sender = player.getPacketSender();
+  return {
+    tile: player.getLocation().clone(), serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
+    force: player.getForceMovementGeneration(), block: player.getMovementQueue().getBlockMovementGeneration(),
+    opens: player.getInterfaceOpens(), windows: sender.getInterruptibleInterfaceOpens(), writes: sender.getBusyWrites(),
+  };
+}
+
+function atStation(player, visit) {
+  const sender = player.getPacketSender(), queue = player.getMovementQueue();
+  return !gone(player) && player.isLeavingWorld?.() !== true
+    && !player.getUpdateFlag().flagged(core().Flag.FORCED_MOVEMENT)
+    && (visit.toJig || !queue.size()) && !queue.isMovementBlocked() && queue.getBlockMovementGeneration() === visit.block
+    && player.getForceMovementGeneration() === visit.force && player.getTeleportSerial() === visit.serial
+    && player.getTeleportStarts() === visit.starts
+    && (visit.toJig ? inRoom(player.getLocation()) : visit.tile.equals(player.getLocation()))
+    && player.getInterfaceOpens() === visit.opens && sender.getInterruptibleInterfaceOpens() === visit.windows
+    && sender.getBusyWrites() === visit.writes && questComplete(player);
+}
+
 function inRoom(location) {
   const x = location.getX();
   const y = location.getY();
@@ -384,6 +407,6 @@ module.exports = {
   INTERFACE, OVERLAY_HUD_UID, OBJECT, NPC, ITEM, AMBIENT, HAMMER_PERIOD,
   savedCount, stateOf, get, set, field, setField, reputation, setReputation, sync,
   workOf, setWork, onTick, onStopWork, runTick, stopWork,
-  questComplete, step, inRoom, tick, level, currentLevel, addXp, animate, sound, areaSound,
+  station, atStation, questComplete, step, inRoom, tick, level, currentLevel, addXp, animate, sound, areaSound,
   statement, playerSays, kovacSays, options, later, itemName, wornPreform,
 };

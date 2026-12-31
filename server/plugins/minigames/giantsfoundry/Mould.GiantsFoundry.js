@@ -127,17 +127,64 @@ function hasCommission(player) {
   return Shared.get(player, Shared.VARBIT.COMMISSION_WORD_1) !== 0;
 }
 
-function open(player) {
+const MAIN = (161 << 16) | 16;
+const BUSY = 12393;
+const sessions = new Map();
+
+function retire({ player }) {
+  const visit = sessions.get(player);
+  if (!visit) return;
+  sessions.delete(player);
   const sender = player.getPacketSender();
-  const group = Shared.INTERFACE.MOULD;
-  sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -3]);
-  sender.sendInterface(group);
-  sender.sendInterfaceFlagsRange((group << 16) | COMPONENT.SIDE_MENU, 0, SIDE_MENU_LAST, IF_EVENT_OP1);
-  sender.sendInterfaceFlagsRange((group << 16) | COMPONENT.CONTENT, 0, CONTENT_LAST, IF_EVENT_OP1);
+  if (visit.busy && sender.getBusyWrites() === visit.writes) sender.sendVarbit(BUSY, 0);
+  if (visit.mount) sender.closeSubInterfaceMount(visit.mount);
+  if (player.getInterfaceId() === Shared.INTERFACE.MOULD && player.getInterfaceOpens() === visit.opens
+      && !sender.getSubInterfaceAt(MAIN)) player.setInterfaceId(-1);
 }
 
-function isOpen(player) {
-  return player.getInterfaceId() === Shared.INTERFACE.MOULD;
+function closed({ player, interfaceId }) {
+  if (interfaceId === Shared.INTERFACE.MOULD) retire({ player });
+}
+
+function shutdown() {
+  for (const player of sessions.keys()) retire({ player });
+}
+
+function current(player) {
+  const visit = sessions.get(player);
+  if (!visit) return;
+  const sender = player.getPacketSender();
+  if (player.getInterfaceId() !== Shared.INTERFACE.MOULD || sender.getSubInterfaceAt(MAIN) !== visit.mount
+      || !Shared.inRoom(player.getLocation()) || !Shared.atStation(player, visit) || sender.hasInputPrompt()
+      || sender.getChatboxGroupId() >= 0 || player.getDialogueManager().isActive()
+      || visit.state !== Shared.get(player, Shared.VARBIT.MOULD_STATE)) return retire({ player });
+  return visit;
+}
+
+function input({ player, packet }) {
+  if (!sessions.has(player)) return;
+  if (["move", "emote", "inventory_action", "interface_close"].includes(packet.type)
+      || (packet.type === "movement_input" && packet.active)) retire({ player });
+  else current(player);
+}
+
+function clicked({ player, action, clickedMount }) {
+  const visit = current(player);
+  return visit && action === 1 && (clickedMount === undefined || clickedMount === (visit.mount ?? null));
+}
+
+function open(player) {
+  retire({ player });
+  const sender = player.getPacketSender();
+  const group = Shared.INTERFACE.MOULD;
+  const busy = !sender.getVarbit(BUSY);
+  if (busy) sender.sendVarbit(BUSY, 1);
+  sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -3]);
+  sender.sendInterface(group);
+  sessions.set(player, { ...Shared.station(player), busy, mount: sender.getSubInterfaceAt(MAIN),
+    state: Shared.get(player, Shared.VARBIT.MOULD_STATE) });
+  sender.sendInterfaceFlagsRange((group << 16) | COMPONENT.SIDE_MENU, 0, SIDE_MENU_LAST, IF_EVENT_OP1);
+  sender.sendInterfaceFlagsRange((group << 16) | COMPONENT.CONTENT, 0, CONTENT_LAST, IF_EVENT_OP1);
 }
 
 /** Asks whether the player may set up a mould; Sleeping Giants can also have them refuse to do it again (`refusal`). */
@@ -167,29 +214,35 @@ function checkJig({ player }) {
   return true;
 }
 
-function selectTab({ player, slot }) {
-  if (!isOpen(player)) return;
-  const tab = Math.floor(Number(slot) / SIDE_MENU_PER_TAB);
+function selectTab(event) {
+  const { player, slot } = event;
+  if (!clicked(event)) return;
+  if (!Number.isInteger(slot) || slot % SIDE_MENU_PER_TAB) return;
+  const tab = slot / SIDE_MENU_PER_TAB;
   if (tab < 0 || tab >= TABS.length) return;
   Shared.set(player, Shared.VARBIT.MOULD_TAB, tab);
 }
 
-function selectPart({ player, slot }) {
-  if (!isOpen(player) || Shared.get(player, Shared.VARBIT.MOULD_STATE) !== 0) return;
+function selectPart(event) {
+  const { player, slot } = event;
+  if (!clicked(event) || Shared.get(player, Shared.VARBIT.MOULD_STATE) !== 0) return;
   const tab = Shared.get(player, Shared.VARBIT.MOULD_TAB);
-  const index = Math.floor(Number(slot) / CONTENT_PER_PART) + 1;
+  if (!Number.isInteger(slot) || slot < 0 || slot % CONTENT_PER_PART) return;
+  const index = slot / CONTENT_PER_PART + 1;
   const candidate = part(tab, index);
   if (!canUse(player, tab, candidate)) return;
   Shared.set(player, TABS[tab].varbit, index);
 }
 
-function reset({ player }) {
-  if (!isOpen(player) || Shared.get(player, Shared.VARBIT.MOULD_STATE) !== 0) return;
+function reset(event) {
+  const { player } = event;
+  if (!clicked(event) || (event.slot ?? -1) !== -1 || Shared.get(player, Shared.VARBIT.MOULD_STATE) !== 0) return;
   clearSelection(player);
 }
 
-function setMould({ player }) {
-  if (!isOpen(player) || !canSetup(player)) return;
+function setMould(event) {
+  const { player } = event;
+  if (!clicked(event) || (event.slot ?? -1) !== -1 || Shared.get(player, Shared.VARBIT.MOULD_STATE) !== 0 || !canSetup(player)) return;
   if (!hasCommission(player)) {
     player.getPacketSender().sendInterfaceRemoval();
     Shared.statement(player, MESSAGE.NO_COMMISSION);
@@ -197,13 +250,21 @@ function setMould({ player }) {
   }
   const selection = selectionOf(player);
   if (selection.some((index, tab) => !canUse(player, tab, part(tab, index)))) return;
-  if (Shared.get(player, Shared.VARBIT.MOULD_STATE) === 0) Shared.set(player, Shared.VARBIT.MOULD_STATE, 1);
+  Shared.set(player, Shared.VARBIT.MOULD_STATE, 1);
   player.getPacketSender().sendInterfaceRemoval();
   Shared.step(player, "mould-set");
 }
 
 module.exports = function attachMould(api) {
   const group = Shared.INTERFACE.MOULD << 16;
+  Shared.onTick(current);
+  api.onCustomEvent("player:input", input);
+  api.onCustomEvent("interface:closed", closed);
+  api.onCustomEvent("player:interaction-cleared", retire);
+  api.onCustomEvent("player:death-announce", retire);
+  api.onCustomEvent("giants-foundry:leave", retire);
+  api.onPlayerLogout(retire);
+  api.onServerShutdown(shutdown);
   api.onObjectInteraction("Mould jig (Empty)", { Setup: setupJig });
   api.onObjectInteraction("Mould jig (Setup)", { Check: checkJig });
   api.onInterfaceActionButton(group | COMPONENT.SIDE_MENU, selectTab);

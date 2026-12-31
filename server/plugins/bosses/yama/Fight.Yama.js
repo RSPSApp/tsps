@@ -515,6 +515,11 @@ function onYamaHit({ npc, hit }) {
   const fight = npc?.__yamaFight;
   if (!fight || fight.phase === 3 || !hit?.getAttacker?.()?.isPlayer?.()) return;
   if (hit.isAccurate?.() === false) return;
+  // Wiki: after a phase threshold is crossed and before the Judge's teleport, Yama gains 50% damage resistance.
+  if (fight.pendingTransition && fight.state === "fighting" && hit.getHits?.()) {
+    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() / 2));
+    hit.updateTotalDamage?.();
+  }
   const stance = hit.getCombatType?.() === Common.core.CombatType.MELEE ? "melee" : "magic";
   if (stance !== fight.stance) fight.setStance(stance);
 }

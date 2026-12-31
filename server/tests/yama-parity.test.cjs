@@ -705,6 +705,45 @@ test("the last hit on Yama sets his stance: not magic on the void flares, not a 
   assert.deepEqual(stances, ["magic", "melee"]);
 });
 
+test("between a phase threshold and the Judge, Yama takes half damage (Wiki)", () => {
+  const CombatType = { MELEE: "melee", MAGIC: "magic" };
+  Common.core.CombatType = CombatType;
+  Common.core.CombatMethod = class {};
+  let hook;
+  const noop = () => {};
+  require("../plugins/bosses/yama/Fight.Yama").attachFight({
+    persistAttribute: noop, registerNpcCombatMethodProvider: noop, onNpcBeforeDeath: noop, onCustomEvent: noop,
+    onPlayerLogin: noop, onObjectInteraction: noop, onNpcHitModify: (fn) => { hook = fn; },
+  });
+  const fight = { phase: 1, stance: "melee", state: "fighting", pendingTransition: false, setStance() {} };
+  const yama = { __yamaFight: fight };
+  const strike = (damage) => {
+    const parts = [{ damage, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }];
+    return {
+      parts,
+      hit: {
+        getAttacker: () => ({ isPlayer: () => true }),
+        getCombatType: () => CombatType.MELEE,
+        isAccurate: () => true,
+        getHits: () => parts,
+        updateTotalDamage() { this.total = parts.reduce((sum, part) => sum + part.damage, 0); },
+      },
+    };
+  };
+  const before = strike(41);
+  hook({ npc: yama, hit: before.hit });
+  assert.equal(before.parts[0].damage, 41, "full damage before the threshold");
+  fight.pendingTransition = true;
+  const during = strike(41);
+  hook({ npc: yama, hit: during.hit });
+  assert.equal(during.parts[0].damage, 20, "half (floored) in the threshold window");
+  assert.equal(during.hit.total, 20);
+  fight.state = "transition";
+  const after = strike(41);
+  hook({ npc: yama, hit: after.hit });
+  assert.equal(after.parts[0].damage, 41, "full damage once the Judge's teleport has begun");
+});
+
 test("a glyph absorbed in phase 2 does not light again in phase 3: the floor stays dark", () => {
   const fight = fakeFight([0, 0]);
   fight.phase = 2;

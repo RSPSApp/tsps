@@ -295,7 +295,7 @@ All of these events are opt-in (§4.1).
 All of these events are opt-in (§4.1).
 
 - **`WidgetClosed`** is posted before the interface goes, while its widgets can still be read. One mounted inside it follows. `isUnload()` is false when the same interface opens again at once, or when the layout changes. A logout posts one for every open interface.
-- **`SoundEffectPlayed`** is a sound at the player: one of the interface, or of the player's own animation. **`AreaSoundEffectPlayed`** is one in the scene, with its scene tile. `consume()` keeps the sound from playing.
+- **`SoundEffectPlayed`** is a sound at the player: one of the interface, or of the player's own animation. **`AreaSoundEffectPlayed`** is one in the scene, with its scene tile, or its deck tile on a boat. Our map draws scenery beyond the scene, and its sounds post nothing. `consume()` keeps the sound from playing.
   - The source is the actor whose animation or graphic makes the sound, and null for a sound the server or a script plays.
   - As in RuneLite, a muted kind of sound posts nothing.
 - **`client.playSoundEffect(id, volume)`** plays at `volume` only when the player muted sound effects, and posts no event.

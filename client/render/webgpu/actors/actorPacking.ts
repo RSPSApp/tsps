@@ -824,6 +824,7 @@ function stepNpcClient(client: OsrsClient, id: number, stepCycle: number): void 
                         z: (ecs.getLevel(id) | 0) * 128,
                     },
                     isLocalPlayer: false,
+                    source: { npcSlot: id },
                 });
             } catch {}
         }
@@ -858,6 +859,7 @@ function stepNpcClient(client: OsrsClient, id: number, stepCycle: number): void 
                         z: (ecs.getLevel(id) | 0) * 128,
                     },
                     isLocalPlayer: false,
+                    source: { npcSlot: id },
                 });
             } catch {}
         }

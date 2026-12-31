@@ -6,13 +6,20 @@ import type { AmbientSoundInstance, SoundEffectSystem } from "./SoundEffectSyste
 export interface AmbientSoundMap {
     mapX: number;
     mapY: number;
+    /** An instance's scene doesn't start at its map square's corner. */
+    getRenderBaseTileX?(): number;
+    getRenderBaseTileY?(): number;
     tileLocOffsetsByLevel?: ArrayLike<number>[];
     tileLocIdsByLevel?: ArrayLike<number>[];
     tileLocTypeRotByLevel?: ArrayLike<number>[];
+    /** Their places are the map's own, in fine units. */
     locsAnimated?: Iterable<{ id: number; x: number; y: number; level: number; rotation: number }>;
 }
 
 type Emitter = { locId: number; x: number; y: number; level: number; rot: number };
+
+const baseTileX = (map: AmbientSoundMap) => map.getRenderBaseTileX?.() ?? map.mapX * 64;
+const baseTileY = (map: AmbientSoundMap) => map.getRenderBaseTileY?.() ?? map.mapY * 64;
 
 /** Collect the visible maps' emitters every this many frames; between collects volumes still follow the listener. */
 const THROTTLE_FRAMES = 3;
@@ -49,10 +56,11 @@ export class AmbientSoundCollector {
     }
 
     private collect(map: AmbientSoundMap): void {
+        const baseX = baseTileX(map) * 128, baseY = baseTileY(map) * 128;
         // Animated locs (sparse, iterate all levels)
         for (const loc of map.locsAnimated ?? []) {
             if (!this.hasSoundPotential(loc.id)) continue;
-            this.addEmitter(loc.id, loc.x, loc.y, loc.level, loc.rotation);
+            this.addEmitter(loc.id, baseX + loc.x, baseY + loc.y, loc.level, loc.rotation);
         }
         const idsByLevel = map.tileLocIdsByLevel;
         const offsetsByLevel = map.tileLocOffsetsByLevel;
@@ -73,8 +81,8 @@ export class AmbientSoundCollector {
         if (cached) return cached;
 
         const emitters: Emitter[] = [];
-        const mapBaseX = map.mapX * 64;
-        const mapBaseY = map.mapY * 64;
+        const mapBaseX = baseTileX(map);
+        const mapBaseY = baseTileY(map);
         const typeRots = map.tileLocTypeRotByLevel?.[level];
         const span = Math.round(Math.sqrt(offsets.length - 1));
         for (let localY = 0; localY < span; localY++) {

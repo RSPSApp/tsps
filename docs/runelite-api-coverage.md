@@ -15,7 +15,7 @@ Usage is read from source without compiling it, so treat the counts as close, no
 
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
-| Events | 71 | 59 | 43 | 98% |
+| Events | 71 | 59 | 45 | 98% |
 | Classes and services | 270 | 89 | 0 | 72% |
 | Methods on types we have | 766 | 503 | 0 | 85% |
 
@@ -235,14 +235,14 @@ And 183 more, each used by 3 or fewer plugins.
 | `DecorativeObjectDespawned` | 3 | Verified: `client/tests/runelite-scene-events.test.ts` |
 | `DecorativeObjectSpawned` | 3 | Verified: `client/tests/runelite-scene-events.test.ts` |
 | `SoundEffectPlayed` | 3 | Verified: `client/tests/runelite-widget-sound-events.test.ts` |
-| `ClientShutdown` | 3 | Present |
+| `ClientShutdown` | 3 | Verified: `client/tests/runelite-widget-sound-events.test.ts` |
 | `AreaSoundEffectPlayed` | 3 | Verified: `client/tests/runelite-widget-sound-events.test.ts` |
 | `MenuShouldLeftClick` | 2 | Verified: `client/tests/runelite-menu-events.test.ts` |
 | `WorldViewUnloaded` | 2 | Verified: `client/tests/runelite-item-projectile-events.test.ts` |
 | `FakeXpDrop` | 2 | Verified: `client/tests/runelite-widget-sound-events.test.ts` |
 | `VarClientIntChanged` | 2 | Verified: `client/tests/runelite-var-events.test.ts` |
 | `ResizeableChanged` | 2 | Verified: `client/tests/runelite-widget-sound-events.test.ts` |
-| `WidgetDrag` | 1 | Present |
+| `WidgetDrag` | 1 | Verified: `client/tests/runelite-widget-sound-events.test.ts` |
 | `PlayerChanged` | 1 | Verified: `client/tests/runelite-actor-events.test.ts` |
 | `ItemQuantityChanged` | 1 | Verified: `client/tests/runelite-item-projectile-events.test.ts` |
 | `PluginMessage` | 1 | Present |

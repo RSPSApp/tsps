@@ -1,10 +1,11 @@
 import type { Actor } from "@runelite/api/Client";
 import { AreaSoundEffectPlayed, SoundEffectPlayed } from "@runelite/api/events";
+import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import type { EventBus } from "@runelite/client/eventbus/EventBus";
-import { ClientState } from "../../game/ClientState";
 import type { SoundEffectSystem, SoundSource } from "../../game/audio/SoundEffectSystem";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { actorsOf } from "./Actors";
+import { scenesOf } from "./Scenes";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
 const CLIENT_TICK_LENGTH = 20;
@@ -27,10 +28,15 @@ export function bindSoundEvents(
         if (!bus.hasSubscribers(isArea ? AreaSoundEffectPlayed : SoundEffectPlayed)) return;
         if (sounds.isMuted(isArea ? "area" : "effects")) return;
         const by = actor(client, source), delay = Math.round(delayMs / CLIENT_TICK_LENGTH);
-        const event = isArea
-            ? new AreaSoundEffectPlayed(
-                by, sound.soundId, (position.x >> 7) - ClientState.baseX, (position.y >> 7) - ClientState.baseY, radius >> 7, delay)
-            : new SoundEffectPlayed(by, sound.soundId, delay);
+        let event: SoundEffectPlayed | AreaSoundEffectPlayed;
+        if (isArea) {
+            const tileX = position.x >> 7, tileY = position.y >> 7;
+            const view = scenesOf(client).viewAt(tileX, tileY) ?? actorsOf(client).worldView(TOPLEVEL_WORLD_VIEW);
+            const x = tileX - view.getBaseX(), y = tileY - view.getBaseY();
+            // Our map draws, and animates, more than the scene. That is too far away to hear.
+            if (x < 0 || y < 0 || x >= view.getSizeX() || y >= view.getSizeY()) return;
+            event = new AreaSoundEffectPlayed(by, sound.soundId, x, y, radius >> 7, delay);
+        } else event = new SoundEffectPlayed(by, sound.soundId, delay);
         bus.post(event);
         if (event.isConsumed()) sound.consumed = true;
     });

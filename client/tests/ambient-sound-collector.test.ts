@@ -36,4 +36,14 @@ map.tileLocIdsByLevel = [[200, 200]];
 for (let i = 0; i < 3; i++) collector.frame([map]);
 assert.equal(updates.at(-1)!.length, 0, "the changed map is read again");
 
+// An animated loc knows its place in its map; an instance's scene has a base of its own.
+const animated = { id: 100, x: 2 * 128 + 64, y: 3 * 128 + 64, level: 1, rotation: 0 };
+for (const [base, x, y] of [[{}, 3202, 3203], [{ getRenderBaseTileX: () => 6408, getRenderBaseTileY: () => 808 }, 6410, 811]] as const) {
+    const square = { ...map, ...base, tileLocIdsByLevel: [[100, 200]], locsAnimated: [animated] };
+    for (let i = 0; i < 3; i++) collector.frame([square]);
+    const [moving, still] = updates.at(-1)!;
+    assert.deepEqual([moving.x, moving.y, moving.z], [x * 128 + 64, y * 128 + 64, 128]);
+    assert.deepEqual([still.x, still.y], [(x - 1) * 128 + 64, (y - 3) * 128 + 64]);
+}
+
 console.log("ambient-sound-collector.test.ts: all tests passed");

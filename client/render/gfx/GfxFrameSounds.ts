@@ -38,8 +38,8 @@ export function dispatchGfxFrameSounds(client: any, inst: GfxInstance, frameIdx:
         } else if (typeof owner.ecsId === "number") {
             const eid = owner.ecsId | 0;
             source = { npcSlot: eid };
-            px = client.npcEcs?.getX?.(eid) | 0;
-            py = client.npcEcs?.getY?.(eid) | 0;
+            px = client.npcEcs?.getWorldX?.(eid) | 0;
+            py = client.npcEcs?.getWorldY?.(eid) | 0;
             pz = (client.npcEcs?.getLevel?.(eid) | 0) * 128;
         } else if (inst.world) {
             px = (inst.world.tileX | 0) * 128 + 64;

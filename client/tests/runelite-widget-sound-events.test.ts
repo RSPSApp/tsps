@@ -18,6 +18,9 @@ import { bindWidgetEvents } from "../runelite/impl/ContainerEventSource";
 import { bindScriptEvents } from "../runelite/impl/ScriptEventSource";
 import { SizeEventSource } from "../runelite/impl/SizeEventSource";
 import { bindSoundEvents } from "../runelite/impl/SoundEventSource";
+import { GroundItemStore } from "../game/data/ground/GroundItemStore";
+import { WidgetInteractionController } from "../game/widgets/WidgetInteractionController";
+import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { WidgetManager } from "../widgets/WidgetManager";
 
 // The interface, sound, XP drop, size and profile events, from the client's own sources of them.
@@ -130,28 +133,36 @@ test("a layout change closes what it does not take along, and a logout everythin
 
 test("SoundEffectPlayed and AreaSoundEffectPlayed say what plays, where and for whom", () => {
     bindSoundEvents(client, sounds, bus);
-    client.playerEcs.allocatePlayer(7);
-    const slot = client.npcEcs.createNpc(3, 100, 1, 0, 0, 0, 0, 0);
-    client.npcEcs.setServerMapping?.(slot, 55);
+    client.playerEcs.teleport(client.playerEcs.allocatePlayer(7), 3222, 3222, 0);
+    const slot = client.npcEcs.createNpc(50, 50, 1, 1, 21 * 128 + 64, 22 * 128 + 64, 0, 0, 0, 0, 0);
+    client.npcEcs.setServerMapping(slot, 55);
+    const me = api.getLocalPlayer(), npc = api.getNpcByIndex(55);
+    assert.ok(me && npc);
+    const who = (source: unknown) => source === me ? "me" : source === npc ? "npc" : source;
     const seen = watch({
-        SoundEffectPlayed: (event) => ["at me", event.getSoundId(), event.getDelay(), event.getSource()],
-        AreaSoundEffectPlayed: (event) => ["area", event.getSoundId(), event.getSceneX(), event.getSceneY(), event.getRange(), event.getDelay(), event.getSource()],
+        SoundEffectPlayed: (event) => ["at me", event.getSoundId(), event.getDelay(), who(event.getSource())],
+        AreaSoundEffectPlayed: (event) => ["area", event.getSoundId(), event.getSceneX(), event.getSceneY(), event.getRange(), event.getDelay(), who(event.getSource())],
     });
     sounds.playSoundEffect(SoundEffectID.UI_BOOP, { delayMs: 200 });
     assert.deepEqual(seen(), [["at me", 2266, 10, null]]);
     sounds.playSoundEffect(CHOP, { position: { x: 3220 * 128 + 64, y: 3221 * 128 + 64 }, radius: 640, delayMs: 20 });
     assert.deepEqual(seen(), [["area", CHOP, 20, 21, 5, 1, null]]);
 
+    for (const [x, y] of [[3199, 3221], [3304, 3221], [3220, 3199], [3220, 3304]]) sounds.playSoundEffect(CHOP, { position: { x: x * 128, y: y * 128 }, radius: 640 });
+    assert.deepEqual(seen(), [], "scenery is drawn beyond the scene");
+    client.worldViewManager = new WorldViewManager();
+    client.worldViewManager.createWorldView(3, 104, 104, { baseX: 6352, baseY: 752, regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 16 });
+    sounds.playSoundEffect(CHOP, { position: { x: 6402 * 128, y: 803 * 128 }, radius: 640 });
+    assert.deepEqual(seen(), [["area", CHOP, 2, 3, 5, 0, null]], "on a boat, from its deck's corner");
+
     // An animation's sound without a range is for the player who makes it, wherever that is.
-    const me = api.getLocalPlayer();
-    assert.ok(me);
     const effects = [{ id: CHOP, loops: 1, location: 0 }] as never;
     sounds.handleSeqFrameSounds(effects, { position: { x: 0, y: 0 }, isLocalPlayer: true, source: { player: 7 } });
-    assert.deepEqual(seen(), [["at me", CHOP, 0, me]]);
+    assert.deepEqual(seen(), [["at me", CHOP, 0, "me"]]);
     dispatchGfxFrameSounds(client, { spotId: 1 } as never, 0, { pid: client.playerEcs.getIndexForServerId(7) });
-    assert.equal((seen()[0] as unknown[])[6], me, "a player's graphic");
+    assert.deepEqual(seen(), [["area", CHOP, 22, 22, 5, 0, "me"]], "a player's graphic");
     dispatchGfxFrameSounds(client, { spotId: 1 } as never, 0, { ecsId: slot });
-    assert.equal(((seen()[0] as unknown[])[6] as any)?.getInteractionKey?.() !== undefined, true, "an NPC's graphic");
+    assert.deepEqual(seen(), [["area", CHOP, 21, 22, 5, 0, "npc"]], "an NPC's graphic");
     dispatchGfxFrameSounds(client, { spotId: 1, world: { tileX: 3222, tileY: 3222, level: 0 } } as never, 0);
     assert.deepEqual(seen(), [["area", CHOP, 22, 22, 5, 0, null]], "a graphic on a tile is nobody's");
 });
@@ -268,4 +279,32 @@ test("ProfileChanged follows the settings that differ", () => {
     bus.register(new Settings());
     config.switchProfile(config.profiles.create("Other"));
     assert.deepEqual([changes, seen()], [["setting"], ["none"]]);
+});
+
+test("the client hands the events over", async () => {
+    (globalThis as any).self = globalThis;
+    for (const extension of [".glsl", ".wgsl", ".vert", ".frag", ".css", ".png", ".jpg", ".webp", ".wasm", ".cs2"]) {
+        require.extensions[extension] = (module: any) => { module.exports = ""; };
+    }
+    const { RuneLite } = await import("../runelite/client/RuneLite");
+    const page = new EventTarget();
+    Object.assign(client, { stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, groundItems: new GroundItemStore(),
+        cs2Vm: undefined, widgetManager: undefined });
+    (globalThis as any).window = page;
+    try {
+        const runeLite = RuneLite.start(client, false);
+        runeLite.bindSoundSources();
+        bus = runeLite.eventBus;
+        const seen = watch({
+            WidgetDrag: () => "drag", ClientShutdown: () => "shutdown", CanvasSizeChanged: () => "size", SoundEffectPlayed: () => "sound",
+        });
+        for (const released of [false, true]) for (const listener of WidgetInteractionController.dragListeners) listener({ released });
+        assert.deepEqual(seen(), ["drag"], "none for the drop");
+        runeLite.postClientTick();
+        sounds.playSoundEffect(60);
+        page.dispatchEvent(new Event("pagehide"));
+        assert.deepEqual(seen(), ["size", "sound", "shutdown"]);
+    } finally {
+        delete (globalThis as any).window;
+    }
 });

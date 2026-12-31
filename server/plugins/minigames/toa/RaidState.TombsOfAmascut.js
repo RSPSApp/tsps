@@ -429,8 +429,9 @@ class Room {
     return this.raid.damageFactor(0) + (pathFactor(this.pathLevel()) - 1);
   }
 
+  /** The 1e-9 is for products that are whole but come out a hair below: 20 at raid level 305, path level 2, is 47, not 46.999... */
   maxHit(base) {
-    return Math.floor(base * this.damageFactor());
+    return Math.floor(base * this.damageFactor() + 1e-9);
   }
 
   /** What a protection prayer lets through (0-1) of an attack in its style: `through` of it, and 10% more under Quiet Prayers. */

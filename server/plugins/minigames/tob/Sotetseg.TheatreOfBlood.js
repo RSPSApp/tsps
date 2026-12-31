@@ -91,7 +91,11 @@ const TELEPORT = { inMove: 3, inFade: 4, outMove: 1, outFade: 2, fadeIn: 255 };
 
 const ATTACK_TICKS = 5;
 const MELEE = { max: { entry: 20, normal: 45 }, prayerMultiplier: 0.5 };
-const BALL = { max: { entry: 22, normal: 50 }, prayerBlockSeconds: 3, beforeBig: 10 };
+/**
+ * Its ball hits on the 7th tick, a blocked one with a 0, and has split on the 6th: 256 of the 275 balls with a 0 in rsprox 101, 553, 554,
+ * 582, 1758, 1764, 1779, 1833, 1837 and 1852 (revision 227, Leagues V); nothing left the other 19.
+ */
+const BALL = { max: { entry: 22, normal: 50 }, prayerBlockSeconds: 3, beforeBig: 10, splitsBefore: 1 };
 /** Wiki: Normal and Hard from 121 for two to 188 for five; Entry 15 solo and "around 80". */
 const BIG_BALL = {
   entry: { solo: 15, group: 80, perPlayer: 0 },
@@ -221,10 +225,11 @@ class SotetsegRoom extends Raid.Room {
     this.balls++;
     const { mazesDone } = this;
     const ticks = Shared.projectile(this.area, npc, target, GRAPHIC.MAGIC, PROJECTILE.BALL);
+    this.later(ticks - BALL.splitsBefore, () => {
+      if (this.lands(target, mazesDone)) this.ricochet(target);
+    });
     this.later(ticks, () => {
-      if (!this.lands(target, mazesDone)) return;
-      this.ballLands(target, "magic");
-      this.ricochet(target);
+      if (this.lands(target, mazesDone)) this.ballLands(target, "magic");
     });
   }
 
@@ -249,9 +254,13 @@ class SotetsegRoom extends Raid.Room {
     return !this.maze && this.mazesDone === mazes && this.reaches(player);
   }
 
-  /** Blocked by the right prayer; otherwise it hits and turns protection prayers off. */
+  /** Blocked by the right prayer, which shows a 0; otherwise it hits and turns protection prayers off. */
   ballLands(player, style) {
-    if (Shared.isProtected(player, style)) return;
+    if (Shared.isProtected(player, style)) {
+      const { HitDamage, HitMask } = Shared.core();
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(0, HitMask.BLUE)]);
+      return;
+    }
     Shared.bossHit(player, Shared.random(1, Shared.byMode(this.raid, BALL.max)));
     this.noteHit(player, style, 1);
     const { PrayerHandler } = Shared.core();

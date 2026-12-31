@@ -5,6 +5,12 @@
  * Stock, prices and currencies come from the cache's omnishop DB rows, not a second catalogue.
  */
 const Common = require("./Common.Forestry");
+const { gone } = require("../../world/ScopedTalks");
+
+const offers = new Map();
+const amounts = new WeakSet();
+const checkMounts = new WeakSet();
+const CHATBOX_TARGET = (162 << 16) | 568;
 
 const MET_ATTRIBUTE = "forestry:met-forester";
 const LOGS_ATTRIBUTE = "forestry:shop-logs";
@@ -193,24 +199,46 @@ function barkCurrency(event) {
 }
 
 function inReach(player, npc) {
-  return player.isRegistered() && npc.isRegistered() && isUltimate(player)
+  return !gone(player) && !player.isLeavingWorld?.() && !Common.core.Server?.isShuttingDown()
+    && npc.isRegistered() && isUltimate(player)
     && player.getPrivateArea() === npc.getPrivateArea()
     && player.getLocation().getZ() === npc.getLocation().getZ()
     && Common.distance(player.getLocation(), npc.getLocation()) <= SERVICE_RANGE;
 }
 
-function deposit(player, npc, entries, requested = MAX_AMOUNT) {
-  if (!inReach(player, npc)) return;
+// Keep the actual stacks offered, including the unnoted log used on the NPC. The
+// amount option spends only unnoted logs (Friendly Forester, oldid 15384075).
+// As before, using a note selects its type and leaves that note untouched.
+function offeredLogs(player, only = null) {
+  const slots = [];
+  for (const [slot, item] of player.getInventory().getItems().entries()) {
+    const id = item?.getId();
+    if (!(id > 0)) continue;
+    const entry = only ? (id === only.log ? only : null)
+      : logCurrencies().find(({ log, note }) => id === log || id === note);
+    if (entry) slots.push({ slot, item, id, amount: item.getAmount(), log: entry.log });
+  }
+  return slots;
+}
+
+function unchanged(inventory, { slot, item, id, amount }) {
+  return inventory.getItems()[slot] === item && item.getId() === id && item.getAmount() === amount;
+}
+
+function deposit(player, slots, requested = Infinity) {
   const inventory = player.getInventory();
+  if (!slots.every((stack) => unchanged(inventory, stack))) return;
   let changed = false;
-  for (const { log, item } of entries) {
+  for (const { log, slot, amount } of slots) {
     const saved = stored(player, log);
     if (saved === null) continue;
-    const count = Math.min(requested, inventory.getAmount(item), MAX_AMOUNT - saved);
+    const count = Math.min(requested, amount, MAX_AMOUNT - saved);
     if (count <= 0) continue;
-    inventory.delete(item, count);
+    inventory.deleteAtSlot(slot, count, false);
     setStored(player, log, saved + count);
     changed = true;
+    requested -= count;
+    if (requested === 0) break;
   }
   if (!changed) return;
   inventory.refreshItems();
@@ -222,36 +250,155 @@ function checkLogs(player, npc) {
   if (!inReach(player, npc)) return;
   const lines = logCurrencies().map(({ log }) => `${Common.core.ItemDefinition.forId(log).getName()}: ${stored(player, log)?.toLocaleString("en-GB") ?? "-"}`);
   const { DialogueChainBuilder, StatementDialogue } = Common.core;
+  // Play redisplays the same page on a new mount. Remember each presentation.
+  class CheckPage extends StatementDialogue {
+    send(viewer) {
+      super.send(viewer);
+      const mount = viewer.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET);
+      if (mount?.groupId === 229) checkMounts.add(mount);
+    }
+  }
   const builder = new DialogueChainBuilder();
   for (let index = 0; index < lines.length; index += 3) {
-    builder.add(new StatementDialogue(index / 3, lines.slice(index, index + 3).join("<br>")));
+    builder.add(new CheckPage(index / 3, lines.slice(index, index + 3).join("<br>")));
   }
   player.getDialogueManager().startDialogues(builder);
 }
 
-/** Wiki documents Check and Deposit-all; the warning's wording is ours (not captured). */
+// A permanent deposit belongs to one visit, even if a move or teleport ends
+// back on the same tile. MultiChatboxPrompt itself owns queued menu replies.
+function current(offer) {
+  const { player, npc, action } = offer;
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  return offers.get(player) === offer && inReach(player, npc)
+    && player.getPrivateArea() === offer.area && player.getLocation().equals(offer.at)
+    && player.getTeleportSerial?.() === offer.serial && player.getTeleportStarts?.() === offer.starts
+    && player.getForceMovementGeneration?.() === offer.force
+    && movement.getBlockMovementGeneration?.() === offer.block
+    && movement.getLastMoveCycle?.() === offer.moved
+    && player.getInterfaceId() < 0 && player.getInterfaceOpens?.() === offer.interfaces
+    && sender.getInterruptibleInterfaceOpens?.() === offer.opens
+    && (action ? player.getEnteredAmountAction() === action && !player.getEnteredSyntaxAction()
+      : sender.getChatboxOwner() === offer && !sender.hasInputPrompt());
+}
+
+function retire({ player }) {
+  const offer = offers.get(player);
+  if (!offer) return;
+  offers.delete(player);
+  const sender = player.getPacketSender();
+  if (offer.action) {
+    if (player.getEnteredAmountAction() !== offer.action) return;
+    if (player.getEnteredSyntaxAction() || sender.getInterruptibleInterfaceOpens() !== offer.opens) {
+      player.setEnteredAmountAction(null);
+    } else sender.abortInputPrompt();
+  } else if (sender.getChatboxOwner() === offer) {
+    Common.core.MultiChatboxPrompt.forget(player);
+    sender.closeChatboxFor(offer, offer.mount);
+  }
+}
+
+function shutdown() {
+  for (const player of offers.keys()) retire({ player });
+}
+
+function take(offer) {
+  if (offers.get(offer.player) !== offer) return false;
+  if (!current(offer)) {
+    retire(offer);
+    return false;
+  }
+  offers.delete(offer.player);
+  return true;
+}
+
+function begin(player, npc, show) {
+  retire({ player });
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  const offer = {
+    player, npc, at: player.getLocation().clone(), area: player.getPrivateArea(),
+    serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
+    force: player.getForceMovementGeneration?.(), block: movement.getBlockMovementGeneration?.(),
+    moved: movement.getLastMoveCycle?.(), interfaces: player.getInterfaceOpens?.(),
+  };
+  if (!show(offer)) return;
+  offer.opens = sender.getInterruptibleInterfaceOpens();
+  offers.set(player, offer);
+  Common.every(() => {
+    if (offers.get(player) !== offer) return false;
+    // Selection removes the prompt before take() runs. Only the watch checks expiry.
+    if (current(offer) && (offer.action || Common.core.MultiChatboxPrompt.getPending(player))) return true;
+    retire(offer);
+    return false;
+  });
+}
+
+function beforeInput(input) {
+  const { player, packet, clickedAmount, clickedMount } = input;
+  if (checkMounts.has(clickedMount) && (packet.type === "dialogue_continue" || packet.type === "widget_action")) {
+    const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+    if (group === 229 && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
+      input.handled = true;
+      return;
+    }
+  }
+  const offer = offers.get(player);
+  if (!offer && packet.type !== "dialogue_amount") return;
+  if (packet.type === "dialogue_amount" && "clickedAmount" in input) {
+    const active = player.getEnteredAmountAction?.();
+    if (clickedAmount !== active && (amounts.has(clickedAmount) || amounts.has(active))) input.handled = true;
+  }
+  if (offer && (!current(offer) || packet.type === "move" || packet.type === "movement_input")) retire(offer);
+}
+
+function ask(player, npc, title, options) {
+  begin(player, npc, (offer) => {
+    const sender = player.getPacketSender();
+    const shown = sender.withChatboxOwner(offer, () =>
+      Common.core.MultiChatboxPrompt.showPrompt("Forestry", player, title, options, () => take(offer)));
+    if (shown) offer.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    return shown;
+  });
+}
+
+/** Wiki documents Check and Deposit-all. The warning's wording is ours. */
 function storage({ player, npc }) {
   if (!inReach(player, npc)) return false;
-  Common.api.sendMultiChatboxPrompt(player, "Forestry log storage",
+  ask(player, npc, "Forestry log storage", [
     "Check stored logs", () => checkLogs(player, npc),
     "Deposit all logs", () => {
-      if (!inReach(player, npc)) return;
-      Common.api.sendMultiChatboxPrompt(player, "Deposits are permanent. Store all logs?",
-        "Yes, deposit all logs", () => deposit(player, npc, logCurrencies().flatMap(({ log, note }) => [{ log, item: log }, { log, item: note }])),
-        "No", () => {});
-    });
+      const slots = offeredLogs(player);
+      ask(player, npc, "Deposits are permanent. Store all logs?", [
+        "Yes, deposit all logs", () => deposit(player, slots),
+        "No", () => {},
+      ]);
+    },
+  ]);
 }
 
 function useLog(event) {
-  if (!isForester(event) || !inReach(event.player, event.target)) return;
-  const entry = logCurrencies().find(({ log, note }) => log === event.itemId || note === event.itemId);
-  if (!entry) return;
+  const { player, target: npc, slot, item, itemId: id } = event;
+  if (!isForester(event) || !inReach(player, npc)) return;
+  const entry = logCurrencies().find(({ log, note }) => log === id || note === id);
+  if (!entry || !item || player.getInventory().getItems()[slot] !== item || item.getId() !== id) return;
   event.handled = true;
-  const { player, target: npc } = event;
-  player.setEnteredAmountAction({ execute: (amount) => {
-    if (Number.isSafeInteger(amount) && amount > 0) deposit(player, npc, [{ log: entry.log, item: entry.log }], amount);
-  } });
-  player.getPacketSender().sendEnterAmountPrompt("How many logs? Deposited logs cannot be withdrawn.");
+  const source = { slot, item, id, amount: item.getAmount() };
+  const slots = offeredLogs(player, entry);
+  const index = slots.findIndex((stack) => stack.slot === slot);
+  if (index > 0) slots.unshift(...slots.splice(index, 1));
+  begin(player, npc, (offer) => {
+    offer.action = { execute(amount) {
+      if (!take(offer)) return;
+      player.setEnteredAmountAction(null);
+      if (Number.isSafeInteger(amount) && amount > 0 && unchanged(player.getInventory(), source)) {
+        deposit(player, slots, amount);
+      }
+    } };
+    amounts.add(offer.action);
+    player.setEnteredAmountAction(offer.action);
+    player.getPacketSender().sendEnterAmountPrompt("How many logs? Deposited logs cannot be withdrawn.");
+    return true;
+  });
 }
 
 function attachForester(api) {
@@ -269,6 +416,10 @@ function attachForester(api) {
   api.onCustomEvent("omnishop:can-buy", canBuy);
   api.onCustomEvent("omnishop:can-sell", canSell);
   api.onItemOnNpc(useLog);
+  api.onCustomEvent("player:input", beforeInput);
+  api.onCustomEvent("gameframe:ready", retire);
+  api.onPlayerLogout(retire);
+  api.onServerShutdown?.(shutdown);
 }
 
 module.exports = { attachForester };

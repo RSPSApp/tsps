@@ -704,6 +704,14 @@ test('Friendly Forester native NPC services', async (t) => {
   const spawn = require('../data/definitions/npc-spawns.json').filter((row) => row.id === 12119);
   assert.deepEqual(spawn.map((row) => [row.x, row.y, row.level, row.wanderRadius]),
     [[3096, 3238, 0, 0], [2728, 3478, 0, 0], [3303, 6125, 0, 0], [1352, 3298, 0, 0]]);
+  const piles = new Set(core.World.getItems());
+  t.after(() => {
+    // The death cases can leave bones. Deregistration marks a pile until the next process pass.
+    const added = () => core.World.getItems().filter(item => !piles.has(item));
+    for (const item of added()) core.ItemOnGroundManager.deregister(item);
+    core.ItemOnGroundManager.process();
+    assert.equal(added().length, 0);
+  });
   let nextIndex = 1800;
 
   function harness({ mode = 'none', level = 70 } = {}) {
@@ -736,7 +744,7 @@ test('Friendly Forester native NPC services', async (t) => {
     const click = (component, fields) => PluginManager.emitInterfaceActionClick({
       player, buttonId: cache.getComponentId(component), action: 2, slot: -1, handled: false, ...fields,
     });
-    return { player, npc, send, option, choose, click,
+    return { player, npc, connection, send, option, choose, click,
       async conversation(choice = "I'd like to trade with you.") {
         for (let index = 0; index < 60 && player.getInterfaceId() !== 819; index++) {
           if (core.MultiChatboxPrompt.getPending(player)) await choose(choice);
@@ -755,8 +763,10 @@ test('Friendly Forester native NPC services', async (t) => {
       },
       sell(id) { click('omnishop_side:items', { slot: player.getInventory().getSlotForItemId(id) }); },
       close() {
+        PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
         player.setRegistered(false);
         PluginManager.removeNpc(npc);
+        assert.equal(npc.isRegistered(), false);
         core.TaskManager.cancelTasks(player.getIndex());
       },
     };
@@ -892,6 +902,185 @@ test('Friendly Forester native NPC services', async (t) => {
     } finally { h.close(); }
   });
 
+  function use(h, slot) {
+    return h.send({ type: 'item_on_npc', targetIndex: h.npc.getIndex(), itemId: 1521, slot, widgetId: 149 << 16 });
+  }
+
+  await t.test('amount deposits take the offered slot first and cannot substitute another log', async () => {
+    const h = harness({ mode: 'ultimate' });
+    try {
+      const inv = h.player.getInventory();
+      inv.adds(1521, 3);
+      await use(h, 2);
+      assert.ok(h.player.getEnteredAmountAction());
+      await h.send({ type: 'dialogue_amount', amount: 1 });
+      assert.equal(inv.getItems()[0].getId(), 1521);
+      assert.equal(inv.getItems()[2].getId(), -1);
+      await use(h, 1);
+      const stale = h.player.getEnteredAmountAction();
+      inv.deleteAtSlot(1);
+      inv.adds(1521, 1);
+      await h.send({ type: 'dialogue_amount', amount: 1 });
+      stale.execute(1);
+      assert.equal(inv.getAmount(1521), 2);
+      assert.deepEqual(h.player.getAttribute('forestry:shop-logs'), { 1521: 1 });
+    } finally { h.close(); }
+  });
+
+  await t.test('queued amount replies cannot cross into or out of another plugin prompt', async () => {
+    const h = harness({ mode: 'ultimate' });
+    try {
+      const { player, connection } = h;
+      player.getInventory().adds(1521, 3);
+      const answer = { type: 'dialogue_amount', amount: 2 };
+      let received = 0;
+      const other = { execute(n) { received += n; } };
+      await use(h, 0);
+      await connection.dispatch([{ ...answer }]);
+      player.setEnteredAmountAction(other);
+      player.getPacketSender().sendEnterAmountPrompt('Other');
+      connection.processTurnPackets();
+      assert.equal(received, 0);
+      assert.equal(player.getEnteredAmountAction(), other);
+      await h.send({ ...answer });
+      assert.equal(received, 2);
+      player.setEnteredAmountAction(other);
+      await connection.dispatch([{ ...answer }]);
+      const item = player.getInventory().getItems()[0];
+      PluginManager.emitItemOnNpc({ player, npcId: 6724, target: h.npc, item, slot: 0, itemId: 1521 });
+      connection.processTurnPackets();
+      assert.equal(player.getInventory().getAmount(1521), 3);
+      assert.ok(player.getEnteredAmountAction());
+      await h.send({ ...answer });
+      assert.equal(player.getInventory().getAmount(1521), 1);
+    } finally { h.close(); }
+  });
+
+  await t.test('permanent deposits belong to the original visit and retire without affecting a neighbour', async () => {
+    const other = harness({ mode: 'ultimate' });
+    try {
+      other.player.getInventory().adds(1521, 1);
+      await use(other, 0);
+      for (const interrupt of [
+        p => p.setLocation(new Location(3095, 3239, 0)),
+        p => { p.setTeleporting(true); p.setTeleporting(false); },
+        p => p.moveTo(p.getLocation().clone()),
+        p => p.setHitpoints(0),
+        p => p.setRemovingNow(),
+        p => { p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new Location(1, 0, 0), 0, 30, 0, -1)); p.setForceMovement(null); },
+        p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
+        p => PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() }),
+        p => p.setAttribute('ironman:mode', 'none'),
+        p => p.getBank(0).open(),
+        p => p.getPacketSender().sendChatboxInterface(270),
+        p => p.getPacketSender().sendSubInterface((161 << 16) | 16, 392, 0),
+      ]) {
+        for (const all of [false, true]) {
+          const h = harness({ mode: 'ultimate' });
+          try {
+            const { player } = h;
+            player.getInventory().adds(1521, 1);
+            if (all) {
+              await h.option('Log-storage');
+              await h.choose('Deposit all logs');
+              assert.ok(core.MultiChatboxPrompt.getPending(player));
+            } else {
+              await use(h, 0);
+              assert.ok(player.getEnteredAmountAction());
+            }
+            interrupt(player);
+            await h.send(all
+              ? { type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }
+              : { type: 'dialogue_amount', amount: 1 });
+            ticks(1);
+            assert.equal(player.getInventory().getAmount(1521), 1, String(interrupt));
+            assert.ok(!player.getEnteredAmountAction());
+            assert.ok(!core.MultiChatboxPrompt.getPending(player));
+          } finally { h.close(); }
+        }
+      }
+      await other.send({ type: 'dialogue_amount', amount: 1 });
+      assert.equal(other.player.getInventory().getAmount(1521), 0);
+    } finally { other.close(); }
+  });
+
+  await t.test('a queued confirmation cannot consume a replacement menu or an intervening text answer', async () => {
+    const h = harness({ mode: 'ultimate' });
+    try {
+      const { player, connection } = h;
+      const sender = player.getPacketSender();
+      player.getInventory().adds(1521, 1);
+      const yes = { type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 };
+      await h.option('Log-storage'); await h.choose('Deposit all logs');
+      await connection.dispatch([{ ...yes }]);
+      let received = 0;
+      core.MultiChatboxPrompt.showPrompt('other', player, 'Other', ['Yes', () => received++, 'No', () => {}]);
+      connection.processTurnPackets();
+      ticks(1);
+      assert.equal(core.MultiChatboxPrompt.getPending(player).title, 'Other');
+      assert.equal(received, 0);
+      await h.send({ ...yes });
+      assert.equal(received, 1);
+      await h.option('Log-storage'); await h.choose('Deposit all logs');
+      player.setEnteredSyntaxAction({ execute: () => received++ });
+      sender.sendEnterInputPrompt('Other text');
+      await h.send({ type: 'dialogue_input', value: 'hello' });
+      assert.equal(received, 2);
+      await h.send({ ...yes });
+      assert.equal(player.getInventory().getAmount(1521), 1);
+    } finally { h.close(); }
+  });
+
+  await t.test('a movement packet cancels the amount while side tabs leave it usable', async () => {
+    const h = harness({ mode: 'ultimate' });
+    try {
+      h.player.getInventory().adds(1521, 2);
+      await use(h, 0);
+      for (const [groupId, childId] of [[239, 15], [161, 62]]) {
+        await h.send({ type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId,
+          buttonNum: 1, slot: -1, itemId: -1 });
+        ticks(1);
+        assert.ok(h.player.getEnteredAmountAction());
+      }
+      await h.send({ type: 'dialogue_amount', amount: 1 });
+      await use(h, 1);
+      assert.ok(h.player.getEnteredAmountAction());
+      await h.send({ type: 'interface_close' });
+      assert.ok(!h.player.getEnteredAmountAction());
+      await use(h, 1);
+      assert.ok(h.player.getEnteredAmountAction());
+      await h.send({ type: 'move', worldX: 3095, worldY: 3239, run: false, modifierFlags: 0 });
+      await h.send({ type: 'dialogue_amount', amount: 1 });
+      assert.equal(h.player.getInventory().getAmount(1521), 1);
+    } finally { h.close(); }
+  });
+
+  await t.test('deposit-all keeps new notes and shutdown releases both prompts for a fresh visit', async () => {
+    const h = harness({ mode: 'ultimate' }), second = harness({ mode: 'ultimate' });
+    try {
+      const inv = h.player.getInventory();
+      inv.adds(1522, 5);
+      await h.option('Log-storage'); await h.choose('Deposit all logs');
+      inv.adds(1522, 2);
+      await h.choose('Yes, deposit all logs');
+      assert.equal(inv.getAmount(1522), 7);
+      await h.option('Log-storage'); await h.choose('Deposit all logs');
+      second.player.getInventory().adds(1521, 2);
+      await use(second, 1);
+      const action = second.player.getEnteredAmountAction();
+      PluginManager.emitServerShutdown({});
+      assert.ok(!second.player.getEnteredAmountAction());
+      assert.ok(!core.MultiChatboxPrompt.getPending(h.player));
+      action.execute(2);
+      assert.equal(second.player.getInventory().getAmount(1521), 2);
+      await h.option('Log-storage'); await h.choose('Deposit all logs'); await h.choose('Yes, deposit all logs');
+      assert.equal(inv.getAmount(1522), 0);
+      await use(second, 1);
+      await second.send({ type: 'dialogue_amount', amount: 2 });
+      assert.equal(second.player.getInventory().getAmount(1521), 0);
+    } finally { h.close(); second.close(); }
+  });
+
   await t.test('legacy log counts add numerically, spend once and leave malformed balances untouched', async () => {
     const h = harness({ mode: 'ultimate' });
     try {
@@ -1014,6 +1203,134 @@ test('Friendly Forester native NPC services', async (t) => {
       assert.ok(pages.join('<br>').includes('Willow logs: 17'));
       assert.deepEqual(reloaded.player.getAttribute('forestry:shop-logs'), saved, 'Check never withdraws logs');
     } finally { h.close(); reloaded.close(); }
+  });
+
+  require('../plugins/interface/WelcomeScreen.plugin').register(PluginManager.createApi('WelcomeScreen'));
+  const play = { type: 'widget_action', widgetId: (378 << 16) | 72, groupId: 378, childId: 72, buttonNum: 1, slot: -1, itemId: -1 };
+  async function welcome(player) {
+    PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+    await Promise.resolve();
+  }
+
+  for (const reply of [
+    { type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 },
+    { type: 'widget_action', widgetId: (219 << 16) | 1, groupId: 219, childId: 1, buttonNum: 1, slot: 1, itemId: -1 },
+    { type: 'dialogue_amount', amount: 1 },
+  ]) {
+    await t.test(`Welcome Play cancels queued ${reply.type} deposits and allows a fresh retry`, async () => {
+      const h = harness({ mode: 'ultimate' });
+      const { player, connection } = h;
+      const offer = async () => {
+        if (reply.type === 'dialogue_amount') return use(h, 0);
+        await h.option('Log-storage');
+        await h.choose('Deposit all logs');
+      };
+      try {
+        await welcome(player);
+        player.getInventory().adds(1521, 1);
+        await offer();
+        await connection.dispatch([{ ...play }, { ...reply }]);
+        connection.processTurnPackets();
+        assert.equal(player.getInventory().getAmount(1521), 1);
+        assert.ok(!player.getEnteredAmountAction());
+        assert.ok(!core.MultiChatboxPrompt.getPending(player));
+        await offer();
+        await h.send({ ...reply });
+        assert.equal(player.getInventory().getAmount(1521), 0);
+        assert.deepEqual(player.getAttribute('forestry:shop-logs'), { 1521: 1 });
+      } finally { h.close(); }
+    });
+  }
+
+  await t.test('Welcome Play preserves a replacement amount prompt', async () => {
+    const h = harness({ mode: 'ultimate' });
+    const { player, connection } = h;
+    try {
+      await welcome(player);
+      player.getInventory().adds(1521, 1);
+      await use(h, 0);
+      await connection.dispatch([{ ...play }, { type: 'dialogue_amount', amount: 1 }]);
+      let received = 0;
+      const other = { execute(n) { received += n; } };
+      player.setEnteredAmountAction(other);
+      player.getPacketSender().sendEnterAmountPrompt('Other');
+      connection.processTurnPackets();
+      assert.equal(received, 0);
+      assert.equal(player.getEnteredAmountAction(), other);
+      await h.send({ type: 'dialogue_amount', amount: 2 });
+      assert.equal(received, 2);
+      assert.equal(player.getInventory().getAmount(1521), 1);
+    } finally { h.close(); }
+  });
+
+  const nextPage = { type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 };
+  for (const reply of [
+    nextPage,
+    { type: 'widget_action', widgetId: (229 << 16) | 4, groupId: 229, childId: 4, buttonNum: 1, slot: -1, itemId: -1 },
+  ]) {
+    await t.test(`Check ${reply.type} cannot skip the first page across Welcome Play`, async () => {
+      const h = harness({ mode: 'ultimate' });
+      const { player, connection } = h;
+      const manager = player.getDialogueManager();
+      try {
+        await welcome(player);
+        await h.option('Log-storage');
+        await h.choose('Check stored logs');
+        const first = manager.getCurrent();
+        await connection.dispatch([{ ...play }, { ...reply }]);
+        connection.processTurnPackets();
+        assert.equal(manager.getCurrent(), first);
+        await h.send({ ...nextPage });
+        assert.equal(manager.getCurrent().getIndex(), 1);
+      } finally { h.close(); }
+    });
+
+    for (const delay of [0, 1]) {
+      await t.test(`Check ${reply.type} cannot advance a replacement after ${delay} tick${delay === 1 ? '' : 's'}`, async () => {
+        const h = harness({ mode: 'ultimate' });
+        const { player, connection } = h;
+        const manager = player.getDialogueManager();
+        try {
+          await welcome(player);
+          await h.option('Log-storage');
+          await h.choose('Check stored logs');
+          if (delay) await h.send({ ...play }); // Queue against the redrawn mount too.
+          await connection.dispatch([{ ...reply }]);
+          const builder = new core.DialogueChainBuilder();
+          builder.add(new core.StatementDialogue(0, 'replacement'));
+          builder.add(new core.StatementDialogue(1, 'advanced'));
+          manager.startDialogues(builder);
+          ticks(delay);
+          connection.processTurnPackets();
+          assert.equal(manager.getCurrent()?.getText(), 'replacement');
+          await h.send({ ...nextPage });
+          assert.equal(manager.getCurrent()?.getText(), 'advanced');
+        } finally { h.close(); }
+      });
+    }
+  }
+
+  await t.test('expired deposit confirmation releases its owner and watch task before logout', async () => {
+    const h = harness({ mode: 'ultimate' });
+    const { player } = h;
+    const sender = player.getPacketSender();
+    const now = Date.now;
+    try {
+      ticks(3);
+      const baseline = TaskManager.getTaskAmount();
+      player.getInventory().adds(1521, 1);
+      await h.option('Log-storage');
+      await h.choose('Deposit all logs');
+      ticks(2);
+      assert.ok(sender.getChatboxOwner());
+      assert.equal(TaskManager.getTaskAmount(), baseline + 1);
+      Date.now = () => now() + 601000;
+      assert.equal(core.MultiChatboxPrompt.getPending(player), null);
+      ticks(3);
+      assert.equal(TaskManager.getTaskAmount(), baseline);
+      assert.ok(!sender.getChatboxOwner());
+      assert.equal(player.getInventory().getAmount(1521), 1);
+    } finally { Date.now = now; h.close(); }
   });
 
   await t.test('UIM cape refunds and transactions through a stale account-mode shop are refused', async () => {

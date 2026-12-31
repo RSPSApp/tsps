@@ -362,4 +362,4 @@ module.exports = function registerBloat(api) {
   Raid.registerRoom("BLOAT", BloatRoom);
 };
 
-Object.assign(module.exports, { BloatRoom, BLOAT, BLOATS, CORNERS, inFloor });
+Object.assign(module.exports, { BloatRoom, BLOAT, BLOATS, CORNERS, FLOOR, ANIMATION, GRAPHIC, SLEEP, HANDS, inFloor });

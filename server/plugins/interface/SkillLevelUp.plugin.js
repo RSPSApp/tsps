@@ -85,6 +85,10 @@ let pluginApi = null;
 const pending = new WeakMap();
 let statsByName = null;
 
+/** What a plugin's skill says at a level (Skill.register). */
+const pluginSkill = (skill) => pluginApi.core.Skill.registered().get(skill);
+const jinglesOf = (skill) => JINGLES[skill.getName()] ?? JINGLES[pluginSkill(skill)?.music] ?? [];
+
 function celebrate(player, message, graphicId) {
   const { Graphic, Sounds } = pluginApi.core;
   player.sendMessage(message);
@@ -138,7 +142,7 @@ function unlockEntries(player, skill, fromLevel, toLevel) {
   const entries = [];
   let book = null;
   for (let level = fromLevel + 1; level <= toLevel; level++) {
-    for (const entry of UNLOCK_MESSAGES[skill.getName()]?.[level] ?? []) {
+    for (const entry of (UNLOCK_MESSAGES[skill.getName()] ?? pluginSkill(skill)?.unlocks?.())?.[level] ?? []) {
       if (typeof entry === "string") { entries.push({ text: entry }); continue; }
       if (entry.spellbook && entry.spellbook !== (book ??= spellbookKey(player))) continue;
       if (!entry.when || conditionHolds(player, entry.when)) entries.push(entry);
@@ -152,7 +156,7 @@ const unlocksFor = (player, skill, fromLevel, toLevel) =>
 
 /** Plays the skill's level-up jingle: the unlocks one when the level unlocks something and the guide list is on. */
 function playJingle(player, skill, level) {
-  const [plain, unlocks] = JINGLES[skill.getName()];
+  const [plain, unlocks] = jinglesOf(skill);
   const second = SECOND_JINGLE[skill.getName()];
   const unlocking = player.getPacketSender().getVarbit(GUIDE_LIST_DISABLED_VARBIT) !== 1 &&
     unlockEntries(player, skill, level - 1, level).length > 0;

@@ -148,6 +148,11 @@ export class OverlayRenderer implements ClientPlugin {
         const w = width * scaleX;
         const h = height * scaleY;
         const saved = this.load(movable.name);
+        const own = this.drag?.overlay === overlay || saved.location || saved.position ? undefined : movable.place?.();
+        if (own) {
+            this.placed.push({ overlay, bounds: { x: own.x, y: own.y, w: width * own.scaleX, h: height * own.scaleY } });
+            return own;
+        }
 
         let x: number;
         let y: number;

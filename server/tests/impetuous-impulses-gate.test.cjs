@@ -207,6 +207,8 @@ test('Talk-to\'s cutscene step plays the same glimpse', (t) => {
 
 test('Enter on the roaming centre takes a Hunter 17 player to Puro-Puro, remembering the field', (t) => {
   Gate.move(at(DRAYNOR));
+  Gate.shutdown({ stopCalledOff: true });
+  assert.ok(Gate.current());
   const centre = Gate.current().pieces.find(({ placed }) => placed.getId() === 24988).placed;
   const low = player(t, new Location(3115, 3272, 0)), messages = [];
   t.mock.method(low, 'sendMessage', (message) => messages.push(message));

@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-30, branch fix/deferred-quest-talks: after the quest, Old Man Ral plays his after-Ivan-leaves talk (supplies shop, the tome Ivan left with him, another Drakan's medallion) instead of the trapdoor line generic selection gave his post-quest form; a lost tome with chapters left is handed over as his line shows, and the medallion reclaim gives one medallion with his line. Wiki evidence (Transcript:Old Man Ral); no recording checked, and his multiple-tomes/multiple-medallions branches never play (TSPS holds one tome and reclaims one medallion at a time). Verified by server/tests/blood-moon-ral-postquest.test.cjs through real Talk-to dispatch. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/quests/TheBloodMoonRises.Quest.js", "server/tests/blood-moon-ral-postquest.test.cjs"]
-}

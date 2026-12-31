@@ -648,3 +648,70 @@ test("The Blood Moon Rises: a stop in the blood refinery comes back at its tunne
     exit.mock.resetCalls();
   }
 });
+
+for (const [owed, payout] of [
+  [undefined, 0], [null, 0], [true, 1], [2, 2], [{ toString: null }, 0], [[2], 0],
+  [1.5, 0], [1e30, 0], [[], 0], [false, 0], [-1, 0], ["2", 0],
+]) {
+  test(`Gnome Ball settles SQLite balance ${JSON.stringify(owed)} once across two logins`, async t => {
+    const errors = t.mock.method(console, "error");
+    const key = GnomeBall.OWED_BALL_ATTRIBUTE;
+    const { player, name } = await enter({ key: "regicide", stage: 0, at: [2382, 3488, 0] });
+    if (owed !== undefined) player.setAttribute(key, owed);
+    await leave(player);
+    const save = saves().load(name);
+    assert.deepEqual(save.attributes[key], owed);
+    const first = connect(name, save).player;
+    await ticks(3);
+    assert.equal(errors.mock.calls.some(call => /login hook failed.*GnomeBall/i.test(call.arguments[0])), false);
+    assert.equal(first.getAttribute(key), 0);
+    assert.equal(count(first, I.GNOMEBALL), payout);
+    await leave(first);
+    const paid = saves().load(name);
+    assert.equal(paid.attributes[key], undefined);
+    const second = connect(name, paid).player;
+    await ticks(3);
+    assert.equal(second.getAttribute(key), 0);
+    assert.equal(count(second, I.GNOMEBALL), payout);
+    await leave(second);
+    assert.equal(errors.mock.calls.some(call => /login hook failed.*GnomeBall/i.test(call.arguments[0])), false);
+  });
+}
+
+test("Gnome Ball keeps a SQLite balance larger than the pack across two limited payouts", async t => {
+  const errors = t.mock.method(console, "error");
+  const key = GnomeBall.OWED_BALL_ATTRIBUTE;
+  const { player, name } = await enter({ key: "regicide", stage: 0, at: [2382, 3488, 0] });
+  player.setAttribute(key, 32);
+  const pack = player.getInventory();
+  for (let n = pack.getFreeSlots(); n > 1; n--) pack.adds(1171, 1);
+  await leave(player);
+  const first = connect(name, saves().load(name)).player;
+  await ticks(3);
+  assert.equal(count(first, I.GNOMEBALL), 1);
+  assert.equal(first.getAttribute(key), 31);
+  first.getInventory().deleteNumber(1171, 2);
+  await leave(first);
+  const second = connect(name, saves().load(name)).player;
+  await ticks(3);
+  assert.equal(count(second, I.GNOMEBALL), 3);
+  assert.equal(second.getAttribute(key), 29);
+  await leave(second);
+  assert.equal(saves().load(name).attributes[key], 29);
+  assert.equal(errors.mock.calls.some(call => /login hook failed.*GnomeBall/i.test(call.arguments[0])), false);
+});
+
+test("Gnome Ball releases its shot camera when a shutdown is called off", async t => {
+  const client = await enter({ key: "regicide", stage: 0, at: [2400, 3488, 0], items: { [I.GNOMEBALL]: 1 } });
+  const { player } = client;
+  assert.ok(GnomeBall.beginGame(player));
+  clickLoc(client, 2393, [2404, 3488]);
+  const sender = player.getPacketSender();
+  assert.equal(sender.getCameraState().mode, "controlled");
+  await stopCalledOff(t);
+  assert.equal(sender.getCameraState().mode, "follow");
+  await ticks(10);
+  assert.equal(count(player, I.GNOMEBALL), 1);
+  assert.equal(sender.getVarbit(8387), 0);
+  assert.ok(GnomeBall.beginGame(player));
+});

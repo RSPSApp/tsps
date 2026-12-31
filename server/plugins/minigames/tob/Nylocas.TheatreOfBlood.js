@@ -846,4 +846,4 @@ function styleKey(style) {
   return style === "ranged" ? "RANGED" : style === "magic" ? "MAGIC" : "MELEE";
 }
 
-Object.assign(module.exports, { launchedAt, NylocasRoom, IDS, IDS_BY_MODE, SUPPORTS, LANES, styleOfHit });
+Object.assign(module.exports, { launchedAt, NylocasRoom, VASILIAS_TILE, IDS, IDS_BY_MODE, SUPPORTS, LANES, styleOfHit });

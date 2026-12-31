@@ -10,8 +10,8 @@ Code: `server/plugins/minigames/ImpetuousImpulses.plugin.js` and its units in
 All eight crop-circle uses in the rsprox database (92, 95, 163, 543, 1104, 1749, 1850, 1858) match:
 the player arrives beside the circle and faces it; the next tick they walk onto its centre tile; two
 ticks after that, seq `ii_human_teleport` (6601), spotanim `ii_portal_spotanim` (1118) and area
-sound 3727 at the circle (range 10); eleven ticks after the step they are in Puro-Puro (2591, 4319). Live also hides the minimap inside
-Puro-Puro (minimap state 2), which tsps does not do yet.
+sound 3727 at the circle (range 10); eleven ticks after the step they are in Puro-Puro (2591, 4319). On arrival the server hides the minimap (state 2) if no other writer has taken over.
+Leaving restores state 0 only while this trip owns the write.
 
 ## The roaming gate and the Wandering impling
 

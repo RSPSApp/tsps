@@ -22,6 +22,9 @@ test("sdk.data.item: a bow names the arrows it fires and its range; a thrown wea
   const shortbow = item(items.SHORTBOW).ranged;
   assert.ok(shortbow.ammo.includes(items.BRONZE_ARROW) && shortbow.ammo.includes(items.IRON_ARROW));
   assert.ok(!shortbow.ammo.includes(items.STEEL_ARROW), "a plain shortbow does not fire steel arrows");
+  // A poisoned arrow fires as the plain one does, from the same bows.
+  assert.deepEqual([883, 5616, 5622].filter((id) => !shortbow.ammo.includes(id)), []);
+  assert.ok(!shortbow.ammo.includes(887), "nor a poisoned one");
   assert.deepEqual([shortbow.distance, shortbow.selfAmmo], [7, false]);
   assert.ok(item(items.OAK_SHORTBOW).ranged.ammo.includes(items.STEEL_ARROW));
   // The range combat uses (the cache's attack range): a longbow reaches 10 (Wiki), an Armadyl crossbow 8; Longrange adds 2, up to 10.

@@ -69,6 +69,8 @@ Fossil Island's Mycelium Transportation System: `server/plugins/world/MagicMusht
 
 **Use** unlocks that tree for the player (persisted in `magic-mushtrees:discovered`) and opens `fossil_mushtrees` (608) in the main modal (`toplevel_mainmodal_open` 2524). Each discovered tree shows its name (`"<col=8f8f8f>2.</col> Verdant Valley"`, `"<col=8f8f8f>4.</col> Mushroom Meadow"`) and each undiscovered tree shows `"<col=8f8f8f>N.</col> Not yet found"` ([80a08834](https://rsprox.com/recordings/80a088344f3443b8a83f25b6a623ee8d/?from=9966&to=9977#t9967), [fbaa54ea](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=1052&to=1063#t1053), [832babad](https://rsprox.com/recordings/832babad1e2b4c2d95c87d16d32050e7/?from=1346&to=1356#t1347), rev 243 normal worlds). One tick after the menu opens, varbit `busy` (12393) becomes 1 and stays 1 across the crawl until fade-in (or clears when the menu closes without travelling, unless another busy holder owns it). Its buttons (608:4, 8, 12, 16) come back as pause buttons.
 
+A queued choice applies only to its original map. A new movement hold, a forced step or pending logout stops a pending trip. Cleanup preserves a later busy write, even another 1. These are server safeguards.
+
 **Server timing from crawl start**, with a free fade slot. A foreign overlay keeps its mount and message.
 
 | Tick | What happens |
@@ -82,7 +84,7 @@ The server fixes fade-in and close at +4/+6, as in [80a08834](https://rsprox.com
 
 Live also shows +5/+7 (7ee001a1 t11108/11113/11115, ce5ed824 t8930/8935/8937, bd8de610 t3393/3398/3400) and +6/+8 (06d830d6 t795/801/803, 39bcd91e t7460/7466/7468). Map completion occurs at +4, +4, +5, +6 and +5 respectively. The deciding condition is unknown.
 
-In 80a08834, t9967 includes sized facing. After each fade script at t9971 and t9975 the capture hides 303:5 and runs 2249 on 303:1. The plugin omits these HP HUD clears and the surrounding refreshes (facing reset, camera, minimap, PvP, combat, account and 5931 twice at t9974, 4517/4518 and ambient stop at t9975, 3954 at t9976). Region rebuild, music, inventory, energy and clock traffic in this window do not establish plugin output.
+In 80a08834, t9967 includes sized facing. After each fade script at t9971 and t9975 the capture hides 303:5 and runs 2249 on 303:1. The server aims at the centre of the 2 by 2 footprint on Use, faces the anchor on choice and drops that target on landing. This translates the sized target to an angle. Each owned fade asks BossHud to clear the display. A later HUD, a replacement mount or a disabled listener is left alone. The plugin omits the surrounding refreshes (camera, minimap, PvP, combat, account and 5931 twice at t9974, 4517/4518 and ambient stop at t9975, 3954 at t9976). Region rebuild, music, inventory, energy and clock traffic in this window do not establish plugin output.
 
 Choosing the tree the player is at: `"You are already at that Magic Mushtree."` (confirmed in rsprox.net search hit 3034, rev 231). Choosing an undiscovered tree refuses without travelling; the refusal line (`"You haven't discovered that Magic Mushtree yet."`) is calibrated (no public recording clicks an undiscovered button).
 

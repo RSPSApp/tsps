@@ -259,7 +259,7 @@ function deployPlan(api, body) {
   const plan = control(api, "plans").find((entry) => entry.id === body?.id);
   if (!plan) throw new HttpError(404, "That saved bot plan does not exist.");
   const changed = given.some((row) => row && Object.keys(row).length) && !plan.rows.some((row) => Array.isArray(row.rows));
-  const rows = changed ? plan.rows.map((row, index) => (given[index]?.count !== undefined && !row.players ? { ...row, count: given[index].count } : row)).filter((row) => row.players || row.count > 0) : undefined;
+  const rows = changed ? plan.rows.map((row, index) => (given[index]?.count !== undefined && !row.players && !row.density ? { ...row, count: given[index].count } : row)).filter((row) => row.players || row.density || row.count > 0) : undefined;
   const result = control(api, "plan-deploy", { id: plan.id, location: DEFAULT_LOCATION, rows, source: "panel" });
   if (!result.bots.length && !result.players?.length && result.problems.length) throw new HttpError(400, result.problems[0]);
   return { ...result, spawnedCount: result.bots.length };

@@ -113,6 +113,23 @@ test("the house obelisk's options (cache: Activate, Teleport to destination, Set
   }
 });
 
+test("a crossing started over a house warning keeps control of movement", () => {
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  runner.init({ core, getTaskManager: () => core.TaskManager });
+  const { player } = housePlayer("obstacle");
+  handlers.Obelisk.Activate({ player, objectId: HOUSE_OBELISK });
+  runner.run({ player }, [{ wait: 5 }]);
+  const movement = player.getMovementQueue();
+  const hold = movement.getBlockMovementGeneration();
+  answer(player, 1);
+  tick(2);
+  assert.equal(exits.length, 0);
+  assert.equal(movement.getBlockMovementGeneration(), hold);
+  assert.equal(movement.isMovementBlocked(), true);
+  tick(5);
+  assert.equal(movement.isMovementBlocked(), false);
+});
+
 test("Activate shows the recorded warning; Enter Wilderness lands on a random obelisk's pad 2 ticks later", (t) => {
   t.mock.method(Math, "random", () => 0.7); // obelisk 4, level 44: the recording's landing pad
   const { player, log } = housePlayer("pohobel1");

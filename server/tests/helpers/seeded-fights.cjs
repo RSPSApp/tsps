@@ -112,7 +112,7 @@ async function seededFights(t, { params, maxTicks = 1500, seeds = SEEDS, ...setu
  * The same with a team: so many players, each set up as the default plan does and each playing its own script. Won when the
  * boss is dead and none of them died; one may have gone for supplies by then.
  */
-async function teamFights(t, { team, params, maxTicks = 1500, seeds = SEEDS, ...setup }) {
+async function teamFights(t, { team, params, maxTicks = 1500, seeds = SEEDS, raid = false, ...setup }) {
   const lines = [];
   let won = 0;
   const asked = { skill: "expert", kills: 1, ...params };
@@ -130,10 +130,14 @@ async function teamFights(t, { team, params, maxTicks = 1500, seeds = SEEDS, ...
         return false;
       },
     });
-    const logs = [run.logs, ...(await Promise.all(runs.map((other) => other.done))).map((summary) => summary.logs)];
+    const summaries = [run, ...(await Promise.all(runs.map((other) => other.done)))];
+    const logs = summaries.map((summary) => summary.logs);
     first.clear();
+    // Whoever is done would stand about in the next fight's world.
+    for (const s of [first, ...others]) s.leaveWorld();
     const kills = logs.filter((log) => log.some((line) => line.startsWith("Kill 1:"))).length;
-    const win = kills > 0 && died === 0;
+    // In a raid whoever falls is back for the next room: it is won when all have cleared its last, emptied their chest and left, each script done by itself.
+    const win = raid ? kills === team && summaries.every(({ status }) => status === "finished") : kills > 0 && died === 0;
     if (win) won += 1;
     lines.push(`seed ${seed}: ${win ? "won" : "lost"} in ${run.ticks} ticks, ${kills} of ${team} saw the kill, ${died} died${win ? "" : `: ${logs.map((log) => log.slice(-2).join("; ")).join(" | ")}`}`);
   }

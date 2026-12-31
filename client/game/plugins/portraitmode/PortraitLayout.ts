@@ -10,7 +10,8 @@ import { alignPosition, alignSize, type WidgetLike } from "../../../widgets/layo
  * this moves the gameframe's panes:
  *
  *   chat across the top, the minimap and orbs bottom-left above two rows of tab stones,
- *   and the side panel (inventory etc.) bottom-right. Left-handed mode swaps those sides.
+ *   the side panel (inventory etc.) bottom-right, and the hotkey bar on the minimap side
+ *   in the gap between the chat and that bottom HUD. Left-handed mode swaps those sides.
  *
  * Only computed geometry and the fold arrow's display angle change after layout,
  * so the cs2 that drives these panes keeps working: its raw values, hides and
@@ -24,6 +25,7 @@ const uidOf = (child: number) => ((ROOT << 16) | child) >>> 0;
 export const PORTRAIT_COMPONENTS = {
     safezone: uidOf(19),
     mapContainer: uidOf(22),
+    hotkeys: uidOf(40),
     hudContainerFront: uidOf(26),
     mainModal: uidOf(27),
     mainCrm: uidOf(28),
@@ -260,6 +262,22 @@ export function adjustMobilePortraitWidget(node: WidgetLike, parentW: number, pa
             // Minimap and orbs above the tab rows.
             w.x = leftHanded ? parentW - (w.width ?? 0) - EDGE : EDGE;
             w.y = parentH - TAB_ROWS_HEIGHT - MAP_HEIGHT - EDGE * 2;
+            break;
+        }
+        case PORTRAIT_COMPONENTS.hotkeys: {
+            // Cache script 7412 centres the bar on the left of a tall landscape frame.
+            // Portrait moves the minimap and tab stones to the bottom, so that centre
+            // lands on them. Keep the official left-edge column, on the minimap side,
+            // in the band between the chat and the bottom HUD.
+            const barW = w.width ?? 0;
+            const barH = w.height ?? 0;
+            const hudTop = portraitBottomHudTop(parentH);
+            const bandTop = CHAT_HEIGHT;
+            const available = hudTop - bandTop;
+            w.x = leftHanded ? Math.max(0, parentW - barW) : 0;
+            w.y = available >= barH
+                ? bandTop + ((available - barH) >> 1)
+                : Math.max(0, hudTop - barH);
             break;
         }
         case PORTRAIT_COMPONENTS.sideContainer: {

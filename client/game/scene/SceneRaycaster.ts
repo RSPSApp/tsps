@@ -31,6 +31,7 @@ import {
     resolveHeightSamplePlaneForLocal,
     resolveInteractionPlaneForLocal,
 } from "./PlaneResolver";
+import { aboardRaised, ownActor, raisedDeckAt } from "../../content/Hooks";
 
 const PLAYER_INTERACT_BASE = 0x8000;
 // The OSRS client clamps player model AABBs to 32 model units, then adds 8 units
@@ -270,6 +271,9 @@ export class SceneRaycaster {
 
     /** Where an actor stands: the highest ground under its footprint (see ActorFootprint). */
     private sampleStandingHeightAt(worldX: number, worldZ: number, basePlane: number, footprint: number): number {
+        // Who is on a raised deck is up there.
+        const raised = raisedDeckAt(worldX, worldZ);
+        if (raised) return this.sampleHeightAt(worldX, worldZ, basePlane, true) - raised.up;
         let height = this.sampleHeightAt(worldX, worldZ, basePlane, true);
         const half = (footprint / 2) | 0;
         if (half <= 0) return height;
@@ -350,7 +354,13 @@ export class SceneRaycaster {
         return -(hWorld / 128.0);
     }
 
+    /** From some raised decks clicks go past trees and houses: who is aboard can't use those. */
     raycast(ray: Ray, options?: SceneRaycastOptions): SceneRaycastHit[] {
+        const hits = this.raycastAll(ray, options);
+        return aboardRaised(this.osrsClient.renderer, ownActor(this.osrsClient))?.row.clicksPastObjects ? hits.filter((hit) => hit.interactType !== InteractType.LOC) : hits;
+    }
+
+    private raycastAll(ray: Ray, options?: SceneRaycastOptions): SceneRaycastHit[] {
         const hits: SceneRaycastHit[] = [];
         this.resolvedLocTypeCache.clear();
         this.mouseFrameRay = undefined;

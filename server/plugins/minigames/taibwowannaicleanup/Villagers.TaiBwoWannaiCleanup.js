@@ -77,6 +77,7 @@ function canClaim(player, villager) {
 
 /** Pays a claim; whether it paid (no sticks due, or no room for them: nothing, and false). */
 function grant(player, villager) {
+  if (player.isLeavingWorld?.()) return false;
   // Re-checked once the line is continued: nothing may have changed, but nothing pays twice.
   if (!canClaim(player, villager)) return false;
   const sticks = sticksFor(Favour.points(player));
@@ -85,6 +86,8 @@ function grant(player, villager) {
   // Content may raise the sticks handed over ("minigame:points"); the favour spent is the sticks' own.
   const award = { player, minigame: "tai-bwo-wannai-cleanup", points: sticks };
   Common.api.emitCustomEvent("minigame:points", award);
+  if (!Number.isSafeInteger(award.points) || award.points <= 0 || player.isLeavingWorld?.() ||
+      !canClaim(player, villager) || sticksFor(Favour.points(player)) !== sticks) return false;
   const reward = new Common.core.Item(item, award.points);
   if (inventory.getAddableAmount(reward) < award.points) {
     player.sendMessage(Common.message("noRoom"));
@@ -127,9 +130,10 @@ function talkTo(event) {
   event.handled = true;
   const { ActionDialogue, DialogueChainBuilder, NpcDialogue } = Common.core;
   const npcId = Common.core.CacheDefinitions.getNpcId(villager.npc);
+  const offer = Common.action(player, player);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, npcId, Common.message(villager.first && Common.progress(player) < Common.data.progress.claimed ? "firstClaim" : "claim")),
-    new ActionDialogue(1, { execute: () => grant(player, villager) }),
+    villageLine(new NpcDialogue(0, npcId, Common.message(villager.first && Common.progress(player) < Common.data.progress.claimed ? "firstClaim" : "claim"))),
+    new ActionDialogue(1, { execute: () => !Common.interrupted(player, offer) && grant(player, villager) }),
   ));
   return true;
 }
@@ -238,7 +242,11 @@ function claimStep(event) {
   event.handled = true;
   // A claim that paid starts its own box; one that didn't (no room) ends the branch, so a second
   // hand-over step (Layleen's, Rionasta's) does not refuse again (review).
-  if (!grant(event.player, villager)) event.end = true;
+  // startedOn is the same location snapshot throughout one transcript.
+  const offer = offers.get(event.player);
+  offers.delete(event.player);
+  if (!offer || offer.startedOn !== event.startedOn || Common.interrupted(event.player, offer.action) ||
+      !grant(event.player, villager)) event.end = true;
 }
 
 /** His transcript's cleanup conditions, from the progress (the first claim itself is talkTo). */
@@ -261,6 +269,65 @@ function answerCondition(event) {
   }
 }
 
+// Native chatboxes bypass interface:opened. Remember every page when it is
+// sent, even if another dialogue replaces it before its first reply arrives.
+const CHATBOX = (162 << 16) | 568;
+const mounts = new WeakSet();
+const menuMounts = new WeakSet();
+const offers = new WeakMap();
+
+function villageLine(dialogue) {
+  const send = dialogue.send.bind(dialogue);
+  dialogue.send = player => {
+    send(player);
+    const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+    if (mount) mounts.add(mount);
+  };
+  return dialogue;
+}
+
+function trackLine(event) {
+  if (!villagerNamed(event)) return;
+  event.onPage = villageLine;
+  const before = event.before;
+  event.before = () => {
+    before?.();
+    offers.set(event.player, { startedOn: event.startedOn, action: Common.action(event.player, event.player) });
+  };
+}
+
+function trackMenu(event) {
+  if (!villagerNamed(event)) return;
+  const previous = event.onPresented;
+  event.onPresented = mount => {
+    if (mount) menuMounts.add(mount);
+    previous?.(mount);
+  };
+}
+
+// Core checks live prompts first. A native option clears the pending prompt,
+// so a queued choice from our old menu could otherwise answer it.
+function staleMenuReply(event) {
+  const { player, groupId, clickedMount } = event;
+  if (groupId !== 219 || !menuMounts.has(clickedMount) || Common.core.MultiChatboxPrompt.getPending(player)) return;
+  if (clickedMount === player.getPacketSender().getSubInterfaceAt(CHATBOX)) return;
+  event.handled = true;
+  return true;
+}
+
+function checkContinue(input) {
+  const { player, packet, clickedMount } = input;
+  const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
+    : packet.type === "widget_action" ? packet.groupId : -1;
+  if (group !== 231 && group !== 217 && group !== 229) return;
+  const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+  if (clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount) || mounts.has(mount))) {
+    input.handled = true;
+  } else if (mounts.has(mount) && player.isLeavingWorld?.()) {
+    input.handled = true;
+  }
+}
+
 function attachVillagers(api) {
   api.persistAttribute(ATTR.COOLDOWNS, {});
   api.persistAttribute(ATTR.HACK_TOLD, false);
@@ -269,7 +336,11 @@ function attachVillagers(api) {
   for (const villager of Common.data.villagers) api.onNpcInteraction(villager.name, { "Talk-to": talkTo });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", toldOnLine);
+  api.onCustomEvent("npc-dialogue:line", trackLine);
+  api.onCustomEvent("npc-dialogue:menu", trackMenu);
+  api.onInterfaceActionClick(staleMenuReply);
+  api.onCustomEvent("player:input", checkContinue);
   api.onCustomEvent("npc-dialogue:action", claimStep);
 }
 
-module.exports = { attachVillagers, talkTo, canClaim, sticksFor, cooldownOf, villagerOf, answerCondition, claimStep, toldOnLine };
+module.exports = { attachVillagers, villageLine, talkTo, canClaim, sticksFor, cooldownOf, villagerOf, answerCondition, claimStep, toldOnLine };

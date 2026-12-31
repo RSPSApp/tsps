@@ -397,9 +397,11 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     if (value.includes("missing at least one requirement")) {
       if (!RANTZ_NPC_IDS.has(npcId) || stepId !== "THE8iv") return null;
       const skills = player.getSkillManager();
+      // Wiki: Cooking 30 and Fletching 5 are boostable, Ranged 30 is not, so the warning
+      // counts current levels for the first two and the real level for Ranged.
       return skills.getMaxLevel(Skill.RANGED) < 30
-        || skills.getMaxLevel(Skill.COOKING) < 30
-        || skills.getMaxLevel(Skill.FLETCHING) < 5;
+        || skills.getCurrentLevel(Skill.COOKING) < 30
+        || skills.getCurrentLevel(Skill.FLETCHING) < 5;
     }
     if (value.includes("does not have the bow")) {
       // After the quest this is the hat claim, where either chompy bow counts; before it, the lost-bow page.

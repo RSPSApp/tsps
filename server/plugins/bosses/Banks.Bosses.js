@@ -16,9 +16,13 @@ module.exports = Object.freeze({
   FALADOR_WEST: [2946, 3368, 0],
   FEROX_ENCLAVE: [3130, 3631, 0],
   FOSSIL_ISLAND: [3766, 3899, 0],
+  /** The chest in the lobby of the raid itself. */
+  FRACTURED_ARCHIVE: [4122, 5552, 0],
   GREAT_CONCH: [3182, 2418, 0],
   HOSIDIUS: [1749, 3599, 0],
   HOSIDIUS_KITCHEN: [1676, 3616, 0],
+  /** The camel by the raid's own way in, under Necropolis. */
+  JALTEVAS_PYRAMID: [3354, 9119, 0],
   KELDAGRIM: [2837, 10207, 0],
   FARMING_GUILD: [1253, 3741, 0],
   KOUREND_CASTLE: [1612, 3681, 2],
@@ -27,6 +31,7 @@ module.exports = Object.freeze({
   MOR_UL_REK_OUTER: [2446, 5178, 0],
   MOR_UL_REK_INNER: [2544, 5140, 0],
   MOUNT_KARUULM: [1324, 3824, 0],
+  MOUNT_QUIDAMORTEM: [1254, 3571, 0],
   NEITIZNOT: [2337, 3807, 0],
   PISCATORIS: [2329, 3689, 0],
   PRIFDDINAS_SOUTH: [3295, 6059, 0],
@@ -36,4 +41,5 @@ module.exports = Object.freeze({
   SHANTAY_PASS: [3308, 3120, 0],
   TAL_TEKLAN: [1244, 3120, 0],
   VARROCK_EAST: [3253, 3420, 0],
+  VER_SINHAZA: [3650, 3209, 0],
 });

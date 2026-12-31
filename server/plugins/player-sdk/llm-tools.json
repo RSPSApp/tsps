@@ -1011,12 +1011,12 @@
   },
   "read_getNearbyNpcs": {
     "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS, ships = false } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one), animation and graphics (the last few drawn on it: id, tick, slot). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's).",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one), animation and graphics (the last few drawn on it: id, tick, slot), and the tile it was last turned to look at (`facing`). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's).",
     "section": "read"
   },
   "read_getNearbyPlayers": {
     "signature": "sdk.client.read.getNearbyPlayers({ radius = DEFAULT_RADIUS } = {})",
-    "description": "Other players the player can see within `radius` tiles.",
+    "description": "Other players the player can see within `radius` tiles; `graphics` are those last shown on each (`{ id, tick }`).",
     "section": "read"
   },
   "read_getNewChat": {
@@ -1095,8 +1095,8 @@
     "section": "read"
   },
   "read_getTemplateTile": {
-    "signature": "sdk.client.read.getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z)",
-    "description": "The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.",
+    "signature": "sdk.client.read.getTemplateTile(x = this._here().x, y = this._here().y, z = this._here().z, { turned = false } = {})",
+    "description": "The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null, or with `turned` their tile as well, and how they are turned: `rotation`, quarter turns clockwise.",
     "section": "read"
   },
   "read_getTradeState": {

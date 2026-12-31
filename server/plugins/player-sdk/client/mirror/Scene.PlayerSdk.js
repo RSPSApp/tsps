@@ -267,6 +267,7 @@ function applyBlock(scene, record, block, cycle) {
   if (block.appearance) record.appearance = block.appearance;
   if (block.headIcons) record.headIcons = block.headIcons;
   if (block.typeCustomisation) record.custom = block.typeCustomisation;
+  if (block.faceTile) record.faceTile = block.faceTile;
   if (typeof block.enabledOps === "number") record.enabledOps = block.enabledOps;
 }
 
@@ -331,7 +332,7 @@ function applyNpcs(scene, body) {
   for (const index of decoded.removals) scene.npcs.delete(index);
   for (const spawn of decoded.spawns) {
     const record = actorRecord(scene.npcs, spawn.npcId, "npc");
-    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, bars: null, headIcons: null, custom: null, enabledOps: undefined });
+    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, bars: null, headIcons: null, custom: null, enabledOps: undefined, faceTile: null });
     Object.assign(record, { typeId: spawn.typeId, x: spawn.tileX, y: spawn.tileY, z: spawn.level, worldView: spawn.worldViewId });
   }
   for (const move of decoded.movements) {

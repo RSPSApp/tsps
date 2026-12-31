@@ -1,9 +1,0 @@
-{
-  "item": "Holiday & seasonal events/Christmas events",
-  "note": "2026-12-30, Refs #8589 (branch feat/sled-racing-scrubfoot-cave): Sled Racing takes no followers. Enter on the slope with a pet out, and dropping one during the race, answer \"It wouldn't be safe to bring a follower with you.\" (Wiki: Pet, \"Unable to enter with follower\"; a pet in the pack is allowed). The Wiki does not name the action that refuses, so those two are chosen. No recording shows a race. Still open: ice, rocks and idling off the course (no source). Tests: sled-racing-native. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/SledRacing.plugin.js",
-    "server/tests/sled-racing-native.test.cjs",
-    "docs/sled-racing.md"
-  ]
-}

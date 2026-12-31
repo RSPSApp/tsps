@@ -20,7 +20,7 @@ function held(player, item, slot) {
 }
 function generate(event, id, cost) {
   const { player, item, slot } = event;
-  if (!held(player, item, slot)) return;
+  if (player.isLeavingWorld() || !held(player, item, slot)) return;
   if (restricted(item)) { player.sendMessage("Preset items cannot be used for this."); return; }
   const left = charges(item);
   if (left < cost) { player.sendMessage("The jar generator does not have enough charge for that jar."); return; }

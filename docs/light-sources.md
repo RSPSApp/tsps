@@ -5,6 +5,9 @@ helmet), `server/plugins/items/OilLights.plugin.js` (oil lamp and lanterns) and
 `server/plugins/world/Darkness.plugin.js` (the dark areas and the last-light rule).
 Tests: `server/tests/light-sources.test.cjs`.
 
+The Darkness plugin owns the last-light check for both Drop and Extinguish. Disabling it
+leaves the item actions available without that restriction. This is a local plugin setting.
+
 ## Captured (rsprox captures, local 1000134-1000140, rev 226, Lumbridge Swamp Caves)
 
 - **Candle lantern, Extinguish** (lit white 4531 -> unlit 4529): "You extinguish the lantern." as
@@ -50,6 +53,9 @@ does not fuel it (Wiki: Lamp oil; #7871).
 - Tar with oil already in: "There is already oil in the still." in Dorgesh-Kaan, "There is already lamp oil in the
   still." in Rimmington (game messages), no tar used.
 - Filling: "You put some oil in the lamp." or "You put some oil in the lantern." (spam), varbit 281 becomes 0.
+
+The still uses the selected inventory slot. A replacement of the same kind during the walk
+cancels that use and preserves the oil. This is a local inventory safeguard.
 
 ## Ours
 

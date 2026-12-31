@@ -126,6 +126,7 @@ const BELLADONNA_HANDWEAR_NAMES = new Set([
 ].map(name => name.toLowerCase()));
 const BELLADONNA_HANDWEAR = new Set();
 function itemId(name) {
+    if (Number.isInteger(name)) return name;
     if (!name) return -1;
     const id = ITEMS.get(name.toLowerCase());
     if (id === undefined) throw new Error(`Farming: missing cache item ${name}`);
@@ -159,6 +160,24 @@ function initializeFarmingData() {
     // It is given once and can't be had again (Wiki), so a seed-saving relic never keeps it (Patches.plant).
     SEEDS.set(itemId("Auguste's sapling"), CROPS.get("WILLOW"));
     ONE_OFF_SAPLINGS.add(itemId("Auguste's sapling"));
+}
+
+/**
+ * { key, seed, produce, level, plantXp, harvestXp, looksLike, grows, low? }: a crop of another plugin (content:services,
+ * `crops`), before the server starts: from its cache:ready handler. `seed` and `produce` are item ids or cache names; `grows`
+ * is a row as farming-data.json's timing has: { name, type, minutes, stages, regrow, lives }. A patch's pictures are
+ * fixed in the cache, so it looks like the crop `looksLike` of the same type. `low`: a herb's chance in 256 at level 1
+ * to keep its life when picked.
+ */
+function registerCrop(crop) {
+    const { key, seed, produce, level, plantXp, harvestXp, looksLike, grows } = crop;
+    const looks = CACHE.states[grows?.type]?.[looksLike];
+    if (!key || !looks) throw new Error(`registerCrop ${key}: "looksLike" must be a crop of the type ${grows?.type}`);
+    if (CACHE.timing[key]) throw new Error(`registerCrop: there is a crop ${key} already`);
+    if (CROPS.size) throw new Error(`registerCrop ${key}: the server has started`);
+    CACHE.states[grows.type][key] = looks;
+    CACHE.timing[key] = { ...grows, ...(crop.low !== undefined && { low: crop.low }) };
+    ROWS.push([key, seed, produce, level, plantXp, harvestXp]);
 }
 
 const patchKey = (patch) => `${patch.id}:${patch.x}:${patch.y}:${patch.z}`;
@@ -246,4 +265,4 @@ const PET_RATES = {
 };
 const petRate = (crop) => PET_RATES[crop.key] ?? PET_RATES[crop.type];
 
-Object.assign(module.exports, { CACHE, CROPS, SEEDS, ONE_OFF_SAPLINGS, WATERED_SEEDLINGS, BELLADONNA_HANDWEAR, itemId, initializeFarmingData, patchKey, patchMinX, patchMinY, WATERABLE, COMPOSTABLE_YIELD, WOOD_TREES, petRate, FORMULAS, diseaseNumerator, stageMinutes, diseasedMinutes });
+Object.assign(module.exports, { CACHE, CROPS, SEEDS, ONE_OFF_SAPLINGS, WATERED_SEEDLINGS, BELLADONNA_HANDWEAR, itemId, initializeFarmingData, registerCrop, patchKey, patchMinX, patchMinY, WATERABLE, COMPOSTABLE_YIELD, WOOD_TREES, petRate, FORMULAS, diseaseNumerator, stageMinutes, diseasedMinutes });

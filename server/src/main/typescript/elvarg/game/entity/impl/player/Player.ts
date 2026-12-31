@@ -178,8 +178,8 @@ export class Player extends Mobile {
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
-    /** Cycle the latest death began (`isInputHeldByDeath`). */
-    private deathBeganCycle = 0;
+    /** Cycle the latest death began (`isInputHeldByDeath`), -1 before the first. */
+    private deathBeganCycle = -1;
     private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
@@ -242,6 +242,7 @@ export class Player extends Mobile {
     private runEnergy = GameConstants.RUN_ENERGY_MAX_UNITS;
     private isDying: boolean;
     public forceMovement: ForceMovement;
+    private forceMovementGeneration = 0;
     private skillAnimation: number;
     private renderAnimations: number[] | null = null;
     /** Equipment slot -> item id shown in the appearance instead of the worn item (-1 shows the slot empty). */
@@ -606,7 +607,7 @@ export class Player extends Mobile {
      * the tick the player stepped is held a tick. A further step drops it, as the
      * client would.
      */
-    override performAnimation(animation: Animation | string | number) {
+    override performAnimation(animation: Animation | string | number, ignoreCachePriority = false) {
         if (typeof animation === "string" || typeof animation === "number") animation = new Animation(animation);
         if (animation != null && this.getMovementQueue().steppedThisWorldCycle() &&
             getSequencePriority(animation.getId()) === 1) {
@@ -618,7 +619,7 @@ export class Player extends Mobile {
         if (animation != null && this.endedPose != null && !isReset(animation) &&
             getSequenceForcedPriority(animation.getId()) < this.endedPose) return;
         const previousGeneration = this.getAnimationGeneration();
-        super.performAnimation(animation);
+        super.performAnimation(animation, ignoreCachePriority);
         // Wiki: Animation stall. A swing's animation is measured here, the one place every
         // source of one (styles, specials, spells) arrives. Measure the accepted sequence,
         // including any presentation replacement.
@@ -1012,6 +1013,11 @@ export class Player extends Mobile {
         if (!this.isDying || !this.isFinishingDeath()) return false;
         const since = World.getProcessCycle() - this.deathBeganCycle;
         return since > 0 && since <= Player.DEATH_HOLD_TICKS;
+    }
+
+    /** The process cycle this player's latest death began on, -1 without one since they logged in. */
+    getDeathBeganCycle(): number {
+        return this.deathBeganCycle;
     }
 
     /**
@@ -1784,9 +1790,14 @@ export class Player extends Mobile {
         return this.forceMovement;
     }
 
+    public getForceMovementGeneration(): number {
+        return this.forceMovementGeneration;
+    }
+
     public setForceMovement(forceMovement: ForceMovement): Player {
         this.forceMovement = forceMovement;
         if (this.forceMovement != null) {
+            this.forceMovementGeneration++;
             this.getUpdateFlag().flag(Flag.FORCED_MOVEMENT);
         }
         return this;

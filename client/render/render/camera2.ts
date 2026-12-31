@@ -194,8 +194,14 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
 import { projectDeckToWorld } from "./worldEntityMotion";
+import { follow } from "../../content/Hooks";
 
+/** The camera, on the player or on what a plugin lets it follow (content/Hooks.ts). */
 export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
+    follow(host, host.getControlledPlayerEcsIndex(), host.getControlledPlayerWorldViewId(), () => followPlayer(host, deltaTime, timeSec));
+}
+
+function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
 
         const pe = host.osrsClient.playerEcs;
         host.osrsClient.camera.nearClip = DEFAULT_NEAR_CLIP;

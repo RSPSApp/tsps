@@ -3,12 +3,16 @@
 const Session = require("./Session.ImpetuousImpulses");
 const CHATBOX = (162 << 16) | 568;
 const active = new Map();
+const ITEM_STATEMENT = 193;
+const LINE_GROUPS = new Set([231, 217, 229]);
+const retired = new WeakSet();
 let api;
 
 function retire({ player }) {
   const talk = active.get(player);
   if (!talk) return;
   active.delete(player);
+  if (LINE_GROUPS.has(talk.mount?.groupId)) retired.add(talk.mount);
   const sender = player.getPacketSender();
   if (talk.prompt) Session.clearPrompt(player, talk);
   sender.closeChatboxFor(talk.owner, talk.mount);
@@ -26,6 +30,7 @@ function valid(player, talk) {
   // The transcript can replace its own line on Continue, including More... and the delayed sale menu.
   if (sender.getChatboxOwner() === talk.owner) {
     if (talk.advance && windows === talk.windows + 1 && mount?.groupId === sender.getChatboxGroupId()) {
+      if (LINE_GROUPS.has(talk.mount?.groupId) && talk.mount !== mount) retired.add(talk.mount);
       talk.mount = mount;
       talk.windows = windows;
       talk.advance = false;
@@ -37,12 +42,30 @@ function valid(player, talk) {
     && talk.windows === windows;
 }
 
-function check({ player, packet }) {
+function check(input) {
+  const { player, packet, clickedMount } = input;
+  // MultiChatboxPrompt owns option packets, including stale clicks on another page.
+  const line = (packet?.type === "dialogue_continue" || packet?.type === "widget_action")
+    && LINE_GROUPS.has(packet.widgetId >>> 16);
+  if (line && retired.has(clickedMount)) {
+    input.handled = true;
+    return;
+  }
   const talk = active.get(player);
   if (!talk) return;
   if (!valid(player, talk) || Session.interruptsPrompt(player, packet) || packet?.type === "move" || packet?.type === "interface_close"
       || (packet?.type === "movement_input" && packet.active)) return retire({ player });
-  if (packet?.type === "dialogue_continue") talk.advance = true;
+  if (line) {
+    if (clickedMount !== undefined && talk.mount && packet.widgetId >>> 16 === talk.mount.groupId
+        && clickedMount !== talk.mount) {
+      input.handled = true;
+      return;
+    }
+    talk.advance = true;
+  } else if (packet?.type === "dialogue_continue" && packet.widgetId >>> 16 === ITEM_STATEMENT) {
+    // The scroll handover returns to the transcript menu.
+    talk.advance = true;
+  }
 }
 
 function watch(player, owner, cancel) {
@@ -78,12 +101,20 @@ function play({ player, npc, npcId }, variant, select) {
   return true;
 }
 
-function question(player, dialogue) {
+function question(player, title, pairs) {
   retire({ player });
   Session.retire({ player });
   const owner = {};
-  player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(dialogue), owner);
-  return watch(player, owner);
+  let talk;
+  function beforeSelect() {
+    const current = valid(player, talk);
+    if (active.get(player) === talk) retire({ player });
+    return current;
+  }
+  const shown = player.getPacketSender().withChatboxOwner(owner, () =>
+    api.core.MultiChatboxPrompt.showPrompt("ImpetuousImpulses", player, title, pairs, beforeSelect));
+  if (shown) talk = watch(player, owner);
+  return shown;
 }
 
 function shutdown() {

@@ -1961,4 +1961,4 @@ module.exports = function registerOcellus(api) {
   api.onNpcInteraction("<col=00ffff>The Blade</col>", { Travel: travel, Commune: travel });
 };
 
-Object.assign(module.exports, { OcellusRoom, LAYOUT, P1_HP, P3_HP, TIME, DAMAGE, inArena, p3Quadrant, portalQuadrant, mirrorInto });
+Object.assign(module.exports, { OcellusRoom, LAYOUT, CENTRE, CLOCKWISE, CROSSINGS, MIDDLE, P1_HP, P3_HP, TIME, DAMAGE, inArena, p3Quadrant, portalQuadrant, mirrorInto });

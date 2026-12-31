@@ -1,0 +1,39 @@
+{
+  "node": {
+    "version": "26.15.1",
+    "win32-x64": {"url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip", "sha256": "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e", "folder": "node-v26.15.1-win-x64", "exe": "node.exe"},
+    "darwin-arm64": {"url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz", "sha256": "61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515", "folder": "node-v26.15.1-darwin-arm64", "exe": "bin/node"},
+    "darwin-x64": {"url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-x64.tar.gz", "sha256": "e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32", "folder": "node-v26.15.1-darwin-x64", "exe": "bin/node"},
+    "linux-arm64": {"url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz", "sha256": "445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5", "folder": "node-v26.15.1-linux-arm64", "exe": "bin/node"},
+    "linux-x64": {"url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.gz", "sha256": "1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd", "folder": "node-v26.15.1-linux-x64", "exe": "bin/node"}
+  },
+  "git": {
+    "version": "2.56.1.2",
+    "win32-x64": {"url": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip", "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28", "folder": "", "exe": "cmd/git.exe"}
+  },
+  "yarn": {
+    "version": "4.12.0",
+    "any": {"url": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.12.0.tgz", "sha256": "c60829c8dbf2263e6c6be34c15ebb2830f67a267de4b7d646f4043680fe47a66", "folder": "package", "exe": "bin/yarn.js"}
+  },
+  "jdk21": {
+    "version": "21.0.13.1",
+    "win32-x64": {"url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip", "sha256": "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2", "folder": "jdk-21.0.13.1+2", "exe": "bin/java.exe"},
+    "linux-x64": {"url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz", "sha256": "bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e", "folder": "jdk-21.0.13.1+2", "exe": "bin/java"},
+    "linux-arm64": {"url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_linux_hotspot_21.0.13.1_2.tar.gz", "sha256": "8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1", "folder": "jdk-21.0.13.1+2", "exe": "bin/java"},
+    "darwin-x64": {"url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_mac_hotspot_21.0.13.1_2.tar.gz", "sha256": "1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d", "folder": "jdk-21.0.13.1+2", "exe": "Contents/Home/bin/java"},
+    "darwin-arm64": {"url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13.1_2.tar.gz", "sha256": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14", "folder": "jdk-21.0.13.1+2", "exe": "Contents/Home/bin/java"}
+  },
+  "jdk17": {
+    "version": "17.0.21.1",
+    "win32-x64": {"url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip", "sha256": "eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87", "folder": "jdk-17.0.21.1+2", "exe": "bin/java.exe"},
+    "linux-x64": {"url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz", "sha256": "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4", "folder": "jdk-17.0.21.1+2", "exe": "bin/java"},
+    "linux-arm64": {"url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_linux_hotspot_17.0.21.1_2.tar.gz", "sha256": "1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58", "folder": "jdk-17.0.21.1+2", "exe": "bin/java"},
+    "darwin-x64": {"url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_mac_hotspot_17.0.21.1_2.tar.gz", "sha256": "63a1469b52a8063a9f70e539f815093f3a33ef71e6f901b5f43545dbe4e72858", "folder": "jdk-17.0.21.1+2", "exe": "Contents/Home/bin/java"},
+    "darwin-arm64": {"url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_mac_hotspot_17.0.21.1_2.tar.gz", "sha256": "2a88ccb044a8fb00957be93245da6357c11b55717511509d147cbcc5d93b2109", "folder": "jdk-17.0.21.1+2", "exe": "Contents/Home/bin/java"}
+  },
+  "rsprox": {
+    "version": "1.0.0",
+    "win32-x64": {"url": "https://github.com/blurite/rsprox/releases/download/v1.0/RSProxSetup.exe", "sha256": "5e042d7a872fce0ed94bad285fe003430f82aa8b1cfaa9c37b0b53d0effda3c9"},
+    "linux-x64": {"url": "https://github.com/blurite/rsprox/releases/download/v1.0/RSProx.AppImage", "sha256": "9e517bc1f4da9a7026ba8c639af8eebe224eb07a446cdec80cb89b1d86afc365"}
+  }
+}

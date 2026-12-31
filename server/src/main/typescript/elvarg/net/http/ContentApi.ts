@@ -1,4 +1,5 @@
-import { CLIENT_VERSION } from "../../ClientVersion.generated";
+import { WIRE_PROTOCOL_VERSION } from "../protocol/WireProtocolVersion";
+import { GatewayTarget } from "./GatewayTarget";
 import { getWorldDefinition } from "../../game/definition/WorldDefinition";
 import { GameConstants } from "../../game/GameConstants";
 import { createHash } from "crypto";
@@ -62,7 +63,7 @@ export class ContentApi {
         const segments = path.split("/").filter((segment) => segment.length > 0);
         const name = (segments.shift() ?? "").toLowerCase();
         const handler: ContentApiHandler | undefined = name === "world-info"
-            ? (_query, segments) => segments.length ? undefined : { name: getWorldDefinition().name, flags: GameConstants.WORLD_TYPE.flags, clientVersion: CLIENT_VERSION }
+            ? (_query, segments) => segments.length ? undefined : { name: getWorldDefinition().name, flags: GameConstants.WORLD_TYPE.flags, protocolVersion: WIRE_PROTOCOL_VERSION, cacheRevision: GatewayTarget.revision() }
             : this.handlers.get(name);
         if (!handler) {
             return this.json(404, { error: "unknown resource" });

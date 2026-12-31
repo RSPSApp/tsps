@@ -121,6 +121,27 @@ class QueriesDataSkilling {
    * NPC ids `ready` and `charged`) and the one that gathers a `blast` from the `walkers` that reach her; the style of each of her `blows` by its animation, the `rifts` that open under a graphic, the `husks`
    * that hold a player by the style each uses, the `flowers`' cross and which are `safe`, the lines of her `curse` and which prayer then `answers` which style, the `parasite`'s lines, the `spores`, and the
    * `surge` down one of her `lanes` so many ticks after she `appears` there.
+   * `theatre`: a raid of rooms one after another (the Theatre of Blood). `party`: the notice `board`, the screens a party is made and joined on, the `mode` all of
+   * this is about (its name in the list and how to choose it) and the `door` in; the `barrier` a room starts behind and the `passages` on; the `supplies` chests and what their `points` buy; the words a room is `won` with. `rooms`: each its
+   * name in that line (`wave`), the `cells` its dead wait in, its `box`, where a party arrives (`gate`), goes `out` and `on`, the `floor`, its boss's NPC ids (`forms`, or by name) and what it shows before it hits: Maiden's `blood`, Bloat's `corners` and
+   * falling `hands`, the Nylocas' `styles`, Sotetseg's `balls` and `realm`, Xarpus' `spits` and `stare`, Verzik's `blast` with the `pillars` to hide behind and the `clock` from each animation
+   * to her next attack. `rewards`: the vault's `chests`, what empties one (`loot`) and the `crystal` out.
+   * `archive`: a raid through a hub (the Fractured Archive). `party`, `yes` and `won` as of the theatre; `slots` the varbits that show who is alive or `dead`, `mySlot` which of them is the player's; `weakens` is the special that wears a boss's Defence down (`hits` of it are enough) and
+   * `supplies` what the `seller` in the hub has for the `points` of each boss, a list (`stocks`) for each shop the varp `shop` names. `rooms`: each its `title`, `box`, `floor` and where a party gathers (`landing`), what
+   * begins it (`start`) and leads `on`: the Guardian's `battery` to take its beam, its `mushroom`s and `vine`s; the `doors` of the `nexus`; Ezekiel's flying `sword`s, his `star` and the `pen` of his end with the
+   * `rows` each light strikes; the Dreadnoth's `volley`, `jump` and `burning` floor; Xarth's `corpse`s, `heaps`, `shower` and `blast`; and Ocellus': the `crack`s to stand on before what is in them `flows` back,
+   * what he then `spends`, the `portals` that fire while the `blade` is struck and the way `out`, his `slash`, `wave` and `cog` (prayers down between its turns), the `vine` that holds a raider, the `flares`,
+   * the `slam` to be beside him for, the `crossings` over the stones when a quarter `falls`, and at the `last` which head icon `deflects` which style and the `orb` each has to fetch. `vault`: the `chests`, by the player's number.
+   * `tombs`: a raid of paths off a hub (the Tombs of Amascut). `party`, `slots`, `yes` and `won` as of the archive, with the slot value of a raider who is `dead` or `elsewhere` and what the game says as a room
+   * `began` or is `lost`. `rooms`: the `nexus` with its `doors` in the order they are taken; the puzzles: Crondis' `container`, `waterfall`, `lanes`, `palm`, `spears` and `acid`; Scabaras' `chambers` with the plates of
+   * `lights`, `sums` and `memory`, the `obelisks`, the `crossings` between its `sides` and the boards to `match`; Apmeken's `crates`, `vents`, `supports`, the `hazards` (what the one with Sight is `shown` and `says`) and
+   * its `baboons` with the style each is `weak` to; Het's `walls`, `mirrors`, `beam` and `shield`; then each path's boss by its forms, lights and blows, the Wardens and the chests of the `rewards`.
+   * `chambers`: a raid whose floors are made of other rooms each time (the Chambers of Xeric). `party` with the board, its screens and what the leader `says`, `weakens` and `yes` as above, `begin` the button and the
+   * varbits of who leads, how many there are and the `stage`. A room is described as it lies on the map (`getTemplateTile` with `turned` tells which way it was turned): `rooms` by name, each its south row (`y`) and
+   * plane, `posts` (where to look for what is fought, for each version), what `shut`s its way out or `guards` it until it is done, the `gates` that close behind whoever goes in, and what its fight or puzzle shows and
+   * needs; `versions` where each of the three alike lies in its row of the map and by which side it leads `on`, `passage` the way through and `size` its tiles. `spoils`: the potions its fights leave that heal or restore.
+   * `olm`: the chamber at the bottom, its `gate`, `floor`, the head and claws and when they are `down`, its `shots` and `spheres` by the style each asks for, the ticks from a shadow, `bomb`, `siphon`, `swap` or `wall`
+   * of fire until it `lands`, the `acid`, `clusters` and `burning` to keep off, and the chest of the `rewards`.
    * `delve`: a boss met level after level (`varp`: which, from 0), each `deeper` by the same step across the map: its `rock`s, the `larvae` by NPC id with the one
    * `style` that hurts each and how they `burst`, the `charge` a melee blow stops, its `shielded` and `burrowed` forms (how it `runs`, how fast on each level and what its `slam`
    * reaches), the `wave` of shocks (`times` and the shield's `walks` by level) with the earth that calls a shield, the `hole` down and the `screen` that pays out.

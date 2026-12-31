@@ -38,6 +38,13 @@ class Encounter {
       if (tail.isRegistered() && entry) Common.animate(tail, entry.bite);
     }
   }
+  /** The tails rear up with the boss's stun/roar on every wound-hit special (seq 10304/10305/10306). */
+  stunTails() {
+    for (const tail of this.tails) {
+      const entry = Common.data.tails.find(entry => Common.ids.npcs[entry.npc] === tail.getId());
+      if (tail.isRegistered() && entry) Common.animate(tail, entry.stun);
+    }
+  }
   start() {
     if (this.ended || this.fight && !this.fight.over) return;
     this.fight?.stop();

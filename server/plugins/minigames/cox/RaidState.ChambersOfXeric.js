@@ -55,8 +55,11 @@ const STAGE_COMPLETE = 5;
 const DEATH = { personalLoss: 0.4, teamLoss: 0.05, smallShare: 0.05 };
 /** Damage points: 5 per hitpoint dealt, each room capped at 5 x its NPCs' hitpoints + 5%. */
 const POINTS_PER_DAMAGE = 5;
+const SOCIAL_SIDE_BUTTON = 7;
+const BEGIN_BUTTON = (Shared.INTERFACE.PARTY_TAB << 16) | 14;
 const ENTER_SOUND = 1952;
 const LEAVE_SOUND = 1956;
+const FADE_CAPTION = (Shared.FADE_OVERLAY << 16) | 4;
 /** Ticks a raid's map stays after the raid's end, for whoever is still in the fade out. */
 const MAP_CLOSE_DELAY = 3;
 /** Ticks to the fade and to landing inside, the fade's client cycles, a sound or none: every entry (rsprox 2528, 820), and a Reload (2528). */
@@ -291,10 +294,11 @@ class EntranceRoom extends Room {
 
   canPass(player) {
     if (this.raid.stage !== STAGE.WAITING) return true;
-    // rsprox captures: the leader is pointed at the side-panel, the rest told to wait.
+    // 2528 t698 and 3389 t3059/3062: open the controls silently before showing the box.
     if (this.raid.party.isLeader(player)) {
+      this.raid.showPartyTab(player);
+      player.getPacketSender().sendTab(SOCIAL_SIDE_BUTTON);
       Shared.statement(player, "Use the controls on the <col=7f0000>side-panel</col><br>when you are ready to begin the raid.");
-      Shared.sound(player, 2277);
     } else {
       Shared.statement(player, `You cannot proceed until ${this.raid.party.leader} has started the raid.`);
     }
@@ -572,17 +576,22 @@ class Raid {
     this.rewards?.delete(username);
   }
 
-  /** The party tab replaces the chat-channel tab, and the points overlay goes up. */
-  showRaidHud(player) {
+  /** The party tab replaces the chat-channel tab. */
+  showPartyTab(player) {
     const sender = player.getPacketSender();
     Shared.api().emitCustomEvent("side-channels:replace-chat-channel", {
       player,
       group: Shared.INTERFACE.PARTY_TAB,
       onMount: () => {
-        sender.sendInterfaceFlagsRange((Shared.INTERFACE.PARTY_TAB << 16) | 14, 0, 0, Shared.EVENT.OP1);
+        sender.sendInterfaceFlagsRange(BEGIN_BUTTON, 0, 0, Shared.EVENT.OP1);
         this.refreshTab(player);
       },
     });
+  }
+
+  showRaidHud(player) {
+    this.showPartyTab(player);
+    const sender = player.getPacketSender();
     sender.sendVarbit(Shared.VARBIT.TAB_ICON, 1).sendVarbit(Shared.VARBIT.TAB_ICON_2, 2);
     this.showPoints(player);
   }
@@ -592,11 +601,12 @@ class Raid {
     this.refreshPoints(player);
   }
 
-  hideRaidHud(player) {
+  hideRaidHud(player, keepOverlay = false) {
     const sender = player.getPacketSender();
     Shared.api().emitCustomEvent("side-channels:replace-chat-channel", { player, group: null });
-    sender.closeSubInterface(Shared.OVERLAY_UID);
-    sender.sendVarbit(Shared.VARBIT.TAB_ICON, 0).sendVarbit(Shared.VARBIT.STAGE, 0);
+    if (!keepOverlay) sender.closeSubInterface(Shared.OVERLAY_UID);
+    sender.sendVarbit(Shared.VARBIT.TAB_ICON, 0);
+    if (!keepOverlay) sender.sendVarbit(Shared.VARBIT.STAGE, 0);
     sender.sendConfig(Shared.VARP.RAID_STATE, 0);
   }
 
@@ -915,22 +925,59 @@ class Raid {
   }
 
   /** The fade's move out to Mount Quidamortem, unless something else has moved them off the map; whether it did. */
-  putOut(player) {
+  putOut(player, keepOverlay = false) {
     this.keepRaidItems(player);
     movedOut(player);
     this.stopMovement(player);
-    this.hideRaidHud(player);
+    this.hideRaidHud(player, keepOverlay);
     if (!this.map?.contains?.(player.getLocation())) return false;
     this.map.leave(player, false);
     player.moveTo(Shared.loc(Shared.OUTSIDE));
     return true;
   }
 
+  /** 2528 t944-948: black on the points overlay, outside a tick later, then the plain fade. */
+  leaveBySteps(player) {
+    const sender = player.getPacketSender();
+    const hud = sender.getSubInterfaceAt(Shared.OVERLAY_UID);
+    if (hud?.groupId === Shared.INTERFACE.OVERLAY) sender.sendClientScript(Shared.SCRIPT.FADE_OUT);
+    Shared.sound(player, LEAVE_SOUND);
+    // Once released the raider must still be put out if their own tasks are cancelled.
+    Shared.later(this, 1, () => {
+      if (!player.isRegistered() || raidOf(player)) return;
+      const outside = this.putOut(player, true);
+      this.sendCounts(player, { players: 0, scale: 0, combat: 0 });
+      sender.sendVarbit(Shared.VARBIT.TIMER, 0).sendVarbit(Shared.VARBIT.STAGE, STAGE_COMPLETE);
+      if (hud?.groupId !== Shared.INTERFACE.OVERLAY) return;
+      const serial = player.getTeleportSerial();
+      Shared.later(this, 1, () => {
+        if (!player.isRegistered() || sender.getSubInterfaceAt(Shared.OVERLAY_UID) !== hud) return;
+        if (!outside || player.getTeleportSerial() !== serial || raidOf(player) || player.isTeleportingReturn()
+            || player.isDyingReturn() || player.getHitpoints() <= 0 || player.getForceMovement()) {
+          sender.closeSubInterfaceMount(hud);
+          return;
+        }
+        this.fadeInOutside(player);
+      });
+    });
+  }
+
+  fadeInOutside(player) {
+    const sender = player.getPacketSender();
+    sender.sendString("", FADE_CAPTION);
+    const fade = sender.mountSubInterface(Shared.OVERLAY_UID, Shared.FADE_OVERLAY, 1);
+    sender.sendClientScript(Shared.SCRIPT.FADE, 0, 0, 0, 255, 50);
+    Shared.hideTargetHud(player);
+    Shared.later(this, 2, () => {
+      if (player.isRegistered()) sender.closeSubInterfaceMount(fade);
+    });
+  }
+
   /**
    * Out through the steps, or kicked: back to Mount Quidamortem. A death under way finishes first, as
    * the raid's safe death at the floor's respawn, and then the player goes (as a logout waits for one).
    */
-  leave(player, { logout = false, afterDeath = false } = {}) {
+  leave(player, { logout = false, afterDeath = false, steps = false } = {}) {
     if (!this.players.has(player)) return;
     if (!logout && !afterDeath && this.waitForDeath(player, () => this.leave(player, { afterDeath: true }))) return;
     this.removePlayer(player, logout);
@@ -938,7 +985,8 @@ class Raid {
       player.moveTo(Shared.loc(Shared.OUTSIDE));
     } else {
       this.markUntilOut(player);
-      Shared.fadeMove(player, () => {
+      if (steps) this.leaveBySteps(player);
+      else Shared.fadeMove(player, () => {
         if (this.putOut(player)) Shared.sound(player, LEAVE_SOUND);
       });
     }

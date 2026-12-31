@@ -54,6 +54,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Parties belong to chat-channels** (OSRS):
 - You need to be in a chat-channel and be at least a Recruit in it to make a party; the channel's owner's party is the channel's.
+- Without a channel, Make party closes the board for the warning. Continue opens the board again (rsprox.net 2528 t338-344). We cancel that return if the player joins a channel, moves, starts another action that takes over the box or leaves the game.
 - The party page lists the channel's members standing on the mountain.
 - Leaving the channel leaves the party (and the raid). A leader who leaves hands the party to the best-ranked raider who can kick from the channel, or else the party is disbanded.
 - A leader who only logs out hands it on the same way. With no one to take it, the party keeps its leader for as long as anyone is inside its raid; with nobody inside, it is disbanded.
@@ -139,7 +140,7 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 - Landings on ropes and holes move to the nearest open tile (the player is then walked off them).
 
 **Starting and stages:**
-- Everyone lands in the first room. Its passage stays shut until the leader starts the raid from the party tab ("No-one may join the party after the raid begins."). The first room's bank chest shuts as the raid begins (47420 to 47419).
+- Everyone lands in the first room. Its passage stays shut until the leader starts the raid from the party tab ("No-one may join the party after the raid begins."). Trying the shut passage brings the leader to the party tab with a silent message (2528 t698, Grid Master 3389 t3059 and t3062). The first room's bank chest shuts as the raid begins (47420 to 47419).
 - Reaching plane 2, plane 1 (three-floor layouts) and the Olm's chamber completes the Upper, Middle and Lower levels: "<Level> level complete! Duration: m:ss", and the respawn moves to that floor's start.
 - Durations are ticks since "The raid has begun!" (the CM runs: 7:52.80 is 788 ticks), shown as `m:ss`, or `m:ss.cc` with `option_precise_timing` (11866) on.
 - The raid's announcements (begun, map layout, level complete, completion, special loot, "slain by" drops) are friendschatnotification messages (type 11).
@@ -155,6 +156,8 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 - The Guardians' knock-back gives 38 points from each, within a cap of its own (Wiki: it grows with the raiders, "but the exact formula is not currently known"). Ours: 760 points for each raider there at the start.
 - Only raiders there at the start earn points.
 - Personal points aren't capped during the raid (Wiki); the team total's varbit shows up to 131,071.
+
+**Leaving by the steps** (rsprox.net 2528 t943-948): choosing Leave starts the fade on the points overlay (1512) and plays 1956 together. One tick later the player is back at (1246, 3558) and the tab counts and timer clear. On the next tick overlay 174 fades back in (948 over 50 client cycles). It closes two ticks later. A new overlay takes precedence. Other ways out keep their own timing.
 
 **Deaths are safe** (Wiki):
 - 40% of the player's points are lost; if they had under 5% of the team's total, the team loses 5% instead.

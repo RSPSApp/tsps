@@ -15,6 +15,7 @@ import { Scene } from "../../rs/scene/Scene";
 import { getControlledPlayerEcsIndex, getControlledPlayerWorldViewId } from "./camera";
 import { projectDeckToWorld } from "../render/worldEntityMotion";
 import type { WebGPURenderer } from "./WebGPURenderer";
+import { viewRange } from "../../content/Views";
 
 interface TilePoint {
     x: number;
@@ -54,7 +55,9 @@ export function updateWebGPUMapStreaming(renderer: WebGPURenderer, frameCount: n
  * fxaa). The tile count itself is a pure function of osrsClient.renderDistance
  * and the saved Performance preset / explicit overrides.
  */
-export function resolveWebGPURenderDistance(renderer: WebGPURenderer): number {
+export const resolveWebGPURenderDistance = (renderer: WebGPURenderer): number => viewRange(resolveUsualRenderDistance(renderer));
+
+function resolveUsualRenderDistance(renderer: WebGPURenderer): number {
     const editorDistance = renderer.osrsClient.editorRenderDistance;
     if (editorDistance !== undefined) return editorDistance;
     const scenery = renderer.osrsClient.clientPlugins.scenerySettings?.();

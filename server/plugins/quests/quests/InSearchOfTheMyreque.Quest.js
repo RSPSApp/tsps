@@ -606,7 +606,10 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
   const AGILITY_REQUIREMENT = 25;
 
   function meetsSkillRequirements(player) {
-    return player.getSkillManager().getMaxLevel(Skill.AGILITY) >= AGILITY_REQUIREMENT;
+    // Wiki: 25 Agility is boostable, so the current level counts. The Wiki's start flag
+    // for it is empty (unknown), so the required-to-start timing is this gate as the
+    // server already had it, retained.
+    return player.getSkillManager().getCurrentLevel(Skill.AGILITY) >= AGILITY_REQUIREMENT;
   }
 
   function notifySkillRequirements(player) {

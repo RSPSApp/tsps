@@ -41,6 +41,7 @@ const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 const BALLER_NAME = "Gnome baller";
 const WINGER_NAME = "Gnome winger";
+const BUSY = 12393;
 const GOAL_NAME = "Gnome goal";
 const GNOMEBALL = 751; // ItemIdentifiers.GNOMEBALL
 const PITCH = { minX: 2383, maxX: 2408, minY: 3481, maxY: 3496, plane: 0 };
@@ -108,6 +109,8 @@ const BEING_TACKLED_MESSAGE = "That gnome is being tackled.";
 let api;
 let core;
 let ballerHoldingIds;
+let missedForms;
+let downForms;
 let random = Math.random;
 
 /** player -> { goals, won, broughtBall, heldBall, ticks } */
@@ -188,6 +191,7 @@ function clearNpcBall(session) {
   delete session.passTask;
   session.ballHolder?.setNpcTransformationId(-1);
   delete session.ballHolder;
+  delete session.possession;
 }
 
 function sessionFor(player) {
@@ -222,7 +226,7 @@ function finishGateStep(player) {
 }
 
 function equipBall(player) {
-  delete sessions.get(player).shot;
+  finishShot(player, sessions.get(player));
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT,
     new core.Item(GNOMEBALL, 1).setMetaValue(IN_PLAY_BALL_META, true));
   player.getEquipment().refreshItems();
@@ -262,11 +266,14 @@ function beginGame(player) {
 
 // Existing saves use true for one ball. Separate full-pack wins can owe more.
 function owedBalls(player) {
-  return Number(player.getAttribute(OWED_BALL_ATTRIBUTE) ?? 0);
+  const raw = player.getAttribute(OWED_BALL_ATTRIBUTE);
+  if (raw === true) return 1;
+  if (typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0) return raw;
+  return 0;
 }
 
 function setOwedBalls(player, count) {
-  player.setAttribute(OWED_BALL_ATTRIBUTE, count === 1 ? true : count || null);
+  player.setAttribute(OWED_BALL_ATTRIBUTE, count === 1 ? true : count);
 }
 
 /** Puts a gnomeball in the inventory, or owes it if there is no room (never lose it). */
@@ -275,7 +282,8 @@ function giveBall(player) {
     player.getInventory().addItem(new core.Item(GNOMEBALL, 1));
     return true;
   }
-  setOwedBalls(player, owedBalls(player) + 1);
+  const owed = owedBalls(player);
+  if (owed < Number.MAX_SAFE_INTEGER) setOwedBalls(player, owed + 1);
   player.sendMessage("You don't have room for a gnome ball; the referee keeps it for you.");
   return false;
 }
@@ -293,6 +301,7 @@ function endSession(player, { reward = false, shutdown = false } = {}) {
     player.getPacketSender().sendVarbit(SCORE_VARBIT, 0);
   }
   clearNpcBall(session);
+  finishShot(player, session);
   sessions.delete(player);
   clearCarriedBall(player);
   reclaimGameBalls(player);
@@ -357,6 +366,35 @@ function throwBall(player, goal, target = null, scored = false) {
   return Math.ceil(flight / 30);
 }
 
+// Both goals and the miss cut to the net on acceptance. Only a goal pans to the stands.
+function startShotCamera(sender, shot, goal) {
+  if (sender.getCameraState().mode !== "follow") return;
+  const snap = { rate: 100, rate2: 100 };
+  sender.sendCameraMoveTo(goal.getX() + 3, goal.getY(), 300, snap)
+    .sendCameraLookAt(goal.getX() - 4, goal.getY(), 250, snap);
+  shot.ownsCamera = sender.watchCamera();
+}
+
+function finishShot(player, session) {
+  const shot = session.shot;
+  delete session.shot;
+  if (shot?.ownsCamera?.()) player.getPacketSender().sendCameraReset();
+}
+
+function showGoal(player, shot) {
+  const pan = { rate: 10, rate2: 20 };
+  const sender = player.getPacketSender();
+  if (shot.ownsCamera?.()) {
+    sender.sendCameraMoveTo(2399, 3490, 300, pan).sendCameraLookAt(2397, 3493, 250, pan);
+    shot.ownsCamera = sender.watchCamera();
+  }
+  for (const npc of player.getLocalNpcs()) {
+    if (npc?.getRealId() === core.NpcIdentifiers.CHEERLEADER && inPitch(npc) && npc.isRegistered()) {
+      npc.forceChat("GOAL");
+    }
+  }
+}
+
 function shootGoal(event) {
   const { player } = event;
   const session = sessions.get(player);
@@ -364,30 +402,49 @@ function shootGoal(event) {
     player.sendMessage(NO_BALL_MESSAGE);
     return true;
   }
-  // The clicked shot wins over the ballers: no stun may swallow the throw.
+  const sender = player.getPacketSender();
+  const movement = player.getMovementQueue();
+  const present = staying(player);
+  if (session.shot || !present() || movement.isMovementBlocked() || sender.getVarbit(BUSY)
+    || player.isLeavingWorld() || player.getForceMovement?.()) return true;
   player.getTimers().cancel(core.TimerKey.STUN);
   const goal = tile(event.location.x, event.location.y, event.location.z);
   const distance = player.getLocation().getDistance(goal);
   const ranged = player.getSkillManager().getCurrentLevel(core.Skill.RANGED);
   const scored = random() < shotChance(distance, ranged);
-  clearCarriedBall(player);
-  const sender = player.getPacketSender();
   const opens = sender.getInterruptibleInterfaceOpens();
-  const present = staying(player);
-  const shot = {};
+  const hold = movement.getBlockMovementGeneration();
+  const starts = player.getTeleportStarts();
+  const busy = sender.getBusyWrites();
+  const animation = player.getAnimationGeneration();
+  const weapon = () => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+  const shot = { ball: weapon() };
   session.shot = shot;
-  // An intervening modal or prompt counts even when answered before our next tick.
-  const current = () => sessions.get(player) === session && session.shot === shot && inPitch(player)
-    && present() && player.isRegistered?.() !== false && player.getForceMovement?.() == null
-    && !player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT)
-    && sender.getInterruptibleInterfaceOpens() === opens;
+  // A prompt or hold can come and go before the next tick.
+  const current = () => {
+    if (sessions.get(player) !== session || session.shot !== shot) return false;
+    if (inPitch(player) && present() && player.isRegistered?.() !== false && !player.isLeavingWorld()
+      && player.getForceMovement?.() == null && !player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT)
+      && player.getTeleportStarts() === starts && movement.getBlockMovementGeneration() === hold
+      && sender.getBusyWrites() === busy && sender.getInterruptibleInterfaceOpens() === opens
+      && (!shot.ball || (shot.ball === weapon() && isCarryingGameBall(player)
+        && player.getAnimationGeneration() === animation))) return true;
+    if (shot.ball && shot.ball === weapon()) clearCarriedBall(player);
+    finishShot(player, session);
+    return false;
+  };
   sender.sendTypedMessage(core.ChatType.SPAM, THROW_MESSAGE);
+  startShotCamera(sender, shot, goal);
   later(1, () => {
+    delete shot.ball;
+    clearCarriedBall(player);
     const travelTicks = throwBall(player, goal, null, scored);
     later(travelTicks, () => {
-      delete session.shot;
-      if (scored) scoreGoal(player, session);
-      else sender.sendTypedMessage(core.ChatType.SPAM, MISS_MESSAGE);
+      if (scored) {
+        showGoal(player, shot);
+        scoreGoal(player, session);
+      } else sender.sendTypedMessage(core.ChatType.SPAM, MISS_MESSAGE);
+      later(4, () => finishShot(player, session), current);
     }, current);
   }, current);
   return true;
@@ -423,6 +480,7 @@ function passToWinger({ player, npc }) {
     player.sendMessage("You need a gnome ball to pass.");
     return true;
   }
+  if (session.shot) return true;
   if (!npc || !inPitch(player) || !inPitch(npc)) return true;
   if (sessionHoldingBall(npc)) {
     player.sendMessage("That gnome winger already has a ball in play.");
@@ -477,11 +535,59 @@ function checkEquipment({ player }) {
   if (session.pass && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) >= 0) clearNpcBall(session);
 }
 
+// Eight missed lunges across all three teams last six ticks (36efc1fd t1971,
+// 1986; 2371751f t1271, 1309, 1311, 1341, 1347, 1348). The five recovered
+// orange carriers instead stay down for eleven ticks after changing form.
+const stoodUp = new WeakMap();
+function fall(npc, form, ticks, rise) {
+  npc.setNpcTransformationId(form);
+  const animation = npc.getAnimationGeneration();
+  later(ticks, () => {
+    if (!npc.isRegistered() || npc.getNpcTransformationId() !== form) return;
+    npc.setNpcTransformationId(-1);
+    stoodUp.set(npc, core.World.getProcessCycle());
+    if (npc.getAnimationGeneration() === animation) npc.performAnimation(new core.Animation(rise));
+  });
+}
+
+// Keep possession on the carrier until the delayed tackle animation connects.
+// A replacement game, equipment change or new movement owner wins the race.
+function recoverBall(player, session, holder, npc) {
+  const sender = player.getPacketSender();
+  const movement = player.getMovementQueue();
+  const hold = movement.getBlockMovementGeneration();
+  const starts = player.getTeleportStarts();
+  const busy = sender.getBusyWrites();
+  const opens = sender.getInterruptibleInterfaceOpens();
+  const present = staying(player);
+  const weapon = () => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+  const original = weapon();
+  const animation = npc.getAnimationGeneration();
+  const shield = player.getEquipment().getItems()[core.Equipment.SHIELD_SLOT];
+  const ball = holder.possession;
+  later(1, () => {
+    if (sessions.get(player) !== session || holder.ballHolder !== npc || holder.possession !== ball
+      || !npc.isRegistered() || npc.getId() !== ballerHoldingIds.get(npc.getRealId())
+      || npc.getAnimationGeneration() !== animation || !inPitch(npc) || !inPitch(player)
+      || !present() || player.isLeavingWorld() || !player.isRegistered() || player.getForceMovement?.()
+      || player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT) || movement.isMovementBlocked()
+      || movement.getBlockMovementGeneration() !== hold || player.getTeleportStarts() !== starts
+      || sender.getBusyWrites() !== busy || sender.getInterruptibleInterfaceOpens() !== opens
+      || player.getEquipment().getItems()[core.Equipment.SHIELD_SLOT] !== shield
+      || weapon() !== original || isCarryingGameBall(player) || !unequipWeapon(player)) return;
+    clearNpcBall(holder);
+    if (session !== holder) clearNpcBall(session);
+    equipBall(player);
+    fall(npc, downForms.get(npc.getRealId()), 11, 206);
+  });
+}
+
 /** Tackle knocks a baller down; a held ball changes hands, with no XP or score. */
 function tackleBaller(event) {
   const { player, npc } = event;
   if (!npc) return true;
-  if (npc.getTimers().has(core.TimerKey.STUN)) {
+  if (npc.getTimers().has(core.TimerKey.STUN) || npc.getId() === missedForms.get(npc.getRealId())
+    || npc.getId() === downForms.get(npc.getRealId())) {
     player.sendMessage(BEING_TACKLED_MESSAGE);
     return true;
   }
@@ -502,16 +608,12 @@ function tackleBaller(event) {
   const carrierBonus = holderSession !== null
     && (team === core.NpcIdentifiers.GNOME_BALLER || team === core.NpcIdentifiers.GNOME_BALLER_5);
   if (random() < tackleChance(agility, carrierBonus)) {
-    if (holderSession) {
-      if (!unequipWeapon(player)) return true;
-      clearNpcBall(holderSession);
-      if (playerSession !== holderSession) clearNpcBall(playerSession);
-      equipBall(player);
-    }
+    if (holderSession && !unequipWeapon(player, true)) return true;
     player.performAnimation(new core.Animation(PLAYER.TACKLE, 33));
     player.getPacketSender().sendSoundEffect(SOUND.TACKLE, 1, 0);
     npc.performAnimation(new core.Animation(BALLER_DOWN_ANIMATION, 30));
     npc.getTimers().registers(core.TimerKey.STUN, TACKLE_KNOCKOUT_TICKS);
+    if (holderSession) recoverBall(player, playerSession, holderSession, npc);
   } else {
     player.performAnimation(new core.Animation(PLAYER.TACKLE_FAIL, 33));
     player.getPacketSender().sendSoundEffect(SOUND.TACKLE_FAIL, 1, 0);
@@ -533,7 +635,12 @@ function stepToward(npc, target) {
 function ballerTackle(player, ballers) {
   const agility = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
   const baller = ballers[Math.floor(random() * ballers.length)];
-  if (random() >= ballerTackleChance(agility)) return;
+  if (random() >= ballerTackleChance(agility)) {
+    baller.setPositionToFace(null);
+    baller.performAnimation(new core.Animation(207));
+    fall(baller, missedForms.get(baller.getRealId()), 6, 209);
+    return;
+  }
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(BALLER_TACKLE_DAMAGE, core.HitMask.RED)]);
   player.getTimers().registers(core.TimerKey.STUN, BALLER_HIT_STUN_TICKS);
   baller.performAnimation(new core.Animation(BALLER_TACKLE_ANIMATION));
@@ -541,6 +648,7 @@ function ballerTackle(player, ballers) {
   player.getPacketSender().sendSoundEffect(SOUND.TACKLED, 1, 0).sendSoundEffect(SOUND.TACKLED_THUD, 1, 20);
   clearCarriedBall(player);
   sessions.get(player).ballHolder = baller;
+  sessions.get(player).possession = {};
   baller.setNpcTransformationId(ballerHoldingIds.get(baller.getRealId()));
 }
 
@@ -555,6 +663,7 @@ function createPitch() {
       const session = sessions.get(player);
       if (!session || !isCarryingGameBall(player)) return;
       // A just-clicked Shoot resolves before any baller may tackle.
+      if (session.shot?.ball) return;
       if (session.shotGrace > 0) {
         session.shotGrace--;
         return;
@@ -566,6 +675,7 @@ function createPitch() {
         if (!npc || !npc.getHitpoints || npc.getHitpoints() <= 0) return false;
         if (npc.getDefinition?.()?.getName?.() !== BALLER_NAME) return false;
         if (npc.getTimers?.().has?.(core.TimerKey.STUN)) return false;
+        if (npc.getId() !== npc.getRealId() || stoodUp.get(npc) === core.World.getProcessCycle()) return false;
         if (!ballerHoldingIds.has(npc.getRealId()) || sessionHoldingBall(npc)) return false;
         return inPitch(npc);
       });
@@ -622,6 +732,10 @@ function dropPolicy(event) {
   event.dropToGround = false;
 }
 
+function endOnShutdown(player) {
+  endSession(player, { shutdown: true });
+}
+
 function endOnLogout({ player }) {
   if (player) endSession(player);
 }
@@ -638,7 +752,9 @@ function login({ player }) {
     if (inPitch(player)) sessionFor(player);
     else clearCarriedBall(player);
   }
+  // Clear legacy null and malformed balances even when the pack is full.
   const owed = owedBalls(player);
+  if (owed === 0) setOwedBalls(player, 0);
   const returned = Math.min(owed, player.getInventory().getFreeSlots());
   if (returned > 0) {
     for (let i = 0; i < returned; i++) giveBall(player);
@@ -655,7 +771,17 @@ function attach(pluginApi) {
     [N.GNOME_BALLER_5, N.GNOME_BALLER_6],
     [N.GNOME_BALLER_9, N.GNOME_BALLER_10],
   ]);
-  api.persistAttribute(OWED_BALL_ATTRIBUTE);
+  missedForms = new Map([
+    [N.GNOME_BALLER, N.GNOME_BALLER_4],
+    [N.GNOME_BALLER_5, N.GNOME_BALLER_8],
+    [N.GNOME_BALLER_9, N.GNOME_BALLER_12],
+  ]);
+  downForms = new Map([
+    [N.GNOME_BALLER, N.GNOME_BALLER_3],
+    [N.GNOME_BALLER_5, N.GNOME_BALLER_7],
+    [N.GNOME_BALLER_9, N.GNOME_BALLER_11],
+  ]);
+  api.persistAttribute(OWED_BALL_ATTRIBUTE, 0);
   api.registerArea(createPitch());
   api.onObjectInteraction(GOAL_NAME, { Shoot: shootGoal });
   api.onObjectRoute(routeShot);
@@ -667,7 +793,7 @@ function attach(pluginApi) {
   api.onPlayerLogout(endOnLogout);
   api.onPlayerDisconnect(endOnLogout);
   api.onCustomEvent("equipment:changed", checkEquipment);
-  settleAtShutdown(api, player => endSession(player, { shutdown: true }));
+  settleAtShutdown(api, endOnShutdown);
   api.onPlayerDeath(endOnDeath);
   api.onPlayerLogin(login);
 }

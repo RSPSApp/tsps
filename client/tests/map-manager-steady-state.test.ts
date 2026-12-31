@@ -150,3 +150,18 @@ test("a temporary scenery cut keeps ready offscreen squares until the recovery d
         MapManager.lowEnd = lowEnd;
     }
 });
+
+test("login progress counts drawable squares and waits for the scene to switch", () => {
+    const manager = new MapManager<any>(4, () => {});
+    const camera = { getPosX: () => 3232, getPosZ: () => 3232 } as any;
+    assert.equal(manager.loginProgress(0), 0);
+    manager.update(3232, 3232, camera, 0, 1, 3180, 3180);
+    const ids = manager.getGridMapIdsSnapshot();
+    assert.ok(ids.length > 1);
+    for (const [i, id] of ids.entries()) {
+        manager.addMap(id >> 8, id & 255, { ...square(id >> 8, id & 255), canRender: (frame: number) => frame > i });
+    }
+    assert.equal(manager.loginProgress(0), 0);
+    assert.equal(manager.loginProgress(1), Math.floor(100 / ids.length));
+    assert.equal(manager.loginProgress(ids.length), 99);
+});

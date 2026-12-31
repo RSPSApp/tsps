@@ -5,6 +5,10 @@ import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import reportWebVitals from "./reportWebVitals";
 import { registerServiceWorker } from "./serviceWorkerRegistration";
+import { installScreenWakeLock } from "./game/ScreenWakeLock";
+
+// Match the official mobile client: keep the screen awake while this page is in front.
+installScreenWakeLock();
 
 const Page = lazy(() => import("./game/GamePage"));
 

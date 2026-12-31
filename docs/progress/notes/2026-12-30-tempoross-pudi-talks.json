@@ -1,5 +1,0 @@
-{
-  "item": "Bosses/Tempoross",
-  "note": "2026-12-30, branch fix/deferred-skill-talks: Captain Pudi at the Ruins of Unkah now branches his initial talk on 35 Fishing and, once heard through at that level, greets the player with the subsequent talk; before, the unanswered level condition refused level-35 players and replayed the initial talk forever. Wiki evidence (Transcript:Captain Pudi); no recording checked. Verified by server/tests/tempoross-pudi-talks.test.cjs through real Talk-to dispatch. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/minigames/tempoross/Lobby.Tempoross.js", "server/tests/tempoross-pudi-talks.test.cjs"]
-}

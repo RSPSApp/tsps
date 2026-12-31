@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-30: Lovakengj ignores replies queued on a different list or before the conductor's refusal. An interface stop retires unpaid travel, and a newer minimap disable survives arrival. Tested in server/tests/lovakengj-minecart-menu.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "Local safeguards tie Lovakengj selections and refusal replies to the window clicked. Deferred openings yield to movement, prompts and replacements. Minimap cleanup checks the write counter.",
+        "uncovered": [
+          "Live handling of queued replies during a replacement list or refusal is unverified."
+        ]
+      }
+    ]
+  }
+}

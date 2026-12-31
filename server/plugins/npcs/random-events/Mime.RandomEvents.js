@@ -110,11 +110,18 @@ module.exports = function attach(api, Events) {
     },
   };
 
+  function faceAudience(player, tile) {
+    const south = new api.core.Location(tile.x, tile.y - 1, tile.z);
+    if (typeof player.forcePositionToFace === "function") player.forcePositionToFace(south);
+    else player.setPositionToFace?.(south);
+  }
+
   function start(session) {
     const { player } = session;
     session.data.correct = 0;
     session.data.phase = "intro";
     session.interfaceId = GROUP;
+    faceAudience(player, ARRIVAL);
     Teleports.onEnd(session, () => {
       session.data.phase = "finished";
       closeChoices(session);
@@ -143,6 +150,7 @@ module.exports = function attach(api, Events) {
     const { player } = session;
     player.getPacketSender().sendInterfaceRemoval();
     player.moveTo(new api.core.Location(STAGE.x, STAGE.y, STAGE.z));
+    faceAudience(player, STAGE);
     nextEmote(session);
   }
 

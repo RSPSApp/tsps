@@ -520,7 +520,7 @@ function track(player, World) {
   }
   const animate = player.performAnimation?.bind(player);
   if (animate) {
-    player.performAnimation = (animation) => {
+    player.performAnimation = (animation, ...rest) => {
       if (animation) {
         if (animation.getId?.() === player.getBlockAnim?.()) {
           block.at = tick();
@@ -529,7 +529,7 @@ function track(player, World) {
           state.animatedAt = tick();
         }
       }
-      return animate(animation);
+      return animate(animation, ...rest);
     };
   }
   return state;

@@ -78,6 +78,18 @@ function selectVariant(event) {
 }
 
 function answerCondition(event) {
+  // Historian Minas (1902, Varrock Museum), under "other sections ... Dig Site
+  // find cleaning area", replies by the player's Dig Site exams (Transcript:
+  // Historian Minas): not in the quest yet -> go and take them; in the quest
+  // with level 3 not passed -> already working towards them; level 3 passed
+  // -> help downstairs. The three conditions are exclusive in this order.
+  if (event.npcId === 1902) {
+    const stage = S.stageOf(event.player);
+    if (event.text === "If the player has not passed the exams:") return stage < STAGE.STARTED;
+    if (event.text === "If the player has not yet taken the exams during The Dig Site quest:") return stage >= STAGE.STARTED && stage < STAGE.EXAM_3;
+    if (event.text === "If the player has passed the exams:") return stage >= STAGE.EXAM_3;
+    return null;
+  }
   return Exams.answerCondition(event) ?? Shafts.answerCondition(event);
 }
 

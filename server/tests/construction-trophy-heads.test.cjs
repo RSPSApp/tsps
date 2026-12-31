@@ -131,6 +131,15 @@ test("Trophies on a teak head display opens Mounted Trophies and enables Mount o
   }
 });
 
+test("opening Trophies recovers an owner's displayed trophy missing from the mounted list", async t => {
+  const f = fixture(t);
+  const { MOUNTED_ATTRIBUTE } = require("../plugins/skills/construction/Trophies.Construction");
+  showHead(f, 0, CRAWLING_HAND_TEAK);
+  f.player.setAttribute(MOUNTED_ATTRIBUTE, [1]);
+  await clickTrophies(f);
+  assert.deepEqual(f.player.getAttribute(MOUNTED_ATTRIBUTE), [1, 0]);
+});
+
 test("Mount on a stuffed crawling hand consumes it and shows the head", async (t) => {
   const f = fixture(t);
   f.player.getInventory().add(new core.Item(STUFFED_CRAWLING_HAND), false);

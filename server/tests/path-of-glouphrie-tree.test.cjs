@@ -40,9 +40,7 @@ test("a player who has healed the tree does not heal it for the next one", async
   assert.deepEqual(ObjectManager.objectsAt(new Location(2339, 3111, 0)).map((object) => object.getId()), [], "no shared copy");
   const first = await talk(f);
   assert.ok(first.some((line) => line.includes("Was that you calling me?")), JSON.stringify(first.slice(0, 3)));
-  assert.equal(h.stage(f), 34);
-  await talk(f);
-  assert.equal(h.stage(f), 36);
+  assert.equal(h.stage(f), 36, "told to use the chime in this talk (rsprox 1694 t3854)");
 });
 
 test("asked again before the chime is used, the tree repeats what to do", async (t) => {

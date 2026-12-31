@@ -333,7 +333,11 @@
     },
     "gem": {
       "locs": ["village_gem_rock1", "village_gem_rock2", "village_gem_rock3"],
-      "message": "You hack away at the remaining bush to reveal a gem rock.",
+      "message": "The jungle parts to reveal a gem-rich rock.",
+      "revealSound": 1270,
+      "foundSound": 2655,
+      "stump": "tai_bwo_jungle_vegetation_easy_5",
+      "timer": { "script": 5474, "id": 1, "ticks": 99, "colour": 16765184 },
       "lifeTicks": 1000,
       "level": 40,
       "xp": 65,

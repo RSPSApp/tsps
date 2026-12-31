@@ -16,6 +16,13 @@
  * SIGHT_RADIUS tiles and an adjacent guard catches deterministically, with no roll.
  */
 
+const { taken } = require("../../world/Landing");
+
+// The removal queue can take a player before the logout hooks retire their talk and run.
+function unavailable(player) {
+  return taken(player) || player.isLeavingWorld() || player.hasLeftWorld();
+}
+
 const TASK_ATTRIBUTE = "stealing-artefacts:task";
 const FAILED_ATTRIBUTE = "stealing-artefacts:failed";
 
@@ -257,6 +264,7 @@ function variantFor(player) {
 }
 
 module.exports = {
+  unavailable,
   TASK_ATTRIBUTE,
   FAILED_ATTRIBUTE,
   THIEVING_LEVEL,

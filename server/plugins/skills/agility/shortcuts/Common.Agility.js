@@ -1,5 +1,5 @@
 const { Anim } = require("../Constants.Agility");
-const { ShortcutAnim, climbOver } = require("./Builders.Agility");
+const { ShortcutAnim, climbOver, between, tunnelLegs } = require("./Builders.Agility");
 
 /**
  * [from, to] through a railing that stands on the edge between its own tile and `other`. A player beside
@@ -36,6 +36,14 @@ function railingApproach(context, from, delayed) {
  * obstacle the data can't say: `route`, `precondition`, `steps`.
  */
 module.exports = {
+  recordedUnderwall: ({ ends, via }) => between({
+    ends,
+    cross: (from, to, context) => {
+      const [enter, exit] = from === ends[0] ? via : [via[1], via[0]];
+      return tunnelLegs(from, enter, exit, to, justArrived(context));
+    },
+  }),
+
   /** Swinging monkey bars that run north-south, entered from the tile east of the loc. */
   monkeyBars: ({ south, north }) => ({
     route: ({ obj }) => [obj.x + 1, obj.y, obj.z],

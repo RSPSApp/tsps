@@ -1,0 +1,199 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-31: Varrock's north fence lands at 3308,3494. Grand Exchange and Falador tunnels and the Edgeville and Taverley pipes place each leg with its exact move. Short crossing interruptions guard movement, animation and BUSY ownership. All four tasks remain done. Definitions and world-state parity remain unverified. Routing and presentation remain rsprox-partial. Edgeville grants XP and diary credit even on a damaging squeeze. No live logout or shutdown claim.",
+  "implementedIn": [
+    "server/plugins/skills/agility/ObstacleRunner.Agility.js",
+    "server/tests/agility-obstacle-interrupt.test.cjs",
+    "server/tests/agility-shortcuts-shutdown.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "uncovered": [
+          "Edgeville from (3150,9907) can skip (3149,9907). BUSY starts one tick after the first squeeze here, two ticks before it in f3d861abd289430b85a9230aa8dbcb4a at 8256. Southbound Varrock walk-up timing lacks a fresh recording."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:c29f51aa07f94c3e9601eeacbca409e8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 511",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varrock north. Approach y3491 at 839, face at 840, BUSY and walk to y3492 at 841, sequence 882 from y3493 to y3494 over cycles 0-104 at 843, clear at 846."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c29f51aa07f94c3e9601eeacbca409e8/?from=837&to=846"
+          },
+          {
+            "id": "rsprox.com:6c77c2ffc68844ff9fdb12c76c061bf7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 347",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "GE eastbound. Three placements with sequences 2589/2590/2591 at 6507-6509, sound 2452 at entry, BUSY 6508-6510."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/6c77c2ffc68844ff9fdb12c76c061bf7/?from=6506&to=6510"
+          },
+          {
+            "id": "rsprox.com:303e2913a3374329a4d93fc58de5080b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 507",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "GE westbound after running up. Entry with sound 2452 and BUSY at 1593, final placement at 1595, clear at 1596."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/303e2913a3374329a4d93fc58de5080b/?from=1589&to=1596"
+          },
+          {
+            "id": "rsprox.com:9c422a5659624a35bbf43d55fd076527",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Falador north. Three 30-cycle moves at 1293-1295 with sound 2452 on entry, BUSY 1293-1296."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/9c422a5659624a35bbf43d55fd076527/?from=1289&to=1296"
+          },
+          {
+            "id": "rsprox.com:cc85f8366cbe4ddb8112c87238eb0a09",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 346",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Falador south. Three 30-cycle moves at 5108-5110 with sound 2452 on entry, BUSY 5108-5111."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/cc85f8366cbe4ddb8112c87238eb0a09/?from=5105&to=5111"
+          },
+          {
+            "id": "rsprox.com:c3c204f9962b4488b4fa6709a6cf6f62",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Taverley east. Delayed 749, cycles 30-96 at 1088 and 1092, BUSY 1089-1095, sound 2489 at 1091 and 1095, 10 XP at 1095."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c3c204f9962b4488b4fa6709a6cf6f62/?from=1087&to=1095"
+          },
+          {
+            "id": "rsprox.com:939f063843b44eb48f4bf310abb623ff",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-25",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Edgeville east. Sequence 749 delayed 30, cycles 30–96 at 17212 and 17216, sound 2489 at 17215 and 17219. At 17219 the player gets stuck, takes 6 damage, gains 10 Agility XP and completes a Varrock hard task."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/939f063843b44eb48f4bf310abb623ff/?from=17211&to=17219"
+          }
+        ]
+      },
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "uncovered": [
+          "Edgeville from (3150,9907) can skip (3149,9907). BUSY starts one tick after the first squeeze here, two ticks before it in f3d861abd289430b85a9230aa8dbcb4a at 8256. Southbound Varrock walk-up timing lacks a fresh recording."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:c29f51aa07f94c3e9601eeacbca409e8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 511",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varrock north. Approach y3491 at 839, face at 840, BUSY and walk to y3492 at 841, sequence 882 from y3493 to y3494 over cycles 0-104 at 843, clear at 846."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c29f51aa07f94c3e9601eeacbca409e8/?from=837&to=846"
+          },
+          {
+            "id": "rsprox.com:6c77c2ffc68844ff9fdb12c76c061bf7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 347",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "GE eastbound. Three placements with sequences 2589/2590/2591 at 6507-6509, sound 2452 at entry, BUSY 6508-6510."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/6c77c2ffc68844ff9fdb12c76c061bf7/?from=6506&to=6510"
+          },
+          {
+            "id": "rsprox.com:303e2913a3374329a4d93fc58de5080b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 507",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "GE westbound after running up. Entry with sound 2452 and BUSY at 1593, final placement at 1595, clear at 1596."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/303e2913a3374329a4d93fc58de5080b/?from=1589&to=1596"
+          },
+          {
+            "id": "rsprox.com:9c422a5659624a35bbf43d55fd076527",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Falador north. Three 30-cycle moves at 1293-1295 with sound 2452 on entry, BUSY 1293-1296."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/9c422a5659624a35bbf43d55fd076527/?from=1289&to=1296"
+          },
+          {
+            "id": "rsprox.com:cc85f8366cbe4ddb8112c87238eb0a09",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 346",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Falador south. Three 30-cycle moves at 5108-5110 with sound 2452 on entry, BUSY 5108-5111."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/cc85f8366cbe4ddb8112c87238eb0a09/?from=5105&to=5111"
+          },
+          {
+            "id": "rsprox.com:c3c204f9962b4488b4fa6709a6cf6f62",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Taverley east. Delayed 749, cycles 30-96 at 1088 and 1092, BUSY 1089-1095, sound 2489 at 1091 and 1095, 10 XP at 1095."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c3c204f9962b4488b4fa6709a6cf6f62/?from=1087&to=1095"
+          },
+          {
+            "id": "rsprox.com:939f063843b44eb48f4bf310abb623ff",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-25",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Edgeville east. Sequence 749 delayed 30, cycles 30–96 at 17212 and 17216, sound 2489 at 17215 and 17219. At 17219 the player gets stuck, takes 6 damage, gains 10 Agility XP and completes a Varrock hard task."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/939f063843b44eb48f4bf310abb623ff/?from=17211&to=17219"
+          }
+        ]
+      }
+    ]
+  }
+}

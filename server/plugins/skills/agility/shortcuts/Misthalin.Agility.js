@@ -1,4 +1,4 @@
-const { ShortcutAnim, between, ordered } = require("./Builders.Agility");
+const { ShortcutAnim, between, ordered, exactLeg } = require("./Builders.Agility");
 const { Anim } = require("../Constants.Agility");
 const { directionBetween } = require("../ObstacleRunner.Agility");
 const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes");
@@ -248,6 +248,29 @@ function douseLights({ core, player }) {
 
 /** Misthalin shortcut scripts (agility-shortcuts.json). */
 module.exports = {
+  /**
+   * c29f51aa, world 511, t839-846. Route only as far as the walkable approach.
+   * The crossing itself can walk onto the clipped fence. Keep the reverse approach
+   * on 3493 so a click from there never routes around the fence.
+   */
+  varrockFence: ({ south, north, fence, landing }) => between({
+    ends: [south, north],
+    cross: (from) => from === south ? [
+      { safeStart: south },
+      { face: fence },
+      { wait: 1 },
+      { busy: true },
+      { walk: [fence], arrive: true },
+      { wait: 2 },
+      ...exactLeg(north, landing, ShortcutAnim.WALK_FENCE_NORTH, 104),
+      { wait: 3 },
+    ] : [
+      { safeStart: north },
+      { busy: true },
+      { move: south, from: fence, anim: ShortcutAnim.CLIMB_OVER, speed: [0, 60], ticks: 3 },
+    ],
+  }),
+
   /** The Broken Raft across the River Lum, either way, from the bank tile nearer the player (see above). */
   riverLumRaft: ({ grapple = true }) => {
     const crossing = between({

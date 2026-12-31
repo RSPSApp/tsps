@@ -64,13 +64,7 @@ function graphic(core, id, height = 0) {
   return result;
 }
 
-function reset(core, player) {
-  player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
-  player.performGraphic(graphic(core, -1));
-}
-
 function playStep(core, player, step) {
-  if (step.graphic !== undefined) player.performGraphic(graphic(core, step.graphic, step.height ?? 0));
   // A graphic on the caster's tile rather than on the caster (map_anim), as Demonic Pacts' cast sends its own.
   if (step.mapGraphic !== undefined) core.World.sendLocalGraphics(step.mapGraphic, player.getLocation());
   player.performAnimation(new core.Animation(step.animation));
@@ -102,6 +96,12 @@ const DEFAULT_CAST = { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK };
 
 /** The cast each player has running: a new cast replaces it (see the top of this file). */
 const running = new WeakMap();
+// Both spell plugins can run independently. Invalidate their long casts even if saving
+// fails and the next task pass sees a running server again.
+let shutdownGeneration = 0;
+function invalidateChannels() {
+  shutdownGeneration++;
+}
 
 /** Whether the player's cast is under way: until it locks nothing else marks them as teleporting. */
 const isCasting = (player) => running.get(player)?.isRunning() === true;
@@ -240,6 +240,10 @@ function closeWindows(player) {
 function startCast(core, player, destination, onArrival, cast, itemCast) {
   const { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK } = cast;
   const combatInterrupts = cast.combatInterrupts !== false;
+  const shutdown = shutdownGeneration;
+  const unavailable = () => !itemCast && (player.isLeavingWorld?.() || core.Server?.isShuttingDown()
+    || shutdown !== shutdownGeneration);
+  if (unavailable()) return null;
   // OSRS: the home teleport does not stop the player's walk, it simply cannot be cast
   // while moving, or at work. Refuse the click without clearing the route, ending the work or playing tick 0.
   if (!itemCast && (!standingStill(player) || atWork(core, player))) {
@@ -259,13 +263,28 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
     // On the click's own tick, as live does (rsprox 241/911576 tick 22053, 242/911853 tick 291).
     closeWindows(player);
   }
-  reset(core, player);
+  player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+  let castGraphic = graphic(core, -1);
+  player.performGraphic(castGraphic);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 
   const sender = player.getPacketSender();
   const windowsOpened = sender.getInterruptibleInterfaceOpens?.();
   const movement = player.getMovementQueue();
-  const blockGeneration = movement.getBlockMovementGeneration?.();
+  let blockGeneration = movement.getBlockMovementGeneration?.();
+  const force = player.getForceMovementGeneration?.();
+  let busyWrites = sender.getBusyWrites?.();
+  let animation = player.getAnimationGeneration?.();
+  const ownsAnimation = () => player.getAnimationGeneration?.() === animation;
+  function resetCast() {
+    if (itemCast || ownsAnimation()) {
+      player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+      animation = player.getAnimationGeneration?.();
+    }
+    // The tick buffer can already contain another action's graphic without an animation change.
+    const current = itemCast ? null : player.getGraphic?.();
+    if (current == null || current === castGraphic) player.performGraphic(graphic(core, -1));
+  }
   let windowOpen;
   /** A window (a main or chatbox modal, not a floater) opened or closed since the cast began. */
   const windowChanged = () => {
@@ -322,9 +341,15 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         this.stop();
         return;
       }
+      if (unavailable()) {
+        this.stop();
+        if (tick <= LAND_TICK) resetCast();
+        return;
+      }
       // An obstacle can take and release movement without moving a tile or writing busy.
       // Leave its animation and movement alone, even if it started just before our lock.
-      if (!locked && (movement.getBlockMovementGeneration?.() !== blockGeneration || player.getForceMovement?.() != null)) {
+      if (!locked && (movement.getBlockMovementGeneration?.() !== blockGeneration || player.getForceMovement?.() != null
+          || player.getForceMovementGeneration?.() !== force || sender.getBusyWrites?.() !== busyWrites)) {
         this.stop();
         return;
       }
@@ -337,12 +362,21 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         return;
       }
       const step = STEPS.get(tick);
-      if (step) playStep(core, player, step);
+      if (step) {
+        if (step.graphic !== undefined) {
+          castGraphic = graphic(core, step.graphic, step.height ?? 0);
+          player.performGraphic(castGraphic);
+        }
+        playStep(core, player, step);
+        animation = player.getAnimationGeneration?.();
+      }
       if (tick === LOCK_TICK) {
         locked = true;
         holding = true;
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-        player.getMovementQueue().setBlockMovement(true).reset();
+        busyWrites = sender.getBusyWrites?.();
+        movement.setBlockMovement(true).reset();
+        blockGeneration = movement.getBlockMovementGeneration?.();
         player.setTeleporting(true);
       }
       if (locked && !announced && LAND_TICK - tick <= ANNOUNCE_TICKS) {
@@ -350,9 +384,9 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         core.TeleportHandler.announceDestination(player, destination);
       }
       if (tick === LAND_TICK) {
-        player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+        if (itemCast || sender.getBusyWrites?.() === busyWrites) sender.sendVarbit(BUSY_VARBIT, 0);
         player.setTeleporting(false);
-        player.getMovementQueue().setBlockMovement(false).reset();
+        if (itemCast || movement.getBlockMovementGeneration?.() === blockGeneration) movement.setBlockMovement(false).reset();
         holding = false;
         const from = player.getLocation?.()?.clone?.() ?? null;
         const fromInstance = player.getPrivateArea?.() != null;
@@ -361,11 +395,11 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
         player.moveTo(destination);
         // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
         core.PluginManager?.emitCustomEvent?.("teleport:landed", { player, from, fromInstance, to: destination });
-        reset(core, player);
+        resetCast();
         onArrival?.();
       }
       if (tick === LAND_TICK + 1) {
-        player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+        if (itemCast || ownsAnimation()) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
         this.stop();
       }
     }
@@ -378,7 +412,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
     interrupt() {
       if (locked || !this.isRunning()) return;
       this.stop();
-      reset(core, player);
+      resetCast();
     }
 
     stop() {
@@ -388,8 +422,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
       if (holding) {
         holding = false;
         player.setTeleporting(false);
-        player.getMovementQueue().setBlockMovement(false);
-        player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+        if (itemCast || movement.getBlockMovementGeneration?.() === blockGeneration) movement.setBlockMovement(false);
+        if (itemCast || sender.getBusyWrites?.() === busyWrites) sender.sendVarbit(BUSY_VARBIT, 0);
       }
     }
   })();
@@ -417,4 +451,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, closeWindows, endCast, endCastOnInput, endCastOnJournal, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { invalidateChannels, TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, closeWindows, endCast, endCastOnInput, endCastOnJournal, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

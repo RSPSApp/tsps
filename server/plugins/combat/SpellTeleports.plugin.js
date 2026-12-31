@@ -247,6 +247,7 @@ function useTablet(event) {
   const target = tabletDestination(event, name, option);
   if (!target) return;
   const { player } = event;
+  if (player.isLeavingWorld?.() || core.Server?.isShuttingDown()) return;
   const locked = tabletQuestLock(player, name);
   if (locked) return player.sendMessage(locked);
   if (name === POLLNIVNEACH_REDIRECT) {
@@ -261,11 +262,11 @@ function useTablet(event) {
   // OSRS uses the tablet up two ticks in, as it is absorbed (docs/teleport-tablets.md).
   const useUp = () => player.getInventory().deleteNumber(event.itemId, 1);
   // The Wilderness warning asks first, then any other (the boat-at-sea warning).
-  const breakTablet = () => core.TeleportHandler.confirm(player, target.destination,
-    () => core.TeleportHandler.teleport(player, target.destination, core.TeleportType.TELE_TAB, false, target.onArrival, useUp), 20, { item: event.itemId });
+  const breakTablet = guard => core.TeleportHandler.confirm(player, target.destination,
+    () => core.TeleportHandler.teleport(player, target.destination, core.TeleportType.TELE_TAB, false, target.onArrival, useUp), 20, { item: event.itemId, guard });
   if (!warning || !warningOn(player, warning)) return breakTablet();
   const [title, yes, no] = tabletWarning(warning);
-  askTeleportQuestion(player, title, yes, () => usable() && breakTablet(), no, () => {});
+  const guard = askTeleportQuestion(player, title, yes, () => usable() && breakTablet(guard), no, () => {});
 }
 
 /**
@@ -426,7 +427,7 @@ function askTeleportQuestion(player, title, yes, accept, no, decline) {
     if (owner.mount && sender.getSubInterfaceAt(CHATBOX_TARGET) === owner.mount
         && sender.getInterruptibleInterfaceOpens() === owner.opens && player.getInterfaceOpens() === owner.mainOpens
         && player.getTeleportSerial() === serial && player.getHitpoints() > 0 && player.isRegistered()
-        && !player.isLoggingOut() && !player.isLeavingWorld() && shutdownGeneration === shutdown && !player.isLocked()
+        && !player.isLoggingOut() && !player.isLeavingWorld() && !core.Server.isShuttingDown() && shutdownGeneration === shutdown && !player.isLocked()
         && sender.getBusyWrites() === busy && !sender.isBusyModal() && !forced()
         && !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === block) return true;
     sender.closeChatboxFor(owner, owner.mount);
@@ -453,6 +454,10 @@ function askTeleportQuestion(player, title, yes, accept, no, decline) {
 /** A Wilderness teleport spell about to be cast (nothing used yet): with its warning on, it waits for a yes. */
 function confirmSpell(request) {
   if (request.handled) return;
+  if (request.player.isLeavingWorld?.() || core.Server?.isShuttingDown()) {
+    request.handled = true;
+    return;
+  }
   // Ice Plateau Teleport and Tele Group Ice Plateau warn before casting (Wiki).
   // Reuse the deep tablet wording, without coupling the spells to the tablet setting.
   const plateau = request.name === "ice plateau teleport" || request.name === "tele group ice plateau";

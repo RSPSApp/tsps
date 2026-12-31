@@ -721,9 +721,10 @@ function offerFare(player, destination, fare, { reask = false, fromMap = false }
   }
   const chooseAgain = () => openMap(player);
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) < fare) {
-    ask(`Sailing to ${destination.name} costs ${formatCoins(fare)} coins.`,
-      ["Choose again", chooseAgain],
-      ["Cancel", cancel]);
+    // Script 58 on cb49e38e t23102 and 557a43e9 t517 differs from the crew transcript.
+    ask(`You need ${formatCoins(fare)} coins to sail to ${destination.name}.`,
+      ["Choose again.", chooseAgain],
+      ["Cancel.", cancel]);
     return;
   }
   if (!reask && skipConfirmation(player)) {

@@ -7,7 +7,7 @@ const { encodeRunClientScript, encodeWidgetRunScript, encodeWidgetSetHidden, enc
 
 before(async () => {
   h.key = "lost_city";
-  await h.setup([[2954, 3154], [2760, 3236], [2674, 3141]], { definitions: true });
+  await h.setup([[2954, 3154], [2760, 3236], [2674, 3141], [3064, 3001]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -606,3 +606,46 @@ test("a same-port Charter-to question survives a stale Continue and accepts its 
   h.ticks(f, 2);
   assert.equal(player.getInterfaceId(), 72);
 });
+
+// cb49e38e t23102 and 557a43e9 t517. Both are marker clicks. The list
+// uses the same fare path, with a different slot for the same destination.
+for (const [destination, at, npcId, slot, price] of [
+  ["Brimhaven", [2673, 3147, 0], 1330, 3, "400"],
+  ["Deepfin Point", [3064, 3001, 0], 1332, 45, "2,800"],
+]) {
+  test("short of coins for " + destination + " on the map and list", async t => {
+    const f = h.actor(t, { at, done: [] });
+    const { player, connection } = f;
+    h.spawn(f, npcId, [at[0] + 1, at[1], 0]).getMovementQueue().setBlockMovement(true);
+    player.getInventory().adds(COINS, 399);
+    h.ticks(f, 3);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(h.core.CacheDefinitions.getVarbitId("deepfin_point_visited"), 1);
+    await open(f);
+    const session = player.getSession(), send = session.sendClientPacket.bind(session);
+    const frames = [];
+    t.mock.method(session, "sendClientPacket", (packet, ...args) => {
+      frames.push(packet);
+      return send(packet, ...args);
+    });
+    const list = h.core.CacheDefinitions.getComponentId("chartering_menu_side:list_content");
+    const prompt = encodeRunClientScript(58, ["You need " + price + " coins to sail to " + destination + ".", "Choose again.|Cancel."]);
+    for (const [click, answer] of [
+      [{ ...KHAZARD, slot }, 1],
+      [{ ...KHAZARD, widgetId: list, groupId: list >>> 16, childId: list & 0xffff, slot: slot - 1 }, 2],
+    ]) {
+      frames.length = 0;
+      await connection.dispatch([click]);
+      h.tick(f);
+      const restore = frames.findIndex(frame => frame.equals(encodeRunClientScript(2158)));
+      assert.ok(restore >= 0);
+      assert.ok(frames.findIndex(frame => frame.equals(prompt)) > restore, "exact question and options after chat restore");
+      assert.equal(sender.getChatboxGroupId(), 219);
+      await connection.dispatch([{ ...YES, childIndex: answer }]);
+      h.tick(f);
+      assert.equal(player.getInterfaceId(), answer === 1 ? 72 : -1);
+      assert.equal(player.getInventory().getAmount(COINS), 399);
+      assert.ok(!frames.some(frame => frame.equals(encodePlayJingle(171, 4500))));
+    }
+  });
+}

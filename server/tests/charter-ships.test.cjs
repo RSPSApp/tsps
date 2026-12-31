@@ -364,9 +364,9 @@ test("without the fare the crew say what it costs and offer only Choose again / 
   const player = createPlayer({ at: CATHERBY_DOCK, coins: 499 });
   CharterShips._test.openMap(player);
   click(player, MAP_COMPONENT(), row("corsaircove").index * 2 + 1);
-  assert.equal(prompt.getTitle(), "Sailing to Corsair Cove costs 1,000 coins.");
-  assert.deepEqual(prompt.getOptions(), ["Choose again", "Cancel"]);
-  choosePrompt("Choose again");
+  assert.equal(prompt.getTitle(), "You need 1,000 coins to sail to Corsair Cove.");
+  assert.deepEqual(prompt.getOptions(), ["Choose again.", "Cancel."]);
+  choosePrompt("Choose again.");
   assert.equal(player.getInterfaceId(), CacheDefinitions.getInterfaceId("sailing_menu"));
   assert.equal(player.balance, 499);
   tasks.length = 0;

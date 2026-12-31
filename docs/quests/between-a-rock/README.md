@@ -98,10 +98,14 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   Neither recording isolates an idle interval. The [transcript](https://oldschool.runescape.wiki/w/Transcript:Between_a_Rock...)
   gives warnings at 50 and 25 remaining and removal at 0. Earlier messages come at
   700, 550, 400, 300, 200 and 100 (3350-4479). Taking the helmet
-  off: "The world turns black..." and the player at 2825,10171 (3679); gold carried is gone, with
-  its box (5757).
+  off sends the player to 2825,10171 (3679). During the quest the rock absorbs the ore
+  (5757). After completion the player keeps the ore for the
+  [Dwarven Boatman](https://oldschool.runescape.wiki/w/Dondakan%27s_mine?oldid=15361568).
 - **The Being:** while gold is mined it speaks (chat with continue, cam_shake and sound 1405), the
-  camera reset as the line goes (3381-3454). Gold rocks and veins come back after 9 ticks; the veins
+  camera reset as the line goes (3381-3454). A mining taunt sets busy immediately
+  (world 512 ticks 3844-3848 and world 307 ticks 4476-4480). The central wall starts
+  the shake first and sets busy one tick later (3987-3988 and 4649-4650).
+  Gold rocks and veins come back after 9 ticks; the veins
   (5989-5991) use the wall swing and go to `dwarf_gold_depleted` (3389).
 - **Walls of flame:** Jump-through crosses the wall (`human_longjump` delay 20, sound 1407, "You close
   your eyes and leap through the flames! Ouch!"), the player held 23 ticks, then 5 damage; the
@@ -115,7 +119,17 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
 - **The Avatar** appears at 2375,4951 facing the player with a hint arrow after the Being's last line
   (3574). Its death takes the player out the next tick: the helmet into the inventory or dropped ("You
   don't have any space in your inventory, so you drop your helmet."), at 2824,10171, the gold gone
-  (5751-5757).
+  (5751-5757). In the two revision 243 recordings the last Continue clears busy
+  and sets hint 7 (4003 and 4670). The level 125 Avatar of Magic casts Fire Strike
+  (4005 and 4676) with animation 1844 and projectile 100. The helmet sound is 2240
+  (4102 and 4749). Only the current visit's own Avatar can advance the quest.
+  A lost NPC or a cancelled shutdown lets the player speak to the wall again.
+  These interruption rules are local choices (no public recording).
+- **Positions vary.** World 512 shows the Avatar at 2379,4960 and the exit at 2824,10171.
+  World 307 shows 2378,4949 and 2823,10170. The server keeps the earlier capture's
+  fixed positions. Both players click Attack before the first cast. Automatic aggression
+  follows the [Avatar of Magic](https://oldschool.runescape.wiki/w/Arzinian_Avatar_of_Magic?oldid=15200003)
+  page. Its exact first attack tick is unverified.
 - **Rewards:** after the quest scroll closes, "Dondakan gives you a rune pickaxe." with the pickaxe
   (5789).
 - **Fire** on Dondakan's cannon before the quest is done: "This definitely isn't your cannon." (268).

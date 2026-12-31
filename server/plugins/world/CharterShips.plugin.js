@@ -666,6 +666,7 @@ function choose(player, destination, fromMap = false) {
   if (destination === port || !available(player, port, destination)) return false;
   if (destination.slug === CRANDOR) {
     retireChoice(player);
+    if (fromMap) player.getPacketSender().sendClientScript(RESTORE_CHAT_INPUT);
     playCondition(player, trader, (step) => /crandor/i.test(step.text ?? ""));
     return true;
   }

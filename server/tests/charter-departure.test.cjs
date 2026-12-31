@@ -183,6 +183,65 @@ function force(p) {
   return task;
 }
 
+function crandor(t) {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  h.spawn(f, 1331, [2955, 3154, 0]).getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 3);
+  const out = f.player.getPacketSender();
+  out.sendConfig(h.core.CacheDefinitions.getVarpId("dragonquest"), 5);
+  const charter = require("../plugins/world/CharterShips.plugin")._test;
+  const rows = charter.destinations();
+  const destination = rows.find((row) => row.slug === "crandor");
+  const marker = { ...KHAZARD, slot: 2 * destination.index + 1 };
+  const restores = [];
+  const send = out.sendClientScript.bind(out);
+  t.mock.method(out, "sendClientScript", (id, ...args) => {
+    if (id === 2158) restores.push([f.player.getInterfaceId(), h.shown(f)]);
+    return send(id, ...args);
+  });
+  return { f, charter, destination, marker, restores };
+}
+
+test("Crandor restores chat once between closing the charter map and refusing passage", async (t) => {
+  const { f, marker, restores } = crandor(t);
+  await open(f);
+  await f.connection.dispatch([marker]);
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), -1);
+  const out = f.player.getPacketSender();
+  assert.equal(out.getSubInterfaceAt(MAIN), undefined);
+  assert.equal(out.getSubInterfaceAt((161 << 16) | 74), undefined);
+  assert.match(h.shown(f)?.text, /Crandor/i);
+  assert.deepEqual(restores, [[-1, null]]);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  assert.equal(out.getSubInterfaceAt(CHAT), undefined);
+  assert.equal(restores.length, 1);
+});
+
+test("direct Crandor choice under an amount prompt does not restore chat", async (t) => {
+  const { f, charter, destination, restores } = crandor(t);
+  await open(f);
+  f.player.setEnteredAmountAction({ execute() {} });
+  f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+  // Crandor has id zero, so Charter-to cannot remember it as the previous port.
+  assert.ok(charter.choose(f.player, destination));
+  h.tick(f);
+  assert.match(h.shown(f)?.text, /Crandor/i);
+  await h.continueLine(f);
+  assert.deepEqual(restores, []);
+});
+
+test("a stale Crandor marker neither restores chat nor opens the refusal", async (t) => {
+  const { f, marker, restores } = crandor(t);
+  await open(f);
+  await f.connection.dispatch([marker]);
+  force(f.player).stop();
+  f.connection.processTurnPackets();
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(restores, []);
+});
+
 test("direct Charter-to does not restore chat for a map covered by an amount prompt", async (t) => {
   const f = await passenger(t, "map"), player = f.player;
   const charter = require("../plugins/world/CharterShips.plugin")._test;

@@ -81,18 +81,12 @@ function flightEnd(from, to) {
 function shoot(player, object) {
   const round = Session.sessionOf(player);
   Guard.closeResult(player, round);
-  const flight = Guard.begin(player);
-  if (flight.interrupted() || Session.level(player) < Session.RANGED_LEVEL) return;
   const equipment = player.getEquipment().getItems();
   const bow = equipment[core.Equipment.WEAPON_SLOT], arrow = equipment[core.Equipment.AMMUNITION_SLOT];
-  if (player.getSkillManager().canGainExperience?.(core.Skill.RANGED) === false) {
-    player.sendMessage("You cannot gain experience in that skill right now.");
-    return;
-  }
   const roll = Session.attackRoll(player);
   const worn = player.getEquipment().getItems();
   if (bow !== worn[core.Equipment.WEAPON_SLOT] || arrow !== worn[core.Equipment.AMMUNITION_SLOT]
-      || Session.sessionOf(player) !== round || flight.interrupted() || !Session.useArrow(player)) return;
+      || Session.sessionOf(player) !== round || !Session.useArrow(player)) return;
   round.roll = roll;
   const target = object.getLocation();
   const from = player.getLocation();
@@ -105,23 +99,21 @@ function shoot(player, object) {
   core.Sounds.sendSound(player, new core.Sound(SHOOT_SOUND, 1, 0, 0));
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You carefully aim at the target...");
 
-  const result = new (class Shot extends core.Task {
-    stop() {
-      super.stop();
-      if (round.result === this && Session.sessionOf(player) === round) Session.endRound(player);
+  // The arrow is gone and the roll is made: what the player does while it flies doesn't undo the shot. Only leaving the
+  // round does (Session.endRound). Keyed on the round: a cancelTasks(player) elsewhere must not leave the shot pending.
+  const result = new core.Task(RESULT_DELAY_TICKS, round, false);
+  result.execute = () => {
+    result.stop();
+    if (Session.sessionOf(player) !== round) return;
+    if (player.getHitpoints?.() <= 0 || player.isRegistered?.() === false || player.isLeavingWorld?.()) {
+      Session.endRound(player);
+      return;
     }
-    execute() {
-      if (round.result !== this || Session.sessionOf(player) !== round || flight.interrupted()
-          || player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] !== bow || !Session.bowEquipped(player)
-          || Session.level(player) < Session.RANGED_LEVEL) return this.stop();
-      delete round.result;
-      this.stop();
-      const shot = Session.scoreShotFor(player);
-      if (!shot || flight.interrupted() || Session.sessionOf(player) !== round) return;
-      round.caption = shot.caption;
-      display(player, round);
-    }
-  })(RESULT_DELAY_TICKS, player, false);
+    const shot = Session.scoreShotFor(player);
+    if (!shot || Session.sessionOf(player) !== round || Guard.occupied(player)) return;
+    round.caption = shot.caption;
+    display(player, round);
+  };
   round.result = result;
   core.TaskManager.submit(result);
 }

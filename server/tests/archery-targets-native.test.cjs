@@ -10,6 +10,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const Session = require("../plugins/minigames/archerycompetition/Session.ArcheryCompetition");
 
 const TARGET = 11663;
@@ -149,60 +150,124 @@ function play(player) {
 }
 
 for (const redraw of [false, true]) {
-  test("a movement hold cancels flight" + (redraw ? " across Play" : ""), async t => {
+  test("a movement hold does not take a flying arrow's score" + (redraw ? " across Play" : ""), async t => {
     const f = await launch(t), { player } = f;
-    const xp = player.getSkillManager().getExperience(core.Skill.RANGED);
     require("../plugins/skills/agility/ObstacleRunner.Agility").run({ player }, [{ wait: 2 }]);
     if (redraw) play(player);
     tick(f);
     assert.equal(player.getMovementQueue().isMovementBlocked(), true);
     tick(f, 4);
-    assert.equal(Session.sessionOf(player), null);
-    assert.equal(player.getSkillManager().getExperience(core.Skill.RANGED), xp);
-    assert.equal(player.getPacketSender().getSubInterfaceAt(MAIN), undefined);
+    assert.equal(Session.sessionOf(player).shots, 1);
+    assert.equal(worn(f), 9);
   });
 }
 
+const send = (f, ...frames) => f.connection.dispatch(frames.flatMap(hex => decodeClientPackets(Buffer.from(hex, "hex"))));
+// The client's own frames.
+const STATS = "5b01830001ffffffff01"; // IF_BUTTONX on the worn-items tab's equipment stats button (387:1)
+const KEPT = "5b01830005ffffffff01"; // the same on items kept on death (387:5)
+const SETTINGS = "1700740020ffffffff"; // IF_BUTTON1 on the settings tab's All Settings button (116:32)
+const CLOSE = "37"; // IF_CLOSE
+const STEP = "100ddc000aef8000"; // MOVE_GAMECLICK to 2671,3420, one tile west inside the pen
+const FIRE = "60f70a620d002d0f"; // OPLOC1 (Fire-at) on the target at 2679,3426
+
+const opened = (hex, id) => async f => {
+  await send(f, hex);
+  tick(f);
+  assert.equal(f.player.getInterfaceId(), id);
+  await send(f, CLOSE);
+  tick(f);
+  assert.equal(f.player.getInterfaceId(), -1);
+};
 for (const [reason, interrupt] of [
-  ["a step", p => p.setLocation(new core.Location(2671, 3420, 0))],
-  ["a teleport begun and cancelled", p => { p.setTeleporting(true); p.setTeleporting(false); }],
-  ["a forced move that has already ended", p => { p.setForceMovement({}); p.setForceMovement(null); }],
-  ["an identical replacement bow", p => p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(841))],
-  ["a window opened and closed", p => p.getPacketSender().sendInterface(12).sendInterfaceRemoval()],
-  ["a cancelled task", p => core.TaskManager.cancelTasks(p)],
-  ["death", p => p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0)],
+  ["equipment stats opened and closed", opened(STATS, 84)],
+  ["items kept on death opened and closed", opened(KEPT, 4)],
+  ["All Settings opened and closed", opened(SETTINGS, 134)],
+  ["a step inside the pen", async f => { await send(f, STEP); tick(f); assert.deepEqual(where(f), [2671, 3420]); }],
+  ["a teleport begun and cancelled", ({ player }) => { player.setTeleporting(true); player.setTeleporting(false); }],
+  ["a forced move that has already ended", ({ player }) => { player.setForceMovement({}); player.setForceMovement(null); }],
+  ["an identical replacement bow", ({ player }) => player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(841))],
+  ["an amount prompt", ({ player }) => player.getPacketSender().sendEnterAmountPrompt("How many?")],
+  ["the player's tasks cancelled", ({ player }) => core.TaskManager.cancelTasks(player)],
+  ["a boost that ran out", ({ player }) => player.getSkillManager().setCurrentLevel(core.Skill.RANGED, 39)],
 ]) {
-  test("a flying arrow cannot score after " + reason, async t => {
-    const f = await launch(t);
-    const xp = () => f.player.getSkillManager().getExperience(core.Skill.RANGED);
-    const before = xp();
-    interrupt(f.player);
+  test("a paid round goes on after " + reason + " while an arrow flies", async t => {
+    const f = await launch(t), round = Session.sessionOf(f.player);
+    await interrupt(f);
     tick(f, 4);
-    assert.equal(Session.sessionOf(f.player), null);
-    assert.equal(worn(f), 0);
-    assert.equal(xp(), before);
-    assert.equal(f.player.getPacketSender().getSubInterfaceAt(MAIN), undefined);
+    assert.ok(Session.sessionOf(f.player) === round);
+    assert.deepEqual([round.shots, round.pending, worn(f)], [1, false, 9]);
+    assert.equal(f.player.getInterfaceId(), 325);
+    await send(f, FIRE);
+    tick(f, 6);
+    assert.deepEqual([round.shots, worn(f)], [2, 8]);
   });
 }
 
-test("a bank covering a shot keeps its mount and ends the attempt", async t => {
+test("a flying arrow does not score for a dead player", async t => {
+  const f = await launch(t);
+  const xp = () => f.player.getSkillManager().getExperience(core.Skill.RANGED);
+  const before = xp();
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0);
+  tick(f, 4);
+  assert.equal(Session.sessionOf(f.player), null);
+  assert.equal(worn(f), 0);
+  assert.equal(xp(), before);
+  assert.equal(f.player.getPacketSender().getSubInterfaceAt(MAIN), undefined);
+});
+
+test("a talk with the Judge opened while an arrow flies stays open, and the shot scores", async t => {
+  const f = await launch(t);
+  require("../plugins/minigames/archerycompetition/Judge.ArcheryCompetition").say(f.player, "Good luck!");
+  tick(f, 4);
+  assert.equal(Session.sessionOf(f.player).shots, 1);
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(), "Good luck!");
+});
+
+test("a bank covering a shot keeps its mount, and the shot scores", async t => {
   const f = await launch(t);
   const sender = f.player.getPacketSender();
   sender.sendInterface(12);
   const bank = sender.getSubInterfaceAt(MAIN);
   tick(f, 4);
   assert.ok(sender.getSubInterfaceAt(MAIN) === bank);
-  assert.equal(Session.sessionOf(f.player), null);
+  assert.equal(Session.sessionOf(f.player).shots, 1);
 });
 
-test("a locked skill costs no arrow and plays no shot", async t => {
-  const f = actor(t, PEN_TILE);
+for (const [who, prepare] of [
+  ["with experience locked", p => p.setAttribute("skills:xp-locked", true)],
+  ["with 200 million Ranged experience", p => p.getSkillManager().setExperience(core.Skill.RANGED, core.SkillManager.MAX_EXPERIENCE)],
+  ["whose boost to 40 ran out after paying", p => p.getSkillManager().setCurrentLevel(core.Skill.RANGED, 39)],
+]) {
+  test("a player " + who + " can shoot the round they paid for", async t => {
+    const f = actor(t, PEN_TILE);
+    startRound(f);
+    prepare(f.player);
+    await send(f, FIRE);
+    tick(f, 6);
+    assert.equal(worn(f), 9);
+    assert.equal(Session.sessionOf(f.player).shots, 1);
+  });
+}
+
+test("a panel that lets the player act stops neither the Judge nor a shot", async t => {
+  const PANEL = 30998;
+  core.CustomInterfaceRegistry.register({ groupId: PANEL, widgets: [], lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
+  const f = actor(t, PEN_TILE), { player } = f;
   startRound(f);
-  f.player.setAttribute("skills:xp-locked", true);
-  await fire(f, targetAt(2679, 3426));
-  assert.equal(worn(f), 10);
-  assert.equal(Session.sessionOf(f.player).shots, 0);
-  assert.ok(!f.messages.includes("You carefully aim at the target..."));
+  player.setInterfaceId(PANEL);
+  player.getPacketSender().sendSubInterface(MAIN, PANEL, 0);
+  require("../plugins/minigames/archerycompetition/Judge.ArcheryCompetition").say(player, "Good luck!");
+  tick(f, 2);
+  assert.equal(player.getDialogueManager().getCurrent()?.getText(), "Good luck!");
+  await send(f, FIRE);
+  tick(f, 6);
+  assert.equal(Session.sessionOf(player).shots, 1);
+  assert.equal(player.getInterfaceId(), PANEL);
+  // A bank still refuses the talk.
+  player.getPacketSender().sendInterface(12);
+  require("../plugins/minigames/archerycompetition/Judge.ArcheryCompetition").say(player, "Good luck!");
+  assert.equal(player.getDialogueManager().isActive(), false);
 });
 
 test("ending a round retires a flight before the next round's three ticks", async t => {

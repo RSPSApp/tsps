@@ -276,10 +276,6 @@ function scoreShotFor(player, random = randomOverride ?? Math.random) {
   session.pending = false;
   const shot = scoreShot(session.roll ?? attackRoll(player), random);
   delete session.roll;
-  if (shot.score && player.getSkillManager().canGainExperience?.(core.Skill.RANGED, xpFor(shot.score)) === false) {
-    endRound(player);
-    return null;
-  }
   session.shots++;
   session.score += shot.score;
   if (session.shots >= SHOTS_PER_ROUND) session.finished = true;

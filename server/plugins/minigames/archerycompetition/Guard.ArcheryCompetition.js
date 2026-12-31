@@ -21,6 +21,8 @@ function begin(player) {
   const forced = player.getForceMovementGeneration?.();
   const movement = player.getMovementQueue(), blocked = movement.getBlockMovementGeneration();
   const busy = sender.getBusyWrites?.();
+  // A main window that lets the player act (blocksGameplay: false) and stayed open through their click.
+  const panel = player.getInterfaceId?.() > 0 && player.busy?.() === false ? player.getInterfaceId() : undefined;
   let opens = sender.getInterruptibleInterfaceOpens?.() ?? 0;
   return {
     remember() {
@@ -37,8 +39,9 @@ function begin(player) {
         || forced !== player.getForceMovementGeneration?.()
         || movement.isMovementBlocked() || blocked !== movement.getBlockMovementGeneration()
         || busy !== sender.getBusyWrites?.() || sender.hasInputPrompt?.() || sender.isBusyModal?.()
-        || sender.getInterruptibleInterfaceOpens?.() > opens || player.getInterfaceId?.() > 0
-        || sender.getOpenSubInterfaces?.().some(m => m !== this.mount && (m.type === 0 || m.type === 3));
+        || sender.getInterruptibleInterfaceOpens?.() > opens
+        || (player.getInterfaceId?.() > 0 && player.getInterfaceId() !== panel)
+        || sender.getOpenSubInterfaces?.().some(m => m !== this.mount && m.groupId !== panel && (m.type === 0 || m.type === 3));
     },
   };
 }
@@ -121,6 +124,12 @@ function reply(input) {
   }
 }
 
+/** A main window or a talk with the Judge is up: a result that lands leaves it there. */
+function occupied(player) {
+  const mount = player.getPacketSender().getSubInterfaceAt?.(MAIN);
+  return talks.has(player) || player.getInterfaceId?.() > 0 || mount?.type === 0 || mount?.type === 3;
+}
+
 function showResult(player, round, group) {
   const sender = player.getPacketSender();
   round.logicalView = group;
@@ -150,4 +159,4 @@ function shutdown() {
   for (const player of talks.keys()) end(player);
 }
 
-module.exports = { TARGET_VIEW, begin, end, finish, play, tracked, reply, unavailable, showResult, closeResult, shutdown };
+module.exports = { TARGET_VIEW, begin, end, finish, play, tracked, reply, unavailable, occupied, showResult, closeResult, shutdown };
